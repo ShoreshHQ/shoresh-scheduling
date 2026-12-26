@@ -66,9 +66,16 @@ async function inView(
       holder.scrollLeft =
         where === "left" ? 0 : where === "right" ? room : room / 2;
       const times = grid?.querySelector(".row-head");
-      const frame = box(
-        holder === document.documentElement ? document.body : holder
-      );
+      // The scroller's own area: its scrollbar is not part of what is in view.
+      const area = holder.getBoundingClientRect();
+      const frame =
+        holder === document.documentElement
+          ? box(document.body)
+          : {
+              left: area.left + holder.clientLeft,
+              right: area.left + holder.clientLeft + holder.clientWidth,
+              height: 0
+            };
       // The part of the cell in view: not under the times, not past the window or the grid's end,
       // and not outside the cell itself (a cell over a few bunks is centred in its own width).
       const cell = box(each);
@@ -128,7 +135,7 @@ async function inView(
         view: { left: left, right: right, height: 0 },
         moved: holder.scrollLeft,
         partial,
-        detail: `said ${JSON.stringify(said === null ? null : box(said))}; ${[...(said?.children ?? [])].map((one) => `${one.tagName}.${one.className} ${JSON.stringify(box(one))}`).join(" | ")}`
+        detail: `holder ${JSON.stringify(box(holder))} client ${String(holder.clientWidth)} times ${JSON.stringify(times ? box(times) : null)}; said ${JSON.stringify(said === null ? null : box(said))}; ${[...(said?.children ?? [])].map((one) => `${one.tagName}.${one.className} ${JSON.stringify(box(one))}`).join(" | ")}`
       };
     },
     { where: at, words }
