@@ -256,7 +256,7 @@ describe("moving a camper", () => {
     await pick(view, "c1");
     expect(view.isOn(view.tile("o2"))).toBe(true);
     expect(view.tile("o2").getAttribute("aria-label")).toBe(
-      "Move Ada Pinecone to Drama, 5 of 4"
+      "Drama 5 of 4, move Ada Pinecone to it"
     );
     view.tile("o2").click();
     await flush();
@@ -378,6 +378,32 @@ describe("moving a camper", () => {
   });
 });
 
+// WCAG 2.5.3: what a tile is called begins with the words on it, in their order.
+describe("a tile's spoken name", () => {
+  // The name and the seats are two boxes side by side: each one's words, in order.
+  const seen = (one) =>
+    [...one.querySelectorAll(".tile-name, .tile-words")]
+      .map((box) => box.textContent.trim())
+      .join(" ");
+  it("begins with what is seen, alone and with a camper picked", async () => {
+    const view = await open();
+    for (const id of ["o2", "o3", "o4"]) {
+      expect(view.tile(id).getAttribute("aria-label")).toBe(
+        seen(view.tile(id))
+      );
+    }
+    await pick(view, "c1");
+    for (const id of ["o2", "o3", "o4"]) {
+      expect(
+        view
+          .tile(id)
+          .getAttribute("aria-label")
+          .startsWith(seen(view.tile(id)))
+      ).toBe(true);
+    }
+  });
+});
+
 describe("an elective along the bottom", () => {
   // As the page answers "open": the same time, the other elective.
   const answer = (view, own, tiles) => {
@@ -393,7 +419,7 @@ describe("an elective along the bottom", () => {
 
   it("opens here, and the one that was open takes its place, moving no other", async () => {
     const view = await open();
-    expect(view.tile("o3").getAttribute("aria-label")).toBe("Art, 0 of 9");
+    expect(view.tile("o3").getAttribute("aria-label")).toBe("Art 0 of 9");
     view.tile("o3").click();
     // In the board's order: the places are this screen's to keep.
     await answer(view, ART, [ARCHERY, DRAMA, CHESS]);

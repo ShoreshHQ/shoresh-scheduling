@@ -158,9 +158,9 @@ describe("c-schedules: special days and events", () => {
         !!b.querySelector('[data-id="special-flag"]')
       ])
     ).toEqual([
-      ["Mon", "Monday, Jun 29", false],
-      ["Tue", "Tuesday, Jun 30, Field Day", true],
-      ["Wed", "Wednesday, Jul 1", false]
+      ["Mon", "Mon, Jun 29", false],
+      ["Tue", "Tue, Jun 30, Field Day", true],
+      ["Wed", "Wed, Jul 1", false]
     ]);
     expect(q(element, '[data-id="special-line"]')).toBeNull();
     pills(element)[1].click();

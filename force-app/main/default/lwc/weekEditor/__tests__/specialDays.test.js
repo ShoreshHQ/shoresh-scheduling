@@ -135,8 +135,14 @@ describe("c-week-editor: special days and events", () => {
       "Tue · Visiting Day"
     );
     expect(pills[1].getAttribute("aria-label")).toBe(
-      "Tuesday, Jun 30, Visiting Day"
+      "Tue · Visiting Day, Jun 30"
     );
+    // WCAG 2.5.3: each name begins with the words on its pill.
+    for (const pill of pills) {
+      expect(pill.getAttribute("aria-label")).toMatch(
+        new RegExp(`^${pill.textContent.replace(/\s+/g, " ").trim()}`)
+      );
+    }
   });
 
   // SPECIAL-6.1
