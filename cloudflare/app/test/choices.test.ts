@@ -9,6 +9,7 @@ import type { Page } from "playwright-core";
 import { campWithTimes } from "../camps.ts";
 import { focused, picture, startChrome, type Chrome } from "./chrome.ts";
 import { workbook, XLSX_TYPE, type Cells } from "./files.ts";
+import { room } from "./kept-in-tab.ts";
 
 const DESK = { width: 1440, height: 900 };
 const HEAD = [
@@ -357,26 +358,12 @@ describe("a choices sheet imported in Chrome", () => {
 
       // The tab is full: refused, and Import is there to press again.
       await reach(page, "Shift+Tab", /^BUTTON Import$/);
-      await page.evaluate(() => {
-        const has = Object.getOwnPropertyDescriptor(
-          Storage.prototype,
-          "setItem"
-        );
-        Object.assign(window, { hasRoom: has });
-        Storage.prototype.setItem = () => {
-          throw new DOMException("Full", "QuotaExceededError");
-        };
-      });
+      await room(page, false);
       await page.keyboard.press("Enter");
       await part(page, "error").waitFor();
       await restsOn(page, /^BUTTON Import$/);
       await at("4-refused");
-      await page.evaluate(() => {
-        const { hasRoom } = window as unknown as {
-          hasRoom: PropertyDescriptor;
-        };
-        Object.defineProperty(Storage.prototype, "setItem", hasRoom);
-      });
+      await room(page, true);
       await page.keyboard.press("Enter");
       await part(page, "done").waitFor();
       await restsOn(page, /^P Imported 3 /);
