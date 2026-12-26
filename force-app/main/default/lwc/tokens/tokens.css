@@ -297,6 +297,14 @@
     forced-color-adjust: none;
     border-color: CanvasText;
   }
+
+  /* A button has no border and its edge is a shadow, and high contrast paints shadows away: its
+     edge is an outline there, inside it so no width changes. Its focus ring (an outline too)
+     is the more specific rule and still wins. */
+  .scheduler-item {
+    outline: 1px solid ButtonText;
+    outline-offset: calc(-1 * var(--scheduler-fit-1));
+  }
 }
 
 /* ---------- the rail's grammar (docs/design/spacing-spec-continuous.md, "The grammar") ---------- */
