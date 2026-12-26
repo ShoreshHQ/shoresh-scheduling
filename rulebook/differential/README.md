@@ -60,7 +60,7 @@ and every pattern band. The generator leaves out what the core answers different
 (register 130): names every JavaScript object holds, dates the JavaScript date parser reads in its own
 way, a stored question that is not text. A request on which JavaScript stops with an error (a
 "change|runsIn" key with no item, a "program" key with no list of programs) is counted and not compared,
-and there may be few of them (one in fifty at most). The core's own random requests and invariants
+and there may be few of them (about one in 500; 3 in 1,000 at most, checked from 1,000 seeds). The core's own random requests and invariants
 (`core/engine/src/learned_screen/requests.rs`) hold what these leave out: names every JavaScript object holds, saved dates its parser reads in its own way (register 113), a stored question that is not text (register 206), a person's name that is a list or an object, a `learnedIsAnswer` with no row, and a null among the remembered answers. A failure names its seed: `DIFF_LEARNED_FROM=<seed> DIFF_LEARNED_SEEDS=1` asks that one again (the counts of requests that stop JavaScript and of things reached are only checked from 1,000 seeds).
 
 ## Running it
