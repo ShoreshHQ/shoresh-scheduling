@@ -453,6 +453,13 @@ describe("the app, walked", () => {
         for (const kind of ["dragstart", "drop", "dragend"]) {
           document.addEventListener(kind, () => heard.push(kind));
         }
+        // What listens on the dragged cell itself (as a screen may), drawn away or not.
+        Object.assign(window, { own: 0 });
+        document.addEventListener("dragstart", (event) => {
+          event.composedPath()[0]?.addEventListener("dragend", () => {
+            (window as unknown as { own: number }).own++;
+          });
+        });
       });
       const touch = await finger(page);
       const week = weekOn(page, "generated-schedule");
@@ -529,6 +536,13 @@ describe("the app, walked", () => {
             (window as unknown as { heard: string[] }).heard.splice(0)
           );
           assert.deepEqual(heard, ["dragstart", "dragend"], why);
+          assert.equal(
+            await page.evaluate(
+              () => (window as unknown as { own: number }).own--
+            ),
+            1,
+            `${why}: the dragged cell itself was not told`
+          );
           if (drawn === "touched part of it") {
             // The week drawn anew gives the cell its part back.
             await page

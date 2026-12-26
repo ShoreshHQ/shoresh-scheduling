@@ -181,11 +181,17 @@ export function dragByTouch(document: Document): void {
     if (one.over) {
       send(drop && one.taken ? "drop" : "dragleave", one.over, one);
     }
-    // A cell drawn away from under the finger can't pass the end up the page: what is under the finger now can.
-    const heard = [one.source, one.over, innermost(document, one.at)].find(
-      (it) => it?.isConnected
-    );
-    send("dragend", heard ?? one.source, one);
+    // What listens on the dragged element itself hears it, as with a mouse. A cell drawn away from under
+    // the finger can't pass the end up the page, so what is under the finger now does that.
+    send("dragend", one.source, one);
+    if (!one.source.isConnected) {
+      const under = [one.over, innermost(document, one.at)].find(
+        (it) => it?.isConnected
+      );
+      if (under) {
+        send("dragend", under, one);
+      }
+    }
   };
 
   const scroll = (): void => {
