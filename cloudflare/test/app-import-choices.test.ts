@@ -901,15 +901,18 @@ describe("a name as camps type it", () => {
     });
   }
 
-  it("adds no second Arts and Crafts for an Arts & Crafts", async () => {
-    const add = (name: string) => bring([MAYA], { addActivities: [name] });
-    assert.equal((await add("Arts & Crafts")).activitiesAdded, 1);
-    const { runRevision } = await checked(sheet([MAYA]));
-    const again = await bring([MAYA], {
-      addActivities: ["arts and crafts"],
-      runRevision
-    });
-    assert.equal(again.activitiesAdded, 0);
+  it("adds no second one of an activity written another way", async () => {
+    const add = async (name: string): Promise<number> => {
+      const { runRevision } = await checked(sheet([MAYA]));
+      const { activitiesAdded } = await bring([MAYA], {
+        addActivities: [name],
+        runRevision
+      });
+      return activitiesAdded;
+    };
+    assert.equal(await add("Pots & Pans"), 1);
+    assert.equal(await add("pots and pans"), 0);
+    assert.equal(await add("Pots + Pans"), 0);
   });
 });
 

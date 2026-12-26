@@ -1043,5 +1043,20 @@ describe("c-choices-import", () => {
     expect($(element, '[data-id="step"]').textContent).toBe("3 of 3");
     // Nothing changed in the season, so the page isn't asked to read it again.
     expect(seasonChanged).not.toHaveBeenCalled();
+    // Import has the cursor back; pressed again, the refusal goes.
+    expect(element.shadowRoot.activeElement).toBe(
+      $(element, '[data-id="primary"]')
+    );
+    bringInChoices.mockResolvedValue({
+      runId: "r1",
+      runName: "Chugim · Week 1",
+      campers: 3,
+      added: 3,
+      handKept: 0,
+      activitiesAdded: 0
+    });
+    await click(element, '[data-id="primary"]');
+    expect($(element, '[data-id="done"]')).not.toBeNull();
+    expect($(element, '[data-id="error"]')).toBeNull();
   });
 });

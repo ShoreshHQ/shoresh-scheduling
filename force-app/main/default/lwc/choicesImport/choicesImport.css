@@ -423,6 +423,12 @@
     min-width: calc(var(--scheduler-u) * 200);
   }
 
+  .sheet td,
+  .sheet th {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
   .row {
     grid-template-columns: minmax(0, 1fr);
     row-gap: var(--scheduler-s1);

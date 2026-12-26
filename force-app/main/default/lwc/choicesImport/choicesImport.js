@@ -818,6 +818,8 @@ export default class ChoicesImport extends LightningElement {
       this.countFailed
     )
       return;
+    // What the try before was told: never beside "Imported".
+    this.error = null;
     this.phase = "saving";
     this.status = "Importing";
     let sent = false;

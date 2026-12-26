@@ -132,7 +132,7 @@ async function fits(page: Page): Promise<void> {
           return left < 0 || right > window.innerWidth;
         })
         .map((one) => `off the page: ${said(one)}`),
-      ...all(".row > span:not(.corner)")
+      ...all(".row > span:not(.corner), .sheet td, .sheet th")
         .filter((one) => one.scrollWidth > one.clientWidth + 1)
         .map((one) => `cut: ${said(one)}`),
       ...rail.flatMap((one, i) =>
@@ -380,6 +380,7 @@ describe("a choices sheet imported in Chrome", () => {
       await page.keyboard.press("Enter");
       await part(page, "done").waitFor();
       await restsOn(page, /^P Imported 3 /);
+      assert.equal(await part(page, "error").count(), 0);
       await at("5-done");
     }));
 });
