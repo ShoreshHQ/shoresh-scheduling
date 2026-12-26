@@ -90,6 +90,16 @@ private class RootsPlacedTest {
       return grid;
     }
 
+    /** The same grid as gridHolding(null) with the bunk and its row repeated: a big camp's 28. */
+    ScheduleGrid gridOfBunks(Integer count) {
+      ScheduleGrid grid = gridHolding(null);
+      for (Integer n = 1; n < count; n++) {
+        grid.groups.add(new ScheduleGrid.GroupRef(bunk.Id, bunk.Name));
+        grid.rows.add(grid.rows[0].clone());
+      }
+      return grid;
+    }
+
     private Id itemId(String kind) {
       return kind == 'A' ? activity.Id : null;
     }
@@ -215,10 +225,10 @@ private class RootsPlacedTest {
 
   /**
    * Nothing placed anywhere, at a big camp's number of schedules: one program and its six weeks,
-   * 120 schedules (60 Generated drafts and 60 published), six days each, 720 days of eight time
-   * blocks holding only Lunch, which setup lays down. Every day gets read, and none counts. The
-   * measure is the whole table's read, with the limits as the bound (94 ms of CPU and 849 rows on
-   * the test org, with 28 bunks a day).
+   * 120 schedules (60 Generated drafts and 60 published), six days each: 720 days of 28 bunks by
+   * eight time blocks holding only Lunch, which setup lays down. Every day gets read, and none
+   * counts. The measure is the whole table's read, with the limits as the bound (94 ms of CPU and
+   * 849 rows on the test org).
    */
   @IsTest
   static void aBigCampWithNothingPlacedIsReadWithinTheLimits() {
@@ -226,7 +236,7 @@ private class RootsPlacedTest {
       Small camp = new Small();
       List<Schedule__c> schedules = bigSchedules(camp);
       insertAllowed(schedules);
-      String text = camp.gridHolding(null).toText();
+      String text = camp.gridOfBunks(28).toText();
       List<ScheduleDay__c> days = new List<ScheduleDay__c>();
       for (Schedule__c schedule : schedules) {
         for (Integer d = 0; d < 6; d++) {
