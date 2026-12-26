@@ -10,6 +10,7 @@ import { after, before, describe, it } from "node:test";
 import type { Page } from "playwright-core";
 import { picture, startChrome, type Chrome } from "./chrome.ts";
 import { workbook, XLSX_TYPE, type Cells } from "./files.ts";
+import { weekOn } from "./week-screens.ts";
 
 const SAMPLE = path.resolve(
   import.meta.dirname,
@@ -418,10 +419,10 @@ describe("last year's schedules in Chrome", () => {
       await page.locator('[data-id="generate"] button').click();
       const built = page.locator('div[data-id="generated-schedule"]:visible');
       await built.locator("c-schedule-grid [data-cell]").first().waitFor();
-      await built
-        .locator('c-rail-pop[data-id="counter"] button')
-        .first()
-        .click();
+      await weekOn(page, "generated-schedule").choose(
+        "build-menu",
+        '[data-id="why"] >> [data-id="button"] >> nth=0'
+      );
       const said = page.getByText(
         /^The imported Session \("Imported from last year\.xlsx"\) no longer matches this Session's days, time blocks or Bunks, so it wasn't compared\.$/
       );
