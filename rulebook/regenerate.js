@@ -441,6 +441,16 @@ function main() {
   const allowed = [...new Set(rules.flatMap((r) => RULE_AREAS[ruleFamily(r)]))];
   const work = fs.mkdtempSync(path.join(os.tmpdir(), "rulebook-regenerate-"));
   const log = path.join(work, "log.txt");
+  // A signal is heard once the step running ends (a Ctrl-C also stops that step): remove the copy.
+  for (const [signal, code] of [
+    ["SIGINT", 130],
+    ["SIGTERM", 143]
+  ]) {
+    process.on(signal, () => {
+      fs.rmSync(work, { recursive: true, force: true });
+      process.exit(code);
+    });
+  }
   const started = Date.now();
   try {
     console.log(
