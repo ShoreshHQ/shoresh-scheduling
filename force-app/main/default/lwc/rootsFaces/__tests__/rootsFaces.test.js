@@ -959,7 +959,10 @@ describe("c/rootsFaces: Generated Schedule shows what is in it", () => {
 describe("c/rootsFaces: the Schedules pile's front card holds a schedule", () => {
   // What the table says of the shown week's drafts: a placed cell on any day, not only the first.
   const withFlags = (generatedPlaced, manualPlaced) =>
-    readCamp(SETUP, { ...TABLE, generatedPlaced, manualPlaced });
+    readCamp(SETUP, {
+      ...TABLE,
+      generatedLeads: generatedPlaced && !manualPlaced
+    });
 
   it("keeps today's order when both or neither hold a schedule", () => {
     const today = ["manualBuild", "generatedSchedule", "schedules"];
@@ -975,8 +978,7 @@ describe("c/rootsFaces: the Schedules pile's front card holds a schedule", () =>
     const blankFirstDay = readCamp(SETUP, {
       ...TABLE,
       generated: null,
-      generatedPlaced: true,
-      manualPlaced: false
+      generatedLeads: true
     });
     expect(restOf("schedules", blankFirstDay)).toEqual(only);
   });

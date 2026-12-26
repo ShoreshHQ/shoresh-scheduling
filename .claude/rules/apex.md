@@ -50,6 +50,9 @@ Lessons from real failures in this repo. They load when Apex files are touched.
      coordinator: that run may have failed because of your leftovers.
 
   If the org is busy, or no turn comes, push without it and say in the PR that the class hasn't run.
+  The coordinator then runs that class in the org before the batch's full run starts (2026-12-26: a
+  test added while the org was busy first ran in #886's full run, failed on its own made-up data, and
+  cost the hour again).
 - **Test setup goes before `Test.startTest()`**, so the code under test gets its own limits; read
   `Limits.getQueries()` (or the bound you care about) before `Test.stopTest()`, and assert async
   results after it.

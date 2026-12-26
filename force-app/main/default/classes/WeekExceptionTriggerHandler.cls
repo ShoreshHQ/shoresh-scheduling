@@ -1,14 +1,5 @@
 /** Week exceptions: what doesn't run must belong to the same season as the week. */
 public with sharing class WeekExceptionTriggerHandler {
-  private class Target {
-    Schema.SObjectField field;
-    String term;
-    Target(Schema.SObjectField field, String term) {
-      this.field = field;
-      this.term = term;
-    }
-  }
-
   // The one list of targets, in the order a refusal reads them, as the first page's
   // week-exceptions.ts does: a Map's keySet order is not promised, and the first sentence said
   // must not depend on it.
@@ -19,6 +10,15 @@ public with sharing class WeekExceptionTriggerHandler {
     new Target(WeekException__c.FixedActivity__c, 'FixedActivity'),
     new Target(WeekException__c.RecurringActivity__c, 'RecurringActivity')
   };
+
+  private class Target {
+    Schema.SObjectField field;
+    String term;
+    Target(Schema.SObjectField field, String term) {
+      this.field = field;
+      this.term = term;
+    }
+  }
 
   /** Before save: the season check. After delete or edit: weeks ticked again (SetTimeTriggers). */
   public static void handle(

@@ -139,6 +139,18 @@ async function generate(page: Page): Promise<void> {
   await page.waitForTimeout(1200);
 }
 
+/** The bars' colours as one mode shows them, and the system's words they are held against. */
+interface Colours {
+  edge: string;
+  fill: string;
+  now: string;
+  canvasText: string;
+  canvas: string;
+  highlight: string;
+  shade: string;
+  mid: string;
+}
+
 describe("Roots shows what is done, walked", () => {
   let chrome: Chrome;
   before(async () => {
@@ -261,7 +273,7 @@ describe("Roots shows what is done, walked", () => {
           await picture(page, `roots-${where}-6-this-week`);
           // The bars' own colours, as this Chrome works them out in each mode: a set-up bar's edge
           // and fill, and this week's fill, against what the system's words give.
-          const colours = async (): Promise<Record<string, string>> =>
+          const colours = async (): Promise<Colours> =>
             page
               .locator('c-roots [data-card="weeks"] svg')
               .first()

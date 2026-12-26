@@ -747,7 +747,7 @@ describe("a slow font", () => {
         await page.first(`window.tops = [];
           addEventListener("DOMContentLoaded", () => {
             const wide = new CSSStyleSheet();
-            wide.replaceSync("body, button, a { font-family: Inter, 'Courier New', monospace }");
+            wide.replaceSync("body, button, a { font-family: Inter, 'Courier New', monospace } .empty-title { font-size: 16px !important }");
             document.adoptedStyleSheets = [wide];
           });
           // Not by frames: a tab that Chrome takes for hidden draws none.
