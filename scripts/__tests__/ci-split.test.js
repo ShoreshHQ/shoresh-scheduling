@@ -438,6 +438,9 @@ describe("what ci.yml runs is what the repository says it runs", () => {
       .filter(Boolean)
       .join(" ");
     expect(asNpmRuns).toBe(pkg.scripts.test);
+    // npm would run these around it, and CI wouldn't.
+    expect(pkg.scripts.pretest).toBeUndefined();
+    expect(pkg.scripts.posttest).toBeUndefined();
   });
 
   it("decides the Cloudflare and core checks are needed when the splitter changes", () => {
