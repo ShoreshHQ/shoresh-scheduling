@@ -451,6 +451,45 @@ describe("run-apex-tests.mjs", () => {
     expect(out).toContain("Compile error in AlphaTest");
   });
 
+  const maintenance = (res, status) => {
+    res.writeHead(status, { "content-type": "text/html" });
+    res.end("<html>\n<body>We are down for maintenance.</body>\n</html>");
+  };
+
+  it.each([200, 503])(
+    "asks again when Salesforce answers with its maintenance page (HTTP %i)",
+    async (status) => {
+      let asked = 0;
+      behave.run = (name, res) =>
+        name === "AlphaTest" && ++asked === 1
+          ? maintenance(res, status)
+          : reply(res, 200, passed(name));
+      const { code, out } = await run({ WAIT_BUSY_MS: "5" });
+      expect(code).toBe(0);
+      expect(asked).toBe(2);
+      expect(out).toContain("trying AlphaTest again");
+    }
+  );
+
+  it("still fails when the maintenance page never goes away", async () => {
+    behave.run = (name, res) => maintenance(res, 503);
+    const { code, out } = await run({ WAIT_BUSY_MS: "5" });
+    expect(code).toBe(1);
+    expect(out).toContain("could not run");
+    // Each class is asked once, then six times more.
+    expect(runCalls().length).toBe(14);
+  });
+
+  it("does not ask again for a real failure that mentions maintenance", async () => {
+    behave.run = (name, res) =>
+      reply(res, 400, [
+        { errorCode: "INVALID_INPUT", message: "Pool is down for maintenance" }
+      ]);
+    const { code } = await run({ WAIT_BUSY_MS: "5" });
+    expect(code).toBe(1);
+    expect(runCalls().length).toBe(2);
+  });
+
   it("fails the run when a class runs no tests", async () => {
     behave.run = (name, res) =>
       reply(res, 200, {
