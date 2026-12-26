@@ -160,7 +160,7 @@ cargo build with `-j 2`; CI runs all of them, `docs/ci-setup.md`):
 
 | Checks differential, old against typed (convention point 5) | `cargo test -j 2 -p engine --lib checks::` (`DIFF_SEEDS=30000` and `--release` for a long run) |
 | Checks benchmark (point 7) | `cargo test -j 2 --release -p engine --test checks_bench -- --ignored --nocapture` |
-| Patterns differential, old against typed (convention point 5) | `cargo test -j 2 -p engine --lib patterns::` (`DIFF_SEEDS=30000` and `--release` for a long run) |
+| Patterns, the core's own random asks and invariants (convention point 5) | `cargo test -j 2 -p engine --lib patterns::` (`DIFF_SEEDS=30000` and `--release` for a long run) |
 | Patterns benchmark (point 7) | `cargo test -j 2 --release -p engine --test patterns_bench -- --ignored --nocapture` |
 | Seat rules differential, old against typed | `cargo test -j 2 -p engine --lib seat_rules::` (`DIFF_SEEDS=30000`, `DIFF_FROM` for the first seed) |
 | Seat rules benchmark | `cargo test -j 2 --release -p engine --test seat_rules_bench -- --ignored --nocapture` |
@@ -175,9 +175,9 @@ cargo build with `-j 2`; CI runs all of them, `docs/ci-setup.md`):
 | Engine differential and benchmark, JavaScript against Rust | `npm run test:engine:differential` (`rulebook/differential/README.md`) |
 
 **Typed areas so far.** Each typed migration step kept the old code under `#[cfg(test)]` and asserted
-old == new until the typed code had stood on its own. Where that is done (the learned screen) the old
+old == new until the typed code had stood on its own. Where that is done (the learned screen and the patterns) the old
 copy is gone, today's JavaScript is held to the typed code by `rulebook/differential/`, and the
-typed code's own requests and invariants are in the area's `requests.rs`.
+typed code's own requests and invariants are in the area's `requests.rs` (patterns: `random.rs`).
 
 The week checks (protocol step 9, `engine/src/checks/`) were the first. The edge reads once:
 `day.rs` reads a day of the week (times in minutes as `Time`, the weekday, groups, items, each
@@ -221,9 +221,9 @@ The patterns in a camp's remembered answers and what they suggest on an import's
 | `wording.rs`, `dates.rs`        | Whose answers, which and when, as a card words them, from typed answers; `Date.parse` and the short date   |
 | `output.rs`                     | The typed results written as the answer's JSON                                                             |
 | `mod.rs`                        | `patterns_of` (typed answers in, typed patterns out; no JSON) and the module's exports                     |
-| `reference/`, `differential.rs` | Tests only: the old code, and the differential with its invariants and request-error-order tests           |
+| `random.rs`                     | Tests only: seeded random asks, invariants, rule-reach and request-error-order tests                       |
 
-Request errors keep the old order: each ask's fields are read in turn, and the first one of the wrong kind is refused. A test covers every pair of neighbouring fields.
+Request errors keep the order the old code had: each ask's fields are read in turn, and the first one of the wrong kind is refused. A test covers every pair of neighbouring fields.
 
 Seat rules (convention points 1, 5, 10; PR #794): `engine/src/seat_rules/` replaces `seat_rules.rs` and `seat_reads.rs`. There is one file per door call:
 

@@ -849,7 +849,7 @@ fn random_asks_reach_every_rule() {
     }
 }
 
-/// Invariants that don't lean on the old code.
+/// Invariants of every answer.
 #[test]
 fn invariants() {
     for seed in 1..400 {

@@ -92,3 +92,21 @@ impl<'a> ById<'a> {
             .map(|v| v.get("value"))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::same;
+
+    /// JavaScript's `===` on two values of one kind: numbers by value, and a whole number is one
+    /// number however it is written.
+    #[test]
+    fn numbers_match_by_value() {
+        assert!(same(Some(&json!(1)), Some(&json!(1))));
+        assert!(same(Some(&json!(1)), Some(&json!(1.0))));
+        assert!(same(Some(&json!(0.5)), Some(&json!(0.5))));
+        assert!(!same(Some(&json!(1)), Some(&json!(2))));
+        assert!(!same(Some(&json!(1)), Some(&json!("1"))));
+    }
+}

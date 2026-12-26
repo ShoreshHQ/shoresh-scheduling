@@ -247,4 +247,30 @@ mod tests {
         assert_eq!(similarity("Bunk A", "Bunk B"), None);
         assert_eq!(similarity("Lunch 1", "Lunch 2"), None);
     }
+
+    /// Answers of `similarity` in `importEngine/names.js` for the same pairs: one letter changed,
+    /// added, dropped or swapped, from either side, and where the pair is too far apart.
+    #[test]
+    fn one_letter_apart_either_way() {
+        for (a, b, want) in [
+            ("Swim", "Swam", Some(Alike::Letter)),
+            ("Swim", "Siwm", Some(Alike::Letter)),
+            ("Swimming", "Swiming", Some(Alike::Letter)),
+            ("Swiming", "Swimming", Some(Alike::Letter)),
+            ("Musik", "Music", Some(Alike::Letter)),
+            ("Hockey", "Hocky", Some(Alike::Letter)),
+            ("Hocky", "Hockey", Some(Alike::Letter)),
+            ("Basketball", "Baskeball", Some(Alike::Letter)),
+            ("Baskeball", "Basketball", Some(Alike::Letter)),
+            ("Archery", "Archerx", Some(Alike::Letter)),
+            ("Archery", "Arhcery", Some(Alike::Letter)),
+            ("Archery", "Archry", Some(Alike::Letter)),
+            ("Archery", "Archeery", Some(Alike::Letter)),
+            ("Swim", "Swims", Some(Alike::Ending)),
+            ("Swims", "Swim", Some(Alike::Ending)),
+            ("Swim", "Swimss", None),
+        ] {
+            assert_eq!(similarity(a, b), want, "{a} / {b}");
+        }
+    }
 }
