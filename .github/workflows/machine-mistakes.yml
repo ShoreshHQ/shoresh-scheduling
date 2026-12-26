@@ -70,6 +70,12 @@ jobs:
           ref: ${{ needs.plan.outputs.ref }}
           fetch-depth: 0
           persist-credentials: false
+      # This workflow's own script: the code being tried may be older than it.
+      - uses: actions/checkout@v7
+        with:
+          path: own
+          sparse-checkout: scripts
+          persist-credentials: false
       - run: rustup toolchain install
         working-directory: core
       - uses: actions/cache@v4
@@ -94,6 +100,7 @@ jobs:
           if [ "$total" = 0 ]; then exit 0; fi
           shards=$(( (total + MOST - 1) / MOST ))
           if [ "$shards" -lt 4 ]; then shards=4; fi
+          node ../own/scripts/machine-mistakes.mjs --rust-tried "$total" "$shards"
           code=0
           cargo mutants --in-place --in-diff "$RUNNER_TEMP/changed.diff" \
             --shard "${{ matrix.shard }}/$shards" --sharding round-robin --output "$RUNNER_TEMP/out" || code=$?
