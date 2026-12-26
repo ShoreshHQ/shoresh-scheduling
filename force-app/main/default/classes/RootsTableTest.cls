@@ -624,8 +624,8 @@ private class RootsTableTest {
       );
       camp.draftOf('Week 2', WEEK_2_MONDAY, 'Manual', camp.gridHolding(null));
       RootsTable.Table table = RootsController.getTable(camp.ids.get('Season'));
-      Assert.isTrue(table.generatedPlaced);
-      Assert.isFalse(table.manualPlaced);
+      Assert.isTrue(table.generated.placed);
+      Assert.isFalse(table.manual.placed);
     }
   }
 
