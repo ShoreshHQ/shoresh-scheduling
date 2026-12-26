@@ -117,7 +117,7 @@ async function main(
   err = process.stderr,
   callFn = call
 ) {
-  // One command, one process: no Undo on What Shoresh has learned is kept for the next
+  // One command, one process: no Undo on What Shoresh Has Learned is kept for the next
   // (API-1.97). Only while a command runs: the MCP server loads this file too.
   oneCommandAtATime(true);
   try {

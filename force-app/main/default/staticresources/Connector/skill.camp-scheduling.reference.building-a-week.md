@@ -18,7 +18,7 @@ a version that has them (LOCK-5.1). The same week and setup always give the same
 ## Setup changed: update, don't rebuild
 
 When the person changed setup (renamed an activity, moved a block, closed a location) and wants the
-week to follow, use **Update to match setup**, not a rebuild:
+week to follow, use **Update to Match Setup**, not a rebuild:
 
 1. `read_setup_changes`: each change it can make, cell by cell, with its `seen`.
 2. Tell the person what would change.

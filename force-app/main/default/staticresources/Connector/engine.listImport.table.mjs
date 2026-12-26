@@ -124,8 +124,8 @@ function choiceOf(p, row, d, name, shown) {
     clears: d.clears,
     keepPressed: String(d.answer === KEEP),
     changePressed: String(d.answer === CHANGE),
-    keepLabel: `Keep ours, ${name}: ${text}`,
-    changeLabel: `Use the file's, ${name}: ${text}`,
+    keepLabel: `Keep Ours, ${name}: ${text}`,
+    changeLabel: `Use the File's, ${name}: ${text}`,
     keepClass:
       d.answer === KEEP
         ? "scheduler-item choice scheduler-raised"
@@ -192,7 +192,7 @@ function fileRow(p, row, columns, canLeaveOut) {
           ? {
               key: row.skipKey,
               pressed: String(!!row.skipped),
-              label: `Leave out ${name}`
+              label: `Leave Out ${name}`
             }
           : null
     };

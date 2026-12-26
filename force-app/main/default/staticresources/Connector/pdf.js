@@ -1,5 +1,5 @@
 /**
- * A PDF the person's AI names by its place on their computer, read as the file Import last year
+ * A PDF the person's AI names by its place on their computer, read as the file Import Last Year
  * reads (INGEST-1.11, ADR 0032). This file only finds and checks the file and runs pdf.js on it
  * (connect/pdfPages.js, in a process of its own); the import engine's own module, the one the
  * screen uses, turns each page into a sheet and says what the page doesn't make plain.
@@ -159,7 +159,7 @@ async function pdfFile(given, m, mayRead) {
   const refused = (answer) => ({
     problem: `${NOT_ALLOWED[answer] || NOT_ALLOWED.unshown} ${file}.`
   });
-  const what = "Import last year";
+  const what = "Import Last Year";
   let earlier = mayRead?.approved?.(file);
   if (mayRead && !earlier) {
     const answer = await mayRead(file, what);

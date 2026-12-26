@@ -939,7 +939,7 @@ export function turnOffQuestion(placed, setup, terms) {
     return {
       heading: `Turn off "${names.get(only.target) || "this one"}" for ${week}?`,
       lines: [`Placed in ${cells(only.cells)} in ${week}.`, stay],
-      confirmLabel: "Turn off anyway"
+      confirmLabel: "Turn Off Anyway"
     };
   }
   return {
@@ -951,6 +951,6 @@ export function turnOffQuestion(placed, setup, terms) {
       ),
       stay
     ],
-    confirmLabel: "Turn off anyway"
+    confirmLabel: "Turn Off Anyway"
   };
 }

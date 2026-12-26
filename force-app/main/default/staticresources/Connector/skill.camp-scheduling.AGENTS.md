@@ -1,4 +1,4 @@
-<!-- For ChatGPT's Work mode (Codex), the "Connect your AI" prompt puts this file's last paragraph
+<!-- For ChatGPT's Work mode (Codex), the "Connect Your AI" prompt puts this file's last paragraph
 in Codex's own <home>/.codex/AGENTS.md, as a section between "Shoresh: start" and "Shoresh: end"
 markers. For an AI app that starts its chats in a folder of your choosing, put this file there,
 named AGENTS.md. -->

@@ -39,7 +39,7 @@ export function screenLabels(t) {
     timeBlocks: t.p("TimeBlock"),
     locations: t.p("Location"),
     staff: t.p("StaffMember"),
-    campWords: "Camp words",
+    campWords: "Camp Words",
     activities: t.p("Activity"),
     fixedActivities: t.p("FixedActivity"),
     recurringActivities: t.p("RecurringActivity"),
@@ -49,9 +49,9 @@ export function screenLabels(t) {
     electiveSeats: electiveSeatsTitle(t),
     manualBuild: "Manual Build",
     generatedSchedule: "Generated Schedule",
-    schedules: "Saved versions",
+    schedules: "Saved Versions",
     scheduleWeeks: "Schedules",
-    import: "Import last year",
+    import: "Import Last Year",
     learned: "Settings"
   };
 }
