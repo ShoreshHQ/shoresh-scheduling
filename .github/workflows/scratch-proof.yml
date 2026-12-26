@@ -1,0 +1,100 @@
+name: Scratch proof of the old drafts
+on:
+  push:
+    branches: [scratch/old-drafts-proof]
+permissions:
+  contents: read
+env:
+  CARGO_TERM_COLOR: never
+jobs:
+  baseline:
+    name: Baseline, every group on the clean tree
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: rustup toolchain install
+        working-directory: core
+      - name: The corpus, today's JavaScript's answers
+        run: |
+          source scratch/area.env
+          CORPUS_OUT="$RUNNER_TEMP/corpus.jsonl" npx sfdx-lwc-jest -- --config jest.differential.config.js --maxWorkers=2 zz-corpus
+          ls -la "$RUNNER_TEMP/corpus.jsonl"
+      - name: Each group alone, timed
+        working-directory: core
+        shell: bash
+        run: |
+          source ../scratch/area.env
+          export CORPUS="$RUNNER_TEMP/corpus.jsonl"
+          cargo test -j 4 -p engine --no-run 2>&1 | tail -3
+          IFS=';' read -ra groups <<< "$PROOF_GROUPS"
+          for g in "${groups[@]}"; do
+            echo "== ${g%%=*}"
+            start=$SECONDS
+            cargo test -j 4 -p engine -- --nocapture ${g#*=} 2>&1 | tail -25 || true
+            echo "took $((SECONDS - start)) s"
+          done
+  mutants:
+    needs: baseline
+    name: Mistakes, part ${{ matrix.shard }}
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: rustup toolchain install
+        working-directory: core
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin/cargo-mutants
+          key: cargo-mutants-27.1.0-${{ runner.os }}
+      - run: command -v cargo-mutants || cargo install --locked cargo-mutants@27.1.0
+      - name: The corpus, today's JavaScript's answers
+        run: |
+          source scratch/area.env
+          CORPUS_OUT="$RUNNER_TEMP/corpus.jsonl" npx sfdx-lwc-jest -- --config jest.differential.config.js --maxWorkers=2 zz-corpus
+          ls -la "$RUNNER_TEMP/corpus.jsonl"
+      - name: One mistake at a time
+        working-directory: core
+        shell: bash
+        run: |
+          source ../scratch/area.env
+          export REAL_CARGO="$(rustup which cargo)"
+          export CORPUS="$RUNNER_TEMP/corpus.jsonl"
+          export PROOF_LOG="$RUNNER_TEMP/proof.log" PROOF_OUT="$RUNNER_TEMP"
+          export PROOF_GROUPS
+          : > "$PROOF_LOG"
+          cargo mutants --list $MUTANT_FILES > "$RUNNER_TEMP/all.txt"
+          echo "$(wc -l < "$RUNNER_TEMP/all.txt") mistakes possible" | tee -a "$GITHUB_STEP_SUMMARY"
+          code=0
+          CARGO="$PWD/../scratch/wrapper.sh" cargo-mutants mutants --in-place $MUTANT_FILES \
+            --shard "${{ matrix.shard }}/8" --sharding round-robin --output "$RUNNER_TEMP/out" \
+            --timeout-multiplier 5 --minimum-test-timeout 600 || code=$?
+          echo "cargo-mutants exit $code"
+          cp "$RUNNER_TEMP/proof.log" "$GITHUB_WORKSPACE/proof-${{ matrix.shard }}.log" || true
+          node ../scratch/summarize.mjs "$RUNNER_TEMP/proof.log" >> "$GITHUB_STEP_SUMMARY" || true
+          case "$code" in 0|2|3) ;; *) exit "$code" ;; esac
+      - uses: actions/upload-artifact@v7
+        if: ${{ always() }}
+        with:
+          name: proof-${{ matrix.shard }}
+          path: |
+            proof-*.log
+            ${{ runner.temp }}/out/mutants.out/*.txt
+          if-no-files-found: ignore
