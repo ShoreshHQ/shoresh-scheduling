@@ -1,7 +1,10 @@
 /** The walks' wording check, on its own: what it fails, and what it leaves to the camp. */
 import assert from "node:assert/strict";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, it } from "node:test";
 import {
+  SPOKEN,
   withoutCampWords,
   wordingBreaks,
   type Named
@@ -106,6 +109,52 @@ describe("the wording rule after a walk", () => {
       ]),
       ['button "Menu Not a mark here": mark here']
     );
+  });
+
+  it("leaves a count beside a name as a note, but not a count inside a button's own words", () => {
+    assert.deepEqual(
+      wordingBreaks([
+        {
+          kind: "heading",
+          name: "High Priority 5 activities",
+          pieces: ["High Priority", "5", "activities"]
+        },
+        {
+          kind: "button",
+          name: "Roots 3 electives",
+          pieces: ["Roots", "3 electives"]
+        }
+      ]),
+      []
+    );
+    assert.deepEqual(wordingBreaks([button("Add 1 activity")]), [
+      'button "Add 1 activity": activity'
+    ]);
+  });
+
+  it("lets off only the spoken lines that the screens' files still say", () => {
+    const lwc = path.join(
+      import.meta.dirname,
+      "../../../force-app/main/default/lwc"
+    );
+    const text = readdirSync(lwc)
+      .flatMap((folder) =>
+        existsSync(path.join(lwc, folder, `${folder}.js`))
+          ? [readFileSync(path.join(lwc, folder, `${folder}.js`), "utf8")]
+          : []
+      )
+      .join("\n");
+    for (const one of SPOKEN) {
+      assert.ok(one.why.length > 20, one.part);
+      assert.ok(text.includes(one.source), `${one.part}: ${one.source}`);
+    }
+    assert.deepEqual(
+      wordingBreaks([button("Music has no location.")], ["Music"]),
+      []
+    );
+    assert.deepEqual(wordingBreaks([button("Music has no spot.")], ["Music"]), [
+      'button "Music has no spot.": has no spot'
+    ]);
   });
 
   it("leaves what a person typed in alone, in a name built from it", () => {

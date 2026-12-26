@@ -1096,7 +1096,7 @@ describe("the app, walked", () => {
     chrome.walked(DESK, async (page) => {
       await opened(page);
       for (const [name, says] of [
-        ["Fixed activities", /Lunch[^]*Period 5/],
+        ["Fixed Activities", /Lunch[^]*Period 5/],
         ["Recurring activities", /Cabin Clean-Up[^]*Period 6[^]*Day 5/],
         ["Electives", /Chugim[^]*Period 3[^]*Day 3[^]*Lower Camp/]
       ] as const) {
@@ -1410,7 +1410,7 @@ describe("the app, walked", () => {
             "Electives",
             "Import a List",
             "Sample electives (made up).csv",
-            "Elective seats",
+            "Elective Seats",
             "Build",
             "Import Choices",
             "Sample choices (made up).csv",

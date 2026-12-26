@@ -812,7 +812,7 @@ describe("electives, walked", () => {
           await page
             .locator('c-roots [data-card="electiveSeats"]')
             .getAttribute("aria-label"),
-          "Elective seats. Couldn't be read."
+          "Elective Seats. Couldn't be read."
         );
         assert.ok((await drawn(page).count()) > 5, "the schedule isn't drawn");
         await page.waitForTimeout(900);

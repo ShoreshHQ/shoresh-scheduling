@@ -98,9 +98,20 @@ export const namesOnPage = (page: Page): Promise<Named[]> =>
           visible(el)
         ) {
           const label = el.getAttribute("aria-label");
-          const named = label !== null && label.trim() !== "";
-          const pieces = named ? [] : piecesOf(el);
-          const name = (named ? label : pieces.join(" "))
+          const seen = piecesOf(el);
+          // A label that goes on from the words on the screen ("Swim" shown, "Swim, 3 placed" said) is a
+          // spoken line about it: the words shown are the name, the rest is said and not a name's.
+          const flat = (label ?? "").replace(/\s+/g, " ").trim();
+          const first = seen[0] ?? "";
+          const goesOn =
+            first !== "" &&
+            flat.startsWith(first) &&
+            (/^[,:]/.test(flat.slice(first.length)) ||
+              (flat.endsWith(".") && flat.charAt(first.length) === " ")) &&
+            flat.length > first.length;
+          const named = label !== null && flat !== "" && !goesOn;
+          const pieces = named ? [] : seen;
+          const name = (named ? flat : pieces.join(" "))
             .replace(/\s+/g, " ")
             .trim();
           if (name !== "") {
@@ -136,6 +147,25 @@ const LET_OFF = new Set<string>(
     ) as { text: string }[]
   ).map((one) => one.text)
 );
+
+/**
+ * The pieces of a spoken line (scripts/wording-spoken.json): said aloud for a control with no words on
+ * screen, and not its name. Each names the text it comes from, which a test finds in the screens' files.
+ */
+export const SPOKEN = JSON.parse(
+  readFileSync(path.join(ROOT, "scripts/wording-spoken.json"), "utf8")
+) as { part: string; source: string; why: string }[];
+/** A part that is a spoken line, alone or after a name that keeps the rule ("Music" then "has no location"). */
+const spoken = (part: string): boolean =>
+  SPOKEN.some((one) => {
+    if (part === one.part) {
+      return true;
+    }
+    if (!part.endsWith(` ${one.part}`)) {
+      return false;
+    }
+    return wordingProblems(part.slice(0, -one.part.length - 1)).length === 0;
+  });
 
 /**
  * The words of a status mark (a dot beside an entry: "Changed since"): said to a reader beside the entry's
@@ -284,7 +314,16 @@ function parts(name: string): string[] {
 
 /** One part: the screens' own spelling, an answer, a made name, else the rule with camp words stood for. */
 function keepsPart(part: string, campWords: readonly string[]): string | null {
-  if (LET_OFF.has(part) || MADE_VERSION.test(part)) {
+  const bare = withoutCampWords(part, campWords)
+    .replace(/\{x\}/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (
+    LET_OFF.has(part) ||
+    spoken(part) ||
+    spoken(bare) ||
+    MADE_VERSION.test(part)
+  ) {
     return null;
   }
   const spelled = screens().spelled.get(part.toLowerCase());
@@ -331,6 +370,24 @@ function keeps(
   return wrong.length > 0 ? wrong.join(" ") : null;
 }
 
+/**
+ * A count beside a name is a note, not a name: a number on its own and the words after it ("5" "activities"),
+ * or a piece that starts with a number ("3 electives"). Only a text made of several pieces has them
+ * (a name and a count beside it); "Add 1 activity" in one piece is a button's name and is judged.
+ */
+function withoutCountNotes(pieces: readonly string[]): string[] {
+  const out: string[] = [];
+  let after = false;
+  for (const piece of pieces) {
+    const number = /^\W*\d+\W*$/.test(piece);
+    if (!number && !after && !/^\W*\d+\s+\D/.test(piece)) {
+      out.push(piece);
+    }
+    after = number;
+  }
+  return out;
+}
+
 /** Each name shown that breaks the rule, as `kind "name": the words` (empty when all keep it). */
 export function wordingBreaks(
   names: readonly Named[],
@@ -352,7 +409,9 @@ export function wordingBreaks(
       continue;
     }
     // A name made of several pieces of text (a name and a mark beside it): each piece on its own.
-    const each = pieces.map((piece) => keeps(masked(piece), kind, campWords));
+    const each = withoutCountNotes(pieces).map((piece) =>
+      keeps(masked(piece), kind, campWords)
+    );
     if (pieces.length > 1 && each.every((one) => one === null)) {
       continue;
     }

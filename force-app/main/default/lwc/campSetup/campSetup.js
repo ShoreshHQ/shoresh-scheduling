@@ -2088,7 +2088,7 @@ export default class CampSetup extends LightningElement {
           {
             key: "confirm",
             label: "Looks Right",
-            title: `${name ? `${name}: ` : ""}Guessed. Looks right`,
+            title: `${name ? `${name}: ` : ""}Guessed. Looks Right`,
             changes: { [OFFER.Proposed]: false }
           }
         ];

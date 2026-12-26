@@ -1,0 +1,32 @@
+[
+  {
+    "part": "has no location",
+    "source": "has no ${",
+    "why": "Said aloud for a card with no visible words (an icon only); a spoken line about it, not its name."
+  },
+  {
+    "part": "proposed",
+    "source": "proposed, not confirmed yet.",
+    "why": "Said aloud for a card with no visible words; a spoken line about it, not its name."
+  },
+  {
+    "part": "not confirmed yet",
+    "source": "proposed, not confirmed yet.",
+    "why": "Said aloud for a card with no visible words; a spoken line about it, not its name."
+  },
+  {
+    "part": "In no",
+    "source": "`In no ${terms.sIn(\"Week\")}.`",
+    "why": "Said aloud for a card with no visible words; the camp's own word for a week stands in it."
+  },
+  {
+    "part": "not offered",
+    "source": ": not offered",
+    "why": "Said aloud for a seat cell beside its place and time; the cell shows it as 'Not offered'."
+  },
+  {
+    "part": "In no Session",
+    "source": "`In no ${terms.sIn(\"Week\")}.`",
+    "why": "Said aloud for a card with no visible words; the camp's own word for a week stands in it."
+  }
+]
