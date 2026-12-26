@@ -89,6 +89,10 @@ These take seconds and have each cost a full round when left to GitHub:
   `skills/helper-brief/wait-for-run.sh <pr number> <full sha>` in the background, is woken when every
   check on that commit has finished, and fixes what fails. A Mac job cancelled with no steps is
   GitHub's shortage, not your code.
+- A piece that joins a batch has no pull request of its own, so it runs the same checks on its branch:
+  `gh workflow run ci.yml --repo ShoreshHQ/shoresh-scheduling --ref <branch>`, and reports done only
+  when that run is green (2026-12-26: five joined pieces met Code Analyzer, the types and the Worker's
+  tests first in the batch, which cost it a round).
 - Wait for a run only with `wait-for-run.sh`: never `gh run watch` or your own loop of questions to
   GitHub (many helpers wait at once, and one rate limit stops them all).
 - `wait-for-run.sh` ends 0: all passed, and only 0 means go. 1: something failed, read it. 3: a newer
