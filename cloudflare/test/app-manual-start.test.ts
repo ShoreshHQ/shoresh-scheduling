@@ -240,12 +240,10 @@ describe("a blank week", () => {
     await blank();
     const before = await roots();
     assert.deepEqual(before["builtWeekIds"], []);
-    assert.equal(before["manualPlaced"], false);
     await put("g00", 0, [ARCHERY]);
     const after = await roots();
     assert.deepEqual(after["builtWeekIds"], ["w2"]);
-    assert.equal(after["manualPlaced"], true);
-    assert.equal(after["generatedPlaced"], false);
+    assert.equal(after["generatedLeads"], false);
     assert.equal(after["generated"], null);
     assert.notEqual(after["manual"], null);
   });

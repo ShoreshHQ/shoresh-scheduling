@@ -1000,8 +1000,7 @@ describe("today's screens' door, over the camp in this tab", () => {
         string,
         unknown
       >;
-      assert.equal(flags["generatedPlaced"], true);
-      assert.equal(flags["manualPlaced"], false);
+      assert.equal(flags["generatedLeads"], true);
       assert.deepEqual(generated?.groups.slice(0, 2), ["Acorns", "Badgers"]);
       assert.equal(generated.rows[0]?.startTime, "08:00");
       assert.deepEqual(generated.rows[1]?.cells[0], {
@@ -1020,6 +1019,33 @@ describe("today's screens' door, over the camp in this tab", () => {
           Origin__c: "Generated"
         }
       ]);
+
+      // Both hold the week: the hand-built one leads once something is placed in it, not before.
+      const generatedLeads = async () =>
+        ((await ask("RootsController.getTable")) as Record<string, unknown>)[
+          "generatedLeads"
+        ];
+      await ask("ManualBuildController.startBlankWeek", WEEK);
+      assert.equal(await generatedLeads(), true);
+      const { conflicts } = (await ask("ManualBuildController.saveSlots", {
+        scheduleId: "manual-p2-w2",
+        edits: [
+          {
+            runs: [
+              {
+                day: "2026-07-06",
+                groupId: "g00",
+                firstBlockId: "b0",
+                blockIds: ["b0"],
+                before: [""],
+                after: ["A:a1"]
+              }
+            ]
+          }
+        ]
+      })) as { conflicts: number[] };
+      assert.deepEqual(conflicts, []);
+      assert.equal(await generatedLeads(), false);
     });
 
     // RootsPlaced: a week is built on Roots only when a schedule of it holds a placed cell.
@@ -1052,8 +1078,7 @@ describe("today's screens' door, over the camp in this tab", () => {
           unknown
         >;
         assert.deepEqual(table["builtWeekIds"], []);
-        assert.equal(table["generatedPlaced"], false);
-        assert.equal(table["manualPlaced"], false);
+        assert.equal(table["generatedLeads"], false);
         assert.equal(table["generated"], null);
       });
     }

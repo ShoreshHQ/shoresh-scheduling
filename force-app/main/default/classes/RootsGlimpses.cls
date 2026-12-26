@@ -23,9 +23,10 @@ public with sharing class RootsGlimpses {
     if (generatedId == null && manualId == null) {
       return;
     }
-    result.generatedPlaced =
-      generatedId != null && placed.contains(generatedId);
-    result.manualPlaced = manualId != null && placed.contains(manualId);
+    result.generatedLeads =
+      generatedId != null &&
+      placed.contains(generatedId) &&
+      !(manualId != null && placed.contains(manualId));
     Map<Id, Map<Date, List<ScheduleDay__c>>> days = firstDays(
       new Set<Id>{ generatedId, manualId }
     );
