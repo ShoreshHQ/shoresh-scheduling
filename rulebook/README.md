@@ -34,6 +34,7 @@ This folder sits at the top of the repository for now. When the repository is la
 | `js/weeks.js`, `__tests__/`       | The runner: Jest, in CI's LWC Jest job                                                                                                    |
 | `core/engine/src/bin/rulebook.rs` | The Rust engine's runner (`core/README.md`), in CI's "Core engine on ..." jobs: every case file                                           |
 | `differential/`                   | The JavaScript engine against the Rust engine's WebAssembly on seeded random camps, and the speed guard (`differential/README.md`)        |
+| `regenerate.js`                   | `npm run rulebook:regenerate`: every derived file again, in order, in a temporary copy ("Making the cases", below)                        |
 | `harvest/`                        | How the week cases were made (below); never run by CI                                                                                     |
 
 ## A week case
@@ -293,16 +294,8 @@ is its whole answer. Every id in `input` is text: the Rust door refuses a number
 an id goes (`idNotText`), as GEN-1.13 holds the week engine to, and a camper, time, offering, lock or
 linked choice without its ids (`requestMissing`).
 
-- `npm run rulebook:seats:harvest` with `RULEBOOK_HARVEST_OUT=<an empty folder>` runs the elective
-  engine's own tests (all but `performance.test.js`) with a stand-in solver (`harvest/seatsSpy.js`)
-  that writes down every seat run, once per distinct input in a test file.
-- `RULEBOOK_HARVEST_OUT=<that folder> npm run rulebook:seats` turns them into
-  `cases/seats/<test file>.json` (`harvest/makeSeats.js`), and always writes
-  `cases/seats/synthetic.json`: made-up camps for paths no test reaches (an offering matched by its
-  own id, a rank of 0, sets sharing a period, a choice listed twice, a linked choice with no key
-  or name, a rank of 1500) and 60 random camps of up to 80 campers
-  (`randomElectiveCamp`, seeds 1001-1060). Each case must give the answer recorded from its JSON
-  alone, or the make fails.
+`harvest/makeSeats.js` makes `cases/seats/<test file>.json` from a harvest of the elective engine's
+tests ("Making the cases", below).
 
 CI checks them in the LWC Jest job (`__tests__/seats.test.js`) and through the Rust door's
 `assignSeats` (`core/engine/src/bin/rulebook.rs`). Make them again only when the solver's behaviour
@@ -358,24 +351,37 @@ builds the camp's words from `campWords`. Nothing else changes.
 ## Making the cases
 
 The cases are a picture of the engine as it stands (the characterization tests of
-`working-with-legacy-code`): they were not written by hand.
+`working-with-legacy-code`): they were not written by hand, and are never edited by hand.
+`npm run rulebook:regenerate` makes every derived file again in the right order, in a temporary
+copy, and prints which cases would change; `-- --write <rule id>` writes them (the recipe is
+`skills/change-a-scheduling-rule`). What each step of it does:
 
-1. `npm run rulebook:harvest` with `RULEBOOK_HARVEST_OUT=<an empty folder>` runs the engine's own
-   tests (all but `performance.test.js`, whose camps are too big to keep) with a stand-in engine
-   that writes down the first week each test builds, and every week built as a test file loads.
-2. `RULEBOOK_HARVEST_OUT=<that folder> npm run rulebook:make` adds the seeded camps: the desktop
-   comparison's 100 shared camps CI builds plus 234 and 343 (the two known to fall short of the
-   desktop), and the property test's first 20 random camps plus 775. Camps 166 and 93
-   (`repairCamps.js`) come from `ported.test.js`. It turns each into the neutral shape, builds it
-   again from that shape alone, and keeps it only if the week is the same; the same camp twice is
-   one case citing both tests. Record ids some tests write the Salesforce way (`a0A000000000050AAA`)
-   become short ones (`a0001`), numbered in their own order so ties break the same way. Four weeks built while a test steered the engine through a test
-   hook are left out (listed in `make.js`). Then it writes `cases/week/`.
+1. `harvest` runs the engine's own tests (all but `performance.test.js`, whose camps are too big to
+   keep) with a stand-in engine that writes down the first week each test builds, and every week
+   built as a test file loads.
+2. `make` adds the seeded camps: the desktop comparison's 100 shared camps CI builds plus 234 and
+   343 (the two known to fall short of the desktop), and the property test's first 20 random camps
+   plus 775. Camps 166 and 93 (`repairCamps.js`) come from `ported.test.js`. It turns each into
+   the neutral shape, builds it again from that shape alone, and keeps it only if the week is the
+   same; the same camp twice is one case citing both tests. Record ids some tests write the
+   Salesforce way (`a0A000000000050AAA`) become short ones (`a0001`), numbered in their own order so
+   ties break the same way. Four weeks built while a test steered the engine through a test hook
+   are left out (listed in `make.js`). Then it writes `cases/week/`.
+3. `synthetic` writes `cases/week/synthetic.json`: made-up camps (`harvest/makeSynthetic.js`) for
+   paths no engine test's camp reaches: a short week whose minimums the camp lowered, a season
+   that numbers its days, and so many Open cells that the notes kept with the week are trimmed.
+4. `steps`, `why`, `progress`, `work` and `runs` are made from the week cases; `patterns`,
+   `learnedScreen` (also `headings.rs`), `learned`, `letters` (`letters.rs`), `setTimes` and `seats`
+   (its own harvest of the elective engine's tests, `harvest/seatsSpy.js`) stand alone; `apex` writes
+   the rules areas' cases into their Apex tests. Each is `npm run rulebook:<name>`; run one alone
+   only to debug it (the week's `make` and the seats need `RULEBOOK_HARVEST_OUT` to be an empty
+   folder each, which the command makes).
 
-3. `npm run rulebook:synthetic` writes `cases/week/synthetic.json`: made-up camps
-   (`harvest/makeSynthetic.js`) for paths no engine test's camp reaches: a short week whose
-   minimums the camp lowered, a season that numbers its days, and so many Open cells that the
-   notes kept with the week are trimmed.
+`cases/seats/synthetic.json` is always written: made-up camps for paths no test reaches (an
+offering matched by its own id, a rank of 0, sets sharing a period, a choice listed twice, a
+linked choice with no key or name, a rank of 1500) and 60 random camps of up to 80 campers
+(`randomElectiveCamp`, seeds 1001-1060). Each case must give the answer recorded from its JSON
+alone, or the make fails.
 
 Make them again only when the engine's behaviour is meant to change, and say which cases changed
 and why in the pull request.
