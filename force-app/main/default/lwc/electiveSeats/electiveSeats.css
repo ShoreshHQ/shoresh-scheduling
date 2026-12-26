@@ -532,6 +532,11 @@ table {
   --scheduler-pop-label-max: none;
 }
 
+/* The view is never cut here: the set's and the schedule's names give way for it (c/barFit). */
+.bar[data-short] .bar-views {
+  --scheduler-bar-label-max: none;
+}
+
 /* The schedule picker's name, shown beside it (Greg's pick, 2026-11-12: "Schedule"). */
 .rail-word {
   align-self: center;

@@ -395,6 +395,11 @@ describe("electives, walked", () => {
             );
             assert.ok(isWhole, `${said}, the schedule is cut`);
           }
+          // A phone's gives way only as far as it must.
+          if (what === "two-schedules" && width === 390) {
+            const box = await schedule.boundingBox();
+            assert.ok((box?.width ?? 0) > 60, `${said}, the schedule`);
+          }
           // Which week it is, and which view, are never cut to "Wee…"; a long set's name may be.
           for (const picker of ["week", "view-picker"]) {
             const cut = await page

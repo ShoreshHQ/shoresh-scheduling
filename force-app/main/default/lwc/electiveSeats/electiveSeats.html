@@ -179,7 +179,10 @@
                       aria-label={list.head}
                       data-list={list.key}
                     >
-                      <div class="scheduler-pop-head" role="none">
+                      <div
+                        class="scheduler-pop-row scheduler-pop-head"
+                        role="none"
+                      >
                         {list.head}
                       </div>
                       <template for:each={list.rows} for:item="row">
@@ -205,7 +208,7 @@
               </template>
               <template lwc:elseif={placedWords}>
                 <div
-                  class="scheduler-pop-head"
+                  class="scheduler-pop-row scheduler-pop-head"
                   role="none"
                   data-id="all-placed"
                 >
@@ -226,7 +229,9 @@
                       class="problem-section"
                       data-section={section.key}
                     >
-                      <div class="scheduler-pop-head">{section.head}</div>
+                      <div class="scheduler-pop-row scheduler-pop-head">
+                        {section.head}
+                      </div>
                       <template for:each={section.rows} for:item="row">
                         <button
                           key={row.key}

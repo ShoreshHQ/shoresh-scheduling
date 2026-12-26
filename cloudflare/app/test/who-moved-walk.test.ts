@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import type { Locator, Page } from "playwright-core";
+import { BUILT } from "../build.ts";
 import { picture, startChrome, type Chrome } from "./chrome.ts";
 import { go, weekOn } from "./week-screens.ts";
 
@@ -69,68 +70,72 @@ const press = (page: Page, name: string): Promise<void> =>
 describe("who moved, walked", () => {
   let chrome: Chrome;
   before(async () => {
-    chrome = await startChrome();
+    chrome = await startChrome(BUILT);
   });
   after(() => chrome.stop());
 
   for (const many of [0, 1, 30]) {
     it(`is there with ${String(many)} moved, by name, each opening where they are now`, () =>
-      chrome.walked(DESK, async (page) => {
-        await page.locator('c-roots [data-card="weeks"]').waitFor();
-        await go(page, "generatedSchedule");
-        await page.locator(`${id("generate")} button`).click();
-        await weekOn(page, "generated-schedule").cells.first().waitFor();
-        await page.waitForTimeout(900);
-        await go(page, "electiveSeats");
-        const said = page
-          .locator(id("status"))
-          .getByText(/^\d+ of \d+ placed\.$/);
-        await page.locator(id("primary")).click();
-        await said.waitFor();
-        await page.waitForTimeout(900);
-        if (many > 0) {
-          assert.equal(await closeWith(page, many), many);
-        }
-        await page.reload();
-        await page.locator(id("build-menu")).waitFor();
-        await press(page, "build-menu");
-        await page.locator(id("assign-again")).click();
-        await said.waitFor();
-
-        const moved: Locator = page.locator('[data-list="moved"] button');
-        for (const width of [1440, 390]) {
-          await page.setViewportSize({ width, height: 900 });
-          await page.waitForTimeout(500);
-          await press(page, "build-menu");
-          await press(page, "placed");
-          await page.waitForTimeout(300);
-          await picture(page, `17-moved-${String(many)}-${String(width)}`);
-          assert.equal(await moved.count(), many);
+      chrome.walked(
+        DESK,
+        async (page) => {
+          await page.locator('c-roots [data-card="weeks"]').waitFor();
+          await go(page, "generatedSchedule");
+          await page.locator(`${id("generate")} button`).click();
+          await weekOn(page, "generated-schedule").cells.first().waitFor();
+          await page.waitForTimeout(900);
+          await go(page, "electiveSeats");
+          const said = page
+            .locator(id("status"))
+            .getByText(/^\d+ of \d+ placed\.$/);
+          await page.locator(id("primary")).click();
+          await said.waitFor();
+          await page.waitForTimeout(900);
           if (many > 0) {
-            // The last of them can be reached, whole and inside the window.
-            const last = moved.last();
-            await last.scrollIntoViewIfNeeded();
-            const box = await last.boundingBox();
-            assert.ok(box !== null && box.x >= 0, String(width));
-            assert.ok(box.x + box.width <= width, String(width));
-            assert.ok(box.y + box.height <= 900, String(width));
-            await picture(
-              page,
-              `17-moved-${String(many)}-${String(width)}-last`
-            );
-            const camper = String(await last.getAttribute("data-camper"));
-            await last.click();
-            await page
-              .locator(
-                `[data-group="here"] [data-id="name"][data-camper="${camper}"]:visible`
-              )
-              .waitFor();
-            await page.locator(id("close")).click();
-          } else {
-            await page.keyboard.press("Escape");
-            await page.keyboard.press("Escape");
+            assert.equal(await closeWith(page, many), many);
           }
-        }
-      }));
+          await page.reload();
+          await page.locator(id("build-menu")).waitFor();
+          await press(page, "build-menu");
+          await page.locator(id("assign-again")).click();
+          await said.waitFor();
+
+          const moved: Locator = page.locator('[data-list="moved"] button');
+          for (const width of [1440, 390]) {
+            await page.setViewportSize({ width, height: 900 });
+            await page.waitForTimeout(500);
+            await press(page, "build-menu");
+            await press(page, "placed");
+            await page.waitForTimeout(300);
+            await picture(page, `17-moved-${String(many)}-${String(width)}`);
+            assert.equal(await moved.count(), many);
+            if (many > 0) {
+              // The last of them can be reached, whole and inside the window.
+              const last = moved.last();
+              await last.scrollIntoViewIfNeeded();
+              const box = await last.boundingBox();
+              assert.ok(box !== null && box.x >= 0, String(width));
+              assert.ok(box.x + box.width <= width, String(width));
+              assert.ok(box.y + box.height <= 900, String(width));
+              await picture(
+                page,
+                `17-moved-${String(many)}-${String(width)}-last`
+              );
+              const camper = String(await last.getAttribute("data-camper"));
+              await last.click();
+              await page
+                .locator(
+                  `[data-group="here"] [data-id="name"][data-camper="${camper}"]:visible`
+                )
+                .waitFor();
+              await page.locator(id("close")).click();
+            } else {
+              await page.keyboard.press("Escape");
+              await page.keyboard.press("Escape");
+            }
+          }
+        },
+        { at: "try/medium/" }
+      ));
   }
 });
