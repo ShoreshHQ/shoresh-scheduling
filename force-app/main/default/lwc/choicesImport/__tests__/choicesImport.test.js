@@ -1043,6 +1043,8 @@ describe("c-choices-import", () => {
     expect($(element, '[data-id="step"]').textContent).toBe("3 of 3");
     // Nothing changed in the season, so the page isn't asked to read it again.
     expect(seasonChanged).not.toHaveBeenCalled();
+    // The refusal is said by itself; nothing still says it is importing.
+    expect($(element, '[data-id="status"]').textContent.trim()).toBe("");
     // Import has the cursor back; pressed again, the refusal goes.
     expect(element.shadowRoot.activeElement).toBe(
       $(element, '[data-id="primary"]')

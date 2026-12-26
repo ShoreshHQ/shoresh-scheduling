@@ -1000,6 +1000,34 @@ describe("campers of one name (ELECT-2.7)", () => {
     assert.equal(choices[0]?.label, `Ari Green, ${String(g02)}`);
   });
 
+  it("asks about each name's own campers when a sheet has two such names", async () => {
+    const maya = (row: number, more: Fields = {}): Fields =>
+      camper(row, "Maya Fernwood", null, more);
+    await bring([
+      ari(2, { apart: true }),
+      ari(3, { apart: true }),
+      maya(4, { apart: true }),
+      maya(5, { apart: true })
+    ]);
+    const idsOf = (name: string): string[] =>
+      camp
+        .kept("campers")
+        .filter((one) => one.name === name)
+        .map(({ id }) => id);
+    const { whichCamper } = await checked(sheet([maya(7), ari(8)]));
+    assert.deepEqual(
+      whichCamper.map(({ row, choices }) => [row, choices.map(({ id }) => id)]),
+      [
+        [7, idsOf("Maya Fernwood")],
+        [8, idsOf("Ari Green")]
+      ]
+    );
+    assert.deepEqual(
+      whichCamper.map(({ choices }) => choices[0]?.label),
+      ["Maya Fernwood, added first", "Ari Green, added first"]
+    );
+  });
+
   it("asks about a thousand of them in a moment", async () => {
     const many = Array.from({ length: 1000 }, (_, i) =>
       ari(i + 2, { apart: true })

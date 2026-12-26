@@ -837,6 +837,7 @@ export default class ChoicesImport extends LightningElement {
       );
     } catch (e) {
       this.phase = "card";
+      this.status = "";
       // Import couldn't be pressed while it saved, so the cursor had left it (WCAG 2.4.3).
       this.focusAfter = '[data-id="primary"]';
       this.error = saveFailed("Nothing was imported.", e, {
