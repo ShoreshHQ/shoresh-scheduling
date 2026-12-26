@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
-import { ask, tab } from "./app-doors.ts";
+import { ask, tab, refusedWith } from "./app-doors.ts";
 import {
   archived,
   ARCHERY,
@@ -76,10 +76,6 @@ const applied = async (
     "it did other than it said it would"
   );
   return done;
-};
-const refused = (message: string) => (error: unknown) => {
-  assert.equal((error as { body: { message: string } }).body.message, message);
-  return true;
 };
 
 beforeEach(async () => {
@@ -317,7 +313,7 @@ for (const screen of ["Generated", "Manual"] as const) {
       isFull = true;
       await assert.rejects(
         apply(source, seen),
-        refused(
+        refusedWith(
           "This browser didn't keep it. Make some room on this device, then try again."
         )
       );
@@ -330,7 +326,7 @@ for (const screen of ["Generated", "Manual"] as const) {
       const { seen } = await previewOf(source);
       const before = await weeks.days(screen, TWO);
       const why = await archived(weeks);
-      await assert.rejects(apply(source, seen), refused(why));
+      await assert.rejects(apply(source, seen), refusedWith(why));
       assert.deepEqual(await weeks.days(screen, TWO), before);
       assert.deepEqual(await weeks.versions(screen, TWO), []);
     });
@@ -362,11 +358,13 @@ for (const screen of ["Generated", "Manual"] as const) {
 
     it("onto itself, or from nothing, is refused", async () => {
       for (const asked of [previewOf(source, ONE), apply(source, "1|1", ONE)]) {
-        await assert.rejects(asked, refused("That is the Session itself."));
+        await assert.rejects(asked, refusedWith("That is the Session itself."));
       }
       await assert.rejects(
         previewOf("nowhere"),
-        refused("That schedule was not found, or you do not have access to it.")
+        refusedWith(
+          "That schedule was not found, or you do not have access to it."
+        )
       );
     });
 
@@ -534,7 +532,9 @@ describe("a line said to be fine", () => {
     for (const gone of [version, "nowhere"]) {
       await assert.rejects(
         accept(line("open"), gone),
-        refused("That schedule was not found, or you do not have access to it.")
+        refusedWith(
+          "That schedule was not found, or you do not have access to it."
+        )
       );
     }
   });
@@ -552,7 +552,7 @@ describe("a line said to be fine", () => {
         if (again) {
           weeks.reload();
         }
-        await assert.rejects(accept(line("open"), draft), refused(why));
+        await assert.rejects(accept(line("open"), draft), refusedWith(why));
         assert.equal(((await read(draft)) as unknown[]).length, 1);
       }
       await ask("SeasonArchive.bringBack", { seasonId: season.id });
@@ -586,7 +586,7 @@ describe("a line said to be fine", () => {
     ]) {
       await assert.rejects(
         accept(wrong),
-        refused("That line could not be accepted."),
+        refusedWith("That line could not be accepted."),
         wrong
       );
     }

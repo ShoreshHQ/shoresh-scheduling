@@ -9,13 +9,12 @@ import type { RowChange } from "../../screens/records/setup.ts";
 import { campWithTimes } from "../app/camps.ts";
 import type { CampInTab } from "../app/door/camp.ts";
 import {
-  answerWith,
   ask,
-  campInThisTab,
-  doorOver,
   fileOf,
   tab,
-  OPEN_SEASON
+  OPEN_SEASON,
+  refusedWith,
+  openCamp
 } from "./app-doors.ts";
 import { generated } from "./engine.ts";
 import { hereIn } from "./app-doors.ts";
@@ -78,8 +77,7 @@ let camp: CampInTab;
 let storage: Storage;
 const open = (kept: Storage = tab()): void => {
   storage = kept;
-  camp = campInThisTab(CAMP, storage);
-  answerWith(doorOver(camp));
+  camp = openCamp(CAMP, storage);
 };
 const inputs = (): Promise<Inputs> =>
   ask("GeneratedScheduleController.getInputs", WEEK) as Promise<Inputs>;
@@ -164,10 +162,6 @@ const lock = async (change: object, more: object = {}): Promise<Locked> =>
     ...more
   }) as Promise<Locked>;
 
-const refused = (message: string) => (error: unknown) => {
-  assert.equal((error as { body: { message: string } }).body.message, message);
-  return true;
-};
 /** The week built with nothing placed but what setup and the camp's file put there. */
 const buildNothing = async (engineNotes: string | null = null) => {
   const { revision, days } = await inputs();
@@ -279,7 +273,7 @@ describe("a hand edit on Generated Schedule", () => {
     assert.deepEqual((await edit([over])).conflicts, [0]);
     await assert.rejects(
       edit([{ ...over, seen: ["1"] }]),
-      refused("Locked: Acorns · Day 1 · Period 2")
+      refusedWith("Locked: Acorns · Day 1 · Period 2")
     );
     assert.deepEqual(await inputs(), before);
     await lock({
@@ -303,14 +297,14 @@ describe("a hand edit on Generated Schedule", () => {
     });
     await assert.rejects(
       edit([{ first: 1, before: [SWIM], after: [""], seen: ["1"] }]),
-      refused("Locked: Acorns (Lower Camp) · Day 1 · Period 2")
+      refusedWith("Locked: Acorns (Lower Camp) · Day 1 · Period 2")
     );
   });
 
   it("that makes the placement just before it longer or shorter minds that one's lock too", async () => {
     const longer = { first: 2, before: [""], after: [`^${SWIM}`] };
     // As the editor sends it, the whole placement is in the run; a lone end is unreadable.
-    await assert.rejects(edit([longer]), refused(UNREADABLE));
+    await assert.rejects(edit([longer]), refusedWith(UNREADABLE));
     await edit([{ first: 2, before: ["", ""], after: [CANOE, `^${CANOE}`] }]);
     const shorter = {
       first: 2,
@@ -320,7 +314,7 @@ describe("a hand edit on Generated Schedule", () => {
     assert.deepEqual((await edit([shorter])).conflicts, [0]);
     await assert.rejects(
       edit([{ ...shorter, seen: ["1", "1"] }]),
-      refused("Locked: Acorns · Day 1 · Period 4")
+      refusedWith("Locked: Acorns · Day 1 · Period 4")
     );
   });
 
@@ -442,23 +436,23 @@ describe("a hand edit on Generated Schedule", () => {
         "Nothing was saved: this copy can't keep all of that yet."
       ]
     ] as const) {
-      await assert.rejects(edit(changes, more), refused(words), words);
+      await assert.rejects(edit(changes, more), refusedWith(words), words);
     }
     const twice = { runs: [run({ before: [""], after: [ARCHERY] })] };
     await assert.rejects(
       edit([], { edits: [twice, twice] }),
-      refused(UNREADABLE)
+      refusedWith(UNREADABLE)
     );
     await assert.rejects(
       edit([], {
         edits: [{ ...twice, rain: [{ day: MONDAY, cells: ["x"] }] }]
       }),
-      refused(UNREADABLE)
+      refusedWith(UNREADABLE)
     );
     const [one] = twice.runs;
     await assert.rejects(
       edit([], { edits: [{ runs: [{ ...one, rainPlan: true }] }] }),
-      refused("Nothing was saved: this copy can't keep all of that yet.")
+      refusedWith("Nothing was saved: this copy can't keep all of that yet.")
     );
     assert.deepEqual(await inputs(), now);
   });
@@ -471,7 +465,7 @@ describe("a hand edit on Generated Schedule", () => {
     full = true;
     await assert.rejects(
       edit([{ before: [""], after: [ARCHERY] }]),
-      refused(
+      refusedWith(
         "This browser didn't keep it. Make some room on this device, then try again."
       )
     );
@@ -567,14 +561,14 @@ describe("Lock and Unlock", () => {
     ]) {
       await assert.rejects(
         lock(change),
-        refused(UNREADABLE),
+        refusedWith(UNREADABLE),
         JSON.stringify(change)
       );
     }
     const both = { action: "Lock", dateValue: MONDAY };
     await assert.rejects(
       lock({}, { changes: [both, both] }),
-      refused(UNREADABLE)
+      refusedWith(UNREADABLE)
     );
     assert.deepEqual(await inputs(), now);
   });
@@ -634,9 +628,9 @@ describe("a hand edit on Manual Build", () => {
     assert.deepEqual(beaten.schedule.days, now.days);
     await assert.rejects(
       byHand({ first: 1, before: [""], after: ["A:gone"] }),
-      refused("That activity was not found. It may have been deleted.")
+      refusedWith("That activity was not found. It may have been deleted.")
     );
-    await assert.rejects(byHand(), refused(UNREADABLE));
+    await assert.rejects(byHand(), refusedWith(UNREADABLE));
     assert.deepEqual(await draft(), now);
   });
 
@@ -652,12 +646,12 @@ describe("a hand edit on Manual Build", () => {
     for (const scheduleId of [id, BUILT]) {
       await assert.rejects(
         ask("ManualBuildController.saveSlots", { scheduleId, ...change }),
-        refused("A saved version can't be changed.")
+        refusedWith("A saved version can't be changed.")
       );
     }
     await assert.rejects(
       edit([{ before: [""], after: [ARCHERY] }], { scheduleId: MANUAL }),
-      refused(
+      refusedWith(
         "Only this Session's Generated Schedule can be saved here. Reload the page."
       )
     );
@@ -733,11 +727,11 @@ for (const [screen, controller, scheduleId, remove] of [
 
     it("needs a name, of 80 characters at most", async () => {
       for (const none of ["", "  ", undefined]) {
-        await assert.rejects(add(none), refused("Type a name first."));
+        await assert.rejects(add(none), refusedWith("Type a name first."));
       }
       await assert.rejects(
         add("x".repeat(81)),
-        refused("Keep the name to 80 characters or fewer.")
+        refusedWith("Keep the name to 80 characters or fewer.")
       );
       assert.equal((await add("x".repeat(80))).created, true);
     });

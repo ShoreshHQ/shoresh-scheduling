@@ -8,13 +8,12 @@ import type { RowChange } from "../../screens/records/setup.ts";
 import { campWithTimes } from "../app/camps.ts";
 import type { CampInTab } from "../app/door/camp.ts";
 import {
-  answerWith,
   ask,
-  campInThisTab,
-  doorOver,
   fileOf,
   tab,
-  OPEN_SEASON
+  OPEN_SEASON,
+  refusedWith,
+  openCamp
 } from "./app-doors.ts";
 
 const CAMP = fileOf(campWithTimes("medium"));
@@ -66,8 +65,7 @@ let camp: CampInTab;
 let storage: Storage;
 const open = (kept: Storage): void => {
   storage = kept;
-  camp = campInThisTab(CAMP, storage);
-  answerWith(doorOver(camp));
+  camp = openCamp(CAMP, storage);
 };
 const setup = async (...rows: readonly object[]): Promise<void> => {
   await camp.changeSetup(() => ({ rows: rows as RowChange[] }), {
@@ -131,10 +129,6 @@ const put = async (
     ]
   })) as { conflicts: number[] };
   assert.deepEqual(conflicts, []);
-};
-const refused = (message: string) => (error: unknown) => {
-  assert.equal((error as { body: { message: string } }).body.message, message);
-  return true;
 };
 const the = async (
   kind: "groups" | "activities" | "weeks",
@@ -267,7 +261,7 @@ describe("a blank week", () => {
     full = true;
     await assert.rejects(
       blank(),
-      refused(
+      refusedWith(
         "This browser didn't keep it. Make some room on this device, then try again."
       )
     );
@@ -465,11 +459,11 @@ describe("a week started from another", () => {
       }
     });
     for (const id of ["p2", "generated-p2-w2", undefined]) {
-      await assert.rejects(from(id), refused(NOT_FOUND));
+      await assert.rejects(from(id), refusedWith(NOT_FOUND));
     }
     await assert.rejects(
       from("manual-p2-w2", { ...TWO, programId: "other" }),
-      refused(NOT_FOUND)
+      refusedWith(NOT_FOUND)
     );
     assert.equal((await draftOf(TWO)) as unknown, null);
   });

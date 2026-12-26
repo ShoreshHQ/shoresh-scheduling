@@ -9,15 +9,14 @@ import { trialCamps } from "../build/trial-camps.ts";
 import type { CampInTab } from "../app/door/camp.ts";
 import type { KeptCamp } from "../../screens/records/setup-in-memory.ts";
 import {
-  answerWith,
   ask,
-  campInThisTab,
-  doorOver,
   fileOf,
   hereIn,
   tab,
   OPEN_SEASON,
-  withoutSeats
+  withoutSeats,
+  refusedWith,
+  openCamp
 } from "./app-doors.ts";
 import { generated } from "./engine.ts";
 
@@ -33,8 +32,7 @@ const BLANK: KeptCamp = {
 let camp: CampInTab;
 let storage: Storage;
 const open = (file: string): void => {
-  camp = campInThisTab(file, storage);
-  answerWith(doorOver(camp));
+  camp = openCamp(file, storage);
 };
 
 type Row = Readonly<Record<string, unknown>>;
@@ -92,11 +90,6 @@ const question = async (recordId: string): Promise<Row> =>
   (await ask("SeasonSetupController.deletePreview", { recordId })) as Row;
 const remove = (recordId: string): Promise<unknown> =>
   ask("SeasonSetupController.deleteRecord", { recordId });
-const says = (sentence: string) => (error: unknown) => {
-  const { body } = error as { body?: { message: string } };
-  assert.equal(body?.message, sentence);
-  return true;
-};
 /** Builds the season's one week, as Generate does. */
 const build = async (): Promise<string> => {
   const week = await hereIn(camp).opened(CAMP.program.id, CAMP.week.id);
@@ -137,7 +130,7 @@ describe("a camp begun from blank", () => {
     assert.deepEqual(await ask("SeasonSetupController.getCamps"), []);
     await assert.rejects(
       saveRecords({ sobjectType: "Camp__c", Name: "  " }),
-      says("Something required is blank. Fill it in and save again.")
+      refusedWith("Something required is blank. Fill it in and save again.")
     );
     const id = await saveRecords({
       sobjectType: "Camp__c",
@@ -220,11 +213,13 @@ describe("a new season", () => {
   it("is refused in Salesforce's words, and nothing is made", async () => {
     await assert.rejects(
       startSeason({ Name: ` ${SEASON.name.toUpperCase()} ` }),
-      says(`There is already a season called "${SEASON.name.toUpperCase()}".`)
+      refusedWith(
+        `There is already a season called "${SEASON.name.toUpperCase()}".`
+      )
     );
     await assert.rejects(
       startSeason({ EndDate__c: "2031-06-01" }),
-      says('"Summer 2031": Last day is before First day.')
+      refusedWith('"Summer 2031": Last day is before First day.')
     );
     assert.equal((await seasons()).length, 1);
   });
@@ -269,15 +264,15 @@ describe("a new season", () => {
     const before = await camp.seasons();
     await assert.rejects(
       saveRow("Activity", { Season__c: id, Name: "Kites" }),
-      says(NOT_FOUND)
+      refusedWith(NOT_FOUND)
     );
     await assert.rejects(
       ask("SeasonSetupController.addWeeksFromSeasonDates", { seasonId: id }),
-      says(NOT_FOUND)
+      refusedWith(NOT_FOUND)
     );
     await assert.rejects(
       setupOf(id),
-      says("That season wasn't found. Reload the page.")
+      refusedWith("That season wasn't found. Reload the page.")
     );
     assert.deepEqual(await camp.seasons(), before);
   });
@@ -556,7 +551,7 @@ describe("two seasons", () => {
     ]);
     assert.equal(first.status, "fulfilled");
     assert.ok(second.status === "rejected");
-    says('There is already a season called "Next".')(second.reason);
+    refusedWith('There is already a season called "Next".')(second.reason);
     assert.equal((await seasons()).length, 2);
   });
 
@@ -871,9 +866,12 @@ describe("a season copied", () => {
         `There is already a season called "${SEASON.name}".`
       ]
     ] as const) {
-      await assert.rejects(copy(SEASON.id, start, name), says(why));
+      await assert.rejects(copy(SEASON.id, start, name), refusedWith(why));
     }
-    await assert.rejects(copy("gone", "2031-06-23", "Next"), says(NOT_FOUND));
+    await assert.rejects(
+      copy("gone", "2031-06-23", "Next"),
+      refusedWith(NOT_FOUND)
+    );
     assert.equal((await seasons()).length, 1);
   });
 
@@ -882,7 +880,7 @@ describe("a season copied", () => {
     open(MEDIUM);
     await assert.rejects(
       copy(SEASON.id, SEASON.startDate, "Again"),
-      says(
+      refusedWith(
         "This browser didn't keep it. Make some room on this device, then try again."
       )
     );
@@ -907,7 +905,7 @@ describe("an archived season", () => {
     const named = (name: string): string => `"${name}": ${ARCHIVED}`;
     await assert.rejects(
       saveRow("Activity", { Season__c: SEASON.id, Name: "Kites" }),
-      says(named("Kites"))
+      refusedWith(named("Kites"))
     );
     await assert.rejects(
       ask("SetupTablesController.saveRow", {
@@ -918,14 +916,14 @@ describe("an archived season", () => {
         },
         seen: { Name: activity.name }
       }),
-      says(named(activity.name))
+      refusedWith(named(activity.name))
     );
     await assert.rejects(
       added("LocationType", { Season__c: SEASON.id, Name: "Water" }),
-      says(named("Water"))
+      refusedWith(named("Water"))
     );
-    await assert.rejects(remove(activity.id), says(ARCHIVED));
-    await assert.rejects(remove(SEASON.id), says(ARCHIVED));
+    await assert.rejects(remove(activity.id), refusedWith(ARCHIVED));
+    await assert.rejects(remove(SEASON.id), refusedWith(ARCHIVED));
     assert.equal((await question(activity.id))["refusal"], ARCHIVED);
     const whole = await question(SEASON.id);
     assert.deepEqual(
@@ -933,7 +931,10 @@ describe("an archived season", () => {
       [ARCHIVED, false]
     );
     const week = await hereIn(camp).opened();
-    await assert.rejects(camp.records.save(generated(week, 1)), says(ARCHIVED));
+    await assert.rejects(
+      camp.records.save(generated(week, 1)),
+      refusedWith(ARCHIVED)
+    );
     const { days } = week.schedule;
     const version = {
       id: "mine",
@@ -949,7 +950,7 @@ describe("an archived season", () => {
     };
     assert.throws(() => {
       camp.keep([{ kind: "schedules", id: "mine", row: version }]);
-    }, says(ARCHIVED));
+    }, refusedWith(ARCHIVED));
     assert.deepEqual(await camp.setup(SEASON.id), before);
     assert.deepEqual(await camp.weeks(), []);
 
@@ -973,7 +974,7 @@ describe("an archived season", () => {
     await ask("SeasonArchive.archive", { seasonId: SEASON.id });
     await assert.rejects(
       camp.records.replace(which, (week) => ({ week })),
-      says(ARCHIVED)
+      refusedWith(ARCHIVED)
     );
     for (const [screen, scheduleId] of [
       ["GeneratedScheduleController", built],
@@ -981,7 +982,7 @@ describe("an archived season", () => {
     ] as const) {
       await assert.rejects(
         ask(`${screen}.addActivity`, { scheduleId, name: "Kites" }),
-        says(ARCHIVED)
+        refusedWith(ARCHIVED)
       );
     }
     await assert.rejects(
@@ -990,7 +991,7 @@ describe("an archived season", () => {
         changes: [{ action: "Lock", dateValue: CAMP.week.startDate }],
         revision: (await hereIn(camp).ofSchedule(built)).seen
       }),
-      says(ARCHIVED)
+      refusedWith(ARCHIVED)
     );
     assert.deepEqual(await camp.weeks(), now);
   });
@@ -1013,14 +1014,18 @@ describe("an archived season", () => {
     // As it is, and once more as the page opens again.
     for (let n = 0; n < 2; n++) {
       for (const [call, more] of changes) {
-        await assert.rejects(ofDraft(call, draft, more), says(ARCHIVED), call);
+        await assert.rejects(
+          ofDraft(call, draft, more),
+          refusedWith(ARCHIVED),
+          call
+        );
       }
       await assert.rejects(
         ask("SchedulesController.renameSchedule", {
           scheduleId: versionId,
           name: "Ours"
         }),
-        says(ARCHIVED)
+        refusedWith(ARCHIVED)
       );
       assert.deepEqual(camp.kept("schedules"), before);
       open(MEDIUM);
@@ -1050,7 +1055,7 @@ describe("an archived season", () => {
     for (const seasonId of [undefined, "gone", CAMP.week.id]) {
       await assert.rejects(
         ask("SeasonArchive.archive", { seasonId }),
-        says(NOT_FOUND)
+        refusedWith(NOT_FOUND)
       );
     }
     assert.equal((await seasons())[0]?.["Archived__c"], false);
@@ -1195,16 +1200,19 @@ describe("a season deleted", () => {
     const why = `${kept(SEASON.name, "season")} Archive it instead.`;
     const asked = await question(SEASON.id);
     assert.deepEqual([asked["refusal"], asked["archivable"]], [why, true]);
-    await assert.rejects(remove(SEASON.id), says(why));
+    await assert.rejects(remove(SEASON.id), refusedWith(why));
     // What uses the week is said before its history.
     await assert.rejects(
       remove(week.id),
-      says(
+      refusedWith(
         'This can\'t be deleted yet: it has seats in "Chugim · Week 1". First clear them, then delete it.'
       )
     );
     await withoutSeats(camp);
-    await assert.rejects(remove(week.id), says(kept(week.name, "Session")));
+    await assert.rejects(
+      remove(week.id),
+      refusedWith(kept(week.name, "Session"))
+    );
     assert.equal((await seasons()).length, 1);
     assert.ok((await hereIn(camp).schedules()).some((one) => one.id === id));
   });

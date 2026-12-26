@@ -21,7 +21,9 @@ import {
   hereIn,
   tab,
   OPEN_SEASON,
-  written
+  written,
+  refusedWith,
+  openCamp
 } from "./app-doors.ts";
 import { appModules } from "./app-modules.ts";
 import { builtWeeksOf, holdsPlaced } from "../app/door/placed.ts";
@@ -39,8 +41,7 @@ const open = (
   camp = MEDIUM,
   askCore?: AskCore
 ): CampInTab => {
-  const here = campInThisTab(camp, storage, askCore);
-  answerWith(doorOver(here));
+  const here = openCamp(camp, storage, askCore);
   return here;
 };
 const rename = (name: string, seen: string, more?: object): Promise<unknown> =>
@@ -51,17 +52,6 @@ const rename = (name: string, seen: string, more?: object): Promise<unknown> =>
   });
 const setupText = async (): Promise<string> =>
   JSON.stringify(await ask("SeasonSetupController.getSeasonSetupInCamp"));
-
-const refused = (says: RegExp) => (error: unknown) => {
-  const { ok, body } = error as {
-    ok: boolean;
-    body: { message: string; exceptionType?: string };
-  };
-  assert.equal(ok, false);
-  assert.match(body.message, says);
-  assert.equal(body.exceptionType, "System.AuraHandledException");
-  return true;
-};
 
 const DRAFT = "generated-p2-w2";
 /** A version as its family keeps it: every fact a schedule has, and no other. */
@@ -105,7 +95,10 @@ describe("today's screens' door, over the camp in this tab", () => {
 
   it("refuses a blank name in Salesforce's shape", async () => {
     open(tab());
-    await assert.rejects(rename("  ", "Acorns"), refused(/required is blank/));
+    await assert.rejects(
+      rename("  ", "Acorns"),
+      refusedWith(/required is blank/)
+    );
   });
 
   it("names a group that was removed", async () => {
@@ -130,7 +123,7 @@ describe("today's screens' door, over the camp in this tab", () => {
     );
     await assert.rejects(
       rename("Acorn Owls", "Acorns"),
-      refused(/^"Acorn Owls" was deleted by someone else\.$/)
+      refusedWith(/^"Acorn Owls" was deleted by someone else\.$/)
     );
   });
 
@@ -143,7 +136,7 @@ describe("today's screens' door, over the camp in this tab", () => {
         (error as { body: { stackTrace: string } }).body.stackTrace,
         "MadeUpController.neverMade"
       );
-      return refused(/^That isn't here yet\.$/)(error);
+      return refusedWith(/^That isn't here yet\.$/)(error);
     });
     assert.deepEqual(mock.calls[0]?.arguments, [
       "Not answered here yet: MadeUpController.neverMade"
@@ -171,12 +164,12 @@ describe("today's screens' door, over the camp in this tab", () => {
     // The camp's rules refuse it: nothing beside it is kept either.
     await assert.rejects(
       camp.changeSetup(named(" "), { of: OPEN_SEASON }),
-      refused(/required is blank/)
+      refusedWith(/required is blank/)
     );
     full = true;
     await assert.rejects(
       camp.changeSetup(named("Owls"), { of: OPEN_SEASON }),
-      refused(/keep it/)
+      refusedWith(/keep it/)
     );
     full = false;
     assert.equal(await nameNow(camp), first.name);
@@ -243,7 +236,7 @@ describe("today's screens' door, over the camp in this tab", () => {
     full = true;
     await assert.rejects(
       camp.records.save(week(seen, 1), [fact("full")]),
-      refused(/didn't keep it/)
+      refusedWith(/didn't keep it/)
     );
     full = false;
     await isThere(null, []);
@@ -252,7 +245,7 @@ describe("today's screens' door, over the camp in this tab", () => {
       camp.records.save(week(seen, 1), [
         { kind: "schedules", id: "v1", row: { ...VERSION, published: null } }
       ]),
-      refused(/nothing was changed/)
+      refusedWith(/nothing was changed/)
     );
     await isThere(null, []);
 
@@ -305,7 +298,7 @@ describe("today's screens' door, over the camp in this tab", () => {
     full = true;
     await assert.rejects(
       camp.records.replace(which, () => ({ week, beside: [fact("full")] })),
-      refused(/didn't keep it/)
+      refusedWith(/didn't keep it/)
     );
     full = false;
     await assert.rejects(
@@ -322,7 +315,7 @@ describe("today's screens' door, over the camp in this tab", () => {
     ]) {
       await assert.rejects(
         camp.records.replace(other, () => ({ week })),
-        refused(/nothing was changed/)
+        refusedWith(/nothing was changed/)
       );
     }
     assert.deepEqual(await camp.weeks(), []);
@@ -381,7 +374,10 @@ describe("today's screens' door, over the camp in this tab", () => {
     await here.opened();
     assert.equal(laid, 2);
     // One that isn't in setup is never asked for.
-    await assert.rejects(here.opened("p2", "w9"), refused(/Reload the page/));
+    await assert.rejects(
+      here.opened("p2", "w9"),
+      refusedWith(/Reload the page/)
+    );
     assert.equal(laid, 2);
   });
 
@@ -469,7 +465,7 @@ describe("today's screens' door, over the camp in this tab", () => {
             { kind: "schedules", id: "v1", row: { ...VERSION, ...wrong } }
           ]);
         },
-        refused(/nothing was changed/),
+        refusedWith(/nothing was changed/),
         JSON.stringify(wrong)
       );
     }
@@ -721,7 +717,7 @@ describe("today's screens' door, over the camp in this tab", () => {
         () => {
           keep(kind, row);
         },
-        refused(/nothing was changed/),
+        refusedWith(/nothing was changed/),
         said
       );
       // Damaged since, it is found as the page opens, and none of it is used.
@@ -811,14 +807,14 @@ describe("today's screens' door, over the camp in this tab", () => {
     full = true;
     await assert.rejects(
       rename("Oak Owls", "Acorn Owls"),
-      refused(
+      refusedWith(
         /^This browser didn't keep it\. Make some room on this device, then try again\.$/
       )
     );
     camp.keep([{ kind: "schedules", id: "v1", row: VERSION }]);
     await assert.rejects(
       written(camp),
-      refused(
+      refusedWith(
         /^This browser didn't keep it\. Make some room on this device, then try again\.$/
       )
     );
@@ -1158,7 +1154,7 @@ describe("today's screens' door, over the camp in this tab", () => {
       await assert.rejects(
         save(camp, revision, { days: moved, engineNotes: null }),
         // The sentence a change by hand gets for the same cell.
-        refused(/^Locked: [^·]+ · Day \d+ · [^·]+$/)
+        refusedWith(/^Locked: [^·]+ · Day \d+ · [^·]+$/)
       );
       const without = open(storage, MEDIUM, () =>
         Promise.reject(new Error("the core didn't come"))
@@ -1177,7 +1173,7 @@ describe("today's screens' door, over the camp in this tab", () => {
       const camp = open(tab());
       await assert.rejects(
         save(camp, (await inputs()).revision, { clearedLocks: ["g00"] }),
-        refused(/^Nothing was saved/)
+        refusedWith(/^Nothing was saved/)
       );
       assert.equal((await inputs()).option, null);
     });
@@ -1202,7 +1198,7 @@ describe("today's screens' door, over the camp in this tab", () => {
         full = true;
         await assert.rejects(
           save(camp, revision),
-          refused(
+          refusedWith(
             /^This browser didn't keep it\. Make some room on this device, then try again\.$/
           )
         );
@@ -1214,7 +1210,7 @@ describe("today's screens' door, over the camp in this tab", () => {
         full = true;
         await assert.rejects(
           save(camp, revision),
-          refused(
+          refusedWith(
             /^This browser didn't keep it\. Make some room on this device, then try again\.$/
           )
         );
@@ -1228,7 +1224,7 @@ describe("today's screens' door, over the camp in this tab", () => {
         full = true;
         await assert.rejects(
           save(camp, now, { option: 2 }),
-          refused(/keep it/)
+          refusedWith(/keep it/)
         );
         full = false;
         for (const one of [camp, open(storage)]) {
@@ -1266,7 +1262,7 @@ describe("today's screens' door, over the camp in this tab", () => {
         ]);
         await assert.rejects(
           hereIn(camp).ofSchedule("v1"),
-          refused(/[Rr]eload|Nothing/),
+          refusedWith(/[Rr]eload|Nothing/),
           JSON.stringify(other)
         );
       }
@@ -1303,7 +1299,7 @@ describe("today's screens' door, over the camp in this tab", () => {
       };
       assert.equal(manual?.groups[0], "Acorns");
       assert.equal(generated, null);
-      await assert.rejects(here.ofSchedule(DRAFT), refused(/wasn't found/));
+      await assert.rejects(here.ofSchedule(DRAFT), refusedWith(/wasn't found/));
     });
   });
 });
