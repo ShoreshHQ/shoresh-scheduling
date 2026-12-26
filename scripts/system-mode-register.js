@@ -32,7 +32,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { lexApex } = require("./namespace-safety");
-const { walk } = require("./apex-name-clash");
+const { walk, lineAt } = require("./check-kit");
 
 const ROOT = path.resolve(__dirname, "..");
 const SOURCE = "force-app";
@@ -97,8 +97,6 @@ function closing(code, open) {
   }
   return code.length;
 }
-
-const lineAt = (code, at) => code.slice(0, at).split("\n").length;
 
 /** Whether a class is a test class (its code, comments blanked, has @IsTest). */
 function isTest(source) {

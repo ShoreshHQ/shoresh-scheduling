@@ -22,6 +22,7 @@
  */
 const fs = require("node:fs");
 const path = require("node:path");
+const { lineAt } = require("./check-kit");
 
 const ROOT = path.resolve(__dirname, "..");
 const SOURCES = "force-app";
@@ -83,10 +84,6 @@ function codeOf(source) {
     }
   }
   return out.join("");
-}
-
-function lineAt(code, at) {
-  return code.slice(0, at).split("\n").length;
 }
 
 /** The body of the method whose parameter list opens at `paren`: { open, close } braces. */
