@@ -158,7 +158,12 @@ export function divisionsScreen(t) {
     scope: "program",
     columns: [
       programColumn(t),
-      nameColumn(t.sFirst("Division"), ["division", "unit", "age division", "tier"])
+      nameColumn(t.sFirst("Division"), [
+        "division",
+        "unit",
+        "age division",
+        "tier"
+      ])
     ],
     records: (setup) =>
       inPrograms(setup, (entry) =>

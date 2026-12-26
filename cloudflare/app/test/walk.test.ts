@@ -1378,7 +1378,7 @@ describe("the app, walked", () => {
       await opened(page);
       const tall = await page.locator("c-menu").evaluate((menu) => {
         const found: string[] = [];
-        const rows = menu.shadowRoot.querySelectorAll(".menu-action");
+        const rows = menu.shadowRoot?.querySelectorAll(".menu-action") ?? [];
         for (const row of rows) {
           const label = row.querySelector(".menu-label");
           if (label === null || row.getClientRects().length === 0) {

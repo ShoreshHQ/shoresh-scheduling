@@ -39,7 +39,7 @@ function weekViewPage() {
 /**
  * The MCP revisions the connector answers (API-1.161). An AI app that starts with `initialize`
  * gets 2025-06-18 as before. One that names 2026-07-28 on each request, in `_meta`, gets
- * 2026-07-28: no handshake, `server/discover` says what the connector does. Claude desktop asks
+ * 2026-07-28: no handshake, `server/discover` says what the connector does. Claude Desktop asks
  * `server/discover` first and starts with `initialize` only when that fails.
  */
 const LEGACY_VERSION = "2025-06-18";
@@ -200,7 +200,7 @@ function signInSaid(e, log) {
 }
 
 /**
- * One action; when the person isn't signed in and `browserSignIn` is on (the Claude desktop
+ * One action; when the person isn't signed in and `browserSignIn` is on (the Claude Desktop
  * extension), their browser opens at Salesforce's sign-in page, once, and the answer says to ask
  * again after signing in: the sign-in can take longer than an AI app waits for one answer. A
  * sign-in that failed is said on the next call, once; the call after opens the page again.
@@ -352,7 +352,7 @@ async function handle(
     callFn = call,
     sf = { installed: () => sfInstalled(), signIn },
     ask = askPerson,
-    // One line to standard error, which Claude desktop keeps in mcp-server-Shoresh.log (API-1.29).
+    // One line to standard error, which Claude Desktop keeps in mcp-server-Shoresh.log (API-1.29).
     log = (line) => process.stderr.write(`${line}\n`),
     // An error no Shoresh sentence explains, said with a support code it kept (API-1.166).
     support = (name, e, { changed } = {}) =>
@@ -529,7 +529,7 @@ function hostFrom(typed) {
 
 /**
  * Answers MCP messages on standard input, one a line, as the person signed in to `org`.
- * CONNECTOR_SIGN_IN=browser (the Claude desktop extension) signs in through the browser when
+ * CONNECTOR_SIGN_IN=browser (the Claude Desktop extension) signs in through the browser when
  * needed, at CONNECTOR_SALESFORCE (a My Domain host) if given.
  */
 function serve(org, env = process.env) {

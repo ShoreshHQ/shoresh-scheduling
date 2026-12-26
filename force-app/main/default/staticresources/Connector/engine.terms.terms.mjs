@@ -91,8 +91,11 @@ export function buildTerms(labels) {
       return { singular: elective.singular, plural: elective.plural };
     }
     if ((term === "GroupsThatFit" || term === "GroupsAtOnce") && own("Group")) {
-      const words = `${own("Group").plural} ${term === "GroupsThatFit" ? "that fit" : "at once"}`;
-      return { singular: words, plural: words };
+      const rest = term === "GroupsThatFit" ? "that fit" : "at once";
+      const words = `${own("Group").plural} ${rest}`;
+      // What Shoresh wrote after the camp's word keeps the wording rule on a heading or a button.
+      const shownAs = `${own("Group").plural} ${eachWordCapitalized(rest)}`;
+      return { singular: words, plural: words, shownAs };
     }
     return null;
   };
@@ -122,7 +125,11 @@ export function buildTerms(labels) {
   const shown = (asked, plural) => {
     const term = said(asked);
     const text = word(term, plural);
-    return own(term) || followed(term) ? text : eachWordCapitalized(text);
+    const follows = followed(term);
+    if (follows && follows.shownAs) {
+      return follows.shownAs;
+    }
+    return own(term) || follows ? text : eachWordCapitalized(text);
   };
   return {
     s: (term) => shown(term, false),

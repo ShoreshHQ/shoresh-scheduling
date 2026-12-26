@@ -2129,7 +2129,7 @@ const CAPABILITIES = [
     api: "read_special_days",
     method: "GET",
     description:
-      'Read the season\'s special days and special events. As the Special events screen lists them, with the week days each special day is on (like Week 1 · Tuesday). A special day replaces its day for the whole camp; a week day not named has none ("none"). Read it right before put_special_day_on_day or take_special_day_off_day and send what that day has as seen.',
+      'Read the season\'s special days and special events. As the Special Events screen lists them, with the week days each special day is on (like Week 1 · Tuesday). A special day replaces its day for the whole camp; a week day not named has none ("none"). Read it right before put_special_day_on_day or take_special_day_off_day and send what that day has as seen.',
     about:
       "The special days and events now, and where they are. They hold no findings or problems.",
     inputSchema: {
@@ -2146,7 +2146,7 @@ const CAPABILITIES = [
     asksFirst: true,
     ...specialDay(
       "put_special_day_on_day",
-      'Put a special day on a day of a week. As "Put on a Day" on the Special events screen does: that day has the special day\'s own schedule for the whole camp, and the week\'s own cells for it are kept, out of sight, until it is taken off. A day holds one special day: when another is there, Shoresh asks the screen\'s question ("Use this one instead?") before replacing it (the one replaced stays saved). Send what read_special_days says that day has as seen. take_special_day_off_day undoes it.'
+      'Put a special day on a day of a week. As "Put on a Day" on the Special Events screen does: that day has the special day\'s own schedule for the whole camp, and the week\'s own cells for it are kept, out of sight, until it is taken off. A day holds one special day: when another is there, Shoresh asks the screen\'s question ("Use this one instead?") before replacing it (the one replaced stays saved). Send what read_special_days says that day has as seen. take_special_day_off_day undoes it.'
     )
   },
   {
@@ -2154,7 +2154,7 @@ const CAPABILITIES = [
     hints: REPLACES,
     ...specialDay(
       "take_special_day_off_day",
-      'Take a special day off a day of a week. As "Take off" on the Special events screen, Manual Build or Generated Schedule does: the day has its regular schedule again, its own cells as they were; the special day stays saved. Send the special day\'s name, as read_special_days said it, as seen. put_special_day_on_day puts it back.'
+      'Take a special day off a day of a week. As "Take off" on the Special Events screen, Manual Build or Generated Schedule does: the day has its regular schedule again, its own cells as they were; the special day stays saved. Send the special day\'s name, as read_special_days said it, as seen. put_special_day_on_day puts it back.'
     )
   },
   {
@@ -2165,7 +2165,7 @@ const CAPABILITIES = [
     ...change(
       "place_special_event",
       "place_special_event",
-      "Put a special event over cells of a week. As choosing it from the Special events list on Generated Schedule or Manual Build does: one or more groups side by side (in the day's order) from one time through another on one day. Whatever was there goes, whole (a fixed or recurring activity too, as a hand edit may); a locked cell refuses it. Read the week first and tell the person what will be replaced. As on the screen, undo_last_change takes it back until the AI app is closed.",
+      "Put a special event over cells of a week. As choosing it from the Special Events list on Generated Schedule or Manual Build does: one or more groups side by side (in the day's order) from one time through another on one day. Whatever was there goes, whole (a fixed or recurring activity too, as a hand edit may); a locked cell refuses it. Read the week first and tell the person what will be replaced. As on the screen, undo_last_change takes it back until the AI app is closed.",
       {
         event: {
           type: "string",
@@ -2201,7 +2201,7 @@ const CAPABILITIES = [
     api: "read_special_schedule",
     method: "GET",
     description:
-      "Read a special day's or event's own schedule. As its page on the Special events screen shows it: time blocks and their times, columns (a special day's are the camp's groups, an event's its stations or teams), what each cell holds, and seen (for change_special_schedule_frame). Read it right before changing it.",
+      "Read a special day's or event's own schedule. As its page on the Special Events screen shows it: time blocks and their times, columns (a special day's are the camp's groups, an event's its stations or teams), what each cell holds, and seen (for change_special_schedule_frame). Read it right before changing it.",
     about:
       "The special day's or event's own schedule now. It holds no findings or problems.",
     inputSchema: {
@@ -2257,7 +2257,7 @@ const CAPABILITIES = [
     api: "change_special_schedule_frame",
     method: "POST",
     description:
-      "Change a special schedule's time blocks or stations. As its page on the Special events screen does, for a special day or event (stations: an event's), or clear every cell: add_time_block (name, start_time, end_time), change_time_block (target; name, start_time or end_time), move_time_block (target, direction earlier or later), remove_time_block (target), add_station (name), rename_station (target, name), move_station (target, direction left or right), remove_station (target), clear. A cell's contents move with its time block or station. remove_time_block, remove_station and clear take cells away and can't be undone here, so Shoresh's question names what goes; the others are done at once. A schedule Shoresh can't read can only be cleared. A special day's columns are the camp's groups, changed in setup. Send the seen from read_special_schedule.",
+      "Change a special schedule's time blocks or stations. As its page on the Special Events screen does, for a special day or event (stations: an event's), or clear every cell: add_time_block (name, start_time, end_time), change_time_block (target; name, start_time or end_time), move_time_block (target, direction earlier or later), remove_time_block (target), add_station (name), rename_station (target, name), move_station (target, direction left or right), remove_station (target), clear. A cell's contents move with its time block or station. remove_time_block, remove_station and clear take cells away and can't be undone here, so Shoresh's question names what goes; the others are done at once. A schedule Shoresh can't read can only be cleared. A special day's columns are the camp's groups, changed in setup. Send the seen from read_special_schedule.",
     inputSchema: {
       type: "object",
       properties: {
