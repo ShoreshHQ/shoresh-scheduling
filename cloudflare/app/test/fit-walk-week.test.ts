@@ -151,7 +151,9 @@ fitWalk("week", ({ w, at, walk }) => {
       await page.waitForTimeout(1500);
       await page
         .locator('[data-id="menu-update-to-match"]')
-        .evaluate((el: HTMLElement) => el.click());
+        .evaluate((el: HTMLElement) => {
+          el.click();
+        });
       await page
         .locator('[data-id="setup-match"] [data-id="change"]')
         .first()
