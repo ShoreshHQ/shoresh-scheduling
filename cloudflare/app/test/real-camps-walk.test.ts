@@ -182,6 +182,18 @@ describe("the camps' trips and Color War, met by a visitor", () => {
                 page,
                 `trips-3-${key}-${String(wide)}-${war.name.replaceAll(" ", "-").toLowerCase()}`
               );
+              // Rainy Day offers the week's other four days and not Color War's, a day it replaces.
+              await week.choose("build-menu", '[data-id="rainy-day"]');
+              const rainy = week.within.locator(
+                '[data-id="build-menu"] [data-id^="rainy-day-"]'
+              );
+              await rainy.first().waitFor();
+              assert.equal(await rainy.count(), 4);
+              await picture(
+                page,
+                `trips-5-${key}-${String(wide)}-${war.name.replaceAll(" ", "-").toLowerCase()}-rainy-day`
+              );
+              await page.keyboard.press("Escape");
             }
           },
           { at: "try/" }

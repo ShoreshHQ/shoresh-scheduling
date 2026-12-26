@@ -78,6 +78,18 @@ export interface SpecialEventTable {
   ])[];
 }
 
+/** What a trip's notice says, where both camps go to the same place. */
+export const TRIP_NOTES = {
+  "Farm Trip":
+    "Buses leave at 9:30 and are back for lunch. Closed shoes and a water bottle.",
+  "Museum Trip": "Buses leave after lunch and bring everyone back for pick-up.",
+  "Bowling Trip": "Back for lunch. Socks are needed for the shoes there.",
+  "Zoo Trip":
+    "Buses leave at 9:30 and are back for lunch. A hat and a water bottle.",
+  "Mini Golf Trip":
+    "Buses leave after lunch and bring everyone back for pick-up."
+} as const;
+
 export interface CampTable {
   readonly name: string;
   readonly divisions: Readonly<Record<string, readonly string[]>>;
@@ -117,6 +129,8 @@ export interface CampTable {
   readonly shortWeeks: Readonly<Record<number, Weekday>>;
   /** Each takes the place of a day, so the activities in its plan are not in any other day. */
   readonly specialDays?: Readonly<Record<string, SpecialDayTable>>;
+  /** The activities the divisions take turns at on a special day: each is for the largest division at once. */
+  readonly stations?: readonly string[];
   /**
    * Trips. A week holds an event only once someone has put it there, so the file keeps each week it is on
    * as started, with the event locked in its cells, and a week with none is laid down from setup as ever.
@@ -389,6 +403,19 @@ function weekNumbered(
   return week;
 }
 
+/** The blocks and the bunks a day's schedule is laid over: the camp's, as setup holds them. */
+function framesOf(setup: SeasonSetup): Pick<Plan, "blocks" | "groups"> {
+  return {
+    blocks: setup.timeBlocks.map(({ id, name, startTime, endTime }) => ({
+      id,
+      name,
+      startTime,
+      endTime
+    })),
+    groups: setup.groups.map(({ id, name }) => ({ id, name }))
+  };
+}
+
 /** Each special day, its schedule filled in, and the days it takes the place of. */
 function specialDaysOf(table: CampTable, setup: SeasonSetup): Specials {
   const bunks = setup.groups;
@@ -448,18 +475,7 @@ function specialDaysOf(table: CampTable, setup: SeasonSetup): Specials {
     });
     const plan: Plan = {
       revision: 1,
-      blocks: setup.timeBlocks.map(
-        ({ id: block, name: called, startTime, endTime }) => ({
-          id: block,
-          name: called,
-          startTime,
-          endTime
-        })
-      ),
-      groups: bunks.map(({ id: group, name: called }) => ({
-        id: group,
-        name: called
-      })),
+      ...framesOf(setup),
       items,
       rows
     };
@@ -500,9 +516,10 @@ function specialEventsOf(table: CampTable): SeasonSetup["specialEvents"] {
 /**
  * The weeks that have a trip, as started: each trip locked over the periods it is for, in the bunks of the
  * divisions that go, as a director who put it there by hand leaves it. A week no one has built or changed
- * is laid down from setup, and what was locked in the file goes back in its place (door/start-week.ts), so
- * a visitor sees the trip in a week before Generate, and Generate builds around it (GEN-2.2). Rev 0: the
- * week is not built, and none is kept as one.
+ * is laid down from setup, and what was locked in the file goes back in its place (door/start-week.ts).
+ * A visitor does not see it until they press Generate: Generated Schedule shows a started week as having
+ * no draft ("Generate a schedule"), and Manual Build's "Start blank week" starts without the trip. Generate
+ * keeps the locked trip and builds round it (GEN-2.2). Rev 0: the week is not built, and none is kept as one.
  */
 function tripWeeksOf(table: CampTable, setup: SeasonSetup): KeptWeek[] {
   const events = Object.entries(table.specialEvents ?? {});
@@ -521,18 +538,7 @@ function tripWeeksOf(table: CampTable, setup: SeasonSetup): KeptWeek[] {
       weeks.set(week.id, days);
       const held = days.get(date) ?? {
         date,
-        blocks: setup.timeBlocks.map(
-          ({ id, name: called, startTime, endTime }) => ({
-            id,
-            name: called,
-            startTime,
-            endTime
-          })
-        ),
-        groups: setup.groups.map(({ id, name: called }) => ({
-          id,
-          name: called
-        })),
+        ...framesOf(setup),
         items: [],
         rows: setup.groups.map(() => table.day.map(() => "").join(",")),
         locks: setup.groups.map(() => table.day.map(() => "").join(","))

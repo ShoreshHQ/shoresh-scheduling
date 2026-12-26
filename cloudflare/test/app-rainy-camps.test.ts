@@ -44,7 +44,7 @@ for (const key of ["small", "medium"]) {
         const there = setup.locations.find(({ id }) => id === place);
         assert.ok(there);
         assert.ok(
-          bunks <= (there.groupsThatFit ?? Infinity) + 2,
+          bunks <= (there.groupsThatFit ?? Infinity),
           `${there.name}: ${String(bunks)} bunks of outdoor activities`
         );
       }

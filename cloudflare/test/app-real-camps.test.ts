@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { appCamps, testCamps } from "../app/camps.ts";
 import { WEEKS } from "../app/camps/made-up.ts";
+import { mediumCamp } from "../app/camps/medium.ts";
+import { smallCamp } from "../app/camps/small.ts";
 import type { CamperChoices } from "../app/door/elective-rows.ts";
 import { ask, answerWith, campInThisTab, doorOver, tab } from "./app-doors.ts";
 import { appModules } from "./app-modules.ts";
@@ -292,6 +294,9 @@ for (const [key, colorWar] of [
       return dateOf(monday(week), day) <= last;
     };
     const periods = setup.timeBlocks;
+    // The stations the divisions take turns at on a special day, as the camp's table lists them.
+    const stations: readonly string[] =
+      (key === "small" ? smallCamp : mediumCamp).stations ?? [];
     const weekNumber = (week: string): number =>
       setup.weeks.findIndex(({ id }) => id === week) + 1;
 
@@ -373,13 +378,8 @@ for (const [key, colorWar] of [
           ({ plan }) => plan?.items.map(({ name }) => name) ?? []
         )
       );
-      for (const wanted of [
-        "Color War Opening",
-        "Color War Relays",
-        "Tug of War",
-        "Song and Cheer",
-        "Lunch"
-      ]) {
+      assert.ok(stations.length >= 4);
+      for (const wanted of ["Color War Opening", ...stations, "Lunch"]) {
         assert.ok(held.has(wanted), `no ${wanted}`);
       }
       assert.ok(held.has("Final Ceremony"));
@@ -389,13 +389,6 @@ for (const [key, colorWar] of [
       for (const day of setup.specialDays) {
         const { plan } = day;
         assert.ok(plan);
-        const stations = [
-          "Tug of War",
-          "Color War Relays",
-          "Obstacle Course",
-          "Song and Cheer",
-          "Banner Making"
-        ];
         for (const division of setup.divisions) {
           const bunk = setup.groups.find(
             ({ division: of }) => of === division.id
@@ -424,16 +417,65 @@ for (const [key, colorWar] of [
             }
           );
           const stationed: (string | undefined)[] = used.filter((name) =>
-            [
-              "Tug of War",
-              "Color War Relays",
-              "Obstacle Course",
-              "Song and Cheer",
-              "Banner Making"
-            ].includes(name ?? "")
+            stations.includes(name ?? "")
           );
           assert.equal(new Set(stationed).size, stationed.length);
         }
+      }
+    });
+
+    it("holds, in each period of a special day, no more bunks at an activity than it takes, nor than its place fits, and marks a field as outdoors", () => {
+      assert.ok(setup.specialDays.length > 0);
+      const byId = new Map(setup.activities.map((one) => [one.id, one]));
+      const largest = Math.max(
+        ...setup.divisions.map(
+          ({ id }) =>
+            setup.groups.filter(({ division }) => division === id).length
+        )
+      );
+      for (const { name, plan } of setup.specialDays) {
+        assert.ok(plan);
+        for (let b = 0; b < periods.length; b++) {
+          const bunks = new Map<string, number>();
+          for (const row of plan.rows) {
+            const item = plan.items[Number(row.split(",")[b]) - 1];
+            if (item?.kind === "A" && item.id !== null) {
+              bunks.set(item.id, (bunks.get(item.id) ?? 0) + 1);
+            }
+          }
+          for (const [id, n] of bunks) {
+            const one = byId.get(id);
+            const there = setup.locations.find(
+              ({ id: place }) => place === one?.location
+            );
+            assert.ok(one && there, `${name}: ${id}`);
+            const where = `${name}, ${periods[b]?.name ?? ""}: ${one.name} at ${there.name}`;
+            assert.ok(
+              n <= (one.groupsAtOnce ?? 0),
+              `${where}: ${String(n)} bunks`
+            );
+            assert.ok(
+              n <= (there.groupsThatFit ?? 0),
+              `${where}: ${String(n)} bunks, the place fits fewer`
+            );
+          }
+        }
+      }
+      // Each station holds the largest division whole, so the camp's divisions can take turns.
+      for (const station of stations) {
+        const one = setup.activities.find((held) => held.name === station);
+        const there = setup.locations.find(({ id }) => id === one?.location);
+        assert.ok(one && there, station);
+        assert.ok(
+          (one.groupsAtOnce ?? 0) >= largest,
+          `${station} holds fewer than a division`
+        );
+        assert.ok(
+          (there.groupsThatFit ?? 0) >= largest,
+          `${there.name} fits fewer than a division`
+        );
+        // What is played on a field, a lawn or a yard is outdoors, and has a plan for the rain.
+        assert.equal(one.outdoor, /Field|Lawn|Yard/.test(there.name), station);
       }
     });
 
