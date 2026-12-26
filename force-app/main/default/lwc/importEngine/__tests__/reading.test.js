@@ -1595,7 +1595,7 @@ describe("files that cover the same week", () => {
     });
     const cell = answered.reading.placements.filter(
       (p) =>
-        p.group === "Bunk 3" && p.day === "Tuesday" && p.blockKey === "590-635"
+        p.group === "Bunk 3" && p.day === "Tuesday" && p.blockKey === "600-650"
     );
     expect(cell.map((p) => p.text)).toEqual(["Soccer"]);
   });
@@ -1609,7 +1609,7 @@ describe("files that cover the same week", () => {
     const answers = { [d.id]: LEAVE_OUT };
     const left = buildProposal({ files, existing: null, terms, answers });
     const inCell = (p) =>
-      p.group === "Bunk 3" && p.day === "Tuesday" && p.blockKey === "590-635";
+      p.group === "Bunk 3" && p.day === "Tuesday" && p.blockKey === "600-650";
     expect(first.reading.placements.filter(inCell).length).toBeGreaterThan(0);
     expect(left.reading.placements.filter(inCell)).toEqual([]);
     // Every other cell is read as before.

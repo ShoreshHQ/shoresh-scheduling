@@ -557,7 +557,7 @@ in the _Import test_ season, in this order).
 3. **Bunks** (`maple-grove-bunks.csv`): _Bunk 3 · Unit: Juniors → Seniors_ (Keep or Change;
    Change moves it, within its program). _Bunk 7_ is new. _Bunk 8_ is under **Not imported**
    ("sometimes" isn't an availability).
-4. **Time blocks** (`maple-grove-time-blocks.csv`): _Period 2 · Start: 9:50 AM → 9:55 AM_.
+4. **Time blocks** (`maple-grove-time-blocks.csv`): _Period 2 · Start: 10:00 AM → 10:05 AM_.
    _“Late pickup” at 6:00–6:30: morning or evening?_ (answer **Evening**). _Swim time_ is
    under **Not imported** (_End is before Start_).
 5. **Fixed activities** (`maple-grove-fixed.csv`): _Lunch_ gets a location, _Dining hall_,
@@ -923,7 +923,7 @@ doesn't change this one.
 
 ## 24. Both schedules: another program at the same place
 
-This uses the made-up camp's Week 1 from sections 19 to 23. Main's Period 2 runs 9:50 to 10:35;
+This uses the made-up camp's Week 1 from sections 19 to 23. Main's Period 2 runs 10:00 to 10:50;
 the Pool fits 3 bunks.
 
 1. **Add a second program**, as in section 6 but **leave Friday ticked** (the steps below use
@@ -1103,7 +1103,7 @@ say).
    all**: everything left is made and the box closes. **Versions** has one _Before Update to
    match setup_ (the week as it was before the first Juggling row, both Jugglings included), not
    one per row.
-6. Add _Period 7_ at 2:50 PM on **Time blocks** (after Period 6, which ends at 2:45). Come back:
+6. Add _Period 7_ at 4:10 PM on **Time blocks** (after Period 6, which ends at 4:00). Come back:
    one row per day, _Monday: Period 7 added_. **Update all**: each day gets the new Period, and
    your activities stay where they were.
 7. Add a fixed activity _Flag lowering_ in Period 7 for everyone. Come back: the box is there

@@ -20,13 +20,13 @@ findSamplesFrom(__dirname);
 
 const at = (h, m = 0) => h * 60 + m;
 const MAPLE_BLOCKS = [
-  ["tb1", "Period 1", at(9), at(9, 45)],
-  ["tb2", "Period 2", at(9, 50), at(10, 35)],
-  ["tb3", "Period 3", at(10, 40), at(11, 25)],
-  ["tb4", "Lunch", at(11, 30), at(12, 15)],
-  ["tb5", "Period 4", at(12, 20), at(13, 5)],
-  ["tb6", "Period 5", at(13, 10), at(13, 55)],
-  ["tb7", "Period 6", at(14), at(14, 45)]
+  ["tb1", "Period 1", at(9), at(9, 50)],
+  ["tb2", "Period 2", at(10), at(10, 50)],
+  ["tb3", "Period 3", at(11), at(11, 50)],
+  ["tb4", "Lunch", at(12), at(13)],
+  ["tb5", "Period 4", at(13, 10), at(14)],
+  ["tb6", "Period 5", at(14, 10), at(15)],
+  ["tb7", "Period 6", at(15, 10), at(16)]
 ];
 
 function propose(existing, answers = {}, files = samples("all-camp")) {
@@ -86,7 +86,7 @@ describe("adding to a season that has setup already", () => {
 
   it("asks before changing a time block's times, and changes it only if told to", () => {
     const blocks = MAPLE_BLOCKS.map((b) => {
-      return b[0] === "tb1" ? ["tb1", "Period 1", at(9), at(9, 50)] : b;
+      return b[0] === "tb1" ? ["tb1", "Period 1", at(9), at(9, 45)] : b;
     });
     const existing = existingSetup({
       programs: [program("p1", "Main", { blocks })]
@@ -94,7 +94,7 @@ describe("adding to a season that has setup already", () => {
     const p = propose(existing);
     const [card] = cardsOf(p).filter((c) => c.id.startsWith("change|block"));
     expect(card.title).toBe(
-      "Main: Period 1 is set up as 9:00–9:50. The file has 9:00–9:45."
+      "Main: Period 1 is set up as 9:00–9:45. The file has 9:00–9:50."
     );
     expect(card.options.map((o) => o.value)).toEqual([
       "keep",
@@ -113,11 +113,11 @@ describe("adding to a season that has setup already", () => {
         key: "tb1",
         id: "tb1",
         start: "09:00",
-        end: "09:45"
+        end: "09:50"
       }
     ]);
     const left = propose(existing, { [card.id]: LEAVE_OUT });
-    expect(left.leftOutCells.some((c) => c.blockKey === "540-585")).toBe(true);
+    expect(left.leftOutCells.some((c) => c.blockKey === "540-590")).toBe(true);
     expect(left.recurring.map((r) => r.name)).not.toContain("Morning meeting");
   });
 
@@ -308,12 +308,12 @@ describe("what the save sends", () => {
     ]);
     expect(plan.timeBlocks).toHaveLength(7);
     expect(plan.timeBlocks[4]).toEqual({
-      key: "B|P0|740-785",
+      key: "B|P0|790-840",
       id: null,
       programKey: "P0",
       name: "Period 4",
-      start: "12:20",
-      end: "13:05",
+      start: "13:10",
+      end: "14:00",
       partOfDay: "Afternoon",
       sortOrder: 5
     });
@@ -341,7 +341,7 @@ describe("what the save sends", () => {
         id: null,
         programKey: "P0",
         name: "Lunch",
-        blockKey: "B|P0|690-735",
+        blockKey: "B|P0|720-780",
         length: 1,
         locationKey: null
       }
@@ -640,7 +640,7 @@ describe("review findings", () => {
 
   it("a changed block keeps its part of day; new blocks get one", () => {
     const blocks = MAPLE_BLOCKS.map((b) => {
-      return b[0] === "tb1" ? ["tb1", "Period 1", at(9), at(9, 50)] : b;
+      return b[0] === "tb1" ? ["tb1", "Period 1", at(9), at(9, 45)] : b;
     });
     const existing = existingSetup({
       programs: [program("p1", "Main", { blocks })]
