@@ -4,10 +4,12 @@
  * (ChoicesImportTest, ChoicesSameNameTest, CamperChoicesTest); the sentences are stated here by hand.
  */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { beforeEach, describe, it } from "node:test";
 import type { LIST_KINDS, RowChange } from "../../screens/records/setup.ts";
 import { campWithTimes, type Camp } from "../app/camps.ts";
 import type { CampInTab } from "../app/door/camp.ts";
+import { fold } from "../app/door/choices-merge.ts";
 import {
   answerWith,
   ask,
@@ -811,6 +813,30 @@ describe("a choices sheet's rows", () => {
     await bring([camper(3, "x".repeat(80), "1".repeat(80))]);
   });
 
+  it("refuses an added activity's long name without saying it back", async () => {
+    const long = "Something typed is too long. Shorten it and save again.";
+    for (const name of ["x".repeat(81), "x".repeat(5_000_000)]) {
+      await refused(() => bring([MAYA], { addActivities: [name] }), long);
+    }
+    const { activitiesAdded } = await bring([MAYA], {
+      addActivities: [` ${"x".repeat(80)} `]
+    });
+    assert.equal(activitiesAdded, 1);
+  });
+
+  it("keeps no more of a question or its answer than Salesforce does", async () => {
+    await bring([MAYA], {
+      remember: {
+        [`choiceName|${"q".repeat(5_000_000)}`]: "a".repeat(5_000_000)
+      }
+    });
+    const { question, answer } = theOne(camp.kept("learned"));
+    assert.deepEqual([question.length, answer?.length], [200, 255]);
+    for (const event of camp.kept("learnedEvents")) {
+      assert.ok(JSON.stringify(event).length < 1000);
+    }
+  });
+
   it("cuts a comment where Salesforce does, and never in half an emoji", async () => {
     await bring([{ ...MAYA, comment: `${"x".repeat(32_767)}🙂` }]);
     const { comment } = saved("Maya Fernwood");
@@ -851,6 +877,39 @@ describe("a choices sheet's rows", () => {
       assert.deepEqual(camp.kept(kind), [], kind);
     }
     assert.deepEqual((await camp.setup(OPEN_SEASON)).activities, activities);
+  });
+});
+
+describe("a name as camps type it", () => {
+  const { foldedNames } = JSON.parse(
+    readFileSync(
+      new URL(
+        "../../force-app/main/default/staticresources/RuleExamples.json",
+        import.meta.url
+      ),
+      "utf8"
+    )
+  ) as {
+    readonly foldedNames: readonly {
+      readonly name: string;
+      readonly fold: string;
+    }[];
+  };
+  for (const { name, fold: folded } of foldedNames) {
+    it(`reads "${name}" as Apex and the screens do`, () => {
+      assert.equal(fold(name), folded);
+    });
+  }
+
+  it("adds no second Arts and Crafts for an Arts & Crafts", async () => {
+    const add = (name: string) => bring([MAYA], { addActivities: [name] });
+    assert.equal((await add("Arts & Crafts")).activitiesAdded, 1);
+    const { runRevision } = await checked(sheet([MAYA]));
+    const again = await bring([MAYA], {
+      addActivities: ["arts and crafts"],
+      runRevision
+    });
+    assert.equal(again.activitiesAdded, 0);
   });
 });
 
@@ -936,6 +995,22 @@ describe("campers of one name (ELECT-2.7)", () => {
     const { choices } = theOne((await checked(sheet([ari(7)]))).whichCamper);
     const g02 = MEDIUM.groups.find(({ id }) => id === "g02")?.name;
     assert.equal(choices[0]?.label, `Ari Green, ${String(g02)}`);
+  });
+
+  it("asks about a thousand of them in a moment", async () => {
+    const many = Array.from({ length: 1000 }, (_, i) =>
+      ari(i + 2, { apart: true })
+    );
+    await bring(many);
+    const start = performance.now();
+    const { whichCamper } = await checked(sheet(many));
+    const took = performance.now() - start;
+    assert.equal(whichCamper.length, 1000);
+    assert.equal(
+      whichCamper[999]?.choices[999]?.label,
+      "Ari Green, added 1000th"
+    );
+    assert.ok(took < 5000, `${String(Math.round(took))} ms`);
   });
 
   it("counts on past the fifth", async () => {

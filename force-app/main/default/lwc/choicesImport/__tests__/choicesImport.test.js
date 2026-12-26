@@ -516,6 +516,15 @@ describe("c-choices-import", () => {
     expect(row.querySelector('[data-id="remembered"]').textContent).toBe(
       "Answered as before · a former user, Jul 3"
     );
+    // A person who speaks the words on a button presses it (WCAG 2.5.3).
+    for (const button of row.querySelectorAll("button[aria-label]")) {
+      expect(button.getAttribute("aria-label")).toContain(
+        button.textContent.trim()
+      );
+    }
+    expect(
+      row.querySelector('[data-answer="add"]').getAttribute("aria-label")
+    ).toBe("Add as an activity: Pottery Wheel");
     await click(element, '[data-settle="potterywheel"] [data-answer="add"]');
     await click(element, '[data-id="primary"]');
     const sent = JSON.parse(checkChoices.mock.calls[0][0].request);

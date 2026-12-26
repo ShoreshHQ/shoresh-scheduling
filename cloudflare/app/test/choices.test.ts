@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import type { Page } from "playwright-core";
 import { campWithTimes } from "../camps.ts";
-import { picture, startChrome, type Chrome } from "./chrome.ts";
+import { focused, picture, startChrome, type Chrome } from "./chrome.ts";
 import { workbook, XLSX_TYPE, type Cells } from "./files.ts";
 
 const DESK = { width: 1440, height: 900 };
@@ -44,7 +44,7 @@ async function buildTheWeek(page: Page): Promise<void> {
   await page.locator('c-roots [data-card="weeks"]').waitFor();
   await page.locator('c-menu [data-screen="generatedSchedule"]').click();
   await page.locator('[data-id="generate"] button').click();
-  await page.locator('[data-id="publish"]:visible').waitFor();
+  await page.locator('[data-id="publish-menu"]:visible').waitFor();
   await page.waitForTimeout(900);
 }
 /** From the seats screen: its button while nobody has chosen, else its menu. */
@@ -90,6 +90,68 @@ async function bring(page: Page): Promise<string> {
   await part(page, "primary").click();
   await part(page, "done").waitFor();
   return part(page, "done").innerText();
+}
+
+/** Presses `key` until the cursor is on what reads so. */
+async function reach(page: Page, key: string, what: RegExp): Promise<void> {
+  const passed: string[] = [];
+  for (let i = 0; i < 40; i += 1) {
+    const on = await focused(page);
+    if (what.test(on)) {
+      return;
+    }
+    passed.push(on);
+    await page.keyboard.press(key);
+  }
+  assert.fail(`never on ${String(what)}: ${passed.join(" | ")}`);
+}
+/** The cursor comes to rest on what reads so, by itself. */
+async function restsOn(page: Page, what: RegExp): Promise<void> {
+  for (let i = 0; i < 50 && !what.test(await focused(page)); i += 1) {
+    await page.waitForTimeout(100);
+  }
+  assert.match(await focused(page), what);
+}
+/** Nothing cut, off the page, or over something else, however narrow the window. */
+async function fits(page: Page): Promise<void> {
+  const wrong = await page.locator("c-choices-import").evaluate((host) => {
+    const all = (selector: string): HTMLElement[] =>
+      [
+        ...(host.shadowRoot ?? host).querySelectorAll<HTMLElement>(selector)
+      ].filter((one) => one.getClientRects().length > 0);
+    const said = (one: HTMLElement): string =>
+      one.textContent.trim().slice(0, 40);
+    const rail = all(".rail .scheduler-item");
+    return [
+      ...(document.documentElement.scrollWidth > window.innerWidth
+        ? ["the page slides sideways"]
+        : []),
+      ...all(".rail .scheduler-item, .row, .row > span, .line, .readback")
+        .filter((one) => {
+          const { left, right } = one.getBoundingClientRect();
+          return left < 0 || right > window.innerWidth;
+        })
+        .map((one) => `off the page: ${said(one)}`),
+      ...all(".row > span:not(.corner)")
+        .filter((one) => one.scrollWidth > one.clientWidth + 1)
+        .map((one) => `cut: ${said(one)}`),
+      ...rail.flatMap((one, i) =>
+        rail.slice(i + 1).flatMap((other) => {
+          const [a, b] = [
+            one.getBoundingClientRect(),
+            other.getBoundingClientRect()
+          ];
+          return a.left < b.right - 1 &&
+            b.left < a.right - 1 &&
+            a.top < b.bottom - 1 &&
+            b.top < a.bottom - 1
+            ? [`${said(one)} over ${said(other)}`]
+            : [];
+        })
+      )
+    ];
+  });
+  assert.deepEqual(wrong, []);
 }
 
 describe("a choices sheet imported in Chrome", () => {
@@ -219,4 +281,105 @@ describe("a choices sheet imported in Chrome", () => {
         { at: `try/${key}/` }
       ));
   }
+
+  it("is answered by keyboard on a phone, the cursor kept at each step and after a refusal", () =>
+    chrome.walked(DESK, async (page) => {
+      await buildTheWeek(page);
+      await openImport(page);
+      const [first = "", second = ""] = campWithTimes("medium").groups.map(
+        ({ name }) => name
+      );
+      const long =
+        "Underwater Basket Weaving with Ms. Fizzlewick's Other Friends";
+      const at = async (name: string): Promise<void> => {
+        for (const width of [320, 390]) {
+          await page.setViewportSize({ width, height: 844 });
+          await fits(page);
+        }
+        await picture(page, `choices-390-${name}`);
+      };
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page
+        .locator("c-choices-import")
+        .locator('[data-id="file"]')
+        .setInputFiles({
+          name: "nobody.csv",
+          mimeType: "text/csv",
+          buffer: Buffer.from("Hello\r\nthere")
+        });
+      await part(page, "error").waitFor();
+      await restsOn(page, /^BUTTON Choose a file$/);
+      await give(
+        page,
+        "the second week's choices, from the office.xlsx",
+        workbook({
+          Choices: [
+            HEAD,
+            ["Zuzu Fizzlewick", "901", first, "Archery", "Photo Club", "Hi"],
+            ["Omi Tanglefoot", "", first, "Archery", long, ""],
+            ["Omi Tanglefoot", "", second, "Photo Club", "Archery", ""]
+          ]
+        })
+      );
+      await restsOn(page, /^H3 How the sheet was read$/);
+      // High contrast paints no shadow, so the ring is an outline there.
+      await page.emulateMedia({ forcedColors: "active" });
+      await reach(page, "Shift+Tab", /^BUTTON That's right$/);
+      const ring = await part(page, "primary").evaluate(
+        (button) => getComputedStyle(button).outlineStyle
+      );
+      assert.equal(ring, "solid");
+      await page.emulateMedia({ forcedColors: "none" });
+      await at("1-read");
+
+      await page.keyboard.press("Enter");
+      await restsOn(page, /^H3 What needs a look$/);
+      for (const [what, key] of [
+        [/^BUTTON Add as an activity: Photo Club /, "Space"],
+        [/^BUTTON Leave out Underwater /, "Enter"],
+        [/^BUTTON Omi Tanglefoot, .*: Different /, "Enter"]
+      ] as const) {
+        await reach(page, "Tab", what);
+        await page.keyboard.press(key);
+        await restsOn(page, what);
+        const pressed = page.locator(
+          'c-choices-import button[aria-pressed="true"]:focus'
+        );
+        assert.equal(await pressed.count(), 1, String(what));
+      }
+      await at("2-questions");
+
+      await reach(page, "Shift+Tab", /^BUTTON Next$/);
+      await page.keyboard.press("Enter");
+      await restsOn(page, /^H3 What comes in$/);
+      await part(page, "lines").waitFor();
+      await at("3-what-comes-in");
+
+      // The tab is full: refused, and Import is there to press again.
+      await reach(page, "Shift+Tab", /^BUTTON Import$/);
+      await page.evaluate(() => {
+        const has = Object.getOwnPropertyDescriptor(
+          Storage.prototype,
+          "setItem"
+        );
+        Object.assign(window, { hasRoom: has });
+        Storage.prototype.setItem = () => {
+          throw new DOMException("Full", "QuotaExceededError");
+        };
+      });
+      await page.keyboard.press("Enter");
+      await part(page, "error").waitFor();
+      await restsOn(page, /^BUTTON Import$/);
+      await at("4-refused");
+      await page.evaluate(() => {
+        const { hasRoom } = window as unknown as {
+          hasRoom: PropertyDescriptor;
+        };
+        Object.defineProperty(Storage.prototype, "setItem", hasRoom);
+      });
+      await page.keyboard.press("Enter");
+      await part(page, "done").waitFor();
+      await restsOn(page, /^P Imported 3 /);
+      await at("5-done");
+    }));
 });

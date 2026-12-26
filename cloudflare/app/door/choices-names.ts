@@ -3,6 +3,7 @@
  * person added become activities offered in the set, still to be confirmed (ELECT-2.3), and every choice
  * names an activity of the season.
  */
+import { MOST_NAME } from "../../../screens/setup/names.ts";
 import { fold, isBlank, type Choices } from "./choices-merge.ts";
 import type { Place } from "./choices-place.ts";
 import {
@@ -43,10 +44,15 @@ export function activitiesAdded(
     }
     let activity = there.get(key);
     if (activity === undefined) {
+      const called = (name ?? "").trim();
+      if (called.length > MOST_NAME) {
+        // Never said back: it may be as long as the file.
+        throw refusalFromServer(TOO_LONG);
+      }
       // How often 0: no build puts it in a regular week until someone says how often.
       const row = {
         ...blankRow("Activity"),
-        name: (name ?? "").trim(),
+        name: called,
         timesPerWeekMin: 0,
         timesPerWeekMax: 0
       };

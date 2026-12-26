@@ -98,12 +98,10 @@ export function matched(
   words: Words
 ): Match[] {
   refuseTwoWays(rows);
-  const byKey = new Map<string, Camper[]>();
-  for (const one of camp.kept("campers")) {
-    if (one.season === season.id) {
-      byKey.set(keyOf(one), [...(byKey.get(keyOf(one)) ?? []), one]);
-    }
-  }
+  const byKey = Map.groupBy(
+    camp.kept("campers").filter((one) => one.season === season.id),
+    keyOf
+  );
   const matches = rows.map((row) =>
     matchOf(row, byKey.get(keyOf(row)) ?? [], words)
   );
@@ -131,19 +129,21 @@ function picksOf(
 ): object[] {
   const said = campers.map(({ id, name }) => {
     const bunk = bunkOf.get(id);
-    return `${oneSpaced(name)}${bunk === undefined ? "" : `, ${bunk}`}`;
+    const label = `${oneSpaced(name)}${bunk === undefined ? "" : `, ${bunk}`}`;
+    return { id, label, alike: label.toLowerCase() };
   });
-  const alike = (label: string): string => label.toLowerCase();
-  return campers.map(({ id }, i) => {
-    const label = said[i] ?? "";
-    const isSame = (other: string): boolean => alike(other) === alike(label);
-    const nth = said.slice(0, i + 1).filter(isSame).length;
+  const inAll = new Map<string, number>();
+  for (const { alike } of said) {
+    inAll.set(alike, (inAll.get(alike) ?? 0) + 1);
+  }
+  const soFar = new Map<string, number>();
+  return said.map(({ id, label, alike }) => {
+    const nth = (soFar.get(alike) ?? 0) + 1;
+    soFar.set(alike, nth);
     return {
       id,
       label:
-        said.filter(isSame).length > 1
-          ? `${label}, added ${ordinal(nth)}`
-          : label
+        (inAll.get(alike) ?? 0) > 1 ? `${label}, added ${ordinal(nth)}` : label
     };
   });
 }
@@ -175,9 +175,14 @@ export function questions(
   matches: readonly Match[]
 ): object[] {
   const bunkOf = bunksOf(camp, now);
-  return matches.flatMap(({ row, asked }, index) =>
-    asked === null
-      ? []
-      : [{ index, row: row.row, choices: picksOf(asked, bunkOf) }]
-  );
+  // Every row of one name is asked about the same campers, so they are written once.
+  const picks = new Map<readonly Camper[], object[]>();
+  return matches.flatMap(({ row, asked }, index) => {
+    if (asked === null) {
+      return [];
+    }
+    const choices = picks.get(asked) ?? picksOf(asked, bunkOf);
+    picks.set(asked, choices);
+    return [{ index, row: row.row, choices }];
+  });
 }

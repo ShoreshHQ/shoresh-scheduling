@@ -485,7 +485,8 @@ export default class ChoicesImport extends LightningElement {
           pressed("add") === "true"
             ? "scheduler-item choice scheduler-raised"
             : "scheduler-item choice",
-        addLabel: `Add ${item.name} as an activity`,
+        // The words on the button first, as they stand there: said aloud, they press it (WCAG 2.5.3).
+        addLabel: `Add as an activity: ${item.name}`,
         leavePressed: pressed("leave"),
         leaveClass:
           pressed("leave") === "true"
@@ -834,6 +835,8 @@ export default class ChoicesImport extends LightningElement {
       );
     } catch (e) {
       this.phase = "card";
+      // Import couldn't be pressed while it saved, so the cursor had left it (WCAG 2.4.3).
+      this.focusAfter = '[data-id="primary"]';
       this.error = saveFailed("Nothing was imported.", e, {
         sent,
         whether: "the choices were imported",
