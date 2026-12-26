@@ -16,7 +16,8 @@ import {
   learned,
   tab,
   OPEN_SEASON,
-  written
+  written,
+  refusedWith
 } from "./app-doors.ts";
 import { FIELDS } from "../app/door/learned-guesses.ts";
 import { generated } from "./engine.ts";
@@ -74,16 +75,6 @@ const plant = (...rows: Answer[]): void => {
 };
 const getLearned = async (campId: string = CAMP): Promise<Answer[]> =>
   (await ask("LearnedController.getLearned", { campId })) as Answer[];
-const says = (sentence: string | RegExp) => (error: unknown) => {
-  const { body } = error as { body?: { message: string } };
-  assert.ok(body, String(error));
-  if (typeof sentence === "string") {
-    assert.equal(body.message, sentence);
-  } else {
-    assert.match(body.message, sentence);
-  }
-  return true;
-};
 const events = async (): Promise<Event[]> =>
   (await ask("LearnedController.getLearnedHistory", {
     campId: CAMP
@@ -296,7 +287,7 @@ describe("changing an answer", () => {
 
   it("refuses an answer that isn't one of the question's choices, and changes nothing", async () => {
     plant(learnedAt(1, "a1", "kind|Lunch", "activity"));
-    await assert.rejects(change("a1", "Main"), says(CANNOT));
+    await assert.rejects(change("a1", "Main"), refusedWith(CANNOT));
     assert.deepEqual(
       (await getLearned()).map(({ id }) => id),
       ["a1"]
@@ -309,8 +300,8 @@ describe("changing an answer", () => {
       learnedAt(1, "a1", "program|Group A,Group B", "Main"),
       learnedAt(2, "a2", "change|block|Main|Period 1|9:00-9:45", "keep")
     );
-    await assert.rejects(change("a1", "change"), says(CANNOT));
-    await assert.rejects(change("a2", "change"), says(CANNOT));
+    await assert.rejects(change("a1", "change"), refusedWith(CANNOT));
+    await assert.rejects(change("a2", "change"), refusedWith(CANNOT));
   });
 
   it("offers a change from keep to change, and a time block's none", async () => {
@@ -337,7 +328,7 @@ describe("changing an answer", () => {
     const changeIn = (answerId: string, answer: string, seasonId = season.id) =>
       ask("LearnedController.changeLearnedIn", { seasonId, answerId, answer });
     // One name is the camp's: the same it has now, and different; never the other spelling.
-    await assert.rejects(changeIn("a1", "b"), says(CANNOT));
+    await assert.rejects(changeIn("a1", "b"), refusedWith(CANNOT));
     assert.equal(typeof (await changeIn("a1", "different")), "string");
     // Neither is: every spelling.
     assert.equal(typeof (await changeIn("a2", "b")), "string");
@@ -351,7 +342,7 @@ describe("changing an answer", () => {
         answerId: "a1",
         answer: "fixed"
       }),
-      says(CANNOT)
+      refusedWith(CANNOT)
     );
   });
 
@@ -560,7 +551,7 @@ describe("forgetting a pattern", () => {
   });
 
   it("refuses what isn't a pattern Shoresh knows", async () => {
-    const isNot = says("That isn't a pattern Shoresh knows.");
+    const isNot = refusedWith("That isn't a pattern Shoresh knows.");
     await assert.rejects(forgetPattern("search", "lunch"), isNot);
     await assert.rejects(forgetPattern("numbered", "   "), isNot);
     await assert.rejects(forgetPattern("numbered", "x".repeat(1001)), isNot);
@@ -591,7 +582,7 @@ describe("a tab that keeps nothing", () => {
     storage = tab((_key, text) => text.includes('"kind":"learnedEvents"'));
     open();
     plant(learnedAt(1, "a1", "kind|Lunch", "activity"));
-    const didntKeep = says(/^This browser didn't keep it\./);
+    const didntKeep = refusedWith(/^This browser didn't keep it\./);
     await assert.rejects(change("a1", "fixed"), didntKeep);
     await assert.rejects(forget("a1"), didntKeep);
     await assert.rejects(forgetPattern("numbered", "lunch"), didntKeep);
@@ -787,7 +778,7 @@ describe("what an import guessed", () => {
         },
         { of: OPEN_SEASON }
       ),
-      says(/didn't keep it/)
+      refusedWith(/didn't keep it/)
     );
     full = false;
     assert.equal((await guessesOf()).length, 1);
@@ -1179,7 +1170,7 @@ describe("what an import guessed", () => {
 
   it("refuses what can't be guessed, and what is gone", async () => {
     const { activity, location, setup } = await records();
-    const cannot = says("That can't be marked as looked at.");
+    const cannot = refusedWith("That can't be marked as looked at.");
     await assert.rejects(looksRight(activity.id, "fits"), cannot);
     await assert.rejects(looksRight(location.id, "often"), cannot);
     const [block] = setup.timeBlocks;
@@ -1189,7 +1180,7 @@ describe("what an import guessed", () => {
     await assert.rejects(looksRight(activity.id, null), cannot);
     await assert.rejects(
       looksRight("deleted-or-never-there", "often"),
-      says("That was not found. It may have been deleted.")
+      refusedWith("That was not found. It may have been deleted.")
     );
   });
 
@@ -1275,7 +1266,7 @@ describe("in a camp of two seasons, working in the older one", () => {
     assert.equal((await events())[0]?.answerId, "g1");
     await assert.rejects(
       looksRight("no-such-record", "division"),
-      says("That was not found. It may have been deleted.")
+      refusedWith("That was not found. It may have been deleted.")
     );
   });
 
@@ -1317,7 +1308,7 @@ describe("in a camp of two seasons, working in the older one", () => {
     const changeIn = (seasonId: string, answer: string, answerId = "a1") =>
       ask("LearnedController.changeLearnedIn", { seasonId, answerId, answer });
     // Oldname is the older season's camp name, so there "b" is no choice; in the newer, nobody's.
-    await assert.rejects(changeIn(older, "b"), says(CANNOT));
+    await assert.rejects(changeIn(older, "b"), refusedWith(CANNOT));
     assert.equal(typeof (await changeIn(older, "different")), "string");
     assert.equal(
       typeof (await changeIn(newer, "b", (await getLearned())[0]?.id ?? "")),
@@ -1335,7 +1326,7 @@ describe("in a camp of two seasons, working in the older one", () => {
           answerId: "a1",
           answer: "fixed"
         }),
-        says(CANNOT)
+        refusedWith(CANNOT)
       );
     }
     assert.equal((await getLearned())[0]?.answer, "activity");
@@ -1384,7 +1375,7 @@ describe("a failed setup save", () => {
         }),
         { of: OPEN_SEASON }
       ),
-      says(/didn't keep it/)
+      refusedWith(/didn't keep it/)
     );
     full = false;
     // An unrelated save now forgets neither.
@@ -1435,7 +1426,7 @@ describe("a failed setup save", () => {
         },
         { of: OPEN_SEASON }
       ),
-      says(/didn't keep it/)
+      refusedWith(/didn't keep it/)
     );
     full = false;
     const [program] = setup.programs;

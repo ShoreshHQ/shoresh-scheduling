@@ -12,7 +12,9 @@ import {
   doorOver,
   fileOf,
   tab,
-  OPEN_SEASON
+  OPEN_SEASON,
+  refusedWith,
+  openCamp
 } from "./app-doors.ts";
 import { campWithTimes } from "../app/camps.ts";
 import type { CampInTab } from "../app/door/camp.ts";
@@ -22,8 +24,7 @@ const MEDIUM = fileOf(campWithTimes("medium"));
 let storage: Storage;
 let camp: CampInTab;
 const open = (): void => {
-  camp = campInThisTab(MEDIUM, storage);
-  answerWith(doorOver(camp));
+  camp = openCamp(MEDIUM, storage);
 };
 beforeEach(() => {
   storage = tab();
@@ -57,16 +58,6 @@ const word = (
 ): object => ({ term, singular, plural, seen });
 const save = (...sent: object[]) =>
   ask("SeasonSetupController.saveCampLabels", { campId: CAMP, labels: sent });
-const says = (sentence: string | RegExp) => (error: unknown) => {
-  const { body } = error as { body?: { message: string } };
-  assert.ok(body, String(error));
-  if (typeof sentence === "string") {
-    assert.equal(body.message, sentence);
-  } else {
-    assert.match(body.message, sentence);
-  }
-  return true;
-};
 
 describe("the camp's words as the file has them", () => {
   it("are the camp's own, and anyone may change them", async () => {
@@ -201,7 +192,9 @@ describe("the camp's words", () => {
         word("Location", "Spot", "Spots", "Location / Locations"),
         word("Group", "Cabin", "", "Group / Groups")
       ),
-      says('Give "Group" both a singular and a plural word, or clear both.')
+      refusedWith(
+        'Give "Group" both a singular and a plural word, or clear both.'
+      )
     );
     assert.equal((await wordOf("Location")).isCustom, false);
     assert.equal((await wordOf("Group")).isCustom, false);
@@ -210,13 +203,13 @@ describe("the camp's words", () => {
   it("refuse a word that is too long, and one made of nothing the camp can have", async () => {
     await assert.rejects(
       save(word("Group", "x".repeat(81), "Cabins", "Group / Groups")),
-      says("Something typed is too long. Shorten it and save again.")
+      refusedWith("Something typed is too long. Shorten it and save again.")
     );
     assert.equal((await wordOf("Group")).isCustom, false);
   });
 
   it("refuse a term Shoresh hasn't, a term twice, and a word with no sight of what it was", async () => {
-    const cannot = says("These screens can't save that.");
+    const cannot = refusedWith("These screens can't save that.");
     await assert.rejects(save(word("Cabin", "A", "As", "x / y")), cannot);
     await assert.rejects(
       save(
@@ -237,7 +230,7 @@ describe("the camp's words", () => {
     // Seen as Shoresh's own, but it is the camp's now.
     await assert.rejects(
       save(word("Group", "Bunk", "Bunks", "Group / Groups")),
-      says(
+      refusedWith(
         'Changed by someone else since you opened it: "Group" is now "Cabin / Cabins".'
       )
     );
@@ -246,7 +239,7 @@ describe("the camp's words", () => {
     await save(word("Group", "", "", "Cabin / Cabins"));
     await assert.rejects(
       save(word("Group", "Bunk", "Bunks", "Cabin / Cabins")),
-      says(
+      refusedWith(
         'Changed by someone else since you opened it: "Group" is now Shoresh\'s own, "Group / Groups".'
       )
     );
@@ -261,7 +254,7 @@ describe("the camp's words", () => {
           "Groups that fit / Groups that fit"
         )
       ),
-      says(
+      refusedWith(
         'Changed by someone else since you opened it: "Groups that fit" is now "Cabins that fit / Cabins that fit".'
       )
     );
@@ -300,7 +293,7 @@ describe("the camp's words", () => {
     answerWith(doorOver(camp));
     await assert.rejects(
       save(word("Group", "Cabin", "Cabins", "Bunk / Bunks")),
-      says(
+      refusedWith(
         "Someone else changed this since you opened it. Reload the page to see it."
       )
     );
@@ -313,7 +306,7 @@ describe("the camp's words", () => {
     open();
     await assert.rejects(
       save(word("Location", "Spot", "Spots", "Location / Locations")),
-      says(
+      refusedWith(
         "This browser didn't keep it. Make some room on this device, then try again."
       )
     );

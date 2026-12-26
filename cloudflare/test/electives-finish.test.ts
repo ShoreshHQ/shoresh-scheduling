@@ -13,16 +13,15 @@ import { otherProgramsUse } from "../app/door/other-programs.ts";
 import { rainOf, rainRow } from "../app/door/rain-marks.ts";
 import { laidDown } from "../app/door/start-week.ts";
 import {
-  answerWith,
   ask,
-  campInThisTab,
-  doorOver,
   fileOf,
   hereIn,
   rootsSeats,
   tab,
   withElectivesOpen,
-  OPEN_SEASON
+  OPEN_SEASON,
+  refusedWith,
+  openCamp
 } from "./app-doors.ts";
 import { answerTo, generated, replyTo } from "./engine.ts";
 import { todaysSeats, type TodaysSeats } from "./todays-seats.ts";
@@ -51,8 +50,7 @@ let today: TodaysSeats;
 let camp: CampInTab;
 let storage: Storage;
 const open = (askCore?: (request: string) => Promise<string>): void => {
-  camp = campInThisTab(fileOf(CAMP), storage, askCore);
-  answerWith(doorOver(camp));
+  camp = openCamp(fileOf(CAMP), storage, askCore);
 };
 before(async () => {
   today = await todaysSeats();
@@ -98,11 +96,6 @@ const closeThe = (
     { of: OPEN_SEASON }
   );
 
-const says = (sentence: string) => (error: unknown) => {
-  const { body } = error as { body?: { message: string } };
-  assert.equal(body?.message, sentence);
-  return true;
-};
 const openRun = (runId = RUN): Promise<View> =>
   ask("ElectiveSeatsController.openRun", { runId }) as Promise<View>;
 const assign = async (runId = RUN): Promise<View> => {
@@ -197,7 +190,7 @@ const refuses = async (
   sentence: string
 ): Promise<void> => {
   const before = everything();
-  await assert.rejects(asking, says(sentence));
+  await assert.rejects(asking, refusedWith(sentence));
   assert.equal(everything(), before);
 };
 
@@ -776,7 +769,7 @@ describe("Finalize", () => {
     });
     await assert.rejects(
       finalize(RUN, revision),
-      says(
+      refusedWith(
         "These seats have changed since you opened them. Reload the page to see them."
       )
     );
@@ -1190,8 +1183,7 @@ describe("a closed elective (ELECT-4.13)", () => {
 
   it("offers Nature Walk at no time on the made-up camp as it is, its place being closed in the week", async () => {
     storage = tab();
-    camp = campInThisTab(fileOf(MADE_UP), storage);
-    answerWith(doorOver(camp));
+    camp = openCamp(fileOf(MADE_UP), storage);
     const week = await hereIn(camp).opened("p2", "w2");
     assert.ok(
       "answer" in
@@ -1640,7 +1632,7 @@ describe("a final run", () => {
     const copy = await newVersion();
     await assert.rejects(
       ask("ElectiveSeatsController.runDownload", { runId: copy.run["id"] }),
-      says("Downloads come once seats are final. Finalize first.")
+      refusedWith("Downloads come once seats are final. Finalize first.")
     );
   });
 });

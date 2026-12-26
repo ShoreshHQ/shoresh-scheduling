@@ -151,6 +151,16 @@ export const campInThisTab = (
   askCore = (request: string) => Promise.resolve(replyTo(request))
 ): ReturnType<typeof door.campInThisTab> =>
   door.campInThisTab(file, shelfIn(storage, `app-kept ${file}`), askCore);
+/** A camp opened in a tab, and every family of the door answering over it, as a screen's page opens it. */
+export const openCamp = (
+  file: string,
+  storage: Storage,
+  askCore?: (request: string) => Promise<string>
+): ReturnType<typeof campInThisTab> => {
+  const camp = campInThisTab(file, storage, askCore);
+  answerWith(doorOver(camp));
+  return camp;
+};
 /** A camp kept as the page keeps it: by the camp's own key (app/page/start.ts), whatever its file's address. */
 export const campKeptAs = (
   key: string,
@@ -209,6 +219,29 @@ export async function ask(name: string, sent?: object): Promise<unknown> {
   );
   return answer;
 }
+
+/**
+ * What a refusal from the door must be, for `assert.rejects(call, refusedWith(...))`: the error a screen
+ * gets (not ok, the Aura kind, a message), whose message is exactly the sentence given, or matches the
+ * pattern given. A call that isn't refused fails there, and so does a refusal in other words.
+ */
+export const refusedWith =
+  (said: string | RegExp) =>
+  (error: unknown): true => {
+    const { ok, body } = error as {
+      ok?: boolean;
+      body?: { message: string; exceptionType?: string };
+    };
+    assert.ok(body, String(error));
+    assert.equal(ok, false);
+    if (typeof said === "string") {
+      assert.equal(body.message, said);
+    } else {
+      assert.match(body.message, said);
+    }
+    assert.equal(body.exceptionType, "System.AuraHandledException");
+    return true;
+  };
 
 /** Takes away every camper's choices and seats, which keep the week they are in from being deleted. */
 export const withoutSeats = async (
