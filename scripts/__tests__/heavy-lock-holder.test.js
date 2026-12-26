@@ -270,7 +270,7 @@ describe("heavy-lock.sh wait, with a holder that keeps the lock", () => {
     // between 3 and 4 (whole seconds of its own clock), so 2.75 tells them apart. Its clock counts
     // no more than the wall clock, so a busy machine only makes it later.
     const w = waiter("patient", {
-      HEAVY_STALE_SECS: "5",
+      HEAVY_STALE_SECS: "4",
       HEAVY_GAP_SECS: "1",
       ...napLog()
     });
