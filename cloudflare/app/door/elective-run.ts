@@ -2,7 +2,11 @@
 import type { Day } from "../../../screens/records/records.ts";
 import type { SeasonSetup } from "../../../screens/records/setup.ts";
 import type { CampInTab } from "./camp.ts";
-import { electiveTimes, type ElectiveTimes } from "./elective-core.ts";
+import {
+  closedIn,
+  electiveTimes,
+  type ElectiveTimes
+} from "./elective-core.ts";
 import type {
   CamperChoices,
   ElectiveRun,
@@ -71,6 +75,10 @@ export interface RunNow {
   /** The set's, by their activity's name. */
   readonly offerings: readonly Offering[];
   readonly linkedChoices: readonly LinkedChoice[];
+  /** The set's confirmed offerings closed in the run's week (ELECT-4.13); none on a final run. */
+  readonly closedOfferings: ReadonlySet<string>;
+  /** A final run whose set has something closed now: shown as out of date (ELECT-4.13). */
+  readonly closedSinceFinal: boolean;
   /** Where the set sits on the run's schedule now (a special day's own time on a day it replaces), and as the run shows it: a final one, as it was finalized. */
   readonly live: ElectiveTimes;
   /** The special days on its schedule's days now, for Finalize to keep (ELECT-5.6). */
@@ -141,9 +149,14 @@ export async function runNow(here: Here, runId: unknown): Promise<RunNow> {
   const offerings = setup.offerings.filter(
     ({ electiveSet }) => electiveSet === run.electiveSet
   );
+  // A closed elective is offered at no time (ELECT-4.13), but a final run keeps its rosters as it
+  // was finalized: what is closed after that is not looked at.
+  const closedNow = closedIn(setup, run.week);
+  const closed = run.status === FINAL ? [] : closedNow;
   const timesOf = ({ days }: Pick<Built, "days">): Promise<ElectiveTimes> =>
     electiveTimes(camp, setup, {
       electiveSet: run.electiveSet,
+      closed,
       days,
       groups,
       offerings
@@ -176,6 +189,14 @@ export async function runNow(here: Here, runId: unknown): Promise<RunNow> {
     groups,
     offerings,
     linkedChoices: linkedChoicesOf(camp, [{ id: run.electiveSet }]),
+    closedSinceFinal: false,
+    closedOfferings: new Set(
+      offerings
+        .filter(
+          ({ proposed, activity }) => !proposed && closed.includes(activity)
+        )
+        .map(({ id }) => id)
+    ),
     live,
     specials,
     shown,
@@ -191,7 +212,20 @@ export async function runNow(here: Here, runId: unknown): Promise<RunNow> {
       ({ date, timeBlock, camper }) => `${date}|${timeBlock}|${camper}`
     )
   };
-  return now;
+  // Out of date only when a final seat is in something closed since (ELECT-4.13).
+  const closedNowIds = new Set(
+    offerings
+      .filter(
+        ({ proposed, activity }) => !proposed && closedNow.includes(activity)
+      )
+      .map(({ id }) => id)
+  );
+  return {
+    ...now,
+    closedSinceFinal:
+      run.status === FINAL &&
+      now.seats.some(({ offering }) => closedNowIds.has(offering))
+  };
 }
 
 /** The same cells give the same text (ElectiveTimes.fingerprint). */
@@ -232,8 +266,11 @@ export async function viewOf(here: Here, now: RunNow): Promise<Row> {
     sourceFile: run.sourceFile,
     assigned: isAssigned,
     scheduleChanged:
-      isAssigned && (await fingerprint(now.live)) !== run.timesFingerprint,
+      isAssigned &&
+      ((await fingerprint(now.live)) !== run.timesFingerprint ||
+        now.closedSinceFinal),
     times: now.shown.times,
+    closedOfferingIds: [...now.closedOfferings].sort(),
     offerings: now.offerings.map((one) => ({
       id: one.id,
       activityId: one.activity,
@@ -294,3 +331,12 @@ export async function viewOf(here: Here, now: RunNow): Promise<Row> {
     save: null
   };
 }
+
+/**
+ * A locked seat Assign keeps as it is: not one in something closed that week, whose camper is seated
+ * again (ELECT-4.13; Apex ElectiveSeatChecks.held).
+ */
+export const heldAsLock = (
+  now: RunNow,
+  seat: { readonly locked: boolean; readonly offering: string }
+): boolean => seat.locked && !now.closedOfferings.has(seat.offering);

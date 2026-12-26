@@ -170,9 +170,14 @@ export function readRun(view) {
       })
       .filter(Boolean);
 
+  // The offerings closed in the run's week (ELECT-4.13); none on a final run, which keeps its
+  // rosters as finalized.
+  const closedOfferings = new Set((view && view.closedOfferingIds) || []);
+
   return {
     view,
     times,
+    closedOfferings,
     timeByKey,
     groups,
     offerings,
@@ -356,7 +361,15 @@ export function engineInput(run, terms) {
       });
     });
   });
-  const { locks, stray } = locksOf(run);
+  const { locks: locked, stray } = locksOf(run);
+  // Seats held beside the closed ones' campers, who alone are seated again (ELECT-4.13).
+  const locks = locked.concat(
+    heldOf(run).map(({ seat, time, offering }) => ({
+      camperId: seat.camperId,
+      timeId: time.key,
+      activityId: offering.activityId
+    }))
+  );
   // A lock that no longer fits still holds its camper's day and block: the engine gets no time
   // there, so nothing it places can trip over or replace the locked seat (ADR 0016).
   const attendance = attendanceOf(run, stray);
@@ -399,12 +412,43 @@ function attendanceOf(run, stray) {
   return attendance;
 }
 
+/**
+ * The draft's seats in something closed in the run's week (ELECT-4.13), locked or not, by hand or
+ * not: their campers show as not placed until Assign seats them again. Nothing is saved by asking.
+ */
+export function closedSeatsOf(run) {
+  return ((run.view && run.view.seats) || []).filter((seat) =>
+    run.closedOfferings.has(seat.offeringId)
+  );
+}
+
+/**
+ * While anything is seated in something closed, Assign moves only those campers: every other seat
+ * the run holds that still fits goes to the engine as a lock, so nobody else moves. Without a
+ * closed seat this is empty, and Assign is as it always was.
+ */
+export function heldOf(run) {
+  if (!closedSeatsOf(run).length) return [];
+  const held = [];
+  ((run.view && run.view.seats) || []).forEach((seat) => {
+    if (seat.locked || run.closedOfferings.has(seat.offeringId)) return;
+    const camper = run.camperById.get(seat.camperId);
+    const time = camper ? run.timeOf(camper, seat.day, seat.blockId) : null;
+    const offering = run.offeringById.get(seat.offeringId);
+    if (time && offering && (time.offeringIds || []).includes(offering.id)) {
+      held.push({ seat, time, offering });
+    }
+  });
+  return held;
+}
+
 /** Locked seats: those at a time the camper still takes, in something offered then; the rest. */
 export function locksOf(run) {
   const locks = [];
   const stray = [];
   ((run.view && run.view.seats) || []).forEach((seat) => {
-    if (!seat.locked) return;
+    // A seat in something closed is no lock, locked or not: its camper is seated again (ELECT-4.13).
+    if (!seat.locked || run.closedOfferings.has(seat.offeringId)) return;
     const camper = run.camperById.get(seat.camperId);
     const time = camper ? run.timeOf(camper, seat.day, seat.blockId) : null;
     const offering = run.offeringById.get(seat.offeringId);
@@ -440,6 +484,16 @@ export function assignRequest(run, result) {
       linkedChoiceId: linkedIdOf(s.linkedChoiceId)
     });
   });
+  // The seats held beside the closed ones' campers are sent as they are, so Assign deletes none.
+  heldOf(run).forEach(({ seat }) => {
+    seats.push({
+      camperId: seat.camperId,
+      day: seat.day,
+      blockId: seat.blockId,
+      offeringId: seat.offeringId,
+      linkedChoiceId: seat.linkedChoiceId || null
+    });
+  });
   const dropped = result.dropped.map((f) => ({
     t: f.timeId,
     a: f.activityId,
@@ -450,8 +504,40 @@ export function assignRequest(run, result) {
     runId: run.view.run.id,
     revision: run.view.revision,
     seats,
-    dropped
+    dropped,
+    // What was closed when the seats were read: the save refuses if that has changed (ELECT-4.13).
+    closedOfferingIds: [...run.closedOfferings].sort()
   };
+}
+
+/**
+ * Who Assign moved out of something closed, from the seats before and the request it sends
+ * (ELECT-4.13): one row for each camper, with where they were and where they are now (null when
+ * nothing could be found for them). Worked out, not kept: it is there until the new seats are saved.
+ */
+export function movedOf(run, request) {
+  const nowAt = new Map(
+    request.seats.map((s) => [`${s.camperId}|${s.day}|${s.blockId}`, s])
+  );
+  return closedSeatsOf(run).map((seat) => {
+    const camper = run.camperById.get(seat.camperId);
+    const time = camper ? run.timeOf(camper, seat.day, seat.blockId) : null;
+    const to =
+      nowAt.get(`${seat.camperId}|${seat.day}|${seat.blockId}`) || null;
+    return {
+      camperId: seat.camperId,
+      timeKey: time ? time.key : null,
+      from: {
+        offeringId: seat.offeringId,
+        day: seat.day,
+        blockId: seat.blockId
+      },
+      to: to
+        ? { offeringId: to.offeringId, day: to.day, blockId: to.blockId }
+        : null,
+      was: seat.locked ? "locked" : seat.byHand ? "hand" : "assigned"
+    };
+  });
 }
 
 /**
@@ -564,6 +650,8 @@ export function buildBoard(run, t) {
   ((view && view.seats) || []).forEach((seat) => {
     const camper = run.camperById.get(seat.camperId);
     if (!camper || strayIds.has(seat.id)) return;
+    // In something closed: not placed until Assign seats the camper again (ELECT-4.13).
+    if (run.closedOfferings.has(seat.offeringId)) return;
     const time = run.timeOf(camper, seat.day, seat.blockId);
     if (!time) return;
     const offering = run.offeringById.get(seat.offeringId);

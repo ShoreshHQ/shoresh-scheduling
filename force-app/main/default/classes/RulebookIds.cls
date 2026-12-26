@@ -24,11 +24,24 @@ public class RulebookIds {
     }
   }
 
-  /** Names each case id of a list. */
+  /** Names each case id of a list (null names nothing). */
   public void nameAll(Object caseIds) {
-    for (Object each : (List<Object>) caseIds) {
+    for (Object each : listOf(caseIds)) {
       name(each);
     }
+  }
+
+  /** The Ids of a list of case ids (null is none). */
+  public Set<Id> setOf(Object caseIds) {
+    Set<Id> result = new Set<Id>();
+    for (Object each : listOf(caseIds)) {
+      result.add(of(each));
+    }
+    return result;
+  }
+
+  private static List<Object> listOf(Object caseIds) {
+    return caseIds == null ? new List<Object>() : (List<Object>) caseIds;
   }
 
   /** Gives each id named its Id, in the ids' order. */

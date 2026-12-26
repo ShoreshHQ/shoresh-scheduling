@@ -60,7 +60,12 @@ export function whyNotBack(view, change) {
   const time = camper && run.timeOf(camper, day, blockId);
   const offering = run.offeringById.get(after.offeringId);
   const name = offering ? offering.name : "It";
-  if (!time || !(time.offeringIds || []).includes(after.offeringId)) {
+  // Closed that week it is offered at no time, though its time still lists it (ELECT-4.13).
+  if (
+    !time ||
+    !(time.offeringIds || []).includes(after.offeringId) ||
+    run.closedOfferings.has(after.offeringId)
+  ) {
     return `${name} isn't offered then any more.`;
   }
   return after.linkedChoiceId && !fitsLinked(run, after, time)

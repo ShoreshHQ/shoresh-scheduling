@@ -191,7 +191,7 @@ public with sharing class ElectiveSeatChange {
     wanted.blockId = request.blockId;
     wanted.offeringId = request.offeringId;
     ElectivePeriod at = ElectiveSeatChecks.offeredAt(state, wanted);
-    if (seat != null && seat.Locked__c == true) {
+    if (seat != null && ElectiveSeatChecks.held(state, seat)) {
       throw new SchedulingException(isLocked(request.camperId, at));
     }
     Assignment__c result = seat == null

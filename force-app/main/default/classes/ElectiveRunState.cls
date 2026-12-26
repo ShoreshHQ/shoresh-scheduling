@@ -91,15 +91,17 @@ public with sharing class ElectiveRunState {
     run = readRun(runId);
     save = ElectiveBigSave.progressOf(run);
     readGroups();
-    readOfferings();
+    ElectiveClosedWeek closed = readOfferings();
     readLinkedChoices();
     days = ElectiveDays.ofRun(run);
     live = new ElectiveTimes(days.live, run.ElectiveSet__c, groups);
     live.offer(offerings, openness);
+    live.closed = closed;
     shown = live;
     if (days.shown != days.live) {
       shown = new ElectiveTimes(days.shown, run.ElectiveSet__c, groups);
       shown.offer(offerings, openness);
+      shown.closed = closed;
     }
     readChoices();
     if (withSeats) {
@@ -200,38 +202,73 @@ public with sharing class ElectiveRunState {
     }
   }
 
-  private void readOfferings() {
-    offerings = [
+  /**
+   * The set's offerings and who can take them, in one query rooted at the activities (their
+   * offerings in this set, and their eligibility rows below), so the week's closures (ELECT-4.13),
+   * one more query, cost the request no more than it did.
+   */
+  private ElectiveClosedWeek readOfferings() {
+    offerings = new List<Offering__c>();
+    List<ActivityEligibility__c> eligibility = new List<ActivityEligibility__c>();
+    for (Activity__c activity : [
       SELECT
         Id,
-        Activity__c,
-        Activity__r.Name,
-        Activity__r.Location__c,
-        Activity__r.Location__r.Name,
-        Seats__c,
-        NoSeatLimit__c,
-        MinimumToRun__c,
-        Proposed__c
-      FROM Offering__c
-      WHERE ElectiveSet__c = :run.ElectiveSet__c
+        Name,
+        Location__c,
+        Location__r.Name,
+        (
+          SELECT
+            Id,
+            Activity__c,
+            Seats__c,
+            NoSeatLimit__c,
+            MinimumToRun__c,
+            Proposed__c
+          FROM Offerings__r
+          WHERE ElectiveSet__c = :run.ElectiveSet__c
+          ORDER BY Id
+        ),
+        (SELECT Activity__c, Division__c, Group__c FROM Eligibilities__r)
+      FROM Activity__c
+      WHERE
+        Id IN (
+          SELECT Activity__c
+          FROM Offering__c
+          WHERE ElectiveSet__c = :run.ElectiveSet__c
+        )
       WITH USER_MODE
-      ORDER BY Activity__r.Name, Id
-    ];
-    Set<Id> activityIds = new Set<Id>();
-    for (Offering__c offering : offerings) {
-      offeringsById.put(offering.Id, offering);
-      activityIds.add(offering.Activity__c);
+      ORDER BY Name, Id
+    ]) {
+      for (Offering__c offering : activity.Offerings__r) {
+        offering.Activity__r = activity;
+        offerings.add(offering);
+        offeringsById.put(offering.Id, offering);
+      }
+      for (ActivityEligibility__c row : activity.Eligibilities__r) {
+        eligibility.add(row);
+      }
     }
-    openness = new ElectiveOpenness(
-      activityIds.isEmpty()
-        ? new List<ActivityEligibility__c>()
-        : [
-            SELECT Activity__c, Division__c, Group__c
-            FROM ActivityEligibility__c
-            WHERE Activity__c IN :activityIds
-            WITH USER_MODE
-          ]
+    Set<Id> closedActivities = ElectiveClosures.activitiesClosed(
+      run.Week__c,
+      offerings
     );
+    ElectiveClosedWeek closed = new ElectiveClosedWeek();
+    Set<Id> closedNow = ElectiveClosures.offeringsClosed(
+      offerings,
+      closedActivities
+    );
+    if (isFinal()) {
+      // A final run keeps its rosters as finalized: what is closed afterwards is not looked at, so
+      // its times are as they were unless the schedule changed, and it only says it is out of date
+      // (ELECT-4.13), when a final seat is in something closed: closing what nobody sits in changes
+      // nothing.
+      openness = new ElectiveOpenness(eligibility);
+      closed.sinceFinal = ElectiveClosures.seatedIn(run.Id, closedNow);
+    } else {
+      openness = new ElectiveOpenness(eligibility, closedActivities);
+      closed.offerings = closedNow;
+    }
+    return closed;
   }
 
   /** The set's linked choices: one query, their periods and divisions with them. */

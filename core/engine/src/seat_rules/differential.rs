@@ -287,8 +287,10 @@ fn elective_times(d: &mut Draw) -> Value {
         ];
         obj(d, p)
     });
+    // Activities closed that week (ELECT-4.13), the same ones the offerings and rows name.
+    let closed = d.rows(2, &mut |d| d.opt_id());
     json!({ "electiveSet": d.id(), "groups": groups, "days": days, "offerings": offerings,
-            "eligibility": eligibility })
+            "eligibility": eligibility, "closed": closed })
 }
 
 fn seat_counts(d: &mut Draw) -> Value {

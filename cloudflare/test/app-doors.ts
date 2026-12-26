@@ -7,7 +7,9 @@ import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { asFile, type Camp } from "../app/camps.ts";
+import { asFile, withElectivesOpen, type Camp } from "../app/camps.ts";
+
+export { withElectivesOpen };
 import { replyTo } from "./engine.ts";
 
 /** The app's own modules the door reads, by the name a screen gives them. */

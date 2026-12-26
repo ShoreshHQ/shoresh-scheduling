@@ -13,6 +13,7 @@ export interface AssignRequest {
   readonly revision: number;
   readonly seats: readonly SeatIn[];
   readonly dropped: readonly object[];
+  readonly closedOfferingIds: readonly string[];
 }
 export interface EngineInput {
   readonly times: readonly { readonly id: string }[];

@@ -1390,9 +1390,10 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   get electives() {
     const setup = this.setup || {};
     const memo = this.electivesMemo;
-    if (memo.of !== setup) {
+    if (memo.of !== setup || memo.draft !== this.draft) {
       const { sets, offerings } = electivesOf(setup);
       memo.of = setup;
+      memo.draft = this.draft;
       memo.list = sets.map((set) => ({
         id: set.Id,
         name: set.Name,
@@ -1401,7 +1402,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
         )
       }));
       // Where each set takes place (its offerings' places), for "more groups than fit".
-      memo.places = electivePlacesOf(setup);
+      memo.places = electivePlacesOf(setup, this.draft);
     }
     return memo.list;
   }

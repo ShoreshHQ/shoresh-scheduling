@@ -313,6 +313,22 @@ it("back to an elective not offered then any more: said, and the next press reac
   expect(offers(element)[0]).toBeNull();
 });
 
+it("back to an elective closed that week since (ELECT-4.13): said as not offered, though its time still lists it", async () => {
+  const element = await render();
+  await open(element);
+  await move(element, "c1", "o3");
+  await close(element);
+  openRun.mockImplementation(() =>
+    Promise.resolve({ ...view(), closedOfferingIds: ["o1"] })
+  );
+  changeSeat.mockRejectedValueOnce({
+    body: { message: "A seat is in something closed." }
+  });
+  await press(element, "undo");
+  expect(said(element)).toBe(GONE);
+  expect(at("c1").offeringId).toBe("o3");
+});
+
 it("an earlier change to the same seat is refused, and says why, every time", async () => {
   const element = await render();
   await open(element);

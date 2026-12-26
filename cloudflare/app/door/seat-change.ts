@@ -17,7 +17,7 @@ import { weekdayOf } from "../../../screens/setup/weekdays.ts";
 import type { KeptRow } from "./camp.ts";
 import type { ElectiveTime } from "./elective-core.ts";
 import type { Seat } from "./elective-rows.ts";
-import type { RunNow } from "./elective-run.ts";
+import { heldAsLock, type RunNow } from "./elective-run.ts";
 import { refusalFromServer, type FromServer } from "./errors.ts";
 import type { Here } from "./here.ts";
 import {
@@ -179,8 +179,8 @@ export async function changeSeat(here: Here, sent: unknown): Promise<string> {
         blockId,
         offeringId
       });
-      if (seat?.locked === true) {
-        // ELECT-5.2, LOCK-4.13.
+      if (seat !== undefined && heldAsLock(now, seat)) {
+        // ELECT-5.2, LOCK-4.13: a lock in something closed that week is no lock (ELECT-4.13).
         throw refusalFromServer(
           `Locked: ${nameOf(here, camperId)} · ${sayDay(now.setup, checked.at.day)} · ${checked.at.blockName}`
         );

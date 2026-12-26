@@ -144,6 +144,56 @@ export function problems(spec, input, result) {
           ))
     );
 
+  // What the week's closures take out (CLOSE-4.2, 4.4): an activity, or whatever runs at a place.
+  // A closure is read under either spelling of its fields, with the namespace or without.
+  const closedOf = (field) =>
+    new Set(
+      [...(input.weekExceptions || []), ...(spec.weekExceptions || [])]
+        .map((w) => w[field] || w[`HereComesThe__${field}`])
+        .filter(Boolean)
+    );
+  const closedActs = closedOf("Activity__c");
+  const closedPlaces = closedOf("Location__c");
+  // Where each elective set takes place (ELECT-4.13, GEN-2.2): its confirmed offerings whose
+  // activity and place are open that week. Each takes one place's room at a time for the groups
+  // of one division together (one session), whoever of them chose it.
+  const offeredBy = new Map();
+  (input.electiveOfferings || []).forEach((o) => {
+    const at = (f) => o[f] ?? o[`HereComesThe__${f}`];
+    const act = acts.get(at("Activity__c"));
+    if (
+      !act ||
+      !act.location ||
+      at("Proposed__c") ||
+      closedActs.has(act.id) ||
+      closedPlaces.has(act.location)
+    ) {
+      return;
+    }
+    const list = offeredBy.get(at("ElectiveSet__c")) || [];
+    list.push(act);
+    offeredBy.set(at("ElectiveSet__c"), list);
+  });
+  // loc|day|block -> the sessions there and the divisions of every group taking the elective then.
+  const electiveRoom = new Map();
+  const seenSessions = new Set();
+  const takeElectiveRoom = (setId, group, d, b) => {
+    for (const act of offeredBy.get(setId) || []) {
+      const lk = `${act.location}|${d}|${b}`;
+      const room = electiveRoom.get(lk) || {
+        sessions: 0,
+        divisions: new Set()
+      };
+      room.divisions.add(group.division);
+      electiveRoom.set(lk, room);
+      const held = `${setId}|${act.id}|${group.division}|${d}|${b}`;
+      if (eligible(act, group) && !seenSessions.has(held)) {
+        seenSessions.add(held);
+        room.sessions++;
+      }
+    }
+  };
+
   const maybeFull = [];
   const counts = new Map();
   const daily = new Map();
@@ -206,6 +256,9 @@ export function problems(spec, input, result) {
         }
         if (!cell) {
           return;
+        }
+        if (cell.kind === "E") {
+          takeElectiveRoom(cell.id, group, d, b);
         }
         for (const j of peers[b]) {
           // Two overlapping blocks both filled, even by one multi-block placement running
@@ -389,11 +442,14 @@ export function problems(spec, input, result) {
     }
     const at = place.get(`${act.location}|${d}|${b}`) || [];
     const extra = other(d, b, "locationId", act.location);
+    const room = electiveRoom.get(`${act.location}|${d}|${b}`);
     return (
-      at.length + extra < fit.get(act.location) &&
+      at.length + extra + (room ? room.sessions : 0) < fit.get(act.location) &&
       !(
         act.sameDivision &&
-        (extra > 0 || at.some((o) => o.group.division !== group.division))
+        (extra > 0 ||
+          at.some((o) => o.group.division !== group.division) ||
+          (room && [...room.divisions].some((x) => x !== group.division)))
       ) &&
       !at.some(
         (o) =>
@@ -404,6 +460,8 @@ export function problems(spec, input, result) {
   for (const { k, d, b, group, gap, row, peers } of maybeFull) {
     const could = [...acts.values()].filter((act) => {
       if (
+        closedActs.has(act.id) ||
+        (act.location && closedPlaces.has(act.location)) ||
         !eligible(act, group) ||
         act.max === 0 ||
         act.span > gap ||

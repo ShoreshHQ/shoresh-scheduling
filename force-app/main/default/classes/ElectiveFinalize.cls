@@ -161,10 +161,7 @@ public with sharing class ElectiveFinalize {
           ' has no ' +
           labels.singularInSentence('Elective') +
           ' time then now.'
-        : activity +
-          ' isn\'t offered to their ' +
-          labels.singularInSentence('Group') +
-          ' then.');
+        : ElectiveSeatChecks.whyNotOffered(state, seat, activity));
   }
 
   /** The run's schedule, as ManualVersions keeps a version of it. */
