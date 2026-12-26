@@ -26,11 +26,15 @@
  * setProperty, cssText, style="..."). Found anywhere in a value, so inside calc(), min(), max()
  * and a var() fallback too. Not found (the blind spots): a transform's nudge (translateY(-2px):
  * every one is a hover or entrance movement, mostly false alarms), a style built from pieces in
- * a script (a template string with a dollar-brace part), a size set through an element's
- * attribute, a style a person's data brings. Not found either:
+ * a script (a template string with a dollar-brace part), a style set with
+ * Object.assign(el.style, {...}), a size set through an element's attribute, a style a person's
+ * data brings. Not found either:
  * 0, per cent, plain numbers, words (auto, inherit, transparent, currentColor, system colours),
- * widths and heights, border widths, line heights, comments, strings, url() and selectors and
- * media queries. Things nobody can restyle go in scripts/style-drift-lists.json:
+ * widths and heights (also min and max), border widths, line heights, a transform's nudge,
+ * comments, strings, url() and selectors and media queries. Not read at all, whole folders: the
+ * connector's week view (connect/view), the older page (cloudflare/page), the trial
+ * (cloudflare/trial), and the app's stand-ins for Salesforce's own components
+ * (cloudflare/app/lwc, cloudflare/app/test). Things nobody can restyle go in scripts/style-drift-lists.json:
  *
  * - "exceptions": one entry per real exception, pinned to its file, kind, property and exact
  *   value, how many times, and why. One that covers nothing fails, so the list only shrinks.

@@ -351,7 +351,8 @@ Recommended:Security`), and fails on moderate (3) or worse. A second step runs t
   colour (hex, named, `rgb()`, also an SVG's `fill` and `stroke`), gap, corner or shadow, a place
   (`top`, `right`, `bottom`, `left`, `inset`, `outline-offset`), letter spacing, a colour from the
   old palette, a focus ring drawn by `box-shadow` alone (high contrast paints shadows away: give
-  the rule `outline: 2px solid transparent`), or Salesforce's
+  the rule `outline: 2px solid transparent`), a `:focus` rule that sets `outline: none` and gives
+  none back, or Salesforce's
   own colour read as ours (`var(--slds-g-...)`, `--lwc-...`), also inside `calc()` and a `var()`
   fallback; a style written as a string in a component's script (`el.style.top = "6px"`,
   `setProperty`, `cssText`, `style="..."`) is read too. 0, per cent, plain numbers and hairline
@@ -364,7 +365,9 @@ Recommended:Security`), and fails on moderate (3) or worse. A second step runs t
   **A green run says less than it seems**: it does not look at widths, heights, minimum and maximum
   sizes, line heights, border widths, `z-index`, animation times, a `transform`'s nudge
   (`translateY(-2px)`: all of them hover or entrance movements, mostly false alarms), a style built
-  from pieces in a script, or how a screen is laid out (overlap, cut words, a sideways page, a
+  from pieces in a script, a style set with `Object.assign(el.style, {...})`, the folders it does
+  not read at all (`connect/view`, `cloudflare/page`, `cloudflare/trial`, the app's stand-ins in
+  `cloudflare/app/lwc`), or how a screen is laid out (overlap, cut words, a sideways page, a
   message that moves the grid). Only the kinds of value above, and the colours, are read. Whether a screen looks right is judged
   from pictures at 1440 and 390 wide, beside Generated Schedule.
   The real-screen walk `cloudflare/app/test/fit-walk.ts` (its states are in `fit-walk-*.test.ts`) reads some of what the style check
