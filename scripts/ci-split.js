@@ -133,8 +133,8 @@ function partFiles(suite, index, count, root = ROOT, times = readTimes()) {
 }
 
 /**
- * What a part ran, from Jest's --json file ({testResults: [{name, perfStats, assertionResults,
- * status}]}) or the node:test reporter's file ({files: {absolute path: {seconds, tests, failed}}}).
+ * What a part ran, from Jest's --json file ({testResults: [{name, startTime, endTime,
+ * assertionResults, status}]}) or the node:test reporter's file ({files: {absolute path: {seconds, tests, failed}}}).
  */
 function parseResults(suite, results, root = ROOT) {
   const files = {};
@@ -145,7 +145,7 @@ function parseResults(suite, results, root = ROOT) {
       const failed =
         r.assertionResults.filter((a) => a.status === "failed").length +
         (r.status === "failed" && tests === 0 ? 1 : 0);
-      const seconds = (r.perfStats.end - r.perfStats.start) / 1000;
+      const seconds = (r.endTime - r.startTime) / 1000;
       files[id] = { seconds, tests, failed };
     }
   } else {

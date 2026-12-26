@@ -163,13 +163,15 @@ describe("what a part ran, read from each tool's own file", () => {
           {
             name: "/r/x/a.test.js",
             status: "passed",
-            perfStats: { start: 1000, end: 3500 },
+            startTime: 1000,
+            endTime: 3500,
             assertionResults: [{ status: "passed" }, { status: "failed" }]
           },
           {
             name: "/r/x/b.test.js",
             status: "failed",
-            perfStats: { start: 0, end: 10 },
+            startTime: 0,
+            endTime: 10,
             assertionResults: []
           }
         ]
