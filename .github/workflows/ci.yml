@@ -21,12 +21,27 @@ permissions:
   contents: read
 
 jobs:
-  # The quick checks run as jobs side by side rather than one after another (LWC Jest, the longest,
-  # takes 9 to 16 minutes); "LWC Jest and Code Analyzer" below passes only when all pass, so the merge
-  # procedure still watches that one check (docs/ci-setup.md).
-  jest:
-    name: LWC Jest
+  # The quick checks run as jobs side by side rather than one after another. The two longest, LWC Jest
+  # and the Cloudflare Worker, are each split into parts that run side by side too (docs/ci-setup.md,
+  # "Long checks in parts"): the same tests, none dropped. "LWC Jest" and "Cloudflare Worker, run
+  # locally" are the jobs that gather their parts, under the names everything that looks for them
+  # already uses; "LWC Jest and Code Analyzer" below passes only when all pass, so the merge
+  # procedure still watches that one check.
+  jest-part:
+    # Every test file Jest finds, in 3 parts balanced by the time each file took
+    # (scripts/ci-split.js, scripts/ci-test-times.json). A new test file is found by Jest and goes to
+    # the lightest part; nobody lists it. Each part saves its coverage and what it ran; "LWC Jest"
+    # below puts them together.
+    name: LWC Jest, part ${{ matrix.part }} of ${{ strategy.job-total }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    env:
+      PART: ${{ matrix.part }}
+      PARTS: ${{ strategy.job-total }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -34,10 +49,68 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: LWC Jest, with the engines' branch coverage
+      - name: This part's test files
+        run: node scripts/ci-split.js part jest "$PART" "$PARTS" | tee "$RUNNER_TEMP/files.txt" | wc -l
+      - name: LWC Jest on this part's files, measuring coverage
+        # The engines' limits (coverageThreshold in jest.config.js) are judged once, on every part
+        # together, by "LWC Jest" below: a part sees only some of the coverage.
+        run: |
+          mapfile -t files < "$RUNNER_TEMP/files.txt"
+          mkdir -p part-out
+          npx sfdx-lwc-jest -- --coverage --coverageThreshold='{}' \
+            --coverageReporters=json --coverageDirectory=part-out/coverage \
+            --json --outputFile=part-out/jest.json --runTestsByPath "${files[@]}"
+      - name: What this part ran
+        if: ${{ !cancelled() }}
+        run: node scripts/ci-split.js ran jest part-out/jest.json "$PART" "$PARTS" part-out/ran.json
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: jest-part-${{ matrix.part }}
+          path: |
+            part-out/coverage/coverage-final.json
+            part-out/ran.json
+          if-no-files-found: error
+          retention-days: 7
+
+  jest:
+    # The name everything looks for. Passes only when every part passed (a failed, cancelled or
+    # skipped part is not "success", whatever the others did), every test file ran in exactly one
+    # part, and the engines' branch coverage, all parts together, meets jest.config.js's limits.
+    name: LWC Jest
+    needs: jest-part
+    # Without this a failed part would skip this job, and a skipped job can read as passed.
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Every part passed
+        env:
+          PARTS_RESULT: ${{ needs.jest-part.result }}
+        run: |
+          echo "LWC Jest parts: $PARTS_RESULT"
+          if [ "$PARTS_RESULT" != "success" ]; then
+            echo "::error::LWC Jest did not pass: its parts ended as '$PARTS_RESULT'. Open the failed part above."
+            exit 1
+          fi
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: jest-part-*
+          path: parts
+      - name: Every test file ran in exactly one part
+        # The files that exist, asked of Jest again here, against the files the parts say they ran:
+        # fails on one that ran in none, in two, or that does not exist (scripts/ci-split.js).
+        run: node scripts/ci-split.js prove jest parts
+      - name: The engines' branch coverage, all parts together
         # Fails if an engine's branch coverage drops under its line in jest.config.js
         # (coverageThreshold; docs/ci-setup.md).
-        run: npm run test:unit:coverage
+        run: node scripts/ci-coverage-merge.js parts
 
   jest-namespaced:
     name: LWC Jest, as if the package had its namespace
@@ -378,11 +451,10 @@ jobs:
           name: engine-wasm
           path: core/target/wasm32-unknown-unknown/release/engine.wasm
 
-  cloudflare:
-    # The Cloudflare part (cloudflare/README.md): the Worker that runs the core's WebAssembly, in
-    # workerd, the program Cloudflare runs Workers in, on this runner only. Nothing here signs in
-    # to Cloudflare or uploads anything, and no secret is used.
-    name: Cloudflare Worker, run locally
+  cloudflare-build:
+    # The WebAssembly the Worker's tests and the page need, built once and shared with the jobs
+    # below (the Worker's own copy, and the browser's, which says how a Generate is going as it goes).
+    name: Cloudflare, WebAssembly built once
     needs: core-changes
     if: ${{ needs.core-changes.outputs.run != 'no' }}
     runs-on: ubuntu-24.04
@@ -390,16 +462,8 @@ jobs:
     env:
       RUSTFLAGS: -D warnings
       CARGO_TERM_COLOR: never
-    defaults:
-      run:
-        working-directory: cloudflare
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: cloudflare/package-lock.json
       - name: The Rust pinned in core/rust-toolchain.toml
         working-directory: core
         run: rustup toolchain install
@@ -421,6 +485,36 @@ jobs:
         env:
           DENY_WARNINGS: 1
         run: ./build-wasm.sh --features live --target-dir target/live
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cloudflare-wasm
+          path: |
+            core/target/wasm32-unknown-unknown/release/engine.wasm
+            core/target/live/wasm32-unknown-unknown/release/engine.wasm
+          if-no-files-found: error
+          retention-days: 7
+
+  cloudflare-checks:
+    # Types, lint and what a week costs: run once, whatever the number of test parts.
+    name: Cloudflare, types, lint and what a week costs
+    needs: [core-changes, cloudflare-build]
+    if: ${{ needs.core-changes.outputs.run != 'no' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: cloudflare
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: cloudflare/package-lock.json
+      - uses: actions/download-artifact@v8
+        with:
+          name: cloudflare-wasm
+          path: ${{ github.workspace }}/core/target
       - run: npm ci
       - name: The repo's own packages, whose types the real screens' build is checked against
         working-directory: .
@@ -429,13 +523,107 @@ jobs:
         run: npm run types
       - name: Strict lint, every warning an error
         run: npm run lint
-      - name: Every rulebook week built, saved and read back through the Worker, the page in the runner's own Chrome, bad requests, and each strict rule's own proof
-        run: npm test
       - name: What a week costs against Cloudflare's limits
         # Prints processor time (never judged: it depends on the machine) and fails only when
         # memory passes Cloudflare's limit, or a save writes more rows than it should
         # (cloudflare/README.md).
         run: npm run measure
+
+  cloudflare-tests:
+    # The test files `npm test` in cloudflare/ runs (the quoted pattern in its "test" script), in 2
+    # parts balanced by the time each file took (scripts/ci-split.js, scripts/ci-test-times.json). A new
+    # test file matches the pattern and goes to the lightest part; nobody lists it.
+    name: Cloudflare Worker tests, part ${{ matrix.part }} of ${{ strategy.job-total }}
+    needs: [core-changes, cloudflare-build]
+    if: ${{ needs.core-changes.outputs.run != 'no' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
+    env:
+      PART: ${{ matrix.part }}
+      PARTS: ${{ strategy.job-total }}
+    defaults:
+      run:
+        working-directory: cloudflare
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: cloudflare/package-lock.json
+      - uses: actions/download-artifact@v8
+        with:
+          name: cloudflare-wasm
+          path: ${{ github.workspace }}/core/target
+      - run: npm ci
+      - name: The repo's own packages, whose types the real screens' build is checked against
+        working-directory: .
+        run: npm ci
+      - name: This part's test files
+        run: node ../scripts/ci-split.js part cloudflare "$PART" "$PARTS" | tee "$RUNNER_TEMP/files.txt" | wc -l
+      - name: Every rulebook week built, saved and read back through the Worker, the page in the runner's own Chrome, bad requests, and each strict rule's own proof
+        # `npm test`'s own command on this part's files, with a second reporter that saves each file's
+        # time and test count (scripts/ci-node-test-reporter.mjs).
+        run: |
+          mapfile -t files < "$RUNNER_TEMP/files.txt"
+          mkdir -p part-out
+          node --test --import ./test/limit.ts --test-concurrency=1 \
+            --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=../scripts/ci-node-test-reporter.mjs --test-reporter-destination=part-out/files.json \
+            "${files[@]}"
+      - name: What this part ran
+        if: ${{ !cancelled() }}
+        run: node ../scripts/ci-split.js ran cloudflare part-out/files.json "$PART" "$PARTS" part-out/ran.json
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: cloudflare-part-${{ matrix.part }}
+          path: cloudflare/part-out/ran.json
+          if-no-files-found: error
+          retention-days: 7
+
+  cloudflare:
+    # The Cloudflare part (cloudflare/README.md): the Worker that runs the core's WebAssembly, in
+    # workerd, the program Cloudflare runs Workers in, on this runner only. Nothing here signs in
+    # to Cloudflare or uploads anything, and no secret is used.
+    # The name everything looks for. Passes only when the build, the checks and every test part
+    # passed, and every test file ran in exactly one part.
+    name: Cloudflare Worker, run locally
+    needs: [core-changes, cloudflare-build, cloudflare-checks, cloudflare-tests]
+    # Skipped only when "Which core checks" said this change doesn't need it (the job below reads
+    # that). Otherwise it always runs: with a failed part it would be skipped, and a skipped job can
+    # read as passed.
+    if: ${{ always() && needs.core-changes.outputs.run != 'no' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Every job passed
+        env:
+          RESULTS: ${{ needs.core-changes.result }} ${{ needs.cloudflare-build.result }} ${{ needs.cloudflare-checks.result }} ${{ needs.cloudflare-tests.result }}
+        run: |
+          echo "Which core checks / WebAssembly / types, lint and cost / test parts: $RESULTS"
+          for r in $RESULTS; do
+            if [ "$r" != "success" ]; then
+              echo "::error::Cloudflare Worker did not pass ($RESULTS). Open the failed job above."
+              exit 1
+            fi
+          done
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: cloudflare-part-*
+          path: parts
+      - name: Every test file ran in exactly one part
+        # The files `npm test` runs, found again here, against the files the parts say they ran:
+        # fails on one that ran in none, in two, or that does not exist (scripts/ci-split.js).
+        run: node scripts/ci-split.js prove cloudflare parts
 
   screens-changes:
     # Whether the real screens' walk runs: when the core checks do, and when any screen, or a file it
