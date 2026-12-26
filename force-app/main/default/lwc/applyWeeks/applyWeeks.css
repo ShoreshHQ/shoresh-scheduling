@@ -41,9 +41,12 @@
 }
 
 .lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--scheduler-space-in-group);
   margin-top: var(--scheduler-s1);
-  padding-left: 22px;
-  font-size: 12px;
+  padding-left: var(--scheduler-s5);
+  font-size: var(--scheduler-font-size);
 }
 
 .line {
@@ -54,6 +57,7 @@
 
 .foot {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--scheduler-s2);
   align-items: center;
   justify-content: flex-end;
@@ -62,5 +66,12 @@
 .foot-said {
   flex: 1;
   text-align: left;
-  font-size: 12px;
+}
+
+/* A phone: the words that say where the old weeks go take a line of their own above the buttons,
+   whole, not squeezed to a word or two beside them. */
+@media (max-width: 40em) {
+  .foot-said {
+    flex-basis: 100%;
+  }
 }

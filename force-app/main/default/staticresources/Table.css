@@ -69,13 +69,13 @@
    cut only where there is none left, and the open list shows every name whole. */
 .herecomesthe-row_name .herecomesthe-cell .slds-input_faux,
 .herecomesthe-row_name .herecomesthe-cell .slds-combobox__input {
-  padding-right: 2px;
+  padding-right: var(--scheduler-fit-2);
   /* Under the camp's name: its edge is 1 px. */
-  padding-left: calc(var(--scheduler-space-control-x, 8px) - 1px);
+  padding-left: calc(var(--scheduler-space-control-x) - var(--scheduler-fit-1));
 }
 
 .herecomesthe-row_name .herecomesthe-cell .slds-input__icon {
-  background: var(--scheduler-color-primary-50, #f6f8f5);
+  background: var(--scheduler-color-primary-50);
 }
 
 .herecomesthe-row_name .herecomesthe-cell .slds-listbox__option .slds-truncate {

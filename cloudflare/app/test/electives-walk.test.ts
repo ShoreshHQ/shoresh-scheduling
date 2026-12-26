@@ -62,7 +62,7 @@ const placed = (page: Page, what: "name" | "lock"): Locator =>
 
 async function buildTheWeek(page: Page): Promise<void> {
   await go(page, "generatedSchedule");
-  await page.locator('[data-id="generate"] button').click();
+  await page.locator('[data-id="generate"]').click();
   await page.locator('[data-id="publish-menu"]:visible').waitFor();
   await page.waitForTimeout(900);
 }

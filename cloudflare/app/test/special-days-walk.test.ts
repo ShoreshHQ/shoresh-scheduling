@@ -93,7 +93,7 @@ describe("special days and events, walked", () => {
 
           // Built, with the special day in its place and Color War's name on it.
           await go(page, "generatedSchedule");
-          await screen.locator('[data-id="generate"] button').click();
+          await screen.locator('[data-id="generate"]').click();
           await screen.locator("c-schedule-grid [data-cell]").first().waitFor();
           await screen.getByText("Color War").first().waitFor();
           assert.ok((await cells()).length > 10);

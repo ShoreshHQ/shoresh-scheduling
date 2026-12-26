@@ -58,6 +58,21 @@
   --scheduler-space-control-x: var(--scheduler-s2);
   /* every item's height: rail items, menu rows, the bunk header row */
   --scheduler-control-h: var(--scheduler-s6);
+  /* a button standing on its own, and a panel's close: 32 at every width, though the spacing unit
+     (and so control-h) shrinks to 24 on a phone */
+  --scheduler-touch-h: max(var(--scheduler-control-h), 32px);
+  /* a length set exactly, not scaled with the unit: a phone's bar fitted to the pixel, a mark in a
+     corner, a ring's gap. Named here so that no style holds a raw one. */
+  --scheduler-fit-1: 1px;
+  --scheduler-fit-2: 2px;
+  --scheduler-fit-3: 3px;
+  --scheduler-fit-6: 6px;
+  --scheduler-fit-8: 8px;
+  --scheduler-fit-12: 12px;
+  --scheduler-fit-18: 18px;
+  --scheduler-fit-24: 24px;
+  /* the room a message at a phone's foot takes below a cell that scrolls into view */
+  --scheduler-foot-clear: 5rem;
   --scheduler-space-page-margin: var(--scheduler-s3);
   /* menu to frame */
   --scheduler-space-gutter: var(--scheduler-s3);
@@ -112,6 +127,11 @@
   --scheduler-font-mono:
     "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --scheduler-font-size: 13px;
+  /* the space between letters: a heading a touch tight, a small label a touch open, a caps label wide */
+  --scheduler-tracking-tight: -0.01em;
+  --scheduler-tracking-tighter: -0.005em;
+  --scheduler-tracking-open: 0.02em;
+  --scheduler-tracking-caps: 0.06em;
   --scheduler-font-size-title: 14px;
   --scheduler-font-size-label: 11px;
 
@@ -289,7 +309,7 @@
   align-items: center;
   gap: var(--scheduler-bar-item-gap, var(--scheduler-space-word));
   position: var(--scheduler-bar-item, static);
-  height: var(--scheduler-control-h);
+  height: var(--scheduler-bar-item-h, var(--scheduler-touch-h));
   /* Its arrow's width, where its name has given way to the arrow alone. */
   min-width: var(--scheduler-bar-item-min, 0);
   margin: 0;
@@ -313,7 +333,7 @@
 }
 
 .scheduler-item:focus-visible {
-  outline: none;
+  outline: 2px solid transparent;
   box-shadow: var(--scheduler-focus-ring);
 }
 
@@ -336,7 +356,7 @@
 
 /* An arrow: a square item. */
 .scheduler-item_icon {
-  width: var(--scheduler-control-h);
+  width: var(--scheduler-bar-item-h, var(--scheduler-touch-h));
   padding: 0;
   justify-content: center;
 }
@@ -549,6 +569,7 @@ button.scheduler-pop-row:focus-visible {
 }
 
 button.scheduler-pop-row:focus-visible {
+  outline: 2px solid transparent;
   box-shadow: inset 0 0 0 2px var(--scheduler-color-highlight);
 }
 

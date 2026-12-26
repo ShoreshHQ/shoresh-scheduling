@@ -5,19 +5,19 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 40px 16px;
+  padding: var(--scheduler-s6) var(--scheduler-space-pad);
   text-align: center;
 }
 
 .empty-icon {
-  color: var(--scheduler-text-secondary);
-  margin-bottom: 0.5rem;
+  color: var(--scheduler-text-2);
+  margin-bottom: var(--scheduler-s2);
 }
 
 .empty-title {
-  font-size: 15px;
+  font-size: var(--scheduler-font-size-title);
   font-weight: 600;
-  color: var(--scheduler-text);
+  color: var(--scheduler-text-1);
 }
 
 @media (prefers-reduced-motion: no-preference) {

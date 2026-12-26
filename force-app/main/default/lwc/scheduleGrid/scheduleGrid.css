@@ -139,7 +139,7 @@
   box-sizing: border-box;
   height: 100%;
   /* The sides stay as they are on a large window, where the columns are no wider. */
-  padding: var(--scheduler-s2) min(var(--scheduler-s2), 8px);
+  padding: var(--scheduler-s2) min(var(--scheduler-s2), var(--scheduler-fit-8));
   border-radius: var(--scheduler-radius);
   display: flex;
   flex-direction: column;

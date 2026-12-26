@@ -225,13 +225,15 @@
       <template lwc:if={showStart}>
         <div class="start" slot="outcome" data-id="start">
           <h3 class="start-title">Let Shoresh propose one</h3>
-          <lightning-button
-            variant="brand"
-            label={generateLabel}
+          <button
+            type="button"
+            class="scheduler-item scheduler-item_primary"
             disabled={actionsDisabled}
             onclick={handleGenerate}
             data-id="generate"
-          ></lightning-button>
+          >
+            {generateLabel}
+          </button>
           <template lwc:if={hasWeekSources}>
             <!-- As Manual Build's Start from another week (WEEK-6.20): the outline chevron every
                  other menu uses; its label is its name. -->

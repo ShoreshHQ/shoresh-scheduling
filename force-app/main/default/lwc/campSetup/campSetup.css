@@ -107,7 +107,7 @@
   white-space: nowrap;
   font-size: var(--scheduler-font-size-title);
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: var(--scheduler-tracking-tight);
 }
 
 /* A picker that reads as words at rest (Table reaches its insides: herecomesthe-row/-cell). */
@@ -132,7 +132,7 @@
 
 /* A bare arrow, but a target of 24 px at every width (WCAG 2.5.8): its 12 px arrow, centred. */
 .season-menu {
-  --scheduler-bar-item-x: 6px;
+  --scheduler-bar-item-x: var(--scheduler-fit-6);
   --scheduler-bar-item-gap: 0;
   --scheduler-bar-item-min: 24px;
 }

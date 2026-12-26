@@ -88,7 +88,7 @@
 }
 
 .short-off:focus-visible {
-  outline: none;
+  outline: 2px solid transparent;
   box-shadow: var(--scheduler-focus-ring);
 }
 
@@ -130,7 +130,7 @@
 .list-row::after {
   content: "";
   position: absolute;
-  inset: min(0px, calc((var(--list-h) - 24px) / 2)) 0;
+  inset: min(0px, calc((var(--list-h) - var(--scheduler-fit-24)) / 2)) 0;
 }
 
 .list-row:hover,
@@ -146,7 +146,7 @@
 @media (forced-colors: active) {
   .list-row_on {
     outline: 2px solid Highlight;
-    outline-offset: -2px;
+    outline-offset: calc(-1 * var(--scheduler-fit-2));
   }
 }
 
@@ -174,7 +174,7 @@
 
 /* "Short" is a choice made, not a hint. */
 .filter_short {
-  padding-right: 24px;
+  padding-right: var(--scheduler-fit-24);
 }
 
 .filter_short::placeholder {
@@ -221,7 +221,7 @@
 /* As the cells above: clear of a message at the window's foot (c/scheduleGrid). */
 @media (max-width: 40em) {
   .tile {
-    scroll-margin-bottom: 5rem;
+    scroll-margin-bottom: var(--scheduler-foot-clear);
   }
 }
 

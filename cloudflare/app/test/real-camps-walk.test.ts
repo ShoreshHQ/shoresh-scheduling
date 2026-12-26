@@ -27,7 +27,7 @@ describe("the camps of a real size, walked", () => {
           await page.locator('c-roots [data-card="weeks"]').waitFor();
           await picture(page, `real-1-${key}-roots`);
           await go(page, "generatedSchedule");
-          await page.locator('[data-id="generate"] button').click();
+          await page.locator('[data-id="generate"]').click();
           const week = weekOn(page, "generated-schedule");
           await week.cells.first().waitFor();
           await page.waitForTimeout(1200);

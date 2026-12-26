@@ -75,7 +75,7 @@
   color: var(--scheduler-text-2);
   font-family: var(--scheduler-font-mono);
   font-size: var(--scheduler-font-size-label);
-  letter-spacing: 0.06em;
+  letter-spacing: var(--scheduler-tracking-caps);
   text-transform: uppercase;
   white-space: nowrap;
   pointer-events: auto;
@@ -92,7 +92,7 @@
 }
 
 .mlabel_door:focus-visible {
-  outline: none;
+  outline: 2px solid transparent;
   box-shadow: var(--scheduler-focus-ring);
 }
 
@@ -130,8 +130,8 @@
   inset: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 12px 14px;
+  gap: var(--scheduler-s2);
+  padding: var(--scheduler-space-pad);
   overflow: hidden;
   border-radius: inherit;
   background: var(--scheduler-color-primary-50);
@@ -165,10 +165,10 @@
   flex: none;
   align-items: baseline;
   justify-content: space-between;
-  gap: 8px;
-  font-size: var(--nfs, 13px);
+  gap: var(--scheduler-s2);
+  font-size: var(--nfs, var(--scheduler-font-size));
   font-weight: 500;
-  letter-spacing: -0.005em;
+  letter-spacing: var(--scheduler-tracking-tighter);
   white-space: nowrap;
   color: var(--scheduler-text-1);
 }
@@ -177,7 +177,7 @@
   font-family: var(--scheduler-font-mono);
   font-size: var(--scheduler-font-size-label);
   font-weight: 400;
-  letter-spacing: 0.02em;
+  letter-spacing: var(--scheduler-tracking-open);
   color: var(--scheduler-text-2);
 }
 

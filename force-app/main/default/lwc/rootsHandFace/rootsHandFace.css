@@ -7,10 +7,10 @@
 :host {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 11px 13px 12px;
+  gap: var(--scheduler-space-word);
+  padding: var(--scheduler-space-pad);
   overflow: hidden;
-  font-size: 13px;
+  font-size: var(--scheduler-font-size);
   line-height: 1.25;
 }
 
@@ -19,11 +19,11 @@
   flex: none;
   align-items: baseline;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--scheduler-s2);
   /* Clear of the needs-a-look corner: the week's label sat 6 px from it, reading as one. */
-  padding-right: 16px;
+  padding-right: var(--scheduler-s4);
   font-weight: 500;
-  letter-spacing: -0.005em;
+  letter-spacing: var(--scheduler-tracking-tighter);
   white-space: nowrap;
   color: var(--scheduler-text-1);
 }
@@ -32,13 +32,13 @@
   font-family: var(--scheduler-font-mono);
   font-size: var(--scheduler-font-size-label);
   font-weight: 400;
-  letter-spacing: 0.02em;
+  letter-spacing: var(--scheduler-tracking-open);
   color: var(--scheduler-text-2);
 }
 
 .off {
   flex: none;
-  margin-bottom: 8px;
+  margin-bottom: var(--scheduler-s2);
   white-space: nowrap;
   color: var(--scheduler-text-2);
 }
