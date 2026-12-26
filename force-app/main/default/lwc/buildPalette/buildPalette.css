@@ -60,7 +60,7 @@
   box-shadow: var(--scheduler-well-in);
 }
 
-.box:has(.filter:focus-visible) {
+.box_focus {
   box-shadow: var(--scheduler-focus-ring);
 }
 
@@ -113,6 +113,7 @@
 }
 
 .list-row {
+  position: relative;
   box-sizing: border-box;
   display: flex;
   align-items: center;
@@ -124,9 +125,29 @@
   cursor: pointer;
 }
 
+/* On a small screen the line is under 24 px: a finger has that much all the same (WCAG 2.5.8), out
+   to the box's focus ring. */
+.list-row::after {
+  content: "";
+  position: absolute;
+  inset: min(0px, calc((var(--list-h) - 24px) / 2)) 0;
+}
+
 .list-row:hover,
 .list-row_on {
   background: var(--scheduler-color-primary-50);
+}
+
+/* Under the arrow keys: the line a menu row has there, and one of the system's in high contrast. */
+.list-row_on {
+  box-shadow: inset 0 0 0 2px var(--scheduler-color-highlight);
+}
+
+@media (forced-colors: active) {
+  .list-row_on {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
 }
 
 .count {

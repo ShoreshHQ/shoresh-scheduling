@@ -78,6 +78,18 @@ describe("the drawer's Filter, walked", () => {
           const row = await list.boundingBox();
           assert.ok(row && row.y + row.height <= is.y + is.height + 0.5);
           assert.equal(await tray(), wasTray, "nothing to scroll came with it");
+          const reach = await list
+            .locator('[data-id="short-only"]')
+            .evaluate((each) => {
+              const { left, top, height } = each.getBoundingClientRect();
+              const root = each.getRootNode() as ShadowRoot;
+              return [-11.5, 11.5].every((by) => {
+                const y = top + height / 2 + by;
+                const at = root.elementFromPoint(left + 20, y);
+                return at !== null && each.contains(at);
+              });
+            });
+          assert.ok(reach, "a finger has 24 px for the row");
           const said = await list.innerText();
           assert.match(said, /^Short\s+\d+$/);
           const count = Number(/\d+/.exec(said)?.[0]);

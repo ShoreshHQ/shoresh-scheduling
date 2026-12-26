@@ -62,6 +62,9 @@ export default class BuildPalette extends LightningElement {
   listAsked = false;
   shortRowOn = false;
   focusBox = false;
+  boxFocus = false;
+  // How many were short as the choice went on.
+  countSaid = null;
 
   renderedCallback() {
     if (this.focusBox) {
@@ -97,9 +100,9 @@ export default class BuildPalette extends LightningElement {
   get shortOffName() {
     return `Take off ${SHORT_WORDS}`;
   }
-  /** Read out as the choice goes on, and as its number changes. */
+  /** Read out once, as the choice goes on: not again for every activity placed after it. */
   get shortSaid() {
-    return this.shortOnly ? this.shortRowName : "";
+    return this.shortOnly && this.countSaid ? this.countSaid : "";
   }
   get canChooseShort() {
     return this.short > 0 && !this.shortOnly;
@@ -123,7 +126,7 @@ export default class BuildPalette extends LightningElement {
     return `${SHORT_WORDS}: ${this.short}`;
   }
   get boxClass() {
-    return this.listOpen ? "box box_open" : "box";
+    return `box${this.listOpen ? " box_open" : ""}${this.boxFocus ? " box_focus" : ""}`;
   }
   get filterHeadClass() {
     return this.listOpen ? "head head_open" : "head";
@@ -138,12 +141,14 @@ export default class BuildPalette extends LightningElement {
   }
 
   handleFilterFocus() {
+    this.boxFocus = true;
     this.openList();
   }
   handleFilterPress() {
     this.openList();
   }
   handleFilterBlur() {
+    this.boxFocus = false;
     this.closeList();
   }
   /** Focus stays in the box. */
@@ -151,6 +156,7 @@ export default class BuildPalette extends LightningElement {
     event.preventDefault();
   }
   handleShortOn() {
+    this.countSaid = this.shortRowName;
     this.closeList();
     this.tellShortOnly(true);
   }

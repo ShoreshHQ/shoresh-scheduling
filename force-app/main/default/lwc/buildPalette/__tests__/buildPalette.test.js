@@ -309,21 +309,41 @@ describe("c-build-palette (the drawer)", () => {
       expect(list(element).hidden).toBe(true);
     });
 
-    it("chosen, the box says so and is read out with its number, and every tile shows its numbers", async () => {
+    it("chosen, the box says so, its name too, and every tile shows its numbers", async () => {
       const element = await opened({ shortOnly: true, tiles: [TILES[0]] });
       expect(box(element).placeholder).toBe("Short");
       expect(box(element).title).toBe("Short of Goal");
       expect(box(element).getAttribute("aria-label")).toBe(
         "Filter activities, Short of Goal"
       );
-      expect(q(element, '[data-id="short-said"]').textContent).toBe(
-        "Short of Goal: 1"
-      );
       expect(
         qa(element, '[data-id="tile-words"]').map((n) => n.textContent)
       ).toEqual(["1 of 4"]);
       // It is chosen: no list to choose it from.
       expect(list(element).hidden).toBe(true);
+    });
+
+    it("its number is read out as it goes on, and not again as activities are placed", async () => {
+      const element = await opened({ short: 3 });
+      const said = () => q(element, '[data-id="short-said"]').textContent;
+      expect(said()).toBe("");
+      row(element).click();
+      element.shortOnly = true;
+      await flush();
+      expect(said()).toBe("Short of Goal: 3");
+      element.short = 2;
+      await flush();
+      expect(said()).toBe("Short of Goal: 3");
+    });
+
+    it("one ring goes round all of the box while the keys are in it", async () => {
+      const element = await opened();
+      const ring = () =>
+        q(element, '[data-id="filter-box"]').classList.contains("box_focus");
+      expect(ring()).toBe(true);
+      box(element).blur();
+      await flush();
+      expect(ring()).toBe(false);
     });
 
     it("its × takes it off, and focus goes to the box with no list opened", async () => {
