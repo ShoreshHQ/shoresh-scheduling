@@ -129,7 +129,9 @@ describe("the bar above a schedule, walked", () => {
       DESK,
       async (page) => {
         const { within } = await built(page);
-        for (const width of [1920, 1440, 1100, 900, 390, 360, 320]) {
+        for (const width of [
+          1920, 1440, 1280, 1024, 900, 768, 430, 390, 360, 320
+        ]) {
           await page.setViewportSize({ width, height: 900 });
           await page.waitForTimeout(500);
           const { before, after } = await withAndWithout(page, within);
@@ -280,6 +282,31 @@ describe("the bar above a schedule, walked", () => {
       { at: "try/medium/" }
     ));
 
+  it("has every arrow beside its word, and under it only where there is no width for that", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        const { within } = await built(page);
+        const menus = within.locator(
+          '[data-id="rail"] button[aria-haspopup="menu"]:visible'
+        );
+        for (const width of [1440, 1024, 768, 430, 390]) {
+          await page.setViewportSize({ width, height: 900 });
+          await page.waitForTimeout(500);
+          for (const menu of await menus.all()) {
+            const word = await menu.locator(".label").boundingBox();
+            const arrow = await menu
+              .locator(".scheduler-chevron")
+              .boundingBox();
+            assert.ok(word && arrow);
+            const beside = arrow.x >= word.x + word.width;
+            assert.equal(beside, width > 390, String(width));
+          }
+        }
+      },
+      { at: "try/medium/" }
+    ));
+
   it("never loses its last part to a long name on a phone: the name gives way", () =>
     chrome.walked(
       DESK,
@@ -367,6 +394,15 @@ describe("the bar above a schedule, walked", () => {
             assert.equal((name?.width ?? 0) >= 24, width > 320, String(width));
           }
         }
+        // With room for it, a long week's name is whole before the program's is.
+        const long = within.locator('[data-id="week"] .label').first();
+        await long.evaluate((label) => {
+          label.textContent = "Week 1: Opening and Color War";
+        });
+        await page.setViewportSize({ width: 768, height: 900 });
+        await page.waitForTimeout(500);
+        await picture(page, "programs-long-768");
+        assert.ok(await isWhole(long), "the long week's name");
       },
       { at: "try/medium/" }
     ));

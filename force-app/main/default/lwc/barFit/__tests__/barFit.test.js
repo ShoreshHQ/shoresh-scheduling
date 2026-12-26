@@ -110,9 +110,11 @@ describe("c/barFit", () => {
     ["a longer one has what is left", [200], 90, ["90px", ""]],
     ["no room for its start: its arrow alone", [200], 20, ["0px", ""]],
     ["a short name fits even there", [18], 20, ["20px", ""]],
-    ["the week stays whole beside it", [200, 42], 100, ["58px", ""]],
-    ["and gives way once that name is gone", [200, 42], 20, ["0px", "0px"]],
-    ["two of them share", [0, 90, 90], 120, ["0px", "60px"]]
+    ["the week is whole beside it", [200, 42], 100, ["58px", "76px"]],
+    ["a long week goes before it", [200, 90], 120, ["30px", "96px"]],
+    ["a longer one leaves it its start", [200, 190], 120, ["24px", "96px"]],
+    ["the week alone has what there is", [200, 42], 30, ["0px", "30px"]],
+    ["two weeks share", [0, 90, 90], 120, ["0px", "60px"]]
   ])("%s", (_, [name, ...weeks], left, [gives, week]) => {
     const bar = barOf(200, NEEDS);
     const last = bar.lastElementChild;
@@ -141,24 +143,34 @@ describe("c/barFit", () => {
       "the week and the program's start show: the view is whole",
       [200, 42],
       70,
-      0
+      ""
     ],
     [
       "no start of the program's name: the view's room is less",
       [200, 42],
       45,
-      1
+      "under short"
     ],
-    ["the week wouldn't be: the view's room is less", [200, 42], 30, 1],
-    ["the week alone would be its arrow only: the same", [60], 40, 1],
-    ["the week alone shows a few letters: the view is whole", [60], 50, 0]
-  ])("%s", (_, [name, ...weeks], left, short) => {
+    ["the week wouldn't be: the same", [200, 42], 30, "under short"],
+    [
+      "the week alone would be its arrow only: the same",
+      [60],
+      30,
+      "under short"
+    ],
+    ["the arrows' width is enough: only they give way", [60], 48, "under"],
+    ["the week alone shows a few letters: nothing more gives", [60], 57, ""]
+  ])("%s", (_, [name, ...weeks], left, tighter) => {
     const bar = barOf(200, NEEDS);
     const max = (names) =>
       parseFloat(bar.style.getPropertyValue(names) || "1024");
     bar.lastElementChild.getBoundingClientRect = () => {
-      // The view's word gives 15 when it is short.
-      const others = 188 - left - ("short" in bar.dataset ? 15 : 0);
+      // The arrows give 10 when they go under the words, the view's word 15 when it is short.
+      const others =
+        188 -
+        left -
+        ("under" in bar.dataset ? 10 : 0) -
+        ("short" in bar.dataset ? 15 : 0);
       const shown =
         Math.min(name, max("--scheduler-bar-gives")) +
         weeks.reduce(
@@ -169,11 +181,12 @@ describe("c/barFit", () => {
     };
     const fit = new BarFit();
     fit.watch(bar, "same");
-    expect(bar.hasAttribute("data-short")).toBe(!!short);
-    expect(bar.style.getPropertyValue("--scheduler-bar-label-two")).toBe("");
+    const gave = () =>
+      ["under", "short"].filter((step) => step in bar.dataset).join(" ");
+    expect(gave()).toBe(tighter);
     bar.wide = 1440;
     fit.fit();
-    expect(bar.hasAttribute("data-short")).toBe(false);
+    expect(gave()).toBe("");
   });
 
   it("gives every name its width back on a wide window", () => {

@@ -173,14 +173,10 @@
   display: inline-flex;
 }
 
-/* A phone. Every menu keeps its arrow, under its word: there is no width for it beside (Greg
-   2026-12-25). Nor is there width left for a message's place: it floats
-   on a plate at the window's foot. */
+/* A phone. There is no width left for a message's place: it floats on a plate at the window's
+   foot. */
 .bar[data-fold="3"] {
   --scheduler-bar-item: relative;
-  --scheduler-bar-arrow: absolute;
-  --scheduler-bar-arrow-side: auto;
-  --scheduler-bar-word-up: 8px;
   --scheduler-bar-item-gap: 2px;
   --scheduler-note-plate: var(--scheduler-color-primary-50);
   --scheduler-note-shadow: var(--scheduler-pop-shadow);
@@ -194,6 +190,14 @@
   --scheduler-bar-mark-gap: 3px;
   padding-right: 1px;
   padding-left: 1px;
+}
+
+/* Every menu keeps its arrow (Greg 2026-12-25): beside its word, or under it where there is no
+   width for that (c/barFit). */
+.bar[data-under] {
+  --scheduler-bar-arrow: absolute;
+  --scheduler-bar-arrow-side: auto;
+  --scheduler-bar-word-up: 8px;
 }
 
 /* A focus ring round one item stays clear of the next one's word: the program and the week in one
