@@ -687,15 +687,13 @@ describe("a double period read as a linked choice", () => {
       )
     );
     const guesses = camp.kept("learned");
-    for (const [name, day, other] of [
-      ["Fishing", /tuesday/i, /thursday/i],
-      ["Hiking", /thursday/i, /tuesday/i]
+    for (const [name, answer] of [
+      ["Fishing", "tuesday/period 2|tuesday/period 3"],
+      ["Hiking", "thursday/period 2|thursday/period 3"]
     ] as const) {
       const { id } = named(theirs(), name);
-      const answer =
-        guesses.find(({ guess }) => guess === `${id}|periods`)?.answer ?? "";
-      assert.match(answer, day);
-      assert.doesNotMatch(answer, other);
+      const its = guesses.find(({ guess }) => guess === `${id}|periods`);
+      assert.equal(its?.answer, answer);
     }
   });
 
