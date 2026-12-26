@@ -22,9 +22,17 @@ import { afterEach, beforeEach, describe, it } from "node:test";
 const REPO = path.resolve(import.meta.dirname, "../..");
 const SCRIPT = path.join(REPO, "skills/put-trial-online/deploy-preview.sh");
 const OURS =
-  '<html><head><meta name="shoresh-preview" content="open-preview" /></head></html>';
+  '<html><head><meta name="shoresh-preview" content="open-preview" /></head><body></body></html>';
 const HOST = "try.example.org";
 const MAIN = "example.org";
+const WORDS = "Example Camp";
+const HOME = `<html><body>${WORDS} home</body></html>`;
+
+/** What dig prints with +noall +comments +answer, as a name server answers. */
+const reply = (status: string, answer = ""): string =>
+  `;; Got answer:\n;; ->>HEADER<<- opcode: QUERY, status: ${status}, id: 1\n;; flags: qr rd ra; QUERY: 1, ANSWER: ${answer === "" ? "0" : "1"}\n\n${answer}`;
+const NXDOMAIN = reply("NXDOMAIN");
+const HAS_A = reply("NOERROR", "try.example.org.\t300\tIN\tA\t192.0.2.1\n");
 
 let dir: string;
 let repo: string;
@@ -43,20 +51,44 @@ const standIn = (name: string, body: string): string => {
   chmodSync(file, 0o755);
   return file;
 };
-/** What each stand-in is to say, by a file of its own: nothing there is "free", a `fail` file is "can't tell". */
+/** What a stand-in is to say, by a file of its own in the folder. */
 const says = (what: string, text: string): void => {
   writeFileSync(path.join(dir, what), text);
 };
-const run = (...args: string[]): { code: number; out: string; err: string } => {
+/** What DNS says to a kind of question (A, AAAA or CNAME): all kinds unless one is given. */
+const dns = (text: string, kind = "*"): void => {
+  for (const one of kind === "*" ? ["A", "AAAA", "CNAME"] : [kind]) {
+    says(`dig-${one}`, text);
+  }
+};
+/** What a host answers over https, and how the request ends (as curl does) when it isn't said. */
+const serves = (host: string, page: string, ends?: number): void => {
+  says(`${host}.page`, page);
+  if (ends !== undefined) {
+    says(`${host}.exit`, String(ends));
+  }
+};
+interface Result {
+  readonly code: number;
+  readonly out: string;
+  readonly err: string;
+}
+const run = (
+  args: readonly string[],
+  env: Record<string, string> = {},
+  stand = true
+): Result => {
   const done = spawnSync("sh", [SCRIPT, ...args], {
     encoding: "utf8",
     timeout: 30_000,
     env: {
       PATH: process.env["PATH"] ?? "",
+      HOME: process.env["HOME"] ?? "",
       PREVIEW_DEPLOY_REPO: repo,
-      PREVIEW_DEPLOY_WRANGLER: path.join(dir, "wrangler"),
-      PREVIEW_DEPLOY_LOOKUP: path.join(dir, "lookup"),
-      PREVIEW_DEPLOY_FETCH: path.join(dir, "fetch")
+      ...(stand && { PREVIEW_DEPLOY_WRANGLER: path.join(dir, "wrangler") }),
+      PREVIEW_DEPLOY_DIG: path.join(dir, "dig"),
+      PREVIEW_DEPLOY_FETCH: path.join(dir, "fetch"),
+      ...env
     }
   });
   return { code: done.status ?? -1, out: done.stdout, err: done.stderr };
@@ -67,11 +99,12 @@ const wrangled = (): string | null => {
 };
 /** Refused, with a sentence that says why, and Wrangler never started. */
 const refused = (why: RegExp, ...args: string[]): void => {
-  const { code, err } = run(...args);
+  const { code, err } = run(args);
   assert.equal(code, 1, err);
   assert.match(err, why);
   assert.equal(wrangled(), null, "Wrangler must not start");
 };
+const ask = (...more: string[]): string[] => [HOST, MAIN, WORDS, ...more];
 
 beforeEach(() => {
   dir = mkdtempSync(path.join(tmpdir(), "deploy-preview-"));
@@ -95,23 +128,33 @@ beforeEach(() => {
     "c"
   );
   commit = git("rev-parse", "HEAD");
-  writeFileSync(path.join(repo, "cloudflare/trial/built-app.commit"), commit);
-  standIn("wrangler", `echo "$@" >> "${dir}/wrangler.log"`);
+  writeFileSync(
+    path.join(repo, "cloudflare/trial/built-app.commit"),
+    `${commit}\nclean\n`
+  );
   standIn(
-    "lookup",
-    `[ -e "${dir}/lookup-fails" ] && exit 1; [ -e "${dir}/records" ] && cat "${dir}/records"; exit 0`
+    "wrangler",
+    `echo "$@" >> "${dir}/wrangler.log"; env > "${dir}/wrangler.env"`
+  );
+  // dig, as it is called: its last word is the kind of record asked for.
+  standIn(
+    "dig",
+    `for last; do :; done; [ -e "${dir}/dig-fails" ] && exit 1; cat "${dir}/dig-$last" 2>/dev/null`
   );
   standIn(
     "fetch",
-    `[ -e "${dir}/fetch-fails" ] && exit 1; cat "${dir}/page" 2>/dev/null; exit 0`
+    `h="\${1#https://}"; h="\${h%/}"; if [ -e "${dir}/$h.exit" ]; then c="$(cat "${dir}/$h.exit")"; elif [ -e "${dir}/$h.page" ]; then c=0; else c=7; fi; [ "$c" = 0 ] && cat "${dir}/$h.page"; exit "$c"`
   );
+  // A free host, and a main site that answers with its own words.
+  dns(NXDOMAIN);
+  serves(MAIN, HOME);
 });
 afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
 describe("the preview's deploy, before Wrangler starts", () => {
-  it("refuses a host that is empty or not a plain lower-case name", () => {
+  it("refuses a host that is empty or not a plain lower-case name, a newline or a control character in it too", () => {
     for (const host of [
       "",
       "Try.example.org",
@@ -122,92 +165,161 @@ describe("the preview's deploy, before Wrangler starts", () => {
       "try_.example.org",
       "-try.example.org",
       "try",
-      "try example.org"
+      "try example.org",
+      "x\ntry.example.org",
+      "try.example.org\n",
+      "try.example.org\tx",
+      "try.example.org\u0007",
+      "..example.org",
+      "try..example.org"
     ]) {
-      refused(/empty or not a plain lower-case name/, host, MAIN);
+      refused(/character that is not|empty or not a plain/, host, MAIN, WORDS);
     }
-    refused(/main host '' is empty/, HOST, "");
-    refused(/give the preview host and the main host/, HOST);
+    refused(
+      /character that is not|empty or not a plain/,
+      HOST,
+      "x\nexample.org",
+      WORDS
+    );
+    refused(/main host '' is empty/, HOST, "", WORDS);
+    refused(/give the preview host, the main host and words/, HOST, MAIN);
+    refused(/words only the main site's page has are empty/, HOST, MAIN, "");
   });
 
   it("refuses the main site and its www", () => {
-    refused(/is the main site itself/, MAIN, MAIN);
-    refused(/main site's www/, `www.${MAIN}`, MAIN);
+    refused(/is the main site itself/, MAIN, MAIN, WORDS);
+    refused(/main site's www/, `www.${MAIN}`, MAIN, WORDS);
   });
 
   it("refuses anything but one name directly under the main site", () => {
-    refused(/more than one name under/, `a.b.${MAIN}`, MAIN);
-    refused(/not under/, "try.example.com", MAIN);
-    refused(/not under/, `try.${MAIN}.evil.org`, MAIN);
-    refused(/not under/, "extry.org", MAIN);
+    refused(/more than one name under/, `a.b.${MAIN}`, MAIN, WORDS);
+    refused(/not under/, "try.example.com", MAIN, WORDS);
+    refused(/not under/, `try.${MAIN}.example.net`, MAIN, WORDS);
+    refused(/not under/, "tryexample.org", MAIN, WORDS);
   });
 
   it("refuses a word it doesn't know", () => {
-    refused(/not a word this knows/, HOST, MAIN, "yes");
+    refused(/not a word this knows/, HOST, MAIN, WORDS, "yes");
   });
 
-  it("refuses a working tree with changes, and a build not made from this commit", () => {
-    writeFileSync(path.join(repo, "changed.txt"), "x");
-    refused(/working tree has changes/, HOST, MAIN);
-    rmSync(path.join(repo, "changed.txt"));
-    writeFileSync(
-      path.join(repo, "cloudflare/trial/built-app.commit"),
-      "0".repeat(40)
+  it("refuses a main host that doesn't answer, or answers without the main site's own words (a public suffix such as co.uk)", () => {
+    serves("co.uk", "<html>a registry</html>");
+    refused(
+      /not with the words only the site's own page has/,
+      "example.co.uk",
+      "co.uk",
+      WORDS
     );
-    refused(/weren't built from/, HOST, MAIN);
-    rmSync(path.join(repo, "cloudflare/trial/built-app.commit"));
-    refused(/built from 'nothing'/, HOST, MAIN);
+    rmSync(path.join(dir, `${MAIN}.page`));
+    refused(/didn't answer/, ...ask());
+    serves(MAIN, "<html>somebody else's</html>");
+    refused(/not with the words/, ...ask());
   });
 
-  it("refuses when the DNS can't be read: it can't be told whether the host is free", () => {
-    says("lookup-fails", "");
-    refused(/couldn't be read/, HOST, MAIN);
+  it("refuses a working tree with changes, and a build not made from this commit or from a tree with changes", () => {
+    writeFileSync(path.join(repo, "changed.txt"), "x");
+    refused(/working tree has changes: deploy/, ...ask());
+    rmSync(path.join(repo, "changed.txt"));
+    const stamp = path.join(repo, "cloudflare/trial/built-app.commit");
+    writeFileSync(stamp, `${"0".repeat(40)}\nclean\n`);
+    refused(/weren't built from/, ...ask());
+    writeFileSync(stamp, `${commit}\ndirty\n`);
+    refused(/built from a working tree that had changes/, ...ask());
+    writeFileSync(stamp, `${commit}\n`);
+    refused(/built from a working tree that had changes/, ...ask());
+    rmSync(stamp);
+    refused(/built from 'nothing'/, ...ask());
+  });
+});
+
+describe("the preview's deploy, what DNS and the host say", () => {
+  it("refuses when dig itself fails, or says nothing it can be read by", () => {
+    says("dig-fails", "");
+    refused(/couldn't be read/, ...ask());
+    rmSync(path.join(dir, "dig-fails"));
+    dns("no status here\n");
+    refused(/answered 'nothing readable'/, ...ask());
+  });
+
+  it("refuses a DNS fault: server failure and refused are not 'free'", () => {
+    for (const status of ["SERVFAIL", "REFUSED", "FORMERR", "NOTIMP"]) {
+      dns(reply(status));
+      refused(new RegExp(`answered '${status}'`), ...ask());
+    }
+    // One kind unanswered is enough.
+    dns(NXDOMAIN);
+    dns(reply("SERVFAIL"), "CNAME");
+    refused(/answered 'SERVFAIL' for CNAME/, ...ask());
+  });
+
+  it("takes NXDOMAIN, and NOERROR with nothing of A, AAAA or CNAME, as free", () => {
+    dns(reply("NOERROR"));
+    const { code, out } = run(ask());
+    assert.equal(code, 0);
+    assert.ok(out.includes("Dry run only"));
+    dns(NXDOMAIN);
+    assert.equal(run(ask()).code, 0);
+  });
+
+  it("refuses a free-looking host that answers over https, or fails in a way that isn't 'nothing is there'", () => {
+    serves(HOST, "<html>somebody's</html>");
+    refused(/no DNS record, yet answers over https/, ...ask());
+    serves(HOST, "", 35);
+    refused(/failed in a way that doesn't say nothing is there/, ...ask());
+    serves(HOST, "", 6);
+    assert.equal(run(ask()).code, 0);
   });
 
   it("refuses a host that has a record and doesn't answer: it can't be told what is there", () => {
-    says("records", "192.0.2.1\n");
-    says("fetch-fails", "");
-    refused(/asking it what it serves failed/, HOST, MAIN);
+    dns(HAS_A, "A");
+    serves(HOST, "", 7);
+    refused(/asking it what it serves failed/, ...ask("update"));
   });
 
   it("refuses a host that has a record and serves something else, 'update' or not", () => {
-    says("records", "192.0.2.1\n");
-    says("page", "<html>the main site's own</html>");
-    refused(/does not serve this preview: it is somebody's/, HOST, MAIN);
+    dns(HAS_A, "A");
+    serves(HOST, "<html>the main site's own</html>");
+    refused(/does not serve this preview: it is somebody's/, ...ask());
+    refused(/does not serve this preview: it is somebody's/, ...ask("update"));
     refused(
       /does not serve this preview: it is somebody's/,
-      HOST,
-      MAIN,
-      "update"
-    );
-    refused(
-      /does not serve this preview: it is somebody's/,
-      HOST,
-      MAIN,
-      "update",
-      "go"
+      ...ask("update", "go")
     );
   });
 
-  it("refuses a host that already serves this preview unless 'update' is said", () => {
-    says("records", "192.0.2.1\n");
-    says("page", OURS);
+  it("reads the real tag: one in a comment, or below the head, is not it", () => {
+    dns(HAS_A, "A");
+    const tag = '<meta name="shoresh-preview" content="open-preview" />';
+    for (const page of [
+      `<html><head><!-- ${tag} --></head></html>`,
+      `<html><head><!--\n${tag}\n--></head></html>`,
+      `<html><head></head><body>${tag}</body></html>`,
+      `<html><head><!-- a > b -->`
+    ]) {
+      serves(HOST, page);
+      refused(/does not serve this preview/, ...ask("update"));
+    }
+    serves(HOST, `<html><head><!-- x -->${tag}</head></html>`);
+    assert.equal(run(ask("update")).code, 0);
+  });
+
+  it("refuses a host that already serves this preview unless 'update' is said, and 'update' for a host with no record", () => {
+    dns(HAS_A, "A");
+    serves(HOST, OURS);
     refused(
       /already serves this preview: to put a new version there, say 'update'/,
-      HOST,
-      MAIN
+      ...ask()
     );
-    refused(/already serves this preview/, HOST, MAIN, "go");
-  });
-
-  it("refuses 'update' for a host with no record", () => {
-    refused(/nothing to update/, HOST, MAIN, "update");
+    refused(/already serves this preview/, ...ask("go"));
+    dns(NXDOMAIN);
+    rmSync(path.join(dir, `${HOST}.page`));
+    refused(/nothing to update/, ...ask("update"));
   });
 });
 
 describe("the preview's deploy, when nothing is wrong", () => {
   it("makes a dry run unless it is told to go, and says the host, the Worker and the commit", () => {
-    const { code, out } = run(HOST, MAIN);
+    const { code, out } = run(ask());
     assert.equal(code, 0);
     assert.ok(out.includes(`Host:    ${HOST} (under ${MAIN})`));
     assert.ok(out.includes("Worker:  open-preview"));
@@ -219,7 +331,7 @@ describe("the preview's deploy, when nothing is wrong", () => {
   });
 
   it("deploys only when told to go", () => {
-    assert.equal(run(HOST, MAIN, "go").code, 0);
+    assert.equal(run(ask("go")).code, 0);
     assert.equal(
       wrangled(),
       `deploy --config trial/wrangler.app.jsonc --domain ${HOST}`
@@ -227,12 +339,42 @@ describe("the preview's deploy, when nothing is wrong", () => {
   });
 
   it("puts a new version where this preview already is, when told to update and go", () => {
-    says("records", "192.0.2.1\n");
-    says("page", OURS);
-    assert.equal(run(HOST, MAIN, "update", "go").code, 0);
+    dns(HAS_A, "A");
+    serves(HOST, OURS);
+    assert.equal(run(ask("update", "go")).code, 0);
     assert.equal(
       wrangled(),
       `deploy --config trial/wrangler.app.jsonc --domain ${HOST}`
     );
+  });
+
+  it("starts Wrangler with its sign-in and nothing else of the environment", () => {
+    assert.equal(
+      run(ask("go"), {
+        CLOUDFLARE_ENV: "staging",
+        WRANGLER_LOG: "debug",
+        CF_PAGES: "1",
+        CLOUDFLARE_API_TOKEN: "token-for-a-test",
+        CLOUDFLARE_ACCOUNT_ID: "account-for-a-test"
+      }).code,
+      0
+    );
+    const seen = readFileSync(path.join(dir, "wrangler.env"), "utf8");
+    assert.match(seen, /^CLOUDFLARE_API_TOKEN=token-for-a-test$/m);
+    assert.match(seen, /^CLOUDFLARE_ACCOUNT_ID=account-for-a-test$/m);
+    assert.doesNotMatch(
+      seen,
+      /CLOUDFLARE_ENV|WRANGLER_|CF_PAGES|PREVIEW_DEPLOY/
+    );
+  });
+
+  it("refuses to go with a stand-in for the DNS or the request and a real Wrangler", () => {
+    const { code, err } = run(ask("go"), {}, false);
+    assert.equal(code, 1);
+    assert.match(
+      err,
+      /stand-in for the DNS or the request, and a real Wrangler/
+    );
+    assert.equal(wrangled(), null);
   });
 });

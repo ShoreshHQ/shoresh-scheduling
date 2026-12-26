@@ -138,7 +138,7 @@ const made = (name: string): boolean =>
 /** Where such a one is said to be: a place, so the compiler finds `lwc` from it. */
 const NOT_MADE = path.join(HERE, "lwc/not-made");
 /** The app's own files that it asks Salesforce for by name, and where each is here, from a camp's page. */
-const RESOURCES: Readonly<Record<string, string>> = {
+export const RESOURCES: Readonly<Record<string, string>> = {
   Fonts: "fonts",
   // The app's own licence, and everyone else's after it (licences.ts).
   License: "licences.txt",
@@ -412,7 +412,7 @@ export function nameOf(
 }
 
 /** What every build of the app has the same: the files the camps and their pages are laid beside. */
-async function everythingButCamps(): Promise<{
+export async function everythingButCamps(): Promise<{
   kept: Map<string, string | Uint8Array>;
   code: string;
 }> {
@@ -488,11 +488,13 @@ async function everythingButCamps(): Promise<{
  * These camps laid in a copy of the app's files: a page and a file each (in the build's folder), the choice
  * of them, and the pages' headers. Returns the build's name, which is what its files are.
  */
-function laidOut(
+export function laidOut(
   shared: Map<string, string | Uint8Array>,
   into: string,
   base: string,
-  camps: readonly AppCamp[]
+  camps: readonly AppCamp[],
+  /** A page of the app's own address with nothing on it, which a walk goes to first: the tests' build only. */
+  hasEmptyPage = false
 ): string {
   rmSync(into, { recursive: true, force: true });
   const out = path.join(into, base);
@@ -528,6 +530,9 @@ function laidOut(
     mkdirSync(path.dirname(to), { recursive: true });
     writeFileSync(to, named(content, file));
   }
+  if (hasEmptyPage) {
+    writeFileSync(path.join(out, "empty.txt"), "");
+  }
   writeFileSync(
     path.join(into, "_headers"),
     headersFor(
@@ -556,7 +561,7 @@ export async function buildApp(
   const { kept, code } = await everythingButCamps();
   const id = laidOut(kept, into, base, appCamps());
   if (forWalks !== undefined) {
-    laidOut(kept, forWalks, base, testCamps());
+    laidOut(kept, forWalks, base, testCamps(), true);
   }
   if (into === ONLINE) {
     // Which commit these files are of is written by `npm run app:online` after this, so none is stale.

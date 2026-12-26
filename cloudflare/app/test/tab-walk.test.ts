@@ -257,7 +257,7 @@ describe("how long a preview camp lives", () => {
     RealTabs.walked(async (real) => {
       const page = await real.camp();
       await rename(page, "Acorn Owls");
-      await page.goto(new URL("../licences.txt", real.url("medium")).href);
+      await page.goto(new URL("../empty.txt", real.url("medium")).href);
       const copy = await real.copyOf(page);
       for (const one of [copy, page]) {
         await one.goto(real.url("medium"));

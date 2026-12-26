@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, it, mock } from "node:test";
 import { appCamps, testCamps } from "../app/camps.ts";
-import { buildApp } from "../app/build.ts";
+import { buildApp, everythingButCamps, laidOut } from "../app/build.ts";
 import {
   DAY,
   endDay,
@@ -230,6 +230,37 @@ describe("the made-up camps", () => {
     } finally {
       rmSync(visitors, { recursive: true, force: true });
       rmSync(walks, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("a build's name", () => {
+  it("is what its files are, camps included: a change to a camp alone makes another address", async () => {
+    const { kept } = await everythingButCamps();
+    const [first, ...rest] = appCamps();
+    assert.ok(first);
+    const changed = [
+      {
+        ...first,
+        file: { ...first.file, rows: first.file.rows.slice(1) }
+      },
+      ...rest
+    ];
+    const folders = [0, 1, 2].map(() =>
+      mkdtempSync(path.join(tmpdir(), "decisions-"))
+    );
+    try {
+      const [same, again, other] = [
+        laidOut(kept, folders[0] ?? "", "/try", appCamps()),
+        laidOut(kept, folders[1] ?? "", "/try", appCamps()),
+        laidOut(kept, folders[2] ?? "", "/try", changed)
+      ];
+      assert.equal(same, again, "the same files are the same build");
+      assert.notEqual(same, other, "a camp's change is a new build");
+    } finally {
+      for (const one of folders) {
+        rmSync(one, { recursive: true, force: true });
+      }
     }
   });
 });

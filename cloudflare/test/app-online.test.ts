@@ -6,7 +6,13 @@
  * same, is checked by hand after it is online (skills/put-trial-online, parts D and F).
  */
 import assert from "node:assert/strict";
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import {
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
@@ -390,57 +396,38 @@ describe("the app, built to be given out at /try/", () => {
     assert.ok(seen > 0, "the check looks at something");
   });
 
-  it("keeps the real web address out of this public repo", () => {
+  it("keeps any real web address out of this public repo: every host in what this preview owns is an example", () => {
     const repo = path.resolve(import.meta.dirname, "../..");
-    const skip = new Set([
-      ".git",
-      "node_modules",
-      "target",
-      "built",
-      "built-app",
-      ".wrangler",
-      "worktrees"
-    ]);
-    const walk = (folder: string): string[] =>
-      readdirSync(folder, { withFileTypes: true }).flatMap((one) =>
-        skip.has(one.name)
-          ? []
-          : one.isDirectory()
-            ? walk(path.join(folder, one.name))
-            : [path.join(folder, one.name)]
-      );
-    const texts = walk(repo).filter((one) =>
-      /\.(md|ts|js|json|jsonc|sh|yml|yaml|html|css|txt|toml)$/.test(one)
-    );
-    // By value: the addresses that must stay out, said in the environment of whoever runs this (comma apart).
-    for (const kept of (process.env["KEEP_OUT_OF_REPO"] ?? "")
-      .split(",")
-      .map((one) => one.trim().toLowerCase())
-      .filter((one) => one !== "")) {
-      for (const file of texts) {
-        assert.ok(
-          !readFileSync(file, "utf8").toLowerCase().includes(kept),
-          `${file} names an address that is kept out of this repo`
-        );
-      }
-    }
-    // By shape: where the steps and the settings give an address, it is a placeholder or an example.
+    const owned = [
+      "skills/put-trial-online",
+      "cloudflare/trial",
+      "cloudflare/app/README.md",
+      "cloudflare/test/app-online.test.ts",
+      "cloudflare/test/app-decisions.test.ts",
+      "cloudflare/test/app-deploy-preview.test.ts",
+      "cloudflare/test/app-addresses.test.ts"
+    ];
+    const skip = new Set(["built", "built-app", "node_modules", ".wrangler"]);
+    const walk = (at: string): string[] =>
+      statSync(at).isDirectory()
+        ? readdirSync(at).flatMap((one) =>
+            skip.has(one) ? [] : walk(path.join(at, one))
+          )
+        : /\.(md|ts|js|json|jsonc|sh|html|txt)$/.test(at)
+          ? [at]
+          : [];
+    // A name that ends like a real one: the example names, the tools' own sites and local ones are the only that may.
+    const hosts =
+      /\b(?:[a-z0-9-]+\.)+(?:org|com|net|io|dev|app|co|edu|us|uk|ca|info|xyz|site|online)\b(?![\w-]|\.[\w-])/gi;
     const allowed =
-      /^(?:example\.(?:org|com)|localhost|127\.0\.0\.1|(?:[\w-]+\.)*(?:cloudflare\.com|github\.com|mozilla\.org|w3\.org|schema\.org|json-schema\.org))$/i;
-    for (const file of texts.filter((one) =>
-      /\/(?:skills\/put-trial-online|cloudflare\/trial)\/|cloudflare\/app\/README\.md$/.test(
-        one
-      )
-    )) {
-      for (const [, host = ""] of readFileSync(file, "utf8").matchAll(
-        /https?:\/\/([a-z0-9.-]+)/gi
-      )) {
-        assert.match(
-          host.replace(/^(?:try|www)\./i, ""),
-          allowed,
-          `${file}: ${host}`
-        );
+      /(?:^|\.)(?:example\.(?:org|com|net)|co\.uk|cloudflare\.com|workers\.dev|github\.com|mozilla\.org|w3\.org|json-schema\.org|npmjs\.com|salesforce\.com)$|example\.(?:org|com|net)$/i;
+    let seen = 0;
+    for (const file of owned.flatMap((one) => walk(path.join(repo, one)))) {
+      for (const [host = ""] of readFileSync(file, "utf8").matchAll(hosts)) {
+        seen++;
+        assert.match(host, allowed, `${file} names ${host}`);
       }
     }
+    assert.ok(seen > 5, "the check looks at something");
   });
 });

@@ -115,16 +115,21 @@ npm run app:online` (the app at the root of `trial/built-app`: the choice page, 
    `node --test --import ./test/limit.ts test/app-online.test.ts`.
 4. **Deploy only with the script.** Never run `wrangler deploy --domain` by hand: run with no one at the keyboard,
    Wrangler asks nothing and replaces a host or DNS record that already exists, so a mistyped address could take
-   over the main site. From a clean checkout of the merged commit, with the build above made from it:
-   `sh skills/put-trial-online/deploy-preview.sh "$PREVIEW_HOST" "$MAIN_HOST"` is a dry run. It prints the host, the
-   Worker's name (`open-preview`) and the commit, and refuses before Wrangler starts: a host that is empty or
-   not a plain lower-case name; the main host, its www, or anything but one name directly under it; a working tree
-   with changes; files not built from this commit; a host whose DNS or answer can't be read (that is never "free");
-   and a host that has a DNS record or answers, unless it serves this preview (a tag only its first page has) and the
-   word `update` is given. Wrangler's own dry run shows neither the host nor the Worker's name, and passes an empty host.
-   If it refuses, stop and tell Greg; don't work around it.
-5. **Deploy.** The same command with the word `go` (`... "$MAIN_HOST" go`; a new version of a preview that is
-   already up: `... "$MAIN_HOST" update go`). Wrangler makes the DNS record for the custom domain.
+   over the main site. From a clean checkout of the merged commit, with the build above made from it (and from a
+   clean tree: `app:online` records that too):
+   `sh skills/put-trial-online/deploy-preview.sh "$PREVIEW_HOST" "$MAIN_HOST" "<words only the main site's home page has>"`
+   is a dry run. It prints the host, the Worker's name (`open-preview`) and the commit, and refuses before Wrangler
+   starts: a host with anything but lower-case letters, digits, dots and hyphens (a newline too); the main host, its
+   www, or anything but one name directly under it; a main host that doesn't answer with those words (so a bare
+   suffix such as co.uk can't pass); a working tree with changes; files not built from this commit, or from a
+   tree with changes; DNS that can't be read or answers anything but NXDOMAIN or an empty NOERROR (server failure
+   and refused are refusals) for A, AAAA and CNAME; a host with no record that answers over https anyway; and a
+   host that has a record or answers, unless it serves this preview (a tag in its first page's head, outside any
+   comment) and the word `update` is given. Wrangler's own dry run shows neither the host nor the Worker's name,
+   and passes an empty host. Wrangler is started with a clean environment: its sign-in and the path only.
+   If the script refuses, stop and tell Greg; don't work around it.
+5. **Deploy.** The same command with the word `go` after the words (`... "<words>" go`; a new version of a
+   preview that is already up: `... "<words>" update go`). Wrangler makes the DNS record for the custom domain.
    Then, for this address only (a rule whose test is "host equals `$PREVIEW_HOST`"), never for the whole site:
    - a Configuration Rule turning Rocket Loader, Web Analytics, Zaraz, the tag gateway and Email
      Obfuscation off;

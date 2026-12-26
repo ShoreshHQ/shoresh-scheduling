@@ -79,7 +79,7 @@ export async function keptIn(page: Page, camp?: string): Promise<InTab> {
 }
 
 /** A page of the app's own address with nothing on it: what a tab does there, the app finds after. */
-export const EMPTY_PAGE = "try/licences.txt";
+export const EMPTY_PAGE = "try/empty.txt";
 
 /** Puts these rows in the tab before the app opens. */
 export async function keepFirst(
