@@ -22,8 +22,8 @@ Your brief says what to do; this says how. `VENTURE-RULES.md` and `CLAUDE.md` st
   background: it joins the line, first come first served, and its end wakes you with the lock yours.
   Go on with other work or end your turn; don't ask again whether it is your turn (`take` is for when
   nobody is waiting, and never jumps the line). Two jobs in one worktree need two names. After:
-  `skills/helper-brief/heavy-lock.sh release <the same name>`. Run nothing heavy until `take` has
-  succeeded, and never remove the lock by hand: `release` refuses one that isn't yours (2026-12-25: a helper still waiting removed another's,
+  `skills/helper-brief/heavy-lock.sh release <the same name>`. Run nothing heavy until `wait` or
+  `take` has given it to you, and never remove the lock by hand: `release` refuses one that isn't yours (2026-12-25: a helper still waiting removed another's,
   and two heavy runs overlapped). If its holder looks gone, tell the coordinator, who alone clears it,
   after checking that the named helper and its job have ended.
 - Hold the lock for one job at a time, never across a gap, so others can take a turn (2026-12-24: a
