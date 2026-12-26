@@ -159,6 +159,9 @@ fn reached(camp: &Value, odd: Odd, week: &Value, work: u64, seen: &mut BTreeMap<
     });
 }
 
+/// Counted by a run, and not one every run must reach.
+const NOT_REQUIRED: &[&str] = &["stopped at step 1"];
+
 /// Not "open searched": a day proven full leaves nothing that still fits, so only a camp whose
 /// cells can't be told apart says it (none of 60,000 random camps the door takes did), and the door
 /// refuses those (GEN-1.14).
@@ -267,6 +270,18 @@ fn must_reach(names: &[&str], seen: &BTreeMap<String, u32>) {
     assert!(missed.is_empty(), "never reached: {missed:?}");
 }
 
+/// Fails on any name the camps counted that is in neither list, so a name taken off `names` is
+/// seen, not quietly unchecked.
+fn all_listed(names: &[&str], not_required: &[&str], seen: &BTreeMap<String, u32>) {
+    let unlisted: Vec<_> = (seen.keys())
+        .filter(|n| !names.contains(&n.as_str()) && !not_required.contains(&n.as_str()))
+        .collect();
+    assert!(
+        unlisted.is_empty(),
+        "counted, but in neither MUST_REACH nor NOT_REQUIRED: {unlisted:?}"
+    );
+}
+
 /// Seeded random camps, every rule.
 #[test]
 fn random_weeks_keep_the_rules() {
@@ -286,7 +301,8 @@ fn random_weeks_keep_the_rules() {
     });
     println!("{seen:#?}");
     if count >= 1000 {
-        must_reach(&MUST_REACH, &seen);
+        must_reach(MUST_REACH, &seen);
+        all_listed(MUST_REACH, NOT_REQUIRED, &seen);
     }
 }
 

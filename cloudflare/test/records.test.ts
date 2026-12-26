@@ -176,19 +176,16 @@ describe("every rulebook week camp records can hold", () => {
     "not a value setup takes: activities.timesPerWeekMin": [
       "protocolPlace-011"
     ],
-    "not a value setup takes: divisions.id": ["synthetic-006"],
-    "a first day of the week that isn't a day": [
+    "an eligibility with no division field, not even null": ["synthetic-006"],
+    "a first day of the week that isn't a whole number 1 to 7": [
       "rules-086",
-      "rules-087",
       "rules-088",
-      "rules-089",
       "rules-090",
       "rules-091"
     ],
-    "numbered days with another first day than the week's": [
-      "synthetic-003",
-      "synthetic-004"
-    ],
+    "a first day of the week given as text": ["rules-087", "rules-089"],
+    "numbered days that name the first day as text": ["synthetic-003"],
+    "numbered days that name no first day": ["synthetic-004"],
     "a group in two divisions": ["synthetic-005"],
     // An offering of an activity, or a location, the case never made.
     "a link to nothing: offerings.activity": [
@@ -233,9 +230,54 @@ describe("every rulebook week camp records can hold", () => {
   const kept: string[] = [];
   const own: string[] = [];
 
+  /**
+   * Week files the rulebook has, and may not lose. A floor, never a count: adding a file or cases
+   * needs no edit here, and nothing is lowered, so a loss is seen.
+   */
+  const WEEK_FILES = [
+    "across.json",
+    "areas.json",
+    "closures.json",
+    "core.json",
+    "desktopDifferential.json",
+    "determinism.json",
+    "electives.json",
+    "floor.json",
+    "oddCamps.json",
+    "otherWeeks.json",
+    "ported.json",
+    "progress.json",
+    "properties.json",
+    "protocolChoice.json",
+    "protocolPlace.json",
+    "rules.json",
+    "search.json",
+    "shortWeek.json",
+    "specials.json",
+    "steps.json",
+    "swap.json",
+    "synthetic.json",
+    "trade.json",
+    "whenItRuns.json",
+    "whoLeadsIt.json"
+  ];
+  /**
+   * A floor on the number of week cases (443 on 2026-12-25): it fails only on a loss, so adding
+   * cases never means editing it. Never lower it.
+   */
+  const MIN_CASES = 443;
+
   it("every rulebook case is read, once", () => {
     const ids = all.map(({ id }) => id);
-    assert.ok(ids.length > 0, "no rulebook week cases were found");
+    assert.deepEqual(
+      WEEK_FILES.filter((name) => !weekFiles().includes(name)),
+      [],
+      "a rulebook week file is gone"
+    );
+    assert.ok(
+      ids.length >= MIN_CASES,
+      `the rulebook has ${String(ids.length)} week cases, and had ${String(MIN_CASES)}: some were lost`
+    );
     assert.equal(new Set(ids).size, ids.length, "a case id is used twice");
     assert.deepEqual(
       sorted(ids),

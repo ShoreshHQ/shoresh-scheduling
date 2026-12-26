@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use super::apart::apart;
 use super::camps::{Dice, odd_camp};
 use super::tangled::tangled_camp;
-use super::{env, must_reach, rules, sweep};
+use super::{all_listed, env, must_reach, rules, sweep};
 use crate::js::text;
 use crate::random::Mulberry32;
 use crate::read::read_setup;
@@ -245,6 +245,9 @@ fn locked_cells(camp: &Value) -> Vec<String> {
     .collect()
 }
 
+/// Counted by a run, and not one every run must reach.
+const NOT_REQUIRED: &[&str] = &["stopped at step 1"];
+
 const MUST_REACH: &[&str] = &[
     "none, null",
     "none, frame",
@@ -275,6 +278,7 @@ fn floor_weeks_keep_the_rules() {
     });
     println!("{seen:#?}");
     if count >= 1000 {
-        must_reach(&MUST_REACH, &seen);
+        must_reach(MUST_REACH, &seen);
+        all_listed(MUST_REACH, NOT_REQUIRED, &seen);
     }
 }
