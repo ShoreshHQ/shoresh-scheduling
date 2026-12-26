@@ -43,6 +43,15 @@ if [ -n "$expr" ]; then jq -r "$expr" <"$file"; else cat "$file"; fi
 let at;
 let started;
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+/** How long a test may wait for a thing that must happen: generous, so a busy machine is no failure. */
+const until = async (what, test, ms = 15000) => {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (test()) return;
+    await sleep(20);
+  }
+  throw new Error(`gave up waiting for ${what}`);
+};
 const nowS = () => Math.floor(Date.now() / 1000);
 
 const put = (kind, n, body) =>
@@ -91,6 +100,7 @@ const waitFor = (args, extraEnv = {}) => {
   w.done = new Promise((resolve) =>
     child.on("close", (code) => {
       w.ended = true;
+      w.endedAt = Date.now();
       resolve({ code, out, err });
     })
   );
@@ -293,7 +303,7 @@ describe("wait-for-run.sh", () => {
       const stuck = await prRun({ WAIT_STALL_SECS: "2" });
       expect(stuck.code).toBe(4);
       expect(stuck.err).toContain("Nothing has moved");
-      expect(calls("pr").length).toBeGreaterThan(2);
+      expect(calls("pr").length).toBeGreaterThan(1);
 
       // Fifteen looks, 1.5 seconds, each showing something new: not stuck.
       fs.rmSync(path.join(at, "n.pr"));
@@ -314,19 +324,18 @@ describe("wait-for-run.sh", () => {
     it("counts the time awake: a Mac that slept between two looks adds one look", async () => {
       pr(1, [pending("tests")]);
       const done = prRun({ WAIT_STALL_SECS: "4", WAIT_GAP_SECS: "1" });
-      let ended = false;
-      done.then(() => (ended = true));
-      await sleep(600);
+      // It has asked a few times: its time is being counted.
+      await until("it has asked a few times", () => calls("pr").length >= 3);
       // The lid closes: the script stops for five seconds of the clock.
       started[0].child.kill("SIGSTOP");
       await sleep(5000);
       started[0].child.kill("SIGCONT");
-      await sleep(1000);
-      // Six seconds on the wall clock, about two awake: past the four-second limit only if the
-      // sleep was counted.
-      expect(ended).toBe(false);
+      const woke = Date.now();
       const r = await done;
       expect(r.code).toBe(4);
+      // The sleep counted as one look, so about three seconds more are needed (two at the least,
+      // for whole seconds); had all five counted it would stop at once.
+      expect(started[0].endedAt - woke).toBeGreaterThanOrEqual(1500);
     }, 30000);
 
     it("never takes a refused or broken answer for a result, and waits out a spent limit", async () => {

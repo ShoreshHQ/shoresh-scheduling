@@ -28,6 +28,7 @@ const track = (child) => {
   w.done = new Promise((resolve) =>
     child.on("close", (code) => {
       w.ended = true;
+      w.endedAt = Date.now();
       resolve(code);
     })
   );
@@ -56,7 +57,29 @@ const tickets = () => {
     return [];
   }
 };
-const until = async (what, test, ms = 8000) => {
+/**
+ * A stand-in `sleep` that notes each rest the script takes between two looks at the lock, so a test
+ * can wait for "the waiter has looked N times" instead of for a fixed time to pass.
+ */
+const napLog = () => {
+  const bin = path.join(at, "nap-bin");
+  fs.mkdirSync(bin);
+  fs.writeFileSync(
+    path.join(bin, "sleep"),
+    `#!/bin/bash\necho "$1" >>"${at}/naps"\nexec /bin/sleep "$@"\n`,
+    { mode: 0o755 }
+  );
+  return { PATH: `${bin}:${process.env.PATH}` };
+};
+const naps = () => {
+  try {
+    return fs.readFileSync(file("naps"), "utf8").split("\n").length - 1;
+  } catch {
+    return 0;
+  }
+};
+/** How long a test may wait for a thing that must happen: generous, so a busy machine is no failure. */
+const until = async (what, test, ms = 15000) => {
   const end = Date.now() + ms;
   while (Date.now() < end) {
     if (test()) return;
@@ -164,11 +187,44 @@ describe("heavy-lock.sh wait, with a holder that keeps the lock", () => {
   it("keeps its place past 45 minutes while the holder's job looks alive, then gets its turn", async () => {
     recordedLock(stranger().pid);
     const w = waiter("patient", { HEAVY_STALE_SECS: "2" });
-    await sleep(4000);
+    // It says so once the holder has had the lock past the limit and its job looks alive.
+    await until("it says it keeps its place", () =>
+      w.err.includes("still waiting, your place in line is kept")
+    );
     expect(w.ended).toBe(false);
     expect(fs.readdirSync(file("heavy.queue"))).toHaveLength(1);
-    expect(w.err).toContain("still waiting, your place in line is kept");
     expect(lock("release", "holder").status).toBe(0);
+    expect(await w.done).toBe(0);
+    expect(owner()).toBe("patient");
+  }, 20000);
+
+  it("doesn't say the holder looks gone when it lets go in the middle of a look", async () => {
+    // The holder's job is alive and has had the lock past the limit. A stand-in `sed` lets the
+    // holder go (as release does: the name, then the record, then the folder) just as the waiter
+    // reads the record. The waiter must see the lock is free, not report "no record" or "gone".
+    recordedLock(stranger().pid);
+    const bin = path.join(at, "bin");
+    fs.mkdirSync(bin);
+    fs.writeFileSync(
+      path.join(bin, "sed"),
+      [
+        "#!/bin/bash",
+        `if [ "$3" = "${file("heavy.who")}" ] && [ -f "${file("arm")}" ]; then`,
+        `  rm -f "${file("arm")}" "${file("heavy.owner")}" "${file("heavy.who")}"`,
+        `  rmdir "${file("heavy.lock")}"`,
+        "fi",
+        'exec /usr/bin/sed "$@"'
+      ].join("\n"),
+      { mode: 0o755 }
+    );
+    const w = waiter("patient", {
+      HEAVY_STALE_SECS: "2",
+      PATH: `${bin}:${process.env.PATH}`
+    });
+    await until("it keeps its place", () =>
+      w.err.includes("still waiting, your place in line is kept")
+    );
+    fs.writeFileSync(file("arm"), "");
     expect(await w.done).toBe(0);
     expect(owner()).toBe("patient");
   }, 20000);
@@ -196,30 +252,42 @@ describe("heavy-lock.sh wait, with a holder that keeps the lock", () => {
 
   it("starts the 45 minutes again when the holder changes", async () => {
     oldStyleLock();
-    const t0 = Date.now();
-    const w = waiter("patient", { HEAVY_STALE_SECS: "3" });
-    await sleep(2000);
-    fs.writeFileSync(file("heavy.owner"), "other (build, since 00:00)\n");
+    // The limit is 4 seconds and the holder changes 1.5 seconds after the first look. Counted from
+    // the first holder the waiter would stop up to 2.5 seconds after the change, counted afresh
+    // between 3 and 4 (whole seconds of its own clock), so 2.75 tells them apart. Its clock counts
+    // no more than the wall clock, so a busy machine only makes it later.
+    const w = waiter("patient", {
+      HEAVY_STALE_SECS: "4",
+      HEAVY_GAP_SECS: "1",
+      ...napLog()
+    });
+    await until("it has looked at the first holder", () => naps() >= 1);
     await sleep(1500);
-    // Counted from the first holder it would be over by now.
-    expect(w.ended).toBe(false);
+    fs.writeFileSync(file("heavy.owner"), "other (build, since 00:00)\n");
+    const changed = Date.now();
     expect(await w.done).toBe(3);
-    expect(Date.now() - t0).toBeGreaterThanOrEqual(4000);
+    expect(w.endedAt - changed).toBeGreaterThanOrEqual(2750);
     expect(w.err).toContain("other (build");
   }, 20000);
 
   it("counts the time awake: a Mac that slept between two looks adds one look", async () => {
     oldStyleLock();
-    const w = waiter("patient", { HEAVY_STALE_SECS: "4", HEAVY_GAP_SECS: "1" });
-    await sleep(600);
+    const w = waiter("patient", {
+      HEAVY_STALE_SECS: "4",
+      HEAVY_GAP_SECS: "1",
+      ...napLog()
+    });
+    // It has looked at the holder a few times: its time is being counted.
+    await until("it has looked a few times", () => naps() >= 3);
     // The lid closes: the script stops for five seconds of the clock.
     w.child.kill("SIGSTOP");
     await sleep(5000);
     w.child.kill("SIGCONT");
-    await sleep(1000);
-    // Six seconds on the wall clock, about two awake: past the limit only if the sleep counted.
-    expect(w.ended).toBe(false);
+    const woke = Date.now();
     expect(await w.done).toBe(3);
+    // The sleep counted as one look, so about three seconds more are needed (two at the least,
+    // for whole seconds); had all five counted it would stop at once.
+    expect(w.endedAt - woke).toBeGreaterThanOrEqual(1500);
   }, 30000);
 
   it("says so after a minute when the lock folder has no owner name, clearing nothing", async () => {
@@ -234,10 +302,13 @@ describe("heavy-lock.sh wait, with a holder that keeps the lock", () => {
 
   it("doesn't mind a lock folder whose name arrives within the minute", async () => {
     fs.mkdirSync(file("heavy.lock"));
-    const w = waiter("patient", { HEAVY_NONAME_SECS: "3" });
-    await sleep(1000);
+    const w = waiter("patient", { HEAVY_NONAME_SECS: "3", ...napLog() });
+    // It has looked, found no name, and rested: the minute is running.
+    await until("it has looked", () => naps() >= 2);
+    const nameless = Date.now();
     fs.writeFileSync(file("heavy.owner"), "holder (build, since 00:00)\n");
-    await sleep(3500);
+    // Past the time it would have stopped at had the name not come.
+    await until("the minute has passed", () => Date.now() - nameless >= 4000);
     expect(w.ended).toBe(false);
   }, 20000);
 
