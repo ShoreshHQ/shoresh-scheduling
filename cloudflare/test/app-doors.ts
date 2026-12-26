@@ -11,7 +11,7 @@ import { asFile, withElectivesOpen, type Camp } from "../app/camps.ts";
 import type { CampInTab } from "../app/door/camp.ts";
 import type { KeptRow } from "../app/door/kept.ts";
 import type { Shelf } from "../app/door/shelf.ts";
-
+import { nameOf } from "../app/door/tab.ts";
 import { replyTo } from "./engine.ts";
 
 export { withElectivesOpen };
@@ -151,6 +151,14 @@ export const campInThisTab = (
   askCore = (request: string) => Promise.resolve(replyTo(request))
 ): ReturnType<typeof door.campInThisTab> =>
   door.campInThisTab(file, shelfIn(storage, `app-kept ${file}`), askCore);
+/** A camp kept as the page keeps it: by the camp's own key (app/page/start.ts), whatever its file's address. */
+export const campKeptAs = (
+  key: string,
+  file: string,
+  storage: Storage,
+  askCore = (request: string) => Promise.resolve(replyTo(request))
+): ReturnType<typeof door.campInThisTab> =>
+  door.campInThisTab(file, shelfIn(storage, nameOf(key)), askCore);
 export { answerWith, doorOver, FAMILIES, FILES, hereIn, learned, rootsSeats };
 
 /** Once all kept so far is written; else it refuses, as the door does. */

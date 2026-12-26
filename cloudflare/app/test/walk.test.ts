@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import type { Locator, Page } from "playwright-core";
-import { BUILT } from "../build.ts";
+import { BUILT_FOR_WALKS, versionIn } from "../build.ts";
 import { notYet } from "../../test/app-doors.ts";
 import {
   focused,
@@ -52,6 +52,14 @@ async function goByTouch(page: Page, screen: string): Promise<void> {
 
 const saved = (page: Page) =>
   page.locator('[data-id="saved"]:visible', { hasText: "Saved" }).first();
+
+/** What has the keyboard's place, once it has had a moment to be put on the heading. */
+async function focusedAfterOpening(page: Page): Promise<string> {
+  for (let n = 0; n < 50 && (await focused(page)) === ""; n++) {
+    await page.waitForTimeout(100);
+  }
+  return focused(page);
+}
 
 /** Roots drawn, so the camp is there. */
 const opened = (page: Page): Promise<void> =>
@@ -122,6 +130,8 @@ describe("the app, walked", () => {
   it("by mouse", (t) =>
     chrome.walked(DESK, async (page) => {
       await opened(page);
+      // Opened, the keyboard is on Roots' heading, so a screen reader says it is there.
+      assert.match(await focusedAfterOpening(page), /^H2 Roots$/);
       const cards = await page.evaluate(() => Math.round(performance.now()));
       t.diagnostic(`Roots' cards by ${String(cards)} ms`);
       await page.waitForTimeout(2500);
@@ -646,6 +656,68 @@ describe("the app, walked", () => {
         { at: `try/${key}/` }
       ));
   }
+
+  it("starts a week over that has a special day on it, leaving that day as it is", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        await opened(page);
+        await menu(page, "generatedSchedule").click();
+        await page.locator(GENERATE).click();
+        await built(page, "small");
+        const week = weekOn(page, "generated-schedule");
+        const before = Object.values(await week.all()).filter(
+          (text) => text !== "" && text !== "Open"
+        );
+        await week.choose("build-menu", '[data-id="build-StartOver"]');
+        await page.waitForTimeout(1500);
+        assert.equal(
+          await page.locator(".scheduler-refusal:visible").count(),
+          0,
+          "Start over was refused"
+        );
+        const left = Object.values(await week.all()).filter(
+          (text) => text !== "" && text !== "Open"
+        );
+        assert.ok(left.length < before.length, "the activities went");
+        await picture(page, "19-started-over-special-day");
+      },
+      {
+        at: "try/small/",
+        start: (page) =>
+          page.route("**/small.json", async (route) => {
+            const { camp, rows } = (await (await route.fetch()).json()) as {
+              camp: KeptCamp;
+              rows: object[];
+            };
+            const seasons = camp.seasons.map(({ setup, ...season }) => ({
+              ...season,
+              setup: {
+                ...setup,
+                specialDays: [
+                  {
+                    id: "zoo",
+                    name: "Zoo",
+                    notes: null,
+                    plan: null,
+                    sortOrder: 1
+                  }
+                ],
+                specialDates: [
+                  {
+                    id: "zoo-date",
+                    week: "w1",
+                    day: "Tuesday",
+                    specialDay: "zoo",
+                    specialEvent: null
+                  }
+                ]
+              }
+            }));
+            await route.fulfill({ json: { camp: { ...camp, seasons }, rows } });
+          })
+      }
+    ));
 
   it("adds, changes and deletes a row of setup, and has it so after a reload", () =>
     chrome.walked(DESK, async (page) => {
@@ -1234,9 +1306,11 @@ describe("the app, walked", () => {
     ));
 
   it("keeps the terms out of Settings until they are this page's, with no blank left", async () => {
-    const file = (name: string): string =>
-      readFileSync(path.join(BUILT, name), "utf8");
-    const [whole, html] = [file("try/app.js"), file("try/medium/index.html")];
+    const file = (name: string): string => readFileSync(name, "utf8");
+    const [whole, html] = [
+      file(path.join(versionIn(BUILT_FOR_WALKS), "app.js")),
+      file(path.join(BUILT_FOR_WALKS, "try/medium/index.html"))
+    ];
     const BLANKS = [
       "[WEBSITE]",
       "[EFFECTIVE DATE]",
@@ -1353,7 +1427,16 @@ describe("the app, walked", () => {
           .locator('c-about [data-id="parts"] li')
           .allInnerTexts();
         const licences = await page.evaluate(async () =>
-          (await fetch("../licences.txt")).text()
+          (
+            await fetch(
+              new URL(
+                "licences.txt",
+                document.querySelector<HTMLScriptElement>(
+                  "script[src*='app.js']"
+                )?.src ?? ""
+              )
+            )
+          ).text()
         );
         assert.deepEqual(
           parts.map((part) => part.replace(/ \([^(]*\)$/, "")),
@@ -1361,9 +1444,11 @@ describe("the app, walked", () => {
             .split(`\n${"-".repeat(72)}\n`)
             .map((one) => /^\s*(.*), in /.exec(one)?.[1])
         );
-        assert.equal(
-          await page.locator('[data-id="licence-text"]').getAttribute("href"),
-          "../licences.txt"
+        assert.match(
+          (await page
+            .locator('[data-id="licence-text"]')
+            .getAttribute("href")) ?? "",
+          /^\.\.\/v\/[0-9a-f]{12}\/licences\.txt$/
         );
       },
       { allowed: LEARNED }
@@ -1665,10 +1750,21 @@ describe("the app, walked", () => {
       for (const file of ["app.js", "engine.wasm", "app.css"]) {
         const headers = await page.evaluate(
           async (name) =>
-            Object.fromEntries((await fetch(`../${name}`)).headers),
+            Object.fromEntries(
+              (
+                await fetch(
+                  new URL(
+                    name,
+                    document.querySelector<HTMLScriptElement>(
+                      "script[src*='app.js']"
+                    )?.src ?? ""
+                  )
+                )
+              ).headers
+            ),
           file
         );
-        assert.equal(headers["content-encoding"], "gzip", file);
+        assert.match(headers["content-encoding"] ?? "", /^(gzip|br)$/, file);
         assert.doesNotMatch(headers["cache-control"] ?? "", /no-transform/);
         assert.ok(headers["content-security-policy"], file);
       }
@@ -1683,7 +1779,13 @@ describe("the app, walked", () => {
         assert.ok(headers["content-security-policy"], where);
       }
       const sample = await page.evaluate(async () => {
-        const reply = await fetch("../sample-camp/sample-camp.xlsx");
+        const reply = await fetch(
+          new URL(
+            "sample-camp/sample-camp.xlsx",
+            document.querySelector<HTMLScriptElement>("script[src*='app.js']")
+              ?.src ?? ""
+          )
+        );
         return `${String(reply.status)} ${reply.headers.get("content-type") ?? ""}`;
       });
       assert.match(sample, /^200 .*spreadsheetml/);

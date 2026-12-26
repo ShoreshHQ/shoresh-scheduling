@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import type { Locator, Page } from "playwright-core";
 import { focused, picture, startChrome, type Chrome } from "./chrome.ts";
-import { changeKept, keptIn } from "./kept-in-tab.ts";
+import { changeKept, EMPTY_PAGE, keepFirst, keptIn } from "./kept-in-tab.ts";
 import { measures } from "./measures.ts";
 import { weekOn } from "./week-screens.ts";
 import { downloaded } from "./workbook.ts";
@@ -809,5 +809,66 @@ describe("electives, walked", () => {
       assert.equal(await cardSays(page, "electiveSeats").count(), 0);
       held.resolve(undefined);
       await cardSays(page, "electiveSeats").getByText("Archery").waitFor();
+    }));
+
+  it("marks a linked choice's periods as guessed, and Looks right takes the mark off", () =>
+    chrome.walked(DESK, async (page) => {
+      await page.locator('c-roots [data-card="weeks"]').waitFor();
+      await buildTheWeek(page);
+      await go(page, "electives");
+      const list = page.locator('[data-screen="electives"]:visible');
+      const details = page.locator(`c-elective-details ${id("details")}`);
+      const open = async (): Promise<void> => {
+        await list
+          .locator('[data-row-key="row-of1"][data-id="details"]')
+          .click();
+        await details.waitFor();
+      };
+      await open();
+      await details.locator(id("add-linked-choice")).click();
+      await details.locator(id("period")).first().click();
+      await keeps(page, [{ name: "Archery" }]);
+      // What an import would have guessed about that choice's periods.
+      const recordId = ((await kept(page)) as { id: string }[])[0]?.id ?? "";
+      const rows = (await keptIn(page)).rows;
+      const here = page.url();
+      const guessed = {
+        kind: "learned",
+        id: "learned-00000001",
+        row: {
+          id: "learned-00000001",
+          question: `guessed|old|x|x|x|periods|${recordId}`,
+          answer: "x",
+          shape: null,
+          fromSuggestion: false,
+          fromLearned: false,
+          guess: `${recordId}|periods`,
+          savedAt: "2026-07-03T12:01:00.000Z",
+          answeredOn: "2026-07-03",
+          byYou: true,
+          byName: null,
+          inBin: false
+        }
+      };
+      await keepFirst(page, new URL(`/${EMPTY_PAGE}`, here).href, [
+        ...rows,
+        guessed
+      ]);
+      // A reload stays on its screen: the Electives list, as it was left.
+      await page.goto(here);
+      await list
+        .locator('[data-row-key="row-of1"][data-id="details"]')
+        .waitFor();
+      await open();
+      const mark = details.locator('[data-id="periods-guess"]');
+      await mark.waitFor();
+      await picture(page, "18-periods-guessed");
+      await mark.locator('[data-id="guess-mark"]').click();
+      await mark.locator('[data-id="looks-right"]').click();
+      await mark.waitFor({ state: "detached" });
+      await page.reload();
+      await open();
+      await details.locator(id("period")).first().waitFor();
+      assert.equal(await mark.count(), 0, "the mark stays off");
     }));
 });

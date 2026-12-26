@@ -135,9 +135,7 @@ describe("a build sent from before setup changed", () => {
     await weeks.off(ONE, { activity: "a0" });
     await assert.rejects(
       weeks.build(ONE, { at: MONDAY, holds: "a1" }),
-      refused(
-        "That didn't work, and nothing was changed. Reload the page and try again."
-      )
+      refused("Locked: Acorns · Day 1 · Period 2")
     );
     assert.equal((await monday())[1], `${SWIM}*`);
   });

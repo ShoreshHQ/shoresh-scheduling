@@ -33,7 +33,7 @@ import {
 import { refusalFromServer, thrown, type FromServer } from "./errors.ts";
 import type { LinkedChoice } from "./elective-rows.ts";
 import { goingWith, type KeptAs, type KeptKind } from "./kept-kinds.ts";
-import { campFile, KeptInTab, type KeptRow } from "./kept.ts";
+import { campFile, KeptInTab, type HowLost, type KeptRow } from "./kept.ts";
 import type { Shelf } from "./shelf.ts";
 import { inOrder } from "./order.ts";
 import { RAIN, rainRow, standing } from "./rain-marks.ts";
@@ -42,6 +42,10 @@ import { askedOf, startedWeek, type Started } from "./start-week.ts";
 import { eventDates } from "./week-specials.ts";
 
 export type { KeptRow };
+
+/** The most weeks a season holds in the preview. This copy's own setting: the camp's records have none. */
+export const PREVIEW_WEEKS = 10;
+export const PREVIEW_WEEKS_REFUSAL = `The preview holds up to ${String(PREVIEW_WEEKS)} weeks.`;
 
 /** A row of setup that isn't as the camp's file has it. */
 export interface ChangedRow {
@@ -128,6 +132,8 @@ export interface WeekReplaced {
 export interface CampInTab {
   /** Whether what this tab kept couldn't be read when the page opened, so the camp is as its file has it. */
   readonly isLost: boolean;
+  /** Why it was lost, for the words that say so: null when it was not. */
+  readonly howLost: HowLost | null;
   /** One question to the core, by its call; what it refuses is thrown. */
   readonly askCore: (
     request: Readonly<Record<string, unknown>>
@@ -691,6 +697,27 @@ export function campInThisTab(
     { rows, beside: ownRows = [], picked = [] }: SetupEdit
   ): Promise<SetupSaved["weeksFollowed"]> => {
     const more = [...ownRows, ...withTheirSchedules(await campNow(), rows)];
+    // Before anything is kept, so no season ever has an eleventh week, and nothing is half made.
+    const had = new Set(
+      (await campNow()).seasons
+        .find(({ setup }) => setup.season.id === season)
+        ?.setup.weeks.map(({ id }) => id)
+    );
+    const weeksNow = new Set(had);
+    for (const one of rows) {
+      if (one.kind !== "weeks") {
+        continue;
+      }
+      if (one.do === "delete") {
+        weeksNow.delete(one.id);
+      } else {
+        weeksNow.add((one.row as { id: string }).id);
+      }
+    }
+    const added = [...weeksNow].some((id) => !had.has(id));
+    if (added && weeksNow.size > PREVIEW_WEEKS) {
+      throw refusalFromServer(PREVIEW_WEEKS_REFUSAL);
+    }
     if (rows.length === 0) {
       if (more.length > 0) {
         kept.keep(kept.camp, more);
@@ -730,6 +757,9 @@ export function campInThisTab(
   return {
     get isLost() {
       return kept.isLost;
+    },
+    get howLost() {
+      return kept.howLost;
     },
     askCore: (request) => askedOf(askCore, request),
     askCoreRaw: askCore,

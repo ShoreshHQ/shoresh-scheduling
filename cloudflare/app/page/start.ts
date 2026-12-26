@@ -11,7 +11,9 @@ import { buildsFrom } from "../core/request.ts";
 import { campInThisTab } from "../door/camp.ts";
 import { openShelf, tidiesUp, TooSlow } from "../door/shelf.ts";
 import { endDay, forItsDay, holdAll, nameOf, toFirst } from "../door/tab.ts";
+import { ASSETS } from "./assets.ts";
 import { menuInARow } from "./menu-row.ts";
+import { placeKeyboardOnRoots } from "./ready.ts";
 import { sayItDidntOpen } from "./opening-words.ts";
 import { rootsSeatsFrom } from "./roots-seats.ts";
 import { leaveOutWhatIsntSo } from "./settings.ts";
@@ -49,13 +51,21 @@ addEventListener("pageshow", ({ persisted }) => {
     location.reload();
   }
 });
+// The core's file and its worker's script start coming now, beside the camp's own small file: the first
+// screen (Roots asks the engine about seats at once) and a person's first save find them on the way
+// instead of starting the download then, which on a slow phone line would count against the save's time.
+core.warm();
 const opened = endDay().includes(name) ? leaves() : openShelf(name);
 holdAll();
 const opening = opened.then(async (kept) => {
   const shelf = forItsDay(kept, () => {
     void leaves();
   });
-  const camp = campInThisTab(`../camps/${key}.json`, shelf, core.forSaves);
+  const camp = campInThisTab(
+    `${ASSETS}camps/${key}.json`,
+    shelf,
+    core.forSaves
+  );
   answerWith(doorOver(camp));
   // Only once the door says what it answers.
   leaveOutWhatIsntSo(document);
@@ -65,18 +75,21 @@ const opening = opened.then(async (kept) => {
   // The camp first: without it no screen has anything to show, and none has a way to ask again.
   await camp.seasons();
   tidiesUp();
-  return { isLost: camp.isLost, isForgetful: shelf.isForgetful };
+  return { howLost: camp.howLost, isForgetful: shelf.isForgetful };
 });
 dragByTouch(document);
 showToasts(document);
 
 opening.then(
-  ({ isLost, isForgetful }) => {
+  ({ howLost, isForgetful }) => {
     menuInARow(document);
     document
       .getElementById("opening")
       ?.replaceWith(createElement("c-app", { is: App }));
-    if (isLost) {
+    placeKeyboardOnRoots(document);
+    if (howLost === "updated") {
+      say("This camp was updated, so it's back to how it started.");
+    } else if (howLost === "unread") {
       say(
         "Your changes in this tab couldn't be read, so this camp is back to how it started."
       );

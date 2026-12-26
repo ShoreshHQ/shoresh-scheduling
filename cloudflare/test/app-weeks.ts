@@ -94,7 +94,9 @@ export interface Weeks {
     screen: Screen,
     week: WeekId,
     at: readonly [day: number, group: string, block: number],
-    after: readonly string[]
+    after: readonly string[],
+    /** What an Undo or Redo sends: the locks to leave, one "1" or "" per block. */
+    locksAfter?: readonly string[]
   ) => Promise<void>;
   readonly lock: (week: WeekId, change: object) => Promise<void>;
   readonly versions: (screen: Screen, week: WeekId) => Promise<Version[]>;
@@ -338,7 +340,7 @@ function weeksOf(
       const locks = locksOf(day, g);
       return cellsOf(day, g).map((slot, b) => slot + (locks[b] ? "*" : ""));
     },
-    async put(screen, week, [d, group, block], after) {
+    async put(screen, week, [d, group, block], after, locksAfter) {
       const { day, g } = await at(screen, week, d, group);
       const cells = after.map((_, i) => block + i);
       const edits = [
@@ -353,7 +355,8 @@ function weeksOf(
               after,
               ...(screen === "Generated" && {
                 locksBefore: cells.map((b) => (locksOf(day, g)[b] ? "1" : ""))
-              })
+              }),
+              ...(locksAfter !== undefined && { locksAfter })
             }
           ]
         }

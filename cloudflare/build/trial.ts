@@ -87,7 +87,14 @@ type Choice = Pick<TrialCamp, "key" | "name"> & {
 };
 
 /** Where a camp is chosen. app/build.ts gives the same page, with a camp to start from blank. */
-export function choicePage(camps: readonly Choice[]): string {
+export function choicePage(
+  camps: readonly Choice[],
+  assets = "",
+  /** One quiet line under the choices, for a page that has something to say before one is chosen. */
+  note?: string,
+  /** What only this preview's first page says of itself, for a deploy to tell it from any other page. */
+  marker?: string
+): string {
   const choices = camps
     .map(({ key, name, camp }) => {
       const size =
@@ -105,8 +112,13 @@ export function choicePage(camps: readonly Choice[]): string {
   return `<!doctype html>
 <html lang="en">
   <head>
-    ${HEAD("Choose a Camp", "")}
-    <script src="choice.js" defer></script>
+    ${HEAD("Choose a Camp", assets)}${
+      marker === undefined
+        ? ""
+        : `
+    <meta name="preview-of" content="${escaped(marker)}" />`
+    }
+    <script src="${assets}choice.js" defer></script>
   </head>
   <body>
     <main class="choosing">
@@ -116,7 +128,12 @@ export function choicePage(camps: readonly Choice[]): string {
       </div>
       <ul class="choices">
         ${choices}
-      </ul>
+      </ul>${
+        note === undefined
+          ? ""
+          : `
+      <p class="starts-over" id="starts-over">${escaped(note)}</p>`
+      }
     </main>
     ${PREVIEW}
   </body>
@@ -151,7 +168,16 @@ function campPage({ key, name, camp }: TrialCamp): string {
 }
 
 /** The headers a static host gives every file under the base path: the real page's own. */
-export function headersFor(base: string, camps: readonly string[]): string {
+export function headersFor(
+  base: string,
+  camps: readonly string[],
+  /**
+   * The app's files are all in one folder for each build (`/v/<build>/`), and never change once given
+   * out: the one year's rule is for that folder alone, never for `/v/` at large, so a file missing for a
+   * moment in a deploy is not remembered as missing.
+   */
+  build?: string
+): string {
   const all: Record<string, string> = {
     "content-security-policy": POLICY,
     "x-frame-options": "DENY",
@@ -163,7 +189,11 @@ export function headersFor(base: string, camps: readonly string[]): string {
   // The pages only, one rule each: Cloudflare must add no script to a page. Not on every file, which
   // would stop it compressing the core.
   const pages = [`${base}/`, ...camps.map((key) => `${base}/${key}/`)];
-  return `${every}${pages.map((page) => `\n${page}\n  cache-control: public, max-age=0, must-revalidate, no-transform\n`).join("")}`;
+  const kept =
+    build !== undefined
+      ? `\n${base}/v/${build}/*\n  cache-control: public, max-age=31536000, immutable\n`
+      : "";
+  return `${every}${kept}${pages.map((page) => `\n${page}\n  cache-control: public, max-age=0, must-revalidate, no-transform\n`).join("")}`;
 }
 
 export async function buildTrial(base = DEFAULT_BASE): Promise<void> {

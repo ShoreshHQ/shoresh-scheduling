@@ -60,7 +60,8 @@ describe("an Excel file read in the background", () => {
   it("is given once its reader has come, and what is read is handed on", async () => {
     const read = readWorkbook(file("a.xlsx"));
     const its = await reader();
-    assert.equal(its.from, "../file-worker.js");
+    // Where it is, among the files the build wrote, is test/app-addresses.test.ts's to say.
+    assert.match(its.from, /^\.\.\/v\/[\w-]+\/file-worker\.js$/);
     assert.equal(its.given.length, 0);
     its.says({ ready: true });
     assert.equal(its.given[0]?.name, "a.xlsx");
@@ -116,7 +117,7 @@ describe("an Excel file read in the background", () => {
       fail(its);
       assert.deepEqual(
         await read,
-        new Error("The reader of files didn't come.")
+        inOwnWords("Reload the page and try again.")
       );
       assert.ok(its.isStopped);
     }
