@@ -189,7 +189,7 @@ describe("the start", () => {
     expect($(element, 'c-rail-picker[data-id="schedule"]')).toBeNull();
     expect(green(element)).toBe("Assign Seats");
     // No seats yet: no one to place, no Assign Again.
-    expect($(element, '[data-id="not-placed"]')).toBeNull();
+    expect($(element, '[data-id="placed"]')).toBeNull();
     expect($(element, '[data-id="assign-again"]')).toBeNull();
     expect(text($(element, '[data-id="bring-in"]'))).toBe("Import Choices");
     // Import Choices is in the rail's Build menu, a menu item, not a button of its own.
@@ -1029,7 +1029,7 @@ describe("Assign seats", () => {
     );
     expect(text($(element, '[data-id="status"]'))).toBe("3 of 4 placed.");
     // Now: who has no seat, Assign Again, and Finalize.
-    expect($$(element, ".not-placed")).toHaveLength(1);
+    expect($$(element, '[data-list="not-placed"] button')).toHaveLength(1);
     expect(text($(element, '[data-id="assign-again"]'))).toBe("Assign Again");
     expect(
       $(
@@ -1291,7 +1291,7 @@ describe("Assign seats", () => {
         seats: assignedView().seats.filter(({ camperId }) => camperId !== "c4")
       })
     });
-    const rows = $$(element, '[data-id="not-placed"] .not-placed');
+    const rows = $$(element, '[data-list="not-placed"] button');
     expect(rows.map((row) => [...row.children].map(text))).toEqual([
       ["Bea Stonebridge"]
     ]);
@@ -1319,7 +1319,7 @@ describe("Assign seats", () => {
     const turned = { ...view, campers: [...view.campers].reverse() };
     const names = async (shown) => {
       const element = await render({ view: shown });
-      return $$(element, '[data-id="not-placed"] .not-placed').map(text);
+      return $$(element, '[data-list="not-placed"] button').map(text);
     };
     const one = await names(view);
     expect(one.length).toBeGreaterThan(2);
@@ -1334,7 +1334,7 @@ describe("Assign seats", () => {
       })
     });
     const [first] = $(element, 'c-rail-pop[data-id="build-menu"]').children;
-    expect(first.dataset.id).toBe("not-placed");
+    expect(first.dataset.id).toBe("placed");
     expect(first.label).toBe("3 of 4 placed");
     expect(text(first.querySelector(".scheduler-pop-head"))).toBe("Not Placed");
   });
@@ -1347,14 +1347,14 @@ describe("Assign seats", () => {
     const [first] = $(element, 'c-rail-pop[data-id="build-menu"]').children;
     expect(first.dataset.id).toBe("all-placed");
     expect(text(first)).toBe("3 of 3 placed");
-    expect($(element, '[data-id="not-placed"]')).toBeNull();
+    expect($(element, '[data-id="placed"]')).toBeNull();
   });
 
   it("nobody left out and nothing to look at: Build has no mark", async () => {
     const element = await render();
     expect($(element, '[data-id="all-placed"]')).toBeNull();
     expect($(element, 'c-rail-pop[data-id="build-menu"]').mark).toBe(false);
-    expect($(element, '[data-id="not-placed"]')).toBeNull();
+    expect($(element, '[data-id="placed"]')).toBeNull();
   });
 });
 
@@ -2009,5 +2009,106 @@ describe("ELECT-5.12: a save's answer stays with the week it was made on", () =>
       console.error.mockRestore();
       jest.useRealTimers();
     }
+  });
+});
+
+describe("Moved: whom Assign moved because their elective closed (ELECT-4.13)", () => {
+  // Archery closes: Maya and Ari are in it on Monday, Maya and Eli on Tuesday.
+  const closed = (more = {}) => {
+    const view = assignedView({ closedOfferingIds: ["o1"], ...more });
+    view.times = view.times.map((time) => ({
+      ...time,
+      offeringIds: ["o2", "o3"]
+    }));
+    return view;
+  };
+  /** The same without Bea, who has no seat on Tuesday. */
+  const withoutBea = () => {
+    const { campers, seats } = assignedView();
+    return closed({
+      campers: campers.filter(({ id }) => id !== "c4"),
+      seats: seats.filter(({ camperId }) => camperId !== "c4")
+    });
+  };
+  const rowsOf = (element, list) =>
+    $$(element, `[data-id="placed"] [data-list="${list}"] button`);
+  const pressAssign = async (element) => {
+    $(element, 'c-rail-pop[data-id="build-menu"]').dispatchEvent(
+      new CustomEvent("select", { detail: { value: "assign-again" } })
+    );
+    await flush();
+    await flush();
+  };
+  /** Assign, answered as the server does: the seats sent are the seats there are, less one camper's. */
+  async function assignAgain(element, view, without = null) {
+    assignSeats.mockImplementation(({ request }) => {
+      const seats = JSON.parse(request)
+        .seats.filter(({ camperId }) => camperId !== without)
+        .map((one, n) => ({ ...one, id: `n${n}`, locked: false }));
+      return Promise.resolve({ ...view, revision: view.revision + 1, seats });
+    });
+    await pressAssign(element);
+  }
+
+  it("each once, by name alone, opening where they are now; until the next Assign", async () => {
+    const view = closed();
+    const element = await render({ view });
+    expect(rowsOf(element, "moved")).toHaveLength(0);
+    await assignAgain(element, view);
+    const rows = rowsOf(element, "moved");
+    expect(rows.map((row) => [...row.children].map(text))).toEqual([
+      ["Ari Brookfield"],
+      ["Eli Marblecrest"],
+      ["Maya Fernwood"]
+    ]);
+    rows[2].click();
+    await flush();
+    const on = popOut(element).shadowRoot.activeElement;
+    expect(on.dataset.camper).toBe("c1");
+    expect(on.closest("[data-group]").dataset.group).toBe("here");
+    within(element, '[data-id="close"]')[0].click();
+    await flush();
+    expect(rowsOf(element, "moved")).toHaveLength(3);
+    // Nobody is in anything closed any more, so the next Assign moves nobody for that.
+    await assignAgain(element, { ...view, revision: 3 });
+    expect(rowsOf(element, "moved")).toHaveLength(0);
+  });
+
+  it("seated nowhere, a camper is Not Placed and not Moved; the row's dot is for them", async () => {
+    const view = withoutBea();
+    const element = await render({ view });
+    await assignAgain(element, view, "c2");
+    expect(rowsOf(element, "not-placed").map(text)).toEqual(["Ari Brookfield"]);
+    expect(rowsOf(element, "moved").map(text)).toEqual([
+      "Eli Marblecrest",
+      "Maya Fernwood"
+    ]);
+    expect($(element, '[data-id="placed"]').mark).toBe(true);
+  });
+
+  it("everyone placed and some moved: the row opens to them, with no dot", async () => {
+    const view = withoutBea();
+    const element = await render({ view });
+    await assignAgain(element, view);
+    const row = $(element, '[data-id="placed"]');
+    expect([row.label, row.mark]).toEqual(["3 of 3 placed", false]);
+    expect(rowsOf(element, "moved")).toHaveLength(3);
+    expect(rowsOf(element, "not-placed")).toHaveLength(0);
+  });
+
+  it("nothing closed: nobody was moved", async () => {
+    const view = assignedView();
+    const element = await render({ view });
+    await assignAgain(element, view);
+    expect(rowsOf(element, "not-placed")).toHaveLength(1);
+    expect(rowsOf(element, "moved")).toHaveLength(0);
+  });
+
+  it("an Assign refused moved nobody", async () => {
+    const element = await render({ view: closed() });
+    assignSeats.mockRejectedValue({ body: { message: "No." } });
+    await pressAssign(element);
+    expect($(element, '[data-id="error"]')).not.toBeNull();
+    expect(rowsOf(element, "moved")).toHaveLength(0);
   });
 });

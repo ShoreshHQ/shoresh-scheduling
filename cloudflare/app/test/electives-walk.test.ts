@@ -198,8 +198,8 @@ describe("electives, walked", () => {
       const buttonOf = (name: string): Locator =>
         page.locator(`${id(name)} button`).first();
       await buttonOf("build-menu").click();
-      await buttonOf("not-placed").click();
-      const left = page.locator(".not-placed:visible");
+      await buttonOf("placed").click();
+      const left = page.locator('[data-list="not-placed"] button:visible');
       await left.first().waitFor();
       assert.equal(await left.count(), 2);
       await picture(page, "8-who-is-left");

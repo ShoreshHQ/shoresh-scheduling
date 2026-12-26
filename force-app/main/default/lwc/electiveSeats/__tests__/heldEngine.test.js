@@ -185,7 +185,7 @@ describe("Assign seats, while the engine is waited for", () => {
     // Its seats are never shown on what is open now.
     expect($(element, '[data-id="by-offering"] .filled')).toBeNull();
     expect($(element, '[data-id="assign-again"]')).toBeNull();
-    expect($(element, '[data-id="not-placed"]')).toBeNull();
+    expect($(element, '[data-id="placed"]')).toBeNull();
   });
 
   it("says they weren't assigned when the engine fails, and frees the button", async () => {

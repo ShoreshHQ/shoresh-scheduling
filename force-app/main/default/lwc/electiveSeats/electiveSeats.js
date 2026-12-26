@@ -34,6 +34,7 @@ import {
   assignRequest,
   buildBoard,
   engineInput,
+  movedOf,
   needsLook,
   rankAt,
   problemSections,
@@ -184,6 +185,8 @@ export default class ElectiveSeats extends LightningElement {
   // left. Once anything else has changed those, there is nothing to take back.
   history = new History();
   historyAt = null;
+  // By run, whom its last Assign here moved out of something closed: for this visit (ELECT-4.13).
+  moved = {};
   loadTicket = 0;
   // How many save answers were shown: a read sent before one never replaces it (ELECT-5.12).
   answered = 0;
@@ -1000,10 +1003,12 @@ export default class ElectiveSeats extends LightningElement {
     try {
       const run = readRun(this.view);
       const placed = await placeSeats(engineInput(run, this.t).input);
-      const request = JSON.stringify(assignRequest(run, placed));
+      const request = assignRequest(run, placed);
+      const moved = movedOf(run, request);
       sent = true;
-      let view = await assignSeats({ request });
+      let view = await assignSeats({ request: JSON.stringify(request) });
       accepted = true;
+      this.moved = { ...this.moved, [runId]: moved };
       done = !view.save;
       // Another run or week was opened meanwhile: its seats stay on screen, not these (ELECT-5.12).
       if (!this.isHere(ticket, runId)) {
@@ -1294,16 +1299,13 @@ export default class ElectiveSeats extends LightningElement {
   get notPlaced() {
     const board = this.board;
     if (!board || !this.isAssigned) return [];
-    const apart = toldApart(this.run, this.t);
     // One row for a camper; it opens at the first time they have no seat.
     const columnsOf = new Map();
     for (const { camper, column } of board.problems.unplaced) {
       columnsOf.set(camper, [...(columnsOf.get(camper) || []), column]);
     }
-    const byName = ([a], [b]) =>
-      (a.name || "").localeCompare(b.name || "", "en");
-    return [...columnsOf].sort(byName).map(([camper, columns]) => {
-      const [column] = columns;
+    const opensAt = new Map();
+    for (const [camper, [column]] of columnsOf) {
       const cell = board.offeringRows
         .flatMap(({ cells }) => cells)
         .filter((one) => one.offered && one.column.key === column.key)
@@ -1311,13 +1313,48 @@ export default class ElectiveSeats extends LightningElement {
           (a, b) =>
             this.rankOf(camper, column, a) - this.rankOf(camper, column, b)
         )[0];
-      return {
-        camperId: camper.id,
-        opens: cell ? cell.key : null,
-        name: camper.name,
-        apart: apart.get(camper.id)
-      };
-    });
+      opensAt.set(camper, cell ? cell.key : null);
+    }
+    return this.namesOf(opensAt);
+  }
+  /**
+   * Whom Assign moved because their elective closed (ELECT-4.13), by name, until the next Assign;
+   * each opens where they are now, the first time they were moved. Seated nowhere, a camper is Not
+   * Placed instead.
+   */
+  get movedRows() {
+    const board = this.board;
+    if (!board || !this.isAssigned) return [];
+    const opensAt = new Map();
+    for (const { camperId, timeKey, to } of this.moved[this.runId] || []) {
+      const now = board.seatAt.get(`${camperId}|${timeKey}`);
+      if (to && now && !opensAt.has(now.camper)) {
+        opensAt.set(now.camper, `${timeKey}|${now.seat.offeringId}`);
+      }
+    }
+    return this.namesOf(opensAt);
+  }
+  /** A row for each camper, by name: camper -> the board's cell it opens. */
+  namesOf(opensAt) {
+    const apart = toldApart(this.run, this.t);
+    const byName = ([a], [b]) =>
+      (a.name || "").localeCompare(b.name || "", "en");
+    return [...opensAt].sort(byName).map(([camper, opens]) => ({
+      camperId: camper.id,
+      opens,
+      name: camper.name,
+      apart: apart.get(camper.id)
+    }));
+  }
+  /** What the row "212 of 214 placed" opens to: the lists with someone in them. */
+  get placedLists() {
+    return [
+      { key: "not-placed", head: "Not Placed", rows: this.notPlaced },
+      { key: "moved", head: "Moved", rows: this.movedRows }
+    ].filter(({ rows }) => rows.length > 0);
+  }
+  get hasPlacedLists() {
+    return this.placedLists.length > 0;
   }
   /** Where an elective is among a camper's choices then; one not chosen comes last. */
   rankOf(camper, column, { offering }) {
@@ -1332,8 +1369,8 @@ export default class ElectiveSeats extends LightningElement {
   get hasNotPlaced() {
     return this.notPlaced.length > 0;
   }
-  /** At their time, on what they asked for first, the cursor on them. */
-  handleNotPlaced(event) {
+  /** At their time, where they are or on what they asked for first, the cursor on them. */
+  handlePlacedRow(event) {
     const { opens, camper } = event.currentTarget.dataset;
     if (opens) this.openTime(opens, camper);
   }
