@@ -13,14 +13,32 @@ import {
   saveOf,
   type BuiltWeek
 } from "../../screens/records/generate.ts";
+import { refused, type Failure } from "../../screens/records/failure.ts";
 import type {
   CampWeek,
+  Change,
   Notes,
   OpenedWeek
 } from "../../screens/records/records.ts";
+import { asSent, changeSent } from "../../screens/records/sent.ts";
+import { readAs } from "../../screens/records/shape.ts";
+import { locksIn, slotsIn } from "../../screens/records/slots.ts";
 import { cases, open } from "../../screens/records/test/cases.ts";
+import {
+  campWordsIn,
+  campWordsRequest,
+  type CampWordsAnswer
+} from "../../screens/week/camp-words.ts";
+import { needsFreshPage, notSaved } from "../../screens/week/failures.ts";
 import type { LocalCamp } from "../local/camp.ts";
+import {
+  campOfSize,
+  everyCellChanged,
+  filled,
+  LONGEST
+} from "../local/long-week.ts";
 import { benchCamp, campOf } from "../local/made-up.ts";
+import { otherProgramsOf } from "../local/other-programs.ts";
 import { workerdsOf } from "../local/processes.ts";
 import { OWNER } from "../local/server.ts";
 import { answerTo, generated } from "./engine.ts";
@@ -31,10 +49,10 @@ import {
   weekOf,
   type Place
 } from "./place.ts";
-import { weekCases, weekFiles, workCounts } from "./rulebook.ts";
+import { plain, weekCases, weekFiles, workCounts } from "./rulebook.ts";
 
 /** The most a request may hold (src/records-door.ts). */
-const MOST_BYTES = 512 * 1024;
+const MOST_BYTES = 2 * 1024 * 1024;
 
 let place: Place;
 before(async () => {
@@ -85,58 +103,191 @@ describe("what every place that keeps camp records does", () => {
   }
 });
 
-/** Without `gone` and a time block's `kind`: the grid Salesforce sends has them, the core never reads them. */
-function plain(json: string): unknown {
-  return JSON.parse(json, function (this: unknown, name, value: unknown) {
-    return (name === "gone" && value === false) ||
-      (name === "kind" && value === null)
-      ? undefined
-      : value;
-  });
-}
-
 describe("every rulebook week camp records can hold", () => {
-  /** Why each other case isn't here, and how many: a change to this list is a change to what fits. */
-  const DONT_FIT = {
-    // Not in this piece: special days, imports, seasons with several programs.
-    "special days": 5,
-    "an imported week": 14,
-    "other programs' places": 43,
+  /**
+   * Why each other case isn't here, by id. A case that stops fitting, or stops for another reason,
+   * or a new one that doesn't fit, fails until someone looks at it and writes it here. A case that
+   * fits needs no edit anywhere.
+   */
+  const DONT_FIT: Record<string, string[]> = {
+    // Not in this piece: special days and imports.
+    "special days": [
+      "core-012",
+      "oddCamps-020",
+      "rules-072",
+      "specials-002",
+      "specials-003"
+    ],
+    "an imported week": [
+      "floor-002",
+      "floor-003",
+      "floor-004",
+      "floor-005",
+      "floor-006",
+      "floor-007",
+      "floor-008",
+      "floor-009",
+      "swap-001",
+      "swap-002",
+      "swap-003",
+      "swap-004",
+      "synthetic-007",
+      "trade-005"
+    ],
+    // These tables keep nothing published; other-programs.test.ts has them in the tab.
+    "an activity another program's published week does": [
+      "oddCamps-019",
+      "ported-015",
+      "rules-023",
+      "rules-061",
+      "rules-064",
+      "rules-065",
+      "search-004",
+      "search-009",
+      "search-011",
+      "search-015",
+      "search-027",
+      "search-029",
+      "search-042",
+      "search-045"
+    ],
     // Setup no camp can have: Salesforce's own rules refuse it too.
-    "not a value setup takes: activities.length": 1,
-    "not a value setup takes: activities.timesPerWeekMin": 1,
-    "not a value setup takes: divisions.id": 1,
-    "a first day of the week that isn't a day": 6,
-    "numbered days with another first day than the week's": 2,
-    "a group in two divisions": 1,
+    "not a value setup takes: activities.length": ["core-026"],
+    "not a value setup takes: activities.timesPerWeekMin": [
+      "protocolPlace-011"
+    ],
+    "an eligibility with no division field, not even null": ["synthetic-006"],
+    "a first day of the week that isn't a whole number 1 to 7": [
+      "rules-086",
+      "rules-088",
+      "rules-090",
+      "rules-091"
+    ],
+    "a first day of the week given as text": ["rules-087", "rules-089"],
+    "numbered days that name the first day as text": ["synthetic-003"],
+    "numbered days that name no first day": ["synthetic-004"],
+    "a group in two divisions": ["synthetic-005"],
     // An offering of an activity, or a location, the case never made.
-    "a link to nothing: offerings.activity": 6,
-    "a link to nothing: activities.location": 1,
+    "a link to nothing: offerings.activity": [
+      "electives-002",
+      "electives-003",
+      "electives-004",
+      "electives-005",
+      "electives-007",
+      "electives-008"
+    ],
+    "a link to nothing: activities.location": ["rules-055"],
     // A group deleted after the week was started: setup-store.test.ts has one.
-    "a deleted group's row": 1
+    "a deleted group's row": ["steps-002"]
   };
+  /** Cases a fit camp is refused on when its week is built: setup stops them, so there is no week to save. */
+  const STOPPED_BY_SETUP = ["core-001", "rules-037", "rules-038", "steps-001"];
+  /**
+   * Cases that ask for an option in a way records can't hold, so they are compared with a fresh
+   * full build. Every case that isn't a full build (Fill Open cells, which isn't kept yet) is too,
+   * and that is read from the case itself.
+   */
+  const ODD_OPTION = ["rules-079", "rules-080"];
+
+  // The week files give every case; work.json, which the core's own runner reads, lists them again.
   const work = workCounts();
-  const dontFit: Record<string, number> = {};
+  const all = weekFiles().flatMap((file) => weekCases(file, work));
+  const dontFit: Record<string, string[]> = {};
   const fit: { id: string; ask: string; reply: string; camp: CampWeek }[] = [];
-  for (const { id, ask, reply } of weekFiles().flatMap((file) =>
-    weekCases(file, work)
-  )) {
+  for (const { id, ask, reply } of all) {
     const { camp } = JSON.parse(ask) as { camp: Record<string, unknown> };
     const made = campOf(camp);
     if ("why" in made) {
-      dontFit[made.why] = (dontFit[made.why] ?? 0) + 1;
+      (dontFit[made.why] ??= []).push(id);
+    } else if (otherProgramsOf(made.camp)?.published.length !== 0) {
+      (dontFit["an activity another program's published week does"] ??=
+        []).push(id);
     } else {
       fit.push({ id, ask, reply, camp: made.camp });
     }
   }
+  const sorted = (ids: Iterable<string>): string[] => [...ids].toSorted();
 
-  /** Weeks saved and opened again, and those of them that are the rulebook's own week. */
-  let kept = 0;
-  let own = 0;
+  /** Weeks that setup stopped, those saved and opened again, and those of them that are the rulebook's own week. */
+  const stopped: string[] = [];
+  const kept: string[] = [];
+  const own: string[] = [];
+
+  /**
+   * Week files the rulebook has, and may not lose. A floor, never a count: adding a file or cases
+   * needs no edit here, and nothing is lowered, so a loss is seen.
+   */
+  const WEEK_FILES = [
+    "across.json",
+    "areas.json",
+    "closures.json",
+    "core.json",
+    "desktopDifferential.json",
+    "determinism.json",
+    "electives.json",
+    "floor.json",
+    "oddCamps.json",
+    "otherWeeks.json",
+    "ported.json",
+    "progress.json",
+    "properties.json",
+    "protocolChoice.json",
+    "protocolPlace.json",
+    "rules.json",
+    "search.json",
+    "shortWeek.json",
+    "specials.json",
+    "steps.json",
+    "swap.json",
+    "synthetic.json",
+    "trade.json",
+    "whenItRuns.json",
+    "whoLeadsIt.json"
+  ];
+  /**
+   * A floor on the number of week cases (443 on 2026-12-25): it fails only on a loss, so adding
+   * cases never means editing it. Never lower it.
+   */
+  const MIN_CASES = 443;
+
+  it("every rulebook case is read, once", () => {
+    const ids = all.map(({ id }) => id);
+    assert.deepEqual(
+      WEEK_FILES.filter((name) => !weekFiles().includes(name)),
+      [],
+      "a rulebook week file is gone"
+    );
+    assert.ok(
+      ids.length >= MIN_CASES,
+      `the rulebook has ${String(ids.length)} week cases, and had ${String(MIN_CASES)}: some were lost`
+    );
+    assert.equal(new Set(ids).size, ids.length, "a case id is used twice");
+    assert.deepEqual(
+      sorted(ids),
+      sorted([...work.keys()].map(String)),
+      "the week files and work.json list different cases"
+    );
+  });
 
   it("leaves out only these", () => {
-    assert.deepEqual(dontFit, DONT_FIT);
-    assert.equal(fit.length, 371);
+    const left = Object.entries(dontFit).map(([why, ids]) => [
+      why,
+      sorted(ids)
+    ]);
+    const listed = Object.entries(DONT_FIT).map(([why, ids]) => [
+      why,
+      sorted(ids)
+    ]);
+    assert.deepEqual(
+      Object.fromEntries(left),
+      Object.fromEntries(listed),
+      "a case that doesn't fit isn't listed, or is listed for another reason"
+    );
+    assert.ok(fit.length > 0, "no case fits");
+    assert.equal(
+      fit.length + left.flatMap(([, ids]) => ids).length,
+      all.length
+    );
   });
 
   for (const { id, ask, reply, camp } of fit) {
@@ -173,7 +324,8 @@ describe("every rulebook week camp records can hold", () => {
         "the core builds the rulebook's week from it"
       );
       if (!built.ok) {
-        return; // Setup stops this one, so there is no week to save.
+        stopped.push(id); // Setup stops this one, so there is no week to save.
+        return;
       }
 
       const why = answerTo(whyOfBuilt(first, option, built)) as {
@@ -205,14 +357,39 @@ describe("every rulebook week camp records can hold", () => {
       });
       // And reloaded, Shoresh says the same of it.
       assert.deepEqual(answerTo(whyOfKept(again)), why);
-      kept += 1;
-      own += isBuild ? 1 : 0;
+      kept.push(id);
+      if (isBuild) {
+        own.push(id);
+      }
     });
   }
 
   // As docs/conversion/cloudflare.md says; the others are compared with a fresh full build.
-  it("setup stops four from being built; the rest are saved, 319 as the rulebook has them", () => {
-    assert.deepEqual({ kept, own }, { kept: 367, own: 319 });
+  it("setup stops only these from being built; the rest are saved, and these are the rulebook's own week", () => {
+    assert.deepEqual(sorted(stopped), sorted(STOPPED_BY_SETUP));
+    assert.deepEqual(
+      sorted(kept),
+      sorted(fit.map(({ id }) => id).filter((id) => !stopped.includes(id)))
+    );
+    // Not the rulebook's own week: not a full build (read from the case), or an odd option.
+    const fresh = new Set(ODD_OPTION);
+    for (const { id, ask } of fit) {
+      const { camp } = JSON.parse(ask) as { camp: { mode: string } };
+      if (camp.mode !== "full") {
+        fresh.add(id);
+      }
+    }
+    assert.deepEqual(
+      sorted(own),
+      sorted(kept.filter((id) => !fresh.has(id))),
+      "a case is compared with a fresh build when it should be the rulebook's own week, or the other way round"
+    );
+    for (const id of ODD_OPTION) {
+      assert.ok(
+        kept.includes(id) && !own.includes(id),
+        `${id} is built as its own week`
+      );
+    }
   });
 });
 
@@ -231,7 +408,10 @@ describe("a save cut off", () => {
     assert.deepEqual(await local.records.save(change), {
       failure: { kind: "unexplained" }
     });
-    assert.equal((await sent(local, JSON.stringify(change))).status, 500);
+    assert.equal(
+      (await sent(local, JSON.stringify(asSent(change)))).status,
+      500
+    );
     assert.deepEqual(await opened(local, camp), first);
     // The log comes a moment after the reply. It says what kind of failure, never its text.
     const failed = /A camp records request failed \(\w*Error\)/;
@@ -490,7 +670,26 @@ describe("a save that isn't this week's", () => {
   });
 });
 
+const NO_PROGRAM = [undefined, null, 7, [], "", " "] as const;
+
 describe("a request that can't be read", () => {
+  it("a week opened with no program that is one: refused", async () => {
+    const camp = benchCamp("small");
+    const { local } = await put(camp);
+    for (const program of NO_PROGRAM) {
+      const got = await sent(
+        local,
+        JSON.stringify({ ...weekOf(camp), program }),
+        "read"
+      );
+      assert.equal(
+        got.text,
+        refusedWith({ field: "program", says: "requestMissing" })
+      );
+      assert.equal(got.status, 400);
+    }
+  });
+
   const badly: [
     string,
     (change: Record<string, unknown>) => unknown,
@@ -518,6 +717,16 @@ describe("a request that can't be read", () => {
       (change) => ({ ...change, week: 7 }),
       { field: "week", says: "requestMissing" }
     ],
+    ...["|", "\0"].map((joint): (typeof badly)[number] => [
+      `an id with ${JSON.stringify(joint)} in it, which the core joins ids with`,
+      (change) => ({ ...change, week: `week${joint}1` }),
+      { field: "week", says: "requestMissing" }
+    ]),
+    ...NO_PROGRAM.map((program): (typeof badly)[number] => [
+      `program sent as ${program === undefined ? "nothing" : JSON.stringify(program)}`,
+      (change) => ({ ...change, program }),
+      { field: "program", says: "requestMissing" }
+    ]),
     [
       "an option that isn't whole",
       (change) => ({ ...change, option: 1.5 }),
@@ -543,15 +752,45 @@ describe("a request that can't be read", () => {
       "an item of a kind Shoresh doesn't know",
       (change) => ({
         ...change,
+        items: [{ kind: "Z", id: "a", name: "A" }]
+      }),
+      { field: "days[0].items[0].kind", says: "requestMissing" }
+    ],
+    [
+      "the same in no day",
+      (change) => ({
+        ...change,
+        items: [{ kind: "Z", id: "a", name: "A" }],
+        days: []
+      }),
+      { field: "items[0].kind", says: "requestMissing" }
+    ],
+    ...[0, 3, 1.5].map((number): (typeof badly)[number] => [
+      `an activity pointed to that isn't in the list: ${String(number)}`,
+      (change) => ({
+        ...change,
+        items: [
+          { kind: "A", id: "a0", name: "a0" },
+          { kind: "A", id: "a1", name: "a1" }
+        ],
+        days: [{ date: "2026-07-06", items: [2, number], rows: [] }]
+      }),
+      { field: "days[0].items[1]", says: "requestMissing" }
+    ]),
+    [
+      "days that come to far more than was sent",
+      (change) => ({
+        ...change,
+        items: [{ kind: "T", id: null, name: "n".repeat(250) }],
         days: [
           {
             date: "2026-07-06",
-            items: [{ kind: "Z", id: "a", name: "A" }],
+            items: Array.from({ length: 40_000 }, () => 1),
             rows: []
           }
         ]
       }),
-      { field: "days[0].items[0].kind", says: "requestMissing" }
+      { field: "days[0].items[21276]", says: "requestTooBig" }
     ],
     [
       "notes in another version's shape",
@@ -566,7 +805,7 @@ describe("a request that can't be read", () => {
     it(`${name}: refused, and nothing is saved`, async () => {
       const camp = benchCamp("small");
       const { local, opened: first } = await put(camp);
-      const change = { ...generated(first, 1) };
+      const change = { ...asSent(generated(first, 1)) };
       const got = await sent(local, JSON.stringify(spoil(change)));
       assert.equal(got.text, refusedWith(problem));
       assert.equal(got.status, 400);
@@ -585,10 +824,64 @@ describe("a request that can't be read", () => {
     }
   });
 
+  it("a change by hand that points to a cell's activity or time block that isn't there: refused", async () => {
+    const { local, opened: first } = await put(benchCamp("small"));
+    const good = asSent({
+      ...everyCellChanged(first),
+      seen: first.seen
+    }) as { runs: Record<string, number[]>[]; slots: string[] };
+    for (const [field, number] of [
+      ["timeBlocks", 6],
+      ["before", good.slots.length + 1],
+      ["after", -good.slots.length - 1]
+    ] as const) {
+      const [run, ...rest] = good.runs;
+      const got = await sent(
+        local,
+        JSON.stringify({
+          ...good,
+          runs: [{ ...run, [field]: [number] }, ...rest]
+        })
+      );
+      assert.equal(
+        got.text,
+        refusedWith({ field: `runs[0].${field}[0]`, says: "requestMissing" })
+      );
+    }
+  });
+
+  it("a save from a page opened before saves were written this way: told to reload, nothing saved", async () => {
+    const camp = benchCamp("small");
+    const { local, opened: first } = await put(camp);
+    const words = campWordsIn(
+      answerTo(campWordsRequest(first)) as CampWordsAnswer
+    );
+    const built = generated(first, 1);
+    for (const old of [
+      built,
+      { ...built, what: "restoredWeek" },
+      everyCellChanged(first),
+      { ...asSent(built), format: 3 }
+    ]) {
+      const got = await sent(local, JSON.stringify(old));
+      assert.equal(
+        got.text,
+        refusedWith({ field: "format", says: "savedByNewerVersion" })
+      );
+      const { failure } = JSON.parse(got.text) as { failure: Failure };
+      assert.equal(needsFreshPage(failure), true);
+      assert.match(
+        notSaved(failure, first, words, () => ({ long: "" })),
+        /Reload the page/
+      );
+    }
+    assert.deepEqual(await opened(local, camp), first);
+  });
+
   it("one byte over the limit: refused; at the limit, read", async () => {
     const camp = benchCamp("small");
     const { local, opened: first } = await put(camp);
-    const change = JSON.stringify(generated(first, 1));
+    const change = JSON.stringify(asSent(generated(first, 1)));
     const over = await sent(local, change.padEnd(MOST_BYTES + 1, " "));
     assert.equal(over.text, refusedWith({ says: "requestTooBig" }));
     assert.equal(over.status, 413);
@@ -622,11 +915,11 @@ describe("a request that can't be read", () => {
       });
       assert.equal(got.status, 405);
     }
-    const good = await sent(local, JSON.stringify(generated(first, 1)));
+    const good = await sent(local, JSON.stringify(asSent(generated(first, 1))));
     assert.equal(good.status, 200);
     assert.equal(good.headers.get("content-type"), "application/json");
     assert.equal(good.headers.get("cache-control"), "no-store");
-    const late = await sent(local, JSON.stringify(generated(first, 2)));
+    const late = await sent(local, JSON.stringify(asSent(generated(first, 2))));
     assert.equal(late.status, 409);
   });
 });
@@ -751,19 +1044,6 @@ describe("a week Generate can't be given yet", () => {
     assert.ok("failure" in read && read.failure.kind === "refused");
     assert.equal(read.failure.problem.says, "weekNotStarted");
   });
-
-  it("a season with another program: refused, never built as if it weren't there", async () => {
-    const camp = benchCamp("small");
-    const { local } = await put(camp);
-    await local.run({
-      query: `INSERT INTO "program" ("season", "id", "name", "days")
-              VALUES (?, 'p2', 'Trips', '[]')`,
-      values: [camp.season.id]
-    });
-    const read = await local.records.read(weekOf(camp));
-    assert.ok("failure" in read && read.failure.kind === "refused");
-    assert.equal(read.failure.problem.says, "otherProgramsNotReadYet");
-  });
 });
 
 describe("the tables' own rules", () => {
@@ -855,5 +1135,131 @@ describe("the tables' own rules", () => {
         );
       }
     });
+  });
+});
+
+describe("a week with more in it than any camp's: 60 groups, 10 time blocks, 56 days", () => {
+  it("is built, put back whole and changed in every cell, each read back the same, with room to spare", async () => {
+    const camp = campOfSize(LONGEST);
+    const { local, opened: first } = await put(camp);
+    const save = async (
+      change: Change,
+      most: number
+    ): Promise<OpenedWeek["schedule"]["days"]> => {
+      const size = JSON.stringify(asSent(change)).length;
+      assert.ok(size < most, `${change.what}: ${String(size)} letters`);
+      const reply = await local.records.save(change);
+      assert.ok("answer" in reply, JSON.stringify(reply));
+      return (await opened(local, camp)).schedule.days;
+    };
+    const cellsOf = (
+      days: readonly { items: readonly object[]; rows: readonly string[] }[]
+    ): object[] => days.map(({ items, rows }) => ({ items, rows }));
+    for (const [option, what] of [
+      [1, "builtWeek"],
+      [2, "restoredWeek"]
+    ] as const) {
+      const change = filled(first, option, what);
+      const { seen } = await opened(local, camp);
+      const days = await save({ ...change, seen }, MOST_BYTES / 10);
+      assert.deepEqual(cellsOf(days), cellsOf(change.days));
+    }
+    const edit = everyCellChanged(await opened(local, camp));
+    const days = await save(edit, MOST_BYTES / 2);
+    assert.deepEqual(
+      days.flatMap((day) => day.groups.map((_, g) => slotsIn(day, g))),
+      edit.runs.map(({ after: now }) => now)
+    );
+    assert.ok(
+      days.every((day) =>
+        day.groups.every((_, g) => locksIn(day, g).every(Boolean))
+      ),
+      "what a person placed is locked"
+    );
+  });
+
+  it("is refused, and nothing of it kept, when what it holds comes to over 6 MB as it is kept, however little was sent", async () => {
+    const camp = benchCamp("small");
+    const [first] = camp.activities;
+    assert.ok(first);
+    // Setup's name for it is what is kept: three bytes a letter, and none of them sent.
+    const activities = camp.activities.map((one) =>
+      one === first ? { ...one, name: "\u20ac".repeat(80) } : one
+    );
+    const { local, opened: week } = await put({ ...camp, activities });
+    const listed = (times: number): Change => {
+      const change = generated(week, 1);
+      const [monday, ...others] = change.days;
+      assert.ok(monday);
+      const again = Array.from({ length: times }, () => ({
+        kind: "A" as const,
+        id: first.id,
+        name: "a"
+      }));
+      const items = [...monday.items, ...again];
+      return { ...change, days: [{ ...monday, items }, ...others] };
+    };
+    const over = listed(25_000);
+    assert.ok(JSON.stringify(asSent(over)).length < 100_000);
+    assert.deepEqual(
+      await local.records.save(over),
+      refused("requestTooBig", { field: "days[0].items" })
+    );
+    assert.equal((await opened(local, camp)).seen, week.seen);
+    assert.ok("answer" in (await local.records.save(listed(15_000))));
+  });
+
+  it("is refused a change by hand that comes to over 6 MB as it is kept", async () => {
+    const camp = campOfSize({ groups: 60, timeBlocks: 10, days: 14 });
+    const { local, opened: first } = await put(camp);
+    assert.ok("answer" in (await local.records.save(filled(first, 1))));
+    const built = await opened(local, camp);
+    const edit = everyCellChanged(built);
+    // As an Undo of a file's own names: another in every cell of a day, the same ones each day.
+    const seen = new Map<string, number>();
+    const runs = edit.runs.map((run) => ({
+      ...run,
+      leaves: run.locked,
+      after: run.after.map(() => {
+        const n = seen.get(run.date) ?? 0;
+        seen.set(run.date, n + 1);
+        return `T=${String(n).padEnd(255, "\u20ac")}`;
+      })
+    }));
+    const change = { ...edit, runs, items: [] };
+    assert.ok(JSON.stringify(asSent(change)).length < 400_000);
+    assert.deepEqual(
+      await local.records.save(change),
+      refused("requestTooBig", { field: "runs" })
+    );
+    assert.equal((await opened(local, camp)).seen, built.seen);
+  });
+
+  it("keeps two things of one id and two names apart as it is sent", () => {
+    const first = { ...campOfSize(LONGEST), seen: "1.1" };
+    const change = filled(first, 1);
+    const [monday, ...others] = change.days;
+    const [one] = monday?.items ?? [];
+    assert.ok(monday && one);
+    const items = [...monday.items, { ...one, name: "Its Old Name" }];
+    const both = { ...change, days: [{ ...monday, items }, ...others] };
+    assert.deepEqual(
+      readAs(changeSent, JSON.parse(JSON.stringify(asSent(both)))),
+      { answer: both }
+    );
+  });
+
+  it("sends an activity once however many days have it, so a longer week is hardly bigger", () => {
+    const sizes = [5, 6].map(
+      (days) =>
+        JSON.stringify(
+          asSent(
+            filled({ ...campOfSize({ ...LONGEST, days }), seen: "1.1" }, 1)
+          )
+        ).length
+    );
+    const [five = 0, six = 0] = sizes;
+    // One more day's cells and its pointers: far less than its 60 activities said again.
+    assert.ok(six - five < 2200, String(six - five));
   });
 });

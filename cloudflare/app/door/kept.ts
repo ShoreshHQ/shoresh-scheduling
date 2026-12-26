@@ -1,7 +1,11 @@
 /**
  * What this tab keeps of a camp: the camp itself (`KeptCamp`, once anything in it is changed) and
- * every family's own rows, as one text written whole. So whatever one call changes is kept together
- * or not at all, and it stays across a reload and goes when the tab closes.
+ * every family's own rows. Whatever one call changes is kept together or not at all, and it stays
+ * across a reload, until the camp's day is up (shelf.ts). The rows the camp's file starts with aren't
+ * kept again: only what was added, changed or deleted here, with a print of the file they go over.
+ *
+ * A change is here at once, so the next one starts from it, and is written after. So whoever answers
+ * a screen does its work in `whole`, which answers only once all of it is written.
  */
 import {
   campWord,
@@ -23,8 +27,9 @@ import {
   whole,
   type Shape
 } from "../../../screens/records/shape.ts";
-import { refusalFromServer } from "./errors.ts";
+import { refusalFromServer, type FromServer } from "./errors.ts";
 import { shapeOf, type KeptKind } from "./kept-kinds.ts";
+import type { Shelf } from "./shelf.ts";
 
 /** A row of a family's own. */
 export interface KeptRow {
@@ -88,81 +93,142 @@ const keptRow: Shape<KeptRow> = (value, at) => {
   }
   return one as KeptRow;
 };
-const rows = list(keptRow, MANY);
-const keptText = record({ camp: orNull(keptCamp), rows });
+/** As many as there are: a long summer's campers each have choices and seats in every week. */
+const rows = list(keptRow, Infinity);
+const keptText = record({
+  file: orNull(text(100)),
+  camp: orNull(keptCamp),
+  rows
+});
 /** A made-up camp's file: the camp, and the families' rows it starts with (its campers, say). */
 export const campFile = record({ camp: keptCamp, rows });
 
-/**
- * Why the tab didn't keep it: it is full once it has kept anything, of this camp or another opened in
- * it, or it keeps nothing. Known, so never "can't tell whether".
- */
-const NOT_KEPT = {
-  ours: "Delete old versions to make room.",
-  another: "Another camp fills this tab. Open this one in a new tab.",
-  nothing: "A private window may keep nothing."
-} as const;
+/** Known, so never "can't tell whether". */
+const notKept = (error: unknown): FromServer =>
+  refusalFromServer(
+    error instanceof DOMException && error.name === "QuotaExceededError"
+      ? "This browser didn't keep it. Make some room on this device, then try again."
+      : "This browser didn't keep it. Try again."
+  );
+
+interface Held {
+  readonly camp: KeptCamp | null;
+  /** What was made of rows here: added, changed or deleted. */
+  readonly made: ReadonlyMap<string, KeptRow>;
+}
+const NOTHING: Held = { camp: null, made: new Map() };
+const byKey = (rows: readonly KeptRow[]): Map<string, KeptRow> =>
+  new Map(rows.map((one) => [keyOf(one), one]));
 
 export class KeptInTab {
-  readonly #tab: Storage;
-  readonly #where: string;
+  readonly #shelf: Shelf;
   readonly #follows: (
     camp: KeptCamp | null,
     rows: readonly KeptRow[]
   ) => readonly KeptRow[];
-  #camp: KeptCamp | null = null;
+  readonly #undone: () => void;
+  /** As it is now, and as it was last written. */
+  #now = NOTHING;
+  #written = NOTHING;
+  /** The file's own rows, its print, and every row there is now: what was made here over the file's. */
+  #start: readonly KeptRow[] = [];
+  #file: string | null = null;
   #rows: ReadonlyMap<string, KeptRow> = new Map();
-  /** Whether the tab holds anything of this camp. */
-  #isKept = false;
+  #writing: Promise<void> = Promise.resolve();
   #saves = 0;
-  /**
-   * Whether what was kept couldn't be read as this page opened. None of it is used then, since one
-   * wrong row would stop every screen, and it is taken away, so that this is so only once.
-   */
-  readonly isLost: boolean;
+  /** How many writes failed: what was to be written after one goes with it. */
+  #failed = 0;
+  /** The answers being worked on, each with why it can't stand once a write failed under it. */
+  readonly #under = new Set<{ why: FromServer | null }>();
+  #isLost: boolean;
 
-  /** `follows`: the rows that change because of what is kept, given all there would then be. */
+  /**
+   * `follows`: the rows that change because of what is kept, given all there would then be.
+   * `undone`: told when a write failed, and all is again as it was last written.
+   */
   constructor(
-    tab: Storage,
-    where: string,
+    shelf: Shelf,
     follows: (
       camp: KeptCamp | null,
       rows: readonly KeptRow[]
-    ) => readonly KeptRow[]
+    ) => readonly KeptRow[],
+    undone: () => void
   ) {
-    this.#tab = tab;
-    this.#where = where;
+    this.#shelf = shelf;
     this.#follows = follows;
-    this.isLost = !this.#read();
+    this.#undone = undone;
+    const read = shelf.had === null ? null : readAs(keptText, shelf.had);
+    this.#isLost = shelf.isLost;
+    if (read !== null && "answer" in read) {
+      const { file, camp, rows } = read.answer;
+      this.#now = { camp, made: byKey(rows) };
+      this.#written = this.#now;
+      this.#rows = this.#now.made;
+      this.#file = file;
+    } else if (read !== null) {
+      this.#lose("What this tab kept can't be read, so it isn't used.");
+    }
+  }
+
+  /**
+   * Whether what was kept before couldn't be used: it can't be read, or the camp's file is another now.
+   * None of it is used then, since one wrong row would stop every screen, and it is taken away, so that
+   * this is so only once. Known once the camp's file came.
+   */
+  get isLost(): boolean {
+    return this.#isLost;
+  }
+  #lose(why: string): void {
+    console.error(why);
+    this.#isLost = true;
+    this.#now = NOTHING;
+    this.#written = NOTHING;
+    this.#writing = this.#shelf.clear().catch(() => undefined);
   }
 
   /** Null until anything in the camp is changed: it is then as its file has it. */
   get camp(): KeptCamp | null {
-    return this.#camp;
+    return this.#now.camp;
   }
 
   get rows(): readonly KeptRow[] {
     return [...this.#rows.values()];
   }
 
-  /** How many times anything was kept here: the same twice, and nothing has changed between. */
+  /** How many times anything changed here: the same twice, and nothing has changed between. */
   get saves(): number {
     return this.#saves;
   }
 
-  /** The rows the camp's file starts with, wherever nothing was made of them here yet. */
-  startFrom(rows: readonly KeptRow[]): void {
-    this.#rows = new Map([
-      ...rows.map((one) => [keyOf(one), one] as const),
-      ...this.#rows
-    ]);
+  /**
+   * The rows the camp's file starts with, wherever nothing was made of them here yet. `file`: its
+   * print. What was kept over another file isn't laid over this one: the two would be mixed.
+   */
+  startFrom(rows: readonly KeptRow[], file: string): void {
+    if (this.#file !== null && this.#file !== file) {
+      this.#lose(
+        "The camp's file is another now, so what this tab kept isn't used."
+      );
+    }
+    this.#file = file;
+    this.#start = rows;
+    this.#rows = this.#withStart(this.#now);
+  }
+  #withStart({ made }: Held): Map<string, KeptRow> {
+    return new Map([...byKey(this.#start), ...made]);
   }
 
   /**
    * Keeps the camp and these rows, added, changed or deleted. When a row isn't of its
-   * kind's shape, or the tab can't keep it all, it refuses as Apex would and nothing has changed.
+   * kind's shape it refuses as Apex would and nothing has changed; when it can't be written, `whole` does.
    */
   keep(camp: KeptCamp | null, changed: readonly KeptRow[]): void {
+    // An answer that will be refused keeps nothing more. Whose this is can't be told, so none does.
+    for (const { why } of this.#under) {
+      if (why !== null) {
+        throw why;
+      }
+    }
     for (const one of changed) {
       const wrong = whatIsWrong(one);
       if (wrong !== null) {
@@ -173,65 +239,58 @@ export class KeptInTab {
         );
       }
     }
-    const rows = new Map(this.#rows);
-    for (const one of changed) {
-      rows.set(keyOf(one), one);
-    }
-    for (const one of this.#follows(camp, [...rows.values()])) {
-      rows.set(keyOf(one), one);
-    }
-    try {
-      this.#tab.setItem(
-        this.#where,
-        JSON.stringify({ camp, rows: [...rows.values()] })
-      );
-    } catch {
-      throw refusalFromServer(
-        `This browser didn't keep it. ${NOT_KEPT[this.#filledBy()]}`
-      );
-    }
-    this.#camp = camp;
-    this.#rows = rows;
-    this.#isKept = true;
+    const rows = new Map([...this.#rows, ...byKey(changed)]);
+    const given = [...changed, ...this.#follows(camp, [...rows.values()])];
+    const here = byKey(given);
+    const next = { camp, made: new Map([...this.#now.made, ...here]) };
+    this.#rows = new Map([...rows, ...here]);
+    this.#now = next;
     this.#saves += 1;
+    const failed = this.#failed;
+    this.#writing = this.#writing.then(() =>
+      failed === this.#failed ? this.#write(next, given) : undefined
+    );
   }
 
-  #filledBy(): keyof typeof NOT_KEPT {
-    if (this.#isKept) {
-      return "ours";
-    }
-    const [start = ""] = this.#where.split(" ");
-    for (let at = 0; at < this.#tab.length; at++) {
-      if (this.#tab.key(at)?.startsWith(`${start} `) === true) {
-        return "another";
+  /**
+   * Does what answers a screen, and gives the answer once all that is kept by then is written. When a
+   * write failed meanwhile it refuses instead, even one that only read: it may have read what is gone.
+   */
+  async whole<T>(work: () => Promise<T>): Promise<T> {
+    const mine: { why: FromServer | null } = { why: null };
+    this.#under.add(mine);
+    try {
+      const answer = await work();
+      await this.#writing;
+      if (mine.why !== null) {
+        throw mine.why;
       }
+      return answer;
+    } finally {
+      this.#under.delete(mine);
     }
-    return "nothing";
   }
 
-  #read(): boolean {
-    let text: string | null = null;
+  async #write(next: Held, rows: readonly KeptRow[]): Promise<void> {
     try {
-      text = this.#tab.getItem(this.#where);
-      const read = readAs(keptText, text === null ? null : JSON.parse(text));
-      if ("answer" in read) {
-        this.#camp = read.answer.camp;
-        this.#rows = new Map(read.answer.rows.map((one) => [keyOf(one), one]));
-        this.#isKept = true;
-        return true;
+      await this.#shelf.keep({
+        camp: next.camp,
+        isCampNew: next.camp !== this.#written.camp,
+        rows,
+        all: () => [...next.made.values()],
+        file: this.#file
+      });
+      this.#written = next;
+    } catch (error) {
+      const why = notKept(error);
+      for (const one of this.#under) {
+        one.why = why;
       }
-    } catch {
-      // Not ours to read, or a tab that keeps nothing.
+      this.#now = this.#written;
+      this.#rows = this.#withStart(this.#now);
+      this.#failed += 1;
+      this.#saves += 1;
+      this.#undone();
     }
-    if (text === null) {
-      return true;
-    }
-    console.error("What this tab kept can't be read, so it isn't used.");
-    try {
-      this.#tab.removeItem(this.#where);
-    } catch {
-      // The next save writes over it.
-    }
-    return false;
   }
 }

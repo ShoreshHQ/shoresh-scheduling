@@ -5,6 +5,7 @@
  */
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
+import { isDeepStrictEqual } from "node:util";
 import { campInThisBrowser } from "../../screens/records/camp-in-browser.ts";
 import type { KeptCamp } from "../../screens/records/setup-in-memory.ts";
 import {
@@ -23,6 +24,7 @@ import type {
 import type {
   CampSetup,
   OpenedSetup,
+  RowChange,
   SetupChange,
   SetupSaved
 } from "../../screens/records/setup.ts";
@@ -50,6 +52,9 @@ import type { Statement } from "../local/tables.ts";
 import { answerTo, generated, replyTo } from "./engine.ts";
 import { startPlace, type Place } from "./place.ts";
 import { setupUnderTest } from "./setup-place.ts";
+
+/** The most a request may hold (src/records-door.ts). */
+const MOST_BYTES = 2 * 1024 * 1024;
 
 const EVERY_CASE = { ...setupCases, ...clashCases, ...specialCases };
 const { words } = setupWordsIn(
@@ -210,26 +215,10 @@ async function startedWeek(camp: {
   assert.ok("answer" in after);
   assert.deepEqual(after.answer.schedule, reopened.answer.schedule);
   assert.equal(after.answer.groups.length, 1);
-  // Building without knowing which places another program fills would double-book them.
-  await camp.setup.save(
-    changeOf(
-      await open(camp.setup),
-      add("programs", {
-        id: "teens",
-        name: "Teens",
-        days: ["Monday"],
-        sortOrder: 2
-      })
-    )
-  );
-  assert.deepEqual(
-    await camp.records.read(week),
-    refusedAs("otherProgramsNotReadYet", { program: "main" })
-  );
 }
 
 const SECOND_PROGRAM =
-  "GEN-9.9, API-1.126: a second program stops a week being opened, not a save of it";
+  "API-1.126: a second program made since stops no save of a week";
 
 /** A built week saved again, a change by hand and a lock, all sent once setup has another program. */
 async function savedWithASecondProgram(camp: {
@@ -339,6 +328,338 @@ async function savedWithASecondProgram(camp: {
   assert.ok(was && day);
   assert.notDeepEqual(slotsIn(day, 0), slotsIn(was, 0));
   assert.ok(locksIn(day, 1).includes(true), "the lock is kept");
+}
+
+const TWO_PROGRAMS =
+  "PROG-4.1, 4.3: a week holds its own program's setup and what the others do in it, and is built around them";
+
+const TEENS: readonly RowChange[] = [
+  add("programs", {
+    id: "teens",
+    name: "Teens",
+    days: ["Monday", "Tuesday"],
+    sortOrder: 2
+  }),
+  add("divisions", {
+    id: "teen-division",
+    program: "teens",
+    name: "Teen division",
+    noDivision: false,
+    sortOrder: 1
+  }),
+  ...["teen-1", "teen-2"].map((id, sortOrder) =>
+    add("groups", {
+      id,
+      name: id,
+      division: "teen-division",
+      availability: "AllDay",
+      sortOrder
+    })
+  ),
+  // It cuts across Main's First, 09:00 to 09:45.
+  add("timeBlocks", {
+    id: "teen-early",
+    program: "teens",
+    name: "Early",
+    startTime: "08:30",
+    endTime: "09:30",
+    partOfDay: "Morning",
+    sortOrder: 1
+  }),
+  add("timeBlocks", {
+    id: "teen-late",
+    program: "teens",
+    name: "Late",
+    startTime: "14:00",
+    endTime: "14:45",
+    partOfDay: "Afternoon",
+    sortOrder: 2
+  }),
+  add("recurringActivities", {
+    id: "teen-swim",
+    program: "teens",
+    name: "Teen swim",
+    days: ["Tuesday"],
+    timeBlock: "teen-early",
+    lastTimeBlock: "teen-early",
+    length: 1,
+    location: "lake",
+    sortOrder: 1
+  }),
+  add("fixedActivities", {
+    id: "teen-flag",
+    program: "teens",
+    name: "Teen flag",
+    timeBlock: "teen-late",
+    lastTimeBlock: "teen-late",
+    length: 1,
+    earlyBlocks: 0,
+    earlyDay: null,
+    location: "hall",
+    sortOrder: 1
+  }),
+  // For Teens only: Main's week has to hear of it, or anyone could do it.
+  add("eligibilities", {
+    id: "teens-games",
+    activity: "games",
+    division: "teen-division",
+    group: null
+  })
+];
+
+/** Two programs share a lake two groups fit at, and a hall. */
+async function twoPrograms(camp: {
+  readonly setup: CampSetup;
+  readonly records: CampRecords;
+}): Promise<void> {
+  await camp.setup.save(aSeason(words));
+  await camp.setup.save(
+    changeOf(
+      await open(camp.setup),
+      ...EVERY_KIND.filter(({ kind }) =>
+        /^(?:divisions|groups|timeBlocks|locations|activities)$/.test(kind)
+      )
+    )
+  );
+  // Swim every day and nothing else, for as many as the lake fits.
+  const { activities } = await open(camp.setup);
+  await camp.setup.save(
+    changeOf(
+      await open(camp.setup),
+      ...activities.map((one) => {
+        const times = one.id === "swim" ? 5 : 0;
+        return put("activities", {
+          ...one,
+          timesPerWeekMin: times,
+          timesPerWeekMax: times,
+          groupsAtOnce: 2
+        });
+      })
+    )
+  );
+  const about = { season: SEASON, program: "main", week: "week-1" };
+  const read = async (
+    which: Pick<typeof about, "program" | "week"> = about
+  ): Promise<OpenedWeek> => {
+    const reply = await camp.records.read({ what: "week", ...about, ...which });
+    assert.ok("answer" in reply, JSON.stringify(reply));
+    return reply.answer;
+  };
+  /** Which days a group swims in Main's First. */
+  const swimsFirst = (built: ReturnType<typeof generated>): string[] =>
+    built.days.flatMap(({ date, items, rows }) =>
+      rows.some((row) => items[Number(row.split(",")[0]) - 1]?.id === "swim")
+        ? [date]
+        : []
+    );
+  await camp.setup.startWeek({ what: "startWeek", ...about });
+  const alone = await read();
+  assert.deepEqual(alone.otherPrograms, []);
+  assert.ok(swimsFirst(generated(alone, 1)).includes("2026-06-30"));
+
+  const teens = { program: "teens", week: "week-1" };
+  const isSetTime = ({ kind }: RowChange): boolean =>
+    /^(?:fixed|recurring)Activities$/.test(kind);
+  // A week with set times to lay down isn't started here yet, so theirs comes first.
+  for (const rows of [
+    TEENS.filter((one) => !isSetTime(one)),
+    TEENS.filter(isSetTime)
+  ]) {
+    const made = await camp.setup.save(
+      changeOf(await open(camp.setup), ...rows)
+    );
+    assert.ok("answer" in made, JSON.stringify(made));
+    await camp.setup.startWeek({ what: "startWeek", ...about, ...teens });
+  }
+  const week = await read();
+  const flag = {
+    startTime: "14:00",
+    endTime: "14:45",
+    locationId: "hall",
+    activityId: null,
+    groups: 2,
+    names: ["Teen flag"]
+  };
+  assert.deepEqual(week.otherPrograms, [
+    { date: "2026-06-29", ...flag },
+    {
+      date: "2026-06-30",
+      startTime: "08:30",
+      endTime: "09:30",
+      locationId: "lake",
+      activityId: null,
+      groups: 2,
+      names: ["Teen swim"]
+    },
+    { date: "2026-06-30", ...flag }
+  ]);
+  // Its own setup and no other's, but for who may do what.
+  const { eligibilities } = week;
+  assert.deepEqual(
+    { ...week, seen: "", otherPrograms: [], eligibilities: [] },
+    { ...alone, seen: "", otherPrograms: [], eligibilities: [] }
+  );
+  assert.deepEqual(
+    eligibilities.map(({ id }) => id),
+    ["teens-games"]
+  );
+  const built = generated(week, 1);
+  assert.ok(!swimsFirst(built).includes("2026-06-30"));
+  assert.ok(swimsFirst(built).includes("2026-06-29"));
+  assert.ok("answer" in (await camp.records.save(built)));
+
+  // The other way round: Main holds no set time, so it is nowhere until it is published.
+  const theirs = await read(teens);
+  assert.deepEqual(theirs.otherPrograms, []);
+  assert.deepEqual(
+    [theirs.groups, theirs.timeBlocks, theirs.fixedActivities].map((rows) =>
+      rows.map(({ id }) => id)
+    ),
+    [["teen-1", "teen-2"], ["teen-early", "teen-late"], ["teen-flag"]]
+  );
+
+  // By hand too, a week takes its own program's set times and no other's.
+  const now = await read();
+  const [day] = now.schedule.days;
+  assert.ok(day);
+  const before = slotsIn(day, 0);
+  assert.deepEqual(
+    await camp.records.save({
+      what: "handEdit",
+      ...about,
+      seen: now.seen,
+      runs: [
+        {
+          date: day.date,
+          group: day.groups[0]?.id ?? "",
+          timeBlocks: day.blocks.map(({ id }) => id),
+          before,
+          after: before.map((_slot, b) => (b === 0 ? "F:teen-flag" : "")),
+          locked: locksIn(day, 0),
+          leaves: null
+        }
+      ],
+      items: [{ kind: "F", id: "teen-flag", name: "Teen flag" }]
+    }),
+    {
+      failure: {
+        kind: "refused",
+        problem: {
+          says: "notSetUp",
+          kind: "F",
+          activity: "teen-flag"
+        }
+      }
+    }
+  );
+}
+
+const MIXED =
+  "a season, program and week that aren't one another's: none is opened, or saved over";
+
+/** Two seasons and two programs, each with weeks of its own, asked for in every wrong mix. */
+async function mixed(camp: {
+  readonly setup: CampSetup;
+  readonly records: CampRecords;
+}): Promise<void> {
+  const NEXT = "next-season";
+  const rows = EVERY_KIND.filter(({ kind }) =>
+    /^(?:divisions|groups|timeBlocks|locations|activities)$/.test(kind)
+  );
+  await camp.setup.save(aSeason(words));
+  await camp.setup.save(changeOf(await open(camp.setup), ...rows));
+  // The next season is the same again, every id its own.
+  const { rows: made } = aSeason(words, NEXT, "Summer 2027");
+  const ids = new Set(
+    [...made, ...rows].map((one) =>
+      "row" in one && "id" in one.row ? one.row.id : ""
+    )
+  );
+  const itsOwn = <T>(all: T): T =>
+    JSON.parse(JSON.stringify(all), (_key, value: unknown) =>
+      typeof value === "string" && value !== NEXT && ids.has(value)
+        ? `next-${value}`
+        : value
+    ) as T;
+  await camp.setup.save(itsOwn(aSeason(words, NEXT, "Summer 2027")));
+  await camp.setup.save(
+    changeOf(await open(camp.setup, NEXT), ...itsOwn(rows))
+  );
+  const ours = { season: SEASON, program: "main", week: "week-1" };
+  const theirs = { season: NEXT, program: "next-main", week: "next-week-1" };
+  const teens = { ...ours, program: "teens" };
+  const read = async (which: typeof ours): Promise<OpenedWeek> => {
+    const reply = await camp.records.read({ what: "week", ...which });
+    assert.ok("answer" in reply, JSON.stringify(reply));
+    return reply.answer;
+  };
+  for (const which of [ours, theirs]) {
+    await camp.setup.startWeek({ what: "startWeek", ...which });
+    assert.ok(
+      "answer" in (await camp.records.save(generated(await read(which), 1)))
+    );
+  }
+  await camp.setup.save(
+    changeOf(
+      await open(camp.setup),
+      ...TEENS.filter(({ kind }) => !/^(?:fixed|recurring)/.test(kind))
+    )
+  );
+  const built = generated(await read(ours), 2);
+  const all = async (): Promise<object[]> => [
+    await read(ours),
+    await read(theirs),
+    await open(camp.setup),
+    await open(camp.setup, NEXT)
+  ];
+  const before = await all();
+  const refusedAs = (says: string, { program, week }: typeof ours): object => ({
+    failure: { kind: "refused", problem: { says, program, week } }
+  });
+
+  const mixes = [ours.season, theirs.season].flatMap((season) =>
+    [ours.program, theirs.program].flatMap((program) =>
+      [ours.week, theirs.week].map((week) => ({ season, program, week }))
+    )
+  );
+  const wrong = mixes.filter(
+    (mix) => ![ours, theirs].some((one) => isDeepStrictEqual(one, mix))
+  );
+  assert.equal(wrong.length, 6);
+  for (const mix of [...wrong, { ...theirs, program: "teens" }]) {
+    const what = JSON.stringify(mix);
+    const gone = refusedAs("noSuchWeek", mix);
+    assert.deepEqual(
+      await camp.records.read({ what: "week", ...mix }),
+      gone,
+      `read ${what}`
+    );
+    assert.deepEqual(
+      await camp.records.save({ ...built, ...mix }),
+      gone,
+      `save ${what}`
+    );
+  }
+  assert.deepEqual(await all(), before);
+
+  // A week built for one program, sent as the other's of the same season: not started, then started.
+  assert.deepEqual(
+    await camp.records.save({ ...built, ...teens }),
+    refusedAs("noSuchWeek", teens)
+  );
+  await camp.setup.startWeek({ what: "startWeek", ...teens });
+  const blank = await read(teens);
+  assert.deepEqual(
+    await camp.records.save({ ...built, ...teens, seen: blank.seen }),
+    {
+      failure: {
+        kind: "refused",
+        problem: { says: "notThisWeek", field: "days" }
+      }
+    }
+  );
+  assert.deepEqual(await read(teens), blank);
+  assert.deepEqual(await all(), before);
 }
 
 const AT_ONCE =
@@ -530,6 +851,8 @@ const inItsOwnTime: AskCore = async (request) => {
 describe("setup kept in the browser", () => {
   it(STARTED_WEEK, () => startedWeek(inBrowser()));
   it(SECOND_PROGRAM, () => savedWithASecondProgram(inBrowser()));
+  it(TWO_PROGRAMS, () => twoPrograms(inBrowser()));
+  it(MIXED, () => mixed(inBrowser()));
   it(AT_ONCE, () => savedAtOnce(inBrowser()));
   it(`${AT_ONCE}, the core answering in its own time`, () =>
     savedAtOnce(inBrowser(inItsOwnTime)));
@@ -686,6 +1009,10 @@ describe("setup kept in the camp's own tables", () => {
     ...["offering", "whoRow", "weekException", "campWord", "specialDay"],
     ...["specialEvent", "specialDate", "schedule", "scheduleDay"]
   ];
+  /** The tables a setup save writes: each is cut off in turn (not the schedule's, which it never writes). */
+  const cutAt = [...TABLES.slice(0, -2), "setupSave"];
+  /** Tables the camp's store keeps for other reasons than a setup save. */
+  const NOT_SETUP = ["migration", "person", "__miniflare_do_name"];
   /** Every row the camp has. */
   const everything = async (local: LocalCamp): Promise<unknown> =>
     (
@@ -703,6 +1030,17 @@ describe("setup kept in the camp's own tables", () => {
 
   it("cut off at any table, nothing of the save is left", async () => {
     const { local, setup } = await made();
+    // A table added to the store fails here until it is named in TABLES or NOT_SETUP.
+    const held = (
+      await local.run(
+        query(`SELECT "name" FROM "sqlite_master" WHERE "type" = 'table'`)
+      )
+    )[0]?.rows.map((row) => String(row["name"]));
+    assert.deepEqual(
+      held?.toSorted(),
+      [...TABLES, "setupSave", ...NOT_SETUP].toSorted(),
+      "the store has a table this test doesn't know"
+    );
     // Touches every table: all of it goes, but for the words, which one more row changes.
     const deletes = changeOf(setup, gone("seasons", SEASON));
     const adds = {
@@ -718,7 +1056,7 @@ describe("setup kept in the camp's own tables", () => {
     };
     const before = await everything(local);
     let cut = 0;
-    for (const table of [...TABLES.slice(0, -2), "setupSave"]) {
+    for (const table of cutAt) {
       for (const [when, change] of [
         ["INSERT", adds],
         ["DELETE", deletes]
@@ -742,7 +1080,8 @@ describe("setup kept in the camp's own tables", () => {
         cut += 1;
       }
     }
-    assert.equal(cut, 44);
+    // Every cut is made: both directions of every table, but the two no save ever deletes from.
+    assert.equal(cut, 2 * cutAt.length - 2);
     // With nothing in the way both are done.
     assert.ok("answer" in (await local.setup.save(adds)));
     const now = await local.setup.read(what);
@@ -848,6 +1187,8 @@ describe("setup kept in the camp's own tables", () => {
 
   it(STARTED_WEEK, () => startedWeek(place.camp()));
   it(SECOND_PROGRAM, () => savedWithASecondProgram(place.camp()));
+  it(TWO_PROGRAMS, () => twoPrograms(place.camp()));
+  it(MIXED, () => mixed(place.camp()));
   it(AT_ONCE, () => savedAtOnce(place.camp()));
 
   it("only who may change the camp may change its setup, and it is kept who did", async () => {
@@ -914,7 +1255,6 @@ describe("setup kept in the camp's own tables", () => {
     const local = place.camp();
     await local.setup.save(aSeason(words));
     const setup = await open(local.setup);
-    const most = 512 * 1024;
     // More rows than SQLite takes values, each with as long a name as fits.
     const one = JSON.stringify(
       add("staffMembers", { id: "s0000", name: "é".repeat(80), sortOrder: 1 })
@@ -922,7 +1262,7 @@ describe("setup kept in the camp's own tables", () => {
     const bytes = (text: string): number =>
       new TextEncoder().encode(text).length;
     const empty = bytes(JSON.stringify(changeOf(setup)));
-    const fits = Math.floor((most - empty) / (bytes(one) + 1));
+    const fits = Math.floor((MOST_BYTES - empty) / (bytes(one) + 1));
     const change = (count: number): SetupChange =>
       changeOf(
         setup,

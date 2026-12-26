@@ -658,11 +658,21 @@ describe("Finalize", () => {
       assert.deepEqual(
         uses
           .filter(({ date }) => date === WEDNESDAY)
-          .map(({ start, place, names }) => [start, place, ...names]),
+          .map(({ start, place, groups, names }) => [
+            start,
+            place,
+            groups,
+            ...names
+          ]),
         [
-          [block.startTime, FIELD, "Teen Archery"],
-          [block.startTime, FIELD, "Teen Targets"],
-          [block.startTime, FIELD, "Teen Quivers"]
+          [
+            block.startTime,
+            FIELD,
+            3,
+            "Teen Archery",
+            "Teen Quivers",
+            "Teen Targets"
+          ]
         ]
       );
     });

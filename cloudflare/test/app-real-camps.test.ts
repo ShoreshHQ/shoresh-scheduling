@@ -35,8 +35,29 @@ it("a visitor and the walks choose from the same addresses", () => {
   );
   assert.deepEqual(
     testCamps().map(({ key }) => key),
-    keys
+    // Its second program is only for the walks.
+    [...keys, "two-programs"]
   );
+});
+
+it("both programs' days end when the Small Camp's does", () => {
+  const ends = (key: string): string[] => {
+    const camp = testCamps().find((one) => one.key === key);
+    const setup = camp?.file.camp.seasons[0]?.setup;
+    assert.ok(setup);
+    return setup.programs.map(
+      ({ id }) =>
+        setup.timeBlocks
+          .filter(({ program }) => program === id)
+          .map(({ endTime }) => endTime)
+          .sort()
+          .at(-1) ?? ""
+    );
+  };
+  const [small] = appCamps();
+  assert.equal(small?.key, "small");
+  const dayEnds = small.file.camp.seasons[0]?.setup.timeBlocks.at(-1)?.endTime;
+  assert.deepEqual(ends("two-programs"), [dayEnds, dayEnds]);
 });
 
 for (const [key, about, bunks, keptForRain] of [

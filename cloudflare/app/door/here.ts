@@ -33,6 +33,8 @@ export const rowsSent = (value: unknown): Row[] =>
 /** A week, and the season's special days and events with the days they are on. */
 export type Week = OpenedWeek &
   Pick<SeasonSetup, "specialDays" | "specialEvents" | "specialDates"> & {
+    /** The whole season's: a special day or event can hold any program's, the week only its own's. */
+    readonly seasonSetup: SeasonSetup;
     /** What rainy days left on its days. */
     readonly rain: RainDays;
   };
@@ -112,7 +114,7 @@ const namedNow = (week: Week): Week => ({
   schedule: { ...week.schedule, days: daysNamed(week.schedule.days, week) }
 });
 
-/** What a schedule holds, for who needs no more of its week: read in a season of several programs too. */
+/** What a schedule holds, for who needs no more of its week. */
 export async function daysOf(
   { schedules }: Pick<Here, "schedules">,
   setup: SeasonSetup,
@@ -137,14 +139,7 @@ export function hereIn(
       seasonOrOpen(week ?? program),
       refusalFromServer(`That ${word("Week")} wasn't found. Reload the page.`)
     );
-    const { season, programs, weeks, campWords } = now;
-    if (programs.length > 1) {
-      // The camp's store can't read another program's places yet, and would double-book them.
-      const { sIn } = setupWordsOf(campWords);
-      throw refusalFromServer(
-        `This copy can't open a ${sIn("Week")} yet when the ${sIn("Season")} has more than one ${sIn("Program")}.`
-      );
-    }
+    const { season, programs, weeks } = now;
     const read = await camp.records.read({
       what: "week",
       season: season.id,
@@ -160,6 +155,7 @@ export function hereIn(
       specialDays,
       specialEvents,
       specialDates,
+      seasonSetup: now,
       rain: rainOf(camp, draftOf(read.answer.program.id, read.answer.week.id))
     });
   };

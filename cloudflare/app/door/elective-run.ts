@@ -123,7 +123,7 @@ function specialsOn(
   const its = setup.weeks.find(({ id }) => id === week);
   return its === undefined
     ? []
-    : replacing({ ...setup, week: its }).filter((special) =>
+    : replacing(its, setup).filter((special) =>
         days.some(({ date }) => date === special.date)
       );
 }

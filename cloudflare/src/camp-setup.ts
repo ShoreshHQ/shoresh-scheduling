@@ -18,6 +18,7 @@ import {
 } from "./camp-week.ts";
 import type { Person } from "./people.ts";
 import type { Answer } from "../../screens/records/failure.ts";
+import { OTHER_PROGRAM_KINDS } from "../../screens/records/other-programs.ts";
 import {
   LIST_KINDS,
   rowKinds,
@@ -86,6 +87,40 @@ export function campWordsNow(
   return setupWordsIn(campWords, reply.answer as SetupWordsAnswer, ask);
 }
 
+/** Every row of a kind the season has, in order of its key. */
+function listIn(
+  storage: DurableObjectStorage,
+  kind: Kind,
+  season: string
+): Record<string, unknown>[] {
+  const { table, key } = tableOf(kind);
+  const isCamps = kind === "campWords";
+  const rows = storage.sql
+    .exec<Row>(
+      `SELECT ${columns(rowKinds[kind].fields)} FROM "${table}"
+       ${isCamps ? "" : `WHERE "season" = ?`} ORDER BY "${key.at(-1) ?? ""}"`,
+      ...(isCamps ? [] : [season])
+    )
+    .toArray()
+    .map(withYesOrNo);
+  const asJson = AS_JSON.filter((name) => rowKinds[kind].fields.includes(name));
+  return rows.map((row) => ({
+    ...row,
+    ...Object.fromEntries(
+      asJson.map((name) => [name, kept(row[name] as SqlStorageValue)])
+    )
+  }));
+}
+
+/** What a week asks of its season's other programs (camp-week.ts). */
+export const forOtherPrograms =
+  (storage: DurableObjectStorage) =>
+  (season: string): Pick<SeasonSetup, (typeof OTHER_PROGRAM_KINDS)[number]> =>
+    // The tables hold only what `rowKinds` read.
+    Object.fromEntries(
+      OTHER_PROGRAM_KINDS.map((kind) => [kind, listIn(storage, kind, season)])
+    ) as unknown as ReturnType<ReturnType<typeof forOtherPrograms>>;
+
 export class CampSetupRows implements SetupKept {
   readonly #storage: DurableObjectStorage;
   readonly #person: Person;
@@ -98,26 +133,6 @@ export class CampSetupRows implements SetupKept {
 
   #rows(query: string, ...values: SqlStorageValue[]): Row[] {
     return this.#storage.sql.exec<Row>(query, ...values).toArray();
-  }
-
-  /** Every row of a kind the season has, in order of its key. */
-  #list(kind: Kind, season: string): Record<string, unknown>[] {
-    const { table, key } = tableOf(kind);
-    const isCamps = kind === "campWords";
-    const rows = this.#rows(
-      `SELECT ${columns(rowKinds[kind].fields)} FROM "${table}"
-       ${isCamps ? "" : `WHERE "season" = ?`} ORDER BY "${key.at(-1) ?? ""}"`,
-      ...(isCamps ? [] : [season])
-    ).map(withYesOrNo);
-    const asJson = AS_JSON.filter((name) =>
-      rowKinds[kind].fields.includes(name)
-    );
-    return rows.map((row) => ({
-      ...row,
-      ...Object.fromEntries(
-        asJson.map((name) => [name, kept(row[name] as SqlStorageValue)])
-      )
-    }));
   }
 
   // Anything thrown inside puts back every row it wrote.
@@ -134,14 +149,18 @@ export class CampSetupRows implements SetupKept {
     const setup = {
       season: withYesOrNo(season),
       ...Object.fromEntries(
-        LIST_KINDS.map((kind) => [kind, this.#list(kind, id)])
+        LIST_KINDS.map((kind) => [kind, listIn(this.#storage, kind, id)])
       )
     } as unknown as SeasonSetup;
     return { setup, revision: textIn(revision) };
   };
 
   readonly campWords = (): SeasonSetup["campWords"] =>
-    this.#list("campWords", "") as unknown as SeasonSetup["campWords"];
+    listIn(
+      this.#storage,
+      "campWords",
+      ""
+    ) as unknown as SeasonSetup["campWords"];
 
   readonly otherSeasons = (id: string): string[] =>
     this.#rows(`SELECT "name" FROM "season" WHERE "id" <> ?`, id).map(

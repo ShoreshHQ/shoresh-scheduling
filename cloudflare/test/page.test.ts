@@ -9,6 +9,7 @@ import { startBrowser, type Browser, type Page } from "../local/browser.ts";
 import type { LocalCamp } from "../local/camp.ts";
 import type { Statement } from "../local/tables.ts";
 import { benchCamp, campOf, campToTry } from "../local/made-up.ts";
+import { otherProgramsOf } from "../local/other-programs.ts";
 import { OWNER } from "../local/server.ts";
 import { generated } from "./engine.ts";
 import { startPlace, weekOf, type Place } from "./place.ts";
@@ -232,7 +233,10 @@ describe("opening a week and generating it", () => {
         .flatMap(({ ask }) => {
           const asked = JSON.parse(ask) as { camp: Record<string, unknown> };
           const one = campOf(asked.camp);
-          return "why" in one || one.camp.activities.length === 0
+          return "why" in one ||
+            one.camp.activities.length === 0 ||
+            // The camp's tables hold nothing published (records.test.ts).
+            otherProgramsOf(one.camp)?.published.length !== 0
             ? []
             : [one.camp];
         })

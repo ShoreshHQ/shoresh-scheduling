@@ -1,5 +1,5 @@
-//! The set times' benchmark (convention point 7): the three door calls (`startWeek`,
-//! `startSpecialDay`, `setTimeClash`) on a small, a medium and a large synthetic season, cold (the
+//! The set times' benchmark (convention point 7): the four door calls (`startWeek`,
+//! `startSpecialDay`, `setTimeClash`, `otherProgramsUse`, asked by a program with none of them) on a small, a medium and a large synthetic season, cold (the
 //! first call in the process) and warm (the median of later ones), each as a ratio to a yardstick
 //! timed in the same run. The request is parsed once, outside the timing. Not run by `cargo test`;
 //! run it on its own, in release:
@@ -12,7 +12,7 @@
 use std::hint::black_box;
 use std::time::Instant;
 
-use engine::set_times::{set_time_clash, start_special_day, start_week};
+use engine::set_times::{other_programs_use, set_time_clash, start_special_day, start_week};
 use serde_json::{Value, json};
 
 /// A season of `groups` groups in four divisions, eight blocks a day and `weeks` weeks. Each
@@ -24,7 +24,7 @@ fn season(groups: usize, weeks: usize) -> Value {
     let each = |n: usize, row: &dyn Fn(usize) -> Value| (0..n).map(row).collect::<Vec<_>>();
     let recurring = groups * 3;
     json!({ "program": "p", "week": "w0", "setup": {
-        "programs": [{ "id": "p", "name": "Main", "days": days }],
+        "programs": [{ "id": "p", "name": "Main", "days": days }, { "id": "q", "name": "Teens", "days": days }],
         "weeks": each(weeks, &|w| json!({ "id": id("w", w), "name": id("Week ", w),
             "startDate": format!("2026-{:02}-06", 1 + w % 12), "endDate": format!("2026-{:02}-10", 1 + w % 12) })),
         "divisions": each(4, &|d| json!({ "id": id("d", d), "name": id("Division ", d), "program": "p" })),
@@ -63,11 +63,17 @@ fn set_times_bench() {
         ("startWeek", start_week as fn(&Value) -> _),
         ("startSpecialDay", start_special_day),
         ("setTimeClash", set_time_clash),
+        ("otherProgramsUse", other_programs_use),
     ];
     for (size, groups, weeks) in [("small", 6, 2), ("medium", 20, 8), ("large", 60, 12)] {
         let request = season(groups, weeks);
         assert_eq!(set_time_clash(&request).unwrap(), Value::Null);
         for (name, call) in calls {
+            let mut request = request.clone();
+            if name == "otherProgramsUse" {
+                request["program"] = json!("q");
+                request["published"] = json!([]);
+            }
             let time = || {
                 let start = Instant::now();
                 black_box(call(&request).unwrap());
