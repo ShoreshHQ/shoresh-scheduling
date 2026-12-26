@@ -138,9 +138,9 @@ describe("c-guide (CORE-6.17)", () => {
       [
         "Elective seats",
         "Build",
-        "Import choices",
+        "Import Choices",
         "Sample choices (made up).csv",
-        "Assign seats",
+        "Assign Seats",
         "Finalize"
       ]
     ]);
@@ -184,10 +184,12 @@ describe("c-guide (CORE-6.17)", () => {
     );
     has("listImport/listImport.js", '"Import a list"');
     has("electiveSeats/electiveSeats.html", 'label="Build"');
-    has("electiveSeats/electiveSeats.html", "<span>Import choices</span>");
+    expect(read("electiveSeats/electiveSeats.html")).toMatch(
+      />\s*Import Choices\s*<\/button>/
+    );
     has(
       "electiveSeats/electiveSeats.js",
-      '"Finalize" : `Assign ${this.t.pIn("Seats")}`'
+      '"Finalize" : `Assign ${this.t.p("Seats")}`'
     );
     has("publish/publish.js", 'confirmLabel: "Publish"');
   });

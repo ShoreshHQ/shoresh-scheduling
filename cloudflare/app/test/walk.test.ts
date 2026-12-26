@@ -1185,9 +1185,9 @@ describe("the app, walked", () => {
             "Sample electives (made up).csv",
             "Elective seats",
             "Build",
-            "Import choices",
+            "Import Choices",
             "Sample choices (made up).csv",
-            "Assign seats",
+            "Assign Seats",
             "Finalize",
             "Generated Schedule",
             "Publish"

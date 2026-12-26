@@ -7247,7 +7247,7 @@ async function bringInChoices() {
     // 6ef16d90), once a "Bring in choices" button.
     if (!(await openRailMenu(BUILD, { max: 20 })))
       throw new Error("Build was not reached with Tab.");
-    if (!(await arrowTo(/^Import choices$/)))
+    if (!(await arrowTo(/^Import choices$/i)))
       throw new Error("Import choices was not reached in Build.");
     await press("Enter", 3000);
     await expectFocus(S, "Opened from Elective seats: focus on its heading", {
