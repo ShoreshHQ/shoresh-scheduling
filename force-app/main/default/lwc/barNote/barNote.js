@@ -14,8 +14,6 @@ export default class BarNote extends LightningElement {
   cut = false;
   whole = null;
   behind = false;
-  // At the window's foot its own size says nothing of the room on the bar.
-  onResize = () => this.measure();
 
   connectedCallback() {
     const { host } = this.template;
@@ -54,7 +52,6 @@ export default class BarNote extends LightningElement {
       }
     };
     window.addEventListener("keydown", this.onKey, true);
-    window.addEventListener("resize", this.onResize);
     this.template.host.addEventListener("focusin", this.handleKeys);
     this.template.host.addEventListener("focusout", this.handleKeys);
     this.template.host.addEventListener("mouseleave", this.handleLeave);
@@ -64,6 +61,12 @@ export default class BarNote extends LightningElement {
     if (!this.watched) {
       this.watched = true;
       this.sizes?.observe(this.words);
+      // At the window's foot the words' size says nothing of the room on the bar: the screen's does
+      // (the side menu closing makes it wider with no change to the window).
+      const screen = this.template.host.parentElement;
+      if (screen) {
+        this.sizes?.observe(screen);
+      }
       this.measure();
     }
   }
@@ -74,7 +77,6 @@ export default class BarNote extends LightningElement {
     this.sizes?.disconnect();
     this.watched = false;
     window.removeEventListener("keydown", this.onKey, true);
-    window.removeEventListener("resize", this.onResize);
     this.template.host.removeEventListener("focusin", this.handleKeys);
     this.template.host.removeEventListener("focusout", this.handleKeys);
     this.template.host.removeEventListener("mouseleave", this.handleLeave);

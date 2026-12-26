@@ -87,14 +87,26 @@ describe("c-bar-note", () => {
     ],
     ["any other message stays on the bar, cut", null, false]
   ])("%s", async (_, heardAs, atFoot) => {
+    const resized = [];
+    global.ResizeObserver = class {
+      constructor(measure) {
+        this.measure = measure;
+      }
+      observe(on) {
+        resized.push([on, this.measure]);
+      }
+      disconnect() {}
+    };
     const element = await render({ cut: true, heardAs, wholeAtFoot: true });
+    delete global.ResizeObserver;
     expect(element.hasAttribute("data-foot")).toBe(atFoot);
     expect(part(element, "words").tabIndex).toBe(atFoot ? -1 : 0);
-    // A wider window has room for it on the bar again.
+    // A wider screen (the side menu closed) has room for it on the bar again.
     jest
       .spyOn(HTMLElement.prototype, "scrollWidth", "get")
       .mockReturnValue(100);
-    window.dispatchEvent(new CustomEvent("resize"));
+    const words = part(element, "words");
+    resized.filter(([on]) => on !== words).forEach(([, measure]) => measure());
     await flush();
     expect(element.hasAttribute("data-foot")).toBe(false);
   });

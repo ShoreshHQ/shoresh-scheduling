@@ -449,6 +449,11 @@ describe("the bar above a schedule, walked", () => {
     chrome.walked(
       DESK,
       async (page) => {
+        const hours = [9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
+        const manyRows = [
+          "Time,Red,Gold",
+          ...hours.map((h) => `${String(h)}:00 - ${String(h)}:45,Swim,Relay`)
+        ].join("\n");
         await go(page, "specialEvents");
         const rows = page.locator('[data-id="special-events"] tr[data-row]');
         const name = rows.last().locator("input").first();
@@ -464,7 +469,7 @@ describe("the bar above a schedule, walked", () => {
         await file.setInputFiles({
           name: "sports-day.csv",
           mimeType: "text/csv",
-          buffer: Buffer.from("Time,Red,Gold\n9:00 AM - 9:45 AM,Swim,Relay\n")
+          buffer: Buffer.from(manyRows)
         });
         await plan.locator("c-schedule-grid [data-cell]").first().waitFor();
         await page.waitForTimeout(3000);
@@ -488,6 +493,25 @@ describe("the bar above a schedule, walked", () => {
           assert.ok(box && box.x >= 0 && box.x + box.width <= width, at);
           assert.ok(box.y >= 0 && box.y + box.height <= 900, at);
           assert.equal(box.y > 600, width < 1440, `${at}: at the foot`);
+        }
+        // With it there, no cell the keys reach is under it (WCAG 2.4.11).
+        for (const width of [1024, 390]) {
+          await page.setViewportSize({ width, height: 600 });
+          await page.waitForTimeout(500);
+          const cells = plan.locator("c-schedule-grid [data-cell]");
+          const count = await cells.count();
+          assert.ok(count >= 20, "a day longer than the window");
+          for (let at = 0; at < count; at += 1) {
+            await cells.nth(at).focus();
+            const cell = await cells.nth(at).boundingBox();
+            const note = await plan.locator('[data-id="error"]').boundingBox();
+            assert.ok(cell && note && note.y > 400, "at the foot");
+            assert.ok(
+              cell.y + cell.height <= note.y,
+              `${String(width)}: cell ${String(at)} is under the refusal`
+            );
+          }
+          await picture(page, `special-refused-focus-${String(width)}`);
         }
       },
       { at: "try/medium/" }
