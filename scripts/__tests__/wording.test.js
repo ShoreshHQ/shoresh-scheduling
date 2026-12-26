@@ -116,6 +116,22 @@ describe("reading a script", () => {
     );
   });
 
+  it("reads a menu row made by item(), a constant for one button and the screens' own table", () => {
+    expect(
+      read(
+        `const rows = [item("FillOpen", "Fill The Open Cells"), item("Go", "Go Now")];`
+      )
+    ).toEqual(["Fill The Open Cells"]);
+    expect(read(`export const FINALIZE_LABEL = "finalize";`)).toEqual([
+      "finalize"
+    ]);
+    expect(
+      read(
+        `export function screenLabels(t) { return { roots: "Roots", saved: "Saved versions" }; }`
+      )
+    ).toEqual(["Saved versions"]);
+  });
+
   it("leaves a combobox option and a column alone, and what is built from pieces", () => {
     expect(
       read(`const o = { value: "x", label: "Leave it out" }; const c = { fieldName: "A", label: "start date" };

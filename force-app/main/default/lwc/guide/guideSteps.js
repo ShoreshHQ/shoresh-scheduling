@@ -4,6 +4,17 @@
 // come from c/screens, so a camp that calls electives Chugim reads Chugim here too.
 import { screenLabels } from "c/screens";
 import { article, capital } from "c/terms";
+// The button words come from the screens that own them (never typed again here), so a renamed
+// button changes this row too.
+import { PUBLISH_LABEL } from "c/buildScreen";
+import {
+  assignLabel,
+  BUILD_MENU_LABEL,
+  FINALIZE_LABEL,
+  IMPORT_CHOICES_LABEL
+} from "c/electiveSeats";
+import { GENERATE_LABEL } from "c/generatedSchedule";
+import { IMPORT_LIST_LABEL } from "c/listImport";
 
 export const SAMPLE_CAMP_FILE = "Sample camp (made up).xlsx";
 export const SAMPLE_ELECTIVES_FILE = "Sample electives (made up).csv";
@@ -41,28 +52,28 @@ export function guideSteps(t) {
     {
       key: "week",
       title: `Build ${article(t.sIn("Week"))}`,
-      paths: [[screens.generatedSchedule, "Generate a Schedule"]]
+      paths: [[screens.generatedSchedule, GENERATE_LABEL]]
     },
     {
       key: "electives",
       title: screens.electives,
       paths: [
         // The sample's elective set comes in empty: its list first, then the campers' choices.
-        [screens.electives, "Import a List", SAMPLE_ELECTIVES_FILE],
+        [screens.electives, IMPORT_LIST_LABEL, SAMPLE_ELECTIVES_FILE],
         [
           screens.electiveSeats,
-          "Build",
-          "Import Choices",
+          BUILD_MENU_LABEL,
+          IMPORT_CHOICES_LABEL,
           SAMPLE_CHOICES_FILE,
-          `Assign ${t.p("Seats")}`,
-          "Finalize"
+          assignLabel(t),
+          FINALIZE_LABEL
         ]
       ]
     },
     {
       key: "publish",
-      title: "Publish",
-      paths: [[screens.generatedSchedule, "Publish"]]
+      title: PUBLISH_LABEL,
+      paths: [[screens.generatedSchedule, PUBLISH_LABEL]]
     }
   ];
 }

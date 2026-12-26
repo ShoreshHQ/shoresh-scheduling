@@ -38,6 +38,9 @@ function savedWhen(source) {
   })}`;
 }
 
+/** The week's main button, and the one Getting started's last step clicks (guide/guideSteps.js). */
+export const PUBLISH_LABEL = "Publish";
+
 export const BuildScreen = (Base) =>
   class extends Base {
     /** Given to Versions, so what it says is read out from this screen's one live region. */
@@ -570,7 +573,7 @@ export const BuildScreen = (Base) =>
     get publishLabel() {
       return this.publishState && !this.publishState.changedSince
         ? "Published"
-        : "Publish";
+        : PUBLISH_LABEL;
     }
     /** The green button read out, when the week changed since it was published (its corner). */
     get publishedName() {

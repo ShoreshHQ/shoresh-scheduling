@@ -63,6 +63,8 @@ const ROLES = new Set(["tab", "menuitem", "heading", "button"]);
 // A property or variable that holds a name for a person to read: label, closeLabel, heading, title.
 const NAMING_KEY = /^(label|heading|title)$|[a-z](Label|Heading|Title)$/;
 // A table that holds names for a person to read, written in capitals: ACTION_LABEL, TAB_LABELS.
+// A constant for one such name: GENERATE_LABEL, FINALIZE_LABEL.
+const LABEL_CONSTANT = /^[A-Z][A-Z_]*_LABEL$/;
 const LABEL_TABLE = /^[A-Z][A-Z_]*LABELS?$/;
 // Functions that answer a table of names for a person to read: every string in it is a name.
 const NAME_FUNCTIONS = new Set(["screenLabels"]);
@@ -291,6 +293,13 @@ function namesInScript(source, keys) {
     ) {
       take(node, node.left.property.name, node.right);
     } else if (node.type === "VariableDeclarator" && keys.has(node.id?.name)) {
+      take(node, node.id.name, node.init);
+    } else if (
+      node.type === "VariableDeclarator" &&
+      LABEL_CONSTANT.test(node.id?.name ?? "") &&
+      node.init?.type !== "ObjectExpression"
+    ) {
+      // One word for a button, written once: FINALIZE_LABEL = "Finalize".
       take(node, node.id.name, node.init);
     } else if (
       node.type === "VariableDeclarator" &&

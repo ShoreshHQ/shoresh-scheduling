@@ -40,6 +40,8 @@ const ACTION_LABEL = {
   [ACTION.FILL_OPEN]: "Fill the Open Cells",
   [ACTION.START_OVER]: "Start Over"
 };
+/** The button Getting started's week step clicks (guide/guideSteps.js reads it from here). */
+export const GENERATE_LABEL = ACTION_LABEL[ACTION.GENERATE];
 
 /**
  * The server's conflict sentence without its closing instruction ("Open it again…"): the box's
@@ -824,7 +826,7 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
     }
   }
   get generateLabel() {
-    return ACTION_LABEL[ACTION.GENERATE];
+    return GENERATE_LABEL;
   }
 
   handleGenerate() {

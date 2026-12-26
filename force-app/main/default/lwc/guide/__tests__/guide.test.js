@@ -178,20 +178,36 @@ describe("c-guide (CORE-6.17)", () => {
     has("campSetup/campSetup.js", 'newSeason: `New ${t.sIn("Season")}`');
     has("campSetup/campSetup.js", 'createSeason: `Create ${t.sIn("Season")}`');
     has("campSetup/campSetup.html", "alternative-text={labels.seasonActions}");
-    has(
-      "generatedSchedule/generatedSchedule.js",
-      '[ACTION.GENERATE]: "Generate a Schedule"'
-    );
-    has("listImport/listImport.js", '"Import a List"');
-    has("electiveSeats/electiveSeats.html", 'label="Build"');
-    expect(read("electiveSeats/electiveSeats.html")).toMatch(
-      />\s*Import Choices\s*<\/button>/
-    );
-    has(
-      "electiveSeats/electiveSeats.js",
-      '"Finalize" : `Assign ${this.t.p("Seats")}`'
-    );
-    has("publish/publish.js", 'confirmLabel: "Publish"');
+    // The rest are read from the screens that own them: the guide types none of them again, and
+    // each owner draws its button from the same word.
+    const guide = read("guide/guideSteps.js");
+    for (const word of [
+      "GENERATE_LABEL",
+      "IMPORT_LIST_LABEL",
+      "BUILD_MENU_LABEL",
+      "IMPORT_CHOICES_LABEL",
+      "FINALIZE_LABEL",
+      "PUBLISH_LABEL",
+      "assignLabel"
+    ]) {
+      expect(guide).toContain(word);
+    }
+    for (const typed of [
+      "Generate a Schedule",
+      "Import a List",
+      "Import Choices",
+      "Finalize",
+      "Publish"
+    ]) {
+      expect(guide).not.toContain(`"${typed}"`);
+    }
+    has("generatedSchedule/generatedSchedule.js", "return GENERATE_LABEL;");
+    has("listImport/listImport.js", ": IMPORT_LIST_LABEL;");
+    has("electiveSeats/electiveSeats.html", "label={buildMenu}");
+    has("electiveSeats/electiveSeats.html", "{importChoicesLabel}");
+    has("electiveSeats/electiveSeats.html", "{finalizeLabel}");
+    has("electiveSeats/electiveSeats.js", "FINALIZE_LABEL : assignLabel(");
+    has("buildScreen/buildScreen.js", ": PUBLISH_LABEL;");
   });
 
   it("has no sentences: every step is a short name and its clicks", async () => {

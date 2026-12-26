@@ -155,7 +155,7 @@
           <div class="bar-part">
             <span class="scheduler-rail-line" role="presentation"></span>
             <c-rail-pop
-              label="Build"
+              label={buildMenu}
               mark={buildMark}
               alternative-text={buildName}
               menu
@@ -258,7 +258,7 @@
                   data-value="bring-in"
                   data-id="bring-in"
                 >
-                  Import Choices
+                  {importChoicesLabel}
                 </button>
               </template>
               <template lwc:if={showsAssignAgain}>
@@ -386,7 +386,7 @@
                     data-value="finalize"
                     data-id="finalize"
                   >
-                    Finalize
+                    {finalizeLabel}
                   </button>
                 </template>
                 <template lwc:if={offersNewVersion}>

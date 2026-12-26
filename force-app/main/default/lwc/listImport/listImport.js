@@ -86,6 +86,9 @@ function isChoicesFile(file, setup) {
   }
 }
 
+/** The button Getting started's electives step clicks (guide/guideSteps.js reads it from here). */
+export const IMPORT_LIST_LABEL = "Import a List";
+
 export default class ListImport extends LightningElement {
   @api screenKey;
   /**
@@ -293,7 +296,7 @@ export default class ListImport extends LightningElement {
     return !this.readOnly;
   }
   get openLabel() {
-    return this.workbook ? "Import Worksheet" : "Import a List";
+    return this.workbook ? "Import Worksheet" : IMPORT_LIST_LABEL;
   }
 
   get isRail() {
