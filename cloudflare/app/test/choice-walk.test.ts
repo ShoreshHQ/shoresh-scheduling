@@ -194,6 +194,16 @@ describe("the first page", () => {
           await arrivedAt(page, key);
           // The way back is on every camp's page, within a few steps of the keyboard: from nowhere (a blank
           // camp) forwards, and from Roots' heading, where the keyboard is put once the camp has opened, back.
+          if (key !== "blank") {
+            // It is put there a moment after the camp shows, so it is waited for, not raced.
+            await page.waitForFunction(() => {
+              let at = document.activeElement;
+              while (at?.shadowRoot?.activeElement) {
+                at = at.shadowRoot.activeElement;
+              }
+              return at?.hasAttribute("data-heading") === true;
+            });
+          }
           const step = key === "blank" ? "Tab" : "Shift+Tab";
           for (
             let n = 0;
