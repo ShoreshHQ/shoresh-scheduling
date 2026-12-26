@@ -405,8 +405,15 @@ describe("electives, walked", () => {
             const cut = await page
               .locator(`${id(picker)} c-rail-pop .label`)
               .evaluateAll((words) =>
-                words
-                  .filter((word) => word.scrollWidth > word.clientWidth)
+                (words as HTMLElement[])
+                  .filter((word) => {
+                    // A part of a pixel too little is enough for "Wee…", and scrollWidth is whole ones.
+                    const has = word.getBoundingClientRect().width;
+                    word.style.maxWidth = "none";
+                    const needs = word.getBoundingClientRect().width;
+                    word.style.maxWidth = "";
+                    return needs - has > 0.05;
+                  })
                   .map((word) => word.textContent)
               );
             assert.deepEqual(cut, [], `${said}, ${picker}`);
