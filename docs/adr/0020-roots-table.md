@@ -4,7 +4,7 @@ Status: accepted (2026-10-24), slice R1 of the Roots redesign (the table); R1.1 
 (2026-10-24): the journey's first frame, long seasons, long names, sparse and huge camps; slice
 R2 (2026-10-24): the "needs a look" hand (choice 10); R2.1 (2026-10-25): the hand always
 whole, at the mock-up's size; R2.2 (2026-10-25): Roots fits a laptop's window (1280 by 800,
-1024 by 768). Design source: Greg's
+1024 by 768); R2.3 (2026-12-26, Greg): a set-up week is a filled bar and a generated schedule shows on its card (choice 2: Weeks, Generated Schedule; choice 4: the Schedules pile's front card). Design source: Greg's
 approval, wiki `projects/shoresh-scheduling-sf.md` decisions 60 to 68 (68: "this is it"), and the
 approved working mock-up `~/Dev/Shoresh/design-research/roots-approved/` (`needs-a-look.html`,
 `table.css`, `table.js`), which is the spec for look, layout and motion. Replaces ADR 0003 choice 4
@@ -30,13 +30,16 @@ it. Its building blocks are the menu's own sections, laid on a calm table as can
    using the app's own marks (raised tiles, wells, dashed outlines for what is missing, the
    padlock, the special-event flag, the link mark, the highlight for this week). No sentences, no
    counts the director already knows. As built from the real data model:
-   - **Weeks**: one bar per week, built weeks (a draft or a published schedule) filled, this week
-     in the highlight, the rest an outline; the season's first and last day; the year beside the
-     name. A season of more than 12 weeks would squeeze them into slivers, so it shows 8 bars,
+   - **Weeks**: one bar per week, every week filled: a week set up (it always has its dates) the
+     lighter fill (`f400`), a week with a schedule (a draft or a published one) the darker (`f500`),
+     this week in the highlight; the season's first and last day; the year beside the name. Dashed
+     bars are only for a camp with no weeks at all, so a finished set of weeks never looks empty
+     (Greg, 2026-12-26). A season of more than 12 weeks would squeeze them into slivers, so it shows 8 bars,
      numbered, from two weeks before this week (else before the first week not built yet), with
      their first and last day, over a line of the whole season (its first and last week number at
-     the ends) on which those 8 weeks and this week are marked. Shrunk aside, the same 8 over the
-     line.
+     the ends) whose slice for each week is filled the same way, the 8 weeks drawn above outlined on
+     it (never filled over a week's own colour). Shrunk aside, the same 8 over the line. The card
+     says in words what its bars say: how many weeks have a schedule and how many are only set up.
    - **Programs**: each program across Monday to Friday, its days raised, the others an outline.
      (The mock-up drew the ages each program takes; Shoresh keeps no ages, so the days a program
      runs are its real shape.)
@@ -57,12 +60,12 @@ it. Its building blocks are the menu's own sections, laid on a calm table as can
      (16 or more); weeks too close for a flag each share one, dashed while any is unplanned.
    - **Electives**: each set and its offerings (proposed ones left out), a linked choice with the
      link mark.
-   - **Generated Schedule** and **Manual Build**: one day of the shown week's draft (this week,
+   - **Generated Schedule** and **Manual Build** (the same face since R2.3): one day of the shown week's draft (this week,
      else the first week with a draft, else the first): placed cells raised, empty ones wells, a
-     fixed activity's block one locked bar, the director's locks; Manual Build with the groups'
-     and the things' names. The week beside the name. Manual Build shows fewer groups across
-     (down to one group's day) before it cuts a name, and its padlocks sit in the cell's corner,
-     clear of the name; one or two groups on Generated Schedule are columns of a cell's size.
+     fixed activity's block one locked bar, the director's locks, with the groups' and the things'
+     names. The week beside the name. Both show fewer groups across (down to one group's day)
+     before they cut a name, and their padlocks sit in the cell's corner, clear of the name.
+     A shrunk card draws the picture without names, as before.
    - **Elective seats**: the offerings of the run Elective seats opens on for the shown week (the
      latest run's set and schedule, and on them the committed run, else the latest; none when
      that week has no run, so another week's seats never pass as its own), seats as boxes, taken filled, a
@@ -105,7 +108,11 @@ it. Its building blocks are the menu's own sections, laid on a calm table as can
 4. **Stacks rest slightly fanned; hover intent or focus opens one; the others ease aside**
    (decisions 65a, 67): at rest each meld shows its front card and the tops of the two behind it
    (Camp: Weeks, Divisions, Time blocks; Activities & Events: Activities, Special events,
-   Electives; Schedules: Manual Build, Generated Schedule, Saved versions). The pointer resting on
+   Electives; Schedules: Manual Build, Generated Schedule, Saved versions). The Schedules pile's front card is the one
+   that holds a schedule for the shown week (a placed activity): Generated Schedule when only it does,
+   else Manual Build, as listed. Roots takes that order once each time it is shown (and for each
+   season), when its table has been read, and keeps it while it stays shown, so a card never jumps
+   under someone looking at it; the keyboard and spoken order are the menu's, whatever lies in front. The pointer resting on
    a meld for 170 ms, or the cursor entering it, opens it: all its cards in gently arced rows,
    unfolding card after card, while the other melds shrink aside into a column (stacked when the
    open meld is at an end), never so small their names fall under 11.5 px. Leaving closes it 300

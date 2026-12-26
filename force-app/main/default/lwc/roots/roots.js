@@ -13,6 +13,7 @@ import {
   nameWidth,
   pictureSize,
   readCamp,
+  restOf,
   smallOf,
   spokenName
 } from "c/rootsFaces";
@@ -141,6 +142,9 @@ export default class Roots extends LightningElement {
   faceCache = new Map();
   faceCamp = null;
   campOf = null;
+  /** Each pile's order at rest ({ meldKey: [card keys] }), taken once per showing and season. */
+  restSnap = null;
+  restSeason = null;
 
   /** True while Roots is the screen shown: it reads its table each time it is shown, and again with the season. */
   @api
@@ -151,6 +155,8 @@ export default class Roots extends LightningElement {
     const was = this._active;
     this._active = !!value;
     if (this._active && !was) {
+      // Roots is drawn anew: its piles take their order again from this showing's table.
+      this.restSnap = null;
       this.readTable();
     }
   }
@@ -212,10 +218,15 @@ export default class Roots extends LightningElement {
       return;
     }
     const mine = ++this.reading;
+    if (this.restSeason !== seasonId) {
+      // Another camp's season: its piles are drawn anew.
+      this.restSnap = null;
+    }
     try {
       showWithSeats(seasonId, await getTable({ seasonId }), (table) => {
         if (mine === this.reading) {
           this.table = table;
+          this.settlePiles(seasonId);
           this.handTable = table;
           this.handTableSeason = seasonId;
           this.tableRead = true;
@@ -227,6 +238,7 @@ export default class Roots extends LightningElement {
       // outlines, and the director is told why the rest is missing (never silently).
       if (mine === this.reading) {
         this.table = null;
+        this.settlePiles(seasonId);
         this.tableRead = true;
         this.refreshHand();
         this.dispatchEvent(
@@ -237,6 +249,27 @@ export default class Roots extends LightningElement {
           })
         );
       }
+    }
+  }
+
+  /**
+   * The order each pile rests in, taken from the table once per showing (and season), never again
+   * while Roots stays shown: a card must not jump under someone's eyes (ADR 0020 choice 2).
+   */
+  settlePiles(seasonId) {
+    if (this.restSnap) {
+      return;
+    }
+    const camp = this.camp;
+    this.restSeason = seasonId;
+    this.restSnap = Object.fromEntries(
+      Object.keys(MELD_REST).map((key) => [key, restOf(key, camp)])
+    );
+    this.melded.forEach((meld) => {
+      meld.rest = this.restSnap[meld.key] || meld.rest;
+    });
+    if (this.melded.length && !this.travelKey) {
+      this.layout();
     }
   }
 
@@ -611,7 +644,10 @@ export default class Roots extends LightningElement {
         label,
         spread,
         cards,
-        rest: MELD_REST[root.dataset.meld] || [],
+        rest:
+          this.restSnap?.[root.dataset.meld] ||
+          MELD_REST[root.dataset.meld] ||
+          [],
         restLabels: (section?.cards || [])
           .filter((c) => (MELD_REST[root.dataset.meld] || []).includes(c.key))
           .map((c) => c.label),

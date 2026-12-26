@@ -1,0 +1,210 @@
+/**
+ * Roots shows what is done, in a real Chrome (repo ADR 0020 choice 2): a week that is set up is a
+ * filled bar, one with a schedule a darker one, a dashed bar only when the camp has no weeks at all;
+ * and a generated schedule shows on its card, which then leads the Schedules pile. Pictures of each
+ * state at a desk's width and a phone's when PICTURES=<folder> says where.
+ */
+import assert from "node:assert/strict";
+import { after, before, describe, it } from "node:test";
+import type { Page } from "playwright-core";
+import { picture, startChrome, type Chrome, type Size } from "./chrome.ts";
+
+const DESK: Size = { width: 1440, height: 900 };
+const PHONE: Size = { width: 390, height: 844, touch: true };
+
+const DARK = "f500";
+const LIGHT = "f400";
+const many = (n: number, fill: string): string[] =>
+  Array.from({ length: n }, () => fill);
+
+/** Opens a screen by its menu, through the narrow page's closed row. */
+async function go(page: Page, screen: string): Promise<void> {
+  const row = page.getByRole("button", { name: /^Menu/ });
+  if (await row.isVisible()) {
+    await row.click();
+  }
+  await page.locator(`c-menu [data-screen="${screen}"]`).click();
+}
+
+const opened = (page: Page): Promise<void> =>
+  page.locator('c-roots [data-card="weeks"]').waitFor();
+
+/** The classes of the weeks' bars on the Weeks card (the tall rectangles), left to right. */
+const bars = (page: Page): Promise<string[]> =>
+  page
+    .locator('c-roots [data-card="weeks"] svg rect')
+    .evaluateAll((all) =>
+      all
+        .filter((one) => Number(one.getAttribute("height")) > 30)
+        .map((one) => one.getAttribute("class") ?? "")
+    );
+
+/** Waits until the card's bars are these (Roots reads its table a moment after it is shown). */
+async function barsAre(page: Page, wanted: readonly string[]): Promise<void> {
+  let seen: string[] = [];
+  for (let n = 0; n < 60; n++) {
+    seen = await bars(page);
+    if (JSON.stringify(seen) === JSON.stringify(wanted)) {
+      return;
+    }
+    await page.waitForTimeout(100);
+  }
+  assert.deepEqual(seen, wanted);
+}
+
+/** The words a card draws. */
+const wordsOf = (page: Page, card: string): Promise<string[]> =>
+  page
+    .locator(`c-roots [data-card="${card}"] svg text`)
+    .allInnerTexts()
+    .then((all) => all.map((one) => one.trim()).filter(Boolean));
+
+/** The card in front of the closed Schedules pile. */
+const front = (page: Page): Promise<string[]> =>
+  page
+    .locator('c-roots [data-meld="schedules"] [data-card][data-front]')
+    .evaluateAll((all) =>
+      all.map((one) => one.getAttribute("data-card") ?? "")
+    );
+
+async function roots(page: Page): Promise<void> {
+  await go(page, "roots");
+  await opened(page);
+  // The cards come up and settle.
+  await page.waitForTimeout(1800);
+}
+
+/** Generates the shown week of Generated Schedule, and waits until it is built. */
+async function generate(page: Page): Promise<void> {
+  await page.locator('[data-id="generate"] button').click();
+  await page
+    .locator('[data-id="publish-menu"]:visible, [data-id="build-menu"]:visible')
+    .first()
+    .waitFor();
+  await page.waitForTimeout(1200);
+}
+
+describe("Roots shows what is done, walked", () => {
+  let chrome: Chrome;
+  before(async () => {
+    chrome = await startChrome();
+  });
+  after(() => chrome.stop());
+
+  for (const [where, size] of [
+    ["desk", DESK],
+    ["phone", PHONE]
+  ] as const) {
+    it(`fills the weeks that are set up, darker once built, and leads with the schedule: ${where}`, () =>
+      chrome.walked(size, async (page) => {
+        await opened(page);
+        await page.waitForTimeout(1800);
+
+        // Nothing built: eight weeks, each set up, none outlined.
+        await barsAre(page, many(8, LIGHT));
+        assert.deepEqual(await front(page), ["manualBuild"]);
+        await picture(page, `roots-${where}-1-nothing-built`);
+
+        // One week built: its bar darker, and its schedule on its card, in front.
+        await go(page, "generatedSchedule");
+        await generate(page);
+        await roots(page);
+        await barsAre(page, [DARK, ...many(7, LIGHT)]);
+        assert.deepEqual(await front(page), ["generatedSchedule"]);
+        assert.ok(
+          (await wordsOf(page, "generatedSchedule")).length > 3,
+          "the generated schedule's card shows names"
+        );
+        await picture(page, `roots-${where}-2-one-week-built`);
+
+        // Every week built.
+        for (let week = 1; week < 8; week++) {
+          await go(page, "generatedSchedule");
+          const within = page.locator('[data-id="generated-schedule"]:visible');
+          await within.locator('[data-id="week"] [data-id="button"]').click();
+          await within
+            .locator('[data-id="week"] [role="menuitemradio"]')
+            .nth(week)
+            .click();
+          await page.waitForTimeout(800);
+          await generate(page);
+        }
+        await roots(page);
+        await barsAre(page, many(8, DARK));
+        await picture(page, `roots-${where}-3-all-weeks-built`);
+
+        // A longer season: seven more weeks, set up and not built.
+        await go(page, "weeks");
+        const weeks = page.locator('[data-screen="weeks"]');
+        const field = (name: string) =>
+          weeks.locator(`[data-field^="${name}"] input`);
+        await field("Name").first().waitFor();
+        const first = new Date(await field("StartDate").first().inputValue());
+        for (let week = 8; week < 15; week++) {
+          const start = new Date(first);
+          start.setUTCDate(start.getUTCDate() + 7 * week);
+          const end = new Date(start);
+          end.setUTCDate(end.getUTCDate() + 4);
+          await field("StartDate")
+            .last()
+            .fill(start.toISOString().slice(0, 10));
+          await field("EndDate").last().fill(end.toISOString().slice(0, 10));
+          await field("Name")
+            .last()
+            .fill(`Week ${String(week + 1)}`);
+          await field("Name").last().press("Enter");
+          await page
+            .getByRole("button", { name: `Delete Week ${String(week + 1)}` })
+            .waitFor({ state: "attached" });
+        }
+        await roots(page);
+        // The window: weeks 7 to 14, the built ones darker.
+        await barsAre(page, [DARK, DARK, ...many(6, LIGHT)]);
+        await picture(page, `roots-${where}-4-fifteen-weeks`);
+      }));
+
+    it(`outlines the weeks only when there are none: ${where}`, () =>
+      chrome.walked(
+        size,
+        async (page) => {
+          await page.getByRole("link", { name: "Start From Blank" }).click();
+          const name = page.locator('[data-id="camp-name"] input');
+          await name.waitFor();
+          await name.fill("Maple Grove");
+          await page.getByRole("button", { name: "Create camp" }).click();
+          await page.locator('[data-field="name"] input').waitFor();
+          await page.locator('[data-field="name"] input').fill("Summer 2031");
+          await page.locator('[data-field="start"] input').fill("2031-06-23");
+          await page.locator('[data-field="end"] input').fill("2031-07-04");
+          await page.getByRole("button", { name: /^Create/ }).click();
+          await opened(page);
+          // Whatever weeks the season came with go, so the camp has none.
+          await go(page, "weeks");
+          const weeks = page.locator('[data-screen="weeks"]');
+          await weeks.locator("lightning-input input").first().waitFor();
+          for (let n = 0; n < 20; n++) {
+            const gone = weeks.getByRole("button", { name: /^Delete / });
+            if ((await gone.count()) === 0) {
+              break;
+            }
+            await gone.first().click({ force: true });
+            await page.waitForTimeout(400);
+          }
+          await roots(page);
+          const seen = await page
+            .locator('c-roots [data-card="weeks"] svg rect')
+            .evaluateAll((all) =>
+              all
+                .filter((one) => Number(one.getAttribute("height")) > 30)
+                .map((one) => one.getAttribute("class") ?? "")
+            );
+          assert.equal(seen.length, 8);
+          seen.forEach((one) => {
+            assert.match(one, /dash/);
+          });
+          await picture(page, `roots-${where}-5-no-weeks`);
+        },
+        { at: "try/" }
+      ));
+  }
+});

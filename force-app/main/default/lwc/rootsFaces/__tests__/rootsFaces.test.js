@@ -8,9 +8,11 @@ import {
   namedColumns,
   pictureSize,
   readCamp,
+  restOf,
   shortDate,
   shorten,
   smallOf,
+  spokenName,
   weekWindow,
   W,
   H
@@ -802,5 +804,184 @@ describe("the days the cards draw (word walk W1)", () => {
         })
       )
     );
+  });
+});
+
+const camp = readCamp(SETUP, TABLE);
+
+// ADR 0020 choice 2, as amended 2026-12-26: a set-up week is filled, a built one darker.
+describe("c/rootsFaces: weeks that are set up are filled", () => {
+  const day = (i, plus) =>
+    new Date(Date.UTC(2027, 5, 28 + 7 * i + plus)).toISOString().slice(0, 10);
+  const weekCamp = (n, table = {}) =>
+    readCamp(
+      nsRecord({
+        ...SETUP,
+        weeks: Array.from({ length: n }, (_, i) => ({
+          Id: `w${i + 1}`,
+          Name: `Week ${i + 1}`,
+          StartDate__c: day(i, 0),
+          EndDate__c: day(i, 4)
+        }))
+      }),
+      { ...TABLE, ...table }
+    );
+  const bars = (g) => g.shapes.filter((s) => s.rect && s.h > 30);
+  const classes = (g) => bars(g).map((s) => s.cls);
+  const slices = (g) => g.shapes.filter((s) => s.rect && s.h === 3);
+  const built = (n) => Array.from({ length: n }, (_, i) => `w${i + 1}`);
+
+  it("a week with its dates is a filled bar, one with a schedule darker, this week the highlight", () => {
+    [0, 18].forEach((f) => {
+      const g = glimpseOf("weeks", camp, f);
+      // Week 1 built, week 2 this week, week 3 set up and not built.
+      expect(classes(g)).toEqual(["f500", "fhl", "f400"]);
+      expect(has(g, "dash")).toBe(false);
+    });
+  });
+
+  it("a finished set of weeks shows no outline at all", () => {
+    const all = weekCamp(3, { builtWeekIds: built(3) });
+    [0, 18].forEach((f) => {
+      const g = glimpseOf("weeks", all, f);
+      expect(classes(g)).toEqual(["f500", "fhl", "f500"]);
+      expect(has(g, "dash")).toBe(false);
+    });
+  });
+
+  it("the two fills are different tokens and every bar is wide enough to tell them apart when shrunk", () => {
+    const g = glimpseOf("weeks", camp, 18);
+    expect(new Set(classes(g).filter((c) => c !== "fhl")).size).toBe(2);
+    bars(g).forEach((b) => expect(b.w).toBeGreaterThanOrEqual(20));
+  });
+
+  it("dashed bars are only for a camp with no weeks at all", () => {
+    const none = weekCamp(0);
+    [0, 18].forEach((f) => {
+      const g = glimpseOf("weeks", none, f);
+      expect(g.shapes.filter((s) => s.rect && /dash/.test(s.cls))).toHaveLength(
+        8
+      );
+    });
+  });
+
+  it("a long season's window and line say the same, week by week", () => {
+    const long = weekCamp(15, { thisWeekId: "w9", builtWeekIds: built(10) });
+    [0, 18].forEach((f) => {
+      const g = glimpseOf("weeks", long, f);
+      expect(has(g, "dash")).toBe(false);
+      // The window: weeks 7 to 14, two before this week.
+      expect(classes(g)).toEqual([
+        "f500",
+        "f500",
+        "fhl",
+        "f500",
+        "f400",
+        "f400",
+        "f400",
+        "f400"
+      ]);
+      // The line: a slice for each of the 15 weeks, told apart the same way.
+      expect(slices(g).map((s) => s.cls)).toEqual([
+        ...Array(8).fill("f500"),
+        "fhl",
+        "f500",
+        ...Array(5).fill("f400")
+      ]);
+      // The window is outlined on the line, never filled over a week's own colour.
+      expect(
+        g.shapes.filter((s) => s.rect && s.cls === "fnone s500")
+      ).toHaveLength(1);
+    });
+  });
+});
+
+describe("c/rootsFaces: Generated Schedule shows what is in it", () => {
+  const camps = (table) => readCamp(SETUP, { ...TABLE, ...table });
+
+  it("draws the names, the locked row and the padlocks exactly as Manual Build does", () => {
+    const g = glimpseOf("generatedSchedule", camp);
+    expect(words(g)).toEqual(
+      expect.arrayContaining(["Cedar", "Kayak", "Lunch"])
+    );
+    expect(g).toEqual(
+      glimpseOf("manualBuild", camps({ manual: TABLE.generated }))
+    );
+  });
+
+  it("shows fewer groups across before a name is cut", () => {
+    const grid = {
+      groups: ["Bunk 1", "Bunk 2", "Bunk 3"],
+      rows: [
+        {
+          startTime: "09:00",
+          cells: [
+            { name: "Morning meeting", locked: false },
+            { name: "Woodworking & Carpentry", locked: false },
+            { name: "Swim", locked: false }
+          ]
+        }
+      ]
+    };
+    const shown = words(
+      glimpseOf("generatedSchedule", camps({ generated: grid }))
+    );
+    expect(shown).toContain("Morning meeting");
+    expect(shown.filter((w) => w.endsWith("…"))).toEqual([]);
+  });
+
+  it("an empty draft draws outlines, never made-up names", () => {
+    const g = glimpseOf("generatedSchedule", camps({ generated: null }));
+    expect(words(g)).toEqual([]);
+    expect(has(g, "dash")).toBe(true);
+  });
+});
+
+describe("c/rootsFaces: the Schedules pile's front card holds a schedule", () => {
+  const withGrids = (generated, manual) =>
+    readCamp(SETUP, { ...TABLE, generated, manual });
+  const placed = TABLE.generated;
+  const blank = {
+    groups: ["Cedar"],
+    rows: [{ startTime: "09:00", cells: [{ name: "", locked: false }] }]
+  };
+
+  it("keeps today's order when both or neither hold a schedule", () => {
+    const today = ["manualBuild", "generatedSchedule", "schedules"];
+    expect(restOf("schedules", withGrids(placed, placed))).toEqual(today);
+    expect(restOf("schedules", withGrids(null, null))).toEqual(today);
+    expect(restOf("schedules", withGrids(blank, blank))).toEqual(today);
+  });
+
+  it("puts Generated Schedule in front when only it holds one", () => {
+    const only = ["generatedSchedule", "manualBuild", "schedules"];
+    expect(restOf("schedules", withGrids(placed, null))).toEqual(only);
+    expect(restOf("schedules", withGrids(placed, blank))).toEqual(only);
+  });
+
+  it("leaves Manual Build in front when only it holds one, and the other melds alone", () => {
+    expect(restOf("schedules", withGrids(null, placed))[0]).toBe("manualBuild");
+    expect(restOf("camp", withGrids(placed, null))).toEqual([
+      "weeks",
+      "divisions",
+      "timeBlocks"
+    ]);
+    expect(restOf("activities", withGrids(placed, null))).toEqual([
+      "activities",
+      "specialEvents",
+      "electives"
+    ]);
+  });
+});
+
+describe("c/rootsFaces: the Weeks card's spoken text says what its bars say", () => {
+  it("says how many weeks have a schedule and how many are only set up", () => {
+    expect(spokenName("weeks", "Weeks", camp)).toBe(
+      "Weeks. 1 with a schedule, 2 set up without one."
+    );
+    const all = readCamp(SETUP, { ...TABLE, builtWeekIds: ["w1", "w2", "w3"] });
+    expect(spokenName("weeks", "Weeks", all)).toBe("Weeks. 3 with a schedule.");
+    const none = readCamp({ season: { Id: "s1" } }, null);
+    expect(spokenName("weeks", "Weeks", none)).toBe("Weeks");
   });
 });

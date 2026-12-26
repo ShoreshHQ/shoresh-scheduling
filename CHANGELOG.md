@@ -30,6 +30,9 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Changed
 
+- Roots: a week that is set up is a filled bar, darker once it has a schedule, so a finished set of
+  weeks no longer looks empty; a generated schedule shows its activities on its card, and leads the
+  Schedules pile when it is the one with a schedule (2026-12-26).
 - Every screen now follows the one look: the same type, colours and spacing, buttons that stand on
   their own are 32 px tall at every window width, and a focus ring stays visible in Windows high
   contrast mode (2026-12-26).
