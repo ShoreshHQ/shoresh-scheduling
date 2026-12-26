@@ -28,7 +28,7 @@ const LONG =
 async function inView(
   cell: Locator,
   at: (typeof AT)[number],
-  words: string
+  words: string | null
 ): Promise<{ readonly name: Box; readonly view: Box; readonly moved: number }> {
   return cell.evaluate(
     (each, { where, words }) => {
@@ -68,11 +68,14 @@ async function inView(
       );
       const right = Math.min(frame.right, window.innerWidth);
       const name = each.querySelector(".cell-name:not(.slds-assistive-text)");
-      if (name !== null && name.textContent !== words) {
+      if (words !== null && name !== null && name.textContent !== words) {
         name.textContent = words;
       }
       // The mark before the name goes with it: the pair is what is centred.
-      const shown = name?.closest(".event-name") ?? name;
+      // An all-camp row (Lunch) is one slim line: its padlock and name are what is centred.
+      const shown = each.classList.contains("cell_slim")
+        ? each.querySelector(".cell-said")
+        : (name?.closest(".event-name") ?? name);
       return {
         name: box(shown ?? each),
         view: { left: left, right: right, height: 0 },
@@ -81,6 +84,48 @@ async function inView(
     },
     { where: at, words }
   );
+}
+
+/** Every all-camp row of the screen shown, at each width and scroll: its words inside the view, centred. */
+async function slimWalk(
+  page: Page,
+  within: Locator,
+  label: string
+): Promise<void> {
+  const slim = within.locator("c-schedule-grid .cell_slim");
+  const count = await slim.count();
+  assert.ok(count >= 3, `${label}: ${String(count)} all-camp rows`);
+  const kinds = await slim.evaluateAll((every) =>
+    every.map((cell) => cell.className)
+  );
+  console.log(`${label} slim rows: ${kinds.join(" | ")}`);
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.waitForTimeout(400);
+    for (let one = 0; one < count; one += 1) {
+      for (const at of AT) {
+        const here = `${label} slim ${String(one)} ${String(width)} ${at}`;
+        const after = await inView(slim.nth(one), at, null);
+        await page.waitForTimeout(80);
+        if (one === 0) {
+          await picture(page, `slim-name-${label}-${String(width)}-${at}`);
+        }
+        assert.ok(
+          after.name.left >= after.view.left - 1 &&
+            after.name.right <= after.view.right + 1,
+          `${here}: name ${String(after.name.left)}-${String(after.name.right)} outside ${String(after.view.left)}-${String(after.view.right)}`
+        );
+        const gap = Math.abs(
+          (after.name.left + after.name.right) / 2 -
+            (after.view.left + after.view.right) / 2
+        );
+        assert.ok(
+          gap <= 6,
+          `${here}: the middle is ${String(gap)} px off (name ${String(after.name.left)}-${String(after.name.right)}, view ${String(after.view.left)}-${String(after.view.right)})`
+        );
+      }
+    }
+  }
 }
 
 describe("a cell across the bunks, walked", () => {
@@ -185,6 +230,26 @@ describe("a cell across the bunks, walked", () => {
         );
         await walkIt("locked", original, [1440, 320]);
         await walkIt("locked-long", LONG, [1440, 320]);
+      },
+      { at: "try/" }
+    ));
+  it("an all-camp row (Lunch, Morning Circle, Pack Up), locked or not, keeps its name in the middle of the part in view", () =>
+    chrome.walked(
+      { width: 1440, height: 900 },
+      async (page: Page) => {
+        await page.getByRole("link", { name: "Medium Camp" }).click();
+        await page.waitForURL("**/try/medium/");
+        await page.locator('c-roots [data-card="weeks"]').waitFor();
+        await go(page, "generatedSchedule");
+        await page.locator('[data-id="generate"]').click();
+        const week = weekOn(page, "generated-schedule");
+        await week.cells.first().waitFor();
+        await week.within
+          .locator('[data-id="day-pills"] button')
+          .nth(1)
+          .click();
+        await page.waitForTimeout(600);
+        await slimWalk(page, week.within, "generated");
       },
       { at: "try/" }
     ));
