@@ -1032,6 +1032,27 @@ async function shot(screen, step) {
   }
 }
 
+/**
+ * Reads what a page shows until it is what a step expects, up to limit ms (a file read on a page
+ * just opened can take a few seconds; a fixed pause guessed at it). Returns the last thing read,
+ * so a step that never gets there fails with what it saw. A read that throws (the list not drawn
+ * yet) counts as "not yet", and its message is what is returned if that is all there was.
+ */
+async function readUntil(read, ok, limit = 10000, every = 250) {
+  const end = Date.now() + limit;
+  let last = null;
+  for (;;) {
+    try {
+      last = await read();
+      if (ok(last)) return last;
+    } catch (e) {
+      last = { notDrawn: e.message.split("\n")[0] };
+    }
+    if (Date.now() >= end) return last;
+    await pause(every);
+  }
+}
+
 /** Runs one step; anything that throws is "not run" with why, and the check goes on. */
 async function step(screen, name, body) {
   say(`${screen}: ${name}`);
@@ -1759,49 +1780,53 @@ async function listIntoTable() {
         "utf8"
       )
     });
-  await pause(1500);
-  const seen = await screenEl().evaluate((rail) => {
-    const el = rail.parentElement;
-    const list = el.querySelector(window.__own("c-list-import"));
-    const root = list && list.shadowRoot;
-    const row = (name) =>
-      root &&
-      [...root.querySelectorAll("tr[data-row]")].find(
-        (tr) => tr.dataset.row === name
-      );
-    const visible = (node) => !!node && node.getClientRects().length > 0;
-    const fresh = row("Check new bunk");
-    const changed = row("Bunk 5");
-    const part = (tr) => tr && tr.closest(".part").dataset.partLabel;
-    return {
-      tableAway: !visible(el.querySelector(".setup-list")),
-      fresh: fresh ? [fresh.dataset.kind, part(fresh)] : null,
-      dashed: fresh
-        ? getComputedStyle(fresh.querySelector("th")).borderTopStyle
-        : null,
-      changed: changed
-        ? [
-            changed.dataset.kind,
-            part(changed),
-            (changed.querySelector(".old") || {}).textContent || ""
-          ]
-        : null,
-      crossed: changed
-        ? getComputedStyle(changed.querySelector(".old")).textDecorationLine
-        : null
-    };
-  });
-  const expected =
-    seen.tableAway &&
-    seen.fresh &&
-    seen.fresh[0] === "new" &&
-    seen.fresh[1] === "Juniors" &&
-    seen.dashed === "dashed" &&
-    seen.changed &&
-    seen.changed[0] === "changed" &&
-    seen.changed[1] === "Seniors" &&
-    /All day/.test(seen.changed[2]) &&
-    /line-through/.test(seen.crossed || "");
+  const readGroups = () =>
+    screenEl().evaluate((rail) => {
+      const el = rail.parentElement;
+      const list = el.querySelector(window.__own("c-list-import"));
+      const root = list && list.shadowRoot;
+      const row = (name) =>
+        root &&
+        [...root.querySelectorAll("tr[data-row]")].find(
+          (tr) => tr.dataset.row === name
+        );
+      const visible = (node) => !!node && node.getClientRects().length > 0;
+      const fresh = row("Check new bunk");
+      const changed = row("Bunk 5");
+      const part = (tr) => tr && tr.closest(".part").dataset.partLabel;
+      return {
+        tableAway: !visible(el.querySelector(".setup-list")),
+        fresh: fresh ? [fresh.dataset.kind, part(fresh)] : null,
+        dashed: fresh
+          ? getComputedStyle(fresh.querySelector("th")).borderTopStyle
+          : null,
+        changed: changed
+          ? [
+              changed.dataset.kind,
+              part(changed),
+              (changed.querySelector(".old") || {}).textContent || ""
+            ]
+          : null,
+        crossed: changed
+          ? getComputedStyle(changed.querySelector(".old")).textDecorationLine
+          : null
+      };
+    });
+  const groupsOk = (seen) =>
+    !!(
+      seen.tableAway &&
+      seen.fresh &&
+      seen.fresh[0] === "new" &&
+      seen.fresh[1] === "Juniors" &&
+      seen.dashed === "dashed" &&
+      seen.changed &&
+      seen.changed[0] === "changed" &&
+      seen.changed[1] === "Seniors" &&
+      /All day/.test(seen.changed[2]) &&
+      /line-through/.test(seen.crossed || "")
+    );
+  const seen = await readUntil(readGroups, groupsOk);
+  const expected = groupsOk(seen);
   if (expected)
     results.pass(
       G,
@@ -2215,19 +2240,24 @@ async function programsListIntoTable() {
         "utf8"
       )
     });
-  await pause(1500);
-  const seen = await screenEl().evaluate((rail, name) => {
-    const el = rail.parentElement;
-    const root = el.querySelector(window.__own("c-list-import")).shadowRoot;
-    const tr = [...root.querySelectorAll("tr[data-row]")].find(
-      (row) => row.dataset.row === name
-    );
-    return {
-      review: el.classList.contains("screen_import-review"),
-      tableAway: el.querySelector(".setup-list").getClientRects().length === 0,
-      fresh: tr ? tr.dataset.kind : null
-    };
-  }, NEW);
+  const readPrograms = () =>
+    screenEl().evaluate((rail, name) => {
+      const el = rail.parentElement;
+      const root = el.querySelector(window.__own("c-list-import")).shadowRoot;
+      const tr = [...root.querySelectorAll("tr[data-row]")].find(
+        (row) => row.dataset.row === name
+      );
+      return {
+        review: el.classList.contains("screen_import-review"),
+        tableAway:
+          el.querySelector(".setup-list").getClientRects().length === 0,
+        fresh: tr ? tr.dataset.kind : null
+      };
+    }, NEW);
+  const seen = await readUntil(
+    readPrograms,
+    (r) => r.review && r.tableAway && r.fresh === "new"
+  );
   if (seen.review && seen.tableAway && seen.fresh === "new")
     results.pass(
       P,
@@ -8028,6 +8058,11 @@ async function main() {
       if (left) say(`Deleted ${left} record(s) this run left behind.`);
     } catch (e) {
       say(`The run's leftovers could not be deleted: ${e.message}`);
+      results.fail(
+        "Clean-up",
+        "What this run left in the check's camp is deleted",
+        e.message.split("\n")[0]
+      );
     }
     // axe must have reported on every screen this mode visits: a missing one is a failure, not
     // a screen that quietly went unchecked.
