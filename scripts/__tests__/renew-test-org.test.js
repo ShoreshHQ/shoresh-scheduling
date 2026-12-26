@@ -2,6 +2,7 @@ const { spawnSync } = require("child_process");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const { createSeal } = require("./data/sealed-run");
 
 const SCRIPT = path.join(__dirname, "..", "renew-test-org.sh");
 
@@ -28,7 +29,7 @@ case "$1 $2" in
   "org create") echo new@example.com > "$STATE/active"; echo created >> "$STATE/log"; echo "$*" > "$STATE/create" ;;
   "org auth") echo '{"result":{"sfdxAuthUrl":"force://fake"}}' ;;
   "org list") echo '{"result":{"scratchOrgs":[{"alias":"shoresh-test","expirationDate":"2026-12-19"}]}}' ;;
-  *) echo "unexpected sf $*" >&2; exit 1 ;;
+  *) echo "unexpected sf $*" >&2; exit 99 ;;
 esac
 `;
 const FAKE_GH = `#!/usr/bin/env bash
@@ -42,32 +43,34 @@ function renew({
   registryFails = false
 }) {
   const state = fs.mkdtempSync(path.join(os.tmpdir(), "renew-"));
-  const bin = path.join(state, "bin");
-  fs.mkdirSync(bin);
-  fs.writeFileSync(path.join(bin, "sf"), FAKE_SF, { mode: 0o755 });
-  fs.writeFileSync(path.join(bin, "gh"), FAKE_GH, { mode: 0o755 });
+  // Only these two stand-ins are expected; any other program the script starts fails the test.
+  const seal = createSeal();
+  seal.expect("sf", FAKE_SF);
+  seal.expect("gh", FAKE_GH);
   fs.writeFileSync(path.join(state, "active"), "old@example.com\n");
   fs.writeFileSync(path.join(state, "log"), "");
-  const run = spawnSync("bash", [SCRIPT], {
-    encoding: "utf8",
-    env: {
-      ...process.env,
-      PATH: `${bin}:${process.env.PATH}`,
-      STATE: state,
-      DELETE_REMOVES: deleteRemoves ? "1" : "0",
-      LINKED: linked,
-      NEW_NAMESPACE: newNamespace,
-      REGISTRY_FAILS: registryFails ? "1" : ""
-    }
-  });
-  const log = fs.readFileSync(path.join(state, "log"), "utf8");
-  const createFile = path.join(state, "create");
-  const create = fs.existsSync(createFile)
-    ? fs.readFileSync(createFile, "utf8")
-    : null;
-  const active = fs.readFileSync(path.join(state, "active"), "utf8");
-  fs.rmSync(state, { recursive: true, force: true });
-  return { status: run.status, out: run.stdout, log, create, active };
+  try {
+    const run = spawnSync("bash", [SCRIPT], {
+      encoding: "utf8",
+      env: seal.env({
+        STATE: state,
+        DELETE_REMOVES: deleteRemoves ? "1" : "0",
+        LINKED: linked,
+        NEW_NAMESPACE: newNamespace,
+        REGISTRY_FAILS: registryFails ? "1" : ""
+      })
+    });
+    const log = fs.readFileSync(path.join(state, "log"), "utf8");
+    const createFile = path.join(state, "create");
+    const create = fs.existsSync(createFile)
+      ? fs.readFileSync(createFile, "utf8")
+      : null;
+    const active = fs.readFileSync(path.join(state, "active"), "utf8");
+    return { status: run.status, out: run.stdout, log, create, active };
+  } finally {
+    fs.rmSync(state, { recursive: true, force: true });
+    seal.finish();
+  }
 }
 
 describe("renew-test-org.sh", () => {

@@ -3,6 +3,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const yaml = require("js-yaml");
+const { createSeal } = require("./data/sealed-run");
 const {
   categorize,
   MIRRORED_SCREENS,
@@ -271,11 +272,12 @@ describe("ci-pr-category", () => {
 describe("ci-pr-category, run on a git repository", () => {
   const script = path.join(__dirname, "..", "ci-pr-category.js");
   let dir;
+  let seal;
   const git = (...args) =>
     execFileSync(
       "git",
       ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args],
-      { cwd: dir, stdio: "pipe" }
+      { cwd: dir, stdio: "pipe", env: seal.env() }
     );
   const write = (f, text = "x") => {
     fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
@@ -285,10 +287,14 @@ describe("ci-pr-category, run on a git repository", () => {
     execFileSync("node", [script, base], {
       cwd: dir,
       encoding: "utf8",
-      stdio: "pipe"
+      stdio: "pipe",
+      env: seal.env()
     });
 
   beforeEach(() => {
+    // Git works on this folder only: a push, fetch or pull, or any other program, fails the test.
+    seal = createSeal();
+    seal.expectLocalGit();
     dir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-pr-category-"));
     git("init", "-q", "-b", "main");
     write("force-app/main/default/classes/A.cls", "class A {}");
@@ -297,7 +303,10 @@ describe("ci-pr-category, run on a git repository", () => {
     git("update-ref", "refs/remotes/origin/main", "HEAD");
     git("switch", "-qc", "pr");
   });
-  afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+  afterEach(() => {
+    fs.rmSync(dir, { recursive: true, force: true });
+    seal.finish();
+  });
 
   it("an unknown base branch gives full", () => {
     write("docs/a.md");

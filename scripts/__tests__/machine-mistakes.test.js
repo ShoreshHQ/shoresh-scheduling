@@ -2,24 +2,39 @@ const { execFileSync, spawnSync } = require("child_process");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const { createSeal } = require("./data/sealed-run");
 
 // The script is an ES module, so its parts are asked in a Node of their own.
 const SCRIPT = path.join(__dirname, "..", "machine-mistakes.mjs");
-const ask = (code) =>
-  JSON.parse(
-    execFileSync(
-      "node",
-      [
-        "--input-type=module",
-        "-e",
-        `import { createRequire } from "node:module";
+// Every Node and git it starts is sealed: an empty HOME, no sign-in variables, and stand-ins for
+// the programs that reach an account (sf, gh, npx, wrangler, curl, ...), so a mistake planted in
+// the script cannot reach a real one. Git works on local folders only.
+const sealed = () => {
+  const seal = createSeal();
+  seal.expectLocalGit();
+  return seal;
+};
+const ask = (code) => {
+  const seal = sealed();
+  try {
+    return JSON.parse(
+      execFileSync(
+        "node",
+        [
+          "--input-type=module",
+          "-e",
+          `import { createRequire } from "node:module";
          import * as m from ${JSON.stringify(SCRIPT)};
          const ts = createRequire(${JSON.stringify(SCRIPT)})("typescript");
          console.log(JSON.stringify(${code}));`
-      ],
-      { encoding: "utf8" }
-    )
-  );
+        ],
+        { encoding: "utf8", env: seal.env() }
+      )
+    );
+  } finally {
+    seal.finish();
+  }
+};
 
 describe("machine-made mistakes", () => {
   it("reads the changed lines of each file from the diff", () => {
@@ -146,6 +161,7 @@ describe("how much of the change a run tries", () => {
 describe("machine-made mistakes, run on a made-up change", () => {
   const TYPES = path.dirname(require.resolve("typescript/package.json"));
   let dir;
+  let seal;
   const put = (file, text) => {
     fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
     fs.writeFileSync(path.join(dir, file), text);
@@ -157,7 +173,7 @@ describe("machine-made mistakes, run on a made-up change", () => {
         ...["-c", "user.name=t", "-c", "user.email=t@example.com"],
         ...["-c", "core.hooksPath=/dev/null", ...args]
       ],
-      { cwd: dir, stdio: "pipe" }
+      { cwd: dir, stdio: "pipe", env: seal.env() }
     );
   const go = (source, test, ...numbers) => {
     put("cloudflare/src/a.ts", source);
@@ -169,11 +185,10 @@ describe("machine-made mistakes, run on a made-up change", () => {
       [SCRIPT, dir, "HEAD~1", ...(numbers.length ? numbers : ["0", "1", "50"])],
       {
         encoding: "utf8",
-        env: {
-          ...process.env,
+        env: seal.env({
           MISTAKES_TEST_LIMIT_MS: "8000",
           GITHUB_STEP_SUMMARY: ""
-        }
+        })
       }
     );
     expect(fs.readFileSync(path.join(dir, "cloudflare/src/a.ts"), "utf8")).toBe(
@@ -190,6 +205,7 @@ describe("machine-made mistakes, run on a made-up change", () => {
   const head = 'import assert from "node:assert/strict";\n';
 
   beforeEach(() => {
+    seal = sealed();
     dir = fs.mkdtempSync(path.join(os.tmpdir(), "machine-mistakes-"));
     put(".gitignore", "node_modules\nran\n");
     put(
@@ -203,7 +219,10 @@ describe("machine-made mistakes, run on a made-up change", () => {
     git("add", "-A");
     git("commit", "-qm", "base");
   });
-  afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+  afterEach(() => {
+    fs.rmSync(dir, { recursive: true, force: true });
+    seal.finish();
+  });
 
   it("says which a test caught, which survived, and which only the types stop", () => {
     const did = go(

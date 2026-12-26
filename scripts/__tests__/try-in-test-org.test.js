@@ -2,6 +2,7 @@ const { spawnSync } = require("child_process");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const { createSeal } = require("./data/sealed-run");
 
 const SCRIPT = path.join(__dirname, "..", "try-in-test-org.sh");
 
@@ -9,35 +10,37 @@ const SCRIPT = path.join(__dirname, "..", "try-in-test-org.sh");
 // when $NAMESPACE_FAILS is set), and records where `org open` was asked to go.
 const FAKE_SF = `#!/usr/bin/env bash
 case "$1 $2" in
-  "org display"|"project deploy"|"org assign") echo '{"status":0}' ;;
+  "org display")
+    if [ -n "$ORG_MISSING" ]; then echo "No authorization found" >&2; exit 1; fi
+    echo '{"status":0}' ;;
+  "project deploy"|"org assign") echo '{"status":0}' ;;
   "data query")
     if [ -n "$NAMESPACE_FAILS" ]; then echo '{"status":1,"message":"expired"}'; exit 1; fi
     jq -cn --arg n "$NAMESPACE" '{status:0,result:{records:[{NamespacePrefix:(if $n == "" then null else $n end)}]}}' ;;
   "org open") echo "$*" > "$STATE/open" ;;
-  *) echo "unexpected sf $*" >&2; exit 1 ;;
+  *) echo "unexpected sf $*" >&2; exit 99 ;;
 esac
 `;
 
 function tryIt(env) {
   const state = fs.mkdtempSync(path.join(os.tmpdir(), "try-"));
-  const bin = path.join(state, "bin");
-  fs.mkdirSync(bin);
-  fs.writeFileSync(path.join(bin, "sf"), FAKE_SF, { mode: 0o755 });
-  const run = spawnSync("bash", [SCRIPT], {
-    encoding: "utf8",
-    env: {
-      ...process.env,
-      PATH: `${bin}:${process.env.PATH}`,
-      STATE: state,
-      ...env
-    }
-  });
-  const openFile = path.join(state, "open");
-  const opened = fs.existsSync(openFile)
-    ? fs.readFileSync(openFile, "utf8").trim()
-    : null;
-  fs.rmSync(state, { recursive: true, force: true });
-  return { status: run.status, out: run.stdout, opened };
+  // Only sf is expected; any other program the script starts fails the test.
+  const seal = createSeal();
+  seal.expect("sf", FAKE_SF);
+  try {
+    const run = spawnSync("bash", [SCRIPT], {
+      encoding: "utf8",
+      env: seal.env({ STATE: state, ...env })
+    });
+    const openFile = path.join(state, "open");
+    const opened = fs.existsSync(openFile)
+      ? fs.readFileSync(openFile, "utf8").trim()
+      : null;
+    return { status: run.status, out: run.stdout, opened, calls: seal.calls() };
+  } finally {
+    fs.rmSync(state, { recursive: true, force: true });
+    seal.finish();
+  }
 }
 
 describe("try-in-test-org.sh", () => {
@@ -54,6 +57,14 @@ describe("try-in-test-org.sh", () => {
     expect(r.opened).toMatch(
       /--path \/lightning\/n\/HereComesThe__Camp_Setup$/
     );
+  });
+
+  it("stops with the renew instructions, deploying and opening nothing, when the test org is missing", () => {
+    const r = tryIt({ ORG_MISSING: "1" });
+    expect(r.status).toBe(1);
+    expect(r.out).toContain("scripts/renew-test-org.sh");
+    expect(r.opened).toBeNull();
+    expect(r.calls.filter((c) => !c.startsWith("sf org display"))).toEqual([]);
   });
 
   it("says so, opening nothing, when the namespace can't be read", () => {

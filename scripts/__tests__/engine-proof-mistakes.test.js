@@ -6,6 +6,7 @@ const { execFileSync, spawnSync } = require("child_process");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const { createSeal } = require("./data/sealed-run");
 
 const SCRIPT = path.join(__dirname, "..", "engine-proof.sh");
 const CARGO = `#!/usr/bin/env bash
@@ -23,38 +24,45 @@ const mistake = (to) =>
   `--- a/core/code.txt\n+++ b/core/code.txt\n@@ -1 +1 @@\n-right\n+${to}\n`;
 
 /** The run's exit code and all it said, for these files in the patch folder and these settings. */
-function run(files, settings = {}) {
+function run(files, settings = {}, afterCommit = () => {}) {
   const code = path.join(at, "code");
   const patches = path.join(code, "core", "mistakes");
   fs.mkdirSync(patches, { recursive: true });
-  fs.mkdirSync(path.join(at, "bin"));
-  fs.writeFileSync(path.join(at, "bin", "cargo"), CARGO, { mode: 0o755 });
-  fs.writeFileSync(path.join(code, "core", "code.txt"), "right\n");
-  for (const [name, text] of Object.entries(files)) {
-    fs.writeFileSync(path.join(patches, name), text);
-  }
-  const git = (...args) => execFileSync("git", ["-C", code, ...args]);
-  git("init", "-q");
-  git("add", ".");
-  git(
-    ...["-c", "user.name=t", "-c", "user.email=t@example.com"],
-    ...["-c", "core.hooksPath=/dev/null", "commit", "-qm", "code"]
-  );
-  const { status, stdout, stderr } = spawnSync(
-    "bash",
-    [SCRIPT, "mutants", "core/mistakes"],
-    {
-      encoding: "utf8",
-      env: {
-        PATH: `${path.join(at, "bin")}:${process.env.PATH}`,
-        HOME: at,
-        PROOF_CODE: code,
-        PROOF_WORK: path.join(at, "work"),
-        ...settings
-      }
+  // Only cargo (the stand-in) and git on these folders are expected; any other program, or a git
+  // push, fetch or pull, fails the test.
+  const seal = createSeal();
+  seal.expect("cargo", CARGO);
+  seal.expectLocalGit();
+  try {
+    fs.writeFileSync(path.join(code, "core", "code.txt"), "right\n");
+    for (const [name, text] of Object.entries(files)) {
+      fs.writeFileSync(path.join(patches, name), text);
     }
-  );
-  return { status, said: stdout + stderr };
+    const git = (...args) =>
+      execFileSync("git", ["-C", code, ...args], { env: seal.env() });
+    git("init", "-q");
+    git("add", ".");
+    git(
+      ...["-c", "user.name=t", "-c", "user.email=t@example.com"],
+      ...["-c", "core.hooksPath=/dev/null", "commit", "-qm", "code"]
+    );
+    afterCommit(code);
+    const { status, stdout, stderr } = spawnSync(
+      "bash",
+      [SCRIPT, "mutants", "core/mistakes"],
+      {
+        encoding: "utf8",
+        env: seal.env({
+          PROOF_CODE: code,
+          PROOF_WORK: path.join(at, "work"),
+          ...settings
+        })
+      }
+    );
+    return { status, said: stdout + stderr };
+  } finally {
+    seal.finish();
+  }
 }
 
 describe("engine-proof.sh mutants", () => {
@@ -77,6 +85,19 @@ describe("engine-proof.sh mutants", () => {
     });
     expect(status).not.toBe(0);
     expect(said).toContain("no test noticed: 2-b.patch 3-c.patch.");
+  });
+
+  it("stops, naming the file, when the code has a change that is not committed", () => {
+    const { status, said } = run(
+      { "1-a.patch": mistake("noticed") },
+      {},
+      (code) =>
+        fs.writeFileSync(path.join(code, "core", "code.txt"), "edited\n")
+    );
+    expect(status).not.toBe(0);
+    expect(said).toContain("uncommitted changes in");
+    expect(said).toContain("core/code.txt");
+    expect(said).not.toContain("caught");
   });
 
   it("passes a mistake said to change nothing, and shows why", () => {
