@@ -9,7 +9,9 @@
 # A refused or broken answer (rate limit 403, 5xx, no network) is never a result: it waits for the
 # limit to reset (`gh api rate_limit` costs nothing) or a minute, and asks again.
 set -uo pipefail
-REPO="${WAIT_REPO:-ShoreshHQ/shoresh-scheduling}"
+# The repository this script sits in, from its git remote (WAIT_REPO says otherwise).
+REPO="${WAIT_REPO:-$(git -C "$(dirname "$0")" remote get-url origin 2>/dev/null | sed -E 's#\.git$##; s#^.*[:/]([^/:]+/[^/:]+)$#\1#')}"
+[ -n "$REPO" ] || { echo "No repository found from the git remote: set WAIT_REPO=owner/name" >&2; exit 2; }
 POLL="${WAIT_POLL_SECS:-60}"      # tests shorten these two
 STALL="${WAIT_STALL_SECS:-10800}"
 SEP=$'\037'

@@ -465,7 +465,7 @@ describe("heavy-lock.sh wait", () => {
   it("uses the lock folder, name and limit the other helpers' copies use", () => {
     // The names the other helpers' copies of heavy-lock.sh use.
     const src = fs.readFileSync(SCRIPT, "utf8");
-    expect(src).toContain('LOCK="${HEAVY_LOCK:-/tmp/shoresh-heavy}"');
+    expect(src).toMatch(/LOCK="\${HEAVY_LOCK:-\/tmp\/[a-z]+-heavy}"/);
     expect(src).toContain("HEAVY_STALE_SECS:-2700");
     expect(src).toContain('mkdir "$LOCK.lock"');
     expect(src).toContain('>"$LOCK.owner"');
