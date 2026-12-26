@@ -342,14 +342,20 @@ async function builtFiles() {
 /**
  * A hash of everything the extension holds: every file, the manifest without its version (the
  * one thing in it that follows the hash). File names and bytes, in
- * name order, so the same sources give the same hash on every computer.
+ * name order, with Windows line endings as Unix ones, so the same sources give the same hash on
+ * every computer.
  */
 function contentsHash(files) {
   const hash = crypto.createHash("sha256");
   const all = { ...files, "manifest.json": manifestText("") };
   for (const name of Object.keys(all).sort()) {
-    hash.update(`${name}\0${Buffer.byteLength(all[name])}\0`);
-    hash.update(all[name]);
+    // Every file is text; one checked out with Windows line endings is the same file (git's
+    // autocrlf, or a licence text that was saved that way).
+    const bytes = Buffer.from(
+      all[name].toString("utf8").replace(/\r\n/g, "\n")
+    );
+    hash.update(`${name}\0${bytes.length}\0`);
+    hash.update(bytes);
   }
   return hash.digest("hex");
 }
@@ -418,9 +424,9 @@ function bump(files) {
  * second build in step with this one, in another Jest run, leaves it alone), each by a rename so
  * nobody reads half of one, and one build at a time. The folder is never empty while it happens.
  */
-function writeFolder(files) {
-  fs.mkdirSync(TO, { recursive: true });
-  const lock = `${TO}.building`;
+function writeFolder(files, to = TO) {
+  fs.mkdirSync(to, { recursive: true });
+  const lock = `${to}.building`;
   const started = Date.now();
   for (;;) {
     try {
@@ -436,11 +442,11 @@ function writeFolder(files) {
     }
   }
   try {
-    for (const f of fs.readdirSync(TO)) {
-      if (!(f in files)) fs.rmSync(path.join(TO, f), { recursive: true });
+    for (const f of fs.readdirSync(to)) {
+      if (!(f in files)) fs.rmSync(path.join(to, f), { recursive: true });
     }
     for (const [f, data] of Object.entries(files)) {
-      const file = path.join(TO, f);
+      const file = path.join(to, f);
       const bytes = Buffer.from(data);
       // A connector file keeps the mode it has in connect/ (connector.js is executable).
       const mode = fs.existsSync(path.join(FROM, f))
@@ -507,6 +513,7 @@ module.exports = {
   builtFiles,
   contentsHash,
   disagreements,
+  writeFolder,
   manifestText,
   BUMP_COMMAND,
   connectorFiles,
