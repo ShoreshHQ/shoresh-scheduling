@@ -28,11 +28,7 @@ public with sharing class ElectiveSetupTriggers {
 
   // ---------------------------------------------------------------- elective sets
 
-  public static void setsSaving(List<ElectiveSet__c> sets) {
-    setsSaving(sets, null);
-  }
-
-  /** The same; oldSets: the sets as they were (null on insert). */
+  /** Sets saving; oldSets: the sets as they were (null on insert). */
   public static void setsSaving(
     List<ElectiveSet__c> sets,
     Map<Id, ElectiveSet__c> oldSets
