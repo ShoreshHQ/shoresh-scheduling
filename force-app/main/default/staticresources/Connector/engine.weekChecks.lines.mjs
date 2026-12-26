@@ -7,6 +7,9 @@
  */
 
 // The unit of an under or over row when the camp's own word isn't given (the connector).
+/** The first line to look at once setup changed since the week was built: the screen's and the AI's. */
+export const SETUP_CHANGED_WORDS = "Changed since: setup";
+
 const GROUP_WORDS = { one: "group", many: "groups" };
 
 /**
@@ -151,15 +154,26 @@ export function wordsOf(line) {
  * left out. movement: the week's movement between areas of camp, noted apart from all of them
  * (CORE-6.21). activity: the camp's Activity word, as in a sentence, as the counter says it.
  */
-export function counterWords(m, accepted, groupWords, activity) {
+export function counterWords(
+  m,
+  accepted,
+  groupWords,
+  activity,
+  setupChanged = false
+) {
   const lines = checkLines(m, accepted, groupWords);
   const listed = (rows) =>
     rows.map((line) => ({ line: wordsOf(line), can_accept: acceptable(line) }));
+  // The Build list's first line to look at while setup changed since the week was built, as the
+  // screen draws it (weekChecks.js): the same words, counted with the others, nothing to Accept.
+  const look = setupChanged
+    ? [{ line: SETUP_CHANGED_WORDS, can_accept: false }, ...listed(lines.look)]
+    : listed(lines.look);
   const shown =
     lines.open.length +
       lines.under.length +
       lines.over.length +
-      lines.look.length +
+      look.length +
       lines.notes.length >
     0;
   const out = {
@@ -182,8 +196,8 @@ export function counterWords(m, accepted, groupWords, activity) {
   if (m.over.count > 0) {
     out.over = { count: m.over.count, lines: listed(lines.over) };
   }
-  if (lines.look.length) {
-    out.to_look_at = listed(lines.look);
+  if (look.length) {
+    out.to_look_at = look;
   }
   if (lines.notes.length) {
     out.notes = listed(lines.notes);
