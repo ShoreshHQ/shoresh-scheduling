@@ -14,8 +14,8 @@ import { LightningElement, api } from "lwc";
  * down on a slot (a click, Space, or Enter from the keyboard). A placement dragged back onto the
  * drawer is taken out of the week.
  *
- * Pressing into Filter opens one choice under it, when any activity is short: "Short of Goal" and
- * how many are (Greg 2026-12-25). Chosen, the same box says "Short", with a × that takes it off; the
+ * Pressing into Filter opens the box itself downward, when any activity is short, on one choice:
+ * "Short" and how many are (Greg 2026-12-25: "Pop it to the box. Not outside"). Chosen, the box says "Short", with a × that takes it off; the
  * drawer then holds only those activities, each with its numbers. Typing starts a filter instead.
  *
  * tiles: from the week editor's counts.js ({ id, name, over, words, said }). short: how many
@@ -37,25 +37,9 @@ import { LightningElement, api } from "lwc";
  * eventdragstart { id }, pickelective { id }, electivedragstart { id }, tilehover { id } (null
  * when the pointer or focus leaves the tile), removedrop { data }.
  */
-// The choice's words: in the list, read out and on hover, and in the box, which is narrower.
+// The choice's words: read out and on hover, and as the box shows them, which is narrower.
 const SHORT_WORDS = "Short of Goal";
 const SHORT_IN_BOX = "Short";
-
-// Between the box and its list: clear of the box's focus ring.
-const APART = 8;
-
-/** Where the list goes, inside what shows of the window: under the box, or over it with no room. */
-function placeBy(box, list) {
-  const view = window.visualViewport;
-  const foot = view ? view.offsetTop + view.height : window.innerHeight;
-  const under = box.bottom + APART;
-  const top =
-    under + list.height > foot
-      ? Math.max(4, box.top - APART - list.height)
-      : under;
-  const side = document.documentElement.clientWidth - list.width - 4;
-  return `top: ${top}px; left: ${Math.max(4, Math.min(box.left, side))}px;`;
-}
 
 export default class BuildPalette extends LightningElement {
   @api tiles = [];
@@ -74,21 +58,12 @@ export default class BuildPalette extends LightningElement {
   // The tile under the pointer or with keyboard focus: its numbers show.
   hoverId = null;
 
-  // Filter's list: asked for, the choice under the arrow keys, and where it is.
+  // Filter's list: asked for, and whether the arrow keys are on its choice.
   listAsked = false;
   shortRowOn = false;
-  listStyle = "";
   focusBox = false;
-  followBox = () => this.placeList();
-
-  disconnectedCallback() {
-    this.closeList();
-  }
 
   renderedCallback() {
-    if (this.listOpen && !this.listStyle) {
-      this.placeList();
-    }
     if (this.focusBox) {
       this.focusBox = false;
       this.find("palette-filter").focus();
@@ -116,12 +91,15 @@ export default class BuildPalette extends LightningElement {
   get shortWords() {
     return SHORT_WORDS;
   }
+  get shortInBox() {
+    return SHORT_IN_BOX;
+  }
   get shortOffName() {
     return `Take off ${SHORT_WORDS}`;
   }
   /** Read out as the choice goes on, and as its number changes. */
   get shortSaid() {
-    return this.shortOnly ? `${SHORT_WORDS}: ${this.short}` : "";
+    return this.shortOnly ? this.shortRowName : "";
   }
   get canChooseShort() {
     return this.short > 0 && !this.shortOnly;
@@ -139,35 +117,24 @@ export default class BuildPalette extends LightningElement {
     return this.listOpen && this.shortRowOn ? "short-only" : null;
   }
   get shortRowClass() {
-    return this.shortRowOn ? "scheduler-pop-row row_on" : "scheduler-pop-row";
+    return this.shortRowOn ? "list-row list-row_on" : "list-row";
+  }
+  get shortRowName() {
+    return `${SHORT_WORDS}: ${this.short}`;
+  }
+  get boxClass() {
+    return this.listOpen ? "box box_open" : "box";
   }
   get filterHeadClass() {
     return this.listOpen ? "head head_open" : "head";
   }
 
   openList() {
-    if (this.listAsked || !this.canChooseShort) {
-      return;
-    }
-    this.listAsked = true;
-    this.listStyle = "";
-    // The box moves with the page, the week's sideways scroll and a phone's keyboard.
-    window.addEventListener("scroll", this.followBox, true);
-    window.addEventListener("resize", this.followBox);
+    this.listAsked = this.canChooseShort;
   }
   closeList() {
     this.listAsked = false;
     this.shortRowOn = false;
-    window.removeEventListener("scroll", this.followBox, true);
-    window.removeEventListener("resize", this.followBox);
-  }
-  placeList() {
-    if (this.listOpen) {
-      this.listStyle = placeBy(
-        this.find("filter-box").getBoundingClientRect(),
-        this.find("filter-list").getBoundingClientRect()
-      );
-    }
   }
 
   handleFilterFocus() {

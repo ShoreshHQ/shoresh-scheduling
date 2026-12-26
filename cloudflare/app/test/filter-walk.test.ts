@@ -1,4 +1,4 @@
-/** The drawer's Filter in a real browser: "Short of Goal", chosen from the list under the box (Greg 2026-12-25). */
+/** The drawer's Filter in a real browser: "Short of Goal", chosen inside the box (Greg 2026-12-25). */
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import type { Locator } from "playwright-core";
@@ -54,15 +54,32 @@ describe("the drawer's Filter, walked", () => {
             tile: await drawer.locator(".tile").first().boundingBox()
           });
           const rest = await places();
+          const tray = () =>
+            drawer.evaluate((each) => {
+              const heights: number[] = [];
+              for (let on = each.parentElement; on; on = on.parentElement) {
+                heights.push(on.scrollHeight);
+              }
+              return heights.join();
+            });
+          const wasTray = await tray();
 
           await box.click();
           await list.waitFor();
           await page.waitForTimeout(200);
           await picture(page, `filter-open-${at}`);
           assert.ok(await inFull(list), "all of the list shows");
-          assert.deepEqual(await places(), rest, "open, nothing moved");
+          const open = await places();
+          assert.deepEqual(open.tile, rest.tile, "open, no tile moved");
+          const [was, is] = [rest.box, open.box];
+          assert.ok(was && is && rest.tile);
+          assert.deepEqual([is.x, is.y, is.width], [was.x, was.y, was.width]);
+          assert.ok(is.height > was.height && is.height <= rest.tile.height);
+          const row = await list.boundingBox();
+          assert.ok(row && row.y + row.height <= is.y + is.height + 0.5);
+          assert.equal(await tray(), wasTray, "nothing to scroll came with it");
           const said = await list.innerText();
-          assert.match(said, /^Short of Goal\s+\d+$/);
+          assert.match(said, /^Short\s+\d+$/);
           const count = Number(/\d+/.exec(said)?.[0]);
 
           await page.keyboard.press("ArrowDown");

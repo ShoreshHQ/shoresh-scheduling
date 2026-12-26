@@ -9,7 +9,7 @@
     <div class="row">
       <div class={filterHeadClass}>
         <div class="head-in">
-          <div class="box" data-id="filter-box">
+          <div class={boxClass} data-id="filter-box">
             <input
               class={filterClass}
               type="search"
@@ -44,30 +44,32 @@
                 </svg>
               </button>
             </template>
-          </div>
-          <div
-            class="scheduler-pop list"
-            id="filter-list"
-            role="listbox"
-            aria-label={filterLabel}
-            hidden={listClosed}
-            style={listStyle}
-            data-id="filter-list"
-          >
-            <template lwc:if={canChooseShort}>
-              <div
-                id="short-only"
-                class={shortRowClass}
-                role="option"
-                aria-selected={shortRowOn}
-                onmousedown={handleShortDown}
-                onclick={handleShortOn}
-                data-id="short-only"
-              >
-                <span>{shortWords}</span>
-                <span class="scheduler-pop-end">{short}</span>
-              </div>
-            </template>
+            <!-- In the box, under what is typed: never over the tiles (Greg 2026-12-25). -->
+            <div
+              class="list"
+              id="filter-list"
+              role="listbox"
+              aria-label={filterLabel}
+              hidden={listClosed}
+              data-id="filter-list"
+            >
+              <template lwc:if={canChooseShort}>
+                <div
+                  id="short-only"
+                  class={shortRowClass}
+                  role="option"
+                  aria-selected={shortRowOn}
+                  aria-label={shortRowName}
+                  title={shortWords}
+                  onmousedown={handleShortDown}
+                  onclick={handleShortOn}
+                  data-id="short-only"
+                >
+                  <span>{shortInBox}</span>
+                  <span class="count">{short}</span>
+                </div>
+              </template>
+            </div>
           </div>
           <span class="slds-assistive-text" role="status" data-id="short-said"
             >{shortSaid}</span

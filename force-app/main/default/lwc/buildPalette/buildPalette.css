@@ -37,9 +37,9 @@
     var(--scheduler-surface-shelf);
 }
 
-/* Its list open: over the grid's own times and names. */
+/* Its box open: over the row of events under it. */
 .head_open {
-  z-index: 10;
+  z-index: 2;
 }
 
 /* The Filter box; or the events' word, quiet as a heading. */
@@ -102,29 +102,36 @@
   stroke-linecap: round;
 }
 
-/* The list under the box: over the window, so neither the tray nor the week's sideways scroll cuts
-   it (placed by the script). */
-.list {
-  position: fixed;
-  z-index: 9000;
-  width: max-content;
+/* Open, the box grows downward over the drawer's own foot: what is typed stays where it was, and
+   so do the tiles. Both lines together are no taller than a tile. */
+.box {
+  --list-h: min(24px, calc(var(--scheduler-tile-h) - 24px));
 }
 
-.list[hidden] {
-  display: none;
+.box_open {
+  margin-bottom: calc(-1 * var(--list-h));
 }
 
-.list .scheduler-pop-row {
+.list-row {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--list-h);
+  padding: 0 var(--scheduler-s1);
+  border-radius: var(--scheduler-s1);
+  color: var(--scheduler-text-1);
   cursor: pointer;
 }
 
-.list .scheduler-pop-row:hover,
-.list .row_on {
-  background: var(--scheduler-surface-grid);
+.list-row:hover,
+.list-row_on {
+  background: var(--scheduler-color-primary-50);
 }
 
-.list .row_on {
-  box-shadow: inset 0 0 0 2px var(--scheduler-color-highlight);
+.count {
+  color: var(--scheduler-text-2);
+  font-variant-numeric: tabular-nums;
 }
 
 .filter {

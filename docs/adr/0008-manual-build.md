@@ -1211,9 +1211,10 @@ Generated Schedule (ADR 0010) and the Schedules page get the same look.
      the counter's words (_3 of 4_; the counter's over row for one over, _4 of 3_; _2 placed_
      with no goal, or once past it, since _2 of 1_ would read as over). A screen reader hears
      the name, those words and _Over its weekly limit_ on the tile always.
-   - **Short of Goal** (Greg 2026-12-25: "can we just put that in the filter option?"). Pressing
-     into Filter opens one choice under it, _Short of Goal_ and how many activities are, only when
-     any is. Chosen, the same box says _Short_ (its full words read out and on hover) with a × that
+   - **Short of Goal** (Greg 2026-12-25: "can we just put that in the filter option?",
+     then "Pop it to the box. Not outside"). Pressing into Filter opens the box itself downward,
+     over nothing and moving nothing, on one choice: _Short_ and how many activities are, only when
+     any is. Chosen, the box at its own size says _Short_ (its full words read out and on hover) with a × that
      takes it off; the drawer holds only those
      activities, each showing how far it is (_3 of 4_) without the pointer, no special event or
      elective set. Typing starts a filter in its place. The number is of activities, so it equals the tiles shown

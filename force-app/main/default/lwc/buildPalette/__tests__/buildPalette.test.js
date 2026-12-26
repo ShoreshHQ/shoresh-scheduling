@@ -238,7 +238,13 @@ describe("c-build-palette (the drawer)", () => {
       expect(list(element).hidden).toBe(false);
       expect(box(element).getAttribute("aria-expanded")).toBe("true");
       const options = qa(element, '[role="option"]');
-      expect(options.map((o) => o.textContent)).toEqual(["Short of Goal1"]);
+      expect(options.map((o) => o.textContent)).toEqual(["Short1"]);
+      expect(options[0].getAttribute("aria-label")).toBe("Short of Goal: 1");
+      expect(options[0].title).toBe("Short of Goal");
+      // Inside the box, under what is typed.
+      expect(q(element, '[data-id="filter-box"]').contains(list(element))).toBe(
+        true
+      );
       box(element).blur();
       await flush();
       expect(list(element).hidden).toBe(true);
@@ -332,24 +338,6 @@ describe("c-build-palette (the drawer)", () => {
       expect(q(element, '[data-id="short-said"]').textContent).toBe("");
       expect(element.shadowRoot.activeElement).toBe(box(element));
       expect(list(element).hidden).toBe(true);
-    });
-
-    // The box is near a phone's foot; the list is wider than the times' column.
-    it.each([
-      [{ bottom: 100, top: 76, left: 10 }, "top: 108px; left: 10px;"],
-      [{ bottom: 760, top: 736, left: 10 }, "top: 688px; left: 10px;"],
-      [{ bottom: 100, top: 76, left: 1000 }, "top: 108px; left: 820px;"]
-    ])("is all inside the window, the box at %j", async (at, style) => {
-      const element = render();
-      const wide = jest
-        .spyOn(document.documentElement, "clientWidth", "get")
-        .mockReturnValue(1024);
-      q(element, '[data-id="filter-box"]').getBoundingClientRect = () => at;
-      list(element).getBoundingClientRect = () => ({ width: 200, height: 40 });
-      box(element).focus();
-      await flush();
-      expect(list(element).getAttribute("style")).toBe(style);
-      wide.mockRestore();
     });
 
     it("is accessible, open and chosen", async () => {
