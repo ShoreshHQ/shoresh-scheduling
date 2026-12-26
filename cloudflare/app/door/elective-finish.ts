@@ -64,7 +64,7 @@ async function refuseUnready(
   }
   if ((await fingerprint(now.live)) !== now.run.timesFingerprint) {
     throw refusalFromServer(
-      `Schedule changed since ${seats} were assigned. Assign again first.`
+      `Schedule changed since ${seats} were assigned. Assign Again first.`
     );
   }
   for (const seat of now.seats) {

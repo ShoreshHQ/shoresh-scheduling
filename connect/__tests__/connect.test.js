@@ -1909,12 +1909,12 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(noClear.done).toEqual({
       ok: false,
       status: 400,
-      text: "Clear day is on Manual Build only. Nothing was changed."
+      text: "Clear Day is on Manual Build only. Nothing was changed."
     });
     expect(noClear.seen).toHaveLength(1);
     const noWeek = await send("clear_week", { ...monday });
     expect(noWeek.done.text).toBe(
-      "Clear week is on Manual Build only. Nothing was changed."
+      "Clear Week is on Manual Build only. Nothing was changed."
     );
     expect(noWeek.seen).toHaveLength(1);
 

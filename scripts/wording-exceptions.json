@@ -120,11 +120,6 @@
     "why": "Said inside a sentence about a remembered answer (\"first choice: Not used\"), not a heading of its own."
   },
   {
-    "file": "force-app/main/default/lwc/specialSchedule/specialSchedule.js",
-    "text": "Special events",
-    "why": "The camp's word for the screen it goes back to, said as the menu says it (a camp word, not Shoresh's)."
-  },
-  {
     "file": "force-app/main/default/lwc/generatedSchedule/generatedSchedule.js",
     "text": "Started {x} over",
     "why": "A saved version's own name, data the camp reads in Versions (like the names the server makes)."

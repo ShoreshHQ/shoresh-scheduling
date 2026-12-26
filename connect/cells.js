@@ -258,7 +258,7 @@ function copyEdit(capability, ctx, m, input, weekName) {
 function clearEdit(capability, ctx, m, input, weekName) {
   if (ctx.liveLocks) {
     throw new Refused(
-      `Clear ${capability.name === "clear_week" ? "week" : "day"} is on Manual Build only. Nothing was changed.`
+      `Clear ${capability.name === "clear_week" ? "Week" : "Day"} is on Manual Build only. Nothing was changed.`
     );
   }
   let tool;

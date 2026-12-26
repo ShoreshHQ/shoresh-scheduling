@@ -40,7 +40,7 @@ global with sharing class AgentReadSetupChanges implements AgentRequest.Sentence
     // The screen's words (Greg's pick, 2026-11-12): "Changed since" and what changed.
     return 'Changed since ' +
       onScreen +
-      ' started: setup. "Update to match setup" can make these changes, each by its key: ' +
+      ' started: setup. "Update to Match Setup" can make these changes, each by its key: ' +
       String.join(said, ' ') +
       ' To make some or all, send their keys with update_to_match_setup and seen "' +
       AgentUpdateToMatch.seenOf(preview.revisions) +

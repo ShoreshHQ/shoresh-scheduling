@@ -77,12 +77,12 @@ describe("the words the shared cases use are today's c/terms", () => {
     (table) => {
       const t = termsOf(table);
       Object.entries(words[table]).forEach(([term, [s, p, sIn, pIn]]) => {
-        expect([t.sFirst(term), t.pFirst(term), t.sIn(term), t.pIn(term)]).toEqual([
-          s,
-          p,
-          sIn,
-          pIn
-        ]);
+        expect([
+          t.sFirst(term),
+          t.pFirst(term),
+          t.sIn(term),
+          t.pIn(term)
+        ]).toEqual([s, p, sIn, pIn]);
       });
     }
   );

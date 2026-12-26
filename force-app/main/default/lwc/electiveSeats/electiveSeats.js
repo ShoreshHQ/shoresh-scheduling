@@ -186,7 +186,7 @@ export default class ElectiveSeats extends LightningElement {
     // The refusal's button goes with it, however it is put away (ELECT-5.12).
     if (!message) this.errorAction = null;
   }
-  // The refusal's action in place ("Schedule changed. Assign again first." offers Assign again).
+  // The refusal's action in place ("Schedule changed. Assign Again first." offers Assign again).
   errorAction = null;
   status = "";
   focusAfter = null;
@@ -1112,7 +1112,7 @@ export default class ElectiveSeats extends LightningElement {
           });
       if (this.isHere(ticket, runId)) {
         this.error = said;
-        if (/Assign again first/.test(said)) this.errorAction = "assign";
+        if (/Assign Again first/.test(said)) this.errorAction = "assign";
       } else {
         this.sayElsewhere(seatsName, said);
       }

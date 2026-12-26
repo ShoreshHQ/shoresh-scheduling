@@ -192,7 +192,7 @@ private class ElectiveSeatsTest {
       }
 
       Assert.areEqual(
-        '"Archery" has more campers than seats on Monday, Period 1. Assign again.',
+        '"Archery" has more campers than seats on Monday, Period 1. Assign Again.',
         refusalOf(new Assigning(camp, request))
       );
       Assert.areEqual(
@@ -223,7 +223,7 @@ private class ElectiveSeatsTest {
         refusalOf(new Assigning(camp, proposed))
       );
       Assert.areEqual(
-        'Two seats were sent for one camper at one time. Assign again.',
+        'Two seats were sent for one camper at one time. Assign Again.',
         refusalOf(new Assigning(camp, twice))
       );
       Assert.areEqual(
@@ -351,7 +351,7 @@ private class ElectiveSeatsTest {
       request.seats[4] = camp.seat(2, MONDAY, 'Archery');
 
       Assert.areEqual(
-        '"Archery" has more campers than seats on Monday, Period 1. Assign again.',
+        '"Archery" has more campers than seats on Monday, Period 1. Assign Again.',
         refusalOf(new Assigning(camp, request))
       );
     }
@@ -485,7 +485,7 @@ private class ElectiveSeatsTest {
         refusal = e.getMessage();
       }
       Assert.areEqual(
-        'Schedule changed since seats were assigned. Assign again first.',
+        'Schedule changed since seats were assigned. Assign Again first.',
         refusal
       );
     }

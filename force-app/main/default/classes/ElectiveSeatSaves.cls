@@ -100,7 +100,7 @@ public with sharing class ElectiveSeatSaves {
         throw new SchedulingException(
           'Two ' +
             state.labels().pluralInSentence('Seats') +
-            ' were sent for one camper at one time. Assign again.'
+            ' were sent for one camper at one time. Assign Again.'
         );
       }
       if (locked.containsKey(key)) {

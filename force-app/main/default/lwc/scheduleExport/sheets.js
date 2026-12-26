@@ -116,7 +116,10 @@ function guarded(rows) {
 function gridRows(day, t, offerings) {
   const byGroup = day.groups.map((grp, g) => itemsByBlock(day, g));
   return [
-    [t.sFirst("TimeBlock"), ...day.groups.map((g) => withRemoved(g.name, g.gone))],
+    [
+      t.sFirst("TimeBlock"),
+      ...day.groups.map((g) => withRemoved(g.name, g.gone))
+    ],
     ...day.blocks.map((block, b) => [
       blockText(block),
       ...byGroup.map((items) => cellText(items[b], offerings))

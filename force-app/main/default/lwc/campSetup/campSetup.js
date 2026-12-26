@@ -1735,7 +1735,10 @@ export default class CampSetup extends LightningElement {
     );
     const fromFile = "Guessed from your file";
     const columns = {
-      often: { column: ACTIVITY.TimesPerWeekMin, label: t.sFirst("TimesPerWeek") },
+      often: {
+        column: ACTIVITY.TimesPerWeekMin,
+        label: t.sFirst("TimesPerWeek")
+      },
       who: { column: "whoCanDoIt", label: "Who" },
       fits: { column: LOCATION.GroupsThatFit, label: t.sFirst("GroupsThatFit") }
     };

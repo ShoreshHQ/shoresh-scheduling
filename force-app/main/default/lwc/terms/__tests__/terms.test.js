@@ -120,8 +120,12 @@ describe("a word the camp left standard follows the camp's word it belongs to", 
     expect(t.s("ElectiveSet")).toBe("Chug");
     expect(t.p("ElectiveSet")).toBe("Chugim");
     expect(t.pIn("ElectiveSet")).toBe("Chugim");
-    expect(t.s("GroupsThatFit")).toBe("Bunks that fit");
-    expect(t.p("GroupsAtOnce")).toBe("Bunks at once");
+    // The camp's word as typed; what Shoresh wrote after it keeps the wording rule.
+    expect(t.s("GroupsThatFit")).toBe("Bunks That Fit");
+    expect(t.p("GroupsAtOnce")).toBe("Bunks At Once");
+    // In a sentence and as data it is as it always was.
+    expect(t.sFirst("GroupsThatFit")).toBe("Bunks that fit");
+    expect(t.pIn("GroupsAtOnce")).toBe("Bunks at once");
   });
 
   it("keeps the standard words while the camp's word is standard, and the camp's own when it set one", () => {

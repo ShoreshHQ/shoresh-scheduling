@@ -1442,11 +1442,11 @@ describe("Finalize, Final, and a new version", () => {
       "Schedule changed since seats were assigned"
     );
     finalizeRun.mockRejectedValue({
-      body: { message: "Schedule changed. Assign again first." }
+      body: { message: "Schedule changed. Assign Again first." }
     });
     await finalize(element);
     expect(text($(element, '[data-id="error"]'))).toBe(
-      "Not finalized. Schedule changed. Assign again first."
+      "Not finalized. Schedule changed. Assign Again first."
     );
     expect(text($(element, '[data-id="error-action"]'))).toBe("Assign Again");
     // Refused: the cursor is back on Finalize.
@@ -1792,11 +1792,11 @@ describe("ELECT-5.12: a save's answer stays with the week it was made on", () =>
     await finalize(element);
     element.openWeek("w2", "e1");
     await flush();
-    refuse({ body: { message: "Schedule changed. Assign again first." } });
+    refuse({ body: { message: "Schedule changed. Assign Again first." } });
     await flush();
     expect($(element, '[data-id="error-action"]')).toBeNull();
     expect(text($(element, '[data-id="error"]'))).toBe(
-      "Chugim · Week 1: Not finalized. Schedule changed. Assign again first."
+      "Chugim · Week 1: Not finalized. Schedule changed. Assign Again first."
     );
     expect(assignSeats).not.toHaveBeenCalled();
   });

@@ -17,17 +17,13 @@
   {
     "part": "In no",
     "source": "`In no ${terms.sIn(\"Week\")}.`",
-    "why": "Said aloud for a card with no visible words; the camp's own word for a week stands in it."
+    "why": "Said aloud for a card with no visible words; the camp's own word for a week stands in it.",
+    "pattern": "^In no( [A-Z][a-z]+)?$"
   },
   {
     "part": "not offered",
     "source": ": not offered",
     "why": "Said aloud for a seat cell beside its place and time; the cell shows it as 'Not offered'."
-  },
-  {
-    "part": "In no Session",
-    "source": "`In no ${terms.sIn(\"Week\")}.`",
-    "why": "Said aloud for a card with no visible words; the camp's own word for a week stands in it."
   },
   {
     "part": "No weeks yet",
@@ -67,12 +63,12 @@
     "part": "is a",
     "source": "${line.title}",
     "why": "Said aloud for a control with no words of its own on screen (or beside the words shown); a spoken line about it, not its name.",
-    "pattern": "\\b(is|are) an? "
+    "pattern": "^(Change|Forget|Undo) .+ (is|are) an? .+$"
   },
   {
     "part": "guessed from the file name",
     "source": "guessed from the file name",
     "why": "Said aloud for a control with no words of its own on screen (or beside the words shown); a spoken line about it, not its name.",
-    "pattern": "guessed from the file name$"
+    "pattern": "^[A-Z][^,:]* guessed from the file name$"
   }
 ]

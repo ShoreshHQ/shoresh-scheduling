@@ -112,7 +112,7 @@ async function checked(
   return sent.flatMap((seat, i) => {
     if (added[i] !== true) {
       throw refusalFromServer(
-        `Two ${words.pIn("Seats")} were sent for one camper at one time. Assign again.`
+        `Two ${words.pIn("Seats")} were sent for one camper at one time. Assign Again.`
       );
     }
     const key = keyOf(seat.camperId, seat.day, seat.blockId);
@@ -241,7 +241,7 @@ async function refuseOver(
     if (free !== null && placed > free) {
       const at = times.find(({ key }) => key === time);
       throw refusalFromServer(
-        `"${activityOf(now, offering)}" has more campers than ${words.pIn("Seats")} on ${sayDay(now.setup, at?.day ?? "")}, ${at?.blockName ?? ""}. Assign again.`
+        `"${activityOf(now, offering)}" has more campers than ${words.pIn("Seats")} on ${sayDay(now.setup, at?.day ?? "")}, ${at?.blockName ?? ""}. Assign Again.`
       );
     }
   }

@@ -81,7 +81,7 @@ describe("the wording rule after a walk", () => {
         { kind: "heading", name: "Nothing is needed here." },
         button("This is something said to a person, not a button name at all."),
         button("Swim, Monday 9:00 to 9:45"),
-        button("not at camp"),
+        { kind: "heading", name: "not at camp" },
         button("×")
       ]),
       []
@@ -145,14 +145,47 @@ describe("the wording rule after a walk", () => {
       assert.ok(one.why.length > 20, one.part);
       assert.ok(text.includes(one.source), `${one.part}: ${one.source}`);
     }
-    assert.deepEqual(wordingBreaks([button("3 short · 10 to look at")]), []);
+    const said = (name: string): Named => ({
+      kind: "button",
+      name,
+      labelled: true
+    });
+    assert.deepEqual(wordingBreaks([said("3 short · 10 to look at")]), []);
     assert.deepEqual(
+      wordingBreaks([said("Music has no location.")], ["Music"]),
+      []
+    );
+    assert.deepEqual(wordingBreaks([said("Change Swim is an activity")]), []);
+    assert.deepEqual(wordingBreaks([said("Music has no spot.")], ["Music"]), [
+      'button "Music has no spot.": has no spot'
+    ]);
+    // Only a label said aloud may be one: words shown are judged, and a pattern holds to its own shape.
+    assert.notDeepEqual(
       wordingBreaks([button("Music has no location.")], ["Music"]),
       []
     );
-    assert.deepEqual(wordingBreaks([button("Music has no spot.")], ["Music"]), [
-      'button "Music has no spot.": has no spot'
-    ]);
+    assert.notDeepEqual(wordingBreaks([button("What is a Season")]), []);
+    assert.notDeepEqual(wordingBreaks([said("What is a Season")]), []);
+    assert.notDeepEqual(
+      wordingBreaks([said("Juniors, what is an elective")]),
+      []
+    );
+  });
+
+  it("looks at the screens' own spelling before an exception, and lets a mark off only beside a name", () => {
+    // "Needs a look" is a mark's words; as the whole name of a button it is the screens' "Needs a Look".
+    assert.notDeepEqual(wordingBreaks([button("Needs a look")]), []);
+    assert.notDeepEqual(wordingBreaks([button("Last name")]), []);
+    assert.deepEqual(
+      wordingBreaks([
+        {
+          kind: "button",
+          name: "Menu Last name",
+          pieces: ["Menu", "Last name"]
+        }
+      ]),
+      []
+    );
   });
 
   it("leaves what a person typed in alone, in a name built from it", () => {

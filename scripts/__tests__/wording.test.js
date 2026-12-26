@@ -238,4 +238,47 @@ describe("the judging", () => {
     );
     expect([...heading]).toEqual(["newSeasonTitle"]);
   });
+
+  // The walk check skips a control that says `data-spoken`: only the hand cards may (their words shown are
+  // hidden from a reader and said whole in their label), or any button could be let off the rule by it.
+  it("lets only the hand's cards say data-spoken", () => {
+    const fs = require("fs");
+    const path = require("path");
+    const root = path.join(__dirname, "..", "..");
+    const users = [];
+    const walk = (dir) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          if (
+            ![
+              "node_modules",
+              "built",
+              "built-for-walks",
+              ".git",
+              "target",
+              "worktrees",
+              "__tests__"
+            ].includes(entry.name)
+          ) {
+            walk(full);
+          }
+        } else if (
+          /\.(html|js|ts|mjs)$/.test(entry.name) &&
+          fs.readFileSync(full, "utf8").includes("data-spoken")
+        ) {
+          users.push(path.relative(root, full));
+        }
+      }
+    };
+    ["force-app", "cloudflare/app", "cloudflare/page", "screens"].forEach(
+      (d) => {
+        if (fs.existsSync(path.join(root, d))) walk(path.join(root, d));
+      }
+    );
+    expect(users.sort()).toEqual([
+      "cloudflare/app/test/wording-check.ts",
+      "force-app/main/default/lwc/rootsHand/rootsHand.html"
+    ]);
+  });
 });

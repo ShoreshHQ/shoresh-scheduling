@@ -263,7 +263,7 @@ export default class SpecialSchedule extends LightningElement {
     return !!this.notes;
   }
   get backLabel() {
-    return "Special events";
+    return this.t ? this.t.p("SpecialEvent") : "Special Events";
   }
   get problem() {
     const day = this.view && this.view.schedule.days[0];

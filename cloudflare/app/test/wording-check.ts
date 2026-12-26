@@ -22,12 +22,19 @@ export interface Named {
   readonly name: string;
   /** The separate pieces of text inside it, when it is made of several (a name and a mark beside it). */
   readonly pieces?: readonly string[];
+  /** Whether its name is a label a reader hears (an aria-label or a tooltip), not words shown. */
+  readonly labelled?: boolean;
 }
 
 /** Every visible heading, button, tab and menu item, looking inside components. */
 export const namesOnPage = (page: Page): Promise<Named[]> =>
   page.evaluate(() => {
-    const found: { kind: string; name: string; pieces: string[] }[] = [];
+    const found: {
+      kind: string;
+      name: string;
+      pieces: string[];
+      labelled: boolean;
+    }[] = [];
     // A document the camp reads (the terms, the open-source notices), whose own headings are its text.
     const DOCUMENTS = new Set(["C-ABOUT", "C-TERMS-PAGE", "C-TERMS-TEXT"]);
     const ROLES = new Set([
@@ -120,7 +127,7 @@ export const namesOnPage = (page: Page): Promise<Named[]> =>
             .replace(/\s+/g, " ")
             .trim();
           if (name !== "") {
-            found.push({ kind, name, pieces });
+            found.push({ kind, name, pieces, labelled: named });
           }
           // An icon button (no words of its own) says what it is in its tooltip as well.
           const tip = el.getAttribute("title");
@@ -128,7 +135,8 @@ export const namesOnPage = (page: Page): Promise<Named[]> =>
             found.push({
               kind: "tooltip",
               name: tip.replace(/\s+/g, " ").trim(),
-              pieces: []
+              pieces: [],
+              labelled: true
             });
           }
         }
@@ -323,23 +331,43 @@ function parts(name: string): string[] {
     .filter((part) => part !== "");
 }
 
+/** Where a name stands: its kind, whether it is one piece of several, whether it is a label said aloud. */
+interface Where {
+  readonly kind: string;
+  readonly piece: boolean;
+  readonly labelled: boolean;
+}
+
+/**
+ * Whether an exception may let a name off: the screens' own spelling is looked at first, and a button, tab
+ * or menu item is let off by one only as a piece beside its name (a mark), never as the whole of its name.
+ */
+const lets = (at: Where): boolean => at.piece || at.kind === "heading";
+
 /** One part: the screens' own spelling, an answer, a made name, else the rule with camp words stood for. */
-function keepsPart(part: string, campWords: readonly string[]): string | null {
+function keepsPart(
+  part: string,
+  campWords: readonly string[],
+  at: Where
+): string | null {
   const bare = withoutCampWords(part, campWords)
     .replace(/\{x\}/g, " ")
     .replace(/\s+/g, " ")
     .trim();
-  if (
-    LET_OFF.has(part) ||
-    spoken(part) ||
-    spoken(bare) ||
-    MADE_VERSION.test(part)
-  ) {
+  // A mark's words beside a name are let off first; any other name has the screens' spelling looked at first.
+  if (at.piece && LET_OFF.has(part)) {
     return null;
   }
   const spelled = screens().spelled.get(part.toLowerCase());
   if (spelled !== undefined && spelled !== part) {
     return `the screens say "${spelled}"`;
+  }
+  if (
+    (lets(at) && LET_OFF.has(part)) ||
+    (at.labelled && (spoken(part) || spoken(bare))) ||
+    MADE_VERSION.test(part)
+  ) {
+    return null;
   }
   if (
     spelled !== undefined ||
@@ -355,33 +383,35 @@ function keepsPart(part: string, campWords: readonly string[]): string | null {
 /** Whether one name keeps the rule, or is outside it (a camp's own, a sentence, an answer, a made name). */
 function keeps(
   name: string,
-  kind: string,
-  campWords: readonly string[]
+  campWords: readonly string[],
+  at: Where
 ): string | null {
   const bare = name.replace(/…$/, "");
-  if (
-    LET_OFF.has(bare) ||
-    LET_OFF.has(name) ||
-    MADE_VERSION.test(name) ||
-    FILE_NAME.test(name)
-  ) {
+  // A mark's words beside a name are let off first; any other name has the screens' spelling looked at first.
+  if (at.piece && (LET_OFF.has(bare) || LET_OFF.has(name))) {
     return null;
   }
-  // The screens' own name for it, in other capitals.
   const spelled = screens().spelled.get(bare.toLowerCase());
   if (spelled !== undefined && spelled !== bare) {
     return `the screens say "${spelled}"`;
   }
   if (
+    (lets(at) && (LET_OFF.has(bare) || LET_OFF.has(name))) ||
+    MADE_VERSION.test(name) ||
+    FILE_NAME.test(name)
+  ) {
+    return null;
+  }
+  if (
     spelled !== undefined ||
-    sentence(name, kind) ||
+    sentence(name, at.kind) ||
     screens().answers.has(bare) ||
     screens().made.some((pattern) => madeBy(pattern, name))
   ) {
     return null;
   }
   const wrong = parts(name)
-    .map((part) => keepsPart(part, campWords))
+    .map((part) => keepsPart(part, campWords, at))
     .filter((one): one is string => one !== null);
   return wrong.length > 0 ? wrong.join(" ") : null;
 }
@@ -420,13 +450,14 @@ export function wordingBreaks(
   for (const one of names) {
     const { kind, pieces = [] } = one;
     const name = masked(one.name);
-    const wrong = keeps(name, kind, campWords);
+    const labelled = one.labelled ?? false;
+    const wrong = keeps(name, campWords, { kind, piece: false, labelled });
     if (wrong === null) {
       continue;
     }
     // A name made of several pieces of text (a name and a mark beside it): each piece on its own.
     const each = withoutCountNotes(pieces).map((piece) =>
-      keeps(masked(piece), kind, campWords)
+      keeps(masked(piece), campWords, { kind, piece: true, labelled: false })
     );
     if (pieces.length > 1 && each.every((one) => one === null)) {
       continue;

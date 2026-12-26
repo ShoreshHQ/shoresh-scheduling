@@ -7503,7 +7503,7 @@ async function bringInChoices() {
       .waitFor({ timeout: 60000 });
     await pause(1500);
     // The check's week, then its set, on Elective seats. The set picker says its choice once,
-    // in the group named "Elective set" (word walk 2026-11-12, commit 9f1bc218).
+    // in the group named "Elective Set" (word walk 2026-11-12, commit 9f1bc218).
     await pickWeek();
     if (await tabTo(isSetPicker, { max: 10 })) {
       await chooseOption(new RegExp(`^${CHECK_SET}$`));
@@ -7620,7 +7620,7 @@ const SEATS_SET = "Check seats";
 // The seats' state menu: "Chugim · Week 1: Draft", never "Committed" (Greg's pick 2026-11-12,
 // commit 6ef16d90; electiveSeats.js stateName).
 const DRAFT_MENU = /(^|: )Draft\b/;
-/** Elective seats' set picker: its button says the set, its group "Elective set" (commit 9f1bc218). */
+/** Elective seats' set picker: its button says the set, its group "Elective Set" (commit 9f1bc218). */
 const isSetPicker = (f) => f.tag === "button" && f.group === "Elective Set";
 const SEATS_ACTIVITIES = ["Check seats archery", "Check seats drama"];
 
@@ -7745,7 +7745,7 @@ async function electiveSeats() {
           .waitFor({ timeout: 60000 });
         await pause(1500);
         await pickWeek();
-        // Said once, in its group "Elective set" (word walk 2026-11-12, commit 9f1bc218).
+        // Said once, in its group "Elective Set" (word walk 2026-11-12, commit 9f1bc218).
         if (!(await tabTo(isSetPicker, { max: 20 })))
           throw new Error("The set picker was not reached with Tab.");
         await chooseOption(new RegExp(`^${SEATS_SET}$`));

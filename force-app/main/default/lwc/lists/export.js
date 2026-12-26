@@ -145,7 +145,13 @@ function runsInRows(setup, t) {
   (setup.locations || []).forEach((l) => add("Location", "", l));
   (setup.activities || []).forEach((a) => add("Activity", "", a));
   return [
-    ["Kind", t.sFirst("Program"), t.sFirst("Division"), "Name", ...weeks.map(heading)],
+    [
+      "Kind",
+      t.sFirst("Program"),
+      t.sFirst("Division"),
+      "Name",
+      ...weeks.map(heading)
+    ],
     ...rows
   ].map(safe);
 }

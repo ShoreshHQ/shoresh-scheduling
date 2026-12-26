@@ -132,7 +132,7 @@ private class SeatsFollowPublishTest {
         stale
       );
       Assert.areEqual(
-        'Schedule changed since seats were assigned. Assign again first.',
+        'Schedule changed since seats were assigned. Assign Again first.',
         refusal
       );
       Assert.areEqual(4, seatsOf(camp.runId), 'No seat taken away');
