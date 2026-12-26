@@ -408,16 +408,21 @@ export default class Schedules extends LightningElement {
   // Daily View
   /**
    * The days on the rail: "Fri", with a flag when a special day replaces it and a raindrop when a
-   * rainy day switched cells on it, named in full ("Friday, Jul 3, Visiting Day"; "Thursday, Jul
+   * rainy day switched cells on it, said from what is seen ("Fri, Jul 3, Visiting Day"; "Thu, Jul
    * 2, rainy day") for screen readers and under the pointer.
    */
   get dayPills() {
     return days(this.shown).map((day) => ({
       ...day,
-      name: [`${day.label}, ${day.sub}`, day.special, day.rain && "rainy day"]
+      // Said as it is seen, "Tue", then the date (WCAG 2.5.3).
+      name: [`${day.short}, ${day.sub}`, day.special, day.rain && "rainy day"]
         .filter(Boolean)
         .join(", "),
       specialText: day.special ? ` · ${day.special}` : "",
+      // Under the pointer, and said as its description: the full day.
+      title: [`${day.label}, ${day.sub}`, day.special, day.rain && "rainy day"]
+        .filter(Boolean)
+        .join(", "),
       className:
         day.index === this.dayIndex
           ? "scheduler-item pill scheduler-raised"

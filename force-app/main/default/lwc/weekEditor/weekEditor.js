@@ -1012,24 +1012,25 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
 
   /** The week's days on the rail: "Mon" to "Fri", no dates (decision 33); read out in full. */
   get dayPills() {
-    const replaced = this.replaced;
-    return days(this.schedule).map((day) => ({
-      ...day,
-      // A day a special day replaces carries its name: "Fri · Visiting Day".
-      special: this.specialOn(day.index) && ` · ${this.specialOn(day.index)}`,
-      name: [`${day.label}, ${day.sub}`, this.specialOn(day.index, replaced)]
-        .filter(Boolean)
-        .join(", "),
-      pressed: String(day.index === this.dayIndex),
-      title: this.specialOn(day.index),
-      className: [
-        "scheduler-item pill",
-        day.index === this.dayIndex && "pill_on scheduler-raised",
-        this.specialOn(day.index) && "pill_named"
-      ]
-        .filter(Boolean)
-        .join(" ")
-    }));
+    return days(this.schedule).map((day) => {
+      const named = this.specialOn(day.index);
+      return {
+        ...day,
+        // A day a special day replaces carries its name: "Fri · Visiting Day".
+        special: named && ` · ${named}`,
+        // Said from what is seen, "Tue, Visiting Day", then the date (WCAG 2.5.3); the full day is its title.
+        name: [day.short, named, day.sub].filter(Boolean).join(", "),
+        pressed: String(day.index === this.dayIndex),
+        title: [day.label, day.sub, named].filter(Boolean).join(", "),
+        className: [
+          "scheduler-item pill",
+          day.index === this.dayIndex && "pill_on scheduler-raised",
+          named && "pill_named"
+        ]
+          .filter(Boolean)
+          .join(" ")
+      };
+    });
   }
   /** Daily, Group and Activity: a week's, not a special day's or event's own schedule. */
   get showViews() {

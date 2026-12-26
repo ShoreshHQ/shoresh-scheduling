@@ -259,7 +259,9 @@ ul {
   align-items: flex-start;
   justify-content: space-between;
   width: 100%;
-  height: var(--scheduler-tile-h);
+  /* The name is whole, on as many lines as it needs: the tile grows, and a row's tiles grow alike. */
+  height: 100%;
+  min-height: var(--scheduler-tile-h);
   padding: var(--scheduler-s2) var(--scheduler-space-control-x);
   border: 0;
   border-radius: var(--scheduler-radius);
@@ -291,13 +293,17 @@ ul {
 
 .tile-name {
   max-width: 100%;
-  overflow: hidden;
   font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+}
+
+/* The mark sits in the corner (6 px wide, 6 px in): a long name wraps short of it. */
+.tile-name_marked {
+  padding-right: 12px;
 }
 
 .tile-words {
+  flex: none;
   align-self: flex-end;
   color: var(--scheduler-text-2);
 }
@@ -346,7 +352,7 @@ ul {
     grid-template-columns: repeat(auto-fill, minmax(8.75rem, 1fr));
   }
 
-  /* The name, on two lines when it is long, then its seats. */
+  /* The name, on as many lines as it needs, then its seats. */
   .tile {
     flex-direction: row;
     align-items: center;
@@ -356,13 +362,11 @@ ul {
     padding: var(--scheduler-s1) var(--scheduler-s2);
   }
 
-  .tile-name {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
+  /* On a phone the mark is a box in the row, not in the corner. */
+  .tile-name,
+  .tile-name_marked {
     min-width: 0;
-    overflow-wrap: anywhere;
-    white-space: normal;
+    padding-right: 0;
   }
 
   .tile-words {
