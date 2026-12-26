@@ -1097,7 +1097,7 @@ describe("the app, walked", () => {
       await opened(page);
       for (const [name, says] of [
         ["Fixed Activities", /Lunch[^]*Period 5/],
-        ["Recurring activities", /Cabin Clean-Up[^]*Period 6[^]*Day 5/],
+        ["Recurring Activities", /Cabin Clean-Up[^]*Period 6[^]*Day 5/],
         ["Electives", /Chugim[^]*Period 3[^]*Day 3[^]*Lower Camp/]
       ] as const) {
         await page.locator("c-menu").getByText(name, { exact: true }).click();

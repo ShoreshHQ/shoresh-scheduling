@@ -145,6 +145,7 @@ describe("the wording rule after a walk", () => {
       assert.ok(one.why.length > 20, one.part);
       assert.ok(text.includes(one.source), `${one.part}: ${one.source}`);
     }
+    assert.deepEqual(wordingBreaks([button("3 short · 10 to look at")]), []);
     assert.deepEqual(
       wordingBreaks([button("Music has no location.")], ["Music"]),
       []

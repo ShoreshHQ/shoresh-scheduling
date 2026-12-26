@@ -318,7 +318,7 @@ function parts(name: string): string[] {
   return name
     .replace(/[“"][^”"]*[”"]/g, " {x} ")
     .replace(/\S*\d\S*/g, " {x} ")
-    .split(/[():;,&/?!@#%=+]+|\.(?!\.\.)/)
+    .split(/[():;,&/?!@#%=+·]+|\.(?!\.\.)/)
     .map((part) => part.replace(/…$/, "").trim())
     .filter((part) => part !== "");
 }
