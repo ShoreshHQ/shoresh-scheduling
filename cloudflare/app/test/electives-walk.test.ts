@@ -837,7 +837,7 @@ describe("electives, walked", () => {
       DESK,
       async (page) => {
         await page.locator('c-roots [data-card="weeks"]').waitFor();
-        const seasonMenu = page.locator('[data-id="season-menu"] button');
+        const seasonMenu = page.locator('[data-id="season-menu"] [data-id="button"]');
         const long = LONG_NAME;
         for (const width of [320, 390, 1024, 1440]) {
           await page.setViewportSize({ width, height: 900 });
