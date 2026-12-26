@@ -147,7 +147,7 @@ export class ByHand {
   }
 
   lockedWords(at: Spot): string {
-    return `${this.cellName(at)} is locked.`;
+    return `Locked: ${this.cellName(at)}`;
   }
 
   /** The step, unless it touches a locked cell. */

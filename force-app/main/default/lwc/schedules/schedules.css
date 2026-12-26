@@ -1,4 +1,5 @@
 @import "c/tokens";
+@import "c/scheduleBar";
 
 /* The Schedules page in Manual Build's layout (design-research/screens-r1 schedules.html; ADR
    0005 §14, ADR 0015): the rail, one hairline, the grid's zone. Values from c/tokens. */
@@ -8,92 +9,6 @@
 
 .schedules {
   position: relative;
-}
-
-/*
- * The rail, as Manual Build's (spacing-spec.md part 2, layout B): one item tall plus the zone's
- * inset, three parts. Left and right share the free width, the left with a head start of the
- * grid's time column and its gap, so the days in the middle sit over the grid's cells. Inside
- * each part, items 4 apart, a thin line with 8 each side between groups.
- */
-.rail {
-  --offset: calc(var(--scheduler-head-w) + var(--scheduler-space-cell-gap));
-  box-sizing: border-box;
-  display: flex;
-  flex-wrap: wrap;
-  row-gap: var(--scheduler-s2);
-  align-items: center;
-  min-height: calc(var(--scheduler-control-h) + 2 * var(--scheduler-space-pad));
-  padding: var(--scheduler-space-pad);
-  font-family: var(--scheduler-font-sans);
-  font-size: var(--scheduler-font-size);
-  line-height: 1.25;
-  color: var(--scheduler-text-1);
-}
-
-.side {
-  display: flex;
-  flex: 1 1 0;
-  align-items: center;
-  gap: var(--scheduler-space-in-group);
-  min-width: max-content;
-}
-
-.side_left {
-  flex-basis: var(--offset);
-}
-
-.side_right {
-  justify-content: flex-end;
-}
-
-.mid {
-  display: flex;
-  flex: none;
-  align-items: center;
-  min-width: 0;
-}
-
-/* The views sit against the days, with the one group line either side. */
-.views {
-  display: flex;
-  align-items: center;
-  margin-left: auto;
-}
-
-.group {
-  display: flex;
-  align-items: center;
-  gap: var(--scheduler-space-in-group);
-}
-
-/* Too narrow for one line: the rail's parts wrap, in order. */
-@media (max-width: 75em) {
-  .side,
-  .side_left,
-  .mid {
-    flex: 1 1 auto;
-    flex-wrap: wrap;
-    min-width: 0;
-    max-width: 100%;
-  }
-
-  .views {
-    margin-left: 0;
-  }
-}
-
-/* A phone: too narrow for a menu to open from its item, so the rail's open across it, under it
-   (c/railPop, c/versions). */
-@media (max-width: 40em) {
-  .rail {
-    position: relative;
-    --scheduler-pop-host: static;
-    --scheduler-pop-across: none;
-    --scheduler-pop-left: 0;
-    --scheduler-pop-right: 0;
-    --scheduler-pop-width: auto;
-  }
 }
 
 /* The grid's zone, inset on every side; with many bunks it scrolls sideways, never the page. */

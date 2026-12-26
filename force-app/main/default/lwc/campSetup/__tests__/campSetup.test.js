@@ -50,6 +50,7 @@ import {
   nsRecord
 } from "test-support/namespace";
 import { flush } from "test-support/flush";
+import { find } from "test-support/week-editor";
 
 /** The page's address as Lightning hands it to the page (its wire), with this state. */
 const pageAddress = (state) =>
@@ -6686,9 +6687,7 @@ describe("a change on one screen shows on the others", () => {
     await go(element, "schedules");
     await go(element, "manualBuild");
     const manual = q(element, "c-manual-build");
-    const publishButton = manual.shadowRoot.querySelector(
-      '[data-id="publish"]'
-    );
+    const publishButton = find(manual, '[data-id="publish"]');
     expect(publishButton).not.toBeNull();
     const reads = [
       getSeasonSetup,

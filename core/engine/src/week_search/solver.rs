@@ -69,15 +69,6 @@ pub(super) enum Found {
     Unfinished,
 }
 
-/// A cell searched, and the period it starts at on the day searched: its own, but for a camp whose
-/// ids hold a "|". There a cell's key can name another day's slot, and JavaScript takes its block
-/// on this day.
-#[derive(Debug, Clone, Copy)]
-struct Var {
-    slot: Slot,
-    start: Period,
-}
-
 /// An activity that may start in a cell, and whether it bends a weekly max.
 #[derive(Debug, Clone, Copy)]
 struct Start {
@@ -108,11 +99,11 @@ struct Made {
 #[derive(Debug)]
 struct Level {
     /// The cells decided Open on the way in, since nothing could reach them.
-    open: Vec<Var>,
+    open: Vec<Slot>,
     /// How many of them held something before.
     opened: u32,
     /// The cell branched on (none at a dead end), and the choices not yet tried.
-    branch: Option<(Var, std::vec::IntoIter<Choice>)>,
+    branch: Option<(Slot, std::vec::IntoIter<Choice>)>,
     made: Option<Made>,
 }
 
@@ -134,7 +125,7 @@ struct Solver {
     ask: Ask,
     board: Rc<Board>,
     day: Day,
-    vars: Vec<Var>,
+    vars: Vec<Slot>,
     /// What each cell searched held before.
     was: Ledger<Cell, Option<Act>>,
     filled_before: u32,
@@ -147,7 +138,7 @@ struct Solver {
     changes: u32,
     decided_open: IdSet<Cell>,
     no_start: IdSet<Cell>,
-    /// The activities that may not start in a cell, each by what its id names.
+    /// The activities that may not start in a cell.
     not_here: Ledger<Cell, IdSet<Act>>,
 
     /// How often each group's and each period's cells changed. What may start in a cell changes
@@ -187,11 +178,11 @@ impl Solver {
 
     /// When what may start in the cell was last touched. Turns only go up, so their sum is the same
     /// exactly when each of them is.
-    fn turn_of(&self, v: &Var) -> u64 {
+    fn turn_of(&self, v: &Slot) -> u64 {
         let day = self.board.periods_of(self.day);
-        let from = self.board.index_of(v.start).unwrap_or(day.len());
+        let from = self.board.index_of(v.period);
         let ahead = day.iter().skip(from).take(self.longest);
-        let own = *self.group_turn.get(v.slot.group);
+        let own = *self.group_turn.get(v.group);
         ahead.fold(own, |n, &p| n + self.period_turn.get(p))
     }
 
@@ -202,47 +193,47 @@ impl Solver {
     }
 
     /// Placing or taking out the activity in the cell touches its group and every period it covers.
-    fn turn_placement(&mut self, a: Act, v: &Var) {
-        self.turn_group(v.slot.group);
-        for p in self.board.covers(a, v.start) {
+    fn turn_placement(&mut self, a: Act, v: &Slot) {
+        self.turn_group(v.group);
+        for p in self.board.covers(a, v.period) {
             if let Some(turn) = self.period_turn.get_mut(p) {
                 *turn += 1;
             }
         }
     }
 
-    fn starts_in(&self, v: &Var) -> &[Start] {
-        let known = self.starts.get(v.slot.cell);
+    fn starts_in(&self, v: &Slot) -> &[Start] {
+        let known = self.starts.get(v.cell);
         known.map_or(&[], |(_, starts)| starts.as_slice())
     }
 
     /// Brings what may start in the cell up to date.
-    fn refresh_starts(&mut self, st: &mut WeekState, v: &Var) {
+    fn refresh_starts(&mut self, st: &mut WeekState, v: &Slot) {
         let turn = self.turn_of(v);
-        let known = self.starts.get(v.slot.cell);
+        let known = self.starts.get(v.cell);
         if known.is_none_or(|(at, _)| *at != turn) {
             let starts = self.work_out_starts(st, v);
-            self.starts.set(v.slot.cell, (turn, starts));
+            self.starts.set(v.cell, (turn, starts));
         }
     }
 
     /// The activities that may start in the cell now, every cell they cover being one searched and
     /// still undecided.
-    fn work_out_starts(&self, st: &mut WeekState, v: &Var) -> Vec<Start> {
+    fn work_out_starts(&self, st: &mut WeekState, v: &Slot) -> Vec<Start> {
         let mut starts = Vec::new();
-        if self.no_start.has(v.slot.cell) {
+        if self.no_start.has(v.cell) {
             return starts;
         }
-        let g = v.slot.group;
-        let not_here = self.not_here.get(v.slot.cell);
+        let g = v.group;
+        let not_here = self.not_here.get(v.cell);
         for &a in self.board.eligible(g) {
-            if not_here.is_some_and(|out| out.has(self.board.named_act(a))) {
+            if not_here.is_some_and(|out| out.has(a)) {
                 continue;
             }
-            let Some(bends) = allowed(st, a, g, v.start) else {
+            let Some(bends) = allowed(st, a, g, v.period) else {
                 continue;
             };
-            let mut own = self.board.covers(a, v.start);
+            let mut own = self.board.covers(a, v.period);
             if own.all(|p| self.may_cover(self.board.cell(g, p))) {
                 starts.push(Start { act: a, bends });
             }
@@ -261,25 +252,23 @@ impl Solver {
     /// arrangement is weighed.
     fn enter(&mut self, st: &mut WeekState) -> Level {
         self.work += 1;
-        let undecided = |v: &&Var| {
-            let k = v.slot.cell;
+        let undecided = |v: &&Slot| {
+            let k = v.cell;
             !st.assigned.has(k) && !self.decided_open.has(k)
         };
-        let undecided: Vec<Var> = self.vars.iter().filter(undecided).copied().collect();
+        let undecided: Vec<Slot> = self.vars.iter().filter(undecided).copied().collect();
         st.search.look_at(undecided.len());
         let board = Rc::clone(&self.board);
         let mut reached: IdSet<Cell> = IdSet::default();
         for v in &undecided {
             self.refresh_starts(st, v);
             for s in self.starts_in(v) {
-                let covered = board.covers(s.act, v.start);
-                reached.extend(covered.map(|p| board.cell(v.slot.group, p)));
+                let covered = board.covers(s.act, v.period);
+                reached.extend(covered.map(|p| board.cell(v.group, p)));
             }
         }
-        let (live, open): (Vec<Var>, Vec<Var>) = undecided
-            .iter()
-            .copied()
-            .partition(|v| reached.has(v.slot.cell));
+        let (live, open): (Vec<Slot>, Vec<Slot>) =
+            undecided.iter().copied().partition(|v| reached.has(v.cell));
         let opened = self.decide_open(&open);
         let branch = if self.cannot_improve(st, &live) {
             None
@@ -298,13 +287,13 @@ impl Solver {
     }
 
     /// Whether filling as many of these cells as they could ever hold still gives nothing better.
-    fn cannot_improve(&mut self, st: &WeekState, live: &[Var]) -> bool {
+    fn cannot_improve(&mut self, st: &WeekState, live: &[Slot]) -> bool {
         self.bounds.clear();
         for v in live {
-            let known = self.starts.get(v.slot.cell);
+            let known = self.starts.get(v.cell);
             let starts = known.map_or(&[][..], |(_, starts)| starts.as_slice());
             let acts = starts.iter().map(|s| s.act);
-            self.bounds.add(v.slot.group, v.start, acts);
+            self.bounds.add(v.group, v.period, acts);
         }
         // The flow costs more: worked out only when the sums leave it open.
         let most = self.bounds.by_sums(st);
@@ -335,7 +324,7 @@ impl Solver {
     }
 
     /// The first cell in the search's order that something may start in.
-    fn pick(&self, live: &[Var]) -> Option<Var> {
+    fn pick(&self, live: &[Slot]) -> Option<Slot> {
         let long_first = self.ask.order != Order::FewestFirst;
         live.iter()
             .map(|v| (v, self.starts_in(v)))
@@ -349,23 +338,23 @@ impl Solver {
 
     /// The ways to decide the cell, the likeliest first: what it held, no bend, high priority, the
     /// activity the group has least, then the tie-break draw.
-    fn choices(&self, st: &WeekState, v: &Var) -> Vec<Choice> {
+    fn choices(&self, st: &WeekState, v: &Slot) -> Vec<Choice> {
         let mut starts = self.starts_in(v).to_vec();
         if self.ask.order == Order::LongSplit
             && let Some(&long) = starts.iter().find(|s| self.is_long(s))
         {
             return vec![Choice::Start(long), Choice::NotHere(long.act)];
         }
-        let before = self.was.get(v.slot.cell).copied().flatten();
+        let before = self.was.get(v.cell).copied().flatten();
         let rank = |s: &Start| {
             (
-                before != Some(self.board.named_act(s.act)),
+                before != Some(s.act),
                 s.bends,
                 priority_rank(self.board.act(s.act).priority),
-                st.count(v.slot.group, s.act),
+                st.count(v.group, s.act),
             )
         };
-        let tie = |s: &Start| tie_of(st, &v.slot, s.act).unwrap_or(f64::NAN);
+        let tie = |s: &Start| tie_of(st, v, s.act).unwrap_or(f64::NAN);
         starts.sort_by(|x, y| rank(x).cmp(&rank(y)).then(tie(x).total_cmp(&tie(y))));
         let starts = starts.into_iter().map(Choice::Start);
         starts.chain([Choice::Nothing]).collect()
@@ -400,8 +389,8 @@ impl Solver {
         if !better {
             return;
         }
-        let heads = self.vars.iter().map(|v| v.slot);
-        let heads = heads.filter(|s| !st.span_tails.has(s.cell));
+        let vars = self.vars.iter().copied();
+        let heads = vars.filter(|s| !st.span_tails.has(s.cell));
         self.best = Some(Best {
             filled: self.filled,
             rank,
@@ -428,42 +417,41 @@ impl Solver {
     }
 
     /// Decides the cells Open; how many held something before.
-    fn decide_open(&mut self, open: &[Var]) -> u32 {
+    fn decide_open(&mut self, open: &[Slot]) -> u32 {
         for v in open {
-            self.turn_group(v.slot.group);
-            self.decided_open.insert(v.slot.cell);
+            self.turn_group(v.group);
+            self.decided_open.insert(v.cell);
         }
-        let opened = self.changed(open.iter().map(|v| v.slot.cell), None);
+        let opened = self.changed(open.iter().map(|v| v.cell), None);
         self.changes += opened;
         opened
     }
 
     fn undo_open(&mut self, level: &Level) {
         for v in &level.open {
-            self.turn_group(v.slot.group);
-            self.decided_open.remove(v.slot.cell);
+            self.turn_group(v.group);
+            self.decided_open.remove(v.cell);
         }
         self.changes -= level.opened;
     }
 
-    fn make(&mut self, st: &mut WeekState, v: &Var, choice: Choice) -> Made {
-        let (g, k) = (v.slot.group, v.slot.cell);
+    fn make(&mut self, st: &mut WeekState, v: &Slot, choice: Choice) -> Made {
+        let (g, k) = (v.group, v.cell);
         let (mut cells, mut changed) = (0, 0);
         match choice {
             Choice::Start(Start { act, bends }) => {
-                st.place(act, g, v.start);
+                st.place(act, g, v.period);
                 self.turn_placement(act, v);
-                let covered = self.board.covers(act, v.start);
+                let covered = self.board.covers(act, v.period);
                 let covered = covered.map(|p| self.board.cell(g, p));
                 cells = covered.clone().map(|_| 1).sum();
-                changed = self.changed(covered, Some(self.board.named_act(act)));
+                changed = self.changed(covered, Some(act));
                 self.bends += u32::from(bends);
             }
             Choice::NotHere(a) => {
-                let named = self.board.named_act(a);
                 match self.not_here.get_mut(k) {
-                    Some(out) => out.insert(named),
-                    None => self.not_here.set(k, [named].into_iter().collect()),
+                    Some(out) => out.insert(a),
+                    None => self.not_here.set(k, [a].into_iter().collect()),
                 }
                 self.turn_group(g);
             }
@@ -481,17 +469,17 @@ impl Solver {
         }
     }
 
-    fn unmake(&mut self, st: &mut WeekState, v: &Var, made: &Made) {
-        let (g, k) = (v.slot.group, v.slot.cell);
+    fn unmake(&mut self, st: &mut WeekState, v: &Slot, made: &Made) {
+        let (g, k) = (v.group, v.cell);
         match made.choice {
             Choice::Start(Start { act, bends }) => {
-                st.unplace(act, g, v.start);
+                st.unplace(act, g, v.period);
                 self.turn_placement(act, v);
                 self.bends -= u32::from(bends);
             }
             Choice::NotHere(a) => {
                 if let Some(out) = self.not_here.get_mut(k) {
-                    out.remove(self.board.named_act(a));
+                    out.remove(a);
                 }
                 self.turn_group(g);
             }
@@ -566,26 +554,22 @@ pub(super) fn solve(st: &mut WeekState, d: Day, cells: &[Cell], ask: Ask) -> Fou
             taken_out.set(head, (act, slot));
         }
     }
-    let mut vars: Vec<Var> = cells
+    let mut vars: Vec<Slot> = cells
         .iter()
         .filter(|&&k| !fixed.has(k))
         .filter_map(|&k| *st.search.free_at.get(k))
-        .map(|slot| Var {
-            slot,
-            start: board.period_on(d, slot.period).unwrap_or(slot.period),
-        })
         .collect();
     // By time block, then in the build's order.
-    vars.sort_by_key(|v| (board.index_of(v.start), v.slot.group.at()));
+    vars.sort_by_key(|v| (board.index_of(v.period), v.group.at()));
     let mut was = Ledger::default();
     let mut groups: Vec<Group> = Vec::new();
-    for Var { slot, .. } in &vars {
+    for slot in &vars {
         was.set(slot.cell, now_in(st, slot.cell));
         if !groups.contains(&slot.group) {
             groups.push(slot.group);
         }
     }
-    let filled = vars.iter().filter(|v| st.assigned.has(v.slot.cell));
+    let filled = vars.iter().filter(|v| st.assigned.has(v.cell));
     let mut solver = Solver {
         ask,
         day: d,
@@ -637,7 +621,7 @@ pub(super) fn solve(st: &mut WeekState, d: Day, cells: &[Cell], ask: Ask) -> Fou
     }
     put_in(&best.placed);
     let changes = solver.vars.iter().filter_map(|v| {
-        let k = v.slot.cell;
+        let k = v.cell;
         let (from, to) = (solver.was.get(k).copied().flatten(), now_in(st, k));
         (from != to).then_some((k, from, to))
     });

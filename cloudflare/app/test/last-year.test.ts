@@ -234,7 +234,7 @@ describe("last year's schedules in Chrome", () => {
       assert.equal(undone.versions, 2);
     }));
 
-  // A day of other times beside them never comes between a double period's two blocks (INGEST-4.21).
+  // The double periods are linked whether or not another day has times of its own (INGEST-4.21).
   for (const { what, shot, friday, brings } of [
     {
       what: "a short Friday as a special day",
@@ -436,9 +436,15 @@ describe("last year's schedules in Chrome", () => {
       await openLastYear(page);
       await give(
         page,
-        week(cellAt, {
-          times: ["8:00-8:20", "8:20-8:45", "10:00-10:40", "11:00-11:45"]
-        })
+        week(
+          // One long name misspelled once, on Wednesday: its answers need two lines.
+          (g, t, d) =>
+            cellAt(g, t, d).replace(
+              "Gaga Ball",
+              `Nature walk along the ${g === 1 && d === 2 ? "rivver" : "river"} to the old mill`
+            ),
+          { times: ["8:00-8:20", "8:20-8:45", "10:00-10:40", "11:00-11:45"] }
+        )
       );
       await page.setViewportSize({ width: 320, height: 800 });
       await picture(page, "narrow-answers");

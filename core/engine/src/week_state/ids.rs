@@ -37,7 +37,7 @@ ids! {
     Division;
     /// A day, in date order.
     Day;
-    /// A time block of one day. A day's blocks that share an id are one period.
+    /// A time block of one day.
     Period;
     /// An activity as built, in settings order (GEN-9.10).
     Act;

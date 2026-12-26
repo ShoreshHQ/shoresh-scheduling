@@ -1269,14 +1269,15 @@ describe("c/buildWeek: Versions", () => {
       );
     });
 
-    it("refused when someone else saved the week since: nothing shown, the line offers Reload, read out once in the camp's words", async () => {
+    it("refused when someone else saved the week since: nothing shown, the line offers Reload in the camp's words, and is what is read out", async () => {
       const { week, screen, adapter } = listed();
       adapter.restoreVersion.mockResolvedValue({ refused: true });
       await week.restoreVersion("v1");
       const text =
         "Someone else changed this Session since you opened it, so nothing was restored.";
       expect(adapter.refuseRestore).toHaveBeenCalledWith(text);
-      expect(screen.announce.mock.calls).toEqual([[text]]);
+      // The line is an alert: said here too, it would be read out twice.
+      expect(screen.announce).not.toHaveBeenCalled();
       expect(adapter.showRestored).not.toHaveBeenCalled();
       expect(screen.error).toBeNull();
     });

@@ -15,10 +15,15 @@
       program-name={programName}
       save-runs={saveRuns}
       restoring={editsWait}
+      undo-before={startedOverText}
+      onundobefore={handleUndoStartOver}
       locks={editorLocks}
       check-with={checkWith}
       setup-dots={setupDots}
       edit-items={editItems}
+      build-items={buildItems}
+      checks-schedule-id={checksScheduleId}
+      checks-reset-key={checksResetKey}
       oneditselect={handleEditSelect}
       rainy-with={rainyWith}
       add-activity-with={addActivityWith}
@@ -28,6 +33,7 @@
       oneditstate={handleEditState}
       onsaved={handleSaved}
       onedited={handleEdited}
+      onoutchange={handleOutChange}
       onerrorchange={handleEditorError}
       onreload={handleEditorReload}
       onunlockrequest={handleUnlockRequest}
@@ -37,9 +43,9 @@
            foot says so, with Update to match setup, as on Manual Build (ADR 0015 §9). Here
            only when it can't be compared, so that is never hidden. -->
       <template lwc:if={showSetupProblem}>
-        <p class="notice" slot="status" data-id="setup-problem">
+        <c-bar-note class="notice" slot="status" data-id="setup-problem">
           {setupProblem}
-        </p>
+        </c-bar-note>
       </template>
 
       <template lwc:if={busy}>
@@ -55,10 +61,14 @@
             >
               <div class="progress-fill" style={progressStyle}></div>
             </div>
-            <span class="busy-text">{busyText}</span>
             <!-- What the build is doing now, in camp words. Not a live region: it changes a few
                  times a second; a screen reader hears it every few seconds (announce). -->
-            <span class="busy-now" data-id="busy-now">{busyLine}</span>
+            <c-bar-note class="busy-words"
+              ><span class="busy-text">{busyText}</span
+              ><span class="busy-now" data-id="busy-now"
+                >{busyLine}</span
+              ></c-bar-note
+            >
             <template lwc:if={canStopBuild}>
               <button
                 type="button"
@@ -81,23 +91,30 @@
         ></lightning-spinner>
       </template>
       <template lwc:if={error}>
-        <p
+        <c-bar-note
           slot="status"
           class="scheduler-refusal"
           role="alert"
           data-id="build-error"
         >
           {error}
-        </p>
+        </c-bar-note>
       </template>
 
       <!-- Someone else saved this week first: nothing of ours was written. A refused Restore
            (nothing was changed) is the quiet line Manual Build shows for it. -->
       <template lwc:if={quietConflict}>
-        <p class="notice" slot="status" data-id="restore-refused">
+        <c-bar-note
+          class="notice"
+          slot="status"
+          role="alert"
+          data-only-way
+          data-id="restore-refused"
+        >
           <span>{conflict.message} ·</span>
           <button
             type="button"
+            slot="action"
             class="slds-button tool-undo"
             disabled={reloadDisabled}
             onclick={handleReload}
@@ -105,13 +122,20 @@
           >
             Reload
           </button>
-        </p>
+        </c-bar-note>
       </template>
       <template lwc:elseif={conflict}>
-        <div class="conflict" slot="status" role="alert" data-id="conflict">
-          <p>{conflict.message}</p>
+        <c-bar-note
+          class="conflict"
+          slot="status"
+          role="alert"
+          data-only-way
+          data-id="conflict"
+        >
+          <span>{conflict.message}</span>
           <button
             type="button"
+            slot="action"
             class="slds-button slds-button_brand"
             disabled={reloadDisabled}
             onclick={handleReload}
@@ -119,7 +143,7 @@
           >
             Reload
           </button>
-        </div>
+        </c-bar-note>
       </template>
 
       <template lwc:if={notPlaced}>
@@ -146,10 +170,11 @@
            Manual Build's Clear week offers Undo (Greg's decision 2, 2026-10-20; Rebuild, Greg
            2026-11-12). -->
       <template lwc:if={startedOverText}>
-        <p class="notice" slot="status" data-id="started-over">
+        <c-bar-note class="notice" slot="status" data-id="started-over">
           <span>{startedOverText} ·</span>
           <button
             type="button"
+            slot="action"
             class="slds-button tool-undo"
             data-id="start-over-undo"
             aria-label={startOverUndoLabel}
@@ -158,7 +183,7 @@
           >
             Undo
           </button>
-        </p>
+        </c-bar-note>
       </template>
 
       <!-- Before the week is generated, under the rail: what building still needs, or the
@@ -262,13 +287,9 @@
 
       <!-- The rail's left: the program (when there are several) and the week, as on Manual
            Build, before Edit, Build and how to look at the week. -->
-      <c-roots-back
-        slot="pickers"
-        lineless={backStandsAlone}
-        onbacktoroots={handleBackToRoots}
-      ></c-roots-back>
       <template lwc:if={hasSeveralPrograms}>
         <c-rail-picker
+          class="scheduler-first-pick"
           slot="pickers"
           label={programLabel}
           value={programId}
@@ -284,171 +305,35 @@
           label={weekLabel}
           value={weekId}
           options={weekOptions}
+          steady
           disabled={pickerDisabled}
-          arrows
           onchange={handleWeek}
           data-id="week"
         ></c-rail-picker>
       </template>
       <template lwc:if={showWeek}>
-        <!-- Build, beside Edit (ADR 0010 §58): what Shoresh builds. Rebuild and Try another, Fill
-             the open cells, any option tried this visit brought back, then Start over. Edit holds
-             what is done by hand: Undo, Redo and Lock. -->
-        <c-rail-pop
-          slot="tools"
-          label="Build"
-          menu
-          disabled={actionsDisabled}
-          data-id="build-menu"
-        >
-          <button
-            type="button"
-            role="menuitem"
-            class="scheduler-pop-row"
-            disabled={actionsDisabled}
-            onclick={handleRebuild}
-            data-action="Rebuild"
-          >
-            Rebuild
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            class="scheduler-pop-row"
-            disabled={actionsDisabled}
-            onclick={handleTryAnother}
-            data-action="TryAnother"
-          >
-            Try another
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            class="scheduler-pop-row"
-            disabled={cannotFill}
-            onclick={handleFillOpen}
-            data-action="FillOpen"
-          >
-            Fill the open cells
-          </button>
-          <div class="scheduler-pop-divider" role="separator"></div>
-          <div role="group" aria-label={optionLabel} data-id="option">
-            <template for:each={optionRows} for:item="choice">
-              <button
-                key={choice.value}
-                type="button"
-                role="menuitemradio"
-                class="scheduler-pop-row"
-                aria-checked={choice.checked}
-                disabled={actionsDisabled}
-                onclick={handleOptionRow}
-                data-option={choice.value}
-              >
-                {choice.label}
-              </button>
-            </template>
-          </div>
-          <div class="scheduler-pop-divider" role="separator"></div>
-          <button
-            type="button"
-            role="menuitem"
-            class="scheduler-pop-row"
-            disabled={actionsDisabled}
-            onclick={handleStartOver}
-            data-action="StartOver"
-          >
-            Start over
-          </button>
-        </c-rail-pop>
-
         <!-- The rail's right: the counter, in the same place and with the same words as on Manual
              Build, then Versions and Publish at the edge. -->
-        <c-week-checks
-          terms={terms}
-          slot="checks"
-          measure={measure}
-          schedule-id={checksScheduleId}
-          reset-key={checksResetKey}
-          onlocate={handleLocate}
-          onshowactivity={handleShowActivity}
-          data-id="counter"
-        ></c-week-checks>
         <template lwc:if={editable}>
-          <c-versions
+          <c-publish-menu
             slot="end"
-            restore
-            versions={versions}
-            open-id={restoredId}
-            terms={terms}
-            busy={versionsBusy}
-            announce-with={announceText}
-            apply-label={applyLabel}
+            label={publishLabel}
+            name={publishedName}
+            held={publishDisabled}
+            published={published}
+            out={out}
+            versions={versionsList}
+            onpublish={handlePublish}
+            onunpublish={handleUnpublish}
+            ontakeout={handleTakeOut}
             onapply={handleApply}
-            copy-label={copyLabel}
             oncopy={handleCopy}
             onopen={handleRestore}
             onrename={handleRenameVersion}
             ondelete={handleDeleteVersion}
             onsave={handleSaveVersion}
-            data-id="versions"
-          ></c-versions>
-          <div class="publish" slot="end" data-id="publish-area">
-            <button
-              type="button"
-              class="scheduler-item scheduler-item_primary"
-              data-id="publish"
-              disabled={publishDisabled}
-              onclick={handlePublish}
-            >
-              {publishLabel}
-            </button>
-            <!-- Published: when, and Unpublish, in the Publish button's own menu (a split
-                 "Publish ▾"), the corner when the week changed since: the bar never grows when
-                 a week is published (UX pass 2026-11-10: the grid jumped under the cursor). -->
-            <template lwc:if={publishState}>
-              <c-rail-pop
-                label=""
-                primary
-                mark={publishState.changedSince}
-                alternative-text={publishedName}
-                align="right"
-                data-id="published-menu"
-              >
-                <p class="scheduler-pop-row published" data-id="published">
-                  <span
-                    >{publishedWord}<lightning-formatted-date-time
-                      value={publishState.publishedAt}
-                      month="short"
-                      day="numeric"
-                      hour="numeric"
-                      minute="2-digit"
-                      time-zone={campTimeZone}
-                    ></lightning-formatted-date-time
-                    >{publishedBy}</span
-                  >
-                  <template lwc:if={publishState.changedSince}>
-                    <c-dot
-                      class="changed-since"
-                      label="Changed since"
-                      focusable
-                      data-id="changed-since"
-                    ></c-dot>
-                  </template>
-                </p>
-                <div class="scheduler-pop-divider" role="presentation"></div>
-                <button
-                  type="button"
-                  class="scheduler-pop-row"
-                  data-pop-row
-                  data-id="unpublish"
-                  disabled={publishDisabled}
-                  onclick={handleUnpublish}
-                >
-                  Unpublish
-                </button>
-              </c-rail-pop>
-            </template>
-          </div>
+            data-id="publish-menu"
+          ></c-publish-menu>
         </template>
       </template>
     </c-week-editor>

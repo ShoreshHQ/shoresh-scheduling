@@ -144,9 +144,9 @@ describe("special schedules and rainy days, walked", () => {
             await days.first().click();
             await page.waitForTimeout(400);
             const dry = await week.all();
-            await week.choose("edit-menu", '[data-id="rainy-day"]');
+            await week.choose("build-menu", '[data-id="rainy-day"]');
             await week.within
-              .locator('[data-id="edit-menu"] [data-id^="rainy-day-"]')
+              .locator('[data-id="build-menu"] [data-id^="rainy-day-"]')
               .first()
               .click();
             await notice.waitFor();
@@ -183,7 +183,7 @@ describe("special schedules and rainy days, walked", () => {
           await days.first().click();
           await week.shows(wet, {});
           // The dry week is there as a version, from before it first rained.
-          await week.within.locator('[data-id="versions-button"]').click();
+          await week.out.versions();
           // Only the newest kept by itself is listed until the others are asked for.
           await week.within.locator('[data-id="versions-unfold"]').click();
           const version = week.within
@@ -196,4 +196,42 @@ describe("special schedules and rainy days, walked", () => {
         { at: `try/${key}/` }
       ));
   }
+
+  it("a set held in a special day's own schedule is assigned and finalized there, in the medium camp (ELECT-4.8)", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        await openNew(page, "special-days", "Color War");
+        const plan = weekOn(page, "special-schedule");
+        await plan.cells.first().waitFor();
+        const was = await plan.all();
+        const cell = Object.keys(was).find((one) => was[one] === "Open");
+        assert.ok(cell);
+        await plan.type(cell, "Chugim");
+        await page.waitForTimeout(600);
+        assert.match((await plan.all())[cell] ?? "", /^Chugim/);
+        await page.locator('c-special-schedule [data-id="back"]').click();
+        await page.locator('[data-id="put-on-day"]').click();
+        await page.locator('[data-id="place-day"]').selectOption("Wednesday");
+        await page.locator('[data-id="put"]').click();
+        await page
+          .locator('[data-id="place-said"]')
+          .getByText(/^"Color War" is on .+ · .+\.$/)
+          .waitFor();
+        await go(page, "generatedSchedule");
+        await page.locator('[data-id="generate"] button').click();
+        await weekOn(page, "generated-schedule").out.word.waitFor();
+        await page.waitForTimeout(900);
+        await go(page, "electiveSeats");
+        const says = page.locator('[data-id="status"]:visible');
+        const primary = page.locator('[data-id="primary"]:visible');
+        await primary.click();
+        await says.getByText(/^\d+ of \d+ placed\.$/).waitFor();
+        await picture(page, "special-10-assigned-on-a-special-day");
+        await primary.click();
+        await says.getByText(/^Finalized: Final/).waitFor();
+        await picture(page, "special-11-final-on-a-special-day");
+      },
+      { at: "try/medium/" }
+    ));
 });

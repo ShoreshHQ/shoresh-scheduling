@@ -50,11 +50,12 @@ function doingThen({ days, live }: RunNow): Doing[] {
 
 /**
  * Other programs' groups at the places this run's groups use at its times are taken too (ELECT-5.13).
- * Answers ", in use by Teen Swim" by time and place.
+ * Answers ", in use by Teen Swim" by time and place. A day a special day replaces counts only its own
+ * schedule: every program's regular day is replaced there, so no other program is counted (ELECT-5.13).
  */
 async function addOthers(
   camp: Pick<CampInTab, "askCoreRaw">,
-  { setup, run, program, days, live }: RunNow,
+  { setup, run, program, days, live, specials }: RunNow,
   schedules: readonly Built[],
   taken: (At & { readonly place: string | null })[]
 ): Promise<Map<string, string>> {
@@ -74,6 +75,9 @@ async function addOthers(
     ])
   );
   for (const [slot, { day, block }] of slots) {
+    if (specials.some(({ date }) => date === day)) {
+      continue;
+    }
     const at = days
       .find(({ date }) => date === day)
       ?.blocks.find(({ id }) => id === block);

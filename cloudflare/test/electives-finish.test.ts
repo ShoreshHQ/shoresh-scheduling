@@ -520,6 +520,30 @@ describe("Finalize", () => {
       assert.equal((await finalize()).run["status"], "Final");
     });
 
+    it("counts only the special day's own schedule on a day it replaces, never another program's regular day (ELECT-5.13)", async () => {
+      await refuses(() => finalize(), IN_USE);
+      await putOnWith("Wednesday", ownBlocks);
+      await assign();
+      // The Teens' Archery is on their regular Wednesday, which is not happening: not counted.
+      assert.equal((await finalize()).run["status"], "Final");
+    });
+
+    it("still counts another program on the week's ordinary days when another day has a special day (ELECT-5.13)", async () => {
+      await putOnWith("Tuesday", () => null);
+      await assign();
+      await refuses(() => finalize(), IN_USE);
+    });
+
+    it("still refuses a real clash inside the special day's own schedule, with no other program named (ELECT-5.13)", async () => {
+      await putOnWith("Wednesday", ownBlocks);
+      await assign();
+      await edit(() => ({ groupsThatFit: 1 }), "locations", FIELD);
+      await refuses(
+        () => finalize(),
+        "Double-booked on the schedule (Archery Field, Day 3, Period 3). Fix it, then finalize."
+      );
+    });
+
     it("counts its published week in place of its set times, and never a draft", async () => {
       await teensWeek("Draft", true);
       await refuses(() => finalize(), IN_USE);
@@ -708,6 +732,56 @@ describe("Finalize", () => {
   });
 });
 
+type Built = Awaited<ReturnType<CampInTab["weeks"]>>[number]["days"][number];
+const putOnWith = async (
+  day: string,
+  planOf: (
+    plan: { revision: number } & Pick<
+      Built,
+      "blocks" | "groups" | "items" | "rows"
+    >
+  ) => object | null
+): Promise<void> => {
+  const { days } = (await camp.weeks())[0] ?? { days: [] };
+  const from = days.find(({ date }) => date === WEDNESDAY);
+  assert.ok(from);
+  const { blocks, groups, items, rows } = from;
+  await camp.changeSetup(
+    () =>
+      ({
+        rows: [
+          {
+            do: "add",
+            kind: "specialDays",
+            row: {
+              id: "color-war",
+              name: "Color War",
+              notes: null,
+              sortOrder: 1,
+              plan: planOf({ revision: 1, blocks, groups, items, rows })
+            }
+          },
+          {
+            do: "add",
+            kind: "specialDates",
+            row: {
+              id: "on-it",
+              week: "w2",
+              day,
+              specialDay: "color-war",
+              specialEvent: null
+            }
+          }
+        ]
+      }) as never,
+    { of: OPEN_SEASON }
+  );
+};
+/** The special day's own schedule is a copy of the day's: its time blocks have the same ids as the regular ones. */
+const ownBlocks = <T>(plan: T): T => plan;
+const timesOf = (view: View): string[] =>
+  view.times.map(({ day, blockId }) => `${String(day)}|${String(blockId)}`);
+
 describe("on a day with a special day (ELECT-4.8)", () => {
   /** On this day, with a schedule of its own the elective set is in, or none. */
   const putOn = async (
@@ -716,65 +790,148 @@ describe("on a day with a special day (ELECT-4.8)", () => {
   ): Promise<void> => {
     await putOnWith(day, (plan) => (withSet ? plan : null));
   };
-  type Built = Awaited<ReturnType<CampInTab["weeks"]>>[number]["days"][number];
-  const putOnWith = async (
-    day: string,
-    planOf: (
-      plan: { revision: number } & Pick<
-        Built,
-        "blocks" | "groups" | "items" | "rows"
-      >
-    ) => object | null
-  ): Promise<void> => {
-    const { days } = (await camp.weeks())[0] ?? { days: [] };
-    const from = days.find(({ date }) => date === WEDNESDAY);
-    assert.ok(from);
-    const { blocks, groups, items, rows } = from;
-    await camp.changeSetup(
-      () =>
-        ({
-          rows: [
-            {
-              do: "add",
-              kind: "specialDays",
-              row: {
-                id: "color-war",
-                name: "Color War",
-                notes: null,
-                sortOrder: 1,
-                plan: planOf({ revision: 1, blocks, groups, items, rows })
-              }
-            },
-            {
-              do: "add",
-              kind: "specialDates",
-              row: {
-                id: "on-it",
-                week: "w2",
-                day,
-                specialDay: "color-war",
-                specialEvent: null
-              }
-            }
-          ]
-        }) as never,
-      { of: OPEN_SEASON }
-    );
-  };
-  const notYet = (day: string): string =>
-    `This copy can't show these seats yet: ${day} has a special day.`;
-
-  it("refuses the seats, never showing or keeping those of the day under it", async () => {
-    const { revision } = await assign();
+  it("offers no time on the day under a special day that has no schedule yet, and finalizes nothing there (ELECT-4.8)", async () => {
+    const before = await assign();
+    assert.ok(timesOf(before).some((one) => one.startsWith(WEDNESDAY)));
     await putOn("Wednesday");
-    await refuses(openRun, notYet("Day 3"));
-    await refuses(() => finalize(RUN, revision), notYet("Day 3"));
+    const after = await openRun();
+    assert.deepEqual(
+      timesOf(after),
+      timesOf(before).filter((one) => !one.startsWith(WEDNESDAY))
+    );
+    assert.equal(after["scheduleChanged"], true);
+    await refuses(
+      () => finalize(RUN, after.revision),
+      "Schedule changed since seats were assigned. Assign again first."
+    );
   });
 
-  it("refuses them when the special day itself has the set", async () => {
+  it("offers the set at the special day's own times, not the cells under it, and assigns, moves, finalizes and downloads them (ELECT-4.8)", async () => {
+    await putOnWith("Wednesday", ownBlocks);
+    const before = await openRun();
+    const own = timesOf(before).filter((one) => one.startsWith(WEDNESDAY));
+    assert.ok(own.length > 0);
+    assert.ok(own.every((one) => one.includes("|special-")));
+    const assigned = await assign();
+    assert.ok(
+      assigned.seats.length > 0 &&
+        assigned.seats.every(({ day, blockId }) =>
+          timesOf(before).includes(`${String(day)}|${String(blockId)}`)
+        )
+    );
+    assert.ok(
+      assigned.seats.some(({ blockId }) =>
+        String(blockId).startsWith("special-")
+      )
+    );
+    const alternatives = (seat: Row): string[] =>
+      (
+        assigned.times.find(
+          (one) =>
+            one["day"] === seat["day"] && one["blockId"] === seat["blockId"]
+        )?.["offeringIds"] as string[] | undefined
+      )?.filter((id) => id !== seat["offeringId"]) ?? [];
+    const seat = assigned.seats.find(
+      (one) =>
+        String(one["blockId"]).startsWith("special-") &&
+        !one["locked"] &&
+        alternatives(one).length > 0
+    );
+    assert.ok(seat, "a seat at the special day's time that can move");
+    const [other] = alternatives(seat);
+    const moved = await change({
+      camperId: seat["camperId"],
+      offeringId: other,
+      day: seat["day"],
+      blockId: seat["blockId"]
+    });
+    assert.equal(
+      moved.seats.find(({ camperId }) => camperId === seat["camperId"])?.[
+        "offeringId"
+      ],
+      other
+    );
+    const done = await finalize();
+    assert.equal(done.run["status"], "Final");
+    const week = (await downloaded()).find(({ day }) => day === WEDNESDAY);
+    assert.ok(week);
+    assert.ok(week.blocks.every(({ id }) => String(id).startsWith("special-")));
+  });
+
+  it("counts a place at the special day's own times, so a clash there is refused as on any day (ELECT-4.8)", async () => {
+    await putOnWith("Wednesday", ownBlocks);
     await assign();
-    await putOn("Tuesday", true);
-    await refuses(openRun, notYet("Day 2"));
+    const fits = (groupsThatFit: number) =>
+      edit(() => ({ groupsThatFit }), "locations", "loc2");
+    // Nature Walk, once for each of the three divisions choosing then.
+    await fits(2);
+    await refuses(
+      () => finalize(),
+      "Double-booked on the schedule (Nature Center, Day 3, Period 3). Fix it, then finalize."
+    );
+    await fits(3);
+    assert.equal((await finalize()).run["status"], "Final");
+  });
+
+  it("downloads the elective cells of the special day's own times, and none in the blocks it doesn't have (ELECT-4.8)", async () => {
+    await putOnWith("Wednesday", ownBlocks);
+    await assign();
+    await finalize();
+    const day = (await downloaded()).find(({ day }) => day === WEDNESDAY);
+    assert.ok(day);
+    const [first] = day.bunks;
+    assert.ok(first);
+    assert.ok(first.cells.length > 0);
+    assert.ok(
+      day.bunks.some(({ cells }) => cells.some(({ kind }) => kind === "E"))
+    );
+    assert.ok(
+      day.blocks.every(({ id }) => String(id).startsWith("special-")) &&
+        day.blocks.length > 0
+    );
+  });
+
+  it("never reads a seat at a regular time as one at the special day's time of the same id (ELECT-6.4)", async () => {
+    const before = await assign();
+    const regular = before.seats.find(({ day }) => day === WEDNESDAY);
+    assert.ok(regular);
+    // The special day's own schedule has the same time block ids as the regular one.
+    await putOnWith("Wednesday", ownBlocks);
+    const after = await openRun();
+    assert.equal(after["scheduleChanged"], true);
+    assert.ok(
+      timesOf(after)
+        .filter((one) => one.startsWith(WEDNESDAY))
+        .every((one) => one.includes("|special-"))
+    );
+    await refuses(
+      () => finalize(RUN, after.revision),
+      "Schedule changed since seats were assigned. Assign again first."
+    );
+    // Assigned again, the seats are at the special day's times.
+    const again = await assign();
+    const onIt = again.seats.filter(({ day }) => day === WEDNESDAY);
+    assert.ok(onIt.length > 0);
+    assert.ok(
+      onIt.every(({ blockId }) => String(blockId).startsWith("special-"))
+    );
+  });
+
+  it("lets Clear go once the seats on a special day are final, as on any day (ELECT-4.8)", async () => {
+    await putOnWith("Wednesday", ownBlocks);
+    await assign();
+    await finalize();
+    const picture = (await ask("ElectiveSeatsController.clearPicture", {
+      seasonId: SEASON
+    })) as { stamp: string };
+    const cleared = (await ask("ElectiveSeatsController.clearElectives", {
+      request: JSON.stringify({
+        seasonId: SEASON,
+        weekId: null,
+        stamp: picture.stamp
+      })
+    })) as Row;
+    assert.equal(cleared["runs"], 1);
   });
 
   it("changes nothing where neither day has the set", async () => {
@@ -890,12 +1047,14 @@ describe("on a day with a special day (ELECT-4.8)", () => {
     assert.deepEqual(await downloaded(), before);
   });
 
-  it("shows a final run as it was finalized, says the schedule changed, and starts no new version", async () => {
+  it("shows a final run as it was finalized, says the schedule changed, and starts a new version to go on with", async () => {
     await assign();
     const before = await finalize();
     await putOn("Wednesday");
     assert.deepEqual(await openRun(), { ...before, scheduleChanged: true });
-    await refuses(newVersion, notYet("Day 3"));
+    const copy = await newVersion();
+    assert.equal(copy.run["status"], "Committed");
+    assert.equal(copy["scheduleChanged"], false);
   });
 });
 
