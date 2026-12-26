@@ -32,7 +32,6 @@
   "roots .name-text": "Its test finds it.",
   "rootsHandFace .name-text": "Styled by nothing and found by nothing when this check came (2026-12-25): to be taken out.",
   "rosterPrint .time-name": "Styled by nothing and found by nothing when this check came (2026-12-25): to be taken out.",
-  "scheduleGrid .corner": "The accessibility check finds it (scripts/a11y-browser-check.mjs).",
   "scheduleGrid .grid_body": "Its script finds it.",
   "specialSchedule .saved": "Styled by nothing and found by nothing when this check came (2026-12-25): to be taken out.",
   "specialSchedule .special-schedule": "Styled by nothing and found by nothing when this check came (2026-12-25): to be taken out.",
