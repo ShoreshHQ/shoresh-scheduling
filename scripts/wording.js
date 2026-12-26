@@ -290,6 +290,8 @@ function namesInScript(source, keys, options = [], headingKeys = new Set()) {
       return;
     }
     const clean = text.replace(/\s+/g, " ").trim();
+    // A selector the code looks a screen up by ('[data-id="x"]') is not words.
+    if (/^\[[\w-]+=.*\]$/.test(clean)) return;
     // A heading, a title or a spoken line may be a line of words; a label, a button's word, may not.
     const asButton = !(SAID_NOT_NAMED.test(key) || /heading/i.test(key));
     if (clean !== "" && !isSentence(clean, asButton)) {
@@ -412,8 +414,24 @@ function scanAll(root = ROOT) {
         (attributeBound.has(key) && !TOO_PLAIN.test(key))
     )
   );
+  // A word a template shows in a heading is that heading's name, whatever the key is called: read in the
+  // scripts beside that template (a bare `reason` or `count` elsewhere is not a heading's).
+  const headingKeysIn = new Map();
+  for (const file of templates) {
+    const mine = new Set();
+    namesInTemplate(read(file), new Set(), new Set(), mine);
+    const folder = path.dirname(file);
+    headingKeysIn.set(
+      folder,
+      new Set([...(headingKeysIn.get(folder) ?? []), ...mine])
+    );
+  }
   for (const file of scripts) {
-    for (const name of namesInScript(read(file), keys, options, headingBound))
+    const own = [...(headingKeysIn.get(path.dirname(file)) ?? [])].filter(
+      (key) => !TOO_PLAIN.test(key)
+    );
+    const here = new Set([...keys, ...own]);
+    for (const name of namesInScript(read(file), here, options, headingBound))
       found.push({ file, ...name });
   }
   for (const one of found) one.problems = wordingProblems(one.text);

@@ -109,6 +109,17 @@ export const namesOnPage = (page: Page): Promise<Named[]> =>
           if (el.hasAttribute("data-spoken")) {
             continue;
           }
+          // A line of a list that is pressed to open it (the Why list's and the ask's problem lines: "Archery ·
+          // Acorns: 1 still needed by Tuesday"), and the counter of that list ("3 short · 10 to look at"), are
+          // sentences, marked by where they come from: data-sentence on the line itself, or on the host whose own shadow holds the counter's row (never what is slotted in).
+          const home = el.getRootNode();
+          if (
+            el.hasAttribute("data-sentence") ||
+            (home instanceof ShadowRoot &&
+              home.host.hasAttribute("data-sentence"))
+          ) {
+            continue;
+          }
           const label = el.getAttribute("aria-label");
           const seen = piecesOf(el);
           // A label that goes on from the words on the screen ("Swim" shown, "Swim, 3 placed" said) is a
@@ -211,7 +222,15 @@ interface Screens {
   readonly made: readonly RegExp[];
   /** The answers to a question (a button each), which the questions' own words keep. */
   readonly answers: ReadonlySet<string>;
+  /**
+   * The answers with a value in them (`Change it to {x}`), as patterns: only one with three or more words
+   * of its own, so that none (`Keep {x}`) can let any button off.
+   */
+  readonly madeAnswers: readonly RegExp[];
 }
+/** A made name (`Restore {x}`) as a pattern: anything may stand for {x}. */
+const patternOf = (text: string): RegExp =>
+  new RegExp(`^${text.split("{x}").map(escape).join("([\\s\\S]+?)")}$`);
 let known: Screens | undefined;
 function screens(): Screens {
   if (known === undefined) {
@@ -240,16 +259,20 @@ function screens(): Screens {
             text.includes("{x}") &&
             /[A-Za-z]{3,}/.test(text.replace(/\{x\}/g, ""))
         )
-        .map(
-          (text) =>
-            new RegExp(
-              `^${text.split("{x}").map(escape).join("([\\s\\S]+?)")}$`
-            )
-        ),
+        .map(patternOf),
       answers: new Set([
         ...options.map(({ text }) => text.replace(/…$/, "")),
         ...marks()
-      ])
+      ]),
+      madeAnswers: options
+        .map(({ text }) => text)
+        .filter(
+          (text) =>
+            text.includes("{x}") &&
+            (text.replace(/\{x\}/g, " ").match(/[A-Za-z]{2,}/g) ?? []).length >=
+              3
+        )
+        .map(patternOf)
     };
   }
   return known;
@@ -406,6 +429,7 @@ function keeps(
     spelled !== undefined ||
     sentence(name, at.kind) ||
     screens().answers.has(bare) ||
+    screens().madeAnswers.some((pattern) => pattern.test(bare)) ||
     screens().made.some((pattern) => madeBy(pattern, name))
   ) {
     return null;

@@ -1580,7 +1580,7 @@ describe("c-camp-setup", () => {
     const element = await render();
     await openScreen(element, "activities");
     const problems = q(element, '[data-id="problems"]');
-    expect(problems.querySelector("h3").textContent).toBe("Needs a look");
+    expect(problems.querySelector("h3").textContent).toBe("Needs a Look");
     expect(problems.className).not.toContain("slds-theme_warning");
     expect(problems.querySelector(".scheduler-look-mark")).not.toBeNull();
     // Only these two parts: axe over the whole setup screen takes about 5 s on its own.
