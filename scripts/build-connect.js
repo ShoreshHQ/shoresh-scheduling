@@ -520,8 +520,7 @@ function takeLock(work, patience) {
         continue;
       }
     } catch {
-      // It went (or another build took it over) while we looked: free, or someone else's again.
-      continue;
+      // It went (or another build took it over) while we looked: look again, in a moment.
     }
     if (Date.now() - started > patience) {
       const note = lockNote(lock);
@@ -551,9 +550,10 @@ function writeFolder(files, to = TO, { patience = 120000 } = {}) {
   const old = path.join(work, `old-${process.pid}`);
   try {
     // What stopped builds left, whichever way they stopped: their work folders (the lock is ours,
-    // so no build is using one), and any Connector.<something> folder beside the real one.
+    // so no build is using one), and any Connector.<something> folder beside the real one. The
+    // lock-* and dead-* folders stay: a build waiting its turn may be using one this moment.
     for (const entry of fs.readdirSync(work)) {
-      if (/^(new|old|dead|lock)-/.test(entry)) {
+      if (/^(new|old)-/.test(entry)) {
         fs.rmSync(path.join(work, entry), { recursive: true, force: true });
       }
     }
