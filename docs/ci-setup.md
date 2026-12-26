@@ -582,7 +582,8 @@ it in the machine's own Chrome by mouse, by keyboard alone and by touch: rename 
 week, reload. It passes only if the browser complains of nothing, under the page's own strict policy.
 The build itself stops when Salesforce's engine no longer has the three lines it swaps, or when a
 part of others' work has no licence to ship. Each test file, and the job, has a time limit. The
-pictures it took are the run's `real-screens-pictures`. It runs when the core jobs do and also when
+test files are shared among three machines at once (`WALK_PART`), and the pictures are the run's
+`real-screens-pictures-1` to `-3`. It runs when the core jobs do and also when
 any screen (`lwc/`) or static resource changes ("Whether this change needs the real screens' walk"), and counts in "LWC Jest and Code Analyzer".
 Its steps are in `.github/workflows/walk-screens.yml`, which anyone can also start alone on a pushed
 branch (`skills/walk-the-screens`).
