@@ -11,6 +11,7 @@ use crate::js::compare_text;
 use crate::setup::early_dates;
 
 use super::context::{Ctx, grouped};
+use super::day::ShownDay;
 use super::day_words::{day_name, spoken_weekday};
 use super::model::Act;
 use super::placements::counted_cells;
@@ -64,17 +65,22 @@ fn in_settings_order<'c>(acts: &'c [Act<'c>]) -> Vec<&'c Act<'c>> {
     out
 }
 
-/// GEN-9.4, GEN-9.5: each group and activity short of its minimum, and of its early goal.
-pub fn still_to_place(cx: &Ctx<'_>) -> Still {
-    // Every day's groups, a day with a problem too (`checks.js` weekGroups).
+/// The week's groups in the order its days list them (`checks.js` weekGroups), a day with a problem
+/// too: each one's id, its name and its id as its first day has it.
+pub fn week_groups(days: &[ShownDay]) -> Vec<(&str, &str, Value)> {
     let mut groups: Vec<(&str, &str, Value)> = Vec::new();
-    for day in cx.days {
+    for day in days {
         for g in &day.groups {
             if !groups.iter().any(|(id, _, _)| *id == g.id) {
                 groups.push((&g.id, &g.name, day.group_value(&g.id)));
             }
         }
     }
+    groups
+}
+
+/// GEN-9.4, GEN-9.5: each group and activity short of its minimum, and of its early goal.
+pub fn still_to_place(cx: &Ctx<'_>) -> Still {
     let sessions: HashMap<(&str, &str), Vec<_>> = grouped(cx.activities(), |x| {
         Some((x.p.group_id.as_str(), x.p.id.as_str()))
     })
@@ -82,7 +88,7 @@ pub fn still_to_place(cx: &Ctx<'_>) -> Still {
     .collect();
     let mut early: HashMap<(&str, u32), Vec<String>> = HashMap::new();
     let mut out = Still::default();
-    for (gid, gname, graw) in groups {
+    for (gid, gname, graw) in week_groups(cx.days) {
         for act in in_settings_order(&cx.m.activities) {
             if cx.m.not_for(&act.id, gid) {
                 continue;

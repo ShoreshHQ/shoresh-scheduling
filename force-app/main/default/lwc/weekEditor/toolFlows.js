@@ -8,7 +8,7 @@
  * server, queue, busy, clearAsk, keepingVersion, restoring, rainyWith, stepSeq, lockBase,
  * stepRain, history, hasNoDays, isActivity, planName, replaced, t. Set: clearAsk, keepingVersion,
  * focusEditMenuAfterRender, focusToolUndoAfterRender, pulseKeys, toolNotice, conflict, queue,
- * historyVersion. Called: refuseWhileRestoring, say, reportError, commit, runTool, isAwayOn, toolLabel,
+ * historyVersion. Called: refuseWhileRestoring, say, reportError, trying, commit, runTool, isAwayOn, toolLabel,
  * toolWords, lockedText, rainFor, slotName, dayGroupName, slotKeyOf, toServerRuns,
  * refreshLocks, showServerAndWaiting, saveNext.
  */
@@ -40,6 +40,7 @@ export function runClear(page, asked) {
   ) {
     return;
   }
+  page.trying("clear");
   const step = clearCommand(page.editCtx, asked);
   if (step.nothing) {
     page.say(step.nothing);
@@ -62,7 +63,7 @@ export async function handleClearAnswer(page, event) {
   try {
     await page.rainyWith(`Before Clear ${asked.name}`);
   } catch (e) {
-    page.reportError(failed(`${asked.name} could not be cleared.`, e));
+    page.reportError(failed(`${asked.name} could not be cleared.`, e), "clear");
     page.focusEditMenuAfterRender = true;
     return;
   } finally {
@@ -126,19 +127,13 @@ function showToolNotice(page, label, said, stepId, joiner = ". ") {
 }
 
 /**
- * "Rainy day…" in Edit, with the week's days under it (a day that can't be read, or that a
- * special day replaces, left out, as on the desktop). Not in Activity View, which is read-only,
- * nor on a special day's own schedule. Held while the version is kept, an edit saves, or the
- * host restores.
+ * "Rainy Day…" in Build, with the week's days under it (a day that can't be read, or that a
+ * special day replaces, left out, as on the desktop). Not on a special
+ * day's own schedule. Held in Activity View, which is read-only (so Build never comes and goes with
+ * the view), and while the version is kept, an edit saves, or the host restores.
  */
 export function rainyItem(page) {
-  if (
-    !page.rainyWith ||
-    !page.schedule ||
-    page.hasNoDays ||
-    page.isActivity ||
-    page.planName
-  ) {
+  if (!page.rainyWith || !page.schedule || page.hasNoDays || page.planName) {
     return null;
   }
   const replaced = page.replaced;
@@ -151,9 +146,10 @@ export function rainyItem(page) {
     }));
   return {
     value: "rainy",
-    label: "Rainy day…",
+    label: "Rainy Day…",
     dataId: "rainy-day",
-    disabled: !!page.restoring || page.keepingVersion || page.busy,
+    disabled:
+      page.isActivity || !!page.restoring || page.keepingVersion || page.busy,
     children
   };
 }
@@ -168,6 +164,7 @@ export async function runRainyDay(page, date) {
   if (page.keepingVersion || page.refuseWhileRestoring() || !page.schedule) {
     return;
   }
+  page.trying("rain");
   const isAway = (week, d, g, b) => page.isAwayOn(week, d, g, b);
   const first = rainyTool(page.editCtx, page.draft, date);
   const planned = toolRuns(first, page.schedule.days, { isAway });
@@ -179,7 +176,7 @@ export async function runRainyDay(page, date) {
   try {
     await page.rainyWith(`Before rainy ${first.name}`);
   } catch (e) {
-    page.reportError(failed("The rainy day could not be applied.", e));
+    page.reportError(failed("The rainy day could not be applied.", e), "rain");
     return;
   } finally {
     page.keepingVersion = false;

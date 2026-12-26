@@ -1,0 +1,131 @@
+/** The bar's folding: it measures, folds a step at a time, and unfolds. Jest draws no layout, so
+ * the widths are given. */
+import { BarFit } from "c/barFit";
+
+/** A bar this wide, whose parts take so much at each fold. */
+function barOf(wide, needs) {
+  const bar = document.createElement("div");
+  bar.style.paddingRight = "12px";
+  const last = document.createElement("div");
+  bar.append(document.createElement("div"), last);
+  bar.wide = wide;
+  bar.getBoundingClientRect = () => ({ right: bar.wide });
+  last.getBoundingClientRect = () => ({
+    right: needs[Number(bar.dataset.fold)] + 12
+  });
+  return bar;
+}
+const NEEDS = [700, 560, 460, 300];
+
+describe("c/barFit", () => {
+  it.each([
+    [900, "0"],
+    [724, "0"],
+    [700, "1"],
+    [500, "2"],
+    [390, "3"],
+    // Nothing is left to fold: it stays at the last step.
+    [200, "3"]
+  ])("%s wide folds to step %s", (wide, fold) => {
+    const bar = barOf(wide, NEEDS);
+    new BarFit().watch(bar, "same");
+    expect(bar.dataset.fold).toBe(fold);
+  });
+
+  it("unfolds when there is room again", () => {
+    const bar = barOf(390, NEEDS);
+    const fit = new BarFit();
+    fit.watch(bar, "same");
+    bar.wide = 1440;
+    fit.fit();
+    expect(bar.dataset.fold).toBe("0");
+  });
+
+  it("measures again only when what is on the bar changes", () => {
+    const bar = barOf(900, NEEDS);
+    const fit = new BarFit();
+    fit.watch(bar, "five days");
+    bar.wide = 390;
+    fit.watch(bar, "five days");
+    expect(bar.dataset.fold).toBe("0");
+    fit.watch(bar, "seven days");
+    expect(bar.dataset.fold).toBe("3");
+  });
+
+  it("does nothing once stopped", () => {
+    const bar = barOf(900, NEEDS);
+    const fit = new BarFit();
+    fit.watch(bar, "five days");
+    fit.stop();
+    bar.wide = 390;
+    fit.fit();
+    expect(bar.dataset.fold).toBe("0");
+  });
+
+  // A narrower window folds the days or views away while one has the keys (WCAG 2.4.3).
+  it.each([
+    [900, 390, "day", "menu"],
+    [390, 900, "menu", "day"]
+  ])(
+    "from %s to %s wide, focus on the %s goes to the %s",
+    (from, to, had, gets) => {
+      const bar = barOf(from, NEEDS);
+      const [part] = bar.children;
+      part.className = "bar-part";
+      const button = (into, given) => {
+        const one = Object.assign(document.createElement("button"), given);
+        into.append(one);
+        return one;
+      };
+      const days = document.createElement("div");
+      days.className = "bar-group";
+      part.append(days);
+      button(days, {});
+      const day = button(days, {});
+      day.setAttribute("aria-pressed", "true");
+      const menu = button(part, { className: "bar-folded" });
+      const drawnAt = (element, folded) => {
+        element.getClientRects = () => {
+          const is = bar.dataset.fold !== "0";
+          return is === folded ? [{}] : [];
+        };
+      };
+      drawnAt(day, false);
+      drawnAt(menu, true);
+      document.body.append(bar);
+      const fit = new BarFit();
+      fit.watch(bar, "same");
+      const parts = { day, menu };
+      parts[had].focus();
+      bar.wide = to;
+      fit.fit();
+      expect(document.activeElement).toBe(parts[gets]);
+      bar.remove();
+    }
+  );
+
+  // The part that gives way: a name this long, its edges 4, beside parts that leave it so much.
+  it.each([
+    ["a name with room is whole", 60, 90, "90px"],
+    ["a longer one has what is left", 200, 90, "90px"],
+    ["no room for a few letters: its arrow alone", 200, 30, "0px"],
+    ["a short name fits even there", 22, 30, "30px"],
+    ["nothing is left", 200, -20, "0px"]
+  ])("%s", (_, name, left, gets) => {
+    const bar = barOf(200, NEEDS);
+    const [part, last] = bar.children;
+    part.className = "bar-gives";
+    const shown = () => {
+      const max = part.style.getPropertyValue("--scheduler-bar-gives");
+      return max === "100vw" ? name : Math.min(name, parseFloat(max));
+    };
+    part.getBoundingClientRect = () => ({ width: 4 + shown() });
+    // Too wide at every step before a phone's; there, the others leave this much.
+    last.getBoundingClientRect = () => ({
+      right: bar.dataset.fold === "3" ? 188 - left + (shown() || 0) : 999
+    });
+    new BarFit().watch(bar, "same");
+    expect(part.style.getPropertyValue("--scheduler-bar-gives")).toBe(gets);
+    expect(bar.dataset.measured).toBeUndefined();
+  });
+});

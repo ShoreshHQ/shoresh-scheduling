@@ -460,7 +460,7 @@ describe("the app, walked", () => {
           });
           const padlock = page.locator("c-schedule-grid .cell-lock");
           assert.ok((await padlock.count()) > 0, "the dragged cell is locked");
-          await week.choose("build-menu", '[data-action="StartOver"]');
+          await week.choose("build-menu", '[data-id="build-StartOver"]');
           await page.waitForTimeout(1500);
           await picture(page, "19-started-over-with-a-lock");
           assert.equal(
@@ -1170,10 +1170,16 @@ describe("the app, walked", () => {
         ]) {
           assert.doesNotMatch(says, untrue);
         }
-        // The two steps that work here: the walks by mouse are their clicks.
+        // The steps that work here: the walks by mouse are their clicks (last-year.test.ts has the first).
         assert.deepEqual(
           await page.locator("c-guide [data-click]").allInnerTexts(),
           [
+            "▾",
+            "New season",
+            "Create season",
+            "Roots",
+            "Import last year",
+            "Sample camp (made up).xlsx",
             "Generated Schedule",
             "Generate a schedule",
             "Generated Schedule",

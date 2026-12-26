@@ -130,6 +130,10 @@ const DESCRIBED = {
   SpecialEvent: {
     list: "specialEvents",
     fields: ["Location", "Notes", "SortOrder"]
+  },
+  SpecialDate: {
+    list: "specialDates",
+    fields: ["Week", "Day", "SpecialDay", "SpecialEvent"]
   }
 } as const satisfies Record<string, Described>;
 export type Term = keyof typeof DESCRIBED;
@@ -178,7 +182,8 @@ export function record(
   return out;
 }
 
-const small = (field: string): string =>
+/** A neutral field's name, from the schema's. */
+export const small = (field: string): string =>
   `${field.charAt(0).toLowerCase()}${field.slice(1)}`;
 
 /** Salesforce sends a time as milliseconds since midnight. */

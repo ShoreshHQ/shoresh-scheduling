@@ -6,7 +6,7 @@
  * Each function takes the page (c/weekEditor) first. Read: events, electives, editCtx,
  * editGrid, chosen, template, replacedShown, takeOffWith, takingOff, dayIndex, shownDayName,
  * setUpOffer, setUpWith, settingUp, focusKey. Set: takingOff, focusPillAfterRender, settingUp,
- * focusAfterSetUp. Called: refuse, announce, commit, sayOnce, reportError.
+ * focusAfterSetUp. Called: refuse, announce, commit, sayOnce, reportError, trying.
  */
 import { saveFailed } from "c/errors";
 import { mergedWith } from "./specials";
@@ -24,6 +24,7 @@ export async function handleTakeOffSpecial(page) {
   }
   const index = page.dayIndex;
   page.takingOff = true;
+  page.trying("take-off");
   try {
     const said = await page.takeOffWith({
       specialDayId: shown.specialDayId,
@@ -33,7 +34,8 @@ export async function handleTakeOffSpecial(page) {
     page.focusPillAfterRender = { index };
   } catch (e) {
     page.reportError(
-      saveFailed(`${shown.name} wasn't taken off ${page.shownDayName}.`, e)
+      saveFailed(`${shown.name} wasn't taken off ${page.shownDayName}.`, e),
+      "take-off"
     );
   } finally {
     page.takingOff = false;
@@ -120,13 +122,14 @@ export async function handleSetUp(page) {
   }
   const key = page.focusKey;
   page.settingUp = true;
+  page.trying("set-up");
   try {
     const said = await page.setUpWith({ kind: offer.kind, name: offer.name });
     page.sayOnce(said || `${offer.name} is set up.`);
     // The button goes with the offer: keyboard focus goes back where the director was.
     page.focusAfterSetUp = { key };
   } catch (e) {
-    page.reportError(saveFailed(`${offer.name} wasn't set up.`, e));
+    page.reportError(saveFailed(`${offer.name} wasn't set up.`, e), "set-up");
   } finally {
     page.settingUp = false;
   }

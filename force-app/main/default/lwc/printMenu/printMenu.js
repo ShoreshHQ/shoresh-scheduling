@@ -1,10 +1,13 @@
 import { LightningElement, api } from "lwc";
+import { choiceOf, kindRows } from "./rows";
+
+export { choiceOf, kindRows } from "./rows";
 
 /**
  * Print or Excel as a rail menu (PUB-6.6): the whole week, then Day, the bunk, activity, location
  * and division words, each opening its choices under it ("Every Bunk" first where there are
- * several), one open at a time. The same menu on the Schedules page, Generated Schedule and
- * Manual Build.
+ * several), one open at a time. On the Schedules page, and on Generated Schedule and Manual Build
+ * in an archived season; there otherwise the Publish menu holds the same rows (c-publish-menu).
  *
  * label: "Print" or "Excel". alternativeText: its name when the word alone isn't ("Download
  * Excel", Greg 2026-11-12). choices: c/scheduleExport printChoices. primary: the
@@ -34,20 +37,7 @@ export default class PrintMenu extends LightningElement {
   }
 
   get rows() {
-    return (this.choices || []).map((kind) => {
-      const open = kind.kind === this.openKind;
-      return {
-        ...kind,
-        whole: kind.kind === "week",
-        expanded: String(open),
-        open,
-        value: kind.kind,
-        options: kind.options.map((option) => ({
-          ...option,
-          value: `${kind.kind}|${option.key}`
-        }))
-      };
-    });
+    return kindRows(this.choices, this.openKind);
   }
 
   get hidden() {
@@ -70,11 +60,6 @@ export default class PrintMenu extends LightningElement {
     if (this.busy) {
       return;
     }
-    const cut = value.indexOf("|");
-    const detail =
-      cut < 0
-        ? { kind: value }
-        : { kind: value.slice(0, cut), key: value.slice(cut + 1) };
-    this.dispatchEvent(new CustomEvent("choose", { detail }));
+    this.dispatchEvent(new CustomEvent("choose", { detail: choiceOf(value) }));
   }
 }

@@ -191,7 +191,7 @@ into a save (`records.test.ts`, which also holds these counts):
 - **319 of those are built to the rulebook's own week.** The other 40 are compared only with a fresh full
   build by the same core: 38 are "Fill Open cells" cases, which isn't kept yet, and 2 ask for an option
   in a way records can't hold (0, and "2" as text).
-- Only one case has an elective set in it, so electives are the least proven part.
+- Only two cases have an elective set in them, so electives are the least proven part.
 
 The other 82 are listed in the test, with why: 62 need what isn't kept yet (other programs 43, imported weeks 14, special days 5) and 20
 hold setup no camp can have, or a deleted group's row (which `setup-store.test.ts` has a case of).
@@ -427,6 +427,9 @@ Gates, not advice: until each is true, no real camp's data goes in.
   Certificates**), so nothing is ever asked for or answered in the open.
 - **HSTS is on once the hostname is its own**, so a browser never tries without it. Not sooner: it
   would bind every other page on a shared hostname too.
+- **A week brought over from Salesforce goes through the same join as an import** (INGEST-4.20), since
+  an old week there can hold one time block or group twice. From then on, and from the first import here,
+  a Restore must list what had no room (`noRoomSaid` in `cloudflare/app/door/restore.ts` answers none).
 
 ## Planned
 

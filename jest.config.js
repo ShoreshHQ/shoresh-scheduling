@@ -2,6 +2,8 @@ const { jestConfig } = require("@salesforce/sfdx-lwc-jest/config");
 
 module.exports = {
   ...jestConfig,
+  // A failed comparison of page elements is reported, not the end of the worker (see the file).
+  testEnvironment: "<rootDir>/jest/page-environment.js",
   modulePathIgnorePatterns: ["<rootDir>/.localdevserver"],
   // Before LWC loads: its list tidying must not freeze a later test (see the file).
   setupFiles: [
@@ -37,12 +39,13 @@ module.exports = {
   // CSS-only modules (shared colours) have no JavaScript for Jest to find.
   moduleNameMapper: {
     ...(jestConfig.moduleNameMapper || {}),
-    "^c/(tokens|scheduleScreen|clicks)$":
+    "^c/(tokens|scheduleScreen|scheduleBar|clicks)$":
       "<rootDir>/force-app/main/default/lwc/$1/$1.css",
     // Test helpers shared by suites (jest/namespace.js: namespace-safe fixtures).
     "^test-support/(.*)$": "<rootDir>/jest/$1.js",
-    // Pages used only by tests (a parent that slots rows into a rail menu).
-    "^c/(railPopFixture|pageFixture)$": "<rootDir>/jest/fixtures/lwc/$1/$1.js"
+    // Pages used only by tests (a parent that slots rows into a rail menu, or a message).
+    "^c/(railPopFixture|pageFixture|barNoteFixture)$":
+      "<rootDir>/jest/fixtures/lwc/$1/$1.js"
   },
   // Branch coverage of the three engines, checked whenever a run measures coverage: CI's LWC Jest
   // job does (`npm run test:unit:coverage`; docs/ci-setup.md). Each folder is held as a whole. The

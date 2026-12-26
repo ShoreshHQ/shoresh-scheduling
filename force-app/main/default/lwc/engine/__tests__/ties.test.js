@@ -223,7 +223,9 @@ describe("The last tie-breaks", () => {
       const { walks = [], leading = [] } = generateWeek(
         disagreeing(programId, dana)
       );
-      expect(walks.map((w) => [w.dateValue, w.changes])).toEqual([
+      expect(
+        walks.flatMap(({ days }) => days.map((d) => [d.dateValue, d.changes]))
+      ).toEqual([
         [dateAt(1), 2],
         [dateAt(3), 2]
       ]);

@@ -207,30 +207,7 @@ describe("what the week can start from", () => {
   });
 });
 
-describe("the counter's lines", () => {
-  it("takes a line naming a group to its week, and nothing else anywhere", () => {
-    const screen = new Screen();
-    const line = { groupId: "g1", dateValue: "2026-07-06", blockId: "b1" };
-    screen.handleLocate({ detail: line });
-    expect(screen.editor.showLine).toHaveBeenCalledWith(line);
-    screen.editor.showLine.mockClear();
-    screen.handleLocate({ detail: { text: "Rain plan full" } });
-    screen.handleLocate({ detail: null });
-    expect(screen.editor.showLine).not.toHaveBeenCalled();
-    // Before the editor is drawn, nothing to show it in.
-    screen.editor = null;
-    expect(() => screen.handleLocate({ detail: line })).not.toThrow();
-    expect(() =>
-      screen.handleShowActivity({ detail: { activityId: "a1" } })
-    ).not.toThrow();
-  });
-
-  it("shows an activity's row in Activity View", () => {
-    const screen = new Screen();
-    screen.handleShowActivity({ detail: { activityId: "a1" } });
-    expect(screen.editor.showActivity).toHaveBeenCalledWith("a1");
-  });
-
+describe("what the screen says", () => {
   it("says and reads out through the editor, and stays quiet before it is drawn", () => {
     const screen = new Screen();
     screen.say("Week 1 matches setup.");
@@ -355,7 +332,7 @@ describe("coming back to the window", () => {
 });
 
 describe("focus back after Publish", () => {
-  it("goes to the button it was on, to Publish once that is gone, else to the grid's cell", () => {
+  it("goes to the green Publish menu, else to the grid's cell", () => {
     const screen = new Screen();
     const publish = { focus: jest.fn() };
     let publishShown = true;
@@ -363,7 +340,8 @@ describe("focus back after Publish", () => {
       activeElement: null,
       querySelector: (selector) => {
         if (selector === '[data-id="week-editor"]') return screen.editor;
-        if (selector === '[data-id="publish"]' && publishShown) return publish;
+        if (selector === '[data-id="publish-menu"]' && publishShown)
+          return publish;
         return null;
       }
     };

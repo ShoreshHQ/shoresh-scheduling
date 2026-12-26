@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import type { Page } from "playwright-core";
 import { picture, startChrome, type Chrome } from "./chrome.ts";
+import { publishMenu } from "./week-screens.ts";
 
 const DESK = { width: 1440, height: 900 };
 const go = (page: Page, screen: string): Promise<void> =>
@@ -96,24 +97,31 @@ describe("special days and events, walked", () => {
           await screen.locator("c-schedule-grid [data-cell]").first().waitFor();
           await screen.getByText("Color War").first().waitFor();
           assert.ok((await cells()).length > 10);
+          // Its own schedule has nothing of the week's to look at: Build's mark is the week's alone.
+          const mark = screen
+            .getByRole("button", { name: /^Build, needs a look/ })
+            .locator(".mark");
+          await mark.waitFor();
+          await screen.locator('[data-id="day-pills"] button').nth(1).click();
+          await mark.waitFor({ state: "detached" });
+          await screen.locator('[data-id="day-pills"] button').first().click();
+          await mark.waitFor();
           await picture(page, `special-4-built-${key}`);
 
+          const out = publishMenu(screen);
           // Published with it: taking it off is then a change to publish.
-          await screen.locator('[data-id="publish"]').click();
+          await out.publish();
           const ask = page.locator('[data-id="publish-ask"] [role=dialog]');
-          const menu = screen.locator(
-            '[data-id="published-menu"] [data-id="button"]'
-          );
-          await ask.or(menu).first().waitFor();
+          await ask.or(out.published).first().waitFor();
           if (await ask.isVisible()) {
             await ask.locator('[data-id="yes"]').click();
           }
-          await menu.waitFor();
+          await out.published.waitFor();
           await openDetails();
           await page.locator('[data-id="take-off"]').first().click();
           await said.getByText(/has its regular schedule again/).waitFor();
           await go(page, "generatedSchedule");
-          await screen.locator('[data-id="publish"]').click();
+          await out.publish();
           await ask.waitFor();
           assert.match(await ask.innerText(), /Color War → the regular day/);
           await picture(page, `special-5-taken-off-${key}`);

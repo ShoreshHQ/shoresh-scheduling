@@ -14,15 +14,8 @@ import { listed, type Listed } from "./version-rows.ts";
 import { changing, found, type Whole } from "./setup-edit.ts";
 import { runsIn, schedulesIn } from "./elective-uses.ts";
 import { isWhoASetIsFor, whyInUse } from "./setup-in-use.ts";
-import {
-  copiedFromRow,
-  fullSetup,
-  knownToCamp,
-  moreRow,
-  typeRow,
-  type FullSetup
-} from "./setup-rows.ts";
-import { inSeason } from "./season-contents.ts";
+import { fullSetup, knownToCamp, type FullSetup } from "./setup-rows.ts";
+import { goesWithSeason, inSeason } from "./season-contents.ts";
 import { isNamedIn } from "./setup-placed.ts";
 import { andList, setupWordsOf, type Words } from "./words.ts";
 
@@ -285,18 +278,7 @@ export async function deleteRecord(camp: CampInTab, sent: Sent): Promise<null> {
     }
     edit.delete(term, row.id);
     if (term === "Season") {
-      edit.beside.push(copiedFromRow(row.id, null));
-      // Its rows go with it in the camp's own store; these are this family's.
-      for (const { id } of now.locationTypes) {
-        edit.beside.push(typeRow(id, null));
-      }
-      for (const { id } of [
-        ...now.locations,
-        ...now.activities,
-        ...now.staffMembers
-      ]) {
-        edit.beside.push(moreRow(id, null));
-      }
+      edit.beside.push(...goesWithSeason(camp, now));
     }
     if (term === "LocationType") {
       for (const place of now.locations.filter(

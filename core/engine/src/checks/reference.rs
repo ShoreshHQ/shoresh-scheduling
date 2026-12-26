@@ -1071,48 +1071,67 @@ impl<'a> Ctx<'a> {
         lines
     }
 
-    /// ADR 0031 C3: a group changing area of camp twice or more in a day.
+    /// CORE-6.21: each group's days with two changes of area of camp or more.
     fn walks(&self) -> Vec<Value> {
-        let mut lines = Vec::new();
         if !self.m.locations.values().any(|p| p.area.is_some()) {
-            return lines;
+            return vec![];
         }
-        let area_of = |i: usize| {
-            self.place_of(i)
-                .and_then(|l| self.place(&l))
-                .and_then(|p| p.area.clone())
-        };
-        let mut by_day = group_by(0..self.ps.len(), |i| Some(self.p(i).d));
-        by_day.sort_by_key(|(d, _)| *d);
-        for (d, list) in by_day {
-            let day = self.day(d);
-            for (gid, gname) in &day.groups {
-                let mut mine: Vec<usize> = list
-                    .iter()
-                    .copied()
-                    .filter(|&i| &self.p(i).group_id == gid)
+        let mut seen: Vec<&str> = vec![];
+        let mut rows: Vec<(usize, Value)> = vec![];
+        for (gid, gname, first) in self
+            .days
+            .iter()
+            .flat_map(|day| day.groups.iter().map(move |(id, name)| (id, name, day)))
+        {
+            if seen.contains(&gid.as_str()) {
+                continue;
+            }
+            seen.push(gid);
+            let mut total = 0;
+            let mut days = vec![];
+            let mut said = vec![];
+            for (d, day) in self.days.iter().enumerate() {
+                let mut mine: Vec<usize> = (0..self.ps.len())
+                    .filter(|&i| self.p(i).d == d && &self.p(i).group_id == gid)
                     .collect();
                 mine.sort_by_key(|&i| self.p(i).first);
-                let mut last: Option<String> = None;
-                let mut changes = 0;
-                for i in mine {
-                    let Some(area) = area_of(i) else { continue };
-                    if last.as_ref().is_some_and(|l| *l != area) {
-                        changes += 1;
-                    }
-                    last = Some(area);
-                }
-                if changes >= 2 {
-                    lines.push(json!({
-                        "dateValue": day.date_value,
-                        "groupId": day.group_value(gid),
-                        "changes": changes,
-                        "text": format!("{gname} changes {} {changes} times on {}", area_word(self.t), day_word(&day.date, self.m.numbered_from)),
-                    }));
+                // Runs of activities with nothing else between them, each as its places' areas.
+                let changes: usize = mine
+                    .split(|&i| !self.p(i).activity())
+                    .map(|run| {
+                        let areas: Vec<String> = run
+                            .iter()
+                            .filter_map(|&i| self.place_of(i))
+                            .filter_map(|l| self.place(&l))
+                            .map(|p| p.area.clone().unwrap_or_default())
+                            .collect();
+                        areas.windows(2).filter(|w| w[0] != w[1]).count()
+                    })
+                    .sum();
+                if changes > 1 {
+                    total += changes;
+                    days.push(json!({ "dateValue": day.date_value, "changes": changes }));
+                    said.push(format!(
+                        "{}: {changes}",
+                        day_word(&day.date, self.m.numbered_from)
+                    ));
                 }
             }
+            if total > 0 {
+                rows.push((
+                    total,
+                    json!({
+                        "groupId": first.group_value(gid),
+                        "name": gname,
+                        "total": total,
+                        "text": format!("{gname}: {total} changes of {}. {}.", area_word(self.t), said.join(", ")),
+                        "days": days,
+                    }),
+                ));
+            }
         }
-        lines
+        rows.sort_by_key(|(total, _)| std::cmp::Reverse(*total));
+        rows.into_iter().map(|(_, row)| row).collect()
     }
 
     /// GEN-9.4, GEN-9.5: each group and activity short of its minimum, and of its early goal.
