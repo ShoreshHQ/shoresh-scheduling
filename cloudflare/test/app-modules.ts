@@ -58,6 +58,7 @@ import { answerWith, apexCall } from "${APP}/door/calls.ts";
 import { campInThisTab } from "${APP}/door/camp.ts";
 import { doorOver } from "${APP}/door/door.ts";
 import { hereIn } from "${APP}/door/here.ts";
+import { forgetful } from "${APP}/door/shelf.ts";
 import { buildsFrom } from "${APP}/core/request.ts";
 export { requestFor, weekIn } from "${APP}/core/request.ts";
 import { buildInputOf, loadedOf } from "${LWC}/generatedWeek/build.js";
@@ -76,9 +77,7 @@ export function stepsShown(answered) {
   return guideSteps(buildTerms([])).map((step) => step.key);
 }
 export async function inputOver(camp, file, askCore, option) {
-  const kept = new Map();
-  const tab = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => void kept.set(k, v) };
-  const held = campInThisTab("data:application/json," + encodeURIComponent(JSON.stringify(file)), tab, askCore);
+  const held = campInThisTab("data:application/json," + encodeURIComponent(JSON.stringify(file)), forgetful(false), askCore);
   answerWith(doorOver(held));
   buildsFrom(hereIn(held).opened);
   for (const date of camp.replacedDates) {

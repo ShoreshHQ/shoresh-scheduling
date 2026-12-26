@@ -431,6 +431,11 @@ Gates, not advice: until each is true, no real camp's data goes in.
   Certificates**), so nothing is ever asked for or answered in the open.
 - **HSTS is on once the hostname is its own**, so a browser never tries without it. Not sooner: it
   would bind every other page on a shared hostname too.
+- **A whole summer kept as one week fits in one save with room to spare.** The records' address takes at
+  most 512 KB a request (`MOST_BYTES`, `cloudflare/src/records-door.ts`). Worked out from made-up weeks with 60
+  activities, before the engine's notes (at most about 120 KB): 22 bunks with 8 time blocks for 5 days are 27 KB, and
+  for 56 days 304 KB; 60 bunks with 10 time blocks for 56 days are 374 KB, so with full notes about 490 KB. Most of it
+  is the list of activities, said again for each day. Settle it by saying that list once for the week.
 - **A week brought over from Salesforce goes through the same join as an import** (INGEST-4.20), since
   an old week there can hold one time block or group twice. From then on, and from the first import here,
   a Restore must list what had no room (`noRoomSaid` in `cloudflare/app/door/restore.ts` answers none).

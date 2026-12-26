@@ -1,5 +1,5 @@
 /** A schedule of a week as this page keeps one, whichever family made it. */
-import { day, notes } from "../../../screens/records/records.ts";
+import { day, MOST_DAYS, notes } from "../../../screens/records/records.ts";
 import {
   id,
   list,
@@ -27,7 +27,7 @@ export const schedule = record({
   revision: whole(1, 1_000_000_000),
   option: orNull(whole(1, 9999)),
   notes: orNull(notes),
-  days: list(day, 31)
+  days: list(day, MOST_DAYS)
 });
 export type Schedule = Of<typeof schedule>;
 export const SCHEDULES = "schedules";

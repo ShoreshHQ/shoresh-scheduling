@@ -8,7 +8,7 @@ import path from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { startProgram, temporaryFolder } from "./program.ts";
 
-const CHROMES = [
+export const CHROMES = [
   process.env["CHROME_PATH"],
   "/usr/bin/google-chrome",
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"

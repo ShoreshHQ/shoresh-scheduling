@@ -1,7 +1,7 @@
 /**
  * The made-up camp this tab holds: its seasons' setup and their weeks, in the camp's own store
  * (`campInThisBrowser`), which checks every save of either by the camp's rules. Until something is
- * changed it is as its file has it; after that it stays across a reload and goes when the tab closes.
+ * changed it is as its file has it; after that it stays across a reload, until its day is up (tab.ts).
  *
  * What the store has no place for is a row of a family's own kind, kept with `keep` or beside a change
  * to setup, and read back with `kept`.
@@ -34,6 +34,7 @@ import { refusalFromServer, thrown, type FromServer } from "./errors.ts";
 import type { LinkedChoice } from "./elective-rows.ts";
 import { goingWith, type KeptAs, type KeptKind } from "./kept-kinds.ts";
 import { campFile, KeptInTab, type KeptRow } from "./kept.ts";
+import type { Shelf } from "./shelf.ts";
 import { inOrder } from "./order.ts";
 import { RAIN, rainRow, standing } from "./rain-marks.ts";
 import { draftOf, SCHEDULES } from "./schedules.ts";
@@ -201,7 +202,7 @@ export interface CampInTab {
   /**
    * Keeps these rows of a family's own, all or none, added, changed or deleted. When the tab can't
    * keep them, or one isn't of its kind's shape (kept-kinds.ts), it refuses as Apex would and nothing has
-   * changed. So a call keeps all it changes at once.
+   * changed. So a call keeps all it changes at once. That they are written is `whole`'s to wait for.
    */
   readonly keep: (rows: readonly KeptRow[]) => void;
   /**
@@ -216,6 +217,8 @@ export interface CampInTab {
   readonly alongside: (save: SetupDone) => readonly KeptRow[];
   /** Every row of a family's own kind that is there, in the order they were first kept. */
   readonly kept: <K extends KeptKind>(kind: K) => KeptAs<K>[];
+  /** Does what answers a screen, and gives the answer once all it kept, or read, is written (kept.ts). */
+  readonly whole: <T>(work: () => Promise<T>) => Promise<T>;
   /** How many times anything of this camp was kept: the same after a wait, and nothing changed in it. */
   readonly saves: () => number;
   /** Every row of the season `of` is that isn't as the file has it. */
@@ -223,8 +226,16 @@ export interface CampInTab {
 }
 
 const LONGEST_WAIT = 15_000;
-/** One tab may open more than one camp, so each keeps its own, by its file's name. */
-const KEPT = "app-kept";
+/** The same for the same text, and no other's. */
+async function printOf(text: string): Promise<string> {
+  const print = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(text)
+  );
+  return [...new Uint8Array(print)]
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
+}
 
 type Store = ReturnType<typeof campInThisBrowser>;
 
@@ -353,10 +364,13 @@ function marksStanding(
 
 export function campInThisTab(
   file: string,
-  tab: Storage,
+  shelf: Shelf,
   askCore: (request: string) => Promise<string>
 ): CampInTab {
-  const kept = new KeptInTab(tab, `${KEPT} ${file}`, marksStanding);
+  const kept = new KeptInTab(shelf, marksStanding, () => {
+    started = [];
+    store = undefined;
+  });
   // Each was held to its kind's shape as it was kept, or as this page opened.
   const keptOf = <K extends KeptKind>(kind: K): KeptAs<K>[] =>
     rowsOf(kept.rows, kind);
@@ -375,11 +389,12 @@ export function campInThisTab(
       credentials: "omit",
       signal: AbortSignal.timeout(LONGEST_WAIT)
     });
-    const read = reply.ok ? readAs(campFile, await reply.json()) : null;
+    const text = await reply.text();
+    const read = reply.ok ? readAs(campFile, JSON.parse(text)) : null;
     if (read === null || "failure" in read) {
       throw new Error("the camp didn't come");
     }
-    kept.startFrom(read.answer.rows);
+    kept.startFrom(read.answer.rows, await printOf(text));
     return read.answer.camp;
   };
   const asItCame = (): Promise<KeptCamp> =>
@@ -389,7 +404,9 @@ export function campInThisTab(
     }));
   const campNow = async (): Promise<KeptCamp> => {
     try {
-      return kept.camp ?? (await asItCame());
+      // Its file first, whatever is kept: it has the rows nothing was made of here.
+      const came = await asItCame();
+      return kept.camp ?? came;
     } catch {
       throw thrown({ kind: "noAnswer" });
     }
@@ -479,9 +496,12 @@ export function campInThisTab(
     [...touched(camp), ...started.map(({ week }) => week)].find(isWeek(which));
 
   let last: Promise<unknown> = Promise.resolve();
-  /** One at a time: a save waits for the core between looking at the camp and keeping it. */
+  /**
+   * One at a time, and each written before the next: a save waits for the core between looking at the
+   * camp and keeping it.
+   */
   const inTurn = <T>(work: () => Promise<T>): Promise<T> => {
-    const mine = last.then(work);
+    const mine = last.then(() => kept.whole(work));
     last = mine.catch(() => undefined);
     return mine;
   };
@@ -704,7 +724,9 @@ export function campInThisTab(
   };
 
   return {
-    isLost: kept.isLost,
+    get isLost() {
+      return kept.isLost;
+    },
     askCore: (request) => askedOf(askCore, request),
     askCoreRaw: askCore,
     alongside,
@@ -841,6 +863,7 @@ export function campInThisTab(
       kept.keep(kept.camp, rows);
     },
     kept: keptOf,
+    whole: (work) => kept.whole(work),
     saves: () => kept.saves,
     changes: async (of) => {
       const now = setupOf(await campNow(), of);

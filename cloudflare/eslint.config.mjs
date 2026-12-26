@@ -10,6 +10,8 @@ const STARTERS = {
   // Chrome and the Worker.
   "local/browser.ts": ["startProgram"],
   "local/server.ts": ["startProgram"],
+  // A Chrome whose tabs are in front or behind as a person's are, closed and started again with all it had.
+  "app/test/real-tabs.ts": ["startProgram"],
   // Asks the system which programs run.
   "local/processes.ts": ["node:child_process"],
   // Runs wrangler's own commands, to see them stopped.
