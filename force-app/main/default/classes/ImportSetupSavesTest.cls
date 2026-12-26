@@ -29,228 +29,43 @@ private class ImportSetupSavesTest {
     KeptCamp.keepIds(ids);
   }
 
-  private static Map<String, Object> emptyPlan(Id seasonId) {
-    Map<String, Object> plan = new Map<String, Object>{
-      'seasonId' => seasonId
-    };
-    for (
-      String name : new List<String>{
-        'programs',
-        'timeBlocks',
-        'divisions',
-        'groups',
-        'locations',
-        'activities',
-        'fixedActivities',
-        'recurringActivities'
+  private static Map<String, Object> entryNamed(
+    Map<String, Object> plan,
+    String listName,
+    String wanted
+  ) {
+    for (Object each : (List<Object>) plan.get(listName)) {
+      if (((Map<String, Object>) each).get('name') == wanted) {
+        return (Map<String, Object>) each;
       }
-    ) {
-      plan.put(name, new List<Object>());
     }
+    return null;
+  }
+
+  /** The shared new camp's week, with Swim kept within one division and Boating two periods long. */
+  private static Map<String, Object> newCampPlan(Id seasonId) {
+    Map<String, Object> plan = ImportTestPlans.newCamp(seasonId);
+    entryNamed(plan, 'activities', 'Swim').put('sameDivision', true);
+    entryNamed(plan, 'activities', 'Boating').put('length', 2);
     return plan;
   }
 
-  /** A new camp's week: Main, three blocks, Juniors and Seniors with two bunks each. */
-  private static Map<String, Object> newCampPlan(Id seasonId) {
-    Map<String, Object> plan = emptyPlan(seasonId);
-    ImportTestPlans.add(
-      plan,
-      'programs',
-      ImportTestPlans.entry(
-        new List<Object>{
-          'key',
-          'P0',
-          'name',
-          'Main',
-          'days',
-          WEEK,
-          'sortOrder',
-          1
-        }
-      )
-    );
-    List<List<String>> blocks = new List<List<String>>{
-      new List<String>{ 'Period 1', '09:00', '09:45', 'Morning' },
-      new List<String>{ 'Lunch', '12:00', '12:45', 'Afternoon' },
-      new List<String>{ 'Period 2', '13:00', '13:45', 'Afternoon' }
-    };
-    for (Integer i = 0; i < blocks.size(); i++) {
-      ImportTestPlans.add(
-        plan,
-        'timeBlocks',
-        ImportTestPlans.entry(
-          new List<Object>{
-            'key',
-            'B|P0|' + i,
-            'programKey',
-            'P0',
-            'name',
-            blocks[i][0],
-            'start',
-            blocks[i][1],
-            'end',
-            blocks[i][2],
-            'partOfDay',
-            blocks[i][3],
-            'sortOrder',
-            i + 1
-          }
-        )
-      );
+  /** A plan as an older screen sent it: none of the later lists, and no key on Lunch or Library. */
+  private static Map<String, Object> oldScreensPlan(Id seasonId) {
+    Map<String, Object> plan = newCampPlan(seasonId);
+    for (
+      String later : new List<String>{
+        'files',
+        'versions',
+        'specialDays',
+        'remember',
+        'forget'
+      }
+    ) {
+      plan.remove(later);
     }
-    ImportTestPlans.add(
-      plan,
-      'divisions',
-      ImportTestPlans.entry(
-        new List<Object>{
-          'key',
-          'D|P0|Juniors',
-          'programKey',
-          'P0',
-          'name',
-          'Juniors',
-          'sortOrder',
-          1
-        }
-      )
-    );
-    ImportTestPlans.add(
-      plan,
-      'divisions',
-      ImportTestPlans.entry(
-        new List<Object>{
-          'key',
-          'D|P0|Seniors',
-          'programKey',
-          'P0',
-          'name',
-          'Seniors',
-          'sortOrder',
-          2
-        }
-      )
-    );
-    for (Integer i = 1; i <= 4; i++) {
-      String division = i <= 2 ? 'D|P0|Juniors' : 'D|P0|Seniors';
-      ImportTestPlans.add(
-        plan,
-        'groups',
-        ImportTestPlans.entry(
-          new List<Object>{
-            'key',
-            'G|Bunk ' + i,
-            'divisionKey',
-            division,
-            'name',
-            'Bunk ' + i,
-            'sortOrder',
-            i
-          }
-        )
-      );
-    }
-    ImportTestPlans.add(
-      plan,
-      'locations',
-      ImportTestPlans.entry(
-        new List<Object>{
-          'key',
-          'L|Dining hall',
-          'name',
-          'Dining hall',
-          'groupsThatFit',
-          4
-        }
-      )
-    );
-    ImportTestPlans.add(
-      plan,
-      'activities',
-      ImportTestPlans.entry(
-        new List<Object>{
-          'key',
-          'A|Swim',
-          'name',
-          'Swim',
-          'length',
-          1,
-          'min',
-          1,
-          'max',
-          2,
-          'groupsAtOnce',
-          2,
-          'sameDivision',
-          true,
-          'who',
-          new List<Object>(),
-          'sortOrder',
-          1
-        }
-      )
-    );
-    ImportTestPlans.add(
-      plan,
-      'activities',
-      ImportTestPlans.entry(
-        new List<Object>{
-          'key',
-          'A|Boating',
-          'name',
-          'Boating',
-          'length',
-          2,
-          'min',
-          1,
-          'max',
-          1,
-          'groupsAtOnce',
-          1,
-          'who',
-          new List<Object>{ 'D|P0|Seniors' },
-          'sortOrder',
-          2
-        }
-      )
-    );
-    ImportTestPlans.add(
-      plan,
-      'fixedActivities',
-      ImportTestPlans.entry(
-        new List<Object>{
-          'programKey',
-          'P0',
-          'name',
-          'Lunch',
-          'blockKey',
-          'B|P0|1',
-          'length',
-          1,
-          'locationKey',
-          'L|Dining hall'
-        }
-      )
-    );
-    ImportTestPlans.add(
-      plan,
-      'recurringActivities',
-      ImportTestPlans.entry(
-        new List<Object>{
-          'programKey',
-          'P0',
-          'name',
-          'Library time',
-          'blockKey',
-          'B|P0|2',
-          'length',
-          1,
-          'days',
-          new List<Object>{ 'Wednesday' },
-          'who',
-          new List<Object>{ 'D|P0|Juniors' }
-        }
-      )
-    );
+    entryNamed(plan, 'fixedActivities', 'Lunch').remove('key');
+    entryNamed(plan, 'recurringActivities', 'Library').remove('key');
     return plan;
   }
 
@@ -262,7 +77,7 @@ private class ImportSetupSavesTest {
       Season__c season = TestData.season(camp.Id, 'Summer 2027');
       Test.startTest();
       ImportSetupSaves.Result result = ImportController.saveSetup(
-        ImportTestStamps.lastYearSeen(JSON.serialize(newCampPlan(season.Id)))
+        ImportTestStamps.lastYearSeen(JSON.serialize(oldScreensPlan(season.Id)))
       );
       Test.stopTest();
 
@@ -344,7 +159,7 @@ private class ImportSetupSavesTest {
       SeasonSetupReader.ProgramSetup main = before.programs[0];
       Id juniors = main.divisions[0].division.Id;
       Id period1 = main.timeBlocks[0].Id;
-      Map<String, Object> plan = emptyPlan(season.Id);
+      Map<String, Object> plan = ImportTestPlans.emptyPlan(season.Id);
       ImportTestPlans.add(
         plan,
         'programs',
@@ -476,7 +291,7 @@ private class ImportSetupSavesTest {
         LIMIT 1
       ]
       .Id;
-      Map<String, Object> plan = emptyPlan(season.Id);
+      Map<String, Object> plan = ImportTestPlans.emptyPlan(season.Id);
       ImportTestPlans.add(
         plan,
         'groups',
@@ -595,7 +410,7 @@ private class ImportSetupSavesTest {
     System.runAs(TestData.scheduler()) {
       Camp__c camp = TestData.camp('Big Pines (made up)');
       Season__c season = TestData.season(camp.Id, 'Summer 2027');
-      Map<String, Object> plan = emptyPlan(season.Id);
+      Map<String, Object> plan = ImportTestPlans.emptyPlan(season.Id);
       ImportTestPlans.add(
         plan,
         'programs',
@@ -825,7 +640,7 @@ private class ImportSetupSavesTest {
         WHERE Program__r.Season__c = :other.Id
         LIMIT 1
       ];
-      Map<String, Object> plan = emptyPlan(season.Id);
+      Map<String, Object> plan = ImportTestPlans.emptyPlan(season.Id);
       ImportTestPlans.add(
         plan,
         'timeBlocks',
@@ -864,7 +679,7 @@ private class ImportSetupSavesTest {
         LIMIT 1
       ]
       .Id;
-      Map<String, Object> plan = emptyPlan(season.Id);
+      Map<String, Object> plan = ImportTestPlans.emptyPlan(season.Id);
       ImportTestPlans.add(
         plan,
         'activities',
@@ -944,7 +759,7 @@ private class ImportSetupSavesTest {
         WHERE Name = 'Group A'
         LIMIT 1
       ];
-      Map<String, Object> plan = emptyPlan(season.Id);
+      Map<String, Object> plan = ImportTestPlans.emptyPlan(season.Id);
       ImportTestPlans.add(
         plan,
         'groups',
