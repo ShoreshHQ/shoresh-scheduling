@@ -134,11 +134,12 @@
  *   on Choose a file; axe on each card.
  *   It makes the check's elective set once ("Check chugim") and brings in no campers;
  * - Elective seats (electives slice E7; repo ADR 0018 choices 28 to 37), opened from the menu
- *   (slice E11): focus on its heading; Assign seats said; a cell's
- *   roster opened by keyboard with focus on its heading; the padlock pressed and said; By camper;
- *   Finalize said (or its refusal); axe on each. Then (slice E10) the Download menu (or the run's
- *   menu before Finalize) and Clear at season end opened by keyboard, focus on its heading, a week
- *   picked, axe on each, and Escape back to the menu; Clear is never pressed. It makes its own
+ *   (slice E11): focus on its heading; Assign Seats said; a cell's
+ *   roster (a full screen) opened by keyboard with focus on its heading; the padlock pressed and
+ *   said; Escape back on the cell; By Camper; Finalize, a row of the state menu, said (or its
+ *   refusal); axe on each. Then (slice E10) the state menu (Download once final) and Clear…, a row
+ *   of the Build menu, opened by keyboard, focus on its heading, a week picked, axe on each, and
+ *   Escape back on Build; Clear is never pressed. It makes its own
  *   set, two activities with no place, three made-up campers and a run in the check week's Manual
  *   Build draft, and deletes them after;
  * - Copy season, Camp words and Programs (wiki decision 56, ADR 0015 choice 14): a program added
@@ -7247,8 +7248,8 @@ async function bringInChoices() {
     // 6ef16d90), once a "Bring in choices" button.
     if (!(await openRailMenu(BUILD, { max: 20 })))
       throw new Error("Build was not reached with Tab.");
-    if (!(await arrowTo(/^Import choices$/i)))
-      throw new Error("Import choices was not reached in Build.");
+    if (!(await arrowTo(/^Import Choices$/)))
+      throw new Error("Import Choices was not reached in Build.");
     await press("Enter", 3000);
     await expectFocus(S, "Opened from Elective seats: focus on its heading", {
       tag: /^h2$/,
@@ -7445,9 +7446,10 @@ insert prefs;
 }
 
 /**
- * Elective seats (electives slice E7), opened from the menu (slice E11): focus on its heading; the check's set and week chosen by keyboard (axe); Assign seats
+ * Elective seats (electives slice E7), opened from the menu (slice E11): focus on its heading; the check's set and week chosen by keyboard (axe); Assign Seats
  * said, then the counter and Finalize there (axe); a cell's roster opened with Enter, focus on its
- * heading (axe); the padlock pressed with Space, said; By camper (axe); Finalize said (or, if the
+ * heading (axe); the padlock pressed with Space, said; Escape back on the cell; By Camper (axe);
+ * Finalize, from the state menu, said (or, if the
  * camp's own week is double-booked at that time, its refusal said). Everything it made is deleted
  * after.
  */
@@ -7484,14 +7486,14 @@ async function electiveSeats() {
         await pause(2500);
         await axe(`${S}: the start`);
         if (
-          !(await tabTo(named(/^Assign seats$/, { tag: "button" }), {
+          !(await tabTo(named(/^Assign Seats$/, { tag: "button" }), {
             max: 40
           }))
         )
-          throw new Error("Assign seats was not reached with Tab.");
+          throw new Error("Assign Seats was not reached with Tab.");
         await expectLive(
           S,
-          "Assign seats: how it went is said",
+          "Assign Seats: how it went is said",
           // "10 of 10 placed." (Greg's words 2026-11-12, commit 6ef16d90).
           /^\d+ of \d+ placed\.$/,
           () => press("Enter")
@@ -7505,11 +7507,12 @@ async function electiveSeats() {
         )
           throw new Error("A cell was not reached with Tab.");
         await press("Enter", 800);
+        // The roster is a full screen (c/electiveTime), over everything, with an h2.
         await expectFocus(S, "A cell opened: focus on its roster's heading", {
-          tag: /^h3$/,
+          tag: /^h2$/,
           name: new RegExp(`^${first} · `)
         });
-        await axe(`${S}: the roster beside`);
+        await axe(`${S}: the roster, full screen`);
         if (!(await tabTo(named(/^Lock /, { tag: "button" }), { max: 20 })))
           throw new Error("The padlock was not reached with Tab.");
         await expectLive(
@@ -7518,17 +7521,29 @@ async function electiveSeats() {
           /^Locked /,
           () => press(" ")
         );
+        await press("Escape", 800);
+        await expectFocus(
+          S,
+          "Escape: back on the cell that opened the roster",
+          {
+            tag: "button",
+            name: new RegExp(`^${first}, `)
+          }
+        );
         if (
-          !(await tabTo(named(/^By camper$/, { tag: "button" }), {
+          !(await tabTo(named(/^By Camper$/, { tag: "button" }), {
             max: 60,
             back: true
           }))
         )
-          throw new Error("By camper was not reached with Tab.");
+          throw new Error("By Camper was not reached with Tab.");
         await press("Enter", 800);
         await axe(`${S}: By camper`);
-        if (!(await tabTo(named(/^Finalize$/, { tag: "button" }), { max: 40 })))
-          throw new Error("Finalize was not reached with Tab.");
+        // Finalize is a row of the state menu (named "Finalize, <set> · <week>: Draft").
+        if (!(await openRailMenu(DRAFT_MENU, { max: 40 })))
+          throw new Error("The state menu was not reached with Tab.");
+        if (!(await arrowTo(/^Finalize$/)))
+          throw new Error("Finalize was not reached with the arrow keys.");
         await expectLive(
           S,
           "Finalize: done, or why not, is said",
@@ -7545,24 +7560,29 @@ async function electiveSeats() {
 
 /**
  * The downloads and end-of-season Clear (electives slice E10; ADR 0018 choices 51 to 58), after
- * Finalize: the Download menu opened by keyboard (axe), or, if Finalize was refused, the run's
- * menu saying Download comes after Finalize; Clear at season end opened from it, focus on its
- * heading (axe), one week picked, axe, and Escape back to the menu it came from. It never presses
- * Clear and downloads nothing.
+ * Finalize: the state menu (Download once final) opened by keyboard (axe), or, if Finalize was
+ * refused, the run's menu saying Download comes after Finalize; then Clear…, a row of the Build
+ * menu, focus on its heading (axe), one week picked, axe, and Escape back on Build. It never
+ * presses Clear and downloads nothing.
  */
 async function seatsDownloadsAndClear(S) {
   await pause(1500);
-  const final = await exists('c-rail-pop[data-id="download"]');
-  const menu = final
-    ? await openRailMenu(/^Download$/, { max: 20 })
-    : await openRailMenu(DRAFT_MENU, { max: 20 });
+  // The state menu ("Download, <set> · <week>: Final" once final, else the run's "...: Draft") holds
+  // Download as a submenu; Clear is a row of the Build menu.
+  const menu = await openRailMenu(/^Download\b|(^|: )(Draft|Final)\b/, {
+    max: 40
+  });
   if (!menu)
     throw new Error("The Download or run menu was not reached with Tab.");
+  const final = /Final\b/.test(menu.name);
   await axe(final ? `${S}: the Download menu` : `${S}: the run's menu`);
-  if (!(await arrowTo(/^Clear at season end/)))
-    throw new Error("Clear at season end was not reached with the arrow keys.");
+  await press("Escape", 500);
+  if (!(await openRailMenu(/^Build\b/, { max: 40 })))
+    throw new Error("The Build menu was not reached with Tab.");
+  if (!(await arrowTo(/^Clear…/)))
+    throw new Error("Clear was not reached with the arrow keys.");
   await press("Enter", 2500);
-  await expectFocus(S, "Clear at season end: focus on its heading", {
+  await expectFocus(S, "Clear: focus on its heading", {
     tag: /^h2$/,
     name: /^Clear /
   });
@@ -7572,9 +7592,9 @@ async function seatsDownloadsAndClear(S) {
   await press("Enter", 500);
   await axe(`${S}: Clear, one week`);
   await press("Escape", 800);
-  await expectFocus(S, "Escape: back on the menu Clear came from", {
+  await expectFocus(S, "Escape: back on the Build menu Clear came from", {
     tag: /^button$/,
-    name: final ? /^Download$/ : DRAFT_MENU
+    name: /^Build\b/
   });
 }
 
