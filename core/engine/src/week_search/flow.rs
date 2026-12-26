@@ -26,7 +26,7 @@ struct Way {
     next: Option<usize>,
 }
 
-/// A flow over a board's groups, activities and places, each being whoever its id's text names.
+/// A flow over a board's groups, activities and places.
 #[derive(Debug)]
 pub(super) struct Flow<'a> {
     board: &'a Board,
@@ -57,8 +57,8 @@ impl<'a> Flow<'a> {
         match n {
             Node::Source => 0,
             Node::Sink => SINK,
-            Node::Group(g) => groups + self.board.named_group(g).at(),
-            Node::Act(a) => acts + self.board.named_act(a).at(),
+            Node::Group(g) => groups + g.at(),
+            Node::Act(a) => acts + a.at(),
             Node::Place(l) => acts + self.acts + l.at(),
         }
     }

@@ -15,41 +15,24 @@ use super::ids::{
 use super::joined::Joined;
 use super::ledger::{IdSet, Table};
 use crate::js::text;
-use crate::setup::{Activity, Block};
+use crate::setup::Activity;
 
 mod read;
 
 #[cfg(test)]
 pub(super) use read::overlapping;
 
-/// A block's id as it reads in a cell's key (`${blockId}`: "undefined" when the frame has none).
-fn block_text(b: &Block) -> String {
-    b.id.as_ref()
-        .map_or_else(|| "undefined".to_owned(), |id| text(Some(id)))
-}
-
 /// A group, as the build asks about it.
 #[derive(Debug, Clone, Default)]
 struct GroupRow {
     /// Its id as read.
     id: Value,
-    /// The first group whose id reads the same: who a ledger's list says is there.
-    named: Group,
     /// Its division in setup.
     division: Division,
-    /// The division of the group its id's text names (the last one set up with that text).
-    named_division: Division,
     /// The activities set up for it (GEN-3.1), in settings order.
     eligible: Vec<Act>,
     /// Those with a weekly minimum, as the pair they make with the group, and that minimum.
     minimums: Vec<(GroupAct, f64)>,
-}
-
-/// A day: its number, and the period of each of its blocks, in the grid's order.
-#[derive(Debug, Clone, Default)]
-struct DayRow {
-    number: usize,
-    periods: Vec<Period>,
 }
 
 /// A period: its day and block.
@@ -58,8 +41,8 @@ struct PeriodRow {
     day: Day,
     /// The block's id as text.
     block: String,
-    /// Where it is in its day (the last block of that id; none for a block the day hasn't).
-    index: Option<usize>,
+    /// Where it is in its day.
+    index: usize,
     /// The periods whose times overlap it (GEN-3.9).
     peers: Vec<Period>,
 }
@@ -70,8 +53,6 @@ struct ActRow {
     act: Activity,
     /// Its id as text.
     text: String,
-    /// The activity its id names: the last one built with that id.
-    named: Act,
     place: Option<Place>,
     /// Its length in blocks, at least 1 (GEN-1.8).
     length: usize,
@@ -85,29 +66,18 @@ struct ActRow {
 #[derive(Debug, Clone, Default)]
 struct PlaceRow {
     id: Value,
+    /// The place it is counted as: the first whose id reads the same. A link needn't be text, and
+    /// two that aren't can read alike.
+    counted_as: Place,
     fit: Option<f64>,
-}
-
-/// A cell's key read back: the group, day and block between its first "|"s.
-#[derive(Debug, Clone, Copy)]
-pub struct Cut {
-    /// The group.
-    pub group: Group,
-    /// The day; none when what stands there is no day's number.
-    pub day: Option<Day>,
-    /// The block, on that day (on the first day when there is none).
-    pub period: Period,
 }
 
 /// The board: every id of a build and what it stands for.
 #[derive(Debug, Clone)]
 pub struct Board {
     groups: Table<Group, GroupRow>,
-    /// The groups on the grid; any after them only stand for a key read back ([`Cut`]).
-    grid_groups: usize,
-    days: Table<Day, DayRow>,
-    /// The week's days; any after them only stand for a key read back.
-    week_days: usize,
+    /// The periods of each day's blocks, in the grid's order.
+    days: Table<Day, Vec<Period>>,
     periods: Table<Period, PeriodRow>,
     acts: Table<Act, ActRow>,
     places: Table<Place, PlaceRow>,
@@ -116,8 +86,6 @@ pub struct Board {
     group_named: HashMap<String, Group>,
     period_named: HashMap<(Day, String), Period>,
     cells: Joined<Group, Period, Cell>,
-    /// Each cell's key read back, in a camp with an id it could read back differently.
-    cuts: Option<Table<Cell, Cut>>,
     group_acts: Joined<Group, Act, GroupAct>,
     group_day_acts: Joined<Group, DayAct, GroupDayAct>,
     place_times: Joined<Place, Period, PlaceTime>,
@@ -134,10 +102,10 @@ impl Board {
 
     /// The groups on the grid, in the build's order.
     pub fn grid_groups(&self) -> impl Iterator<Item = Group> + use<> {
-        (0..self.grid_groups).map(Group::new)
+        self.groups.ids()
     }
 
-    /// How many groups there are, the ones only a key read back names included.
+    /// How many groups there are.
     pub fn group_count(&self) -> usize {
         self.groups.rows().len()
     }
@@ -152,11 +120,6 @@ impl Board {
         text(Some(self.group_id(g)))
     }
 
-    /// The first group whose id reads as this one's does.
-    pub fn named_group(&self, g: Group) -> Group {
-        self.groups.get(g).named
-    }
-
     /// The group an id's text names.
     pub fn group_called(&self, id: &str) -> Option<Group> {
         self.group_named.get(id).copied()
@@ -165,11 +128,6 @@ impl Board {
     /// The group's division in setup.
     pub fn division(&self, g: Group) -> Division {
         self.groups.get(g).division
-    }
-
-    /// The division of the group its id's text names: who a ledger says is there.
-    pub fn named_division(&self, g: Group) -> Division {
-        self.groups.get(g).named_division
     }
 
     /// The division's id, or null.
@@ -191,12 +149,12 @@ impl Board {
 
     /// The week's days, in date order.
     pub fn week_days(&self) -> impl Iterator<Item = Day> + use<> {
-        (0..self.week_days).map(Day::new)
+        self.days.ids()
     }
 
     /// The day's number, from 0.
     pub fn day_number(&self, d: Day) -> usize {
-        self.days.get(d).number
+        d.at()
     }
 
     /// How many periods there are.
@@ -206,7 +164,7 @@ impl Board {
 
     /// The period of each of the day's blocks, in the grid's order.
     pub fn periods_of(&self, d: Day) -> &[Period] {
-        &self.days.get(d).periods
+        self.days.get(d)
     }
 
     /// The period of a block's id on a day, when the build knows one.
@@ -214,7 +172,7 @@ impl Board {
         self.period_named.get(&(d, block.to_owned())).copied()
     }
 
-    /// The same block on another day.
+    /// The same block on another day, when that day has it.
     pub fn period_on(&self, d: Day, p: Period) -> Option<Period> {
         if self.day_of(p) == d {
             Some(p)
@@ -233,8 +191,8 @@ impl Board {
         &self.periods.get(p).block
     }
 
-    /// Where the period is in its day (`blockIndex`: the last block of that id).
-    pub fn index_of(&self, p: Period) -> Option<usize> {
+    /// Where the period is in its day.
+    pub fn index_of(&self, p: Period) -> usize {
         self.periods.get(p).index
     }
 
@@ -245,9 +203,8 @@ impl Board {
 
     /// The periods after this one in its day, in order.
     fn after(&self, p: Period) -> &[Period] {
-        self.index_of(p)
-            .and_then(|i| self.periods_of(self.day_of(p)).get(i + 1..))
-            .unwrap_or_default()
+        let day = self.periods_of(self.day_of(p));
+        day.get(self.index_of(p) + 1..).unwrap_or_default()
     }
 
     /// The periods a placement starting at this one covers: its head and whatever of its tail
@@ -293,11 +250,6 @@ impl Board {
         &self.acts.get(a).text
     }
 
-    /// The activity its id names (`actById`: the last one built with that id).
-    pub fn named_act(&self, a: Act) -> Act {
-        self.acts.get(a).named
-    }
-
     /// The id's text of what a cell holds, null for nothing.
     pub fn text_of(&self, held: Option<Act>) -> Value {
         held.map_or(Value::Null, |a| Value::from(self.act_text(a)))
@@ -308,12 +260,12 @@ impl Board {
         self.act_named.get(id).copied()
     }
 
-    /// The last activity built with exactly this id.
+    /// The activity with exactly this id.
     pub fn act_with_id(&self, id: &Value) -> Option<Act> {
         self.acts
             .rows()
             .iter()
-            .rposition(|row| row.act.id == *id)
+            .position(|row| row.act.id == *id)
             .map(Act::new)
     }
 
@@ -374,31 +326,19 @@ impl Board {
 
     /// The cell's key: `group|day|block`.
     pub fn cell_text(&self, c: Cell) -> String {
-        let (g, p) = self.cells.sides(c);
+        let (g, p) = self.sides(c);
         format!("{}|{}", self.group_text(g), self.period_text(p))
     }
 
-    /// The cell's group, day and block, read back out of its key.
-    pub fn cut(&self, c: Cell) -> Cut {
-        match &self.cuts {
-            Some(cuts) => *cuts.get(c),
-            None => {
-                let (group, period) = self.cells.sides(c);
-                Cut {
-                    group,
-                    day: Some(self.day_of(period)),
-                    period,
-                }
-            }
-        }
+    /// The cell's group and period.
+    pub fn sides(&self, c: Cell) -> (Group, Period) {
+        self.cells.sides(c)
     }
 
     /// The cells of a placement of the activity whose head this is.
     pub fn placement(&self, a: Act, head: Cell) -> Vec<Cell> {
-        let cut = self.cut(head);
-        self.covers(a, cut.period)
-            .map(|p| self.cell(cut.group, p))
-            .collect()
+        let (group, first) = self.sides(head);
+        self.covers(a, first).map(|p| self.cell(group, p)).collect()
     }
 
     fn period_text(&self, p: Period) -> String {
@@ -410,19 +350,14 @@ impl Board {
         self.group_acts.of(g, a)
     }
 
-    /// Whether the pair's key starts with the group's text and a "|".
-    pub fn is_of_group(&self, k: GroupAct, g: Group) -> bool {
-        if self.cuts.is_some() {
-            return self
-                .group_act_text(k)
-                .starts_with(&format!("{}|", self.group_text(g)));
-        }
-        self.named_group(self.group_acts.sides(k).0) == self.named_group(g)
+    /// The pair's group and activity.
+    pub fn group_and_act(&self, k: GroupAct) -> (Group, Act) {
+        self.group_acts.sides(k)
     }
 
     /// The pair's key: `group|activity`.
     pub fn group_act_text(&self, k: GroupAct) -> String {
-        let (g, a) = self.group_acts.sides(k);
+        let (g, a) = self.group_and_act(k);
         format!("{}|{}", self.group_text(g), self.act_text(a))
     }
 
@@ -444,7 +379,7 @@ impl Board {
 
     /// A place in a period.
     pub fn place_time(&self, l: Place, p: Period) -> PlaceTime {
-        self.place_times.of(l, p)
+        self.place_times.of(self.places.get(l).counted_as, p)
     }
 
     /// Its key: `place|day|block`.

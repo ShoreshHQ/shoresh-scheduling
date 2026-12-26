@@ -3,13 +3,10 @@
 
 use crate::week_state::{Act, Group, IdSet, Ledger, Period, Table, WeekState};
 
-/// An activity fewer groups can do at once than it is set up for. Two sharing an id are seated as
-/// one, `named`.
+/// An activity fewer groups can do at once than it is set up for.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Scarce {
     pub act: Act,
-    /// The activity its id names.
-    pub named: Act,
     /// How many groups can do it at once.
     pub at_once: f64,
 }
@@ -38,31 +35,32 @@ impl<'a> Matching<'a> {
     pub fn seat(&mut self, g: Group, p: Period, tried: &mut IdSet<Act>) -> bool {
         let wants = self.wants;
         for x in wants.get(g) {
-            if tried.has(x.named) {
+            if tried.has(x.act) {
                 continue;
             }
-            tried.insert(x.named);
+            tried.insert(x.act);
             if self.has_room(x, p) && self.place_has_room(x.act, p) {
-                self.seated.push(x.named, g);
+                self.seated.push(x.act, g);
                 return true;
             }
             // Nobody else joins or leaves this activity meanwhile: it has been tried.
-            let mut seated = self.seated.list(x.named).to_vec();
+            let mut seated = self.seated.list(x.act).to_vec();
             if let Some(moved) = seated.iter().copied().find(|&h| self.seat(h, p, tried)) {
                 seated.retain(|&h| h != moved);
                 seated.push(g);
-                self.seated.set(x.named, seated);
+                self.seated.set(x.act, seated);
                 return true;
             }
         }
         false
     }
 
-    /// The group's seat. Should it have two (a day can list a block twice), the one at the activity
-    /// first given out last.
+    /// The group's seat.
     pub fn seat_of(&self, g: Group) -> Option<Act> {
-        let own = self.seated.iter().filter(|(_, groups)| groups.contains(&g));
-        own.last().map(|(a, _)| a)
+        let mut seated = self.seated.iter();
+        seated
+            .find(|(_, groups)| groups.contains(&g))
+            .map(|(a, _)| a)
     }
 
     /// Whether one more group can do the activity then, other programs' counted (GEN-3.6).
@@ -71,7 +69,7 @@ impl<'a> Matching<'a> {
         let then = self.st.board.act_time(x.act, p);
         let placed = self.st.activity_users.list(then).len() as f64;
         let room = x.at_once - placed - self.st.board.others_doing(then);
-        (self.seated.list(x.named).len() as f64) < room
+        (self.seated.list(x.act).len() as f64) < room
     }
 
     /// Whether its place takes one more group then, whatever each does there (GEN-3.4).
@@ -115,7 +113,6 @@ mod tests {
     fn seated(st: &WeekState, wants: [&[&str]; 3]) -> Vec<(bool, Option<Act>)> {
         let scarce = |id: &&str| Scarce {
             act: st.act_id(id),
-            named: st.act_id(id),
             at_once: st.board.act(st.act_id(id)).at_once.unwrap(),
         };
         let rows = wants.iter().map(|own| own.iter().map(scarce).collect());
@@ -139,46 +136,6 @@ mod tests {
         let [art, swim] = ["art", "swim"].map(|a| Some(st.act_id(a)));
         let got = seated(&st, [&["art", "swim"], &["art"], &["art", "swim"]]);
         assert_eq!(got, [(true, swim), (true, art), (false, None)]);
-    }
-
-    /// A day that lists a block twice asks for a group twice, so it can have two seats at an
-    /// activity. Moving along, it leaves both.
-    #[test]
-    fn a_group_seated_twice_leaves_both_seats() {
-        let st = week(&json!({ "groupsAtOnce": 2 }), &json!([]));
-        let [art, swim] = [("art", 2.0), ("swim", 1.0)].map(|(id, at_once)| Scarce {
-            act: st.act_id(id),
-            named: st.act_id(id),
-            at_once,
-        });
-        let wants = Table::new(vec![vec![art, swim], vec![art], vec![art]], Vec::new());
-        let mut matching = Matching::new(&st, &wants);
-        let [g1, g2, g3] = ["g1", "g2", "g3"].map(|g| st.group_id(g));
-        for g in [g1, g1, g2, g3] {
-            assert!(matching.seat(g, st.period_id(0, "b0"), &mut IdSet::default()));
-        }
-        assert_eq!(matching.seated.list(art.named), [g2, g3]);
-        assert_eq!(matching.seat_of(g1), Some(swim.named));
-    }
-
-    /// Asked for twice, with one seat at each activity: its second seat moves its first along, and
-    /// it keeps the seat at the activity given out last, though the other changed hands since.
-    #[test]
-    fn a_group_with_two_seats_has_the_one_given_out_last() {
-        let st = week(&json!({}), &json!([]));
-        let [art, swim] = ["art", "swim"].map(|id| Scarce {
-            act: st.act_id(id),
-            named: st.act_id(id),
-            at_once: 1.0,
-        });
-        let wants = Table::new(vec![vec![art, swim]], Vec::new());
-        let mut matching = Matching::new(&st, &wants);
-        let (g1, b0) = (st.group_id("g1"), st.period_id(0, "b0"));
-        for _ in 0..2 {
-            assert!(matching.seat(g1, b0, &mut IdSet::default()));
-        }
-        assert_eq!(matching.seated.list(art.named), [g1]);
-        assert_eq!(matching.seat_of(g1), Some(swim.named));
     }
 
     /// GEN-3.6, 3.4: seats are what is left beside the groups already there, for the activity and

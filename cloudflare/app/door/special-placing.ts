@@ -221,7 +221,8 @@ export async function setUpNamed(here: Here, sent: Sent): Promise<Row> {
 }
 
 /** Spaces and capitals aside (NotedItems.loose). */
-const loose = (text: string): string => text.replace(/\s/g, "").toLowerCase();
+export const loose = (text: string): string =>
+  text.replace(/\s/g, "").toLowerCase();
 const isNoted =
   (kind: Noted, name: string) =>
   (item: Item): boolean =>

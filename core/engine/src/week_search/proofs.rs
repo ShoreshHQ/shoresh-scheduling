@@ -65,7 +65,7 @@ struct GroupDay<'a> {
     cells: Vec<Period>,
     acts: Vec<Act>,
     taken: IdSet<Period>,
-    /// The activities already in, each by what its id names.
+    /// The activities already in.
     used: IdSet<Act>,
     best: f64,
     work: i64,
@@ -106,16 +106,15 @@ impl GroupDay<'_> {
             let Some(&a) = self.acts.get(n) else {
                 continue;
             };
-            let named = board.named_act(a);
-            if self.used.has(named) || !self.has_room(a, p) {
+            if self.used.has(a) || !self.has_room(a, p) {
                 continue;
             }
             let span = board.act(a).span;
-            self.used.insert(named);
+            self.used.insert(a);
             self.taken.extend(board.covers(a, p));
             self.go(i + 1, filled + span, room - span)?;
             board.covers(a, p).for_each(|q| self.taken.remove(q));
-            self.used.remove(named);
+            self.used.remove(a);
         }
         self.go(i + 1, filled, room)
     }
@@ -167,13 +166,10 @@ fn kept_acts(st: &WeekState, g: Group, d: Day) -> IdSet<Act> {
     let board = &st.board;
     let mut acts = IdSet::default();
     for (k, kept) in st.kept_cells.iter() {
-        let cut = board.cut(k);
-        if board.named_group(cut.group) == board.named_group(g)
-            && board.day_of(cut.period) == d
-            && text(kept.item.get("kind")) == "A"
-        {
+        let (group, period) = board.sides(k);
+        if group == g && board.day_of(period) == d && text(kept.item.get("kind")) == "A" {
             let id = kept.item.get("id");
-            acts.extend(board.acts().filter(|&a| id == Some(&board.act(a).id)));
+            acts.extend(id.and_then(|id| board.act_with_id(id)));
         }
     }
     acts

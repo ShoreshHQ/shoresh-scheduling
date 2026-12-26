@@ -13,7 +13,13 @@ import {
 } from "c/importEngine";
 import { readChoices } from "c/choicesReader";
 import { scheduleOptions } from "c/electiveEngine";
-import { closeRefusal, failed, floatRefusal, saveFailed } from "c/errors";
+import {
+  closeRefusal,
+  failed,
+  floatRefusal,
+  refuseFile,
+  saveFailed
+} from "c/errors";
 import { buildTerms, electiveSeatsTitle } from "c/terms";
 import {
   allSettled,
@@ -308,7 +314,10 @@ export default class ChoicesImport extends LightningElement {
   async readFile(chosen) {
     if (!chosen || !this.canChooseFile) return;
     if (!isReadable(chosen.name, FILE_TYPES.choices)) {
-      this.error = `${chosen.name}: Shoresh reads Excel (.xlsx, .xls), CSV, TSV and text (.txt) files. Nothing was imported.`;
+      refuseFile(
+        this,
+        `${chosen.name}: Shoresh reads Excel (.xlsx, .xls), CSV, TSV and text (.txt) files. Nothing was imported.`
+      );
       return;
     }
     this.error = null;
@@ -332,7 +341,10 @@ export default class ChoicesImport extends LightningElement {
         this.phase = "pick";
         this.status = "";
         this.focusAfter = '[data-id="choose"]';
-        this.error = `${chosen.name}: no campers with choices found. Nothing was imported.`;
+        refuseFile(
+          this,
+          `${chosen.name}: no campers with choices found. Nothing was imported.`
+        );
         return;
       }
       this.fingerprint = await this.fingerprintOf(
@@ -358,9 +370,11 @@ export default class ChoicesImport extends LightningElement {
       this.phase = "pick";
       this.status = "";
       this.focusAfter = '[data-id="choose"]';
-      this.error =
+      refuseFile(
+        this,
         refusedFile(e, "Nothing was imported.") ||
-        failed("That file could not be read.", e);
+          failed("That file could not be read.", e)
+      );
     }
   }
 

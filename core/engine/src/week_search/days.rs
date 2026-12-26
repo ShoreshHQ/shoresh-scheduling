@@ -35,9 +35,9 @@ pub struct SearchMove {
 }
 
 impl SearchMove {
-    /// The cell's day, as its key reads back.
+    /// The cell's day.
     pub fn day(&self, board: &Board) -> Day {
-        board.day_of(board.cut(self.cell).period)
+        board.day_of(board.sides(self.cell).1)
     }
 }
 
@@ -77,15 +77,14 @@ pub fn search_week(st: &mut WeekState) {
 fn fill_day(st: &mut WeekState, d: Day) {
     st.search.set_day_why(d, None);
     let why = fill_or_prove(st, d);
-    st.search.set_day_why(d, why);
+    st.search.set_day_why(d, Some(why));
 }
 
-/// None when the passes run out. Each fills at least one more cell or ends the day, so there are as
-/// many as free cells; only where ids clash (two groups, or two blocks of a day, with one id) can
-/// a pass better a day without filling more of it.
-fn fill_or_prove(st: &mut WeekState, d: Day) -> Option<DayWhy> {
+/// Fills the day's cells until one says why it can hold no more. Each pass fills at least one more
+/// cell or is the last.
+fn fill_or_prove(st: &mut WeekState, d: Day) -> DayWhy {
     let all: Vec<Cell> = free_on(st, d).iter().map(|s| s.cell).collect();
-    for _ in 0..=all.len() {
+    loop {
         say_day(st, "searchDay", d);
         // A cell busy only because of a placement the search may move is still one to fill.
         let unproven: Vec<Slot> = free_on(st, d)
@@ -95,23 +94,22 @@ fn fill_or_prove(st: &mut WeekState, d: Day) -> Option<DayWhy> {
             .collect();
         // With none, every other cell is filled and these can never be: the day holds its most.
         if unproven.is_empty() || day_holds_most(st, d) {
-            return Some(DayWhy::Proven);
+            return DayWhy::Proven;
         }
         if fill_near(st, d, &unproven) {
             continue;
         }
         if out_of_work(st) {
-            return Some(DayWhy::Unfinished);
+            return DayWhy::Unfinished;
         }
         say_day(st, "searchDay", d);
         st.pause();
         match fuller_day(st, d, &all) {
             Found::Better(moves, _) => record(st, d, &moves, "fill"),
-            Found::NoBetter if !out_of_work(st) => return Some(prove(st, d, &all)),
-            Found::NoBetter | Found::Unfinished => return Some(DayWhy::Unfinished),
+            Found::NoBetter if !out_of_work(st) => return prove(st, d, &all),
+            Found::NoBetter | Found::Unfinished => return DayWhy::Unfinished,
         }
     }
-    None
 }
 
 /// Searches a small region around each of these Open cells, until one can be filled.
@@ -251,11 +249,11 @@ fn record(st: &mut WeekState, d: Day, moves: &[Change], why: &'static str) {
         None => ("place", to, None),
         Some(_) => ("move", from, to),
     };
-    let cut = st.board.cut(k);
+    let (group, period) = st.board.sides(k);
     st.tell(Now {
         day: Some(d),
-        group: Some(cut.group),
-        block: Some(cut.period),
+        group: Some(group),
+        block: Some(period),
         activity,
         to_activity,
         ..Now::of(code, 8)
