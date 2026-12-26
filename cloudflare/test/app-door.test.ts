@@ -1000,8 +1000,7 @@ describe("today's screens' door, over the camp in this tab", () => {
         string,
         unknown
       >;
-      assert.equal(flags["generatedPlaced"], true);
-      assert.equal(flags["manualPlaced"], false);
+      assert.equal(flags["generatedLeads"], true);
       assert.deepEqual(generated?.groups.slice(0, 2), ["Acorns", "Badgers"]);
       assert.equal(generated.rows[0]?.startTime, "08:00");
       assert.deepEqual(generated.rows[1]?.cells[0], {
@@ -1052,8 +1051,7 @@ describe("today's screens' door, over the camp in this tab", () => {
           unknown
         >;
         assert.deepEqual(table["builtWeekIds"], []);
-        assert.equal(table["generatedPlaced"], false);
-        assert.equal(table["manualPlaced"], false);
+        assert.equal(table["generatedLeads"], false);
         assert.equal(table["generated"], null);
       });
     }
