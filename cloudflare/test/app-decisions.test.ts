@@ -147,17 +147,27 @@ describe("how long a chosen camp lives", () => {
 });
 
 describe("the made-up camps", () => {
-  it("are Small and Medium for a visitor, and a two-program camp stays a test camp", async () => {
+  /** The camps a build gives out, by their pages. */
+  const offered = (folder: string): string[] =>
+    readdirSync(path.join(folder, "try"), { withFileTypes: true })
+      .filter((one) => one.isDirectory() && one.name !== "v")
+      .map(({ name }) => name)
+      .sort();
+
+  it("are Small and Medium and a blank one for a visitor; a camp with two programs is only the tests'", async () => {
     assert.deepEqual(
       appCamps().map(({ key }) => key),
       ["small", "medium", "blank"]
     );
     assert.ok(testCamps().some(({ key }) => key === "two-programs"));
-    const folder = mkdtempSync(path.join(tmpdir(), "decisions-"));
+    const visitors = mkdtempSync(path.join(tmpdir(), "decisions-"));
+    const walks = mkdtempSync(path.join(tmpdir(), "decisions-"));
     try {
-      await buildApp(folder);
-      for (const file of filesUnder(folder)) {
-        assert.ok(!/two-programs/i.test(path.relative(folder, file)), file);
+      await buildApp(visitors, undefined, walks);
+      assert.deepEqual(offered(visitors), ["blank", "medium", "small"]);
+      assert.ok(offered(walks).includes("two-programs"));
+      for (const file of filesUnder(visitors)) {
+        assert.ok(!/two-programs/i.test(path.relative(visitors, file)), file);
         if (/\.(?:html|json|js)$/.test(file)) {
           assert.ok(
             !/two-programs|Two Programs/.test(readFileSync(file, "utf8")),
@@ -165,8 +175,20 @@ describe("the made-up camps", () => {
           );
         }
       }
+      // The tests' camps are the small ones the walks know cell by cell, not a visitor's real-sized ones.
+      const size = (folder: string): number =>
+        readFileSync(
+          path.join(
+            folder,
+            "try/v",
+            readdirSync(path.join(folder, "try/v"))[0] ?? "",
+            "camps/medium.json"
+          )
+        ).length;
+      assert.ok(size(visitors) > 5 * size(walks));
     } finally {
-      rmSync(folder, { recursive: true, force: true });
+      rmSync(visitors, { recursive: true, force: true });
+      rmSync(walks, { recursive: true, force: true });
     }
   });
 });

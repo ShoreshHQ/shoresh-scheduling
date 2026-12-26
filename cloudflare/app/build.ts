@@ -543,12 +543,14 @@ function laidOut(
 export async function buildApp(
   into = BUILT,
   /** The path the app is given out under: "/try" for the tests, "" for an address of its own. */
-  base = DEFAULT_BASE
+  base = DEFAULT_BASE,
+  /** Where the tests' camps go, built in the same go: beside `BUILT` only, unless a test says. */
+  forWalks = into === BUILT ? BUILT_FOR_WALKS : undefined
 ): Promise<string> {
   const { kept, code } = await everythingButCamps();
   const id = laidOut(kept, into, base, appCamps());
-  if (into === BUILT) {
-    laidOut(kept, BUILT_FOR_WALKS, base, testCamps());
+  if (forWalks !== undefined) {
+    laidOut(kept, forWalks, base, testCamps());
   }
   console.log(
     `app.js ${createHash("sha256").update(code).digest("hex").slice(0, 8)}, ${String(Math.round(code.length / 1024))} KB, build ${id}`
