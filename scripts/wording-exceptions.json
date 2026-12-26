@@ -1,0 +1,192 @@
+[
+  {
+    "file": "force-app/main/default/lwc/scheduleGrid/scheduleGrid.js",
+    "text": "not at camp",
+    "why": "A hint on a cell, not a heading or a button (the design guide: hints stay as they are)."
+  },
+  {
+    "file": "force-app/main/default/lwc/scheduleGrid/scheduleGrid.js",
+    "text": "not set up yet",
+    "why": "A hint on a cell, not a heading or a button (the design guide: hints stay as they are)."
+  },
+  {
+    "file": "force-app/main/default/lwc/scheduleGrid/scheduleGrid.js",
+    "text": "removed",
+    "why": "A hint on a cell, not a heading or a button (the design guide: hints stay as they are)."
+  },
+  {
+    "file": "force-app/main/default/lwc/weekChecks/lines.js",
+    "text": "High priority minimums met",
+    "why": "The name of a check line, which stays as it is (the design guide: check lines stay)."
+  },
+  {
+    "file": "force-app/main/default/lwc/weekChecks/lines.js",
+    "text": "Minimums met",
+    "why": "The name of a check line, which stays as it is (the design guide: check lines stay)."
+  },
+  {
+    "file": "force-app/main/default/lwc/screens/screens.js",
+    "text": "Needs a look",
+    "why": "The words of a mark, said on hover and read out, not a heading or a button."
+  },
+  {
+    "file": "force-app/main/default/lwc/screens/screens.js",
+    "text": "Changed since: setup",
+    "why": "The words of a mark, said on hover and read out, not a heading or a button."
+  },
+  {
+    "file": "force-app/main/default/lwc/choicesImport/review.js",
+    "text": "Not read",
+    "why": "A tag over a drawn column saying what it was read as, not a heading or a button."
+  },
+  {
+    "file": "force-app/main/default/lwc/choicesImport/review.js",
+    "text": "First name",
+    "why": "A tag over a drawn column saying what it was read as, not a heading or a button."
+  },
+  {
+    "file": "force-app/main/default/lwc/choicesImport/review.js",
+    "text": "Last name",
+    "why": "A tag over a drawn column saying what it was read as, not a heading or a button."
+  },
+  {
+    "file": "force-app/main/default/lwc/importEngine/review.js",
+    "text": "All day",
+    "why": "An answer to an import question, in the question's own words like the other answers (those with a value beside the label are not read), not a heading or a button."
+  },
+  {
+    "file": "force-app/main/default/lwc/importEngine/review.js",
+    "text": "Morning only",
+    "why": "An answer to an import question, in the question's own words like the other answers (those with a value beside the label are not read), not a heading or a button."
+  },
+  {
+    "file": "force-app/main/default/lwc/importEngine/review.js",
+    "text": "Afternoon only",
+    "why": "An answer to an import question, in the question's own words like the other answers (those with a value beside the label are not read), not a heading or a button."
+  },
+  {
+    "file": "force-app/main/default/lwc/weekEditor/weekEditor.js",
+    "text": "Locked empty",
+    "why": "The hover and read-out words of a locked empty cell, not a heading or a button."
+  },
+  {
+    "file": "force-app/main/default/lwc/listImport/listImport.js",
+    "text": "The list could not be downloaded",
+    "why": "An error's sentence, a message."
+  },
+  {
+    "file": "force-app/main/default/lwc/roots/roots.js",
+    "text": "Roots could not read your schedules",
+    "why": "An error's sentence, a message."
+  },
+  {
+    "file": "force-app/main/default/lwc/roots/roots.js",
+    "text": "The worksheet could not be downloaded",
+    "why": "An error's sentence, a message."
+  },
+  {
+    "file": "force-app/main/default/lwc/lists/programScreens.js",
+    "text": "Runs on",
+    "why": "A column's name in a list: the downloaded list writes it and the import reads it back, and the list's own tests hold it (a heading of the data, not of the screen)."
+  },
+  {
+    "file": "force-app/main/default/lwc/lists/programScreens.js",
+    "text": "Part of day",
+    "why": "A column's name in a list: the downloaded list writes it and the import reads it back, and the list's own tests hold it (a heading of the data, not of the screen)."
+  },
+  {
+    "file": "force-app/main/default/lwc/lists/programScreens.js",
+    "text": "Starts earlier on",
+    "why": "A column's name in a list: the downloaded list writes it and the import reads it back, and the list's own tests hold it (a heading of the data, not of the screen)."
+  },
+  {
+    "file": "force-app/main/default/lwc/lists/screens.js",
+    "text": "Early in the week",
+    "why": "A column's name in a list: the downloaded list writes it and the import reads it back, and the list's own tests hold it (a heading of the data, not of the screen)."
+  },
+  {
+    "file": "force-app/main/default/lwc/lists/screens.js",
+    "text": "Who can do it",
+    "why": "A column's name in a list: the downloaded list writes it and the import reads it back, and the list's own tests hold it (a heading of the data, not of the screen)."
+  },
+  {
+    "file": "force-app/main/default/lwc/lists/whenItRuns.js",
+    "text": "When it runs",
+    "why": "A column's name in a list: the downloaded list writes it and the import reads it back, and the list's own tests hold it (a heading of the data, not of the screen)."
+  },
+  {
+    "file": "force-app/main/default/lwc/learned/kinds.js",
+    "text": "Not used",
+    "why": "Said inside a sentence about a remembered answer (\"first choice: Not used\"), not a heading of its own."
+  },
+  {
+    "file": "force-app/main/default/lwc/generatedSchedule/generatedSchedule.js",
+    "text": "Started {x} over",
+    "why": "A saved version's own name, data the camp reads in Versions (like the names the server makes)."
+  },
+  {
+    "file": "force-app/main/default/lwc/importScreen/importScreen.js",
+    "text": "{x} auto-applied",
+    "why": "A count said as a sentence beside a card, not a button or heading."
+  },
+  {
+    "file": "force-app/main/default/lwc/lists/programScreens.js",
+    "text": "{x} earlier",
+    "why": "A list's column heading: the downloaded file writes it and the import reads it back, so it stays as the file has it."
+  },
+  {
+    "file": "force-app/main/default/lwc/lists/screens.js",
+    "text": "{x}: at least",
+    "why": "A list's column heading: the downloaded file writes it and the import reads it back, so it stays as the file has it."
+  },
+  {
+    "file": "force-app/main/default/lwc/lists/screens.js",
+    "text": "{x}: at most",
+    "why": "A list's column heading: the downloaded file writes it and the import reads it back, so it stays as the file has it."
+  },
+  {
+    "file": "force-app/main/default/lwc/lists/screens.js",
+    "text": "Same {x} only",
+    "why": "A list's column heading: the downloaded file writes it and the import reads it back, so it stays as the file has it."
+  },
+  {
+    "file": "force-app/main/default/lwc/program/fixedOver.js",
+    "text": "{x}, not at {x}",
+    "why": "A choice said in the camp's own names, a sentence about what changes, not a fixed name."
+  },
+  {
+    "file": "force-app/main/default/lwc/roots/roots.js",
+    "text": "{x} import {x} left",
+    "why": "A count of waiting questions said as a sentence on a chip, not a fixed name."
+  },
+  {
+    "file": "force-app/main/default/lwc/versions/versions.js",
+    "text": "{x} more auto-saved",
+    "why": "A count said as a sentence on the fold of automatic versions."
+  },
+  {
+    "file": "force-app/main/default/lwc/weekChecks/lines.js",
+    "text": "Every {x}'s minimum met",
+    "why": "The name of a check line, which stays as it is (the design guide: check lines stay)."
+  },
+  {
+    "file": "force-app/main/default/lwc/weekEditor/handEdits.js",
+    "text": "{x} runs {x} {x} \u00b7 {x}",
+    "why": "A sentence describing a cell for a reader of the screen, not a fixed name."
+  },
+  {
+    "file": "force-app/main/default/lwc/choicesImport/choicesImport.js",
+    "text": "Which {x} is {x}?",
+    "why": "A question put to the person, said above its answers: a sentence, not the name of a button."
+  },
+  {
+    "file": "force-app/main/default/lwc/importScreen/importScreen.js",
+    "text": "{x} {x} not in last year's version",
+    "why": "A counted line used as a section heading: a sentence about what is there, not a name."
+  },
+  {
+    "file": "force-app/main/default/lwc/importScreen/importScreen.js",
+    "text": "{x} import {x} left",
+    "why": "A counted line used as a section heading: a sentence about what is there, not a name."
+  }
+]

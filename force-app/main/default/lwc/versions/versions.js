@@ -248,7 +248,7 @@ export default class Versions extends LightningElement {
         deleteLabel: confirming ? "Delete?" : "Delete",
         deleteClass: confirming ? "link link_danger" : "link link_quiet",
         deleteName: confirming
-          ? `Delete ${version.name}? Press again to delete.`
+          ? `Delete ${version.name}? Press Again to Delete.`
           : `Delete ${version.name}`,
         actionName: `${this.actionLabel} ${version.name}`,
         renameName: `Rename ${version.name}`,
@@ -285,7 +285,7 @@ export default class Versions extends LightningElement {
     return this.terms ? this.terms.sIn("Version") : "version";
   }
   get saveLabel() {
-    return `Save ${this.versionWord}`;
+    return `Save ${this.terms ? this.terms.s("Version") : "Version"}`;
   }
   get savePlaceholder() {
     return `Name current ${this.versionWord}…`;

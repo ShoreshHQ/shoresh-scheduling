@@ -22,7 +22,7 @@
           tabindex="-1"
           data-heading
         >
-          Import last year
+          Import Last Year
         </h2>
         <template lwc:if={hasFiles}>
           <span
@@ -46,7 +46,7 @@
             disabled={isSaving}
             data-id="start-again"
           >
-            Start again
+            Start Again
           </button>
           <button
             type="button"
@@ -66,7 +66,7 @@
               onclick={handleUndo}
               data-id="undo"
             >
-              Undo this import
+              Undo This Import
             </button>
           </template>
           <button
@@ -132,7 +132,7 @@
               onclick={handleChoose}
               data-id="choose"
             >
-              Choose files
+              Choose Files
             </button>
             <!-- Opened by "Choose files": out of the tab order, and hidden from screen readers,
                  which would read "Choose files" twice (word walk 2026-11-12). -->
@@ -190,7 +190,7 @@
               data-id="undo-auto"
               onclick={handleUndoAllAuto}
             >
-              Undo for this import
+              Undo for This Import
             </button>
           </section>
         </template>
@@ -198,7 +198,7 @@
         <template lwc:if={hasQuestions}>
           <section class="section" data-id="questions">
             <h3 class="section-head">
-              Needs a look
+              Needs a Look
               <span class="scheduler-num" data-id="questions-count"
                 >{questionCount}</span
               >
@@ -268,7 +268,7 @@
         <template lwc:if={hasReadAs}>
           <!-- review.md INGEST-5: what Shoresh read without asking, each with a one-click change. -->
           <section class="section" data-id="read-as">
-            <h3 class="section-head">Shoresh read these as</h3>
+            <h3 class="section-head">Shoresh Read These As</h3>
             <div class="tiles">
               <template for:each={readAsTiles} for:item="group">
                 <button
@@ -351,7 +351,7 @@
           <!-- review.md INGEST-5.8: what an earlier import brought in that these files lack. -->
           <section class="section" data-id="missing">
             <h3 class="section-head">
-              Not in these files
+              Not in These Files
               <span class="scheduler-num">{missingRows.length}</span>
             </h3>
             <template for:each={missingRows} for:item="row">
@@ -388,7 +388,7 @@
         </template>
         <template lwc:if={hasComingIn}>
           <section class="section" data-id="coming-in">
-            <h3 class="section-head">Comes in</h3>
+            <h3 class="section-head">Comes In</h3>
             <div class="tiles">
               <template for:each={comingInTiles} for:item="tile">
                 <button
@@ -550,7 +550,7 @@
 
         <template lwc:if={hasVersions}>
           <section class="section" data-id="version">
-            <h3 class="section-head">Last year's schedule</h3>
+            <h3 class="section-head">Last Year's Schedule</h3>
             <template for:each={versionRows} for:item="version">
               <div key={version.key} class="version scheduler-raised">
                 <div class="mini" style={version.miniStyle} aria-hidden="true">
@@ -570,7 +570,7 @@
         <template lwc:if={hasNotSetUp}>
           <section class="section" data-id="not-set-up">
             <h3 class="section-head">
-              Not set up yet
+              Not Set Up Yet
               <span class="scheduler-num">{notSetUpCount}</span>
             </h3>
             <div class="chips">
@@ -597,7 +597,7 @@
                     data-place-answer={item.place}
                     onclick={handleBringBack}
                   >
-                    Bring back
+                    Bring Back
                   </button>
                 </span>
               </template>
@@ -635,7 +635,7 @@
 
         <template lwc:if={hasNotes}>
           <section class="section" data-id="notes">
-            <h3 class="section-head">From the files</h3>
+            <h3 class="section-head">From the Files</h3>
             <ul class="lines">
               <template for:each={notes} for:item="note">
                 <li key={note.key} class="line">{note.text}</li>
@@ -673,7 +673,7 @@
           <template lwc:if={hasChanged}>
             <section class="section" data-id="changed">
               <h3 class="section-head">
-                Changed, as you chose
+                Changed, As You Chose
                 <span class="scheduler-num">{changedTotal}</span>
               </h3>
               <div class="tiles">
@@ -689,7 +689,7 @@
           </template>
           <template lwc:if={hasVersions}>
             <section class="section" data-id="version">
-              <h3 class="section-head">Last year's schedule</h3>
+              <h3 class="section-head">Last Year's Schedule</h3>
               <template for:each={versionRows} for:item="version">
                 <div key={version.key} class="version scheduler-raised">
                   <div
@@ -713,7 +713,7 @@
                 onclick={handleToVersions}
                 data-id="to-versions"
               >
-                Saved versions<span aria-hidden="true"> →</span>
+                Saved Versions<span aria-hidden="true"> →</span>
               </button>
             </section>
           </template>
@@ -744,7 +744,7 @@
           </template>
           <template lwc:if={hasRemoved}>
             <section class="section" data-id="removed">
-              <h3 class="section-head">Removed, as you chose</h3>
+              <h3 class="section-head">Removed, As You Chose</h3>
               <div class="tiles">
                 <template for:each={removedTiles} for:item="tile">
                   <div key={tile.key} class="tile scheduler-raised">
@@ -789,7 +789,7 @@
           <template lwc:if={hasLeftOut}>
             <section class="section" data-id="left-out">
               <h3 class="section-head">
-                Left out for now
+                Left Out for Now
                 <span class="scheduler-num">{leftOutLines.length}</span>
               </h3>
               <div class="chips">
@@ -802,7 +802,7 @@
           <template lwc:if={hasDeleted}>
             <section class="section" data-id="deleted-summary">
               <h3 class="section-head">
-                Deleted before; not brought back
+                Deleted Before; Not Brought Back
                 <span class="scheduler-num">{deletedItems.length}</span>
               </h3>
               <div class="chips">
@@ -819,7 +819,7 @@
           <template lwc:if={hasNoted}>
             <section class="section" data-id="noted">
               <h3 class="section-head">
-                Not set up yet
+                Not Set Up Yet
                 <span class="scheduler-num">{notedList.length}</span>
               </h3>
               <div class="chips">
@@ -835,7 +835,7 @@
           </template>
           <template lwc:if={hasNotes}>
             <section class="section" data-id="notes">
-              <h3 class="section-head">From the files</h3>
+              <h3 class="section-head">From the Files</h3>
               <ul class="lines">
                 <template for:each={notes} for:item="note">
                   <li key={note.key} class="line">{note.text}</li>

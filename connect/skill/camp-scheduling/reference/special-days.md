@@ -11,7 +11,7 @@
 - **Special event:** takes over some cells of a regular day: `place_special_event` (API-1.75).
 - **"Not set up yet"** on a cell after an import: `set_it_up` makes the special day, event or set
   the import noted (API-1.79).
-- **Rainy day:** `rainy_day` switches one day's outdoor activities to their rain plans, keeping a
+- **Rainy Day:** `rainy_day` switches one day's outdoor activities to their rain plans, keeping a
   version first (CLOSE-4.5, CLOSE-5.2). Each one-block outdoor activity on that day switches
   indoors, to its rain plan when that fits, or else to the first indoor activity, in the Activities
   screen's order, that fits (one block long, set up for the group, runs then, not closed this week

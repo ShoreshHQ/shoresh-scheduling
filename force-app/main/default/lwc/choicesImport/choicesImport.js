@@ -469,7 +469,7 @@ export default class ChoicesImport extends LightningElement {
         remembered: !!(answer && answer.remembered),
         rememberedNote: (answer && answer.note) || "Answered as before",
         proposal,
-        proposalLabel: proposal ? `Same as ${proposal.name}` : null,
+        proposalLabel: proposal ? `Same As ${proposal.name}` : null,
         proposalPressed: proposal ? pressed("same", proposal.id) : "false",
         proposalClass:
           proposal && pressed("same", proposal.id) === "true"
@@ -486,13 +486,13 @@ export default class ChoicesImport extends LightningElement {
             ? "scheduler-item choice scheduler-raised"
             : "scheduler-item choice",
         // The words on the button first, as they stand there: said aloud, they press it (WCAG 2.5.3).
-        addLabel: `Add as an activity: ${item.name}`,
+        addLabel: `Add As an Activity: ${item.name}`,
         leavePressed: pressed("leave"),
         leaveClass:
           pressed("leave") === "true"
             ? "scheduler-item choice scheduler-raised"
             : "scheduler-item choice",
-        leaveLabel: `Leave out ${item.name}`
+        leaveLabel: `Leave Out ${item.name}`
       };
     });
   }
@@ -875,10 +875,10 @@ export default class ChoicesImport extends LightningElement {
   }
 
   get setWord() {
-    return this.t.s("ElectiveSet");
+    return this.t.sFirst("ElectiveSet");
   }
   get weekWord() {
-    return this.t.s("Week");
+    return this.t.sFirst("Week");
   }
   get noSetsText() {
     return `No ${this.t.pIn("ElectiveSet")} yet`;

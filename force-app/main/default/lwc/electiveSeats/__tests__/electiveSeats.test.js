@@ -553,7 +553,7 @@ describe("the start", () => {
       setup: { ...SETUP, electives: { sets: [] } },
       words
     });
-    expect(text($(element, "[data-heading]"))).toBe("Chug seats");
+    expect(text($(element, "[data-heading]"))).toBe("Chug Seats");
     expect($(element, '[data-id="no-sets"]').title).toBe(
       // CORE-1.34: the set follows the camp's Elective word.
       "No Chugim yet. Make one on Chugim first."
@@ -568,7 +568,7 @@ describe("the start", () => {
     document.body.appendChild(element);
     await flush();
     expect(text(element.shadowRoot.firstChild.parentNode)).toContain(
-      "Couldn't open Chug seats."
+      "Couldn't open Chug Seats."
     );
   });
 
@@ -1442,11 +1442,11 @@ describe("Finalize, Final, and a new version", () => {
       "Schedule changed since seats were assigned"
     );
     finalizeRun.mockRejectedValue({
-      body: { message: "Schedule changed. Assign again first." }
+      body: { message: "Schedule changed. Assign Again first." }
     });
     await finalize(element);
     expect(text($(element, '[data-id="error"]'))).toBe(
-      "Not finalized. Schedule changed. Assign again first."
+      "Not finalized. Schedule changed. Assign Again first."
     );
     expect(text($(element, '[data-id="error-action"]'))).toBe("Assign Again");
     // Refused: the cursor is back on Finalize.
@@ -1792,11 +1792,11 @@ describe("ELECT-5.12: a save's answer stays with the week it was made on", () =>
     await finalize(element);
     element.openWeek("w2", "e1");
     await flush();
-    refuse({ body: { message: "Schedule changed. Assign again first." } });
+    refuse({ body: { message: "Schedule changed. Assign Again first." } });
     await flush();
     expect($(element, '[data-id="error-action"]')).toBeNull();
     expect(text($(element, '[data-id="error"]'))).toBe(
-      "Chugim · Week 1: Not finalized. Schedule changed. Assign again first."
+      "Chugim · Week 1: Not finalized. Schedule changed. Assign Again first."
     );
     expect(assignSeats).not.toHaveBeenCalled();
   });

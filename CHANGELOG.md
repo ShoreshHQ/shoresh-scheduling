@@ -30,6 +30,9 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Changed
 
+- Headings, buttons, tabs and menu names capitalize each word on every screen, Shoresh's own names
+  like Time Blocks and Elective Seats included; a word your camp typed stays as you typed it. The
+  cards at the bottom of Roots say aloud the words they show (2026-12-26).
 - Roots: a week that is set up is a filled bar, darker once it has a schedule, so a finished set of
   weeks no longer looks empty; a generated schedule shows its activities on its card, and leads the
   Schedules pile when it is the one with a schedule. A week counts as having a schedule only once

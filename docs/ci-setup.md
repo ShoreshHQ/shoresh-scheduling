@@ -367,6 +367,28 @@ Recommended:Security`), and fails on moderate (3) or worse. A second step runs t
   one that is gone fails until it comes off the list, so a restyled file leaves it;
   `node scripts/style-drift.js --list` prints the list as it stands). Restyle a file by mapping each value to the token
   Generated Schedule uses for the same job (`skills/style-drift`).
+- **One wording rule for headings, buttons, tabs and menu items** (`npm run check:wording`, also in
+  `npm run lint`; Greg, 2026-12-26): each word is capitalized but a, an, the, and, or, of, to, for, in,
+  on, by in the middle (the first and last word always are). The rule is written once, in
+  `scripts/wording-rule.js`, which `scripts/wording.js` and the browser walks (`app/test/chrome.ts`)
+  both read; changing a word of the rule is one edit there. The check reads every template's
+  headings, buttons, tabs, menu items and their labels, and the names a script gives them
+  (`label`, `closeLabel`, `heading`, `title`, `ACTION_LABEL`, `screenLabels`), and names each offender
+  with how to write it. Sentences, check lines, messages, hints and a camp's own words are not under it;
+  a true exception is a line of `scripts/wording-exceptions.json` with its reason, and an exception
+  that covers nothing fails. It can't see words built while the app runs (`Assign ${t.p("Seats")}`),
+  option labels beside a value, or a string built from pieces: the browser walks check what is on screen.
+  After each walk (`app/test/wording-check.ts`, called by `walked()`; `mustKeepTheWordingRule` checks a
+  menu a walk has open), every visible heading, button, tab and menu item must keep the rule, and one
+  that is a screen's own name in other capitals fails. Outside it are only a camp's own typed words
+  and names, a line of more than eight words, a heading that is a sentence, and the exceptions: a
+  button that ends in a stop, or holds a comma, a colon, an & or a number, is split into parts and each
+  part judged. Shoresh's own standard words follow the rule too: `c/terms` gives `s` and `p` each word
+  capitalized ("Time Blocks") for display, a camp's own typed word as typed, and `sFirst` and `pFirst`
+  ("Time blocks changed since it was saved") for the start of a sentence and for data the server and the
+  workbooks keep (`t.custom(term)` says whether the camp typed its own word).
+  `<a>` links styled or clicked as buttons and an icon button's `title` are read too. Walks find
+  buttons by their exact new names.
   **A green run says less than it seems**: it does not look at widths, heights, minimum and maximum
   sizes, line heights, border widths, `z-index`, animation times, a `transform`'s nudge
   (`translateY(-2px)`: all of them hover or entrance movements, mostly false alarms), a style built

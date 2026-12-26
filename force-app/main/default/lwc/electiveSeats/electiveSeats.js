@@ -66,11 +66,20 @@ const COMMITTED = "Committed";
 // What people see for a run being worked on (stored as Committed): Greg's pick, 2026-11-12.
 const DRAFT = "Draft";
 const CHANGED = "Changed since";
+// The words of the buttons Getting started's steps click (guide/guideSteps.js reads them from here).
+export const BUILD_MENU_LABEL = "Build";
+export const IMPORT_CHOICES_LABEL = "Import Choices";
+export const FINALIZE_LABEL = "Finalize";
+/** The main button before the seats are final: "Assign Seats", in the camp's own word. */
+export function assignLabel(t) {
+  return `Assign ${t.p("Seats")}`;
+}
+
 const FINAL = "Final";
 const TIME = '[data-id="time"]';
 const PRIMARY = '[data-id="primary"]';
 // Import choices and Assign again: one rail menu, where the cursor goes back after Assign again.
-const BUILD_MENU = '[data-id="build-menu"]';
+const BUILD_MENU_SELECTOR = '[data-id="build-menu"]';
 const EDIT_MENU = '[data-id="edit-menu"]';
 // The run's menu: where the cursor goes after Finalize (the main button is then held for good)
 // and after Start a new version (the menu it was chosen from).
@@ -177,7 +186,7 @@ export default class ElectiveSeats extends LightningElement {
     // The refusal's button goes with it, however it is put away (ELECT-5.12).
     if (!message) this.errorAction = null;
   }
-  // The refusal's action in place ("Schedule changed. Assign again first." offers Assign again).
+  // The refusal's action in place ("Schedule changed. Assign Again first." offers Assign again).
   errorAction = null;
   status = "";
   focusAfter = null;
@@ -705,8 +714,19 @@ export default class ElectiveSeats extends LightningElement {
       needsLook(this.board)
     );
   }
+  get buildMenu() {
+    return BUILD_MENU_LABEL;
+  }
+  get importChoicesLabel() {
+    return IMPORT_CHOICES_LABEL;
+  }
+  get finalizeLabel() {
+    return FINALIZE_LABEL;
+  }
   get buildName() {
-    return this.buildMark ? "Build, needs a look" : "Build";
+    return this.buildMark
+      ? `${BUILD_MENU_LABEL}, needs a look`
+      : BUILD_MENU_LABEL;
   }
   get problemList() {
     const board = this.board;
@@ -834,7 +854,7 @@ export default class ElectiveSeats extends LightningElement {
     if (this.isFinal) return FINAL;
     // Nothing to finalize (the set isn't on the schedule): the menu holds only the versions.
     if (this.hasNoTimes) return "Versions";
-    return this.isAssigned ? "Finalize" : `Assign ${this.t.p("Seats")}`;
+    return this.isAssigned ? FINALIZE_LABEL : assignLabel(this.t);
   }
   /** What Assign assigns: a phone's bar has room for Assign alone. */
   get assignsWhat() {
@@ -844,7 +864,7 @@ export default class ElectiveSeats extends LightningElement {
   get primaryWords() {
     return [
       { word: "Assign", more: ` ${this.t.p("Seats")}` },
-      { word: "Finalize" },
+      { word: FINALIZE_LABEL },
       { word: FINAL }
     ];
   }
@@ -906,7 +926,7 @@ export default class ElectiveSeats extends LightningElement {
     } else if (event.detail.value === "assign-again") {
       this.handleAssignAgain();
     } else if (event.detail.value === "clear") {
-      this.openClear(BUILD_MENU);
+      this.openClear(BUILD_MENU_SELECTOR);
     }
   }
 
@@ -914,7 +934,7 @@ export default class ElectiveSeats extends LightningElement {
     await this.assign();
   }
   async handleAssignAgain() {
-    await this.assign([BUILD_MENU, PRIMARY]);
+    await this.assign([BUILD_MENU_SELECTOR, PRIMARY]);
   }
   async handleErrorAction() {
     if (this.errorAction === "assign") {
@@ -1092,7 +1112,7 @@ export default class ElectiveSeats extends LightningElement {
           });
       if (this.isHere(ticket, runId)) {
         this.error = said;
-        if (/Assign again first/.test(said)) this.errorAction = "assign";
+        if (/Assign Again first/.test(said)) this.errorAction = "assign";
       } else {
         this.sayElsewhere(seatsName, said);
       }

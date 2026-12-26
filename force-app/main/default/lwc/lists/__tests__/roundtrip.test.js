@@ -53,7 +53,7 @@ function expectNoChanges(screenKey, file) {
 
 describe("round trip", () => {
   LIST_SCREENS.forEach((screenKey) => {
-    it(`${screenKey}: "Download this list" reads back with no changes`, () => {
+    it(`${screenKey}: "Download This List" reads back with no changes`, () => {
       const rows = listRows(screenKey, camp(), terms);
       const p = expectNoChanges(screenKey, roundTrip([{ name: "List", rows }]));
       expect(p.rows.length).toBeGreaterThan(0);
@@ -66,12 +66,12 @@ describe("round trip", () => {
       "Programs",
       "Units",
       "Bunks",
-      "Time blocks",
+      "Time Blocks",
       "Locations",
-      "Staff members",
+      "Staff Members",
       "Activities",
-      "Fixed activities",
-      "Recurring activities",
+      "Fixed Activities",
+      "Recurring Activities",
       "Location types",
       "Camp words",
       "Weeks",

@@ -282,7 +282,7 @@ describe("Versions on the Generated Schedule screen", () => {
       listRoot(element)
         .querySelector('[data-id="apply-weeks"]')
         .textContent.trim()
-    ).toBe("Apply to other weeks");
+    ).toBe("Apply to Other Weeks");
   });
 
   it("WEEK-6.2: a numbered-days season offers it on the Generated draft; builds wait while it is open", async () => {
@@ -293,7 +293,7 @@ describe("Versions on the Generated Schedule screen", () => {
     });
     await openList(element);
     const apply = listRoot(element).querySelector('[data-id="apply-weeks"]');
-    expect(apply.textContent.trim()).toBe("Apply to other weeks");
+    expect(apply.textContent.trim()).toBe("Apply to Other Weeks");
     apply.click();
     await flush();
     const question = q(element, "c-apply-weeks");
@@ -366,7 +366,7 @@ describe("Versions on the Generated Schedule screen", () => {
       expect(getWeekSources).not.toHaveBeenCalled();
       await openList(element);
       const copy = listRoot(element).querySelector('[data-id="copy-weeks"]');
-      expect(copy.textContent.trim()).toBe("Copy from another week");
+      expect(copy.textContent.trim()).toBe("Copy From Another Week");
       copy.click();
       await flush();
       expect(getWeekSources).toHaveBeenCalledWith({
@@ -374,7 +374,7 @@ describe("Versions on the Generated Schedule screen", () => {
         weekId: WEEK
       });
       const open = dialog(element);
-      expect(open.heading).toBe("Copy from another week");
+      expect(open.heading).toBe("Copy From Another Week");
       expect(open.sourceId).toBeNull();
       expect(open.sources).toEqual(LABELS);
       expect(open.weeks).toEqual([{ value: WEEK, label: "Week 1" }]);
@@ -463,7 +463,7 @@ describe("Versions on the Generated Schedule screen", () => {
       });
       const menu = q(element, '[data-id="start-from"]');
       expect(q(element, '[data-id="start"]').contains(menu)).toBe(true);
-      expect(menu.label).toBe("Start from another week");
+      expect(menu.label).toBe("Start From Another Week");
       const items = [...menu.querySelectorAll("lightning-menu-item")].map(
         (item) => ({ value: item.value, label: item.label })
       );
@@ -473,7 +473,7 @@ describe("Versions on the Generated Schedule screen", () => {
       );
       await flush();
       const open = dialog(element);
-      expect(open.heading).toBe("Start from another week");
+      expect(open.heading).toBe("Start From Another Week");
       expect(open.sourceId).toBe(LABELS[1].value);
       expect(open.weeks).toEqual([{ value: WEEK, label: "Week 1" }]);
     });

@@ -13,7 +13,7 @@
         </div>
         <div class="bar-part bar-views bar-gives">
           <span class="scheduler-rail-line" role="presentation"></span>
-          <div class="bar-group" role="group" aria-label="What to clear">
+          <div class="bar-group" role="group" aria-label="What to Clear">
             <template for:each={clearScopes} for:item="scope">
               <button
                 key={scope.key}
@@ -31,7 +31,7 @@
           </div>
           <c-rail-picker
             class="bar-folded"
-            label="What to clear"
+            label="What to Clear"
             value={clearScope}
             options={clearScopeOptions}
             disabled={busy}
@@ -155,7 +155,7 @@
           <div class="bar-part">
             <span class="scheduler-rail-line" role="presentation"></span>
             <c-rail-pop
-              label="Build"
+              label={buildMenu}
               mark={buildMark}
               alternative-text={buildName}
               menu
@@ -258,7 +258,7 @@
                   data-value="bring-in"
                   data-id="bring-in"
                 >
-                  Import Choices
+                  {importChoicesLabel}
                 </button>
               </template>
               <template lwc:if={showsAssignAgain}>
@@ -386,7 +386,7 @@
                     data-value="finalize"
                     data-id="finalize"
                   >
-                    Finalize
+                    {finalizeLabel}
                   </button>
                 </template>
                 <template lwc:if={offersNewVersion}>

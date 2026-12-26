@@ -408,7 +408,7 @@ describe("Assign seats", () => {
       [[sentSeat(lower, { offeringId: null })], NOT_OFFERED],
       [
         [sentSeat(lower), sentSeat(lower)],
-        "Two seats were sent for one camper at one time. Assign again."
+        "Two seats were sent for one camper at one time. Assign Again."
       ],
       // The first that is wrong is the one said.
       [[sentSeat(lower, { blockId: "b0" }), sentSeat("nobody")], NO_TIME]
@@ -436,7 +436,7 @@ describe("Assign seats", () => {
 
   it("may not fill more than the seats locks leave free", async () => {
     const upper = campersIn(...UPPER);
-    const OVER = `"Ropes Course" has more campers than seats on Day 3, Period 3. Assign again.`;
+    const OVER = `"Ropes Course" has more campers than seats on Day 3, Period 3. Assign Again.`;
     const inRopes = (campers: readonly string[]): SeatIn[] =>
       campers.map((camper) => sentSeat(camper, { offeringId: ROPES }));
     const [first = "", second] = upper;

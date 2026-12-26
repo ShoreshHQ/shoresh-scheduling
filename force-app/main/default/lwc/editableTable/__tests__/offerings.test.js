@@ -223,7 +223,7 @@ describe("c-editable-table: an elective set's offerings", () => {
       "Delete Photography"
     ]);
     const details = element.shadowRoot.querySelector('[data-id="details"]');
-    expect(details.getAttribute("aria-label")).toBe("Archery details");
+    expect(details.getAttribute("aria-label")).toBe("Archery Details");
     const handler = jest.fn();
     element.addEventListener("delete", handler);
     element.shadowRoot.querySelector('[data-id="delete"]').click();

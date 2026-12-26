@@ -102,7 +102,7 @@ export default class SameLocation extends LightningElement {
 
   /** "Which location to keep", in the camp's word. */
   get keepLabel() {
-    return `Which ${this.terms.sIn("Location")} to keep`;
+    return `Which ${this.terms.s("Location")} to Keep`;
   }
 
   /** One word for the idea: the camp's "Groups that fit", in the list and on the number. */

@@ -49,7 +49,7 @@ describe("c-versions", () => {
     const element = await render();
     await openList(element);
     expect(q(element, '[data-id="apply-weeks"]')).toBeNull();
-    element.applyLabel = "Apply to other weeks";
+    element.applyLabel = "Apply to Other Weeks";
     await flush();
     const applied = jest.fn();
     element.addEventListener("apply", applied);
@@ -68,13 +68,13 @@ describe("c-versions", () => {
     const element = await render();
     await openList(element);
     expect(q(element, '[data-id="copy-weeks"]')).toBeNull();
-    element.copyLabel = "Copy from another week";
-    element.applyLabel = "Apply to other weeks";
+    element.copyLabel = "Copy From Another Week";
+    element.applyLabel = "Apply to Other Weeks";
     await flush();
     const copied = jest.fn();
     element.addEventListener("copy", copied);
     const copy = q(element, '[data-id="copy-weeks"]');
-    expect(copy.textContent.trim()).toBe("Copy from another week");
+    expect(copy.textContent.trim()).toBe("Copy From Another Week");
     // One row with Apply to other weeks.
     expect(copy.parentElement).toBe(
       q(element, '[data-id="apply-weeks"]').parentElement
@@ -546,7 +546,7 @@ describe("c-versions", () => {
       expect(del.textContent.trim()).toBe("Delete?");
       expect(del.className).toContain("link_danger");
       expect(del.getAttribute("aria-label")).toBe(
-        "Delete Before Restore? Press again to delete."
+        "Delete Before Restore? Press Again to Delete."
       );
       expect(q(element, '[data-id="announce"]').textContent.trim()).toBe(
         "Delete Before Restore? Press again to delete."

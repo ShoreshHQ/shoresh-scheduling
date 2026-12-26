@@ -88,7 +88,7 @@ public with sharing class IncomingCamperGroupPlan {
                     ' with their choices.',
                   'A person imports choices once on the ' +
                     batch.labels.electiveSeatsTitle() +
-                    ' screen (Import choices); then send their elective choices, then this again.'
+                    ' screen (Import Choices); then send their elective choices, then this again.'
                 )
               : 'There are no electives in "' +
                 record.week.left(80) +

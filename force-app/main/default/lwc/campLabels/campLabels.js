@@ -11,7 +11,7 @@ import {
 import { leftField } from "c/savedMark";
 import { guessPlural, UNSHOWN_TERMS } from "c/terms";
 
-const NOT_SAVED = "Camp words not saved.";
+const NOT_SAVED = "Camp Words not saved.";
 
 // The words in sections, as the menu groups the screens (camp-words-b): each standard word's
 // term, in the server's glossary order inside its section. A term not listed goes in the last.

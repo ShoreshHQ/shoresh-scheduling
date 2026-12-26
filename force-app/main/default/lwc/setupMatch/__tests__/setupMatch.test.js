@@ -2,7 +2,7 @@ import { createElement } from "lwc";
 import SetupMatch from "c/setupMatch";
 import { flush } from "test-support/flush";
 
-// What "Update to match setup" would change, shown before anything changes. Synthetic camp.
+// What "Update to Match Setup" would change, shown before anything changes. Synthetic camp.
 
 const ONE_CELL = {
   key: "k1",

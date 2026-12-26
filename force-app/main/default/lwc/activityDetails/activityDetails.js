@@ -494,10 +494,10 @@ export default class ActivityDetails extends LightningElement {
     const t = this.terms;
     const name = this.activity ? this.activity.Name : "";
     return {
-      title: `${name} details`.trim(),
+      title: `${name} Details`.trim(),
       // The panel's heading shows the name; its full name is read out.
       name,
-      close: `Close ${name} details`.replace(/\s+/g, " ").trim(),
+      close: `Close ${name} Details`.replace(/\s+/g, " ").trim(),
       length: t.s("Length"),
       groupsAtOnce: t.s("GroupsAtOnce"),
       noGroupLimit: "No limit",

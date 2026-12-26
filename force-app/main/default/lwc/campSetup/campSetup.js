@@ -34,7 +34,9 @@ import {
 } from "c/errors";
 import {
   canOpen,
+  createSeasonLabel,
   menuSections,
+  newSeasonLabel,
   nextScreen,
   previewScreen,
   screenLabels
@@ -1368,7 +1370,7 @@ export default class CampSetup extends LightningElement {
     return this.archivedSeasons.length > 0;
   }
   get bringBackLabel() {
-    return `Bring back ${this.seasonName}`;
+    return `Bring Back ${this.seasonName}`;
   }
   get campName() {
     const camp = this.camps.find((c) => c.Id === this.campId);
@@ -1733,9 +1735,12 @@ export default class CampSetup extends LightningElement {
     );
     const fromFile = "Guessed from your file";
     const columns = {
-      often: { column: ACTIVITY.TimesPerWeekMin, label: t.s("TimesPerWeek") },
+      often: {
+        column: ACTIVITY.TimesPerWeekMin,
+        label: t.sFirst("TimesPerWeek")
+      },
       who: { column: "whoCanDoIt", label: "Who" },
-      fits: { column: LOCATION.GroupsThatFit, label: t.s("GroupsThatFit") }
+      fits: { column: LOCATION.GroupsThatFit, label: t.sFirst("GroupsThatFit") }
     };
     const result = {};
     for (const guess of setup.guesses || []) {
@@ -1813,14 +1818,14 @@ export default class CampSetup extends LightningElement {
       sections.push({
         key: "priority-high",
         value: "High",
-        heading: "High priority",
+        heading: "High Priority",
         rowFilter: isHighPriority
       });
     }
     sections.push({
       key: "priority-low",
       value: "Low",
-      heading: activities.length ? "Low priority" : undefined,
+      heading: activities.length ? "Low Priority" : undefined,
       rowFilter: isLowPriority
     });
     return sections.map((section, index) => ({
@@ -2085,8 +2090,8 @@ export default class CampSetup extends LightningElement {
         result[o.Id] = [
           {
             key: "confirm",
-            label: "Looks right",
-            title: `${name ? `${name}: ` : ""}Guessed. Looks right`,
+            label: "Looks Right",
+            title: `${name ? `${name}: ` : ""}Guessed. Looks Right`,
             changes: { [OFFER.Proposed]: false }
           }
         ];
@@ -2230,9 +2235,9 @@ export default class CampSetup extends LightningElement {
       screens,
       camp: "Camp",
       season: t.s("Season"),
-      newSeason: `New ${t.sIn("Season")}`,
-      seasonActions: `${t.s("Season")} actions`,
-      copySeason: `Copy this ${t.sIn("Season")}`,
+      newSeason: newSeasonLabel(t),
+      seasonActions: `${t.s("Season")} Actions`,
+      copySeason: `Copy This ${t.s("Season")}`,
       seasonName: `${t.s("Season")} name`,
       // A field's refusal names the field (word walk W4), never "Complete this field."
       seasonNameMissing: `${t.s("Season")} name: needed.`,
@@ -2241,15 +2246,15 @@ export default class CampSetup extends LightningElement {
       firstDayBad: "First day: not a date.",
       lastDayBad: "Last day: not a date.",
       editSeason: `Edit ${(this.setup && this.setup.season.Name) || t.sIn("Season")}`,
-      seasonDetails: `${t.s("Season")} details`,
-      deleteSeason: `Delete ${t.sIn("Season")}`,
-      createSeason: `Create ${t.sIn("Season")}`,
-      newSeasonTitle: `Start a new ${t.sIn("Season")}`,
+      seasonDetails: `${t.s("Season")} Details`,
+      deleteSeason: `Delete ${t.s("Season")}`,
+      createSeason: createSeasonLabel(t),
+      newSeasonTitle: `Start a New ${t.s("Season")}`,
       problems: "Needs a look",
       addWeek: `Add ${t.s("Week")}`,
       noWeeks: `No ${t.pIn("Week")} yet`,
       overlapsWeek: `Overlaps another ${t.sIn("Week")}`,
-      fillWeeks: `Fill in ${t.pIn("Week")} from the ${t.sIn("Season")} dates`,
+      fillWeeks: `Fill in ${t.p("Week")} From the ${t.s("Season")} Dates`,
       addProgram: `Add ${t.s("Program")}`,
       noPrograms: `No ${t.pIn("Program")} yet`,
       copiedFrom: `Copied from "${this.copiedFromName}".`,
@@ -2733,7 +2738,7 @@ export default class CampSetup extends LightningElement {
     const type = records && records.length ? records[0].sobjectType : null;
     const kind = Object.keys(OBJECT).find((k) => OBJECT[k] === type);
     const what = kind
-      ? this.terms.p(kind)
+      ? this.terms.pFirst(kind)
       : screenLabels(this.terms)[this.screen] || "Your changes";
     return `${what} not saved.`;
   }

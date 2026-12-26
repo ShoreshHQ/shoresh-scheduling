@@ -223,7 +223,7 @@ export default class Learned extends LightningElement {
   }
 
   get moreLabel() {
-    return `Show ${PAGE} more`;
+    return `Show ${PAGE} More`;
   }
 
   /** What Shoresh already knew: last (after every line shown), and not searched. */
@@ -284,7 +284,7 @@ export default class Learned extends LightningElement {
       changeLabel: `Change ${line.title}`,
       canForget: !!(answer || pattern) && !editing,
       forgetLabel: pattern
-        ? `Forget pattern ${line.title}`
+        ? `Forget Pattern ${line.title}`
         : `Forget ${line.title}`,
       forgetText:
         state.pending === "forget"

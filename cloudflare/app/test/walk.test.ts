@@ -21,6 +21,7 @@ import {
 import { dragTo, finger } from "./gestures.ts";
 import { EMPTY_PAGE, keepFirst, keptIn, room } from "./kept-in-tab.ts";
 import { twoOf, weekOn } from "./week-screens.ts";
+import { mustKeepTheWordingRule } from "./wording-check.ts";
 
 const FIRST_GROUP = '[data-screen="groups"] lightning-input input';
 const BUILT_CELL = "c-schedule-grid [data-cell]";
@@ -202,7 +203,7 @@ describe("the app, walked", () => {
       }
       await page.keyboard.press("Enter");
       await page.locator(GENERATE).waitFor();
-      await tabTo(page, /^BUTTON .*Generate a schedule/);
+      await tabTo(page, /^BUTTON .*Generate a Schedule/);
       await page.keyboard.press("Enter");
       const cells = await built(page);
       assert.notEqual(await focused(page), "", "the cursor was lost");
@@ -916,6 +917,8 @@ describe("the app, walked", () => {
     chrome.walked(DESK, async (page) => {
       await opened(page);
       await page.locator('[data-id="season-menu"]').click();
+      await page.locator('[data-id="copy-season"]').waitFor();
+      await mustKeepTheWordingRule(page);
       await page.locator('[data-id="copy-season"]').click();
       const start = page.locator('[data-id="start"] input');
       await start.waitFor();
@@ -942,11 +945,11 @@ describe("the app, walked", () => {
       await page.getByRole("option", { name: "Next Summer" }).click();
       await page.locator('[data-id="edit-season"]').click();
       await page
-        .getByRole("button", { name: "Delete season", exact: true })
+        .getByRole("button", { name: "Delete Season", exact: true })
         .click();
       const sure = page
         .locator("dialog, [role=dialog], [role=alertdialog]")
-        .getByRole("button", { name: "Delete season" });
+        .getByRole("button", { name: "Delete Season" });
       await page
         .getByRole("heading", { name: "Delete Next Summer?" })
         .waitFor();
@@ -1093,8 +1096,8 @@ describe("the app, walked", () => {
     chrome.walked(DESK, async (page) => {
       await opened(page);
       for (const [name, says] of [
-        ["Fixed activities", /Lunch[^]*Period 5/],
-        ["Recurring activities", /Cabin Clean-Up[^]*Period 6[^]*Day 5/],
+        ["Fixed Activities", /Lunch[^]*Period 5/],
+        ["Recurring Activities", /Cabin Clean-Up[^]*Period 6[^]*Day 5/],
         ["Electives", /Chugim[^]*Period 3[^]*Day 3[^]*Lower Camp/]
       ] as const) {
         await page.locator("c-menu").getByText(name, { exact: true }).click();
@@ -1265,6 +1268,8 @@ describe("the app, walked", () => {
       ] as const) {
         await row(page).tap();
         await page.locator('[data-id="season-menu"]').tap();
+        await page.locator(`[data-id="${choice}"]`).waitFor();
+        await mustKeepTheWordingRule(page);
         await page.locator(`[data-id="${choice}"]`).tap();
         const first = page.locator(form).first();
         await first.waitFor();
@@ -1368,6 +1373,32 @@ describe("the app, walked", () => {
     }
   });
 
+  it("sets every built-in menu name on one line at 1440, with its tick", () =>
+    chrome.walked(DESK, async (page) => {
+      await opened(page);
+      const tall = await page.locator("c-menu").evaluate((menu) => {
+        const found: string[] = [];
+        const rows = menu.shadowRoot?.querySelectorAll(".menu-action") ?? [];
+        for (const row of rows) {
+          const label = row.querySelector(".menu-label");
+          if (label === null || row.getClientRects().length === 0) {
+            continue;
+          }
+          const line = parseFloat(getComputedStyle(label).lineHeight);
+          if (label.getBoundingClientRect().height > line * 1.5) {
+            found.push(label.textContent.trim());
+          }
+        }
+        return { found, count: rows.length };
+      });
+      assert.ok(
+        tall.count > 10,
+        `only ${String(tall.count)} menu rows were seen`
+      );
+      assert.deepEqual(tall.found, []);
+      await picture(page, "12-menu-one-line");
+    }));
+
   it("says in Settings only what is so on this page", () =>
     chrome.walked(
       DESK,
@@ -1395,17 +1426,17 @@ describe("the app, walked", () => {
           await page.locator("c-guide [data-click]").allInnerTexts(),
           [
             "▾",
-            "New season",
-            "Create season",
+            "New Season",
+            "Create Season",
             "Roots",
-            "Import last year",
+            "Import Last Year",
             "Sample camp (made up).xlsx",
             "Generated Schedule",
-            "Generate a schedule",
+            "Generate a Schedule",
             "Electives",
-            "Import a list",
+            "Import a List",
             "Sample electives (made up).csv",
-            "Elective seats",
+            "Elective Seats",
             "Build",
             "Import Choices",
             "Sample choices (made up).csv",

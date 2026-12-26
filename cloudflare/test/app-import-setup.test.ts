@@ -1368,7 +1368,7 @@ describe("what is left for later", () => {
   const files = (importId: unknown): Promise<unknown> =>
     ask("ImportController.getOpenFiles", { importId });
   const ANSWERED =
-    "Those questions were answered or undone since. Open Import last year again from Roots.";
+    "Those questions were answered or undone since. Open Import Last Year again from Roots.";
 
   it("keeps the questions and the files as read, until another import or Undo", async () => {
     const { importId, openNotKept } = await save({

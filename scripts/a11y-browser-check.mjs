@@ -1507,14 +1507,14 @@ async function setupRow() {
   }
   await askedAboutAWeek(G);
   // Past the row's week ticks (one per week) and its delete.
-  const chevron = await tabTo(named(/ details$/, { tag: "button" }), {
+  const chevron = await tabTo(named(/ Details$/, { tag: "button" }), {
     max: 60
   });
   if (!chevron) throw new Error("The row's details chevron was not reached.");
   await press("Enter", 600);
   await expectFocus(G, "Opening a row's details: focus stays on its chevron", {
     tag: "button",
-    name: / details$/
+    name: / Details$/
   });
   const expanded = await page.evaluate(() => {
     let a = document.activeElement;
@@ -1667,7 +1667,7 @@ async function placeChangesType() {
   ).indexOf("Pool");
   if (at < 0) throw new Error("Pool is not on Locations.");
   await inputs.nth(at).focus();
-  if (!(await tabTo(named(/^Pool details$/, { tag: "button" }), { max: 40 })))
+  if (!(await tabTo(named(/^Pool Details$/, { tag: "button" }), { max: 40 })))
     throw new Error("Pool's details chevron not reached with Tab.");
   await press("Enter", 600);
   // Which section, and which box, has the cursor (through shadow roots).
@@ -1749,7 +1749,7 @@ async function listIntoTable() {
   const NEW = "Check new bunk";
   await openFromMenu(G, /^Groups\b/);
   if (
-    !(await tabTo(named(/^Import a list$/, { tag: "button" }), {
+    !(await tabTo(named(/^Import a List$/, { tag: "button" }), {
       max: 40,
       anywhere: true
     }))
@@ -1758,7 +1758,7 @@ async function listIntoTable() {
   await press("Enter", 800);
   await expectFocus(G, "Import a list: focus on its heading", {
     tag: /^h3$/,
-    name: /^Import a list$/
+    name: /^Import a List$/
   });
   const screen = '[data-screen="groups"]';
   // The screen itself (the menu's entries carry data-screen too): its rail's parent.
@@ -1847,7 +1847,7 @@ async function listIntoTable() {
     await page.screenshot({ path: join(shotsDir, "setup-list-import.png") });
   }
   if (
-    !(await tabTo(named(new RegExp(`^Leave out ${NEW}$`), { tag: "button" }), {
+    !(await tabTo(named(new RegExp(`^Leave Out ${NEW}$`), { tag: "button" }), {
       max: 40
     }))
   )
@@ -1855,7 +1855,7 @@ async function listIntoTable() {
   await press("Space", 600);
   await expectFocus(G, "Leave out: the cursor kept on it", {
     tag: "button",
-    name: new RegExp(`^Leave out ${NEW}$`)
+    name: new RegExp(`^Leave Out ${NEW}$`)
   });
   const pressed = await screenEl().evaluate((rail) => {
     const el = rail.parentElement;
@@ -1889,7 +1889,7 @@ async function listIntoTable() {
   await press("Enter", 800);
   await expectFocus(G, "Cancel: focus back on Import a list", {
     tag: "button",
-    name: /^Import a list$/
+    name: /^Import a List$/
   });
   const back = await screenEl().evaluate(
     (rail) =>
@@ -1960,7 +1960,7 @@ async function specialListIntoTable() {
     await page.screenshot({ path: join(shotsDir, "special-events-rail.png") });
   }
   if (
-    !(await tabTo(named(/^Download this list$/, { tag: "button" }), {
+    !(await tabTo(named(/^Download This List$/, { tag: "button" }), {
       max: 40,
       anywhere: true
     }))
@@ -1989,7 +1989,7 @@ async function specialListIntoTable() {
       `Headings "${rows[0].join(", ")}"; ${CHECK_LIST_EVENT}'s row ${JSON.stringify(event || null)}.`
     );
   if (
-    !(await tabTo(named(/^Import a list$/, { tag: "button" }), {
+    !(await tabTo(named(/^Import a List$/, { tag: "button" }), {
       max: 10,
       back: true
     }))
@@ -1998,7 +1998,7 @@ async function specialListIntoTable() {
   await press("Enter", 800);
   await expectFocus(S, "Import a list: focus on its heading", {
     tag: /^h3$/,
-    name: /^Import a list$/
+    name: /^Import a List$/
   });
   // The download, with the check's event's notes changed.
   const edited = rows
@@ -2071,7 +2071,7 @@ async function specialListIntoTable() {
   await press("Enter", 800);
   await expectFocus(S, "Cancel: focus back on Import a list", {
     tag: "button",
-    name: /^Import a list$/
+    name: /^Import a List$/
   });
   const back = await listEl().evaluate(
     (el) => el.querySelector(".setup-split").getClientRects().length > 0
@@ -2131,7 +2131,7 @@ async function pasteIntoTable() {
       });
   const open = async () => {
     if (
-      !(await tabTo(named(/^Import a list$/, { tag: "button" }), {
+      !(await tabTo(named(/^Import a List$/, { tag: "button" }), {
         max: 40,
         anywhere: true
       }))
@@ -2182,7 +2182,7 @@ async function pasteIntoTable() {
   await cancel();
   // Cancel puts the cursor back on Import a list.
   await press("Enter", 800);
-  if (!(await tabTo(named(/^Paste cells$/, { tag: "button" }), { max: 10 })))
+  if (!(await tabTo(named(/^Paste Cells$/, { tag: "button" }), { max: 10 })))
     throw new Error("Paste cells was not reached with Tab.");
   await press("Enter", 1500);
   check("Paste cells by keyboard", await pasted());
@@ -2215,7 +2215,7 @@ async function programsListIntoTable() {
   const NEW = "Check import program";
   await openFromMenu(P, /^Programs\b/);
   if (
-    !(await tabTo(named(/^Import a list$/, { tag: "button" }), {
+    !(await tabTo(named(/^Import a List$/, { tag: "button" }), {
       max: 40,
       anywhere: true
     }))
@@ -2224,7 +2224,7 @@ async function programsListIntoTable() {
   await press("Enter", 800);
   await expectFocus(P, "Import a list: focus on its heading", {
     tag: /^h3$/,
-    name: /^Import a list$/
+    name: /^Import a List$/
   });
   const screen = '[data-screen="programs"]';
   const screenEl = () =>
@@ -2282,7 +2282,7 @@ async function programsListIntoTable() {
   await press("Enter", 800);
   await expectFocus(P, "Cancel: focus back on Import a list", {
     tag: "button",
-    name: /^Import a list$/
+    name: /^Import a List$/
   });
   const back = await screenEl().evaluate(
     (rail) =>
@@ -2462,6 +2462,9 @@ async function dotField() {
 
 // ---------- Roots: the canasta table (ADR 0020, wiki decisions 60 to 68) ----------
 
+// The Weeks card's spoken name (rootsFaces spokenName): the name, the year, then how many weeks have a schedule.
+const WEEKS_CARD =
+  /^Weeks(, \d{4})?(\. \d+ weeks? with a schedule(, \d+ weeks? set up without one)?\.)?$/;
 const isCard = (re) => (f) =>
   f.tag === "button" && f.components.includes("c-roots") && re.test(f.name);
 const meldOpen = (key) =>
@@ -2486,7 +2489,7 @@ const clipOf = (screen) =>
  */
 async function rootsTable() {
   const S = "Roots";
-  const weeksCard = await tabTo(isCard(/^Weeks$/), { max: 20 });
+  const weeksCard = await tabTo(isCard(WEEKS_CARD), { max: 20 });
   if (!weeksCard) throw new Error("The Weeks card was not reached with Tab.");
   await pause(900);
   if (await meldOpen("camp")) {
@@ -2607,7 +2610,7 @@ async function rootsTable() {
   await page.emulateMedia({ reducedMotion: "reduce" });
   try {
     // From the Weeks card itself: Tab goes round the page back to it.
-    if (!(await tabTo(isCard(/^Weeks$/)))) {
+    if (!(await tabTo(isCard(WEEKS_CARD)))) {
       throw new Error("The Weeks card was not reached with Tab.");
     }
     await press("Enter", 60);
@@ -2848,7 +2851,7 @@ async function rootsPolish() {
     );
   }
   // Out and home: the card starts to grow at once, and no frame waits long.
-  if (!(await tabTo(isCard(/^Weeks$/), { max: 280 }))) {
+  if (!(await tabTo(isCard(WEEKS_CARD), { max: 280 }))) {
     throw new Error("The Weeks card was not reached with Tab.");
   }
   await pause(900);
@@ -3207,7 +3210,7 @@ async function handFits() {
 async function rootsHand() {
   const S = "Roots";
   const label = new RegExp(
-    `^${HAND_EVENT.replace(/[()]/g, "\\$&")} has no .+ planned yet\\.$`
+    `^${HAND_EVENT.replace(/[()]/g, "\\$&")}, [^,]+, no activities\\.$`
   );
   // At rest: no card left with the cursor by the steps before (it would hold its meld open).
   await restTable();
@@ -3462,7 +3465,7 @@ async function importLastYear() {
   await press("Enter", 1500);
   await expectFocus(S, "Opened from Roots: focus on its heading", {
     tag: /^h2$/,
-    name: /^Import last year$/
+    name: /^Import Last Year$/
   });
   await axe(`${S}: the drop well`);
   if (args.includes("--shots")) {
@@ -3609,7 +3612,7 @@ async function importLastYear() {
   }
   await axe(`${S}: electives read from the file`);
   if (
-    !(await tabTo(named(/^Start again$/, { tag: "button" }), {
+    !(await tabTo(named(/^Start Again$/, { tag: "button" }), {
       max: 80,
       back: true
     }))
@@ -3621,7 +3624,7 @@ async function importLastYear() {
     "Start again: focus on its heading, the drop well back",
     {
       tag: /^h2$/,
-      name: /^Import last year$/
+      name: /^Import Last Year$/
     }
   );
   if (
@@ -3771,11 +3774,13 @@ async function campSetup() {
   /** The camp row's small menu (step 3b): Enter opens it on New season; the arrows move. */
   const seasonAction = async (re) => {
     const menu =
-      (await tabTo(named(/^Season actions$/, { tag: "button" }), {
+      (await tabTo(named(/^Season Actions$/, { tag: "button" }), {
         back: true,
         max: 60
       })) ||
-      (await tabTo(named(/^Season actions$/, { tag: "button" }), { max: 280 }));
+      (await tabTo(named(/^Season Actions$/, { tag: "button" }), {
+        max: 280
+      }));
     if (!menu) throw new Error("Season actions not reached with Tab.");
     await press("Enter", 500);
     for (let i = 0; i < 3; i++) {
@@ -3803,7 +3808,7 @@ async function campSetup() {
       await press("Enter", 800);
       await expectFocus("New season", "Cancel: focus back on Season actions", {
         tag: "button",
-        name: /^Season actions$/
+        name: /^Season Actions$/
       });
     }
   );
@@ -3846,7 +3851,7 @@ async function campSetup() {
         "Cancel: focus back on Season actions",
         {
           tag: "button",
-          name: /^Season actions$/
+          name: /^Season Actions$/
         }
       );
     }
@@ -3976,14 +3981,14 @@ async function specialEvents() {
   ).indexOf(DAY);
   await inputs.nth(at).focus();
   const chevron = await tabTo(
-    named(new RegExp(`^${DAY} details$`), { tag: "button" }),
+    named(new RegExp(`^${DAY} details$`, "i"), { tag: "button" }),
     { max: 20 }
   );
   if (!chevron) throw new Error(`${DAY}'s details chevron not reached.`);
   await press("Enter", 1200);
   await expectFocus(E, "Opening an item's details: focus on their heading", {
     tag: /^h[1-3]$/,
-    name: new RegExp(`^${DAY} details$`)
+    name: new RegExp(`^${DAY} details$`, "i")
   });
   await axe("Special events, an item's details open");
   await specialSchedule(E, DAY);
@@ -3991,7 +3996,7 @@ async function specialEvents() {
   await takeOffADay(E, DAY);
   if (
     !(await tabTo(
-      named(new RegExp(`^Close ${DAY} details$`), { tag: "button" }),
+      named(new RegExp(`^Close ${DAY} details$`, "i"), { tag: "button" }),
       {
         max: 8,
         back: true
@@ -4002,7 +4007,7 @@ async function specialEvents() {
   await press("Enter", 800);
   await expectFocus(E, "Closing the details: focus back on the row's chevron", {
     tag: "button",
-    name: new RegExp(`^${DAY} details$`)
+    name: new RegExp(`^${DAY} details$`, "i")
   });
   // On a day, it can't be deleted (ADR 0014 choice 8): takeOffADay took it off.
   await inputs.nth(at).focus();
@@ -4024,7 +4029,7 @@ async function specialEvents() {
 async function specialSchedule(E, DAY) {
   // "View schedule": opening is View, "Open" is the empty cell's word (Greg's pick 2026-11-12,
   // commit 55cce447; specialDetails.html).
-  if (!(await tabTo(named(/^View schedule$/, { tag: "button" }), { max: 12 })))
+  if (!(await tabTo(named(/^View Schedule$/, { tag: "button" }), { max: 12 })))
     throw new Error("View schedule was not reached with Tab.");
   await press("Enter", 3000);
   await expectFocus(E, "View schedule: focus on the schedule's name", {
@@ -4061,7 +4066,7 @@ async function specialSchedule(E, DAY) {
   await press("Enter", 2000);
   await expectFocus(E, "Back to Special events: focus on View schedule", {
     tag: "button",
-    name: /^View schedule$/
+    name: /^View Schedule$/
   });
 }
 
@@ -4073,7 +4078,7 @@ async function specialSchedule(E, DAY) {
  */
 async function putOnADay(E, DAY) {
   if (
-    !(await tabTo(named(/^Put on a day$/, { tag: "button" }), {
+    !(await tabTo(named(/^Put on a Day$/, { tag: "button" }), {
       max: 12,
       back: true
     }))
@@ -4084,7 +4089,7 @@ async function putOnADay(E, DAY) {
     dataId: "place-week"
   });
   await axe("Special events, putting a special day on a day");
-  if (!(await tabTo(named(/^Put on$/, { tag: "button" }), { max: 4 })))
+  if (!(await tabTo(named(/^Put On$/, { tag: "button" }), { max: 4 })))
     throw new Error("Put on was not reached with Tab.");
   await expectLive(
     E,
@@ -4096,7 +4101,7 @@ async function putOnADay(E, DAY) {
   );
   await expectFocus(E, "Put on: focus back on Put on a day", {
     tag: "button",
-    name: /^Put on a day$/
+    name: /^Put on a Day$/
   });
 }
 
@@ -4121,7 +4126,7 @@ async function takeOffADay(E, DAY) {
   );
   await expectFocus(E, "Take off: focus on Put back", {
     tag: "button",
-    name: new RegExp(`^Put back ${DAY} on \\w+day$`)
+    name: new RegExp(`^Put Back ${DAY} on \\w+day$`)
   });
   await axe("Special events, a special day just taken off a day");
 }
@@ -4318,7 +4323,7 @@ async function aboutLegal() {
  */
 async function campWord() {
   const W = "Camp words";
-  await openFromMenu(W, /^Camp words/, /^Camp words$/);
+  await openFromMenu(W, /^Camp Words/, /^Camp Words$/);
   await axe(W);
   const box = (field) =>
     shown(`c-camp-labels input[data-term="Group"][data-field="${field}"]`);
@@ -4436,14 +4441,14 @@ async function activityPanel() {
       "No 'at least' box was reached from the row's name box."
     );
   }
-  const chevron = await tabTo(named(/ details$/, { tag: "button" }), {
+  const chevron = await tabTo(named(/ Details$/, { tag: "button" }), {
     max: 40
   });
   if (!chevron) throw new Error("The row's details chevron was not reached.");
   await press("Enter", 1500);
   await expectFocus(A, "Opening a row's details: focus on their heading", {
     tag: /^h[1-3]$/,
-    name: / details$/
+    name: / Details$/
   });
   await axe("Activities, a row's details open");
   if (args.includes("--shots")) {
@@ -4455,7 +4460,7 @@ async function activityPanel() {
     });
   }
   if (
-    !(await tabTo(named(/^Close .* details$/, { tag: "button" }), { max: 6 }))
+    !(await tabTo(named(/^Close .* Details$/, { tag: "button" }), { max: 6 }))
   )
     throw new Error("The details' Close was not reached with Tab.");
   await press("Enter", 800);
@@ -4487,7 +4492,7 @@ async function guessedMark() {
   await press("Enter", 400);
   await expectFocus(A, "Opening the mark: the cursor on Looks right", {
     tag: "button",
-    name: /^Looks right$/
+    name: /^Looks Right$/
   });
   await axe("Activities, a guessed mark open");
   await press("Escape", 300);
@@ -4556,7 +4561,7 @@ async function activityChangesPriority() {
   await inputs.first().focus();
   const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const chevron = await tabTo(
-    named(new RegExp(`^${escaped} details$`), { tag: "button" }),
+    named(new RegExp(`^${escaped} details$`, "i"), { tag: "button" }),
     { max: 40 }
   );
   if (!chevron) throw new Error(`${name}'s details chevron not reached.`);
@@ -4601,7 +4606,7 @@ async function activityChangesPriority() {
   await change(from, from === "High" ? "ArrowUp" : "ArrowDown");
   await change(to, to === "High" ? "ArrowUp" : "ArrowDown");
   if (
-    !(await tabTo(named(/^Close .* details$/, { tag: "button" }), {
+    !(await tabTo(named(/^Close .* Details$/, { tag: "button" }), {
       max: 20 + (await whenItRunsTicks()),
       back: true
     }))
@@ -4611,13 +4616,13 @@ async function activityChangesPriority() {
   await expectFocus(
     A,
     `Closing the details: focus on ${name}'s chevron in the ${to} section`,
-    { tag: "button", name: new RegExp(`^${escaped} details$`) }
+    { tag: "button", name: new RegExp(`^${escaped} details$`, "i") }
   );
   // Back as it began: the details again, Priority back.
   await press("Enter", 1500);
   await change(from, from === "High" ? "ArrowUp" : "ArrowDown");
   if (
-    !(await tabTo(named(/^Close .* details$/, { tag: "button" }), {
+    !(await tabTo(named(/^Close .* Details$/, { tag: "button" }), {
       max: 20 + (await whenItRunsTicks()),
       back: true
     }))
@@ -4700,7 +4705,7 @@ async function startBlankWeek(S) {
     results.pass(S, "Start the week (when not started)", "Already started.");
     return;
   }
-  if (!(await tabTo(named(/^Start a blank/))))
+  if (!(await tabTo(named(/^Start a Blank/))))
     throw new Error("Start not reached with Tab.");
   await expectLive(S, "Start a blank week: it is said", /Started/i, () =>
     press("Enter")
@@ -5551,7 +5556,7 @@ async function generated(openGenerated) {
       results.pass(S, "Generate (when not generated)", "Already generated.");
       return;
     }
-    if (!(await tabTo(named(/^Generate a schedule/))))
+    if (!(await tabTo(named(/^Generate a Schedule/))))
       throw new Error("Generate not reached.");
     // How long Generate takes in the org's page (Lightning and its sandbox around the engine),
     // to set beside npm run time:engine:browser (docs/engine/protocol.md); from Enter to
@@ -5630,7 +5635,7 @@ async function generated(openGenerated) {
     if (!(await openRailMenu(BUILD))) {
       throw new Error("Build not reached.");
     }
-    if (!(await arrowTo(/^Start over$/i))) {
+    if (!(await arrowTo(/^Start Over$/i))) {
       throw new Error("Start over not reached in Build.");
     }
     // No question: Start over keeps its Undo instead (ADR 0010).
@@ -6128,7 +6133,7 @@ async function schedulesPage() {
     try {
       // The special day must be in the camp's setup the app read, for its block to open it.
       await reloadApp();
-      await openFromMenu(S, /^Saved versions$/);
+      await openFromMenu(S, /^Saved Versions$/);
       await pickWeek();
       await openVersion(CHECK_VERSION);
       // "Tue" and the special day's flag on the rail, named "Tue, Jun 30, <special day>" (its title says "Tuesday, Jun 30").
@@ -6219,7 +6224,7 @@ async function schedulesPage() {
     }
   });
   await step(S, "The rail: Versions, Excel, Print, and each view", async () => {
-    await openFromMenu(S, /^Saved versions$/);
+    await openFromMenu(S, /^Saved Versions$/);
     await pickWeek();
     await schedulesShot("schedules-daily");
     // Right of the rail, in order: Versions (naming the version on screen), Excel, then Print.
@@ -6425,7 +6430,7 @@ async function schedulesRain() {
       // The page keeps the week's versions as it read them: load it again, so the version just
       // made is in Versions.
       await reloadApp();
-      await openFromMenu(S, /^Saved versions$/);
+      await openFromMenu(S, /^Saved Versions$/);
       await pickWeek();
       await openVersion(CHECK_RAIN_VERSION);
       const rainyMonday = named(/^Mon\b.*, rainy day$/, { tag: "button" });
@@ -7132,7 +7137,7 @@ async function electivesOnGrid(openManual) {
       await pause(3000);
       await openManual();
       if (await exists('[data-id="start-week"]')) {
-        if (!(await tabTo(named(/^Start a blank/))))
+        if (!(await tabTo(named(/^Start a Blank/))))
           throw new Error("Start not reached with Tab.");
         await expectLive(S, "Start a blank week: it is said", /Started/i, () =>
           press("Enter")
@@ -7150,9 +7155,12 @@ async function electivesOnGrid(openManual) {
       }
       // "Check chugim, Elective set, 2 electives": the camp's Elective word, never "offering" on
       // screen (Greg's pick 2026-11-12, commit 9a013035; weekEditor.js electiveTiles).
-      const tile = named(new RegExp(`^${CHECK_SET}, .* electives?$`), {
-        tag: "button"
-      });
+      const tile = named(
+        new RegExp(`^${CHECK_SET}, .* electives?, Elective set$`),
+        {
+          tag: "button"
+        }
+      );
       if (!(await tabTo(tile, { max: 200 })))
         throw new Error("The set's tile was not reached with Tab.");
       await press("Enter", 800);
@@ -7253,7 +7261,7 @@ async function electivesImport(E, names) {
   await pause(3000);
   await openFromMenu(E, /^Electives\b/);
   if (
-    !(await tabTo(named(/^Download this list$/, { tag: "button" }), {
+    !(await tabTo(named(/^Download This List$/, { tag: "button" }), {
       max: 40
     }))
   )
@@ -7283,7 +7291,7 @@ async function electivesImport(E, names) {
       `Headings "${rows[0].join(", ")}"; ${names.linked}'s row ${JSON.stringify(linked || null)}.`
     );
   if (
-    !(await tabTo(named(/^Import a list$/, { tag: "button" }), {
+    !(await tabTo(named(/^Import a List$/, { tag: "button" }), {
       max: 10,
       back: true
     }))
@@ -7292,7 +7300,7 @@ async function electivesImport(E, names) {
   await press("Enter", 800);
   await expectFocus(E, "Import a list: focus on its heading", {
     tag: /^h3$/,
-    name: /^Import a list$/
+    name: /^Import a List$/
   });
   await axe("Electives, Import a list open");
   const input = page
@@ -7362,7 +7370,7 @@ System.debug('A11Y_SEATS[' + o.Seats__c.intValue() + ']');
   await press("Enter", 600);
   await expectFocus(E, "Close: focus back on Import a list", {
     tag: "button",
-    name: /^Import a list$/
+    name: /^Import a List$/
   });
   await press("Enter", 800);
   // What a choices file read as electives, or as choices, would save: the set's offerings and
@@ -7390,7 +7398,7 @@ System.debug('A11Y_STATE[' + String.join(seats, ';') + '|' + activities + '|' + 
   // 9a013035; listImport.html).
   await expectFocus(E, "A choices file: focus on Import choices", {
     tag: "button",
-    name: /^Import choices$/
+    name: /^Import Choices$/
   });
   const said = await page
     .locator(APP)
@@ -7420,7 +7428,7 @@ System.debug('A11Y_STATE[' + String.join(seats, ';') + '|' + activities + '|' + 
   await press("Enter", 1500);
   await expectFocus(E, "Import choices: that screen, focus on its heading", {
     tag: /^h2$/,
-    name: /^Import choices$/
+    name: /^Import Choices$/
   });
 }
 
@@ -7495,7 +7503,7 @@ async function bringInChoices() {
       .waitFor({ timeout: 60000 });
     await pause(1500);
     // The check's week, then its set, on Elective seats. The set picker says its choice once,
-    // in the group named "Elective set" (word walk 2026-11-12, commit 9f1bc218).
+    // in the group named "Elective Set" (word walk 2026-11-12, commit 9f1bc218).
     await pickWeek();
     if (await tabTo(isSetPicker, { max: 10 })) {
       await chooseOption(new RegExp(`^${CHECK_SET}$`));
@@ -7511,7 +7519,7 @@ async function bringInChoices() {
     await press("Enter", 3000);
     await expectFocus(S, "Opened from Elective seats: focus on its heading", {
       tag: /^h2$/,
-      name: /^Import choices$/
+      name: /^Import Choices$/
     });
     const setsShown = await page
       .locator(APP)
@@ -7550,7 +7558,7 @@ async function bringInChoices() {
       });
     await expectFocus(S, "A sheet chosen: focus on card 1's heading", {
       tag: /^h3$/,
-      name: /^How the sheet was read$/
+      name: /^How the Sheet Was Read$/
     });
     await axe(`${S}: 1 of 3`);
     if (!(await tabTo(named(/^That's right$/, { tag: "button" }), { max: 90 })))
@@ -7558,11 +7566,11 @@ async function bringInChoices() {
     await press("Enter", 800);
     await expectFocus(S, "That's right: focus on card 2's heading", {
       tag: /^h3$/,
-      name: /^What needs a look$/
+      name: /^What Needs a Look$/
     });
     await axe(`${S}: 2 of 3`);
     if (
-      !(await tabTo(named(/^Leave out Photo club$/, { tag: "button" }), {
+      !(await tabTo(named(/^Leave Out Photo club$/, { tag: "button" }), {
         max: 40
       }))
     )
@@ -7584,7 +7592,7 @@ async function bringInChoices() {
     );
     await expectFocus(S, "Next: focus on card 3's heading", {
       tag: /^h3$/,
-      name: /^What comes in$/
+      name: /^What Comes In$/
     });
     await axe(`${S}: 3 of 3`);
     if (
@@ -7601,7 +7609,7 @@ async function bringInChoices() {
       () => press("Enter")
     );
     await expectFocus(S, "Cancel: focus on Choose a file", {
-      name: /^Choose a file$/
+      name: /^Choose a File$/
     });
   });
 }
@@ -7612,8 +7620,8 @@ const SEATS_SET = "Check seats";
 // The seats' state menu: "Chugim · Week 1: Draft", never "Committed" (Greg's pick 2026-11-12,
 // commit 6ef16d90; electiveSeats.js stateName).
 const DRAFT_MENU = /(^|: )Draft\b/;
-/** Elective seats' set picker: its button says the set, its group "Elective set" (commit 9f1bc218). */
-const isSetPicker = (f) => f.tag === "button" && f.group === "Elective set";
+/** Elective seats' set picker: its button says the set, its group "Elective Set" (commit 9f1bc218). */
+const isSetPicker = (f) => f.tag === "button" && f.group === "Elective Set";
 const SEATS_ACTIVITIES = ["Check seats archery", "Check seats drama"];
 
 /** The seats check's set, run, campers and activities gone, and its cells taken off the draft. */
@@ -7737,7 +7745,7 @@ async function electiveSeats() {
           .waitFor({ timeout: 60000 });
         await pause(1500);
         await pickWeek();
-        // Said once, in its group "Elective set" (word walk 2026-11-12, commit 9f1bc218).
+        // Said once, in its group "Elective Set" (word walk 2026-11-12, commit 9f1bc218).
         if (!(await tabTo(isSetPicker, { max: 20 })))
           throw new Error("The set picker was not reached with Tab.");
         await chooseOption(new RegExp(`^${SEATS_SET}$`));

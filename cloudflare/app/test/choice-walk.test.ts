@@ -13,6 +13,7 @@ import {
   type Chrome,
   type Size
 } from "./chrome.ts";
+import { isEachWordCapitalized } from "../../../scripts/wording-rule.js";
 import { BUILT } from "../build.ts";
 
 const DESK: Size = { width: 1440, height: 900 };
@@ -22,18 +23,6 @@ const CHOICES = [
   ["Medium Camp", "medium"],
   ["Start From Blank", "blank"]
 ] as const;
-const SMALL_WORDS = new Set("a an the and or of to for in on by".split(" "));
-
-/** Headings and buttons capitalize each word, but the small ones in the middle (the design guide). */
-function isEachWordCapitalized(words: string): boolean {
-  const all = words.split(" ");
-  return all.every(
-    (word, i) =>
-      /^[A-Z]/.test(word) ||
-      (SMALL_WORDS.has(word) && i > 0 && i < all.length - 1)
-  );
-}
-
 /** What is on the page that says something, and nothing it hides from a reader. */
 const said = (page: Page): Promise<string> =>
   page.evaluate(() => document.body.innerText.trim());

@@ -406,8 +406,8 @@ describe("saveFailed (CORE-6.25)", () => {
   });
 
   it("CORE-6.25: a refusal, Salesforce's limit, or a save never sent says what didn't happen, then why", () => {
-    expect(saveFailed("Not finalized.", ours("Assign again first."))).toBe(
-      "Not finalized. Assign again first."
+    expect(saveFailed("Not finalized.", ours("Assign Again first."))).toBe(
+      "Not finalized. Assign Again first."
     );
     expect(
       saveFailed("Not finalized.", refusal("That cell can't hold it."))

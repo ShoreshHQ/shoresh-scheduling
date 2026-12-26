@@ -292,7 +292,7 @@ describe("The words an AI receives", () => {
     );
     expect(refused).toMatchObject({ ok: false, status: 400 });
     expect(refused.text).toBe(
-      'There is no answer remembered now called "swim is recurring" on What Shoresh has learned. The answers remembered now: Jul 1: lunch is a fixed activity.'
+      'There is no answer remembered now called "swim is recurring" on What Shoresh Has Learned. The answers remembered now: Jul 1: lunch is a fixed activity.'
     );
     expect(none.map((s) => s.address)).toEqual([
       `${V1}read_learned_answers?season=Summer+2031`

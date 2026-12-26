@@ -104,10 +104,10 @@ async function takeOffAdded(page, added) {
     // said, never left silent; with no answer it may have gone (CORE-6.25).
     page.sayOnce(
       outcomeKnown(e)
-        ? `"${added.name}" is still on ${page.t.p("Activity")}.`
+        ? `"${added.name}" is still on ${page.t.pFirst("Activity")}.`
         : saveFailed("", e, {
-            whether: `"${added.name}" was taken off ${page.t.p("Activity")}`,
-            look: `Look at ${page.t.p("Activity")} to see whether it is still there.`
+            whether: `"${added.name}" was taken off ${page.t.pFirst("Activity")}`,
+            look: `Look at ${page.t.pFirst("Activity")} to see whether it is still there.`
           })
     );
     return false;
@@ -136,7 +136,7 @@ export async function undoAdded(page, entry) {
   try {
     if (await takeOffAdded(page, added)) {
       page.history.setAdded(stepId, { ...added, removed: true });
-      page.sayOnce(`"${added.name}" taken off ${page.t.p("Activity")}.`);
+      page.sayOnce(`"${added.name}" taken off ${page.t.pFirst("Activity")}.`);
     }
   } finally {
     page.addedPending = false;

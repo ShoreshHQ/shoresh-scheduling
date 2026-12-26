@@ -1,4 +1,4 @@
-# Camp words and Shoresh's terms
+# The camp's own words and Shoresh's terms
 
 Read the camp's words with `read_camp_words` at the start and use them everywhere. A camp can rename
 any term (CORE-1.0), each with its own singular and plural (CORE-1.35). Change them only when the
@@ -31,7 +31,7 @@ person asks (`change_camp_words`).
 | Conflict            | Two things claiming the same group, location or limit at once          | double booking                                 |
 | Open / Still needed | A cell nothing fills (with its reason) / short of a minimum            | gap, shortfall                                 |
 | Staff member        | Someone who leads activities; named on them, never scheduled           | counselor (unless camp's word)                 |
-| Needs a look        | What waits on a person                                                 | needs attention                                |
+| Needs a Look        | What waits on a person                                                 | needs attention                                |
 
 The terms and their "never say" words are CORE-1.1 to CORE-1.39. An elective on its set is said in
 the camp's Elective words, never "offering" (CORE-1.36).

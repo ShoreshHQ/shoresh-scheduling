@@ -471,8 +471,7 @@ export function offeringColumns(setup, terms, offerings, setId, addActivity) {
     );
   const activityOf = (saved) => byId.get(saved[OFFER.Activity]);
   // The camp's own word for a minimum, else the mock-up's short "Minimum".
-  const minimum =
-    t.s("MinimumToRun") === "Minimum to run" ? "Minimum" : t.s("MinimumToRun");
+  const minimum = t.custom("MinimumToRun") ? t.s("MinimumToRun") : "Minimum";
   return [
     {
       fieldName: OFFER.Activity,

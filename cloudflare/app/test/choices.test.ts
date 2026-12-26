@@ -309,7 +309,7 @@ describe("a choices sheet imported in Chrome", () => {
           buffer: Buffer.from("Hello\r\nthere")
         });
       await part(page, "error").waitFor();
-      await restsOn(page, /^BUTTON Choose a file$/);
+      await restsOn(page, /^BUTTON Choose a File$/);
       await give(
         page,
         "the second week's choices, from the office.xlsx",
@@ -322,7 +322,7 @@ describe("a choices sheet imported in Chrome", () => {
           ]
         })
       );
-      await restsOn(page, /^H3 How the sheet was read$/);
+      await restsOn(page, /^H3 How the Sheet Was Read$/);
       // High contrast paints no shadow, so the ring is an outline there.
       await page.emulateMedia({ forcedColors: "active" });
       await reach(page, "Shift+Tab", /^BUTTON That's right$/);
@@ -334,10 +334,10 @@ describe("a choices sheet imported in Chrome", () => {
       await at("1-read");
 
       await page.keyboard.press("Enter");
-      await restsOn(page, /^H3 What needs a look$/);
+      await restsOn(page, /^H3 What Needs a Look$/);
       for (const [what, key] of [
-        [/^BUTTON Add as an activity: Photo Club /, "Space"],
-        [/^BUTTON Leave out Underwater /, "Enter"],
+        [/^BUTTON Add As an Activity: Photo Club /, "Space"],
+        [/^BUTTON Leave Out Underwater /, "Enter"],
         [/^BUTTON Omi Tanglefoot, .*: Different /, "Enter"]
       ] as const) {
         await reach(page, "Tab", what);
@@ -352,7 +352,7 @@ describe("a choices sheet imported in Chrome", () => {
 
       await reach(page, "Shift+Tab", /^BUTTON Next$/);
       await page.keyboard.press("Enter");
-      await restsOn(page, /^H3 What comes in$/);
+      await restsOn(page, /^H3 What Comes In$/);
       await part(page, "lines").waitFor();
       await at("3-what-comes-in");
 

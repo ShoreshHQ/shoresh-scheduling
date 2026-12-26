@@ -242,7 +242,7 @@ public with sharing class IncomingRuns {
         setName +
         ' and ' +
         weekName +
-        ', then Import choices); after that, send these again.'
+        ', then Import Choices); after that, send these again.'
     );
   }
 

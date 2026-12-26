@@ -71,7 +71,7 @@ global with sharing class AgentClearCells {
     // Generated Schedule has no Clear (its Start over is start_over_week), as on the screen.
     if (!week.manual) {
       throw new SchedulingException(
-        'Clear day and Clear week are on Manual Build only. Nothing was changed.'
+        'Clear Day and Clear Week are on Manual Build only. Nothing was changed.'
       );
     }
   }

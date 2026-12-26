@@ -1909,12 +1909,12 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(noClear.done).toEqual({
       ok: false,
       status: 400,
-      text: "Clear day is on Manual Build only. Nothing was changed."
+      text: "Clear Day is on Manual Build only. Nothing was changed."
     });
     expect(noClear.seen).toHaveLength(1);
     const noWeek = await send("clear_week", { ...monday });
     expect(noWeek.done.text).toBe(
-      "Clear week is on Manual Build only. Nothing was changed."
+      "Clear Week is on Manual Build only. Nothing was changed."
     );
     expect(noWeek.seen).toHaveLength(1);
 
@@ -3272,7 +3272,7 @@ describe("Shoresh for AI tools and the command line", () => {
   });
 
   // API-1.150 (AI test 2026-11-17 items 73 and 84)
-  it("forgettingNamesTheLineAsTheScreenDoes: forget_learned_answer's question and answer name the answer by its line on What Shoresh has learned, never by what is stored", async () => {
+  it("forgettingNamesTheLineAsTheScreenDoes: forget_learned_answer's question and answer name the answer by its line on What Shoresh Has Learned, never by what is stored", async () => {
     const LWC = "../../force-app/main/default/lwc";
     const learnedNow = JSON.stringify({
       camp: "Pine Hollow (made up)",
@@ -3508,7 +3508,7 @@ describe("Shoresh for AI tools and the command line", () => {
 
   it("learnedUndoLastsWhileTheConnectorRuns: only a change or forget made while this connector runs can be undone, each once; anything else is nothing to undo, with nothing asked", async () => {
     const nothing =
-      "There's nothing to undo: Undo on What Shoresh has learned is only for a change, forget or forget pattern made through your AI, and lasts until the AI app is closed, as the screen offers Undo only while its page is open. Nothing was changed.";
+      "There's nothing to undo: Undo on What Shoresh Has Learned is only for a change, forget or forget pattern made through your AI, and lasts until the AI app is closed, as the screen offers Undo only while its page is open. Nothing was changed.";
     // An undo the connector didn't give (made before it started): refused, nothing sent.
     const before = [];
     const earlier = await call(
@@ -3780,7 +3780,7 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(said).toEqual({
       ok: false,
       status: 400,
-      text: 'There is no pattern called "none" on What Shoresh has learned now. There are no patterns there yet.'
+      text: 'There is no pattern called "none" on What Shoresh Has Learned now. There are no patterns there yet.'
     });
   });
 

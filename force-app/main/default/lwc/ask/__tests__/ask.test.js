@@ -11,7 +11,7 @@ async function render() {
     "Placed in 4 cells in Week 2.",
     "They stay until you change them."
   ];
-  element.confirmLabel = "Turn off anyway";
+  element.confirmLabel = "Turn Off Anyway";
   document.body.appendChild(element);
   await flush();
   return element;
@@ -42,7 +42,7 @@ describe("c-ask", () => {
       "They stay until you change them."
     ]);
     expect(q(element, '[data-id="yes"]').textContent.trim()).toBe(
-      "Turn off anyway"
+      "Turn Off Anyway"
     );
     expect(element.shadowRoot.activeElement).toBe(q(element, '[data-id="no"]'));
   });
@@ -197,7 +197,7 @@ describe("c-ask", () => {
     element.lines = ["4 Weeks"];
     document.body.appendChild(element);
     await flush();
-    expect(q(element, '[data-id="yes"]').textContent.trim()).toBe("Go ahead");
+    expect(q(element, '[data-id="yes"]').textContent.trim()).toBe("Go Ahead");
   });
 
   // Word walk W4: every question is this one, its button naming the action; Salesforce's

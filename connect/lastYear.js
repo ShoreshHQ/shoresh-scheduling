@@ -1,5 +1,5 @@
 /**
- * import_last_year (API-1.84): Import last year, worked out here exactly as the screen works it
+ * import_last_year (API-1.84): Import Last Year, worked out here exactly as the screen works it
  * out. What the screen reads before the files (GET /v1/import_last_year: the setup and the
  * camp's words, remembered answers, what earlier imports brought in, and the stamp as seen) is
  * read; the files the agent gives as data are reviewed with the screen's own review
@@ -111,7 +111,7 @@ function reviewText(m, body, review, input, planError) {
     remembered.answers
   );
   const parts = [
-    `Review of ${flow.files.map((f) => f.name).join(", ")} for Import last year in "${body.season}", as the screen shows it. Nothing is saved yet.`
+    `Review of ${flow.files.map((f) => f.name).join(", ")} for Import Last Year in "${body.season}", as the screen shows it. Nothing is saved yet.`
   ];
   const words = m.layoutWords(t);
   const byFile = new Map();

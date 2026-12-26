@@ -287,7 +287,7 @@ export default class ApplyWeeks extends LightningElement {
   get dialogTitle() {
     return this.pulling
       ? this.heading
-      : `Apply ${this.sourceName} to other ${this.terms.pIn("Week")}`;
+      : `Apply ${this.sourceName} to Other ${this.terms.pFirst("Week")}`;
   }
 
   get sourceChangedText() {
@@ -295,7 +295,7 @@ export default class ApplyWeeks extends LightningElement {
   }
 
   get publishedWords() {
-    return `· ${this.terms.s("PublishedSchedule")} stays as it is`;
+    return `· ${this.terms.sFirst("PublishedSchedule")} stays as it is`;
   }
 
   get rows() {
@@ -389,7 +389,7 @@ export default class ApplyWeeks extends LightningElement {
       return `${this.at} of ${this.chosenCount}`;
     }
     return this.phase === "ready"
-      ? `What each has now goes to ${this.terms.p("Version")} first`
+      ? `What each has now goes to ${this.terms.pFirst("Version")} first`
       : "";
   }
 
@@ -397,7 +397,7 @@ export default class ApplyWeeks extends LightningElement {
   get copyFootWords() {
     const outcome = (this.states[0] && this.states[0].outcome) || {};
     return this.phase === "ready" && !outcome.startsDraft
-      ? `What it has now goes to ${this.terms.p("Version")} first`
+      ? `What it has now goes to ${this.terms.pFirst("Version")} first`
       : "";
   }
 }

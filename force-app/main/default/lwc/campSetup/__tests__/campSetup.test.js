@@ -215,7 +215,7 @@ const LABELS = [
   {
     term: "TimeBlock",
     singular: "Time block",
-    plural: "Time blocks",
+    plural: "Time Blocks",
     isCustom: false
   },
   {
@@ -342,13 +342,13 @@ describe("c-camp-setup", () => {
       new CustomEvent("change", { detail: { value: "Camp Willow" } })
     );
     validAll(element);
-    button(element, "Create camp").click();
+    button(element, "Create Camp").click();
     await flush();
     await flush();
     expect(sentTo(saveRecords)).toContainEqual({
       records: [{ sobjectType: "Camp__c", Name: "Camp Willow" }]
     });
-    expect(element.shadowRoot.textContent).toContain("Start a new season");
+    expect(element.shadowRoot.textContent).toContain("Start a New Season");
   });
 
   describe("styles the page loads", () => {
@@ -504,7 +504,7 @@ describe("c-camp-setup", () => {
         element,
         '[data-screen="groups"] .setup-list [data-id="next"]'
       );
-      expect(next.label).toBe("Time blocks →");
+      expect(next.label).toBe("Time Blocks →");
       await expect(q(element, '[data-screen="groups"]')).toBeAccessible();
     });
 
@@ -956,7 +956,7 @@ describe("c-camp-setup", () => {
       const table = q(element, 'c-editable-table[data-id="activities"]');
       const often = table.columns.find((c) => c.type === "often");
       expect(often.scale).toBe(7);
-      expect(often.label).toBe("Times per week");
+      expect(often.label).toBe("Times Per Week");
       expect(bareName(often.maxField)).toBe("TimesPerWeekMax__c");
       expect(bareName(often.noMaxField)).toBe("NoWeeklyMax__c");
       const who = table.columns.find((c) => c.fieldName === "whoCanDoIt");
@@ -1138,11 +1138,11 @@ describe("c-camp-setup", () => {
         const [high, low] = sections(element);
         expect(sections(element).length).toBe(2);
         expect([high.heading, high.showColumns]).toEqual([
-          "High priority",
+          "High Priority",
           true
         ]);
-        expect([low.heading, low.showColumns]).toEqual(["Low priority", false]);
-        expect(high.title).toBe("Activity catalogue: High priority");
+        expect([low.heading, low.showColumns]).toEqual(["Low Priority", false]);
+        expect(high.title).toBe("Activity catalogue: High Priority");
         // Every activity is handed to both, so same-name dots compare across sections.
         expect(high.rows.length).toBe(2);
         expect(low.rows.length).toBe(2);
@@ -1171,7 +1171,7 @@ describe("c-camp-setup", () => {
         const only = sections(element);
         expect(only.map((t) => t.dataset.priority)).toEqual(["Low"]);
         expect([only[0].heading, only[0].showColumns]).toEqual([
-          "Low priority",
+          "Low Priority",
           true
         ]);
         expect([only[0].showsRow("a1"), only[0].showsRow("a2")]).toEqual([
@@ -1302,15 +1302,15 @@ describe("c-camp-setup", () => {
         const element = await renderWith();
         const menu = q(element, '[data-id="season-menu"]');
         expect(menu.menu).toBe(true);
-        expect(menu.alternativeText).toBe("Season actions");
+        expect(menu.alternativeText).toBe("Season Actions");
         const rows = () => [
           ...element.shadowRoot.querySelectorAll(
             '[data-id="season-menu"] [role="menuitem"]'
           )
         ];
         expect(rows().map((r) => r.textContent.trim())).toEqual([
-          "New season",
-          "Copy this season"
+          "New Season",
+          "Copy This Season"
         ]);
         expect(rows().map((r) => r.dataset.value)).toEqual(["new", "copy"]);
         // While the page is busy (filling in weeks, here) nothing opens from it.
@@ -1497,7 +1497,7 @@ describe("c-camp-setup", () => {
       ].map((f) => f.value)
     ).toEqual(["Summer 2026", "2026-06-29", "2026-08-07"]);
     validAll(element);
-    button(element, "Create season").click();
+    button(element, "Create Season").click();
     await flush();
     await flush();
 
@@ -1550,7 +1550,7 @@ describe("c-camp-setup", () => {
     // Overlapping weeks get a heads-up, in the camp's word.
     expect(weeks.overlapLabel).toBe("Overlaps another week");
     expect(q(element, '[data-id="copy-season"]').textContent.trim()).toBe(
-      "Copy this season"
+      "Copy This Season"
     );
   });
 
@@ -1727,7 +1727,7 @@ describe("c-camp-setup", () => {
       expect([divisions.label, groups.label, blocks.label]).toEqual([
         "Divisions",
         "Bunks",
-        "Time blocks"
+        "Time Blocks"
       ]);
       const [main, teens] = programs.rows;
       const counts = (row) =>
@@ -2093,7 +2093,7 @@ describe("c-camp-setup", () => {
       expect(
         q(element, '[data-screen="weeks"] [data-form="season"]')
       ).toBeNull();
-      expect(button(element, "Delete season")).toBeUndefined();
+      expect(button(element, "Delete Season")).toBeUndefined();
 
       pencil.click();
       await flush();
@@ -2127,7 +2127,7 @@ describe("c-camp-setup", () => {
         lines: ["1 Week", "1 Program"]
       });
       const element = await renderSeason();
-      button(element, "Delete season").click();
+      button(element, "Delete Season").click();
       await flush();
       expect(deletePreview).toHaveBeenCalledWith({ recordId: "s1" });
       const ask = q(element, "c-ask");
@@ -2135,7 +2135,7 @@ describe("c-camp-setup", () => {
       expect(ask.tone).toBe("danger");
       expect(ask.heading).toBe("Delete Summer 2026?");
       expect(ask.lines).toEqual(["1 Week", "1 Program"]);
-      expect(ask.confirmLabel).toBe("Delete season");
+      expect(ask.confirmLabel).toBe("Delete Season");
       expect(deleteRecord).not.toHaveBeenCalled();
       ask.dispatchEvent(new CustomEvent("answer", { detail: { yes: true } }));
       await flush();
@@ -2151,8 +2151,8 @@ describe("c-camp-setup", () => {
       );
       deleteRecord.mockResolvedValue();
       const element = await renderSeason();
-      button(element, "Delete season").click();
-      button(element, "Delete season").click();
+      button(element, "Delete Season").click();
+      button(element, "Delete Season").click();
       await flush();
       expect(deletePreview).toHaveBeenCalledTimes(1);
       answer({ label: "Delete Summer 2026?", lines: ["1 Week"] });
@@ -2173,7 +2173,7 @@ describe("c-camp-setup", () => {
         })
       );
       const element = await renderSeason();
-      button(element, "Delete season").click();
+      button(element, "Delete Season").click();
       await flush();
       const other = { ...SEASON, Id: "s2", Name: "Summer 2027" };
       getSeasons.mockResolvedValue(nsRecord([SEASON, other]));
@@ -2192,7 +2192,7 @@ describe("c-camp-setup", () => {
         refusal: "It has published schedules, kept as history."
       });
       const element = await renderSeason();
-      button(element, "Delete season").click();
+      button(element, "Delete Season").click();
       await flush();
       expect(q(element, "c-ask")).toBeNull();
       expect(deleteRecord).not.toHaveBeenCalled();
@@ -2203,7 +2203,7 @@ describe("c-camp-setup", () => {
 
     it("Cancel on delete season deletes nothing, and the cursor is back on the button", async () => {
       const element = await renderSeason();
-      const del = button(element, "Delete season");
+      const del = button(element, "Delete Season");
       // The director's cursor is on Delete season when they press it (jsdom can't focus the stub).
       const active = jest
         .spyOn(document, "activeElement", "get")
@@ -2802,7 +2802,7 @@ describe("c-camp-setup", () => {
     await openScreen(element, "weeks");
     expect(element.shadowRoot.activeElement).toBe(heading);
     // Nothing left waiting: the next redraw puts the cursor where that action says.
-    await seasonAction(element, "New season");
+    await seasonAction(element, "New Season");
     await flush();
     expect(element.shadowRoot.activeElement).toBe(
       q(element, '[data-id="new-season-title"]')
@@ -3007,7 +3007,9 @@ describe("c-camp-setup", () => {
       const card = hand.shadowRoot.querySelector(
         '[data-hand="hand:noGroups|groups"]'
       );
-      expect(card.getAttribute("aria-label")).toBe("Juniors: No Bunks yet.");
+      expect(card.getAttribute("aria-label")).toBe(
+        "Bunks, JUNIORS, none yet. Juniors: No Bunks yet."
+      );
       card.click();
       await flush();
       expect(classOf(element, "groups")).toBe("screen_travel");
@@ -3234,7 +3236,7 @@ describe("c-camp-setup", () => {
       .sections.flatMap((section) => section.items)
       .find((entry) => entry.key === "electiveSeats");
     expect(item).toMatchObject({
-      label: "Elective seats",
+      label: "Elective Seats",
       disabled: false
     });
     expect(q(element, "c-elective-seats")).toBeNull();
@@ -3309,7 +3311,7 @@ describe("c-camp-setup", () => {
       });
     try {
       const element = await render();
-      await seasonAction(element, "New season");
+      await seasonAction(element, "New Season");
       await flush();
       expect(focused.pop().dataset.id).toBe("new-season-title");
       expect(element.shadowRoot.textContent).not.toContain("Give it a name");
@@ -3318,7 +3320,7 @@ describe("c-camp-setup", () => {
       await flush();
       // Back on the camp row's menu that opened it (its rows show only while it is open).
       expect(focused.pop().dataset.id).toBe("button");
-      await seasonAction(element, "Copy this season");
+      await seasonAction(element, "Copy This Season");
       await flush();
       q(element, "c-copy-season").dispatchEvent(new CustomEvent("cancel"));
       await flush();
@@ -3333,7 +3335,7 @@ describe("c-camp-setup", () => {
     getSeasons.mockResolvedValue(nsRecord([SEASON]));
     getSeasonSetup.mockResolvedValue(nsRecord(setupWith()));
     const element = await render();
-    await seasonAction(element, "Copy this season");
+    await seasonAction(element, "Copy This Season");
     await flush();
     expect(q(element, "c-copy-season")).not.toBeNull();
     expect(shownScreens(element)).toEqual([]);
@@ -3353,7 +3355,7 @@ describe("c-camp-setup", () => {
     );
     getSeasonSetup.mockResolvedValue(nsRecord(setupWith()));
     const element = await render();
-    await seasonAction(element, "Copy this season");
+    await seasonAction(element, "Copy This Season");
     await flush();
     q(element, "c-copy-season").dispatchEvent(
       new CustomEvent("copied", { detail: { seasonId: "s2" } })
@@ -3867,7 +3869,7 @@ describe("c-camp-setup", () => {
         "Placed in 4 cells in Week 1.",
         "They stay until you change them."
       ]);
-      expect(ask.confirmLabel).toBe("Turn off anyway");
+      expect(ask.confirmLabel).toBe("Turn Off Anyway");
       ask.dispatchEvent(new CustomEvent("answer", { detail: { yes: true } }));
       await flush();
       expect(q(element, "c-ask")).toBeNull();
@@ -4073,10 +4075,10 @@ describe("c-camp-setup", () => {
     );
     q(element, 'lightning-button[data-id="undo-outside"]').click();
     await flush();
-    // Word walk W4: the button names the action ("Undo import"), never "OK".
+    // Word walk W4: the button names the action ("Undo Import"), never "OK".
     const asked = await answerAsk(element, true);
     expect(asked.heading).toBe("Undo import of Campers from CampMinder?");
-    expect(asked.confirmLabel).toBe("Undo import");
+    expect(asked.confirmLabel).toBe("Undo Import");
     await flush();
     expect(undoImport).toHaveBeenCalledWith({ importId: "i2" });
   });
@@ -4615,7 +4617,7 @@ describe("c-camp-setup", () => {
       const swim = table.shadowRoot.querySelector(
         '[data-id="details"][data-row-key="row-a2"]'
       );
-      expect(swim.getAttribute("aria-label")).toBe("Swim details");
+      expect(swim.getAttribute("aria-label")).toBe("Swim Details");
       swim.click();
       await flush();
       await flush();
@@ -4794,7 +4796,7 @@ describe("c-camp-setup", () => {
       await openScreen(element, "campWords");
       const words = q(element, "c-camp-labels");
       // Leaving the box starts the save; the click lands before it answers.
-      await seasonAction(element, "New season");
+      await seasonAction(element, "New Season");
       await flush();
       words.dispatchEvent(new CustomEvent("saved"));
       await flush();
@@ -4805,7 +4807,7 @@ describe("c-camp-setup", () => {
 
       button(element, "Cancel").click();
       await flush();
-      await seasonAction(element, "Copy this season");
+      await seasonAction(element, "Copy This Season");
       await flush();
       words.dispatchEvent(new CustomEvent("saved"));
       await flush();
@@ -4857,7 +4859,7 @@ describe("c-camp-setup", () => {
       );
       await openScreen(element, "activities");
       const onFailure = jest.fn();
-      // Leaving the last field sends it; the click on "Fixed activities →" opens the next screen.
+      // Leaving the last field sends it; the click on "Fixed Activities →" opens the next screen.
       q(element, "c-activity-details").dispatchEvent(
         new CustomEvent("save", {
           detail: {
@@ -4954,14 +4956,14 @@ describe("c-camp-setup", () => {
         ["weeks", "Programs →"],
         ["programs", "Divisions →"],
         ["divisions", "Bunks →"],
-        ["groups", "Time blocks →"],
+        ["groups", "Time Blocks →"],
         ["timeBlocks", "Locations →"],
-        ["locations", "Staff members →"],
-        ["staff", "Camp words →"],
+        ["locations", "Staff Members →"],
+        ["staff", "Camp Words →"],
         ["campWords", "Activities →"],
-        ["activities", "Fixed activities →"],
-        ["fixedActivities", "Recurring activities →"],
-        ["recurringActivities", "Special events →"],
+        ["activities", "Fixed Activities →"],
+        ["fixedActivities", "Recurring Activities →"],
+        ["recurringActivities", "Special Events →"],
         // Electives follow Special events since slice E11 (ADR 0018 choice 59).
         ["specialEvents", "Electives →"],
         // The last setup screen: Generated Schedule and Manual Build are equal, so neither is
@@ -5056,10 +5058,10 @@ describe("c-camp-setup", () => {
         section.items.map((item) => [item.label, item.disabled])
       );
       expect(items).toContainEqual(["Bunks", false]);
-      expect(items).toContainEqual(["Fixed activities", false]);
-      expect(items).toContainEqual(["Recurring activities", false]);
-      expect(items).toContainEqual(["Special events", false]);
-      expect(items).toContainEqual(["Saved versions", false]);
+      expect(items).toContainEqual(["Fixed Activities", false]);
+      expect(items).toContainEqual(["Recurring Activities", false]);
+      expect(items).toContainEqual(["Special Events", false]);
+      expect(items).toContainEqual(["Saved Versions", false]);
     });
 
     it("opens the screen a Roots card or attention item points to", async () => {
@@ -5136,7 +5138,7 @@ describe("c-camp-setup", () => {
       getCamps.mockResolvedValue(nsRecord([CAMP]));
       getSeasons.mockResolvedValue(nsRecord([]));
       const element = await render();
-      expect(element.shadowRoot.textContent).toContain("Start a new season");
+      expect(element.shadowRoot.textContent).toContain("Start a New Season");
       const menu = q(element, "c-menu");
       const open = menu.sections
         .flatMap((section) => section.items)
@@ -5146,11 +5148,11 @@ describe("c-camp-setup", () => {
       await openScreen(element, "campWords");
       expect(shownScreens(element)).toEqual(["campWords"]);
       expect(element.shadowRoot.textContent).not.toContain(
-        "Start a new season"
+        "Start a New Season"
       );
-      await seasonAction(element, "New season");
+      await seasonAction(element, "New Season");
       await flush();
-      expect(element.shadowRoot.textContent).toContain("Start a new season");
+      expect(element.shadowRoot.textContent).toContain("Start a New Season");
     });
   });
 
@@ -5387,13 +5389,13 @@ describe("c-camp-setup", () => {
       expect(counted("count-events")).toBe("2 events");
       const days = list(element, "days");
       const events = list(element, "events");
-      expect(days.heading).toBe("Special days");
+      expect(days.heading).toBe("Special Days");
       expect(days.showColumns).toBe(true);
       expect(events.heading).toBe("Events");
       expect(events.showColumns).toBe(false);
       expect(days.objectApiName).toBe(nsName("SpecialDay__c"));
       expect(events.objectApiName).toBe(nsName("SpecialEvent__c"));
-      expect(days.addLabel).toBe("Add Special day");
+      expect(days.addLabel).toBe("Add Special Day");
       expect(events.addLabel).toBe("Add Event");
       expect(days.columns.map((c) => c.label)).toEqual([
         "Name",
@@ -5549,7 +5551,7 @@ describe("c-camp-setup", () => {
       const carnival = events.shadowRoot.querySelector(
         '[data-id="details"][data-row-key="row-se1"]'
       );
-      expect(carnival.getAttribute("aria-label")).toBe("Carnival details");
+      expect(carnival.getAttribute("aria-label")).toBe("Carnival Details");
       carnival.click();
       await flush();
       expect(details.openItemId).toBe("se1");
@@ -6360,7 +6362,7 @@ describe("an archived season", () => {
     const element = await render();
     q(element, '[data-id="edit-season"]').click();
     await flush();
-    button(element, "Delete season").click();
+    button(element, "Delete Season").click();
     await flush();
     const ask = q(element, "c-ask");
     expect(ask.heading).toContain("Archive it instead.");
@@ -6384,7 +6386,7 @@ describe("an archived season", () => {
     const element = await render();
     q(element, '[data-id="edit-season"]').click();
     await flush();
-    button(element, "Delete season").click();
+    button(element, "Delete Season").click();
     await flush();
     q(element, "c-ask").dispatchEvent(
       new CustomEvent("answer", { detail: { yes: false } })
@@ -6401,8 +6403,8 @@ describe("an archived season", () => {
     expect(picker.value).toBe("s1");
     expect(picker.options.map((o) => o.label)).toEqual(["Summer 2026"]);
     expect(menuRows(element)).toEqual([
-      "New season",
-      "Copy this season",
+      "New Season",
+      "Copy This Season",
       "Summer 2025"
     ]);
     expect(
@@ -6415,7 +6417,7 @@ describe("an archived season", () => {
     getSeasons.mockResolvedValue(nsRecord([OLD]));
     const element = await render();
     expect(q(element, '[data-id="season-picker"]')).toBeNull();
-    expect(element.shadowRoot.textContent).toContain("Start a new season");
+    expect(element.shadowRoot.textContent).toContain("Start a New Season");
   });
 
   // WEEK-1.10, WEEK-1.11
@@ -6430,8 +6432,8 @@ describe("an archived season", () => {
     expect(q(element, '[data-id="season-picker"]').value).toBe("s0");
     expect(q(element, '[data-id="archived-mark"]')).not.toBeNull();
     expect(q(element, '[data-id="edit-season"]')).toBeNull();
-    expect(menuRows(element)).toContain("Copy this season");
-    expect(menuRows(element)).toContain("Bring back Summer 2025");
+    expect(menuRows(element)).toContain("Copy This Season");
+    expect(menuRows(element)).toContain("Bring Back Summer 2025");
     await expect(element).toBeAccessible();
   }, 60000); // axe over the whole page: 4 s on a quiet Mac, past 20 s on CI
 
@@ -6451,8 +6453,8 @@ describe("an archived season", () => {
     ];
     expect(screens.length).toBeGreaterThan(5);
     screens.forEach((screen) => expect(screen.readOnly).toBe(true));
-    // Read-only takes away edits, not downloads: every setup list keeps "Download this list" and
-    // Roots its "Download worksheet"; no list offers "Import a list".
+    // Read-only takes away edits, not downloads: every setup list keeps "Download This List" and
+    // Roots its "Download Worksheet"; no list offers "Import a List".
     const lists = [...element.shadowRoot.querySelectorAll("c-list-import")];
     expect(lists.map((list) => list.dataset.id).sort()).toEqual(
       [
@@ -6511,7 +6513,7 @@ describe("an archived season", () => {
     getSeasons.mockResolvedValue(
       nsRecord([{ ...OLD, Archived__c: false }, LIVE])
     );
-    await seasonAction(element, "Bring back Summer 2025");
+    await seasonAction(element, "Bring Back Summer 2025");
     await flush();
     expect(bringBackSeason).toHaveBeenCalledWith({ seasonId: "s0" });
     expect(q(element, '[data-id="season-picker"]').value).toBe("s0");

@@ -14,13 +14,13 @@ import { clockText, compareNames } from "c/importEngine";
 
 export const GROUPS = [
   { key: "classify", label: "Classification" },
-  { key: "exclusion", label: "All camp except..." },
+  { key: "exclusion", label: "All Camp Except..." },
   { key: "value", label: "Values" },
-  { key: "split", label: "Splits and merges" },
-  { key: "pref_label", label: "Elective sheet labels" },
-  { key: "pref_columns", label: "Elective sheet columns" },
-  { key: "deleted", label: "Things you deleted" },
-  { key: "guessed", label: "Rules Shoresh guessed" },
+  { key: "split", label: "Splits and Merges" },
+  { key: "pref_label", label: "Elective Sheet Labels" },
+  { key: "pref_columns", label: "Elective Sheet Columns" },
+  { key: "deleted", label: "Things You Deleted" },
+  { key: "guessed", label: "Rules Shoresh Guessed" },
   { key: "other", label: "Other" }
 ];
 
@@ -226,7 +226,7 @@ function deleted(p, t) {
   return {
     group: "deleted",
     name: withProgram(p[3], p[2]),
-    words: { deleted: `${t.s(term)} deleted` },
+    words: { deleted: `${t.sFirst(term)} deleted` },
     choices: [],
     forgotten: COMES_BACK
   };
@@ -269,9 +269,9 @@ function guessedWords(field, answer, t, spell) {
     return `Who: ${whoWords(answer, spell)}`;
   }
   if (field === "fits") {
-    return `${t.s("GroupsThatFit")}: ${answer}`;
+    return `${t.sFirst("GroupsThatFit")}: ${answer}`;
   }
-  return field === "division" ? `${t.s("Division")}: ${answer}` : answer;
+  return field === "division" ? `${t.sFirst("Division")}: ${answer}` : answer;
 }
 
 function guessed(p, answer, t, spell) {

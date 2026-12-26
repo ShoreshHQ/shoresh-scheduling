@@ -106,7 +106,7 @@ export default class BuildPalette extends LightningElement {
     return SHORT_IN_BOX;
   }
   get shortOffName() {
-    return `Take off ${SHORT_WORDS}`;
+    return `Take Off ${SHORT_WORDS}`;
   }
   /** Read out once, as the choice goes on: not again for every activity placed after it. */
   get shortSaid() {

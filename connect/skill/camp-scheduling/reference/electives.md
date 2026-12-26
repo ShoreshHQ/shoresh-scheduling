@@ -6,7 +6,7 @@ Use the camp's word ("Chug", "Club"), never "offering" (CORE-1.36).
 
 1. **What's offered:** the Electives list (`read_electives_list`, `change_elective`,
    `delete_elective`): seats, the minimum to run, or No limit. Electives guessed from an import
-   need the person's "Looks right" before anyone gets a seat (`read_guessed_electives`,
+   need the person's "Looks Right" before anyone gets a seat (`read_guessed_electives`,
    `elective_looks_right`, only on their word).
 2. **Linked choices** (all or nothing): `read_linked_choices`, `make_linked_choice`,
    `change_linked_choice`, `delete_linked_choice`.

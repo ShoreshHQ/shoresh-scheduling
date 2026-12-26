@@ -526,7 +526,7 @@ private class SpecialDayElectivesTest {
       Assert.isTrue(view.scheduleChanged, 'Said on the screen');
       Assert.areEqual(4, view.seats.size(), 'No seat removed silently');
       Assert.areEqual(
-        'Schedule changed since seats were assigned. Assign again first.',
+        'Schedule changed since seats were assigned. Assign Again first.',
         refusalOf(new Finalizing(camp, view.revision))
       );
 

@@ -51,7 +51,7 @@ function byText(a, b) {
  * a camp that only renamed Elective set reads (and names its sets) as it did.
  */
 function electiveTerm(t) {
-  return t.s("Elective") === "Elective" && t.s("ElectiveSet") !== "Elective set"
+  return !t.custom("Elective") && t.custom("ElectiveSet")
     ? "ElectiveSet"
     : "Elective";
 }

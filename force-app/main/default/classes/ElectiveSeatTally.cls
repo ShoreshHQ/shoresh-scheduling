@@ -72,7 +72,7 @@ public with sharing class ElectiveSeatTally {
             state.labels().pluralInSentence('Seats') +
             ' on ' +
             each.period.words() +
-            '. Assign again.'
+            '. Assign Again.'
         );
       }
     }

@@ -59,7 +59,10 @@ describe("the lightning-* stand-ins", () => {
       path.join(versionIn(), "app.css"),
       path.join(folder, "app.css")
     );
-    chrome = await startChrome(folder);
+    chrome = await startChrome(
+      folder,
+      "A page made to show each stand-in with words of its own, not a screen of the app"
+    );
   });
   after(async () => {
     await chrome.stop();

@@ -1199,12 +1199,12 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     }
     return {
       name: shown.name,
-      kind: this.t.s("SpecialDay"),
+      kind: this.t.sFirst("SpecialDay"),
       notes: shown.notes || "",
       open: `Open ${shown.name}`,
       // The mock-up's "Take off Friday" (placed-day.png), when the host can: the day as its pill
       // calls it, so "Take off Day 4" in a season of numbered days.
-      takeOff: this.takeOffWith ? `Take off ${this.shownDayName}` : null
+      takeOff: this.takeOffWith ? `Take Off ${this.shownDayName}` : null
     };
   }
 
@@ -1273,7 +1273,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
           style: `grid-row: 1 / span ${rows}; grid-column: ${d + 2} / span 1;`,
           text: special.name,
           className: "cell cell_plan",
-          title: `${special.name}: ${this.t.s("SpecialDay")}`
+          title: `${special.name}: ${this.t.sFirst("SpecialDay")}`
         });
       }
     });
@@ -1344,16 +1344,14 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
       .map((e) => ({
         id: e.id,
         name: e.name,
-        said: [e.name, this.t.s("SpecialEvent"), e.location]
+        said: [e.name, this.t.sFirst("SpecialEvent"), e.location]
           .filter(Boolean)
           .join(", ")
       }));
   }
 
   get eventsHeading() {
-    return this.t.s("SpecialEvent") === "Special event"
-      ? "Events"
-      : this.t.p("SpecialEvent");
+    return !this.t.custom("SpecialEvent") ? "Events" : this.t.p("SpecialEvent");
   }
 
   /** The event held: picked up from its tile, or being dragged. */
@@ -1459,7 +1457,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
       return [];
     }
     const typed = loose(this.filter);
-    const word = this.t.s("ElectiveSet");
+    const word = this.t.sFirst("ElectiveSet");
     return this.electives
       .filter((e) => !typed || loose(e.name).includes(typed))
       .map((e) => ({
@@ -1563,16 +1561,16 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
       kind: item.kind,
       name: item.name,
       text: `${item.name} isn't set up yet`,
-      label: `Set up ${item.name} as ${this.setUpAs(item.kind)}`
+      label: `Set Up ${item.name} As ${this.setUpAs(item.kind)}`
     };
   }
 
-  /** "an event", "a special day", "an elective set": what Set it up makes, in the camp's words. */
+  /** "an Event", "a Special Day", "an Elective Set": what Set it up makes, in the camp's words, as a button's name has them. */
   setUpAs(kind) {
     if (kind === "S") {
-      return "an event";
+      return "an Event";
     }
-    return article(this.t.sIn(kind === "E" ? "ElectiveSet" : "SpecialDay"));
+    return article(this.t.s(kind === "E" ? "ElectiveSet" : "SpecialDay"));
   }
 
   /** A press on "Set it up" keeps focus on the cell, so the offer stays while it works. */
@@ -1616,7 +1614,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
         const set = this.electiveFor(cell.electiveKey);
         if (set) {
           result.text = this.electiveLabel(set);
-          result.title = `${result.text}: ${this.t.s("ElectiveSet")}`;
+          result.title = `${result.text}: ${this.t.sFirst("ElectiveSet")}`;
         }
       }
       if (cell.event) {

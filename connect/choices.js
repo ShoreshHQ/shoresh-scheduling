@@ -1,5 +1,5 @@
 /**
- * import_choices (API-1.117): the Elective seats screen's own Import choices, so an AI can
+ * import_choices (API-1.117): the Elective seats screen's own Import Choices, so an AI can
  * start a week's electives as a person does. What the screen reads is read as it reads it (GET
  * /v1/import_choices: the season's setup, the camp's remembered answers, the screen's own sets
  * and runs); the file is read and the request worked out with the screen's own modules
@@ -295,7 +295,7 @@ async function bringInChoices(capability, input, { read, send, answer, load }) {
       ok: true,
       status: 200,
       text: [
-        `Review of ${file.name} for ${set.item.name} in ${week.item.Name} (${schedule.item.name}), as the Elective seats screen's Import choices shows it. Nothing is imported yet.`,
+        `Review of ${file.name} for ${set.item.name} in ${week.item.Name} (${schedule.item.name}), as the Elective seats screen's Import Choices shows it. Nothing is imported yet.`,
         ...lines,
         // The screen's "Not read" section: a bunk Shoresh doesn't have, a column not read.
         ...notReadLines(m.notReadRows(reading, groups, t)),

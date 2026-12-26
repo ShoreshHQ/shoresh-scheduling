@@ -20,12 +20,12 @@ const EVENT = FIELD.SpecialEvent;
  * "Special").
  */
 export function eventWords(t) {
-  if (t.s("SpecialEvent") === "Special event") {
+  if (!t.custom("SpecialEvent")) {
     return { s: "Event", p: "Events", sIn: "event", pIn: "events" };
   }
   return {
-    s: t.s("SpecialEvent"),
-    p: t.p("SpecialEvent"),
+    s: t.sFirst("SpecialEvent"),
+    p: t.pFirst("SpecialEvent"),
     sIn: t.sIn("SpecialEvent"),
     pIn: t.pIn("SpecialEvent")
   };
@@ -41,15 +41,15 @@ export function specialEventsScreen(t) {
   const kinds = [
     {
       value: "SpecialDay",
-      label: t.s("SpecialDay"),
-      plural: t.p("SpecialDay"),
+      label: t.sFirst("SpecialDay"),
+      plural: t.pFirst("SpecialDay"),
       words: ["special day", "day"]
     },
     {
       value: "SpecialEvent",
       label: events.s,
       plural: events.p,
-      words: ["event", "special event", t.s("SpecialEvent")]
+      words: ["event", "special event", t.sFirst("SpecialEvent")]
     }
   ];
   const special = (setup) => (setup && setup.special) || {};

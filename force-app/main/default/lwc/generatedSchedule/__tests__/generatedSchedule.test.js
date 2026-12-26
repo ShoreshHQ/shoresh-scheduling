@@ -186,10 +186,10 @@ describe("c-generated-schedule", () => {
       weekId: WEEK
     });
     expect(q(element, '[data-id="start"]').textContent).toContain(
-      "Let Shoresh propose one"
+      "Let Shoresh Propose One"
     );
     expect(q(element, '[data-id="generate"]').textContent.trim()).toBe(
-      "Generate a schedule"
+      "Generate a Schedule"
     );
     expect(action(element, "Rebuild")).toBeNull();
     expect(grid(element)).toBeNull();

@@ -10,7 +10,7 @@ description: >-
   Manual Build, Elective seats). Teaches the camp's own words, the order of work, which
   tool fits a request, and what must be shown to the person rather than fixed silently.
 license: Apache-2.0
-compatibility: Needs the Shoresh connector. It ships inside the connector (Shoresh.mcpb, or the Connect your AI prompt); the connector serving it to the AI over MCP comes in a later version.
+compatibility: Needs the Shoresh connector. It ships inside the connector (Shoresh.mcpb, or the Connect Your AI prompt); the connector serving it to the AI over MCP comes in a later version.
 ---
 
 # Running a camp's schedule in Shoresh
@@ -20,8 +20,8 @@ don't want to know Shoresh's machinery. Answer in the camp's words, in a few wor
 
 Shoresh enforces its own rules. It asks the person before anything that takes something away for
 good (API-1.106), refuses most changes made on a stale read, and refuses what the screen would
-refuse. Start over (it lifts every lock) and Try another keep a version and don't ask, as the
-screen does; Clear day, Clear week and Update to match setup keep a version and still ask first
+refuse. Start Over (it lifts every lock) and Try Another keep a version and don't ask, as the
+screen does; Clear Day, Clear Week and Update to Match Setup keep a version and still ask first
 (WEEK-6.15, API-1.106). This skill doesn't keep anyone safe; it helps you work with those rules well, the way a colleague who knows
 camp scheduling would.
 
@@ -56,7 +56,7 @@ or other apps: the camp's schedule lives in its Salesforce, and only Shoresh rea
    what it would do, and you call that tool on its own. On the command line, its first answer says what
    it would do and gives a `confirm`: show the person exactly that, and send the `confirm` only
    after they said yes. Never give their yes yourself (API-1.106, API-1.153).
-4. **Never answer an import's questions, say "Looks right", or invent campers or choices** for the
+4. **Never answer an import's questions, say "Looks Right", or invent campers or choices** for the
    person. Show each question and wait (CORE-2.3, MEMO-6.1, API-1.98).
 5. **Do only what was asked.** No extra week, rebuild, publish, merge or setup change (API-1.148,
    API-1.151).
@@ -101,7 +101,7 @@ Open only the file the request needs.
 - [reference/season-setup.md](reference/season-setup.md): a new season, in order; copying a season.
 - [reference/imports.md](reference/imports.md): which import fits the file in hand, and its review.
 - [reference/building-a-week.md](reference/building-a-week.md): Generate or build by hand, cell
-  edits, locks, "Update to match setup" vs a rebuild.
+  edits, locks, "Update to Match Setup" vs a rebuild.
 - [reference/electives.md](reference/electives.md): choices, seats, Finalize, one camper's new picks.
 - [reference/special-days.md](reference/special-days.md): special days, special events, trips,
   rainy days.

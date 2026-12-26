@@ -128,7 +128,7 @@ private class AgentGuessesTest {
       Assert.areEqual(200, done[0], String.valueOf(done[1]));
       // The field in words, as Camp Setup's column names it, never its input name how_often.
       Assert.areEqual(
-        'Marked Looks right: the activity "Swim", times per week: 1 to 2 a week. Camp Setup no longer marks it as guessed.',
+        'Marked Looks Right: the activity "Swim", times per week: 1 to 2 a week. Camp Setup no longer marks it as guessed.',
         done[1]
       );
       Assert.areEqual(409, again[0], 'once looked at, it is no longer marked');
@@ -360,7 +360,7 @@ private class AgentGuessesTest {
       );
       Test.stopTest();
       Assert.areEqual(
-        'Marked Looks right: the location "Hall", Edot that fit: 4. Camp Setup no longer marks it as guessed.',
+        'Marked Looks Right: the location "Hall", Edot that fit: 4. Camp Setup no longer marks it as guessed.',
         done[1]
       );
     }

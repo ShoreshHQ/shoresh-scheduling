@@ -32,14 +32,14 @@ const LABELS = [
   {
     term: "TimeBlock",
     singular: "Time block",
-    plural: "Time blocks",
+    plural: "Time Blocks",
     isCustom: false
   },
   { term: "Week", singular: "Week", plural: "Weeks", isCustom: false },
   {
     term: "FixedActivity",
     singular: "Fixed activity",
-    plural: "Fixed activities",
+    plural: "Fixed Activities",
     isCustom: false
   },
   { term: "Season", singular: "Season", plural: "Seasons", isCustom: false },
@@ -209,23 +209,23 @@ describe("c-roots: the table", () => {
         "Programs",
         "Units",
         "Bunks",
-        "Time blocks",
+        "Time Blocks",
         "Locations",
-        "Staff members",
-        "Camp words"
+        "Staff Members",
+        "Camp Words"
       ],
       [
         "Activities",
-        "Fixed activities",
-        "Recurring activities",
-        "Special events",
+        "Fixed Activities",
+        "Recurring Activities",
+        "Special Events",
         "Chugim"
       ],
       [
         "Generated Schedule, week 2",
         "Manual Build, week 2",
-        "Chug seats",
-        "Saved versions"
+        "Chug Seats",
+        "Saved Versions"
       ]
     ]);
   });
@@ -397,11 +397,13 @@ describe("c-roots: the hand, what needs a look (slice R2)", () => {
     expect(group.getAttribute("aria-label")).toBe("Needs a look");
     // Every signal the attention list had, in the menu's order of the screens that fix them.
     expect(cards.map((c) => c.getAttribute("aria-label"))).toEqual([
-      "Summer 2026: No weeks yet.",
-      "Seniors: No Bunks yet.",
-      "Soccer has no location.",
-      "Soccer: Outdoors and has no rain plan.",
-      expect.stringMatching(/^Flagpole: /)
+      "Weeks, none yet. Summer 2026: No weeks yet.",
+      "Bunks, SENIORS, none yet. Seniors: No Bunks yet.",
+      "Soccer, ACTIVITIES, no location.",
+      "Soccer, ACTIVITIES, no rain plan. Soccer: Outdoors and has no rain plan.",
+      expect.stringMatching(
+        /^Flagpole, FIXED ACTIVITIES, its time block changed\. Flagpole: /
+      )
     ]);
     const face = cards[1].querySelector("c-roots-hand-face");
     expect(face.card).toMatchObject({
@@ -543,7 +545,7 @@ describe("c-roots: the camp's workbook", () => {
   it("a camp with setup: the import recedes to Re-import last year, and still opens", async () => {
     const element = await render();
     const imports = $$(element, 'lightning-button[data-id="import"]');
-    expect(imports.map((b) => b.label)).toEqual(["Re-import last year"]);
+    expect(imports.map((b) => b.label)).toEqual(["Re-import Last Year"]);
     const handler = jest.fn();
     element.addEventListener("navigate", handler);
     imports[0].click();
@@ -557,7 +559,7 @@ describe("c-roots: the camp's workbook", () => {
     });
     const imports = $$(element, 'lightning-button[data-id="import"]');
     expect(imports.map((b) => [b.label, b.variant])).toEqual([
-      ["Import last year", "brand"]
+      ["Import Last Year", "brand"]
     ]);
   });
 
@@ -717,8 +719,8 @@ describe("c-roots: the camp's workbook", () => {
       season: { Id: "s1", Name: "Summer 2027" }
     });
     const button = $(element, 'lightning-button[data-id="download-workbook"]');
-    // The desktop's word (RootsHomeScreen.jsx, ImportScreen.jsx: "Download worksheet").
-    expect(button.label).toBe("Download worksheet");
+    // The desktop's word (RootsHomeScreen.jsx, ImportScreen.jsx: "Download Worksheet").
+    expect(button.label).toBe("Download Worksheet");
     button.click();
     await flush();
     expect(saved).toHaveLength(1);

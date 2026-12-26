@@ -678,7 +678,7 @@ describe("who leads it, on paper and in Excel", () => {
     expect(staff.label).toBe("Staff Member");
     // Noa leads only Drama, not placed; Yael leads nothing.
     expect(staff.options.map((o) => o.label)).toEqual([
-      "Every Staff member",
+      "Every Staff Member",
       "Dana Levi",
       "Eli Cohen"
     ]);
