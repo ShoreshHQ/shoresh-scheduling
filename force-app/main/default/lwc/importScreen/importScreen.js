@@ -734,7 +734,7 @@ export default class ImportScreen extends LightningElement {
     const t = this.terms;
     return {
       programs: `${t.pFirst("Program")} for These ${t.pFirst("Group")}`,
-      electives: t.pFirst("ElectiveSet"),
+      electives: t.p("ElectiveSet"),
       units: `${t.s("Division")} for Each New ${t.s("Group")}`,
       locations: t.pFirst("Location")
     };

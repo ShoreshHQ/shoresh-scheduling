@@ -486,7 +486,7 @@ export function foundLists(proposal, t) {
   const lists = [
     {
       key: "programs",
-      title: t.pFirst("Program"),
+      title: t.p("Program"),
       items: timetables.map((x) => ({
         key: x.key,
         name: x.name,
@@ -496,7 +496,7 @@ export function foundLists(proposal, t) {
     },
     {
       key: "timeBlocks",
-      title: t.pFirst("TimeBlock"),
+      title: t.p("TimeBlock"),
       items: timetables.flatMap((x) =>
         x.blocks.map((b) => ({
           key: `${x.key}|${b.fileKey}`,
@@ -514,7 +514,7 @@ export function foundLists(proposal, t) {
     },
     {
       key: "groups",
-      title: t.pFirst("Group"),
+      title: t.p("Group"),
       items: proposal.groups.map((g) => ({
         key: g.name,
         name: g.name,
@@ -528,7 +528,7 @@ export function foundLists(proposal, t) {
     },
     {
       key: "fixedActivities",
-      title: t.pFirst("FixedActivity"),
+      title: t.p("FixedActivity"),
       items: [
         ...proposal.fixed.map((r) => ({
           key: `${r.programKey}|${r.name}`,
@@ -541,7 +541,7 @@ export function foundLists(proposal, t) {
     },
     {
       key: "recurringActivities",
-      title: t.pFirst("RecurringActivity"),
+      title: t.p("RecurringActivity"),
       items: [
         ...proposal.recurring.map((r, i) => ({
           key: `${r.programKey}|${r.name}|${i}`,
@@ -554,7 +554,7 @@ export function foundLists(proposal, t) {
     },
     {
       key: "activities",
-      title: t.pFirst("Activity"),
+      title: t.p("Activity"),
       items: [
         ...proposal.activities.map((a) => ({
           key: a.name,

@@ -311,7 +311,8 @@ describe("the judging", () => {
           /\.(html|js|ts|mjs)$/.test(entry.name) &&
           fs.readFileSync(full, "utf8").includes("data-sentence")
         ) {
-          users.push(path.relative(root, full));
+          const marks = fs.readFileSync(full, "utf8").split("data-sentence");
+          users.push(`${path.relative(root, full)}: ${marks.length - 1}`);
         }
       }
     };
@@ -321,10 +322,10 @@ describe("the judging", () => {
       }
     );
     expect(users.sort()).toEqual([
-      "cloudflare/app/test/wording-check.ts",
-      "force-app/main/default/lwc/ask/ask.html",
-      "force-app/main/default/lwc/weekChecks/weekChecks.html",
-      "force-app/main/default/lwc/weekEditor/weekEditor.html"
+      "cloudflare/app/test/wording-check.ts: 3",
+      "force-app/main/default/lwc/ask/ask.html: 1",
+      "force-app/main/default/lwc/weekChecks/weekChecks.html: 4",
+      "force-app/main/default/lwc/weekEditor/weekEditor.html: 1"
     ]);
   });
 });
