@@ -106,8 +106,11 @@ export const FITS = `(() => {
   }
   for (const el of items) {
     const lone = el.querySelector("svg");
-    if (lone && !seen(el) && shown(lone) && Math.abs(middle(lone) - middle(el)) > 3) {
-      problems.push("an arrow is " + Math.round(middle(lone) - middle(el)) + " px off the middle of its box: " + named(el));
+    if (!lone || seen(el) || !shown(lone)) continue;
+    // Its words sit over a bar's arrows on a phone, so the box's middle is lifted by half its foot.
+    const lifted = middle(el) - parseFloat(getComputedStyle(el).paddingBottom) / 2;
+    if (Math.abs(middle(lone) - lifted) > 3) {
+      problems.push("an arrow is " + Math.round(middle(lone) - lifted) + " px off the middle of its box: " + named(el));
     }
   }
   for (const note of all('[data-id="error"], [data-id="import-note"]').filter(shown)) {
