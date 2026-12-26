@@ -234,7 +234,7 @@ describe("last year's schedules in Chrome", () => {
       assert.equal(undone.versions, 2);
     }));
 
-  // A day of other times beside them never comes between a double period's two blocks (INGEST-4.21).
+  // The double periods are linked whether or not another day has times of its own (INGEST-4.21).
   for (const { what, shot, friday, brings } of [
     {
       what: "a short Friday as a special day",

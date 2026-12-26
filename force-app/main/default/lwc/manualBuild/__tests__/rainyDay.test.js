@@ -13,7 +13,7 @@ import {
 } from "../../weekEditor/__tests__/data/draftFixture";
 import { flush } from "test-support/flush";
 
-// Rainy day on Manual Build (repo docs/adr/0019; desktop ScheduleScreen.jsx "Rainy day…",
+// Rainy day on Manual Build (repo docs/adr/0019; desktop ScheduleScreen.jsx "Rainy Day…",
 // rainyDay.js): Edit > Rainy day… > a day keeps the week as "Before rainy Monday", then switches
 // that day's outdoor activities to their rain plans as one Undo step, says what it did with Undo,
 // and marks a cell whose rain plan had no room. Synthetic camp: draftFixture (Bunk 1, Bunk 2;
@@ -151,12 +151,12 @@ describe("c-manual-build: rainy day", () => {
     jest.clearAllMocks();
   });
 
-  it("is in Edit with the week's days under it, and not in Activity View", async () => {
+  it("is in Build with the week's days under it, held in Activity View, which is only read", async () => {
     const element = await render(week(["1,2,", "1,2,"]));
     q(element, '[data-id="rainy-day"]').click();
     await flush();
     expect(q(element, '[data-id="rainy-day"]').textContent.trim()).toBe(
-      "Rainy day…"
+      "Rainy Day…"
     );
     expect(q(element, `[data-id="rainy-day-${MONDAY}"]`).textContent).toBe(
       "Monday"
@@ -166,7 +166,7 @@ describe("c-manual-build: rainy day", () => {
     );
     q(element, '[data-view="activity"]').click();
     await flush();
-    expect(q(element, '[data-id="rainy-day"]')).toBeNull();
+    expect(q(element, '[data-id="rainy-day"]').disabled).toBe(true);
   });
 
   // CLOSE-5.2
@@ -263,6 +263,10 @@ describe("c-manual-build: rainy day", () => {
     expect(error).toBe(
       "The rainy day could not be applied. The name is too long."
     );
+    // Tried again: what stopped it last time goes at once, before the new try is done.
+    saveRainyVersion.mockReturnValueOnce(new Promise(() => {}));
+    await rainy(element);
+    expect(q(element, '[data-id="build-error"]')).toBeNull();
   });
 
   it("only full cells: still one step, with the marks and Undo", async () => {

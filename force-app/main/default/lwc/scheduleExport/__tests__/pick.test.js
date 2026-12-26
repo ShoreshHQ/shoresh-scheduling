@@ -675,7 +675,7 @@ describe("who leads it, on paper and in Excel", () => {
   it("offers each staff member who leads an activity placed this week, in the Staff list's order", () => {
     const choices = printChoices(staffWeek(), catalogue, LED, t);
     const staff = choices.find((c) => c.kind === "staff");
-    expect(staff.label).toBe("Staff member");
+    expect(staff.label).toBe("Staff Member");
     // Noa leads only Drama, not placed; Yael leads nothing.
     expect(staff.options.map((o) => o.label)).toEqual([
       "Every Staff member",

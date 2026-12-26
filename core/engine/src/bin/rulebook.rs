@@ -588,6 +588,23 @@ fn run_runs(root: &Path, t: &mut Tally) -> Result<(), String> {
     let (before, mut ran) = (t.pass, 0);
     for case in doc["cases"].as_array().ok_or("no \"cases\" list")? {
         let camp = with_placed_in(&case["camp"], &["days", "imported"]);
+        // A camp the door refuses (GEN-1.14).
+        if let Some(problem) = case.get("refused") {
+            let request = json!({ "call": "generate", "camp": camp });
+            let got = engine::answer(&request.to_string());
+            let want = canonical(&json!({ "failure": { "kind": "refused", "problem": problem } }));
+            ran += 1;
+            if got == want {
+                t.pass += 1;
+            } else {
+                t.fail += 1;
+                t.problems.push(format!(
+                    "{RUNS} case {}:\n  want {want}\n  got  {got}",
+                    case["id"]
+                ));
+            }
+            continue;
+        }
         for run in case["runs"].as_array().ok_or("a case has no \"runs\"")? {
             let work = run["work"].as_u64().ok_or("a run has no \"work\"")?;
             let mut week = engine::week::generate_within(&camp, work);

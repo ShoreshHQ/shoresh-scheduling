@@ -25,7 +25,7 @@ code words in `code`.
   `Early day` on a fixed activity is different, below); when it runs (off times); who leads it
   (staff, never scheduled).
 - **Location (place) / groups that fit / area / location type:** where an activity happens; how
-  many groups it holds at once across programs; area of camp (walks are changes between areas);
+  many groups it holds at once across programs; area of camp (movement is changes between areas, noted, never a problem);
   a category of place.
 - **Who it covers / who can do it (eligibility, "set up for"):** which groups or divisions an
   activity is for.

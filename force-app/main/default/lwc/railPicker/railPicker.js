@@ -27,6 +27,8 @@ export default class RailPicker extends LightningElement {
   @api options = [];
   @api disabled = false;
   @api arrows = false;
+  /** Keeps the room its longest choice needs, so choosing another moves nothing after it. */
+  @api steady = false;
   /** Words on the button's hover only, never over its open menu (a cut name in full). */
   @api hoverText;
 
@@ -35,6 +37,12 @@ export default class RailPicker extends LightningElement {
 
   get list() {
     return this.options || [];
+  }
+  get pickerClass() {
+    return this.steady ? "picker scheduler-steady" : "picker";
+  }
+  get longest() {
+    return this.steady ? this.list : [];
   }
   get index() {
     return this.list.findIndex((o) => o.value === this.value);

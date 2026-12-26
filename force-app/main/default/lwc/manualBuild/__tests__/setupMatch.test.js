@@ -13,7 +13,9 @@ import {
   expectFocusInGrid,
   find,
   whyAt,
-  whyLines
+  whyLines,
+  openVersions,
+  versionsOf
 } from "test-support/week-editor";
 import { draft } from "../../weekEditor/__tests__/data/draftFixture";
 import { flush } from "test-support/flush";
@@ -802,9 +804,7 @@ describe("c-manual-build: setup changed since the week started", () => {
     const element = await render();
     restoreVersion.mockResolvedValue(swimWeek());
     getSetupChanges.mockResolvedValue(NOTHING);
-    const versions = q(element, '[data-id="versions"]');
-    versions.shadowRoot.querySelector('[data-id="versions-button"]').click();
-    await flush();
+    const versions = await openVersions(element);
     versions.shadowRoot.querySelector('[data-action="open"]').click();
     await flush();
     expect(restoreVersion).toHaveBeenCalled();
@@ -995,12 +995,12 @@ describe("c-manual-build: setup changed since the week started", () => {
     expect(pickersLocked(element)).toEqual([false, false]);
     await openUpdate(element);
     expect(pickersLocked(element)).toEqual([true, true]);
-    expect(q(element, '[data-id="versions"]').busy).toBe(true);
+    expect(versionsOf(element).busy).toBe(true);
     expect(q(element, '[data-id="publish"]').disabled).toBe(true);
     inDialog(element, '[data-id="close"]').click();
     await flush();
     expect(pickersLocked(element)).toEqual([false, false]);
-    expect(q(element, '[data-id="versions"]').busy).toBe(false);
+    expect(versionsOf(element).busy).toBe(false);
   });
 
   it("week and program stay put while the list is read and while an update is on its way", async () => {
@@ -1010,7 +1010,7 @@ describe("c-manual-build: setup changed since the week started", () => {
     getSetupChanges.mockReturnValueOnce(reading.promise);
     await openUpdate(element);
     expect(pickersLocked(element)).toEqual([true, true]);
-    expect(q(element, '[data-id="versions"]').busy).toBe(true);
+    expect(versionsOf(element).busy).toBe(true);
     expect(q(element, "c-week-editor").restoring).toBe(true);
     // Coming back to the window meanwhile doesn't read the week again.
     window.dispatchEvent(new FocusEvent("focus"));
@@ -1024,7 +1024,7 @@ describe("c-manual-build: setup changed since the week started", () => {
     inDialog(element, '[data-id="update-all"]').click();
     await flush();
     expect(pickersLocked(element)).toEqual([true, true]);
-    expect(q(element, '[data-id="versions"]').busy).toBe(true);
+    expect(versionsOf(element).busy).toBe(true);
     getSetupChanges.mockResolvedValue(NOTHING);
     working.resolve(made());
     await flush();
@@ -1096,12 +1096,10 @@ describe("c-manual-build: setup changed since the week started", () => {
     });
     // Restored first: Versions marks that version as the week shown.
     restoreVersion.mockResolvedValue({ ...swimWeek(), published: PUBLISHED });
-    const versions = q(element, '[data-id="versions"]');
-    versions.shadowRoot.querySelector('[data-id="versions-button"]').click();
-    await flush();
+    const versions = await openVersions(element);
     versions.shadowRoot.querySelector('[data-action="open"]').click();
     await flush();
-    expect(versions.openId).toBe("v1");
+    expect(versionsOf(element).openId).toBe("v1");
     expect(q(element, '[data-id="changed-since"]')).toBeNull();
     const checksKey = q(element, "c-week-checks").resetKey;
     getSetupChanges.mockResolvedValue(PREVIEW);
@@ -1119,7 +1117,7 @@ describe("c-manual-build: setup changed since the week started", () => {
     // The checks start over on the week as it is now.
     expect(q(element, "c-week-checks").resetKey).not.toBe(checksKey);
     // No longer the version restored; the version just kept is listed.
-    expect(versions.openId).toBeNull();
+    expect(versionsOf(element).openId).toBeNull();
     expect(getVersions).toHaveBeenCalledTimes(1);
   });
 
@@ -1127,9 +1125,7 @@ describe("c-manual-build: setup changed since the week started", () => {
     getVersions.mockResolvedValue([VERSION]);
     const element = await render();
     restoreVersion.mockResolvedValue({ changedSince: true });
-    const versions = q(element, '[data-id="versions"]');
-    versions.shadowRoot.querySelector('[data-id="versions-button"]').click();
-    await flush();
+    const versions = await openVersions(element);
     versions.shadowRoot.querySelector('[data-action="open"]').click();
     await flush();
     expect(q(element, '[data-id="restore-refused"]')).not.toBeNull();

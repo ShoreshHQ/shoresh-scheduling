@@ -10,6 +10,7 @@ import {
   spreadOf
 } from "./lines";
 import { reasonOf, saveFailed } from "c/errors";
+import { moveWithin } from "c/railPop";
 
 // The counter's lines, for Publish's question (c/publish), in the same words.
 export { checkLines } from "./lines";
@@ -52,6 +53,8 @@ export { checkLines } from "./lines";
  */
 export default class WeekChecks extends LightningElement {
   @api measure;
+  // A week built by hand is Open and short until it is done: those are counted, not marked.
+  @api byHand = false;
   // The camp's words, for an under or over row's unit ("2 bunks short").
   @api terms;
   _resetKey;
@@ -72,6 +75,8 @@ export default class WeekChecks extends LightningElement {
   unreadProblem = "";
   // After Accept: focus goes to the line now at this place in the list ({ index }).
   focusAfterRender = null;
+  // What lookchange last said: nothing yet, so a new list says even that it has nothing.
+  told = null;
 
   @api
   get resetKey() {
@@ -79,10 +84,6 @@ export default class WeekChecks extends LightningElement {
   }
   set resetKey(value) {
     if (value !== this._resetKey && this._resetKey !== undefined) {
-      const pop = this.template.querySelector('[data-id="counter"]');
-      if (pop) {
-        pop.close();
-      }
       this.readAgain();
     }
     this._resetKey = value;
@@ -163,20 +164,55 @@ export default class WeekChecks extends LightningElement {
   get offTarget() {
     return this.m.offTarget;
   }
-  /** The corner: something off target that hasn't been accepted this visit. */
-  get showMark() {
+  /**
+   * How many cells are Open: those listed with their reasons and not accepted, or, where the page
+   * has no reasons to list (Manual Build), every one not placed.
+   */
+  get openCount() {
+    return (this.m.open || []).length
+      ? this.openRows.length
+      : this.m.total - this.m.placed;
+  }
+  /** What there is to look at, in the list's own words: "3 Open · 2 short"; empty for nothing. */
+  get rowWords() {
+    const words = [
+      this.openCount > 0 && `${this.openCount} Open`,
+      this.underRows.length && `${this.underCount} short`,
+      this.overRows.length && `${this.overCount} over`,
+      this.lookRows.length && `${this.lookRows.length} to look at`,
+      this.noteRows.length && "Notes"
+    ].filter(Boolean);
+    // An Accept that wasn't kept is said in the list, even when nothing else is left there.
+    if (!words.length && this.acceptProblem) {
+      return "Needs a look";
+    }
+    return words.join(" · ");
+  }
+  get hasRows() {
+    return this.rowWords !== "";
+  }
+  /** Whether it brings the needs-a-look mark: anything does, but by hand only a real problem. */
+  get marked() {
+    if (!this.byHand) {
+      return this.hasRows;
+    }
     return (
-      this.openRows.length > 0 ||
-      this.underRows.length > 0 ||
-      this.overRows.length > 0 ||
-      this.lookRows.length > 0 ||
-      this.noteRows.length > 0
+      this.overRows.length + this.lookRows.length + this.noteRows.length > 0 ||
+      !!this.acceptProblem
     );
   }
-  /** "29 of 35 placed", then whether anything needs a look (the corner says it to the eye). */
-  get counterName() {
-    const said = `${this.m.placed} of ${this.m.total} placed`;
-    return this.showMark ? `${said}, needs a look` : said;
+  handleKeydown(event) {
+    moveWithin(event, this.rows());
+  }
+  rows() {
+    return [...this.template.querySelectorAll("[data-row]")];
+  }
+  /** The menu's keys reached these rows: the first, or from below the last. */
+  @api
+  focusRow(last) {
+    this.rows()
+      .at(last ? -1 : 0)
+      ?.focus();
   }
   get barStyle() {
     const share = this.m.total ? (100 * this.m.placed) / this.m.total : 0;
@@ -304,6 +340,11 @@ export default class WeekChecks extends LightningElement {
   }
 
   renderedCallback() {
+    const look = { words: this.rowWords, marked: this.marked };
+    if (this.told?.words !== look.words || this.told?.marked !== look.marked) {
+      this.told = look;
+      this.dispatchEvent(new CustomEvent("lookchange", { detail: look }));
+    }
     const focus = this.focusAfterRender;
     if (!focus) {
       return;
@@ -315,10 +356,8 @@ export default class WeekChecks extends LightningElement {
       target.focus();
       return;
     }
-    const pop = this.template.querySelector('[data-id="counter"]');
-    if (pop) {
-      pop.focus();
-    }
+    // Nothing left to look at, so its row is gone: the page puts focus on the menu's word.
+    this.dispatchEvent(new CustomEvent("looked"));
   }
 
   handleActivity(event) {

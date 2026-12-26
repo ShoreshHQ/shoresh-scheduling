@@ -20,17 +20,15 @@ public with sharing class ScheduleGridLocks {
 
   /**
    * A locked cell asked to change, in the screen's own words (weekEditor lockedWords):
-   * "Bunk 1 · Monday · Period 2 is locked." Both pass staticresources/CellExamples.json.
+   * "Locked: Bunk 1 · Monday · Period 2". Both pass staticresources/CellExamples.json.
    */
   public static String lockedWords(
     String groupName,
     String weekday,
     String blockName
   ) {
-    return String.join(
-        new List<String>{ groupName, weekday, blockName },
-        ' · '
-      ) + ' is locked.';
+    return 'Locked: ' +
+      String.join(new List<String>{ groupName, weekday, blockName }, ' · ');
   }
 
   /** Locks one cell (cell: group and time block positions), giving the grid lock rows. */

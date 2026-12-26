@@ -3,9 +3,9 @@
 //! makes, [`WeekState::place`] and its exact inverse [`WeekState::unplace`]. Every step reads and
 //! writes this one value; none keeps ledgers of its own.
 //!
-//! The ledgers are keyed by the [`ids`] the [`board`] gave when the model was read; two ids that
-//! JavaScript's text keys would run together are one key ([`joined`]). Each [`ledger`] keeps the
-//! order its keys went in, since later steps walk them in that order.
+//! The ledgers are keyed by the [`ids`] the [`board`] gave when the model was read, two of them
+//! [`joined`] where a pair is counted. Each [`ledger`] keeps the order its keys went in, since later
+//! steps walk them in that order.
 
 pub mod board;
 pub mod ids;
@@ -28,7 +28,7 @@ pub use ids::{
 };
 pub use ledger::{IdSet, Ledger, Table};
 
-/// Someone at a place in a period. The group and the activity are the ones their ids name.
+/// Someone at a place in a period.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Occupant {
     /// The group.
@@ -91,7 +91,7 @@ pub struct WeekState {
     pub run_work_left: Option<u64>,
     /// Cells the step 8 search looked at.
     pub looks_used: u64,
-    /// Each cell's activity (kept and generated), as its id names it ([`Board::named_act`]).
+    /// Each cell's activity, kept and generated.
     pub assigned: Ledger<Cell, Act>,
     /// Cells that carry on a multi-block placement.
     pub span_tails: Ledger<Cell, ()>,
@@ -220,9 +220,9 @@ impl WeekState {
     pub fn occupy(&mut self, l: Place, g: Group, p: Period, doing: Option<Act>) {
         let board = &self.board;
         let who = Occupant {
-            group: board.named_group(g),
-            division: board.named_division(g),
-            act: doing.map(|a| board.named_act(a)),
+            group: g,
+            division: board.division(g),
+            act: doing,
             same_division: doing.is_some_and(|a| board.act(a).same_division),
         };
         self.place_usage.push(board.place_time(l, p), who);
@@ -235,7 +235,7 @@ impl WeekState {
             return;
         };
         let there = self.board.place_time(l, p);
-        let division = self.board.named_division(g);
+        let division = self.board.division(g);
         if !self.elective_divisions.list(there).contains(&division) {
             self.elective_divisions.push(there, division);
         }
@@ -257,8 +257,8 @@ impl WeekState {
 
     pub(crate) fn join_activity(&mut self, a: Act, g: Group, p: Period) {
         let who = User {
-            group: self.board.named_group(g),
-            division: self.board.named_division(g),
+            group: g,
+            division: self.board.division(g),
         };
         self.activity_users.push(self.board.act_time(a, p), who);
     }
@@ -266,8 +266,7 @@ impl WeekState {
     /// Places an activity for a group at a cell, its tail included.
     pub fn place(&mut self, a: Act, g: Group, p: Period) {
         let board = Rc::clone(&self.board);
-        let named = board.named_act(a);
-        self.assigned.set(board.cell(g, p), named);
+        self.assigned.set(board.cell(g, p), a);
         self.count_session(a, g, board.day_of(p));
         for (i, q) in board.covers(a, p).enumerate() {
             let k = board.cell(g, q);
@@ -275,7 +274,7 @@ impl WeekState {
                 self.empty_cells -= 1;
             }
             if i > 0 {
-                self.assigned.set(k, named);
+                self.assigned.set(k, a);
                 self.span_tails.set(k, ());
             }
             if let Some(l) = board.place_of(a) {
@@ -288,7 +287,6 @@ impl WeekState {
     /// The exact inverse of [`WeekState::place`], span tails included.
     pub fn unplace(&mut self, a: Act, g: Group, p: Period) {
         let board = Rc::clone(&self.board);
-        let (who, what) = (board.named_group(g), Some(board.named_act(a)));
         self.usage_count.take_one(board.group_act(g, a));
         self.daily_usage
             .take_one(board.group_day_act(g, board.day_of(p), a));
@@ -303,12 +301,12 @@ impl WeekState {
             if let Some(list) = board
                 .place_of(a)
                 .and_then(|l| self.place_usage.get_mut(board.place_time(l, q)))
-                && let Some(i) = list.iter().position(|o| o.group == who && o.act == what)
+                && let Some(i) = list.iter().position(|o| o.group == g && o.act == Some(a))
             {
                 list.remove(i);
             }
             if let Some(list) = self.activity_users.get_mut(board.act_time(a, q))
-                && let Some(i) = list.iter().position(|u| u.group == who)
+                && let Some(i) = list.iter().position(|u| u.group == g)
             {
                 list.remove(i);
             }
@@ -417,5 +415,22 @@ mod tests {
         assert_eq!(st.board.peers(b0), [b1]);
         assert_eq!(st.board.peers(b1), [b0]);
         assert!(st.board.peers(b2).is_empty());
+    }
+
+    /// GEN-3.4: whoever is at a place is counted by how its id reads: links 1 and "1" are one place.
+    #[test]
+    fn gen_3_4_two_links_that_read_alike_are_one_place() {
+        let mut camp = camp();
+        camp["activities"][0]["location"] = json!("1");
+        camp["activities"][1]["location"] = json!(1);
+        let mut st = WeekState::new(&read_setup(&camp).unwrap());
+        let (g1, b0) = (st.group_id("g1"), st.period_id(0, "b0"));
+        let places = ["hike", "swim"].map(|a| st.board.place_of(st.act_id(a)).unwrap());
+        assert_ne!(places[0], places[1]);
+        st.place(st.act_id("hike"), g1, b0);
+        for place in places {
+            let there = st.board.place_time(place, b0);
+            assert_eq!(st.place_usage.list(there).len(), 1);
+        }
     }
 }

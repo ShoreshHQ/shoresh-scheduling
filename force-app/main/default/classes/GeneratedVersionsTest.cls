@@ -11,7 +11,7 @@
  */
 @IsTest
 private class GeneratedVersionsTest {
-  private static final String LOCKED_HERE = 'Group A · Monday · Period 2 is locked.';
+  private static final String LOCKED_HERE = 'Locked: Group A · Monday · Period 2';
 
   /** What the draft's days are saved at now, as a screen that just read them has it. */
   private static String revisionNow(Id draftId) {

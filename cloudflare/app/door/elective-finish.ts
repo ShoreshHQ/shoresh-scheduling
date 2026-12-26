@@ -3,13 +3,7 @@ import { orNull, readAs, whole } from "../../../screens/records/shape.ts";
 import { sayDay } from "../../../screens/setup/day-words.ts";
 import type { CampInTab } from "./camp.ts";
 import { clashesOf } from "./elective-clashes.ts";
-import {
-  FINAL,
-  type RunNow,
-  fingerprint,
-  refuseReplaced,
-  runNow
-} from "./elective-run.ts";
+import { FINAL, type RunNow, fingerprint, runNow } from "./elective-run.ts";
 import type { Seat } from "./elective-rows.ts";
 import { refusalFromServer } from "./errors.ts";
 import type { Built, Here } from "./here.ts";
@@ -224,7 +218,6 @@ export async function startNewVersion(
       );
     }
     refuseArchived(camp, now.setup);
-    refuseReplaced(now);
     return [
       {
         kind: "electiveRuns",

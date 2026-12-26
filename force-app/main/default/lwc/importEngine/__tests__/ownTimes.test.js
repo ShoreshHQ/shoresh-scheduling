@@ -105,6 +105,7 @@ describe("back to back, beside a day with its own times", () => {
     }
   });
 
+  // INGEST-4.21
   it("counter-case: a real gap in the day still breaks the pair, whatever Friday has in it", () => {
     const at = (d, t) => (d === 1 && (t === 1 || t === 2) ? LIST : null);
     const p = propose(week(at));
@@ -120,6 +121,7 @@ describe("back to back, beside a day with its own times", () => {
     expect(linkedOf(p)).toEqual([]);
   });
 
+  // INGEST-4.21
   it("counter-case: the short day's own blocks are the special day's, so they are no linked choice and no set time", () => {
     const afternoon = ["8:00-8:30", "1:00-1:30", "1:35-2:05"];
     const at = (d, t) => (d === 4 && t > 0 ? LIST : null);
@@ -133,6 +135,7 @@ describe("back to back, beside a day with its own times", () => {
     expect(set.blockKey).toBeUndefined();
   });
 
+  // INGEST-4.21
   it("asks about a long set time by the blocks it is over", () => {
     // Rest over the last two periods on three of the regular days: asked what it is.
     const at = (d, t) => (d < 3 && t >= 3 ? "Rest" : null);
@@ -147,6 +150,7 @@ describe("back to back, beside a day with its own times", () => {
     }
   });
 
+  // INGEST-4.21
   it("puts the special day's blocks in the clock's order, its own and the regular ones it shares", () => {
     const friday = ["8:00-8:30", "8:50-9:35", "9:40-10:10"];
     const p = propose(
