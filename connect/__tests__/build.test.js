@@ -138,6 +138,29 @@ describe("the connector's version (API-1.156)", () => {
     }
   });
 
+  it("windowsModesAreNotCompared: on Windows, which has no modes, a folder with the right bytes is left alone; elsewhere a wrong mode is put right", () => {
+    const to = fs.mkdtempSync(path.join(os.tmpdir(), "connector-mode-"));
+    const platform = Object.getOwnPropertyDescriptor(process, "platform");
+    try {
+      const dir = path.join(to, "Connector");
+      const connector = read("connect/connector.js");
+      writeFolder({ "connector.js": connector }, dir);
+      const file = path.join(dir, "connector.js");
+      fs.chmodSync(file, 0o600);
+      const touched = () => fs.statSync(file).ino;
+      const before = touched();
+      Object.defineProperty(process, "platform", { value: "win32" });
+      writeFolder({ "connector.js": connector }, dir);
+      expect(touched()).toBe(before);
+      Object.defineProperty(process, "platform", platform);
+      writeFolder({ "connector.js": connector }, dir);
+      expect(fs.statSync(file).mode & 0o111).not.toBe(0);
+    } finally {
+      Object.defineProperty(process, "platform", platform);
+      fs.rmSync(to, { recursive: true, force: true });
+    }
+  });
+
   it("theFolderIsMadeToMatch: a file that no longer ships goes, one that changed is replaced whole, and the mode follows connect/", () => {
     const to = fs.mkdtempSync(path.join(os.tmpdir(), "connector-folder-"));
     try {

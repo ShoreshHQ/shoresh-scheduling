@@ -86,6 +86,13 @@ describe("the connector's copy is built, not committed", () => {
     );
   });
 
+  it("theVersionGuardRunsInCi: pull requests are held to connect/extension/version.json only going up with what ships", () => {
+    const text = read(".github/workflows/ci.yml");
+    expect(text).toMatch(
+      /node "\$guard" "\$RUNNER_TEMP\/base-version\.json" connect\/extension\/version\.json/
+    );
+  });
+
   it("noOtherWayToDeploy: nothing else in the scripts, workflows, docs or package.json deploys or makes a package version", () => {
     const files = execFileSync(
       "git",
