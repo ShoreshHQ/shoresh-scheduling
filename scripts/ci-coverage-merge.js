@@ -69,6 +69,16 @@ function unmet(map, thresholds, root = ROOT) {
     }
     const summary = inside.getCoverageSummary();
     for (const [kind, limit] of Object.entries(limits)) {
+      if (limit < 0) {
+        // Jest's own meaning of a negative limit: at most that many uncovered.
+        const uncovered = summary[kind].total - summary[kind].covered;
+        if (uncovered > -limit) {
+          lines.push(
+            `Jest: "${key}" coverage threshold for ${kind} (${-limit} unmet) not met: ${uncovered} unmet`
+          );
+        }
+        continue;
+      }
       const actual = summary[kind].pct;
       if (actual < limit) {
         lines.push(

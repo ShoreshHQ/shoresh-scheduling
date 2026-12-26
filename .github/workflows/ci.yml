@@ -72,6 +72,8 @@ jobs:
             part-out/ran.json
           if-no-files-found: error
           retention-days: 7
+          # "Re-run failed jobs" runs a part again in the same run: its new files replace the old.
+          overwrite: true
 
   jest:
     # The name everything looks for. Passes only when every part passed (a failed, cancelled or
@@ -106,7 +108,10 @@ jobs:
       - name: Every test file ran in exactly one part
         # The files that exist, asked of Jest again here, against the files the parts say they ran:
         # fails on one that ran in none, in two, or that does not exist (scripts/ci-split.js).
-        run: node scripts/ci-split.js prove jest parts
+        # And ci-split.js's own listing must equal git's, which shares no code with it.
+        run: |
+          git ls-files | grep -E '\.(test|spec)\.js$' | grep -vE '/__tests__/data/|^rulebook/differential/|^cloudflare/' > "$RUNNER_TEMP/exist.txt"
+          node scripts/ci-split.js prove jest parts "$RUNNER_TEMP/exist.txt"
       - name: The engines' branch coverage, all parts together
         # Fails if an engine's branch coverage drops under its line in jest.config.js
         # (coverageThreshold; docs/ci-setup.md).
@@ -345,7 +350,7 @@ jobs:
           elif ! files=$(git diff --name-only --no-renames "origin/$BASE_REF...HEAD"); then
             echo "Could not list the changed files, so running the core checks."
             echo "run=yes" | tee -a "$GITHUB_OUTPUT"
-          elif grep -qE '^(core/|rulebook/|cloudflare/|screens/|force-app/main/default/lwc/(engine|terms|dayNames|lists|patterns|savedRow|schema|setupRules|learned|errors|importEngine|newRows|screens|campClock|tokens|scheduleScreen|scheduleViews|weekEditor|generatedSchedule|scheduleGrid|railPop|weekChecks)/|force-app/main/default/staticresources/Fonts|jest\.(config|differential\.config)\.js$|package(-lock)?\.json$|scripts/engine-wasm-check\.mjs$|\.github/workflows/ci(-mac)?\.yml$)' <<< "$files"; then
+          elif grep -qE '^(core/|rulebook/|cloudflare/|screens/|force-app/main/default/lwc/(engine|terms|dayNames|lists|patterns|savedRow|schema|setupRules|learned|errors|importEngine|newRows|screens|campClock|tokens|scheduleScreen|scheduleViews|weekEditor|generatedSchedule|scheduleGrid|railPop|weekChecks)/|force-app/main/default/staticresources/Fonts|jest\.(config|differential\.config)\.js$|package(-lock)?\.json$|scripts/(engine-wasm-check|ci-node-test-reporter)\.mjs$|scripts/(ci-split|ci-coverage-merge)\.js$|scripts/ci-test-times\.json$|\.github/workflows/ci(-mac)?\.yml$)' <<< "$files"; then
             echo "run=yes" | tee -a "$GITHUB_OUTPUT"
           else
             echo "Nothing in core/, rulebook/, cloudflare/, screens/, the JavaScript engine, the week's screens or the core's checks changed."
@@ -493,6 +498,8 @@ jobs:
             core/target/live/wasm32-unknown-unknown/release/engine.wasm
           if-no-files-found: error
           retention-days: 7
+          # "Re-run failed jobs" runs a part again in the same run: its new files replace the old.
+          overwrite: true
 
   cloudflare-checks:
     # Types, lint and what a week costs: run once, whatever the number of test parts.
@@ -585,6 +592,8 @@ jobs:
           path: cloudflare/part-out/ran.json
           if-no-files-found: error
           retention-days: 7
+          # "Re-run failed jobs" runs a part again in the same run: its new files replace the old.
+          overwrite: true
 
   cloudflare:
     # The Cloudflare part (cloudflare/README.md): the Worker that runs the core's WebAssembly, in
@@ -623,7 +632,10 @@ jobs:
       - name: Every test file ran in exactly one part
         # The files `npm test` runs, found again here, against the files the parts say they ran:
         # fails on one that ran in none, in two, or that does not exist (scripts/ci-split.js).
-        run: node scripts/ci-split.js prove cloudflare parts
+        # And ci-split.js's own listing must equal the shell's, which shares no code with it.
+        run: |
+          ls cloudflare/test/*.test.ts > "$RUNNER_TEMP/exist.txt"
+          node scripts/ci-split.js prove cloudflare parts "$RUNNER_TEMP/exist.txt"
 
   screens-changes:
     # Whether the real screens' walk runs: when the core checks do, and when any screen, or a file it

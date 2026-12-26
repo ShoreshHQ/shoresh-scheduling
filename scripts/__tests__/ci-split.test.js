@@ -9,6 +9,7 @@ const {
   makeProof,
   parseResults,
   testPatterns,
+  disagreements,
   main
 } = require("../ci-split");
 const { unmet, main: mergeCoverage } = require("../ci-coverage-merge");
@@ -406,5 +407,122 @@ describe("ci.yml: the jobs that gather the parts can't pass over a part that did
     expect(runs(CI["cloudflare-tests"])).not.toMatch(
       /npm run (types|lint|measure)/
     );
+  });
+});
+
+describe("what ci.yml runs is what the repository says it runs", () => {
+  const read = (...file) =>
+    fs.readFileSync(path.join(__dirname, "..", "..", ...file), "utf8");
+  const CI = yaml.load(read(".github", "workflows", "ci.yml")).jobs;
+  const MAC = yaml.load(read(".github", "workflows", "ci-mac.yml")).jobs;
+
+  it("runs the Worker's tests with exactly the command `npm test` is", () => {
+    const pkg = JSON.parse(read("cloudflare", "package.json"));
+    const step = CI["cloudflare-tests"].steps.find((s) =>
+      (s.run || "").includes("node --test")
+    );
+    const command = step.run
+      .replace(/\\\n/g, " ")
+      .split("\n")
+      .find((line) => line.trim().startsWith("node --test"));
+    // Only what CI adds: its own reporters, and this part's files for the pattern.
+    const asNpmRuns = command
+      .replace(/--test-reporter(-destination)?=\S+/g, "")
+      .replace(
+        '"${files[@]}"',
+        testPatterns(pkg.scripts.test)
+          .map((p) => `"${p}"`)
+          .join(" ")
+      )
+      .split(/\s+/)
+      .filter(Boolean)
+      .join(" ");
+    expect(asNpmRuns).toBe(pkg.scripts.test);
+  });
+
+  it("decides the Cloudflare and core checks are needed when the splitter changes", () => {
+    for (const jobs of [CI, MAC]) {
+      const run = jobs["core-changes"].steps.find((s) => s.id === "decide").run;
+      const rule = new RegExp(/grep -qE '([^']*)'/.exec(run)[1]);
+      for (const file of [
+        "scripts/ci-split.js",
+        "scripts/ci-node-test-reporter.mjs",
+        "scripts/ci-test-times.json",
+        "scripts/ci-coverage-merge.js",
+        "cloudflare/package.json",
+        "jest.config.js"
+      ]) {
+        expect(rule.test(file)).toBe(true);
+      }
+      expect(rule.test("scripts/old-name.js")).toBe(false);
+    }
+  });
+
+  it("checks the parts' files against a read of the folder that shares no code with the splitter", () => {
+    const runs = (job) => job.steps.map((s) => s.run || "").join("\n");
+    expect(runs(CI.cloudflare)).toMatch(
+      /ls cloudflare\/test\/\*\.test\.ts[\s\S]*prove cloudflare parts "\$RUNNER_TEMP\/exist\.txt"/
+    );
+    expect(runs(CI.jest)).toMatch(
+      /git ls-files[\s\S]*prove jest parts "\$RUNNER_TEMP\/exist\.txt"/
+    );
+  });
+
+  it("lets a part that is run again in the same run replace its files", () => {
+    for (const id of ["jest-part", "cloudflare-tests"]) {
+      const upload = CI[id].steps.find((s) =>
+        (s.uses || "").startsWith("actions/upload-artifact")
+      );
+      expect(upload.with.overwrite).toBe(true);
+    }
+  });
+});
+
+describe("a splitter that loses files cannot agree with itself", () => {
+  it("finds files only one of the two listings has", () => {
+    expect(disagreements(["a", "b"], ["a", "b"])).toEqual([]);
+    expect(disagreements(["a"], ["a", "app-x"])).toEqual([
+      "app-x is in the folder but ci-split.js does not list it."
+    ]);
+    expect(disagreements(["a", "z"], ["a"])).toEqual([
+      "z is listed by ci-split.js but is not in the folder."
+    ]);
+    expect(disagreements(["a"], [])).toHaveLength(1);
+  });
+
+  it("fails when the reporter says nothing ran", () => {
+    const all = ["a", "b"];
+    const found = problems("jest", all, [
+      { suite: "jest", part: 1, of: 1, assigned: all, files: {} }
+    ]);
+    expect(found).toEqual([
+      "a was given to part 1 and did not run there.",
+      "b was given to part 1 and did not run there.",
+      "a exists and ran in no part.",
+      "b exists and ran in no part."
+    ]);
+  });
+});
+
+describe("a negative coverage limit", () => {
+  it("means at most that many unmet, as in Jest", () => {
+    const map = libCoverage.createCoverageMap({});
+    map.merge({
+      "/r/lwc/engine/a.js": {
+        path: "/r/lwc/engine/a.js",
+        statementMap: {},
+        fnMap: {},
+        branchMap: { 0: { type: "if", locations: [{}, {}] } },
+        s: {},
+        f: {},
+        b: { 0: [1, 0, 0] }
+      }
+    });
+    const at = (limit) =>
+      unmet(map, { "./lwc/engine/": { branches: limit } }, "/r");
+    expect(at(-2)).toEqual([]);
+    expect(at(-1)).toEqual([
+      'Jest: "./lwc/engine/" coverage threshold for branches (1 unmet) not met: 2 unmet'
+    ]);
   });
 });

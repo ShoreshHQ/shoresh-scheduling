@@ -13,8 +13,11 @@
  *   node scripts/ci-split.js ran <suite> <results> <index> <count> <out>
  *                       what the part ran, from Jest's --json file or the node:test reporter's file
  *                       (scripts/ci-node-test-reporter.mjs), written as the part's proof
- *   node scripts/ci-split.js prove <suite> <folder>         every proof under <folder>: every file ran
- *                       in exactly one part, none missing, none twice, none that doesn't exist
+ *   node scripts/ci-split.js prove <suite> <folder> [<list>]  every proof under <folder>: every file ran
+ *                       in exactly one part, none missing, none twice, none that doesn't exist. <list> is
+ *                       a file of the test files as a separate read of the folder (ls, git ls-files)
+ *                       made them, one per line; this code's own listing must equal it, so a
+ *                       splitter that loses files cannot agree with itself
  *   node scripts/ci-split.js times <suite> <folder>         writes the files' times into
  *                       scripts/ci-test-times.json, which the next split balances by
  *
@@ -216,6 +219,22 @@ function problems(suite, existing, proofs) {
   return found;
 }
 
+/** Where this code's listing and a separate read of the folder (a shell's) differ. */
+function disagreements(existing, apart) {
+  const mine = new Set(existing);
+  const theirs = new Set(apart);
+  if (theirs.size === 0)
+    return ["The separate listing of the test files is empty."];
+  return [
+    ...[...theirs]
+      .filter((f) => !mine.has(f))
+      .map((f) => `${f} is in the folder but ci-split.js does not list it.`),
+    ...[...mine]
+      .filter((f) => !theirs.has(f))
+      .map((f) => `${f} is listed by ci-split.js but is not in the folder.`)
+  ];
+}
+
 /** Every proof file under a folder (an artifact download holds one folder per part). */
 function readProofs(folder) {
   const found = [];
@@ -273,6 +292,16 @@ function main(argv, out = console) {
   } else if (command === "prove") {
     const existing = universe(suite);
     const proofs = readProofs(rest[0]);
+    const found = [];
+    if (rest[1]) {
+      const apart = fs
+        .readFileSync(rest[1], "utf8")
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .map((line) => toId(line));
+      found.push(...disagreements(existing, apart));
+    }
     out.log(`${suite}: ${existing.length} test files exist.`);
     for (const r of summary(proofs)) {
       out.log(
@@ -283,7 +312,7 @@ function main(argv, out = console) {
     out.log(
       `  all: ${rows.reduce((s, r) => s + r.files, 0)} files, ${rows.reduce((s, r) => s + r.tests, 0)} tests`
     );
-    const found = problems(suite, existing, proofs);
+    found.push(...problems(suite, existing, proofs));
     for (const line of found) out.log(`::error::${line}`);
     if (found.length > 0) return 1;
     out.log(
@@ -325,6 +354,7 @@ if (require.main === module) {
 
 module.exports = {
   assign,
+  disagreements,
   problems,
   makeProof,
   parseResults,
