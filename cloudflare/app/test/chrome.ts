@@ -82,6 +82,22 @@ export async function startChrome(
             rate: SLOWER
           });
         }
+        // What is typed into a field is the camp's own words: kept, so a name made of it is not judged.
+        await page.addInitScript(() => {
+          const typed = new Set<string>();
+          (window as unknown as { __typed: Set<string> }).__typed = typed;
+          const grab = (event: Event): void => {
+            const at = event.composedPath()[0];
+            if (
+              at instanceof HTMLInputElement ||
+              at instanceof HTMLTextAreaElement
+            ) {
+              typed.add(at.value.trim());
+            }
+          };
+          addEventListener("input", grab, true);
+          addEventListener("change", grab, true);
+        });
         const complaints: string[] = [];
         page.on("console", (said) => {
           if (["error", "warning"].includes(said.type())) {

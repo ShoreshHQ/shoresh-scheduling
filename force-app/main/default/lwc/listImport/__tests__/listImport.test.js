@@ -1066,7 +1066,7 @@ describe("laid into the screen's own table (decision 56)", () => {
     // The row it can't read is plain information: not imported, with no count.
     expect(table(element)).toEqual([
       { label: "Low", count: "1", rows: [["Archery", "same"]] },
-      { label: "Not imported", count: "", rows: [["Row 3", "unreadable"]] }
+      { label: "Not Imported", count: "", rows: [["Row 3", "unreadable"]] }
     ]);
   });
 
@@ -1086,7 +1086,7 @@ describe("laid into the screen's own table (decision 56)", () => {
         ]
       },
       { label: "Inters", count: "1", rows: [["Aspen", "changed"]] },
-      { label: "Not imported", count: "", rows: [["Bunk 12", "unreadable"]] }
+      { label: "Not Imported", count: "", rows: [["Bunk 12", "unreadable"]] }
     ]);
     // The section's count is read with its name.
     expect(
@@ -1310,7 +1310,7 @@ describe("the Special events list (SPECIAL-2.3)", () => {
           ["Talent Show", "new"]
         ]
       },
-      { label: "Not imported", rows: [["Overnight", "unreadable"]] }
+      { label: "Not Imported", rows: [["Overnight", "unreadable"]] }
     ]);
     // A difference is Keep or Change; a new row has Leave out.
     const carnival = $(element, '[data-row="Carnival"]');

@@ -69,7 +69,7 @@ const TOO_PLAIN = /^(name|text|said|words?|weeks|value|description|note)$/;
 // Keys that hold a sentence or a tooltip, not the name of a button or heading, when made at run time.
 const SAID_NOT_NAMED = /title|words|spoken|summary|said/i;
 // A constant for one such name: GENERATE_LABEL, FINALIZE_LABEL.
-const LABEL_CONSTANT = /^[A-Z][A-Z_]*_LABEL$/;
+const LABEL_CONSTANT = /^[A-Z][A-Z_]*_LABEL$|^NOT_IMPORTED$/;
 const LABEL_TABLE = /^[A-Z][A-Z_]*LABELS?$/;
 // Functions that answer a table of names for a person to read: every string in it is a name.
 const NAME_FUNCTIONS = new Set(["screenLabels"]);

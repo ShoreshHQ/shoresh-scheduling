@@ -27,7 +27,7 @@ export const namesOnPage = (page: Page): Promise<Named[]> =>
   page.evaluate(() => {
     const found: { kind: string; name: string; pieces: string[] }[] = [];
     // A document the camp reads (the terms, the open-source notices), whose own headings are its text.
-    const DOCUMENTS = new Set(["C-TERMS-TEXT", "C-ABOUT-TEXT"]);
+    const DOCUMENTS = new Set(["C-ABOUT", "C-TERMS-PAGE", "C-TERMS-TEXT"]);
     const ROLES = new Set([
       "button",
       "tab",
@@ -83,7 +83,11 @@ export const namesOnPage = (page: Page): Promise<Named[]> =>
     const walk = (root: ParentNode, inDocument: boolean): void => {
       for (const el of root.querySelectorAll("*")) {
         const kind = kindOf(el);
-        if (kind !== null && !inDocument && visible(el)) {
+        if (
+          kind !== null &&
+          !(inDocument && kind === "heading") &&
+          visible(el)
+        ) {
           const label = el.getAttribute("aria-label");
           const named = label !== null && label.trim() !== "";
           const pieces = named ? [] : piecesOf(el);
@@ -203,9 +207,15 @@ const outside = (name: string): boolean =>
   name.split(/\s+/).length > 8 ||
   !/[A-Za-z]/.test(name);
 
+/** A saved version's own name when the app made it ("Before Try another"): data, in a button's name. */
+const MADE_VERSION = /^(Restore|Rename|Delete|Open) Before [A-Z]/;
+
 /** Whether one name keeps the rule, or is outside it (a camp's own, a sentence, an answer, a made name). */
 function keeps(name: string, campWords: readonly string[]): string | null {
   const bare = name.replace(/…$/, "");
+  if (LET_OFF.has(bare) || LET_OFF.has(name) || MADE_VERSION.test(name)) {
+    return null;
+  }
   // The screens' own name for it, in other capitals.
   const spelled = screens().spelled.get(bare.toLowerCase());
   if (spelled !== undefined && spelled !== bare) {
@@ -226,28 +236,48 @@ function keeps(name: string, campWords: readonly string[]): string | null {
 /** Each name shown that breaks the rule, as `kind "name": the words` (empty when all keep it). */
 export function wordingBreaks(
   names: readonly Named[],
-  campWords: readonly string[] = []
+  campWords: readonly string[] = [],
+  typed: readonly string[] = []
 ): string[] {
   const broken = new Set<string>();
-  for (const { kind, name, pieces = [] } of names) {
+  // What a person typed in is the camp's own (a version's name): it stands as {x}, as a camp word does.
+  const data = [...typed]
+    .filter((text) => text.length >= 3)
+    .sort((a, b) => b.length - a.length);
+  const masked = (text: string): string =>
+    data.reduce((so, one) => so.split(one).join("{x}"), text);
+  for (const one of names) {
+    const { kind, pieces = [] } = one;
+    const name = masked(one.name);
     const wrong = keeps(name, campWords);
     if (wrong === null) {
       continue;
     }
     // A name made of several pieces of text (a name and a mark beside it): each piece on its own.
-    const each = pieces.map((piece) => keeps(piece, campWords));
+    const each = pieces.map((piece) => keeps(masked(piece), campWords));
     if (pieces.length > 1 && each.every((one) => one === null)) {
       continue;
     }
-    broken.add(`${kind} "${name}": ${wrong}`);
+    broken.add(`${kind} "${one.name}": ${wrong}`);
   }
   return [...broken];
 }
+
+/** What was typed into a field during the walk (see chrome.ts): the camp's own names. */
+export const typedOnPage = (page: Page): Promise<string[]> =>
+  page.evaluate(() => {
+    const seen = (window as unknown as { __typed?: Set<string> }).__typed;
+    return seen === undefined ? [] : [...seen];
+  });
 
 /** After a walk: nothing shown as a heading, button, tab or menu item breaks the rule. */
 export async function keepsTheWordingRule(
   page: Page,
   campWords: readonly string[] = []
 ): Promise<string[]> {
-  return wordingBreaks(await namesOnPage(page), campWords);
+  return wordingBreaks(
+    await namesOnPage(page),
+    campWords,
+    await typedOnPage(page)
+  );
 }

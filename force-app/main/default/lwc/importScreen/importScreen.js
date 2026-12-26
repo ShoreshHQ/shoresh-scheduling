@@ -733,7 +733,7 @@ export default class ImportScreen extends LightningElement {
   get labels() {
     const t = this.terms;
     return {
-      programs: `${t.p("Program")} for these ${t.pIn("Group")}`,
+      programs: `${t.p("Program")} for These ${t.p("Group")}`,
       electives: t.p("ElectiveSet"),
       units: `${t.s("Division")} for each new ${t.sIn("Group")}`,
       locations: t.p("Location")

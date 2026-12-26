@@ -35,7 +35,7 @@ const ROW_CLASS = {
 const COUNTED = new Set(["same", "changed", "new"]);
 // Rows with no section of their own that won't be saved: a plain heading that says so, with no
 // count. Not Needs a look: that is the questions above, the one heading with a count (CORE-6.12).
-const NOT_IMPORTED = "Not imported";
+const NOT_IMPORTED = "Not Imported";
 
 function textOf(column, value, targets) {
   const text = cellText(column, value, targets);
