@@ -109,6 +109,40 @@ it("names the changed files the jobs' picks left out", () => {
   expect(ask(`m.notPicked(${JSON.stringify(all)}, 1, 10)`)).toEqual([]);
 });
 
+describe("how much of the change a run tries", () => {
+  const PART = "ONLY PART OF THE CHANGE";
+
+  // 2026-12-26: 103 possible, 12 a job, so 9 parts and 4 jobs. The run was green and read as whole.
+  it("is said, and warned about, when the Rust jobs leave parts out", () => {
+    const said = (...args) =>
+      execFileSync("node", [SCRIPT, "--rust-tried", ...args], {
+        encoding: "utf8",
+        env: { ...process.env, GITHUB_STEP_SUMMARY: "" }
+      });
+    const part = said("103", "9");
+    expect(part).toContain(
+      `**${PART}: this run's jobs together try 48 of the 103`
+    );
+    expect(part).toContain("The other 55 are NOT tried");
+    expect(part).toMatch(/^::warning title=Rust::ONLY PART/m);
+    const whole = said("41", "4");
+    expect(whole).toContain("try all 41 mistakes");
+    expect(whole).not.toContain("::warning");
+  });
+
+  it("is asked by the Rust jobs, of the workflow's own copy of the script", () => {
+    const flow = fs.readFileSync(
+      path.join(__dirname, "../../.github/workflows/machine-mistakes.yml"),
+      "utf8"
+    );
+    expect(flow).toContain(
+      'node ../own/scripts/machine-mistakes.mjs --rust-tried "$total" "$shards"'
+    );
+    // Four jobs, as rustTried counts them.
+    expect(flow.match(/shard: \[0, 1, 2, 3\]/g)).toHaveLength(2);
+  });
+});
+
 describe("machine-made mistakes, run on a made-up change", () => {
   const TYPES = path.dirname(require.resolve("typescript/package.json"));
   let dir;
@@ -183,7 +217,20 @@ describe("machine-made mistakes, run on a made-up change", () => {
       "TYPES ONLY: true  ->  false"
     ]);
     expect(did.stdout).toContain("4 mistakes possible");
+    expect(did.stdout).toContain("try all 4 mistakes");
+    expect(did.stdout).not.toContain("::warning");
     expect(did.status).toBe(0);
+  });
+
+  it("says so when it tries only some of them", () => {
+    const did = go(
+      "export const [a, b, c] = [true, true, true];\n",
+      `${head}import { a, b, c } from "../src/a.ts";\nassert.ok(a && b && c);\n`,
+      ...["0", "2", "1"]
+    );
+    expect(verdicts(did)).toHaveLength(1);
+    expect(did.stdout).toContain("try 2 of the 3 possible mistakes");
+    expect(did.stdout).toMatch(/^::warning title=TypeScript::ONLY PART/m);
   });
 
   it("tries the app's code a test loads, and names what it tried nothing in", () => {
@@ -212,6 +259,9 @@ describe("machine-made mistakes, run on a made-up change", () => {
       "- `scripts/other.ts`: not in the code this tries"
     ]);
     expect(did.stdout).toContain("NO mistake tried in it: 6");
+    // The two left out are in start.ts and other.ts, which no test this runs could catch.
+    expect(did.stdout).toContain("try 2 of the 4 possible mistakes");
+    expect(did.stdout).toMatch(/^::warning title=TypeScript::ONLY PART/m);
   });
 
   it("an empty run says which changed files it says nothing about", () => {
@@ -221,7 +271,8 @@ describe("machine-made mistakes, run on a made-up change", () => {
     expect(did.stdout).toContain(
       "- `cloudflare/app/page/start.ts`: no test this runs loads it"
     );
-    expect(did.stdout).toContain("0 mistakes possible in the whole change");
+    expect(did.stdout).toContain("try 0 of the 1 possible mistakes");
+    expect(did.stdout).not.toContain("try all");
   });
 
   it("never calls a test that didn't finish caught", () => {

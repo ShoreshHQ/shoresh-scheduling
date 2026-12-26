@@ -734,6 +734,11 @@ describe("a request that can't be read", () => {
       (change) => ({ ...change, week: `week${joint}1` }),
       { field: "week", says: "requestMissing" }
     ]),
+    [
+      "an id longer than 100 characters",
+      (change) => ({ ...change, week: "w".repeat(101) }),
+      { field: "week", says: "requestMissing" }
+    ],
     ...NO_PROGRAM.map((program): (typeof badly)[number] => [
       `program sent as ${program === undefined ? "nothing" : JSON.stringify(program)}`,
       (change) => ({ ...change, program }),

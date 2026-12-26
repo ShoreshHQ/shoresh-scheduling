@@ -118,6 +118,8 @@ for 2 hours 45 minutes of machine time).
    App code that no test in `cloudflare/test` loads is always there: only the app's own tests
    (`cloudflare/app/test`), which this doesn't run, might catch a mistake in it. So is a file whose
    changed lines fit none of the few kinds of mistake this makes (a changed string, a removed check).
+   Then read whether the run tried the whole change. If not, each job's summary and a warning on the
+   run's page say ONLY PART OF THE CHANGE, with how many were left out: call it a partial run.
    Then read each job's summary: how many mistakes were possible, how many were tried, and each verdict.
    Only CAUGHT (Rust: `caught`) counts as caught. These don't fail the run, so look for them:
    - SURVIVED (`missed`): every test passed.

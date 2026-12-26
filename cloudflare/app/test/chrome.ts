@@ -68,6 +68,12 @@ export async function startChrome(folder?: string): Promise<Chrome> {
       try {
         const page = await context.newPage();
         page.setDefaultTimeout(LONGEST_STEP);
+        if (SLOWER > 1) {
+          const session = await context.newCDPSession(page);
+          await session.send("Emulation.setCPUThrottlingRate", {
+            rate: SLOWER
+          });
+        }
         const complaints: string[] = [];
         page.on("console", (said) => {
           if (["error", "warning"].includes(said.type())) {
@@ -101,6 +107,9 @@ export async function startChrome(folder?: string): Promise<Chrome> {
     }
   };
 }
+
+/** `CPU_SLOWDOWN=4`: every walk's Chrome runs that many times slower, to find what only a slow machine shows. */
+const SLOWER = Number(process.env["CPU_SLOWDOWN"] ?? 1);
 
 const PICTURES = process.env["PICTURES"];
 /** Kept only when asked: `PICTURES=<folder> npm run app:test`. */

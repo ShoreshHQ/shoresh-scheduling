@@ -15,6 +15,8 @@
  * the Worker's own runtime can't see, so every mistake would seem to survive.
  *
  * Usage: node scripts/machine-mistakes.mjs <root> <base> <shard> <shards> <most per shard>
+ *        node scripts/machine-mistakes.mjs --rust-tried <possible> <parts>
+ *   says how many of the changed Rust's mistakes the workflow's 4 Rust jobs try.
  *   <shards> 0 only lists the mistakes. Needs `npm ci` in <root> and <root>/cloudflare, and the
  *   built core. Changed TypeScript that no mistake was tried in is always named, with why (a deleted file aside).
  */
@@ -225,7 +227,10 @@ export function loadedByTests(ts, root) {
   );
 }
 
-/** The mistakes in the changed TypeScript, and each changed file that has none to try, with why. */
+/**
+ * The mistakes to try in the changed TypeScript; how many more there are in changed code this never
+ * tries (`beyond`); and each changed file that has none to try, with why.
+ */
 function changedMistakes(root, base) {
   const ts = createRequire(path.resolve(root, "cloudflare/package.json"))(
     "typescript"
@@ -249,18 +254,20 @@ function changedMistakes(root, base) {
   const loaded = loadedByTests(ts, root);
   const all = [];
   const untried = [];
+  let beyond = 0;
   for (const [file, lines] of changedLines(diff.stdout)) {
     if (/\.d\.ts$|\/(?:test|__tests__)\//.test(file)) {
       untried.push([file, "a test's own code, or only types: never tried"]);
       continue;
     }
+    const text = readFileSync(path.join(root, file), "utf8");
+    const found = mistakesIn(ts, text, lines);
     const inApp = file.startsWith("cloudflare/app/");
     if (!inApp && !/^(?:cloudflare\/src|screens)\//.test(file)) {
+      beyond += found.length;
       untried.push([file, "not in the code this tries"]);
       continue;
     }
-    const text = readFileSync(path.join(root, file), "utf8");
-    const found = mistakesIn(ts, text, lines);
     if (found.length === 0) {
       untried.push([
         file,
@@ -268,6 +275,7 @@ function changedMistakes(root, base) {
       ]);
     } else if (inApp && !loaded.has(file)) {
       // A mistake here would seem to survive: no test asked below runs it.
+      beyond += found.length;
       untried.push([
         file,
         "no test this runs loads it (cloudflare/test); only the app's own tests might (app/test)"
@@ -276,7 +284,7 @@ function changedMistakes(root, base) {
       all.push(...found.map((mistake) => ({ file, ...mistake })));
     }
   }
-  return { all, untried };
+  return { all, untried, beyond };
 }
 
 /** Changed files with mistakes to try that none of the jobs picked. */
@@ -293,7 +301,46 @@ export function notPicked(all, shards, most) {
   );
 }
 
+/**
+ * How much of the change a run tries, for its summary: only some of a large change's mistakes are,
+ * and a run that left some out must not read as a whole one.
+ */
+export function howMany(possible, tried) {
+  return tried === possible
+    ? `This run's jobs together try all ${possible} mistakes possible in the whole change.`
+    : `**ONLY PART OF THE CHANGE: this run's jobs together try ${tried} of the ${possible} possible mistakes. The other ${possible - tried} are NOT tried, and this run says nothing about them.**`;
+}
+
+/** The mistakes the workflow's 4 Rust jobs try, when cargo-mutants deals them out to so many parts. */
+export const rustTried = (possible, parts) =>
+  Array.from({ length: possible }, (_, i) => i % parts).filter((p) => p < 4)
+    .length;
+
+const say = (text) => {
+  console.log(text);
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${text}\n`);
+  }
+};
+
+/** Says it in the job's summary and, when some are left out, at the top of the run's own page. */
+function sayHowMany(kind, possible, tried) {
+  const said = howMany(possible, tried);
+  say(`${said}\n`);
+  if (tried < possible) {
+    console.log(`::warning title=${kind}::${said.replaceAll("*", "")}`);
+  }
+}
+
 async function main([root, base, ...numbers]) {
+  if (root === "--rust-tried") {
+    const [possible, parts] = [base, ...numbers].map(Number);
+    if (!(possible >= 0 && parts >= 4)) {
+      throw new Error("Usage: --rust-tried <possible> <parts, 4 or more>");
+    }
+    sayHowMany("Rust", possible, rustTried(possible, parts));
+    return;
+  }
   const [shard, shards, most] = numbers.map(Number);
   if (
     base.startsWith("-") ||
@@ -303,13 +350,8 @@ async function main([root, base, ...numbers]) {
   ) {
     throw new Error("Usage: <root> <base> <shard> <shards> <most, 1 or more>");
   }
-  const { all, untried } = changedMistakes(root, base);
-  const say = (text) => {
-    console.log(text);
-    if (process.env.GITHUB_STEP_SUMMARY) {
-      appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${text}\n`);
-    }
-  };
+  const { all, untried, beyond } = changedMistakes(root, base);
+  const possible = all.length + beyond;
   /** So a run that tried nothing in a changed file can't read as a pass. */
   const sayUntried = (files) => {
     if (files.length === 0) return;
@@ -332,9 +374,14 @@ async function main([root, base, ...numbers]) {
       "its mistakes weren't among those picked: raise `most`"
     ])
   ]);
+  const tried = Array.from(
+    { length: shards },
+    (_, s) => share(all, s, shards).slice(0, most).length
+  ).reduce((a, b) => a + b, 0);
+  sayHowMany("TypeScript", possible, tried);
   const mine = share(all, shard, shards).slice(0, most);
   if (mine.length === 0) {
-    say(`${all.length} mistakes possible in the whole change; 0 for this job.`);
+    say(`${possible} mistakes possible in the whole change; 0 for this job.`);
     return;
   }
 
@@ -393,7 +440,7 @@ async function main([root, base, ...numbers]) {
     }
     return [(await typesAllow()) ? "SURVIVED" : "TYPES ONLY", ""];
   };
-  say(`${all.length} mistakes possible in the whole change.\n`);
+  say(`${possible} mistakes possible in the whole change.\n`);
   say("| Verdict | Test | Where | Mistake |\n| --- | --- | --- | --- |");
   const counts = {};
   for (const mistake of mine) {
