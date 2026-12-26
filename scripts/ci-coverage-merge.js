@@ -51,11 +51,17 @@ function unmet(map, thresholds, root = ROOT) {
         `ci-coverage-merge.js can hold folders only; "${key}" is not one.`
       );
     }
-    const dir = path.resolve(root, key) + path.sep;
+    // Where the folder is on the machine that measured it is not where it is here, so it is found by
+    // its path from the repository root.
+    const inFolder =
+      "/" +
+      path.relative(root, path.resolve(root, key)).split(path.sep).join("/") +
+      "/";
     const inside = libCoverage.createCoverageMap({});
     for (const file of map.files()) {
-      if (file.startsWith(dir))
+      if (file.split(path.sep).join("/").includes(inFolder)) {
         inside.addFileCoverage(map.fileCoverageFor(file));
+      }
     }
     if (inside.files().length === 0) {
       lines.push(`Jest: Coverage data for ${key} was not found.`);
