@@ -9,7 +9,7 @@ import restoreVersion from "@salesforce/apex/ManualBuildController.restoreVersio
 import getVersions from "@salesforce/apex/SchedulesController.getVersions";
 import { buildTerms } from "c/terms";
 import { nsRecord } from "test-support/namespace";
-import { find } from "test-support/week-editor";
+import { find, versionsOf, editorRoot } from "test-support/week-editor";
 import {
   WITH_SOCCER,
   WITH_SWIM,
@@ -183,6 +183,8 @@ async function render(first) {
 }
 
 const q = (element, selector) => find(element, selector);
+/** The green Publish menu: where focus goes back to (Publish and Unpublish are its rows). */
+const publishMenu = (element) => q(element, '[data-id="publish-menu"]');
 const pending = () => {
   let resolve;
   const promise = new Promise((done) => {
@@ -278,11 +280,11 @@ describe("c-manual-build: Publish", () => {
     );
   });
 
-  it("a week with no days offers no Publish", async () => {
+  it("a week with no days holds Publish", async () => {
     const start = finished();
     start.schedule.days = [];
     const element = await render(start);
-    expect(q(element, '[data-id="publish"]')).toBeNull();
+    expect(q(element, '[data-id="publish"]').disabled).toBe(true);
   });
 
   it("asks first when the week still has Open cells, naming them; Cancel publishes nothing", async () => {
@@ -432,7 +434,7 @@ describe("c-manual-build: Publish", () => {
     const preview = pending();
     previewPublish.mockReturnValue(preview.promise);
     await clickPublish(element);
-    expect(q(element, '[data-id="versions"]').busy).toBe(true);
+    expect(versionsOf(element).busy).toBe(true);
     await clearSwim(element);
     expect(saveSlots).not.toHaveBeenCalled();
     expect(notice(element)).toBe(
@@ -449,7 +451,7 @@ describe("c-manual-build: Publish", () => {
     await flush();
     expect(notice(element)).toBe("Published Week 1.");
     expect(q(element, '[data-id="published"]')).not.toBeNull();
-    expect(q(element, '[data-id="versions"]').busy).toBe(false);
+    expect(versionsOf(element).busy).toBe(false);
   });
 
   it("Clear day, Copy day to… and Clear week wait while a publish is on its way", async () => {
@@ -691,7 +693,7 @@ describe("c-manual-build: Publish", () => {
       ...finished({ ...PUBLISHED, changedSince: true }),
       changedSince: false
     });
-    q(element, '[data-id="versions"]').dispatchEvent(
+    versionsOf(element).dispatchEvent(
       new CustomEvent("open", { detail: { id: "v1" } })
     );
     await flush();
@@ -705,16 +707,12 @@ describe("c-manual-build: Publish", () => {
     await clickPublish(element);
     expect(ask(element)).not.toBeNull();
     await answer(element, false);
-    expect(element.shadowRoot.activeElement).toBe(
-      q(element, '[data-id="publish"]')
-    );
+    expect(element.shadowRoot.activeElement).toBe(publishMenu(element));
     publish.mockResolvedValue(DONE);
     await clickPublish(element);
     await answer(element, true);
     expect(notice(element)).toBe("Published Week 1.");
-    expect(element.shadowRoot.activeElement).toBe(
-      q(element, '[data-id="publish"]')
-    );
+    expect(element.shadowRoot.activeElement).toBe(publishMenu(element));
   });
 
   it("a week someone else saved since the screen read it is shown first, not published", async () => {
@@ -739,7 +737,7 @@ describe("c-manual-build: Publish", () => {
     const element = await render(
       finished({ ...PUBLISHED, changedSince: true })
     );
-    expect(q(element, '[data-id="versions"]').versions).toEqual([]);
+    expect(versionsOf(element).versions).toEqual([]);
     previewPublish.mockResolvedValue({
       revisions: REV,
       published: PUBLISHED,
@@ -759,7 +757,7 @@ describe("c-manual-build: Publish", () => {
     await clickPublish(element);
     await answer(element, true);
     expect(notice(element)).toBe("Published Week 1.");
-    expect(q(element, '[data-id="versions"]').versions).toEqual([replaced]);
+    expect(versionsOf(element).versions).toEqual([replaced]);
   });
 
   /** Someone else cleared Bunk 1's first activity on Monday: one cell Open. */
@@ -912,7 +910,7 @@ describe("c-manual-build: Publish", () => {
     publish.mockResolvedValue(DONE);
     await clickPublish(element);
     expect(notice(element)).toBe("Published Week 1.");
-    expect(element.shadowRoot.activeElement).toBe(publishButton());
+    expect(element.shadowRoot.activeElement).toBe(publishMenu(element));
     publishButton().blur();
     // Focus coming back read the week again (jsdom's window focus): done before the next click.
     await flush();
@@ -924,13 +922,13 @@ describe("c-manual-build: Publish", () => {
     });
     await clickPublish(element);
     expect(notice(element)).toBe("Week 1 is already published as it is.");
-    expect(element.shadowRoot.activeElement).toBe(publishButton());
+    expect(element.shadowRoot.activeElement).toBe(publishMenu(element));
     publishButton().blur();
     await flush();
     previewPublish.mockRejectedValue({ body: { message: "No access." } });
     await clickPublish(element);
     expect(q(element, '[data-id="build-error"]')).not.toBeNull();
-    expect(element.shadowRoot.activeElement).toBe(publishButton());
+    expect(element.shadowRoot.activeElement).toBe(publishMenu(element));
   });
 
   it("focus goes back to Publish once a refused publish has read the week again", async () => {
@@ -954,7 +952,7 @@ describe("c-manual-build: Publish", () => {
     reload.resolve(finished());
     await flush();
     expect(publishButton().disabled).toBe(false);
-    expect(element.shadowRoot.activeElement).toBe(publishButton());
+    expect(element.shadowRoot.activeElement).toBe(publishMenu(element));
   });
 
   it("focus stays where the director put it while the week was read again", async () => {
@@ -966,16 +964,13 @@ describe("c-manual-build: Publish", () => {
     window.dispatchEvent(new CustomEvent("focus"));
     await flush();
     expect(publishButton().disabled).toBe(true);
-    const versionsButton = q(
-      element,
-      '[data-id="versions"]'
-    ).shadowRoot.querySelector('[data-id="versions-button"]');
-    versionsButton.focus();
-    expect(element.shadowRoot.activeElement.dataset.id).toBe("versions");
+    const edit = q(element, '[data-id="edit-menu"]');
+    edit.focus();
+    expect(editorRoot(element).activeElement).toBe(edit);
     reload.resolve(finished());
     await flush();
     expect(publishButton().disabled).toBe(false);
-    expect(element.shadowRoot.activeElement.dataset.id).toBe("versions");
+    expect(editorRoot(element).activeElement).toBe(edit);
   });
 
   it("focus stays where the director put it while a refused publish read the week again", async () => {
@@ -1006,7 +1001,7 @@ describe("c-manual-build: Publish", () => {
     const element = await render(finished());
     const publishButton = () => q(element, '[data-id="publish"]');
     publishButton().focus();
-    expect(element.shadowRoot.activeElement).toBe(publishButton());
+    expect(element.shadowRoot.activeElement).toBe(publishMenu(element));
     const reload = pending();
     getDraft.mockReturnValueOnce(reload.promise);
     window.dispatchEvent(new CustomEvent("focus"));
@@ -1022,7 +1017,7 @@ describe("c-manual-build: Publish", () => {
     reload.resolve(finished());
     await flush();
     expect(publishButton().disabled).toBe(false);
-    expect(element.shadowRoot.activeElement).toBe(publishButton());
+    expect(element.shadowRoot.activeElement).toBe(publishMenu(element));
   });
 });
 
@@ -1059,21 +1054,11 @@ describe("c-manual-build: Unpublish", () => {
     element.remove();
     const published = await render(finished(PUBLISHED));
     expect(unpublishButton(published).textContent.trim()).toBe("Unpublish");
-    // In Publish's own menu, right after it: a split "Publish ▾" with no words of its own, so
-    // the rail doesn't grow when the week is published (UX pass 2026-11-10); it is named
-    // "Published: options" for a screen reader, never the main button's own name.
-    const menu = q(published, '[data-id="published-menu"]');
-    expect(unpublishButton(published).parentElement).toBe(menu);
-    expect(menu.previousElementSibling).toBe(
+    // In the Publish menu, right after Publish; the button's own word says the week is out.
+    expect(unpublishButton(published).previousElementSibling).toBe(
       q(published, '[data-id="publish"]')
     );
-    expect(menu.label).toBe("");
-    expect(menu.primary).toBe(true);
-    expect(menu.alternativeText).toBe("Published: options");
-    // The button's own word says the week is out: "Published", "Publish" before.
-    expect(q(published, '[data-id="publish"]').textContent.trim()).toBe(
-      "Published"
-    );
+    expect(publishMenu(published).label).toBe("Published");
   });
 
   it("asks first, with Cancel focused; Cancel unpublishes nothing and focus goes back", async () => {
@@ -1089,16 +1074,14 @@ describe("c-manual-build: Unpublish", () => {
     // Publish, Unpublish and Versions wait for the answer.
     expect(q(element, '[data-id="publish"]').disabled).toBe(true);
     expect(unpublishButton(element).disabled).toBe(true);
-    expect(q(element, '[data-id="versions"]').busy).toBe(true);
+    expect(versionsOf(element).busy).toBe(true);
     await answerUnpublish(element, false);
     expect(unpublish).not.toHaveBeenCalled();
     expect(unpublishAsk(element)).toBeNull();
     expect(q(element, '[data-id="published"]')).not.toBeNull();
     expect(unpublishButton(element).disabled).toBe(false);
     // Unpublish sits in Published's dropdown, closed by now: focus goes back to Published.
-    expect(element.shadowRoot.activeElement).toBe(
-      q(element, '[data-id="published-menu"]')
-    );
+    expect(element.shadowRoot.activeElement).toBe(publishMenu(element));
   });
 
   it("unpublishes the published schedule shown, and lists it in Versions straight away", async () => {
@@ -1120,11 +1103,9 @@ describe("c-manual-build: Unpublish", () => {
     // Nothing published now: no line saying when, no Unpublish; Publish is there.
     expect(q(element, '[data-id="published"]')).toBeNull();
     expect(unpublishButton(element)).toBeNull();
-    expect(q(element, '[data-id="versions"]').versions).toEqual([kept]);
+    expect(versionsOf(element).versions).toEqual([kept]);
     expect(q(element, '[data-id="publish"]').disabled).toBe(false);
-    expect(element.shadowRoot.activeElement).toBe(
-      q(element, '[data-id="publish"]')
-    );
+    expect(element.shadowRoot.activeElement).toBe(publishMenu(element));
   });
 
   // ELECT-2.12, CORE-6.1
@@ -1188,9 +1169,7 @@ describe("c-manual-build: Unpublish", () => {
     reload.resolve(finished({ ...PUBLISHED, id: "pub2" }));
     await flush();
     expect(unpublishButton(element).disabled).toBe(false);
-    expect(element.shadowRoot.activeElement).toBe(
-      q(element, '[data-id="published-menu"]')
-    );
+    expect(element.shadowRoot.activeElement).toBe(publishMenu(element));
   });
 
   it("Unpublish waits while the week is read again", async () => {

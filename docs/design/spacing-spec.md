@@ -8,6 +8,9 @@ The drawer's label is now "7 under", set like a rail total (number medium, word 
 
 ## 2. The rail uses the full width
 
+_Replaced on 2026-12-25 by one bar for every schedule, spread evenly over its width (ADR 0008 part 13;
+`c/scheduleBar`)._
+
 ### The anchor: the grid's cells, not the page
 
 The day group (Mon to Fri) is centred on the seven bunk columns. The times column (96) plus its gap (8) sits to the left of the cells, so the cells' centre is 52 px right of the rail's centre.

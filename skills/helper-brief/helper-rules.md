@@ -61,6 +61,9 @@ These take seconds and have each cost a full round when left to GitHub:
 - `npm run check:old-name`
 - `npx prettier --check` on the files you changed; `cargo fmt --check` when you changed `core/`
 - the lint and types of the part you changed (`cloudflare/` has its own)
+- `npx sfdx-lwc-jest -- --maxWorkers=1 scripts/__tests__/protocol-index` when you added or changed a
+  protocol rule: it counts Jest and Apex tests only, so a rule only Rust proves needs a Jest test
+  that names it (2026-12-25, #866)
 - current `main` is merged in
 - on a branch stacked on another, a clash in a file you didn't touch belongs to the branch below:
   take neither side whole, get that branch's own merge (2026-12-24: taking main's whole `ci.yml`,

@@ -12,7 +12,8 @@ import {
   expectFocusInGrid,
   find,
   lockRows,
-  whyAt
+  whyAt,
+  versionsOf
 } from "test-support/week-editor";
 import getInputs from "@salesforce/apex/GeneratedScheduleController.getInputs";
 import saveWeekOnServer from "@salesforce/apex/GeneratedScheduleController.saveWeek";
@@ -342,11 +343,11 @@ describe("Setup changed on the Generated Schedule screen", () => {
       "Bunk 1 · Monday · Period 1 | Swim → Open | Deleted from setup",
       "Bunk 2 · Monday · Period 2 | Open → Flagpole | Flagpole goes here"
     ]);
-    expect(q(element, '[data-action="Rebuild"]').disabled).toBe(true);
-    expect(q(element, '[data-action="StartOver"]').disabled).toBe(true);
+    expect(q(element, '[data-id="build-Rebuild"]').disabled).toBe(true);
+    expect(q(element, '[data-id="build-StartOver"]').disabled).toBe(true);
     expect(lockRows(element).every((row) => row.disabled)).toBe(true);
     expect(q(element, '[data-id="publish"]').disabled).toBe(true);
-    expect(q(element, '[data-id="versions"]').busy).toBe(true);
+    expect(versionsOf(element).busy).toBe(true);
     expect(q(element, '[data-id="week"]').disabled).toBe(true);
     expect(q(element, "c-week-editor").restoring).toBe(true);
     expect(updateToMatchSetup).not.toHaveBeenCalled();
@@ -506,7 +507,7 @@ describe("Setup changed on the Generated Schedule screen", () => {
       })
     );
     getSetupChanges.mockResolvedValue(NOTHING);
-    q(element, '[data-action="StartOver"]').click();
+    q(element, '[data-id="build-StartOver"]').click();
     await flush();
     expect(saveWeekOnServer).toHaveBeenCalled();
     expect(getSetupChanges).toHaveBeenCalledTimes(2);
@@ -527,7 +528,7 @@ describe("Setup changed on the Generated Schedule screen", () => {
     );
     // Still differs once started over; matches by the time Update reads it fresh.
     getSetupChanges.mockResolvedValueOnce(PREVIEW);
-    q(element, '[data-action="StartOver"]').click();
+    q(element, '[data-id="build-StartOver"]').click();
     await flush();
     await flush();
     expect(q(element, '[data-id="start-over-undo"]')).not.toBeNull();

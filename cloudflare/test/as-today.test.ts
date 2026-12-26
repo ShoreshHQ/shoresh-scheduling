@@ -437,7 +437,8 @@ function weeksOf(dress: typeof asItIs): [name: string, week: CampWeek][] {
   return all;
 }
 for (const [how, dress, since, more] of [
-  ["as they are", asItIs, asItIs, []],
+  // areas-013 has an elective set its setup doesn't list, so its cells say so.
+  ["as they are", asItIs, asItIs, ["removed"]],
   [
     "with camp words, two groups of one name, numbered days and odd cells",
     dressed,

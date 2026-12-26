@@ -298,6 +298,27 @@ describe("c-import-screen", () => {
     );
   });
 
+  it.each([
+    ["notes.pdf", "hello"],
+    ["notes.csv", "Bring a hat"]
+  ])(
+    "closing a dropped file's refusal goes to Choose a file, though the cursor was on the heading: %s",
+    async (name, text) => {
+      const element = await render();
+      $(element, "[data-heading]").focus();
+      const drop = new CustomEvent("drop", { cancelable: true });
+      drop.dataTransfer = { files: [file(name, text)] };
+      $(element, '[data-id="drop"]').dispatchEvent(drop);
+      await flush();
+      expect($(element, '[data-id="error"]').textContent).toContain(name);
+      $(element, '[data-id="error-close"]').focus();
+      $(element, '[data-id="error-close"]').click();
+      await flush();
+      expect($(element, '[data-id="error"]')).toBeNull();
+      expect(element.shadowRoot.activeElement.dataset.id).toBe("choose");
+    }
+  );
+
   // INGEST-3.11, CORE-6.12
   it("INGEST-3.11: a recurring activity over the camp's fixed Lunch is a row in Needs a look, its answer pre-selected, and Add saves no clash", async () => {
     const element = createElement("c-import-screen", { is: ImportScreen });

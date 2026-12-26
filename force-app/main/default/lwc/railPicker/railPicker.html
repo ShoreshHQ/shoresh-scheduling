@@ -1,5 +1,5 @@
 <template>
-  <div class="picker" role="group" aria-label={label}>
+  <div class={pickerClass} role="group" aria-label={label}>
     <template lwc:if={arrows}>
       <button
         type="button"
@@ -53,6 +53,15 @@
           <path d="m6 4 4 4-4 4"></path>
         </svg>
       </button>
+    </template>
+    <template for:each={longest} for:item="option">
+      <span
+        key={option.value}
+        class="scheduler-item scheduler-steady-room"
+        aria-hidden="true"
+        ><span class="room">{option.label}</span
+        ><span class="scheduler-chevron"></span
+      ></span>
     </template>
   </div>
 </template>

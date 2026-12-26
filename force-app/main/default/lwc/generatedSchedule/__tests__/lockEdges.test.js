@@ -10,7 +10,6 @@ import {
   chooseLock,
   editorRoot,
   find,
-  findAll,
   lockLabels,
   lockRows
 } from "test-support/week-editor";
@@ -247,15 +246,17 @@ describe("the Lock menu", () => {
     expect(offersCell()).toBe(false);
     await focusCell(element, "0-1");
     expect(offersCell()).toBe(true);
-    const pills = [...findAll(element, '[data-id="group-pills"] button')];
-    pills[1].click();
+    const picker = q(element, '[data-id="group-picker"]');
+    picker.dispatchEvent(
+      new CustomEvent("change", { detail: { value: picker.options[1].value } })
+    );
     await flush();
     expect(offersCell()).toBe(false);
   });
 });
 
 describe("a deleted bunk", () => {
-  it("its Group View pill says (removed), as on the Schedules page", async () => {
+  it("its choice in Group View says (removed), as on the Schedules page", async () => {
     const inputs = savedWeek();
     inputs.days = inputs.days.map((day) => ({
       ...day,
@@ -268,10 +269,10 @@ describe("a deleted bunk", () => {
     const element = await render(inputs);
     q(element, '[data-view="group"]').click();
     await flush();
-    const pills = [...findAll(element, '[data-id="group-pills"] button')].map(
-      (b) => b.textContent.replace(/\s+/g, " ").trim()
+    const names = q(element, '[data-id="group-picker"]').options.map(
+      (option) => option.label
     );
-    expect(pills).toEqual(["Bunk 1", "Bunk 2", "Bunk 9 (removed)"]);
+    expect(names).toEqual(["Bunk 1", "Bunk 2", "Bunk 9 (removed)"]);
   });
 });
 
@@ -358,7 +359,7 @@ describe("a Lock saving while other things happen", () => {
   it("the build actions and the menu wait, and a second choice does nothing", async () => {
     const { element, answer } = await lockUnderway();
     ["Rebuild", "TryAnother", "StartOver"].forEach((name) =>
-      expect(q(element, `[data-action="${name}"]`).disabled).toBe(true)
+      expect(q(element, `[data-id="build-${name}"]`).disabled).toBe(true)
     );
     // Held, and chosen anyway: nothing more is sent.
     expect(lockRows(element).every((row) => row.disabled)).toBe(true);
@@ -369,7 +370,7 @@ describe("a Lock saving while other things happen", () => {
     expect(setLocksOnServer).toHaveBeenCalledTimes(1);
     answer(lockedMonday());
     await flush();
-    expect(q(element, '[data-action="Rebuild"]').disabled).toBe(false);
+    expect(q(element, '[data-id="build-Rebuild"]').disabled).toBe(false);
   });
 
   it("coming back to the window reads nothing over it", async () => {

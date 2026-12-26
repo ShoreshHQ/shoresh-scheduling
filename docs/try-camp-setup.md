@@ -909,7 +909,7 @@ doesn't change this one.
     your changed cells stay, the rest is built again. After a build, **Undo** starts over
     (greyed out).
 17. **A locked cell.** Double-click a locked cell, or reach it and press Enter: nothing opens and
-    nothing unlocks. The line under the toolbar says _Bunk 1 · Monday · Period 2 is locked._,
+    nothing unlocks. The line under the toolbar says _Locked: Bunk 1 · Monday · Period 2_,
     and the **Lock** menu now offers _Unlock Bunk 1 · Monday · Period 2_. Choose it: the line
     goes away. Then type into the cell as usual.
 18. **A new activity.** Double-click an Open cell, type a name the camp doesn't have (_Climbing_),

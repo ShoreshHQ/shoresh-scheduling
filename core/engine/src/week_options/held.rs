@@ -23,10 +23,10 @@ pub fn head_of(st: &WeekState, k: Cell) -> Cell {
 /// The nearest cell before k in its group's day that isn't a tail.
 fn head_before(st: &WeekState, k: Cell) -> Option<Cell> {
     let board = &st.board;
-    let cut = board.cut(k);
-    let day = board.periods_of(cut.day?);
-    let before = day.get(..board.index_of(cut.period)?)?.iter().rev();
+    let (group, period) = board.sides(k);
+    let day = board.periods_of(board.day_of(period)).iter();
+    let before = day.take(board.index_of(period)).rev();
     before
-        .map(|&p| board.cell(cut.group, p))
+        .map(|&p| board.cell(group, p))
         .find(|&back| !st.span_tails.has(back))
 }

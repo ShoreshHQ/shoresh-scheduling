@@ -70,6 +70,11 @@ describe("requests the Worker refuses", () => {
       "an id that is a number",
       '{"call":"generate","camp":{"groups":[{"id":1}]}}',
       refused("idNotText", "id")
+    ],
+    [
+      "two groups with one id",
+      '{"call":"generate","camp":{"groups":[{"id":"g1"},{"id":"g1"}]}}',
+      refused("idTwice", "groups")
     ]
   ];
   for (const [name, body, want] of ofTheCore) {

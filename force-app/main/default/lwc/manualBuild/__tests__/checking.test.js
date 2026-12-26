@@ -5,7 +5,7 @@ import saveSlots from "@salesforce/apex/ManualBuildController.saveSlots";
 import addActivity from "@salesforce/apex/ManualBuildController.addActivity";
 import { buildTerms } from "c/terms";
 import { nsRecord } from "test-support/namespace";
-import { find } from "test-support/week-editor";
+import { find, placedText, whyButton } from "test-support/week-editor";
 import {
   day,
   draft,
@@ -132,14 +132,16 @@ const cell = (element, key) =>
 // Nothing from the checks is drawn on a cell (wiki engine care plan Q18).
 const dotIn = (element, key) => cell(element, key).querySelector("c-dot");
 const said = (el) => el.textContent.replace(/\s+/g, " ").trim();
-/** The rail's counter (c-week-checks): its word, and what it says ("2of 6 placed"). */
-const counterWord = (element) =>
-  qc(element, '[data-id="counter"]').shadowRoot.querySelector(
-    '[data-id="button"]'
-  );
-const counter = (element) => said(counterWord(element));
+/** Build's Why row, which opens the list (c-week-checks) beside it. */
+const counterWord = whyButton;
+/** Build carries the corner, so a problem is never only inside the menu. */
+const marked = (element) => q(element, '[data-id="build-menu"]').mark;
 async function openCounter(element) {
   if (counterWord(element).getAttribute("aria-expanded") !== "true") {
+    q(element, '[data-id="build-menu"]')
+      .shadowRoot.querySelector('[data-id="button"]')
+      .click();
+    await flush();
     counterWord(element).click();
     await flush();
   }
@@ -208,6 +210,7 @@ describe("c-manual-build: checks and counters", () => {
     // week for Bunk 1) and Soccer (twice for each bunk) are 3 short.
     await openCounter(element);
     expect(heads(element)).toEqual(["4still needed", "3short", "2to look at"]);
+    expect(marked(element)).toBe(true);
   });
 
   it("the counter opens its dropdown: under and over by activity, then the cells to look at; again, it closes", async () => {
@@ -232,10 +235,7 @@ describe("c-manual-build: checks and counters", () => {
   it("placed counts cells filled of those to fill: not the fixed ones, not where a bunk is away", async () => {
     const element = await render(draft([FLAGPOLE, SOCCER], ["1,2,", "1,2,"]));
     // Two days; Bunk 1 has Period 2 and Lunch to fill, Bunk 2 only Period 2 (away at Lunch).
-    expect(counter(element)).toBe("2of 6 placed");
-    expect(counterWord(element).getAttribute("aria-label")).toBe(
-      "2 of 6 placed, needs a look"
-    );
+    expect(placedText(element)).toBe("2of 6 placed");
   });
 
   it("a placement for a bunk it isn't set up for is a line to look at, not a dot", async () => {
@@ -266,10 +266,8 @@ describe("c-manual-build: checks and counters", () => {
     await openCounter(element);
     expect(heads(element)).toEqual(["3still needed", "2short"]);
     expect(qc(element, '[data-id="look"]')).toBeNull();
-    // Off target (under), so the counter carries the corner.
-    expect(
-      counterWord(element).querySelector(".scheduler-look-mark")
-    ).not.toBeNull();
+    // Short only: a week still being built by hand carries no corner for it (Greg 2026-12-25).
+    expect(marked(element)).toBe(false);
   });
 
   it("under isn't shown when no activity has a weekly minimum", async () => {
@@ -278,9 +276,7 @@ describe("c-manual-build: checks and counters", () => {
     const element = await render(start, NO_MINIMUMS);
     await openCounter(element);
     expect(heads(element)).toEqual(["5still needed"]);
-    expect(
-      counterWord(element).querySelector(".scheduler-look-mark")
-    ).toBeNull();
+    expect(marked(element)).toBe(false);
   });
 
   it("one Escape on a cell that breaks a rule lets go of what was picked up", async () => {
@@ -559,17 +555,6 @@ describe("c-manual-build: checks and counters", () => {
     start.schedule.days = [];
     const element = await render(start);
     expect(q(element, "c-week-checks")).toBeNull();
-  });
-
-  it("the counter is one rail item with its chevron, never raised while closed", async () => {
-    const element = await render(draft([FLAGPOLE, SOCCER], ["1,2,", "1,,"]));
-    const word = counterWord(element);
-    expect(word.querySelector(".scheduler-chevron")).not.toBeNull();
-    expect(word.className).toBe("scheduler-item");
-    expect(word.getAttribute("aria-controls")).toBeTruthy();
-    word.click();
-    await flush();
-    expect(word.className).toContain("scheduler-raised");
   });
 
   it("an early-week goal still short is a line to look at", async () => {

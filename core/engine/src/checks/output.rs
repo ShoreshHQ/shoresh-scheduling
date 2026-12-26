@@ -11,15 +11,15 @@ use crate::week_rules::Rule;
 
 use super::Checked;
 use super::day::ShownDay;
-use super::lines::{CellLine, LeadLine, WalkLine};
+use super::lines::{CellLine, LeadLine, WalkRow};
 use super::still::{Cells, Short, Still};
 
-/// What an answer has where nobody leads two activities at once, and nobody walks between areas.
+/// What an answer has where nobody leads two activities at once, and no group changes area often.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum WhenNone {
     /// An empty list.
     Empty,
-    /// Nothing at all (CORE-6.20, ADR 0031 C3).
+    /// Nothing at all (CORE-6.20, CORE-6.21).
     LeftOut,
 }
 
@@ -49,14 +49,27 @@ fn lead_line(l: &LeadLine) -> Value {
     json!({ "dateValue": date, "blockId": block, "staffId": staff, "activityIds": activities, "text": text })
 }
 
-fn walk_line(l: &WalkLine) -> Value {
-    let WalkLine {
-        date,
-        group,
-        changes,
-        text,
-    } = l;
-    json!({ "dateValue": date, "groupId": group, "changes": changes, "text": text })
+impl WalkRow {
+    /// The row as the screens read it.
+    pub fn fields(&self) -> Map<String, Value> {
+        let Self {
+            group,
+            name,
+            days,
+            text,
+        } = self;
+        let days: Vec<Value> = days
+            .iter()
+            .map(|(date, changes)| json!({ "dateValue": date, "changes": changes }))
+            .collect();
+        Map::from_iter([
+            ("groupId".to_owned(), group.clone()),
+            ("name".to_owned(), name.as_str().into()),
+            ("total".to_owned(), self.total().into()),
+            ("text".to_owned(), text.as_str().into()),
+            ("days".to_owned(), days.into()),
+        ])
+    }
 }
 
 /// Lines still needed: what each says, and the same by record.
@@ -125,7 +138,13 @@ pub fn write(checked: &Checked, days: &[ShownDay], when_none: WhenNone) -> Map<S
         put("leading", leading.iter().map(lead_line).collect());
     }
     if !walks.is_empty() || when_none == WhenNone::Empty {
-        put("walks", walks.iter().map(walk_line).collect());
+        put(
+            "walks",
+            walks
+                .iter()
+                .map(|row| Value::Object(row.fields()))
+                .collect(),
+        );
     }
     put("stillNeeded", needed.into());
     put("stillNeededBy", needed_by.into());

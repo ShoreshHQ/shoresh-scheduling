@@ -21,6 +21,8 @@ interface Undone {
   readonly inside?: readonly string[];
   /** A row of these kinds, by this field, keeps it, unless the import made that row too. */
   readonly keptBy?: readonly (readonly [Term, string])[];
+  /** How many saves of its own schedule may be the import's; one saved more has a person's work in it. */
+  readonly ownSaves?: 0 | 1;
   /** Not counted, neither as it is added nor as it goes: it belongs to something that is. */
   readonly isUncounted?: true;
 }
@@ -46,6 +48,24 @@ const DAYS = Object.fromEntries(
 
 /** In the order Undo takes them away: each before what it is in, or points at. */
 export const IMPORT_KINDS = {
+  /** Only last year's files put a special day on a day (INGEST-4.3); it stays on it if it is kept. */
+  SpecialDate: {
+    plain: {},
+    links: {},
+    undo: { as: "withItem", items: ["specialDay"], isUncounted: true }
+  },
+  SpecialDay: {
+    plain: { Name: "text", Notes: "text" },
+    links: {},
+    isChanged: true,
+    undo: { as: "item", keptBy: [["SpecialDate", "specialDay"]], ownSaves: 1 }
+  },
+  SpecialEvent: {
+    plain: { Name: "text", Notes: "text" },
+    links: { Location: "Location" },
+    isChanged: true,
+    undo: { keptBy: [["SpecialDate", "specialEvent"]], ownSaves: 0 }
+  },
   WeekException: {
     plain: {},
     links: {
@@ -308,12 +328,11 @@ export const LIST_ORDER = [
   "RecurringActivity",
   "ElectiveSet",
   "Offering",
+  "SpecialDay",
+  "SpecialEvent",
   "WeekException",
   "ActivityOffTime"
 ] as const satisfies readonly ImportTerm[];
 /** A camp worksheet's: its weeks first. */
 export const WORKSHEET_ORDER = ["Week", ...LIST_ORDER] as const;
 export type SavedTerm = (typeof WORKSHEET_ORDER)[number];
-
-/** Kinds a list may hold that this copy has no rows for yet: a list with one is refused, naming them. */
-export const NOT_KEPT_YET = ["SpecialDay", "SpecialEvent"] as const;

@@ -22,15 +22,13 @@ pub struct Cost {
 }
 
 impl Cost {
-    /// GEN-8.16: the first group and activity (in the build's order) further short now than before,
-    /// as their key reads back.
+    /// GEN-8.16: the first group and activity (in the build's order) further short now than before.
     pub(super) fn of(board: &Board, now: &Shortfall, before: &Shortfall) -> Option<Self> {
         let (k, _) = now.iter().find(|&(k, missing)| missing > before.of(k))?;
-        let key = board.group_act_text(k);
-        let mut parts = key.split('|');
+        let (group, act) = board.group_and_act(k);
         Some(Self {
-            group_id: Value::from(parts.next()?),
-            activity_id: Value::from(parts.next()?),
+            group_id: board.group_id(group).clone(),
+            activity_id: board.act(act).id.clone(),
         })
     }
 }
@@ -69,9 +67,7 @@ fn fits_alone(st: &WeekState, s: &Slot) -> bool {
 /// many of the activity as once it gained it, and no more than its minimum.
 fn trade_holds(st: &WeekState, t: &Trade) -> bool {
     let n = st.sessions(t.group, t.act);
-    // As `actById` (a Map: the last activity with that id) holds it.
-    let most = st.board.act(st.board.named_act(t.act)).min;
-    n >= t.count && n <= most
+    n >= t.count && n <= st.board.act(t.act).min
 }
 
 /// GEN-9.6: why each cell still Open is Open.
@@ -136,35 +132,5 @@ fn reason(st: &mut WeekState, s: &Slot) -> (OpenWhy, Option<Cost>) {
             };
             (why, None)
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::super::tests::{camp, ready, two_blocks};
-    use super::*;
-    use serde_json::json;
-
-    /// GEN-8.31: of two activities with one id, a trade's is the last, as JS's Map finds it.
-    #[test]
-    fn gen_8_31_a_trade_finds_the_last_activity_of_its_id() {
-        let acts = json!([
-            { "id": "swim", "name": "First", "timesPerWeekMin": 0 },
-            { "id": "swim", "name": "Last", "timesPerWeekMin": 2, "sortOrder": 9 }
-        ]);
-        let mut st = ready(&camp(&two_blocks(), &acts, ",", &json!([])));
-        let first = st
-            .board
-            .acts()
-            .find(|&a| st.board.act(a).min == 0.0)
-            .unwrap();
-        let (g1, b0) = (st.group_id("g1"), st.period_id(0, "b0"));
-        st.place(first, g1, b0);
-        let t = Trade {
-            group: g1,
-            act: first,
-            count: 1.0,
-        };
-        assert!(trade_holds(&st, &t));
     }
 }

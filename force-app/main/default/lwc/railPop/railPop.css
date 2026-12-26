@@ -15,9 +15,20 @@
   white-space: nowrap;
 }
 
-/* The needs-a-look corner sits on the words' cap height, as in the mock-up. */
+/* The needs-a-look dot sits level with the word, in the room kept for it (scheduler-item_marks), so
+   its coming or going moves nothing (Greg 2026-12-25). */
+[data-id="button"] {
+  position: relative;
+}
+
 .mark {
-  transform: translateY(-3px);
+  position: absolute;
+  transform: translateX(calc(-6px - var(--scheduler-bar-mark-gap, 5px)));
+}
+
+/* On the green, bronze alone is too close to it: a light edge sets it off (WCAG 1.4.11). */
+.scheduler-item_primary > .mark {
+  box-shadow: 0 0 0 1.5px var(--scheduler-color-primary-50);
 }
 
 /* The week editor's rail sets these on a phone, to open its menus across the rail. A picker

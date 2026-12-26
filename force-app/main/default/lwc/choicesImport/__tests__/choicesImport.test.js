@@ -909,6 +909,27 @@ describe("c-choices-import", () => {
     );
   });
 
+  it.each([
+    ["notes.pdf", "hello"],
+    ["empty.csv", "Name,Notes"]
+  ])(
+    "closing a dropped file's refusal goes to Choose a file, though the cursor was on the heading: %s",
+    async (name, text) => {
+      const element = await render();
+      $(element, "[data-heading]").focus();
+      const drop = new CustomEvent("drop", { cancelable: true });
+      drop.dataTransfer = { files: [file(name, text)] };
+      $(element, '[data-id="drop"]').dispatchEvent(drop);
+      await flush();
+      expect($(element, '[data-id="error"]').textContent).toContain(name);
+      $(element, '[data-id="error-close"]').focus();
+      $(element, '[data-id="error-close"]').click();
+      await flush();
+      expect($(element, '[data-id="error"]')).toBeNull();
+      expect(element.shadowRoot.activeElement.dataset.id).toBe("choose");
+    }
+  );
+
   // INGEST-1.4
   it("refuses a file over 10 MB before reading it, brings nothing in, and reads the next file chosen", async () => {
     const element = await render();

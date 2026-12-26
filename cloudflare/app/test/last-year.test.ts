@@ -88,6 +88,34 @@ const setupNow = (page: Page) =>
     };
   });
 
+/** The special days, the days they are on, and the linked choices kept in this tab. */
+const keptOf = (page: Page) =>
+  page.evaluate(() => {
+    const { camp, rows } = JSON.parse(
+      sessionStorage.getItem("app-kept ../camps/medium.json") ?? "{}"
+    ) as {
+      camp?: {
+        seasons: {
+          setup: {
+            specialDays: { name: string }[];
+            specialDates: { day: string }[];
+          };
+        }[];
+      };
+      rows?: { kind: string; row: { name: string } | null }[];
+    };
+    const setup = camp?.seasons[0]?.setup;
+    return {
+      specialDays: setup?.specialDays.map(({ name }) => name) ?? [],
+      dates: setup?.specialDates.map(({ day }) => day) ?? [],
+      linked: (rows ?? [])
+        .flatMap(({ kind, row }) =>
+          kind === "linkedChoices" && row !== null ? [row.name] : []
+        )
+        .sort()
+    };
+  });
+
 /** Each season kept in this tab, and what a sample camp should bring into one. */
 const seasonsNow = (page: Page) =>
   page.evaluate(() => {
@@ -204,6 +232,90 @@ describe("last year's schedules in Chrome", () => {
       assert.deepEqual(sorted(undone.groups), sorted(answered.groups));
       assert.equal(undone.versions, 2);
     }));
+
+  // The double periods are linked whether or not another day has times of its own (INGEST-4.21).
+  for (const { what, shot, friday, brings } of [
+    {
+      what: "a short Friday as a special day",
+      shot: "short-friday",
+      friday: ["8:00-8:30", "8:40-9:10", "9:20-9:50"],
+      brings: {
+        specialDays: ["Week 1 Friday"],
+        dates: ["Friday"],
+        linked: ["Fishing", "Hiking", "Kayaking"]
+      }
+    },
+    {
+      what: "double periods as linked choices",
+      shot: "double-periods",
+      friday: null,
+      brings: {
+        specialDays: [],
+        dates: [],
+        linked: ["Fishing", "Hiking", "Kayaking"]
+      }
+    }
+  ]) {
+    it(`bring in ${what}, and a trip to set up`, () =>
+      chrome.walked(DESK, async (page) => {
+        // One more period, five minutes before Period 1: the two are a double period.
+        const times = ["7:10-7:55", ...TIMES];
+        const cell = (g: number, t: number, d: number): string => {
+          if (d === 1 && t < 2) {
+            return "Hiking, Fishing, Kayaking";
+          }
+          return d === 2 && t === 4 ? "Zoo Trip" : cellAt(g, t, d);
+        };
+        const sheet = (day: string, d: number): Cells => [
+          ["Time", "Acorns", "Badgers"],
+          ...((day === "Friday" ? friday : null) ?? times).map((time, t) => [
+            time,
+            cell(0, t, d),
+            cell(1, t, d)
+          ])
+        ];
+        await openLastYear(page);
+        await give(
+          page,
+          workbook(
+            Object.fromEntries(DAYS.map((day, d) => [day, sheet(day, d)]))
+          )
+        );
+        await picture(page, `${shot}-1-review`);
+        if (friday !== null) {
+          await screen(page)
+            .getByRole("button", { name: /^Just this once/ })
+            .click();
+          await picture(page, `${shot}-2-answered`);
+        }
+        const nothing = { specialDays: [], dates: [], linked: [] };
+        assert.deepEqual(await keptOf(page), nothing);
+        await save(page, "Add");
+        await picture(page, `${shot}-3-saved`);
+        assert.deepEqual(await keptOf(page), brings);
+        await part(page, "continue").click();
+        const offered = page.locator("c-roots").getByText("Zoo Trip").first();
+        await offered.waitFor();
+        await picture(page, `${shot}-4-trip-on-roots`);
+        await page.locator('c-roots [data-id="undo-import"]').click();
+        await page
+          .locator("c-ask")
+          .getByRole("button", { name: /^Undo/ })
+          .click();
+        await page
+          .getByText("Import undone. Removed what it added", { exact: false })
+          .first()
+          .waitFor();
+        // Until Roots reads its table again after an Undo (branch fix/double-periods-own-times).
+        await page.locator('c-menu [data-screen="activities"]').click();
+        await offered.waitFor({ state: "hidden" });
+        await page.locator('c-menu [data-screen="roots"]').click();
+        await page.locator('c-roots [data-card="weeks"]').waitFor();
+        await offered.waitFor({ state: "detached" });
+        await picture(page, `${shot}-5-undone`);
+        assert.deepEqual(await keptOf(page), nothing);
+      }));
+  }
 
   for (const { twice, file, same, says, many, each, example, asKept } of [
     {

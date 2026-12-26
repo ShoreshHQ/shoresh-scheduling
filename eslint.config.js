@@ -88,6 +88,24 @@ module.exports = defineConfig([
     }
   },
 
+  // The import engine's tests write the season with bare names, and ./data/engine hands it over
+  // as the package would: straight from c/importEngine they pass here and fail in CI's namespaced
+  // run (2026-12-25; ADR 0009).
+  {
+    files: ["**/importEngine/__tests__/*.test.js"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "ImportDeclaration[source.value=/importEngine$/] > ImportSpecifier[imported.name=/^(buildProposal|planFor)$/]",
+          message:
+            'Import buildProposal and planFor from "./data/engine", so the test also passes in the namespaced run.'
+        }
+      ]
+    }
+  },
+
   // The AI connector (connect/, shipped as the Connector static resource and run on the
   // director's own computer) and the repository's scripts: Node code, so Node's rules.
   {
