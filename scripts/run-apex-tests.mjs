@@ -228,7 +228,9 @@ async function readNamespace() {
 async function runClass(name) {
   let out = await runOnce(name);
   for (let attempt = 1; attempt <= BUSY_RETRIES && orgBusy(out); attempt++) {
-    console.log(`      (test org busy; trying ${name} again in 30 seconds)`);
+    console.log(
+      `      (test org busy or down for maintenance; trying ${name} again in ${BUSY_WAIT_MS / 1000} seconds)`
+    );
     await pause(BUSY_WAIT_MS);
     out = await runOnce(name);
   }

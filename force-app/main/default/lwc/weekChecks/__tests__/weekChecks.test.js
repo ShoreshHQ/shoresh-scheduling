@@ -117,9 +117,10 @@ describe("c-week-checks: the counter", () => {
     const rows = qa(element, "button[data-activity]");
     expect(rows.length).toBeGreaterThan(1);
     // Both kinds of row are here: a short one and an over one.
-    const seen = rows.map(text).join("; ");
-    expect(seen).toContain(" short");
-    expect(seen).toContain(" over");
+    const under = (id) =>
+      qa(element, `ul[aria-labelledby^="${id}"] button[data-activity]`);
+    expect(under("under").length).toBeGreaterThan(0);
+    expect(under("over").length).toBeGreaterThan(0);
     for (const row of rows) {
       expect(nameHoldsWhatIsSeen(row)).toBe(true);
     }
