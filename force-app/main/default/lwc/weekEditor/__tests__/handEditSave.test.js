@@ -9,9 +9,9 @@ import {
   locksAround,
   undoOf
 } from "../handEditSave";
-import { LIMIT } from "../history";
+import { LIMIT } from "c/undo";
 import { lockKey, runsAsSent } from "../locks";
-import { inverse } from "../moves";
+import { inverse } from "c/undo";
 import { serverRunsOf } from "../handEdits";
 import { WITH_SOCCER, schedule } from "./data/draftFixture";
 

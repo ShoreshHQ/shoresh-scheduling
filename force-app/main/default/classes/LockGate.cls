@@ -61,8 +61,8 @@ public with sharing class LockGate {
   }
 
   /**
-   * Refuses a change a lock keeps, in the screen's words ("Bunk 1 · Monday · Period 2 is
-   * locked.", LockedCellWords).
+   * Refuses a change a lock keeps, in the screen's words ("Locked: Bunk 1 · Monday · Period 2",
+   * LockedCellWords).
    */
   public static void refuseKept(RowChange change) {
     Integer b = firstKept(change);

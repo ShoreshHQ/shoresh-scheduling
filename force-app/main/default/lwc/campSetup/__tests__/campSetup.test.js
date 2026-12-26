@@ -50,6 +50,7 @@ import {
   nsRecord
 } from "test-support/namespace";
 import { flush } from "test-support/flush";
+import { find } from "test-support/week-editor";
 
 /** The page's address as Lightning hands it to the page (its wire), with this state. */
 const pageAddress = (state) =>
@@ -3967,6 +3968,75 @@ describe("c-camp-setup", () => {
     expect(q(element, '[data-id="error"]').textContent.trim()).toBe(done);
   });
 
+  it("keeps the keyboard's place after an Undo on Roots: on Undo while an earlier import stands, else on Roots' heading", async () => {
+    const last = (Id, Files__c) => ({
+      lastImport: { Id, Files__c, CreatedDate: "2026-07-01T12:00:00.000Z" }
+    });
+    const seen = (more) => nsRecord(setupWith(more));
+    getCamps.mockResolvedValue(nsRecord([CAMP]));
+    getSeasons.mockResolvedValue(nsRecord([SEASON]));
+    getSeasonSetup.mockResolvedValue(seen(last("i2", "second.xlsx")));
+    undoImport.mockResolvedValue({ removed: 1, restored: 0, kept: [] });
+    const element = await render();
+    const roots = q(element, "c-roots");
+    const undoButton = () =>
+      roots.shadowRoot.querySelector('[data-id="undo-import"]');
+    const undone = async (after) => {
+      getSeasonSetup.mockResolvedValue(seen(after));
+      // The stub button takes no cursor of its own: it is given one, as the real one has.
+      undoButton().tabIndex = 0;
+      undoButton().focus();
+      expect(roots.shadowRoot.activeElement).toBe(undoButton());
+      undoButton().click();
+      await flush();
+      await answerAsk(element, true);
+      await flush();
+    };
+    await undone(last("i1", "first.xlsx"));
+    expect(roots.shadowRoot.activeElement).toBe(undoButton());
+    await undone({ lastImport: null });
+    expect(undoButton()).toBeNull();
+    expect(roots.shadowRoot.activeElement).toBe(
+      roots.shadowRoot.querySelector("[data-heading]")
+    );
+  });
+
+  it("leaves the cursor where the person moved it while an Undo on Roots was read", async () => {
+    getCamps.mockResolvedValue(nsRecord([CAMP]));
+    getSeasons.mockResolvedValue(nsRecord([SEASON]));
+    getSeasonSetup.mockResolvedValue(
+      nsRecord(
+        setupWith({
+          lastImport: {
+            Id: "i1",
+            Files__c: "first.xlsx",
+            CreatedDate: "2026-07-01T12:00:00.000Z"
+          }
+        })
+      )
+    );
+    undoImport.mockResolvedValue({ removed: 1, restored: 0, kept: [] });
+    const element = await render();
+    const roots = q(element, "c-roots").shadowRoot;
+    let answer;
+    getSeasonSetup.mockReturnValue(new Promise((done) => (answer = done)));
+    const undoButton = roots.querySelector('[data-id="undo-import"]');
+    undoButton.tabIndex = 0;
+    undoButton.focus();
+    undoButton.click();
+    await flush();
+    await answerAsk(element, true);
+    await flush();
+    const elsewhere = document.createElement("button");
+    document.body.appendChild(elsewhere);
+    elsewhere.focus();
+    answer(nsRecord(setupWith({ lastImport: null })));
+    await flush();
+    await flush();
+    expect(roots.querySelector('[data-id="undo-import"]')).toBeNull();
+    expect(document.activeElement).toBe(elsewhere);
+  });
+
   it("API-2.6: Settings shows each outside system's last batch with its own Undo", async () => {
     getCamps.mockResolvedValue(nsRecord([CAMP]));
     getSeasons.mockResolvedValue(nsRecord([SEASON]));
@@ -6617,9 +6687,7 @@ describe("a change on one screen shows on the others", () => {
     await go(element, "schedules");
     await go(element, "manualBuild");
     const manual = q(element, "c-manual-build");
-    const publishButton = manual.shadowRoot.querySelector(
-      '[data-id="publish"]'
-    );
+    const publishButton = find(manual, '[data-id="publish"]');
     expect(publishButton).not.toBeNull();
     const reads = [
       getSeasonSetup,

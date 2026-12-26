@@ -28,6 +28,7 @@ import {
   closeRefusal,
   failed,
   floatRefusal,
+  refuseFile,
   saidWithCode,
   saveFailed
 } from "c/errors";
@@ -167,7 +168,12 @@ export default class ImportScreen extends LightningElement {
   handleCloseError() {
     // Put away: a later read never brings a refusal back (CORE-6.33).
     this.refusedSaid = null;
-    closeRefusal(this, () => this.template.querySelector("[data-heading]"));
+    closeRefusal(
+      this,
+      () =>
+        this.template.querySelector('[data-id="choose"]') ||
+        this.template.querySelector("[data-heading]")
+    );
   }
 
   renderedCallback() {
@@ -267,7 +273,10 @@ export default class ImportScreen extends LightningElement {
       .filter((f) => !isReadable(f.name, FILE_TYPES.schedule))
       .map((f) => f.name);
     if (unreadable.length) {
-      this.error = `${unreadable.join(", ")}: Shoresh reads Excel (.xlsx, .xls), CSV and TSV files. Nothing was imported.`;
+      refuseFile(
+        this,
+        `${unreadable.join(", ")}: Shoresh reads Excel (.xlsx, .xls), CSV and TSV files. Nothing was imported.`
+      );
       return;
     }
     this.error = null;
@@ -282,7 +291,11 @@ export default class ImportScreen extends LightningElement {
       this.stage = this.foundNothing ? "pick" : "review";
       if (this.foundNothing) {
         this.files = [];
-        this.error = `${chosen.map((f) => f.name).join(", ")}: no schedule Shoresh could read was found. Nothing was imported.`;
+        this.focusNext = { selector: '[data-id="choose"]' };
+        refuseFile(
+          this,
+          `${chosen.map((f) => f.name).join(", ")}: no schedule Shoresh could read was found. Nothing was imported.`
+        );
       } else {
         // The page changed under the cursor: to its first question, else Add.
         const open = this.cards.find((c) => !c.answered);
@@ -291,8 +304,12 @@ export default class ImportScreen extends LightningElement {
     } catch (e) {
       this.stage = "pick";
       this.files = [];
-      this.error =
-        e.said || refusedFile(e) || failed("That file could not be read.", e);
+      // The button went away while the files were read (WCAG 2.4.3).
+      this.focusNext = { selector: '[data-id="choose"]' };
+      refuseFile(
+        this,
+        e.said || refusedFile(e) || failed("That file could not be read.", e)
+      );
     }
   }
 

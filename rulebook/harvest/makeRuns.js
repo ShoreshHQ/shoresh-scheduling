@@ -11,7 +11,11 @@ const fs = require("fs");
 
 it("makes the rulebook's run cases", () => {
   const lines = runCases().map((c) =>
-    canonical({ ...c, runs: c.runs.map(({ work }) => runOf(c.camp, work)) })
+    canonical(
+      c.refused
+        ? c
+        : { ...c, runs: c.runs.map(({ work }) => runOf(c.camp, work)) }
+    )
   );
   fs.writeFileSync(RUNS, `{"cases":[\n${lines.join(",\n")}\n]}\n`);
 });

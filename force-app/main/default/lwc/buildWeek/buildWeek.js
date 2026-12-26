@@ -804,7 +804,6 @@ export class BuildWeek {
    */
   async restore(id, said, { focus = null, name = null, undo = false } = {}) {
     const { adapter } = this;
-    const { screen } = adapter;
     const scheduleId = adapter.scheduleId();
     const seenRevisions = adapter.revision();
     const ticket = adapter.beginUpdate();
@@ -823,10 +822,9 @@ export class BuildWeek {
           return;
         }
         if (result.refused) {
-          // Nothing was changed: someone else's newer week is never replaced unseen. Read out
-          // once; the line stays, with Reload.
+          // Nothing was changed: someone else's newer week is never replaced unseen. The line is
+          // an alert, so it is read out once, there; it stays, with Reload.
           adapter.refuseRestore(this.restoreRefusedText);
-          screen.announce(this.restoreRefusedText);
           return;
         }
         // Restored, though maybe not shown just now: the screen says so, and reads it again.

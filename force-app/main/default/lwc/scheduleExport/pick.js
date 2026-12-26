@@ -148,6 +148,10 @@ function placedActivities(view) {
   return placed;
 }
 
+/** A menu row's words, each capitalized: "Staff member" reads "Staff Member". */
+const eachWord = (words) =>
+  words.replace(/(^|\s)\S/g, (first) => first.toUpperCase());
+
 /** The staff who lead an activity placed this week, in the Staff list's order. */
 function weekStaff(view, places) {
   const leading = new Set();
@@ -267,7 +271,7 @@ export function printChoices(view, catalogue, setup, t) {
     },
     {
       kind: "staff",
-      label: t.s("StaffMember"),
+      label: eachWord(t.s("StaffMember")),
       options: every(
         t.s("StaffMember"),
         weekStaff(view, places).map((person) => ({

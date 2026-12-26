@@ -466,7 +466,7 @@ export function* generateWeekSteps(input, watch = {}, runWork = RUN_WORK) {
     // Who leads it (CORE-6.20): only when a staff member leads two activities at once, so a week
     // without such a conflict reads exactly as before.
     ...(checked.leading.length ? { leading: checked.leading } : {}),
-    // Walks between areas of camp (ADR 0031 C3): only when a group changes area often, so a camp
+    // Movement between areas of camp (CORE-6.21): only when a group changes area often, so a camp
     // with no areas reads exactly as before.
     ...(checked.walks.length ? { walks: checked.walks } : {}),
     cells: checked.cells,

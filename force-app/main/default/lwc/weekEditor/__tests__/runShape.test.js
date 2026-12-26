@@ -5,7 +5,7 @@
  * (RunsBody, CORE-6.22), so a field only one side knows would be dropped there unseen.
  */
 import { serverRunOf, serverRunsOf } from "../handEdits";
-import { inverse } from "../moves";
+import { inverse } from "c/undo";
 import { stampLocks, lockKey } from "../locks";
 
 /** SlotEdits.Run's fields, read from the Apex class itself. */

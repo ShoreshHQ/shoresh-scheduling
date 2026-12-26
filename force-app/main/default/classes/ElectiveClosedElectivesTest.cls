@@ -106,6 +106,37 @@ private class ElectiveClosedElectivesTest {
     }
   }
 
+  // ELECT-4.13: a lock in something closed is no lock, so a move by hand is not refused as "Locked"
+  // (while it is open the same move is, ELECT-5.2); ElectiveSeatChecks.held, as Assign uses.
+  @IsTest
+  static void aLockInSomethingClosedDoesNotRefuseAMoveByHand() {
+    System.runAs(TestData.scheduler()) {
+      ElectiveSeatsCamp camp = new ElectiveSeatsCamp(3);
+      ElectiveSeats.RunView view = camp.assign(camp.everyoneInDrama(1));
+      view = camp.move(view.revision, 0, 'Archery');
+      String refusal;
+      try {
+        camp.move(view.revision, 0, 'Pottery');
+      } catch (Exception e) {
+        refusal = e.getMessage();
+      }
+      Assert.isTrue(
+        refusal != null && refusal.contains('Locked'),
+        'open, the lock holds: ' + refusal
+      );
+      close(camp.ids.get('Week 1'), camp.ids.get('Archery'));
+      view = camp.move(
+        ElectiveSeatsController.openRun(camp.runId).revision,
+        0,
+        'Pottery'
+      );
+      Assert.areEqual(
+        camp.ids.get('o:Pottery'),
+        camp.mondaySeat(0).Offering__c
+      );
+    }
+  }
+
   // ELECT-4.13: Finalize is refused while a draft seat is in something closed, in these words.
   @IsTest
   static void finalizeIsRefusedWhileADraftSeatIsInSomethingClosed() {

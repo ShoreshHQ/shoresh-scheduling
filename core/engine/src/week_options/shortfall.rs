@@ -10,8 +10,7 @@ pub type ShortCounts = [f64; 2];
 #[derive(Debug, Clone)]
 pub struct Shortfall {
     counts: ShortCounts,
-    /// The sessions each pair short is short (always more than 0). Of two activities sharing an id,
-    /// one pair, the last's stand; the counts have both.
+    /// The sessions each pair short is short (always more than 0).
     missing: Ledger<GroupAct, f64>,
 }
 
@@ -34,7 +33,7 @@ impl Shortfall {
 
 /// Each of these groups' activities short of its minimum, in the build's order, and the sessions it
 /// is short.
-fn short_pairs(st: &WeekState, groups: &[Group]) -> impl Iterator<Item = (GroupAct, f64)> {
+pub fn short_pairs(st: &WeekState, groups: &[Group]) -> impl Iterator<Item = (GroupAct, f64)> {
     groups
         .iter()
         .flat_map(|&g| st.board.minimums(g))
@@ -69,16 +68,14 @@ mod tests {
     use super::super::tests::{built, camp, three};
     use super::*;
 
-    /// Two activities sharing an id count apart but are one pair, the last's; one with no minimum,
-    /// or not set up for the group, is never short.
+    /// An activity with no minimum, or not set up for the group, is never short.
     #[test]
     fn short_of_each_minimum_the_group_can_have() {
         let mut c = camp(&three(), ",,");
-        // Built in this order: the first three differ only in their names (GEN-9.10).
+        // Built in this order: the first two differ only in their names (GEN-9.10).
         c["activities"] = json!([
-            { "id": "swim", "name": "First", "timesPerWeekMin": 3 },
+            { "id": "swim", "name": "Aqua", "timesPerWeekMin": 2 },
             { "id": "art", "name": "Fun", "timesPerWeekMin": 2 },
-            { "id": "swim", "name": "Last", "timesPerWeekMin": 2 },
             { "id": "chess", "name": "Chess" },
             { "id": "drama", "name": "Drama", "timesPerWeekMin": 1 }
         ]);
@@ -93,17 +90,16 @@ mod tests {
         };
         let pair = |id: &str, n: f64| (format!("g1|{id}"), n);
         let all = vec![pair("swim", 2.0), pair("art", 2.0)];
-        assert_eq!(read(&st), ([3.0, 7.0], all));
+        assert_eq!(read(&st), ([2.0, 4.0], all));
         let [swim, art] = ["swim", "art"].map(|a| st.act_id(a));
         let [b0, b1, b2] = ["b0", "b1", "b2"].map(|b| st.period_id(0, b));
         st.place(art, g, b0);
         let less = vec![pair("swim", 2.0), pair("art", 1.0)];
-        assert_eq!(read(&st), ([3.0, 6.0], less));
+        assert_eq!(read(&st), ([2.0, 3.0], less));
         st.place(swim, g, b1);
-        st.place(swim, g, b2);
         let left = vec![pair("swim", 1.0), pair("art", 1.0)];
         assert_eq!(read(&st), ([2.0, 2.0], left));
-        st.place(art, g, b0);
+        st.place(art, g, b2);
         assert_eq!(read(&st), ([1.0, 1.0], vec![pair("swim", 1.0)]));
         assert_eq!(shortfall(&st, &[g]).of(st.board.group_act(g, art)), 0.0);
     }

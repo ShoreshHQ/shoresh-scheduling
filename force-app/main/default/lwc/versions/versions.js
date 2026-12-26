@@ -1,6 +1,7 @@
 import { LightningElement, api } from "lwc";
 import { canDelete, isAutomatic, metaOf } from "./words";
 import { campZone } from "c/campClock";
+import { moveWithin } from "c/railPop";
 
 // Publish says the screen a week was published from in the same words (publish), and every
 // screen with Versions says a failed rename the same way.
@@ -12,6 +13,10 @@ export { notRenamed, screenOf } from "./words";
  */
 function keepOwnUndo(event) {
   const key = String(event.key).toLowerCase();
+  if (key === "arrowleft" || key === "arrowright") {
+    // Moves in the box's words, not out of the menu the list is in.
+    event.stopPropagation();
+  }
   if ((event.ctrlKey || event.metaKey) && (key === "z" || key === "y")) {
     event.stopPropagation();
   }
@@ -37,7 +42,7 @@ function keepOwnUndo(event) {
  * Copy from another week (Generated Schedule, WEEK-6.20).
  * unread: why the list couldn't be read (WEEK-6.12), said in it instead of "None yet".
  * Fires: open { id } (Restore when restore), rename { id, name, onDone(saved) },
- * delete { id }, save { name, onDone(saved) }, apply, copy
+ * delete { id }, save { name, onDone(saved) }, apply, copy, leave (listOnly)
  */
 export default class Versions extends LightningElement {
   _versions = [];
@@ -56,6 +61,9 @@ export default class Versions extends LightningElement {
   // deleted or applied to other weeks.
   @api readOnly = false;
   @api unread = null;
+  // The list alone, in another menu (c-publish-menu): no button, always open. It says leave when a
+  // choice, or Escape, would have closed it.
+  @api listOnly = false;
 
   isOpen = false;
   renamingId;
@@ -142,11 +150,10 @@ export default class Versions extends LightningElement {
       still.focus();
     } else if (actions.length) {
       actions[Math.min(index, actions.length - 1)].focus();
+    } else if (this.listOnly) {
+      this.leave(true);
     } else {
-      const button = this.template.querySelector('[data-id="versions-button"]');
-      if (button) {
-        button.focus();
-      }
+      this.focusButton();
     }
   }
 
@@ -343,6 +350,39 @@ export default class Versions extends LightningElement {
     return this.busy || !this.renameValue.trim();
   }
 
+  get hasButton() {
+    return !this.listOnly;
+  }
+  get showsList() {
+    return this.isOpen || this.listOnly;
+  }
+  get panelClass() {
+    return this.listOnly ? "panel-in" : "scheduler-pop panel";
+  }
+  /** What can take focus in the list, in order. */
+  controls() {
+    return [
+      ...this.template.querySelectorAll(
+        "button:not([disabled]), input, lightning-button"
+      )
+    ].filter((one) => !one.disabled);
+  }
+  /** The menu's keys reached the list: its first control, or from below its last. */
+  @api
+  focusRow(last) {
+    this.controls()
+      .at(last ? -1 : 0)
+      ?.focus();
+  }
+  /** The list closes; focus goes back to the button it opened from, when asked. */
+  leave(refocus) {
+    this.isOpen = false;
+    this.focusButtonAfterRender = refocus && !this.listOnly;
+    if (this.listOnly) {
+      this.dispatchEvent(new CustomEvent("leave", { detail: { refocus } }));
+    }
+  }
+
   handleToggle() {
     this.isOpen = !this.isOpen;
     this.renamingId = null;
@@ -364,9 +404,10 @@ export default class Versions extends LightningElement {
     this.closeOnOutside = () => {
       const inside = this.clickInside;
       this.clickInside = false;
-      if (this.isOpen && !inside) {
+      if (this.showsList && !inside) {
         this.isOpen = false;
         this.renamingId = null;
+        this.showAllAuto = false;
       }
     };
     document.addEventListener("click", this.closeOnOutside);
@@ -378,24 +419,29 @@ export default class Versions extends LightningElement {
 
   handleKeydown(event) {
     if (event.key === "Escape") {
+      // The list alone: the menu it is in closes it (c-rail-sub), unless a box is open first.
+      if (this.listOnly && !this.renamingId) {
+        return;
+      }
       event.stopPropagation();
       if (this.renamingId) {
         this.focusRenameAfterRender = this.renamingId;
         this.renamingId = null;
       } else if (this.isOpen) {
-        this.isOpen = false;
-        this.focusButtonAfterRender = true;
+        this.leave(true);
       }
+    } else if (this.listOnly) {
+      moveWithin(event, this.controls());
     }
   }
 
   handleApply() {
-    this.isOpen = false;
+    this.leave(false);
     this.dispatchEvent(new CustomEvent("apply"));
   }
 
   handleCopy() {
-    this.isOpen = false;
+    this.leave(false);
     this.dispatchEvent(new CustomEvent("copy"));
   }
 
@@ -410,8 +456,7 @@ export default class Versions extends LightningElement {
 
   handleOpen(event) {
     const id = event.currentTarget.dataset.id;
-    this.isOpen = false;
-    this.focusButtonAfterRender = true;
+    this.leave(true);
     this.dispatchEvent(new CustomEvent("open", { detail: { id } }));
   }
 

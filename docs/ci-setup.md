@@ -282,6 +282,11 @@ Recommended:Security`), and fails on moderate (3) or worse. A second step runs t
   quietly. A test must complete an `expect(...).toX(...)`, or call one of the helpers listed in
   `eslint.config.js` that does (`expectCleanGrid`, `checkGrid`, ...); a new asserting helper is
   added to that list by name.
+- **Every class a template names is styled** (`npm run lint`, `scripts/template-classes.js`): fails
+  on a class in a component's template that no stylesheet the template loads defines (its own, the
+  shared sheets it imports, a static stylesheet its script loads; `slds-*` always counts). One that
+  only a script or a test finds is listed with the reason in `scripts/template-classes.json`. It
+  doesn't read `class={name}`, whose words are worked out in the script.
 - **Every Apex class and trigger has its `-meta.xml`** (`npm run check:meta`,
   `scripts/apex-meta-files.js`), and no `-meta.xml` is left without its file. Without one, a class
   is left out of every deploy and dry-run with no error, so it never compiles (#55).

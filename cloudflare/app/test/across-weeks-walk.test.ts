@@ -65,7 +65,7 @@ describe("a week, another week and setup, walked", () => {
         const { one } = twoOf(await week.all());
         await week.type(one, gone);
         await week.shows(await week.all(), { [one]: `${gone}*` });
-        await week.within.locator('[data-id="versions-button"]').click();
+        await week.out.versions();
         await week.within.locator('[data-id="apply-weeks"]').click();
         const box = page.locator('[data-id="apply"]:visible');
         await box.waitFor();
@@ -81,8 +81,7 @@ describe("a week, another week and setup, walked", () => {
         await picture(page, `32-${key}-applied`);
         await box.locator('[data-id="close"]').click();
         const first = await week.all();
-        const next = '[data-id="week"] [data-id="next"]';
-        await week.within.locator(next).click();
+        await week.week(1);
         await page.waitForTimeout(1500);
         // All that could go there is there, and locked: only a set time stands in its way.
         const second = await week.all();
@@ -109,7 +108,7 @@ describe("a week, another week and setup, walked", () => {
         const [, cell = ""] = column.filter((at) => blank[at] === "Open");
         await manual.type(cell, gone);
         await manual.shows(blank, { [cell]: gone });
-        await manual.within.locator(next).click();
+        await manual.week(1);
         await page.waitForTimeout(800);
         await manual.within.locator('[data-id="start-from"] button').click();
         await manual.within
@@ -173,7 +172,7 @@ describe("a week, another week and setup, walked", () => {
         await page.waitForTimeout(800);
         assert.ok(!Object.values(await week.all()).includes(gone));
         // Kept once, as it was before the first of them.
-        await week.within.locator('[data-id="versions-button"]').click();
+        await week.out.versions();
         assert.deepEqual(
           await week.within.locator(".version-name").allInnerTexts(),
           ["Before Update to match setup"]
@@ -186,9 +185,10 @@ describe("a week, another week and setup, walked", () => {
       `takes a line of the ${key} camp's week as fine`,
       walked(async (page) => {
         const week = await generated(page);
-        await week.within
-          .locator('[data-id="counter"] [data-id="button"]')
-          .click();
+        await week.choose(
+          "build-menu",
+          '[data-id="why"] >> [data-id="button"] >> nth=0'
+        );
         await page.waitForTimeout(500);
         await picture(page, `37-${key}-lines`);
       })

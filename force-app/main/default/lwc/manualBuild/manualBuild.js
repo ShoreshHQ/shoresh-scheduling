@@ -34,6 +34,8 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
   programId;
   weekId;
   // ManualBuildController's DraftView: { schedule, activities, away }, or null (not started).
+  // "Week 1 couldn't be opened.", until a read works.
+  readError = null;
   // The editor holds the working copy and tells this screen of every change.
   draft;
   loadedFor;
@@ -61,6 +63,8 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
   versionsWorking = false;
   // The version just restored, "on screen now" until the next edit (desktop VersionsDropdown).
   restoredId = null;
+  // What Print and Excel offer in the Publish menu (the week editor's outchange).
+  out = null;
   // A Restore refused because someone saved the week since this screen read it: offers Reload.
   restoreRefused = false;
   // A week shown before the editor was drawn: given to it as soon as it is.
@@ -229,7 +233,10 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
   }
 
   handleEditorError(event) {
-    this.error = event.detail.message;
+    const { message, was } = event.detail;
+    if (!was || was === this.error) {
+      this.error = message;
+    }
   }
 
   // ---------- choosing a program and week ----------
@@ -321,8 +328,8 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
     // Publish and Unpublish are disabled while the week is read: one focused gets focus back.
     const focused = this.template.activeElement;
     const focusedId = focused && focused.dataset ? focused.dataset.id : null;
-    if (focusedId === "publish" || focusedId === "unpublish") {
-      this.focusOn = focusedId;
+    if (focusedId === "publish-menu") {
+      this.focusOn = "publish";
     }
     this.reads += 1;
     try {
@@ -331,10 +338,12 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
         weekId: this.weekId
       });
       if (ticket === this.loadTicket) {
-        // A reload after a refused save keeps saying why; another week starts clean.
-        if (!again) {
+        // A reload after a refused save keeps saying why, not that an earlier read failed;
+        // another week starts clean.
+        if (!again || this.error === this.readError) {
           this.error = null;
         }
+        this.readError = null;
         // Saved since (by anyone): no longer the version just restored; a refused Restore's
         // Reload is done.
         if (
@@ -355,7 +364,8 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
       }
     } catch (e) {
       if (ticket === this.loadTicket) {
-        this.error = failed(`${this.weekName} couldn't be opened.`, e);
+        this.readError = failed(`${this.weekName} couldn't be opened.`, e);
+        this.error = this.readError;
         this.loadedFor = again ? key : null;
       }
     } finally {
@@ -592,7 +602,9 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
    * it is.
    */
   get publishDisabled() {
-    return this.publishing || this.versionsBusy || this.reads > 0;
+    return (
+      !this.canPublish || this.publishing || this.versionsBusy || this.reads > 0
+    );
   }
 
   get leftOutLabel() {
@@ -696,7 +708,7 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
       if (this.dayReadable) {
         items.push({
           value: "clear-day",
-          label: "Clear day",
+          label: "Clear Day",
           dataId: "clear-day",
           disabled: clearHeld
         });
@@ -704,7 +716,7 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
       if (this.canCopyDay) {
         items.push({
           value: "copy-day",
-          label: "Copy day to…",
+          label: "Copy Day To…",
           dataId: "copy-day",
           disabled,
           children: this.copyTargets.map((target) => ({
@@ -718,7 +730,7 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
     if (this.isGroup) {
       items.push({
         value: "clear-group-day",
-        label: "Clear day",
+        label: "Clear Day",
         dataId: "clear-group-day",
         disabled: clearHeld,
         children: this.clearDayTargets.map((target) => ({
@@ -759,7 +771,7 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
   }
 
   get clearWeekLabel() {
-    return `Clear ${this.t.sIn("Week")}`;
+    return `Clear ${this.t.s("Week")}`;
   }
 
   /** The week Copy day to… can copy to: the week's other days, and all of them at once. */
@@ -768,7 +780,7 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
       .filter((d) => d.index !== this.dayIndex)
       .map((d) => ({ value: String(d.index), label: d.label }));
     return others.length > 1
-      ? [...others, { value: "all", label: "All other days" }]
+      ? [...others, { value: "all", label: "All Other Days" }]
       : others;
   }
 

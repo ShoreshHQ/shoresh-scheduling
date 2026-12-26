@@ -63,43 +63,18 @@ pub(super) fn hold(camp: &Value, work: u64) -> Result<Value, String> {
         format!("a second build from a week not compared: {found:?}")
     })?;
     bar(&run.points.unwrap_or_default().out, &model)?;
-    if own_ids(camp) {
-        // The stricter build is made only after one that left a cell for never-blank (GEN-8.4).
-        if taken_back(&model, work, false)?.left_for_never_blank {
-            taken_back(&model, work, true)?;
-        }
-        nothing_fits_an_open_cell(&built)?;
-        let week = Week::of(camp, &model, &built);
-        week.keeps_the_directors()?;
-        if whole_groups(camp) {
-            week.breaks_no_limit()?;
-        }
-        week.says_why_of_each_open_cell(&answer)?;
+    // The stricter build is made only after one that left a cell for never-blank (GEN-8.4).
+    if taken_back(&model, work, false)?.left_for_never_blank {
+        taken_back(&model, work, true)?;
     }
+    nothing_fits_an_open_cell(&built)?;
+    let week = Week::of(camp, &model, &built);
+    week.keeps_the_directors()?;
+    if whole_groups(camp) {
+        week.breaks_no_limit()?;
+    }
+    week.says_why_of_each_open_cell(&answer)?;
     Ok(answer)
-}
-
-/// Whether each group, time block and activity has an id of its own, and none a "|", nor any place:
-/// only then is it plain which cell, and which place then, is whose. (A key two share counts for
-/// both, as in JavaScript.)
-fn own_ids(camp: &Value) -> bool {
-    let own = |list: &Value| {
-        let list = list.as_array().unwrap();
-        let ids: Vec<String> = list.iter().map(|x| text(x.get("id"))).collect();
-        let plain = ids
-            .iter()
-            .all(|id| !id.is_empty() && !id.contains('|') && id != "undefined");
-        let given = list.iter().all(|x| !x["id"].is_null());
-        given && plain && ids.iter().collect::<BTreeSet<_>>().len() == ids.len()
-    };
-    let days = camp["days"].as_array().unwrap();
-    let dates: BTreeSet<String> = days.iter().map(|d| text(d.get("dateValue"))).collect();
-    let mut places = camp["locations"].as_array().into_iter().flatten();
-    dates.len() == days.len()
-        && !places.any(|l| text(l.get("id")).contains('|'))
-        && own(&camp["groups"])
-        && own(&camp["activities"])
-        && days.iter().all(|d| own(&d["groups"]) && own(&d["blocks"]))
 }
 
 /// Whether other programs send whole groups only. A sent half counts as room for a whole one, here
@@ -148,8 +123,8 @@ fn taken_back(model: &Model, work: u64, strict: bool) -> Result<WeekState, Strin
         let mut bare = st.clone();
         for (k, &a) in st.assigned.iter() {
             if !st.kept_keys.has(k) && !st.span_tails.has(k) {
-                let cut = st.board.cut(k);
-                bare.unplace(a, cut.group, cut.period);
+                let (group, period) = st.board.sides(k);
+                bare.unplace(a, group, period);
             }
         }
         let open = st.open_slots.iter();
@@ -173,9 +148,9 @@ fn nothing_fits_an_open_cell(built: &Built) -> Broken {
             | OpenWhy::Full
             | OpenWhy::NoneFor => {}
         }
-        let cut = st.board.cut(c.cell);
-        for a in st.board.eligible(cut.group).to_vec() {
-            let fits = allowed(&mut st, a, cut.group, cut.period).is_some();
+        let (group, period) = st.board.sides(c.cell);
+        for a in st.board.eligible(group).to_vec() {
+            let fits = allowed(&mut st, a, group, period).is_some();
             holds(!fits, || {
                 let cell = st.board.cell_text(c.cell);
                 format!(

@@ -896,7 +896,39 @@ describe("c-choices-import", () => {
     expect($(element, '[data-id="error"]').textContent).toContain(
       "no campers with choices found"
     );
+    // The button waited while the file was read: the cursor is back on it (WCAG 2.4.3).
+    expect(element.shadowRoot.activeElement).toBe(
+      $(element, '[data-id="choose"]')
+    );
+    // Closing it leaves the cursor there, never at the heading (WCAG 2.4.3).
+    $(element, '[data-id="error-close"]').focus();
+    $(element, '[data-id="error-close"]').click();
+    await flush();
+    expect(element.shadowRoot.activeElement).toBe(
+      $(element, '[data-id="choose"]')
+    );
   });
+
+  it.each([
+    ["notes.pdf", "hello"],
+    ["empty.csv", "Name,Notes"]
+  ])(
+    "closing a dropped file's refusal goes to Choose a file, though the cursor was on the heading: %s",
+    async (name, text) => {
+      const element = await render();
+      $(element, "[data-heading]").focus();
+      const drop = new CustomEvent("drop", { cancelable: true });
+      drop.dataTransfer = { files: [file(name, text)] };
+      $(element, '[data-id="drop"]').dispatchEvent(drop);
+      await flush();
+      expect($(element, '[data-id="error"]').textContent).toContain(name);
+      $(element, '[data-id="error-close"]').focus();
+      $(element, '[data-id="error-close"]').click();
+      await flush();
+      expect($(element, '[data-id="error"]')).toBeNull();
+      expect(element.shadowRoot.activeElement.dataset.id).toBe("choose");
+    }
+  );
 
   // INGEST-1.4
   it("refuses a file over 10 MB before reading it, brings nothing in, and reads the next file chosen", async () => {
@@ -913,6 +945,9 @@ describe("c-choices-import", () => {
     );
     expect(big.text).not.toHaveBeenCalled();
     expect(big.arrayBuffer).not.toHaveBeenCalled();
+    expect(element.shadowRoot.activeElement).toBe(
+      $(element, '[data-id="choose"]')
+    );
     expect(checkChoices).not.toHaveBeenCalled();
     expect(bringInChoices).not.toHaveBeenCalled();
 

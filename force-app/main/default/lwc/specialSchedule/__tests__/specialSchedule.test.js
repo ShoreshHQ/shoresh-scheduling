@@ -144,6 +144,9 @@ const q = (element, selector) => element.shadowRoot.querySelector(selector);
 const editor = (element) => q(element, '[data-id="week-editor"]');
 const inEditor = (element, selector) =>
   editor(element).shadowRoot.querySelector(selector);
+// Import and Clear are rows of the bar's Edit menu.
+const importRow = (element) =>
+  inEditor(element, '[data-id="edit-menu"] [data-id="import"]');
 const grid = (element) => inEditor(element, '[data-id="edit-grid"]');
 const cell = (element, key) =>
   grid(element).shadowRoot.querySelector(`[data-cell="${key}"]`);
@@ -452,7 +455,7 @@ describe("c-special-schedule", () => {
 
   it("Import over entries is refused, as on the desktop; Download saves the grid", async () => {
     const { element } = await render(dayPlan(["2,1", ",1"]));
-    q(element, '[data-id="import"]').click();
+    importRow(element).click();
     await flush();
     expect(q(element, '[data-id="error"]').textContent.trim()).toBe(
       "Color War already has entries. Clear it first if you want to replace it with an import, or add to it by hand."
@@ -474,7 +477,20 @@ describe("c-special-schedule", () => {
 
   it("a damaged row reads as Open, as every screen reads it: Import isn't refused over it", async () => {
     const { element } = await render(dayPlan(["9,x", "^,"]));
-    q(element, '[data-id="import"]').click();
+    importRow(element).click();
+    await flush();
+    expect(q(element, '[data-id="error"]')).toBeNull();
+  });
+
+  it("Download tried again takes away what stopped it last time", async () => {
+    const { element } = await render(dayPlan());
+    downloadWorkbook.mockRejectedValueOnce(new Error("XLSX is not defined"));
+    q(element, '[data-id="download"]').click();
+    await flush();
+    expect(q(element, '[data-id="error"]').textContent).toContain(
+      "wasn't downloaded."
+    );
+    q(element, '[data-id="download"]').click();
     await flush();
     expect(q(element, '[data-id="error"]')).toBeNull();
   });
@@ -557,7 +573,7 @@ describe("c-special-schedule", () => {
     jest.spyOn(console, "error").mockImplementation(() => {});
     try {
       const { element } = await render(dayPlan());
-      q(element, '[data-id="import"]').click();
+      importRow(element).click();
       await flush();
       importPlan.mockResolvedValue({
         plan: dayPlan(["2,", ","]),
@@ -599,7 +615,7 @@ describe("c-special-schedule", () => {
 
   it("a special day holding only what it started with is imported into, and says what the file replaced", async () => {
     const { element } = await render(dayPlan());
-    q(element, '[data-id="import"]').click();
+    importRow(element).click();
     await flush();
     expect(q(element, '[data-id="error"]')).toBeNull();
     importPlan.mockResolvedValue({
@@ -728,8 +744,8 @@ describe("c-special-schedule", () => {
     expect(importPlan).toHaveBeenCalledTimes(1);
     expect(q(element, '[data-id="ask"]')).toBeNull();
     expect(q(element, '[data-id="import-lines"]')).toBeNull();
-    expect(element.shadowRoot.activeElement).toBe(
-      q(element, '[data-id="import"]')
+    expect(editor(element).shadowRoot.activeElement).toBe(
+      inEditor(element, '[data-id="edit-menu"]')
     );
   });
 
@@ -790,7 +806,9 @@ describe("c-special-schedule", () => {
   // SPECIAL-6.4
   it("an import over a schedule that can't be read asks, saying so, and replaces it only on yes", async () => {
     const { element } = await render(unreadablePlan());
-    expect(q(element, '[data-id="import"]').disabled).toBe(false);
+    // No grid, so no Edit menu: Import is beside what says so.
+    expect(importRow(element)).toBeNull();
+    expect(q(element, '[data-id="import-unreadable"]').disabled).toBe(false);
     const UNREADABLE = {
       ...ASKS,
       frame: null,

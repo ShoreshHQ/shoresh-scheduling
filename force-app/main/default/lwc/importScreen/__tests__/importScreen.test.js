@@ -216,6 +216,10 @@ describe("c-import-screen", () => {
     );
     expect(big.text).not.toHaveBeenCalled();
     expect(saveSetup).not.toHaveBeenCalled();
+    // The button went away while the file was read: the cursor is back on it (WCAG 2.4.3).
+    expect(element.shadowRoot.activeElement).toBe(
+      $(element, '[data-id="choose"]')
+    );
 
     const text =
       "Time,Bunk 1,Bunk 2\n9:00-10:00,Relay races,Tug of war\n10:00-11:00,Tug of war,Relay races\n";
@@ -282,7 +286,38 @@ describe("c-import-screen", () => {
     expect($(element, '[data-id="error"]').textContent).toBe(
       "notes.csv: no schedule Shoresh could read was found. Nothing was imported."
     );
+    expect(element.shadowRoot.activeElement).toBe(
+      $(element, '[data-id="choose"]')
+    );
+    // Closing it leaves the cursor there, never at the heading (WCAG 2.4.3).
+    $(element, '[data-id="error-close"]').focus();
+    $(element, '[data-id="error-close"]').click();
+    await flush();
+    expect(element.shadowRoot.activeElement).toBe(
+      $(element, '[data-id="choose"]')
+    );
   });
+
+  it.each([
+    ["notes.pdf", "hello"],
+    ["notes.csv", "Bring a hat"]
+  ])(
+    "closing a dropped file's refusal goes to Choose a file, though the cursor was on the heading: %s",
+    async (name, text) => {
+      const element = await render();
+      $(element, "[data-heading]").focus();
+      const drop = new CustomEvent("drop", { cancelable: true });
+      drop.dataTransfer = { files: [file(name, text)] };
+      $(element, '[data-id="drop"]').dispatchEvent(drop);
+      await flush();
+      expect($(element, '[data-id="error"]').textContent).toContain(name);
+      $(element, '[data-id="error-close"]').focus();
+      $(element, '[data-id="error-close"]').click();
+      await flush();
+      expect($(element, '[data-id="error"]')).toBeNull();
+      expect(element.shadowRoot.activeElement.dataset.id).toBe("choose");
+    }
+  );
 
   // INGEST-3.11, CORE-6.12
   it("INGEST-3.11: a recurring activity over the camp's fixed Lunch is a row in Needs a look, its answer pre-selected, and Add saves no clash", async () => {

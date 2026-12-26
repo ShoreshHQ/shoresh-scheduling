@@ -148,7 +148,8 @@ export function wordsOf(line) {
  * What the counter shows, in its own words, as one object an agent reads (API-1.30): the
  * counter's "29 of 35 placed", whether it needs a look, its dropdown's rows in order, and the
  * lines still shown, each with whether it has an Accept. Sections the dropdown leaves out are
- * left out. activity: the camp's Activity word, as in a sentence, as the counter says it.
+ * left out. movement: the week's movement between areas of camp, noted apart from all of them
+ * (CORE-6.21). activity: the camp's Activity word, as in a sentence, as the counter says it.
  */
 export function counterWords(m, accepted, groupWords, activity) {
   const lines = checkLines(m, accepted, groupWords);
@@ -186,6 +187,10 @@ export function counterWords(m, accepted, groupWords, activity) {
   }
   if (lines.notes.length) {
     out.notes = listed(lines.notes);
+  }
+  // Movement between areas of camp is noted apart, with nothing to accept (CORE-6.21).
+  if (m.movement?.length) {
+    out.movement = m.movement.map((row) => row.text);
   }
   return out;
 }

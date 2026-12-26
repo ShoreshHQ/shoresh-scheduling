@@ -1,7 +1,13 @@
 // End-of-season Clear as a picture (electives slice E10; repo ADR 0018 choices 55 to 58; Greg's
 // decision 59): what goes is what Clear removes, the whole season or one week. Names made up.
 import { buildTerms } from "c/terms";
-import { clearBoard, shortName, workingWords } from "../clear";
+import {
+  campersGoing,
+  clearBoard,
+  clearCell,
+  saysAnything,
+  workingWords
+} from "../clear";
 import { PICTURE } from "./data/clear";
 
 const t = buildTerms([
@@ -37,16 +43,13 @@ describe("the picture", () => {
     });
     expect(view.columns[0].campers).toMatchObject({
       count: 44,
-      stay: null,
-      name: "Eli K."
+      stay: null
     });
     expect(view.columns[0].runs).toMatchObject({
-      final: true,
-      state: "Final · Oct 14"
+      state: "Final · Oct\u00a014"
     });
     // A run still being worked on is drawn so, and named.
     expect(view.columns[1].runs).toMatchObject({
-      final: false,
       state: "Draft"
     });
     expect(view.working).toEqual(["Chugim · Week 2"]);
@@ -64,7 +67,7 @@ describe("the picture", () => {
       workingEarlierWhy: week.weekId === "w1" ? [earlier] : []
     }));
     const one = clearBoard({ ...PICTURE, weeks }, "w1", t);
-    expect(one.columns[0].runs).toMatchObject({ final: false, state: "Draft" });
+    expect(one.columns[0].runs).toMatchObject({ state: "Draft" });
     expect(workingWords(one)).toBe(earlier);
     expect(workingWords(clearBoard({ ...PICTURE, weeks }, null, t))).toBe(
       `"Chugim · Week 2" is still being worked on. Finalize first, then clear. ${earlier}`
@@ -76,11 +79,6 @@ describe("the picture", () => {
   it("one week: only that week goes, and of its campers only those no other week has", () => {
     const view = clearBoard(PICTURE, "w1", t);
     expect(view.columns.map((c) => c.going)).toEqual([true, false, false]);
-    expect(view.columns.map((c) => c.headClass)).toEqual([
-      "clear-week clear-week_going",
-      "clear-week",
-      "clear-week"
-    ]);
     expect(view.columns[0].campers).toMatchObject({ count: 4, stay: 40 });
     expect(view.columns[0].campers.words).toBe(
       "Week 1, campers: 4, goes; 40 stay"
@@ -97,19 +95,12 @@ describe("the picture", () => {
     expect(view.working).toEqual([]);
   });
 
-  it("what stays: sets, electives (never 'offerings') and linked choices, a few named", () => {
+  it("what stays: sets, electives (never 'offerings') and linked choices, with how many", () => {
     const view = clearBoard(PICTURE, null, t);
-    expect(
-      view.stays.map((s) => [
-        s.label,
-        s.count,
-        s.chips.map((c) => c.name),
-        s.more
-      ])
-    ).toEqual([
-      ["Elective sets", 2, ["Bechirot", "Chugim"], false],
-      ["Electives", 5, ["Archery", "Drama", "Pottery", "Ropes"], true],
-      ["Linked choices", 1, ["Pottery double"], false]
+    expect(view.stays.map((s) => [s.label, s.count])).toEqual([
+      ["Elective sets", 2],
+      ["Electives", 5],
+      ["Linked choices", 1]
     ]);
   });
 
@@ -131,13 +122,47 @@ describe("the picture", () => {
     expect(view.stays[0].words).toBe("Chug sets: 2, stay");
   });
 
+  it("a row that is 0 is left out: of what stays, and of what goes when every week has none", () => {
+    const view = clearBoard({ ...PICTURE, linked: [] }, null, t);
+    expect(view.stays.map((s) => s.key)).toEqual(["sets", "offerings"]);
+    expect(saysAnything("choices", view.columns)).toBe(true);
+    const none = PICTURE.weeks.map((week) => ({ ...week, choices: 0 }));
+    const { columns } = clearBoard({ ...PICTURE, weeks: none }, null, t);
+    expect(saysAnything("choices", columns)).toBe(false);
+    expect(saysAnything("runs", columns)).toBe(true);
+    // One week picked, none of its campers its own: those that stay are still said.
+    const shared = PICTURE.weeks
+      .slice(0, 1)
+      .map((week) => ({ ...week, campersOnlyHere: 0 }));
+    const one = clearBoard({ ...PICTURE, weeks: shared }, "w1", t);
+    expect(saysAnything("campers", one.columns)).toBe(true);
+  });
+
   it("a week with nothing has nothing to clear", () => {
     expect(clearBoard(PICTURE, "w3", t).nothing).toBe(true);
   });
 
-  it("a short name is a first name and an initial", () => {
-    expect(shortName("Maya Cohen Levi")).toBe("Maya L.");
-    expect(shortName("Maya")).toBe("Maya");
-    expect(shortName(null)).toBe("");
+  it("how many campers go: every one with the season, those no other week has with one", () => {
+    expect(campersGoing(PICTURE, null)).toBe(52);
+    expect(campersGoing(PICTURE, "w1")).toBe(4);
+    expect(campersGoing(PICTURE, "w3")).toBe(0);
+    expect(campersGoing(PICTURE, "gone")).toBe(0);
+    expect(campersGoing(null, null)).toBe(0);
+  });
+
+  it("a cell: struck where it goes, plain where it stays, empty for a week with nothing", () => {
+    const { columns } = clearBoard(PICTURE, "w1", t);
+    const cells = columns.map((column) => clearCell("campers", column));
+    expect(cells.map((c) => [c.className, c.count, c.stay, c.words])).toEqual([
+      [
+        "clear-cell clear-cell_going",
+        "4",
+        "40",
+        "Week 1, campers: 4, goes; 40 stay"
+      ],
+      ["clear-cell", "46", null, "Week 2, campers: 46, stays"],
+      ["clear-cell clear-cell_empty", "0", null, null]
+    ]);
+    expect(clearCell("runs", columns[1]).count).toBe("Draft");
   });
 });

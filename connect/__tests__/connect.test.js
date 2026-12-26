@@ -1774,7 +1774,7 @@ describe("Shoresh for AI tools and the command line", () => {
       ends_at: "Period 3"
     });
     expect(lockedLonger.done.text).toContain(
-      "Bunk 2 · Monday · Period 2 is locked."
+      "Locked: Bunk 2 · Monday · Period 2"
     );
     expect(lockedLonger.seen).toHaveLength(1);
     const sameEnd = await send("change_cell_length", {
@@ -1882,7 +1882,7 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(locked.done).toEqual({
       ok: false,
       status: 400,
-      text: "Bunk 2 · Monday · Period 2 is locked."
+      text: "Locked: Bunk 2 · Monday · Period 2"
     });
     expect(locked.seen).toHaveLength(1);
     const changed = await send("take_out_cell", {
@@ -2040,7 +2040,7 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(done).toEqual({
       ok: false,
       status: 400,
-      text: "Bunk 2 · Monday · Period 2 is locked."
+      text: "Locked: Bunk 2 · Monday · Period 2"
     });
     // Only the week was read: nothing was sent to be saved.
     expect(seen).toHaveLength(1);
@@ -2186,7 +2186,7 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(locked.done).toEqual({
       ok: false,
       status: 400,
-      text: "Bunk 2 · Monday · Period 2 is locked."
+      text: "Locked: Bunk 2 · Monday · Period 2"
     });
     expect(locked.seen).toHaveLength(1);
     const unknown = await send({
@@ -2341,7 +2341,7 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(locked.done).toEqual({
       ok: false,
       status: 400,
-      text: "Bunk 2 · Monday · Period 2 is locked."
+      text: "Locked: Bunk 2 · Monday · Period 2"
     });
     expect(locked.seen).toHaveLength(1);
   });
@@ -2529,6 +2529,20 @@ describe("Shoresh for AI tools and the command line", () => {
     });
     expect(moved[0].args[3]).toBe("/services/apexrest/v1/move_elective_seat");
     expect(JSON.parse(moved[0].stdin)).toEqual(move);
+
+    // ELECT-5.2: a locked seat's refusal goes to the person as it is, and nothing is unlocked.
+    const said = "Locked: Ivy Snowberry · Monday · Period 1";
+    const refused = [];
+    const answer = await call("move_elective_seat", move, {
+      run: sfAnswering(409, JSON.stringify({ message: said }), refused)
+    });
+    expect(answer.ok).toBe(false);
+    expect(answer.text).toContain(said);
+    expect(refused).toHaveLength(1);
+    const { description } = byName("move_elective_seat");
+    expect(description).toContain(
+      "unlock it with lock_elective_seat only when they ask for that"
+    );
   });
 
   // API-1.67, ELECT-4.13: an AI's Assign holds the seats beside a closed elective as the screen's
@@ -7318,6 +7332,87 @@ describe("Shoresh for AI tools and the command line", () => {
           can_accept: false
         }
       ]);
+    }
+  });
+
+  // CORE-6.21, API-1.30: noted beside what needs a look, on either schedule, as on the screen.
+  it("changesOfAreaAreSaid: read_week_checks says each group's changes of area, and they are nothing to look at", async () => {
+    const {
+      walkingDraft
+    } = require("../../force-app/main/default/lwc/weekEditor/__tests__/data/draftFixture.js");
+    const checks = async () => familyModules("checks");
+    const saidOf = async (schedule, areas, draftOf = walkingDraft) => {
+      const draft = draftOf(areas);
+      const inputs = {
+        programId: "p1",
+        weekId: "w1",
+        days: draft.schedule.days,
+        groups: [
+          { Id: "g1", Name: "Bunk 1" },
+          { Id: "g2", Name: "Bunk 2" }
+        ],
+        activities: draft.activityRecords,
+        locations: draft.locationRecords
+      };
+      const read = {
+        ...(schedule === "Manual Build" ? { draft } : { inputs }),
+        setup: {},
+        labels: [],
+        accepted: "[]"
+      };
+      const got = await call(
+        "read_week_checks",
+        { season: "Summer 2026", week: "Week 1", program: "Main", schedule },
+        { run: async () => `HTTP/1.1 200\n\n${JSON.stringify(read)}`, checks }
+      );
+      return JSON.parse(got.text);
+    };
+    // Swim, Soccer, Boating, every cell filled and nothing short: movement alone never asks for
+    // a look.
+    const nothingElse = (areas) => {
+      const draft = walkingDraft(areas);
+      const [monday] = draft.schedule.days;
+      return {
+        ...draft,
+        activities: draft.activities.map((a) => ({
+          ...a,
+          length: 1,
+          minPerWeek: 0
+        })),
+        activityRecords: [
+          ...draft.activityRecords,
+          { Id: "a2", Name: "Boating", Location__c: "lake" }
+        ],
+        schedule: {
+          ...draft.schedule,
+          days: [
+            {
+              ...monday,
+              groups: monday.groups.slice(0, 1),
+              items: [
+                ...monday.items,
+                { kind: "A", id: "a2", name: "Boating", gone: false }
+              ],
+              rows: ["1,2,3"]
+            }
+          ]
+        }
+      };
+    };
+    const quiet = await saidOf(
+      "Manual Build",
+      ["Lakefront", "Fields"],
+      nothingElse
+    );
+    expect(quiet.movement).toEqual(["Bunk 1: 2 changes of area. Monday: 2."]);
+    expect(quiet.needs_a_look).toBe(false);
+    for (const schedule of ["Manual Build", "Generated Schedule"]) {
+      const { movement, ...rest } = await saidOf(schedule, [
+        "Lakefront",
+        "Fields"
+      ]);
+      expect(movement).toEqual(["Bunk 1: 2 changes of area. Monday: 2."]);
+      expect(rest).toEqual(await saidOf(schedule, [null, null]));
     }
   });
 

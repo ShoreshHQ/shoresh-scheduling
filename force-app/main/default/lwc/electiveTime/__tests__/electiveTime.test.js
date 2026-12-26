@@ -1,0 +1,494 @@
+import { createElement } from "lwc";
+import ElectiveTime from "c/electiveTime";
+
+// ELECT-6.8: one elective at one time, to work in (Greg, 2026-12-25).
+const person = (camperId, name, at, more) => ({
+  camperId,
+  name,
+  apart: "",
+  isPlaced: !!at,
+  at,
+  choseIt: false,
+  locked: false,
+  ...more
+});
+const tile = (id, name, words, over = false) => ({ id, name, words, over });
+const DRAMA = tile("o2", "Drama", "5 of 4", true);
+const ART = tile("o3", "Art", "0 of 9");
+const CHESS = tile("o4", "Chess", "3");
+const at = (more) => ({
+  offeringId: "o1",
+  name: "Archery",
+  when: "Mon 12:30",
+  own: tile("o1", "Archery", "2 of 12"),
+  people: [
+    person("c1", "Ada Pinecone", "o1"),
+    person("c2", "Ben Acorn", "o1", { locked: true }),
+    person("c3", "Cal Birch", "o2", { choseIt: true }),
+    person("c4", "Dee Maple", "o2"),
+    person("c5", "Eve Willow", null, { choseIt: true })
+  ],
+  tiles: [DRAMA, ART, CHESS],
+  ...more
+});
+const ASKED = { bunk: "Aspen", none: true, unreadable: false, lists: [] };
+
+const flush = async () => {
+  await Promise.resolve();
+  await Promise.resolve();
+};
+const text = (node) => node.textContent.trim().replace(/\s+/g, " ");
+
+/** The screen, with everything it asked of its page; an ask is answered as the page does. */
+async function open(props = {}) {
+  const screen = createElement("c-elective-time", { is: ElectiveTime });
+  Object.assign(screen, { at: at(), canChange: true, isDraft: true, ...props });
+  const sent = [];
+  for (const type of ["move", "lock", "ask", "open", "close"]) {
+    screen.addEventListener(type, ({ detail }) => sent.push([type, detail]));
+  }
+  screen.addEventListener("ask", ({ detail }) => {
+    screen.askedId = detail.camperId;
+    screen.asked = detail.camperId ? ASKED : null;
+  });
+  document.body.appendChild(screen);
+  await flush();
+  const all = (selector) => [...screen.shadowRoot.querySelectorAll(selector)];
+  const one = (id, value, key = "camper") =>
+    all(`[data-id="${id}"][data-${key}="${value}"]`)[0];
+  return {
+    screen,
+    sent,
+    all,
+    name: (id) => one("name", id),
+    lock: (id) => one("lock", id),
+    tile: (id) => one("tile", id, "to"),
+    tiles: () => all('[data-id="tile"]').map(({ dataset }) => dataset.to),
+    lists: () =>
+      all("[data-group]").map((group) => [
+        text(group.querySelector("h3")),
+        [...group.querySelectorAll('[data-id="name"]')].map(text)
+      ]),
+    row: (id) => all(`.person[data-camper="${id}"]`)[0],
+    // Asked, not compared: a failure would print the whole page, and never end.
+    isOn: (element) => !!element && screen.shadowRoot.activeElement === element
+  };
+}
+const press = async (on, key, more) => {
+  const event = new KeyboardEvent("keydown", {
+    key,
+    bubbles: true,
+    composed: true,
+    cancelable: true,
+    ...more
+  });
+  on.dispatchEvent(event);
+  await flush();
+  return event;
+};
+const drag = async (on, type, relatedTarget = null) => {
+  const event = new CustomEvent(type, { bubbles: true, cancelable: true });
+  event.relatedTarget = relatedTarget;
+  event.dataTransfer = { setData: jest.fn() };
+  on.dispatchEvent(event);
+  await flush();
+  return event;
+};
+const search = async ({ all }, typed) => {
+  const [box] = all('[data-id="search"]');
+  box.value = typed;
+  box.dispatchEvent(new CustomEvent("input"));
+  await flush();
+};
+/** Picked up from the panel: a phone's way, and the keyboard's. */
+const pick = async (view, id) => {
+  view.name(id).click();
+  await flush();
+  view
+    .all("c-asked-for")[0]
+    .shadowRoot.querySelector('[data-id="move"]')
+    .click();
+  await flush();
+};
+
+afterEach(() => {
+  while (document.body.firstChild) {
+    document.body.removeChild(document.body.firstChild);
+  }
+});
+
+describe("its lists", () => {
+  it("are Not Placed on the left, Placed Here, then who chose it and is elsewhere", async () => {
+    const view = await open();
+    expect(view.lists()).toEqual([
+      ["Not Placed, 1", ["Eve Willow"]],
+      ["Placed Here, 2 of 12", ["Ada Pinecone", "Ben Acorn"]],
+      ["Chose It, Placed Elsewhere", ["Cal Birch"]]
+    ]);
+    await expect(view.screen).toBeAccessible();
+  });
+
+  it("a row holds the padlock and the name, and nothing else", async () => {
+    const view = await open();
+    expect(text(view.row("c1"))).toBe("Ada Pinecone");
+    expect([...view.row("c1").children].map((n) => n.className)).toEqual([
+      "lock-place",
+      "name"
+    ]);
+    // No seat, no padlock, and no room kept for one.
+    expect([...view.row("c5").children].map((n) => n.className)).toEqual([
+      "name"
+    ]);
+  });
+
+  it("a search leaves the three where they are, and finds someone placed elsewhere", async () => {
+    const view = await open();
+    await search(view, "maple d");
+    expect(view.lists()).toEqual([
+      ["Not Placed, 1", []],
+      ["Placed Here, 2 of 12", []],
+      ["Placed Elsewhere", ["Dee Maple"]]
+    ]);
+    await search(view, "  ");
+    expect(view.lists()[2]).toEqual([
+      "Chose It, Placed Elsewhere",
+      ["Cal Birch"]
+    ]);
+  });
+
+  it("a search starts from the first list, however far down the names were", async () => {
+    const view = await open();
+    const [groups] = view.all(".groups");
+    groups.scrollTop = 300;
+    await search(view, "b");
+    expect(groups.scrollTop).toBe(0);
+  });
+
+  it("two campers of one name are told apart, on the row and its padlock", async () => {
+    const view = await open({
+      at: at({
+        people: [
+          person("c1", "Ada Pinecone", "o1", { apart: "Aspen" }),
+          person("c2", "Ada Pinecone", "o1", { apart: "Birch" })
+        ]
+      })
+    });
+    expect(view.lists()[1][1]).toEqual([
+      "Ada Pinecone, Aspen",
+      "Ada Pinecone, Birch"
+    ]);
+    expect(view.lock("c2").getAttribute("aria-label")).toBe(
+      "Lock Ada Pinecone, Birch"
+    );
+  });
+
+  it("marks the elective when it holds more than it has seats", async () => {
+    const marks = ({ all }) =>
+      all("[data-group] .scheduler-look-mark").map(
+        (mark) => mark.closest("[data-group]").dataset.group
+      );
+    expect(marks(await open())).toEqual([]);
+    const own = tile("o1", "Archery", "13 of 12", true);
+    expect(marks(await open({ at: at({ own }) }))).toEqual(["here"]);
+  });
+});
+
+describe("a camper's name", () => {
+  it("opens their panel, and closes it", async () => {
+    const view = await open();
+    view.name("c3").click();
+    await flush();
+    expect(view.sent).toEqual([["ask", { camperId: "c3" }]]);
+    expect(view.name("c3").getAttribute("aria-expanded")).toBe("true");
+    const [panel, ...more] = view.all("c-asked-for");
+    expect([panel.name, panel.asked, more]).toEqual(["Cal Birch", ASKED, []]);
+    view.name("c3").click();
+    await flush();
+    expect(view.all("c-asked-for")).toEqual([]);
+  });
+
+  it("one press goes from one camper's panel to another's", async () => {
+    const view = await open();
+    view.name("c3").click();
+    await flush();
+    view.name("c1").click();
+    await flush();
+    expect(view.all("c-asked-for").map(({ name }) => name)).toEqual([
+      "Ada Pinecone"
+    ]);
+  });
+
+  it("offers Move only for a seat that can be moved now", async () => {
+    const offers = async (props, id) => {
+      const view = await open(props);
+      view.name(id).click();
+      await flush();
+      return view.all("c-asked-for")[0].canMove;
+    };
+    expect(await offers({}, "c1")).toBe(true);
+    expect(await offers({}, "c2")).toBe(false);
+    expect(await offers({ canChange: false }, "c1")).toBe(false);
+    expect(await offers({ canChange: false, isDraft: false }, "c1")).toBe(
+      false
+    );
+  });
+});
+
+describe("moving a camper", () => {
+  it("from the panel: the cursor goes to the electives, and a press moves them", async () => {
+    const view = await open();
+    await pick(view, "c1");
+    expect(view.isOn(view.tile("o2"))).toBe(true);
+    expect(view.tile("o2").getAttribute("aria-label")).toBe(
+      "Move Ada Pinecone to Drama, 5 of 4"
+    );
+    view.tile("o2").click();
+    await flush();
+    expect(view.sent.slice(-1)).toEqual([
+      ["move", { camperId: "c1", offeringId: "o2" }]
+    ]);
+    expect(view.sent.some(([type]) => type === "open")).toBe(false);
+    view.screen.focus();
+    expect(view.isOn(view.name("c1"))).toBe(true);
+  });
+
+  it("from the panel to this elective: it is offered last along the bottom, only meanwhile", async () => {
+    const view = await open();
+    expect(view.tiles()).toEqual(["o2", "o3", "o4"]);
+    await pick(view, "c5");
+    expect(view.tiles()).toEqual(["o2", "o3", "o4", "o1"]);
+    view.tile("o1").click();
+    await flush();
+    expect(view.sent.slice(-1)).toEqual([
+      ["move", { camperId: "c5", offeringId: "o1" }]
+    ]);
+    expect(view.tiles()).toEqual(["o2", "o3", "o4"]);
+  });
+
+  it("into the only elective then: its row comes for them, and goes once they are put", async () => {
+    const view = await open({ at: at({ tiles: [] }) });
+    expect(view.all('[data-id="tiles"]')).toEqual([]);
+    await pick(view, "c5");
+    expect(view.isOn(view.tile("o1"))).toBe(true);
+    view.tile("o1").click();
+    await flush();
+    expect(view.sent.slice(-1)).toEqual([
+      ["move", { camperId: "c5", offeringId: "o1" }]
+    ]);
+    expect(view.all('[data-id="tiles"]')).toEqual([]);
+    // Someone already in it has nowhere to go.
+    view.name("c1").click();
+    await flush();
+    expect(view.all("c-asked-for")[0].canMove).toBe(false);
+  });
+
+  it("dragged onto an elective, over its seats or not, or onto Placed Here", async () => {
+    const view = await open();
+    await drag(view.row("c5"), "dragstart");
+    expect(view.tiles()).toEqual(["o2", "o3", "o4"]);
+    expect((await drag(view.tile("o2"), "dragover")).defaultPrevented).toBe(
+      true
+    );
+    await drag(view.tile("o2"), "drop");
+    await drag(view.row("c5"), "dragstart");
+    const here = view.all('[data-group="here"]')[0];
+    await drag(here, "dragover");
+    await drag(here, "drop");
+    expect(view.sent).toEqual([
+      ["move", { camperId: "c5", offeringId: "o2" }],
+      ["move", { camperId: "c5", offeringId: "o1" }]
+    ]);
+  });
+
+  it("shows which elective it is over, until it leaves it", async () => {
+    const view = await open();
+    await drag(view.row("c5"), "dragstart");
+    const lit = () =>
+      view.all(".tile_target, .group_over").map(({ dataset }) => dataset.to);
+    const to = view.tile("o3");
+    await drag(to, "dragover");
+    expect(lit()).toEqual(["o3"]);
+    // Over the words inside it, still there.
+    await drag(to, "dragleave", to.querySelector(".tile-name"));
+    expect(lit()).toEqual(["o3"]);
+    await drag(to, "dragleave", view.tile("o4"));
+    expect(lit()).toEqual([]);
+  });
+
+  it("not onto where they are, nor onto the other lists", async () => {
+    const view = await open();
+    await drag(view.row("c3"), "dragstart");
+    const [none, , elsewhere] = view.all("[data-group]");
+    const refuses = async (to) => {
+      expect((await drag(to, "dragover")).defaultPrevented).toBe(false);
+      await drag(to, "drop");
+    };
+    await refuses(view.tile("o2"));
+    await refuses(none);
+    await refuses(elsewhere);
+    expect(view.sent).toEqual([]);
+  });
+
+  it("a drag closes an open panel, and one let go of nowhere changes nothing", async () => {
+    const view = await open();
+    view.name("c1").click();
+    await flush();
+    await drag(view.row("c1"), "dragstart");
+    expect(view.all("c-asked-for")).toEqual([]);
+    await drag(view.row("c1"), "dragend");
+    view.tile("o3").click();
+    await flush();
+    expect(view.sent.slice(-1)).toEqual([["open", { offeringId: "o3" }]]);
+  });
+
+  it("a locked camper can't be dragged until unlocked (ELECT-5.2)", async () => {
+    const view = await open();
+    expect(view.row("c1").getAttribute("draggable")).toBe("true");
+    expect(view.row("c2").getAttribute("draggable")).toBe("false");
+    expect(view.lock("c2").getAttribute("aria-label")).toBe("Unlock Ben Acorn");
+    view.lock("c2").click();
+    view.lock("c1").click();
+    expect(view.sent).toEqual([
+      ["lock", { camperId: "c2", locked: false }],
+      ["lock", { camperId: "c1", locked: true }]
+    ]);
+  });
+
+  it("final seats are read, not changed", async () => {
+    const view = await open({ canChange: false, isDraft: false });
+    expect(view.all('[data-id="lock"], [draggable="true"]')).toEqual([]);
+    view.tile("o2").click();
+    expect(view.sent).toEqual([["open", { offeringId: "o2" }]]);
+  });
+});
+
+describe("an elective along the bottom", () => {
+  // As the page answers "open": the same time, the other elective.
+  const answer = (view, own, tiles) => {
+    view.screen.at = at({
+      offeringId: own.id,
+      name: own.name,
+      own,
+      tiles
+    });
+    return flush();
+  };
+  const ARCHERY = tile("o1", "Archery", "2 of 12");
+
+  it("opens here, and the one that was open takes its place, moving no other", async () => {
+    const view = await open();
+    expect(view.tile("o3").getAttribute("aria-label")).toBe("Art, 0 of 9");
+    view.tile("o3").click();
+    // In the board's order: the places are this screen's to keep.
+    await answer(view, ART, [ARCHERY, DRAMA, CHESS]);
+    expect(view.sent).toEqual([["open", { offeringId: "o3" }]]);
+    expect(view.tiles()).toEqual(["o2", "o1", "o4"]);
+    expect(text(view.all('[data-id="heading"]')[0])).toBe("Art · Mon 12:30");
+    view.screen.focus();
+    expect(view.isOn(view.all('[data-id="heading"]')[0])).toBe(true);
+    view.tile("o4").click();
+    await answer(view, CHESS, [ARCHERY, DRAMA, ART]);
+    expect(view.tiles()).toEqual(["o2", "o1", "o3"]);
+  });
+
+  it("takes the cursor to its heading, also after someone was moved", async () => {
+    const view = await open();
+    await pick(view, "c5");
+    view.tile("o3").click();
+    await flush();
+    view.screen.focus();
+    expect(view.isOn(view.name("c5"))).toBe(true);
+    view.tile("o2").click();
+    await answer(view, DRAMA, [ARCHERY, ART, CHESS]);
+    view.screen.focus();
+    expect(view.isOn(view.all('[data-id="heading"]')[0])).toBe(true);
+  });
+
+  it("keeps a search", async () => {
+    const view = await open();
+    await search(view, "ben");
+    view.tile("o2").click();
+    await answer(view, DRAMA, [ARCHERY, ART, CHESS]);
+    expect(view.all('[data-id="search"]')[0].value).toBe("ben");
+    expect(view.lists().map(([, names]) => names)).toEqual([
+      [],
+      [],
+      ["Ben Acorn"]
+    ]);
+  });
+});
+
+describe("the keyboard", () => {
+  it("Escape empties a search first, the cursor still in it, and then closes", async () => {
+    const view = await open();
+    const [box] = view.all('[data-id="search"]');
+    box.focus();
+    await search(view, "maple");
+    await press(box, "Escape");
+    expect(box.value).toBe("");
+    expect(view.lists()[1][1]).toHaveLength(2);
+    expect(view.isOn(box)).toBe(true);
+    expect(view.sent).toEqual([]);
+    await press(box, "Escape");
+    expect(view.sent.map(([type]) => type)).toEqual(["close"]);
+  });
+
+  it("goes back to the padlock after a lock, and to the name after a move", async () => {
+    const view = await open();
+    view.lock("c1").click();
+    view.screen.focus();
+    expect(view.isOn(view.lock("c1"))).toBe(true);
+    await pick(view, "c1");
+    view.tile("o2").click();
+    await flush();
+    view.screen.focus();
+    expect(view.isOn(view.name("c1"))).toBe(true);
+  });
+
+  it("Escape puts down who was picked, the cursor back on them, and then closes", async () => {
+    const view = await open();
+    await pick(view, "c1");
+    const [screen] = view.all('[data-id="screen"]');
+    await press(screen, "Escape");
+    expect(view.isOn(view.name("c1"))).toBe(true);
+    expect(view.sent.some(([type]) => type === "close")).toBe(false);
+    await press(screen, "Escape");
+    expect(view.sent.slice(-1)[0][0]).toBe("close");
+  });
+
+  it("the search keeps its own Undo: from outside, the key would not look typed", async () => {
+    const view = await open();
+    const heard = [];
+    const hear = (event) => heard.push(event.key);
+    document.body.addEventListener("keydown", hear);
+    const [box] = view.all('[data-id="search"]');
+    const undo = await press(box, "z", { metaKey: true });
+    await press(box, "z", { metaKey: true, shiftKey: true });
+    expect(undo.defaultPrevented).toBe(false);
+    expect(heard).toEqual([]);
+    await press(box, "a", { metaKey: true });
+    await press(view.name("c1"), "z", { metaKey: true });
+    document.body.removeEventListener("keydown", hear);
+    expect(heard).toEqual(["a", "z"]);
+  });
+
+  it("Tab goes round this screen, both ways", async () => {
+    const view = await open();
+    const [box] = view.all('[data-id="search"]');
+    const end = view.tile("o4");
+    end.focus();
+    expect((await press(end, "Tab")).defaultPrevented).toBe(true);
+    expect(view.isOn(box)).toBe(true);
+    await press(box, "Tab", { shiftKey: true });
+    expect(view.isOn(end)).toBe(true);
+  });
+
+  it("starts on the camper it was opened for, else on the heading", async () => {
+    const forEve = await open({ startAt: "c5" });
+    forEve.screen.focus();
+    expect(forEve.isOn(forEve.name("c5"))).toBe(true);
+    const view = await open();
+    view.screen.focus();
+    expect(view.isOn(view.all('[data-id="heading"]')[0])).toBe(true);
+  });
+});

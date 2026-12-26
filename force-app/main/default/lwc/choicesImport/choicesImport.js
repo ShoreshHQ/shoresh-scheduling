@@ -13,7 +13,13 @@ import {
 } from "c/importEngine";
 import { readChoices } from "c/choicesReader";
 import { scheduleOptions } from "c/electiveEngine";
-import { closeRefusal, failed, floatRefusal, saveFailed } from "c/errors";
+import {
+  closeRefusal,
+  failed,
+  floatRefusal,
+  refuseFile,
+  saveFailed
+} from "c/errors";
 import { buildTerms, electiveSeatsTitle } from "c/terms";
 import {
   allSettled,
@@ -158,7 +164,12 @@ export default class ChoicesImport extends LightningElement {
 
   /** The floating refusal is put away (the next change takes it away too; word walk W4). */
   handleCloseError() {
-    closeRefusal(this, () => this.template.querySelector("[data-heading]"));
+    closeRefusal(
+      this,
+      () =>
+        this.template.querySelector('[data-id="choose"]') ||
+        this.template.querySelector("[data-heading]")
+    );
   }
 
   renderedCallback() {
@@ -303,7 +314,10 @@ export default class ChoicesImport extends LightningElement {
   async readFile(chosen) {
     if (!chosen || !this.canChooseFile) return;
     if (!isReadable(chosen.name, FILE_TYPES.choices)) {
-      this.error = `${chosen.name}: Shoresh reads Excel (.xlsx, .xls), CSV, TSV and text (.txt) files. Nothing was imported.`;
+      refuseFile(
+        this,
+        `${chosen.name}: Shoresh reads Excel (.xlsx, .xls), CSV, TSV and text (.txt) files. Nothing was imported.`
+      );
       return;
     }
     this.error = null;
@@ -326,7 +340,11 @@ export default class ChoicesImport extends LightningElement {
       if (reading.campers.length === 0 && reading.cantTellApart.length === 0) {
         this.phase = "pick";
         this.status = "";
-        this.error = `${chosen.name}: no campers with choices found. Nothing was imported.`;
+        this.focusAfter = '[data-id="choose"]';
+        refuseFile(
+          this,
+          `${chosen.name}: no campers with choices found. Nothing was imported.`
+        );
         return;
       }
       this.fingerprint = await this.fingerprintOf(
@@ -351,9 +369,12 @@ export default class ChoicesImport extends LightningElement {
     } catch (e) {
       this.phase = "pick";
       this.status = "";
-      this.error =
+      this.focusAfter = '[data-id="choose"]';
+      refuseFile(
+        this,
         refusedFile(e, "Nothing was imported.") ||
-        failed("That file could not be read.", e);
+          failed("That file could not be read.", e)
+      );
     }
   }
 

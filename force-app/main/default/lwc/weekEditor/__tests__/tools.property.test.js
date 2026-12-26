@@ -21,7 +21,7 @@
  */
 import { cellKey, placementAt, replan, resultOf, toolRuns } from "../tools";
 import { slots } from "../slotEdits";
-import { inverse } from "../moves";
+import { inverse } from "c/undo";
 
 const ALL_DATES = [
   "2026-06-29",

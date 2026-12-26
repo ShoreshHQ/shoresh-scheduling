@@ -1,0 +1,95 @@
+@import "c/tokens";
+
+/* Over what is under the name, from its left edge (the name's own box places it), moving nothing.
+   The room below it is its own, so the last camper's never ends on the board's edge. */
+.place {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 50;
+  padding-bottom: var(--scheduler-space-pad);
+}
+
+.panel {
+  position: relative;
+  top: 0;
+  margin-top: var(--scheduler-s2);
+  scroll-margin-bottom: var(--scheduler-space-pad);
+  width: max-content;
+  max-width: var(--scheduler-pop-max, min(calc(var(--scheduler-u) * 88), 80vw));
+  max-height: 60vh;
+  overflow-y: auto;
+  hyphens: none;
+}
+
+.panel:focus {
+  outline: none;
+}
+
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list + .list {
+  margin-top: var(--scheduler-s1);
+  padding-top: var(--scheduler-s1);
+  border-top: 1px solid var(--scheduler-rule);
+}
+
+.row,
+.line,
+.scheduler-pop-head {
+  display: flex;
+  align-items: center;
+  gap: var(--scheduler-s3);
+  min-height: var(--scheduler-control-h);
+  margin: 0;
+  padding: 0 var(--scheduler-space-control-x);
+}
+
+.about,
+.comment {
+  color: var(--scheduler-text-2);
+}
+
+.comment {
+  margin-top: var(--scheduler-s1);
+  border-top: 1px solid var(--scheduler-rule);
+  overflow-wrap: anywhere;
+}
+
+.move {
+  margin: var(--scheduler-s1) var(--scheduler-space-control-x);
+}
+
+/* What they got: the menus' own tone for a row, with the tick. */
+.row[data-got="true"] {
+  border-radius: var(--scheduler-radius);
+  background: var(--scheduler-surface-grid);
+  font-weight: 500;
+}
+
+.rank,
+.when {
+  flex: none;
+  color: var(--scheduler-text-2);
+  font-weight: 400;
+}
+
+/* The names line up under each other. */
+.rank {
+  min-width: 2.25em;
+}
+
+.name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.scheduler-glyph {
+  flex: none;
+  color: var(--scheduler-color-highlight);
+}

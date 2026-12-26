@@ -157,26 +157,12 @@ describe("c-schedules", () => {
     expect(q(element, '[data-id="not-placed-dot"]').focusable).toBe(true);
   });
 
-  it("‹ Roots leads the rail and says back to Roots to the page (decision 68)", async () => {
+  // Greg 2026-12-25: Roots is in the side menu.
+  it("has no way back to Roots on its bar", async () => {
     getVersions.mockResolvedValue(VERSIONS);
     openSchedule.mockImplementation(answerFor);
     const element = await render();
-    const back = q(element, '[data-id="rail"] c-roots-back');
-    expect(back.parentElement.firstElementChild).toBe(back);
-    expect(
-      back.shadowRoot.querySelector(".scheduler-rail-line")
-    ).not.toBeNull();
-    const heard = jest.fn();
-    element.addEventListener("backtoroots", heard);
-    back.shadowRoot.querySelector('[data-id="back"]').click();
-    expect(heard).toHaveBeenCalledTimes(1);
-  });
-
-  it("‹ Roots alone draws no divider of its own", async () => {
-    getVersions.mockResolvedValue([]);
-    const element = await render({ ...SETUP, weeks: [] });
-    const back = q(element, "c-roots-back");
-    expect(back.shadowRoot.querySelector(".scheduler-rail-line")).toBeNull();
+    expect(q(element, "c-roots-back")).toBeNull();
   });
 
   it("lists the first week's versions and opens the newest by itself", async () => {
@@ -204,23 +190,32 @@ describe("c-schedules", () => {
     expect(top[1].classList.contains("scheduler-hairline")).toBe(true);
     expect(top[2].querySelector('[data-id="daily-grid"]')).not.toBeNull();
     const rail = top[0];
-    // Left: the week with its arrows, then the views. Centre: the days. Right: Versions, Excel,
-    // then Print, the one filled button.
-    const week = rail.querySelector('.side_left [data-id="week"]');
-    expect(week.arrows).toBe(true);
+    // The bar's order: the week, the days, the views, Versions, then Excel and Print at the end.
+    expect(
+      [
+        ...rail.querySelectorAll(
+          '[data-id="week"], [data-id="day-pills"], .view-button, c-versions, .bar-messages, [data-id="out"]'
+        )
+      ].map(
+        (el) =>
+          (el.dataset.view && el.textContent.trim()) ||
+          el.dataset.id ||
+          el.className ||
+          el.tagName.toLowerCase()
+      )
+    ).toEqual([
+      "week",
+      "day-pills",
+      "Daily",
+      "Bunk",
+      "Activity",
+      "c-versions",
+      "bar-messages",
+      "out"
+    ]);
+    const week = q(element, '[data-id="week"]');
+    expect(week.arrows).toBe(false);
     expect(week.value).toBe("w1");
-    expect(
-      [...rail.querySelectorAll(".side_left .view-button")].map((b) =>
-        b.textContent.trim()
-      )
-    ).toEqual(["Daily", "Bunk", "Activity"]);
-    expect(rail.querySelector('.mid [data-id="day-pills"]')).not.toBeNull();
-    const right = rail.querySelector(".side_right");
-    expect(
-      [...right.querySelectorAll("c-versions, c-schedule-out")].map(
-        (el) => el.dataset.id || el.tagName.toLowerCase()
-      )
-    ).toEqual(["c-versions", "out"]);
     expect(menuOf(element, "print").primary).toBe(true);
     expect(menuOf(element, "export").primary).toBe(false);
     // No strip above the grid: the version's name is on Versions.
@@ -391,12 +386,14 @@ describe("c-schedules", () => {
       "This day could not be read"
     );
 
-    // Group View: the bunk is chosen on the rail, with its arrows, as the week is.
+    // Group View: the bunk is chosen in the days' place, which the days still hold open.
     q(element, '[data-view="group"]').click();
     await flush();
-    expect(q(element, '[data-id="day-pills"]')).toBeNull();
-    const picker = q(element, '.mid [data-id="group-picker"]');
-    expect(picker.arrows).toBe(true);
+    expect(q(element, '[data-id="day-pills"]').className).toContain(
+      "bar-choice_held"
+    );
+    const picker = q(element, '.bar-choice [data-id="group-picker"]');
+    expect(picker.arrows).toBe(false);
     expect(picker.label).toBe("Bunk");
     expect(picker.options.map((o) => o.label)).toEqual(["Bunk 1", "Bunk 2"]);
     expect(picker.value).toBe(picker.options[0].value);
@@ -414,7 +411,7 @@ describe("c-schedules", () => {
     // Activity View: every activity's card first, and the rail's choice says so.
     q(element, '[data-view="activity"]').click();
     await flush();
-    const activities = q(element, '.mid [data-id="activity-picker"]');
+    const activities = q(element, '.bar-choice [data-id="activity-picker"]');
     expect(activities.value).toBe("all");
     expect(activities.options[0].label).toBe("All Activities");
     expect(activities.options.map((o) => o.label)).toContain("Swim");
@@ -629,11 +626,11 @@ describe("c-schedules", () => {
       delete window.print;
     });
 
-    it("sit beside Versions, in its group, once a version is open", async () => {
+    it("are at the bar's right end once a version is open", async () => {
       getVersions.mockResolvedValue(VERSIONS);
       openSchedule.mockImplementation(answerFor);
       const element = await render();
-      const group = q(element, '[aria-label="Versions and export"]');
+      const group = q(element, '[aria-label="Excel and Print"]');
       expect(group.getAttribute("role")).toBe("group");
       expect(menuOf(element, "export").label).toBe("Excel");
       expect(menuOf(element, "print").label).toBe("Print");

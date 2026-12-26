@@ -1,4 +1,5 @@
-import { REFUSED, inverse, moveEdit, removeEdit, resizeEdit } from "../moves";
+import { REFUSED, moveEdit, removeEdit, resizeEdit } from "../moves";
+import { inverse } from "c/undo";
 import { day } from "./data/draftFixture";
 
 const SWIM = "A:a1";

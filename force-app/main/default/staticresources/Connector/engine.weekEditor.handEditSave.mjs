@@ -16,8 +16,7 @@
  * Locks are cells ("date|groupId|blockId", locks.js lockKey); null locks: Manual Build, which has
  * none, so its runs go as they are. Pure: no screen.
  */
-import { LIMIT } from "./engine.weekEditor.history.mjs";
-import { inverse } from "./engine.weekEditor.moves.mjs";
+import { LIMIT, inverse } from "./engine.undo.undo.mjs";
 import { serverRunsOf } from "./engine.weekEditor.handEdits.mjs";
 import { foldRun, lockedChange, runsAsSent } from "./engine.weekEditor.locks.mjs";
 

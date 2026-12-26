@@ -180,10 +180,3 @@ export function resizeEdit(days, at, lastBlock, isAway, ownPlan = false) {
   const runs = rows.runs();
   return runs.length ? { runs } : null;
 }
-
-/** The runs that undo runs: in reverse order, each back to what it held. */
-export function inverse(runs) {
-  return [...runs]
-    .reverse()
-    .map((run) => ({ ...run, before: run.after, after: run.before }));
-}

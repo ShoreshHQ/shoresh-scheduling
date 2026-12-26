@@ -125,5 +125,11 @@ export function manualMeasure(draft, { t, setup, setupDots }) {
     replaced: replacedDays(draft),
     dayName: (dateValue) => dayNameOf(dateValue)
   });
-  return weekMeasure({ checked, draft, weekDays, setupDots, planName: null });
+  return weekMeasure({
+    checked,
+    draft,
+    weekDays,
+    setupDots,
+    planName: null
+  });
 }

@@ -16,13 +16,13 @@ import {
 import { sayDay } from "../../../screens/setup/day-words.ts";
 import type { CampInTab } from "./camp.ts";
 import { answerOf, asked } from "./elective-core.ts";
-import { fingerprint, type RunNow } from "./elective-run.ts";
+import { fingerprint, heldAsLock, type RunNow } from "./elective-run.ts";
 import { refusalFromServer, thrown } from "./errors.ts";
 import type { Here } from "./here.ts";
 import {
   activityOf,
-  capitalized,
   groupOf,
+  linkedDontMatch,
   NOT_FINAL,
   notSent,
   offeredAt,
@@ -199,9 +199,7 @@ async function refuseBrokenLinks(
   const { failure } = reply;
   throw failure.kind === "refused" &&
     failure.problem.says === "linkedSeatsDontMatch"
-    ? refusalFromServer(
-        `${capitalized(words.aIn("Seats"))} sent as part of ${words.aIn("LinkedChoice")} doesn't match it. Reload the page and assign again.`
-      )
+    ? linkedDontMatch(words)
     : thrown(failure);
 }
 
@@ -270,15 +268,6 @@ interface Difference {
 /** A camper's one linked choice, as a key: a seat in none has the key of "no choice". */
 const choiceKey = (camper: string, linkedChoice: string | null): string =>
   `${camper}|${linkedChoice ?? ""}`;
-
-/**
- * A locked seat Assign keeps as it is: not one in something closed that week, whose camper is seated
- * again (ELECT-4.13; Apex ElectiveSeatChecks.held).
- */
-const heldAsLock = (
-  now: RunNow,
-  seat: { readonly locked: boolean; readonly offering: string }
-): boolean => seat.locked && !now.closedOfferings.has(seat.offering);
 
 /** The rows that make the run's unlocked seats these, leaving one that is the same as it is. */
 async function written(

@@ -192,11 +192,6 @@ fn look(checked: &Checked) -> Vec<Value> {
         json!({ "key": key, "kind": "leading", "text": l.text, "dateValue": l.date,
                 "blockId": l.block })
     });
-    let walks = checked.walks.iter().map(|l| {
-        let same = format!("walks|{}|{}", text(&l.date), text(&l.group));
-        json!({ "key": format!("{same}|{}", l.changes), "same": same, "size": l.changes,
-                "kind": "walks", "text": l.text, "groupId": l.group, "dateValue": l.date })
-    });
     let spread = checked.still.spread.iter().map(|s| {
         let of = format!("spread|{}|{}", text(&s.group), text(&s.activity));
         let by_day = s.by_day.unwrap_or_default();
@@ -204,11 +199,19 @@ fn look(checked: &Checked) -> Vec<Value> {
                 "same": format!("{of}|{by_day}"), "size": num(s.missing), "kind": "spread",
                 "text": s.text, "groupId": s.group, "activityId": s.activity })
     });
-    overlapping
-        .chain(leading)
-        .chain(walks)
-        .chain(spread)
-        .collect()
+    overlapping.chain(leading).chain(spread).collect()
+}
+
+/// CORE-6.21: movement between areas of camp, noted beside what needs a look and never in it.
+fn movement(checked: &Checked) -> Vec<Value> {
+    let rows = checked.walks.iter().map(|row| {
+        let mut out = row.fields();
+        let key = format!("walks|{}", text(Some(&row.group)));
+        out.insert("key".into(), key.into());
+        out.insert("kind".into(), "walks".into());
+        Value::Object(out)
+    });
+    rows.collect()
 }
 
 /// Rows, and how many sessions they are away from their goals together.
@@ -235,7 +238,7 @@ impl Measure<'_> {
             json!([id, { "placed": num(t.placed), "goal": num(t.goal), "short": num(t.short),
                          "extra": num(t.extra) }])
         });
-        json!({
+        let mut out = json!({
             "placed": filled,
             "total": total,
             "stillNeeded": total.saturating_sub(filled),
@@ -248,7 +251,13 @@ impl Measure<'_> {
             "offTarget": !(self.under.is_empty() && self.over.is_empty() && look.is_empty()),
             "look": look,
             "byActivity": by_activity.collect::<Vec<_>>(),
-        })
+        });
+        // Only when there is some, so a camp with no areas reads as it did.
+        let movement = movement(self.checked);
+        if let (false, Some(out)) = (movement.is_empty(), out.as_object_mut()) {
+            out.insert("movement".into(), movement.into());
+        }
+        out
     }
 }
 
@@ -285,11 +294,10 @@ mod tests {
         assert_eq!(over, &json!({ "count": 2, "rows": [row] }), "{answer}");
     }
 
-    /// What needs a look, in order: who leads two activities at once (CORE-6.20), then who walks
-    /// between areas (ADR 0031 C3). Dana leads Swim and Art in one period, and Bunk 1 goes from
-    /// Lake to Field and back.
+    /// CORE-6.21: movement between areas of camp is beside what needs a look, never in it. Dana leads
+    /// Swim and Art in one period (CORE-6.20), and Bunk 1 goes from Lake to Field and back.
     #[test]
-    fn core_6_20_leading_is_listed_before_walks() {
+    fn core_6_21_movement_is_not_among_what_needs_a_look() {
         let block = |id: &str, from: &str, to: &str| json!({ "id": id, "name": id, "startTime": from, "endTime": to });
         let blocks = json!([
             block("b1", "09:00", "10:00"),
@@ -314,8 +322,13 @@ mod tests {
         });
         let answer: Value =
             serde_json::from_str(&crate::door::answer(&request.to_string())).unwrap();
-        let look = answer["answer"]["measure"]["look"].as_array().unwrap();
+        let measure = &answer["answer"]["measure"];
+        let look = measure["look"].as_array().unwrap();
         let kinds: Vec<&Value> = look.iter().map(|l| &l["kind"]).collect();
-        assert_eq!(kinds, ["leading", "walks"], "{answer}");
+        assert_eq!(kinds, ["leading"], "{answer}");
+        let row = json!({ "key": "walks|g1", "kind": "walks", "groupId": "g1", "name": "Bunk 1",
+                          "total": 2, "text": "Bunk 1: 2 changes of area. Monday: 2.",
+                          "days": [{ "dateValue": "2026-07-06", "changes": 2 }] });
+        assert_eq!(measure["movement"], json!([row]), "{answer}");
     }
 }

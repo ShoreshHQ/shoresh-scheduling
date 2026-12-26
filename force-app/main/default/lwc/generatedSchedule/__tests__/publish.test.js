@@ -184,12 +184,14 @@ async function render(inputs = openWeek()) {
 }
 
 const q = (element, selector) => find(element, selector);
+/** The green Publish menu: where focus goes back to (Publish and Unpublish are its rows). */
+const publishMenu = (element) => q(element, '[data-id="publish-menu"]');
 const publishButton = (element) => q(element, '[data-id="publish"]');
 const unpublishButton = (element) => q(element, '[data-id="unpublish"]');
 const publishedLine = (element) => q(element, '[data-id="published"]');
 const ask = (element) => q(element, '[data-id="publish-ask"]');
 const unpublishAsk = (element) => q(element, '[data-id="unpublish-ask"]');
-const action = (element, name) => q(element, `[data-action="${name}"]`);
+const action = (element, name) => q(element, `[data-id="build-${name}"]`);
 const notice = (element) => {
   const line = editorRoot(element).querySelector('[data-id="notice"]');
   return line ? line.textContent : null;
@@ -235,10 +237,8 @@ describe("Publish on the Generated Schedule screen", () => {
     const element = await render();
     const button = publishButton(element);
     expect(button).not.toBeNull();
-    expect(button.closest('[data-id="publish-area"]').assignedSlot.name).toBe(
-      "end"
-    );
-    expect(button.className).toContain("scheduler-item_primary");
+    expect(publishMenu(element).assignedSlot.name).toBe("end");
+    expect(publishMenu(element).label).toBe("Publish");
     expect(unpublishButton(element)).toBeNull();
     expect(publishedLine(element)).toBeNull();
   });
@@ -319,8 +319,8 @@ describe("Publish on the Generated Schedule screen", () => {
     );
     expect(q(element, '[data-id="changed-since"]')).not.toBeNull();
     // Greg's pick (2026-11-12): one "Changed since", with what changed.
-    expect(q(element, '[data-id="published-menu"]').alternativeText).toBe(
-      "Published: options · Changed since: cells edited"
+    expect(publishMenu(element).name).toBe(
+      "Publish · Changed since: cells edited"
     );
     previewPublish.mockResolvedValue(
       preview({
@@ -613,7 +613,7 @@ describe("Publish on the Generated Schedule screen", () => {
   it("focus goes back to Publish after the week is read again on coming back to the window", async () => {
     const element = await render(cleanWeek({ published: PUBLISHED }));
     publishButton(element).focus();
-    expect(element.shadowRoot.activeElement).toBe(publishButton(element));
+    expect(element.shadowRoot.activeElement).toBe(publishMenu(element));
     const held = slow();
     getInputs.mockReturnValue(held.promise);
     window.dispatchEvent(new CustomEvent("focus"));
@@ -624,7 +624,7 @@ describe("Publish on the Generated Schedule screen", () => {
     held.answer(cleanWeek({ published: PUBLISHED }));
     await flush();
     expect(publishButton(element).disabled).toBe(false);
-    expect(element.shadowRoot.activeElement).toBe(publishButton(element));
+    expect(element.shadowRoot.activeElement).toBe(publishMenu(element));
   });
 
   it("focus goes back to Published after the week is read again on coming back to the window", async () => {
@@ -640,9 +640,7 @@ describe("Publish on the Generated Schedule screen", () => {
     held.answer(cleanWeek({ published: PUBLISHED }));
     await flush();
     // Unpublish is in Published's dropdown, closed: focus goes to Published.
-    expect(element.shadowRoot.activeElement).toBe(
-      q(element, '[data-id="published-menu"]')
-    );
+    expect(element.shadowRoot.activeElement).toBe(publishMenu(element));
   });
 
   it("a hand edit marks the week changed since it was published, at once", async () => {
@@ -685,7 +683,7 @@ describe("Publish on the Generated Schedule screen", () => {
     expect(element.shadowRoot.activeElement).toBeNull();
     held.answer(preview());
     await flush();
-    expect(element.shadowRoot.activeElement).toBe(publishButton(element));
+    expect(element.shadowRoot.activeElement).toBe(publishMenu(element));
   });
 
   it("focus goes back to Publish once Unpublish is gone", async () => {
@@ -695,7 +693,7 @@ describe("Publish on the Generated Schedule screen", () => {
     await flush();
     await answer(unpublishAsk(element), true);
     await flush();
-    expect(element.shadowRoot.activeElement).toBe(publishButton(element));
+    expect(element.shadowRoot.activeElement).toBe(publishMenu(element));
   });
 
   it("a week already published as it is is no longer changed since", async () => {
@@ -802,19 +800,16 @@ describe("Publish on the Generated Schedule screen", () => {
     previewPublish.mockReturnValue(held.promise);
     publish.mockResolvedValue({ published: PUBLISHED });
     await clickPublish(element);
-    // Inside the screen this time: a keyboard user tabbed on to the counter (the week picker
+    // Inside the screen this time: a keyboard user tabbed on to Edit (the week picker
     // is held while publishing).
-    const counter = q(element, '[data-id="counter"]');
-    counter.shadowRoot
-      .querySelector('[data-id="counter"]')
-      .shadowRoot.querySelector('[data-id="button"]')
-      .focus();
-    expect(element.shadowRoot.activeElement).toBe(counter);
+    const edit = q(element, '[data-id="edit-menu"]');
+    edit.focus();
+    expect(editorRoot(element).activeElement).toBe(edit);
     const back = jest.spyOn(publishButton(element), "focus");
     held.answer(preview());
     await flush();
     expect(back).not.toHaveBeenCalled();
-    expect(element.shadowRoot.activeElement).toBe(counter);
+    expect(editorRoot(element).activeElement).toBe(edit);
   });
 
   // A publish or unpublish whose answer comes back once another week is shown: it was for the

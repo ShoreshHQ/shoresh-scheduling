@@ -144,9 +144,9 @@ describe("special schedules and rainy days, walked", () => {
             await days.first().click();
             await page.waitForTimeout(400);
             const dry = await week.all();
-            await week.choose("edit-menu", '[data-id="rainy-day"]');
+            await week.choose("build-menu", '[data-id="rainy-day"]');
             await week.within
-              .locator('[data-id="edit-menu"] [data-id^="rainy-day-"]')
+              .locator('[data-id="build-menu"] [data-id^="rainy-day-"]')
               .first()
               .click();
             await notice.waitFor();
@@ -183,7 +183,7 @@ describe("special schedules and rainy days, walked", () => {
           await days.first().click();
           await week.shows(wet, {});
           // The dry week is there as a version, from before it first rained.
-          await week.within.locator('[data-id="versions-button"]').click();
+          await week.out.versions();
           // Only the newest kept by itself is listed until the others are asked for.
           await week.within.locator('[data-id="versions-unfold"]').click();
           const version = week.within
@@ -220,7 +220,7 @@ describe("special schedules and rainy days, walked", () => {
           .waitFor();
         await go(page, "generatedSchedule");
         await page.locator('[data-id="generate"] button').click();
-        await page.locator('[data-id="publish"]:visible').waitFor();
+        await weekOn(page, "generated-schedule").out.word.waitFor();
         await page.waitForTimeout(900);
         await go(page, "electiveSeats");
         const says = page.locator('[data-id="status"]:visible');
@@ -228,7 +228,8 @@ describe("special schedules and rainy days, walked", () => {
         await primary.click();
         await says.getByText(/^\d+ of \d+ placed\.$/).waitFor();
         await picture(page, "special-10-assigned-on-a-special-day");
-        await primary.click();
+        await primary.locator("button").first().click();
+        await page.locator('[data-id="finalize"]:visible').click();
         await says.getByText(/^Finalized: Final/).waitFor();
         await picture(page, "special-11-final-on-a-special-day");
       },

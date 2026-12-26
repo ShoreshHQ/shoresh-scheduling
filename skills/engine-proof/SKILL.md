@@ -47,8 +47,8 @@ first job, and every job checks out exactly that commit; every summary prints it
      them, the windows 1,001 to 2,000, 2,001 to 3,000 and 3,001 to 4,000 do not), so a shard that
      does not start at seed 1 can fail with "never reached" although every camp kept every rule. The
      summary says plainly when the check did not run. `0` skips the ordinary camps.
-     Every ordinary shard also checks the fixed `FOUND` camps again. `diff_full=1` checks every
-     recorded week, the biggest too; the summary says how many of how many were checked.
+     `diff_full=1` checks every recorded week, the biggest too; the summary says how many of how many
+     were checked.
    - Tangled camps come in three kinds by seed, and each is asked for on its own range:
      - loose: seeds 1 to 999,999 (default 1 to 1,000)
      - dense: seeds 1,000,000 to 1,999,999 (default 1,000,000 to 1,000,999)

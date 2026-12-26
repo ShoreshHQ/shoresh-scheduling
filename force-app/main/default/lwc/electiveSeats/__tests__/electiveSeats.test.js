@@ -1,5 +1,5 @@
 // Elective seats, the screen (electives slice E7; repo ADR 0018 choices 28 to 37): the start, both
-// views, the roster beside with its padlock and Move to, Assign seats, Finalize and its refusal,
+// views, the pop-out for one elective at a time (c/electiveTime), Assign seats, Finalize and its refusal,
 // Final and Out of date, Start a new version, the counter's problems, and axe. Names are made up.
 import { createElement } from "lwc";
 import ElectiveSeats from "c/electiveSeats";
@@ -124,18 +124,50 @@ async function render({
   return element;
 }
 
-/** The rail-pop's button, its rows, and opening it. */
-const popButton = (element, id) =>
-  $(element, `c-rail-pop[data-id="${id}"]`).shadowRoot.querySelector(
-    '[data-id="button"]'
-  );
-
 /** Five reads in a row fail (FAILED_READS), three seconds apart. */
 async function fiveFailedReads(left = 5) {
   if (!left) return;
   jest.advanceTimersByTime(3000);
   await flush();
   await fiveFailedReads(left - 1);
+}
+
+/** A row of the green button's menu, or of Build, chosen. */
+async function choose(element, id, value) {
+  $(element, `c-rail-pop[data-id="${id}"]`).dispatchEvent(
+    new CustomEvent("select", { detail: { value } })
+  );
+  await flush();
+}
+const finalize = (element) => choose(element, "primary", "finalize");
+/** The green button's word: its own, or its menu's. */
+const green = (element) => {
+  const now = $(element, '[data-id="primary"]');
+  return now.label || text(now);
+};
+const why = (element) => $(element, 'c-rail-sub[data-id="why"]');
+
+/** The pop-out, opened from a cell of the board: what is in it. */
+const ARCHERY_MONDAY = "2027-07-05|b1|d1|o1";
+const popOut = (element) => $(element, "c-elective-time");
+const within = (element, selector) => [
+  ...popOut(element).shadowRoot.querySelectorAll(selector)
+];
+async function openCell(element, cell = ARCHERY_MONDAY) {
+  $(element, `button[data-cell="${cell}"]`).click();
+  await flush();
+}
+const lockOf = (element, camper) =>
+  within(element, `[data-id="lock"][data-camper="${camper}"]`)[0];
+const nameOf = (element, camper) =>
+  within(element, `[data-id="name"][data-camper="${camper}"]`)[0];
+async function moveTo(element, camper, offering) {
+  nameOf(element, camper).click();
+  await flush();
+  within(element, "c-asked-for")[0].dispatchEvent(new CustomEvent("move"));
+  await flush();
+  within(element, `[data-id="tile"][data-to="${offering}"]`)[0].click();
+  await flush();
 }
 
 afterEach(() => {
@@ -145,34 +177,22 @@ afterEach(() => {
 });
 
 describe("the start", () => {
-  it("‹ Roots leads the rail and says back to Roots to the page (decision 68)", async () => {
-    const element = await render();
-    const back = $(element, "c-roots-back");
-    expect(back.parentElement.firstElementChild).toBe(back);
-    expect(back.nextElementSibling.dataset.id).toBe("week");
-    expect(
-      back.shadowRoot.querySelector(".scheduler-rail-line")
-    ).not.toBeNull();
-    const heard = jest.fn();
-    element.addEventListener("backtoroots", heard);
-    back.shadowRoot.querySelector('[data-id="back"]').click();
-    expect(heard).toHaveBeenCalledTimes(1);
-  });
-
   it("opens the latest run of the week and set, with Assign seats as the main button", async () => {
     const element = await render();
     expect(seatsSetup).toHaveBeenCalledWith({ seasonId: "se1" });
     expect(openRun).toHaveBeenCalledWith({ runId: "r1" });
     expect($(element, 'c-rail-picker[data-id="week"]').value).toBe("w1");
-    expect($(element, 'c-rail-picker[data-id="set"]').value).toBe("e1");
+    // One set: its name, with nothing to choose.
+    expect($(element, 'c-rail-picker[data-id="set"]')).toBeNull();
+    expect(text($(element, '[data-id="set-name"]'))).toBe("Chugim");
     // One schedule this week: nothing asked.
     expect($(element, 'c-rail-picker[data-id="schedule"]')).toBeNull();
-    expect(text($(element, '[data-id="primary"]'))).toBe("Assign seats");
-    // No seats yet: no counter, no Assign again.
-    expect($(element, '[data-id="counter"]')).toBeNull();
+    expect(green(element)).toBe("Assign Seats");
+    // No seats yet: no one to place, no Assign Again.
+    expect($(element, '[data-id="not-placed"]')).toBeNull();
     expect($(element, '[data-id="assign-again"]')).toBeNull();
-    expect(text($(element, '[data-id="bring-in"]'))).toBe("Import choices");
-    // Import choices is in the rail's Build menu, a menu item, not a button of its own.
+    expect(text($(element, '[data-id="bring-in"]'))).toBe("Import Choices");
+    // Import Choices is in the rail's Build menu, a menu item, not a button of its own.
     expect(
       $(
         element,
@@ -194,9 +214,25 @@ describe("the start", () => {
   });
 
   it("drawn fresh from Roots' hand, starts on the week it was opened on, not the latest run's", async () => {
-    const element = await render({ opening: { weekId: "w2", setId: "e1" } });
+    const element = await render({
+      opening: { weekId: "w2", setId: "e2" },
+      setup: {
+        ...SETUP,
+        electives: {
+          ...SETUP.electives,
+          sets: [...SETUP.electives.sets, { Id: "e2", Name: "Hobbies" }]
+        }
+      }
+    });
     expect($(element, 'c-rail-picker[data-id="week"]').value).toBe("w2");
-    expect($(element, 'c-rail-picker[data-id="set"]').value).toBe("e1");
+    // Two sets: one is chosen from the list.
+    expect($(element, '[data-id="set-name"]')).toBeNull();
+    const set = $(element, 'c-rail-picker[data-id="set"]');
+    expect(set.value).toBe("e2");
+    expect(set.options.map(({ label }) => label)).toEqual([
+      "Chugim",
+      "Hobbies"
+    ]);
   });
 
   describe("the run Roots' hand counted (repo ADR 0020 choice 10)", () => {
@@ -312,7 +348,7 @@ describe("the start", () => {
     });
   });
 
-  it("asks Schedule when the week has two schedules, its name shown, not only read out", async () => {
+  it("asks Schedule when the week has two schedules, its picker named", async () => {
     const element = await render({
       setup: {
         ...SETUP,
@@ -330,7 +366,6 @@ describe("the start", () => {
     });
     const picker = $(element, 'c-rail-picker[data-id="schedule"]');
     expect(picker.label).toBe("Schedule");
-    expect(text($(element, ".rail-word"))).toBe("Schedule");
     expect(picker.options.map((o) => o.label)).toEqual([
       "Manual Build",
       "Generated Schedule"
@@ -488,10 +523,20 @@ describe("the start", () => {
       );
       expect($(element, '[data-id="primary"]')).toBeNull();
       expect($(element, '[data-id="assign-again"]')).toBeNull();
-      expect($(element, '[data-id="counter"]')).toBeNull();
       expect($(element, '[data-id="by-offering"]')).toBeNull();
     }
   );
+
+  it("still opens another version when the set isn't on the schedule", async () => {
+    const other = { ...RUN_INFO, id: "r0", status: "Final" };
+    const element = await render({
+      situation: { runs: [other, RUN_INFO] },
+      view: runView({ times: [] })
+    });
+    expect(green(element)).toBe("Versions");
+    expect($(element, '[data-id="finalize"]')).toBeNull();
+    expect($$(element, '[data-id="versions"] .run-row')).toHaveLength(2);
+  });
 
   it("keeps seats on the board when the set left the schedule after they were assigned", async () => {
     const element = await render({ view: assignedView({ times: [] }) });
@@ -535,7 +580,7 @@ describe("the start", () => {
     const detail = go.mock.calls[0][0].detail;
     expect(detail.screen).toBe("bringInChoices");
     expect(detail.choices).toEqual({
-      setId: $(element, '[data-id="set"]').value,
+      setId: "e1",
       weekId: $(element, '[data-id="week"]').value,
       scheduleId: expect.any(String)
     });
@@ -573,7 +618,7 @@ describe("By offering", () => {
   });
 
   // DIV-1.5
-  it("a roster names two bunks of one name with their divisions", async () => {
+  it("a name in the pop-out opens the panel By Camper opens, naming two bunks of one name with their divisions", async () => {
     const view = assignedView();
     view.groups = view.groups.map((g) => {
       return g.id === "g2"
@@ -581,59 +626,78 @@ describe("By offering", () => {
         : g;
     });
     const element = await render({ view });
-    $(element, 'button[data-cell="2027-07-06|b1|d1|o1"]').click();
+    await openCell(element, "2027-07-06|b1|d1|o1");
+    const name = nameOf(element, "c1");
+    name.click();
     await flush();
-    expect($$(element, ".person-name").map(text)).toEqual([
-      "Eli Marblecrest",
-      "Maya Fernwood"
-    ]);
-    expect($$(element, ".person-group").map(text)).toEqual([
-      "Aspen (Seniors)",
-      "Aspen (Juniors)"
-    ]);
-  });
-
-  it("opens a cell's roster beside, with the cursor on its heading, and Close goes back", async () => {
-    const element = await render({ view: assignedView() });
-    $(element, 'button[data-cell="2027-07-05|b1|d1|o1"]').click();
-    await flush();
-    const roster = $(element, '[data-id="roster"]');
-    expect(text($(element, '[data-id="roster-heading"]'))).toBe(
-      "Archery · Mon 12:30"
-    );
-    expect(element.shadowRoot.activeElement).toBe(
-      $(element, '[data-id="roster-heading"]')
-    );
-    expect($$(element, ".person-name").map(text)).toEqual([
-      "Ari Brookfield",
-      "Maya Fernwood"
-    ]);
-    expect($$(element, ".person-group").map(text)).toEqual(["Aspen", "Aspen"]);
-    // Full: no "0 seats free" line (word walk W3: no zero asking for attention).
-    expect($(element, '[data-id="free"]')).toBeNull();
-    // Ari's seat is locked: the padlock is pressed.
-    const locks = $$(element, ".lock-button");
-    expect(locks.map((b) => b.getAttribute("aria-pressed"))).toEqual([
-      "true",
-      "false"
-    ]);
-    expect(locks[0].getAttribute("aria-label")).toBe("Unlock Ari Brookfield");
+    const panel = within(element, "c-asked-for")[0];
+    const lines = [...panel.shadowRoot.querySelectorAll('[data-id="bunk"]')];
+    expect(lines.map(text)).toEqual(["Aspen (Juniors)"]);
+    expect(popOut(element).shadowRoot.activeElement === panel).toBe(true);
     await expect(element).toBeAccessible();
-    expect(roster).not.toBeNull();
-    $(element, '[data-id="roster-close"]').click();
+    // Escape: the panel alone closes, the cursor back on the name.
+    panel.shadowRoot.querySelector('[data-id="panel"]').dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Escape",
+        bubbles: true,
+        composed: true
+      })
+    );
     await flush();
-    expect($(element, '[data-id="roster"]')).toBeNull();
-    expect(element.shadowRoot.activeElement).toBe(
-      $(element, 'button[data-cell="2027-07-05|b1|d1|o1"]')
+    expect(within(element, "c-asked-for")).toEqual([]);
+    expect(
+      popOut(element).shadowRoot.activeElement === nameOf(element, "c1")
+    ).toBe(true);
+  });
+
+  it("an elective along the bottom opens at Tuesday's time from Tuesday's cell", async () => {
+    const element = await render({ view: assignedView() });
+    await openCell(element, "2027-07-06|b1|d1|o1");
+    within(element, '[data-id="tile"][data-to="o2"]')[0].click();
+    await flush();
+    expect(text(within(element, '[data-id="heading"]')[0])).toBe(
+      "Drama · Tue 12:30"
     );
   });
 
-  it("the padlock locks a seat as it is", async () => {
+  it("an elective along the bottom opens at the same time, and Close goes to its cell", async () => {
     const element = await render({ view: assignedView() });
-    $(element, 'button[data-cell="2027-07-05|b1|d1|o1"]').click();
+    await openCell(element);
+    within(element, '[data-id="tile"][data-to="o2"]')[0].click();
     await flush();
+    const heading = within(element, '[data-id="heading"]')[0];
+    expect(text(heading)).toBe("Drama · Mon 12:30");
+    expect(popOut(element).shadowRoot.activeElement === heading).toBe(true);
+    expect(changeSeat).not.toHaveBeenCalled();
+    within(element, '[data-id="close"]')[0].click();
+    await flush();
+    expect(
+      element.shadowRoot.activeElement ===
+        $(element, 'button[data-cell="2027-07-05|b1|d1|o2"]')
+    ).toBe(true);
+  });
+
+  it("ELECT-6.8: a cell opens over the screen, the cursor on its heading, and Close goes back to it", async () => {
+    const element = await render({ view: assignedView() });
+    await openCell(element);
+    const heading = within(element, '[data-id="heading"]')[0];
+    expect(text(heading)).toBe("Archery · Mon 12:30");
+    expect(popOut(element).shadowRoot.activeElement === heading).toBe(true);
+    await expect(element).toBeAccessible();
+    within(element, '[data-id="close"]')[0].click();
+    await flush();
+    expect(popOut(element)).toBeNull();
+    expect(
+      element.shadowRoot.activeElement ===
+        $(element, `button[data-cell="${ARCHERY_MONDAY}"]`)
+    ).toBe(true);
+  });
+
+  it("the padlock locks a seat as it is, and the cursor stays on it", async () => {
+    const element = await render({ view: assignedView() });
+    await openCell(element);
     changeSeat.mockResolvedValue(assignedView({ revision: 3 }));
-    $$(element, ".lock-button")[1].click();
+    lockOf(element, "c1").click();
     await flush();
     expect(JSON.parse(changeSeat.mock.calls[0][0].request)).toEqual({
       runId: "r1",
@@ -643,50 +707,54 @@ describe("By offering", () => {
       blockId: "b1",
       locked: true
     });
-    expect(text($(element, '[data-id="status"]'))).toBe(
+    // Said in the pop-out, and not behind it as well; nor again once it is closed.
+    expect(within(element, '[data-id="status"]').map(text)).toEqual([
       "Locked Maya Fernwood."
-    );
-  });
-
-  it("Move to… moves a camper to another offering then (a hand move, locked)", async () => {
-    const element = await render({ view: assignedView() });
-    $(element, 'button[data-cell="2027-07-05|b1|d1|o1"]').click();
-    await flush();
-    const move = $$(element, "c-rail-pop.move")[1];
-    expect(move.alternativeText).toBe("Move Maya Fernwood to…");
-    expect([...move.querySelectorAll("[data-value]")].map(text)).toEqual([
-      "Drama",
-      "Pottery"
     ]);
-    changeSeat.mockResolvedValue(assignedView({ revision: 3 }));
-    move.dispatchEvent(new CustomEvent("select", { detail: { value: "o2" } }));
+    expect(text($(element, '[data-id="status"]'))).toBe("");
+    const { dataset } = popOut(element).shadowRoot.activeElement;
+    expect([dataset.id, dataset.camper]).toEqual(["lock", "c1"]);
+    popOut(element).dispatchEvent(new CustomEvent("close"));
     await flush();
-    expect(JSON.parse(changeSeat.mock.calls[0][0].request)).toMatchObject({
-      camperId: "c1",
-      offeringId: "o2",
-      day: MONDAY
-    });
-    expect(text($(element, '[data-id="status"]'))).toBe(
-      "Moved Maya Fernwood to Drama, locked."
-    );
+    expect(text($(element, '[data-id="status"]'))).toBe("");
   });
 
-  it("a refused change is said, and nothing else changes", async () => {
+  it("a camper picked, then another elective: moved there by hand, locked", async () => {
     const element = await render({ view: assignedView() });
-    $(element, 'button[data-cell="2027-07-05|b1|d1|o1"]').click();
-    await flush();
+    await openCell(element);
+    changeSeat.mockResolvedValue(assignedView({ revision: 3 }));
+    await moveTo(element, "c1", "o2");
+    expect(JSON.parse(changeSeat.mock.calls[0][0].request)).toEqual({
+      runId: "r1",
+      revision: 2,
+      camperId: "c1",
+      day: MONDAY,
+      blockId: "b1",
+      offeringId: "o2"
+    });
+    expect(within(element, '[data-id="status"]').map(text)).toEqual([
+      "Moved Maya Fernwood to Drama, locked."
+    ]);
+  });
+
+  it("a refused change is said in the pop-out, once, and nothing else changes", async () => {
+    const element = await render({ view: assignedView() });
+    await openCell(element);
     changeSeat.mockRejectedValue({
       body: {
         message:
           "These seats have changed since you opened them. Reload the page to see them."
       }
     });
-    $$(element, ".lock-button")[0].click();
+    lockOf(element, "c2").click();
     await flush();
-    expect(text($(element, '[data-id="error"]'))).toBe(
+    expect(within(element, '[data-id="error"]').map(text)).toEqual([
       "That seat wasn't changed. These seats have changed since you opened them. Reload the page to see them."
-    );
+    ]);
+    expect($(element, '[data-id="error"]')).toBeNull();
+    expect(lockOf(element, "c2").getAttribute("aria-pressed")).toBe("true");
   });
+
   describe("a refused change keeps the cursor on what asked, never the page", () => {
     const refuse = () =>
       changeSeat.mockRejectedValue({
@@ -694,54 +762,18 @@ describe("By offering", () => {
           message: "These seats have changed since you opened them."
         }
       });
-    const openArchery = async (element) => {
-      $(element, 'button[data-cell="2027-07-05|b1|d1|o1"]').click();
-      await flush();
-    };
 
-    it("the padlock", async () => {
+    it("the padlock, and a move: on that camper", async () => {
       const element = await render({ view: assignedView() });
-      await openArchery(element);
+      await openCell(element);
       refuse();
-      $$(element, ".lock-button")[1].click();
+      lockOf(element, "c2").click();
       await flush();
-      expect(element.shadowRoot.activeElement).toBe(
-        $(element, '.lock-button[data-camper="c1"]')
-      );
-    });
-
-    it("Move to…", async () => {
-      const element = await render({ view: assignedView() });
-      await openArchery(element);
-      refuse();
-      const move = $$(element, "c-rail-pop.move")[1];
-      move.dispatchEvent(
-        new CustomEvent("select", { detail: { value: "o2" } })
-      );
-      await flush();
-      expect(element.shadowRoot.activeElement).toBe(move);
-    });
-
-    it("a dragged name: the roster heading", async () => {
-      const element = await render({ view: assignedView() });
-      await openArchery(element);
-      refuse();
-      const dataTransfer = {
-        setData: jest.fn(),
-        effectAllowed: "",
-        dropEffect: ""
-      };
-      const start = new CustomEvent("dragstart");
-      start.dataTransfer = dataTransfer;
-      $(element, 'li.person[data-camper="c1"]').dispatchEvent(start);
-      const drop = new CustomEvent("drop", { cancelable: true });
-      drop.dataTransfer = dataTransfer;
-      $(element, 'td[data-cell="2027-07-05|b1|d1|o2"]').dispatchEvent(drop);
-      await flush();
-      expect(changeSeat).toHaveBeenCalled();
-      expect(element.shadowRoot.activeElement).toBe(
-        $(element, '[data-id="roster-heading"]')
-      );
+      const on = () => popOut(element).shadowRoot.activeElement.dataset.camper;
+      expect(on()).toBe("c2");
+      await moveTo(element, "c1", "o2");
+      expect(changeSeat).toHaveBeenCalledTimes(2);
+      expect(on()).toBe("c1");
     });
 
     it("Unlock on a lock that no longer applies", async () => {
@@ -754,9 +786,10 @@ describe("By offering", () => {
       refuse();
       $$(element, '[data-id="stray"] button')[1].click();
       await flush();
-      expect(element.shadowRoot.activeElement).toBe(
-        $(element, '[data-id="stray"] button[data-seat="x10"]')
-      );
+      expect(
+        element.shadowRoot.activeElement ===
+          $(element, '[data-id="stray"] button[data-seat="x10"]')
+      ).toBe(true);
     });
   });
 
@@ -775,16 +808,17 @@ describe("By offering", () => {
     $(element, '[data-id="stray"] button').click();
     await flush();
     expect($$(element, '[data-id="stray"]')).toHaveLength(1);
-    expect(element.shadowRoot.activeElement).toBe(
-      $(element, '[data-id="stray"] button')
-    );
+    expect(
+      element.shadowRoot.activeElement ===
+        $(element, '[data-id="stray"] button')
+    ).toBe(true);
     changeSeat.mockResolvedValue(assignedView({ revision: 4, seats: base }));
     $(element, '[data-id="stray"] button').click();
     await flush();
     expect($(element, '[data-id="stray"]')).toBeNull();
-    expect(element.shadowRoot.activeElement).toBe(
-      $(element, '[data-id="primary"]')
-    );
+    expect(
+      element.shadowRoot.activeElement === $(element, '[data-id="primary"]')
+    ).toBe(true);
   });
 });
 
@@ -838,33 +872,150 @@ describe("By camper", () => {
     await expect(element).toBeAccessible();
   });
 
-  it("opens a parent's comment from its speech bubble, and Escape closes it", async () => {
+  it("a parent's comment is in the panel their camper's name opens, and nowhere before it", async () => {
     const element = await render({ view: assignedView() });
     $(element, 'button[data-view="camper"]').click();
     await flush();
-    const bubble = $(element, ".comment-button");
-    expect(bubble.getAttribute("aria-label")).toBe(
-      "From the sheet, for Ari Brookfield"
+    const { comment, id } = assignedView().campers.find((c) => c.comment);
+    expect($(element, '[data-id="by-camper"]').textContent).not.toContain(
+      comment
     );
-    bubble.click();
+    $(element, `[data-asks="${id}"]`).click();
     await flush();
-    expect(text($(element, ".comment-head"))).toBe("From the sheet");
-    expect(text($(element, ".comment-text"))).toBe(
-      "Ari would love to be with his cousin for at least one chug."
+    const panel = $(element, '[data-id="asked"]').shadowRoot;
+    expect(text(panel.querySelector('[data-id="comment"]'))).toBe(
+      `From the sheet: ${comment}`
     );
-    expect($(element, ".comment-button").getAttribute("aria-expanded")).toBe(
-      "true"
-    );
-    $(element, ".comment-button").dispatchEvent(
-      new KeyboardEvent("keydown", { key: "Escape" })
+  });
+});
+
+describe("a camper's name, and what they asked for (ELECT-6.7)", () => {
+  const names = (element) => $$(element, ".name-button");
+  const panelOf = (element) => $(element, '[data-id="asked"]');
+  const inside = (element, selector) =>
+    panelOf(element).shadowRoot.querySelector(selector);
+  const rowsOf = (element) =>
+    [...panelOf(element).shadowRoot.querySelectorAll(".row")].map(text);
+  async function press(button) {
+    button.click();
+    await flush();
+  }
+  async function byCamper(view = assignedView()) {
+    const element = await render({ view });
+    await press($(element, 'button[data-view="camper"]'));
+    return element;
+  }
+
+  it("opens from the name in By camper, holds the cursor, and gives it back on Escape", async () => {
+    const element = await byCamper();
+    const [ari] = names(element);
+    expect(text(ari)).toBe("Ari Brookfield");
+    expect(ari.getAttribute("aria-expanded")).toBe("false");
+    await press(ari);
+    expect(names(element)[0].getAttribute("aria-expanded")).toBe("true");
+    expect(rowsOf(element)).toEqual([
+      "1stArchery, got it, Monday 12:30Mon 12:30",
+      "2ndPottery, got it, Tuesday 12:30Tue 12:30"
+    ]);
+    const panel = inside(element, '[data-id="panel"]');
+    expect(panel.getAttribute("aria-label")).toBe("Ari Brookfield");
+    expect(element.shadowRoot.activeElement === panelOf(element)).toBe(true);
+    await expect(element).toBeAccessible();
+    panel.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
     );
     await flush();
-    expect($(element, '[data-id="comment"]')).toBeNull();
+    expect(panelOf(element)).toBeNull();
+    expect(element.shadowRoot.activeElement === names(element)[0]).toBe(true);
+  });
+
+  it("closes on its name again, on another name, and with a press anywhere else", async () => {
+    const element = await byCamper();
+    await press(names(element)[0]);
+    await press(names(element)[0]);
+    expect(panelOf(element)).toBeNull();
+    await press(names(element)[0]);
+    await press(names(element)[1]);
+    expect($$(element, '[data-id="asked"]').map((p) => p.name)).toEqual([
+      "Maya Fernwood"
+    ]);
+    await press(inside(element, ".row"));
+    expect(panelOf(element)).not.toBeNull();
+    await press(document.body);
+    expect(panelOf(element)).toBeNull();
+  });
+
+  it.each([
+    ["", "No choices"],
+    ["not a list", "Choices couldn't be read"]
+  ])("says in one line when the saved choices are %j", async (saved, line) => {
+    const view = assignedView();
+    view.campers[1].choices = saved;
+    const element = await byCamper(view);
+    await press(names(element)[0]);
+    expect(text(inside(element, '[data-id="line"]'))).toBe(line);
+    expect(rowsOf(element)).toEqual([]);
+    await expect(element).toBeAccessible();
+  });
+});
+
+describe("the bar", () => {
+  const partsOf = (element) => [...$(element, ".bar").children];
+  it.each([
+    ["before seats", () => runView()],
+    ["a draft", () => assignedView()],
+    ["final", () => assignedView({ run: { ...RUN_INFO, status: "Final" } })]
+  ])(
+    "%s: the week first, the green button last, and one line before each part between",
+    async (_when, view) => {
+      const element = await render({ view: view() });
+      const parts = partsOf(element);
+      expect(parts[0].querySelector('[data-id="week"]')).not.toBeNull();
+      const last = parts[parts.length - 1];
+      expect(last.querySelector('[data-id="primary"]')).not.toBeNull();
+      expect(parts[parts.length - 2].className).toBe("bar-messages");
+      const lines = (part) =>
+        part.querySelectorAll(".scheduler-rail-line").length;
+      expect([parts[0], last].map(lines)).toEqual([0, 0]);
+      expect(new Set(parts.slice(1, -2).map(lines))).toEqual(new Set([1]));
+      await expect(element).toBeAccessible();
+    }
+  );
+
+  it("keeps the green button's widest room whatever it says, unseen and unread", async () => {
+    const rooms = (element) =>
+      $$(element, ".primary-room > .scheduler-steady-room").map((one) => [
+        text(one),
+        one.getAttribute("aria-hidden")
+      ]);
+    const before = rooms(await render());
+    const after = rooms(await render({ view: assignedView() }));
+    expect(before).toEqual([
+      ["Assign Seats", "true"],
+      ["Finalize", "true"],
+      ["Final", "true"]
+    ]);
+    expect(after).toEqual(before);
+  });
+
+  it("the folded view list shows the same views, and picks one", async () => {
+    const element = await render({ view: assignedView() });
+    const picker = $(element, 'c-rail-picker[data-id="view-picker"]');
+    // Without "By", so a phone has room for which week it is.
+    expect(picker.options.map(({ label }) => `By ${label}`)).toEqual(
+      $$(element, "button[data-view]").map(text)
+    );
+    picker.dispatchEvent(
+      new CustomEvent("change", { detail: { value: "camper" } })
+    );
+    await flush();
+    expect($(element, '[data-id="by-camper"]')).not.toBeNull();
+    expect(picker.value).toBe("camper");
   });
 });
 
 describe("Assign seats", () => {
-  it("works the seats out here and sends them; the counter then shows how it went", async () => {
+  it("works the seats out here and sends them; it then says how it went", async () => {
     const element = await render();
     assignSeats.mockResolvedValue(assignedView());
     $(element, '[data-id="primary"]').click();
@@ -877,21 +1028,20 @@ describe("Assign seats", () => {
       expect(["o1", "o2", "o3"]).toContain(s.offeringId)
     );
     expect(text($(element, '[data-id="status"]'))).toBe("3 of 4 placed.");
-    // Now: the counter, Assign again beside the main button, and Finalize.
-    const counter = $(element, 'c-rail-pop[data-id="counter"]');
-    expect([counter.count, counter.label]).toEqual(["3", "of 4 placed"]);
-    expect(text($(element, '[data-id="assign-again"]'))).toBe("Assign again");
+    // Now: who has no seat, Assign Again, and Finalize.
+    expect($$(element, ".not-placed")).toHaveLength(1);
+    expect(text($(element, '[data-id="assign-again"]'))).toBe("Assign Again");
     expect(
       $(
         element,
         'c-rail-pop[data-id="build-menu"] [data-id="assign-again"]'
       ).getAttribute("role")
     ).toBe("menuitem");
-    expect(text($(element, '[data-id="primary"]'))).toBe("Finalize");
+    expect(green(element)).toBe("Finalize");
     // The main button was held while saving: the cursor is back on it, not lost.
-    expect(element.shadowRoot.activeElement).toBe(
-      $(element, '[data-id="primary"]')
-    );
+    expect(
+      element.shadowRoot.activeElement === $(element, '[data-id="primary"]')
+    ).toBe(true);
   });
 
   it("a large camp's seats are saved in the background: the main button counts up, then the board shows them (ADR 0018 choice 59)", async () => {
@@ -916,7 +1066,7 @@ describe("Assign seats", () => {
       jest.advanceTimersByTime(3000);
       await flush();
       expect(text($(element, '[data-id="status"]'))).toBe("3 of 4 placed.");
-      expect(text(primary())).toBe("Finalize");
+      expect(green(element)).toBe("Finalize");
       expect(primary().disabled).toBe(false);
     } finally {
       jest.useRealTimers();
@@ -944,7 +1094,7 @@ describe("Assign seats", () => {
       expect(text($(element, '[data-id="error"]'))).toBe(
         "Saving stopped after 6 of 8. That was removed. Reload the page."
       );
-      expect(text($(element, '[data-id="error-action"]'))).toBe("Assign again");
+      expect(text($(element, '[data-id="error-action"]'))).toBe("Assign Again");
     } finally {
       jest.useRealTimers();
     }
@@ -972,7 +1122,7 @@ describe("Assign seats", () => {
       expect(text($(element, '[data-id="error"]'))).toBe(
         "Saving stopped after 6 of 8. That was removed. Reload the page."
       );
-      expect(text($(element, '[data-id="error-action"]'))).toBe("Assign again");
+      expect(text($(element, '[data-id="error-action"]'))).toBe("Assign Again");
     } finally {
       jest.useRealTimers();
     }
@@ -1084,22 +1234,22 @@ describe("Assign seats", () => {
     $(element, '[data-id="assign-again"]').click();
     await flush();
     expect(assignSeats).toHaveBeenCalled();
-    expect(element.shadowRoot.activeElement).toBe(
-      $(element, '[data-id="build-menu"]')
-    );
+    expect(
+      element.shadowRoot.activeElement === $(element, '[data-id="build-menu"]')
+    ).toBe(true);
   });
 
-  it("the Build menu holds Import choices and Assign again, opened and chosen by keys", async () => {
+  it("the Build menu holds Import Choices, Assign Again and Clear, opened and chosen by keys", async () => {
     const element = await render({ view: assignedView() });
     assignSeats.mockResolvedValue(assignedView({ revision: 3 }));
     const menu = $(element, 'c-rail-pop[data-id="build-menu"]');
     expect(menu.label).toBe("Build");
-    const rows = $$(element, '[data-id="build-menu"] [role="menuitem"]');
-    expect(rows.map((r) => r.dataset.id)).toEqual(["bring-in", "assign-again"]);
-    // Neither is a button of its own on the rail any more.
-    expect(
-      $$(element, '.rail > .side > button[data-id="assign-again"]')
-    ).toEqual([]);
+    const rows = $$(element, '[data-id="build-menu"] > [role="menuitem"]');
+    expect(rows.map((r) => r.dataset.id)).toEqual([
+      "bring-in",
+      "assign-again",
+      "clear-open"
+    ]);
     const word = menu.shadowRoot.querySelector('[data-id="button"]');
     word.dispatchEvent(
       new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true })
@@ -1110,7 +1260,7 @@ describe("Assign seats", () => {
     await flush();
     expect(assignSeats).toHaveBeenCalled();
     expect(word.getAttribute("aria-expanded")).toBe("false");
-    expect(element.shadowRoot.activeElement).toBe(menu);
+    expect(element.shadowRoot.activeElement === menu).toBe(true);
   });
 
   it("assigns even when an offering's seats aren't filled in", async () => {
@@ -1126,39 +1276,97 @@ describe("Assign seats", () => {
     expect($(element, '[data-id="error"]')).toBeNull();
   });
 
-  it("the counter opens to the problems, and a camper who couldn't be placed leads to their row", async () => {
+  it("Why, in the Build menu, says what else needs a look", async () => {
     const element = await render({ view: assignedView() });
-    const counter = $(element, 'c-rail-pop[data-id="counter"]');
-    expect(counter.mark).toBe(true);
+    expect($(element, 'c-rail-pop[data-id="build-menu"]').mark).toBe(true);
+    expect(why(element).mark).toBe(true);
     expect(
-      [...counter.querySelectorAll(".scheduler-pop-head")].map(text)
-    ).toEqual([
-      "1 couldn't be placed",
-      "1 kept below minimum",
-      "3 not their first choice",
-      "Also"
+      [...why(element).querySelectorAll(".scheduler-pop-head")].map(text)
+    ).toEqual(["1 kept below minimum", "3 not their first choice", "Also"]);
+  });
+
+  it("Not Placed: each camper once, by name alone, opening the pop-out on them", async () => {
+    const element = await render({
+      view: assignedView({
+        seats: assignedView().seats.filter(({ camperId }) => camperId !== "c4")
+      })
+    });
+    const rows = $$(element, '[data-id="not-placed"] .not-placed');
+    expect(rows.map((row) => [...row.children].map(text))).toEqual([
+      ["Bea Stonebridge"]
     ]);
-    counter.querySelector('[data-key="u|c4|2027-07-06|b1|d1"]').click();
+    rows[0].click();
+    await flush();
+    expect(text(within(element, '[data-id="heading"]')[0])).toBe(
+      "Drama · Mon 12:30"
+    );
+    expect(within(element, '[data-group="none"] .name').map(text)).toEqual([
+      "Bea Stonebridge"
+    ]);
+    // By its camper, not the element: a wrong one is then said, not printed whole.
+    expect(popOut(element).shadowRoot.activeElement.dataset.camper).toBe("c4");
+    // Closed, the cursor is on the board's cell, not on the menu's row for it.
+    within(element, '[data-id="close"]')[0].click();
     await flush();
     expect(
-      $(element, 'button[data-view="camper"]').getAttribute("aria-pressed")
-    ).toBe("true");
-    expect(element.shadowRoot.activeElement).toBe(
-      $(element, '[data-camper-row="c4"]')
-    );
+      element.shadowRoot.activeElement ===
+        $(element, 'button[data-cell="2027-07-05|b1|d1|o2"]')
+    ).toBe(true);
+  });
+
+  it("Not Placed goes by name, whatever the order they came in", async () => {
+    const view = assignedView({ seats: [] });
+    const turned = { ...view, campers: [...view.campers].reverse() };
+    const names = async (shown) => {
+      const element = await render({ view: shown });
+      return $$(element, '[data-id="not-placed"] .not-placed').map(text);
+    };
+    const one = await names(view);
+    expect(one.length).toBeGreaterThan(2);
+    expect(one).toEqual([...one].sort());
+    expect(await names(turned)).toEqual(one);
+  });
+
+  it("Build says first how many are placed, and opens who isn't", async () => {
+    const element = await render({
+      view: assignedView({
+        seats: assignedView().seats.filter(({ camperId }) => camperId !== "c4")
+      })
+    });
+    const [first] = $(element, 'c-rail-pop[data-id="build-menu"]').children;
+    expect(first.dataset.id).toBe("not-placed");
+    expect(first.label).toBe("3 of 4 placed");
+    expect(text(first.querySelector(".scheduler-pop-head"))).toBe("Not Placed");
+  });
+
+  it("everyone placed is said there too, with nothing to open", async () => {
+    const view = assignedView();
+    view.campers = view.campers.filter(({ id }) => id !== "c4");
+    view.seats = view.seats.filter(({ camperId }) => camperId !== "c4");
+    const element = await render({ view });
+    const [first] = $(element, 'c-rail-pop[data-id="build-menu"]').children;
+    expect(first.dataset.id).toBe("all-placed");
+    expect(text(first)).toBe("3 of 3 placed");
+    expect($(element, '[data-id="not-placed"]')).toBeNull();
+  });
+
+  it("nobody left out and nothing to look at: Build has no mark", async () => {
+    const element = await render();
+    expect($(element, '[data-id="all-placed"]')).toBeNull();
+    expect($(element, 'c-rail-pop[data-id="build-menu"]').mark).toBe(false);
+    expect($(element, '[data-id="not-placed"]')).toBeNull();
   });
 });
 
 // ELECT-2.10
-it("the counter says how many campers' choices couldn't be read, and leads to the first of them", async () => {
+it("Why says how many campers' choices couldn't be read, and leads to the first of them", async () => {
   const view = assignedView();
   view.campers = view.campers.map((c) => {
     return c.id === "c3" ? { ...c, choices: '{"n":"Archery"}' } : c;
   });
   const element = await render({ view });
-  const counter = $(element, 'c-rail-pop[data-id="counter"]');
-  expect(counter.mark).toBe(true);
-  const row = counter.querySelector('[data-key="x|unreadable"]');
+  expect(why(element).mark).toBe(true);
+  const row = why(element).querySelector('[data-key="x|unreadable"]');
   expect(text(row)).toContain("Choices couldn't be read");
   expect(text(row)).toContain("1");
   row.click();
@@ -1166,13 +1374,13 @@ it("the counter says how many campers' choices couldn't be read, and leads to th
   expect(
     $(element, 'button[data-view="camper"]').getAttribute("aria-pressed")
   ).toBe("true");
-  expect(element.shadowRoot.activeElement).toBe(
-    $(element, '[data-camper-row="c3"]')
-  );
+  expect(
+    element.shadowRoot.activeElement === $(element, '[data-camper-row="c3"]')
+  ).toBe(true);
 });
 
 describe("Finalize, Final, and a new version", () => {
-  it("finalizes; the run then reads Final with when and by whom, and the main button is Download", async () => {
+  it("finalizes; the run then reads Final with when and by whom, and Download is in its menu", async () => {
     const element = await render({ view: assignedView() });
     finalizeRun.mockResolvedValue(
       assignedView({
@@ -1185,25 +1393,27 @@ describe("Finalize, Final, and a new version", () => {
         }
       })
     );
-    $(element, '[data-id="primary"]').click();
-    await flush();
+    await finalize(element);
     expect(finalizeRun).toHaveBeenCalledWith({ runId: "r1", revision: 2 });
-    expect(
-      popButton(element, "state").textContent.replace(/\s+/g, " ").trim()
-    ).toBe("Final · Oct 14 · Greg");
-    expect($(element, '[data-id="primary"]')).toBeNull();
-    expect(text(popButton(element, "download"))).toBe("Download");
+    expect(green(element)).toBe("Final");
+    expect($(element, 'c-rail-pop[data-id="primary"]').alternativeText).toBe(
+      "Chugim · Week 1: Final · Oct 14 · Greg"
+    );
+    expect($(element, '[data-id="finalize"]')).toBeNull();
+    expect($(element, '[data-id="download"]')).not.toBeNull();
     expect($(element, '[data-id="assign-again"]')).toBeNull();
     expect($(element, '[data-id="bring-in"]')).toBeNull();
-    // The main button is now Download: the cursor goes to it, not lost.
-    expect(element.shadowRoot.activeElement).toBe(
-      $(element, 'c-rail-pop[data-id="download"]')
-    );
-    // A final run's roster can be read, not changed.
-    $(element, 'button[data-cell="2027-07-05|b1|d1|o1"]').click();
+    // The green button was held while saving: the cursor is back on it, not lost.
+    expect(
+      element.shadowRoot.activeElement === $(element, '[data-id="primary"]')
+    ).toBe(true);
+    // A final run's campers can be read, not changed.
+    await openCell(element);
+    expect(within(element, '[data-id="lock"]')).toEqual([]);
+    expect(within(element, '[draggable="true"]')).toEqual([]);
+    within(element, '[data-id="name"]')[0].click();
     await flush();
-    expect($(element, ".lock-button")).toBeNull();
-    expect($(element, "c-rail-pop.move")).toBeNull();
+    expect(within(element, "c-asked-for")[0].canMove).toBe(false);
   });
 
   // WEEK-6.7: Finalize keeps the week as a version; the page tells the screens that list them.
@@ -1214,8 +1424,7 @@ describe("Finalize, Final, and a new version", () => {
     finalizeRun.mockResolvedValue(
       assignedView({ revision: 3, run: { ...RUN_INFO, status: "Final" } })
     );
-    $(element, '[data-id="primary"]').click();
-    await flush();
+    await finalize(element);
     expect(heard).toEqual([{ weekId: "w1", programId: "p1", season: false }]);
   });
 
@@ -1223,38 +1432,36 @@ describe("Finalize, Final, and a new version", () => {
     const element = await render({
       view: assignedView({ scheduleChanged: true })
     });
-    // Greg's picks (2026-11-12): Changed since, and what changed is the menu's first line.
-    // A draft always says Draft.
-    const state = $(element, 'c-rail-pop[data-id="state"]');
-    expect(
-      popButton(element, "state").textContent.replace(/\s+/g, " ").trim()
-    ).toBe("Draft · Changed since");
-    expect(state.mark).toBe(true);
-    expect(text(state.querySelector('[data-id="state-note"]'))).toBe(
+    // What changed is the menu's first line, and in its name.
+    const menu = $(element, 'c-rail-pop[data-id="primary"]');
+    expect(menu.mark).toBe(true);
+    expect(menu.alternativeText).toBe(
+      "Finalize, Chugim · Week 1: Draft · Changed since, Schedule changed since seats were assigned"
+    );
+    expect(text($(element, '[data-id="state-note"]'))).toBe(
       "Schedule changed since seats were assigned"
     );
     finalizeRun.mockRejectedValue({
       body: { message: "Schedule changed. Assign again first." }
     });
-    $(element, '[data-id="primary"]').click();
-    await flush();
+    await finalize(element);
     expect(text($(element, '[data-id="error"]'))).toBe(
       "Not finalized. Schedule changed. Assign again first."
     );
-    expect(text($(element, '[data-id="error-action"]'))).toBe("Assign again");
+    expect(text($(element, '[data-id="error-action"]'))).toBe("Assign Again");
     // Refused: the cursor is back on Finalize.
-    expect(element.shadowRoot.activeElement).toBe(
-      $(element, '[data-id="primary"]')
-    );
+    expect(
+      element.shadowRoot.activeElement === $(element, '[data-id="primary"]')
+    ).toBe(true);
     assignSeats.mockResolvedValue(assignedView({ revision: 3 }));
     $(element, '[data-id="error-action"]').click();
     await flush();
     expect(assignSeats).toHaveBeenCalled();
     // The button went with the message: the cursor is on the main button, not lost.
     expect($(element, '[data-id="error-action"]')).toBeNull();
-    expect(element.shadowRoot.activeElement).toBe(
-      $(element, '[data-id="primary"]')
-    );
+    expect(
+      element.shadowRoot.activeElement === $(element, '[data-id="primary"]')
+    ).toBe(true);
   });
 
   it("final seats whose schedule changed read Changed since, and offer Change seats (Greg's picks, 2026-11-12)", async () => {
@@ -1271,23 +1478,17 @@ describe("Finalize, Final, and a new version", () => {
       situation: { runs: [final.run] },
       view: final
     });
-    const state = $(element, 'c-rail-pop[data-id="state"]');
-    expect(
-      popButton(element, "state").textContent.replace(/\s+/g, " ").trim()
-    ).toBe("Changed since");
+    const state = $(element, 'c-rail-pop[data-id="primary"]');
+    expect([state.label, state.mark]).toEqual(["Final", true]);
     expect(text(state.querySelector('[data-id="state-note"]'))).toBe(
       "Schedule changed since it was finalized"
     );
     expect(state.alternativeText).toBe(
-      "Chugim · Week 1: Changed since, Schedule changed since it was finalized"
+      "Final, Chugim · Week 1: Changed since, Schedule changed since it was finalized"
     );
     expect(text(state.querySelector('[data-id="new-version"]'))).toBe(
-      "Change seats"
+      "Change Seats"
     );
-    // Final is a check mark, not the padlock (which means a locked seat here).
-    const finalRow = state.querySelector(".run-row");
-    expect(finalRow.querySelector('[data-id="final-mark"]')).not.toBeNull();
-    expect(finalRow.querySelector("c-lock")).toBeNull();
     const copy = runView({
       run: { ...RUN_INFO, id: "r2", newVersionOf: "r1" },
       revision: 1
@@ -1302,15 +1503,11 @@ describe("Finalize, Final, and a new version", () => {
     expect(text($(element, '[data-id="status"]'))).toBe(
       "A new draft of these seats, with the choices, locks and moves made by hand."
     );
-    expect(text($(element, '[data-id="primary"]'))).toBe("Assign seats");
-    // The menu it was chosen from was held while saving: the cursor is back on it.
-    expect(element.shadowRoot.activeElement).toBe(state);
-    // Both are in the run's menu: the new one chosen.
-    const rows = [...state.querySelectorAll(".run-row")];
-    expect(rows.map((r) => r.getAttribute("aria-checked"))).toEqual([
-      "true",
-      "false"
-    ]);
+    expect(green(element)).toBe("Assign Seats");
+    // The green button was held while saving: the cursor is back on it.
+    expect(
+      element.shadowRoot.activeElement === $(element, '[data-id="primary"]')
+    ).toBe(true);
   });
 
   it("ELECT-5.11: says when the run's menu couldn't be read again after a save, with a support code", async () => {
@@ -1329,7 +1526,7 @@ describe("Finalize, Final, and a new version", () => {
       })
     );
     seatsSetup.mockRejectedValue(new Error("timed out"));
-    $(element, 'c-rail-pop[data-id="state"]').dispatchEvent(
+    $(element, 'c-rail-pop[data-id="primary"]').dispatchEvent(
       new CustomEvent("select", { detail: { value: "new" } })
     );
     await flush();
@@ -1385,19 +1582,17 @@ describe("CORE-6.25: a save with no answer says it can't tell whether it was don
   it("Finalize and a seat changed by hand, sent with no answer", async () => {
     const element = await render({ view: assignedView() });
     finalizeRun.mockRejectedValue(dropped);
-    $(element, '[data-id="primary"]').click();
-    await flush();
+    await finalize(element);
     expect(text($(element, '[data-id="error"]'))).toMatch(
       cantTell("Chugim · Week 1 was finalized")
     );
     expect($(element, '[data-id="error-action"]')).toBeNull();
     $(element, '[data-id="error-close"]').click();
-    $(element, 'button[data-cell="2027-07-05|b1|d1|o1"]').click();
-    await flush();
+    await openCell(element);
     changeSeat.mockRejectedValue(dropped);
-    $$(element, ".lock-button")[0].click();
+    lockOf(element, "c2").click();
     await flush();
-    expect(text($(element, '[data-id="error"]'))).toMatch(
+    expect(text(within(element, '[data-id="error"]')[0])).toMatch(
       cantTell("the change to Chugim · Week 1 was saved")
     );
   });
@@ -1415,52 +1610,8 @@ describe("c-elective-seats: the names' column", () => {
     expect(css).toMatch(
       /\.offer-head,\s*\.camper-row th\s*{[^}]*overflow-wrap: anywhere;/
     );
-    // The heading row's empty corner left a ~70 px band above the times: it isn't a seat's height.
-    expect(css).toMatch(/\.offer-table \.corner\s*{\s*height: auto;/);
-  });
-});
-
-// The rail wrapped onto two rows at 1440 once the Schedule picker showed (~1236 px of contents
-// in ~1140): Import choices and Assign again went under one Build menu, and the picker's choice
-// stops at about 8em.
-describe("the rail at 1440", () => {
-  it("keeps to one row: one Build menu, and the schedule's name cut at 8em", () => {
-    const read = (name) =>
-      require("fs").readFileSync(
-        require("path").join(__dirname, "..", name),
-        "utf8"
-      );
-    const css = read("electiveSeats.css");
-    expect(css.match(/\n\.schedule-picker \{([^}]*)\}/)[1]).toMatch(
-      /--scheduler-pop-label-max: 8em;/
-    );
-    const html = read("electiveSeats.html");
-    const rail = html.slice(
-      html.indexOf('data-id="rail"'),
-      html.indexOf('data-id="status"')
-    );
-    // On the rail's right: the counter, Build, the state, and the one main button; no other
-    // plain buttons.
-    expect(rail.match(/class="scheduler-item[^"]*"/g)).toEqual([
-      'class="scheduler-item scheduler-item_primary"'
-    ]);
-    expect(rail).toMatch(/label="Build"[^>]*data-id="build-menu"/);
-  });
-});
-
-// Word walk W6: the roster beside the board is wide enough for a name, its bunk and Move to….
-describe("the roster's room", () => {
-  it("is 88 units wide, a bunk's name never broken", () => {
-    const css = require("fs").readFileSync(
-      require("path").join(__dirname, "..", "electiveSeats.css"),
-      "utf8"
-    );
-    expect(css.match(/\n\.roster \{([^}]*)\}/)[1]).toMatch(
-      /width: calc\(var\(--scheduler-u\) \* 88\);/
-    );
-    expect(css.match(/\n\.person-group \{([^}]*)\}/)[1]).toMatch(
-      /white-space: nowrap;/
-    );
+    // The board's rows are as tall as what they hold (Greg, 2026-12-25).
+    expect(css).toMatch(/\.offer-table td\s*{[^}]*height: 1px;/);
   });
 });
 
@@ -1479,14 +1630,14 @@ describe("ELECT-5.12: a save's answer stays with the week it was made on", () =>
   function shown(element) {
     return {
       week: $(element, 'c-rail-picker[data-id="week"]').value,
-      counter: !!$(element, '[data-id="counter"]'),
+      why: !!why(element),
       seatCells: $$(element, "button[data-cell]").length,
       status: text($(element, '[data-id="status"]')) || ""
     };
   }
   const WEEK_TWO_ONLY = {
     week: "w2",
-    counter: false,
+    why: false,
     seatCells: 0,
     status: ""
   };
@@ -1506,8 +1657,7 @@ describe("ELECT-5.12: a save's answer stays with the week it was made on", () =>
   it("ELECT-5.12: a Finalize answered after Roots opened another week can't put Week 1's seats under Week 2", async () => {
     const element = await render({ view: assignedView() });
     const answer = heldAnswer(finalizeRun);
-    $(element, '[data-id="primary"]').click();
-    await flush();
+    await finalize(element);
     element.openWeek("w2", "e1");
     await flush();
     answer(
@@ -1519,10 +1669,9 @@ describe("ELECT-5.12: a save's answer stays with the week it was made on", () =>
 
   it("ELECT-5.12: a seat changed by hand, answered after Roots opened another week, leaves that week's screen alone", async () => {
     const element = await render({ view: assignedView() });
-    $(element, 'button[data-cell="2027-07-05|b1|d1|o1"]').click();
-    await flush();
+    await openCell(element);
     const answer = heldAnswer(changeSeat);
-    $$(element, ".lock-button")[1].click();
+    lockOf(element, "c1").click();
     await flush();
     element.openWeek("w2", "e1");
     await flush();
@@ -1538,7 +1687,7 @@ describe("ELECT-5.12: a save's answer stays with the week it was made on", () =>
       view: final
     });
     const answer = heldAnswer(startNewVersion);
-    $(element, 'c-rail-pop[data-id="state"]').dispatchEvent(
+    $(element, 'c-rail-pop[data-id="primary"]').dispatchEvent(
       new CustomEvent("select", { detail: { value: "new" } })
     );
     await flush();
@@ -1601,8 +1750,7 @@ describe("ELECT-5.12: a save's answer stays with the week it was made on", () =>
         refuse = reject;
       })
     );
-    $(element, '[data-id="primary"]').click();
-    await flush();
+    await finalize(element);
     element.openWeek("w2", "e1");
     await flush();
     refuse({ body: { message: "Schedule changed. Assign again first." } });
@@ -1663,8 +1811,7 @@ describe("ELECT-5.12: a save's answer stays with the week it was made on", () =>
     const heard = [];
     element.addEventListener("scheduleschanged", (e) => heard.push(e.detail));
     const answer = heldAnswer(finalizeRun);
-    $(element, '[data-id="primary"]').click();
-    await flush();
+    await finalize(element);
     element.openWeek("w2", "e1");
     await flush();
     seatsSetup.mockClear();
@@ -1680,8 +1827,7 @@ describe("ELECT-5.12: a save's answer stays with the week it was made on", () =>
   it("ELECT-5.12: an answer for Week 1 after Roots opened Week 2 moves no cursor there", async () => {
     const element = await renderTwoWeeks(assignedView());
     const answer = heldAnswer(finalizeRun);
-    $(element, '[data-id="primary"]').click();
-    await flush();
+    await finalize(element);
     element.openWeek("w2", "e1");
     await flush();
     // Which control has the cursor, by its name on the page.
@@ -1695,7 +1841,7 @@ describe("ELECT-5.12: a save's answer stays with the week it was made on", () =>
     );
     await flush();
     expect(focused()).toBe(before);
-    expect(text($(element, '[data-id="primary"]'))).toBe("Assign seats");
+    expect(green(element)).toBe("Assign Seats");
   });
 
   it("ELECT-5.12: an Assign answered once Week 1 is back on screen (Week 1, 2, then 1) is shown", async () => {
@@ -1710,7 +1856,7 @@ describe("ELECT-5.12: a save's answer stays with the week it was made on", () =>
     answer(assignedView());
     await flush();
     expect(text($(element, '[data-id="status"]'))).toBe("3 of 4 placed.");
-    expect($(element, '[data-id="counter"]')).not.toBeNull();
+    expect(why(element)).not.toBeNull();
   });
 
   it("ELECT-5.8, ELECT-5.12: Week 2's save in the background, opened while Week 1's Assign was out, is followed once that is answered", async () => {
@@ -1757,7 +1903,7 @@ describe("ELECT-5.12: a save's answer stays with the week it was made on", () =>
     await flush();
     element.openWeek("w2", "e1");
     await flush();
-    expect(text($(element, '[data-id="error-action"]'))).toBe("Assign again");
+    expect(text($(element, '[data-id="error-action"]'))).toBe("Assign Again");
     $(element, '[data-id="error-close"]').click();
     await flush();
     refuse({ body: { message: "Salesforce is busy." } });
@@ -1776,8 +1922,7 @@ describe("ELECT-5.12: a save's answer stays with the week it was made on", () =>
       const heard = [];
       element.addEventListener("scheduleschanged", (e) => heard.push(e.detail));
       const answer = heldAnswer(finalizeRun);
-      $(element, '[data-id="primary"]').click();
-      await flush();
+      await finalize(element);
       element.openWeek("w2", "e1");
       await flush();
       answer(
@@ -1825,7 +1970,7 @@ describe("ELECT-5.12: a save's answer stays with the week it was made on", () =>
     read(runView());
     await flush();
     expect(text($(element, '[data-id="status"]'))).toBe("3 of 4 placed.");
-    expect($(element, '[data-id="counter"]')).not.toBeNull();
+    expect(why(element)).not.toBeNull();
   });
 
   it("ELECT-5.11, ELECT-5.12: Week 2's save in the background, followed once Week 1's Assign is answered, says when it can't be read", async () => {

@@ -1,6 +1,8 @@
 import { LightningElement, api } from "lwc";
 import { FIELD } from "c/schema";
-import { article } from "c/terms";
+import { areaWord, article } from "c/terms";
+import { BarFit } from "c/barFit";
+import { daysAWeek } from "c/setupRules";
 import { electivesOf, openCount } from "c/electiveDetails";
 import {
   activityCards,
@@ -63,7 +65,6 @@ import {
   handleCopy,
   handlePaste
 } from "./clipboard";
-import { History } from "./history";
 import { SaveQueue } from "./saveQueue";
 import { drawerTiles } from "./counts";
 import { dayNameOf, weekMeasure, withPriority } from "./measure";
@@ -71,41 +72,14 @@ import { checkManualDays, electivePlacesOf } from "./manualChecks";
 import { closeActivities, loose } from "./nearNames";
 import { isLockedAt } from "./locks";
 import { RULE, measureWeek, reasonFor } from "c/engine";
-
-// Inputs that take no typing: Ctrl+Z on them is the schedule's Undo.
-const NOT_TYPED = new Set([
-  "button",
-  "checkbox",
-  "radio",
-  "submit",
-  "reset",
-  "range",
-  "color",
-  "file",
-  "image"
-]);
-
-/**
- * A box the director types in, whose own Undo Ctrl+Z belongs to: a text box (Salesforce's own
- * lightning-input and lightning-textarea included, as seen from outside them) or editable text.
- */
-function takesTyping(node) {
-  const tag = node && node.tagName;
-  if (!tag) {
-    return false;
-  }
-  if (tag === "INPUT") {
-    return !NOT_TYPED.has(String(node.type || "text").toLowerCase());
-  }
-  return (
-    tag === "TEXTAREA" ||
-    tag === "SELECT" ||
-    tag === "LIGHTNING-INPUT" ||
-    tag === "LIGHTNING-TEXTAREA" ||
-    tag === "LIGHTNING-INPUT-RICH-TEXT" ||
-    node.isContentEditable === true
-  );
-}
+import {
+  History,
+  isUndoKey,
+  keysOf,
+  nothingFocused,
+  onMac,
+  takesTyping
+} from "c/undo";
 
 // What "Set it up" makes from a cell a file noted: a special event or day (ADR 0014 slice 4), a
 // trip as a special day (SPECIAL-1.5), or an elective set, which binds the cells by name (ADR 0018
@@ -127,7 +101,7 @@ const SET_UP_HERE = new Set(["S", "D", "T", "E"]);
  * the week over with show(), and the editor tells it what changed (statechange, edited,
  * errorchange, reload). Saving goes through the host's saveRuns(edits), which answers
  * { status: "saved" | "refused", conflicts, schedule, message }. The host's own controls go in
- * the slots: pickers, tools, checks, end, status and outcome (the rail's, below).
+ * the slots: pickers, end, status and outcome (the rail's, below).
  *
  * terms: the camp's words. setup: the season (SeasonSetupController.getSeasonSetup).
  *
@@ -136,7 +110,6 @@ const SET_UP_HERE = new Set(["S", "D", "T", "E"]);
  *   dragged, dropped on, picked up or typed into; Enter or a click asks the host to unlock it
  *   ("unlockrequest", with the slot) and keeps focus on the cell. Every run saved names the locks
  *   the screen saw (locksBefore), and an Undo or Redo the locks to leave (locksAfter).
- * - tools=false: the host's tools slot is left out ("Add <name> to activities" stays, as on the desktop).
  * - "cellfocus" says which cell keyboard focus reached; "saved" says each save's answer (the
  *   host shows the schedule it carries, never a patched copy); "editstate" says whether edits are
  *   saving (busy) or waiting (queueEmpty), so a host can hold a Rebuild.
@@ -155,8 +128,8 @@ const SET_UP_HERE = new Set(["S", "D", "T", "E"]);
  * Special days and events on a week (ADR 0014 slice 4): the draft's `specials` ({ days },
  * WeekSpecials) and the season setup's special events. A day a special day replaces shows its own schedule, read-only, in Daily View
  * (its name on the day's pill, "Fri · Visiting Day"), one named cell in Group View, and nothing in
- * Activity View; it is left out of the checks and counts, the counter (the host's checks slot) is
- * not shown on it, and the drawer's place has the special day's line: its name, notes, "Take off
+ * Activity View; it is left out of the checks and counts, and what there is to
+ * look at is not shown on it, and the drawer's place has the special day's line: its name, notes, "Take off
  * <day>" when the host gives takeOffWith (slice 6) and "Open <name>" ("openspecial" { itemId }). The season's special events are placed from the drawer's
  * Events section or by typing a name, over one cell or the cells chosen together; bunks side by
  * side holding one over the same blocks are one cell. A cell noted from a file as a special event
@@ -167,11 +140,13 @@ const SET_UP_HERE = new Set(["S", "D", "T", "E"]);
  * 15): planName. Its one day is drawn as Daily View with no view buttons, day pills or drawer,
  * and called by that name wherever a week's lines would name a weekday.
  *
- * The rail (ADR 0008 part 7): the host's slots are pickers (the week and program, at the left),
- * tools (the host's own rail menus, after Edit), checks (the counter, at the right) and end
- * (Versions and Publish, last). Edit is the editor's: Undo and Redo, then the host's editItems
- * ([{ value, label, dataId, disabled }, { divider: true }, { value, label, dataId, children:
- * [...] }]: a row with children opens them under it); choosing one fires editselect { value }.
+ * The rail (c/scheduleBar; Greg 2026-12-25): Week, the days (or the bunk), the views, Build, Edit,
+ * messages, Publish. The host's slots are pickers (the week and program, first) and end (Publish,
+ * last). Build is what there is to look at (c/weekChecks) and Movement, each opening beside its row
+ * (c/railSub) and there only when they say something, then the host's buildItems (Rebuild and the
+ * rest) with Rainy Day…. Edit is Undo, Redo, Copy and Paste, then the host's editItems. Both are
+ * [{ value, label, dataId, disabled, checked }, { divider: true }, { value, label, dataId, children:
+ * [...] }]: a row with children opens them under it. Choosing one fires editselect { value }.
  */
 // Asks to unlock the same cell closer together than this are one gesture (a double-click).
 const UNLOCK_ASK_MS = 600;
@@ -186,13 +161,22 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   @api saveRuns;
   // True while the host is restoring or saving a version: edits wait (Restore would paint over them).
   @api restoring = false;
-  // Pass false for no tools slot.
-  @api tools;
+  // What the host can take back once this visit's own steps are gone ("Rebuilt Week 1"), or null:
+  // Undo is then for it, asked with undobefore. A Rebuild's step can't be in the history: its week
+  // was built whole, and only the server's version kept first brings back its cells and its locks.
+  @api undoBefore = null;
+  // The week's draft, where its accepted lines are kept (CORE-6.8), and what changes when the week
+  // is shown fresh or rebuilt (c-week-checks scheduleId, resetKey).
+  @api checksScheduleId;
+  @api checksResetKey;
+  /** Built by hand: Open and short cells are counted, not marked, until something is wrong. */
+  @api byHand = false;
   // The host's check of the week: (days, locks) => checkWeek's answer, plus openCells and notes. Left out,
   // the editor checks the week itself (Manual Build).
   @api checkWith;
-  // The host's rows in the Edit menu, after Undo and Redo (see above).
+  // The host's rows in the Build menu, after Paste (see above), and its building rows, last.
   @api editItems;
+  @api buildItems;
   // Adds an activity on the host's draft: ({ scheduleId, name }) => the activity as offered.
   @api addActivityWith;
   // Takes an activity a step added off again, when unused: ({ scheduleId, activityId }) =>
@@ -206,13 +190,13 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   // no views, day pills or drawer. Left out for a week.
   @api planName;
   // The screen's name, on each printed page and in a downloaded file's name beside the week's
-  // ("Week 1 · Manual Build"): Excel and Print are on the rail only with it (PUB-6.6).
+  // ("Week 1 · Manual Build"): Excel and Print are offered only with it (PUB-6.6).
   @api printName;
   // A special day's own schedule takes the season's elective sets as a week does (SPECIAL-1.3);
   // an event's, whose columns are stations, doesn't.
   @api takesElectives = false;
   /**
-   * An archived season's week (WEEK-1.10): read, not changed. No Edit menu, no host tools (Build),
+   * An archived season's week (WEEK-1.10): read, not changed. Nothing in Build that changes it,
    * no drawer of tiles and no typing or dragging in the grid; the views stay.
    */
   @api readOnly = false;
@@ -238,7 +222,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   // "Take off <day>" is under way.
   takingOff = false;
   // The Edit menu's row that has its rows open under it (Copy day to…), or null.
-  openEditGroup = null;
+  openGroup = null;
   // Cells chosen together (Shift or Cmd/Ctrl with a click, a Shift-drag, Shift with Left or
   // Right, Cmd/Ctrl+Shift with an arrow): { anchor, keys } by grid key, or null (then the cell
   // with keyboard focus is the one Copy takes).
@@ -301,6 +285,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   // The drawer's measure in Group View (one bunk's), and the Open cells a held activity fits.
   bunkMeasureMemo = { key: null, checked: null, result: null };
   fitsMemo = { key: null, checked: null, result: [] };
+  barFit = new BarFit();
   // The week's replaced days, worked out once per draft's specials.
   replacedMemo = { of: null, days: new Map() };
   // The season's special events, worked out once per setup.
@@ -341,6 +326,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   disconnectedCallback() {
     window.removeEventListener("scroll", this.onScroll, true);
     window.removeEventListener("keydown", this.onPageKeyDown);
+    this.barFit.stop();
   }
 
   get t() {
@@ -377,8 +363,149 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     this.historyVersion += 1;
   }
 
-  get showTools() {
-    return this.tools !== false && this.editable;
+  // What the Why list last said there is to look at. It can't take it back once it is gone.
+  look = { words: "", marked: false };
+  handleLookChange(event) {
+    this.look = event.detail;
+  }
+  /** What the week has to look at, in the Build menu's first row's words ("3 Open"); "" for nothing. */
+  get lookWords() {
+    return this.showChecks ? this.look.words : "";
+  }
+  /** Whether that brings the mark on Build. */
+  get lookMarked() {
+    return this.showChecks && this.look.marked;
+  }
+  get nothingToLookAt() {
+    return !this.lookWords;
+  }
+  // Marks Why as a row of the menu (c-rail-pop) only while it shows.
+  get lookRow() {
+    return this.lookWords ? "" : null;
+  }
+  /** The last line was accepted, so Why is gone: focus goes to what is first now. */
+  handleLooked() {
+    const build = this.menu("build");
+    if (this.nothingToBuild) {
+      build.close(false);
+      this.focusView();
+    } else {
+      build.focusAt("first");
+    }
+  }
+  /** Build is left out while it has no row (a season only read, a special day's own schedule). */
+  get nothingToBuild() {
+    return !this.lookWords && !this.movement && !this.buildRows.length;
+  }
+  menu(id) {
+    return this.template.querySelector(`[data-id="${id}-menu"]`);
+  }
+  /**
+   * Movement (CORE-6.21): the measure's changes of area, a row for each group, its days shown
+   * under the one that is open; or null.
+   */
+  get movement() {
+    const rows = (this.showChecks && this.measure?.movement) || [];
+    const short = new Map(
+      this.dayPills.map(({ index, short: name }) => [
+        this.schedule.days[index].dateValue,
+        name
+      ])
+    );
+    return rows.length
+      ? rows.map((row) => {
+          const value = `movement:${row.groupId}`;
+          const open = this.openGroup === value;
+          return {
+            key: row.key,
+            value,
+            name: row.name,
+            total: row.total,
+            said: `${row.name}: ${row.total} changes of ${areaWord(this.terms)}`,
+            expanded: String(open),
+            shown: open
+              ? row.days.map(({ dateValue, changes }) => ({
+                  key: `${value}|${dateValue}`,
+                  name: short.get(dateValue),
+                  changes
+                }))
+              : []
+          };
+        })
+      : null;
+  }
+  /** A group's days open under it, or close again; opened, they are read out. */
+  handleMovementRow(event) {
+    this.handleGroupRow(event);
+    const { shown = [] } =
+      this.movement.find((row) => row.value === this.openGroup) || {};
+    if (shown.length) {
+      this.announce(
+        shown.map(({ name, changes }) => `${name}: ${changes}`).join(", ")
+      );
+    }
+  }
+  get movementHeading() {
+    return `Changes of ${areaWord(this.terms)}`;
+  }
+  /** The days' place on the bar, held at the days' width whichever view shows (c/scheduleBar). */
+  get showChoice() {
+    return !!this.draft && !this.hasNoDays && !this.planName;
+  }
+  get daysClass() {
+    return this.isDaily ? "bar-group" : "bar-group bar-choice_held";
+  }
+  get dayPickerClass() {
+    return this.isDaily ? "bar-folded" : "bar-folded bar-choice_held";
+  }
+  get dayValue() {
+    return String(this.dayIndex);
+  }
+  get dayOptions() {
+    return this.dayPills.map((day) => ({
+      value: String(day.index),
+      label: `${day.short}${day.special || ""}`
+    }));
+  }
+  /** The days its program runs that this week hasn't (a holiday week): their room is kept. */
+  get daysAway() {
+    const shown = this.dayPills;
+    const program = ((this.setup && this.setup.programs) || []).find(
+      (one) => one.program && one.program.Name === this.programName
+    );
+    const runs = program ? daysAWeek(program.program) : 0;
+    const { short } = shown[shown.length - 1];
+    return Array.from({ length: Math.max(0, runs - shown.length) }, (_, n) => ({
+      key: `away-${n}`,
+      short
+    }));
+  }
+  get viewOptions() {
+    return this.viewButtons.map(({ key, label }) => ({ value: key, label }));
+  }
+  /** What is on the bar, for how much room it needs (c/barFit): not which day or view shows. */
+  fitBar() {
+    const bar = this.template.querySelector('[data-id="rail"]');
+    this.barFit.watch(
+      bar,
+      [
+        this.showChoice && this.dayPills.map((day) => day.short),
+        this.viewButtons.map((button) => button.label),
+        bar.childElementCount,
+        this.nothingToBuild
+      ].join()
+    );
+  }
+  handleBarFilled() {
+    this.barFit.fit();
+  }
+  /** "Build, needs a look: 3 Open": what the corner says to the eye. */
+  get menuName() {
+    return this.lookMarked ? `Build, needs a look: ${this.lookWords}` : null;
+  }
+  /** A season only read has nothing to do here, but may have something to look at. */
+  get showMenu() {
+    return this.editable || this.showChecks;
   }
   get editable() {
     return !this.readOnly;
@@ -472,9 +599,25 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     this.dispatchEvent(new CustomEvent("edited"));
   }
 
-  /** Said to the host: the line for an error to show (null clears it). */
-  reportError(message) {
+  /** Said to the host: the line for an error to show (null clears it); tried: what failed (trying). */
+  reportError(message, tried = null) {
+    this.problem = tried ? { tried, message } : null;
     this.dispatchEvent(new CustomEvent("errorchange", { detail: { message } }));
+  }
+  // The last error reported, while it is one a new try takes away: { tried, message }.
+  problem = null;
+
+  /** Something is tried again: what it last said went wrong goes, if that is still shown (was). */
+  trying(tried) {
+    const { problem } = this;
+    if (problem && problem.tried === tried) {
+      this.problem = null;
+      this.dispatchEvent(
+        new CustomEvent("errorchange", {
+          detail: { message: null, was: problem.message }
+        })
+      );
+    }
   }
 
   // ---------- what the host does with the week ----------
@@ -619,8 +762,38 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   get cannotGetOut() {
     return !this.schedule || this.hasNoDays || !!this.restoring;
   }
+  handleOutStarting() {
+    this.trying("out");
+  }
   handleOutFailed(event) {
-    this.reportError(event.detail.message);
+    this.reportError(event.detail.message, "out");
+  }
+  get outInPublish() {
+    return !this.readOnly;
+  }
+  toldOut = null;
+  /** Says to the host what its Publish menu offers under Print and Excel (null: nothing yet). */
+  tellOut() {
+    const out = this.template.querySelector('[data-id="out"]');
+    const next = out ? { choices: out.choices, disabled: out.disabled } : null;
+    const told = this.toldOut;
+    if (
+      next === told ||
+      (next &&
+        told &&
+        next.choices === told.choices &&
+        next.disabled === told.disabled)
+    ) {
+      return;
+    }
+    this.toldOut = next;
+    this.dispatchEvent(new CustomEvent("outchange", { detail: next }));
+  }
+  /** Chosen in the host's Publish menu: { way: "excel" | "print", kind, key }. */
+  @api
+  takeOut({ way, ...choice }) {
+    const out = this.template.querySelector('[data-id="out"]');
+    return out ? out.take(way, choice) : undefined;
   }
 
   // ---------- checks ----------
@@ -807,8 +980,22 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   get isActivity() {
     return this.view === "activity";
   }
+  /** The view shown: its button, or the views' drop-down on a narrow bar. */
+  focusView() {
+    const button = this.template.querySelector(`[data-view="${this.view}"]`);
+    button.focus();
+    if (this.template.activeElement !== button) {
+      this.template.querySelector('[data-id="view-picker"]')?.focus();
+    }
+  }
   handleView(event) {
-    this.view = event.currentTarget.dataset.view;
+    this.showView(event.currentTarget.dataset.view);
+  }
+  handleViewPicked(event) {
+    this.showView(event.detail.value);
+  }
+  showView(view) {
+    this.view = view;
     this.closeEditor();
     this.pulseKeys = [];
     this.picked = null;
@@ -827,19 +1014,20 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     return days(this.schedule).map((day) => ({
       ...day,
       // A day a special day replaces carries its name: "Fri · Visiting Day".
-      special: this.specialOn(day.index),
+      special: this.specialOn(day.index) && ` · ${this.specialOn(day.index)}`,
       name: [`${day.label}, ${day.sub}`, this.specialOn(day.index, replaced)]
         .filter(Boolean)
         .join(", "),
       pressed: String(day.index === this.dayIndex),
-      className:
-        day.index === this.dayIndex
-          ? "scheduler-item pill pill_on scheduler-raised"
-          : "scheduler-item pill"
+      title: this.specialOn(day.index),
+      className: [
+        "scheduler-item pill",
+        day.index === this.dayIndex && "pill_on scheduler-raised",
+        this.specialOn(day.index) && "pill_named"
+      ]
+        .filter(Boolean)
+        .join(" ")
     }));
-  }
-  get showDayPills() {
-    return !!this.draft && !this.hasNoDays && this.isDaily && !this.planName;
   }
   /** Daily, Group and Activity: a week's, not a special day's or event's own schedule. */
   get showViews() {
@@ -849,8 +1037,8 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   dayNameOf(dateValue) {
     return dayNameOf(dateValue, this.planName);
   }
-  get showGroupPills() {
-    return !!this.draft && !this.hasNoDays && this.isGroup;
+  get showGroupPicker() {
+    return this.isGroup;
   }
   get dayWord() {
     return "Day";
@@ -876,30 +1064,33 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     return day ? day.label : null;
   }
   handleDay(event) {
-    this.dayIndex = Number(event.currentTarget.dataset.index);
+    this.showDay(Number(event.currentTarget.dataset.index));
+  }
+  handleDayPicked(event) {
+    this.showDay(Number(event.detail.value));
+  }
+  showDay(index) {
+    this.dayIndex = index;
     this.closeEditor();
     this.pulseKeys = [];
     this.picked = null;
     this.letGoOfCells();
   }
 
-  get groupPills() {
+  get groupOptions() {
     // DIV-1.4: two groups of one name shown with their divisions.
     return groups(this.schedule, divisionsOfGroups(this.setup)).map((grp) => ({
-      ...grp,
-      pressed: String(grp.key === this.groupKey),
-      className:
-        grp.key === this.groupKey
-          ? "scheduler-item pill pill_on scheduler-raised"
-          : "scheduler-item pill"
+      value: grp.key,
+      label: grp.note ? `${grp.name} ${grp.note}` : grp.name,
+      name: grp.name
     }));
   }
   get groupGridLabel() {
-    const grp = this.groupPills.find((pill) => pill.key === this.groupKey);
+    const grp = this.groupOptions.find((one) => one.value === this.groupKey);
     return grp ? grp.name : null;
   }
   handleGroup(event) {
-    this.groupKey = event.currentTarget.dataset.key;
+    this.groupKey = event.detail.value;
     this.closeEditor();
     this.pulseKeys = [];
     this.picked = null;
@@ -1011,9 +1202,24 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     return handleTakeOffSpecial(this);
   }
 
-  /** The counter is the week's: not shown on a day a special day replaces (decision 47.4). */
+  /** The week's checks: not a special day's own schedule, nor a day one replaces (47.4). */
   get showChecks() {
-    return !this.replacedShown;
+    return !this.planName && !this.hasNoDays && !this.replacedShown;
+  }
+  /** A line to look at was chosen: the menu closes and the grid goes to its cell. */
+  handleLocate(event) {
+    this.closeMenu();
+    if (event.detail.groupId) {
+      this.showLine(event.detail);
+    }
+  }
+  /** A short or over row: that activity, in Activity View. */
+  handleShowActivity(event) {
+    this.closeMenu();
+    this.showActivity(event.detail.activityId);
+  }
+  closeMenu() {
+    this.template.querySelector('[data-id="build-menu"]').close(true);
   }
 
   handleOpenSpecial() {
@@ -1957,7 +2163,14 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   // ---------- undo and redo ----------
 
   get canUndo() {
-    return this.historyVersion >= 0 && this.history.canUndo && !this.addedBusy;
+    return !!this.undoWhat && !this.addedBusy;
+  }
+  /** What Undo would take back: this visit's last step, else the host's (not over a save under way). */
+  get undoWhat() {
+    return (
+      (this.historyVersion >= 0 && this.history.undoLabel) ||
+      (this.busy ? null : this.undoBefore)
+    );
   }
   get cannotUndo() {
     return !this.canUndo;
@@ -1970,7 +2183,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     );
   }
   get undoTitle() {
-    return this.canUndo ? `Undo: ${this.history.undoLabel}` : "Undo";
+    return this.canUndo ? `Undo: ${this.undoWhat}` : "Undo";
   }
   get redoTitle() {
     return this.cannotRedo ? "Redo" : `Redo: ${this.history.redoLabel}`;
@@ -1980,20 +2193,19 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
 
   /** The keys Undo and Redo answer to (undoShortcut), shown as on this computer. */
   get onMac() {
-    const nav = typeof navigator === "undefined" ? null : navigator;
-    return !!nav && /Mac|iPhone|iPad/.test(nav.platform || nav.userAgent || "");
+    return onMac();
   }
   get undoHint() {
-    return this.onMac ? "⌘Z" : "Ctrl+Z";
+    return keysOf("undo").hint;
   }
   get redoHint() {
-    return this.onMac ? "⇧⌘Z" : "Ctrl+Shift+Z";
+    return keysOf("redo").hint;
   }
   get undoKeys() {
-    return "Control+Z Meta+Z";
+    return keysOf("undo").shortcuts;
   }
   get redoKeys() {
-    return "Control+Shift+Z Meta+Shift+Z Control+Y";
+    return keysOf("redo").shortcuts;
   }
   get copyHint() {
     return this.onMac ? "⌘C" : "Ctrl+C";
@@ -2008,23 +2220,30 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     return "Control+V Meta+V";
   }
 
-  /**
-   * The host's rows after Undo and Redo, set off by a line: a row with children opens them under
-   * it, one step in.
-   */
+  /** Edit's rows after Undo, Redo, Copy and Paste: the host's, set off by a line. */
   get editRows() {
-    const items = [...(this.editItems || [])];
-    const rainy = rainyItem(this);
-    if (rainy) {
-      if (items.length) {
-        items.push({ divider: true });
-      }
-      items.push(rainy);
-    }
-    if (!items.length) {
+    return this.rowsOf(this.editItems || [], true);
+  }
+  /**
+   * Build's rows after what there is to look at: the host's (Rebuild and the rest), with Rainy Day…
+   * last of its first group.
+   */
+  get buildRows() {
+    if (!this.editable) {
       return [];
     }
-    const rows = [{ key: "divider-top", divider: true }];
+    const items = [...(this.buildItems || [])];
+    const rainy = rainyItem(this);
+    if (rainy) {
+      const end = items.findIndex((item) => item.divider);
+      items.splice(end < 0 ? items.length : end, 0, rainy);
+    }
+    return this.rowsOf(items, !!this.lookWords || !!this.movement);
+  }
+  /** A menu's items as rows: one with children opens them under it, one step in. */
+  rowsOf(items, setOff) {
+    const rows =
+      setOff && items.length ? [{ key: "divider-top", divider: true }] : [];
     items.forEach((item, i) => {
       if (item.divider) {
         rows.push({ key: `divider-${i}`, divider: true });
@@ -2032,7 +2251,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
       }
       const children = item.children || null;
       if (children) {
-        const open = this.openEditGroup === item.value && !item.disabled;
+        const open = this.openGroup === item.value && !item.disabled;
         rows.push({
           key: item.value,
           group: true,
@@ -2061,6 +2280,8 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
       }
       rows.push({
         key: item.value,
+        radio: item.checked !== undefined,
+        checked: String(!!item.checked),
         value: item.value,
         label: item.label,
         dataId: item.dataId,
@@ -2071,22 +2292,22 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     return rows;
   }
 
-  /** A row with rows under it (Copy day to…): they open, or close again. */
-  handleEditGroup(event) {
+  /** A row with rows under it (Copy day to…, a group's Movement): they open, or close again. */
+  handleGroupRow(event) {
     const value = event.currentTarget.dataset.group;
-    this.openEditGroup = this.openEditGroup === value ? null : value;
+    this.openGroup = this.openGroup === value ? null : value;
   }
 
-  /** The Edit menu closed: a row's open rows close with it. */
-  handleEditToggle(event) {
+  /** Build or Edit closed: a row's open rows close with it. */
+  handleMenuToggle(event) {
     if (!event.detail.open) {
-      this.openEditGroup = null;
+      this.openGroup = null;
     }
   }
 
   /** One of the host's rows was chosen: the host does it (a rainy day the editor does). */
-  handleEditSelect(event) {
-    this.openEditGroup = null;
+  handleMenuSelect(event) {
+    this.openGroup = null;
     const value = String(event.detail.value);
     if (value.startsWith("rainy:")) {
       runRainyDay(this, value.slice("rainy:".length));
@@ -2100,14 +2321,20 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   /** Focus on the Edit menu's word (after a host's Edit row, when focus has nowhere better). */
   @api
   focusEditMenu() {
-    const menu = this.template.querySelector('[data-id="edit-menu"]');
-    if (menu) {
-      menu.focus();
-    }
+    this.menu("edit")?.focus();
+  }
+  /** Focus on Build's word (after a Rebuild and the rest). */
+  @api
+  focusBuildMenu() {
+    this.menu("build")?.focus();
   }
 
   handleUndo() {
     if (!this.canUndo || this.refuseWhileRestoring()) {
+      return;
+    }
+    if (!this.history.canUndo) {
+      this.dispatchEvent(new CustomEvent("undobefore"));
       return;
     }
     const { step, runs } = this.history.undo();
@@ -2178,17 +2405,10 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     if (this.readOnly) {
       return;
     }
-    const target = event.target;
-    const nothingFocused =
-      !target ||
-      target === window ||
-      target === document ||
-      target.tagName === "BODY" ||
-      target.tagName === "HTML";
     const root = this.template.querySelector('[data-id="manual-build"]');
     if (
       event.defaultPrevented ||
-      !nothingFocused ||
+      !nothingFocused(event) ||
       !root ||
       root.getClientRects().length === 0
     ) {
@@ -2203,19 +2423,13 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   }
 
   undoShortcut(event) {
-    if (
-      !(event.ctrlKey || event.metaKey) ||
-      event.altKey ||
-      this.editor ||
-      this.conflict
-    ) {
+    if (this.editor || this.conflict) {
       return;
     }
-    const key = String(event.key).toLowerCase();
-    if (key === "z" && !event.shiftKey) {
+    if (isUndoKey(event, "undo")) {
       event.preventDefault();
       this.handleUndo();
-    } else if ((key === "z" && event.shiftKey) || key === "y") {
+    } else if (isUndoKey(event, "redo")) {
       event.preventDefault();
       this.handleRedo();
     }
@@ -2821,6 +3035,8 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   }
 
   renderedCallback() {
+    this.fitBar();
+    this.tellOut();
     // A list whose counter went to zero is closed, so it doesn't open again by itself later.
     if (this.focusUndoAfterRender) {
       // The line's Undo is gone with the line: focus goes to the Edit menu, where Undo and Redo

@@ -331,3 +331,12 @@ export async function viewOf(here: Here, now: RunNow): Promise<Row> {
     save: null
   };
 }
+
+/**
+ * A locked seat Assign keeps as it is: not one in something closed that week, whose camper is seated
+ * again (ELECT-4.13; Apex ElectiveSeatChecks.held).
+ */
+export const heldAsLock = (
+  now: RunNow,
+  seat: { readonly locked: boolean; readonly offering: string }
+): boolean => seat.locked && !now.closedOfferings.has(seat.offering);

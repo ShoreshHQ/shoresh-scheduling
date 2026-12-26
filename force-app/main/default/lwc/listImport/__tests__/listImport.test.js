@@ -104,11 +104,24 @@ async function refusedThenRead(text, { screenKey, setup }) {
   big.text = jest.fn(big.text);
   const input = $(element, 'input[data-id="file"]');
   Object.defineProperty(input, "files", { value: [big], configurable: true });
+  // A browser lets the cursor fall when the button that has it starts to wait; jsdom doesn't.
+  element.shadowRoot.activeElement.blur();
   input.dispatchEvent(new CustomEvent("change"));
   await flush();
   const refusal = $(element, '[data-id="error"]').textContent;
   expect(big.text).not.toHaveBeenCalled();
   expect(saveList).not.toHaveBeenCalled();
+  // The button waited while the file was read: the cursor is back on it (WCAG 2.4.3).
+  expect(element.shadowRoot.activeElement).toBe(
+    $(element, 'button[data-id="choose"]')
+  );
+  // Closing it leaves the cursor there, never at the heading.
+  $(element, '[data-id="error-close"]').focus();
+  $(element, '[data-id="error-close"]').click();
+  await flush();
+  expect(element.shadowRoot.activeElement).toBe(
+    $(element, 'button[data-id="choose"]')
+  );
   Object.defineProperty(input, "files", {
     value: [file("list.csv", text)],
     configurable: true
@@ -658,6 +671,9 @@ describe("c-list-import", () => {
     const element = await openWith(["Activity", "Canoeing"].join("\n"));
     const said = $(element, '[data-id="error"]').textContent;
     expect(said).toMatch(/^This season's setup couldn't be read\./);
+    expect(element.shadowRoot.activeElement).toBe(
+      $(element, 'button[data-id="choose"]')
+    );
     expect(said).not.toContain("file");
     expect(saveList).not.toHaveBeenCalled();
   });
@@ -1903,11 +1919,41 @@ describe("cells pasted from a spreadsheet (INGEST-1.6)", () => {
     expect($(element, '[data-id="error"]').textContent).toBe(
       "There was nothing in what was pasted. Nothing was imported."
     );
+    expect(element.shadowRoot.activeElement).toBe(
+      $(element, 'button[data-id="paste"]')
+    );
     expect(saveList).not.toHaveBeenCalled();
     await paste(element, ["Activity", "Hiking"].join("\n"));
     expect($(element, '[data-id="error"]')).toBeNull();
     expect(rowsOf(element, "new")).toEqual(["Hiking"]);
   });
+
+  it.each([
+    ["a blank paste", (element) => paste(element, "\n\t\n")],
+    [
+      "a kind of file it doesn't read",
+      async (element) => {
+        const input = $(element, 'input[data-id="file"]');
+        Object.defineProperty(input, "files", {
+          value: [file("notes.pdf", "hello")]
+        });
+        input.dispatchEvent(new CustomEvent("change"));
+        await flush();
+      }
+    ]
+  ])(
+    "closing the refusal of %s goes to Choose a file, though the cursor was on the heading",
+    async (_, give) => {
+      const element = await opened();
+      $(element, "[data-heading]").focus();
+      await give(element);
+      $(element, '[data-id="error-close"]').focus();
+      $(element, '[data-id="error-close"]').click();
+      await flush();
+      expect($(element, '[data-id="error"]')).toBeNull();
+      expect(element.shadowRoot.activeElement.dataset.id).toBe("choose");
+    }
+  );
 
   it("INGEST-1.6: pasted cells keep a file's limits: over 20,000 rows is refused", async () => {
     const element = await opened();

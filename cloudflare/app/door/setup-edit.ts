@@ -11,8 +11,8 @@ import {
   notFound,
   type About,
   type CampInTab,
-  type KeptWeek,
   type KeptRow,
+  type KeptWeek,
   type Picked,
   type SetupEdit
 } from "./camp.ts";
@@ -162,11 +162,19 @@ export class Edit implements SetupEdit {
   readonly beside: KeptRow[] = [];
   readonly picked: Picked[] = [];
 
-  /** Adds the row, or changes the one with its id. */
-  put(how: "add" | "change", term: Term, row: Whole): void {
+  /** Adds the row, or changes the one with its id; the others: as an Undo does (setup.ts). */
+  put(
+    how: "add" | "change" | "putBack" | "bringBack",
+    term: Term,
+    row: Whole
+  ): void {
     if (term === "LocationType") {
       const { id, season, name, sortOrder } = row as unknown as LocationType;
       this.beside.push(typeRow(id, { id, season, name, sortOrder }));
+      return;
+    }
+    if (term === "LinkedChoice") {
+      this.beside.push({ kind: "linkedChoices", id: row.id, row });
       return;
     }
     const kind = listOf(term) as Kind;
@@ -243,7 +251,7 @@ export class Edit implements SetupEdit {
 export interface Now {
   readonly now: FullSetup;
   readonly words: Words;
-  /** The weeks built by then. */
+  /** Every week of the season that is built or changed by hand by then. */
   readonly weeks: readonly KeptWeek[];
   readonly edit: Edit;
 }

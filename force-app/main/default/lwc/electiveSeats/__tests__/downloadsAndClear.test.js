@@ -143,33 +143,31 @@ describe("downloads come once seats are final", () => {
   // Word walk W4: no "Download after Finalize" row; Download shows once seats are Final.
   it("a draft run shows no Download, and offers Clear", async () => {
     const element = await render(assignedView());
-    expect(pop(element, "download")).toBeNull();
-    const state = pop(element, "state");
+    expect($(element, '[data-id="download"]')).toBeNull();
+    const state = pop(element, "primary");
     // Nothing about Download in the row, said or read out (no "Download, after Finalize").
     const readOut = [...state.querySelectorAll("[aria-label]")].map((n) =>
       n.getAttribute("aria-label")
     );
     expect([state.textContent, ...readOut].join(" ")).not.toMatch(/download/i);
-    expect(text(state.querySelector('[data-id="clear-open"]'))).toBe(
-      "Clear at season end…"
-    );
+    expect(text($(element, '[data-id="clear-open"]'))).toBe("Clear…");
   });
 
-  it("a final run's main button is Download, with the mock-up's menu", async () => {
+  it("a final run's green button holds Print Rosters and every download", async () => {
     const element = await render(finalView());
-    const menu = pop(element, "download");
+    const menu = pop(element, "primary");
     expect(menu.primary).toBe(true);
     expect(
       [...menu.querySelectorAll('[role="menuitem"]')].map(
         (r) => r.getAttribute("aria-label") || text(r)
       )
     ).toEqual([
+      "Change Seats",
+      "Print Rosters",
       "Rosters",
-      "Print rosters",
-      "Camper schedules",
-      "Full report",
-      "Campers, to edit and import again",
-      "Clear at season end…"
+      "Camper Schedules",
+      "Full Report",
+      "Campers, to edit and import again"
     ]);
     await expect(element).toBeAccessible();
   });
@@ -188,7 +186,7 @@ describe("downloads come once seats are final", () => {
     async (kind, file, names) => {
       const element = await render(finalView());
       runDownload.mockResolvedValue(finalDownload());
-      await choose(element, "download", kind);
+      await choose(element, "primary", kind);
       expect(runDownload).toHaveBeenCalledWith({ runId: "r1" });
       const [, sheets, fileName] = downloadWorkbook.mock.calls[0];
       expect(fileName).toBe(file);
@@ -196,15 +194,17 @@ describe("downloads come once seats are final", () => {
       expect(text($(element, '[data-id="status"]'))).toBe(
         `Downloaded ${file}.`
       );
-      expect(element.shadowRoot.activeElement).toBe(pop(element, "download"));
+      expect(element.shadowRoot.activeElement === pop(element, "primary")).toBe(
+        true
+      );
     }
   );
 
   it("reads the run once for several downloads", async () => {
     const element = await render(finalView());
     runDownload.mockResolvedValue(finalDownload());
-    await choose(element, "download", "rosters");
-    await choose(element, "download", "report");
+    await choose(element, "primary", "rosters");
+    await choose(element, "primary", "report");
     expect(runDownload).toHaveBeenCalledTimes(1);
     expect(downloadWorkbook).toHaveBeenCalledTimes(2);
   });
@@ -214,7 +214,7 @@ describe("downloads come once seats are final", () => {
     runDownload.mockRejectedValue({
       body: { message: "Downloads come once seats are final. Finalize first." }
     });
-    await choose(element, "download", "rosters");
+    await choose(element, "primary", "rosters");
     expect(text($(element, '[data-id="error"]'))).toBe(
       "Nothing was downloaded. Downloads come once seats are final. Finalize first."
     );
@@ -225,7 +225,7 @@ describe("downloads come once seats are final", () => {
     const element = await render(finalView());
     runDownload.mockResolvedValue(finalDownload());
     window.print = jest.fn();
-    await choose(element, "download", "print");
+    await choose(element, "primary", "print");
     expect(window.print).toHaveBeenCalled();
     const printout = $(element, "c-roster-print");
     expect(printout.pages.map((p) => p.title)).toEqual([
@@ -245,7 +245,7 @@ describe("end-of-season Clear", () => {
   async function openClear(view = finalView()) {
     const element = await render(view);
     clearPicture.mockResolvedValue(PICTURE);
-    await choose(element, "download", "clear");
+    await choose(element, "build-menu", "clear");
     return element;
   }
   // Week 1, whose seats are all final: Clear can go there (API-1.181).
@@ -254,10 +254,17 @@ describe("end-of-season Clear", () => {
     await flush();
   }
   const going = (element, row) =>
-    $$(element, `tr[data-row="${row}"] td`).map((td) => {
-      const cell = td.querySelector(".clear-cell");
-      return cell ? cell.dataset.going : "";
+    $$(element, `[data-row="${row}"] [role="cell"]`).map((cell) => {
+      return text(cell) ? cell.dataset.going : "";
     });
+  /** A row as it is seen: its label, then what each cell says. */
+  const seen = (element, row) =>
+    [...$(element, row).children].map((one) =>
+      [...one.children]
+        .filter((part) => part.className !== "slds-assistive-text")
+        .map(text)
+        .join(", ")
+    );
 
   it("takes over the screen with the summer drawn, the whole season going", async () => {
     const element = await openClear();
@@ -265,9 +272,10 @@ describe("end-of-season Clear", () => {
     expect(text($(element, '[data-id="clear-heading"]'))).toBe(
       "Clear Summer 2027"
     );
-    expect(element.shadowRoot.activeElement).toBe(
-      $(element, '[data-id="clear-heading"]')
-    );
+    expect(
+      element.shadowRoot.activeElement ===
+        $(element, '[data-id="clear-heading"]')
+    ).toBe(true);
     // The board is gone while Clear is open.
     expect($(element, '[data-id="by-offering"]')).toBeNull();
     expect(
@@ -276,14 +284,51 @@ describe("end-of-season Clear", () => {
         b.getAttribute("aria-pressed")
       ])
     ).toEqual([
-      ["Whole season · 3 weeks", "true"],
-      ["Week 1", "false"]
+      // Every camper that goes, once: two weeks' share some, and some are in neither.
+      ["Whole season · 3 weeks · 52 campers", "true"],
+      ["Week 1 · 4 campers", "false"]
     ]);
     expect(text($(element, '[data-id="no-undo"]'))).toBe("Can't be undone");
     expect(going(element, "campers")).toEqual(["true", "true", ""]);
+    // Each count once: in its week, not beside the label too.
     expect(
-      $$(element, '[data-id="clear-total"] s').map((s) => text(s))
-    ).toEqual(["52", "270", "634", "3"]);
+      ["campers", "choices", "seats", "runs"].map((row) =>
+        seen(element, `[data-row="${row}"]`)
+      )
+    ).toEqual([
+      ["Campers", "44", "46", ""],
+      ["Choices", "132", "138", ""],
+      ["Seats", "312", "322", ""],
+      ["Draft / Final", "Final · Oct 14", "Draft", ""]
+    ]);
+    expect(seen(element, '[data-stay="offerings"]')).toEqual([
+      "Electives",
+      "5"
+    ]);
+    // The season's, not a week's: one cell across them all, under a line.
+    const across = $$(element, '[data-stay] [role="cell"]');
+    expect(across.map((cell) => cell.getAttribute("aria-colspan"))).toEqual([
+      "3",
+      "3",
+      "3"
+    ]);
+    const table = $(element, '[data-id="clear-table"]');
+    expect(
+      [...table.children].map(
+        ({ dataset, className }) =>
+          dataset.row || dataset.stay || className.split(" ").pop()
+      )
+    ).toEqual([
+      "clear-row",
+      "campers",
+      "choices",
+      "seats",
+      "runs",
+      "clear-line",
+      "sets",
+      "offerings",
+      "linked"
+    ]);
     expect($$(element, "[data-stay]").map((s) => s.dataset.stay)).toEqual([
       "sets",
       "offerings",
@@ -292,12 +337,39 @@ describe("end-of-season Clear", () => {
     await expect(element).toBeAccessible();
   });
 
+  it("on a narrow bar, what to clear is picked from a menu", async () => {
+    const element = await openClear();
+    const picker = $(element, '[data-id="clear-scope"]');
+    expect(picker.value).toBe("season");
+    expect(picker.options).toEqual([
+      { value: "season", label: "Whole season" },
+      { value: "w1", label: "Week 1" }
+    ]);
+    const pick = async (value) => {
+      picker.dispatchEvent(new CustomEvent("change", { detail: { value } }));
+      await flush();
+    };
+    const what = () => text($(element, '[data-id="clear-what"]'));
+    expect(what()).toBe("3 weeks · 52 campers");
+    await pick("w1");
+    expect(picker.value).toBe("w1");
+    expect(what()).toBe("4 campers");
+    expect(going(element, "seats")).toEqual(["true", "false", ""]);
+    await pick("season");
+    expect(going(element, "seats")).toEqual(["true", "true", ""]);
+  });
+
   it("one week dashes only that week; Clear sends exactly that, with the picture's stamp", async () => {
     const element = await openClear();
     $(element, 'button[data-scope="w1"]').click();
     await flush();
     expect(going(element, "seats")).toEqual(["true", "false", ""]);
-    expect(text($(element, 'tr[data-row="campers"] .clear-stay'))).toBe("40");
+    expect(seen(element, '[data-row="campers"]')).toEqual([
+      "Campers",
+      "4, 40 stay",
+      "46",
+      ""
+    ]);
     // Word walk W4: Clear can't be undone, so it is the one red, never the main green.
     expect($(element, '[data-id="clear-go"]').className).toBe(
       "scheduler-item scheduler-item_danger"
@@ -408,9 +480,9 @@ describe("end-of-season Clear", () => {
       'Nothing was cleared. "Chugim · Week 2" is still being worked on. Finalize first, then clear.'
     );
     expect(clearPicture).toHaveBeenCalledTimes(2);
-    expect(element.shadowRoot.activeElement).toBe(
-      $(element, '[data-id="clear-go"]')
-    );
+    expect(
+      element.shadowRoot.activeElement === $(element, '[data-id="clear-go"]')
+    ).toBe(true);
   });
 
   // Architecture review 2026-11-30 (#3): about 15 seconds of bad network while a big Clear went
@@ -500,7 +572,7 @@ describe("end-of-season Clear", () => {
         working: []
       }))
     });
-    await choose(element, "download", "clear");
+    await choose(element, "build-menu", "clear");
     expect($(element, '[data-id="clear-go"]').disabled).toBe(true);
   });
 
@@ -509,9 +581,11 @@ describe("end-of-season Clear", () => {
     $(element, '[data-id="clear-cancel"]').click();
     await flush();
     expect($(element, '[data-id="clear-heading"]')).toBeNull();
-    expect(element.shadowRoot.activeElement).toBe(pop(element, "download"));
+    expect(
+      element.shadowRoot.activeElement === pop(element, "build-menu")
+    ).toBe(true);
     clearPicture.mockResolvedValue(PICTURE);
-    await choose(element, "download", "clear");
+    await choose(element, "build-menu", "clear");
     $(element, '[data-id="clear-body"], [data-id="clear"]').dispatchEvent(
       new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
     );
@@ -523,12 +597,14 @@ describe("end-of-season Clear", () => {
   it("opens from a committed run's menu too", async () => {
     const element = await render(assignedView());
     clearPicture.mockResolvedValue(PICTURE);
-    await choose(element, "state", "clear");
+    await choose(element, "build-menu", "clear");
     expect(text($(element, '[data-id="clear-heading"]'))).toBe(
       "Clear Summer 2027"
     );
     $(element, '[data-id="clear-cancel"]').click();
     await flush();
-    expect(element.shadowRoot.activeElement).toBe(pop(element, "state"));
+    expect(
+      element.shadowRoot.activeElement === pop(element, "build-menu")
+    ).toBe(true);
   });
 });

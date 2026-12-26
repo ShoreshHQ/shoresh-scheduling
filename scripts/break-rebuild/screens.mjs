@@ -6,6 +6,21 @@
  * The sign-in link comes from `sf org open --url-only` and stays in memory (as a11y-browser-check).
  */
 import { createRequire } from "module";
+
+/** The green menu at the end of a week's bar: Publish, and what takes the week out. */
+const openPublish = (screen) =>
+  screen
+    .locator('[data-id="publish-menu"] [data-id="menu"] [data-id="button"]')
+    .first()
+    .click();
+/** The week's Versions, beside their row in it. */
+async function openVersions(screen) {
+  await openPublish(screen);
+  await screen
+    .locator('[data-id="versions-row"] [data-id="button"]')
+    .first()
+    .click();
+}
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright-core");
 const {
@@ -438,10 +453,7 @@ async function numbered() {
       .first()
       .click();
     await page.waitForTimeout(5000);
-    await page
-      .locator(own('c-generated-schedule [data-id="versions"]:visible'))
-      .first()
-      .click();
+    await openVersions(page.locator(own("c-generated-schedule")));
     await page.waitForTimeout(2000);
     const applyButton = page.locator('[data-id="apply-weeks"]:visible').first();
     rec.check(
@@ -566,7 +578,7 @@ async function rotating() {
     const screen = page.locator(own("c-generated-schedule"));
 
     // Apply to other weeks: Weeks 2 and 3 ticked, applied, Close.
-    await screen.locator('[data-id="versions"]:visible').first().click();
+    await openVersions(screen);
     await page.waitForTimeout(2000);
     await page.locator('[data-id="apply-weeks"]:visible').first().click();
     const dialog = page.locator('[data-id="apply"]');
@@ -596,13 +608,19 @@ async function rotating() {
       );
     }
 
-    // Publish Weeks 2 and 3 with the week picker's next arrow and Publish.
-    const pickNext = async () => {
-      await screen.locator('[data-id="week"] [data-id="next"]').click();
+    // Publish Weeks 2 and 3 with the week's drop-down and Publish.
+    const pick = async (week) => {
+      await screen.locator('[data-id="week"] [data-id="button"]').click();
+      await screen
+        .locator('[data-id="week"] [role="menuitemradio"]')
+        .filter({ hasText: week })
+        .first()
+        .click();
       await page.waitForTimeout(5000);
     };
     for (const week of ["Week 2", "Week 3"]) {
-      await pickNext();
+      await pick(week);
+      await openPublish(screen);
       await screen.locator('[data-id="publish"]').click();
       // A week with nothing to warn about publishes at once; otherwise the screen asks first.
       const ask = page.locator('[data-id="ask"]');
@@ -623,7 +641,7 @@ async function rotating() {
       // Read back as a person reads a published week (ADR 0008 item 10: Saved versions keeps
       // the newest saved version, not the published copy): the Published line, unchanged since,
       // over the grid it was published from, day by numbered day.
-      await screen.locator('[data-id="published-menu"]').click();
+      await openPublish(screen);
       const line = await screen.locator('[data-id="published"]').innerText();
       rec.check(
         "PUB",

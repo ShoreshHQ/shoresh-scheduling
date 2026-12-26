@@ -252,7 +252,7 @@ private class GeneratedLocksTest {
         'Soccer'
       );
       Assert.areEqual(
-        'Group A · Monday · Period 2 is locked.',
+        'Locked: Group A · Monday · Period 2',
         GeneratedTestData.refusal(over)
       );
       Assert.areEqual(read.revision, revisionNow(draftId));
@@ -399,7 +399,7 @@ private class GeneratedLocksTest {
       // Naming the lock it saw, it is refused, nothing changed: a lock keeps its cell (LOCK-4.13).
       over.runs[0].locksBefore = new List<String>{ ScheduleGridLocks.LOCKED };
       Assert.areEqual(
-        'Group A · Monday · Period 2 is locked.',
+        'Locked: Group A · Monday · Period 2',
         GeneratedTestData.handEditRefusal(
           draftId,
           new List<SlotEdits.Edit>{ over },
@@ -519,7 +519,7 @@ private class GeneratedLocksTest {
         'Swim'
       );
       Assert.areEqual(
-        'Group A · Monday · Lunch is locked.',
+        'Locked: Group A · Monday · Lunch',
         GeneratedTestData.refusal(fill)
       );
     }
