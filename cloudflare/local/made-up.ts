@@ -120,17 +120,33 @@ export function campOf(camp: Fields): { camp: CampWeek } | { why: string } {
     }
   }
   const first = camp["firstDay"] ?? 1;
+  if (typeof first === "string") {
+    return { why: "a first day of the week given as text" };
+  }
   if (
     typeof first !== "number" ||
     !Number.isInteger(first) ||
     first < 1 ||
     first > 7
   ) {
-    return { why: "a first day of the week that isn't a day" };
+    return { why: "a first day of the week that isn't a whole number 1 to 7" };
   }
   const naming = camp["dayNaming"] as Fields | undefined;
   if (naming?.["numbered"] === true && naming["firstDay"] !== first) {
-    return { why: "numbered days with another first day than the week's" };
+    const named = naming["firstDay"];
+    return {
+      why:
+        named === undefined || named === null
+          ? "numbered days that name no first day"
+          : typeof named === "string"
+            ? "numbered days that name the first day as text"
+            : "numbered days with another first day than the week's"
+    };
+  }
+  if (
+    rows(camp["eligibilities"]).some(({ division }) => division === undefined)
+  ) {
+    return { why: "an eligibility with no division field, not even null" };
   }
   const placed = rows(camp["programs"]).flatMap((program) =>
     rows(program["divisions"]).flatMap(({ division, groups }) =>
