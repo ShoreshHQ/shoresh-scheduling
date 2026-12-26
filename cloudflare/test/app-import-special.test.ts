@@ -677,6 +677,28 @@ describe("a double period read as a linked choice", () => {
     assert.deepEqual([await setup(), camp.kept("linkedChoices")], before);
   });
 
+  it("is remembered with its own periods, not another's", async () => {
+    await saveSetup(
+      plan(
+        linked("Fishing"),
+        linked("Hiking", {
+          times: times.map((time) => ({ ...time, weekday: "Thursday" }))
+        })
+      )
+    );
+    const guesses = camp.kept("learned");
+    for (const [name, day, other] of [
+      ["Fishing", /tuesday/i, /thursday/i],
+      ["Hiking", /thursday/i, /tuesday/i]
+    ] as const) {
+      const { id } = named(theirs(), name);
+      const answer =
+        guesses.find(({ guess }) => guess === `${id}|periods`)?.answer ?? "";
+      assert.match(answer, day);
+      assert.doesNotMatch(answer, other);
+    }
+  });
+
   it("stays, with its offering and its set, once a period was added by hand", async () => {
     const { importId } = await saveSetup(
       plan(linked("Fishing"), linked("Hiking"))
