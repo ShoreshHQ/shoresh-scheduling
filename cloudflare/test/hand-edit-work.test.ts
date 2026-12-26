@@ -228,3 +228,123 @@ it("an activity placed but not listed by the change is called as in Setup, whate
   const first = Number(day?.rows[0]?.split(",")[0]);
   assert.equal(day?.items[first - 1]?.name, "Kites");
 });
+
+/** Two days of one group and one time block, as kept: what each says it holds, and its cell. */
+function smallWeek(
+  ...held: readonly { items: Item[]; row: string }[]
+): Parameters<typeof savedByHand>[0] {
+  return {
+    days: held.map(({ items, row }, d) => ({
+      date: `2026-07-0${String(6 + d)}`,
+      blocks: [
+        { id: "b", name: "First", startTime: "09:00", endTime: "10:00" }
+      ],
+      groups: [{ id: "g", name: "Bunk 1" }],
+      items,
+      rows: [row],
+      locks: []
+    })),
+    option: 1,
+    notes: null,
+    setup: "1",
+    revision: "1",
+    setupName: () => undefined
+  };
+}
+const editOf = (runs: HandEdit["runs"]): HandEdit => ({
+  what: "handEdit",
+  season: "s",
+  program: "p",
+  week: "w",
+  seen: "1.1",
+  runs,
+  items: []
+});
+const runOn = (
+  date: string,
+  before: string,
+  after: string,
+  locked = false
+): HandEdit["runs"][number] => ({
+  date,
+  group: "g",
+  timeBlocks: ["b"],
+  before: [before],
+  after: [after],
+  locked: [locked],
+  leaves: null
+});
+
+it("a set time gone from Setup, brought from another day, is called what that day's cells say", () => {
+  const swim = { kind: "F", id: "swim", name: "Swim" } as const;
+  const made = savedByHand(
+    smallWeek(
+      { items: [swim, { ...swim, name: "Its Old Name" }], row: "1" },
+      { items: [], row: "" }
+    ),
+    editOf([runOn("2026-07-07", "", "F:swim")])
+  );
+  assert.ok("days" in made, JSON.stringify(made));
+  assert.deepEqual(made.days[1]?.items, [swim]);
+  assert.deepEqual(made.days[1].rows, ["1"]);
+});
+
+it("what a day lists and no cell holds leaves it with its next change", () => {
+  const thing = (name: string): Item => ({ kind: "T", id: null, name });
+  const made = savedByHand(
+    smallWeek({ items: [thing("Unused"), thing("Kites")], row: "2" }),
+    editOf([{ ...runOn("2026-07-06", "T=Kites", ""), leaves: [false] }])
+  );
+  assert.ok("days" in made, JSON.stringify(made));
+  assert.deepEqual(made.days[0]?.items, []);
+  const kept = savedByHand(
+    smallWeek({ items: [thing("Unused"), thing("Kites")], row: "2" }),
+    editOf([{ ...runOn("2026-07-06", "T=Kites", "T=Swim"), leaves: [false] }])
+  );
+  assert.ok("days" in kept, JSON.stringify(kept));
+  assert.deepEqual(kept.days[0]?.items, [thing("Swim")]);
+});
+
+it("one cell changed many times over looks up a few things each time, however much the day holds", () => {
+  const opened = builtWeek(60);
+  const [day] = opened.schedule.days;
+  assert.ok(day);
+  const [group] = day.groups;
+  const [block] = day.blocks;
+  assert.ok(group && block);
+  const TIMES = 500;
+  const first = slotsIn(day, 0)[0] ?? "";
+  const nth = (n: number): string => (n === 0 ? first : `T=${String(n)}`);
+  const runs = Array.from({ length: TIMES }, (_, n) => ({
+    ...runOn(day.date, nth(n), nth(n + 1), n > 0 || locksIn(day, 0)[0]),
+    group: group.id,
+    timeBlocks: [block.id],
+    leaves: [true]
+  }));
+  const kept = {
+    ...opened.schedule,
+    setup: "1",
+    revision: "1",
+    setupName: setupNameIn(opened)
+  };
+  let looks = 0;
+  const get = Object.getOwnPropertyDescriptor(Map.prototype, "get");
+  assert.ok(get);
+  const asItWas = get.value as (this: unknown, key: unknown) => unknown;
+  Object.defineProperty(Map.prototype, "get", {
+    ...get,
+    value(this: unknown, key: unknown): unknown {
+      looks += 1;
+      return asItWas.call(this, key);
+    }
+  });
+  try {
+    const made = savedByHand(kept, editOf(runs));
+    assert.ok("days" in made, JSON.stringify(made));
+  } finally {
+    Object.defineProperty(Map.prototype, "get", get);
+  }
+  const cells = 60 * 10 * 3;
+  assert.ok(looks >= TIMES, "the looks are counted");
+  assert.ok(looks <= 20 * TIMES + 10 * cells, String(looks));
+});

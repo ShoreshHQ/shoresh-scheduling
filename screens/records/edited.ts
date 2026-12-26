@@ -397,11 +397,10 @@ function isDone(days: readonly Day[], { runs, items }: HandEdit): boolean {
 /** The items an edit places, by the names they go by here; or the first there is no more. */
 function itemsFor(
   days: readonly Day[],
-  { runs, items }: HandEdit,
+  { runs }: HandEdit,
   setupName: SetupName
 ): BySlot | { readonly is: "notSetUp"; readonly item: Item } {
   const found = new Map<string, Item>();
-  const placed = bySlot(items);
   const onDay = new Map(days.map((day) => [day.date, bySlot(day.items)]));
   const anywhere = bySlot(days.flatMap((day) => day.items));
   for (const { date, after, leaves } of runs) {
@@ -409,7 +408,7 @@ function itemsFor(
       if (slot === OPEN || found.has(slot)) {
         continue;
       }
-      const item = placed.get(slot) ?? itemIn(slot);
+      const item = itemIn(slot);
       const name = item.id === null ? undefined : setupName(item.kind, item.id);
       const known =
         onDay.get(date)?.get(slot) ??
