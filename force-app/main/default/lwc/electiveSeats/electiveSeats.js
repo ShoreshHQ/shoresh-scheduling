@@ -42,6 +42,7 @@ import {
 } from "./seats";
 import { askedFor } from "./asked";
 import { askedAt, electiveAt } from "./time";
+import { NO_SEAT, seatIn, standOf, standsAsLeft, whyNotBack } from "./takeBack";
 import {
   camperScheduleSheets,
   campersSheets,
@@ -82,23 +83,6 @@ const FOLLOW_MS = 3000;
 const FAILED_READS = 5;
 // The one timer: eslint.config.js and code-analyzer.yml allow it in this file only.
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-/** A seat as Undo needs it, at one camper's time; null when they have none. */
-function seatIn(view, { camperId, day, blockId }) {
-  const seat = (view.seats || []).find(
-    (s) => s.camperId === camperId && s.day === day && s.blockId === blockId
-  );
-  if (!seat || !seat.offeringId) return null;
-  const { offeringId, locked, byHand, linkedChoiceId = null } = seat;
-  return { offeringId, locked: !!locked, byHand: !!byHand, linkedChoiceId };
-}
-const NO_SEAT = {
-  offeringId: null,
-  locked: false,
-  byHand: false,
-  linkedChoiceId: null
-};
-/** These seats as they now stand: every save, whoever's it is, makes them other ones. */
-const standOf = (view) => `${view.run.id}|${view.revision}`;
 const count = (n) => Number(n || 0).toLocaleString("en-US");
 /** "Saving stopped after 9,000 of 12,000. Why." for a save that stopped in the background. */
 const stoppedWords = (verb, save) =>
@@ -1402,20 +1386,48 @@ export default class ElectiveSeats extends LightningElement {
   }
   /**
    * Undo (or Redo): the camper's seat as it was before (or after) the change, its lock with it, in
-   * one save. Refused, the change stays where it was in the list. from: where the cursor was.
+   * one save. Refused, the change stays where it was in the list, but for one setup no longer
+   * allows (its elective isn't offered then): that is said, and the next press reaches the one before it. A seat
+   * changed again since by one passed over like that is left as it is. from: where the cursor was.
    */
   async takeBack(which, from) {
     const { step, runs } = this.history.next(which);
-    const [{ camperId, day, blockId, after }] = runs;
+    const [change] = runs;
+    const { camperId, day, blockId, after } = change;
+    const notChanged = `That ${this.t.sIn("Seats")} wasn't changed.`;
+    if (!standsAsLeft(this.view, change)) {
+      this.error = `${notChanged} It was changed again later, and that change can't be ${which === "undo" ? "undone" : "made again"}.`;
+      this.focusAfter = [from, TIME, PRIMARY].filter(Boolean);
+      return;
+    }
     const view = await this.save(
       { camperId, day, blockId, putBack: after || NO_SEAT },
       `${which === "undo" ? "Undone" : "Redone"}: ${step.label}`,
       this.openCell ? TIME : from,
-      from
+      from,
+      async () => {
+        const why = await this.goneSince(change);
+        if (!why) return null;
+        this.history.forget(step.id);
+        return `${notChanged} ${why}`;
+      }
     );
     if (!view) return;
     this.history[which]();
     this.historyAt = standOf(view);
+  }
+  /**
+   * After a refusal, the seats read again: what in setup keeps this one from going back; null for
+   * any other reason (someone else's change, no answer).
+   */
+  async goneSince(change) {
+    const { view } = this;
+    try {
+      const now = await openRun({ runId: view.run.id });
+      return standOf(now) === standOf(view) ? whyNotBack(now, change) : null;
+    } catch {
+      return null;
+    }
   }
   /** A typing box keeps its own Undo. */
   handleUndoKey(event) {
@@ -1445,7 +1457,7 @@ export default class ElectiveSeats extends LightningElement {
    * back to the control that asked (from), or the roster heading when that is gone, never to the
    * page (the controls were off while it was sent; WCAG 2.4.3). Returns the run saved, or null.
    */
-  async save(fields, said, focusAfter, from) {
+  async save(fields, said, focusAfter, from, whyRefused = () => null) {
     // The run this change is for: a run or week opened meanwhile keeps its own (ELECT-5.12).
     const ticket = this.loadTicket;
     const runId = this.view.run.id;
@@ -1467,11 +1479,11 @@ export default class ElectiveSeats extends LightningElement {
       }
       done = view;
     } catch (e) {
-      const refused = saveFailed(
-        `That ${this.t.sIn("Seats")} wasn't changed.`,
-        e,
-        { whether: `the change to ${seatsName} was saved` }
-      );
+      const refused =
+        (await whyRefused()) ||
+        saveFailed(`That ${this.t.sIn("Seats")} wasn't changed.`, e, {
+          whether: `the change to ${seatsName} was saved`
+        });
       if (this.isHere(ticket, runId)) this.error = refused;
       else this.sayElsewhere(seatsName, refused);
     } finally {

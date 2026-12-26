@@ -118,6 +118,22 @@ afterEach(() => {
 });
 
 describe("its lists", () => {
+  it("Not Placed with a lock that no longer applies: its padlock, as on a seat; none without one", async () => {
+    const people = [
+      person("c5", "Eve Willow", null, { locked: true }),
+      person("c6", "Fay Alder", null)
+    ];
+    const page = await open({ at: at({ people }) });
+    expect(page.lock("c5").getAttribute("aria-label")).toBe(
+      "Unlock Eve Willow"
+    );
+    expect(page.lock("c5").classList).toContain("lock_on");
+    expect(page.row("c5").getAttribute("draggable")).toBe("false");
+    expect(page.lock("c6")).toBeUndefined();
+    page.lock("c5").click();
+    expect(page.sent).toEqual([["lock", { camperId: "c5", locked: false }]]);
+  });
+
   it("are Not Placed on the left, Placed Here, then who chose it and is elsewhere", async () => {
     const view = await open();
     expect(view.lists()).toEqual([

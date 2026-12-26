@@ -31,6 +31,13 @@ export function electiveAt(run, board, cellKey, t) {
   const personOf = (camper) => {
     const placed = board.seatAt.get(`${camper.id}|${time.key}`);
     const at = placed && placed.offering;
+    // A lock that no longer applies then: no seat there, but Assign leaves it be until unlocked.
+    const isHeld = board.problems.stray.some(
+      ({ camper: { id }, seat }) =>
+        id === camper.id &&
+        seat.day === time.day &&
+        seat.blockId === time.blockId
+    );
     return {
       camperId: camper.id,
       name: camper.name,
@@ -43,7 +50,7 @@ export function electiveAt(run, board, cellKey, t) {
         time.key,
         offering.activityId
       ),
-      locked: !!placed && !!placed.seat.locked
+      locked: isHeld || (!!placed && !!placed.seat.locked)
     };
   };
 

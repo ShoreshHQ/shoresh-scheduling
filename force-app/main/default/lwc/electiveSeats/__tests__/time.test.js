@@ -49,6 +49,18 @@ describe("electiveAt", () => {
   });
 });
 
+it("a lock that no longer applies is a lock still, at its own time only, with no seat there", () => {
+  const seats = assignedView().seats.filter(({ day }) => day === MONDAY);
+  const stray = seat("x9", "c3", TUESDAY, "o4", { locked: true });
+  const { run, board } = read(assignedView({ seats: [...seats, stray] }));
+  const lockedAt = (day) =>
+    electiveAt(run, board, `${day}|b1|d1|o1`, t)
+      .people.filter(({ locked }) => locked)
+      .map(({ camperId, isPlaced }) => [camperId, isPlaced]);
+  expect(lockedAt(TUESDAY)).toEqual([["c3", false]]);
+  expect(lockedAt(MONDAY)).toEqual([["c2", true]]);
+});
+
 describe("toldApart", () => {
   const sharing = (campers) => {
     const { run } = read(assignedView({ campers }));

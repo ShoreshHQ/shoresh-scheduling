@@ -138,7 +138,8 @@ export default class ElectiveTime extends LightningElement {
       // Their panel's Move: only with somewhere to go.
       canGo:
         canMove && (this.at.tiles.length > 0 || one.at !== this.at.offeringId),
-      canLock: this.isDraft && one.isPlaced,
+      hasLock: one.isPlaced || one.locked,
+      canLock: this.isDraft,
       open: !one.locked,
       lockName: `${one.locked ? "Unlock" : "Lock"} ${one.name}${
         one.apart ? `, ${one.apart}` : ""
