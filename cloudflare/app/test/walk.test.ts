@@ -514,7 +514,7 @@ describe("the app, walked", () => {
                   el.getClientRects().length > 0
               );
               part?.remove();
-              return part !== null && part !== undefined;
+              return part !== undefined;
             });
             assert.ok(gone, `${why}: nothing to draw away`);
           }
