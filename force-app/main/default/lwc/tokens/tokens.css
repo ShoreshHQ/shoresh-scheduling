@@ -444,8 +444,8 @@
   grid-area: 1 / 1;
 }
 
-/* On a phone every menu of a schedule's bar has its arrow under the middle of its word, where it
-   takes no width (c/scheduleBar). */
+/* On a narrow phone every menu of a schedule's bar has its arrow under the middle of its word,
+   where it takes no width (c/scheduleBar). */
 .scheduler-item > .scheduler-chevron {
   position: var(--scheduler-bar-arrow, static);
   right: 0;
