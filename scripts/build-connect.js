@@ -422,13 +422,35 @@ function bump(files) {
   return version;
 }
 
+/** The mode a file ships with: the one it has in connect/ (connector.js is executable). */
+function modeOf(name) {
+  const source = path.join(FROM, name);
+  return fs.existsSync(source) ? fs.statSync(source).mode & 0o777 : 0o644;
+}
+
+/** Whether the folder already holds exactly `files`, bytes and (off Windows, which has none) modes. */
+function holds(files, to) {
+  if (!fs.existsSync(to)) return false;
+  const names = fs.readdirSync(to).sort();
+  if (names.join("\0") !== Object.keys(files).sort().join("\0")) return false;
+  return names.every((f) => {
+    const file = path.join(to, f);
+    return (
+      (process.platform === "win32" ||
+        (fs.statSync(file).mode & 0o777) === modeOf(f)) &&
+      fs.readFileSync(file).equals(Buffer.from(files[f]))
+    );
+  });
+}
+
 /**
- * Makes the folder match `files` and nothing else: a file is written only when it differs (so a
- * second build in step with this one, in another Jest run, leaves it alone), each by a rename so
- * nobody reads half of one, and one build at a time.
+ * Makes the folder hold `files` and nothing else. A folder that already does is left alone, so a
+ * second build in step with this one (another Jest run) touches nothing. Otherwise the new
+ * folder is written whole beside it and swapped in, one build at a time: a build stopped half way
+ * leaves the old folder, or none, and never half of a new one (sf stops on none).
  */
 function writeFolder(files, to = TO) {
-  fs.mkdirSync(to, { recursive: true });
+  fs.mkdirSync(path.dirname(to), { recursive: true });
   const lock = `${to}.building`;
   const started = Date.now();
   for (;;) {
@@ -437,36 +459,36 @@ function writeFolder(files, to = TO) {
       break;
     } catch (e) {
       if (e.code !== "EEXIST") throw e;
-      // A lock left by a build that died is taken over after a minute.
-      if (Date.now() - fs.statSync(lock).mtimeMs > 60000) fs.rmdirSync(lock);
-      else if (Date.now() - started > 120000)
-        throw new Error(`${lock} is held by another build`);
-      else Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+      try {
+        // A lock left by a build that died is taken over after a minute.
+        if (Date.now() - fs.statSync(lock).mtimeMs > 60000) fs.rmdirSync(lock);
+        else if (Date.now() - started > 120000)
+          throw new Error(`${lock} is held by another build`);
+        else Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+      } catch (inner) {
+        // A lock that went while we looked is free.
+        if (inner.code !== "ENOENT") throw inner;
+      }
     }
   }
   try {
-    for (const f of fs.readdirSync(to)) {
-      if (!(f in files)) fs.rmSync(path.join(to, f), { recursive: true });
-    }
+    if (holds(files, to)) return;
+    const fresh = `${to}.new`;
+    const old = `${to}.old`;
+    fs.rmSync(fresh, { recursive: true, force: true });
+    fs.rmSync(old, { recursive: true, force: true });
+    fs.mkdirSync(fresh);
     for (const [f, data] of Object.entries(files)) {
-      const file = path.join(to, f);
-      const bytes = Buffer.from(data);
-      // A connector file keeps the mode it has in connect/ (connector.js is executable).
-      const mode = fs.existsSync(path.join(FROM, f))
-        ? fs.statSync(path.join(FROM, f)).mode & 0o777
-        : 0o644;
-      if (
-        fs.existsSync(file) &&
-        (fs.statSync(file).mode & 0o777) === mode &&
-        fs.readFileSync(file).equals(bytes)
-      )
-        continue;
-      fs.writeFileSync(`${file}.tmp`, bytes, { mode });
-      fs.chmodSync(`${file}.tmp`, mode);
-      fs.renameSync(`${file}.tmp`, file);
+      fs.writeFileSync(path.join(fresh, f), Buffer.from(data), {
+        mode: modeOf(f)
+      });
+      fs.chmodSync(path.join(fresh, f), modeOf(f));
     }
+    if (fs.existsSync(to)) fs.renameSync(to, old);
+    fs.renameSync(fresh, to);
+    fs.rmSync(old, { recursive: true, force: true });
   } finally {
-    fs.rmdirSync(lock);
+    fs.rmSync(lock, { recursive: true, force: true });
   }
 }
 

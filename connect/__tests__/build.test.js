@@ -78,16 +78,65 @@ describe("the connector's version (API-1.156)", () => {
     expect(contentsHash(crlf)).toBe(contentsHash(files));
   });
 
-  it("theBuiltFolderIsTheSameEveryTime: building again, as a deploy does, writes nothing, says nothing is wrong, and leaves the folder as it was", () => {
-    const before = fs.statSync(path.join(TO, "connector.js")).mtimeMs;
+  it("theBuiltFolderIsTheSameEveryTime: building again, as a deploy does, writes nothing, says nothing is wrong, and leaves every file as it was", () => {
+    const times = () =>
+      Object.fromEntries(
+        fs
+          .readdirSync(TO)
+          .map((f) => [f, fs.statSync(path.join(TO, f)).mtimeMs])
+      );
+    const before = times();
     expect(build()).toMatch(/^Built \d+ files into /);
-    expect(fs.statSync(path.join(TO, "connector.js")).mtimeMs).toBe(before);
+    expect(times()).toEqual(before);
     expect(
       Object.fromEntries(
         fs.readdirSync(TO).map((f) => [f, fs.readFileSync(path.join(TO, f))])
       )
     ).toEqual(files);
   }, 60000);
+
+  it("aStoppedBuildLeavesTheOldFolder: leftovers of a build that died are cleared, a lock that is gone counts as free, and the swap leaves no sibling behind", () => {
+    const to = fs.mkdtempSync(path.join(os.tmpdir(), "connector-swap-"));
+    try {
+      const dir = path.join(to, "Connector");
+      writeFolder({ "a.md": "old" }, dir);
+      // A build that died after writing part of the new folder.
+      fs.mkdirSync(`${dir}.new`);
+      fs.writeFileSync(path.join(`${dir}.new`, "half.md"), "half");
+      expect(fs.readFileSync(path.join(dir, "a.md"), "utf8")).toBe("old");
+      writeFolder({ "b.md": "new" }, dir);
+      expect(fs.readdirSync(dir)).toEqual(["b.md"]);
+      expect(fs.readdirSync(to)).toEqual(["Connector"]);
+    } finally {
+      fs.rmSync(to, { recursive: true, force: true });
+    }
+  });
+
+  it("aLockThatWentIsFree: a lock that vanishes while it is being looked at doesn't stop the build", () => {
+    const to = fs.mkdtempSync(path.join(os.tmpdir(), "connector-lock-"));
+    const real = fs.statSync;
+    try {
+      const dir = path.join(to, "Connector");
+      fs.mkdirSync(`${dir}.building`);
+      const spy = jest
+        .spyOn(fs, "statSync")
+        .mockImplementation((p, ...rest) => {
+          if (p === `${dir}.building`) {
+            fs.rmdirSync(p);
+            spy.mockImplementation(real);
+            const e = new Error("gone");
+            e.code = "ENOENT";
+            throw e;
+          }
+          return real(p, ...rest);
+        });
+      writeFolder({ "a.md": "A" }, dir);
+      expect(fs.readdirSync(dir)).toEqual(["a.md"]);
+    } finally {
+      jest.restoreAllMocks();
+      fs.rmSync(to, { recursive: true, force: true });
+    }
+  });
 
   it("theFolderIsMadeToMatch: a file that no longer ships goes, one that changed is replaced whole, and the mode follows connect/", () => {
     const to = fs.mkdtempSync(path.join(os.tmpdir(), "connector-folder-"));

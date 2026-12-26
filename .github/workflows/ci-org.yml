@@ -181,11 +181,17 @@ jobs:
           cache: npm
       - name: Build the AI connector's copy, which the package ships and git doesn't hold
         # The Connector static resource is made from connect/ and the screens (scripts/build-connect.js).
-        # A deploy without it fails (the resource's meta file has no content); this also fails, naming
-        # the command to run, when connect/extension/version.json is behind what it ships.
+        # Without it the deploy stops (the resource's meta file has no content); this also fails, naming
+        # the command to run, when connect/extension/version.json is behind what ships.
+        # Built here, in the job that deploys, so it is built from the commit that is deployed (a
+        # nightly run waits in line and takes the branch as it is when it starts, CI-8). The test
+        # org's sign-in is blanked for this step, and the packages' install scripts don't run
+        # (--ignore-scripts), so nothing npm installs can read it; the build needs no install script.
         if: env.ORG == 'yes'
+        env:
+          SFDX_AUTH_URL_CI: ""
         run: |
-          npm ci
+          npm ci --ignore-scripts
           node scripts/build-connect.js
       - name: Install Salesforce CLI
         if: env.ORG == 'yes'
