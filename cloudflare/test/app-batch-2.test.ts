@@ -6,11 +6,18 @@
  */
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
-import { ask, hereIn, OPEN_SEASON, tab } from "./app-doors.ts";
+import {
+  ask,
+  hereIn,
+  OPEN_SEASON,
+  tab,
+  refusedWith,
+  openCamp
+} from "./app-doors.ts";
 import { generated } from "./engine.ts";
 import { campWithTimes } from "../app/camps.ts";
 import { trialCamps } from "../build/trial-camps.ts";
-import { answerWith, campInThisTab, doorOver, fileOf } from "./app-doors.ts";
+import { fileOf } from "./app-doors.ts";
 import {
   answerRow,
   keptAnswer,
@@ -404,10 +411,6 @@ const guessesOf = async (): Promise<
       guesses: { recordId: string; field: string; value: string | null }[];
     }
   ).guesses;
-const says = (sentence: string) => (error: unknown) => {
-  assert.equal((error as { body: { message: string } }).body.message, sentence);
-  return true;
-};
 const SET = "a0K5g00000Chug1";
 const NEW = {
   offeringId: "of1",
@@ -440,7 +443,9 @@ describe("a special event put in a cell by hand", () => {
       );
       await assert.rejects(
         weeks.put(screen, ONE, [0, "g00", 2], ["S:not-an-event"]),
-        says("That special event was not found. It may have been deleted.")
+        refusedWith(
+          "That special event was not found. It may have been deleted."
+        )
       );
     });
 
@@ -458,7 +463,9 @@ describe("a special event put in a cell by hand", () => {
           // A real Redo names the locks it leaves (Generated Schedule keeps them).
           screen === "Generated" ? ["1"] : undefined
         ), // what Redo saves
-        says("That special event was not found. It may have been deleted.")
+        refusedWith(
+          "That special event was not found. It may have been deleted."
+        )
       );
       assert.deepEqual(await weeks.row(screen, ONE, 0, "g00"), before);
     });
@@ -477,7 +484,9 @@ describe("a lost elective set put back by hand", () => {
           ["E:gone"],
           screen === "Generated" ? ["1"] : undefined
         ),
-        says("That elective set was not found. It may have been deleted.")
+        refusedWith(
+          "That elective set was not found. It may have been deleted."
+        )
       );
     });
   }
@@ -804,8 +813,7 @@ interface Built {
 for (const { key } of trialCamps()) {
   describe(`Start over in the ${key} camp`, () => {
     it("clears the locks with the activities, and leaves the set times", async () => {
-      const camp = campInThisTab(fileOf(campWithTimes(key)), tab());
-      answerWith(doorOver(camp));
+      const camp = openCamp(fileOf(campWithTimes(key)), tab());
       const setup = await camp.setup(OPEN_SEASON);
       const week = {
         programId: setup.programs[0]?.id,

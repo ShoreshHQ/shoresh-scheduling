@@ -9,16 +9,15 @@ import type { LIST_KINDS, RowChange } from "../../screens/records/setup.ts";
 import { campWithTimes, type Camp } from "../app/camps.ts";
 import type { CampInTab } from "../app/door/camp.ts";
 import {
-  answerWith,
   ask,
-  campInThisTab,
-  doorOver,
   fileOf,
   hereIn,
   OPEN_SEASON,
   tab,
   withElectivesOpen,
-  written
+  written,
+  refusedWith,
+  openCamp
 } from "./app-doors.ts";
 import { generated, replyTo } from "./engine.ts";
 
@@ -40,8 +39,7 @@ const open = (
   askCore?: (request: string) => Promise<string>,
   file: Camp = CAMP
 ): void => {
-  camp = campInThisTab(fileOf(file), storage, askCore);
-  answerWith(doorOver(camp));
+  camp = openCamp(fileOf(file), storage, askCore);
 };
 beforeEach(() => {
   storage = tab();
@@ -103,18 +101,13 @@ const preview = async (recordId: string): Promise<Row> =>
   (await ask("SeasonSetupController.deletePreview", { recordId })) as Row;
 const remove = (recordId: string): Promise<unknown> =>
   ask("SeasonSetupController.deleteRecord", { recordId });
-const says = (sentence: string) => (error: unknown) => {
-  const { body } = error as { body?: { message: string } };
-  assert.equal(body?.message, sentence);
-  return true;
-};
 /** Refused in these words, and nothing kept. */
 const refused = async (
   asked: () => Promise<unknown>,
   sentence: string
 ): Promise<void> => {
   const before = camp.saves();
-  await assert.rejects(asked(), says(sentence));
+  await assert.rejects(asked(), refusedWith(sentence));
   assert.equal(camp.saves(), before);
 };
 const setUp = async (
@@ -162,7 +155,7 @@ describe("the seats screen", () => {
     assert.deepEqual(await runs(), []);
     await assert.rejects(
       openRun(),
-      says("These seats are no longer there. Reload the page.")
+      refusedWith("These seats are no longer there. Reload the page.")
     );
     await build();
     const [run, ...more] = await runs();
@@ -814,7 +807,7 @@ describe("what electives use of setup", () => {
     assert.deepEqual(linked(), []);
     await assert.rejects(
       remove(id),
-      says("That is no longer there. Reload the page.")
+      refusedWith("That is no longer there. Reload the page.")
     );
   });
 

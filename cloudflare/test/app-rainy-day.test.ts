@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
-import { ask, tab } from "./app-doors.ts";
+import { ask, tab, refusedWith } from "./app-doors.ts";
 import {
   ARCHERY,
   CRAFTS,
@@ -51,10 +51,6 @@ beforeEach(async () => {
   isFull = false;
   weeks = await openWeeks(tab(() => isFull));
 });
-const refused = (message: string) => (error: unknown) => {
-  assert.equal((error as { body: { message: string } }).body.message, message);
-  return true;
-};
 
 for (const screen of ["Generated", "Manual"] as const satisfies Screen[]) {
   const controller =
@@ -192,7 +188,9 @@ for (const screen of ["Generated", "Manual"] as const satisfies Screen[]) {
           scheduleId: "nowhere",
           name: "Before rainy Monday"
         }),
-        refused("That schedule was not found, or you do not have access to it.")
+        refusedWith(
+          "That schedule was not found, or you do not have access to it."
+        )
       );
     });
 
@@ -212,7 +210,7 @@ for (const screen of ["Generated", "Manual"] as const satisfies Screen[]) {
       isFull = true;
       await assert.rejects(
         itRains(),
-        refused(
+        refusedWith(
           "This browser didn't keep it. Make some room on this device, then try again."
         )
       );
@@ -254,7 +252,7 @@ for (const screen of ["Generated", "Manual"] as const satisfies Screen[]) {
                   }
                 }
           ),
-          refused(says)
+          refusedWith(says)
         );
       }
     });
@@ -317,13 +315,13 @@ for (const screen of ["Generated", "Manual"] as const satisfies Screen[]) {
       ]) {
         await assert.rejects(
           save(cells, rain),
-          refused(unread),
+          refusedWith(unread),
           JSON.stringify(rain)
         );
       }
       await assert.rejects(
         save(cells, on("2026-07-25", full(ARCHERY))),
-        refused("That day is not in this schedule. Reload the page.")
+        refusedWith("That day is not in this schedule. Reload the page.")
       );
       assert.equal(
         (await weeks.row(screen, ONE, 0, "g00"))[0]?.replace("*", ""),
