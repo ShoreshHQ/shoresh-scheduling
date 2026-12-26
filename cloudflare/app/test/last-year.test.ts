@@ -121,12 +121,16 @@ async function setupNow(page: Page) {
 /** The special days, the days they are on, and the linked choices kept in this tab. */
 async function keptOf(page: Page) {
   const { camp, rows } = await keptIn(page);
-  const { setup } = (camp?.seasons[0] ?? {}) as {
+  const seasons = (camp?.seasons ?? []) as {
     setup?: { specialDays: Named; specialDates: readonly { day: string }[] };
-  };
+  }[];
   return {
-    specialDays: setup?.specialDays.map(({ name }) => name) ?? [],
-    dates: setup?.specialDates.map(({ day }) => day) ?? [],
+    specialDays: seasons.flatMap(
+      ({ setup }) => setup?.specialDays.map(({ name }) => name) ?? []
+    ),
+    dates: seasons.flatMap(
+      ({ setup }) => setup?.specialDates.map(({ day }) => day) ?? []
+    ),
     linked: rows
       .flatMap(({ kind, row }) =>
         kind === "linkedChoices" && row !== null
