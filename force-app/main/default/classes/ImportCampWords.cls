@@ -19,7 +19,7 @@ public with sharing class ImportCampWords {
     if (entries.isEmpty()) {
       return;
     }
-    String why = CampLabels.whyCannotEdit(campId);
+    String why = CampLabelSaves.whyCannotEdit(campId);
     if (why != null) {
       throw new SchedulingException(why);
     }

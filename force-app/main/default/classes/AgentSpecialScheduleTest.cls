@@ -11,32 +11,6 @@
 private class AgentSpecialScheduleTest {
   private static final Date MONDAY = Date.newInstance(2026, 6, 29);
 
-  /** One request to a door (a change or a read); answers [status, sentence]. */
-  private static List<Object> ask(
-    Object door,
-    String method,
-    Map<String, Object> body
-  ) {
-    RestContext.request = new RestRequest();
-    RestContext.request.httpMethod = method;
-    if (method == 'GET') {
-      for (String key : body.keySet()) {
-        RestContext.request.addParameter(key, String.valueOf(body.get(key)));
-      }
-    } else {
-      RestContext.request.requestBody = Blob.valueOf(JSON.serialize(body));
-    }
-    RestContext.response = new RestResponse();
-    AgentAskFirstTestCalls.answer(door);
-    Map<String, Object> answer = (Map<String, Object>) JSON.deserializeUntyped(
-      RestContext.response.responseBody.toString()
-    );
-    return new List<Object>{
-      RestContext.response.statusCode,
-      answer.get('message')
-    };
-  }
-
   private static Map<String, Object> colorWar(
     String season,
     Map<String, Object> more
@@ -150,9 +124,17 @@ private class AgentSpecialScheduleTest {
         'Placed Swim · Blue · Color War · Relays',
         new List<Object>{ swim }
       );
-      List<Object> placed = ask(new AgentSpecialCell(), 'POST', placing);
+      List<Object> placed = AgentAskFirstTestCalls.ask(
+        new AgentSpecialCell(),
+        'POST',
+        placing
+      );
       // The agent still thinks it is Open.
-      List<Object> stale = ask(new AgentSpecialCell(), 'POST', placing);
+      List<Object> stale = AgentAskFirstTestCalls.ask(
+        new AgentSpecialCell(),
+        'POST',
+        placing
+      );
       Test.stopTest();
       Assert.areEqual(200, read[0], String.valueOf(read[1]));
       Map<String, Object> page = (Map<String, Object>) read[1];
@@ -180,7 +162,11 @@ private class AgentSpecialScheduleTest {
 
   /** GET /v1/read_special_schedule; answers [status, sentence]. */
   private static List<Object> readSchedule(Map<String, Object> asked) {
-    return ask(new AgentReadSpecialSchedule(), 'GET', asked);
+    return AgentAskFirstTestCalls.ask(
+      new AgentReadSpecialSchedule(),
+      'GET',
+      asked
+    );
   }
 
   // API-1.76: the read says each time block with its times, the columns (an event's stations),
@@ -276,12 +262,16 @@ private class AgentSpecialScheduleTest {
         'Placed Swim · Blue · Color War · Relays',
         new List<Object>{ swim }
       );
-      List<Object> placed = ask(new AgentSpecialCell(), 'POST', placing);
+      List<Object> placed = AgentAskFirstTestCalls.ask(
+        new AgentSpecialCell(),
+        'POST',
+        placing
+      );
       Map<String, Object> held = AgentUndoTestCalls.manualHeld(
         AgentUndoTestCalls.undoIn(RestContext.response),
         (List<Object>) placing.get('runs')
       );
-      List<Object> undone = ask(
+      List<Object> undone = AgentAskFirstTestCalls.ask(
         new AgentUndo(),
         'POST',
         colorWar(
@@ -290,7 +280,7 @@ private class AgentSpecialScheduleTest {
         )
       );
       List<String> after = SlotIds.ofRow(SpecialPlans.read(eventId).grid, 0);
-      List<Object> nothing = ask(
+      List<Object> nothing = AgentAskFirstTestCalls.ask(
         new AgentUndo(),
         'POST',
         colorWar(
@@ -334,7 +324,7 @@ private class AgentSpecialScheduleTest {
         new List<Object>{ 'A:' + ids.get('Swim') }
       );
       Test.startTest();
-      ask(new AgentSpecialCell(), 'POST', placing);
+      AgentAskFirstTestCalls.ask(new AgentSpecialCell(), 'POST', placing);
       Map<String, Object> held = AgentUndoTestCalls.manualHeld(
         AgentUndoTestCalls.undoIn(RestContext.response),
         (List<Object>) placing.get('runs')
@@ -392,12 +382,12 @@ private class AgentSpecialScheduleTest {
         'first' => 0
       };
       Test.startTest();
-      List<Object> placed = ask(
+      List<Object> placed = AgentAskFirstTestCalls.ask(
         new AgentSpecialCell(),
         'POST',
         typed(fieldDay, 'Placed Chugim', new List<Object>{ 'E:' + chugim.Id })
       );
-      List<Object> inEvent = ask(
+      List<Object> inEvent = AgentAskFirstTestCalls.ask(
         new AgentSpecialCell(),
         'POST',
         typed(
@@ -431,7 +421,7 @@ private class AgentSpecialScheduleTest {
       Id eventId = SpecialScheduleTestData.colorWar(ids);
       String season = seasonName(ids.get('Season'));
       Test.startTest();
-      List<Object> stale = ask(
+      List<Object> stale = AgentAskFirstTestCalls.ask(
         new AgentSpecialFrame(),
         'POST',
         colorWar(
@@ -443,7 +433,7 @@ private class AgentSpecialScheduleTest {
           }
         )
       );
-      List<Object> added = ask(
+      List<Object> added = AgentAskFirstTestCalls.ask(
         new AgentSpecialFrame(),
         'POST',
         colorWar(
@@ -456,7 +446,7 @@ private class AgentSpecialScheduleTest {
           }
         )
       );
-      List<Object> moved = ask(
+      List<Object> moved = AgentAskFirstTestCalls.ask(
         new AgentSpecialFrame(),
         'POST',
         colorWar(
@@ -469,7 +459,7 @@ private class AgentSpecialScheduleTest {
           }
         )
       );
-      List<Object> noSeen = ask(
+      List<Object> noSeen = AgentAskFirstTestCalls.ask(
         new AgentSpecialFrame(),
         'POST',
         colorWar(season, new Map<String, Object>{ 'action' => 'clear' })
@@ -523,13 +513,13 @@ private class AgentSpecialScheduleTest {
       Test.startTest();
       Boolean screenFirst = screenAddsStation(eventId, 4);
       addGreen.put('seen', '4');
-      List<Object> aiStale = ask(
+      List<Object> aiStale = AgentAskFirstTestCalls.ask(
         new AgentSpecialFrame(),
         'POST',
         colorWar(season, addGreen)
       );
       addGreen.put('seen', '5');
-      List<Object> aiAgain = ask(
+      List<Object> aiAgain = AgentAskFirstTestCalls.ask(
         new AgentSpecialFrame(),
         'POST',
         colorWar(season, addGreen)
@@ -581,12 +571,20 @@ private class AgentSpecialScheduleTest {
         'name' => 'carnival'
       };
       Test.startTest();
-      List<Object> setUp = ask(new AgentSetUpNoted(), 'POST', body);
+      List<Object> setUp = AgentAskFirstTestCalls.ask(
+        new AgentSetUpNoted(),
+        'POST',
+        body
+      );
       Map<String, Object> held = AgentUndoTestCalls.undoIn(
         RestContext.response
       );
       // Set up already: nothing noted with that name now.
-      List<Object> again = ask(new AgentSetUpNoted(), 'POST', body);
+      List<Object> again = AgentAskFirstTestCalls.ask(
+        new AgentSetUpNoted(),
+        'POST',
+        body
+      );
       Test.stopTest();
       Assert.areEqual(200, setUp[0], String.valueOf(setUp[1]));
       Assert.isTrue(
@@ -691,7 +689,7 @@ private class AgentSpecialScheduleTest {
         }
       }
       Test.startTest();
-      List<Object> setUp = ask(
+      List<Object> setUp = AgentAskFirstTestCalls.ask(
         new AgentSetUpNoted(),
         'POST',
         new Map<String, Object>{
@@ -747,7 +745,7 @@ private class AgentSpecialScheduleTest {
       }
       Database.insert(labels, AccessLevel.SYSTEM_MODE);
       Test.startTest();
-      List<Object> noSpecial = ask(
+      List<Object> noSpecial = AgentAskFirstTestCalls.ask(
         new AgentSpecialFrame(),
         'POST',
         new Map<String, Object>{
@@ -758,7 +756,7 @@ private class AgentSpecialScheduleTest {
           'seen' => '4'
         }
       );
-      List<Object> noStation = ask(
+      List<Object> noStation = AgentAskFirstTestCalls.ask(
         new AgentSpecialFrame(),
         'POST',
         colorWar(
@@ -771,7 +769,7 @@ private class AgentSpecialScheduleTest {
           }
         )
       );
-      List<Object> noBlock = ask(
+      List<Object> noBlock = AgentAskFirstTestCalls.ask(
         new AgentSpecialFrame(),
         'POST',
         colorWar(

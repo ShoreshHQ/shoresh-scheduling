@@ -272,7 +272,9 @@ public with sharing class SetupDelete {
   /** The record's name; every deletable kind but an offering has one. */
   private static String nameOf(Id recordId) {
     List<SObject> found = Database.queryWithBinds(
-      'SELECT Name FROM ' + recordId.getSObjectType() + ' WHERE Id = :recordId',
+      'SELECT Name FROM ' +
+        PackageSchema.queryName(recordId.getSObjectType()) +
+        ' WHERE Id = :recordId',
       new Map<String, Object>{ 'recordId' => recordId },
       AccessLevel.USER_MODE
     );

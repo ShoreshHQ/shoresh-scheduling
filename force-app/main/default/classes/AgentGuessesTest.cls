@@ -6,36 +6,6 @@
  */
 @IsTest
 private class AgentGuessesTest {
-  /** One request to a door; answers [status, sentence]. */
-  private static List<Object> ask(
-    Object door,
-    String method,
-    Map<String, Object> body
-  ) {
-    RestContext.request = new RestRequest();
-    RestContext.request.httpMethod = method;
-    if (method == 'GET') {
-      for (String key : body.keySet()) {
-        RestContext.request.addParameter(key, String.valueOf(body.get(key)));
-      }
-    } else {
-      RestContext.request.requestBody = Blob.valueOf(JSON.serialize(body));
-    }
-    RestContext.response = new RestResponse();
-    if (door instanceof AgentRequest.Read) {
-      AgentRequest.answer((AgentRequest.Read) door);
-    } else {
-      AgentRequest.answer((AgentRequest.Change) door);
-    }
-    Map<String, Object> answer = (Map<String, Object>) JSON.deserializeUntyped(
-      RestContext.response.responseBody.toString()
-    );
-    return new List<Object>{
-      RestContext.response.statusCode,
-      answer.get('message')
-    };
-  }
-
   /** A new camp's week, imported with what Camp Setup marks as guessed (as SetupGuessesTest). */
   private static Season__c guessedCamp() {
     Camp__c camp = TestData.camp('Maple Grove (made up)');
@@ -103,7 +73,7 @@ private class AgentGuessesTest {
     System.runAs(TestData.scheduler()) {
       guessedCamp();
       Test.startTest();
-      List<Object> read = ask(
+      List<Object> read = AgentAskFirstTestCalls.ask(
         new AgentReadGuesses(),
         'GET',
         new Map<String, Object>{ 'season' => 'Summer 2027' }
@@ -133,7 +103,7 @@ private class AgentGuessesTest {
       guessedCamp();
       Test.startTest();
       Integer before = Limits.getQueries();
-      List<Object> done = ask(
+      List<Object> done = AgentAskFirstTestCalls.ask(
         new AgentConfirmGuess(),
         'POST',
         confirm(
@@ -141,14 +111,14 @@ private class AgentGuessesTest {
         )
       );
       Integer queries = Limits.getQueries() - before;
-      List<Object> again = ask(
+      List<Object> again = AgentAskFirstTestCalls.ask(
         new AgentConfirmGuess(),
         'POST',
         confirm(
           new List<String>{ 'activity', 'Swim', 'how_often', '1 to 2 a week' }
         )
       );
-      List<Object> bunk = ask(
+      List<Object> bunk = AgentAskFirstTestCalls.ask(
         new AgentConfirmGuess(),
         'POST',
         confirm(new List<String>{ 'group', 'Bunk 1', 'division', 'Juniors' })
@@ -181,7 +151,7 @@ private class AgentGuessesTest {
       guessedCamp();
       Test.startTest();
       Integer before = Limits.getQueries();
-      List<Object> done = ask(
+      List<Object> done = AgentAskFirstTestCalls.ask(
         new AgentConfirmGuess(),
         'POST',
         confirm(
@@ -216,12 +186,12 @@ private class AgentGuessesTest {
       ]
       .Id;
       Test.startTest();
-      List<Object> noSeen = ask(
+      List<Object> noSeen = AgentAskFirstTestCalls.ask(
         new AgentConfirmGuess(),
         'POST',
         confirm(new List<String>{ 'activity', 'Swim', 'how_often', null })
       );
-      List<Object> stale = ask(
+      List<Object> stale = AgentAskFirstTestCalls.ask(
         new AgentConfirmGuess(),
         'POST',
         confirm(
@@ -233,7 +203,7 @@ private class AgentGuessesTest {
         new Location__c(Id = hall, GroupsThatFit__c = 5),
         AccessLevel.USER_MODE
       );
-      List<Object> changed = ask(
+      List<Object> changed = AgentAskFirstTestCalls.ask(
         new AgentConfirmGuess(),
         'POST',
         confirm(new List<String>{ 'location', 'Hall', 'groups_that_fit', '4' })
@@ -297,7 +267,7 @@ private class AgentGuessesTest {
       .Id;
 
       Test.startTest();
-      List<Object> done = ask(
+      List<Object> done = AgentAskFirstTestCalls.ask(
         new AgentConfirmGuess(),
         'POST',
         confirm(new List<String>{ 'group', 'Cabin A', 'division', 'Seniors' })
@@ -383,7 +353,7 @@ private class AgentGuessesTest {
         AccessLevel.SYSTEM_MODE
       );
       Test.startTest();
-      List<Object> done = ask(
+      List<Object> done = AgentAskFirstTestCalls.ask(
         new AgentConfirmGuess(),
         'POST',
         confirm(new List<String>{ 'location', 'Hall', 'groups_that_fit', '4' })

@@ -72,7 +72,7 @@ private class CampLabelsTest {
     );
     // Typing the standard word back keeps it: the camp's own choice beats the word it follows.
     // Saving the list as read changes nothing.
-    CampLabels.save(camp.Id, seenAll(labels.all()));
+    CampLabelSaves.save(camp.Id, seenAll(labels.all()));
     Assert.areEqual(
       2,
       [
@@ -89,7 +89,7 @@ private class CampLabelsTest {
     typed.singular = 'Elective set';
     typed.plural = 'Elective sets';
     typed.seen = 'Chug / Chugim';
-    CampLabels.save(camp.Id, new List<CampLabels.TermLabel>{ typed });
+    CampLabelSaves.save(camp.Id, new List<CampLabels.TermLabel>{ typed });
     Assert.areEqual(
       'Elective set',
       CampLabels.forCamp(camp.Id).singular('ElectiveSet')
@@ -157,7 +157,7 @@ private class CampLabelsTest {
         Assert.isFalse(row.isCustom);
       }
     }
-    CampLabels.save(camp.Id, seenAll(labels.all()));
+    CampLabelSaves.save(camp.Id, seenAll(labels.all()));
     Assert.areEqual(
       1,
       [SELECT COUNT() FROM CampLabel__c WHERE Camp__c = :camp.Id],

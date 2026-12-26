@@ -33,21 +33,6 @@ public with sharing class AgentWeeks {
   }
 
   /**
-   * The season's week (season, week, program) on Generated Schedule, locked as a save locks it.
-   * The program may be left out when the season has only one.
-   */
-  public static Week weekOf(Map<String, Object> body) {
-    Week result = placeOf(body);
-    if (result.draft == null) {
-      throw new SchedulingException(
-        result.name + ' hasn\'t been built for ' + result.program.Name + ' yet.'
-      );
-    }
-    result.draft = GeneratedDrafts.lockedToEdit(result.draft.Id);
-    return result;
-  }
-
-  /**
    * The season's week (season, week, program) and its Generated draft as found, unlocked, or null
    * before the week is first built. Refused without the right to change schedules.
    */

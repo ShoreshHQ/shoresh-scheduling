@@ -124,7 +124,7 @@ Status: accepted (2026-10-15). Design source: wiki `projects/shoresh-scheduling-
    people without edit access and says so; someone without the permission set is told to ask
    for it.
    Whether the person can edit the camp is read from `UserRecordAccess` in system mode
-   (`CampLabels.whyCannotEdit`); it reads only that person's own access to that one camp.
+   (`CampLabelSaves.whyCannotEdit`); it reads only that person's own access to that one camp.
 8. **Choices that are hard to undo after release:** `Camp__c.TimeZone__c` is text (a standard
    time-zone name such as America/New_York) rather than a picklist, so any zone fits; nothing
    uses it yet. `TimeBlock__c.PartOfDay__c` is Morning or Afternoon only (day camps;

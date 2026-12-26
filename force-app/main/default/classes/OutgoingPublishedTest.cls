@@ -7,61 +7,6 @@ private class OutgoingPublishedTest {
   private static Id draft;
   private static SlotEdits.Run at;
 
-  /** Week 1's first day, with Group A at Swim (two blocks) and Group B at Flagpole then Chugim. */
-  private static Date firstDay(IncomingTestData camp) {
-    Week__c week = [
-      SELECT StartDate__c
-      FROM Week__c
-      WHERE Id = :camp.ids.get('Week 1')
-      WITH SYSTEM_MODE
-    ];
-    return week.StartDate__c;
-  }
-
-  private static ScheduleGrid grid(IncomingTestData camp) {
-    return TestData.grid(
-      [
-        SELECT Id, Name
-        FROM TimeBlock__c
-        WHERE Program__c = :camp.ids.get('Main')
-        WITH SYSTEM_MODE
-        ORDER BY SortOrder__c
-      ],
-      [
-        SELECT Id, Name
-        FROM Group__c
-        WHERE Division__c = :camp.ids.get('Juniors')
-        WITH SYSTEM_MODE
-        ORDER BY Name
-      ],
-      // Made-up records for the items: what goes out is the names Publish kept.
-      new Map<String, Id>{
-        'Swim' => camp.ids.get('Main'),
-        'Flagpole' => camp.ids.get('Juniors')
-      }
-    );
-  }
-
-  /** The web address's answer: status, then the body (JSON parsed, CSV as text). */
-  private static Map<String, Object> get(
-    OutgoingDoors.Capability capability,
-    Map<String, String> params
-  ) {
-    RestRequest request = new RestRequest();
-    request.requestURI = '/services/apexrest/v1/' + capability.name();
-    request.httpMethod = 'GET';
-    request.params.putAll(params);
-    RestContext.request = request;
-    RestContext.response = new RestResponse();
-    OutgoingDoors.byWeb(capability);
-    String body = RestContext.response.responseBody.toString();
-    Map<String, Object> answer = body.startsWith('{')
-      ? (Map<String, Object>) JSON.deserializeUntyped(body)
-      : new Map<String, Object>{ 'csv' => body };
-    answer.put('status', RestContext.response.statusCode);
-    return answer;
-  }
-
   private static Map<String, String> week1() {
     return new Map<String, String>{
       'season' => 'Summer 2026',
@@ -126,7 +71,7 @@ private class OutgoingPublishedTest {
     shareSeason(ids.get('Season'), key.Id);
     Map<String, Object> answer;
     System.runAs(key) {
-      answer = get(new OutgoingGroupSchedule(), week1());
+      answer = OutgoingTestData.get(new OutgoingGroupSchedule(), week1());
     }
     List<String> mondayGroupA = new List<String>();
     for (Object each : (List<Object>) answer.get('records')) {
@@ -188,8 +133,8 @@ private class OutgoingPublishedTest {
       new Program__c(Id = teens.Id, SortOrder__c = 0),
       AccessLevel.SYSTEM_MODE
     );
-    Date first = firstDay(camp);
-    ScheduleGrid mainDay = grid(camp);
+    Date first = OutgoingTestData.firstDay(camp);
+    ScheduleGrid mainDay = OutgoingTestData.grid(camp);
     ScheduleGrid teensDay = new ScheduleGrid();
     teensDay.blocks.add(
       new ScheduleGrid.Block(camp.ids.get('Period 1'), 'Period 1')
@@ -206,7 +151,7 @@ private class OutgoingPublishedTest {
     days(camp.ids.get('Main'), camp, mainDay);
     Map<String, Object> answer;
     System.runAs(camp.sender('Read_Group_Schedules')) {
-      answer = get(new OutgoingGroupSchedule(), week1());
+      answer = OutgoingTestData.get(new OutgoingGroupSchedule(), week1());
     }
     List<String> order = new List<String>();
     for (Object each : (List<Object>) answer.get('records')) {
@@ -256,13 +201,13 @@ private class OutgoingPublishedTest {
     aspenDay.rows.add(new List<String>{ '1' });
     // Aspen's name sorts before Main's: only its missing order can put it last.
     days(aspen.Id, camp, aspenDay);
-    days(camp.ids.get('Main'), camp, grid(camp));
+    days(camp.ids.get('Main'), camp, OutgoingTestData.grid(camp));
     Map<String, Object> answer;
     System.runAs(camp.sender('Read_Group_Schedules')) {
-      answer = get(new OutgoingGroupSchedule(), week1());
+      answer = OutgoingTestData.get(new OutgoingGroupSchedule(), week1());
     }
     List<String> firstDayGroups = new List<String>();
-    String first = String.valueOf(firstDay(camp));
+    String first = String.valueOf(OutgoingTestData.firstDay(camp));
     for (Object each : (List<Object>) answer.get('records')) {
       Map<String, Object> row = (Map<String, Object>) each;
       if (row.get('date') == first) {
@@ -283,8 +228,8 @@ private class OutgoingPublishedTest {
     ScheduleGrid day
   ) {
     List<Date> dates = new List<Date>{
-      firstDay(camp),
-      firstDay(camp).addDays(1)
+      OutgoingTestData.firstDay(camp),
+      OutgoingTestData.firstDay(camp).addDays(1)
     };
     Schedule__c schedule = new Schedule__c(
       Program__c = programId,

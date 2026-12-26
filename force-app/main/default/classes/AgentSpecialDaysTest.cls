@@ -7,32 +7,6 @@
  */
 @IsTest
 private class AgentSpecialDaysTest {
-  /** One request to a door; answers [status, sentence]. */
-  private static List<Object> ask(
-    Object door,
-    String method,
-    Map<String, Object> body
-  ) {
-    RestContext.request = new RestRequest();
-    RestContext.request.httpMethod = method;
-    if (method == 'GET') {
-      for (String key : body.keySet()) {
-        RestContext.request.addParameter(key, String.valueOf(body.get(key)));
-      }
-    } else {
-      RestContext.request.requestBody = Blob.valueOf(JSON.serialize(body));
-    }
-    RestContext.response = new RestResponse();
-    AgentAskFirstTestCalls.answer(door);
-    Map<String, Object> answer = (Map<String, Object>) JSON.deserializeUntyped(
-      RestContext.response.responseBody.toString()
-    );
-    return new List<Object>{
-      RestContext.response.statusCode,
-      answer.get('message')
-    };
-  }
-
   private static String seasonName(Id seasonId) {
     return [SELECT Name FROM Season__c WHERE Id = :seasonId WITH SYSTEM_MODE]
     .Name;
@@ -77,17 +51,17 @@ private class AgentSpecialDaysTest {
       SpecialDates.place(ids.get('Field Day'), ids.get('Week 1'), 'Tuesday');
       String season = seasonName(ids.get('Season'));
       Test.startTest();
-      List<Object> read = ask(
+      List<Object> read = AgentAskFirstTestCalls.ask(
         new AgentReadSpecialDays(),
         'GET',
         new Map<String, Object>{ 'season' => season }
       );
-      List<Object> unknown = ask(
+      List<Object> unknown = AgentAskFirstTestCalls.ask(
         new AgentReadSpecialDays(),
         'GET',
         new Map<String, Object>{ 'season' => season, 'week' => 'Week 1' }
       );
-      List<Object> noSeen = ask(
+      List<Object> noSeen = AgentAskFirstTestCalls.ask(
         new AgentSpecialDay(),
         'POST',
         tuesday(season, 'Field Day', '')
@@ -138,31 +112,31 @@ private class AgentSpecialDaysTest {
       Id week = ids.get('Week 1');
       Test.startTest();
       Integer queries = Limits.getQueries();
-      List<Object> put = ask(
+      List<Object> put = AgentAskFirstTestCalls.ask(
         new AgentSpecialDay(),
         'POST',
         tuesday(season, 'field day', 'none')
       );
       Integer used = Limits.getQueries() - queries;
       // Someone put Field Day there since the AI read "none".
-      List<Object> stale = ask(
+      List<Object> stale = AgentAskFirstTestCalls.ask(
         new AgentSpecialDay(),
         'POST',
         tuesday(season, 'Visiting Day', 'none')
       );
       // Capitals count: the day has "Field Day".
-      List<Object> wrongCase = ask(
+      List<Object> wrongCase = AgentAskFirstTestCalls.ask(
         new AgentSpecialDay(AgentSpecialDay.TAKE_OFF),
         'POST',
         tuesday(season, 'Field Day', 'field day')
       );
-      List<Object> takenOff = ask(
+      List<Object> takenOff = AgentAskFirstTestCalls.ask(
         new AgentSpecialDay(AgentSpecialDay.TAKE_OFF),
         'POST',
         tuesday(season, 'Field Day', 'Field Day')
       );
       // Not on that day: said, nothing changed, nothing to undo.
-      List<Object> notThere = ask(
+      List<Object> notThere = AgentAskFirstTestCalls.ask(
         new AgentSpecialDay(AgentSpecialDay.TAKE_OFF),
         'POST',
         tuesday(season, 'Visiting Day', 'none')
@@ -378,7 +352,7 @@ private class AgentSpecialDaysTest {
         AgentUndoTestCalls.undoIn(RestContext.response),
         (List<Object>) body.get('runs')
       );
-      List<Object> undone = ask(
+      List<Object> undone = AgentAskFirstTestCalls.ask(
         new AgentUndo(),
         'POST',
         new Map<String, Object>{

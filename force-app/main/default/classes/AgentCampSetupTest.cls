@@ -5,32 +5,6 @@
  */
 @IsTest
 private class AgentCampSetupTest {
-  /** One request to a door; answers [status, sentence]. */
-  private static List<Object> ask(
-    Object door,
-    String method,
-    Map<String, Object> body
-  ) {
-    RestContext.request = new RestRequest();
-    RestContext.request.httpMethod = method;
-    if (method == 'GET') {
-      for (String key : body.keySet()) {
-        RestContext.request.addParameter(key, String.valueOf(body.get(key)));
-      }
-    } else {
-      RestContext.request.requestBody = Blob.valueOf(JSON.serialize(body));
-    }
-    RestContext.response = new RestResponse();
-    AgentAskFirstTestCalls.answer(door);
-    Map<String, Object> answer = (Map<String, Object>) JSON.deserializeUntyped(
-      RestContext.response.responseBody.toString()
-    );
-    return new List<Object>{
-      RestContext.response.statusCode,
-      answer.get('message')
-    };
-  }
-
   private static Season__c season() {
     return [
       SELECT Id, Name, Camp__c, StartDate__c, EndDate__c
@@ -47,13 +21,13 @@ private class AgentCampSetupTest {
       GeneratedTestData.camp();
       Season__c season = season();
       Test.startTest();
-      List<Object> read = ask(
+      List<Object> read = AgentAskFirstTestCalls.ask(
         new AgentReadCampWords(),
         'GET',
         new Map<String, Object>{ 'season' => season.Name }
       );
       // Capitals count: the word read was "Group / Groups".
-      List<Object> stale = ask(
+      List<Object> stale = AgentAskFirstTestCalls.ask(
         new AgentChangeCampWords(),
         'POST',
         new Map<String, Object>{
@@ -63,7 +37,7 @@ private class AgentCampSetupTest {
         }
       );
       Integer afterStale = [SELECT COUNT() FROM CampLabel__c WITH SYSTEM_MODE];
-      List<Object> changed = ask(
+      List<Object> changed = AgentAskFirstTestCalls.ask(
         new AgentChangeCampWords(),
         'POST',
         new Map<String, Object>{
@@ -72,7 +46,7 @@ private class AgentCampSetupTest {
           'seen' => new Map<String, Object>{ 'group' => 'Group / Groups' }
         }
       );
-      List<Object> half = ask(
+      List<Object> half = AgentAskFirstTestCalls.ask(
         new AgentChangeCampWords(),
         'POST',
         new Map<String, Object>{
@@ -81,7 +55,7 @@ private class AgentCampSetupTest {
           'seen' => new Map<String, Object>{ 'Bunk' => 'Bunk / Bunks' }
         }
       );
-      List<Object> back = ask(
+      List<Object> back = AgentAskFirstTestCalls.ask(
         new AgentChangeCampWords(),
         'POST',
         new Map<String, Object>{
@@ -141,7 +115,7 @@ private class AgentCampSetupTest {
       GeneratedTestData.camp();
       Season__c season = season();
       Test.startTest();
-      List<Object> none = ask(
+      List<Object> none = AgentAskFirstTestCalls.ask(
         new AgentChangeCampWords(),
         'POST',
         new Map<String, Object>{
@@ -150,7 +124,7 @@ private class AgentCampSetupTest {
           'seen' => new Map<String, Object>()
         }
       );
-      List<Object> twice = ask(
+      List<Object> twice = AgentAskFirstTestCalls.ask(
         new AgentChangeCampWords(),
         'POST',
         new Map<String, Object>{
@@ -165,7 +139,7 @@ private class AgentCampSetupTest {
           }
         }
       );
-      List<Object> unseen = ask(
+      List<Object> unseen = AgentAskFirstTestCalls.ask(
         new AgentChangeCampWords(),
         'POST',
         new Map<String, Object>{
@@ -201,7 +175,7 @@ private class AgentCampSetupTest {
       GeneratedTestData.camp();
       Season__c season = season();
       Test.startTest();
-      List<Object> offering = ask(
+      List<Object> offering = AgentAskFirstTestCalls.ask(
         new AgentChangeCampWords(),
         'POST',
         new Map<String, Object>{
@@ -212,7 +186,7 @@ private class AgentCampSetupTest {
           }
         }
       );
-      List<Object> conflict = ask(
+      List<Object> conflict = AgentAskFirstTestCalls.ask(
         new AgentChangeCampWords(),
         'POST',
         new Map<String, Object>{
@@ -252,7 +226,7 @@ private class AgentCampSetupTest {
       GeneratedTestData.camp();
       Season__c season = season();
       Test.startTest();
-      List<Object> stale = ask(
+      List<Object> stale = AgentAskFirstTestCalls.ask(
         new AgentChangeSeason(),
         'POST',
         new Map<String, Object>{
@@ -263,7 +237,7 @@ private class AgentCampSetupTest {
           }
         }
       );
-      List<Object> unseen = ask(
+      List<Object> unseen = AgentAskFirstTestCalls.ask(
         new AgentChangeSeason(),
         'POST',
         new Map<String, Object>{
@@ -272,7 +246,7 @@ private class AgentCampSetupTest {
           'seen' => new Map<String, Object>{ 'name' => season.Name }
         }
       );
-      List<Object> changed = ask(
+      List<Object> changed = AgentAskFirstTestCalls.ask(
         new AgentChangeSeason(),
         'POST',
         new Map<String, Object>{
@@ -298,6 +272,34 @@ private class AgentCampSetupTest {
     }
   }
 
+  // A date that doesn't exist is refused through Change season, never moved to one that does.
+  @IsTest
+  static void changeSeasonRefusesADateThatDoesNotExist() {
+    System.runAs(TestData.scheduler()) {
+      GeneratedTestData.camp();
+      Season__c season = season();
+      Test.startTest();
+      List<Object> refused = AgentAskFirstTestCalls.ask(
+        new AgentChangeSeason(),
+        'POST',
+        new Map<String, Object>{
+          'season' => season.Name,
+          'fields' => new Map<String, Object>{ 'end_date' => '2026-02-30' },
+          'seen' => new Map<String, Object>{
+            'end_date' => String.valueOf(season.EndDate__c)
+          }
+        }
+      );
+      Test.stopTest();
+      Assert.areEqual(400, refused[0], String.valueOf(refused[1]));
+      Assert.isTrue(
+        String.valueOf(refused[1]).contains('as a date like'),
+        String.valueOf(refused[1])
+      );
+      Assert.areEqual(season.EndDate__c, season().EndDate__c);
+    }
+  }
+
   // API-1.58
   @IsTest
   static void mergeIsTheSameLocationQuestionsWithThePlacesSeen() {
@@ -318,13 +320,13 @@ private class AgentCampSetupTest {
       );
       Database.insert(other, AccessLevel.SYSTEM_MODE);
       Test.startTest();
-      List<Object> read = ask(
+      List<Object> read = AgentAskFirstTestCalls.ask(
         new AgentSameLocations(),
         'GET',
         new Map<String, Object>{ 'season' => season.Name, 'name' => 'POOL' }
       );
       // Capitals count: "POOL" is neither place's name.
-      List<Object> stale = ask(
+      List<Object> stale = AgentAskFirstTestCalls.ask(
         new AgentMergeLocations(),
         'POST',
         new Map<String, Object>{
@@ -339,7 +341,7 @@ private class AgentCampSetupTest {
         WHERE Id = :other.Id
         WITH SYSTEM_MODE
       ];
-      List<Object> merged = ask(
+      List<Object> merged = AgentAskFirstTestCalls.ask(
         new AgentMergeLocations(),
         'POST',
         new Map<String, Object>{
@@ -424,8 +426,12 @@ private class AgentCampSetupTest {
       Map<String, Object> noSeen = new Map<String, Object>(keepLower);
       noSeen.remove('seen');
       Test.startTest();
-      List<Object> unseen = ask(new AgentMergeLocations(), 'POST', noSeen);
-      List<Object> neither = ask(
+      List<Object> unseen = AgentAskFirstTestCalls.ask(
+        new AgentMergeLocations(),
+        'POST',
+        noSeen
+      );
+      List<Object> neither = AgentAskFirstTestCalls.ask(
         new AgentMergeLocations(),
         'POST',
         keepNeither
@@ -442,7 +448,11 @@ private class AgentCampSetupTest {
         WHERE Season__c = :season.Id AND Name IN ('Pool', 'pool')
         WITH SYSTEM_MODE
       ];
-      List<Object> merged = ask(new AgentMergeLocations(), 'POST', keepLower);
+      List<Object> merged = AgentAskFirstTestCalls.ask(
+        new AgentMergeLocations(),
+        'POST',
+        keepLower
+      );
       Test.stopTest();
       Assert.areEqual(400, unseen[0], String.valueOf(unseen[1]));
       Assert.areEqual(
@@ -499,7 +509,7 @@ private class AgentCampSetupTest {
       Season__c season = season();
       twoPools(season, 'Pool');
       Test.startTest();
-      List<Object> refused = ask(
+      List<Object> refused = AgentAskFirstTestCalls.ask(
         new AgentMergeLocations(),
         'POST',
         new Map<String, Object>{
@@ -565,17 +575,21 @@ private class AgentCampSetupTest {
       // they cost one query read cold and none when this request's CampLabels already has them.
       CampLabels.forget();
       Integer before = Limits.getQueries();
-      List<Object> read = ask(new AgentSameLocations(), 'GET', pool);
+      List<Object> read = AgentAskFirstTestCalls.ask(
+        new AgentSameLocations(),
+        'GET',
+        pool
+      );
       Integer cold = Limits.getQueries() - before;
       before = Limits.getQueries();
-      ask(new AgentSameLocations(), 'GET', pool);
+      AgentAskFirstTestCalls.ask(new AgentSameLocations(), 'GET', pool);
       Integer warm = Limits.getQueries() - before;
-      List<Object> one = ask(
+      List<Object> one = AgentAskFirstTestCalls.ask(
         new AgentSameLocations(),
         'GET',
         new Map<String, Object>{ 'season' => season.Name, 'name' => 'Gym' }
       );
-      List<Object> badFit = ask(
+      List<Object> badFit = AgentAskFirstTestCalls.ask(
         new AgentMergeLocations(),
         'POST',
         new Map<String, Object>{
