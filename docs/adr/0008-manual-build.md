@@ -1482,8 +1482,8 @@ and 4 to 8 for where things are; what each control does and says is unchanged.
    narrow with no space left, the days become a drop-down, then the views, then (a phone) the thin
    lines go and a message floats at the foot of the window (`c/barFit`, measured, since a camp's own
    words decide how long the bar is).
-7. **A message is cut to its place** and shows whole on hover and focus; its buttons never are
-   (`c-bar-note`, WEEK-6.4).
+7. **A message is cut to its place** and shows whole on hover and focus; its buttons never are.
+   A refusal too long for its place shows whole at the foot of the window (`c-bar-note`, WEEK-6.4).
 
 Checked by `generatedSchedule/__tests__/bar.test.js` (every control the old bar had, and where it is),
 `weekChecks.test.js` (each kind of line brings the mark), `barFit`, `barNote`, `railSub` and
