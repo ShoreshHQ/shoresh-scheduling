@@ -265,7 +265,7 @@ function clearEdit(capability, ctx, m, input, weekName) {
   if (capability.name === "clear_week") {
     tool = m.clearWeekTool(ctx, weekName);
   } else {
-    // The screen offers Clear day on a special day too; its tool says it is left as it is.
+    // The screen offers Clear Day on a special day too; its tool says it is left as it is.
     const d = dayIn(ctx, m, input.day, weekName, true);
     tool = m.clearDayTool(
       ctx,
@@ -292,7 +292,7 @@ function clearEdit(capability, ctx, m, input, weekName) {
 }
 
 /**
- * rainy_day as the screen's Edit > Rainy day… does (weekEditor runRainyDay, by the
+ * rainy_day as the screen's Rainy Day… (Build menu) does (weekEditor runRainyDay, by the
  * editor's own command, commands.js rainyDay): the day's outdoor activities switched to their rain
  * plans, locked cells (Generated) left as they are. With the marks it leaves on the day ("Rain
  * plan full", switched), and the day's marks as read (seen).

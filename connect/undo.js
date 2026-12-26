@@ -15,11 +15,11 @@
  * As the editor's history, each schedule keeps its hand edits, newest last, up to the screen's
  * limit (history.js LIMIT, which a held edit carries):
  *   - "edit": a hand edit, one more step;
- *   - "lock" (a Lock or Unlock) and "kept" (Set it up): the history goes on past it, as the screen's
+ *   - "lock" (a Lock or Unlock) and "kept" (Set It Up): the history goes on past it, as the screen's
  *     does (the week is shown again, Undo kept); the cells a Lock reached keep their locks on any
  *     Undo of a step before it; a build's Undo is no longer offered (the week moved on);
- *   - "build" (Rebuild, Start over: Undo with the version its save kept) and "none" (no Undo: Generate,
- *     Try another, Fill the open cells, Update to match setup, Restore, a special plan's frame change
+ *   - "build" (Rebuild, Start Over: Undo with the version its save kept) and "none" (no Undo: Generate,
+ *     Try Another, Fill the Open Cells, Update to Match Setup, Restore, a special plan's frame change
  *     or import): the history starts over with that change alone;
  *   - "undone": Undo's own answer; the step leaves, and the one before is next.
  */

@@ -103,7 +103,7 @@ const FAMILIES = {
     })
   },
 
-  // One thing in a season's setup, read (API-1.49), with the season's Needs a look as Camp Setup
+  // One thing in a season's setup, read (API-1.49), with the season's Needs a Look as Camp Setup
   // and Roots show it, by their own module (API-1.179).
   setup: {
     modules: [
@@ -220,8 +220,8 @@ const FAMILIES = {
   // A file imported as an import screen imports it (API-1.80, API-1.81): Import a list's and
   // Import worksheet's own reading, review and save request, their table and the words they are
   // said in; Import last year's own steps and counts (API-1.84); a special schedule's own file
-  // reading (API-1.85); and Undo import. Each module's own names, so the list's questionCards is
-  // the one Import a list asks with (Import last year's has the same name).
+  // reading (API-1.85); and Undo Import. Each module's own names, so the list's questionCards is
+  // the one Import a List asks with (Import last year's has the same name).
   imports: {
     modules: [
       "importEngine.importEngine",
@@ -285,7 +285,7 @@ const FAMILIES = {
     })
   },
 
-  // Campers' elective choices imported as Import choices does (API-1.117): the reader, the
+  // Campers' elective choices imported as Import Choices does (API-1.117): the reader, the
   // review's working, the import engine's files and names, the camp's words and field names.
   choices: {
     modules: [
@@ -357,7 +357,7 @@ const FAMILIES = {
     )
   },
 
-  // "What Shoresh has learned" as its screen lists, changes, forgets and undoes it (API-1.93 to
+  // "What Shoresh Has Learned" as its screen lists, changes, forgets and undoes it (API-1.93 to
   // API-1.97).
   learned: {
     modules: [

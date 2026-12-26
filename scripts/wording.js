@@ -264,7 +264,10 @@ function namesInScript(source, keys) {
     if (node.type === "ObjectExpression") {
       const names = node.properties.map((p) => p.key?.name ?? p.key?.value);
       // A combobox option or a table column is a value or a field, not a button.
-      const isOption = names.includes("value") || names.includes("fieldName");
+      // A menu row has a value too, and a dataId for the walks: that one is a button.
+      const isOption =
+        (names.includes("value") && !names.includes("dataId")) ||
+        names.includes("fieldName");
       node.properties.forEach((p) => {
         const key = p.key?.name ?? p.key?.value;
         if (
