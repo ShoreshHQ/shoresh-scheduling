@@ -38,6 +38,7 @@ import {
   VARIANT
 } from "../build/trial.ts";
 import { appCamps, testCamps, type AppCamp } from "./camps.ts";
+import { STARTS_OVER } from "./door/tab.ts";
 import { ASSETS, BUILD_ID } from "./page/assets.ts";
 import { asText, partsOf } from "./licences.ts";
 
@@ -503,7 +504,7 @@ function laidOut(
     );
     kept.set(`camps/${key}.json`, JSON.stringify(file));
   }
-  pages.set("index.html", choicePage(camps, `v/${BUILD_ID}/`));
+  pages.set("index.html", choicePage(camps, `v/${BUILD_ID}/`, STARTS_OVER));
   const id = nameOf(kept);
   const named = (
     content: string | Uint8Array,

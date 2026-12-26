@@ -70,7 +70,7 @@ describe("the first page", () => {
     ["desk", DESK],
     ["phone", PHONE]
   ] as const) {
-    it(`offers the three choices and a preview note, and no other words: ${where}`, () =>
+    it(`offers the three choices and the day line and a preview note, and no other words: ${where}`, () =>
       chrome.walked(
         size,
         async (page) => {
@@ -91,10 +91,25 @@ describe("the first page", () => {
             [
               "Choose a Camp",
               ...CHOICES.map(([name]) => name),
+              "The preview starts over after a day.",
               "This is a preview"
             ]
           );
           assert.equal(lines.at(-1), "This is a preview");
+          // One quiet line, near the choices, in the muted text; not twice.
+          const line = page.locator("#starts-over");
+          assert.equal(await line.count(), 1);
+          const [after, first] = await Promise.all([
+            line.boundingBox(),
+            page.locator("a.choice").last().boundingBox()
+          ]);
+          assert.ok(after && first && after.y >= first.y + first.height);
+          assert.equal(
+            await line.evaluate((one) => getComputedStyle(one).color),
+            await page
+              .locator("footer.preview p")
+              .evaluate((one) => getComputedStyle(one).color)
+          );
           for (const words of [
             "Choose a Camp",
             ...CHOICES.map(([name]) => name)

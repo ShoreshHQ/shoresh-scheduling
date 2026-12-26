@@ -56,8 +56,48 @@ describe("the first page", () => {
     );
   });
 
-  it("says 'The preview starts over after a day.' once a camp has had its day, in a script the page loads", async () => {
+  it("says 'The preview starts over after a day.' on the page itself, every time, once, below the choices", () => {
     assert.equal(STARTS_OVER, "The preview starts over after a day.");
+    const built = choicePage(appCamps(), "v/x/", STARTS_OVER);
+    assert.equal(built.split(STARTS_OVER).length - 1, 1);
+    assert.ok(
+      built.indexOf(STARTS_OVER) >
+        built.lastIndexOf('class="scheduler-item choice"') &&
+        built.indexOf(STARTS_OVER) < built.indexOf("<footer"),
+      "after the choices, before the footer"
+    );
+    // A page of the trial has nothing to add, and another page says only the preview line.
+    assert.ok(!choicePage(appCamps(), "v/x/").includes(STARTS_OVER));
+  });
+
+  it("is on the first page the build gives out, and on no other page of it", async () => {
+    const folder = mkdtempSync(path.join(tmpdir(), "decisions-"));
+    try {
+      await buildApp(folder);
+      const pages = filesUnder(folder).filter((one) => one.endsWith(".html"));
+      assert.ok(pages.length > 3);
+      for (const file of pages) {
+        const words = readFileSync(file, "utf8").split(STARTS_OVER).length - 1;
+        assert.equal(
+          words,
+          path.relative(folder, file) === "try/index.html" ? 1 : 0,
+          file
+        );
+        assert.equal(
+          (/<footer[^>]*>([\s\S]*?)<\/footer>/.exec(
+            readFileSync(file, "utf8")
+          ) ?? [])[1]
+            ?.replace(/<[^>]+>/g, "")
+            .trim(),
+          "This is a preview"
+        );
+      }
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  });
+
+  it("is not added a second time by the script for a visitor whose day is up", async () => {
     const folder = mkdtempSync(path.join(tmpdir(), "decisions-"));
     try {
       const id = await buildApp(folder);
@@ -66,9 +106,10 @@ describe("the first page", () => {
         "utf8"
       );
       assert.ok(
-        choice.includes(STARTS_OVER),
-        "the first page's script says it"
+        !choice.includes(STARTS_OVER),
+        "the page says it; the script only reads it out"
       );
+      assert.ok(choice.includes("starts-over"), "and reads that one out");
       assert.ok(
         readFileSync(path.join(folder, "try/index.html"), "utf8").includes(
           "choice.js"

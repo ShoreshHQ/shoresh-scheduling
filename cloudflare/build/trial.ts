@@ -87,7 +87,12 @@ type Choice = Pick<TrialCamp, "key" | "name"> & {
 };
 
 /** Where a camp is chosen. app/build.ts gives the same page, with a camp to start from blank. */
-export function choicePage(camps: readonly Choice[], assets = ""): string {
+export function choicePage(
+  camps: readonly Choice[],
+  assets = "",
+  /** One quiet line under the choices, for a page that has something to say before one is chosen. */
+  note?: string
+): string {
   const choices = camps
     .map(({ key, name, camp }) => {
       const size =
@@ -116,7 +121,12 @@ export function choicePage(camps: readonly Choice[], assets = ""): string {
       </div>
       <ul class="choices">
         ${choices}
-      </ul>
+      </ul>${
+        note === undefined
+          ? ""
+          : `
+      <p class="starts-over" id="starts-over">${escaped(note)}</p>`
+      }
     </main>
     ${PREVIEW}
   </body>

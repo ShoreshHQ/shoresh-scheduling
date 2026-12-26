@@ -526,7 +526,7 @@ describe("last year's schedules in Chrome", () => {
         document.dispatchEvent(new Event("visibilitychange"));
       });
       await page.waitForURL(/\/try\/$/);
-      await page.locator("#day-over").waitFor();
+      await page.locator("body[data-day-over]").waitFor({ state: "attached" });
       let left = await everythingOnDisk(page);
       for (let n = 0; left.camps > 0 && n < 50; n++) {
         await page.waitForTimeout(100);

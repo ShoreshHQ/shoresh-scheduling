@@ -318,7 +318,7 @@ describe("how long a preview camp lives", () => {
       await later(page, 23);
       await comesBackToIt(page);
       await page.waitForURL(FIRST);
-      await page.locator("#day-over").waitFor();
+      await page.locator("body[data-day-over]").waitFor({ state: "attached" });
       assert.equal((await kept(page)).length, 1);
       await page.getByRole("link", { name: /Medium Camp/ }).click();
       assert.equal(await firstBunk(page), "Oak Owls");
