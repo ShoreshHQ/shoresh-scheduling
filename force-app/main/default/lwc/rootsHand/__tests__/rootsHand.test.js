@@ -420,6 +420,8 @@ describe("c-roots-hand-face: the corner's room", () => {
       require("path").join(__dirname, "../../rootsHandFace/rootsHandFace.css"),
       "utf8"
     );
-    expect(css.match(/\.name\s*{[^}]*}/)[0]).toMatch(/padding-right: 16px;/);
+    expect(css.match(/\.name\s*{[^}]*}/)[0]).toMatch(
+      /padding-right: var\(--scheduler-s4\);/
+    );
   });
 });
