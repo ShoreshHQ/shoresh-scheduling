@@ -127,6 +127,50 @@ describe("c-schedule-grid", () => {
     expect(whole()).toEqual(["1-0"]);
   });
 
+  // "blur": a press in another frame.
+  it.each([
+    ["a press anywhere else", () => new CustomEvent("pointerdown")],
+    ["Escape", () => new KeyboardEvent("keydown", { key: "Escape" })],
+    ["focus gone to another frame", () => new CustomEvent("blur")]
+  ])("cuts the pressed cell's name again on %s", async (_, event) => {
+    const element = render("Daily");
+    const cell = element.shadowRoot.querySelector('[data-cell="0-0"]');
+    cell.click();
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "a" }));
+    await flush();
+    expect(cell.classList).toContain("cell_whole");
+    window.dispatchEvent(event());
+    await flush();
+    expect(cell.classList).not.toContain("cell_whole");
+  });
+
+  it("shows the whole name of the cell with keyboard focus, until focus leaves it or Escape", async () => {
+    const element = createElement("c-schedule-grid", { is: ScheduleGrid });
+    element.grid = GRID;
+    element.editable = true;
+    document.body.appendChild(element);
+    await flush();
+    const cell = element.shadowRoot.querySelector('[data-cell="0-0"]');
+    const whole = () => cell.classList.contains("cell_whole");
+    cell.focus();
+    await flush();
+    expect(whole()).toBe(true);
+    cell.blur();
+    await flush();
+    expect(whole()).toBe(false);
+    cell.focus();
+    await flush();
+    cell.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Escape",
+        bubbles: true,
+        composed: true
+      })
+    );
+    await flush();
+    expect(whole()).toBe(false);
+  });
+
   describe("locks and focus (Generated Schedule)", () => {
     function editable(cells) {
       const element = createElement("c-schedule-grid", {

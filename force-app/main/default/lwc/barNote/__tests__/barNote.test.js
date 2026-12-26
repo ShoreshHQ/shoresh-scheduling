@@ -6,13 +6,19 @@ import { flush } from "test-support/flush";
 const SAID = "Locked: Bunk 3 · Monday · Period 2";
 
 /** One with these words, in a place too narrow for them or not (jest draws no layout). */
-async function render({ cut, heard }) {
+async function render({ cut, heard, heardAs = null, wholeAtFoot }) {
   jest
     .spyOn(HTMLElement.prototype, "scrollWidth", "get")
-    .mockReturnValue(cut ? 200 : 100);
+    .mockImplementation(function () {
+      const { host } = this.getRootNode();
+      return cut && !(wholeAtFoot && host?.hasAttribute("data-foot"))
+        ? 200
+        : 100;
+    });
   jest.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(100);
   const page = createElement("c-bar-note-fixture", { is: BarNoteFixture });
   page.words = SAID;
+  page.heardAs = heardAs;
   document.body.appendChild(page);
   if (heard) {
     page.shadowRoot.addEventListener("barnote", heard);
@@ -72,6 +78,26 @@ describe("c-bar-note", () => {
     document.body.removeEventListener("keydown", heard);
   });
 
+  it.each([
+    [
+      "a problem cut on the bar goes to the window's foot, whole",
+      "alert",
+      true
+    ],
+    ["any other message stays on the bar, cut", null, false]
+  ])("%s", async (_, heardAs, atFoot) => {
+    const element = await render({ cut: true, heardAs, wholeAtFoot: true });
+    expect(element.hasAttribute("data-foot")).toBe(atFoot);
+    expect(part(element, "words").tabIndex).toBe(atFoot ? -1 : 0);
+    // A wider window has room for it on the bar again.
+    jest
+      .spyOn(HTMLElement.prototype, "scrollWidth", "get")
+      .mockReturnValue(100);
+    window.dispatchEvent(new CustomEvent("resize"));
+    await flush();
+    expect(element.hasAttribute("data-foot")).toBe(false);
+  });
+
   it("goes when the pointer leaves", async () => {
     const element = await render({ cut: true });
     part(element, "words").dispatchEvent(new CustomEvent("mouseenter"));
@@ -102,7 +128,7 @@ describe("c-bar-note", () => {
     expect(note.left).toHaveBeenCalledTimes(1);
   });
 
-  it("is held while its words or button have focus, another window in front included", async () => {
+  it("is held while its words or button have focus, and let go for another frame or window", async () => {
     const inFront = jest.spyOn(document, "hasFocus").mockReturnValue(true);
     const notes = [];
     const element = await render({
@@ -116,15 +142,13 @@ describe("c-bar-note", () => {
     expect(note.held).toBe(true);
     part(element, "words").focus();
     expect(note.held).toBe(true);
-    inFront.mockReturnValue(false);
-    document.activeElement.blur();
-    expect(note.held).toBe(true);
-    inFront.mockReturnValue(true);
-    button.focus();
     expect(note.freed).not.toHaveBeenCalled();
-    button.blur();
+    inFront.mockReturnValue(false);
+    part(element, "words").blur();
     expect(note.held).toBe(false);
     expect(note.freed).toHaveBeenCalledTimes(1);
+    button.focus();
+    expect(note.held).toBe(true);
   });
 
   it("is accessible, cut and shown whole", async () => {

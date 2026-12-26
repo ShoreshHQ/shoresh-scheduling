@@ -142,9 +142,10 @@
   flex-grow: 0;
 }
 
-/* Only the week on the bar: the message has the rest of it. */
-.bar:not([data-fold="3"]) > .bar-part:first-child:has(+ .bar-messages) {
-  flex-grow: 0;
+/* No days or views on the bar (a week not built, a special day): the message has nearly all the
+   free width, there with or without one, before its words are cut. */
+.bar:not([data-fold="3"]) > .bar-messages_wide {
+  flex-grow: 999;
 }
 
 .bar:not([data-fold="0"]) .bar-choice > .bar-group {

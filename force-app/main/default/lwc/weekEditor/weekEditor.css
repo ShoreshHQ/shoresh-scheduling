@@ -152,7 +152,19 @@
 }
 
 .option_on {
-  background: var(--slds-g-color-brand-base-95, #eef4ff);
+  background: var(--scheduler-surface-grid);
+  /* The mark a menu row has under the keys (c/tokens .scheduler-pop-row): a line the colour alone
+     can't be missed by. */
+  box-shadow: inset 0 0 0 2px var(--scheduler-color-highlight);
+}
+
+/* High contrast paints a shadow and a background over: the choice is outlined in the system's own
+   colour there. */
+@media (forced-colors: active) {
+  .option_on {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
 }
 
 .conflict-where {

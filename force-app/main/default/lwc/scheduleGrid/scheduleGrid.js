@@ -9,6 +9,8 @@ function dragData(event) {
   return event.dataTransfer ? event.dataTransfer.getData("text/plain") : "";
 }
 const CLEAR_KEYS = new Set(["Delete", "Backspace"]);
+// What may cut a name shown whole again ("blur": a press in another frame).
+const CUT_AGAIN = ["pointerdown", "keydown", "blur"];
 
 /**
  * One schedule grid, laid out like Shoresh desktop's: time blocks down the left, one column per
@@ -90,8 +92,9 @@ export default class ScheduleGrid extends LightningElement {
   focusedKey = null;
   // The cell under the pointer, if any (its activity's other cells are outlined).
   hoverKey = null;
-  // The cell last pressed: its name shows whole, for a finger has no hover.
-  pressedKey = null;
+  // The cell pressed (a finger has no hover) or with keyboard focus: its name shows whole, until
+  // focus leaves it, Escape, or a press anywhere.
+  wholeKey = null;
   // A stretch by the handle: where it began ({ key, pointerId, x, y, row, column, length, name,
   // moved }), and what it shows now ({ key, name, length, blocked, stopped, above }).
   pressed = null;
@@ -351,11 +354,20 @@ export default class ScheduleGrid extends LightningElement {
     return "";
   }
 
-  /** The cell pressed, or with keyboard focus: its name is never cut. */
   wholeClass({ key }) {
-    return key === this.pressedKey || key === this.focusedKey
-      ? " cell_whole"
-      : "";
+    return key === this.wholeKey ? " cell_whole" : "";
+  }
+  /** A press in the grid clears it here first; its click then shows the cell pressed. */
+  cutAgain = (event) => {
+    if (event.type !== "keydown" || event.key === "Escape") {
+      this.wholeKey = null;
+    }
+  };
+
+  connectedCallback() {
+    CUT_AGAIN.forEach((type) =>
+      window.addEventListener(type, this.cutAgain, true)
+    );
   }
 
   /** Each time block with the cells that start in it (a row for screen readers). */
@@ -540,10 +552,12 @@ export default class ScheduleGrid extends LightningElement {
       );
     }
     this.focusedKey = key || null;
+    this.wholeKey = this.focusedKey;
   }
 
   handleFocusOut() {
     this.focusedKey = null;
+    this.wholeKey = null;
   }
 
   /** The pointer over a cell: its activity's other cells are outlined. */
@@ -673,7 +687,7 @@ export default class ScheduleGrid extends LightningElement {
 
   handleClick(event) {
     const cell = event.target.closest && event.target.closest("[data-cell]");
-    this.pressedKey = cell ? cell.dataset.cell : null;
+    this.wholeKey = cell ? cell.dataset.cell : null;
     if (this.swallowClick) {
       this.swallowClick = false;
       return;
@@ -879,6 +893,9 @@ export default class ScheduleGrid extends LightningElement {
   }
 
   disconnectedCallback() {
+    CUT_AGAIN.forEach((type) =>
+      window.removeEventListener(type, this.cutAgain, true)
+    );
     this.listenForEscape(false);
   }
 
