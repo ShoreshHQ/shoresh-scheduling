@@ -242,8 +242,6 @@ describe("a cell across the bunks, walked", () => {
     chrome.walked(
       { width: 1440, height: 900 },
       async (page: Page) => {
-        await page.getByRole("link", { name: "Medium Camp" }).click();
-        await page.waitForURL("**/try/medium/");
         await page.locator('c-roots [data-card="weeks"]').waitFor();
         await go(page, "generatedSchedule");
         await page.locator('[data-id="generate"]').click();
@@ -261,6 +259,40 @@ describe("a cell across the bunks, walked", () => {
         await saved.locator("c-schedule-grid").first().waitFor();
         await page.waitForTimeout(600);
         await slimWalk(page, saved, "saved", 3);
+      },
+      { at: "try/medium/" }
+    ));
+
+  // The one dot that stays: Publish's, once the published week is changed.
+  it("Publish carries the one dot on a schedule screen once the published week is changed", () =>
+    chrome.walked(
+      { width: 1440, height: 900 },
+      async (page: Page) => {
+        await go(page, "generatedSchedule");
+        await page.locator('[data-id="generate"]').click();
+        const week = weekOn(page, "generated-schedule");
+        await week.cells.first().waitFor();
+        await week.out.publish();
+        const yes = page.locator('[data-id="publish-ask"] [data-id="yes"]');
+        await yes.or(week.out.published).first().waitFor();
+        if (await yes.isVisible()) {
+          await yes.click();
+        }
+        await week.out.published.waitFor();
+        await picture(page, "publish-dot-published");
+        const dots = week.within.locator(
+          '[data-id="publish-menu"] .scheduler-look-mark'
+        );
+        assert.equal(await dots.count(), 0, "no dot while it matches");
+        const was = await week.all();
+        const cell = Object.keys(was).find(
+          (one) => !(was[one] ?? "").endsWith("*")
+        );
+        assert.ok(cell);
+        await week.type(cell, "Swim");
+        await page.waitForTimeout(900);
+        await dots.first().waitFor();
+        await picture(page, "publish-dot-changed");
       },
       { at: "try/medium/" }
     ));
