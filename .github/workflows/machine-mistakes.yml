@@ -135,11 +135,15 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - name: The core's WebAssembly, which the Worker loads
+      - name: Both builds of the core, as CI makes them for the same tests (ci.yml)
         working-directory: code/core
         run: |
           rustup toolchain install
-          cargo build --locked --release --lib -p engine --target wasm32-unknown-unknown
+          ./build-wasm.sh
+          ./build-wasm.sh --features live --target-dir target/live
+      - name: The repo's own packages, which the app's tests read files with
+        run: npm ci
+        working-directory: code
       - run: npm ci
         working-directory: code/cloudflare
       - name: One mistake at a time in the changed TypeScript, then the types and every test
