@@ -58,7 +58,8 @@ How the coordinator puts a batch in:
 3. Add the batch's line to `CHANGELOG.md` under Unreleased (Added, Changed, Fixed or Security):
    what changed, in a camp director's words, with the date and the batch number. A batch of only
    CI, tests or docs a director never sees adds none. Run lint, then open a pull request from the
-   batch branch to main listing each pull request in it. It runs every check, the test org included, judged against main as above.
+   batch branch to main listing each pull request in it. Copy in every line their descriptions hold for a
+   check ("Old-name allowlist widened: ..."): it reads the batch's own (#892 lost a round to this). It runs every check, the test org included, judged against main as above.
 4. Green: merge the batch pull request with a merge commit, never squash
    (`gh pr merge <n> --merge --admin --match-head-commit <sha>`). main's ruleset (P1) refuses an
    ordinary merge; only someone on its bypass list going around it can update main, so the
