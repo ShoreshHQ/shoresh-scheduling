@@ -324,19 +324,19 @@ The public preview keeps its camp in the browser and asks no Worker for any of t
 
 In the core's shape, as above. Read and save, 400 unless it says otherwise:
 
-| `says`                                             | When                                                                                                                                               |
-| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `requestNotJson`, `requestMissing`, `unknownField` | It can't be read; `field` says where                                                                                                               |
-| `requestTooBig` (413)                              | Over 2 MB, more than three times the biggest week we could make up; 400 when its days, or what they would keep, come to over 6 MB once written out |
-| `savedByNewerVersion`, field `format`              | A built or restored week or a change by hand written another way: the page is older or newer, and says to reload                                   |
-| `noSuchWeek`                                       | The season, program or week isn't there                                                                                                            |
-| `weekNotStarted`, `otherProgramsNotReadYet`        | Above; read only                                                                                                                                   |
-| `notThisWeek`                                      | Its days, groups, time blocks or notes aren't the week's, or an item is in no cell                                                                 |
-| `notSetUp`, `cellLocked`, `staysWhereItIs`         | The activity setup no longer has, or the day, group and time block of what was moved, renamed or taken away                                        |
-| `weekChangedSince`, `setupChangedSince` (409)      | Someone changed it since it was opened                                                                                                             |
-| `notBuiltYet`                                      | A change by hand or a lock on a week nobody has built yet                                                                                          |
-| `cellChangedSince` (409)                           | A cell a change by hand touches, or its lock, isn't as the person saw it                                                                           |
-| `savedByNewerVersion`                              | A newer Shoresh kept it                                                                                                                            |
+| `says`                                             | When                                                                                                                                           |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `requestNotJson`, `requestMissing`, `unknownField` | It can't be read; `field` says where                                                                                                           |
+| `requestTooBig` (413)                              | Over 2 MB, more than twice the biggest change we could make up; 400 when its days, or what they would keep, come to over 6 MB once written out |
+| `savedByNewerVersion`, field `format`              | A built or restored week or a change by hand written another way: the page is older or newer, and says to reload                               |
+| `noSuchWeek`                                       | The season, program or week isn't there                                                                                                        |
+| `weekNotStarted`, `otherProgramsNotReadYet`        | Above; read only                                                                                                                               |
+| `notThisWeek`                                      | Its days, groups, time blocks or notes aren't the week's, or an item is in no cell                                                             |
+| `notSetUp`, `cellLocked`, `staysWhereItIs`         | The activity setup no longer has, or the day, group and time block of what was moved, renamed or taken away                                    |
+| `weekChangedSince`, `setupChangedSince` (409)      | Someone changed it since it was opened                                                                                                         |
+| `notBuiltYet`                                      | A change by hand or a lock on a week nobody has built yet                                                                                      |
+| `cellChangedSince` (409)                           | A cell a change by hand touches, or its lock, isn't as the person saw it                                                                       |
+| `savedByNewerVersion`                              | A newer Shoresh kept it                                                                                                                        |
 
 And of a season's setup, with the row's `kind` and `id`:
 

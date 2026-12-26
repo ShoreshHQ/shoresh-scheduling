@@ -20,7 +20,8 @@ import type {
   Notes,
   OpenedWeek
 } from "../../screens/records/records.ts";
-import { asSent } from "../../screens/records/sent.ts";
+import { asSent, changeSent } from "../../screens/records/sent.ts";
+import { readAs } from "../../screens/records/shape.ts";
 import { locksIn, slotsIn } from "../../screens/records/slots.ts";
 import { cases, open } from "../../screens/records/test/cases.ts";
 import {
@@ -1056,6 +1057,20 @@ describe("a week with more in it than any camp's: 60 groups, 10 time blocks, 56 
       refused("requestTooBig", { field: "runs" })
     );
     assert.equal((await opened(local, camp)).seen, built.seen);
+  });
+
+  it("keeps two things of one id and two names apart as it is sent", () => {
+    const first = { ...campOfSize(LONGEST), seen: "1.1" };
+    const change = filled(first, 1);
+    const [monday, ...others] = change.days;
+    const [one] = monday?.items ?? [];
+    assert.ok(monday && one);
+    const items = [...monday.items, { ...one, name: "Its Old Name" }];
+    const both = { ...change, days: [{ ...monday, items }, ...others] };
+    assert.deepEqual(
+      readAs(changeSent, JSON.parse(JSON.stringify(asSent(both)))),
+      { answer: both }
+    );
   });
 
   it("sends an activity once however many days have it, so a longer week is hardly bigger", () => {

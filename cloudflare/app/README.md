@@ -44,6 +44,8 @@ What Salesforce would supply, and who does here:
   that they couldn't be read (`page/roots-seats.ts`, in the place of `roots/seats.js`).
 - **Dragging by finger:** `page/touch-drag.ts` makes a mouse's drag events, so no screen knows. A walk drags
   either way with `test/gestures.ts`.
+- **The oldest browsers it needs:** Chrome or Edge 117, Firefox 125, or Safari 17.4 (`Map.groupBy` and `popover`, the
+  newest things we found it uses; MDN's tables, read 2026-12-25; not tried in ones that old).
 - **A narrow page:** the menu is closed to one row (`page/menu-row.ts`), so the screen comes first.
 - **Before the app is up:** `page/index.html` is ordinary text, with its look in attributes alone, so it can be
   read whichever file never came, in high contrast too.
