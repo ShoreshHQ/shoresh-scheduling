@@ -10,7 +10,10 @@ const SCRIPT = path.join(__dirname, "..", "try-in-test-org.sh");
 // when $NAMESPACE_FAILS is set), and records where `org open` was asked to go.
 const FAKE_SF = `#!/usr/bin/env bash
 case "$1 $2" in
-  "org display"|"project deploy"|"org assign") echo '{"status":0}' ;;
+  "org display")
+    if [ -n "$ORG_MISSING" ]; then echo "No authorization found" >&2; exit 1; fi
+    echo '{"status":0}' ;;
+  "project deploy"|"org assign") echo '{"status":0}' ;;
   "data query")
     if [ -n "$NAMESPACE_FAILS" ]; then echo '{"status":1,"message":"expired"}'; exit 1; fi
     jq -cn --arg n "$NAMESPACE" '{status:0,result:{records:[{NamespacePrefix:(if $n == "" then null else $n end)}]}}' ;;
@@ -33,8 +36,9 @@ function tryIt(env) {
     ? fs.readFileSync(openFile, "utf8").trim()
     : null;
   fs.rmSync(state, { recursive: true, force: true });
+  const calls = seal.calls();
   seal.finish();
-  return { status: run.status, out: run.stdout, opened };
+  return { status: run.status, out: run.stdout, opened, calls };
 }
 
 describe("try-in-test-org.sh", () => {
@@ -51,6 +55,14 @@ describe("try-in-test-org.sh", () => {
     expect(r.opened).toMatch(
       /--path \/lightning\/n\/HereComesThe__Camp_Setup$/
     );
+  });
+
+  it("stops with the renew instructions, deploying and opening nothing, when the test org is missing", () => {
+    const r = tryIt({ ORG_MISSING: "1" });
+    expect(r.status).toBe(1);
+    expect(r.out).toContain("scripts/renew-test-org.sh");
+    expect(r.opened).toBeNull();
+    expect(r.calls.filter((c) => !c.startsWith("sf org display"))).toEqual([]);
   });
 
   it("says so, opening nothing, when the namespace can't be read", () => {

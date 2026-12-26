@@ -24,7 +24,7 @@ const mistake = (to) =>
   `--- a/core/code.txt\n+++ b/core/code.txt\n@@ -1 +1 @@\n-right\n+${to}\n`;
 
 /** The run's exit code and all it said, for these files in the patch folder and these settings. */
-function run(files, settings = {}) {
+function run(files, settings = {}, afterCommit = () => {}) {
   const code = path.join(at, "code");
   const patches = path.join(code, "core", "mistakes");
   fs.mkdirSync(patches, { recursive: true });
@@ -45,6 +45,7 @@ function run(files, settings = {}) {
     ...["-c", "user.name=t", "-c", "user.email=t@example.com"],
     ...["-c", "core.hooksPath=/dev/null", "commit", "-qm", "code"]
   );
+  afterCommit(code);
   const { status, stdout, stderr } = spawnSync(
     "bash",
     [SCRIPT, "mutants", "core/mistakes"],
@@ -81,6 +82,19 @@ describe("engine-proof.sh mutants", () => {
     });
     expect(status).not.toBe(0);
     expect(said).toContain("no test noticed: 2-b.patch 3-c.patch.");
+  });
+
+  it("stops, naming the file, when the code has a change that is not committed", () => {
+    const { status, said } = run(
+      { "1-a.patch": mistake("noticed") },
+      {},
+      (code) =>
+        fs.writeFileSync(path.join(code, "core", "code.txt"), "edited\n")
+    );
+    expect(status).not.toBe(0);
+    expect(said).toContain("uncommitted changes in");
+    expect(said).toContain("core/code.txt");
+    expect(said).not.toContain("caught");
   });
 
   it("passes a mistake said to change nothing, and shows why", () => {
