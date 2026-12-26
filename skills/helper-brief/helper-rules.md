@@ -18,8 +18,10 @@ Your brief says what to do; this says how. `VENTURE-RULES.md` and `CLAUDE.md` st
   `--maxWorkers=2`. Node suites one file at a time: `node --test --test-concurrency=1 <file>`.
   There is no `timeout` command.
 - One heavy job at a time across all sessions. Before a Rust build, a WebAssembly build or browser
-  tests: `skills/helper-brief/heavy-lock.sh take <your worktree's name> "what for"`. If it fails,
-  someone has it: do other work and try again. Two jobs in one worktree need two names. After:
+  tests: `skills/helper-brief/heavy-lock.sh wait <your worktree's name> "what for"`, run in the
+  background: it joins the line, first come first served, and its end wakes you with the lock yours.
+  Go on with other work or end your turn; don't ask again whether it is your turn (`take` is for when
+  nobody is waiting, and never jumps the line). Two jobs in one worktree need two names. After:
   `skills/helper-brief/heavy-lock.sh release <the same name>`. Run nothing heavy until `take` has
   succeeded, and never remove the lock by hand: `release` refuses one that isn't yours (2026-12-25: a helper still waiting removed another's,
   and two heavy runs overlapped). If its holder looks gone, tell the coordinator, who alone clears it,
@@ -72,8 +74,10 @@ These take seconds and have each cost a full round when left to GitHub:
 ## Finishing
 
 - A builder pushes, opens the pull request and reports at once, without waiting for the checks, so
-  the review can start beside them. Then it watches them in the foreground (`gh run watch`) and
-  fixes what fails. A Mac job cancelled with no steps is GitHub's shortage, not your code.
+  the review can start beside them. Then it runs `skills/helper-brief/wait-for-run.sh <pr number> <full sha>` in the
+  background, is woken when every check on that commit has finished, and fixes what fails. A Mac job cancelled with no steps is GitHub's shortage, not your code.
+- Wait for a run only with `wait-for-run.sh`: never `gh run watch` or your own loop of questions to
+  GitHub (many helpers wait at once, and one rate limit stops them all).
 - A failure that cost a round leaves a check or a rule line behind, and the pull request says which.
 - Edit the wiki pages your change makes untrue, and leave them uncommitted for the coordinator.
 - Nothing goes online, and no setting changes in any account.

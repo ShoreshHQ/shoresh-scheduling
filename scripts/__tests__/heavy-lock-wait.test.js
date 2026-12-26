@@ -1,0 +1,366 @@
+/**
+ * The line for the shared Mac's heavy-job lock (skills/helper-brief/heavy-lock.sh wait): first come
+ * first served, a dead waiter never blocks, a lock someone holds is never cleared. Every program
+ * started here is stopped by its own process id, pass or fail, before its folder is deleted.
+ */
+const { spawn, spawnSync } = require("child_process");
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+
+const SCRIPT = path.join(__dirname, "../../skills/helper-brief/heavy-lock.sh");
+let at;
+let started;
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+const env = (extra = {}) => ({
+  PATH: process.env.PATH,
+  HEAVY_LOCK: path.join(at, "heavy"),
+  HEAVY_POLL: "0.05",
+  ...extra
+});
+const lock = (...args) => {
+  const { status, stderr } = spawnSync("bash", [SCRIPT, ...args], {
+    encoding: "utf8",
+    env: env()
+  });
+  return { status, stderr };
+};
+/** A waiter in the background: `done` settles with its exit code when it ends. */
+const waiter = (name, extraEnv = {}, what = "build") => {
+  const child = spawn("bash", [SCRIPT, "wait", name, what], {
+    env: env(extraEnv),
+    stdio: ["ignore", "pipe", "pipe"]
+  });
+  let out = "";
+  let err = "";
+  child.stdout.on("data", (d) => (out += d));
+  child.stderr.on("data", (d) => (err += d));
+  const w = {
+    name,
+    child,
+    ended: false,
+    out: () => out,
+    err: () => err,
+    done: new Promise((resolve) =>
+      child.on("close", (code, signal) => {
+        w.ended = true;
+        resolve({ code, signal });
+      })
+    )
+  };
+  started.push(w);
+  return w;
+};
+const tickets = () => {
+  try {
+    return fs
+      .readdirSync(path.join(at, "heavy.queue"))
+      .filter((f) => !f.startsWith("."))
+      .sort();
+  } catch {
+    return [];
+  }
+};
+const ticketNames = () =>
+  tickets().map(
+    (t) =>
+      fs.readFileSync(path.join(at, "heavy.queue", t), "utf8").split("\n")[2]
+  );
+const until = async (what, test, ms = 8000) => {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (test()) return;
+    await sleep(20);
+  }
+  throw new Error(`gave up waiting for ${what}`);
+};
+const inLine = (n) => until(`${n} in line`, () => tickets().length >= n);
+const owner = () => {
+  try {
+    return fs.readFileSync(path.join(at, "heavy.owner"), "utf8").split(" ")[0];
+  } catch {
+    return null;
+  }
+};
+const held = () => fs.existsSync(path.join(at, "heavy.lock"));
+
+describe("heavy-lock.sh wait", () => {
+  beforeEach(() => {
+    at = fs.mkdtempSync(path.join(os.tmpdir(), "heavy-wait-"));
+    started = [];
+  });
+  afterEach(async () => {
+    started.forEach((w) => {
+      if (w.ended) return;
+      // Its rest between looks (a child of it) holds its pipes open: stop that too, by parent id.
+      spawnSync("pkill", ["-P", String(w.child.pid)]);
+      w.child.kill("SIGKILL");
+    });
+    await Promise.all(started.map((w) => w.done));
+    fs.rmSync(at, { recursive: true, force: true });
+  });
+
+  it("serves three waiters in the order they came", async () => {
+    lock("take", "holder", "build");
+    const a = waiter("first");
+    await inLine(1);
+    const b = waiter("second");
+    await inLine(2);
+    const c = waiter("third");
+    await inLine(3);
+    expect(ticketNames()).toEqual(["first", "second", "third"]);
+    const order = [];
+    [a, b, c].forEach((w) => w.done.then(() => order.push(w.name)));
+    await sleep(300);
+    expect(order).toEqual([]);
+
+    expect(lock("release", "holder").status).toBe(0);
+    for (const w of [a, b, c]) {
+      await until(`${w.name} holds it`, () => owner() === w.name);
+      expect(await w.done).toEqual({ code: 0, signal: null });
+      expect(w.out()).toContain(`Yours: ${w.name}`);
+      // Nobody behind has it while this one does.
+      expect(order[order.length - 1]).toBe(w.name);
+      expect(lock("release", w.name).status).toBe(0);
+    }
+    expect(order).toEqual(["first", "second", "third"]);
+    expect(fs.readdirSync(at)).toEqual([]);
+  }, 20000);
+
+  it("skips a waiter whose process died, even at the front", async () => {
+    lock("take", "holder", "build");
+    const dead = waiter("dead");
+    await inLine(1);
+    const next = waiter("next");
+    await inLine(2);
+    dead.child.kill("SIGKILL"); // no chance to tidy up: its ticket stays
+    await dead.done;
+    lock("release", "holder");
+    expect(await next.done).toEqual({ code: 0, signal: null });
+    expect(owner()).toBe("next");
+    // The dead one's ticket was swept, and nothing else is in the queue.
+    expect(ticketNames()).not.toContain("dead");
+  }, 20000);
+
+  it("doesn't let a reused process id keep a dead waiter's place", async () => {
+    // A live process (this one) with a different start time than the ticket remembers.
+    fs.mkdirSync(path.join(at, "heavy.queue"));
+    fs.writeFileSync(
+      path.join(at, "heavy.queue", "000000000001-000000"),
+      `${process.pid}\nMon Jan  1 00:00:00 2001\nghost\nbuild\n`
+    );
+    const w = waiter("real");
+    expect(await w.done).toEqual({ code: 0, signal: null });
+    expect(owner()).toBe("real");
+    expect(tickets()).toEqual([]);
+  }, 20000);
+
+  it("is never jumped by take, which says how many are waiting", async () => {
+    lock("take", "holder", "build");
+    // Asleep between looks: the lock will be free with a live waiter in line.
+    const w = waiter("waiting", { HEAVY_POLL: "30" });
+    await inLine(1);
+    const behind = lock("take", "pushy", "build");
+    expect(behind.status).toBe(1);
+    expect(behind.stderr).toContain("held by holder");
+    expect(behind.stderr).toContain("1 waiting, first: waiting");
+    lock("release", "holder");
+    const free = lock("take", "pushy", "build");
+    expect(free.status).toBe(1);
+    expect(free.stderr).toContain("1 waiting, first: waiting");
+    expect(held()).toBe(false);
+    // Once the waiter is gone, take works again.
+    w.child.kill("SIGTERM");
+    await w.done;
+    expect(lock("take", "pushy", "build").status).toBe(0);
+  }, 20000);
+
+  it("never has two holding, whoever looks at the same instant", async () => {
+    const wrapper = path.join(at, "job.sh");
+    fs.writeFileSync(
+      wrapper,
+      [
+        "#!/usr/bin/env bash",
+        `bash "${SCRIPT}" wait "$1" job >/dev/null || { echo "NOLOCK $1" >>"$LOG"; exit 1; }`,
+        `if ! mkdir "$INSIDE"; then echo "OVERLAP $1" >>"$LOG"; fi`,
+        'echo "in $1" >>"$LOG"',
+        "sleep 0.03",
+        'echo "out $1" >>"$LOG"',
+        'rmdir "$INSIDE" 2>/dev/null',
+        `bash "${SCRIPT}" release "$1"`
+      ].join("\n")
+    );
+    const log = path.join(at, "log");
+    for (let round = 0; round < 20; round += 1) {
+      fs.writeFileSync(log, "");
+      lock("take", "holder", "build");
+      const names = ["a", "b", "c"].map((n) => `${n}${round}`);
+      const jobs = names.map((n) => {
+        const child = spawn("bash", [wrapper, n], {
+          env: env({ LOG: log, INSIDE: path.join(at, "inside") }),
+          stdio: "ignore"
+        });
+        const w = {
+          name: n,
+          child,
+          ended: false,
+          done: new Promise((r) =>
+            child.on("close", (code) => {
+              w.ended = true;
+              r(code);
+            })
+          )
+        };
+        started.push(w);
+        return w;
+      });
+      await inLine(3);
+      lock("release", "holder"); // all three look at the lock together
+      const codes = await Promise.all(jobs.map((j) => j.done));
+      expect(codes).toEqual([0, 0, 0]);
+      const lines = fs.readFileSync(log, "utf8").trim().split("\n");
+      expect(lines.filter((l) => /OVERLAP|NOLOCK/.test(l))).toEqual([]);
+      // in, out, in, out, in, out: never two in a row, each name once.
+      expect(lines.map((l) => l.split(" ")[0])).toEqual([
+        "in",
+        "out",
+        "in",
+        "out",
+        "in",
+        "out"
+      ]);
+      expect(new Set(lines.map((l) => l.split(" ")[1])).size).toBe(3);
+      expect(held()).toBe(false);
+    }
+  }, 50000);
+
+  it.each([
+    ["SIGINT", 130],
+    ["SIGTERM", 143]
+  ])(
+    "goes tidily on %s while waiting, leaving the holder's lock",
+    async (sig, code) => {
+      lock("take", "holder", "build");
+      const w = waiter("leaving", { HEAVY_POLL: "30" });
+      const other = waiter("staying", { HEAVY_POLL: "30" });
+      await inLine(2);
+      const t0 = Date.now();
+      w.child.kill(sig);
+      expect(await w.done).toEqual({ code, signal: null });
+      // Within one second of its rest, not after the 30 seconds between looks.
+      expect(Date.now() - t0).toBeLessThan(3000);
+      expect(ticketNames()).toEqual(["staying"]);
+      expect(owner()).toBe("holder");
+      other.child.kill("SIGTERM");
+      await other.done;
+      expect(tickets()).toEqual([]);
+      expect(fs.existsSync(path.join(at, "heavy.queue"))).toBe(false);
+      expect(lock("release", "holder").status).toBe(0);
+    },
+    20000
+  );
+
+  it("lets go of a lock taken in the very instant it is interrupted", async () => {
+    // A stand-in `date` that sends the signal just after the lock folder is made, while the
+    // owner line is being written.
+    const bin = path.join(at, "bin");
+    fs.mkdirSync(bin);
+    fs.writeFileSync(
+      path.join(bin, "date"),
+      [
+        "#!/bin/bash",
+        `if [ "$1" = "+%H:%M" ] && [ -f "${at}/arm" ]; then kill -TERM "$(cat "${at}/pid")"; sleep 0.2; fi`,
+        'exec /bin/date "$@"'
+      ].join("\n"),
+      { mode: 0o755 }
+    );
+    lock("take", "holder", "build");
+    const w = waiter("racing", { PATH: `${bin}:${process.env.PATH}` });
+    await inLine(1);
+    fs.writeFileSync(path.join(at, "pid"), String(w.child.pid));
+    fs.writeFileSync(path.join(at, "arm"), "");
+    lock("release", "holder");
+    expect(await w.done).toEqual({ code: 143, signal: null });
+    // Not half held: no lock folder, no name, no ticket.
+    expect(held()).toBe(false);
+    expect(owner()).toBe(null);
+    expect(tickets()).toEqual([]);
+  }, 20000);
+
+  it("refuses a second place under the same name, and a name that holds it", async () => {
+    lock("take", "holder", "build");
+    const w = waiter("same");
+    await inLine(1);
+    const twice = waiter("same");
+    expect((await twice.done).code).toBe(1);
+    expect(twice.err()).toContain("already in line");
+    expect(ticketNames()).toEqual(["same"]);
+    const holds = waiter("holder");
+    expect((await holds.done).code).toBe(1);
+    expect(holds.err()).toContain("already holds");
+    lock("release", "holder");
+    expect(await w.done).toEqual({ code: 0, signal: null });
+  }, 20000);
+
+  it("two started together under one name leave exactly one in line", async () => {
+    for (let round = 0; round < 10; round += 1) {
+      fs.rmSync(path.join(at, "heavy.queue"), { recursive: true, force: true });
+      lock("take", "holder", "build");
+      const pair = [waiter("twin"), waiter("twin")];
+      await until("one refused", () => pair.some((p) => p.ended));
+      const refused = pair.filter((p) => p.ended);
+      expect(refused).toHaveLength(1);
+      expect((await refused[0].done).code).toBe(1);
+      expect(ticketNames()).toEqual(["twin"]);
+      pair.forEach((p) => !p.ended && p.child.kill("SIGTERM"));
+      await Promise.all(pair.map((p) => p.done));
+      lock("release", "holder");
+    }
+  }, 30000);
+
+  it("says so and stops, clearing nothing, when one holder keeps it 45 minutes", async () => {
+    // The limit is 2 seconds here; the lock's own folder and name must be untouched.
+    lock("take", "holder", "build");
+    const w = waiter("patient", { HEAVY_STALE_SECS: "2" });
+    const { code } = await w.done;
+    expect(code).toBe(3);
+    expect(w.err()).toContain("holder (build");
+    expect(w.err()).toContain("coordinator");
+    expect(owner()).toBe("holder");
+    expect(held()).toBe(true);
+    expect(tickets()).toEqual([]);
+    // A lock with no name, that looks abandoned, is just as untouched.
+    fs.rmSync(path.join(at, "heavy.owner"));
+    const nameless = waiter("patient", { HEAVY_STALE_SECS: "2" });
+    expect((await nameless.done).code).toBe(3);
+    expect(nameless.err()).toContain("someone who left no name");
+    expect(held()).toBe(true);
+  }, 20000);
+
+  it("starts the 45 minutes again when the holder changes", async () => {
+    lock("take", "holder", "build");
+    const t0 = Date.now();
+    const w = waiter("patient", { HEAVY_STALE_SECS: "3" });
+    await sleep(2000);
+    // Someone else now holds it (by hand, as another copy of the script would leave it).
+    fs.writeFileSync(
+      path.join(at, "heavy.owner"),
+      "other (build, since 00:00)\n"
+    );
+    await sleep(1500);
+    // Counted from the first holder it would be over by now.
+    expect(w.ended).toBe(false);
+    expect((await w.done).code).toBe(3);
+    expect(Date.now() - t0).toBeGreaterThanOrEqual(4000);
+    expect(w.err()).toContain("other (build");
+  }, 20000);
+
+  it("uses the lock folder, name and limit the other helpers' copies use", () => {
+    // The names the other helpers' copies of heavy-lock.sh use.
+    const src = fs.readFileSync(SCRIPT, "utf8");
+    expect(src).toContain('LOCK="${HEAVY_LOCK:-/tmp/shoresh-heavy}"');
+    expect(src).toContain("HEAVY_STALE_SECS:-2700");
+    expect(src).toContain('mkdir "$LOCK.lock"');
+    expect(src).toContain('>"$LOCK.owner"');
+  });
+});
