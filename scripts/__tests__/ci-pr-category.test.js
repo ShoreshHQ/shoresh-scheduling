@@ -209,10 +209,10 @@ describe("ci-pr-category", () => {
     // npm ci, for scripts/build-connect.js: what a package change alters there moves
     // connect/extension/version.json, which is not docs (connector-built.test.js).
     expect(ran).not.toMatch(/npm (run|test)|npm install(?! --global)|npx/);
-    // Without install scripts, and with the test org's sign-in blanked (ci-org.yml says why).
+    // Without install scripts, and before the login, with no sign-in in its environment (ci-org.yml says why).
     expect(ran.match(/npm ci.*/g)).toEqual(["npm ci --ignore-scripts"]);
     const build = job.steps.find((s) => /build-connect/.test(s.run || ""));
-    expect(build.env).toEqual({ SFDX_AUTH_URL_CI: "" });
+    expect(build.env).toBeUndefined();
     expect(build.run).not.toMatch(/\|\||continue-on-error/);
     expect(build["continue-on-error"]).toBeUndefined();
     expect([...new Set(ran.match(/scripts\/[\w.-]+\.m?js/g))]).toEqual([

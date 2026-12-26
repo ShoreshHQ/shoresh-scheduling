@@ -96,21 +96,106 @@ describe("the connector's version (API-1.156)", () => {
     expect(contentsHash(after)).toBe(contentsHash(files));
   }, 60000);
 
-  it("aStoppedBuildLeavesTheOldFolder: leftovers of a build that died are cleared, a lock that is gone counts as free, and the swap leaves no sibling behind", () => {
-    const to = fs.mkdtempSync(path.join(os.tmpdir(), "connector-swap-"));
-    try {
-      const dir = path.join(to, "Connector");
-      writeFolder({ "a.md": "old" }, dir);
-      // A build that died after writing part of the new folder.
-      fs.mkdirSync(`${dir}.new`);
-      fs.writeFileSync(path.join(`${dir}.new`, "half.md"), "half");
-      expect(fs.readFileSync(path.join(dir, "a.md"), "utf8")).toBe("old");
-      writeFolder({ "b.md": "new" }, dir);
-      expect(fs.readdirSync(dir)).toEqual(["b.md"]);
-      expect(fs.readdirSync(to)).toEqual(["Connector"]);
-    } finally {
-      fs.rmSync(to, { recursive: true, force: true });
-    }
+  // A build killed at each point, by a stand-in for fs that kills its own process (a real stop: no
+  // `finally` runs). Then a build that goes on from what it left.
+  describe("aStoppedBuildLeavesTheOldFolder", () => {
+    const { spawnSync } = require("child_process");
+    const lib = path.join(ROOT, "scripts/build-connect.js");
+    const kill = (to, at) =>
+      spawnSync(
+        process.execPath,
+        [
+          "-e",
+          `const fs = require("fs");
+const { writeFolder } = require(${JSON.stringify(lib)});
+const [call, nth, after] = process.env.KILL_AT.split(":");
+let n = 0;
+const real = fs[call];
+fs[call] = (...a) => {
+  if (++n === Number(nth) && !after) process.kill(process.pid, "SIGKILL");
+  const r = real(...a);
+  if (n === Number(nth) && after) process.kill(process.pid, "SIGKILL");
+  return r;
+};
+writeFolder({ "a.md": "new", "b.md": "new" }, process.argv[1]);`,
+          to
+        ],
+        { env: { ...process.env, KILL_AT: at } }
+      );
+    // [where it stopped, the call that kills it, an old folder before, what sf would then find]
+    const cases = [
+      ["writing the new folder", "writeFileSync:3", true, ["a.md"]],
+      ["between the two renames", "renameSync:2", true, null],
+      [
+        "after the swap, before the old folder goes",
+        "renameSync:2:after",
+        true,
+        ["a.md", "b.md"]
+      ],
+      ["the first build ever, while writing", "writeFileSync:2", false, null]
+    ];
+    it.each(cases)(
+      "killed %s: the next build leaves the new folder and nothing named Connector.* but the meta file",
+      (name, at, hadOld, found) => {
+        const parent = fs.mkdtempSync(
+          path.join(os.tmpdir(), "connector-kill-")
+        );
+        try {
+          const dir = path.join(parent, "Connector");
+          fs.writeFileSync(
+            path.join(parent, "Connector.resource-meta.xml"),
+            "m"
+          );
+          if (hadOld) writeFolder({ "a.md": "old" }, dir);
+          // What an older build left inside the resources folder.
+          fs.mkdirSync(path.join(parent, "Connector.old"));
+          const stopped = kill(dir, at);
+          expect(stopped.signal).toBe("SIGKILL");
+          // Stopped: sf finds the old folder whole, the new one whole, or none (and then stops).
+          expect(
+            fs.existsSync(dir) ? fs.readdirSync(dir).sort() : null
+          ).toEqual(found);
+          // The folder sf reads holds only the resource: no Connector.<something> beside it.
+          writeFolder({ "a.md": "new", "b.md": "new" }, dir);
+          expect(fs.readdirSync(dir).sort()).toEqual(["a.md", "b.md"]);
+          expect(fs.readFileSync(path.join(dir, "a.md"), "utf8")).toBe("new");
+          expect(fs.readdirSync(parent).sort()).toEqual([
+            "Connector",
+            "Connector.resource-meta.xml"
+          ]);
+        } finally {
+          fs.rmSync(parent, { recursive: true, force: true });
+        }
+      }
+    );
+
+    it("aFailedSwapPutsTheOldFolderBack", () => {
+      const parent = fs.mkdtempSync(path.join(os.tmpdir(), "connector-swap-"));
+      try {
+        const dir = path.join(parent, "Connector");
+        writeFolder({ "a.md": "old" }, dir);
+        const real = fs.renameSync;
+        let n = 0;
+        const spy = jest.spyOn(fs, "renameSync").mockImplementation((...a) => {
+          if (++n === 2) throw new Error("disk said no");
+          return real(...a);
+        });
+        expect(() => writeFolder({ "a.md": "new" }, dir)).toThrow(
+          "disk said no"
+        );
+        spy.mockRestore();
+        expect(fs.readFileSync(path.join(dir, "a.md"), "utf8")).toBe("old");
+      } finally {
+        jest.restoreAllMocks();
+        fs.rmSync(parent, { recursive: true, force: true });
+      }
+    });
+
+    it("theWorkFolderIsOutsideTheResources: a build never makes a sibling of the resource", () => {
+      const src = fs.readFileSync(lib, "utf8");
+      expect(src).not.toMatch(/\$\{to\}\.(new|old|building)/);
+      expect(src).toMatch(/\.connector-build/);
+    });
   });
 
   it("aLockThatWentIsFree: a lock that vanishes while it is being looked at doesn't stop the build", () => {

@@ -88,6 +88,9 @@ describe("the connector's copy is built, not committed", () => {
 
   it("theVersionGuardRunsInCi: pull requests are held to connect/extension/version.json only going up with what ships", () => {
     const text = read(".github/workflows/ci.yml");
+    // Against the merge's own first parent, not the base branch as it is now.
+    expect(text).toMatch(/base="\$GITHUB_SHA\^1"/);
+    expect(text).toMatch(/git show "\$base:connect\/extension\/version\.json"/);
     expect(text).toMatch(
       /node "\$guard" "\$RUNNER_TEMP\/base-version\.json" connect\/extension\/version\.json/
     );

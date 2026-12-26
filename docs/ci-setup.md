@@ -85,7 +85,7 @@ the files the pull request changes and picks one of three:
 | `full`   | Anything else: Apex, triggers, objects, fields, permission sets, tabs, `ci-org.yml`, other `scripts/`, `config/`                                                                                                                                                                                                                                                                    | Deploys and runs the Apex tests the change can affect (below).     |
 
 `package.json` and the other checks' files can be `docs` because the org check installs the npm
-packages only to build the connector's copy (`scripts/build-connect.js`, without install scripts and with the org's sign-in blanked for that step) and runs only that and
+packages only to build the connector's copy (`scripts/build-connect.js`, without install scripts and before the org's sign-in is given to any step) and runs only that and
 `scripts/run-apex-tests.mjs`; a package change reaches the org only through what the connector ships,
 which moves `connect/extension/version.json` (a `screen` change). A test fails if the org check
 starts to run anything else.

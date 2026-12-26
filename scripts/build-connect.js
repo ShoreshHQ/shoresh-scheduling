@@ -443,25 +443,52 @@ function holds(files, to) {
   });
 }
 
+/** Where a build works: beside the repo's folders, outside force-app, which sf reads whole. */
+function workFolder(to) {
+  return to === TO
+    ? path.join(ROOT, ".connector-build")
+    : path.join(path.dirname(to), ".connector-build");
+}
+
+/** Whether a lock was left by a build that died: its process is gone (or, with no name in it, 5 seconds old). */
+function lockIsDead(lock) {
+  let pid;
+  try {
+    pid = Number(fs.readFileSync(path.join(lock, "pid"), "utf8"));
+  } catch {
+    return Date.now() - fs.statSync(lock).mtimeMs > 5000;
+  }
+  try {
+    process.kill(pid, 0);
+    return false;
+  } catch (e) {
+    return e.code === "ESRCH";
+  }
+}
+
 /**
  * Makes the folder hold `files` and nothing else. A folder that already does is left alone, so a
  * second build in step with this one (another Jest run) touches nothing. Otherwise the new
- * folder is written whole beside it and swapped in, one build at a time: a build stopped half way
- * leaves the old folder, or none, and never half of a new one (sf stops on none).
+ * folder is written whole in the work folder (`.connector-build/`, ignored by git, outside
+ * force-app: sf takes anything named Connector.<something> inside staticresources/ for the
+ * Connector resource itself, the last overwriting the real copy) and swapped in, one build at a
+ * time. A build stopped half way leaves the old folder, or none (sf stops on none), never half
+ * of a new one; the next build clears what it left, before it looks at the folder.
  */
 function writeFolder(files, to = TO) {
-  fs.mkdirSync(path.dirname(to), { recursive: true });
-  const lock = `${to}.building`;
+  const work = workFolder(to);
+  const lock = path.join(work, "lock");
+  fs.mkdirSync(work, { recursive: true });
   const started = Date.now();
   for (;;) {
     try {
       fs.mkdirSync(lock);
+      fs.writeFileSync(path.join(lock, "pid"), String(process.pid));
       break;
     } catch (e) {
       if (e.code !== "EEXIST") throw e;
       try {
-        // A lock left by a build that died is taken over after a minute.
-        if (Date.now() - fs.statSync(lock).mtimeMs > 60000) fs.rmdirSync(lock);
+        if (lockIsDead(lock)) fs.rmSync(lock, { recursive: true, force: true });
         else if (Date.now() - started > 120000)
           throw new Error(`${lock} is held by another build`);
         else Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
@@ -471,12 +498,26 @@ function writeFolder(files, to = TO) {
       }
     }
   }
+  const fresh = path.join(work, "new");
+  const old = path.join(work, "old");
   try {
-    if (holds(files, to)) return;
-    const fresh = `${to}.new`;
-    const old = `${to}.old`;
+    // What a stopped build left, whichever way it stopped: its work folders, and any
+    // Connector.<something> folder beside the real one (an older build kept them there).
     fs.rmSync(fresh, { recursive: true, force: true });
     fs.rmSync(old, { recursive: true, force: true });
+    const name = path.basename(to);
+    for (const entry of fs.readdirSync(path.dirname(to))) {
+      if (
+        entry.startsWith(`${name}.`) &&
+        !entry.endsWith(".resource-meta.xml")
+      ) {
+        fs.rmSync(path.join(path.dirname(to), entry), {
+          recursive: true,
+          force: true
+        });
+      }
+    }
+    if (holds(files, to)) return;
     fs.mkdirSync(fresh);
     for (const [f, data] of Object.entries(files)) {
       fs.writeFileSync(path.join(fresh, f), Buffer.from(data), {
@@ -484,11 +525,23 @@ function writeFolder(files, to = TO) {
       });
       fs.chmodSync(path.join(fresh, f), modeOf(f));
     }
-    if (fs.existsSync(to)) fs.renameSync(to, old);
-    fs.renameSync(fresh, to);
+    const hadOld = fs.existsSync(to);
+    if (hadOld) fs.renameSync(to, old);
+    try {
+      fs.renameSync(fresh, to);
+    } catch (e) {
+      // The old folder goes back, so a failed swap leaves what was there.
+      if (hadOld) fs.renameSync(old, to);
+      throw e;
+    }
     fs.rmSync(old, { recursive: true, force: true });
   } finally {
     fs.rmSync(lock, { recursive: true, force: true });
+    try {
+      fs.rmdirSync(work);
+    } catch {
+      // Another build's lock is in it.
+    }
   }
 }
 

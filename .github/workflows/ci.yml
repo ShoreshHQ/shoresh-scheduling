@@ -202,15 +202,23 @@ jobs:
           node "$guard" "$RUNNER_TEMP/base-old-name-allowlist.json" scripts/old-name-allowlist.json
       - name: The connector's version only goes up with what it ships
         # API-1.156 (scripts/connector-version-guard.js): new contents under an unchanged version,
-        # a hash edited by hand, fail. The base branch's copy of the guard, as above.
+        # a hash edited by hand, fail. Compared with the merge's own first parent (the base branch
+        # as it was when this checkout was made), not main as it is now: a main that has moved on
+        # would otherwise be read as a change made here. The base branch's copy of the guard.
         if: github.event_name == 'pull_request'
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
-          git fetch --no-tags --depth=1 origin "$BASE_REF"
+          git fetch --no-tags --depth=2 origin "$GITHUB_SHA"
+          if git rev-parse -q --verify "$GITHUB_SHA^2" > /dev/null; then
+            base="$GITHUB_SHA^1"
+          else
+            git fetch --no-tags --depth=1 origin "$BASE_REF"
+            base=FETCH_HEAD
+          fi
           rm -f "$RUNNER_TEMP/base-version.json"
-          git show "FETCH_HEAD:connect/extension/version.json" > "$RUNNER_TEMP/base-version.json" || rm -f "$RUNNER_TEMP/base-version.json"
-          if git show "FETCH_HEAD:scripts/connector-version-guard.js" > "$RUNNER_TEMP/version-guard.js"; then
+          git show "$base:connect/extension/version.json" > "$RUNNER_TEMP/base-version.json" || rm -f "$RUNNER_TEMP/base-version.json"
+          if git show "$base:scripts/connector-version-guard.js" > "$RUNNER_TEMP/version-guard.js"; then
             guard="$RUNNER_TEMP/version-guard.js"
           else
             guard=scripts/connector-version-guard.js
