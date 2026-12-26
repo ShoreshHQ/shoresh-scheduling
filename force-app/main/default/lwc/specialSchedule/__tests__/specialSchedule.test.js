@@ -719,6 +719,45 @@ describe("c-special-schedule", () => {
     expect(importSaid(element).lines).toEqual(["From Sports Day.csv."]);
   });
 
+  it("the bar's own line says what was left out and what was not placed, and it is spoken", async () => {
+    const { element } = await render(dayPlan([",", ","]));
+    const plan = dayPlan([",", ","]);
+    importPlan.mockResolvedValue({
+      plan,
+      added: [],
+      notGroups: ["Red", "Blue"],
+      placed: 4,
+      replaced: []
+    });
+    openPlan.mockResolvedValue({
+      ...plan,
+      schedule: { ...plan.schedule, notPlaced: ["Art · Cedar · Opening"] }
+    });
+    await chooseFile(element, "Sports Day.csv", "Time,Cedar\n9:00-9:45,Relays");
+    const note = importSaid(element).note;
+    expect(note).toBe("Imported: 4 cells placed · 2 left out · 1 not placed");
+    await flush();
+    expect(q(element, '[data-id="announce"]').textContent).toContain(note);
+    // The lists under the grid are the same ones the counts come from.
+    expect(importSaid(element).lines.join(" ")).toContain("Red, Blue");
+    expect(
+      q(element, '[data-id="not-placed"]').querySelectorAll("li")
+    ).toHaveLength(1);
+  });
+
+  it("the bar's line is just the placed cells when nothing was left out or not placed", async () => {
+    const { element } = await render(dayPlan([",", ","]));
+    importPlan.mockResolvedValue({
+      plan: dayPlan([",", ","]),
+      added: [],
+      notGroups: [],
+      placed: 4,
+      replaced: []
+    });
+    await chooseFile(element, "Sports Day.csv", "Time,Cedar\n9:00-9:45,Relays");
+    expect(importSaid(element).note).toBe("Imported: 4 cells placed");
+  });
+
   it("a refused file's message is in the bar's message place too", async () => {
     const { element } = await render(dayPlan([",", ","]));
     importPlan.mockRejectedValue(new Error("refused"));
@@ -959,7 +998,7 @@ describe("c-special-schedule", () => {
       { name: "Gold", cells: ["Opening ceremony"] }
     ]);
     const { note, lines } = importSaid(element);
-    expect(note).toBe("Imported: 3 cells placed");
+    expect(note).toBe("Imported: 3 cells placed · 1 left out");
     expect(lines).toEqual([
       "From Sports Day.csv.",
       "Added to activities: Opening ceremony.",
