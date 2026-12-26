@@ -303,13 +303,12 @@
   gap: var(--scheduler-s1);
 }
 
-/* An all-camp row: one slim line, in the middle of the bunks in view as the week scrolls sideways. */
+/* An all-camp row: one slim line, in the middle of the bunks in view as the week scrolls sideways.
+   It spans every column, so it is positioned and sized as any cell across the bunks is (above):
+   the box as wide as the part in view, its words centred in it. */
 .cell_slim .cell-said {
-  position: sticky;
-  left: calc(50% + var(--scheduler-head-w) / 2);
   flex-direction: row;
   gap: var(--scheduler-s2);
-  transform: translateX(-50%);
 }
 
 /* A cell joined down rows (a long activity) keeps its name in view as the week scrolls down, below
