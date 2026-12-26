@@ -832,31 +832,11 @@ describe("electives, walked", () => {
       await cardSays(page, "electiveSeats").getByText("Archery").waitFor();
     }));
   // The org's look: a long elective's name was cut in both directions along the bottom at 1024 wide.
-  it("shows every elective's name whole along the bottom, and Season actions as a 24 px target, at every width", () =>
+  it("shows every elective's name whole along the bottom, at every width", () =>
     chrome.walked(
       DESK,
       async (page) => {
         await page.locator('c-roots [data-card="weeks"]').waitFor();
-        const seasonMenu = page.locator(
-          '[data-id="season-menu"] [data-id="button"]'
-        );
-        const long = LONG_NAME;
-        for (const width of [320, 390, 1024, 1440]) {
-          await page.setViewportSize({ width, height: 900 });
-          await page.waitForTimeout(300);
-          // On a phone the menu is one row until it is opened, and Season actions is in it.
-          const row = page.getByRole("button", { name: /^Menu/ });
-          if (await row.isVisible()) {
-            await row.click();
-            await seasonMenu.first().waitFor();
-          }
-          const box = await seasonMenu.first().boundingBox();
-          assert.ok(
-            (box?.width ?? 0) >= 24 && (box?.height ?? 0) >= 24,
-            `${String(width)}: Season actions is ${JSON.stringify(box)}`
-          );
-        }
-        await page.setViewportSize(DESK);
         await buildTheWeek(page);
         await go(page, "electiveSeats");
         await page.locator(id("primary")).click();
@@ -923,9 +903,36 @@ describe("electives, walked", () => {
           const names = await page
             .locator(`${id("tile")} .tile-name`)
             .allInnerTexts();
-          assert.ok(names.includes(long), `${String(width)}: ${names.join()}`);
+          assert.ok(
+            names.includes(LONG_NAME),
+            `${String(width)}: ${names.join()}`
+          );
         }
       },
       { start: (page) => page.route("**/camps/medium.json", renameNature) }
     ));
+  // The org's look: Season actions was a 20 px target (WCAG 2.5.8 asks 24).
+  for (const width of [320, 390, 1024, 1440]) {
+    it(`makes Season actions a 24 px target, ${String(width)} wide`, () =>
+      chrome.walked(
+        { width, height: 844, touch: width < 800 },
+        async (page) => {
+          await page.locator('c-roots [data-card="weeks"]').waitFor();
+          // On a phone the menu is one row until it is opened, and Season actions is in it.
+          const row = page.getByRole("button", { name: /^Menu/ });
+          if (await row.isVisible()) {
+            await row.tap();
+          }
+          const button = page.locator(
+            '[data-id="season-menu"] [data-id="button"]'
+          );
+          await button.first().waitFor();
+          const box = await button.first().boundingBox();
+          assert.ok(
+            (box?.width ?? 0) >= 24 && (box?.height ?? 0) >= 24,
+            JSON.stringify(box)
+          );
+        }
+      ));
+  }
 });
