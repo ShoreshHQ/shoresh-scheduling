@@ -84,6 +84,15 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 - Import last year links an elective's double periods also when one day of the week has its own
   times (a short Friday), and reads how long an activity runs the same way; importing the same
   files again no longer adds a second copy of a week beside a special day (2026-12-25).
+- Import last year: on a phone each question's answers sit under it, so a menu no longer runs off the
+  page, and a long answer takes the lines it needs; a screen reader hears which item each Keep and
+  Remove is for; and an import that added nothing no longer shows an empty "Added" (2026-12-25).
+- Import choices fits a phone and a window at 400%: the bar's words no longer print over each other,
+  long names and reasons take the lines they need, and the sheet scrolls by itself. The keyboard's
+  place shows in high contrast, "Add as an activity" is said as it is written, and a refusal goes once Import is pressed again
+  (2026-12-25).
+- Import a list: closing it while a file is still being read drops that file; opened again, it no longer
+  shows that file's rows or its refusal, or checks the next file against the older setup (2026-12-25).
 - Roots shows the season as it is right after you undo or import on it, without leaving and coming
   back; the keyboard stays where it was (2026-12-25).
 - When two time blocks or bunks in an imported week are kept as one, the week holds that block or

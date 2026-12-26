@@ -298,12 +298,11 @@
   min-height: var(--scheduler-control-h);
 }
 
+/* A long name or reason takes the lines it needs: never cut (WCAG 1.4.10). */
 .row > span {
   padding: 0 var(--scheduler-space-control-x);
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .row_tall {
@@ -318,16 +317,11 @@
   color: var(--scheduler-text-2);
 }
 
-.text_wrap {
-  white-space: normal !important;
-}
-
 .options {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: var(--scheduler-s2);
-  overflow: visible !important;
 }
 
 .choice {
@@ -387,7 +381,57 @@
 }
 
 .done:focus-visible,
+.sheet:focus-visible,
 [data-card]:focus-visible {
   outline: none;
   box-shadow: var(--scheduler-focus-ring);
+}
+
+/* High contrast paints no shadows, so there the ring is an outline (WCAG 2.4.7). */
+@media (forced-colors: active) {
+  .choices :focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
+  }
+}
+
+/* A phone, or a window at 400%: the rail takes the lines it needs, the sheet scrolls by itself, and
+   each question's answers sit under it (WCAG 1.4.10). */
+@media (max-width: 40em) {
+  .rail,
+  .side_left {
+    flex-wrap: wrap;
+  }
+
+  .side_left {
+    flex-basis: 100%;
+  }
+
+  .file-name {
+    max-width: 100%;
+  }
+
+  .card {
+    padding: var(--scheduler-s4) var(--scheduler-s3);
+  }
+
+  .sheet {
+    overflow-x: auto;
+  }
+
+  .sheet table {
+    min-width: calc(var(--scheduler-u) * 200);
+  }
+
+  .sheet td,
+  .sheet th {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--scheduler-s1);
+    padding: var(--scheduler-s1) var(--scheduler-s5) var(--scheduler-s1) 0;
+  }
 }
