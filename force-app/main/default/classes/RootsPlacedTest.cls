@@ -100,8 +100,14 @@ private class RootsPlacedTest {
       return grid;
     }
 
+    /** A kind set up in Shoresh points at a record: a grid whose item points at nothing is refused. */
     private Id itemId(String kind) {
-      return kind == 'A' ? activity.Id : null;
+      if (kind == 'A') {
+        return activity.Id;
+      }
+      return ScheduleGridRules.SET_UP_KINDS.contains(kind)
+        ? ids.get('Lunch')
+        : null;
     }
 
     private List<String> row(String kind) {
