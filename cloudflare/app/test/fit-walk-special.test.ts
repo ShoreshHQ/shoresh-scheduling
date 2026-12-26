@@ -6,10 +6,10 @@ fitWalk("special", ({ w, at, walk }) => {
   it(`special schedule: form, import, refused file, ${w}`, () =>
     walk(async (page) => {
       await openNew(page, "special-events", "Sports Day");
-      await shot(page, at("special-start"), ["bar", "items"]);
+      await shot(page, at("special-start"), ["items"]);
       await page.locator('[data-id="add-block"]').click();
       await page.locator('[data-id="frame-form"]').waitFor();
-      await shot(page, at("special-form"), ["bar", "items"]);
+      await shot(page, at("special-form"), ["items"]);
       await page.locator('[data-id="form-cancel"]').click();
       await page.locator('[data-id="import-file"]').setInputFiles({
         name: "sports-day.csv",

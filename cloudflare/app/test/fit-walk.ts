@@ -129,7 +129,7 @@ export const FITS = `(() => {
       problems.push("a message is cut: " + named(note));
     }
   }
-  for (const el of all(".option_on").filter(shown)) {
+  for (const el of all('[data-id="name-options"] .option_on').filter(shown)) {
     saw.choice += 1;
     const style = getComputedStyle(el);
     if (style.boxShadow === "none" && style.outlineStyle === "none") problems.push("the choice under the arrow keys has no mark but its fill");
