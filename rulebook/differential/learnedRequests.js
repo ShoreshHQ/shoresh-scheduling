@@ -3,12 +3,19 @@
  * rulebook/js/learnedScreenCalls.js), for the differential that holds today's c/learned and the Rust
  * core's typed learned screen to the same answers (__tests__/learned-screen.test.js).
  *
- * Questions of every family (recorded ones and new ones built part by part, with escapes, blanks,
- * unknown families and names every JavaScript object holds), answers of every shape, setups and camp
+ * Questions of every family (recorded ones and new ones built part by part, with escapes, blanks and
+ * unknown families), answers of every shape, setups and camp
  * words from the recorded cases, and histories of events and remembered answers that tie in time,
  * repeat ids, undo, forget patterns and move patterns between bands. Each seed makes one request of
  * every call. core/engine/src/learned_screen/requests.rs draws the same kinds for the Rust
  * invariants; the two are written apart, so each seed means something else in each.
+ *
+ * Left out, because the core answers them differently on purpose (register 130, 113, 206) or
+ * JavaScript stops on them: names every JavaScript object holds ("constructor", "__proto__",
+ * "toString" as a name or a family), saved dates the JavaScript date parser reads in its own way, a
+ * stored question that is not text, a person's name that is a list or an object, a learnedIsAnswer
+ * with no row, and a null among the remembered answers. core/engine/src/learned_screen/requests.rs
+ * still draws all of them.
  */
 import { keyPart, keyParts } from "c/patterns";
 import { mulberry32 } from "../../force-app/main/default/lwc/engine/random";
@@ -288,7 +295,7 @@ class Draw {
 
   setup() {
     if (this.chance(0.4) || !this.p.setups.length) {
-      return null;
+      return this.pick([null, {}, false]);
     }
     return this.pick(this.p.setups);
   }
@@ -406,7 +413,7 @@ class Draw {
 
   history() {
     const few = this.fewQuestions();
-    const ids = ["a1", "a2", "a3", "", null, "pattern:numbered:swim"];
+    const ids = ["a1", "a2", "a3", "", null, 7, "pattern:numbered:swim"];
     const events = [];
     for (let i = 0, n = this.below(20); i < n; i++) {
       const o = this.record(few, ids, i);
@@ -650,6 +657,20 @@ export const MUST_REACH = [
  * missed. A save that undoes a forgotten pattern's marker while an older answer disagrees: the
  * pattern's band falls, but no demoted line (MEMO-4.1; the guard in the core's `patterns_after`).
  */
+function patternRows(list) {
+  return {
+    call: "learnedPatternRows",
+    terms: [],
+    rows: list.map(([question, answer], i) => ({
+      question,
+      answer,
+      savedAt: "2026-07-01T12:00:00Z",
+      byYou: true,
+      id: `r${i}`
+    }))
+  };
+}
+
 export const PINNED = [
   {
     call: "learnedHistory",
@@ -690,5 +711,23 @@ export const PINNED = [
       byYou: true,
       id: `r${i}`
     }))
-  }
+  },
+  // verdict_words (core pattern_row.rs): similar names kept apart, lists read as one or as several
+  patternRows([
+    ["similar|activity|x|y|Swim|swim", "different"],
+    ["similar|activity|x|y|Golf|golf", "different"],
+    ["list|Swim, Golf", "one"],
+    ["list|Arts, Crafts", "one"],
+    ["list|Lunch, Dinner", "several"],
+    ["list|Drama, Music", "several"]
+  ]),
+  // groups read as split, and (their own request) as one
+  patternRows([
+    ["split|Bunk 1", "split"],
+    ["split|Bunk 2", "split"]
+  ]),
+  patternRows([
+    ["split|Bunk 1", "keep"],
+    ["split|Bunk 2", "keep"]
+  ])
 ];

@@ -166,7 +166,8 @@ cargo build with `-j 2`; CI runs all of them, `docs/ci-setup.md`):
 | Seat rules benchmark | `cargo test -j 2 --release -p engine --test seat_rules_bench -- --ignored --nocapture` |
 | Elective seats differential, old against typed | `cargo test -j 2 -p engine --lib seats::` (`DIFF_SEEDS`, 20,000 by default; `DIFF_FROM`) |
 | Elective seats benchmark | `cargo test -j 2 --release -p engine --test seats_bench -- --ignored --nocapture` |
-| Learned screen differential, old against typed | `cargo test -j 2 -p engine --lib learned_screen::` (`DIFF_SEEDS`, `DIFF_FROM`) |
+| Learned screen, the core's own random requests and invariants | `cargo test -j 2 -p engine --lib learned_screen::` (`DIFF_SEEDS`, `DIFF_FROM`) |
+| Learned screen differential, JavaScript against the WebAssembly | `npx sfdx-lwc-jest -- --config jest.differential.config.js --maxWorkers=2 learned-screen` (`DIFF_LEARNED_SEEDS`, 5,000 by default; `DIFF_LEARNED_FROM`; build the WebAssembly first) |
 | Learned screen benchmark | `cargo test -j 2 --release -p engine --test learned_bench -- --ignored --nocapture` |
 | Set times differential, the core against a reading of today's Apex | `cargo test -j 2 -p engine --lib set_times::` (`DIFF_SEEDS`, 4,000 by default; `DIFF_FROM`) |
 | Set times benchmark | `cargo test -j 2 --release -p engine --test set_times_bench -- --ignored --nocapture` |
