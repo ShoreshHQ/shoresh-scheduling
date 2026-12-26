@@ -948,7 +948,7 @@ fn answers_where_javascript_stops_or_reads_its_own_objects() {
 }
 
 /// Names that make a pattern of lists, of similar names kept apart and of groups: the same
-/// requests as the last three of `PINNED` in `rulebook/differential/learnedRequests.js`, which
+/// requests as the last five of `PINNED` in `rulebook/differential/learnedRequests.js`, which
 /// today's JavaScript answers the same way.
 #[test]
 fn patterns_of_lists_similar_names_and_groups_say_what_they_are() {
@@ -975,16 +975,19 @@ fn patterns_of_lists_similar_names_and_groups_say_what_they_are() {
         titles(&[
             ("similar|activity|x|y|Swim|swim", "different"),
             ("similar|activity|x|y|Golf|golf", "different"),
-            ("list|Swim, Golf", "one"),
-            ("list|Arts, Crafts", "one"),
-            ("list|Lunch, Dinner", "several"),
-            ("list|Drama, Music", "several"),
         ]),
-        [
-            "Different names: “Golf” / “golf” and “Swim” / “swim”",
-            "Kept as one activity: Arts, Crafts and Swim, Golf",
-            "Split into choices: Drama, Music and Lunch, Dinner",
-        ]
+        ["Different names: “Golf” / “golf” and “Swim” / “swim”"]
+    );
+    assert_eq!(
+        titles(&[("list|Swim, Golf", "one"), ("list|Arts, Crafts", "one")]),
+        ["Kept as one activity: Arts, Crafts and Swim, Golf"]
+    );
+    assert_eq!(
+        titles(&[
+            ("list|Swim, Golf", "several"),
+            ("list|Arts, Crafts", "several")
+        ]),
+        ["Split into choices: Arts, Crafts and Swim, Golf"]
     );
     assert_eq!(
         titles(&[("split|Bunk 1", "split"), ("split|Bunk 2", "split")]),

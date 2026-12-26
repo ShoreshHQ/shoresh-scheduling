@@ -715,11 +715,15 @@ export const PINNED = [
   // verdict_words (core pattern_row.rs): similar names kept apart, lists read as one or as several
   patternRows([
     ["similar|activity|x|y|Swim|swim", "different"],
-    ["similar|activity|x|y|Golf|golf", "different"],
+    ["similar|activity|x|y|Golf|golf", "different"]
+  ]),
+  patternRows([
     ["list|Swim, Golf", "one"],
-    ["list|Arts, Crafts", "one"],
-    ["list|Lunch, Dinner", "several"],
-    ["list|Drama, Music", "several"]
+    ["list|Arts, Crafts", "one"]
+  ]),
+  patternRows([
+    ["list|Swim, Golf", "several"],
+    ["list|Arts, Crafts", "several"]
   ]),
   // groups read as split, and (their own request) as one
   patternRows([
