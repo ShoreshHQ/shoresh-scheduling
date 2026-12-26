@@ -39,6 +39,14 @@ public with sharing class RootsTable {
     public Glimpse generated;
     @AuraEnabled
     public Glimpse manual;
+    /**
+     * Whether the shown week's Generated draft, and its Manual draft, hold a placed cell on any
+     * day (not only the day the glimpse draws): which one leads the Schedules pile.
+     */
+    @AuraEnabled
+    public Boolean generatedPlaced = false;
+    @AuraEnabled
+    public Boolean manualPlaced = false;
     @AuraEnabled
     public List<Seat> seats = new List<Seat>();
     /**
@@ -65,12 +73,6 @@ public with sharing class RootsTable {
 
   /** The first day of a draft, its first groups across and its time blocks down. */
   public class Glimpse {
-    /**
-     * Whether the draft holds a placed cell on any day, not only the one drawn (RootsPlaced): the
-     * Schedules pile's front card is the one that does.
-     */
-    @AuraEnabled
-    public Boolean placed = false;
     @AuraEnabled
     public List<String> groups = new List<String>();
     @AuraEnabled

@@ -23,23 +23,14 @@ public with sharing class RootsGlimpses {
     if (generatedId == null && manualId == null) {
       return;
     }
+    result.generatedPlaced =
+      generatedId != null && placed.contains(generatedId);
+    result.manualPlaced = manualId != null && placed.contains(manualId);
     Map<Id, Map<Date, List<ScheduleDay__c>>> days = firstDays(
       new Set<Id>{ generatedId, manualId }
     );
     result.generated = glimpseOf(days.get(generatedId));
     result.manual = glimpseOf(days.get(manualId));
-    markPlaced(result.generated, generatedId, placed);
-    markPlaced(result.manual, manualId, placed);
-  }
-
-  private static void markPlaced(
-    RootsTable.Glimpse glimpse,
-    Id scheduleId,
-    Set<Id> placed
-  ) {
-    if (glimpse != null) {
-      glimpse.placed = placed.contains(scheduleId);
-    }
   }
 
   private static Id firstDraft(
