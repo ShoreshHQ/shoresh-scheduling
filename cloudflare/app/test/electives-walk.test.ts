@@ -839,6 +839,16 @@ describe("electives, walked", () => {
         await page.locator('c-roots [data-card="weeks"]').waitFor();
         const seasonMenu = page.locator('[data-id="season-menu"] button');
         const long = LONG_NAME;
+        for (const width of [320, 390, 1024, 1440]) {
+          await page.setViewportSize({ width, height: 900 });
+          await page.waitForTimeout(300);
+          const box = await seasonMenu.first().boundingBox();
+          assert.ok(
+            (box?.width ?? 0) >= 24 && (box?.height ?? 0) >= 24,
+            `${String(width)}: Season actions is ${JSON.stringify(box)}`
+          );
+        }
+        await page.setViewportSize(DESK);
         await buildTheWeek(page);
         await go(page, "electiveSeats");
         await page.locator(id("primary")).click();
@@ -906,18 +916,6 @@ describe("electives, walked", () => {
             .locator(`${id("tile")} .tile-name`)
             .allInnerTexts();
           assert.ok(names.includes(long), `${String(width)}: ${names.join()}`);
-        }
-        await page.locator(id("close")).click();
-        await go(page, "roots");
-        await page.locator('c-roots [data-card="weeks"]').waitFor();
-        for (const width of [320, 390, 1024, 1440]) {
-          await page.setViewportSize({ width, height: 900 });
-          await page.waitForTimeout(300);
-          const box = await seasonMenu.first().boundingBox();
-          assert.ok(
-            (box?.width ?? 0) >= 24 && (box?.height ?? 0) >= 24,
-            `${String(width)}: Season actions is ${JSON.stringify(box)}`
-          );
         }
       },
       { start: (page) => page.route("**/camps/medium.json", renameNature) }
