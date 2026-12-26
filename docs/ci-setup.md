@@ -117,7 +117,7 @@ pull request that runs every class) checks coverage.
 ### The nightly full run on main (the safety net)
 
 Merges to main run only the quick check ("LWC Jest and Code Analyzer") and the Mac checks. The quick check is a summary:
-it passes only when its jobs, run side by side, pass ("LWC Jest", "LWC Jest, as if the
+it passes only when its jobs, run side by side, pass ("LWC Jest" (which gathers its three parts), "LWC Jest, as if the
 package had its namespace", "Code Analyzer and Apex file checks", and "Connector on ..." for Linux and
 Windows); open the red one to see why. Every night at 07:15 UTC
 (03:15 New York time in summer, 02:15 in winter) the full check runs on main: deploy and every
@@ -387,23 +387,74 @@ sharing and query limits at run time.
 
 ## Engine branch coverage (in "LWC Jest")
 
-The LWC Jest job runs `npm run test:unit:coverage`: every test, measuring branch coverage of the
-three engines (`engine`, `electiveEngine`, `importEngine`), each folder as a
-whole. It fails when one drops under its line in `jest.config.js` (`coverageThreshold`). The code
+"LWC Jest" runs every test, measuring branch coverage of the three engines (`engine`,
+`electiveEngine`, `importEngine`), each folder as a whole, in three parts run side by side (below);
+the job named "LWC Jest" then puts the parts' coverage together. It fails when one engine drops under its line in
+`jest.config.js` (`coverageThreshold`), which is still where the limits are written: the job reads
+them from there (`scripts/ci-coverage-merge.js`). The code
 review of 2026-11-25 set the bar at 90%. The Generated Schedule and import engines are held at 90%
 (92.2% and 90.2% that day); the elective engine at its level that day, 89.9% (the seat matching's
 rare fallback search is untested), and it may only go up, to 90. The margins are small: a change
 that adds untested branches to the import or elective engine fails this check until it is tested.
 The job prints each engine file's figures, uncovered lines included. Run on a few folders only,
-the script fails on the engines it didn't run; it prints text only (no HTML report). On a Mac the
-engines' tests take as long with coverage as without (164 s and 168 s); on CI the job took 13 and
-16 minutes in its first two runs, against 8.5 to 13.5 without coverage, so any extra is within
-the runners' own variation.
+the script fails on the engines it didn't run; it prints text only (no HTML report). Locally,
+`npm run test:unit:coverage` still runs everything in one go and judges the limits itself.
 
 Not run by CI: the engine's full seed sweeps (`npm run test:engine:full`, about 15 minutes): the
 desktop differential's camps 101-400, the search proof check 51-150, properties 101-300, across
 61-200 and the ported spare-cell options 26-100. CI runs the first, smaller sample of the same
 seeds. Run the full sweep before changing the engine (docs/engine/protocol.md).
+
+## Long checks in parts ("LWC Jest", "Cloudflare Worker, run locally")
+
+The two longest checks were one job each, 13 to 28 minutes (2026-12-25). They are now jobs that run
+side by side, doing the same tests, none dropped, loosened or run less often. The job that keeps each
+old name only gathers its parts, so everything that looks for the name (the merge procedure, ruleset
+P2 through "LWC Jest and Code Analyzer", the scripts and this file) is unchanged.
+
+| Name in the checks list                         | What it is                                                                                         |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| "LWC Jest, part 1 of 3" (and 2, 3)              | Jest on a third of the test files, saving its coverage and which files it ran                      |
+| **"LWC Jest"**                                  | Gathers them: every part passed, every file ran once, coverage of all parts meets `jest.config.js` |
+| "Cloudflare, WebAssembly built once"            | Builds the core's two WebAssembly files once and shares them                                       |
+| "Cloudflare, types, lint and what a week costs" | Strict types, strict lint and `npm run measure`, once                                              |
+| "Cloudflare Worker tests, part 1 of 2" (and 2)  | `npm test`'s own command on half the test files                                                    |
+| **"Cloudflare Worker, run locally"**            | Gathers them: build, checks and both parts passed, every file ran once                             |
+
+- **No file is listed by hand.** Jest's parts are made from what `sfdx-lwc-jest --listTests` finds; the
+  Worker's from the quoted pattern in `cloudflare/package.json`'s "test" script, the one `npm test`
+  runs. A new test file is found by the same pattern as before and goes to the lightest part.
+- **Balanced by time.** `scripts/ci-split.js` gives the longest file to the lightest part, from the
+  seconds each file took, `scripts/ci-test-times.json`. A file with no time yet counts by its size. Refresh
+  the times when the parts drift apart (one finishes more than about two minutes after the others): download the
+  parts' `ran.json` files from a run of this branch (`gh run download <run> --pattern 'jest-part-*' --dir parts`, and
+  `--pattern 'cloudflare-part-*'`) and run `node scripts/ci-split.js times jest parts`, then the same for `cloudflare`.
+  A stale file only makes the parts uneven; it can never drop a test.
+- **The proof.** Every part writes `ran.json`, the files it ran with their test counts. The gathering job
+  asks again which files exist and fails on any that ran in no part, in two parts, or that does not exist, on
+  a part that ran a file it was not given or did not run one it was, and on a part with no proof.
+  Its log prints each part's files, tests and time.
+  The listing is also checked against a read of the folder that shares no code with the splitter
+  (`ls` for the Worker, `git ls-files` for Jest): a splitter that loses files cannot agree with itself.
+  `npm test` in `cloudflare/package.json` is pinned to what CI runs (a test in `ci-split.test.js`): an extra
+  option or a second command there fails the test instead of being ignored. A part run again with
+  "Re-run failed jobs" replaces its saved files (`overwrite: true`), and the gathering job reads the new ones.
+- **A part that did not pass cannot be passed over.** The gathering job runs whatever happened (`if: always()`;
+  a skipped gathering job could read as passed) and its first step fails unless every job it needs ended as
+  exactly `success`: failed, cancelled and skipped all fail it. "LWC Jest and Code Analyzer" then reads the
+  gathering jobs as it always did. `scripts/__tests__/ci-split.test.js` pins this in ci.yml.
+- **Coverage.** A part sees only the coverage of the files it ran, so it is not held to the limits
+  (`--coverageThreshold='{}'`). It saves `coverage-final.json`; "LWC Jest" merges them
+  (`scripts/ci-coverage-merge.js`), prints the same table and summary, and applies each limit in
+  `jest.config.js` the way Jest does: every file under the folder, together.
+- **How many parts.** The runners are GitHub's, about 20 at once shared by every branch, so the
+  number of parts is the smallest that brings each check to 8 to 10 minutes at most. Measured on
+  2026-12-25 and 26: LWC Jest alone took 19.6 to 27.9 minutes, and its tests add up to about 3,000 seconds
+  of worker time, so 3 parts of 5.7 to 6.5 minutes each (2 parts would be about 9 to 10 plus the queue's variation; a fourth would
+  add a runner for about a minute). The Worker took 18.4 to 21.1 minutes: its tests add up to about 12 minutes, so 2 test parts of 6.3 to 7.1
+  minutes, beside "types, lint and what a week costs" (6.3) once the WebAssembly is built (1.0). One run of everything uses 3 + 2 + 1 + 1
+  runners for these two checks, where it used 2.
+  To change the number, change the `part` list of the matrix; the count is read from it (`strategy.job-total`).
 
 ## The AI connector on macOS, Windows and Linux ("Connector on ...")
 
@@ -474,7 +525,8 @@ bare file in Node with no imports (as a Salesforce screen and a Cloudflare Worke
 the rulebook's cell, at-camp and seat cases and one whole week case through it, and keeps the file as the run's `engine-wasm`
 artifact. Cargo's downloads and build are cached per system.
 
-They run only when the change touches `core/`, `rulebook/`, `cloudflare/`, `screens/`, the Salesforce week screens the page is held to, `scripts/engine-wasm-check.mjs` or
+They run only when the change touches `core/`, `rulebook/`, `cloudflare/`, `screens/`, the Salesforce week screens the page is held to, `scripts/engine-wasm-check.mjs`, the files that split and prove the long checks (`scripts/ci-split.js`,
+`ci-node-test-reporter.mjs`, `ci-test-times.json`, `ci-coverage-merge.js`) or
 these checks' workflows ("Which core checks this change needs"), and always on main, nightly and by hand.
 All but the Mac one, a check of its own (rule CI-11), count in "LWC Jest and Code Analyzer", which passes a skipped core job only when
 that first check said the change doesn't need it.
@@ -490,7 +542,7 @@ TypeScript and strict lint, plays every week case in the shared rulebook through
 byte, saves and reads back every one camp records can hold, brings a camp's tables up to date from
 each earlier version, opens the page in the machine's own Chrome (generate, reload, changed since, no answer, signed out, keyboard, phone width), sends it bad requests and bad sign-ins (with keys made on the spot), proves each strict rule catches a deliberate mistake, and prints what
 each week costs beside Cloudflare's limits (it fails on memory or on rows written, never on time). It has no
-Cloudflare sign-in and no secret, and uploads nothing. It runs when the core jobs run (above) and
+Cloudflare sign-in and no secret, and uploads nothing. It runs in parts (below). It runs when the core jobs run (above) and
 counts in "LWC Jest and Code Analyzer" the same way. Salesforce's package and scans read only
 `force-app` and `connect`, so they never see this folder, nor `screens/`, whose TypeScript this job checks too.
 
