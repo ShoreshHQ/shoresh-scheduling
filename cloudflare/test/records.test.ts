@@ -140,16 +140,19 @@ describe("every rulebook week camp records can hold", () => {
       "ported-015",
       "rules-023",
       "rules-061",
-      "rules-064",
       "rules-065",
       "search-004",
-      "search-009",
       "search-011",
-      "search-015",
       "search-027",
-      "search-029",
-      "search-042",
       "search-045"
+    ],
+    // An activity is always at its own place, so no camp's other programs do this.
+    "another program's activity somewhere other than its own place": [
+      "rules-064",
+      "search-009",
+      "search-015",
+      "search-029",
+      "search-042"
     ],
     // Setup no camp can have: Salesforce's own rules refuse it too.
     "not a value setup takes: activities.length": ["core-026"],
@@ -199,7 +202,14 @@ describe("every rulebook week camp records can hold", () => {
     const made = campOf(camp);
     if ("why" in made) {
       (dontFit[made.why] ??= []).push(id);
-    } else if (otherProgramsOf(made.camp)?.published.length !== 0) {
+      continue;
+    }
+    const others = otherProgramsOf(made.camp);
+    if (others === null) {
+      (dontFit[
+        "another program's activity somewhere other than its own place"
+      ] ??= []).push(id);
+    } else if (others.published.length > 0) {
       (dontFit["an activity another program's published week does"] ??=
         []).push(id);
     } else {
