@@ -1,495 +1,393 @@
 #!/usr/bin/env node
 /**
- * `npm run rulebook:regenerate`: makes every file derived from the engines again, in the right
- * order, in a temporary copy of the repository, and says which recorded cases would change.
+ * `npm run rulebook:regenerate`: makes every file derived from the engines again, in a temporary
+ * copy of the repository, and shows what would change. Nothing in the repository is written.
+ * `npm run rulebook:regenerate -- --write` then writes exactly what was shown, provided the tree
+ * is the one that was looked at (same HEAD, same files); otherwise it says to look again.
+ * The recipe is skills/change-a-scheduling-rule.
  *
- *   npm run rulebook:regenerate                      look: writes nothing, prints what would change
- *   npm run rulebook:regenerate -- --write GEN-8.35  write: only if the rule's areas cover every change
- *
- * Which files: every file under rulebook/cases, the core's headings.rs and letters.rs, and the
- * Apex tests that hold a rules area's cases. Cases nobody makes by script (campWords, locks,
- * seatRules, atCamp, cells) are copied unchanged. The recipe is skills/change-a-scheduling-rule.
- *
- * "Outside the rule's areas" is decided in one place: AREA_OF_FILE gives each changed file one
- * area, RULE_AREAS gives each rule family (the letters before its number) the areas it may change,
- * and a changed file whose area is not listed for the named rule's family makes --write refuse.
- * A rule that really reaches another area is allowed by adding that area to its family below, in
- * the same pull request, where the review sees it.
+ * The look keeps its result in the git folder (so it is never committed): plan.json, files/, the
+ * log of the steps, and written.json (what the last write left, so a second look is not refused
+ * for the files the first write changed).
  */
+const crypto = require("crypto");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { execFileSync, spawnSync } = require("child_process");
 
 const ROOT = path.join(__dirname, "..");
+// Follows the Node's Unicode version, not any rule: shown, never written.
+const LETTERS = "core/engine/src/letters.rs";
 
-const WEEKS = "weeks";
-const SEATS = "seats";
-const LEARNED = "learned";
-const SET_TIMES = "setTimes";
-
-/** The areas each rule family (docs/protocol/<family>.md, GEN in docs/engine) may change. */
-const RULE_AREAS = {
-  GEN: [WEEKS],
-  WEEK: [WEEKS, SET_TIMES],
-  DIV: [WEEKS],
-  PROG: [WEEKS],
-  PUB: [WEEKS],
-  SPECIAL: [WEEKS, SET_TIMES],
-  CLOSE: [WEEKS, SEATS, SET_TIMES],
-  ELECT: [WEEKS, SEATS],
-  LOCK: [WEEKS, "locks"],
-  MEMO: [LEARNED],
-  INGEST: [LEARNED, SET_TIMES],
-  API: [SEATS],
-  // The layer under every other: it may reach anything a rule reaches, but never the Node-made
-  // letters table, which no rule changes.
-  CORE: [WEEKS, SEATS, LEARNED, SET_TIMES, "locks", "campWords"]
-};
-
-/** The area of a changed file, by its path from the repository's root; "node" is no rule's. */
-function areaOfFile(file) {
-  const rules = [
-    [/^rulebook\/cases\/(week|steps|why)\//, WEEKS],
-    [/^rulebook\/cases\/(progress|work|runs)\.json$/, WEEKS],
-    [/^rulebook\/cases\/(seats|seatRules)\//, SEATS],
-    [/^rulebook\/cases\/(learned|patterns|learnedScreen)\//, LEARNED],
-    [/^core\/engine\/src\/headings\.rs$/, LEARNED],
-    [/^rulebook\/cases\/setTimes\//, SET_TIMES],
-    [/^rulebook\/cases\/locks\//, "locks"],
-    [/^rulebook\/cases\/campWords\//, "campWords"],
-    [/^core\/engine\/src\/letters\.rs$/, "node"]
-  ];
-  const hit = rules.find(([re]) => re.test(file));
-  return hit ? hit[1] : "other";
-}
-
-/** An Apex test holds the cases of one area; it belongs to that area. */
-function areaOfApexTest(entry) {
-  return areaOfFile(`rulebook/cases/${entry.area}/cases.json`);
-}
+const npm = (script) => ["npm", "run", script];
+const jest = (names) => [
+  "npx",
+  "sfdx-lwc-jest",
+  "--",
+  "--maxWorkers=2",
+  "--testRegex",
+  `rulebook/harvest/make(${names})\\.js$`
+];
+const step = (name, cmd, harvest, clear) => ({ name, cmd, harvest, clear });
 
 /**
- * The commands, in the order that works: the week cases are made first and the files made from
- * them after; make.js empties cases/week, so synthetic comes after it. Each harvest needs its own
- * empty folder (the week's `make` reads every file in its folder).
+ * In the order that works: make empties cases/week, so the rest come after it. Each Jest start
+ * costs about a minute, so makers that do not read each other's files share one. A harvest needs
+ * a folder of its own, empty (the week's and the seats').
  */
 const STEPS = [
-  ["harvest", "rulebook:harvest", "weekHarvest"],
-  ["make", "rulebook:make", "weekHarvest"],
-  ["synthetic", "rulebook:synthetic"],
-  ["steps", "rulebook:steps"],
-  ["why", "rulebook:why"],
-  ["progress", "rulebook:progress"],
-  ["work", "rulebook:work"],
-  ["runs", "rulebook:runs"],
-  ["patterns", "rulebook:patterns"],
-  ["learnedScreen", "rulebook:learnedScreen"],
-  ["learned", "rulebook:learned"],
-  ["letters", "rulebook:letters"],
-  ["setTimes", "rulebook:setTimes"],
-  ["seats harvest", "rulebook:seats:harvest", "seatHarvest"],
-  ["seats", "rulebook:seats", "seatHarvest"],
-  ["apex", "rulebook:apex"]
+  step("harvest", npm("rulebook:harvest"), "week"),
+  step("make", npm("rulebook:make"), "week"),
+  step(
+    "synthetic, patterns, learnedScreen",
+    jest("Synthetic|Patterns|LearnedScreen")
+  ),
+  step(
+    "steps, why, progress, work, runs",
+    jest("Steps|Why|Progress|Work|Runs")
+  ),
+  step("learned", npm("rulebook:learned")),
+  step("letters", npm("rulebook:letters")),
+  step("setTimes", npm("rulebook:setTimes")),
+  step("seats harvest", npm("rulebook:seats:harvest"), "seats"),
+  step("seats", npm("rulebook:seats"), "seats", "rulebook/cases/seats"),
+  step("apex", npm("rulebook:apex"))
 ];
 
-const SHOWN_CASES = 3;
-const SHOWN_NAMES = 12;
-const SHOWN_VALUE = 90;
-
-/* ---------- the temporary copy ---------- */
-
-/** Every file git knows of or would add, as paths from the root that exist now. */
-function filesOfTree() {
-  const out = execFileSync(
-    "git",
-    ["ls-files", "-z", "--cached", "--others", "--exclude-standard"],
-    { cwd: ROOT, maxBuffer: 1 << 28 }
-  );
-  return [...new Set(out.toString("utf8").split("\0").filter(Boolean))].filter(
-    (f) => fs.lstatSync(path.join(ROOT, f), { throwIfNoEntry: false })?.isFile()
-  );
+/** The paths the steps write; a difference anywhere else stops the look. */
+function generatedPaths() {
+  const { AREAS } = require("./js/apexCases");
+  const tests = [...new Set(AREAS.map((a) => a.test))];
+  return [
+    "rulebook/cases",
+    "core/engine/src/headings.rs",
+    LETTERS,
+    ...tests.map((t) => `force-app/main/default/classes/${t}.cls`)
+  ];
 }
 
-function copyTree(into) {
-  for (const f of filesOfTree()) {
-    const to = path.join(into, f);
-    fs.mkdirSync(path.dirname(to), { recursive: true });
-    fs.copyFileSync(path.join(ROOT, f), to);
+const isGenerated = (file, generated) =>
+  generated.some((g) => file === g || file.startsWith(`${g}/`));
+const sha = (buf) => crypto.createHash("sha256").update(buf).digest("hex");
+const read = (file) => (fs.existsSync(file) ? fs.readFileSync(file) : null);
+const git = (root, ...args) =>
+  execFileSync("git", args, { cwd: root, maxBuffer: 1 << 28 }).toString();
+
+/** What git knows of or would add, as paths from the root that exist now. */
+function treeFiles(root) {
+  const names = git(
+    root,
+    "ls-files",
+    "-z",
+    "--cached",
+    "--others",
+    "--exclude-standard"
+  );
+  return [...new Set(names.split("\0").filter(Boolean))]
+    .filter((f) =>
+      fs.lstatSync(path.join(root, f), { throwIfNoEntry: false })?.isFile()
+    )
+    .sort();
+}
+
+/** HEAD and every working file: the tree a look saw. */
+function fingerprint(root) {
+  const h = crypto.createHash("sha256").update(git(root, "rev-parse", "HEAD"));
+  for (const f of treeFiles(root)) {
+    h.update(`\0${f}\0${sha(fs.readFileSync(path.join(root, f)))}`);
   }
-  fs.symlinkSync(
-    fs.realpathSync(path.join(ROOT, "node_modules")),
-    path.join(into, "node_modules")
-  );
+  return h.digest("hex");
 }
 
-/* ---------- running the scripts ---------- */
+function filesIn(dir, base = "") {
+  return fs
+    .readdirSync(path.join(dir, base), { withFileTypes: true })
+    .filter((e) => base || e.name !== "node_modules")
+    .flatMap((e) => {
+      const rel = path.join(base, e.name);
+      return e.isDirectory() ? filesIn(dir, rel) : [rel];
+    });
+}
 
-function runSteps(work, log) {
-  const folders = {
-    weekHarvest: fs.mkdtempSync(path.join(work, "harvest-week-")),
-    seatHarvest: fs.mkdtempSync(path.join(work, "harvest-seats-"))
-  };
-  for (const [name, script, harvest] of STEPS) {
-    const started = Date.now();
-    process.stdout.write(`  ${name} ... `);
+const keepDir = (root) =>
+  path.resolve(
+    root,
+    git(root, "rev-parse", "--git-path", "rulebook-regenerate").trim()
+  );
+const readJson = (file) =>
+  fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : null;
+
+/** Edits in the generated paths that the last write did not leave there: someone's own. */
+function handEdits(root, generated, keep) {
+  const written = readJson(path.join(keep, "written.json")) || {};
+  const status = git(
+    root,
+    "status",
+    "--porcelain",
+    "-uall",
+    "--",
+    ...generated
+  );
+  return status
+    .split("\n")
+    .filter(Boolean)
+    .map((l) => l.slice(3))
+    .filter((f) => {
+      const now = read(path.join(root, f));
+      return (now && sha(now)) !== written[f];
+    });
+}
+
+/* ---------- making the files in the copy ---------- */
+
+function runSteps(work, copy, log, steps) {
+  const folders = {};
+  for (const step of steps) {
     const env = { ...process.env };
+    delete env.RULEBOOK_STEPS;
     delete env.RULEBOOK_HARVEST_OUT;
-    if (harvest) {
-      env.RULEBOOK_HARVEST_OUT = folders[harvest];
+    if (step.harvest) {
+      folders[step.harvest] ||= fs.mkdtempSync(
+        path.join(work, `harvest-${step.harvest}-`)
+      );
+      env.RULEBOOK_HARVEST_OUT = folders[step.harvest];
     }
-    const run = spawnSync("npm", ["run", script], {
-      cwd: path.join(work, "tree"),
+    if (step.clear) {
+      fs.rmSync(path.join(copy, step.clear), { recursive: true, force: true });
+    }
+    const started = Date.now();
+    const run = spawnSync(step.cmd[0], step.cmd.slice(1), {
+      cwd: copy,
       env,
       encoding: "utf8",
       maxBuffer: 1 << 28
     });
-    fs.appendFileSync(log, `== ${script}\n${run.stdout}${run.stderr}\n`);
+    fs.appendFileSync(log, `== ${step.name}\n${run.stdout}${run.stderr}\n`);
     const seconds = Math.round((Date.now() - started) / 1000);
-    if (run.status !== 0) {
-      console.log(`FAILED after ${seconds}s`);
-      const tail = `${run.stdout}${run.stderr}`.trim().split("\n").slice(-40);
-      throw new Error(
-        `npm run ${script} failed (full log: ${log}):\n${tail.join("\n")}`
-      );
-    }
-    console.log(`${seconds}s`);
-  }
-}
-
-/* ---------- comparing ---------- */
-
-/** The generated files, as paths from the root, in either tree. */
-function generatedFiles(tree) {
-  const found = [];
-  const walk = (dir) => {
-    for (const e of fs.readdirSync(path.join(tree, dir), {
-      withFileTypes: true
-    })) {
-      const rel = `${dir}/${e.name}`;
-      if (e.isDirectory()) {
-        walk(rel);
-      } else {
-        found.push(rel);
-      }
-    }
-  };
-  walk("rulebook/cases");
-  found.push("core/engine/src/headings.rs", "core/engine/src/letters.rs");
-  return found;
-}
-
-function apexFiles() {
-  const { AREAS, testFile } = require("./js/apexCases");
-  return AREAS.map((entry) => ({
-    file: path.relative(ROOT, testFile(entry.test)),
-    area: areaOfApexTest(entry)
-  }));
-}
-
-function readIfThere(file) {
-  return fs.existsSync(file) ? fs.readFileSync(file) : null;
-}
-
-/** [{ file, area, before, after }] for each file that differs between the repo and the copy. */
-function changedFiles(tree) {
-  const apex = new Map(apexFiles().map((a) => [a.file, a.area]));
-  const names = new Set([
-    ...generatedFiles(ROOT),
-    ...generatedFiles(tree),
-    ...apex.keys()
-  ]);
-  const changed = [];
-  for (const file of [...names].sort()) {
-    const before = readIfThere(path.join(ROOT, file));
-    const after = readIfThere(path.join(tree, file));
-    const same = before && after && before.equals(after);
-    if (!same && (before || after)) {
-      changed.push({
-        file,
-        area: apex.get(file) || areaOfFile(file),
-        before: before && before.toString("utf8"),
-        after: after && after.toString("utf8")
-      });
-    }
-  }
-  return changed;
-}
-
-/** The list of cases a JSON case file holds, or null for any other file. */
-function caseList(text) {
-  if (text === null) {
-    return [];
-  }
-  try {
-    const value = JSON.parse(text);
-    if (Array.isArray(value.cases)) {
-      return value.cases;
-    }
-    return Object.values(value).find(Array.isArray) || null;
-  } catch {
-    return null;
-  }
-}
-
-function caseName(c, index) {
-  if (c && typeof c.id === "string") {
-    return c.id;
-  }
-  if (Array.isArray(c) && typeof c[0] === "string") {
-    return c[0];
-  }
-  return `#${index + 1}`;
-}
-
-function shortValue(v) {
-  const text = JSON.stringify(v);
-  const s = text === undefined ? "(none)" : text;
-  return s.length > SHOWN_VALUE ? `${s.slice(0, SHOWN_VALUE)}...` : s;
-}
-
-/** The first few places two JSON values differ: { at, was, now }. */
-function differences(a, b, at = "", found = [], most = 3) {
-  if (found.length >= most) {
-    return found;
-  }
-  const both = (v) => v !== null && typeof v === "object";
-  if (both(a) && both(b) && Array.isArray(a) === Array.isArray(b)) {
-    const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])];
-    for (const k of keys) {
-      differences(
-        a[k],
-        b[k],
-        `${at}${Array.isArray(a) ? `[${k}]` : `.${k}`}`,
-        found,
-        most
-      );
-    }
-  } else if (JSON.stringify(a) !== JSON.stringify(b)) {
-    found.push({ at: at || "(whole)", was: shortValue(a), now: shortValue(b) });
-  }
-  return found;
-}
-
-/** What changed in one file: counts and names of cases, and a few before-and-after places. */
-function describeFile({ before, after }) {
-  const was = caseList(before);
-  const now = caseList(after);
-  if (!was || !now) {
-    return { text: true };
-  }
-  const keyed = (list) => new Map(list.map((c, i) => [caseName(c, i), c]));
-  const a = keyed(was);
-  const b = keyed(now);
-  const changed = [];
-  for (const [name, c] of b) {
-    if (a.has(name) && JSON.stringify(a.get(name)) !== JSON.stringify(c)) {
-      changed.push(name);
-    }
-  }
-  return {
-    changed,
-    added: [...b.keys()].filter((n) => !a.has(n)),
-    removed: [...a.keys()].filter((n) => !b.has(n)),
-    shown: changed
-      .slice(0, SHOWN_CASES)
-      .map((name) => ({ name, at: differences(a.get(name), b.get(name)) }))
-  };
-}
-
-function names(list) {
-  const first = list.slice(0, SHOWN_NAMES).join(", ");
-  return list.length > SHOWN_NAMES
-    ? `${first} and ${list.length - SHOWN_NAMES} more`
-    : first;
-}
-
-function lineCount(text) {
-  return text === null ? 0 : text.split("\n").length;
-}
-
-function report(changed, total) {
-  if (!changed.length) {
-    console.log(`\nNo generated file would change (${total} checked).`);
-    return;
-  }
-  console.log(`\n${changed.length} of ${total} generated files would change:`);
-  for (const f of changed) {
-    const d = describeFile(f);
-    if (d.text) {
-      console.log(
-        `\n  ${f.file} [${f.area}]: ${lineCount(f.before)} lines became ${lineCount(f.after)}`
-      );
-      continue;
-    }
     console.log(
-      `\n  ${f.file} [${f.area}]: ${d.changed.length} cases changed, ${d.added.length} added, ${d.removed.length} removed`
+      `  ${step.name}: ${run.status === 0 ? "" : "FAILED, "}${seconds}s`
     );
-    for (const [label, list] of [
-      ["changed", d.changed],
-      ["added", d.added],
-      ["removed", d.removed]
-    ]) {
-      if (list.length) {
-        console.log(`    ${label}: ${names(list)}`);
-      }
-    }
-    for (const s of d.shown) {
-      console.log(`    ${s.name}:`);
-      for (const x of s.at) {
-        console.log(`      ${x.at}: ${x.was}  ->  ${x.now}`);
-      }
+    if (run.status !== 0) {
+      throw new Error(`"${step.name}" failed. Its whole log: ${log}`);
     }
   }
 }
 
-/* ---------- the rule that allows a write ---------- */
+/* ---------- showing what changed ---------- */
 
-/** The family of a rule id such as GEN-8.35 or ELECT-4.13, or throws the reason it is no rule. */
-function ruleFamily(id) {
-  const m = /^([A-Z]+)-(\d+\.\d+)$/.exec(id);
-  if (!m) {
-    throw new Error(
-      `"${id}" is not a rule's name: write it as GEN-8.35 or ELECT-4.13`
-    );
-  }
-  if (!RULE_AREAS[m[1]]) {
-    throw new Error(
-      `No rule family ${m[1]}: its areas are not listed in RULE_AREAS (rulebook/regenerate.js). Add it there, in this pull request.`
-    );
-  }
-  const docs =
-    m[1] === "GEN"
-      ? [
-          [
-            "docs/engine/protocol.md",
-            new RegExp(`^\\| ${m[2].replace(".", "\\.")} `, "m")
-          ]
-        ]
-      : [
-          [
-            `docs/protocol/${m[1].toLowerCase()}.md`,
-            new RegExp(`^\\| ${id.replace(".", "\\.")} `, "m")
-          ]
-        ];
-  const found = docs.some(
-    ([file, re]) =>
-      fs.existsSync(path.join(ROOT, file)) &&
-      re.test(fs.readFileSync(path.join(ROOT, file), "utf8"))
-  );
-  if (!found) {
-    throw new Error(
-      `${id} is in no protocol file. Write the rule down first (${docs[0][0]}), then run this again.`
-    );
-  }
-  return m[1];
+/** The area a file belongs to, for the one line that names them. */
+const areaOf = (file) => {
+  const m = /^rulebook\/cases\/([^/]+?)(\.json)?(\/|$)/.exec(file);
+  return m ? m[1] : path.basename(file);
+};
+
+/** Old and new line, cut to the stretch where they differ. */
+function window(a, b) {
+  let start = 0;
+  while (start < a.length && a[start] === b[start]) start += 1;
+  let end = 0;
+  while (
+    end < a.length - start &&
+    end < b.length - start &&
+    a.at(-1 - end) === b.at(-1 - end)
+  )
+    end += 1;
+  const cut = (s) => {
+    const mid = s.slice(Math.max(start - 40, 0), s.length - end + 20);
+    return `${start > 40 ? "..." : ""}${mid.length > 120 ? `${mid.slice(0, 120)}...` : mid}`;
+  };
+  return `${cut(a)}\n      ->  ${cut(b)}`;
 }
 
-function refuse(changed, rules, allowed) {
-  const outside = changed.filter((f) => !allowed.includes(f.area));
-  console.log(
-    `\nREFUSED, nothing written. ${rules.join(" and ")} may change the areas: ${allowed.join(", ")}.`
-  );
-  console.log("These files are outside them:");
-  for (const f of outside) {
-    const d = describeFile(f);
-    const what = d.text
-      ? ""
-      : `: ${d.changed.length} changed, ${d.added.length} added, ${d.removed.length} removed`;
-    console.log(`  ${f.file} [${f.area}]${what}`);
-  }
-  console.log(
-    "\nA case outside the rule's areas changing is how a mistake looks: find which change reached it.\n" +
-      "If the rule really does reach that area, add the area to its family in RULE_AREAS\n" +
-      "(rulebook/regenerate.js) in this pull request, and say why in the description."
-  );
-}
-
-function write(changed) {
-  for (const f of changed) {
-    const to = path.join(ROOT, f.file);
-    if (f.after === null) {
-      fs.rmSync(to);
-    } else {
-      fs.mkdirSync(path.dirname(to), { recursive: true });
-      fs.writeFileSync(to, f.after);
-    }
-  }
-  console.log(
-    `\nWrote ${changed.length} files. Read the changed cases above before you commit them.`
-  );
-}
-
-/* ---------- the command ---------- */
-
-function parse(argv) {
-  if (!argv.length) {
-    return { rules: [] };
-  }
-  if (argv[0] !== "--write" || argv.length < 2) {
-    throw new Error(
-      "Usage: npm run rulebook:regenerate [-- --write RULE-ID...]\n" +
-        "  No arguments: show what would change, write nothing.\n" +
-        "  --write GEN-8.35: write it, if every change is in the areas that rule may change."
+function describe(file, before, after) {
+  const diff = spawnSync(
+    "git",
+    [
+      "diff",
+      "--no-index",
+      "--unified=0",
+      "--no-color",
+      "--",
+      before || "/dev/null",
+      after || "/dev/null"
+    ],
+    { encoding: "utf8", maxBuffer: 1 << 28 }
+  ).stdout.split("\n");
+  const gone = diff
+    .filter((l) => l.startsWith("-") && !l.startsWith("---"))
+    .map((l) => l.slice(1));
+  const made = diff
+    .filter((l) => l.startsWith("+") && !l.startsWith("+++"))
+    .map((l) => l.slice(1));
+  const ids = [
+    ...(made.length ? made : gone).join("\n").matchAll(/"id":"([^"]+)"/g)
+  ].map((m) => m[1]);
+  const lines = [
+    `  ${file}: ${gone.length} lines out, ${made.length} lines in`
+  ];
+  if (ids.length) {
+    lines.push(
+      `    ids: ${ids.slice(0, 12).join(", ")}${ids.length > 12 ? ` and ${ids.length - 12} more` : ""}`
     );
   }
-  return { rules: argv.slice(1) };
+  for (let i = 0; i < Math.min(2, gone.length, made.length); i += 1) {
+    lines.push(`    ${window(gone[i], made[i])}`);
+  }
+  return lines.join("\n");
 }
 
-function main() {
-  const { rules } = parse(process.argv.slice(2));
-  const allowed = [...new Set(rules.flatMap((r) => RULE_AREAS[ruleFamily(r)]))];
+/* ---------- look and write ---------- */
+
+/** Makes the files in a copy, keeps what would change, prints it. Returns { changed, stopped }. */
+function look(
+  root = ROOT,
+  { steps = STEPS, generated = generatedPaths() } = {}
+) {
+  const keep = keepDir(root);
+  const edits = handEdits(root, generated, keep);
+  if (edits.length) {
+    console.log(
+      `Stopped: these generated files hold edits that are not a write's: ${edits.join(", ")}.`
+    );
+    return { stopped: "edits" };
+  }
+  fs.rmSync(path.join(keep, "files"), { recursive: true, force: true });
+  fs.rmSync(path.join(keep, "plan.json"), { force: true });
+  fs.mkdirSync(path.join(keep, "files"), { recursive: true });
+  const log = path.join(keep, "log.txt");
+  fs.writeFileSync(log, "");
   const work = fs.mkdtempSync(path.join(os.tmpdir(), "rulebook-regenerate-"));
-  const log = path.join(work, "log.txt");
-  // A signal is heard once the step running ends (a Ctrl-C also stops that step): remove the copy.
+  const gone = () => fs.rmSync(work, { recursive: true, force: true });
   for (const [signal, code] of [
     ["SIGINT", 130],
     ["SIGTERM", 143]
   ]) {
     process.on(signal, () => {
-      fs.rmSync(work, { recursive: true, force: true });
+      gone();
       process.exit(code);
     });
   }
   const started = Date.now();
   try {
-    console.log(
-      `Making every derived file again in ${work} (Jest runs with 1 to 2 workers; on the shared Mac hold the heavy lock):`
-    );
-    copyTree(path.join(work, "tree"));
-    runSteps(work, log);
-    const tree = path.join(work, "tree");
-    const changed = changedFiles(tree);
-    const total = new Set([...generatedFiles(ROOT), ...generatedFiles(tree)])
-      .size;
-    report(changed, total);
-    console.log(`\nTook ${Math.round((Date.now() - started) / 1000)}s.`);
-    if (!rules.length) {
-      console.log(
-        changed.length
-          ? "Nothing was written. To write these: npm run rulebook:regenerate -- --write RULE-ID (the rule you changed)."
-          : "Nothing to write."
+    const copy = path.join(work, "tree");
+    const stamp = fingerprint(root);
+    for (const f of treeFiles(root)) {
+      fs.mkdirSync(path.dirname(path.join(copy, f)), { recursive: true });
+      fs.copyFileSync(path.join(root, f), path.join(copy, f));
+    }
+    if (fs.existsSync(path.join(root, "node_modules"))) {
+      fs.symlinkSync(
+        fs.realpathSync(path.join(root, "node_modules")),
+        path.join(copy, "node_modules")
       );
-      return 0;
     }
-    if (changed.some((f) => !allowed.includes(f.area))) {
-      refuse(changed, rules, allowed);
-      return 2;
+    console.log(`Making every derived file again in ${work}:`);
+    runSteps(work, copy, log, steps);
+
+    const names = [...new Set([...treeFiles(root), ...filesIn(copy)])].sort();
+    const changed = names
+      .map((file) => ({
+        file,
+        before: read(path.join(root, file)),
+        after: read(path.join(copy, file))
+      }))
+      .filter((c) => !(c.before && c.after && c.before.equals(c.after)));
+    const strays = changed.filter((c) => !isGenerated(c.file, generated));
+    if (strays.length) {
+      console.log(
+        `Stopped, nothing kept: the steps changed files that are not generated: ${strays.map((c) => c.file).join(", ")}.`
+      );
+      return { stopped: "outside", strays: strays.map((c) => c.file) };
     }
-    write(changed);
-    return 0;
+    const letters = changed.filter((c) => c.file === LETTERS);
+    const toWrite = changed.filter((c) => c.file !== LETTERS);
+    for (const c of toWrite.filter((x) => x.after)) {
+      fs.mkdirSync(path.dirname(path.join(keep, "files", c.file)), {
+        recursive: true
+      });
+      fs.writeFileSync(path.join(keep, "files", c.file), c.after);
+    }
+    fs.writeFileSync(
+      path.join(keep, "plan.json"),
+      JSON.stringify({
+        fingerprint: stamp,
+        write: toWrite.filter((c) => c.after).map((c) => c.file),
+        remove: toWrite.filter((c) => !c.after).map((c) => c.file)
+      })
+    );
+    for (const c of changed) {
+      console.log(
+        `\n${describe(c.file, c.before && path.join(root, c.file), c.after && path.join(copy, c.file))}`
+      );
+    }
+    const areas = [...new Set(toWrite.map((c) => areaOf(c.file)))];
+    console.log(
+      `\nAreas changed: ${areas.join(", ") || "none"}. Compare them with what the rule should reach.`
+    );
+    if (letters.length) {
+      console.log(
+        `${LETTERS} differs (this Node's Unicode version): not written.`
+      );
+    }
+    console.log(
+      `${toWrite.length} of ${names.length} files would be written. Took ${Math.round((Date.now() - started) / 1000)}s.`
+    );
+    console.log(
+      toWrite.length
+        ? "Nothing was written. To write exactly this: npm run rulebook:regenerate -- --write"
+        : "Nothing to write."
+    );
+    return {
+      changed: toWrite.map((c) => c.file),
+      areas,
+      letters: letters.length > 0
+    };
   } finally {
-    fs.rmSync(work, { recursive: true, force: true });
+    gone();
   }
 }
 
+/** Writes what the last look kept, if the tree is still the one it looked at. */
+function write(root = ROOT) {
+  const keep = keepDir(root);
+  const plan = readJson(path.join(keep, "plan.json"));
+  if (!plan || plan.fingerprint !== fingerprint(root)) {
+    console.log(
+      "Nothing written: there is no look of this tree (it changed since, or none was made). Run npm run rulebook:regenerate again."
+    );
+    return { stopped: "look again" };
+  }
+  const temp = (f) => `${path.join(root, f)}.regenerating`;
+  for (const f of plan.write) {
+    fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true });
+    fs.copyFileSync(path.join(keep, "files", f), temp(f));
+  }
+  for (const f of plan.write) fs.renameSync(temp(f), path.join(root, f));
+  for (const f of plan.remove) fs.rmSync(path.join(root, f), { force: true });
+  const written = readJson(path.join(keep, "written.json")) || {};
+  for (const f of plan.write)
+    written[f] = sha(fs.readFileSync(path.join(root, f)));
+  for (const f of plan.remove) written[f] = null;
+  fs.writeFileSync(path.join(keep, "written.json"), JSON.stringify(written));
+  fs.rmSync(path.join(keep, "plan.json"));
+  console.log(
+    `Wrote ${plan.write.length} files and removed ${plan.remove.length}. Read the diff before you commit.`
+  );
+  return { wrote: plan.write, removed: plan.remove };
+}
+
 if (require.main === module) {
+  const flag = process.argv[2];
   try {
-    process.exitCode = main();
+    if (flag && flag !== "--write")
+      throw new Error("Usage: npm run rulebook:regenerate [-- --write]");
+    const result = flag ? write() : look();
+    process.exitCode = result.stopped ? 1 : 0;
   } catch (e) {
     console.error(e.message);
     process.exitCode = 1;
   }
 }
 
-module.exports = { RULE_AREAS, areaOfFile, caseList, differences, ruleFamily };
+module.exports = { look, write, STEPS, generatedPaths };
