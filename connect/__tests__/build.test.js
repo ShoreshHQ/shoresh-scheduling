@@ -125,10 +125,10 @@ writeFolder({ "a.md": "new", "b.md": "new" }, process.argv[1]);`,
     // [where it stopped, the call that kills it, an old folder before, what sf would then find]
     const cases = [
       ["writing the new folder", "writeFileSync:3", true, ["a.md"]],
-      ["between the two renames", "renameSync:2", true, null],
+      ["between the two renames", "renameSync:3", true, null],
       [
         "after the swap, before the old folder goes",
-        "renameSync:2:after",
+        "renameSync:3:after",
         true,
         ["a.md", "b.md"]
       ],
@@ -159,10 +159,15 @@ writeFolder({ "a.md": "new", "b.md": "new" }, process.argv[1]);`,
           writeFolder({ "a.md": "new", "b.md": "new" }, dir);
           expect(fs.readdirSync(dir).sort()).toEqual(["a.md", "b.md"]);
           expect(fs.readFileSync(path.join(dir, "a.md"), "utf8")).toBe("new");
+          // Beside the resource only the meta file (and the work folder, which stays and is empty).
           expect(fs.readdirSync(parent).sort()).toEqual([
+            ".connector-build",
             "Connector",
             "Connector.resource-meta.xml"
           ]);
+          expect(fs.readdirSync(path.join(parent, ".connector-build"))).toEqual(
+            []
+          );
         } finally {
           fs.rmSync(parent, { recursive: true, force: true });
         }
@@ -198,30 +203,134 @@ writeFolder({ "a.md": "new", "b.md": "new" }, process.argv[1]);`,
     });
   });
 
-  it("aLockThatWentIsFree: a lock that vanishes while it is being looked at doesn't stop the build", () => {
-    const to = fs.mkdtempSync(path.join(os.tmpdir(), "connector-lock-"));
-    const real = fs.statSync;
-    try {
-      const dir = path.join(to, "Connector");
-      fs.mkdirSync(`${dir}.building`);
-      const spy = jest
-        .spyOn(fs, "statSync")
-        .mockImplementation((p, ...rest) => {
-          if (p === `${dir}.building`) {
-            fs.rmdirSync(p);
-            spy.mockImplementation(real);
-            const e = new Error("gone");
-            e.code = "ENOENT";
-            throw e;
-          }
-          return real(p, ...rest);
-        });
-      writeFolder({ "a.md": "A" }, dir);
-      expect(fs.readdirSync(dir)).toEqual(["a.md"]);
-    } finally {
-      jest.restoreAllMocks();
-      fs.rmSync(to, { recursive: true, force: true });
-    }
+  describe("theLock", () => {
+    const { spawn, spawnSync } = require("child_process");
+    const lib = path.join(ROOT, "scripts/build-connect.js");
+    const parentOf = () =>
+      fs.mkdtempSync(path.join(os.tmpdir(), "connector-lock-"));
+    const lockOf = (parent) => path.join(parent, ".connector-build", "lock");
+    const note = (parent, pid, started) => {
+      fs.mkdirSync(lockOf(parent), { recursive: true });
+      fs.writeFileSync(
+        path.join(lockOf(parent), "note.json"),
+        JSON.stringify({ pid, started })
+      );
+    };
+    const deadPid = () =>
+      spawnSync(process.execPath, [
+        "-e",
+        "process.stdout.write(String(process.pid))"
+      ]).stdout.toString();
+    // What is left: the folder's files, and whether a lock is.
+    const left = (parent) => ({
+      files: fs.readdirSync(path.join(parent, "Connector")),
+      locked: fs.existsSync(lockOf(parent))
+    });
+    const done = { files: ["a.md"], locked: false };
+
+    it("aLockThatWentIsFree: a lock that is taken over or removed while it is being looked at doesn't stop the build", () => {
+      const parent = parentOf();
+      try {
+        note(parent, Number(deadPid()), Date.now());
+        const real = fs.renameSync;
+        const spy = jest
+          .spyOn(fs, "renameSync")
+          .mockImplementation((from, ...rest) => {
+            if (String(from).endsWith("lock") && !spy.gone) {
+              spy.gone = true;
+              fs.rmSync(from, { recursive: true });
+              const e = new Error("gone");
+              e.code = "ENOENT";
+              throw e;
+            }
+            return real(from, ...rest);
+          });
+        writeFolder({ "a.md": "A" }, path.join(parent, "Connector"));
+        expect(left(parent)).toEqual(done);
+      } finally {
+        jest.restoreAllMocks();
+        fs.rmSync(parent, { recursive: true, force: true });
+      }
+    });
+
+    it("aStrangersProcessNumberDoesNotBlock: a lock whose number now belongs to a running program, with an old date, blank, or with no note, is dead", () => {
+      for (const make of [
+        (parent) => note(parent, process.pid, Date.now() - 11 * 60 * 1000),
+        (parent) => {
+          fs.mkdirSync(lockOf(parent), { recursive: true });
+          fs.writeFileSync(path.join(lockOf(parent), "note.json"), "");
+          fs.utimesSync(lockOf(parent), new Date(0), new Date(0));
+        },
+        (parent) => {
+          fs.mkdirSync(lockOf(parent), { recursive: true });
+          fs.utimesSync(lockOf(parent), new Date(0), new Date(0));
+        }
+      ]) {
+        const parent = parentOf();
+        try {
+          make(parent);
+          writeFolder({ "a.md": "A" }, path.join(parent, "Connector"));
+          expect(left(parent)).toEqual(done);
+        } finally {
+          fs.rmSync(parent, { recursive: true, force: true });
+        }
+      }
+    });
+
+    it("aLiveLockIsWaitedForAndNamed: a recent lock of a running build is not taken, and the refusal names the folder to delete", () => {
+      const parent = parentOf();
+      try {
+        note(parent, process.pid, Date.now());
+        expect(() =>
+          writeFolder({ "a.md": "A" }, path.join(parent, "Connector"), {
+            patience: 150
+          })
+        ).toThrow(
+          new RegExp(
+            `delete the folder ${lockOf(parent).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`
+          )
+        );
+        expect(fs.existsSync(lockOf(parent))).toBe(true);
+      } finally {
+        fs.rmSync(parent, { recursive: true, force: true });
+      }
+    });
+
+    it("twoBuildsAtOnce: one waiting on the other, both finish with exit 0, the folder right and the work folder still there", async () => {
+      const script = `const fs = require("fs");
+const { writeFolder } = require(${JSON.stringify(lib)});
+// The first build to hold the lock keeps it a while, so the other is waiting when it ends.
+const real = fs.renameSync;
+fs.renameSync = (...a) => {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Number(process.env.HOLD));
+  return real(...a);
+};
+writeFolder({ "a.md": "A" }, process.argv[1]);`;
+      const parent = parentOf();
+      try {
+        const dir = path.join(parent, "Connector");
+        const run = (hold) =>
+          new Promise((resolve) => {
+            const child = spawn(process.execPath, ["-e", script, dir], {
+              env: { ...process.env, HOLD: String(hold) }
+            });
+            let err = "";
+            child.stderr.on("data", (d) => (err += d));
+            child.on("close", (code) => resolve({ code, err }));
+          });
+        const first = run(600);
+        await new Promise((r) => setTimeout(r, 150));
+        const second = run(1);
+        expect([await first, await second]).toEqual([
+          { code: 0, err: "" },
+          { code: 0, err: "" }
+        ]);
+        expect(left(parent)).toEqual(done);
+        expect(fs.existsSync(path.join(parent, ".connector-build"))).toBe(true);
+      } finally {
+        fs.rmSync(parent, { recursive: true, force: true });
+      }
+    }, 30000);
   });
 
   it("windowsModesAreNotCompared: on Windows, which has no modes, a folder with the right bytes is left alone; elsewhere a wrong mode is put right", () => {
@@ -248,8 +357,10 @@ writeFolder({ "a.md": "new", "b.md": "new" }, process.argv[1]);`,
   });
 
   it("theFolderIsMadeToMatch: a file that no longer ships goes, one that changed is replaced whole, and the mode follows connect/", () => {
-    const to = fs.mkdtempSync(path.join(os.tmpdir(), "connector-folder-"));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "connector-folder-"));
+    const to = path.join(root, "Connector");
     try {
+      fs.mkdirSync(to);
       fs.writeFileSync(path.join(to, "old.js"), "gone");
       fs.writeFileSync(path.join(to, "connector.js"), "stale");
       writeFolder(
@@ -266,9 +377,11 @@ writeFolder({ "a.md": "new", "b.md": "new" }, process.argv[1]);`,
           fs.statSync(path.join(to, "connector.js")).mode & 0o111
         ).not.toBe(0);
       }
-      expect(fs.existsSync(`${to}.building`)).toBe(false);
+      expect(
+        fs.readdirSync(path.join(path.dirname(to), ".connector-build"))
+      ).toEqual([]);
     } finally {
-      fs.rmSync(to, { recursive: true, force: true });
+      fs.rmSync(root, { recursive: true, force: true });
     }
   });
 

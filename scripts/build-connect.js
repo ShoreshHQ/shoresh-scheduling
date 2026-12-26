@@ -450,19 +450,86 @@ function workFolder(to) {
     : path.join(path.dirname(to), ".connector-build");
 }
 
-/** Whether a lock was left by a build that died: its process is gone (or, with no name in it, 5 seconds old). */
-function lockIsDead(lock) {
-  let pid;
+const sleep = (ms) =>
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+const LOCK_LIFE = 10 * 60 * 1000;
+
+/** The lock's note of who took it and when, or null when it has none (or it went while we looked). */
+function lockNote(lock) {
   try {
-    pid = Number(fs.readFileSync(path.join(lock, "pid"), "utf8"));
+    const note = JSON.parse(
+      fs.readFileSync(path.join(lock, "note.json"), "utf8")
+    );
+    return Number.isInteger(note.pid) ? note : null;
   } catch {
-    return Date.now() - fs.statSync(lock).mtimeMs > 5000;
+    return null;
   }
+}
+
+/**
+ * Whether a lock was left by a build that is gone: its process isn't running, or it is older than
+ * ten minutes (a build takes seconds, and a process id can by now belong to another program), or
+ * it names nobody and is more than a few seconds old.
+ */
+function lockIsDead(lock) {
+  const note = lockNote(lock);
+  if (!note) return Date.now() - fs.statSync(lock).mtimeMs > 5000;
+  if (Date.now() - note.started > LOCK_LIFE) return true;
   try {
-    process.kill(pid, 0);
+    process.kill(note.pid, 0);
     return false;
   } catch (e) {
     return e.code === "ESRCH";
+  }
+}
+
+/**
+ * Takes the lock: a folder made whole with its note inside and renamed into place, so nobody
+ * ever sees it empty. One that is dead is taken over by renaming it away, which only one build
+ * can do. Waits for a live one, and says which folder to delete if it never goes.
+ */
+function takeLock(work, patience) {
+  const lock = path.join(work, "lock");
+  const started = Date.now();
+  for (;;) {
+    fs.mkdirSync(work, { recursive: true });
+    const mine = path.join(work, `lock-${process.pid}-${started}`);
+    fs.rmSync(mine, { recursive: true, force: true });
+    fs.mkdirSync(mine);
+    fs.writeFileSync(
+      path.join(mine, "note.json"),
+      JSON.stringify({ pid: process.pid, started: Date.now() })
+    );
+    try {
+      fs.renameSync(mine, lock);
+      return lock;
+    } catch (e) {
+      fs.rmSync(mine, { recursive: true, force: true });
+      // Held (the code differs by system), or the work folder went while we worked: look again.
+      if (
+        !["EEXIST", "ENOTEMPTY", "EPERM", "ENOENT", "EACCES"].includes(e.code)
+      ) {
+        throw e;
+      }
+    }
+    try {
+      if (lockIsDead(lock)) {
+        const dead = path.join(work, `dead-${process.pid}-${Date.now()}`);
+        fs.renameSync(lock, dead);
+        fs.rmSync(dead, { recursive: true, force: true });
+        continue;
+      }
+    } catch {
+      // It went (or another build took it over) while we looked: free, or someone else's again.
+      continue;
+    }
+    if (Date.now() - started > patience) {
+      const note = lockNote(lock);
+      throw new Error(
+        `${lock} is held by another build${note ? ` (process ${note.pid}, started ${new Date(note.started).toISOString()})` : ""}. If no build is running, delete the folder ${lock} and run it again.`
+      );
+    }
+    sleep(50);
   }
 }
 
@@ -473,38 +540,23 @@ function lockIsDead(lock) {
  * force-app: sf takes anything named Connector.<something> inside staticresources/ for the
  * Connector resource itself, the last overwriting the real copy) and swapped in, one build at a
  * time. A build stopped half way leaves the old folder, or none (sf stops on none), never half
- * of a new one; the next build clears what it left, before it looks at the folder.
+ * of a new one; the next build clears what it left, before it looks at the folder. The work
+ * folder itself is never removed: a build waiting on it would find it gone.
  */
-function writeFolder(files, to = TO) {
+function writeFolder(files, to = TO, { patience = 120000 } = {}) {
   const work = workFolder(to);
-  const lock = path.join(work, "lock");
-  fs.mkdirSync(work, { recursive: true });
-  const started = Date.now();
-  for (;;) {
-    try {
-      fs.mkdirSync(lock);
-      fs.writeFileSync(path.join(lock, "pid"), String(process.pid));
-      break;
-    } catch (e) {
-      if (e.code !== "EEXIST") throw e;
-      try {
-        if (lockIsDead(lock)) fs.rmSync(lock, { recursive: true, force: true });
-        else if (Date.now() - started > 120000)
-          throw new Error(`${lock} is held by another build`);
-        else Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
-      } catch (inner) {
-        // A lock that went while we looked is free.
-        if (inner.code !== "ENOENT") throw inner;
+  const lock = takeLock(work, patience);
+  // Each build's own folders, so none is ever another's.
+  const fresh = path.join(work, `new-${process.pid}`);
+  const old = path.join(work, `old-${process.pid}`);
+  try {
+    // What stopped builds left, whichever way they stopped: their work folders (the lock is ours,
+    // so no build is using one), and any Connector.<something> folder beside the real one.
+    for (const entry of fs.readdirSync(work)) {
+      if (/^(new|old|dead|lock)-/.test(entry)) {
+        fs.rmSync(path.join(work, entry), { recursive: true, force: true });
       }
     }
-  }
-  const fresh = path.join(work, "new");
-  const old = path.join(work, "old");
-  try {
-    // What a stopped build left, whichever way it stopped: its work folders, and any
-    // Connector.<something> folder beside the real one (an older build kept them there).
-    fs.rmSync(fresh, { recursive: true, force: true });
-    fs.rmSync(old, { recursive: true, force: true });
     const name = path.basename(to);
     for (const entry of fs.readdirSync(path.dirname(to))) {
       if (
@@ -536,11 +588,9 @@ function writeFolder(files, to = TO) {
     }
     fs.rmSync(old, { recursive: true, force: true });
   } finally {
-    fs.rmSync(lock, { recursive: true, force: true });
-    try {
-      fs.rmdirSync(work);
-    } catch {
-      // Another build's lock is in it.
+    // Only a lock that is still ours: one taken over as dead is another build's now.
+    if (lockNote(lock)?.pid === process.pid) {
+      fs.rmSync(lock, { recursive: true, force: true });
     }
   }
 }
