@@ -105,17 +105,11 @@ public with sharing class StaffMemberTriggerHandler {
 
   /** Season, system (spacing and capitals aside) and ID as that system writes it; null without both. */
   public static String outsideKey(StaffMember__c person) {
-    if (
-      String.isBlank(person.OutsideId__c) ||
-      String.isBlank(person.SourceSystem__c)
-    ) {
-      return null;
-    }
-    return person.Season__c +
-      '|' +
-      person.SourceSystem__c.normalizeSpace().toLowerCase() +
-      '|' +
-      person.OutsideId__c.trim();
+    return OutsideOwned.keyOf(
+      person.Season__c,
+      person.SourceSystem__c,
+      person.OutsideId__c
+    );
   }
 
   private static Set<Id> seasonsOf(List<StaffMember__c> staff) {
