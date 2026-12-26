@@ -9,6 +9,11 @@ private class RootsPlacedTest {
   private static final Date WEEK_1_MONDAY = Date.newInstance(2026, 6, 29);
   private static final Date WEEK_2_MONDAY = Date.newInstance(2026, 7, 6);
   private static final Date WEEK_3_MONDAY = Date.newInstance(2026, 7, 13);
+  private static final Map<String, Date> MONDAYS = new Map<String, Date>{
+    'Week 1' => WEEK_1_MONDAY,
+    'Week 2' => WEEK_2_MONDAY,
+    'Week 3' => WEEK_3_MONDAY
+  };
 
   /** The season, its blocks, one bunk and one activity: what a grid of one row needs. */
   private class Small {
@@ -40,8 +45,8 @@ private class RootsPlacedTest {
       Database.insert(activity, AccessLevel.SYSTEM_MODE);
     }
 
-    /** A draft of a week with one grid on its Monday. */
-    Id draft(String week, Date monday, String origin, ScheduleGrid day) {
+    /** A draft of one of the first three weeks with one grid on its Monday. */
+    Id draft(String week, String origin, ScheduleGrid day) {
       Schedule__c schedule = new Schedule__c(
         Program__c = ids.get('Main'),
         Week__c = ids.get(week),
@@ -50,7 +55,7 @@ private class RootsPlacedTest {
         Origin__c = origin
       );
       Database.insert(schedule, AccessLevel.USER_MODE);
-      save(schedule.Id, monday, day);
+      save(schedule.Id, MONDAYS.get(week), day);
       return schedule.Id;
     }
 
@@ -113,11 +118,11 @@ private class RootsPlacedTest {
       Small camp = new Small();
       // Week 1: generated, then cleared with Start over: the draft stays, its days hold only
       // Lunch, which setup lays down. Not built.
-      camp.draft('Week 1', WEEK_1_MONDAY, 'Generated', camp.gridHolding(null));
+      camp.draft('Week 1', 'Generated', camp.gridHolding(null));
       // Week 2: a started week holding only a locked field trip. Built.
-      camp.draft('Week 2', WEEK_2_MONDAY, 'Manual', camp.gridHolding('T'));
+      camp.draft('Week 2', 'Manual', camp.gridHolding('T'));
       // Week 3: an activity placed. Built.
-      camp.draft('Week 3', WEEK_3_MONDAY, 'Generated', camp.gridHolding('A'));
+      camp.draft('Week 3', 'Generated', camp.gridHolding('A'));
       Test.startTest();
       Integer before = Limits.getQueries();
       RootsTable.Table table = RootsController.getTable(camp.ids.get('Season'));
@@ -136,12 +141,7 @@ private class RootsPlacedTest {
   static void aSecondDayOfTheWeekCountsEvenWhenTheFirstIsCleared() {
     System.runAs(TestData.scheduler()) {
       Small camp = new Small();
-      Id id = camp.draft(
-        'Week 1',
-        WEEK_1_MONDAY,
-        'Generated',
-        camp.gridHolding(null)
-      );
+      Id id = camp.draft('Week 1', 'Generated', camp.gridHolding(null));
       camp.save(id, WEEK_1_MONDAY.addDays(1), camp.gridHolding('T'));
       RootsTable.Table table = RootsController.getTable(camp.ids.get('Season'));
       Assert.areEqual(
@@ -156,19 +156,9 @@ private class RootsPlacedTest {
     System.runAs(TestData.scheduler()) {
       Small camp = new Small();
       // Week 2's first day is blank (a special day, say), a later day is placed: it still counts.
-      Id generated = camp.draft(
-        'Week 2',
-        WEEK_2_MONDAY,
-        'Generated',
-        camp.gridHolding(null)
-      );
+      Id generated = camp.draft('Week 2', 'Generated', camp.gridHolding(null));
       camp.save(generated, WEEK_2_MONDAY.addDays(2), camp.gridHolding('A'));
-      Id manual = camp.draft(
-        'Week 2',
-        WEEK_2_MONDAY,
-        'Manual',
-        camp.gridHolding(null)
-      );
+      Id manual = camp.draft('Week 2', 'Manual', camp.gridHolding(null));
       Id season = camp.ids.get('Season');
       Assert.isTrue(RootsController.getTable(season).generatedLeads);
       // Manual Build holds one too: it stays in front.
