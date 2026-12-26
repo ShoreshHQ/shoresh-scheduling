@@ -569,6 +569,8 @@ function rainEdit(week, tool, isAway, skip) {
   }
   const locks = tool.locks || new Set();
   const plan = planRain(day, tool.model, {
+    // The whole week as it stands, for each bunk's weekly maximum (CLOSE-4.9).
+    week,
     skip: (g, b) => skip(d, g, b),
     isAway: (g, b) => isAway(d, g, b),
     isLocked: (g, b) => locks.has(cellKey(day, g, b))
