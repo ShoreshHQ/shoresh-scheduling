@@ -257,7 +257,8 @@
   padding-bottom: 0;
 }
 
-/* What a cell says; only a slim row's needs a box of its own. */
+/* What a cell says; only a cell across the bunks (and a slim row) needs boxes of its own. */
+.cell-view,
 .cell-said {
   display: contents;
 }
@@ -275,7 +276,7 @@
   gap: var(--scheduler-fit-2);
 }
 
-.cell_across .cell-said {
+.cell_across .cell-view {
   position: sticky;
   left: calc(
     var(--scheduler-head-w) + var(--scheduler-space-cell-gap) +
@@ -283,8 +284,12 @@
   );
   right: var(--scheduler-s2);
   /* As wide as the schedule in view beside the times, never wider than the cell: the words,
-     centred in it, sit in the middle of what is seen at any scroll. A cell that fits is as before. */
+     centred in it, sit in the middle of what is seen at any scroll. A cell that fits is as before.
+     It starts at the cell's left (not its middle), so it slides from there. */
   box-sizing: border-box;
+  display: flex;
+  justify-content: center;
+  margin: 0 auto 0 0;
   width: min(
     100%,
     calc(
@@ -294,6 +299,19 @@
     )
   );
   text-align: center;
+}
+
+/* A cell over a few bunks, partly scrolled out, is all of that box: its words slide inside it to
+   stay in the part in view. */
+.cell_across .cell-said {
+  position: sticky;
+  left: calc(
+    var(--scheduler-head-w) + var(--scheduler-space-cell-gap) +
+      var(--scheduler-s2)
+  );
+  right: var(--scheduler-s2);
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .cell_across.cell_set-time .cell-said,

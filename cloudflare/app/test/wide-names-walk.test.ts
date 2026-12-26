@@ -12,8 +12,15 @@ import { go, weekOn } from "./week-screens.ts";
 
 /** Wide to narrow: the screen sizes a camp person uses. */
 const WIDTHS = [1440, 1024, 390, 320];
-/** The times stick 15 px nearer the edge once the week is scrolled than at rest, so the visible part's edge differs by that much between the two: a name is centred within 12 px (a row of over a thousand), at every scroll. */
-const TOLERANCE = 12;
+/**
+ * How far a name's middle may be from the middle of what is in view, in px. The name's box is one
+ * width at every scroll, but the part in view is not: the grid's own 15 px padding is in view at
+ * rest (left) and at the far end (right) and not between, so the view's middle moves by up to
+ * 15 px while the box's follows only half that. Measured (1440 wide): 4.0 at rest, 3.5 scrolled
+ * to the middle, 2.0 at the far end; no one width of box does better than about 3 at all three, so
+ * the cap is the measured 4.0 plus rounding, not the 12 px the padding itself would allow.
+ */
+const TOLERANCE = 4.1;
 const AT = ["left", "middle", "right"] as const;
 
 interface Box {
@@ -66,9 +73,16 @@ async function inView(
       holder.scrollLeft =
         where === "left" ? 0 : where === "right" ? room : room / 2;
       const times = grid?.querySelector(".row-head");
-      const frame = box(
-        holder === document.documentElement ? document.body : holder
-      );
+      // The scroller's own area: its scrollbar is not part of what is in view.
+      const area = holder.getBoundingClientRect();
+      const frame =
+        holder === document.documentElement
+          ? box(document.body)
+          : {
+              left: area.left + holder.clientLeft,
+              right: area.left + holder.clientLeft + holder.clientWidth,
+              height: 0
+            };
       // The part of the cell in view: not under the times, not past the window or the grid's end,
       // and not outside the cell itself (a cell over a few bunks is centred in its own width).
       const cell = box(each);
@@ -127,7 +141,8 @@ async function inView(
         name: parts.length > 0 ? union() : box(shown ?? each),
         view: { left: left, right: right, height: 0 },
         moved: holder.scrollLeft,
-        partial
+        partial,
+        detail: `cell ${JSON.stringify(box(each))} scroll ${String(holder.scrollLeft)}/${String(room)} up ${[said?.parentElement, said?.parentElement?.parentElement].map((one) => (one ? `${one.className} ${JSON.stringify(box(one))}` : "-")).join(" > ")}; holder ${JSON.stringify(box(holder))} client ${String(holder.clientWidth)} times ${JSON.stringify(times ? box(times) : null)}; said ${JSON.stringify(said === null ? null : box(said))}; ${[...(said?.children ?? [])].map((one) => `${one.tagName}.${one.className} ${JSON.stringify(box(one))}`).join(" | ")}`
       };
     },
     { where: at, words }
@@ -154,6 +169,14 @@ async function slimWalk(
     every.map((cell) => cell.className)
   );
   console.log(`${label} slim rows: ${kinds.join(" | ")}`);
+  let partials = 0;
+  const problems: string[] = [];
+  const check = (ok: boolean, words: string): void => {
+    if (!ok) {
+      problems.push(words);
+    }
+  };
+  const worst = { left: 0, middle: 0, right: 0 };
   for (const width of [1440, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
     await page.waitForTimeout(400);
@@ -165,13 +188,22 @@ async function slimWalk(
         if (one === 0) {
           await picture(page, `slim-name-${label}-${String(width)}-${at}`);
         }
-        // A cell over a few bunks, partly scrolled out of view, keeps its name where it is in
-        // the cell (a cell is as wide as it is: the name cannot leave it), so there is nothing to
-        // centre in what is in view.
+        // A cell over a few bunks, partly scrolled out of view: its name slides inside the visible
+        // part of the cell, whenever that part can hold it (the name cannot leave the cell).
         if (after.partial) {
+          const room = after.view.right - after.view.left;
+          const wide = after.name.right - after.name.left;
+          if (room >= wide + 16) {
+            check(
+              after.name.left >= after.view.left - 1 &&
+                after.name.right <= after.view.right + 1,
+              `${here}: partial cell: name ${String(after.name.left)}-${String(after.name.right)} outside the visible ${String(after.view.left)}-${String(after.view.right)}`
+            );
+            partials += 1;
+          }
           continue;
         }
-        assert.ok(
+        check(
           after.name.left >= after.view.left - 1 &&
             after.name.right <= after.view.right + 1,
           `${here}: name ${String(after.name.left)}-${String(after.name.right)} outside ${String(after.view.left)}-${String(after.view.right)}`
@@ -180,13 +212,18 @@ async function slimWalk(
           (after.name.left + after.name.right) / 2 -
             (after.view.left + after.view.right) / 2
         );
-        assert.ok(
+        worst[at] = Math.max(worst[at], gap);
+        check(
           gap <= TOLERANCE,
-          `${here}: the middle is ${String(gap)} px off (name ${String(after.name.left)}-${String(after.name.right)}, view ${String(after.view.left)}-${String(after.view.right)})`
+          `${here}: the middle is ${String(gap)} px off (name ${String(after.name.left)}-${String(after.name.right)}, view ${String(after.view.left)}-${String(after.view.right)}; ${after.detail})`
         );
       }
     }
   }
+  assert.deepEqual(problems, [], `${label}: names off`);
+  console.log(
+    `${label}: ${String(partials)} partly scrolled cells held inside their visible part; worst middle gap left ${String(worst.left)} middle ${String(worst.middle)} right ${String(worst.right)}`
+  );
 }
 
 describe("a cell across the bunks, walked", () => {
