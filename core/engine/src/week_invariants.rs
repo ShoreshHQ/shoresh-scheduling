@@ -162,7 +162,7 @@ fn reached(camp: &Value, odd: Odd, week: &Value, work: u64, seen: &mut BTreeMap<
 /// Not "open searched": a day proven full leaves nothing that still fits, so only a camp whose
 /// cells can't be told apart says it (none of 60,000 random camps the door takes did), and the door
 /// refuses those (GEN-1.14).
-const MUST_REACH: [&str; 37] = [
+const MUST_REACH: &[&str] = &[
     "ids Plain",
     "ids Twice",
     "ids Bars",

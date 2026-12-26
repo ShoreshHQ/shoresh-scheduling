@@ -686,6 +686,10 @@ describe("setup kept in the camp's own tables", () => {
     ...["offering", "whoRow", "weekException", "campWord", "specialDay"],
     ...["specialEvent", "specialDate", "schedule", "scheduleDay"]
   ];
+  /** The tables a setup save writes: each is cut off in turn (not the schedule's, which it never writes). */
+  const cutAt = [...TABLES.slice(0, -2), "setupSave"];
+  /** Tables the camp's store keeps for other reasons than a setup save. */
+  const NOT_SETUP = ["migration", "person", "__miniflare_do_name"];
   /** Every row the camp has. */
   const everything = async (local: LocalCamp): Promise<unknown> =>
     (
@@ -703,6 +707,17 @@ describe("setup kept in the camp's own tables", () => {
 
   it("cut off at any table, nothing of the save is left", async () => {
     const { local, setup } = await made();
+    // A table added to the store fails here until it is named in TABLES or NOT_SETUP.
+    const held = (
+      await local.run(
+        query(`SELECT "name" FROM "sqlite_master" WHERE "type" = 'table'`)
+      )
+    )[0]?.rows.map((row) => String(row["name"]));
+    assert.deepEqual(
+      held?.toSorted(),
+      [...TABLES, "setupSave", ...NOT_SETUP].toSorted(),
+      "the store has a table this test doesn't know"
+    );
     // Touches every table: all of it goes, but for the words, which one more row changes.
     const deletes = changeOf(setup, gone("seasons", SEASON));
     const adds = {
@@ -718,7 +733,7 @@ describe("setup kept in the camp's own tables", () => {
     };
     const before = await everything(local);
     let cut = 0;
-    for (const table of [...TABLES.slice(0, -2), "setupSave"]) {
+    for (const table of cutAt) {
       for (const [when, change] of [
         ["INSERT", adds],
         ["DELETE", deletes]
@@ -742,7 +757,8 @@ describe("setup kept in the camp's own tables", () => {
         cut += 1;
       }
     }
-    assert.equal(cut, 44);
+    // Every cut is made: both directions of every table, but the two no save ever deletes from.
+    assert.equal(cut, 2 * cutAt.length - 2);
     // With nothing in the way both are done.
     assert.ok("answer" in (await local.setup.save(adds)));
     const now = await local.setup.read(what);

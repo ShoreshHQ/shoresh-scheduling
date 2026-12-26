@@ -805,7 +805,7 @@ impl Reached {
 }
 
 /// Everything the random asks must reach.
-const MUST_REACH: [&str; 52] = [
+const MUST_REACH: &[&str] = &[
     "patternTemplates: numbered",
     "patternTemplates: meal",
     "patternTemplates: spelling",

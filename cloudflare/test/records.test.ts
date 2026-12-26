@@ -96,47 +96,173 @@ function plain(json: string): unknown {
 }
 
 describe("every rulebook week camp records can hold", () => {
-  /** Why each other case isn't here, and how many: a change to this list is a change to what fits. */
-  const DONT_FIT = {
+  /**
+   * Why each other case isn't here, by id. A case that stops fitting, or stops for another reason,
+   * or a new one that doesn't fit, fails until someone looks at it and writes it here. A case that
+   * fits needs no edit anywhere.
+   */
+  const DONT_FIT: Record<string, string[]> = {
     // Not in this piece: special days, imports, seasons with several programs.
-    "special days": 5,
-    "an imported week": 14,
-    "other programs' places": 43,
+    "special days": [
+      "core-012",
+      "oddCamps-020",
+      "rules-072",
+      "specials-002",
+      "specials-003"
+    ],
+    "an imported week": [
+      "floor-002",
+      "floor-003",
+      "floor-004",
+      "floor-005",
+      "floor-006",
+      "floor-007",
+      "floor-008",
+      "floor-009",
+      "swap-001",
+      "swap-002",
+      "swap-003",
+      "swap-004",
+      "synthetic-007",
+      "trade-005"
+    ],
+    "other programs' places": [
+      "determinism-001",
+      "determinism-002",
+      "determinism-003",
+      "oddCamps-019",
+      "ported-015",
+      "progress-002",
+      "rules-010",
+      "rules-012",
+      "rules-013",
+      "rules-023",
+      "rules-060",
+      "rules-061",
+      "rules-062",
+      "rules-063",
+      "rules-064",
+      "rules-065",
+      "rules-066",
+      "search-003",
+      "search-004",
+      "search-007",
+      "search-008",
+      "search-009",
+      "search-010",
+      "search-011",
+      "search-013",
+      "search-015",
+      "search-018",
+      "search-022",
+      "search-023",
+      "search-026",
+      "search-027",
+      "search-029",
+      "search-030",
+      "search-031",
+      "search-032",
+      "search-033",
+      "search-038",
+      "search-039",
+      "search-040",
+      "search-042",
+      "search-043",
+      "search-044",
+      "search-045"
+    ],
     // Setup no camp can have: Salesforce's own rules refuse it too.
-    "not a value setup takes: activities.length": 1,
-    "not a value setup takes: activities.timesPerWeekMin": 1,
-    "not a value setup takes: divisions.id": 1,
-    "a first day of the week that isn't a day": 6,
-    "numbered days with another first day than the week's": 2,
-    "a group in two divisions": 1,
+    "not a value setup takes: activities.length": ["core-026"],
+    "not a value setup takes: activities.timesPerWeekMin": [
+      "protocolPlace-011"
+    ],
+    "not a value setup takes: divisions.id": ["synthetic-006"],
+    "a first day of the week that isn't a day": [
+      "rules-086",
+      "rules-087",
+      "rules-088",
+      "rules-089",
+      "rules-090",
+      "rules-091"
+    ],
+    "numbered days with another first day than the week's": [
+      "synthetic-003",
+      "synthetic-004"
+    ],
+    "a group in two divisions": ["synthetic-005"],
     // An offering of an activity, or a location, the case never made.
-    "a link to nothing: offerings.activity": 6,
-    "a link to nothing: activities.location": 1,
+    "a link to nothing: offerings.activity": [
+      "electives-002",
+      "electives-003",
+      "electives-004",
+      "electives-005",
+      "electives-007",
+      "electives-008"
+    ],
+    "a link to nothing: activities.location": ["rules-055"],
     // A group deleted after the week was started: setup-store.test.ts has one.
-    "a deleted group's row": 1
+    "a deleted group's row": ["steps-002"]
   };
+  /** Cases a fit camp is refused on when its week is built: setup stops them, so there is no week to save. */
+  const STOPPED_BY_SETUP = ["core-001", "rules-037", "rules-038", "steps-001"];
+  /**
+   * Cases that ask for an option in a way records can't hold, so they are compared with a fresh
+   * full build. Every case that isn't a full build (Fill Open cells, which isn't kept yet) is too,
+   * and that is read from the case itself.
+   */
+  const ODD_OPTION = ["rules-079", "rules-080"];
+
+  // The week files give every case; work.json, which the core's own runner reads, lists them again.
   const work = workCounts();
-  const dontFit: Record<string, number> = {};
+  const all = weekFiles().flatMap((file) => weekCases(file, work));
+  const dontFit: Record<string, string[]> = {};
   const fit: { id: string; ask: string; reply: string; camp: CampWeek }[] = [];
-  for (const { id, ask, reply } of weekFiles().flatMap((file) =>
-    weekCases(file, work)
-  )) {
+  for (const { id, ask, reply } of all) {
     const { camp } = JSON.parse(ask) as { camp: Record<string, unknown> };
     const made = campOf(camp);
     if ("why" in made) {
-      dontFit[made.why] = (dontFit[made.why] ?? 0) + 1;
+      (dontFit[made.why] ??= []).push(id);
     } else {
       fit.push({ id, ask, reply, camp: made.camp });
     }
   }
+  const sorted = (ids: Iterable<string>): string[] => [...ids].toSorted();
 
-  /** Weeks saved and opened again, and those of them that are the rulebook's own week. */
-  let kept = 0;
-  let own = 0;
+  /** Weeks that setup stopped, those saved and opened again, and those of them that are the rulebook's own week. */
+  const stopped: string[] = [];
+  const kept: string[] = [];
+  const own: string[] = [];
+
+  it("every rulebook case is read, once", () => {
+    const ids = all.map(({ id }) => id);
+    assert.ok(ids.length > 0, "no rulebook week cases were found");
+    assert.equal(new Set(ids).size, ids.length, "a case id is used twice");
+    assert.deepEqual(
+      sorted(ids),
+      sorted([...work.keys()].map(String)),
+      "the week files and work.json list different cases"
+    );
+  });
 
   it("leaves out only these", () => {
-    assert.deepEqual(dontFit, DONT_FIT);
-    assert.equal(fit.length, 361);
+    const left = Object.entries(dontFit).map(([why, ids]) => [
+      why,
+      sorted(ids)
+    ]);
+    const listed = Object.entries(DONT_FIT).map(([why, ids]) => [
+      why,
+      sorted(ids)
+    ]);
+    assert.deepEqual(
+      Object.fromEntries(left),
+      Object.fromEntries(listed),
+      "a case that doesn't fit isn't listed, or is listed for another reason"
+    );
+    assert.ok(fit.length > 0, "no case fits");
+    assert.equal(
+      fit.length + left.flatMap(([, ids]) => ids).length,
+      all.length
+    );
   });
 
   for (const { id, ask, reply, camp } of fit) {
@@ -173,7 +299,8 @@ describe("every rulebook week camp records can hold", () => {
         "the core builds the rulebook's week from it"
       );
       if (!built.ok) {
-        return; // Setup stops this one, so there is no week to save.
+        stopped.push(id); // Setup stops this one, so there is no week to save.
+        return;
       }
 
       const why = answerTo(whyOfBuilt(first, option, built)) as {
@@ -205,14 +332,39 @@ describe("every rulebook week camp records can hold", () => {
       });
       // And reloaded, Shoresh says the same of it.
       assert.deepEqual(answerTo(whyOfKept(again)), why);
-      kept += 1;
-      own += isBuild ? 1 : 0;
+      kept.push(id);
+      if (isBuild) {
+        own.push(id);
+      }
     });
   }
 
   // As docs/conversion/cloudflare.md says; the others are compared with a fresh full build.
-  it("setup stops four from being built; the rest are saved, 313 as the rulebook has them", () => {
-    assert.deepEqual({ kept, own }, { kept: 357, own: 313 });
+  it("setup stops only these from being built; the rest are saved, and these are the rulebook's own week", () => {
+    assert.deepEqual(sorted(stopped), sorted(STOPPED_BY_SETUP));
+    assert.deepEqual(
+      sorted(kept),
+      sorted(fit.map(({ id }) => id).filter((id) => !stopped.includes(id)))
+    );
+    // Not the rulebook's own week: not a full build (read from the case), or an odd option.
+    const fresh = new Set(ODD_OPTION);
+    for (const { id, ask } of fit) {
+      const { camp } = JSON.parse(ask) as { camp: { mode: string } };
+      if (camp.mode !== "full") {
+        fresh.add(id);
+      }
+    }
+    assert.deepEqual(
+      sorted(own),
+      sorted(kept.filter((id) => !fresh.has(id))),
+      "a case is compared with a fresh build when it should be the rulebook's own week, or the other way round"
+    );
+    for (const id of ODD_OPTION) {
+      assert.ok(
+        kept.includes(id) && !own.includes(id),
+        `${id} is built as its own week`
+      );
+    }
   });
 });
 

@@ -245,7 +245,7 @@ fn locked_cells(camp: &Value) -> Vec<String> {
     .collect()
 }
 
-const MUST_REACH: [&str; 9] = [
+const MUST_REACH: &[&str] = &[
     "none, null",
     "none, frame",
     "the first build as full",
