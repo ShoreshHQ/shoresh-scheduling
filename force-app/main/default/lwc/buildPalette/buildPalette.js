@@ -42,6 +42,14 @@ const SHORT_WORDS = "Short of Goal";
 const SHORT_IN_BOX = "Short";
 
 export default class BuildPalette extends LightningElement {
+  /**
+   * A space between a tile's name and its words: separate pieces of text are read as one word by
+   * the check that the spoken name holds what is seen (WCAG 2.5.3, axe label-content-name).
+   */
+  get space() {
+    return " ";
+  }
+
   @api tiles = [];
   @api short = 0;
   @api shortOnly = false;

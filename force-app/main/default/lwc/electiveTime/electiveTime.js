@@ -161,6 +161,13 @@ export default class ElectiveTime extends LightningElement {
     const inPlace = [...tiles].sort((a, b) => place(a) - place(b));
     return this.picked && this.takes("here") ? [...inPlace, own] : inPlace;
   }
+  /**
+   * A space between a tile's name and its numbers: separate pieces of text are read as one word
+   * by the check that the spoken name holds what is seen (WCAG 2.5.3, axe label-content-name).
+   */
+  get space() {
+    return " ";
+  }
   get tiles() {
     const { person } = this;
     return this.offered.map((tile) => {

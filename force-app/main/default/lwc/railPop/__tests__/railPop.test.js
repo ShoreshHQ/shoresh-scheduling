@@ -149,7 +149,13 @@ describe("c-rail-pop", () => {
     expect(word(element).getAttribute("aria-haspopup")).toBe("menu");
     expect(word(element).className).toContain("scheduler-raised");
     expect(pop(element).hidden).toBe(false);
-    expect(pop(element).getAttribute("role")).toBe("menu");
+    // The menu is its rows alone, inside the drawn box, so a box beside them (slot="panel")
+    // is never a child of the menu.
+    const rows = pop(element).querySelector('[data-id="rows"]');
+    expect(rows.getAttribute("role")).toBe("menu");
+    // A real box, not display: contents, which not every browser keeps the role on.
+    expect(rows.getAttribute("style")).toBeNull();
+    expect(pop(element).getAttribute("role")).toBeNull();
     expect(focused(element).dataset.id).toBe("one");
     await expect(element).toBeAccessible();
   });

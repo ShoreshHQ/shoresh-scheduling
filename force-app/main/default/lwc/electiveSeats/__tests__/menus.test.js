@@ -74,7 +74,10 @@ async function open(pop) {
   await flush();
   const list = pop.shadowRoot.querySelector('[data-id="pop"]');
   expect(list.hidden).toBe(false);
-  expect(list.getAttribute("role")).toBe("menu");
+  // The menu is its rows' own box inside the drawn one (c/railPop).
+  expect(list.querySelector('[data-id="rows"]').getAttribute("role")).toBe(
+    "menu"
+  );
   expect(pop.querySelectorAll('[role^="menuitem"]').length).toBeGreaterThan(0);
 }
 

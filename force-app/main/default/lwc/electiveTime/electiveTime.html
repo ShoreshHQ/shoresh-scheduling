@@ -151,8 +151,10 @@
               ondragleave={handleDragLeave}
               ondrop={handlePut}
             >
-              <span class={tile.nameClass}>{tile.name}</span>
-              <span class="tile-words scheduler-num">{tile.words}</span>
+              <span class={tile.nameClass}>{tile.name}</span>{space}<span
+                class="tile-words scheduler-num"
+                >{tile.words}</span
+              >
               <template lwc:if={tile.over}>
                 <span
                   class="scheduler-look-mark tile-mark"

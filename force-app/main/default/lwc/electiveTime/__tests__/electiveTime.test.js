@@ -1,5 +1,6 @@
 import { createElement } from "lwc";
 import ElectiveTime from "c/electiveTime";
+import { nameHoldsWhatIsSeen } from "test-support/label-in-name";
 
 // ELECT-6.8: one elective at one time, to work in (Greg, 2026-12-25).
 const person = (camperId, name, at, more) => ({
@@ -544,5 +545,16 @@ describe("the keyboard", () => {
     const view = await open();
     view.screen.focus();
     expect(view.isOn(view.all('[data-id="heading"]')[0])).toBe(true);
+  });
+
+  // WCAG 2.5.3, axe label-content-name-mismatch in the org (2026-12-26): "Check seats drama" beside
+  // "1 of 1" was read "Check seats drama1 of 1", which the tile's name "... drama 1 of 1" does not hold.
+  it("every tile's spoken name holds what is seen on it, its name and its numbers apart by a space", async () => {
+    const view = await open();
+    const buttons = view.all('[data-id="tile"]');
+    expect(buttons).toHaveLength(3);
+    for (const button of buttons) {
+      expect(nameHoldsWhatIsSeen(button)).toBe(true);
+    }
   });
 });

@@ -85,6 +85,90 @@ describe("c-publish-menu", () => {
     await expect(element).toBeAccessible();
   });
 
+  it("the open Versions box is not a child of the menu: a menu holds only rows (axe aria-required-children)", async () => {
+    const element = await render();
+    await click(word(element));
+    await click(row(element, "versions-row"));
+    expect(q(element, "c-versions")).not.toBeNull();
+    await expect(element).toBeAccessible();
+  });
+
+  it("Versions is a button beside the menu's rows, not a row inside it; the arrow keys still reach it", async () => {
+    const element = await render();
+    await click(word(element));
+    const menu = q(element, '[data-id="menu"]');
+    const rows = menu.shadowRoot.querySelector('[role="menu"]');
+    const versions = q(element, '[data-id="versions-row"]');
+    // The rows' own slot holds Publish, Print and Excel; Versions is in the box's other slot.
+    expect(versions.getAttribute("slot")).toBe("panel");
+    expect(row(element, "versions-row").getAttribute("role")).toBeNull();
+    expect(rows.querySelector("slot:not([name])")).not.toBeNull();
+    expect(rows.querySelector('slot[name="panel"]')).toBeNull();
+    await key(row(element, "export"), "ArrowDown");
+    expect(element.shadowRoot.activeElement).toBe(versions);
+  });
+
+  describe("keys with the Versions button beside the rows", () => {
+    async function opened() {
+      const element = await render();
+      await click(word(element));
+      return element;
+    }
+    const active = (element) => element.shadowRoot.activeElement;
+    const versionsButton = (element) => row(element, "versions-row");
+
+    it("Down from Excel reaches Versions; Down from Versions wraps to Publish", async () => {
+      const element = await opened();
+      await key(row(element, "export"), "ArrowDown");
+      expect(active(element)).toBe(q(element, '[data-id="versions-row"]'));
+      await key(versionsButton(element), "ArrowDown");
+      expect(active(element)).toBe(q(element, '[data-id="publish"]'));
+    });
+
+    it("Up from Versions goes back to Excel; Up from Publish wraps to Versions", async () => {
+      const element = await opened();
+      await key(versionsButton(element), "ArrowUp");
+      expect(active(element)).toBe(q(element, '[data-id="export"]'));
+      await key(q(element, '[data-id="publish"]'), "ArrowUp");
+      expect(active(element)).toBe(q(element, '[data-id="versions-row"]'));
+    });
+
+    it("Home goes to Publish and End to Versions", async () => {
+      const element = await opened();
+      await key(row(element, "print"), "End");
+      expect(active(element)).toBe(q(element, '[data-id="versions-row"]'));
+      await key(versionsButton(element), "Home");
+      expect(active(element)).toBe(q(element, '[data-id="publish"]'));
+    });
+
+    it("Escape on Versions shuts the menu and the word has focus", async () => {
+      const element = await opened();
+      await key(versionsButton(element), "Escape");
+      expect(isOpen(word(element))).toBe(false);
+      expect(active(element)).toBe(q(element, '[data-id="menu"]'));
+    });
+
+    it("Tab on Versions shuts the menu, as it does on every other row", async () => {
+      const element = await opened();
+      await key(versionsButton(element), "Tab");
+      expect(isOpen(word(element))).toBe(false);
+    });
+  });
+
+  it("Publish closes the menu even though its own click holds the row (the screen holds Publish while the server is asked)", async () => {
+    const element = await render();
+    // The screen holds Publish as soon as the click is heard, and Lightning draws that before
+    // the menu's own listener hears the same click (real browser, 2026-12-26: the menu stayed
+    // open under the question, and the next Enter closed it instead of opening the question).
+    element.addEventListener("publish", () => {
+      q(element, '[data-id="publish"]').disabled = true;
+    });
+    await click(word(element));
+    expect(isOpen(word(element))).toBe(true);
+    await click(q(element, '[data-id="publish"]'));
+    expect(isOpen(word(element))).toBe(false);
+  });
+
   it("a week that can't be published yet still prints and lists its versions", async () => {
     const element = await render({ held: true });
     expect(q(element, '[data-id="publish"]').disabled).toBe(true);

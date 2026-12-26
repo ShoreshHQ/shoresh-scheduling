@@ -5,6 +5,7 @@ import { setupProblems } from "c/setupRules";
 import { nsRecord } from "test-support/namespace";
 import getTable from "@salesforce/apex/RootsController.getTable";
 import { flush } from "test-support/flush";
+import { nameHoldsWhatIsSeen, seenOn } from "test-support/label-in-name";
 
 jest.mock(
   "@salesforce/apex/RootsController.getTable",
@@ -204,7 +205,7 @@ describe("c-roots: the table", () => {
       )
     ).toEqual([
       [
-        "Weeks. 2 weeks with a schedule.",
+        "Weeks, 2026. 2 weeks with a schedule.",
         "Programs",
         "Units",
         "Bunks",
@@ -220,8 +221,31 @@ describe("c-roots: the table", () => {
         "Special events",
         "Chugim"
       ],
-      ["Generated Schedule", "Manual Build", "Chug seats", "Saved versions"]
+      [
+        "Generated Schedule, week 2",
+        "Manual Build, week 2",
+        "Chug seats",
+        "Saved versions"
+      ]
     ]);
+  });
+
+  it("every card's spoken name holds every word its label shows, the small tag beside it too (WCAG 2.5.3)", async () => {
+    const element = await render();
+    const cards = $$(element, "button[data-card]");
+    expect(cards.length).toBeGreaterThan(10);
+    cards.forEach((one) => {
+      expect(nameHoldsWhatIsSeen(one)).toBe(true);
+    });
+    // The year and the week are seen beside the name, so they are in it.
+    const small = cards.filter((one) => one.querySelector("small"));
+    expect(small.map((one) => one.dataset.card)).toEqual([
+      "weeks",
+      "generatedSchedule",
+      "manualBuild"
+    ]);
+    // axe joins the name and its tag with only the space the markup gives them.
+    expect(seenOn(small[0])).toBe("Weeks 2026");
   });
 
   it("the Schedules title is a doorway to the season's weeks; the others are plain names", async () => {
@@ -288,9 +312,9 @@ describe("c-roots: the table", () => {
     expect(wordsOf(element, "weeks")).toEqual(
       expect.arrayContaining(["JUN 29", "JUL 10", "1", "2"])
     );
-    expect(card(element, "weeks").querySelector("small").textContent).toBe(
-      "2026"
-    );
+    expect(
+      card(element, "weeks").querySelector("small").textContent.trim()
+    ).toBe("2026");
     // This week (the table's) wears the highlight.
     const bars = [
       ...glimpseOf(element, "weeks").shadowRoot.querySelectorAll("rect.fhl")
@@ -316,7 +340,7 @@ describe("c-roots: the table", () => {
     );
     // Manual Build: the shown week's day, by bunk, with Flagpole across.
     expect(
-      card(element, "manualBuild").querySelector("small").textContent
+      card(element, "manualBuild").querySelector("small").textContent.trim()
     ).toBe("WEEK 2");
     expect(wordsOf(element, "manualBuild")).toEqual(
       expect.arrayContaining(["Bunk 1", "9:00", "Swim", "Soccer", "Flagpole"])

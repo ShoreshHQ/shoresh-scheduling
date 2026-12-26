@@ -151,7 +151,7 @@ describe("c-week-editor: elective sets", () => {
         id: SET_ID,
         name: "Chugim",
         words: "3 electives",
-        said: "Chugim, Elective set, 3 electives"
+        said: "Chugim, 3 electives, Elective set"
       }
     ]);
     const tiles = [
