@@ -2471,9 +2471,11 @@ async function dotField() {
 
 // ---------- Roots: the canasta table (ADR 0020, wiki decisions 60 to 68) ----------
 
-// The Weeks card's spoken name (rootsFaces spokenName): the name, the year, then how many weeks have a schedule.
+// The Weeks card's spoken name (rootsFaces spokenName): the name, the year, then how many weeks have a
+// schedule and how many are set up without one. The made-up camp has the year and both counts, so
+// all are required: a card that lost one is not the card this check means.
 const WEEKS_CARD =
-  /^Weeks(, \d{4})?(\. \d+ weeks? with a schedule(, \d+ weeks? set up without one)?\.)?$/;
+  /^Weeks, \d{4}\. \d+ weeks? with a schedule, \d+ weeks? set up without one\.$/;
 const isCard = (re) => (f) =>
   f.tag === "button" && f.components.includes("c-roots") && re.test(f.name);
 const meldOpen = (key) =>
@@ -3990,14 +3992,14 @@ async function specialEvents() {
   ).indexOf(DAY);
   await inputs.nth(at).focus();
   const chevron = await tabTo(
-    named(new RegExp(`^${DAY} details$`, "i"), { tag: "button" }),
+    named(new RegExp(`^${DAY} Details$`), { tag: "button" }),
     { max: 20 }
   );
   if (!chevron) throw new Error(`${DAY}'s details chevron not reached.`);
   await press("Enter", 1200);
   await expectFocus(E, "Opening an item's details: focus on their heading", {
     tag: /^h[1-3]$/,
-    name: new RegExp(`^${DAY} details$`, "i")
+    name: new RegExp(`^${DAY} Details$`)
   });
   await axe("Special events, an item's details open");
   await specialSchedule(E, DAY);
@@ -4005,7 +4007,7 @@ async function specialEvents() {
   await takeOffADay(E, DAY);
   if (
     !(await tabTo(
-      named(new RegExp(`^Close ${DAY} details$`, "i"), { tag: "button" }),
+      named(new RegExp(`^Close ${DAY} Details$`), { tag: "button" }),
       {
         max: 8,
         back: true
@@ -4016,7 +4018,7 @@ async function specialEvents() {
   await press("Enter", 800);
   await expectFocus(E, "Closing the details: focus back on the row's chevron", {
     tag: "button",
-    name: new RegExp(`^${DAY} details$`, "i")
+    name: new RegExp(`^${DAY} Details$`)
   });
   // On a day, it can't be deleted (ADR 0014 choice 8): takeOffADay took it off.
   await inputs.nth(at).focus();
@@ -4574,7 +4576,7 @@ async function activityChangesPriority() {
   await inputs.first().focus();
   const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const chevron = await tabTo(
-    named(new RegExp(`^${escaped} details$`, "i"), { tag: "button" }),
+    named(new RegExp(`^${escaped} Details$`), { tag: "button" }),
     { max: 40 }
   );
   if (!chevron) throw new Error(`${name}'s details chevron not reached.`);
@@ -4629,7 +4631,7 @@ async function activityChangesPriority() {
   await expectFocus(
     A,
     `Closing the details: focus on ${name}'s chevron in the ${to} section`,
-    { tag: "button", name: new RegExp(`^${escaped} details$`, "i") }
+    { tag: "button", name: new RegExp(`^${escaped} Details$`) }
   );
   // Back as it began: the details again, Priority back.
   await press("Enter", 1500);

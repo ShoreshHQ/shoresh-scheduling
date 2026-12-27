@@ -344,10 +344,15 @@ function describeRootsCards(doc, measure = (el) => el.getBoundingClientRect()) {
         let svgsShown = 0;
         const visit = (node, inGlimpse, inHiddenSvg) => {
           if (node.nodeType === 3) {
+            // The label is joined exactly as written, as axe joins it (a space between two
+            // elements is a text node of its own, and without one the words run together).
+            if (!inGlimpse) {
+              label += node.textContent;
+              return;
+            }
             const text = words(node.textContent);
             if (!text) return;
-            if (!inGlimpse) label += ` ${node.textContent}`;
-            else if (inHiddenSvg) picture.push(text);
+            if (inHiddenSvg) picture.push(text);
             else stray.push(text);
             return;
           }
@@ -384,7 +389,7 @@ function describeRootsCards(doc, measure = (el) => el.getBoundingClientRect()) {
           // A table card is drawn by c-roots, a hand card by c-roots-hand inside it.
           inRoots:
             hosts.some((h) => /(^|-)roots$/.test(h)) &&
-            (!inHand || hosts.includes("c-roots-hand"))
+            (!inHand || hosts.some((h) => /(^|-)roots-hand$/.test(h)))
         });
       });
     root.querySelectorAll("*").forEach((el) => {

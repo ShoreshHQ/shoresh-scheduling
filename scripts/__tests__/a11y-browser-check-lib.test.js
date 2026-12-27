@@ -621,6 +621,19 @@ describe("isRootsPictureMismatch: only the words drawn in a card's hidden pictur
     expect(isRootsPictureMismatch(failing("weeks"), facts)).toBe(false);
   });
 
+  it("holds a table card whose name and small tag run together as written", () => {
+    const button = rootsCard({
+      key: "weeks",
+      name: "Weeks",
+      small: "2027",
+      aria: "Weeks, 2027"
+    });
+    button.querySelector("small").textContent = "2027";
+    const facts = describeRootsCards(document, SIZES);
+    expect(facts[0].label).toBe("Weeks2027");
+    expect(isRootsPictureMismatch(failing("weeks"), facts)).toBe(false);
+  });
+
   it("lets it go once the name holds the tag, in the order seen", () => {
     rootsCard({
       key: "weeks",
@@ -643,6 +656,12 @@ describe("isRootsPictureMismatch: only the words drawn in a card's hidden pictur
     rootsCard({ hiddenPicture: false });
     const facts = describeRootsCards(document, SIZES);
     expect(isRootsPictureMismatch(failing("divisions"), facts)).toBe(false);
+  });
+
+  it("takes an installed namespace's hand: herecomesthe-roots-hand", () => {
+    handCard({ host: "herecomesthe-roots-hand" });
+    const facts = describeRootsCards(document, SIZES);
+    expect(facts[0].inRoots).toBe(true);
   });
 
   it("holds a button that c-roots did not draw, and one axe listed that is not a card", () => {
@@ -722,7 +741,8 @@ function handCard({
   off = "no activities",
   aria = "Hand check event, WEEK 2, no activities.",
   hiddenPicture = true,
-  host = "c-roots-hand"
+  host = "c-roots-hand",
+  gap = " "
 } = {}) {
   const outer = document.createElement("c-roots");
   document.body.appendChild(outer);
@@ -732,7 +752,7 @@ function handCard({
   root.innerHTML = `<button class="hcard" type="button" data-hand="${key}" aria-label="${aria}"><c-roots-hand-face></c-roots-hand-face></button>`;
   const face = root.querySelector("c-roots-hand-face");
   face.attachShadow({ mode: "open" }).innerHTML =
-    `<span class="name" aria-hidden="true"><span class="name-text">${name}</span> <small>${small}</small></span> <span class="off" aria-hidden="true">${off}</span><span class="glimpse"><c-roots-glimpse></c-roots-glimpse></span>`;
+    `<span class="name" aria-hidden="true"><span class="name-text">${name}</span>${gap}<small>${small}</small></span>${gap}<span class="off" aria-hidden="true">${off}</span><span class="glimpse"><c-roots-glimpse></c-roots-glimpse></span>`;
   face.shadowRoot
     .querySelector("c-roots-glimpse")
     .attachShadow({ mode: "open" }).innerHTML =
@@ -789,6 +809,13 @@ describe("isRootsPictureMismatch: a hand card's drawn words are let go as a tabl
     expect(
       isRootsPictureMismatch(failingHand(), describeRootsCards(document, SIZES))
     ).toBe(false);
+  });
+
+  it("holds a hand card whose shown words run together, whatever its picture draws (axe joins them as written)", () => {
+    handCard({ gap: "" });
+    const facts = describeRootsCards(document, SIZES);
+    expect(facts[0].label).toBe("Hand check eventWEEK 2no activities");
+    expect(isRootsPictureMismatch(failingHand(), facts)).toBe(false);
   });
 
   it("does not take a hand card's key for a table card's, nor the other way round", () => {
