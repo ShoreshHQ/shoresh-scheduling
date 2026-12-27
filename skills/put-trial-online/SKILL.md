@@ -141,15 +141,25 @@ npm run app:online` (the app at the root of `trial/built-app`: the choice page, 
    the same by eye in the dashboard (step 1: no Worker called `open-preview`). If the script refuses, stop and tell Greg; don't work around it.
 
    An `update` also keeps the build that is live beside the new one (see step 5 and step 9). So it refuses, in a
-   sentence, unless the kept copy of the build now live is there (`$PREVIEW_KEEP`, default `~/.open-preview-kept`,
-   a folder outside the repo), its files hash to its build's name (a build's name is the hash of its files, so
-   altered, missing or extra files are caught), and it is what the live address gives now: the first page names
-   that build, and every page is the same bytes as the kept page. It never rebuilds the old build. If the copy is
-   missing (the first update after this was added, or a new computer), make it once: check out the commit that is
-   live (the build log says which), `npm run app:online` from it, then `mkdir -p "$PREVIEW_KEEP" && cp -R
-trial/built-app/. "$PREVIEW_KEEP"`, and go back to the commit to deploy. A build of a commit has the same name
-   everywhere, so a copy of the wrong commit is refused by its name, not accepted. A `go` keeps the new build for
-   the next update; a first deploy needs nothing kept.
+   sentence, unless the kept copy of the build now live is there (`$PREVIEW_KEEP`, default `~/.open-preview-kept`),
+   its files hash to its build's name (a build's name is the hash of its files, so altered, missing or extra files
+   are caught), and it is what the live address gives now: the first page names that build, and every page is the
+   same bytes as the kept page. It never rebuilds the old build. Its `_headers` are only read for the order of its
+   pages, so a later change of the header rules never blocks an update; the first step puts today's rules on the old
+   pages too. `$PREVIEW_KEEP` must be a full path of a folder of its own (not `/`, the home folder or anything in a
+   repo; links are followed). Every run (a dry run too) checks it before Wrangler starts: it must be missing, empty or
+   hold only a kept copy's own pages, `_headers` and `v/<build>/`, and anything else stops the run with a sentence
+   and nothing is deleted. Keeping a copy is the only thing that writes there (new copy made whole beside, old moved
+   aside, new moved in, old removed), so a stop leaves one whole copy.
+
+   If the copy is missing (the first update after this was added, or a new computer), make it once, with the only
+   writer: in a separate worktree at the commit that is live (the build log says which), build its core
+   (`core/build-wasm.sh --features live --target-dir target/live`, so a stale core can't be shipped), then
+   `cd cloudflare && npm run app:online`, then
+   `node cloudflare/app/keep-last.ts remember cloudflare/trial/built-app "$PREVIEW_KEEP"` (run in that worktree, with
+   `PREVIEW_KEEP` set to the full path). A build of a commit has the same name everywhere, so a copy of the wrong
+   commit is refused by its name, not accepted. A `go` keeps the new build for the next update; a first deploy needs
+   nothing kept.
 
 5. **Deploy.** The same command with the word `go` after the words (`... "<words>" go`). Only the first
    deploy is without `update`: always say `update` for a later version, and only at the host the preview is
@@ -159,10 +169,14 @@ trial/built-app/. "$PREVIEW_KEEP"`, and go back to the commit to deploy. A build
    - **First step:** `... "<words>" update stage go`. The pages stay the old ones; both builds' files are put
      there. Then `ALSO_BUILD=<the new build, printed as "Keeps:"> sh skills/put-trial-online/check-live.sh "$PREVIEW_HOST"`,
      which looks again until it has three clean looks in a row (about a minute; up to five), and says that the new
-     build's files answer. Only when it says "Settled" go on.
+     build's files answer (the pages must still name the old build). Only when it says "Settled" go on.
    - **Second step:** `... "<words>" update go`. The pages now name the new build; the old build's files are still
-     there. Then `ALSO_BUILD=<the old build> sh skills/put-trial-online/check-live.sh "$PREVIEW_HOST"` the same way.
-     `update go` alone (one step) is allowed when the first step can't be done, and leaves a gap (step 9).
+     there. Then `ALSO_BUILD=<the old build> sh skills/put-trial-online/check-live.sh "$PREVIEW_HOST"` the same way:
+     it is WRONG while any page still names the old build (a machine that has not switched), so "Settled"
+     means the switch has reached what was looked at.
+     `update go` refuses unless the new build's `app.js` already answers at the host with the same bytes (which
+     the first step makes so), and refuses a build that is already live. `update onestep go` puts the new pages
+     online at once on purpose, when the first step can't be done, and leaves the whole gap (step 9).
      Then, for this address only (a rule whose test is "host equals `$PREVIEW_HOST`"), never for the whole site:
    - a Configuration Rule turning Rocket Loader, Web Analytics, Zaraz, the tag gateway and Email
      Obfuscation off;

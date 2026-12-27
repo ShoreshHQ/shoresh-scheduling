@@ -11,20 +11,37 @@
 # can say WRONG for something that is about to be right. This looks again until it has SETTLE_LOOKS clean looks
 # in a row (default 3), SETTLE_PAUSE seconds apart (default 10), and says WRONG only when it has not got them within
 # SETTLE_LIMIT seconds (default 300): a real fault never gets clean looks and ends as WRONG, with what the last
-# look saw. SETTLE_LOOKS=1 SETTLE_LIMIT=0 is one look, as before.
+# look saw. SETTLE_LOOKS=1 SETTLE_LIMIT=0 is one look, as before. All of these are whole numbers of seconds
+# (looks at least 1). Every request waits at most CHECK_MAX_TIME seconds (default 10), and one look at most
+# SETTLE_LOOK_MAX (default 120), so a machine that does not answer ends as WRONG and does not hang this.
 # SCHEME=http (and a host with its port) is for trying this on this computer first (npm run app).
+whole() { # name value: a whole number of seconds, or a plain refusal
+  case "$2" in
+    "" | *[!0-9]*) echo "$1 must be a whole number of seconds, not '$2'"; exit 2 ;;
+  esac
+}
 if [ -z "${LOOKING-}" ]; then
   looks="${SETTLE_LOOKS:-3}"
   limit="${SETTLE_LIMIT:-300}"
   pause="${SETTLE_PAUSE:-10}"
+  lookmax="${SETTLE_LOOK_MAX:-120}"
+  whole SETTLE_LOOKS "$looks"; whole SETTLE_LIMIT "$limit"; whole SETTLE_PAUSE "$pause"; whole SETTLE_LOOK_MAX "$lookmax"
+  whole CHECK_MAX_TIME "${CHECK_MAX_TIME:-10}"
+  [ "$looks" -ge 1 ] || { echo "SETTLE_LOOKS must be at least 1"; exit 2; }
   log="$(mktemp)" || exit 2
   start="$(date +%s)"
   clean=0
   count=0
   while :; do
     count=$((count + 1))
-    LOOKING=1 sh "$0" "$@" > "$log"
+    LOOKING=1 sh "$0" "$@" > "$log" &
+    pid=$!
+    ( sleep "$lookmax"; kill "$pid" ) >/dev/null 2>&1 &
+    killer=$!
+    wait "$pid"
     code=$?
+    kill "$killer" >/dev/null 2>&1
+    if [ "$code" -ge 128 ]; then echo "WRONG  a look took longer than $lookmax seconds: something did not answer" >> "$log"; code=1; fi
     if [ "$code" -eq 2 ]; then cat "$log"; rm -f "$log"; exit 2; fi
     if [ "$code" -eq 0 ]; then clean=$((clean + 1)); else clean=0; fi
     if [ "$clean" -ge "$looks" ]; then
@@ -47,6 +64,7 @@ if [ -z "${LOOKING-}" ]; then
     sleep "$pause"
   done
 fi
+curl() { command curl --max-time "${CHECK_MAX_TIME:-10}" "$@"; }
 host="$1"
 scheme="${SCHEME:-https}"
 p="${PREFIX-}"
@@ -58,6 +76,7 @@ base="$scheme://$host"
 bad=0
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
+trap 'exit 143' INT TERM
 
 say() { # ok|WRONG, what, detail
   if [ "$1" = ok ]; then echo "ok     $2"; else echo "WRONG  $2: $3"; bad=1; fi
@@ -87,6 +106,10 @@ for other in "$p/" "$p/medium/" "$p/blank/"; do
   now="$(curl -sS "$base$other" | grep -o 'v/[0-9a-f]\{12\}/' | sort -u)"
   [ "$now" = "$build" ] && say ok "$other names the same build" || say WRONG "$other names the same build" "$now"
 done
+# A page that still names the build kept beside is one from a machine that has not switched yet.
+if [ -n "${ALSO_BUILD-}" ] && [ "$build" = "v/$ALSO_BUILD/" ]; then
+  say WRONG "the pages name the new build" "they still name build $ALSO_BUILD (a machine that has not switched, or the wrong build was given)"
+fi
 id="$(printf '%s' "$build" | sed 's#^v/##; s#/$##')"
 for file in app.js opening.js app.css core-worker.js file-worker.js sheetjs.js engine.wasm camps/small.json camps/blank.json licences.txt files/inter-latin-400-normal.woff2; do
   h="$(head_of "$p/v/$id/$file" -H 'accept-encoding: br, gzip')"
@@ -110,6 +133,7 @@ if [ -n "${ALSO_BUILD-}" ]; then
       for also in app.js opening.js app.css core-worker.js engine.wasm camps/small.json licences.txt; do
         h="$(head_of "$p/v/$ALSO_BUILD/$also")"
         has "$h" '^http/[0-9.]* 200' && has "$h" '^cache-control: public, max-age=31536000, immutable' && say ok "$also of build $ALSO_BUILD answers" || say WRONG "$also of build $ALSO_BUILD answers" "$(printf '%s' "$h" | head -1)"
+        has "$h" "^content-security-policy: default-src 'none'" && has "$h" '^x-content-type-options: nosniff' && say ok "$also of build $ALSO_BUILD has the strict policy and nosniff" || say WRONG "$also of build $ALSO_BUILD has the strict policy and nosniff" "missing"
       done ;;
   esac
 fi

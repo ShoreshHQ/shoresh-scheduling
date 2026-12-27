@@ -6,7 +6,7 @@
  */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import {
   createServer,
   request,
@@ -18,6 +18,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import { serveApp } from "../app/serve.ts";
+import { headersFor } from "../build/trial.ts";
 import { FULL, makeBuild } from "./keep-build.ts";
 
 const SCRIPT = path.resolve(
@@ -27,17 +28,36 @@ const SCRIPT = path.resolve(
 
 let folder: string;
 let id: string;
+/** A second build, whose files are there beside the first's (the one an update keeps beside the live one). */
+let other: string;
 let site: Awaited<ReturnType<typeof serveApp>>;
 let front: Server;
 let host: string;
 /** What the stand-in does: it answers 404 to everything until a moment, and/or takes a header off. */
-const fault = { brokenUntil: 0, strip: "", breakLook: 0 };
+const fault = {
+  brokenUntil: 0,
+  strip: "",
+  /** The header is taken off only for addresses that contain this. */
+  stripOn: "",
+  breakLook: 0,
+  hang: false
+};
 /** Which look the requests belong to: a new one starts after a quiet moment (the script waits between looks). */
 const looks = { count: 0, last: 0 };
 
 before(async () => {
   folder = mkdtempSync(path.join(tmpdir(), "check-live-"));
   id = makeBuild(folder, "live", { camps: FULL.camps, more: FULL.files });
+  const beside = mkdtempSync(path.join(tmpdir(), "check-live-other-"));
+  other = makeBuild(beside, "other", { camps: FULL.camps, more: FULL.files });
+  cpSync(path.join(beside, "v", other), path.join(folder, "v", other), {
+    recursive: true
+  });
+  writeFileSync(
+    path.join(folder, "_headers"),
+    headersFor("", FULL.camps, [id, other])
+  );
+  rmSync(beside, { recursive: true, force: true });
   site = await serveApp(0, folder);
   const behind = new URL(site.url);
   front = createServer((req, res) => {
@@ -45,6 +65,9 @@ before(async () => {
       looks.count++;
     }
     looks.last = Date.now();
+    if (fault.hang) {
+      return;
+    }
     if (Date.now() < fault.brokenUntil || looks.count === fault.breakLook) {
       res.writeHead(404).end("not here yet");
       return;
@@ -59,7 +82,10 @@ before(async () => {
       },
       (reply) => {
         const headers: IncomingHttpHeaders = Object.fromEntries(
-          Object.entries(reply.headers).filter(([name]) => name !== fault.strip)
+          Object.entries(reply.headers).filter(
+            ([name]) =>
+              name !== fault.strip || !(req.url ?? "").includes(fault.stripOn)
+          )
         );
         res.writeHead(reply.statusCode ?? 502, headers);
         reply.pipe(res);
@@ -71,6 +97,7 @@ before(async () => {
   host = `127.0.0.1:${String((front.address() as AddressInfo).port)}`;
 });
 after(async () => {
+  front.closeAllConnections();
   front.close();
   await site.stop();
   rmSync(folder, { recursive: true, force: true });
@@ -159,15 +186,15 @@ describe("check-live right after an update", () => {
     assert.equal(clean.code, 0, clean.out);
   });
 
-  it("looks that a build kept beside the live one answers, and is WRONG when it does not", async () => {
+  it("looks that a build kept beside the live one answers, with its policy, and is WRONG when it does not", async () => {
     fault.strip = "";
     const same = await look({
       SETTLE_LOOKS: "1",
       SETTLE_LIMIT: "0",
-      ALSO_BUILD: id
+      ALSO_BUILD: other
     });
     assert.equal(same.code, 0, same.out);
-    assert.match(same.out, new RegExp(`app\\.js of build ${id} answers`));
+    assert.match(same.out, new RegExp(`app\\.js of build ${other} answers`));
     const gone = await look({
       SETTLE_LOOKS: "1",
       SETTLE_LIMIT: "0",
@@ -175,5 +202,69 @@ describe("check-live right after an update", () => {
     });
     assert.equal(gone.code, 1, gone.out);
     assert.match(gone.out, /WRONG {2}app\.js of build 000000000000 answers/);
+    // Its files must have the strict policy and nosniff too, as the live build's do.
+    fault.strip = "x-content-type-options";
+    fault.stripOn = `/v/${other}/`;
+    try {
+      const bare = await look({
+        SETTLE_LOOKS: "1",
+        SETTLE_LIMIT: "0",
+        ALSO_BUILD: other
+      });
+      assert.equal(bare.code, 1, bare.out);
+      assert.match(
+        bare.out,
+        /WRONG {2}app\.js of build \w+ has the strict policy and nosniff/
+      );
+    } finally {
+      fault.strip = "";
+      fault.stripOn = "";
+    }
+  });
+
+  it("is WRONG while a page still names the build that is meant to be kept beside, a machine that has not switched", async () => {
+    // The pages name the live build; saying that this is the old one means a machine still serves old pages.
+    const { code, out } = await look({
+      SETTLE_LOOKS: "1",
+      SETTLE_LIMIT: "0",
+      ALSO_BUILD: id
+    });
+    assert.equal(code, 1, out);
+    assert.match(
+      out,
+      /WRONG {2}the pages name the new build: they still name build/
+    );
+  });
+
+  it("takes whole numbers of seconds only, and at least one look", async () => {
+    for (const bad of [
+      { SETTLE_LIMIT: "2s" },
+      { SETTLE_LIMIT: "-1" },
+      { SETTLE_PAUSE: "1.5" },
+      { CHECK_MAX_TIME: "x" },
+      { SETTLE_LOOKS: "0" },
+      { SETTLE_LOOK_MAX: "1 2" }
+    ]) {
+      const { code, out } = await look(bad);
+      assert.equal(code, 2, out);
+      assert.match(out, /must be (a whole number of seconds|at least 1)/);
+      assert.doesNotMatch(out, /Settled/);
+    }
+  });
+
+  it("ends as WRONG, and does not hang, when the site does not answer at all", async () => {
+    fault.hang = true;
+    try {
+      const { code, out } = await look({
+        CHECK_MAX_TIME: "1",
+        SETTLE_LOOK_MAX: "3",
+        SETTLE_LIMIT: "5"
+      });
+      assert.equal(code, 1, out);
+      assert.match(out, /took longer than 3 seconds/);
+      assert.match(out, /Not settled after look/);
+    } finally {
+      fault.hang = false;
+    }
   });
 });

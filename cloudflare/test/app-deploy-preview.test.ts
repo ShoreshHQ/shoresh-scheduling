@@ -14,6 +14,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -140,7 +141,7 @@ const kept = (): string => path.join(dir, "kept");
  * A build is live at the host: its pages are what the host serves, and it is the build kept from the
  * upload that put it there. Returns its name.
  */
-const live = (label: string): string => {
+const live = (label: string, newFilesLive = true): string => {
   const was = path.join(dir, `was-${label}`);
   const id = makeBuild(was, label);
   remember(was, kept());
@@ -153,7 +154,19 @@ const live = (label: string): string => {
     );
   }
   online();
+  if (newFilesLive) {
+    filesOnline();
+  }
   return id;
+};
+/** The build in the built files has its files online at the host (the first step of an update put them there). */
+const filesOnline = (): void => {
+  const built = path.join(repo, "cloudflare/trial/built-app");
+  const [id = ""] = readdirSync(path.join(built, "v"));
+  serves(
+    `${HOST}_v_${id}_app.js`,
+    readFileSync(path.join(built, "v", id, "app.js"), "utf8")
+  );
 };
 const ask = (...more: string[]): string[] => [HOST, MAIN, WORDS, ...more];
 
@@ -690,6 +703,7 @@ describe("the preview's update keeps the build that is live beside the new one",
       );
     }
     const third = makeBuild(built, "third");
+    filesOnline();
     assert.equal(run(ask("update", "go")).code, 0);
     assert.deepEqual(builds(upload(2)), [third, second].sort());
     assert.ok(!builds(upload(2)).includes(first));
@@ -748,5 +762,106 @@ describe("the preview's update keeps the build that is live beside the new one",
     live("old");
     rmSync(kept(), { recursive: true });
     refused(/There is no kept copy/, ...ask("update", "stage", "go"));
+  });
+
+  it("puts the new pages online only when the new build's files answer there, unless 'onestep' is said", () => {
+    live("old", false);
+    refused(/new build's files are not online yet/, ...ask("update", "go"));
+    refused(/new build's files are not online yet/, ...ask("update"));
+    refused(/'update onestep'/, ...ask("onestep", "go"));
+    refused(/two different ways/, ...ask("update", "stage", "onestep", "go"));
+    // Said on purpose, the one-step update goes ahead, and the first step needs nothing online.
+    assert.equal(run(ask("update", "stage")).code, 0);
+    assert.equal(run(ask("update", "onestep", "go")).code, 0);
+    assert.ok(pageOf(2).includes(`v/${newId}/`));
+  });
+
+  it("refuses a second update to the build that is already live", () => {
+    live("old");
+    assert.equal(run(ask("update", "stage", "go")).code, 0);
+    assert.equal(run(ask("update", "go")).code, 0);
+    // The new pages are what the host serves now, and the kept copy is the new build.
+    const built = path.join(repo, "cloudflare/trial/built-app");
+    serves(HOST, readFileSync(path.join(built, "index.html"), "utf8"));
+    for (const camp of CAMPS) {
+      serves(
+        `${HOST}_${camp}`,
+        readFileSync(path.join(built, camp, "index.html"), "utf8")
+      );
+    }
+    const calls = wrangled();
+    const again = run(ask("update", "go"));
+    assert.equal(again.code, 1);
+    assert.match(again.err, /already live/);
+    assert.equal(wrangled(), calls, "Wrangler was not started again");
+    assert.deepEqual(builds(kept()), [newId]);
+  });
+});
+
+describe("the folder of the kept copy, judged before Wrangler starts, on every run", () => {
+  const precious = (): string => {
+    const folder = path.join(dir, "precious");
+    mkdirSync(folder);
+    writeFileSync(path.join(folder, "precious.txt"), "keep me");
+    return folder;
+  };
+  const refusedWith = (keep: string, why: RegExp, ...args: string[]): void => {
+    const { code, err } = run(args, { PREVIEW_KEEP: keep });
+    assert.equal(code, 1, err);
+    assert.match(err, why);
+    assert.equal(wrangled(), null, "Wrangler must not start");
+  };
+
+  it("is never wiped by a first deploy, an update or a dry run when it holds something else", () => {
+    const folder = precious();
+    for (const args of [
+      ask(),
+      ask("go"),
+      ask("update", "go"),
+      ask("update", "stage")
+    ]) {
+      refusedWith(
+        folder,
+        /precious\.txt, which is not part of a kept copy/,
+        ...args
+      );
+      assert.equal(
+        readFileSync(path.join(folder, "precious.txt"), "utf8"),
+        "keep me"
+      );
+    }
+  });
+
+  it("refuses a relative path, the root, the home folder, a folder inside the repository, and a link to any", () => {
+    const why = /must be a full path|root, the home folder or a repository/;
+    refusedWith("kept", /must be a full path/, ...ask("go"));
+    refusedWith("/", why, ...ask("go"));
+    refusedWith(path.join(dir, "home"), why, ...ask("go"));
+    refusedWith(path.join(repo, "cloudflare/trial/kept"), why, ...ask("go"));
+    const link = path.join(dir, "link");
+    symlinkSync(path.join(dir, "home"), link);
+    refusedWith(link, why, ...ask("go"));
+    refusedWith(`${link}/`, why, ...ask("go"));
+  });
+
+  it("takes a folder with a last slash and leaves one whole copy", () => {
+    assert.equal(run(ask("go"), { PREVIEW_KEEP: `${kept()}/` }).code, 0);
+    assert.deepEqual(builds(kept()), [newId]);
+    assert.deepEqual(
+      readdirSync(dir).filter((one) => one.startsWith("kept")),
+      ["kept"]
+    );
+  });
+
+  it("is judged also when keep-last.ts is run through a link to it", () => {
+    const link = path.join(dir, "keep-last-link.ts");
+    symlinkSync(path.join(REPO, "cloudflare/app/keep-last.ts"), link);
+    const done = spawnSync(process.execPath, [link, "safe", "/"], {
+      encoding: "utf8",
+      timeout: 30_000,
+      env: { PATH: "/usr/bin:/bin", HOME: path.join(dir, "home") }
+    });
+    assert.equal(done.status, 1, done.stderr);
+    assert.match(done.stderr, /root, the home folder or a repository/);
   });
 });

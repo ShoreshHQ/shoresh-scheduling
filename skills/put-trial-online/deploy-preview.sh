@@ -3,7 +3,7 @@
 # starts, anything that could take over a site that is already there: Wrangler, run with no one at the
 # keyboard, asks nothing and replaces an existing host or DNS record.
 #
-#   sh deploy-preview.sh <preview host> <main host> "<words only the main site's own page has>" [update [stage]] [go]
+#   sh deploy-preview.sh <preview host> <main host> "<words only the main site's own page has>" [update [stage|onestep]] [go]
 #
 #   <preview host>  one name under the main host, such as try.example.org
 #   <main host>     the site's own name, such as example.org
@@ -13,6 +13,10 @@
 #   update          the host already serves this preview, and this is a new version of it. The upload holds the
 #                   new build and the one live now (kept from the last upload, and checked: see below), so
 #                   a page of either finds its files while Cloudflare's machines catch up with each other.
+#   onestep         with update and without stage: put the new pages online at once, though the new build's files are
+#                   not live yet. It leaves the gap the two steps close (a new page on a machine that has only the old
+#                   upload gets 404s for its files, for a minute or two). Without it, `update go` refuses until the
+#                   new build's files answer at the host, which the first step makes so.
 #   stage           with update: the first of two steps. The upload holds the pages that are live now, and
 #                   both builds' files. Wait until check-live.sh says everything is settled, then run the
 #                   same without `stage`, which switches the pages to the new build.
@@ -53,16 +57,20 @@ words="$3"
 shift 3
 update=0
 stage=0
+onestep=0
 go=0
 for word in "$@"; do
   case "$word" in
     update) update=1 ;;
     stage) stage=1 ;;
+    onestep) onestep=1 ;;
     go) go=1 ;;
-    *) refuse "'$word' is not a word this knows (update, stage, go)" ;;
+    *) refuse "'$word' is not a word this knows (update, stage, onestep, go)" ;;
   esac
 done
 [ "$stage" -eq 0 ] || [ "$update" -eq 1 ] || refuse "'stage' is the first step of an update: say 'update stage'"
+[ "$onestep" -eq 0 ] || [ "$update" -eq 1 ] || refuse "'onestep' is a way to update: say 'update onestep'"
+[ "$onestep" -eq 0 ] || [ "$stage" -eq 0 ] || refuse "'stage' and 'onestep' are two different ways to update"
 [ -n "$keep" ] && [ "$keep" != "/.open-preview-kept" ] || refuse "there is nowhere to keep the last build (set PREVIEW_KEEP to a folder)"
 [ -n "$words" ] || refuse "the words only the main site's page has are empty"
 # A blank line among them would match any page.
@@ -110,6 +118,10 @@ worker="$(sed -n 's/^ *"name": *"\([^"]*\)".*/\1/p' "$repo/cloudflare/$config" |
 for one in "$repo"/cloudflare/.env "$repo"/cloudflare/.env.* "$repo"/cloudflare/.dev.vars "$repo"/cloudflare/.dev.vars.* "$repo"/cloudflare/trial/.env "$repo"/cloudflare/trial/.env.* "$repo"/cloudflare/trial/.dev.vars "$repo"/cloudflare/trial/.dev.vars.*; do
   [ ! -e "$one" ] || refuse "$one is there, and Wrangler would read it: take it away for the deploy"
 done
+
+# The kept copy's folder is judged on every run, before anything else is asked of anyone: it is only used when
+# it is missing, empty or holds nothing but a kept copy, and it is never emptied otherwise.
+safe="$($node "$lastjs" safe "$keep" "$repo" 2>&1)" || refuse "$safe"
 
 # What a request ends with: 0 it answered (whatever it said), 6 or 7 nothing is there, any other can't be told.
 fetch() {
@@ -214,6 +226,12 @@ if [ "$update" -eq 1 ]; then
   pages=new
   [ "$stage" -eq 0 ] || pages=old
   staged="$($node "$lastjs" stage "$upload" "$keep" "$work/upload" "$pages" 2>&1)" || refuse "$staged"
+  new_id="${staged%% *}"
+  if [ "$stage" -eq 0 ] && [ "$onestep" -eq 0 ]; then
+    # The new pages go online only when the new build's files already answer there (the first step made it so).
+    fetch "https://$host/v/$new_id/app.js" > "$work/live-app" 2>/dev/null
+    cmp -s "$work/live-app" "$upload/v/$new_id/app.js" || refuse "the new build's files are not online yet at '$host' (its app.js doesn't answer there): run 'update stage go' first and wait until check-live.sh says settled, or say 'onestep' to put the new pages online at once, which leaves the gap the two steps close"
+  fi
   # The settings are the Worker's own, with the folder it serves swapped for this one.
   grep -Eq '^ *"directory": *"\./built-app",' "$repo/cloudflare/$config" || refuse "the settings' folder line is not the one this knows how to swap"
   sed "s#^\( *\"directory\": *\)\"\./built-app\"#\1\"$work/upload\"#" "$repo/cloudflare/$config" > "$work/wrangler.jsonc"
