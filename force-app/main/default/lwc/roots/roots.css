@@ -241,7 +241,7 @@
 }
 
 .last-import_open {
-  /* The questions button as well: 139 px and its gap more. */
+  /* The questions button as well: about 165 px and its gap more. */
   flex-basis: calc(var(--scheduler-u) * 90);
 }
 

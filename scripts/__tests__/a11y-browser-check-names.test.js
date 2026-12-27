@@ -31,6 +31,8 @@ const STAYS = {
     "A grid cell's name: a day, an activity and a note, data.",
   "Gym games{x}times? this": "A grid cell's name: data, a sentence.",
   "{x}, {x} electives?, Elective set": "A tile's name: data, a sentence.",
+  'Seats for {x}: Choose how many seats "{x}" has':
+    "A sentence after the colon (seats.js: t.pIn, the sentence form), a camp's name in it.",
   "Use the file's for all: 1 change":
     "A sentence on a button, its colon the rule's."
 };
@@ -46,6 +48,16 @@ const ELSEWHERE = {
   "Add Fixed Activity": 'program.js: `Add ${t.s("FixedActivity")}`',
   "Change 1 Elective":
     "plan.js saveListLabel: `Change ${count} ${the camp's word}`",
+  "Fixed Activities":
+    'A menu entry named with the camp\'s word: the menu builds it from t.p("FixedActivity").',
+  "Recurring Activities":
+    'A menu entry named with the camp\'s word: the menu builds it from t.p("RecurringActivity").',
+  "Elective Seats":
+    'A menu entry named with the camp\'s word: t.s("Elective") and Seats.',
+  "Seats for {x}:":
+    "A corner's name: the camp's word for seats (t.pIn) and the activity's name, then a sentence.",
+  "Times per week for {x}: guessed from your file":
+    "campSetup readGuessesByRecord: the camp's word for the column, then a sentence.",
   "Assign Seats": 'electiveSeats: `Assign ${t.p("Seats")}`',
   "By Camper": "electiveSeats's two views, named with the camp's words",
   "Undo Rebuilt": "a line's own Undo, named for what it did",
@@ -124,11 +136,48 @@ describe("the real-browser check expects names the screens hold, in the wording 
         "a choice renamed to a name no screen holds",
         "SETUP_CHANGE_BLOCK = /^Period 6$/",
         "SETUP_CHANGE_BLOCK = /^Period Six$/"
+      ],
+      [
+        "a menu row by the arrow keys renamed (Finalize to Make Final)",
+        "arrowTo(/^Finalize$/)",
+        "arrowTo(/^Make Final$/)"
+      ],
+      [
+        "a menu row by the arrow keys renamed (Unpublish to Take Down)",
+        "arrowTo(/^Unpublish$/)",
+        "arrowTo(/^Take Down$/)"
+      ],
+      [
+        "a menu row from the rail renamed (Versions to Old Versions)",
+        "arrowTo(/^Versions$/)",
+        "arrowTo(/^Old Versions$/)"
+      ],
+      [
+        "a menu opened from the rail renamed (Edit to Modify)",
+        "openRailMenu(/^Edit$/)",
+        "openRailMenu(/^Modify$/)"
+      ],
+      [
+        "a menu entry opened from the rail in small letters (openFromMenu)",
+        "openFromMenu(L, /^Locations\\b/)",
+        "openFromMenu(L, /^locations\\b/)"
+      ],
+      [
+        "Looks Right renamed in small letters beside a camp's word (no tag)",
+        "}: Guessed\\\\. Looks Right$`",
+        "}: Guessed\\\\. Looks right$`"
+      ],
+      [
+        "a menu entry compared as plain text, renamed in small letters",
+        "seats.startsWith(`${word} Seats`)",
+        "seats.startsWith(`${word} seats`)"
       ]
     ];
     it.each(PLANTS)("%s", (_what, from, to) => {
       expect(SOURCE.includes(from)).toBe(true);
-      expect(problems(SOURCE.replace(from, to)).length).toBeGreaterThan(0);
+      expect(problems(SOURCE.replace(from, () => to)).length).toBeGreaterThan(
+        0
+      );
     });
   });
 });

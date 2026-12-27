@@ -4841,7 +4841,7 @@ async function manualBuild(openManual) {
     await expectFocus(S, "Edit opens: focus on its first row", {
       role: "menuitem"
     });
-    if (!(await arrowTo(/^Clear day$/i))) {
+    if (!(await arrowTo(/^Clear Day$/))) {
       throw new Error("Clear day not reached with the arrows in Edit.");
     }
     // Clear asks first with its preview when the day has anything on it (WEEK-6.15, Greg
@@ -4908,7 +4908,7 @@ async function manualBuild(openManual) {
   await step(S, "Copy day to…, then focus", async () => {
     if (!(await openRailMenu(/^Edit$/)))
       throw new Error("Edit not reached with Tab.");
-    if (!(await arrowTo(/^Copy day to/i)))
+    if (!(await arrowTo(/^Copy Day To/)))
       throw new Error("Copy day to… not reached with the arrows in Edit.");
     // Enter opens its days under it; Down goes to the first.
     await press("Enter", 400);
@@ -4920,7 +4920,7 @@ async function manualBuild(openManual) {
     await press("Escape", 400);
     await expectFocus(S, "Escape: focus back on Edit", { name: /^Edit$/ });
     await press("Enter", 500);
-    if (!(await arrowTo(/^Copy day to/i)))
+    if (!(await arrowTo(/^Copy Day To/)))
       throw new Error("Copy day to… not reached again.");
     await press("Enter", 400);
     await press("ArrowDown", 200);

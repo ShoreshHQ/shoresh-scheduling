@@ -35,11 +35,19 @@ const week = (groups: readonly string[]): Buffer =>
     )
   );
 
+/**
+ * Inside Salesforce the bar is about 810 px wide at 1024 by 768 (the menu and the page's own margins
+ * take the rest); in the browser app it is wider. "bar 810" opens at 1024 by 768 and then sets the
+ * window's width so that the bar itself is 810 px.
+ */
+const SALESFORCE_BAR = 810;
+
 const WIDTHS: readonly [string, Size][] = [
   ["320", { width: 320, height: 640, touch: true }],
   ["390", { width: 390, height: 844, touch: true }],
   ["768", { width: 768, height: 1024 }],
   ["1024x768", { width: 1024, height: 768 }],
+  ["bar810", { width: 1024, height: 768 }],
   ["1100", { width: 1100, height: 800 }],
   ["1180", { width: 1180, height: 820 }],
   ["1440", { width: 1440, height: 900 }]
@@ -70,6 +78,7 @@ async function importIt(page: Page, groups: readonly string[]): Promise<void> {
 }
 
 interface Bar {
+  readonly width: number;
   readonly sideways: number;
   readonly rows: number;
   readonly height: number;
@@ -112,6 +121,7 @@ const measure = (page: Page): Promise<Bar> =>
       return r.left < -0.5 || r.right > win + 0.5;
     });
     return {
+      width: Math.round(tools.getBoundingClientRect().width),
       sideways: Math.max(
         doc.scrollWidth - doc.clientWidth,
         document.body.scrollWidth - doc.clientWidth
@@ -150,6 +160,15 @@ describe("Roots' worksheet bar holds at every width", () => {
                 .locator('c-roots [data-id="import-questions"]')
                 .count()) > 0;
             assert.equal(asked, state === "questions", "the questions button");
+            if (name === "bar810") {
+              // Give the bar Salesforce's width: the window as much wider or narrower as it is off.
+              const now = (await measure(page)).width;
+              await page.setViewportSize({
+                width: size.width + (SALESFORCE_BAR - now),
+                height: size.height
+              });
+              await page.waitForTimeout(800);
+            }
             const bar = await measure(page);
             await picture(page, `roots-bar-${name}-${state}`);
             console.log(`bar ${name} ${state}: ${JSON.stringify(bar)}`);
@@ -173,7 +192,19 @@ describe("Roots' worksheet bar holds at every width", () => {
             if (state === "questions") {
               whole("the questions button", bar.questions);
             }
-            // The file's name gives way first: with a name this long, it is cut wherever the bar is tight.
+            // The file's name gives way first (the time is cut only once it is), and a laptop's window keeps one row.
+            assert.ok(
+              !bar.whenCut || bar.whatCut,
+              "the time is cut before the file's name"
+            );
+            // With the bar as wide as it is in Salesforce at a laptop's size, one row, and in the window.
+            if (name === "bar810") {
+              assert.equal(bar.width, SALESFORCE_BAR, "the bar's width");
+              assert.ok(
+                bar.bottom <= size.height,
+                `the bar's bottom is ${String(bar.bottom)}, past the window's ${String(size.height)}`
+              );
+            }
             if (size.width >= 1024 && state === "plain") {
               assert.equal(
                 bar.rows,
