@@ -514,6 +514,79 @@ describe("electives, walked", () => {
       await measured("longest");
     }));
 
+  it("ELECT-5.12: goes from week to week and schedule to schedule by key, each with only its own seats", () =>
+    chrome.walked(DESK, async (page) => {
+      await page.locator('c-roots [data-card="weeks"]').waitFor();
+      // A second week, after the one the camp has.
+      await go(page, "weeks");
+      const weeks = page.locator('[data-screen="weeks"]');
+      const field = (name: string): Locator =>
+        weeks.locator(`[data-field^="${name}"] input`);
+      await field("Name").first().waitFor();
+      for (const name of ["StartDate", "EndDate"]) {
+        const next = new Date(await field(name).first().inputValue());
+        next.setUTCDate(next.getUTCDate() + 7);
+        await field(name).last().fill(next.toISOString().slice(0, 10));
+      }
+      await field("Name").last().fill("Week 2");
+      await field("Name").last().press("Enter");
+      await page
+        .getByRole("button", { name: "Delete Week 2" })
+        .waitFor({ state: "attached" });
+      await buildTheWeek(page);
+      await go(page, "manualBuild");
+      await page.locator('[data-id="start-week"]:visible button').click();
+      await page.locator('[data-id="start-week"]:visible').waitFor({
+        state: "detached"
+      });
+      await page.waitForTimeout(1200);
+      await go(page, "electiveSeats");
+      await page.locator(id("schedule")).waitFor();
+      await page.locator(id("primary")).click();
+      const placedAll = page
+        .locator(id("status"))
+        .getByText(/^\d+ of 37 placed\.$/);
+      await placedAll.waitFor();
+      const board = page.locator(id("by-offering"));
+      const seated = await board.innerText();
+      /** Picked with the keyboard, which stays on the picker, now saying what was picked. */
+      const pick = async (picker: string, down: number): Promise<string> => {
+        const button = page.locator(`${id(picker)} [data-id="button"]`);
+        await button.focus();
+        await page.keyboard.press("Enter");
+        const rows = page.locator(`${id(picker)} [role="menuitemradio"]`);
+        await rows.nth(down).waitFor();
+        const row = (await rows.nth(down).innerText()).trim();
+        await rows.nth(down).press("Enter");
+        await button.getByText(row).waitFor();
+        await page.waitForTimeout(400);
+        assert.ok((await focused(page)).includes(row), await focused(page));
+        return row;
+      };
+      const none = page.locator(id("no-run"));
+
+      const manual = await pick("schedule", 1);
+      await none.waitFor();
+      assert.ok((await none.innerText()).includes(manual));
+      assert.equal(await board.count(), 0);
+      await picture(page, "picked-1-no-choices-by-hand");
+      await pick("schedule", 0);
+      await board.waitFor();
+      assert.equal(await board.innerText(), seated);
+
+      const second = await pick("week", 1);
+      await none.waitFor();
+      assert.ok((await none.innerText()).includes(second));
+      // Nothing left there acts on the first week's seats.
+      assert.equal(await board.count(), 0);
+      assert.equal(await page.locator(id("edit-menu")).count(), 0);
+      await picture(page, "picked-2-second-week");
+      await pick("week", 0);
+      await board.waitFor();
+      assert.equal(await board.innerText(), seated);
+      await picture(page, "picked-3-back");
+    }));
+
   it("finalizes, downloads every list, starts a new version, and clears the season", () =>
     chrome.walked(DESK, async (page) => {
       await page.locator('c-roots [data-card="weeks"]').waitFor();
