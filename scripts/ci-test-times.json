@@ -343,7 +343,6 @@
     "force-app/main/default/lwc/weekEditor/__tests__/electives.test.js": 2.7,
     "force-app/main/default/lwc/weekEditor/__tests__/handEditSave.test.js": 0.4,
     "force-app/main/default/lwc/weekEditor/__tests__/handEdits.test.js": 0.3,
-    "force-app/main/default/lwc/weekEditor/__tests__/history.test.js": 0.1,
     "force-app/main/default/lwc/weekEditor/__tests__/lockRule.test.js": 0.2,
     "force-app/main/default/lwc/weekEditor/__tests__/locks.test.js": 0.2,
     "force-app/main/default/lwc/weekEditor/__tests__/movement.test.js": 1,

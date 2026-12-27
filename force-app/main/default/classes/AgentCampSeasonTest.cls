@@ -223,6 +223,39 @@ private class AgentCampSeasonTest {
     }
   }
 
+  // API-1.106, API-1.141: run on its own, with no question before it, a delete refuses and
+  // deletes nothing.
+  @IsTest
+  static void aDeleteRunWithNoQuestionBeforeItIsRefusedAndDeletesNothing() {
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Database.insert(
+        new Season__c(
+          Camp__c = camp.Id,
+          Name = 'Summer',
+          Status__c = 'Planning',
+          StartDate__c = Date.newInstance(2027, 6, 28),
+          EndDate__c = Date.newInstance(2027, 8, 6)
+        ),
+        AccessLevel.USER_MODE
+      );
+      String said;
+      Test.startTest();
+      try {
+        new AgentDeleteSeason()
+          .run(new Map<String, Object>{ 'season' => 'Summer' });
+      } catch (SchedulingException e) {
+        said = e.getMessage();
+      }
+      Test.stopTest();
+      Assert.areEqual(
+        'Shoresh has to ask before it does this. Nothing was done.',
+        said
+      );
+      Assert.areEqual(1, [SELECT COUNT() FROM Season__c]);
+    }
+  }
+
   // API-1.141
   @IsTest
   static void aSeasonIsDeletedOnlyByNameAndPublishedHistoryRefusesIt() {

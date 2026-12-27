@@ -32,6 +32,7 @@ global with sharing class AgentDeleteLinkedChoice implements AgentRequest.Change
   }
 
   public String run(Map<String, Object> body) {
+    AgentAskFirst.requireAsked(this);
     return AgentDeleteSetup.removed(found(body));
   }
 

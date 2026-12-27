@@ -94,7 +94,6 @@ function oneLetterApart(a, b) {
     : a.slice(i) === b.slice(i + 1);
 }
 
-/** Why two names may be the same ("spelling", "ending", "letter"), or null. */
 /**
  * INGEST-2.14: names that differ only in a word of one letter ("Bunk A" / "Bunk B", "ניצנים א" /
  * "ניצנים ב") are lettered, as "Bunk 1" / "Bunk 2" are numbered: two names, never a slip.
@@ -115,6 +114,7 @@ function letteredApart(a, b) {
   );
 }
 
+/** Why two names may be the same ("spelling", "ending", "letter"), or null. */
 export function similarity(a, b) {
   if (a === b || letteredApart(a, b)) {
     return null;

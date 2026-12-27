@@ -53,6 +53,7 @@ global with sharing class AgentUndoImport implements AgentRequest.Change, AgentA
   }
 
   public String run(Map<String, Object> body) {
+    AgentAskFirst.requireAsked(this);
     ImportUndo.Result result;
     try {
       result = ImportController.undoImport(last ?? lastAsRead(body));

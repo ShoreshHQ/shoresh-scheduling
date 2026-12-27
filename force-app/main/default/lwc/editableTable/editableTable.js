@@ -1,3 +1,4 @@
+import { minutesOf } from "c/campClock";
 import { SHORT_DAYS } from "c/terms";
 import { LightningElement, api } from "lwc";
 import { looseKey } from "c/importEngine";
@@ -52,15 +53,6 @@ function insideOf(key, node) {
     at = at.parentNode || at.host || null;
   }
   return false;
-}
-
-/** A time as minutes after midnight: Salesforce's milliseconds, or "13:30" as typed; else null. */
-function minuteOf(value) {
-  if (typeof value === "number") {
-    return Math.round(value / 60000);
-  }
-  const m = /^(\d{1,2}):(\d{2})/.exec(value || "");
-  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
 }
 
 // The blank last row's key.
@@ -1108,11 +1100,11 @@ export default class EditableTable extends LightningElement {
     // the next starts not overlapping (word walk W6: Lunch 12:00–12:45 and 12:30–1:15 weren't
     // marked).
     const timed = this.flaggedRows.some(
-      (d) => minuteOf(d.values[TIME.StartTime]) !== null
+      (d) => minutesOf(d.values[TIME.StartTime]) !== null
     );
     const startField = timed ? TIME.StartTime : WEEK.StartDate;
     const endField = timed ? TIME.EndTime : WEEK.EndDate;
-    const read = timed ? minuteOf : (value) => value;
+    const read = timed ? minutesOf : (value) => value;
     const start = (d) => read(d.values[startField]);
     const end = (d) => read(d.values[endField]);
     const meets = (a, b) => {

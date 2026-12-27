@@ -5,11 +5,12 @@
 public with sharing class CampWordRules {
   /**
    * The English plural, the one rule the screens use too (terms guessPlural): "ies"
-   * after a consonant and y, "es" after s, x, z, ch and sh, else "s".
+   * after a consonant and a small y, "es" after s, x, z, ch and sh, else "s". A word ending in a
+   * capital Y ("SKY", "CY") takes a plain "s", as capitals stay as typed (CORE-1.35).
    */
   public static String pluralOf(String singular) {
     String lower = singular.toLowerCase();
-    if (lower.endsWith('y') && !Pattern.matches('.*[aeiou]y', lower)) {
+    if (singular.endsWith('y') && !Pattern.matches('.*[aeiou]y', lower)) {
       return singular.removeEnd('y') + 'ies';
     }
     if (Pattern.matches('.*(s|x|z|ch|sh)', lower)) {

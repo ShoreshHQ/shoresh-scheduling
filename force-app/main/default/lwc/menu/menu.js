@@ -1,10 +1,10 @@
 import { LightningElement, api } from "lwc";
 
 /**
- * The left-hand menu (desktop-style): Roots, then sections of screens. Entries not built yet say
- * "Coming" and cannot be opened; entries that need a season are greyed out until there is one.
- * Both stay in the tab order, marked unavailable, with why read out ("Needs a Season"), so a
- * keyboard or screen-reader user learns they exist and what opens them.
+ * The left-hand menu (desktop-style): Roots, then sections of screens. Entries that need a season
+ * are greyed out until there is one. They stay in the tab order, marked unavailable, with why
+ * read out ("Needs a Season"), so a keyboard or screen-reader user learns they exist and what
+ * opens them.
  *
  * Looks like the round 13 mock-up (docs/design/manual-build.html, ADR 0015): the camp's name
  * and season at the top, the section titles small, the screen shown raised. When the schedule

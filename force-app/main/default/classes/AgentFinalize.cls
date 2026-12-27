@@ -52,6 +52,7 @@ global with sharing class AgentFinalize implements AgentRequest.Change, AgentAsk
   }
 
   public String run(Map<String, Object> body) {
+    AgentAskFirst.requireAsked(this);
     AgentWeeks.requireScheduler();
     Season__c season = OutgoingRows.seasonCalled(
       AgentFields.text(body, 'season')

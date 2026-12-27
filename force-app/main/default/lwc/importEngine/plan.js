@@ -635,7 +635,6 @@ export function unplacedLines(proposal, t) {
     .sort((a, b) => compareNames(a.name, b.name) || compareText(a.why, b.why));
 }
 
-/** Things the director should know that are not questions: [{ key, text }]. */
 /** Why an always-together division stays as its bunks (rule 8), as the note says it. */
 const KEPT = {
   existing: "but the camp already has them, so they stay as they are",
@@ -664,6 +663,7 @@ function weeksText(n, t) {
 // INGEST-2.29: how many cells with their own times the note names.
 const TIMED_SHOWN = 3;
 
+/** Things the director should know that are not questions: [{ key, text }]. */
 export function importNotes(proposal, t) {
   const notes = [];
   const r = proposal.reading;

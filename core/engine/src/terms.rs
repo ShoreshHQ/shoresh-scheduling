@@ -54,25 +54,6 @@ fn vowel(c: char) -> bool {
     matches!(c.to_ascii_lowercase(), 'a' | 'e' | 'i' | 'o' | 'u')
 }
 
-/// CORE-1.35: "ies" after a consonant and y, "es" after s, x, z, ch and sh, else "s".
-fn plural_of(word: &str) -> String {
-    let mut back = word.chars().rev();
-    if let (Some(y), Some(before)) = (back.next(), back.next())
-        && y.eq_ignore_ascii_case(&'y')
-        && !vowel(before)
-    {
-        return format!("{}ies", word.strip_suffix(y).unwrap_or(word));
-    }
-    let lower = word.to_ascii_lowercase();
-    if ["s", "x", "z", "ch", "sh"]
-        .iter()
-        .any(|e| lower.ends_with(e))
-    {
-        return format!("{word}es");
-    }
-    format!("{word}s")
-}
-
 impl Terms {
     /// The camp's words from its list (`{ term, singular, plural, isCustom }` rows); a later
     /// row for a term replaces an earlier one.
@@ -152,7 +133,7 @@ impl Terms {
                 if !plural || SAME_IN_PLURAL.contains(&term) {
                     readable
                 } else {
-                    plural_of(&readable)
+                    crate::camp_words::plural_of(&readable)
                 }
             }
         };
@@ -235,6 +216,23 @@ mod tests {
         ])));
         assert_eq!(camp.s_in("Group"), "Bunk");
         assert_eq!(camp.s("GroupsAtOnce"), "Bunks at once");
+    }
+
+    #[test]
+    fn core_1_35_every_standard_word_has_the_one_plural_the_camp_words_give() {
+        // Shoresh's own words say their plural as c/terms and CampLabels do: one rule (CORE-1.35).
+        let t = Terms::default();
+        for (term, singular) in crate::camp_words::TERMS {
+            // An offering is said in the camp's Elective words (CORE-1.36), not by its own plural.
+            if term == "Offering" {
+                continue;
+            }
+            assert_eq!(
+                t.p(term),
+                crate::camp_words::standard_plural(singular),
+                "{term}"
+            );
+        }
     }
 
     #[test]
