@@ -351,6 +351,28 @@ describe("where the two sides answer differently", () => {
       ).toEqual(["apple|g1", "zebra|g1", "apple|g2", "zebra|g2"]);
     });
 
+    it("sort orders that are not numbers (text, nothing): the id lists them, whatever the setup's order", () => {
+      const c = camp();
+      c.activities = [
+        {
+          ...activity("zebra", "Zebra", "loc1", "2"),
+          timesPerWeekMin: 1
+        },
+        {
+          ...activity("apple", "Apple", "loc1", "3"),
+          timesPerWeekMin: 1
+        },
+        { ...activity("mango", "Mango", "loc1", null), timesPerWeekMin: 1 }
+      ];
+      const { js, rust } = ask(c, [day("2026-07-06", [",,,", ",,,"])]);
+      expect(rust).toEqual(js);
+      expect(
+        js.stillNeededBy
+          .filter((x) => x.groupId === "g1")
+          .map((x) => x.activityId)
+      ).toEqual(["apple", "mango", "zebra"]);
+    });
+
     it("an activity at its limit exactly is not over it", () => {
       const days = [day("2026-07-06", ["1,,,", ",,,"])];
       const { js, rust } = ask(camp(), days);
