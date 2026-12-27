@@ -6,9 +6,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { after, before, describe, it } from "node:test";
+import { describe, it } from "node:test";
 import type { Page } from "playwright-core";
-import { picture, startChrome, type Chrome } from "./chrome.ts";
+import { picture, useChrome } from "./chrome.ts";
 import { workbook, XLSX_TYPE, type Cells } from "./files.ts";
 import { everythingOnDisk, keptIn } from "./kept-in-tab.ts";
 import { weekOn } from "./week-screens.ts";
@@ -153,11 +153,7 @@ const seasonsNow = async (page: Page) =>
   }));
 
 describe("last year's schedules in Chrome", () => {
-  let chrome: Chrome;
-  before(async () => {
-    chrome = await startChrome();
-  });
-  after(() => chrome.stop());
+  const chrome = useChrome();
 
   it("come in with a question left for later, are answered, brought in again, and undone", () =>
     chrome.walked(DESK, async (page) => {

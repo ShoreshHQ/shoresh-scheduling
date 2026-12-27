@@ -1,8 +1,8 @@
 /** Names a person reads, in a real browser: whole words, in view, and never one over another. */
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+import { describe, it } from "node:test";
 import type { Locator, Page } from "playwright-core";
-import { picture, startChrome, type Chrome } from "./chrome.ts";
+import { picture, useChrome } from "./chrome.ts";
 import { go, weekOn } from "./week-screens.ts";
 
 /** Every word drawn over two lines, in the cells of a schedule. */
@@ -48,11 +48,7 @@ const cutNames = (within: Locator): Promise<Record<string, number>> =>
   });
 
 describe("names, walked", () => {
-  let chrome: Chrome;
-  before(async () => {
-    chrome = await startChrome();
-  });
-  after(() => chrome.stop());
+  const chrome = useChrome();
 
   it("are never broken inside a word, from a small window to a large one", () =>
     chrome.walked({ width: 1440, height: 900 }, async (page) => {

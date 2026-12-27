@@ -1,8 +1,8 @@
 /** The bar above a schedule in a real browser: one line, and what never moves (Greg 2026-12-25). */
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+import { describe, it } from "node:test";
 import type { Locator, Page } from "playwright-core";
-import { type Chrome, picture, startChrome } from "./chrome.ts";
+import { picture, useChrome } from "./chrome.ts";
 import { go, weekOn } from "./week-screens.ts";
 
 const DESK = { width: 1440, height: 900 };
@@ -108,11 +108,7 @@ const WITHOUT_THE_CORE = {
 };
 
 describe("the bar above a schedule, walked", () => {
-  let chrome: Chrome;
-  before(async () => {
-    chrome = await startChrome();
-  });
-  after(() => chrome.stop());
+  const chrome = useChrome();
 
   /** The bar as it is, then after a copy has put its message there. */
   async function withAndWithout(page: Page, within: Locator) {

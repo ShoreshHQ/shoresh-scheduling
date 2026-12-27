@@ -1,8 +1,8 @@
 /** Special days and events in a real Chrome, in both made-up camps, as a person uses them. */
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+import { describe, it } from "node:test";
 import type { Page } from "playwright-core";
-import { picture, startChrome, type Chrome } from "./chrome.ts";
+import { picture, useChrome } from "./chrome.ts";
 import { publishMenu } from "./week-screens.ts";
 
 const DESK = { width: 1440, height: 900 };
@@ -20,11 +20,7 @@ async function add(page: Page, table: string, name: string): Promise<void> {
 }
 
 describe("special days and events, walked", () => {
-  let chrome: Chrome;
-  before(async () => {
-    chrome = await startChrome();
-  });
-  after(() => chrome.stop());
+  const chrome = useChrome();
 
   for (const [key, blocks] of [
     ["small", 5],

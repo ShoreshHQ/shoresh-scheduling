@@ -3,10 +3,10 @@
  * locked, undone and redone on Generated Schedule, and a schedule made by hand on Manual Build.
  */
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+import { describe, it } from "node:test";
 import type { Page } from "playwright-core";
 import type { KeptCamp } from "../../../screens/records/setup-in-memory.ts";
-import { focused, picture, startChrome, type Chrome } from "./chrome.ts";
+import { focused, picture, useChrome } from "./chrome.ts";
 import { go, twoOf, weekOn } from "./week-screens.ts";
 
 const DESK = { width: 1440, height: 900 };
@@ -24,11 +24,7 @@ const generated = async (page: Page) => {
 };
 
 describe("a week changed by hand, walked", () => {
-  let chrome: Chrome;
-  before(async () => {
-    chrome = await startChrome();
-  });
-  after(() => chrome.stop());
+  const chrome = useChrome();
 
   for (const key of ["small", "medium"] as const) {
     it(`in the ${key} camp's generated week, by mouse`, () =>

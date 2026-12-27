@@ -4,15 +4,9 @@
  * by finger on a phone and by keyboard alone, and opens its own camp.
  */
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+import { describe, it } from "node:test";
 import type { Page } from "playwright-core";
-import {
-  focused,
-  picture,
-  startChrome,
-  type Chrome,
-  type Size
-} from "./chrome.ts";
+import { focused, picture, useChrome, type Size } from "./chrome.ts";
 import { isEachWordCapitalized } from "../../../scripts/wording-rule.js";
 import { BUILT } from "../build.ts";
 
@@ -50,11 +44,7 @@ const back = async (page: Page): Promise<void> => {
 };
 
 describe("the first page", () => {
-  let chrome: Chrome;
-  before(async () => {
-    chrome = await startChrome(BUILT);
-  });
-  after(() => chrome.stop());
+  const chrome = useChrome(BUILT);
 
   for (const [where, size] of [
     ["desk", DESK],

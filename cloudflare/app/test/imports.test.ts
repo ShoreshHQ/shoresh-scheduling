@@ -4,11 +4,11 @@
  * and all of it after a reload. Every file here is made up.
  */
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+import { describe, it } from "node:test";
 import type { Page } from "playwright-core";
 import { bytesOf } from "../page/file-bytes.ts";
 import { workbookWith, zipOf } from "../../test/zips.ts";
-import { picture, startChrome, type Chrome } from "./chrome.ts";
+import { picture, useChrome } from "./chrome.ts";
 import { keptIn } from "./kept-in-tab.ts";
 import { workbook, XLSX_TYPE, type Cells } from "./files.ts";
 
@@ -114,11 +114,7 @@ async function keptText(page: Page): Promise<string> {
 }
 
 describe("a list imported in Chrome", () => {
-  let chrome: Chrome;
-  before(async () => {
-    chrome = await startChrome();
-  });
-  after(() => chrome.stop());
+  const chrome = useChrome();
 
   /** Each list, how it comes, and the kind it adds as the screen says it. */
   const LISTS: readonly (readonly [
