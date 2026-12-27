@@ -156,7 +156,7 @@ pub fn plural_of(singular: &str) -> String {
 }
 
 /// `CampLabels.pluralOf`: Shoresh's own plural of one of its words.
-fn standard_plural(singular: &str) -> String {
+pub(crate) fn standard_plural(singular: &str) -> String {
     if SAME_IN_PLURAL.contains(&singular) {
         singular.to_string()
     } else {
