@@ -162,7 +162,7 @@
  * download).
  *
  * Usage: node scripts/a11y-browser-check.mjs [--report <path>] [--headed] [--shots <dir>]
- *   [--only electives|lists|settings|roots|publish]
+ *   [--only electives|lists|seats|settings|roots|publish]
  * How to run, and the org rules it follows: docs/ci-setup.md.
  */
 import { execFileSync } from "node:child_process";
@@ -264,17 +264,20 @@ const headed = args.includes("--headed");
 // asked for: --hand-shots <folder>.
 const handShotsDir = argValue("--hand-shots", null);
 // Some steps on their own (the camp is still seeded first): "electives", "lists" (Import a
-// list on Groups and on Electives, ADR 0007 choice 33), "settings" (Settings with About and
-// Legal), "roots" (Roots' axe check and the season form with its date pickers), or "publish"
+// list on Groups and on Electives, ADR 0007 choice 33), "seats" (Elective Seats), "settings"
+// (Settings with About and Legal), "roots" (Roots' axe check and the season form with its date
+// pickers), or "publish"
 // (Manual Build opened, its week started, then Publish and Unpublish: for a change to the menu or
 // the question).
 const only = argValue("--only", null);
 if (
   only &&
-  !["electives", "lists", "settings", "roots", "publish"].includes(only)
+  !["electives", "lists", "seats", "settings", "roots", "publish"].includes(
+    only
+  )
 ) {
   console.log(
-    `--only knows "electives", "lists", "settings", "roots" and "publish"; not "${only}".`
+    `--only knows "electives", "lists", "seats", "settings", "roots" and "publish"; not "${only}".`
   );
   process.exit(1);
 }
@@ -7340,8 +7343,13 @@ async function electivesImport(E, names) {
     mimeType: "text/csv",
     buffer: Buffer.from(edited, "utf8")
   });
-  await pause(1500);
   // "Use the file's" (Greg's pick 2026-11-12, commit 8f52423a; lists/plan.js changeAllLabel).
+  // Waited for, not a set time: on a slow org Tab once went round before it was there (2026-12-27).
+  await page
+    .locator(APP)
+    .getByRole("button", { name: /^Use the file's for all: 1 change$/ })
+    .waitFor({ timeout: 30000 });
+  await pause(500);
   if (
     !(await tabTo(
       named(/^Use the file's for all: 1 change$/, { tag: "button" }),
@@ -7766,10 +7774,20 @@ async function electiveSeats() {
         await pause(1500);
         await pickWeek();
         // Said once, in its group "Elective Set" (word walk 2026-11-12, commit 9f1bc218).
-        if (!(await tabTo(isSetPicker, { max: 20 })))
-          throw new Error("The set picker was not reached with Tab.");
-        await chooseOption(new RegExp(`^${SEATS_SET}$`));
-        await pause(2500);
+        // A camp with one set has nothing to pick: its name stands there as plain words.
+        const rail = page.locator(APP).locator(drawn("c-elective-seats"));
+        const plain = rail
+          .locator('[data-id="set-name"]')
+          .filter({ hasText: new RegExp(`^${SEATS_SET}$`) });
+        const picker = rail
+          .getByRole("group", { name: "Elective Set" })
+          .getByRole("button");
+        if ((await picker.count()) || (await plain.count()) !== 1) {
+          if (!(await tabTo(isSetPicker, { max: 20 })))
+            throw new Error("The set picker was not reached with Tab.");
+          await chooseOption(new RegExp(`^${SEATS_SET}$`));
+          await pause(2500);
+        }
         await axe(`${S}: the start`);
         if (
           !(await tabTo(named(/^Assign Seats$/, { tag: "button" }), {
@@ -8042,7 +8060,7 @@ async function main() {
           }
         }
       );
-    } else if (only !== "electives") {
+    } else if (only !== "electives" && only !== "seats") {
       await campSetup();
       await manualBuild(openManual);
       await generated(openGenerated);
@@ -8060,6 +8078,7 @@ async function main() {
     }
     if (
       only !== "lists" &&
+      only !== "seats" &&
       only !== "settings" &&
       only !== "roots" &&
       only !== "publish"
@@ -8069,6 +8088,15 @@ async function main() {
     }
     if (!only) {
       await bringInChoices();
+    }
+    if (only === "seats") {
+      // The seats are placed in the week's Manual Build draft, which the whole run has by now.
+      await step("Manual Build", "Open", openManual);
+      await step("Manual Build", "Start the week (when not started)", () =>
+        startBlankWeek("Manual Build")
+      );
+    }
+    if (!only || only === "seats") {
       await electiveSeats();
     }
   } finally {
