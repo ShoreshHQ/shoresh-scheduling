@@ -1,6 +1,6 @@
 // A run's records matched up (reading.js), from the seats screen's working (electives slice E7; repo ADR 0018 choices 28 to 37).
 
-import { moveTargets, readRun } from "../reading";
+import { readRun } from "../reading";
 import { MONDAY, TUESDAY, runView } from "./data/run";
 
 describe("reading a run", () => {
@@ -31,15 +31,5 @@ describe("reading a run", () => {
       `${TUESDAY}|b1|d1`
     ]);
     expect(run.timeOf(aspen, MONDAY, "b9")).toBeNull();
-  });
-});
-
-describe("moving to another offering", () => {
-  it("offers the other offerings of a time to move to", () => {
-    const run = readRun(runView());
-    expect(moveTargets(run, run.times[0], "o1")).toEqual([
-      { value: "o2", label: "Drama" },
-      { value: "o3", label: "Pottery" }
-    ]);
   });
 });

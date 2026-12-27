@@ -104,12 +104,3 @@ export function readRun(view) {
     timesOf
   };
 }
-
-/** The other offerings a camper can be moved to at a time ("Move to…"), by name. */
-export function moveTargets(run, time, offeringId) {
-  return (time.offeringIds || [])
-    .filter((id) => id !== offeringId)
-    .map((id) => run.offeringById.get(id))
-    .filter(Boolean)
-    .map((o) => ({ value: o.id, label: o.name }));
-}
