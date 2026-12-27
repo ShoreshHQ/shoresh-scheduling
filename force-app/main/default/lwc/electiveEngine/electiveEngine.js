@@ -669,6 +669,7 @@ export function linkedGiven({
   });
   const asideOf = new Map(setAside.map((a) => [a.id, a]));
   const keyOf = new Map(linkedChoices.map((c) => [c.id, c.key ?? c.id]));
+  // Rows sharing an id may each have a key: a choice of any of them asks for it, as the core reads it.
   const keysOf = new Map(linkedChoices.map((c) => [c.id, new Set()]));
   linkedChoices.forEach((c) => keysOf.get(c.id).add(c.key ?? null));
   const asked = new Map();
