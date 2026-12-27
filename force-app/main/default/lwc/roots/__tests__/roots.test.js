@@ -7,12 +7,6 @@ import getTable from "@salesforce/apex/RootsController.getTable";
 import { flush } from "test-support/flush";
 import { nameHoldsWhatIsSeen, seenOn } from "test-support/label-in-name";
 
-jest.mock(
-  "@salesforce/apex/RootsController.getTable",
-  () => ({ default: jest.fn() }),
-  { virtual: true }
-);
-
 const LABELS = [
   { term: "Group", singular: "Bunk", plural: "Bunks", isCustom: true },
   { term: "Division", singular: "Unit", plural: "Units", isCustom: true },
@@ -573,6 +567,8 @@ describe("c-roots: the camp's workbook", () => {
       }
     });
     const line = $(element, '[data-id="last-import"]');
+    // No questions button: the row asks for no room for one.
+    expect(line.className).toBe("last-import");
     expect(line.textContent).toContain("Last import: maple-grove.xlsx");
     // One quiet row beside the buttons: the file, the time under it, the whole line on hover.
     const when = new Date("2027-06-20T14:00:00.000Z").toLocaleString(
@@ -638,6 +634,10 @@ describe("c-roots: the camp's workbook", () => {
       }
     });
     expect($(element, '[data-id="incoming-questions"]')).toBeNull();
+    // The questions button is in the row: it asks for its room beside the buttons.
+    expect($(element, '[data-id="last-import"]').className).toBe(
+      "last-import last-import_open"
+    );
     const handler = jest.fn();
     element.addEventListener("navigate", handler);
     const button = $(element, 'lightning-button[data-id="import-questions"]');
@@ -1330,6 +1330,35 @@ describe("c-roots: the melds move", () => {
         Math.ceil(70 + (restHeight(248) - 70) * restS)
       );
       expect(over).toBeLessThanOrEqual(0);
+    });
+
+    // The org check (2026-12-27) found the bar on two rows at 1024 by 768, Roots 17 px past the window,
+    // and (the review of the first fix) the bar off the side of a phone. jsdom lays nothing out, so the
+    // rules are read from the file; the browser's own measure is the walk roots-bar-walk (every width,
+    // with the import's questions and without) and a11y-browser-check's "whole and uncovered at 1024 by 768".
+    it("the last import gives way in an order and asks no width a wider name can break: its parts wrap, the file's line is cut first", () => {
+      const css = require("fs").readFileSync(
+        require("path").join(__dirname, "../roots.css"),
+        "utf8"
+      );
+      const rule = (selector) =>
+        css
+          .match(new RegExp(`\\n${selector}\\s*{[^}]*}`))[0]
+          .replace(/\/\*[^]*?\*\//g, "");
+      const bar = rule("\\.last-import");
+      expect(bar).toMatch(/flex-wrap: wrap;/);
+      expect(bar).toMatch(/min-width: 0;/);
+      // Its room beside the buttons is a token sum, not a length (rem or px) that a name can outgrow.
+      expect(bar).toMatch(/flex: 1 1 calc\(var\(--scheduler-u\) \* 53\);/);
+      expect(rule("\\.last-import_open")).toMatch(
+        /flex-basis: calc\(var\(--scheduler-u\) \* 90\);/
+      );
+      // Undo and the questions button never shrink; the words do, and are cut with an ellipsis.
+      expect(rule("\\.last-import > lightning-button")).toMatch(/flex: none;/);
+      expect(rule("\\.last-words")).toMatch(/min-width: 0;/);
+      expect(rule("\\.last-what,\\s*\\.last-when")).toMatch(
+        /text-overflow: ellipsis;/
+      );
     });
 
     it("a window too short for the table at rest (1440 by 560): the smallest cards, and Roots grows past it", async () => {

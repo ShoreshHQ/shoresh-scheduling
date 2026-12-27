@@ -12,22 +12,6 @@ import {
 } from "../../weekEditor/__tests__/data/shownIsSent";
 import { flush } from "test-support/flush";
 
-const apex = () => ({ default: jest.fn() });
-jest.mock("@salesforce/apex/ManualBuildController.getDraft", () => apex(), {
-  virtual: true
-});
-jest.mock(
-  "@salesforce/apex/ManualBuildController.startBlankWeek",
-  () => apex(),
-  { virtual: true }
-);
-jest.mock("@salesforce/apex/ManualBuildController.saveSlots", () => apex(), {
-  virtual: true
-});
-jest.mock("@salesforce/apex/ManualBuildController.addActivity", () => apex(), {
-  virtual: true
-});
-
 const SETUP = {
   season: { Id: "se1", Name: "Summer 2026" },
   weeks: [{ Id: "w1", Name: "Week 1" }],

@@ -5,22 +5,6 @@ import saveCampLabels from "@salesforce/apex/SeasonSetupController.saveCampLabel
 import campWordsBlockedReason from "@salesforce/apex/SeasonSetupController.campWordsBlockedReason";
 import { flush } from "test-support/flush";
 
-jest.mock(
-  "@salesforce/apex/SeasonSetupController.getLabels",
-  () => ({ default: jest.fn() }),
-  { virtual: true }
-);
-jest.mock(
-  "@salesforce/apex/SeasonSetupController.campWordsBlockedReason",
-  () => ({ default: jest.fn() }),
-  { virtual: true }
-);
-jest.mock(
-  "@salesforce/apex/SeasonSetupController.saveCampLabels",
-  () => ({ default: jest.fn() }),
-  { virtual: true }
-);
-
 const LABELS = [
   {
     term: "Group",

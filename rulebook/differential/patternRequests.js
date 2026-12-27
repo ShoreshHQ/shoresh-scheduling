@@ -12,10 +12,17 @@
  * written apart, so each seed means something else in each.
  *
  * Left out, because the core answers them differently on purpose (registers 113, 130, 206) or
- * JavaScript stops on them: saved dates that are numbers, true, or not in the standard shape
- * (JavaScript's own date reader takes them, the core's does not), a row, card or answer that is
- * not text where text belongs (a person's name that is null or missing, a whose with no row, a remembered entry that is not an object), and fields of the wrong kind (a list where an object belongs, or
- * the other way round). The core's own random checks still draw all of them.
+ * JavaScript stops on them: a saved date that is a number or true, or a date-time with no zone
+ * (JavaScript reads it in the machine's time zone); a row that is not an object, a card with a
+ * number for an id, an answer that is a number or a list; a person's name that is missing or not
+ * text (in the list of who answered; a null "byName" is drawn); a whose with no row; a remembered
+ * entry that is not an object or has no text key (JavaScript's own order for those has no answer);
+ * fields of the wrong kind (a list where an object belongs, or the other way round); and U+0085
+ * (next line) in a name, which JavaScript ranks as a line break and the core by its code. Drawn,
+ * and so compared: a null question, a null person's name in "byName", dates such as "bad" and
+ * "2026-13-01", and names that differ only by an accent (written whole or as a separate mark), by
+ * capitals, or by Hebrew vowel points, side by side in one request. The core's own random checks
+ * (random.rs) still draw all of the left-out kinds.
  */
 import { mulberry32 } from "../../force-app/main/default/lwc/engine/random";
 import { answerOf } from "../js/patternCalls";
@@ -72,6 +79,18 @@ const WORDS = [
   "All Camp Program"
 ];
 const KINDS = ["fixed", "recurring", "activity"];
+// Spellings of one name that differ only by an accent (whole, or a separate mark), by capitals, or
+// by Hebrew vowel points: a sort that sees them is not a sort by the reading order.
+const FAMILIES = [
+  ["\u00c9clair", "Eclair", "E\u0301clair", "eclair", "ECLAIR", "Eagle"],
+  ["Caf\u00e9", "Cafe", "Cafe\u0301", "CAF\u00c9", "cafe"],
+  [
+    "\u05e9\u05dc\u05d5\u05dd",
+    "\u05e9\u05b8\u05c1\u05dc\u05d5\u05b9\u05dd",
+    "\u05e9\u05dc\u05d5\u05dc"
+  ],
+  ["Swim", "swim", "SWIM", "Swimm", "Sw\u00efm"]
+];
 const PROGRAMS = ["", "Day Camp", "Teen|Travel", "Mini\\Camp", "day  camp"];
 const FOCUS = ["Lunch", "Swim", "Flagpole", "Snack"];
 
@@ -470,8 +489,9 @@ function requestOf(r, call) {
       return { call, row: rs.length ? rs[0] : { key: question(r) } };
     }
     case "fromAnswers": {
+      const family = r.of(FAMILIES);
       const rs = rows(r, f).map((row) => {
-        row.name = name(r);
+        row.name = r.chance(0.45) ? r.of(family) : name(r);
         return row;
       });
       return { call, supporters: rs };
@@ -527,7 +547,10 @@ export const MUST_REACH = [
   "autoAppliedIn: saved",
   "whose: your",
   "whose: former",
-  "fromAnswers: worded"
+  "fromAnswers: worded",
+  "fromAnswers: names that differ only by capitals",
+  "fromAnswers: names that differ only by an accent",
+  "fromAnswers: names that differ only by Hebrew points"
 ];
 
 /** Note what a request and its answer reached, into the set. */
@@ -635,6 +658,31 @@ export function reached(request, answer, got) {
       hit("whose: your");
     } else if (answer.startsWith("a former")) {
       hit("whose: former");
+    }
+  }
+  if (call === "fromAnswers") {
+    const shown = request.supporters.slice(0, 3).map((x) => x.name);
+    const base = (n) =>
+      n
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f\u05b0-\u05c7]/g, "")
+        .toLowerCase();
+    for (let i = 0; i < shown.length; i++) {
+      for (let j = i + 1; j < shown.length; j++) {
+        const [a, b] = [shown[i], shown[j]];
+        if (a === b) {
+          continue;
+        }
+        if (a.toLowerCase() === b.toLowerCase()) {
+          hit("fromAnswers: names that differ only by capitals");
+        } else if (base(a) === base(b)) {
+          hit(
+            /[\u05b0-\u05c7]/.test(a + b)
+              ? "fromAnswers: names that differ only by Hebrew points"
+              : "fromAnswers: names that differ only by an accent"
+          );
+        }
+      }
     }
   }
   if (

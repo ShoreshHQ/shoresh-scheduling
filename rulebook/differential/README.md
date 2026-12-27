@@ -58,9 +58,12 @@ core's WebAssembly the same requests and compares the answers byte for byte: eve
 case, then `DIFF_PATTERNS_SEEDS` seeds (default 3,000; `DIFF_PATTERNS_FROM` moves the first) of
 `patternRequests.js`, one request of each of the ten calls. The requests must reach every rule in
 `MUST_REACH`, or the run fails. Left out, because the core answers them differently on purpose or
-JavaScript stops on them (registers 113, 130, 206): dates that are numbers or not in the standard
-shape, text that is not text, fields of the wrong kind, a person's name that is missing, and a
-remembered answer with no text key. The core's own random requests (`patterns/random.rs`) still draw them.
+JavaScript stops on them (registers 113, 130, 206): a saved date that is a number, `true` or a
+date-time with no zone; a row that is not an object, a card with a number for an id, an answer that
+is a number or a list; a person's name that is missing or not text; a `whose` with no row; a
+remembered answer with no text key; fields of the wrong kind; and U+0085 in a name. Drawn and
+compared: a null question, dates such as "bad" and "2026-13-01", and names that differ only by an
+accent, capitals or Hebrew vowel points, side by side. The core's own random requests (`patterns/random.rs`) still draw them.
 
 ## The learned screen
 

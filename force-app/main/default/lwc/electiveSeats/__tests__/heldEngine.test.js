@@ -13,21 +13,6 @@ import { placeSeats } from "../place";
 import { planSeats } from "../seats";
 import { MONDAY, TUESDAY, assignedView, runView, seat } from "./data/run";
 
-const apex = () => ({ default: jest.fn() });
-jest.mock("@salesforce/apex/ElectiveSeatsController.seatsSetup", () => apex(), {
-  virtual: true
-});
-jest.mock("@salesforce/apex/ElectiveSeatsController.openRun", () => apex(), {
-  virtual: true
-});
-jest.mock(
-  "@salesforce/apex/ElectiveSeatsController.assignSeats",
-  () => apex(),
-  { virtual: true }
-);
-jest.mock("@salesforce/apex/ElectiveSeatsController.changeSeat", () => apex(), {
-  virtual: true
-});
 jest.mock("../place", () => ({ placeSeats: jest.fn() }));
 
 const engine = jest.requireActual("../place").placeSeats;

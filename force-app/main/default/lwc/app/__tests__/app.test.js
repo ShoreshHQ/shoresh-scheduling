@@ -32,28 +32,6 @@ import {
   spoken
 } from "./data/page";
 
-const apex = () => ({ default: jest.fn() });
-jest.mock("@salesforce/apex/SeasonSetupController.getCamps", () => apex(), {
-  virtual: true
-});
-jest.mock("@salesforce/apex/SeasonSetupController.getSeasons", () => apex(), {
-  virtual: true
-});
-jest.mock("@salesforce/apex/SeasonSetupController.getLabels", () => apex(), {
-  virtual: true
-});
-jest.mock(
-  "@salesforce/apex/SeasonSetupController.getSeasonSetupInCamp",
-  () => apex(),
-  { virtual: true }
-);
-jest.mock("@salesforce/apex/ErrorCodes.keepFromScreen", () => apex(), {
-  virtual: true
-});
-jest.mock("@salesforce/apex/TermsGate.state", () => apex(), {
-  virtual: true
-});
-
 // How parts break in the next render. Set before the tab is made; empty draws them normally.
 const breaking = {
   menuDraw: null, // the menu's getter throws this message while drawing

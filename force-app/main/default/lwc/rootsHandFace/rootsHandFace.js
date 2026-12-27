@@ -10,6 +10,11 @@ export default class RootsHandFace extends LightningElement {
   /** A card from c/rootsLooks looksOf. */
   @api card;
 
+  /** One space, so the words the face shows stay apart when a checker joins their texts. */
+  get gap() {
+    return " ";
+  }
+
   get name() {
     return this.card?.name || "";
   }

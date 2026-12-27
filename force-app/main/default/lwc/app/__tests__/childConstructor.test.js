@@ -22,27 +22,6 @@ import {
   spoken
 } from "./data/page";
 
-const apex = () => ({ default: jest.fn() });
-jest.mock("@salesforce/apex/SeasonSetupController.getCamps", () => apex(), {
-  virtual: true
-});
-jest.mock("@salesforce/apex/SeasonSetupController.getSeasons", () => apex(), {
-  virtual: true
-});
-jest.mock("@salesforce/apex/SeasonSetupController.getLabels", () => apex(), {
-  virtual: true
-});
-jest.mock(
-  "@salesforce/apex/SeasonSetupController.getSeasonSetupInCamp",
-  () => apex(),
-  { virtual: true }
-);
-jest.mock("@salesforce/apex/ErrorCodes.keepFromScreen", () => apex(), {
-  virtual: true
-});
-jest.mock("@salesforce/apex/TermsGate.state", () => apex(), {
-  virtual: true
-});
 // The screen menu, made to throw as it is made.
 jest.mock("c/menu", () => {
   const { LightningElement } = require("lwc");

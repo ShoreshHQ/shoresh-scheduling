@@ -75,6 +75,41 @@ enum Step {
 /// ASCII's punctuation and symbols in the order `localeCompare` puts them.
 const MARKS: &str = "_-,;:!?.'\"()[]{}@*/\\&#%`^+<=>|~$";
 
+/// What `localeCompare` (base strength) skips: a soft hyphen, zero-width and direction marks, and the
+/// marks that sit on a letter in Hebrew (vowel points, cantillation), Arabic (vowel signs),
+/// Cyrillic and the like. Another script's marks are not listed (they are ordered by code), and the
+/// Latin accents are read through `word_fold`.
+fn counts_for_nothing(c: char) -> bool {
+    matches!(
+        c,
+        '\u{ad}'
+            | '\u{483}'..='\u{489}'
+            | '\u{591}'..='\u{5bd}'
+            | '\u{5bf}'
+            | '\u{5c1}'..='\u{5c2}'
+            | '\u{5c4}'..='\u{5c5}'
+            | '\u{5c7}'
+            | '\u{610}'..='\u{61a}'
+            | '\u{61c}'
+            | '\u{640}'
+            | '\u{64b}'..='\u{65f}'
+            | '\u{670}'
+            | '\u{6d6}'..='\u{6dd}'
+            | '\u{6df}'..='\u{6e4}'
+            | '\u{6e7}'..='\u{6e8}'
+            | '\u{6ea}'..='\u{6ed}'
+            | '\u{180a}'..='\u{180f}'
+            | '\u{200b}'..='\u{200f}'
+            | '\u{202a}'..='\u{202e}'
+            | '\u{2060}'..='\u{2064}'
+            | '\u{2066}'..='\u{206f}'
+            | '\u{20d0}'..='\u{20f0}'
+            | '\u{fe00}'..='\u{fe0f}'
+            | '\u{fe20}'..='\u{fe2f}'
+            | '\u{feff}'
+    )
+}
+
 fn steps_of(name: &str) -> Vec<Step> {
     let mut out = Vec::new();
     let mut chars = name.chars().peekable();
@@ -86,11 +121,8 @@ fn steps_of(name: &str) -> Vec<Step> {
             }
             let value = digits.trim_start_matches('0').to_string();
             out.push(Step::Number(value.len(), value));
-        } else if matches!(
-            c,
-            '\u{ad}' | '\u{180e}' | '\u{200b}'..='\u{200f}' | '\u{2060}' | '\u{feff}'
-        ) {
-            // Nothing at this strength: `localeCompare` skips them (a soft hyphen, a zero-width space).
+        } else if counts_for_nothing(c) {
+            // Skipped: `localeCompare` ranks it with nothing at this strength.
         } else if js_space(c) {
             // Every kind of space ranks as a space; a tab, a line break and the like rank below it, in
             // code order.
@@ -256,5 +288,32 @@ mod tests {
                 Some("Zip")
             ]
         );
+    }
+
+    /// Node's `localeCompare` (numeric, base): a mark on a letter counts for nothing, so an accent
+    /// written as a separate mark, and Hebrew with its vowel points, order as without.
+    #[test]
+    fn marks_on_letters_count_for_nothing() {
+        fn order<'a>(names: &[&'a str]) -> Vec<&'a str> {
+            let mut v: Vec<Option<&'a str>> = names.iter().map(|n| Some(*n)).collect();
+            in_order(&mut v);
+            v.into_iter().flatten().collect()
+        }
+        // "eb" (with the accent) before "ec"; the same name written either way is a tie.
+        assert_eq!(order(&["ec", "e\u{301}b"]), ["e\u{301}b", "ec"]);
+        assert_eq!(order(&["e\u{301}b", "\u{e9}b"]), ["e\u{301}b", "\u{e9}b"]);
+        assert_eq!(order(&["\u{e9}b", "e\u{301}b"]), ["\u{e9}b", "e\u{301}b"]);
+        // Shalom with and without its points is a tie, and sorts as the letters alone do.
+        let plain = "\u{5e9}\u{5dc}\u{5d5}\u{5dd}";
+        let pointed = "\u{5e9}\u{5b8}\u{5c1}\u{5dc}\u{5d5}\u{5b9}\u{5dd}";
+        let later = "\u{5e9}\u{5dc}\u{5d5}\u{5dc}";
+        assert_eq!(order(&[pointed, plain]), [pointed, plain]);
+        assert_eq!(order(&[plain, pointed]), [plain, pointed]);
+        assert_eq!(order(&[pointed, later]), [later, pointed]);
+        assert_eq!(order(&[later, pointed]), [later, pointed]);
+        // Arabic with a vowel sign (a fatha) is a tie with the bare letters.
+        let (bare, fatha) = ("\u{643}\u{62a}\u{628}", "\u{643}\u{64e}\u{62a}\u{628}");
+        assert_eq!(order(&[fatha, bare]), [fatha, bare]);
+        assert_eq!(order(&[bare, fatha]), [bare, fatha]);
     }
 }
