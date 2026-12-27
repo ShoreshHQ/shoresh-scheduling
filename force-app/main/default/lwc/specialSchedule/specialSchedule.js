@@ -263,7 +263,7 @@ export default class SpecialSchedule extends LightningElement {
     return !!this.notes;
   }
   get backLabel() {
-    return "Special events";
+    return this.t ? this.t.p("SpecialEvent") : "Special Events";
   }
   get problem() {
     const day = this.view && this.view.schedule.days[0];
@@ -286,10 +286,10 @@ export default class SpecialSchedule extends LightningElement {
     return !!day && hasTyped(day);
   }
   get blockWord() {
-    return this.t ? this.t.s("TimeBlock") : "Time block";
+    return this.t ? this.t.s("TimeBlock") : "Time Block";
   }
   get blocksWord() {
-    return this.t ? this.t.p("TimeBlock") : "Time blocks";
+    return this.t ? this.t.p("TimeBlock") : "Time Blocks";
   }
   get addBlockLabel() {
     return `+ ${this.blockWord}`;
@@ -770,8 +770,8 @@ export default class SpecialSchedule extends LightningElement {
       overlapLabel,
       when: `${shortClock(block.startTime)}–${shortClock(block.endTime)}`,
       changeLabel: `Change ${block.name}`,
-      earlierLabel: `Move ${block.name} earlier`,
-      laterLabel: `Move ${block.name} later`,
+      earlierLabel: `Move ${block.name} Earlier`,
+      laterLabel: `Move ${block.name} Later`,
       removeLabel: `Remove ${block.name}`,
       earlierOff: off || index === 0,
       laterOff: off || index === day.blocks.length - 1
@@ -795,8 +795,8 @@ export default class SpecialSchedule extends LightningElement {
       name: grp.name,
       sameName: sameName(grp),
       renameLabel: `Rename ${grp.name}`,
-      leftLabel: `Move ${grp.name} left`,
-      rightLabel: `Move ${grp.name} right`,
+      leftLabel: `Move ${grp.name} Left`,
+      rightLabel: `Move ${grp.name} Right`,
       removeLabel: `Remove ${grp.name}`,
       leftOff: off || index === 0,
       rightOff: off || index === day.groups.length - 1

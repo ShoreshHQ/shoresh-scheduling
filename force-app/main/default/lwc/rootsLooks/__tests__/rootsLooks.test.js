@@ -168,6 +168,16 @@ function hand(setup = MESSY, table = TABLE, openable = OPENABLE) {
   });
 }
 
+/** Each card's spoken label holds its name, small tag and words off, whatever the case. */
+function holdsWhatItShows(cards) {
+  cards.forEach((card) => {
+    const label = card.label.toLowerCase();
+    [card.name, card.small, card.off].filter(Boolean).forEach((word) => {
+      expect(label).toContain(word.replace(/…$/, "").toLowerCase());
+    });
+  });
+}
+
 const byId = (cards, id) => cards.find((c) => c.key === `hand:${id}`);
 
 describe("c/rootsLooks: what needs a look", () => {
@@ -191,7 +201,7 @@ describe("c/rootsLooks: what needs a look", () => {
     expect(rain).toHaveLength(1);
     expect(rain[0].name).toBe("Activities");
     expect(rain[0].label).toBe(
-      "Soccer and Woodworking and Carpentry for Everyone: Outdoors and has no rain plan."
+      "Activities, no rain plan. Soccer and Woodworking and Carpentry for Everyone: Outdoors and has no rain plan."
     );
   });
 
@@ -210,7 +220,7 @@ describe("c/rootsLooks: what needs a look", () => {
       name: "Field day",
       small: "SPECIAL DAY",
       off: "not set up yet",
-      label: "Field day isn't set up yet. Set it up.",
+      label: "Field day, SPECIAL DAY, not set up yet. Set it up.",
       nav: { setUpNoted: { kind: "D", name: "Field day" } }
     });
     expect(byId(cards, "noted|S|Color War")).toMatchObject({
@@ -243,7 +253,8 @@ describe("c/rootsLooks: what needs a look", () => {
       screen: "activities",
       // The camp's own word, as it writes it.
       off: "no Place",
-      label: "Soccer and Woodworking and Carpentry for Everyone have no Place."
+      label:
+        "Activities, no Place. Soccer and Woodworking and Carpentry for Everyone have no Place."
     });
 
     expect(byId(cards, "eventNoPlan|sd1")).toMatchObject({
@@ -262,7 +273,8 @@ describe("c/rootsLooks: what needs a look", () => {
       name: "Ropes",
       small: "CHUGIM",
       off: "one seat short",
-      label: "Ropes is one seat short of its minimum.",
+      label:
+        "Ropes, CHUGIM, one seat short. Ropes is one seat short of its minimum.",
       // The exact run counted, so Elective seats opens on it (repo ADR 0020 choice 10).
       nav: { weekId: "w1", setId: "es1", scheduleId: "sc1", runId: "r1" }
     });
@@ -352,7 +364,7 @@ describe("c/rootsLooks: what needs a look", () => {
     );
     const cards = hand({ ...MESSY, locations: [], activities });
     expect(byId(cards, "noPlace|").label).toBe(
-      "A1, A2, A3 and 4 more have no Place."
+      "Activities, no Place. A1, A2, A3 and 4 more have no Place."
     );
   });
 
@@ -389,11 +401,11 @@ describe("c/rootsLooks: what needs a look", () => {
       ]
     });
     expect(byId(cards, "seatsShort|")).toMatchObject({
-      name: "Chug seats",
+      name: "Chug Seats",
       small: null,
       off: "under minimum",
       label:
-        "Ropes is one seat short of its minimum. Archery is three seats short of its minimum."
+        "Chug Seats, under minimum. Ropes is one seat short of its minimum. Archery is three seats short of its minimum."
     });
   });
 
@@ -480,6 +492,21 @@ describe("c/rootsLooks: what needs a look", () => {
       expect(card.off).not.toMatch(/sentence/);
       expect(card.off.split(" ").length).toBeLessThanOrEqual(4);
       expect(card.label).toContain("A long sentence");
+    });
+    holdsWhatItShows(cards);
+  });
+
+  it("says in every hand card's label the name, the small tag and the words off that the card shows (WCAG 2.5.3)", () => {
+    const cards = hand();
+    expect(cards.length).toBeGreaterThan(8);
+    holdsWhatItShows(cards);
+    // The shown words come first, in the order shown.
+    cards.forEach((card) => {
+      const label = card.label.toLowerCase();
+      const at = [card.name, card.small, card.off]
+        .filter(Boolean)
+        .map((word) => label.indexOf(word.replace(/…$/, "").toLowerCase()));
+      expect(at).toEqual([...at].sort((a, b) => a - b));
     });
   });
 
@@ -591,7 +618,7 @@ describe("c/rootsLooks: what needs a look", () => {
       name: "Visiting Day",
       small: "SPECIAL DAY",
       off: "can't be read",
-      label: "Visiting Day's schedule can't be read.",
+      label: "Visiting Day, SPECIAL DAY, can't be read.",
       nav: { specialItemId: "sd2" }
     });
     expect(byId(cards, "eventNoPlan|sd2")).toBeUndefined();

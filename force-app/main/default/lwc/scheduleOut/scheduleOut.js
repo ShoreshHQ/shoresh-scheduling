@@ -47,7 +47,7 @@ export default class ScheduleOut extends LightningElement {
     return (this.setup && this.setup.activities) || [];
   }
   get corner() {
-    return this.t.s("TimeBlock");
+    return this.t.sFirst("TimeBlock");
   }
 
   /** DIV-1.4: the week as printed and exported, two groups of one name with their divisions. */

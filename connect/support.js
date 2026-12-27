@@ -56,7 +56,7 @@ function withoutCode(text) {
   return text ? text.replace(SAID, "") : text;
 }
 
-/** One line to the connector's own log (standard error: Claude desktop keeps it, API-1.29). */
+/** One line to the connector's own log (standard error: Claude Desktop keeps it, API-1.29). */
 const toLog = (line) => process.stderr.write(`${line}\n`);
 
 /**

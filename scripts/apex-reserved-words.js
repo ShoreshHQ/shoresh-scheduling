@@ -21,7 +21,8 @@
  */
 const fs = require("node:fs");
 const path = require("node:path");
-const { codeOf, blocksOf, declarationsOf, walk } = require("./apex-name-clash");
+const { codeOf, blocksOf, declarationsOf } = require("./apex-name-clash");
+const { walk, lineAt } = require("./check-kit");
 
 const ROOT = path.resolve(__dirname, "..");
 const SOURCE = "force-app";
@@ -39,10 +40,6 @@ const RESERVED = new Set(
   ).split(" ")
 );
 const TYPE_DECL = /\b(class|interface|enum)\s+([A-Za-z_]\w*)/gi;
-
-function lineAt(code, at) {
-  return code.slice(0, at).split("\n").length;
-}
 
 /** Hits in one Apex file: [{ line, name, kind }]. */
 function scanApex(source, isTrigger = false) {

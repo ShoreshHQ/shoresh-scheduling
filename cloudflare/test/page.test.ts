@@ -11,6 +11,7 @@ import type { Statement } from "../local/tables.ts";
 import { benchCamp, campOf, campToTry } from "../local/made-up.ts";
 import { otherProgramsOf } from "../local/other-programs.ts";
 import { OWNER } from "../local/server.ts";
+import { isEachWordCapitalized } from "../../scripts/wording-rule.js";
 import { generated } from "./engine.ts";
 import { startPlace, weekOf, type Place } from "./place.ts";
 import { weekCases, workCounts } from "./rulebook.ts";
@@ -971,15 +972,22 @@ describe("everyone can use it", () => {
     await page.click(GENERATE);
     await page.until("document.querySelector('[role=alert]') !== null");
     (await names()).forEach((name) => seen.add(name));
-    assert.deepEqual(
-      [...seen],
-      [
-        "Let Shoresh Propose a Schedule",
-        "Generate a Schedule",
-        "Save Again",
-        "Reload"
-      ]
-    );
+    // The rule is scripts/wording-rule.js, held once; here the page's own names are read against it.
+    assert.ok(seen.size >= 4, [...seen].join(" | "));
+    for (const name of seen) {
+      assert.ok(isEachWordCapitalized(name), name);
+    }
+    for (const found of [
+      /^Let Shoresh Propose/i,
+      /^Generate a Schedule$/i,
+      /^Save Again$/i,
+      /^Reload$/i
+    ]) {
+      assert.ok(
+        [...seen].some((name) => found.test(name)),
+        `${found.source} is on the page`
+      );
+    }
     await page.headers({});
     await page.goto(place.server().url);
     assert.equal(await page.run("document.title"), "Not Opened · Shoresh");

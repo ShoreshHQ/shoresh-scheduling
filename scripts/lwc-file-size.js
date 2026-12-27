@@ -11,29 +11,15 @@
  */
 const fs = require("node:fs");
 const path = require("node:path");
+const { walk } = require("./check-kit");
 
 const ROOT = path.resolve(__dirname, "..");
 const SOURCE = "force-app";
 const LIMIT = 120000;
 
-function walk(dir) {
-  if (!fs.existsSync(dir)) return [];
-  // In name order, so every machine lists them the same way.
-  return fs
-    .readdirSync(dir, { withFileTypes: true })
-    .sort((a, b) => a.name.localeCompare(b.name))
-    .flatMap((entry) => {
-      const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) {
-        return entry.name === "__tests__" ? [] : walk(full);
-      }
-      return [full];
-    });
-}
-
 /** [{ file, bytes }] for every component .js file over the limit. */
 function check(root = ROOT, limit = LIMIT) {
-  return walk(path.join(root, SOURCE))
+  return walk(path.join(root, SOURCE), { skip: ["__tests__"] })
     .map((full) => path.relative(root, full).split(path.sep).join("/"))
     .filter((file) => file.endsWith(".js") && file.split("/").includes("lwc"))
     .map((file) => ({ file, bytes: fs.statSync(path.join(root, file)).size }))

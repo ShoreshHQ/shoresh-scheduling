@@ -6,6 +6,7 @@ import path from "node:path";
 import type { Browser, Page } from "playwright-core";
 import { BUILT_FOR_WALKS } from "../build.ts";
 import { serveApp } from "../serve.ts";
+import { keepsTheWordingRule } from "./wording-check.ts";
 
 const { chromium } = createRequire(
   path.resolve(import.meta.dirname, "../../../package.json")
@@ -35,13 +36,19 @@ export interface Chrome {
       readonly start?: (page: Page, url: string) => Promise<unknown>;
       /** The address opened: the medium camp's, unless said. */
       readonly at?: string;
+      /** Words the camp chose in place of Shoresh's terms: names made of them stay outside the wording rule. */
+      readonly campWords?: readonly string[];
     }
   ) => Promise<void>;
   readonly stop: () => Promise<void>;
 }
 
 /** `folder`: something else than the app with the test camps given out, at its own top. */
-export async function startChrome(folder?: string): Promise<Chrome> {
+export async function startChrome(
+  folder?: string,
+  /** Why this page's words are not the app's (a page made to show a stand-in), when they are not. */
+  wordingNotChecked?: string
+): Promise<Chrome> {
   const server = await serveApp(0, folder ?? BUILT_FOR_WALKS);
   let browser: Browser;
   try {
@@ -57,7 +64,8 @@ export async function startChrome(folder?: string): Promise<Chrome> {
       {
         allowed = [],
         start,
-        at = folder === undefined ? "try/medium/" : ""
+        at = folder === undefined ? "try/medium/" : "",
+        campWords = []
       } = {}
     ) {
       const context = await browser.newContext({
@@ -74,6 +82,22 @@ export async function startChrome(folder?: string): Promise<Chrome> {
             rate: SLOWER
           });
         }
+        // What is typed into a field is the camp's own words: kept, so a name made of it is not judged.
+        await page.addInitScript(() => {
+          const typed = new Set<string>();
+          (window as unknown as { __typed: Set<string> }).__typed = typed;
+          const grab = (event: Event): void => {
+            const at = event.composedPath()[0];
+            if (
+              at instanceof HTMLInputElement ||
+              at instanceof HTMLTextAreaElement
+            ) {
+              typed.add(at.value.trim());
+            }
+          };
+          addEventListener("input", grab, true);
+          addEventListener("change", grab, true);
+        });
         const complaints: string[] = [];
         page.on("console", (said) => {
           if (["error", "warning"].includes(said.type())) {
@@ -86,6 +110,14 @@ export async function startChrome(folder?: string): Promise<Chrome> {
           waitUntil: start === undefined ? "load" : "commit"
         });
         await walk(page);
+        // Every heading, button, tab and menu item shown at the end keeps the one wording rule.
+        assert.deepEqual(
+          wordingNotChecked === undefined
+            ? await keepsTheWordingRule(page, campWords)
+            : [],
+          [],
+          "a heading, button, tab or menu item breaks the wording rule (scripts/wording-rule.js)"
+        );
         assert.ok(
           complaints.length === allowed.length &&
             allowed.every((words, i) => {

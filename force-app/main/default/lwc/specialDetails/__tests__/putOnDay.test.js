@@ -1,4 +1,4 @@
-// "Put on a day" in a special day's details (ADR 0014 slice 4; desktop "+ Place on a day" and
+// "Put on a Day" in a special day's details (ADR 0014 slice 4; desktop "+ Place on a day" and
 // ADR 2026-10-09-special-day-binds-to-a-week-day D11.4): the week and the weekday, and a question
 // before replacing another special day. Synthetic data only.
 import { createElement } from "lwc";
@@ -84,7 +84,7 @@ describe("c-special-details: put on a day", () => {
     expect(q(element, "put-on-day")).toBeNull();
     element.open("sd1");
     await flush();
-    expect(q(element, "put-on-day").textContent.trim()).toBe("Put on a day");
+    expect(q(element, "put-on-day").textContent.trim()).toBe("Put on a Day");
   });
 
   it("puts it on the week and day chosen, and says so", async () => {

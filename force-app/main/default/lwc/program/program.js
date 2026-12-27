@@ -42,7 +42,7 @@ const FIXED = FIELD.FixedActivity;
 const RECURRING = FIELD.RecurringActivity;
 const GROUP = FIELD.Group;
 // The section of what everyone in the program does (docs/design/setup/fixed.html).
-const WHOLE_CAMP = "Whole camp";
+const WHOLE_CAMP = "Whole Camp";
 // The run pick (Greg, 2026-11-12): "run" only in "Minimum to run" and "Runs on".
 const RUNS_ON = "Runs on";
 

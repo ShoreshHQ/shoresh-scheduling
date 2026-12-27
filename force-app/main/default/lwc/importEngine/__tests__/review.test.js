@@ -1,4 +1,4 @@
-// docs/import/review.md (INGEST-5.n): "Shoresh read these as": what the import read without
+// docs/import/review.md (INGEST-5.n): "Shoresh Read These As": what the import read without
 // asking, in one list, grouped, each line with a one-click change.
 import {
   buildProposal,

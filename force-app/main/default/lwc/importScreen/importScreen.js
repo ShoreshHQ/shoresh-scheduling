@@ -733,10 +733,10 @@ export default class ImportScreen extends LightningElement {
   get labels() {
     const t = this.terms;
     return {
-      programs: `${t.p("Program")} for these ${t.pIn("Group")}`,
+      programs: `${t.pFirst("Program")} for These ${t.pFirst("Group")}`,
       electives: t.p("ElectiveSet"),
-      units: `${t.s("Division")} for each new ${t.sIn("Group")}`,
-      locations: t.p("Location")
+      units: `${t.s("Division")} for Each New ${t.s("Group")}`,
+      locations: t.pFirst("Location")
     };
   }
 
@@ -1016,7 +1016,7 @@ export default class ImportScreen extends LightningElement {
         ...item,
         detail,
         place: item.kind === "Location" ? `place|${item.name}` : "",
-        bringBackLabel: `Bring back ${item.name}, ${detail}`
+        bringBackLabel: `Bring Back ${item.name}, ${detail}`
       };
     });
   }

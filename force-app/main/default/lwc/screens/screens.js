@@ -29,6 +29,10 @@ const PREVIEWABLE = new Set([
 const WITHOUT_SEASON = new Set(["campWords", "learned"]);
 
 /** Each screen's name, in the camp's words. */
+/** The season menu's New Season and the form's Create Season, in the camp's own word (Camp Setup draws them, and Getting Started's step clicks them). */
+export const newSeasonLabel = (t) => `New ${t.s("Season")}`;
+export const createSeasonLabel = (t) => `Create ${t.s("Season")}`;
+
 export function screenLabels(t) {
   return {
     roots: "Roots",
@@ -39,7 +43,7 @@ export function screenLabels(t) {
     timeBlocks: t.p("TimeBlock"),
     locations: t.p("Location"),
     staff: t.p("StaffMember"),
-    campWords: "Camp words",
+    campWords: "Camp Words",
     activities: t.p("Activity"),
     fixedActivities: t.p("FixedActivity"),
     recurringActivities: t.p("RecurringActivity"),
@@ -49,9 +53,9 @@ export function screenLabels(t) {
     electiveSeats: electiveSeatsTitle(t),
     manualBuild: "Manual Build",
     generatedSchedule: "Generated Schedule",
-    schedules: "Saved versions",
+    schedules: "Saved Versions",
     scheduleWeeks: "Schedules",
-    import: "Import last year",
+    import: "Import Last Year",
     learned: "Settings"
   };
 }

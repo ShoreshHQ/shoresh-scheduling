@@ -15,7 +15,7 @@ import { buildTerms } from "c/terms";
 import { flush } from "test-support/flush";
 
 // The week on a build screen, through its interface with a fake screen: what setup changed,
-// "Update to match setup", Publish and Unpublish, and Versions, the same on Generated Schedule and
+// "Update to Match Setup", Publish and Unpublish, and Versions, the same on Generated Schedule and
 // Manual Build.
 
 // The refusal codes as the server sends them: read from the Apex source, so a rename there fails here.
@@ -1298,7 +1298,7 @@ describe("c/buildWeek: Versions", () => {
       adapter.restoreVersion.mockResolvedValue({ refused: false });
       await week.restore("v2", "Undone: Start over.", {
         focus: "[data-id=build]",
-        name: "Start over",
+        name: "Start Over",
         undo: true
       });
       expect(adapter.restoreVersion).toHaveBeenCalledWith(
@@ -1313,10 +1313,10 @@ describe("c/buildWeek: Versions", () => {
         body: { message: "No access." }
       });
       await week.restore("v2", "Undone: Start over.", {
-        name: "Start over",
+        name: "Start Over",
         undo: true
       });
-      expect(week.adapter.screen.error).toMatch(/^Start over wasn't undone\./);
+      expect(week.adapter.screen.error).toMatch(/^Start Over wasn't undone\./);
     });
 
     it("a Restore that fails says the version wasn't restored", async () => {

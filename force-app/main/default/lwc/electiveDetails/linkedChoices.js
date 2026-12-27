@@ -262,7 +262,7 @@ function choiceForAgent(choice, shown, context) {
   const notes = [
     sameNameLook(choice, shown, look),
     guessed
-      ? `${look.terms.p("TimeBlock")} for ${choice.name}: guessed from your file`
+      ? `${look.terms.pFirst("TimeBlock")} for ${choice.name}: guessed from your file`
       : null
   ].filter(Boolean);
   return {

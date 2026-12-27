@@ -494,7 +494,7 @@ export default class Schedules extends LightningElement {
     }
     return {
       name: day.special.name,
-      kind: this.t.s("SpecialDay"),
+      kind: this.t.sFirst("SpecialDay"),
       notes: day.special.notes || ""
     };
   }
@@ -520,7 +520,7 @@ export default class Schedules extends LightningElement {
     return this.dayEvents.length > 0;
   }
   get eventWord() {
-    return this.t.s("SpecialEvent");
+    return this.t.sFirst("SpecialEvent");
   }
   get openedEvent() {
     if (!this.eventId || !this.isDaily) {

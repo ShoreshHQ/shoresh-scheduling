@@ -1,0 +1,50 @@
+[
+  {
+    "part": "has no location",
+    "source": "has no ${",
+    "why": "Said aloud for a card with no visible words (an icon only); a spoken line about it, not its name."
+  },
+  {
+    "part": "proposed",
+    "source": "proposed, not confirmed yet.",
+    "why": "Said aloud for a card with no visible words; a spoken line about it, not its name."
+  },
+  {
+    "part": "not confirmed yet",
+    "source": "proposed, not confirmed yet.",
+    "why": "Said aloud for a card with no visible words; a spoken line about it, not its name."
+  },
+  {
+    "part": "In no",
+    "source": "`In no ${terms.sIn(\"Week\")}.`",
+    "why": "Said aloud for a card with no visible words; the camp's own word for a week stands in it.",
+    "pattern": "^In no( [A-Z][a-z]+)?$"
+  },
+  {
+    "part": "not offered",
+    "source": ": not offered",
+    "why": "Said aloud for a seat cell beside its place and time; the cell shows it as 'Not offered'."
+  },
+  {
+    "part": "No weeks yet",
+    "source": "No ${",
+    "why": "Said aloud for a control with no words of its own on screen (or beside the words shown); a spoken line about it, not its name."
+  },
+  {
+    "part": "No activities yet",
+    "source": "No ${",
+    "why": "Said aloud for a control with no words of its own on screen (or beside the words shown); a spoken line about it, not its name."
+  },
+  {
+    "part": "is a",
+    "source": "${line.title}",
+    "why": "Said aloud for a control with no words of its own on screen (or beside the words shown); a spoken line about it, not its name.",
+    "pattern": "^(Change|Forget|Undo) .+ (is|are) an? .+$"
+  },
+  {
+    "part": "guessed from the file name",
+    "source": "guessed from the file name",
+    "why": "Said aloud for a control with no words of its own on screen (or beside the words shown); a spoken line about it, not its name.",
+    "pattern": "^[A-Z][^,:]* guessed from the file name$"
+  }
+]

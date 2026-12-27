@@ -110,7 +110,9 @@ jobs:
       cancel-in-progress: false
       queue: max
     env:
-      SFDX_AUTH_URL_CI: ${{ secrets.SFDX_AUTH_URL_CI }}
+      # The test org's sign-in is not here: only the two steps that use it (the check that it is set
+      # and the login) get SFDX_AUTH_URL_CI, so no other step's program can read it. Every later
+      # step works from the login the saved one made (sf's own store, --set-default).
       # Anything but a successful category check with an answer means full.
       CATEGORY: ${{ needs.pr-category.result == 'success' && needs.pr-category.outputs.category || 'full' }}
       # no for docs and for a single change waiting for its batch; yes otherwise, and when in doubt.
@@ -169,6 +171,8 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Check the shared test org secret is set
         if: env.ORG == 'yes'
+        env:
+          SFDX_AUTH_URL_CI: ${{ secrets.SFDX_AUTH_URL_CI }}
         run: |
           if [ -z "$SFDX_AUTH_URL_CI" ]; then
             echo "::error::The SFDX_AUTH_URL_CI secret is not set. Run scripts/renew-test-org.sh (see docs/ci-setup.md)."
@@ -178,11 +182,26 @@ jobs:
         if: env.ORG == 'yes'
         with:
           node-version: 22
+          cache: npm
+      - name: Build the AI connector's copy, which the package ships and git doesn't hold
+        # The Connector static resource is made from connect/ and the screens (scripts/build-connect.js).
+        # Without it the deploy stops (the resource's meta file has no content); this also fails, naming
+        # the command to run, when connect/extension/version.json is behind what ships.
+        # Built here, in the job that deploys, so it is built from the commit that is deployed (a
+        # nightly run waits in line and takes the branch as it is when it starts, CI-8). The test
+        # org's sign-in is set only on the two steps that use it (above and below), and the packages'
+        # install scripts don't run (--ignore-scripts); the build needs no install script.
+        if: env.ORG == 'yes'
+        run: |
+          npm ci --ignore-scripts
+          node scripts/build-connect.js
       - name: Install Salesforce CLI
         if: env.ORG == 'yes'
         run: npm install --global @salesforce/cli@2.154.4
       - name: Log in to the shared test org
         if: env.ORG == 'yes'
+        env:
+          SFDX_AUTH_URL_CI: ${{ secrets.SFDX_AUTH_URL_CI }}
         run: |
           if ! echo "$SFDX_AUTH_URL_CI" | sf org login sfdx-url --sfdx-url-stdin - --alias ci --set-default; then
             echo "::error::Could not log in to the shared test org. It has probably expired (they last 30 days). Run scripts/renew-test-org.sh (see docs/ci-setup.md), then re-run this check."

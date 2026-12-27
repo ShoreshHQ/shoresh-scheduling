@@ -202,7 +202,7 @@ describe("c-special-details", () => {
     expect(element.open("sd1")).toBe(true);
     await flush();
     const heading = element.shadowRoot.querySelector("[data-heading]");
-    expect(heading.textContent).toBe("Color War details");
+    expect(heading.textContent).toBe("Color War Details");
     expect(element.shadowRoot.activeElement).toBe(heading);
     expect(text(element, "where")).toBe("Whole camp");
     expect(text(element, "placed-on")).toBe("Week 5 · Thu");
@@ -221,7 +221,7 @@ describe("c-special-details", () => {
     // The door to the schedule inside opens it.
     const door = element.shadowRoot.querySelector('[data-id="open-schedule"]');
     expect(door.getAttribute("aria-disabled")).toBeNull();
-    expect(door.textContent.trim()).toBe("View schedule");
+    expect(door.textContent.trim()).toBe("View Schedule");
     const opened = jest.fn();
     element.addEventListener("openschedule", opened);
     door.click();

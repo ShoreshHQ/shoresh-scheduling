@@ -272,7 +272,7 @@ describe("Finalize", () => {
     setRun({ timesFingerprint: "0".repeat(64) });
     await refuses(
       () => finalize(),
-      "Schedule changed since seats were assigned. Assign again first."
+      "Schedule changed since seats were assigned. Assign Again first."
     );
   });
 
@@ -856,7 +856,7 @@ describe("on a day with a special day (ELECT-4.8)", () => {
     assert.equal(after["scheduleChanged"], true);
     await refuses(
       () => finalize(RUN, after.revision),
-      "Schedule changed since seats were assigned. Assign again first."
+      "Schedule changed since seats were assigned. Assign Again first."
     );
   });
 
@@ -960,7 +960,7 @@ describe("on a day with a special day (ELECT-4.8)", () => {
     );
     await refuses(
       () => finalize(RUN, after.revision),
-      "Schedule changed since seats were assigned. Assign again first."
+      "Schedule changed since seats were assigned. Assign Again first."
     );
     // Assigned again, the seats are at the special day's times.
     const again = await assign();

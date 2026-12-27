@@ -79,6 +79,20 @@ describe("ci-apex-tests", () => {
     ).toEqual([]);
   });
 
+  it("the connector's version and manifest run no Apex test", () => {
+    const r = select(
+      [
+        "connect/extension/version.json",
+        "connect/extension/manifest.json",
+        "force-app/main/default/staticresources/Connector.resource-meta.xml"
+      ],
+      CLASSES
+    );
+    expect(r.tests).toEqual([]);
+    // Other connect/ files stay unlisted: in doubt, everything runs.
+    expect(select(["connect/camp.js"], CLASSES).tests).not.toEqual([]);
+  });
+
   it("names every Apex class that reads a static resource, by the resource it reads", () => {
     const dir = path.join(__dirname, "../../", DIR);
     const read = {};

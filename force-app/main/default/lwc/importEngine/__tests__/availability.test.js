@@ -1,6 +1,6 @@
 // docs/import/names-and-divisions.md INGEST-2.9 and review.md INGEST-5.9: a group the file shows
 // here only for the morning (or the afternoon) comes in Morning only (Afternoon only), and is
-// listed under "Shoresh read these as" with All day. Made-up camp only.
+// listed under "Shoresh Read These As" with All day. Made-up camp only.
 import {
   buildProposal,
   importNotes,

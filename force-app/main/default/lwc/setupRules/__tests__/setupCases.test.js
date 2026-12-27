@@ -77,12 +77,12 @@ describe("the words the shared cases use are today's c/terms", () => {
     (table) => {
       const t = termsOf(table);
       Object.entries(words[table]).forEach(([term, [s, p, sIn, pIn]]) => {
-        expect([t.s(term), t.p(term), t.sIn(term), t.pIn(term)]).toEqual([
-          s,
-          p,
-          sIn,
-          pIn
-        ]);
+        expect([
+          t.sFirst(term),
+          t.pFirst(term),
+          t.sIn(term),
+          t.pIn(term)
+        ]).toEqual([s, p, sIn, pIn]);
       });
     }
   );
@@ -281,7 +281,7 @@ describe("a term with no word of the camp's (c/terms standardWord and pluralOf)"
   it.each(load("terms.json").cases.map((one) => [one.term, one]))(
     "%s",
     (_term, one) => {
-      expect([t.s(one.term), t.p(one.term)]).toEqual([
+      expect([t.sFirst(one.term), t.pFirst(one.term)]).toEqual([
         one.singular,
         one.plural
       ]);

@@ -112,7 +112,7 @@ import "can't be read").
 The prefix is simulated inside Shoresh and Jest; the platform still reports bare names here.
 After the namespace is registered and set in `sfdx-project.json`:
 
-1. `sf package version create --code-coverage` runs every Apex test in a namespaced build org:
+1. `node scripts/build-connect.js && sf package version create --code-coverage` (the connector's copy is built, not in git, so a package is built after it) runs every Apex test in a namespaced build org:
    the first real proof that `getPopulatedFieldsAsMap()` keys, describe names and
    `getSObject(field)` behave as designed.
 2. Renew the test org (it becomes namespaced), deploy, run CI, and walk through

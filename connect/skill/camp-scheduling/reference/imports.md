@@ -33,6 +33,6 @@ deleted stays deleted (MEMO-4.2).
 
 - `read_last_imports` lists recent imports; `undo_import` puts the camp back as it was before one
   (it asks first).
-- What Shoresh has learned from answers: `read_learned_answers`. Change or forget one only when the
+- On What Shoresh Has Learned, what it learned from answers: `read_learned_answers`. Change or forget one only when the
   person asks (`change_learned_answer`, `forget_learned_answer`, `forget_learned_pattern`;
   `undo_learned_answer` takes the last change back).

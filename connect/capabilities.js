@@ -28,7 +28,7 @@ const WEEK = {
   description: "The week, like Week 2."
 };
 
-/** A remembered answer, named by its line on "What Shoresh has learned" (API-1.150). */
+/** A remembered answer, named by its line on "What Shoresh Has Learned" (API-1.150). */
 const LEARNED_LINE = {
   type: "string",
   description:
@@ -232,14 +232,14 @@ function importFile(name, api, description, more = {}, required = []) {
 }
 
 /**
- * import_choices (API-1.117): the Elective seats screen's own Import choices, a file like an
+ * import_choices (API-1.117): the Elective seats screen's own Import Choices, a file like an
  * import's, worked out with the screen's own modules (connect/choices.js).
  */
 function bringInChoicesFile() {
   const c = importFile(
     "import_choices",
     "import_choices",
-    "Import campers' elective choices. As the Elective seats screen's Import choices does: the first import starts the week's seats, later sheets import choices again. Each camper, their bunk and their choices in order are read with the screen's code. The review (without save) gives how many campers, new or already here, choices made by hand that are kept, and names Shoresh doesn't have yet, each at the answer the screen starts it at, with its seen; change a new name's answer only when the person wants it otherwise (ask them about anything the file doesn't make plain), then save. All or none; choices changed by hand are kept. This is how a person's AI imports campers, their bunks and their choices, from a file or from the person's own words: one camper's new or changed choices go as a sheet of that one camper (csv_text with their camper number when the camp uses them, their name exactly as Shoresh has it, their bunk and their choices in order). Campers not on the sheet keep their choices. A camper is matched by number, or by name when there is none, so if the review counts that camper as new, stop and ask the person: saving would add a second camper. When the review asks whether rows of one name are different campers, or which camper a row is, ask the person and answer with different_campers or which_camper.",
+    "Import campers' elective choices. As the Elective seats screen's Import Choices does: the first import starts the week's seats, later sheets import choices again. Each camper, their bunk and their choices in order are read with the screen's code. The review (without save) gives how many campers, new or already here, choices made by hand that are kept, and names Shoresh doesn't have yet, each at the answer the screen starts it at, with its seen; change a new name's answer only when the person wants it otherwise (ask them about anything the file doesn't make plain), then save. All or none; choices changed by hand are kept. This is how a person's AI imports campers, their bunks and their choices, from a file or from the person's own words: one camper's new or changed choices go as a sheet of that one camper (csv_text with their camper number when the camp uses them, their name exactly as Shoresh has it, their bunk and their choices in order). Campers not on the sheet keep their choices. A camper is matched by number, or by name when there is none, so if the review counts that camper as new, stop and ask the person: saving would add a second camper. When the review asks whether rows of one name are different campers, or which camper a row is, ask the person and answer with different_campers or which_camper.",
     {
       elective_set: {
         type: "string",
@@ -254,7 +254,7 @@ function bringInChoicesFile() {
     },
     ["elective_set", "week"]
   );
-  // Its own family: the Elective seats screen's Import choices, not an import screen's.
+  // Its own family: the Elective seats screen's Import Choices, not an import screen's.
   delete c.does;
   delete c.importsWorkbook;
   c.family = "choices";
@@ -668,7 +668,7 @@ const CAPABILITIES = [
     api: "bring_back_season",
     method: "POST",
     description:
-      "Bring an archived season back. As Camp Setup's Bring back does: it can be changed again and is in the season picker. The season must be named.",
+      "Bring an archived season back. As Camp Setup's Bring Back does: it can be changed again and is in the season picker. The season must be named.",
     inputSchema: {
       type: "object",
       properties: {
@@ -876,18 +876,18 @@ const CAPABILITIES = [
     title: "Clear a day of Manual Build",
     hints: REPLACES,
 
-    // As Clear day asks on Manual Build (WEEK-6.15).
+    // As Clear Day asks on Manual Build (WEEK-6.15).
     asksFirst: true,
     ...change(
       "clear_day",
       "clear_cells",
-      "Clear a day of a week's Manual Build. As its Edit menu's Clear day does: every activity, special event and elective set that day goes, for every group or one; fixed and recurring activities and away times stay. Manual Build only. Its question shows what it takes off; the week is kept in Versions first as \"Before Clear <day>\", and undo_last_change takes it back until the AI app is closed.",
+      "Clear a day of a week's Manual Build. As its Edit menu's Clear Day does: every activity, special event and elective set that day goes, for every group or one; fixed and recurring activities and away times stay. Manual Build only. Its question shows what it takes off; the week is kept in Versions first as \"Before Clear <day>\", and undo_last_change takes it back until the AI app is closed.",
       {
         day: CELL.day,
         group: {
           ...CELL.group,
           description:
-            "Only this group's day, as Group View's Clear day does. Leave it out for every group."
+            "Only this group's day, as Group View's Clear Day does. Leave it out for every group."
         },
         seen: CELL.seen
       },
@@ -901,12 +901,12 @@ const CAPABILITIES = [
     title: "Clear a week of Manual Build",
     hints: REPLACES,
 
-    // As Clear week asks on Manual Build (WEEK-6.15).
+    // As Clear Week asks on Manual Build (WEEK-6.15).
     asksFirst: true,
     ...change(
       "clear_week",
       "clear_cells",
-      "Clear a week's Manual Build. As its Edit menu's Clear week does: every activity, special event and elective set goes, for every group; fixed and recurring activities and away times stay. Manual Build only. Its question shows what it takes off; the week is kept in Versions first as \"Before Clear <week>\", and undo_last_change takes it back until the AI app is closed.",
+      "Clear a week's Manual Build. As its Edit menu's Clear Week does: every activity, special event and elective set goes, for every group; fixed and recurring activities and away times stay. Manual Build only. Its question shows what it takes off; the week is kept in Versions first as \"Before Clear <week>\", and undo_last_change takes it back until the AI app is closed.",
       { seen: CELL.seen },
       [],
       EITHER_WEEK
@@ -922,7 +922,7 @@ const CAPABILITIES = [
     ...change(
       "rainy_day",
       "rainy_day",
-      'Switch one day to its rain plans. As Edit > Rainy day… on Generated Schedule or Manual Build does. Each one-block outdoor activity on that day switches indoors, to its rain plan when that fits, or else to the first indoor activity, in the Activities screen\'s order, that fits (one block long, set up for the group, runs then, not closed this week nor at a location closed this week, has room, and not already the group\'s that day). One longer than one time block, a locked cell and a group away from camp stay as they are; one that nothing indoors fits keeps its activity, and if it has an indoor rain plan it is marked "Rain plan full: choose another". The answer says how many of each. The week is kept in Versions first as "Before rainy <day>", and undo_last_change switches the day back until the AI app is closed.',
+      'Switch one day to its rain plans. As Rainy Day… in the Build menu does on Generated Schedule or Manual Build. Each one-block outdoor activity on that day switches indoors, to its rain plan when that fits, or else to the first indoor activity, in the Activities screen\'s order, that fits (one block long, set up for the group, runs then, not closed this week nor at a location closed this week, has room, and not already the group\'s that day). One longer than one time block, a locked cell and a group away from camp stay as they are; one that nothing indoors fits keeps its activity, and if it has an indoor rain plan it is marked "Rain plan full: choose another". The answer says how many of each. The week is kept in Versions first as "Before rainy <day>", and undo_last_change switches the day back until the AI app is closed.',
       {
         day: {
           ...CELL.day,
@@ -946,7 +946,7 @@ const CAPABILITIES = [
       change(
         "undo_last_change",
         "undo_last_change",
-        "Undo the last change made through the connector to a week. As the Generated Schedule or Manual Build Undo does: a cell change, an edit of several cells, a clear, rain plans or a special event goes back cell by cell (each Undo the one before); Rebuild or Start over brings back the week it replaced (keeping the week now in Versions as \"Before Undo\"). As on the screen, Generate, Try another, bringing back an option, Fill the open cells, Set it up and Update to match setup have no Undo: the answer names the version to restore, if one was kept. The connector holds Undo until the AI app is closed, shared by every chat of the app, so the person's Yes names the change and when it was made (maybe in an earlier chat); after that, restore_version. On Generated Schedule it is refused if anyone saved the week since; on Manual Build, only if a cell it would change back was changed since. A Lock, an Unlock or Set it up doesn't end it: Undo goes on past it, and a cell locked or unlocked since keeps that lock. An elective seat moved or locked isn't undone here, only on its screen. For a special day's or event's own schedule, send special (and kind) instead of week: its page's Undo of change_special_schedule_cell (a change to its time blocks or stations, or an import, has none).",
+        "Undo the last change made through the connector to a week. As the Generated Schedule or Manual Build Undo does: a cell change, an edit of several cells, a clear, rain plans or a special event goes back cell by cell (each Undo the one before); Rebuild or Start Over brings back the week it replaced (keeping the week now in Versions as \"Before Undo\"). As on the screen, Generate, Try Another, bringing back an option, Fill the Open Cells, Set It Up and Update to Match Setup have no Undo: the answer names the version to restore, if one was kept. The connector holds Undo until the AI app is closed, shared by every chat of the app, so the person's Yes names the change and when it was made (maybe in an earlier chat); after that, restore_version. On Generated Schedule it is refused if anyone saved the week since; on Manual Build, only if a cell it would change back was changed since. A Lock, an Unlock or Set It Up doesn't end it: Undo goes on past it, and a cell locked or unlocked since keeps that lock. An elective seat moved or locked isn't undone here, only on its screen. For a special day's or event's own schedule, send special (and kind) instead of week: its page's Undo of change_special_schedule_cell (a change to its time blocks or stations, or an import, has none).",
         {
           special: {
             ...SPECIAL_ITEM.special,
@@ -980,7 +980,7 @@ const CAPABILITIES = [
     ...buildMenuAction(
       "try_another_option",
       "TryAnother",
-      "Build the next option of a built week. As Generated Schedule's Try another does: built fresh, so hand edits that aren't locked are replaced; locked cells are kept. The week is kept in Versions first (\"Before Try another\"); as on the screen there is no Undo: restore that version to go back."
+      "Build the next option of a built week. As Generated Schedule's Try Another does: built fresh, so hand edits that aren't locked are replaced; locked cells are kept. The week is kept in Versions first (\"Before Try Another\"); as on the screen there is no Undo: restore that version to go back."
     )
   },
   {
@@ -989,7 +989,7 @@ const CAPABILITIES = [
     ...buildMenuAction(
       "bring_back_option",
       "BringBack",
-      "Bring back an earlier option of a built week. As the Option rows of Generated Schedule's Build menu do: that option is built again on the week as set up now, so hand edits that aren't locked are replaced; locked cells are kept. The week is kept in Versions first (\"Before Try another\"); as on the screen there is no Undo: restore that version to go back. An option above the week's current one hasn't been tried: try_another_option builds the next.",
+      "Bring back an earlier option of a built week. As the Option rows of Generated Schedule's Build menu do: that option is built again on the week as set up now, so hand edits that aren't locked are replaced; locked cells are kept. The week is kept in Versions first (\"Before Try Another\"); as on the screen there is no Undo: restore that version to go back. An option above the week's current one hasn't been tried: try_another_option builds the next.",
       {
         option: {
           type: "number",
@@ -1006,7 +1006,7 @@ const CAPABILITIES = [
     ...buildMenuAction(
       "fill_open_cells",
       "FillOpen",
-      "Fill a built week's Open cells. As Fill the open cells in Generated Schedule's Build menu does: filled cells stay, and a cell locked empty stays empty. As on the screen, no version is kept and there is no Undo."
+      "Fill a built week's Open cells. As Fill the Open Cells in Generated Schedule's Build menu does: filled cells stay, and a cell locked empty stays empty. As on the screen, no version is kept and there is no Undo."
     )
   },
   {
@@ -1015,7 +1015,7 @@ const CAPABILITIES = [
     ...buildMenuAction(
       "start_over_week",
       "StartOver",
-      'Start a built week over. As Start over in Generated Schedule\'s Build menu does: every activity is cleared and every lock lifted; the rest of each cell stays (fixed and recurring activities, elective sets, special events, things not set up yet), and so does a day a special day replaces. The week is kept in Versions first ("Before Start over"), and undo_last_change brings it back until the AI app is closed.'
+      'Start a built week over. As Start Over in Generated Schedule\'s Build menu does: every activity is cleared and every lock lifted; the rest of each cell stays (fixed and recurring activities, elective sets, special events, things not set up yet), and so does a day a special day replaces. The week is kept in Versions first ("Before Start Over"), and undo_last_change brings it back until the AI app is closed.'
     )
   },
   {
@@ -1029,7 +1029,7 @@ const CAPABILITIES = [
     family: "offerings",
     does: "read",
     description:
-      "Read an elective set's Electives list. Each activity offered with its seats (a number, No limit, or (blank) while not filled in), minimum to run, whether it is still guessed (not marked Looks right), the list's mark when its seats need a look, and seen for change_elective.",
+      "Read an elective set's Electives list. Each activity offered with its seats (a number, No limit, or (blank) while not filled in), minimum to run, whether it is still guessed (not marked Looks Right), the list's mark when its seats need a look, and seen for change_elective.",
     about:
       "This elective set's rows on the Electives list as they are now. Its marks are the list's: anything not listed, Shoresh didn't find.",
     inputSchema: {
@@ -1386,7 +1386,7 @@ const CAPABILITIES = [
     ...act(
       "apply_to_other_weeks",
       "apply_to_other_weeks",
-      "Repeat a week on another week. As the Versions panel's Apply to other weeks does: each day goes onto the same weekday (in a numbered-days season, the same Day number). It works in every season, on Generated Schedule and on Manual Build. With from, it is Generated Schedule's Copy from another week instead: that one of week's schedules (its Generated Schedule, published schedule or a version) goes onto to_week's Generated Schedule. Only when the person asked; nothing else ever changes another week. One target week per call: call it for each and show the person all the answers together. A locked cell there is kept and listed; a cell that can't go (a day or time that week lacks, a group away or not at camp, an activity not running then, a special event) stays Open and is listed; what that week has now goes to its Versions first; on Generated Schedule the cells it fills are locked so a later build keeps them; its published schedule stays until published again.",
+      "Repeat a week on another week. As the Versions panel's Apply to Other Weeks does: each day goes onto the same weekday (in a numbered-days season, the same Day number). It works in every season, on Generated Schedule and on Manual Build. With from, it is Generated Schedule's Copy from another week instead: that one of week's schedules (its Generated Schedule, published schedule or a version) goes onto to_week's Generated Schedule. Only when the person asked; nothing else ever changes another week. One target week per call: call it for each and show the person all the answers together. A locked cell there is kept and listed; a cell that can't go (a day or time that week lacks, a group away or not at camp, an activity not running then, a special event) stays Open and is listed; what that week has now goes to its Versions first; on Generated Schedule the cells it fills are locked so a later build keeps them; its published schedule stays until published again.",
       {
         ...EITHER_WEEK,
         to_week: {
@@ -1497,7 +1497,7 @@ const CAPABILITIES = [
     method: "POST",
     family: "electives",
     description:
-      "Assign a week's elective seats. As the Elective seats screen's Assign seats (or Assign again) does: every camper is placed from their choices around the locked seats, which stay. Worked out on this computer with the screen's own code: the same choices give the same seats. Send the seen from read_elective_seats_now. There is no undo; assigning again replaces every seat that isn't locked.",
+      "Assign a week's elective seats. As the Elective seats screen's Assign seats (or Assign Again) does: every camper is placed from their choices around the locked seats, which stay. Worked out on this computer with the screen's own code: the same choices give the same seats. Send the seen from read_elective_seats_now. There is no undo; assigning again replaces every seat that isn't locked.",
     inputSchema: {
       type: "object",
       properties: { ...ELECTIVE_RUN, seen: ELECTIVE_SEEN },
@@ -1789,7 +1789,7 @@ const CAPABILITIES = [
     api: "read_camp_words",
     method: "GET",
     description:
-      "Read the camp's own words for Shoresh's terms. As Camp Setup's Camp words screen shows them: each of Shoresh's words (like Group) with the camp's singular / plural (like Bunk / Bunks). Read them right before changing them, and send the ones you change back unchanged as seen.",
+      "Read the camp's own words for Shoresh's terms. As Camp Setup's Camp Words screen shows them: each of Shoresh's words (like Group) with the camp's singular / plural (like Bunk / Bunks). Read them right before changing them, and send the ones you change back unchanged as seen.",
     about:
       "The camp's words now, as Camp Setup shows them. They hold no findings or problems.",
     inputSchema: {
@@ -1805,7 +1805,7 @@ const CAPABILITIES = [
     api: "change_camp_words",
     method: "POST",
     description:
-      "Change the camp's own words. As Camp Setup's Camp words screen saves them; every Shoresh screen then uses them. Send what read_camp_words said as seen (capitals count). What that screen refuses is refused in its words.",
+      "Change the camp's own words. As Camp Setup's Camp Words screen saves them; every Shoresh screen then uses them. Send what read_camp_words said as seen (capitals count). What that screen refuses is refused in its words.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1934,7 +1934,7 @@ const CAPABILITIES = [
     api: "mark_looks_right",
     method: "POST",
     description:
-      "Say a guessed setup value looks right. As the mark's Looks right on Camp Setup does; it is then no longer marked. Only when the person agrees the value is right; to change it, use change_in_setup. Send its value from read_setup_guesses as seen.",
+      "Say a guessed setup value looks right. As the mark's Looks Right on Camp Setup does; it is then no longer marked. Only when the person agrees the value is right; to change it, use change_in_setup. Send its value from read_setup_guesses as seen.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1978,7 +1978,7 @@ const CAPABILITIES = [
     api: "read_guessed_electives",
     method: "GET",
     description:
-      "Read the guessed electives. Those Camp Setup shows as guessed, not yet marked Looks right (an import found them; no camper gets a seat in one until it is): each activity with its elective set. Read it right before elective_looks_right.",
+      "Read the guessed electives. Those Camp Setup shows as guessed, not yet marked Looks Right (an import found them; no camper gets a seat in one until it is): each activity with its elective set. Read it right before elective_looks_right.",
     about:
       "The electives still guessed now, as Camp Setup shows them. They hold no findings or problems.",
     inputSchema: {
@@ -1994,7 +1994,7 @@ const CAPABILITIES = [
     api: "elective_looks_right",
     method: "POST",
     description:
-      'Say a guessed elective looks right. As Looks right on its Camp Setup row does: it is then offered, and campers can get a seat in it. Only when the person wants it offered; to drop it, the person deletes its row on Camp Setup. Read read_guessed_electives first and send seen "guessed".',
+      'Say a guessed elective looks right. As Looks Right on its Camp Setup row does: it is then offered, and campers can get a seat in it. Only when the person wants it offered; to drop it, the person deletes its row on Camp Setup. Read read_guessed_electives first and send seen "guessed".',
     inputSchema: {
       type: "object",
       properties: {
@@ -2082,7 +2082,7 @@ const CAPABILITIES = [
     api: "read_setup_changes",
     method: "GET",
     description:
-      'Read what changed in setup since a week started. As Generated Schedule or Manual Build shows it: each change "Update to match setup" can make, by its key, each cell before and after and why, and seen. Read it right before update_to_match_setup.',
+      'Read what changed in setup since a week started. As Generated Schedule or Manual Build shows it: each change "Update to Match Setup" can make, by its key, each cell before and after and why, and seen. Read it right before update_to_match_setup.',
     about:
       'The changes setup makes to the week now, as the screen lists them. Their checks are not in this answer (read those with read_week_checks, whose things to look at begins with "Changed since: setup" while there are changes to make).',
     inputSchema: {
@@ -2101,7 +2101,7 @@ const CAPABILITIES = [
     api: "update_to_match_setup",
     method: "POST",
     description:
-      'Update a week to match setup. As "Update to match setup" on Generated Schedule or Manual Build does, for the changes named by key. Send the seen from read_setup_changes. Only a change that replaces a placement (locked or not) or a cell locked empty is asked about first; one marked as replacing what was chosen by hand takes away the person\'s own choice. It keeps the week in Versions ("Before Update to match setup") only when it makes such a change; as on the screen there is no Undo: restore that version to go back.',
+      'Update a week to match setup. As "Update to Match Setup" on Generated Schedule or Manual Build does, for the changes named by key. Send the seen from read_setup_changes. Only a change that replaces a placement (locked or not) or a cell locked empty is asked about first; one marked as replacing what was chosen by hand takes away the person\'s own choice. It keeps the week in Versions ("Before Update to Match Setup") only when it makes such a change; as on the screen there is no Undo: restore that version to go back.',
     inputSchema: {
       type: "object",
       properties: {
@@ -2129,7 +2129,7 @@ const CAPABILITIES = [
     api: "read_special_days",
     method: "GET",
     description:
-      'Read the season\'s special days and special events. As the Special events screen lists them, with the week days each special day is on (like Week 1 · Tuesday). A special day replaces its day for the whole camp; a week day not named has none ("none"). Read it right before put_special_day_on_day or take_special_day_off_day and send what that day has as seen.',
+      'Read the season\'s special days and special events. As the Special Events screen lists them, with the week days each special day is on (like Week 1 · Tuesday). A special day replaces its day for the whole camp; a week day not named has none ("none"). Read it right before put_special_day_on_day or take_special_day_off_day and send what that day has as seen.',
     about:
       "The special days and events now, and where they are. They hold no findings or problems.",
     inputSchema: {
@@ -2146,7 +2146,7 @@ const CAPABILITIES = [
     asksFirst: true,
     ...specialDay(
       "put_special_day_on_day",
-      'Put a special day on a day of a week. As "Put on a day" on the Special events screen does: that day has the special day\'s own schedule for the whole camp, and the week\'s own cells for it are kept, out of sight, until it is taken off. A day holds one special day: when another is there, Shoresh asks the screen\'s question ("Use this one instead?") before replacing it (the one replaced stays saved). Send what read_special_days says that day has as seen. take_special_day_off_day undoes it.'
+      'Put a special day on a day of a week. As "Put on a Day" on the Special Events screen does: that day has the special day\'s own schedule for the whole camp, and the week\'s own cells for it are kept, out of sight, until it is taken off. A day holds one special day: when another is there, Shoresh asks the screen\'s question ("Use this one instead?") before replacing it (the one replaced stays saved). Send what read_special_days says that day has as seen. take_special_day_off_day undoes it.'
     )
   },
   {
@@ -2154,7 +2154,7 @@ const CAPABILITIES = [
     hints: REPLACES,
     ...specialDay(
       "take_special_day_off_day",
-      'Take a special day off a day of a week. As "Take off" on the Special events screen, Manual Build or Generated Schedule does: the day has its regular schedule again, its own cells as they were; the special day stays saved. Send the special day\'s name, as read_special_days said it, as seen. put_special_day_on_day puts it back.'
+      'Take a special day off a day of a week. As "Take off" on the Special Events screen, Manual Build or Generated Schedule does: the day has its regular schedule again, its own cells as they were; the special day stays saved. Send the special day\'s name, as read_special_days said it, as seen. put_special_day_on_day puts it back.'
     )
   },
   {
@@ -2165,7 +2165,7 @@ const CAPABILITIES = [
     ...change(
       "place_special_event",
       "place_special_event",
-      "Put a special event over cells of a week. As choosing it from the Special events list on Generated Schedule or Manual Build does: one or more groups side by side (in the day's order) from one time through another on one day. Whatever was there goes, whole (a fixed or recurring activity too, as a hand edit may); a locked cell refuses it. Read the week first and tell the person what will be replaced. As on the screen, undo_last_change takes it back until the AI app is closed.",
+      "Put a special event over cells of a week. As choosing it from the Special Events list on Generated Schedule or Manual Build does: one or more groups side by side (in the day's order) from one time through another on one day. Whatever was there goes, whole (a fixed or recurring activity too, as a hand edit may); a locked cell refuses it. Read the week first and tell the person what will be replaced. As on the screen, undo_last_change takes it back until the AI app is closed.",
       {
         event: {
           type: "string",
@@ -2201,7 +2201,7 @@ const CAPABILITIES = [
     api: "read_special_schedule",
     method: "GET",
     description:
-      "Read a special day's or event's own schedule. As its page on the Special events screen shows it: time blocks and their times, columns (a special day's are the camp's groups, an event's its stations or teams), what each cell holds, and seen (for change_special_schedule_frame). Read it right before changing it.",
+      "Read a special day's or event's own schedule. As its page on the Special Events screen shows it: time blocks and their times, columns (a special day's are the camp's groups, an event's its stations or teams), what each cell holds, and seen (for change_special_schedule_frame). Read it right before changing it.",
     about:
       "The special day's or event's own schedule now. It holds no findings or problems.",
     inputSchema: {
@@ -2257,7 +2257,7 @@ const CAPABILITIES = [
     api: "change_special_schedule_frame",
     method: "POST",
     description:
-      "Change a special schedule's time blocks or stations. As its page on the Special events screen does, for a special day or event (stations: an event's), or clear every cell: add_time_block (name, start_time, end_time), change_time_block (target; name, start_time or end_time), move_time_block (target, direction earlier or later), remove_time_block (target), add_station (name), rename_station (target, name), move_station (target, direction left or right), remove_station (target), clear. A cell's contents move with its time block or station. remove_time_block, remove_station and clear take cells away and can't be undone here, so Shoresh's question names what goes; the others are done at once. A schedule Shoresh can't read can only be cleared. A special day's columns are the camp's groups, changed in setup. Send the seen from read_special_schedule.",
+      "Change a special schedule's time blocks or stations. As its page on the Special Events screen does, for a special day or event (stations: an event's), or clear every cell: add_time_block (name, start_time, end_time), change_time_block (target; name, start_time or end_time), move_time_block (target, direction earlier or later), remove_time_block (target), add_station (name), rename_station (target, name), move_station (target, direction left or right), remove_station (target), clear. A cell's contents move with its time block or station. remove_time_block, remove_station and clear take cells away and can't be undone here, so Shoresh's question names what goes; the others are done at once. A schedule Shoresh can't read can only be cleared. A special day's columns are the camp's groups, changed in setup. Send the seen from read_special_schedule.",
     inputSchema: {
       type: "object",
       properties: {
@@ -2316,7 +2316,7 @@ const CAPABILITIES = [
     ...change(
       "set_it_up",
       "set_it_up",
-      "Set up what a cell notes as \"not set up yet\". As Set it up on Generated Schedule or Manual Build does after an import: a special event (the season's of that name, made if there is none; the week's cells naming it hold it), a special day (made if there is none, and put on each weekday the cells had it, unless another special day is there; a trip is a special day), or an elective set (as a special event). As on the screen, no version is kept and it has no Undo of its own (undo_last_change goes on past it to your edits before); what it made stays in setup, and a special day it put on a day stays (take_special_day_off_day takes it off).",
+      "Set up what a cell notes as \"not set up yet\". As Set It Up on Generated Schedule or Manual Build does after an import: a special event (the season's of that name, made if there is none; the week's cells naming it hold it), a special day (made if there is none, and put on each weekday the cells had it, unless another special day is there; a trip is a special day), or an elective set (as a special event). As on the screen, no version is kept and it has no Undo of its own (undo_last_change goes on past it to your edits before); what it made stays in setup, and a special day it put on a day stays (take_special_day_off_day takes it off).",
       {
         kind: {
           type: "string",
@@ -2333,12 +2333,12 @@ const CAPABILITIES = [
     )
   },
   {
-    title: "Import a list",
+    title: "Import a List",
     hints: REPLACES,
     ...importFile(
       "import_list",
       "import_list",
-      "Import a list into one setup screen. As that screen's Import a list does: the rows are set against the season and reviewed exactly as the screen does, with its code (which column is which, questions such as whether two similar names are one thing, each difference to Keep or Change, new rows to add or leave out, what comes with the list because rows name it). Review, then save, as every import goes; send again until nothing is waiting. If the setup changed since the review, nothing is saved. undo_import undoes it. For divisions, groups, activities or any setup list; campers' choices and bunks go through import_choices.",
+      "Import a list into one setup screen. As that screen's Import a List does: the rows are set against the season and reviewed exactly as the screen does, with its code (which column is which, questions such as whether two similar names are one thing, each difference to Keep or Change, new rows to add or leave out, what comes with the list because rows name it). Review, then save, as every import goes; send again until nothing is waiting. If the setup changed since the review, nothing is saved. undo_import undoes it. For divisions, groups, activities or any setup list; campers' choices and bunks go through import_choices.",
       {
         list: {
           type: "string",
@@ -2378,7 +2378,7 @@ const CAPABILITIES = [
     ...importFile(
       "import_worksheet",
       "import_worksheet",
-      "Import the whole-camp worksheet. As Roots' Import worksheet does: every sheet it knows (programs, divisions, groups, time blocks, location types, locations, staff, activities, fixed and recurring activities, weeks, the weeks things run in, camp words) reviewed together exactly as the screen does, with its code, then saved and undone together. Review, then save, as every import goes; send again until nothing is waiting. If the setup changed since the review, nothing is saved. undo_import undoes it."
+      "Import the whole-camp worksheet. As Roots' Import Worksheet does: every sheet it knows (programs, divisions, groups, time blocks, location types, locations, staff, activities, fixed and recurring activities, weeks, the weeks things run in, camp words) reviewed together exactly as the screen does, with its code, then saved and undone together. Review, then save, as every import goes; send again until nothing is waiting. If the setup changed since the review, nothing is saved. undo_import undoes it."
     )
   },
   {
@@ -2390,7 +2390,7 @@ const CAPABILITIES = [
     family: "imports",
     does: "lastYear",
     description:
-      "Import last year's schedule files. As Import last year does: set against the season and reviewed exactly as the screen does, with its code (each file's layout, questions such as which program a group is in or whether two similar names are one thing, answers filled in from the camp's steady patterns, locations the files name, what an earlier import added that these files lack, what comes in, last year's schedule kept as a version). Review, then save, as every import goes; a question that can wait may be left open: it waits on Roots, as Add does. If the setup, a week's schedule or the special days changed since the review, nothing is saved. undo_import undoes it. A schedule PDF (a page per group or per day) goes as {file_name, pdf_path}, never retyped: each page's table is read as a sheet, as from Excel. The review then lists what the PDF doesn't make plain (a box filled in with no words, words hidden in a box's colour, a box not lined up with the times): tell the person each as said, before saving, and fill none in yourself; they can change those cells afterwards. A scanned PDF (a picture) can't be read: say so, and ask for the file the schedule was made in.",
+      "Import last year's schedule files. As Import Last Year does: set against the season and reviewed exactly as the screen does, with its code (each file's layout, questions such as which program a group is in or whether two similar names are one thing, answers filled in from the camp's steady patterns, locations the files name, what an earlier import added that these files lack, what comes in, last year's schedule kept as a version). Review, then save, as every import goes; a question that can wait may be left open: it waits on Roots, as Add does. If the setup, a week's schedule or the special days changed since the review, nothing is saved. undo_import undoes it. A schedule PDF (a page per group or per day) goes as {file_name, pdf_path}, never retyped: each page's table is read as a sheet, as from Excel. The review then lists what the PDF doesn't make plain (a box filled in with no words, words hidden in a box's colour, a box not lined up with the times): tell the person each as said, before saving, and fill none in yourself; they can change those cells afterwards. A scanned PDF (a picture) can't be read: say so, and ask for the file the schedule was made in.",
     inputSchema: {
       type: "object",
       properties: {
@@ -2495,7 +2495,7 @@ const CAPABILITIES = [
     api: "read_last_imports",
     method: "GET",
     description:
-      "Read the imports that can be undone. As Roots and Settings offer Undo: the person's own last import (a list, a worksheet or Import last year) and each outside system's last batch, each with when it was made and its seen. Only the last of each can be undone, once.",
+      "Read the imports that can be undone. As Roots and Settings offer Undo: the person's own last import (a list, a worksheet or Import Last Year) and each outside system's last batch, each with when it was made and its seen. Only the last of each can be undone, once.",
     about:
       "The imports Undo is offered for, as Roots and Settings show them. It holds nothing else.",
     inputSchema: {
@@ -2514,7 +2514,7 @@ const CAPABILITIES = [
     family: "imports",
     does: "undo",
     description:
-      "Undo the last import. As Roots' Undo last import (or Settings' Undo of an outside system's last batch) does: what it added is removed and what it changed goes back; anything edited since, or still used by something else, stays, and the answer says which. Send the seen from read_last_imports (and from, for an outside system's batch). If another import was made, or it was undone, since, nothing is undone.",
+      "Undo the last import. As Roots' Undo Last Import (or Settings' Undo of an outside system's last batch) does: what it added is removed and what it changed goes back; anything edited since, or still used by something else, stays, and the answer says which. Send the seen from read_last_imports (and from, for an outside system's batch). If another import was made, or it was undone, since, nothing is undone.",
     inputSchema: {
       type: "object",
       properties: {
@@ -2701,7 +2701,7 @@ const CAPABILITIES = [
     family: "files",
     does: "setup",
     description:
-      "Download a setup file. Make it exactly as Camp Setup's Download this list or Roots' Download worksheet does, and save it in the Downloads folder on this computer (nothing is sent anywhere else): one screen's list, in the layout its Import a list reads, or the whole-camp worksheet (every list, location types, camp words, weeks and the weeks each item runs in), which Import worksheet reads back. Tell the person the file's name and where it was saved.",
+      "Download a setup file. Make it exactly as Camp Setup's Download This List or Roots' Download Worksheet does, and save it in the Downloads folder on this computer (nothing is sent anywhere else): one screen's list, in the layout its Import a List reads, or the whole-camp worksheet (every list, location types, camp words, weeks and the weeks each item runs in), which Import Worksheet reads back. Tell the person the file's name and where it was saved.",
     about:
       "The file was made on this computer exactly as Camp Setup or Roots makes it and saved in its Downloads folder; nothing else was changed or sent.",
     inputSchema: {
@@ -2732,7 +2732,7 @@ const CAPABILITIES = [
     }
   },
   {
-    // What Shoresh has learned (API-1.93): the screen's own list, worked out with its own modules.
+    // What Shoresh Has Learned (API-1.93): the screen's own list, worked out with its own modules.
     title: "Read what Shoresh has learned",
     hints: LOOKS,
     name: "read_learned_answers",
@@ -2741,7 +2741,7 @@ const CAPABILITIES = [
     family: "learned",
     does: "read",
     description:
-      'Read what Shoresh has learned. As "What Shoresh has learned" (under Settings) lists it: the camp\'s remembered import answers and patterns, newest first, each with when and how it was learned, then what Shoresh already knew. Each answer remembered now has its seen and (when it can be changed) the answers it can change to; each pattern, its pattern and seen. Read it right before change_learned_answer, forget_learned_answer or forget_learned_pattern and send those.',
+      'Read what Shoresh has learned. As "What Shoresh Has Learned" (under Settings) lists it: the camp\'s remembered import answers and patterns, newest first, each with when and how it was learned, then what Shoresh already knew. Each answer remembered now has its seen and (when it can be changed) the answers it can change to; each pattern, its pattern and seen. Read it right before change_learned_answer, forget_learned_answer or forget_learned_pattern and send those.',
     about:
       "What the camp's imports have taught Shoresh, as the screen lists it. It holds no findings or problems.",
     inputSchema: {
@@ -2759,7 +2759,7 @@ const CAPABILITIES = [
     family: "learned",
     does: "change",
     description:
-      'Change a remembered answer. To another of its choices, as Change and Save on "What Shoresh has learned" do: the next import uses it. Only an answer read_learned_answers lists with choices. Send its line and seen. The answer gives an undo for undo_learned_answer.',
+      'Change a remembered answer. To another of its choices, as Change and Save on "What Shoresh Has Learned" do: the next import uses it. Only an answer read_learned_answers lists with choices. Send its line and seen. The answer gives an undo for undo_learned_answer.',
     inputSchema: {
       type: "object",
       properties: {
@@ -2789,7 +2789,7 @@ const CAPABILITIES = [
     family: "learned",
     does: "forget",
     description:
-      'Forget a remembered answer. As Forget on "What Shoresh has learned" does: the next import asks that question again. Send its line and seen from read_learned_answers. The answer gives an undo for undo_learned_answer.',
+      'Forget a remembered answer. As Forget on "What Shoresh Has Learned" does: the next import asks that question again. Send its line and seen from read_learned_answers. The answer gives an undo for undo_learned_answer.',
     inputSchema: {
       type: "object",
       properties: {
@@ -2814,7 +2814,7 @@ const CAPABILITIES = [
     family: "learned",
     does: "forgetPattern",
     description:
-      'Forget a learned pattern. As Forget pattern on "What Shoresh has learned" does: the answers saved until now no longer count toward it (they stay remembered), so imports stop suggesting or filling in from it until it is learned again. Send its pattern and seen from read_learned_answers. The answer gives an undo for undo_learned_answer.',
+      'Forget a learned pattern. As Forget pattern on "What Shoresh Has Learned" does: the answers saved until now no longer count toward it (they stay remembered), so imports stop suggesting or filling in from it until it is learned again. Send its pattern and seen from read_learned_answers. The answer gives an undo for undo_learned_answer.',
     inputSchema: {
       type: "object",
       properties: {
@@ -2841,7 +2841,7 @@ const CAPABILITIES = [
     family: "learned",
     does: "undo",
     description:
-      'Undo a change to what Shoresh has learned. A change, forget or forget pattern made through the connector, as its Undo on "What Shoresh has learned" does: the answer or pattern comes back as it was, with who answered it and when. Send the undo that action\'s answer gave. As the screen offers Undo only while its page is open, only what was done through the connector can be undone, until the AI app is closed, each once, while nothing has happened to that answer since; never over a newer answer.',
+      'Undo a change to what Shoresh has learned. A change, forget or forget pattern made through the connector, as its Undo on "What Shoresh Has Learned" does: the answer or pattern comes back as it was, with who answered it and when. Send the undo that action\'s answer gave. As the screen offers Undo only while its page is open, only what was done through the connector can be undone, until the AI app is closed, each once, while nothing has happened to that answer since; never over a newer answer.',
     inputSchema: {
       type: "object",
       properties: {

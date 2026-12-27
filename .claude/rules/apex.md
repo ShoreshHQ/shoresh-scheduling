@@ -20,8 +20,10 @@ Lessons from real failures in this repo. They load when Apex files are touched.
   another spelling (Apex ignores case; #46, #48), and `npm run check:reserved-words` on a name that
   is an Apex reserved word (`number`, #46). All run in CI; see `docs/ci-setup.md`.
 - **Compile against the test org before pushing Apex:**
-  `sf project deploy start --dry-run --source-dir force-app --target-org shoresh-test --test-level NoTestRun --ignore-conflicts`,
-  with 0 errors. It runs
+  `node scripts/build-connect.js && sf project deploy start --dry-run --source-dir force-app --target-org shoresh-test --test-level NoTestRun --ignore-conflicts`,
+  with 0 errors. The AI connector's copy (`force-app/main/default/staticresources/Connector/`) is not
+  in git, so every deploy builds it first; a deploy from a tree without it stops with "Expected source
+  files for type 'StaticResource'" instead of shipping an empty connector. It runs
   no tests and changes nothing, but it is still a deployment: follow the test-org rule in
   `CLAUDE.md` and run it only when
   no CI run is using the org (during one it would wait on or hold up CI, and compile against that
@@ -35,14 +37,14 @@ Lessons from real failures in this repo. They load when Apex files are touched.
   coordinator for the turn, and say when it is back. CI doesn't wait for you, so check for a CI run
   before every step, not once: as its own command, whose answer you read before you deploy in the
   next one (the guard looks once, before a command starts, so it misses a run that begins meanwhile).
-  1. Deploy your branch (the command above without `--dry-run`).
+  1. Deploy your branch (the command above without `--dry-run`, built first as there).
   2. Run each test class you wrote or changed:
      `sf apex run test --synchronous --class-names <Class> --target-org shoresh-test`.
   3. Put the org back, whether the tests passed or not. Deploying leaves behind what `main` doesn't
      have, and a leftover can fail the next batch. List what you added:
      `git diff --diff-filter=A --no-renames --name-only origin/main...HEAD -- force-app`. Then, in a fresh
      checkout of the latest `main` (`git fetch`, `git worktree add --detach <folder> origin/main`), never in
-     your own worktree, deploy with the command from step 1, then delete the whole list in one command
+     your own worktree, build and deploy with the command from step 1 (link `node_modules` there as your worktree does), then delete the whole list in one command
      (`sf project delete source --target-org shoresh-test --no-prompt`, with a `--metadata
      <Type>:<Name>` for each: Salesforce refuses to delete one that another still uses). Check that
      it says it succeeded, and remove the checkout (`git worktree remove <folder>`).

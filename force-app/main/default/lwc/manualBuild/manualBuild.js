@@ -611,7 +611,7 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
     return `Left Open: it couldn't go there this ${this.t.sIn("Week")}`;
   }
   get startLabel() {
-    return `Start a blank ${this.t.sIn("Week")}`;
+    return `Start a Blank ${this.t.s("Week")}`;
   }
 
   // ---------- views ----------

@@ -129,7 +129,7 @@ export function saveActivityField(page, event) {
   }
   return saveForm(page, {
     save,
-    what: `${page.terms.s("Activity")} details not saved.`,
+    what: `${page.terms.sFirst("Activity")} details not saved.`,
     changed: `the ${page.terms.sIn("Activity")}'s details`,
     onSaved,
     onFailure,
@@ -155,7 +155,7 @@ export function saveLinkedChoiceEdit(page, event) {
         throw e;
       }
     },
-    what: `${page.terms.s("LinkedChoice")} not saved.`,
+    what: `${page.terms.sFirst("LinkedChoice")} not saved.`,
     changed: `the ${page.terms.sIn("LinkedChoice")}`,
     onSaved,
     onFailure

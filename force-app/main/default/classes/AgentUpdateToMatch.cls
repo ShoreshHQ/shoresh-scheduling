@@ -95,7 +95,7 @@ global with sharing class AgentUpdateToMatch implements AgentRequest.Change, Age
       throw conflict(week);
     }
     Boolean kept = makeChanges(week, keys, stamp);
-    String change = 'Update to match setup';
+    String change = 'Update to Match Setup';
     AgentUndoHeld.hold(
       AgentUndoRecord.none(week.draft.Id, change)
         .naming(kept ? SetupMatch.BEFORE_UPDATE : null)

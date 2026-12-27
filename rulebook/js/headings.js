@@ -11,6 +11,11 @@ const token = (kind, term) => `\u27e6${kind}:${term}\u27e7`;
 const spy = (area) => ({
   s: (term) => (area && term === "Location" ? "Area" : token("s", term)),
   p: (term) => token("p", term),
+  // The server's own words for a heading (a list's column, a sheet), never the display form.
+  sFirst: (term) => (area && term === "Location" ? "Area" : token("s", term)),
+  pFirst: (term) => token("p", term),
+  // Every term stands for the camp's own word here: the headings are templates of it.
+  custom: () => true,
   sIn: (term) => token("sIn", term),
   pIn: (term) => token("pIn", term)
 });

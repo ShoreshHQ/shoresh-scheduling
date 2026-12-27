@@ -719,7 +719,7 @@ describe("import_last_year with a PDF", () => {
     const no = await tool(gone, "no");
     expect(no.shown).toHaveLength(1);
     expect(no.shown[0].words).toBe(
-      `Let Shoresh read this file from your computer, for Import last year?\n\n${gone}`
+      `Let Shoresh read this file from your computer, for Import Last Year?\n\n${gone}`
     );
     expect(no.shown[0].seconds).toBeLessThanOrEqual(45);
     expect(no.text).toMatch(

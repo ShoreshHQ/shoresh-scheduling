@@ -361,7 +361,7 @@ describe("c-schedules", () => {
       "Bunk 1",
       "Bunk 2"
     ]);
-    expect(daily.corner).toBe("Time block");
+    expect(daily.corner).toBe("Time Block");
     await expect(element).toBeAccessible();
     // The days as the rail shows them ("Mon"), named in full; the chosen one said and raised.
     expect(

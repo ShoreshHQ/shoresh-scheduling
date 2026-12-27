@@ -791,7 +791,7 @@ describe("the walkthrough's sample lists (docs/samples/lists)", () => {
   const sample = (name) =>
     csvFile(name, readFileSync(join(SAMPLES, name), "utf8"));
 
-  // Maple Grove after "Import last year" (walkthrough section 14): no locations yet.
+  // Maple Grove after "Import Last Year" (walkthrough section 14): no locations yet.
   function mapleGrove() {
     const s = setup();
     s.locations = [];

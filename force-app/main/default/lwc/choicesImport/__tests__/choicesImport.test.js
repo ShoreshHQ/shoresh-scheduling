@@ -368,11 +368,11 @@ describe("c-choices-import", () => {
     // CORE-6.12: headed Needs a look, its count what is left to settle.
     expect(
       $(element, '[data-section="settle"] .section-head').textContent
-    ).toContain("Needs a look");
+    ).toContain("Needs a Look");
     expect($(element, '[data-id="settle-count"]').textContent).toBe("1");
     expect($(element, '[data-id="primary"]').disabled).toBe(false);
     const proposal = row.querySelector('[data-answer="proposal"]');
-    expect(proposal.textContent.trim()).toBe("Same as Pottery");
+    expect(proposal.textContent.trim()).toBe("Same As Pottery");
     expect(proposal.getAttribute("aria-pressed")).toBe("true");
     // Pressed by the director, it is theirs: remembered for the camp (below).
     proposal.click();
@@ -389,10 +389,10 @@ describe("c-choices-import", () => {
     // CORE-6.12: one Needs a look on the card, for what needs an answer. How a list in one cell
     // was read has nothing to answer: plain information under its own heading, with no count.
     const heads = $$(element, ".section-head").map((h) => h.textContent.trim());
-    expect(heads.filter((h) => h.startsWith("Needs a look"))).toHaveLength(1);
+    expect(heads.filter((h) => h.startsWith("Needs a Look"))).toHaveLength(1);
     const check = $(element, '[data-section="check"]');
     expect(check.querySelector(".section-head").textContent.trim()).toBe(
-      "How it was read"
+      "How It Was Read"
     );
     expect(check.querySelector(".scheduler-num")).toBeNull();
     expect(check.querySelector(".scheduler-look-mark")).toBeNull();
@@ -524,7 +524,7 @@ describe("c-choices-import", () => {
     }
     expect(
       row.querySelector('[data-answer="add"]').getAttribute("aria-label")
-    ).toBe("Add as an activity: Pottery Wheel");
+    ).toBe("Add As an Activity: Pottery Wheel");
     await click(element, '[data-settle="potterywheel"] [data-answer="add"]');
     await click(element, '[data-id="primary"]');
     const sent = JSON.parse(checkChoices.mock.calls[0][0].request);
@@ -581,7 +581,7 @@ describe("c-choices-import", () => {
     expect(sent.remember).toEqual({});
   });
 
-  // UX pass 2026-11-10: once brought in, the only button was "Choose another file"; the seats
+  // UX pass 2026-11-10: once brought in, the only button was "Choose Another File"; the seats
   // are the next step, so they are the main button, opening on this set, week and run.
   it("once brought in, Elective seats → is the next step, on this set, week and run", async () => {
     bringInChoices.mockResolvedValue({
@@ -601,7 +601,7 @@ describe("c-choices-import", () => {
     await click(element, '[data-id="primary"]');
     await click(element, '[data-id="primary"]');
     const next = $(element, '[data-id="to-seats"]');
-    expect(next.textContent.trim()).toBe("Elective seats →");
+    expect(next.textContent.trim()).toBe("Elective Seats →");
     expect(next.className).toContain("scheduler-item_primary");
     expect($(element, '[data-id="another"]').className).not.toContain(
       "scheduler-item_primary"
@@ -873,7 +873,7 @@ describe("c-choices-import", () => {
     expect($(element, 'input[data-id="file"]').accept).toBe(
       ".xlsx,.xlsm,.xls,.csv,.tsv,.txt"
     );
-    // Only the button is "Choose a file" to a screen reader (word walk 2026-11-12).
+    // Only the button is "Choose a File" to a screen reader (word walk 2026-11-12).
     expect(
       $(element, 'input[data-id="file"]').getAttribute("aria-hidden")
     ).toBe("true");
@@ -998,7 +998,7 @@ describe("c-choices-import", () => {
     await click(element, '[data-id="primary"]');
     await click(element, '[data-id="primary"]');
     expect($(element, '[data-id="error"]').textContent).toMatch(
-      /^Shoresh can't tell whether the choices were imported\. Look at Elective seats before importing them again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+      /^Shoresh can't tell whether the choices were imported\. Look at Elective Seats before importing them again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
     );
     console.error.mockRestore();
   });

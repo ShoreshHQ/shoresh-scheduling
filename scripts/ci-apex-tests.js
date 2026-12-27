@@ -35,6 +35,8 @@ const NO_APEX_EFFECT = [
   /^prototypes\//,
   /^jest\//,
   /^skills\//,
+  // The connector's version and manifest: only the Connector static resource, which no Apex test reads.
+  /^connect\/extension\//,
   /^\.vscode\//,
   /^(?!force-app\/|\.github\/)[^/].*\.md$/,
   /^(NOTICE|\.gitignore|\.gitleaksignore|\.prettierrc|\.prettierignore|eslint\.config\.js|code-analyzer\.yml|jest\.config\.js|jest\.namespaced\.config\.js)$/,

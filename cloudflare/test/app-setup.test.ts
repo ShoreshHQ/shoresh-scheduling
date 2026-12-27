@@ -1379,9 +1379,11 @@ async function wordsNow() {
     assert.ok(label, term);
     return label.isCustom ? label[field] : label[field].toLowerCase();
   };
+  const plural = (term: string) =>
+    labels.find((one) => one.term === term)?.plural ?? term;
   return {
-    p: (term: string) =>
-      labels.find((one) => one.term === term)?.plural ?? term,
+    p: plural,
+    pFirst: plural,
     pIn: say("plural"),
     sIn: say("singular")
   };

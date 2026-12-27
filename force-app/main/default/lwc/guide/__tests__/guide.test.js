@@ -42,7 +42,7 @@ describe("c-guide (CORE-6.17)", () => {
   it("is one closed row until opened, and closes again", async () => {
     const element = mount();
     const toggle = $(element, '[data-id="guide-toggle"]');
-    expect(text(toggle)).toBe("Getting started");
+    expect(text(toggle)).toBe("Getting Started");
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     expect($(element, '[data-id="guide-steps"]')).toBeNull();
 
@@ -68,7 +68,7 @@ describe("c-guide (CORE-6.17)", () => {
       "publish"
     ]);
     expect(text(steps[0].querySelector(".step-title"))).toBe(
-      "Give people Shoresh"
+      "Give People Shoresh"
     );
     expect(text(steps[0].querySelector('[data-id="who"]'))).toBe(
       "Salesforce admin"
@@ -127,16 +127,16 @@ describe("c-guide (CORE-6.17)", () => {
   it("the season, week, electives and publish steps click what the screens say", async () => {
     const element = await opened();
     expect(clicks(element, "season")).toEqual([
-      ["▾", "New season", "Create season"],
-      ["Roots", "Import last year", "Sample camp (made up).xlsx"]
+      ["▾", "New Season", "Create Season"],
+      ["Roots", "Import Last Year", "Sample camp (made up).xlsx"]
     ]);
     expect(clicks(element, "week")).toEqual([
-      ["Generated Schedule", "Generate a schedule"]
+      ["Generated Schedule", "Generate a Schedule"]
     ]);
     expect(clicks(element, "electives")).toEqual([
-      ["Electives", "Import a list", "Sample electives (made up).csv"],
+      ["Electives", "Import a List", "Sample electives (made up).csv"],
       [
-        "Elective seats",
+        "Elective Seats",
         "Build",
         "Import Choices",
         "Sample choices (made up).csv",
@@ -175,23 +175,42 @@ describe("c-guide (CORE-6.17)", () => {
     const read = (file) =>
       readFileSync(join(ROOT, "force-app/main/default/lwc", file), "utf8");
     const has = (file, words) => expect(read(file)).toContain(words);
-    has("campSetup/campSetup.js", 'newSeason: `New ${t.sIn("Season")}`');
-    has("campSetup/campSetup.js", 'createSeason: `Create ${t.sIn("Season")}`');
+    has("campSetup/campSetup.js", "newSeason: newSeasonLabel(t)");
+    has("screens/screens.js", "export const newSeasonLabel");
+    has("campSetup/campSetup.js", "createSeason: createSeasonLabel(t)");
     has("campSetup/campSetup.html", "alternative-text={labels.seasonActions}");
-    has(
-      "generatedSchedule/generatedSchedule.js",
-      '[ACTION.GENERATE]: "Generate a schedule"'
-    );
-    has("listImport/listImport.js", '"Import a list"');
-    has("electiveSeats/electiveSeats.html", 'label="Build"');
-    expect(read("electiveSeats/electiveSeats.html")).toMatch(
-      />\s*Import Choices\s*<\/button>/
-    );
-    has(
-      "electiveSeats/electiveSeats.js",
-      '"Finalize" : `Assign ${this.t.p("Seats")}`'
-    );
-    has("publish/publish.js", 'confirmLabel: "Publish"');
+    // The rest are read from the screens that own them: the guide types none of them again, and
+    // each owner draws its button from the same word.
+    const guide = read("guide/guideSteps.js");
+    for (const word of [
+      "newSeasonLabel",
+      "createSeasonLabel",
+      "GENERATE_LABEL",
+      "IMPORT_LIST_LABEL",
+      "BUILD_MENU_LABEL",
+      "IMPORT_CHOICES_LABEL",
+      "FINALIZE_LABEL",
+      "PUBLISH_LABEL",
+      "assignLabel"
+    ]) {
+      expect(guide).toContain(word);
+    }
+    for (const typed of [
+      "Generate a Schedule",
+      "Import a List",
+      "Import Choices",
+      "Finalize",
+      "Publish"
+    ]) {
+      expect(guide).not.toContain(`"${typed}"`);
+    }
+    has("generatedSchedule/generatedSchedule.js", "return GENERATE_LABEL;");
+    has("listImport/listImport.js", ": IMPORT_LIST_LABEL;");
+    has("electiveSeats/electiveSeats.html", "label={buildMenu}");
+    has("electiveSeats/electiveSeats.html", "{importChoicesLabel}");
+    has("electiveSeats/electiveSeats.html", "{finalizeLabel}");
+    has("electiveSeats/electiveSeats.js", "FINALIZE_LABEL : assignLabel(");
+    has("buildScreen/buildScreen.js", ": PUBLISH_LABEL;");
   });
 
   it("has no sentences: every step is a short name and its clicks", async () => {

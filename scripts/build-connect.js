@@ -1,12 +1,16 @@
 /**
- * Copies Shoresh's connector (connect/*.js) into the package's Connector static resource
- * beside its manifest.json, so it ships and is versioned with the package and each camp
- * gets it from its own Salesforce (API-1.15). Salesforce serves the folder as one zip file, which
- * is also a Claude desktop extension (.mcpb: a zip with manifest.json at its top, API-1.17). Run after changing connect/: node scripts/build-connect.js
- * connect.test.js (shipsInsideThePackage) fails while the two differ.
+ * Makes Shoresh's connector (connect/*.js and the screens' modules it runs) into the package's
+ * Connector static resource, beside its manifest.json, so it ships and is versioned with the
+ * package and each camp gets it from its own Salesforce (API-1.15). Salesforce serves the folder as
+ * one zip file, which is also a Claude desktop extension (.mcpb: a zip with manifest.json at its
+ * top, API-1.17). The folder isn't in git: tests, a deploy and a package each build it first
+ * (jest/build-connector.js, ci-org.yml, scripts/try-in-test-org.sh). Run:
+ *   node scripts/build-connect.js          build, and fail if connect/extension/version.json is behind
+ *   node scripts/build-connect.js --bump   after a change to what ships: its new version
  */
 const fs = require("fs");
 const path = require("path");
+const crypto = require("crypto");
 
 const FROM = path.resolve(__dirname, "../connect");
 const RESOURCE = path.resolve(
@@ -165,7 +169,10 @@ function packageDir(name, from) {
   for (let dir = from; ; dir = path.dirname(dir)) {
     const here = path.join(dir, "node_modules", name);
     if (fs.existsSync(path.join(here, "package.json"))) return here;
-    if (path.dirname(dir) === dir) throw new Error(`${name} isn't installed`);
+    if (path.dirname(dir) === dir)
+      throw new Error(
+        `${name} isn't installed: run \`npm ci\` first, the connector's copy is built with the project's packages`
+      );
   }
 }
 // The LWC engine the views are built with: the one the project's `lwc` package names.
@@ -303,91 +310,340 @@ function noticeFile() {
   ].join("\n\n");
 }
 
-/** What the extension holds besides its manifest, file by file. */
-function contents() {
-  return fs
-    .readdirSync(TO)
-    .filter((f) => f !== "manifest.json")
-    .sort()
-    .map((f) => `${f}\n${fs.readFileSync(path.join(TO, f), "utf8")}`)
-    .join("\n");
+// What the camp downloads is made here, from connect/ and the screens, and is not kept in git:
+// connect/extension/version.json holds the version it is shipped as and a hash of its contents, the one
+// small thing committed (API-1.156). The version moves only when the shipped contents do, since
+// a copy a camp downloaded refuses every action once its version differs from the camp's.
+const EXTENSION = path.join(FROM, "extension");
+const MANIFEST_SOURCE = path.join(EXTENSION, "manifest.json");
+const VERSION_FILE = path.join(EXTENSION, "version.json");
+const BUMP_COMMAND = "node scripts/build-connect.js --bump";
+
+/** The folder as { file name: text or bytes }, made from the sources and written nowhere. */
+async function builtFiles() {
+  const files = {};
+  for (const f of connectorFiles()) {
+    files[f] = fs.readFileSync(path.join(FROM, f));
+  }
+  Object.assign(files, engineFiles());
+  files[SHEETJS_FILE] = fs.readFileSync(SHEETJS);
+  for (const [f, built] of Object.entries(PDFJS_FILES)) {
+    files[f] = fs.readFileSync(
+      require.resolve(`pdfjs-dist/legacy/build/${built}`)
+    );
+  }
+  files[VIEW_FILE] = await viewFile();
+  files[PRINT_FILE] = await printViewFile();
+  for (const [f, from] of Object.entries(skillFiles())) {
+    files[f] = fs.readFileSync(from);
+  }
+  files[LICENSE_FILE] = fs.readFileSync(path.join(ROOT, "LICENSE"));
+  files[NOTICE_FILE] = noticeFile();
+  return files;
 }
 
 /**
- * A new version whenever what it holds changes, so installing the new .mcpb replaces the copy
- * Claude desktop has (it keeps an installed extension of the same version).
+ * A hash of everything the extension holds: every file, the manifest without its version (the
+ * one thing in it that follows the hash). File names and bytes, in
+ * name order, with Windows line endings as Unix ones, so the same sources give the same hash on
+ * every computer.
  */
-function bumpVersionIfChanged(before) {
-  if (contents() === before) return;
-  const file = path.join(TO, "manifest.json");
-  const manifest = JSON.parse(fs.readFileSync(file, "utf8"));
-  const [major, minor, patch] = manifest.version.split(".").map(Number);
-  manifest.version = `${major}.${minor}.${patch + 1}`;
-  fs.writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`);
+function contentsHash(files) {
+  const hash = crypto.createHash("sha256");
+  const all = { ...files, "manifest.json": manifestText("") };
+  for (const name of Object.keys(all).sort()) {
+    // Every file is text; one checked out with Windows line endings is the same file (git's
+    // autocrlf, or a licence text that was saved that way).
+    const bytes = Buffer.from(
+      all[name].toString("utf8").replace(/\r\n/g, "\n")
+    );
+    hash.update(`${name}\0${bytes.length}\0`);
+    hash.update(bytes);
+  }
+  return hash.digest("hex");
+}
+
+function committedVersion() {
+  return JSON.parse(fs.readFileSync(VERSION_FILE, "utf8"));
+}
+
+/** manifest.json as shipped: connect/extension/manifest.json with the version in connect/extension/version.json. */
+function manifestText(version) {
+  const manifest = JSON.parse(fs.readFileSync(MANIFEST_SOURCE, "utf8"));
+  manifest.version = version;
+  return `${JSON.stringify(manifest, null, 2)}\n`;
 }
 
 /**
  * The version in the static resource's description too, where the connector reads it with the
  * person's sign-in (connect/camp.js): a download older or newer than the camp's then says so (API-1.156).
  */
-function describeVersion() {
-  const { version } = JSON.parse(
-    fs.readFileSync(path.join(TO, "manifest.json"), "utf8")
-  );
-  const file = `${RESOURCE}.resource-meta.xml`;
-  const xml = fs.readFileSync(file, "utf8");
-  fs.writeFileSync(
-    file,
-    xml.replace(
+const META = `${RESOURCE}.resource-meta.xml`;
+function describedWith(version) {
+  return fs
+    .readFileSync(META, "utf8")
+    .replace(
       /( Version [\d.]+\.)?<\/description>/,
       ` Version ${version}.</description>`
-    )
-  );
+    );
 }
 
-async function build() {
-  const before = contents();
-  for (const f of fs.readdirSync(TO)) {
-    if (/\.(js|mjs|cjs)$/.test(f) || f.startsWith("skill.")) {
-      fs.rmSync(path.join(TO, f));
-    }
-  }
-  for (const f of connectorFiles()) {
-    fs.copyFileSync(path.join(FROM, f), path.join(TO, f));
-  }
-  const engine = engineFiles();
-  for (const [f, text] of Object.entries(engine)) {
-    fs.writeFileSync(path.join(TO, f), text);
-  }
-  fs.copyFileSync(SHEETJS, path.join(TO, SHEETJS_FILE));
-  for (const [f, built] of Object.entries(PDFJS_FILES)) {
-    fs.copyFileSync(
-      require.resolve(`pdfjs-dist/legacy/build/${built}`),
-      path.join(TO, f)
+/** What disagrees between the sources and the committed version, as sentences. Empty: all agree. */
+function disagreements(files) {
+  const problems = [];
+  const { version, contents } = committedVersion();
+  if (contentsHash(files) !== contents) {
+    problems.push(
+      `connect/extension/version.json (version ${version}) doesn't match what the connector now ships`
     );
   }
-  fs.writeFileSync(path.join(TO, VIEW_FILE), await viewFile());
-  fs.writeFileSync(path.join(TO, PRINT_FILE), await printViewFile());
-  for (const [f, from] of Object.entries(skillFiles())) {
-    fs.copyFileSync(from, path.join(TO, f));
+  if (fs.readFileSync(META, "utf8") !== describedWith(version)) {
+    problems.push(
+      `Connector.resource-meta.xml's description doesn't name version ${version}`
+    );
   }
-  fs.copyFileSync(path.join(ROOT, "LICENSE"), path.join(TO, LICENSE_FILE));
-  fs.writeFileSync(path.join(TO, NOTICE_FILE), noticeFile());
-  bumpVersionIfChanged(before);
-  describeVersion();
-  console.log(
-    `Copied ${connectorFiles().length} files, ${Object.keys(engine).length} engine files, the week view and the skill into ${TO}`
+  return problems;
+}
+
+/** A new version when what ships has changed, written into connect/extension/version.json and the meta file. */
+function bump(files) {
+  const committed = committedVersion();
+  const contents = contentsHash(files);
+  let { version } = committed;
+  if (contents !== committed.contents) {
+    const [major, minor, patch] = version.split(".").map(Number);
+    version = `${major}.${minor}.${patch + 1}`;
+  }
+  fs.writeFileSync(
+    VERSION_FILE,
+    `${JSON.stringify({ version, contents }, null, 2)}\n`
   );
+  fs.writeFileSync(META, describedWith(version));
+  return version;
+}
+
+/** The mode a file ships with: the one it has in connect/ (connector.js is executable). */
+function modeOf(name) {
+  const source = path.join(FROM, name);
+  return fs.existsSync(source) ? fs.statSync(source).mode & 0o777 : 0o644;
+}
+
+/** Whether the folder already holds exactly `files`, bytes and (off Windows, which has none) modes. */
+function holds(files, to) {
+  if (!fs.existsSync(to)) return false;
+  const names = fs.readdirSync(to).sort();
+  if (names.join("\0") !== Object.keys(files).sort().join("\0")) return false;
+  return names.every((f) => {
+    const file = path.join(to, f);
+    return (
+      (process.platform === "win32" ||
+        (fs.statSync(file).mode & 0o777) === modeOf(f)) &&
+      fs.readFileSync(file).equals(Buffer.from(files[f]))
+    );
+  });
+}
+
+/** Where a build works: beside the repo's folders, outside force-app, which sf reads whole. */
+function workFolder(to) {
+  return to === TO
+    ? path.join(ROOT, ".connector-build")
+    : path.join(path.dirname(to), ".connector-build");
+}
+
+const sleep = (ms) =>
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+const LOCK_LIFE = 10 * 60 * 1000;
+
+/** The lock's note of who took it and when, or null when it has none (or it went while we looked). */
+function lockNote(lock) {
+  try {
+    const note = JSON.parse(
+      fs.readFileSync(path.join(lock, "note.json"), "utf8")
+    );
+    return Number.isInteger(note.pid) ? note : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Whether a lock was left by a build that is gone: its process isn't running, or it is older than
+ * ten minutes (a build takes seconds, and a process id can by now belong to another program), or
+ * it names nobody and is more than a few seconds old.
+ */
+function lockIsDead(lock) {
+  const note = lockNote(lock);
+  if (!note) return Date.now() - fs.statSync(lock).mtimeMs > 5000;
+  if (Date.now() - note.started > LOCK_LIFE) return true;
+  try {
+    process.kill(note.pid, 0);
+    return false;
+  } catch (e) {
+    return e.code === "ESRCH";
+  }
+}
+
+/**
+ * Takes the lock: a folder made whole with its note inside and renamed into place, so nobody
+ * ever sees it empty. One that is dead is taken over by renaming it away, which only one build
+ * can do. Waits for a live one, and says which folder to delete if it never goes.
+ */
+function takeLock(work, patience) {
+  const lock = path.join(work, "lock");
+  const started = Date.now();
+  for (;;) {
+    fs.mkdirSync(work, { recursive: true });
+    const mine = path.join(work, `lock-${process.pid}-${started}`);
+    fs.rmSync(mine, { recursive: true, force: true });
+    fs.mkdirSync(mine);
+    fs.writeFileSync(
+      path.join(mine, "note.json"),
+      JSON.stringify({ pid: process.pid, started: Date.now() })
+    );
+    try {
+      fs.renameSync(mine, lock);
+      return lock;
+    } catch (e) {
+      fs.rmSync(mine, { recursive: true, force: true });
+      // Held (the code differs by system), or the work folder went while we worked: look again.
+      if (
+        !["EEXIST", "ENOTEMPTY", "EPERM", "ENOENT", "EACCES"].includes(e.code)
+      ) {
+        throw e;
+      }
+    }
+    try {
+      if (lockIsDead(lock)) {
+        const dead = path.join(work, `dead-${process.pid}-${Date.now()}`);
+        fs.renameSync(lock, dead);
+        fs.rmSync(dead, { recursive: true, force: true });
+        continue;
+      }
+    } catch {
+      // It went (or another build took it over) while we looked: look again, in a moment.
+    }
+    if (Date.now() - started > patience) {
+      const note = lockNote(lock);
+      throw new Error(
+        `${lock} is held by another build${note ? ` (process ${note.pid}, started ${new Date(note.started).toISOString()})` : ""}. If no build is running, delete the folder ${lock} and run it again.`
+      );
+    }
+    sleep(50);
+  }
+}
+
+/**
+ * Makes the folder hold `files` and nothing else. A folder that already does is left alone, so a
+ * second build in step with this one (another Jest run) touches nothing. Otherwise the new
+ * folder is written whole in the work folder (`.connector-build/`, ignored by git, outside
+ * force-app: sf takes anything named Connector.<something> inside staticresources/ for the
+ * Connector resource itself, the last overwriting the real copy) and swapped in, one build at a
+ * time. A build stopped half way leaves the old folder, or none (sf stops on none), never half
+ * of a new one; the next build clears what it left, before it looks at the folder. The work
+ * folder itself is never removed: a build waiting on it would find it gone.
+ */
+function writeFolder(files, to = TO, { patience = 120000 } = {}) {
+  const work = workFolder(to);
+  const lock = takeLock(work, patience);
+  // Each build's own folders, so none is ever another's.
+  const fresh = path.join(work, `new-${process.pid}`);
+  const old = path.join(work, `old-${process.pid}`);
+  try {
+    // What stopped builds left, whichever way they stopped: their work folders (the lock is ours,
+    // so no build is using one), and any Connector.<something> folder beside the real one. The
+    // lock-* and dead-* folders stay: a build waiting its turn may be using one this moment.
+    for (const entry of fs.readdirSync(work)) {
+      if (/^(new|old)-/.test(entry)) {
+        fs.rmSync(path.join(work, entry), { recursive: true, force: true });
+      }
+    }
+    const name = path.basename(to);
+    for (const entry of fs.readdirSync(path.dirname(to))) {
+      if (
+        entry.startsWith(`${name}.`) &&
+        !entry.endsWith(".resource-meta.xml")
+      ) {
+        fs.rmSync(path.join(path.dirname(to), entry), {
+          recursive: true,
+          force: true
+        });
+      }
+    }
+    if (holds(files, to)) return;
+    fs.mkdirSync(fresh);
+    for (const [f, data] of Object.entries(files)) {
+      fs.writeFileSync(path.join(fresh, f), Buffer.from(data), {
+        mode: modeOf(f)
+      });
+      fs.chmodSync(path.join(fresh, f), modeOf(f));
+    }
+    const hadOld = fs.existsSync(to);
+    if (hadOld) fs.renameSync(to, old);
+    try {
+      fs.renameSync(fresh, to);
+    } catch (e) {
+      // The old folder goes back, so a failed swap leaves what was there.
+      if (hadOld) fs.renameSync(old, to);
+      throw e;
+    }
+    fs.rmSync(old, { recursive: true, force: true });
+  } finally {
+    // Only a lock that is still ours: one taken over as dead is another build's now.
+    if (lockNote(lock)?.pid === process.pid) {
+      fs.rmSync(lock, { recursive: true, force: true });
+    }
+  }
+}
+
+/**
+ * Builds the whole Connector folder from connect/ and the screens, and answers what disagrees
+ * with the committed version (see `disagreements`). The folder is written either way, so tests
+ * run on it while a change is still being made; a deploy or a package stops on a disagreement.
+ */
+async function build({ log = false } = {}) {
+  const files = await builtFiles();
+  files["manifest.json"] = manifestText(committedVersion().version);
+  writeFolder(files);
+  if (log) {
+    console.log(
+      `Built ${Object.keys(files).length} files into ${path.relative(ROOT, TO)}`
+    );
+  }
+  return disagreements(files);
+}
+
+async function main(args) {
+  if (args.includes("--bump")) {
+    const files = await builtFiles();
+    const version = bump(files);
+    files["manifest.json"] = manifestText(version);
+    writeFolder(files);
+    console.log(`The connector ships as version ${version}.`);
+    return;
+  }
+  const problems = await build({ log: true });
+  if (problems.length) {
+    throw new Error(
+      `${problems.join(". ")}. Run \`${BUMP_COMMAND}\` and commit connect/extension/version.json and Connector.resource-meta.xml.`
+    );
+  }
 }
 
 if (require.main === module) {
-  build().catch((e) => {
+  main(process.argv.slice(2)).catch((e) => {
     console.error(e.message);
     process.exitCode = 1;
   });
 }
 
 module.exports = {
+  build,
+  builtFiles,
+  contentsHash,
+  disagreements,
+  writeFolder,
+  manifestText,
+  BUMP_COMMAND,
   connectorFiles,
   engineFiles,
   skillFiles,

@@ -431,7 +431,7 @@ private class ElectiveRunChecksTest {
       Assert.isTrue(moved.scheduleChanged, 'Said on the screen');
       Assert.areEqual(4, moved.times.size(), 'Two divisions, two days');
       Assert.areEqual(
-        'Schedule changed since seats were assigned. Assign again first.',
+        'Schedule changed since seats were assigned. Assign Again first.',
         refusal
       );
     }

@@ -181,7 +181,7 @@ describe("c-elective-details", () => {
     const focus = jest.spyOn(HTMLElement.prototype, "focus");
     expect(element.open("o1")).toBe(true);
     await flush();
-    expect(q(element, "[data-heading]").textContent).toBe("Pottery details");
+    expect(q(element, "[data-heading]").textContent).toBe("Pottery Details");
     expect(focus.mock.instances).toContain(q(element, "[data-heading]"));
     focus.mockRestore();
     expect(element.openOfferingId).toBe("o1");
@@ -232,7 +232,7 @@ describe("c-elective-details", () => {
     expect(divisions[0].value).toEqual(["d2"]);
     const add = q(element, '[data-id="add-linked-choice"]');
     expect(add.disabled).toBe(false);
-    expect(add.textContent).toContain("Linked choice");
+    expect(add.textContent).toContain("Linked Choice");
     expect(add.textContent).not.toContain("Coming");
     await expect(element).toBeAccessible();
   });

@@ -452,7 +452,7 @@ private class AgentCopyAndMatchTest {
       Assert.isTrue(
         String.valueOf(undone[1])
           .startsWith(
-            'The screen has no Undo for "Update to match setup", so nothing was undone.'
+            'The screen has no Undo for "Update to Match Setup", so nothing was undone.'
           ),
         String.valueOf(undone[1])
       );

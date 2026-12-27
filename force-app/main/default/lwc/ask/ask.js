@@ -16,7 +16,7 @@ export default class Ask extends LightningElement {
   @api heading;
   @api lines = [];
   // Callers name what the button does; a verb, never "OK", if one forgets.
-  @api confirmLabel = "Go ahead";
+  @api confirmLabel = "Go Ahead";
   // "danger" for a button that deletes: the one red, the guide's --danger (W4). Anything else
   // is the main button.
   @api tone;

@@ -181,7 +181,7 @@ describe("c-manual-build: versions and Start from another week", () => {
       const element = await render(draft(WITH_SWIM, ["1,2,", "1,,"]), setup);
       const panel = await versionsPanel(element);
       const apply = panel.querySelector('[data-id="apply-weeks"]');
-      expect(apply.textContent.trim()).toBe("Apply to other weeks");
+      expect(apply.textContent.trim()).toBe("Apply to Other Weeks");
       expect(q(element, "c-apply-weeks")).toBeNull();
       apply.click();
       await flush();
@@ -537,7 +537,7 @@ describe("c-manual-build: versions and Start from another week", () => {
     // The outline chevron, as every other menu (UI pass, 2026-11-10: it had the filled triangle).
     expect(menu.iconName).toBe("utility:chevrondown");
     // Named once, by its label: no alternative text saying it again (word walk 2026-11-12).
-    expect(menu.label).toBe("Start from another week");
+    expect(menu.label).toBe("Start From Another Week");
     expect(menu.alternativeText).toBeFalsy();
     // The week's published schedule now, and the one it replaced (a version).
     expect(
@@ -1063,7 +1063,7 @@ describe("c-manual-build: versions and Start from another week", () => {
       document.body.appendChild(element);
       await flush();
       const menu = q(element, '[data-id="start-from"]');
-      expect(menu.label).toBe("Start from another Session");
+      expect(menu.label).toBe("Start From Another Session");
       startFromWeek.mockResolvedValue({
         ...draft(WITH_SWIM, ["1,2,", "1,,"]),
         leftOut: ["Monday: not in this Session"]

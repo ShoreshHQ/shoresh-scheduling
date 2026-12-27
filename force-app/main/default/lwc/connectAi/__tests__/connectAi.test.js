@@ -21,7 +21,7 @@ function mount(pageHost) {
 
 const realLocation = window.location;
 
-describe("Connect your AI", () => {
+describe("Connect Your AI", () => {
   afterEach(() => {
     while (document.body.firstChild) document.body.firstChild.remove();
     window.location = realLocation;
@@ -266,9 +266,9 @@ describe("Connect your AI", () => {
     const element = mount("maple-grove.lightning.force.com");
     await flush();
     const button = element.shadowRoot.querySelector('[data-id="copy-prompt"]');
-    expect(button.label).toBe("Copy prompt for your AI");
+    expect(button.label).toBe("Copy Prompt for Your AI");
     expect(element.shadowRoot.querySelector(".rail-title").textContent).toBe(
-      "Connect your AI"
+      "Connect Your AI"
     );
     button.click();
     await flush();
@@ -305,7 +305,7 @@ describe("Connect your AI", () => {
     );
     expect(link.getAttribute("download")).toBe("Shoresh.mcpb");
     expect(link.getAttribute("href")).toMatch(/Connector$/);
-    expect(link.textContent.trim()).toBe("Claude desktop");
+    expect(link.textContent.trim()).toBe("Claude Desktop");
     link.click();
     await flush();
     expect(
@@ -320,7 +320,7 @@ describe("Connect your AI", () => {
     await flush();
     const row = element.shadowRoot.querySelector('[data-id="ai-sign-in"]');
     expect(row.querySelector(".sign-in-title").textContent.trim()).toBe(
-      "AI sign-in"
+      "AI Sign-in"
     );
     expect(row.querySelector(".who").textContent.trim()).toBe(
       "Salesforce admin"

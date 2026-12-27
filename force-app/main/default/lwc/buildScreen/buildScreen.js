@@ -38,6 +38,9 @@ function savedWhen(source) {
   })}`;
 }
 
+/** The week's main button, and the one Getting started's last step clicks (guide/guideSteps.js). */
+export const PUBLISH_LABEL = "Publish";
+
 export const BuildScreen = (Base) =>
   class extends Base {
     /** Given to Versions, so what it says is read out from this screen's one live region. */
@@ -72,10 +75,10 @@ export const BuildScreen = (Base) =>
       }));
     }
     get programLabel() {
-      return this.t.s("Program");
+      return this.t.sFirst("Program");
     }
     get weekLabel() {
-      return this.t.s("Week");
+      return this.t.sFirst("Week");
     }
     get hasSeveralPrograms() {
       return this.programOptions.length > 1;
@@ -103,7 +106,7 @@ export const BuildScreen = (Base) =>
       return (this.weekSources || []).map((source) => ({
         value: source.id,
         label: source.isPublished
-          ? `${source.weekName} · ${this.t.s("PublishedSchedule")}`
+          ? `${source.weekName} · ${this.t.sFirst("PublishedSchedule")}`
           : `${source.weekName} · ${source.name}${source.isVersion ? ` (${this.t.sIn("Version")})${savedWhen(source)}` : ""}`
       }));
     }
@@ -204,7 +207,7 @@ export const BuildScreen = (Base) =>
       return this.weekSources.length > 0;
     }
     get startFromLabel() {
-      return `Start from another ${this.t.sIn("Week")}`;
+      return `Start From Another ${this.t.sFirst("Week")}`;
     }
     /**
      * What the week shown can start or copy from (WEEK-6.20); an answer for a week no longer shown
@@ -379,7 +382,7 @@ export const BuildScreen = (Base) =>
     /** The desktop's main action: "Set up <the first thing missing>". */
     get setUpFirstLabel() {
       const [first] = this.stillNeeded;
-      return first ? `Set up ${first.label}` : "";
+      return first ? `Set Up ${first.label}` : "";
     }
     get setUpFirstScreen() {
       const [first] = this.stillNeeded;
@@ -523,7 +526,7 @@ export const BuildScreen = (Base) =>
     }
     get applyLabel() {
       return this.otherWeeks.length
-        ? `Apply to other ${this.t.pIn("Week")}`
+        ? `Apply to Other ${this.t.pFirst("Week")}`
         : null;
     }
     handleApply() {
@@ -570,7 +573,7 @@ export const BuildScreen = (Base) =>
     get publishLabel() {
       return this.publishState && !this.publishState.changedSince
         ? "Published"
-        : "Publish";
+        : PUBLISH_LABEL;
     }
     /** The green button read out, when the week changed since it was published (its corner). */
     get publishedName() {

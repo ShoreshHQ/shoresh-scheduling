@@ -51,9 +51,9 @@ describe("c/generatedWeek build.js", () => {
 
     it.each([
       ["Generate", fresh, ACTION.GENERATE, 1],
-      ["Try another", saved, ACTION.TRY_ANOTHER, 2],
+      ["Try Another", saved, ACTION.TRY_ANOTHER, 2],
       ["Rebuild", saved, ACTION.REBUILD, 1],
-      ["Fill the open cells", saved, ACTION.FILL_OPEN, 1]
+      ["Fill the Open Cells", saved, ACTION.FILL_OPEN, 1]
     ])("%s", async (__, loaded, action, option) => {
       const how = { action, option, terms };
       const atOnce = buildWeek(loaded, how);

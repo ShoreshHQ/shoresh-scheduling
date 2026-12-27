@@ -1,6 +1,6 @@
 /**
- * import_list and import_worksheet (API-1.80, API-1.81): Import a list on a setup screen, and
- * Roots' Import worksheet, worked out here exactly as the screen works them out. What the screen
+ * import_list and import_worksheet (API-1.80, API-1.81): Import a List on a setup screen, and
+ * Roots' Import Worksheet, worked out here exactly as the screen works them out. What the screen
  * reads before a file (GET /v1/<api>: the season's setup, the camp's words and remembered answers,
  * and the setup's stamp as seen) is read; the file the agent gives as data is read, set against
  * the setup and reviewed with the screen's own modules (c/lists: listProposal or
@@ -151,7 +151,7 @@ function tableLines(p, setup, m, leaveOut) {
             : `${heading}: ${c.text}${c.after || ""}`;
         });
       const choices = row.choices.map((choice) => {
-        const said = choice.keepLabel.replace(/^Keep ours, /, "");
+        const said = choice.keepLabel.replace(/^Keep Ours, /, "");
         const chosen =
           choice.keepPressed === "true"
             ? " (Keep chosen)"
@@ -175,7 +175,7 @@ function tableLines(p, setup, m, leaveOut) {
   return lines;
 }
 
-/** What the camp deleted before and this file leaves out, each with Bring back. */
+/** What the camp deleted before and this file leaves out, each with Bring Back. */
 function deletedLines(p, t, m) {
   return (p.deleted || []).map(
     (item) =>
