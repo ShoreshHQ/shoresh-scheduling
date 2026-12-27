@@ -1,4 +1,22 @@
+const fs = require("fs");
+const path = require("path");
 const { jestConfig } = require("@salesforce/sfdx-lwc-jest/config");
+
+// A style-only module is a folder under lwc that holds nothing but a .css and its meta file (and
+// maybe tests): `c/<name>` resolves to its sheet, so a new one needs no entry here.
+const LWC = path.join(__dirname, "force-app/main/default/lwc");
+const STYLE_ONLY = fs
+  .readdirSync(LWC, { withFileTypes: true })
+  .filter(
+    (dir) =>
+      dir.isDirectory() &&
+      fs
+        .readdirSync(path.join(LWC, dir.name))
+        .every(
+          (file) => /\.(css|js-meta\.xml)$/.test(file) || file === "__tests__"
+        )
+  )
+  .map((dir) => dir.name);
 
 module.exports = {
   ...jestConfig,
@@ -41,7 +59,7 @@ module.exports = {
   // CSS-only modules (shared colours) have no JavaScript for Jest to find.
   moduleNameMapper: {
     ...(jestConfig.moduleNameMapper || {}),
-    "^c/(tokens|scheduleScreen|scheduleBar|clicks)$":
+    [`^c/(${STYLE_ONLY.join("|")})$`]:
       "<rootDir>/force-app/main/default/lwc/$1/$1.css",
     // Test helpers shared by suites (jest/namespace.js: namespace-safe fixtures).
     "^test-support/(.*)$": "<rootDir>/jest/$1.js",
