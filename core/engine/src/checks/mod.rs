@@ -14,7 +14,7 @@
 //! | `busy.rs` | A group in two blocks whose times overlap |
 //! | `lines.rs`, `still.rs`, `day_words.rs` | The lines that aren't dots, what is still to place, and how a day is said |
 //! | `output.rs` | The typed results written as JSON |
-//! | `reference.rs`, `differential.rs` | Tests only: the old checks, run beside these on seeded random weeks |
+//! | `random.rs` | Tests only: seeded random weeks and the invariants of every answer; JavaScript is held to the same answers beside it |
 
 mod busy;
 mod context;
@@ -29,9 +29,7 @@ mod sharing;
 mod still;
 
 #[cfg(test)]
-mod differential;
-#[cfg(test)]
-mod reference;
+mod random;
 
 use crate::terms::Terms;
 use crate::week_rules::Rule;
