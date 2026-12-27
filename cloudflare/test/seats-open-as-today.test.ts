@@ -403,6 +403,14 @@ it("a set, week and schedule picked fast, answered in every order", async () => 
   }
 });
 
+it("ELECT-5.12: the work area is busy while another week is read, and not once it can't be", async () => {
+  const both = await opened(CAMP, { weekId: "w1", setId: "e1" });
+  await both.picks("Week", "w2");
+  assert.equal(both.shows("isReading"), "true");
+  await both.answers([...both.waiting][0] ?? -1, NO);
+  assert.equal(both.shows("isReading"), "false");
+});
+
 it("a season with no sets, one set, no weeks, and a week with no run", async () => {
   const none = await opened({ ...CAMP, sets: [], runs: [] });
   assert.equal(none.shows("hasNoSets"), true);

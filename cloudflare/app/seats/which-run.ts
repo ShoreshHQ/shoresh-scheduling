@@ -80,6 +80,7 @@ export const WhichRun = (Base: new () => object) =>
     declare runId: string | null;
     declare view: OpenedView | null;
     declare loadTicket: number;
+    declare reading: boolean;
     declare openCell: string | null;
     declare openAsked: string | null;
     declare error: string | null;
@@ -132,6 +133,7 @@ export const WhichRun = (Base: new () => object) =>
         this.weekId = at.weekId;
         this.scheduleId = at.scheduleId;
         this.runId = run.is === "none" ? null : run.id;
+        this.reading = run.is === "reading";
         const view = run.is === "open" ? run.view : null;
         if (this.view && !view) {
           this.takeOff();

@@ -189,6 +189,8 @@ export default class ElectiveSeats extends WhichRun(LightningElement) {
   moved = {};
   // The latest read asked for of a run: an earlier one's answer is dropped.
   loadTicket = 0;
+  // While a run is read with nothing of it on screen yet.
+  reading = false;
   // Downloads: the final run as they read it (one read per run and revision), and the rosters
   // on paper while they print.
   downloadHeld = null;
@@ -503,6 +505,10 @@ export default class ElectiveSeats extends WhichRun(LightningElement) {
   get isByOffering() {
     return this.viewMode === "offering";
   }
+  /** Said to a screen reader: the seats of the week just picked are on their way. */
+  get isReading() {
+    return String(this.reading);
+  }
   get workClass() {
     return this.isByCamper ? "work work_campers" : "work";
   }
@@ -709,7 +715,9 @@ export default class ElectiveSeats extends WhichRun(LightningElement) {
       () => openRun({ runId })
     );
     this.saveProgress = null;
-    if (now) this.view = now;
+    // Another run may have been opened while it was read this last time.
+    if (!now || this.runId !== runId) return null;
+    this.showAnswer(now);
     return now;
   }
 
@@ -1202,6 +1210,7 @@ export default class ElectiveSeats extends WhichRun(LightningElement) {
   async takeBack(which, from) {
     const { step, runs } = this.history.next(which);
     const [change] = runs;
+    const changed = this.view;
     const { camperId, day, blockId, after } = change;
     const notChanged = `That ${this.t.sIn("Seats")} wasn't changed.`;
     if (!standsAsLeft(this.view, change)) {
@@ -1215,7 +1224,7 @@ export default class ElectiveSeats extends WhichRun(LightningElement) {
       this.openCell ? TIME : from,
       from,
       async () => {
-        const why = await this.goneSince(change);
+        const why = await this.goneSince(changed, change);
         if (!why) return null;
         this.history.forget(step.id);
         return `${notChanged} ${why}`;
@@ -1227,10 +1236,10 @@ export default class ElectiveSeats extends WhichRun(LightningElement) {
   }
   /**
    * After a refusal, the seats read again: what in setup keeps this one from going back; null for
-   * any other reason (someone else's change, no answer).
+   * any other reason (someone else's change, no answer). view: the seats it was made on, as another
+   * week may be on screen by now.
    */
-  async goneSince(change) {
-    const { view } = this;
+  async goneSince(view, change) {
     try {
       const now = await openRun({ runId: view.run.id });
       return standOf(now) === standOf(view) ? whyNotBack(now, change) : null;

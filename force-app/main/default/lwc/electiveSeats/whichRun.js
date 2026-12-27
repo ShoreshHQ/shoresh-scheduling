@@ -3,7 +3,7 @@
  * its own, as the seating is (place.js), so that a page that opens runs another way can put its own
  * here (cloudflare/app/seats/which-run.ts).
  *
- * The screen holds what is open (situation, setId, weekId, scheduleId, runId, view, loadTicket): a
+ * The screen holds what is open (situation, setId, weekId, scheduleId, runId, view, loadTicket, reading): a
  * field is drawn again only when the component itself declares it.
  */
 import seatsSetup from "@salesforce/apex/ElectiveSeatsController.seatsSetup";
@@ -19,11 +19,14 @@ export const WhichRun = (Base) =>
     situationTicket = 0;
     // How many times the runs were read again after a save: a read asked for before one is older.
     refreshed = 0;
-    // The run goTo asked for before the season's runs were read.
+    // The run goTo asked for before the season's runs were read. Not its set and week: with no setup
+    // yet those are `opening`'s, and if that names others this run isn't there, so the start is the
+    // usual one.
     askedEarly = null;
     // How many save answers were shown: a read sent before one never replaces it (ELECT-5.12).
     answered = 0;
 
+    // Never for two seasons: another one's setup comes to a new screen (campSetup.js loadSeason).
     async loadSituation() {
       const seasonId = this._setup.season.Id;
       // Its own ticket: a week picked meanwhile never drops the season's runs (ELECT-5.11).
@@ -158,6 +161,7 @@ export const WhichRun = (Base) =>
       const ticket = ++this.loadTicket;
       this.followWaiting = null;
       if (this.view && this.view.run.id !== runId) this.takeOff();
+      this.reading = Boolean(runId) && !this.view;
       if (!runId) return;
       // A save's answer shown while this is read is newer than the read, and may be of the version it
       // started: the read then shows nothing, and says nothing if it fails.
@@ -167,6 +171,7 @@ export const WhichRun = (Base) =>
         if (ticket !== this.loadTicket) return;
         if (this.answered !== answered) return;
         this.view = view;
+        this.reading = false;
         if (view.save && view.save.problem) {
           this.sayStopped(view);
         } else if (view.save && this.busy) {
@@ -178,6 +183,7 @@ export const WhichRun = (Base) =>
       } catch (e) {
         // A run already left says nothing over the run now shown.
         if (ticket !== this.loadTicket || this.answered !== answered) return;
+        this.reading = false;
         this.sayOpenFailed(e);
       }
     }
@@ -185,6 +191,7 @@ export const WhichRun = (Base) =>
     /** A save's answer shown: a read of the run sent before it never puts older seats back. */
     showAnswer(view) {
       this.view = view;
+      this.reading = false;
       this.answered++;
     }
 
@@ -198,6 +205,7 @@ export const WhichRun = (Base) =>
     closeRun() {
       this.runId = null;
       this.view = null;
+      this.reading = false;
       this.answered++;
     }
 

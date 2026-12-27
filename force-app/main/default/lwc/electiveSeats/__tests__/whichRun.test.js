@@ -5,6 +5,7 @@ import ElectiveSeats from "c/electiveSeats";
 import seatsSetup from "@salesforce/apex/ElectiveSeatsController.seatsSetup";
 import openRun from "@salesforce/apex/ElectiveSeatsController.openRun";
 import changeSeat from "@salesforce/apex/ElectiveSeatsController.changeSeat";
+import assignSeats from "@salesforce/apex/ElectiveSeatsController.assignSeats";
 import finalizeRun from "@salesforce/apex/ElectiveSeatsController.finalizeRun";
 import startNewVersion from "@salesforce/apex/ElectiveSeatsController.startNewVersion";
 import clearPicture from "@salesforce/apex/ElectiveSeatsController.clearPicture";
@@ -121,7 +122,16 @@ async function choose(element, id, value) {
   await flush();
 }
 
+/** The next look at a save that goes on in the background. */
+async function nextLook() {
+  jest.advanceTimersByTime(3000);
+  await flush();
+}
+const FINAL = { ...ONE, status: "Final" };
+const IN_PARTS = { save: { done: 1, total: 9 } };
+
 afterEach(() => {
+  jest.useRealTimers();
   while (document.body.firstChild)
     document.body.removeChild(document.body.firstChild);
   jest.resetAllMocks();
@@ -336,3 +346,83 @@ it.each([
     expect(look(element)).toEqual(WEEK_ONE_SHOWN);
   }
 );
+
+it.each([
+  [
+    "Assign",
+    assignSeats,
+    ["build-menu", "assign-again"],
+    assignedView(IN_PARTS),
+    assignedView({ revision: 7 })
+  ],
+  [
+    "Finalize",
+    finalizeRun,
+    ["primary", "finalize"],
+    assignedView({ run: FINAL, ...IN_PARTS }),
+    assignedView({ run: FINAL })
+  ]
+])(
+  "ELECT-5.12: the end of a large %s, seen once Week 2 is open, never puts Week 1's seats there",
+  async (_, saves, button, started, ended) => {
+    const element = await start();
+    jest.useFakeTimers();
+    saves.mockResolvedValue(started);
+    await choose(element, ...button);
+    const last = held(openRun);
+    await nextLook();
+    openRun.mockResolvedValue(assignedView({ run: TWO, revision: 5 }));
+    element.openWeek("w2", "e1");
+    await flush();
+    last.resolve(ended);
+    await flush();
+    expect(look(element)).toEqual({ ...WEEK_ONE_SHOWN, week: "w2" });
+    finalizeRun.mockReset().mockRejectedValue({ body: { message: "No." } });
+    await choose(element, "primary", "finalize");
+    expect(finalizeRun.mock.calls).toEqual([[{ runId: "r2", revision: 5 }]]);
+  }
+);
+
+it("ELECT-5.12: the end of a save found under way never puts Week 1's seats on a Week 2 that can't be read", async () => {
+  const element = await start();
+  jest.useFakeTimers();
+  openRun.mockResolvedValueOnce(assignedView(IN_PARTS));
+  await readAgain(element);
+  const last = held(openRun);
+  await nextLook();
+  openRun.mockRejectedValue({ body: { message: "No." } });
+  element.openWeek("w2", "e1");
+  await flush();
+  last.resolve(assignedView({ revision: 7 }));
+  await flush();
+  expect(look(element)).toEqual({
+    ...NOTHING_SHOWN,
+    error: "Couldn't open these elective seats. No."
+  });
+});
+
+it("ELECT-5.11: a read sent during a large Finalize that fails after its end says nothing over its seats", async () => {
+  const element = await start();
+  jest.useFakeTimers();
+  finalizeRun.mockResolvedValue(assignedView({ run: FINAL, ...IN_PARTS }));
+  await choose(element, "primary", "finalize");
+  const older = held(openRun);
+  await readAgain(element);
+  openRun.mockResolvedValue(assignedView({ run: FINAL }));
+  await nextLook();
+  older.reject({ body: { message: "No." } });
+  await flush();
+  expect(look(element)).toMatchObject({ cells: 6, error: null });
+});
+
+it("ELECT-5.12: the work area says it is busy only while another week is read", async () => {
+  const element = await start();
+  const busy = () => $(element, '[data-id="work"]').getAttribute("aria-busy");
+  expect(busy()).toBe("false");
+  const weekTwo = held(openRun);
+  await pickWeekTwo(element);
+  expect(busy()).toBe("true");
+  weekTwo.reject({ body: { message: "No." } });
+  await flush();
+  expect(busy()).toBe("false");
+});
