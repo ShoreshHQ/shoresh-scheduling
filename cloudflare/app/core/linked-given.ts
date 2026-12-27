@@ -1,8 +1,9 @@
 /**
  * The core that seats the campers also says which time each of their choices is for and how they ranked
- * it (`chosen.ts`), and whom it couldn't give a linked choice whole, and why (ELECT-6.9). The seats screen draws at once and the core answers later, so its answer comes with every
- * run the door gives, and `given.ts` and `chosen.ts` read it there. Apart from those files, which today's
- * screen reads, because this one reads `reading.js` and `asking.js`.
+ * it (`chosen.ts`), and whom it couldn't give a linked choice whole, and why (ELECT-6.9).
+ * The seats screen draws at once and the core answers later, so its answer comes with every run the door
+ * gives, and `given.ts` and `chosen.ts` read it there. Apart from those files, which today's screen
+ * reads, because this one reads `reading.js` and `asking.js`.
  */
 import { linkedQuestion } from "todays/electiveSeats/asking";
 import { readRun } from "todays/electiveSeats/reading";

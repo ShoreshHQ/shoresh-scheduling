@@ -611,6 +611,15 @@ const onThePage = async (
   return {
     ...shows,
     door,
+    /** Another run in this one's place, as the door would answer it. */
+    again: async (run: object) =>
+      (await withLinkedGiven(
+        {
+          ...doorOver(camp),
+          "ElectiveSeatsController.openRun": () => Promise.resolve(run)
+        },
+        askCore
+      )["ElectiveSeatsController.openRun"]?.({})) as View,
     openRun: (days: DayNaming | null = null) =>
       naming(
         days,
@@ -976,6 +985,14 @@ describe("what the campers chose", () => {
       }
     }
     assert.ok(run.seats.length > 0);
+    // Not confirmed any more, what it is of can't be linked: the choice counts as its activity.
+    const offerings = (run["offerings"] as readonly Row[]).map((one) =>
+      one["id"] === NATURE ? { ...one, proposed: true } : one
+    );
+    const waiting = await page.again({ ...run, offerings });
+    const [here, todays] = [page, today].map(({ shown }) => shown(waiting));
+    assert.deepEqual(here, todays);
+    assert.deepEqual(here?.problems["uncovered"], []);
   });
 
   it("not read by the core, are said not to be, and nothing is said of how anyone ranked their seat", async () => {
@@ -1016,6 +1033,9 @@ describe("what the campers chose", () => {
     // Never a file of the campers without their choices.
     assert.equal(here.campersFile, "The choices couldn't be read");
     assert.ok(Array.isArray(todays.campersFile));
+    // Whether a seat can go back to its linked choice is the save's to say.
+    const LINKED = "Nature Walk isn't linked the same way any more.";
+    assert.ok(here.back.includes(null) && !here.back.includes(LINKED));
   });
 });
 
