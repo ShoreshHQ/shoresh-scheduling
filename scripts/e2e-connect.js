@@ -26,7 +26,7 @@ const path = require("path");
 const { spawnSync } = require("child_process");
 const { orgNamespace, withNamespace } = require("./org-namespace");
 const { ciUsingTheOrg } = require("./ci-busy");
-const { apexFile } = require("./org-session");
+const { apex: runApex } = require("./org-session");
 
 const ROOT = path.join(__dirname, "..");
 const SHIPPED = path.join(
@@ -57,10 +57,9 @@ const { toolResult, handle } = require(path.join(SHIPPED, "mcp.js"));
 // ---------- the org: CI not using it, the lock, the camp ----------
 
 function apex(file) {
-  apexFile(path.join(ROOT, "scripts/apex", file), {
+  runApex(fs.readFileSync(path.join(ROOT, "scripts/apex", file), "utf8"), {
     org: ORG,
-    label: file,
-    unreadable: `${file} failed: no answer`
+    label: file
   });
 }
 

@@ -28,11 +28,7 @@ const FIRST_MONDAY = "2027, 6, 28";
 
 /** Runs one piece of anonymous Apex; its System.debug lines starting "LARGE " come back. */
 function apex(label, body) {
-  const logs = runApex(body, {
-    org: ORG,
-    label,
-    unreadable: `${label} failed: no answer`
-  });
+  const logs = runApex(body, { org: ORG, label });
   const lines = logs
     .split("\n")
     .filter((l) => l.includes("|DEBUG|LARGE "))

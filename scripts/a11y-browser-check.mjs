@@ -314,16 +314,7 @@ function refuseWhileCiRuns() {
 }
 
 /** Runs anonymous Apex in the test org; returns its debug log. */
-const apex = (code) =>
-  runApex(code, {
-    org: ORG,
-    cwd: ROOT,
-    label: "Anonymous Apex",
-    unreadable: "Anonymous Apex gave no answer from the test org.",
-    lastResort: "stackTrace",
-    noReason: "no reason given",
-    showLine: true
-  });
+const apex = (code) => runApex(code, { org: ORG });
 
 /**
  * The check's camp (first run only), then the check's own week in it, made fresh: the week an
