@@ -7,52 +7,6 @@
  * are the text colour; a default reads quietly (ADR 0015 choices 2, 11, 12).
  */
 
-.panel-head {
-  display: flex;
-  align-items: center;
-  gap: var(--scheduler-s2);
-  height: var(--scheduler-control-h);
-  padding-left: var(--scheduler-space-control-x);
-}
-
-/* Positioned, so its " details" for screen readers is cut off with a long name, not left
-   hanging past the page's edge. */
-.panel-title {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-
-.panel-close {
-  box-sizing: border-box;
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: var(--scheduler-control-h);
-  height: var(--scheduler-control-h);
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: var(--scheduler-radius);
-  background: transparent;
-  color: var(--scheduler-text-2);
-  cursor: pointer;
-}
-
-.panel-close:focus-visible {
-  outline: none;
-  box-shadow: var(--scheduler-focus-ring);
-  color: var(--scheduler-color-highlight);
-}
-
 .facts {
   display: flex;
   flex-direction: column;

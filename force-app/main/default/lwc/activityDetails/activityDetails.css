@@ -11,57 +11,8 @@
  * choice 12.
  */
 
-.panel-head {
-  display: flex;
-  align-items: center;
-  gap: var(--scheduler-s2);
-  height: var(--scheduler-touch-h);
-  padding-left: var(--scheduler-space-control-x);
-}
-
-/* Positioned, so its " details" for screen readers is cut off with a long name, not left
-   hanging past the page's edge. */
-.panel-title {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--scheduler-font-size-title);
-  font-weight: 600;
-  letter-spacing: var(--scheduler-tracking-tight);
-}
-
 .panel-saved {
   flex: none;
-}
-
-.panel-close {
-  box-sizing: border-box;
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: var(--scheduler-touch-h);
-  height: var(--scheduler-touch-h);
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: var(--scheduler-radius);
-  background: transparent;
-  color: var(--scheduler-text-2);
-  cursor: pointer;
-}
-
-/* A bare tool (ADR 0015 choice 12): the secondary words at rest, the highlight under the
-   pointer and with keyboard focus. No other hue. */
-
-.panel-close:focus-visible {
-  outline: 2px solid transparent;
-  box-shadow: var(--scheduler-focus-ring);
-  color: var(--scheduler-color-highlight);
 }
 
 .field {

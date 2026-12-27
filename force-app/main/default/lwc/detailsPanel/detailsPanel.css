@@ -1,8 +1,8 @@
 /*
  * What the slide-in details panels of Activities, Electives and Special events draw the same way:
- * the panel's own box and slide, and the close button's hover. Only rules identical in all three
- * live here; each panel's own sheet imports this one first and keeps the rest, so what it writes
- * after still wins. It imports no tokens: the importing panel has them (or inherits them).
+ * the panel's box and slide, its heading row, and the close button with its hover and focus. Each
+ * panel's own sheet imports this one first and keeps the rest, so what it writes after still wins.
+ * It imports no tokens: the importing panel has them (or inherits them).
  */
 :host {
   display: block;
@@ -41,7 +41,56 @@
   }
 }
 
+/* The × is the rail's square item written out (.scheduler-item_icon): its classes don't reach in here. */
+.panel-head {
+  display: flex;
+  align-items: center;
+  gap: var(--scheduler-s2);
+  height: var(--scheduler-touch-h);
+  padding-left: var(--scheduler-space-control-x);
+}
+
+/* Positioned, so its " details" for screen readers is cut off with a long name, not left
+   hanging past the page's edge. */
+.panel-title {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--scheduler-font-size-title);
+  font-weight: 600;
+  letter-spacing: var(--scheduler-tracking-tight);
+}
+
+.panel-close {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--scheduler-touch-h);
+  height: var(--scheduler-touch-h);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--scheduler-radius);
+  background: transparent;
+  color: var(--scheduler-text-2);
+  cursor: pointer;
+}
+
 .panel-close:hover {
   background: var(--scheduler-surface-hover);
+  color: var(--scheduler-color-highlight);
+}
+
+/* A bare tool (ADR 0015 choice 12): the secondary words at rest, the highlight under the
+   pointer and with keyboard focus. No other hue. */
+.panel-close:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: var(--scheduler-focus-ring);
   color: var(--scheduler-color-highlight);
 }
