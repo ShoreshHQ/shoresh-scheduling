@@ -234,6 +234,10 @@ mod tests {
         assert_eq!(stem("Group 2A"), None);
         assert_eq!(stem("Ab 2"), None);
         assert_eq!(stem("A1b 2"), None);
+        // Three letters is long enough, two is not (templatesOf gives "numbered" for "Art 1" and
+        // nothing for "Ar 1").
+        assert_eq!(stem("Art 1"), Some("art".into()));
+        assert_eq!(stem("Ar 1"), None);
     }
 
     #[test]
@@ -296,6 +300,19 @@ mod tests {
             ("Bunk A", "Bunk Ab", Some(Alike::Letter)),
             ("Bunk Ab", "Bunk A", Some(Alike::Letter)),
             ("Bunk A", "Bunk B", None),
+            ("Climb", "Climbers", Some(Alike::Ending)),
+            ("Bunk A", "Bunk Bc", None),
+            ("Bunk Ab", "Bunk Bc", None),
+            ("Bunk A", "Bunk 1", None),
+            ("Bunk A 1", "Bunk B 1", None),
+            ("Bunk A 1", "Bunk B 2", None),
+            ("A B", "A C", None),
+            ("Group A B", "Group A C", None),
+            ("Group Ab", "Group Ac", Some(Alike::Letter)),
+            ("x A y", "x B y", None),
+            ("Cabin 3 A", "Cabin 3 B", None),
+            ("A", "B", None),
+            ("A", "Ab", None),
         ] {
             assert_eq!(similarity(a, b), want, "{a} / {b}");
             assert_eq!(similarity(b, a), want, "{b} / {a}");

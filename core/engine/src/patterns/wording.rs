@@ -232,4 +232,29 @@ mod tests {
         );
         assert_eq!(order(&["a\u{200b}c", "ab"]), ["ab", "a\u{200b}c"]);
     }
+
+    /// Node's `localeCompare` (numeric, base): an accented letter sorts with its plain letter, not
+    /// after "z".
+    #[test]
+    fn accented_letters_sort_with_their_letters() {
+        let mut names: Vec<Option<&str>> = vec![Some("Zip"), Some("\u{c9}clair"), Some("Eagle")];
+        in_order(&mut names);
+        assert_eq!(names, [Some("Eagle"), Some("\u{c9}clair"), Some("Zip")]);
+        let mut names: Vec<Option<&str>> = vec![
+            Some("Zip"),
+            Some("\u{c9}b\u{e8}ne"),
+            Some("Eb"),
+            Some("\u{c9}clair"),
+        ];
+        in_order(&mut names);
+        assert_eq!(
+            names,
+            [
+                Some("Eb"),
+                Some("\u{c9}b\u{e8}ne"),
+                Some("\u{c9}clair"),
+                Some("Zip")
+            ]
+        );
+    }
 }

@@ -9,6 +9,7 @@ as today's JavaScript engine, and must not get slower.
 | `seeds.js`, `__tests__/seeds-*.test.js`                  | Both engines on seeded random synthetic camps, in two files Jest runs side by side: zero differences, byte for byte                       |
 | `__tests__/recorded.test.js`                             | Both engines on every recorded week case                                                                                                  |
 | `__tests__/learned-screen.test.js`, `learnedRequests.js` | "What Shoresh has learned": today's `c/learned` and the Rust core on every recorded case and 5,000 seeds of random requests of every call |
+| `__tests__/patterns.test.js`, `patternRequests.js`       | Patterns and suggestions: today's `c/patterns` and the Rust core on every recorded case and 3,000 seeds of random requests of every call  |
 | `__tests__/bench.test.js`                                | The benchmark and its guard                                                                                                               |
 | `__tests__/cloudflareCamps.test.js`                      | Holds the camps `cloudflare/` measures (`cloudflare/bench/camps/`) to the benchmark's own                                                 |
 | `camps.js`                                               | The seeded camps: the engine tests' own generators, plus camps of a set size                                                              |
@@ -48,6 +49,17 @@ no group placed where it isn't at camp), locked, fixed and not-at-camp cells com
 went in, no cell left blank without a reason (a cell left Open because the work ran out, `budget`,
 says so rather than claiming nothing fits, so the checker's "listed as impossible" doesn't apply to it); and the same request gives the same bytes when
 asked again (every third seed, on the same instance and on a fresh one in turn).
+
+## Patterns and suggestions
+
+`__tests__/patterns.test.js` asks today's `c/patterns` (through `js/patternCalls.js`) and the Rust
+core's WebAssembly the same requests and compares the answers byte for byte: every recorded patterns
+case, then `DIFF_PATTERNS_SEEDS` seeds (default 3,000; `DIFF_PATTERNS_FROM` moves the first) of
+`patternRequests.js`, one request of each of the ten calls. The requests must reach every rule in
+`MUST_REACH`, or the run fails. Left out, because the core answers them differently on purpose or
+JavaScript stops on them (registers 113, 130, 206): dates that are numbers or not in the standard
+shape, text that is not text, fields of the wrong kind, a person's name that is missing, and a
+remembered answer with no text key. The core's own random requests (`patterns/random.rs`) still draw them.
 
 ## The learned screen
 

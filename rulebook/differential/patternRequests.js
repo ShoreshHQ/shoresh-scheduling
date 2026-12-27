@@ -511,7 +511,7 @@ export const MUST_REACH = [
   "a forgotten pattern beside patterns",
   "patternSuggestions: band established",
   "patternSuggestions: band suggest",
-  "patternSuggestions: band ask",
+  "patternSuggestions: band knew",
   "autoAnswers: band established",
   "builtInSuggestion: a suggestion",
   "builtInSuggestion: none",
