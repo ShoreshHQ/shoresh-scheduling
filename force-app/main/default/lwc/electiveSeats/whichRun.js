@@ -194,10 +194,11 @@ export const WhichRun = (Base) =>
       this.situation = await seatsSetup({ seasonId: this._setup.season.Id });
     }
 
-    /** Its seats were cleared: no run is open until the season's runs are read again. */
+    /** Its seats were cleared: none is open until the season is read again, whatever was asked before. */
     closeRun() {
       this.runId = null;
       this.view = null;
+      this.answered++;
     }
 
     get runs() {

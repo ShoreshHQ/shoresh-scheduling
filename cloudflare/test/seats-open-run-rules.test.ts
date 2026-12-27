@@ -387,3 +387,15 @@ it("tells every change until it is stopped", async () => {
   void at.open.pick({ week: "w2" });
   assert.equal(told, 2);
 });
+
+it("ELECT-5.12: seats just cleared stay gone when a read of them sent before is answered, or fails, after", async () => {
+  for (const ends of ["answers", "fails"]) {
+    const at = await started();
+    at.open.closed();
+    await (ends === "answers"
+      ? at.reads[0]?.answer(view("two"))
+      : at.reads[0]?.fail("Try again."));
+    assert.equal(opened(at).run.is, "none");
+    assert.equal(opened(at).problem, null);
+  }
+});

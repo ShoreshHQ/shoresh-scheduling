@@ -8,6 +8,7 @@ import changeSeat from "@salesforce/apex/ElectiveSeatsController.changeSeat";
 import finalizeRun from "@salesforce/apex/ElectiveSeatsController.finalizeRun";
 import startNewVersion from "@salesforce/apex/ElectiveSeatsController.startNewVersion";
 import clearPicture from "@salesforce/apex/ElectiveSeatsController.clearPicture";
+import clearElectives from "@salesforce/apex/ElectiveSeatsController.clearElectives";
 import { buildTerms } from "c/terms";
 import { nsRecord } from "test-support/namespace";
 import { flush } from "test-support/flush";
@@ -182,6 +183,31 @@ it("ELECT-5.12: Clear, open on Week 1, closes when Week 2 is opened, so it never
   await flush();
   expect($(element, '[data-id="clear-go"]')).toBeNull();
   expect(look(element)).toEqual(NOTHING_SHOWN);
+});
+
+it("ELECT-5.12: seats just cleared stay gone when a read of them sent before is answered after", async () => {
+  const element = await start({ runs: [ONE] });
+  const week = {
+    weekId: "w1",
+    name: "Week 1",
+    runs: 1,
+    campers: 3,
+    campersOnlyHere: 3,
+    choices: 3,
+    seats: 3
+  };
+  clearPicture.mockResolvedValue({ stamp: "s", campers: 3, weeks: [week] });
+  await choose(element, "build-menu", "clear");
+  const older = held(openRun);
+  await readAgain(element);
+  clearElectives.mockResolvedValue({ campers: 3 });
+  held(seatsSetup);
+  $(element, '[data-id="clear-go"]').click();
+  await flush();
+  expect(clearElectives).toHaveBeenCalledTimes(1);
+  older.resolve(assignedView());
+  await flush();
+  expect(look(element)).toMatchObject({ cells: 0, acts: [], error: null });
 });
 
 it("ELECT-5.12: the same seats read again stay on screen meanwhile, and when they can't be", async () => {

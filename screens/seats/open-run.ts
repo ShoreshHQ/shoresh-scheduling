@@ -114,7 +114,7 @@ export function openRun<
   /** Sent somewhere before the season's runs were read. */
   let early: SentTo | null = null;
   let visit = 0;
-  /** Counts what makes an earlier read out of date: reads of the runs, saves, and the runs after one. */
+  /** Counts what makes an earlier read out of date: reads of the runs, saves and Clear, and the runs after a save. */
   let asked = 0;
   let saves = 0;
   let refreshes = 0;
@@ -319,6 +319,7 @@ export function openRun<
       }
     },
     closed() {
+      saves += 1;
       spot = { ...spot, runId: null };
       run = null;
       changed();
