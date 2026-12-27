@@ -42,6 +42,14 @@ const week = (groups: readonly string[]): Buffer =>
  */
 const SALESFORCE_BAR = 810;
 
+/**
+ * And Roots starts SALESFORCE_TOP px down the page there (Salesforce's header, tabs and the app's own
+ * frame), where in the browser app it starts near the top: Roots is as tall as the window leaves it
+ * (roots.js room), so "bar810" also takes that many px off the window's height. Read from the org
+ * with a window of 1024 by 768 (2026-12-27).
+ */
+const SALESFORCE_TOP = 163;
+
 const WIDTHS: readonly [string, Size][] = [
   ["320", { width: 320, height: 640, touch: true }],
   ["390", { width: 390, height: 844, touch: true }],
@@ -163,9 +171,13 @@ describe("Roots' worksheet bar holds at every width", () => {
             if (name === "bar810") {
               // Give the bar Salesforce's width: the window as much wider or narrower as it is off.
               const now = (await measure(page)).width;
+              // And its page's height: Roots' top lies SALESFORCE_TOP down there.
+              const top = await page
+                .locator('c-roots [data-id="roots"]')
+                .evaluate((el) => Math.round(el.getBoundingClientRect().top));
               await page.setViewportSize({
                 width: size.width + (SALESFORCE_BAR - now),
-                height: size.height
+                height: size.height - (SALESFORCE_TOP - top)
               });
               await page.waitForTimeout(800);
             }
@@ -200,9 +212,10 @@ describe("Roots' worksheet bar holds at every width", () => {
             // With the bar as wide as it is in Salesforce at a laptop's size, one row, and in the window.
             if (name === "bar810") {
               assert.equal(bar.width, SALESFORCE_BAR, "the bar's width");
+              const high = await page.evaluate(() => window.innerHeight);
               assert.ok(
-                bar.bottom <= size.height,
-                `the bar's bottom is ${String(bar.bottom)}, past the window's ${String(size.height)}`
+                bar.bottom <= high,
+                `the bar's bottom is ${String(bar.bottom)}, past the window's ${String(high)} (Salesforce's page height)`
               );
             }
             if (size.width >= 1024 && state === "plain") {

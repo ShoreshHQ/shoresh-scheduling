@@ -977,7 +977,9 @@ export default class Roots extends LightningElement {
    * that while the hand keeps its narrowest cards (196 wide). The hand then takes what is left,
    * its cards the mock-up's size when that is room enough, smaller when not (never under 196).
    * Only a window too short for the table at rest and the narrowest hand (1440 by 560) has Roots
-   * grow past it (the page scrolls), rather than the table or the hand giving way.
+   * grow past it (the page scrolls), rather than the table or the hand giving way. The room the
+   * table keeps around its melds at rest (about 50 px) is the first to go when a taller bar
+   * (the last import's two rows) leaves too little: down to what the melds themselves need.
    */
   fitTable(cw, ch, Wt, fan) {
     const field = this.template.querySelector('[data-id="field"]');
@@ -990,6 +992,10 @@ export default class Roots extends LightningElement {
     const hand = this.handEl;
     const body = this.template.querySelector('[data-id="body"]');
     const room = this.room();
+    // The least a meld at rest needs, to the pixel: its stack and its name between restY's own
+    // margins (12 above, 8 below). `rest` is that with room to spare around it.
+    const reach = restReach(ch, fan, restS);
+    const snug = Math.ceil(12 + reach.above + reach.below + 8);
     let least = Math.max(rest, wish);
     let handMost = null;
     if (hand && body && room) {
@@ -1010,7 +1016,13 @@ export default class Roots extends LightningElement {
         }
       });
       const left = Math.floor(room - others);
-      least = Math.max(rest, Math.min(wish, left - hand.leastHeight()));
+      const handLeast = hand.leastHeight();
+      // The spare room around the melds at rest goes first when the window is too short for it
+      // and the narrowest hand (a bar of two rows takes 38 px more); a window too short even
+      // for the melds exactly (1440 by 560) keeps it, and Roots grows past the window.
+      const floor =
+        rest + handLeast > left && snug + handLeast <= left ? snug : rest;
+      least = Math.max(floor, Math.min(wish, left - handLeast));
       handMost = left - least;
     }
     const value = `${least}px`;
@@ -1028,9 +1040,7 @@ export default class Roots extends LightningElement {
    * and the cards' least strip (MIN_STRIP) make the stacks.
    */
   restY(wanted, s, fan, Ht) {
-    const strip = fan * s;
-    const above = (this.ch * s) / 2 + 2 * strip * liftOf(s, strip) + 22 + 12;
-    const below = (this.ch * s) / 2 + 6;
+    const { above, below } = restReach(this.ch, fan, s);
     const ys = [];
     wanted.forEach((y, i) => {
       const least = i ? ys[i - 1] + below + 10 + above : 12 + above;
@@ -1404,6 +1414,15 @@ function fullFace(cw, ch) {
     s += 0.01;
   }
   return s;
+}
+
+/** How far a meld's cards at rest reach above and below their centre line, its name included. */
+function restReach(ch, fan, s) {
+  const strip = fan * s;
+  return {
+    above: (ch * s) / 2 + 2 * strip * liftOf(s, strip) + 22 + 12,
+    below: (ch * s) / 2 + 6
+  };
 }
 
 function liftOf(s, strip) {
