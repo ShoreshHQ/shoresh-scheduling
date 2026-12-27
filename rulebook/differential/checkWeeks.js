@@ -172,6 +172,16 @@ export function shakeCamp(r, camp) {
   const places = ids(camp.locations);
   const placeChoices = [...places, null, "nowhere", ""];
   const staff = ["s1", "s2", "s3"];
+  // The setup's list in another order (sort order and then id decide, not the list's).
+  if (camp.activities && r.chance(0.3)) {
+    camp.activities.reverse();
+  }
+  // All of one sort order: the id alone decides who comes first.
+  if (camp.activities && r.chance(0.2)) {
+    camp.activities.forEach((a) => {
+      a.sortOrder = 1;
+    });
+  }
   const blocks = ids(camp.timeBlocks);
   for (const l of camp.locations || []) {
     if (r.chance(0.5)) {
@@ -183,7 +193,7 @@ export function shakeCamp(r, camp) {
   }
   for (const a of camp.activities || []) {
     if (r.chance(0.4)) {
-      a.timesPerWeekMax = r.pick([0, 1, 2, null]);
+      a.timesPerWeekMax = r.pick([0, 1, 2, null, -1, 1.5]);
     }
     if (r.chance(0.4)) {
       a.timesPerWeekMin = r.below(5);

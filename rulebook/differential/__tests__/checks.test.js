@@ -318,4 +318,44 @@ describe("where the two sides answer differently", () => {
     expect(rust.walks.map((w) => w.name)).toEqual(["null"]);
     expect(rust.walks.map((w) => w.text)).toEqual(js.walks.map((w) => w.text));
   });
+
+  // What only the old Rust copy used to catch, and what nothing did: held by the answer of
+  // today's JavaScript (register row 210).
+  describe("shapes the random weeks seldom draw, pinned", () => {
+    it("an activity that may run a negative number of times: the whole week is over its limit", () => {
+      const c = camp();
+      c.activities[0].timesPerWeekMax = -1;
+      const days = [
+        day("2026-07-06", ["1,,,", ",,,"]),
+        day("2026-07-07", ["1,,,", ",,,"])
+      ];
+      const { js, rust } = ask(c, days);
+      expect(rust).toEqual(js);
+      expect(js.flags.map((f) => f.date)).toEqual(["2026-07-06", "2026-07-07"]);
+      // One locked, one not: the unlocked one is dotted, and so is the locked one's overshoot.
+      const week = { camp: c, days, locked: ["2026-07-07|g1|b0"] };
+      const both2 = both(week);
+      expect(both2.rust).toBe(both2.js);
+    });
+
+    it("activities of one sort order: the id decides who is listed first", () => {
+      const c = camp();
+      c.activities = [
+        { ...activity("zebra", "Zebra", "loc1", 1), timesPerWeekMin: 1 },
+        { ...activity("apple", "Apple", "loc1", 1), timesPerWeekMin: 1 }
+      ];
+      const { js, rust } = ask(c, [day("2026-07-06", [",,,", ",,,"])]);
+      expect(rust).toEqual(js);
+      expect(
+        js.stillNeededBy.map((x) => `${x.activityId}|${x.groupId}`)
+      ).toEqual(["apple|g1", "zebra|g1", "apple|g2", "zebra|g2"]);
+    });
+
+    it("an activity at its limit exactly is not over it", () => {
+      const days = [day("2026-07-06", ["1,,,", ",,,"])];
+      const { js, rust } = ask(camp(), days);
+      expect(rust).toEqual(js);
+      expect(js.flags).toEqual([]);
+    });
+  });
 });
