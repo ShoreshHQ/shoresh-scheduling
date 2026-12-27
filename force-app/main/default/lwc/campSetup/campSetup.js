@@ -492,8 +492,13 @@ export default class CampSetup extends LightningElement {
   // ---------- loading ----------
 
   async loadCamps(selectCampId) {
+    // Only the latest read of the camp is shown, its answer or its failure (CORE-6.39).
+    const ticket = ++this.campTicket;
+    let inCamp = false;
     try {
-      this.camps = await getCamps();
+      const camps = await getCamps();
+      if (ticket !== this.campTicket) return;
+      this.camps = camps;
       if (this.camps.length === 0) {
         this.mode = "noCamp";
         this.placeToRestore = null;
@@ -503,16 +508,33 @@ export default class CampSetup extends LightningElement {
       this.campId = this.camps.some((c) => c.Id === keep)
         ? keep
         : this.camps[0].Id;
+      inCamp = true;
       await this.loadCamp();
     } catch (e) {
+      // A failure of loadCamp is the latest one's already; getCamps' counts only if still latest.
+      if (!inCamp && ticket !== this.campTicket) return;
       this.placeToRestore = null;
       this.showError(e, "Couldn't open the camp setup.");
     }
   }
+  campTicket = 0;
 
   async loadCamp(selectSeasonId) {
-    this.termLabels = await getLabels({ campId: this.campId });
-    this.seasons = await getSeasons({ campId: this.campId });
+    const ticket = ++this.campTicket;
+    try {
+      await this.readCamp(selectSeasonId, ticket);
+    } catch (e) {
+      if (ticket === this.campTicket) throw e;
+    }
+  }
+
+  async readCamp(selectSeasonId, ticket) {
+    const labels = await getLabels({ campId: this.campId });
+    if (ticket !== this.campTicket) return;
+    this.termLabels = labels;
+    const seasons = await getSeasons({ campId: this.campId });
+    if (ticket !== this.campTicket) return;
+    this.seasons = seasons;
     const keep = selectSeasonId || this.seasonId;
     // WEEK-1.11: the season shown stays, archived or not; the one chosen for you never is archived.
     const live = this.seasons.find((s) => !s[SEASON.Archived]);
@@ -526,6 +548,7 @@ export default class CampSetup extends LightningElement {
       this.newSeason = {};
     }
     await this.loadSeason();
+    if (ticket !== this.campTicket) return;
     this.openPreview();
     this.restorePlace();
   }

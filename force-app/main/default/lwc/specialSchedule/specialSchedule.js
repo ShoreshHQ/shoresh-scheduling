@@ -176,10 +176,20 @@ export default class SpecialSchedule extends LightningElement {
 
   /** afterSave: read again after a save that was done, so a read that fails says so (CORE-6.25). */
   async load(fresh, afterSave = false) {
+    // Only the latest read is shown, its answer or its failure (CORE-6.39).
+    const ticket = ++this.loadTicket;
     this.loading = true;
     this.error = null;
+    if (fresh) {
+      // Another schedule: the one before, and every action on it, comes off now and stays off
+      // if this read fails, so nothing is edited or saved against the wrong item.
+      this.view = null;
+      this.editorDraft = null;
+      if (this.editor) this.editor.clear();
+    }
     try {
       const view = await openPlan({ itemId: this._itemId });
+      if (ticket !== this.loadTicket) return;
       this.view = view;
       this.editorDraft = null;
       this.showInEditor(true);
@@ -187,13 +197,16 @@ export default class SpecialSchedule extends LightningElement {
         this.focusHeadingNext = true;
       }
     } catch (e) {
-      this.error = afterSave
-        ? doneButUnshown(e)
-        : failed("This schedule couldn't be opened.", e);
+      if (ticket === this.loadTicket) {
+        this.error = afterSave
+          ? doneButUnshown(e)
+          : failed("This schedule couldn't be opened.", e);
+      }
     } finally {
-      this.loading = false;
+      if (ticket === this.loadTicket) this.loading = false;
     }
   }
+  loadTicket = 0;
 
   /** The day the screen shows now: the editor's (with edits on their way), else the server's. */
   get day() {
@@ -355,13 +368,17 @@ export default class SpecialSchedule extends LightningElement {
    */
   saveRuns = (edits) =>
     savedRuns(async () => {
-      const result = await saveCells({ itemId: this._itemId, edits });
-      this.view = {
-        ...this.view,
-        schedule: result.schedule,
-        revision: Number(result.revision),
-        hasEntries: hasTyped(result.schedule.days[0])
-      };
+      const itemId = this._itemId;
+      const result = await saveCells({ itemId, edits });
+      // Another schedule was opened while this saved: its answer is not that one's (CORE-6.39).
+      if (itemId === this._itemId) {
+        this.view = {
+          ...this.view,
+          schedule: result.schedule,
+          revision: Number(result.revision),
+          hasEntries: hasTyped(result.schedule.days[0])
+        };
+      }
       return result;
     });
 
@@ -1031,11 +1048,13 @@ export default class SpecialSchedule extends LightningElement {
     this.busy = true;
     this.error = null;
     try {
+      const itemId = this._itemId;
       const view = await changeFrame({
-        itemId: this._itemId,
+        itemId,
         revision: this.view.revision,
         change
       });
+      if (itemId !== this._itemId) return true;
       this.view = { ...view, activities: this.activities };
       this.editorDraft = null;
       this.showInEditor(false);

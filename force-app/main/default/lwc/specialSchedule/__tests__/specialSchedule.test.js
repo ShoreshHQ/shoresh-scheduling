@@ -152,6 +152,88 @@ describe("c-special-schedule", () => {
     jest.clearAllMocks();
   });
 
+  // CORE-6.39
+  it("CORE-6.39: while another schedule is read, the one before comes off with its actions, and stays off if the read fails", async () => {
+    const { element } = await render(dayPlan());
+    expect(q(element, '[data-id="download"]').disabled).toBe(false);
+    let fail;
+    openPlan.mockReturnValueOnce(
+      new Promise((resolve, reject) => {
+        fail = reject;
+      })
+    );
+    element.itemId = "ev1";
+    await flush();
+    expect(q(element, '[data-id="plan-name"]').textContent.trim()).toBe("");
+    expect(q(element, '[data-id="download"]').disabled).toBe(true);
+    expect(q(element, '[data-id="add-block"]').disabled).toBe(true);
+    fail({ body: { message: "Offline." } });
+    await flush();
+    expect(q(element, '[data-id="plan-name"]').textContent.trim()).toBe("");
+    expect(q(element, '[data-id="download"]').disabled).toBe(true);
+    expect(q(element, '[data-id="add-block"]').disabled).toBe(true);
+    expect(q(element, "[data-id=error]").textContent).toContain("Offline.");
+  });
+
+  it("CORE-6.39: an older schedule's read answering late never replaces the newer one, nor shows its failure over it", async () => {
+    const { element } = await render(dayPlan());
+    let older;
+    let olderFails;
+    openPlan.mockReturnValueOnce(
+      new Promise((resolve, reject) => {
+        older = resolve;
+        olderFails = reject;
+      })
+    );
+    element.itemId = "ev1";
+    await flush();
+    openPlan.mockResolvedValueOnce({
+      ...dayPlan(),
+      itemId: "sd2",
+      name: "Gala"
+    });
+    element.itemId = "sd2";
+    await flush();
+    expect(q(element, '[data-id="plan-name"]').textContent.trim()).toBe("Gala");
+    older(emptyEvent());
+    await flush();
+    expect(q(element, '[data-id="plan-name"]').textContent.trim()).toBe("Gala");
+    olderFails({ body: { message: "Offline." } });
+    await flush();
+    expect(q(element, "[data-id=error]")).toBeNull();
+  });
+
+  it("CORE-6.39: a save's answer for the schedule before is not put on the one now open", async () => {
+    const { element } = await render(dayPlan());
+    let answer;
+    saveCells.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      })
+    );
+    await press(cell(element, "0-0"), "Enter");
+    const input = inEditor(element, '[data-id="slot-input"]');
+    input.value = "relay";
+    input.dispatchEvent(new CustomEvent("input"));
+    await flush();
+    await press(input, "Enter");
+    await flush();
+    expect(saveCells).toHaveBeenCalledTimes(1);
+    openPlan.mockResolvedValueOnce({
+      ...dayPlan(),
+      itemId: "sd2",
+      name: "Gala"
+    });
+    element.itemId = "sd2";
+    await flush();
+    const stale = dayPlan().schedule;
+    stale.days[0].problem = "Not readable.";
+    answer({ conflicts: [], revision: "9", schedule: stale });
+    await flush();
+    expect(q(element, '[data-id="plan-name"]').textContent.trim()).toBe("Gala");
+    expect(q(element, '[data-id="download"]').disabled).toBe(false);
+  });
+
   // SPECIAL-1.1
   it("opens a special day: its name on the rail, the bunks across, its own periods down", async () => {
     const { element } = await render(dayPlan());

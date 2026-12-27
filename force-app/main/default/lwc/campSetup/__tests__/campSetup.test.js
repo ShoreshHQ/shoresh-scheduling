@@ -1156,6 +1156,49 @@ describe("c-camp-setup", () => {
         expect(q(element, '[data-id="camp-name"]')).toBeNull();
       });
 
+      // CORE-6.39: the camp picker stays open while a camp is read.
+      async function twoCampsWithASlowRead() {
+        const element = await renderWith({}, [
+          CAMP,
+          { Id: "c2", Name: "Camp Oak" }
+        ]);
+        let slow;
+        let slowFails;
+        getSeasons.mockReturnValueOnce(
+          new Promise((resolve, reject) => {
+            slow = resolve;
+            slowFails = reject;
+          })
+        );
+        const pick = (id) =>
+          head(element)
+            .querySelector('[data-id="camp-picker"]')
+            .dispatchEvent(
+              new CustomEvent("change", { detail: { value: id } })
+            );
+        pick("c2");
+        await flush();
+        getSeasons.mockResolvedValueOnce(nsRecord([SEASON]));
+        pick("c1");
+        await flush();
+        getSeasonSetup.mockClear();
+        return { element, slow, slowFails };
+      }
+
+      it("CORE-6.39: an older camp's read answering late never replaces the camp picked after it", async () => {
+        const { slow } = await twoCampsWithASlowRead();
+        slow(nsRecord([{ ...SEASON, Id: "sOld", Name: "Old", Camp__c: "c2" }]));
+        await flush();
+        expect(getSeasonSetup).not.toHaveBeenCalled();
+      });
+
+      it("CORE-6.39: an older camp's read failing late shows no refusal over the camp picked after it", async () => {
+        const { element, slowFails } = await twoCampsWithASlowRead();
+        slowFails({ body: { message: "Offline." } });
+        await flush();
+        expect(q(element, '[data-id="error"]')).toBeNull();
+      });
+
       it("New season and Copy this season are a small menu, named, held while the page is busy", async () => {
         const element = await renderWith();
         const menu = q(element, '[data-id="season-menu"]');

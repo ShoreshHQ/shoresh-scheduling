@@ -539,5 +539,7 @@ These never bend for Shoresh.
 - **CORE-6.39** A screen that reads something again (a week's versions, a version, Import choices'
   start) MUST show only the latest read: an older read answering late MUST NOT replace the later
   one's answer, and an older read failing late MUST NOT show its refusal over a screen the later
-  one opened fine. A failure of the person's own save is still shown whenever it comes. Tests:
-  Jest schedules "CORE-6.39"; choicesImport "CORE-6.39".
+  one opened fine. A special day's or event's schedule MUST come off, with its actions, as soon as
+  another is picked, and stay off if that read fails; a save's answer for the one before is not put
+  on the one now open. A failure of the person's own save is still shown whenever it comes. Tests:
+  Jest schedules, choicesImport, specialSchedule, campSetup "CORE-6.39".
