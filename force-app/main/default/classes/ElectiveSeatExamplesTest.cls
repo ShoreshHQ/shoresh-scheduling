@@ -1,7 +1,7 @@
 /**
  * The shared seat examples (staticresources/SeatExamples.json), which the engine and the
  * seats screen must also pass (electiveEngine seatExamples.test.js, electiveSeats
- * seats.test.js): Assign's save check leaves as many seats free beside the locks as the examples
+ * board.test.js): Assign's save check leaves as many seats free beside the locks as the examples
  * say the engine places, and ElectiveSeatCounts counts each time as the screen does.
  */
 @IsTest

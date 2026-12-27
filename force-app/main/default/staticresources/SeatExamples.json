@@ -9,7 +9,7 @@
     { "name": "blank seats are no limit", "seats": null, "noLimit": false, "locked": 0, "wanting": 4, "placed": 4 },
     { "name": "0 seats are no limit", "seats": 0, "noLimit": false, "locked": 1, "wanting": 4, "placed": 4 }
   ],
-  "countsAbout": "Campers counted in one offering at the elective times of one day and block, as the Elective seats screen (c/electiveSeats seats.js) and ElectiveSeatCounts (Assign's check, Finalize, Roots, an AI) must both count them (ELECT-4.1, 4.11). times: each time's bunks (a time is a division's). seated: each camper's bunk (null: no bunk, seated at the day and block's first time, as the screen shows them). count and over: per time.",
+  "countsAbout": "Campers counted in one offering at the elective times of one day and block, as the Elective seats screen (c/electiveSeats board.js) and ElectiveSeatCounts (Assign's check, Finalize, Roots, an AI) must both count them (ELECT-4.1, 4.11). times: each time's bunks (a time is a division's). seated: each camper's bunk (null: no bunk, seated at the day and block's first time, as the screen shows them). count and over: per time.",
   "counts": [
     { "name": "two divisions in one block are two times", "seats": 3, "noLimit": false, "times": [["a"], ["b"]], "seated": ["a", "a", "b", "b"], "count": [2, 2], "over": [false, false] },
     { "name": "over in one division, not the other", "seats": 2, "noLimit": false, "times": [["a"], ["b"]], "seated": ["a", "a", "a", "b"], "count": [3, 1], "over": [true, false] },

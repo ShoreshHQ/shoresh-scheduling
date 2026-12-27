@@ -275,7 +275,7 @@ public with sharing class ElectiveSeats {
   }
 
   /**
-   * A seat as Assign reads it (c/electiveSeats seats.js: its locks, its count): the
+   * A seat as Assign reads it (c/electiveSeats asking.js: its locks; board.js: its count): the
    * screen's SeatInfo without what only the screen shows; locked only when it is (left out, it
    * reads as not locked).
    */
