@@ -4,10 +4,10 @@
  * the screen however far the week is scrolled sideways, from a large window to the smallest.
  */
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+import { describe, it } from "node:test";
 import type { Locator, Page } from "playwright-core";
 import { BUILT } from "../build.ts";
-import { picture, startChrome, type Chrome } from "./chrome.ts";
+import { picture, useChrome } from "./chrome.ts";
 import { go, weekOn } from "./week-screens.ts";
 
 /** Wide to narrow: the screen sizes a camp person uses. */
@@ -346,11 +346,7 @@ async function tallWalk(
 }
 
 describe("a cell across the bunks, walked", () => {
-  let chrome: Chrome;
-  before(async () => {
-    chrome = await startChrome(BUILT);
-  });
-  after(() => chrome.stop());
+  const chrome = useChrome(BUILT);
 
   it("shows its name in the part in view at every size, scrolled to either end and the middle", () =>
     chrome.walked(

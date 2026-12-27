@@ -4,11 +4,11 @@
  * person sees of that is walked in tab-walk.test.ts.
  */
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+import { describe, it } from "node:test";
 import type { Page } from "playwright-core";
 import type { KeptRow } from "../door/kept.ts";
 import type { Shelf } from "../door/shelf.ts";
-import { startChrome, type Chrome } from "./chrome.ts";
+import { useChrome } from "./chrome.ts";
 import {
   EMPTY_PAGE,
   keptIn,
@@ -163,11 +163,7 @@ async function harm(
 }
 
 describe("where a camp is kept", () => {
-  let chrome: Chrome;
-  before(async () => {
-    chrome = await startChrome();
-  });
-  after(() => chrome.stop());
+  const chrome = useChrome();
 
   /** On a page with nothing of the app's on it. */
   const alone = (
@@ -897,11 +893,7 @@ describe("where a camp is kept", () => {
 });
 
 describe("the app, where its browser keeps nothing", () => {
-  let chrome: Chrome;
-  before(async () => {
-    chrome = await startChrome();
-  });
-  after(() => chrome.stop());
+  const chrome = useChrome();
 
   for (const [what, without] of Object.entries({
     "has no IndexedDB": () => {

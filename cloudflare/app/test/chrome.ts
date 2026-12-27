@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
+import { after, before } from "node:test";
 import type { Browser, Page } from "playwright-core";
 import { BUILT_FOR_WALKS } from "../build.ts";
 import { serveApp } from "../serve.ts";
@@ -137,6 +138,28 @@ export async function startChrome(
       await browser.close();
       await server.stop();
     }
+  };
+}
+
+/**
+ * For a `describe`: starts Chrome before its tests and stops it after them, whether they passed or not,
+ * and gives back the Chrome the tests walk with (the arguments are `startChrome`'s).
+ */
+export function useChrome(...args: Parameters<typeof startChrome>): Chrome {
+  let started: Chrome | undefined;
+  const running = (): Chrome => {
+    assert.ok(started, "Chrome is not started: only a test or a hook may ask");
+    return started;
+  };
+  before(async () => {
+    started = await startChrome(...args);
+  });
+  after(async () => {
+    await started?.stop();
+  });
+  return {
+    walked: (...walk) => running().walked(...walk),
+    stop: () => running().stop()
   };
 }
 
