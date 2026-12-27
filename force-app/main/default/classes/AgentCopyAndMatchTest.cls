@@ -319,6 +319,24 @@ private class AgentCopyAndMatchTest {
     }
   }
 
+  // API-1.64: run on its own, with no question before it, it finds the week and updates it.
+  @IsTest
+  static void anUpdateRunWithNoQuestionBeforeItFindsTheWeekAndUpdatesIt() {
+    System.runAs(TestData.scheduler()) {
+      Id draftId = weekWithSwimGone(GeneratedTestData.camp());
+      Map<String, Object> weekAsked = weekAsk(draftId);
+      List<String> read = shown(draftId);
+      read.remove(2);
+      Test.startTest();
+      String said = new AgentUpdateToMatch().run(updateAsk(weekAsked, read));
+      Boolean matched = SetupMatchController.getSetupChanges(draftId)
+        .changes.isEmpty();
+      Test.stopTest();
+      Assert.isTrue(said.startsWith('Updated '), said);
+      Assert.isTrue(matched, 'the week matches setup after the update');
+    }
+  }
+
   // API-1.64
   @IsTest
   static void updateIsTheScreensUpdateWithTheWeekSeen() {

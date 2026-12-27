@@ -21,7 +21,7 @@ global with sharing class AgentUpdateToMatch implements AgentRequest.Change, Age
     'seen'
   };
   // The week the preview found and locked: the confirmed update makes its changes there, without
-  // finding it again.
+  // finding it again. Run with no preview before it, run finds the week itself.
   private AgentWeeks.Week found;
 
   @HttpPost
@@ -80,6 +80,10 @@ global with sharing class AgentUpdateToMatch implements AgentRequest.Change, Age
       body,
       'Send the seen read_setup_changes gave, so a change someone made since isn\'t replaced unseen.'
     );
+    if (found == null) {
+      // Run with no question before it: the week is found as the question finds it.
+      found = AgentSchedules.eitherOf(body);
+    }
     AgentWeeks.Week week = found;
     // Held since the preview (eitherOf) as its screen's update holds it (SetupMatch.make), then
     // compared with what was read.
