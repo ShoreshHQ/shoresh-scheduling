@@ -554,4 +554,46 @@ private class AgentAskFirstTest {
       );
     }
   }
+
+  // API-1.106: a change that asks first, run with no preview() read before it, refuses and does
+  // nothing; every one of them says so alike (the runner always previews first).
+  @IsTest
+  static void everyAskFirstChangeRunWithNoQuestionBeforeItRefuses() {
+    List<AgentRequest.Change> changes = new List<AgentRequest.Change>{
+      new AgentAddSetup(),
+      new AgentApplyToOtherWeeks(),
+      new AgentAssignElectiveSeats(),
+      new AgentChangeSetup(),
+      new AgentClearCells.Clear(),
+      new AgentClearElectives(),
+      new AgentCopySeason(),
+      new AgentDeleteLinkedChoice(),
+      new AgentDeleteOffering(),
+      new AgentDeleteSeason(),
+      new AgentDeleteSetup(),
+      new AgentDeleteVersion(),
+      new AgentFinalize(),
+      new AgentForgetLearned(),
+      new AgentForgetPattern(),
+      new AgentMergeLocations(),
+      new AgentSpecialDay(),
+      new AgentSpecialFrame(),
+      new AgentUndo(),
+      new AgentUndoImport(),
+      new AgentUpdateToMatch()
+    };
+    for (AgentRequest.Change change : changes) {
+      String said;
+      try {
+        change.run(new Map<String, Object>());
+      } catch (SchedulingException e) {
+        said = e.getMessage();
+      }
+      Assert.areEqual(
+        'Shoresh has to ask before it does this. Nothing was done.',
+        said,
+        String.valueOf(change)
+      );
+    }
+  }
 }

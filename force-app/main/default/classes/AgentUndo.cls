@@ -76,6 +76,7 @@ global with sharing class AgentUndo implements AgentRequest.ReadsItsOwnBody, Age
   }
 
   public String run(Map<String, Object> body) {
+    AgentAskFirst.requireAsked(this);
     if (AgentUndoSpecial.isAsked(body)) {
       return AgentUndoSpecial.run(body);
     }

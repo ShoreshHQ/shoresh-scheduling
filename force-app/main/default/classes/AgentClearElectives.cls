@@ -53,6 +53,7 @@ global with sharing class AgentClearElectives implements AgentRequest.Change, Ag
   }
 
   public String run(Map<String, Object> body) {
+    AgentAskFirst.requireAsked(this);
     if (season == null) {
       heldAsSeen(body);
     }

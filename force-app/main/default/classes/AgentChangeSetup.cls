@@ -63,6 +63,7 @@ global with sharing class AgentChangeSetup implements AgentRequest.Change, Agent
   }
 
   public String run(Map<String, Object> body) {
+    AgentAskFirst.requireAsked(this);
     if (record == null) {
       ready(body);
     }

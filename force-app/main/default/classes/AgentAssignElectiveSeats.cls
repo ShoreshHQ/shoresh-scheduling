@@ -131,6 +131,7 @@ global with sharing class AgentAssignElectiveSeats implements AgentRequest.Reads
   }
 
   public String run(Map<String, Object> body) {
+    AgentAskFirst.requireAsked(this);
     if (held == null) {
       heldAsSeen(body);
     }

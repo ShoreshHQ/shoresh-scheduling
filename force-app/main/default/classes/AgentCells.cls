@@ -39,6 +39,9 @@ public virtual with sharing class AgentCells implements AgentRequest.ReadsItsOwn
   }
 
   public String run(Map<String, Object> body) {
+    if (this instanceof AgentAskFirst.Preview) {
+      AgentAskFirst.requireAsked(this);
+    }
     AgentWeeks.Week week = AgentSchedules.eitherOf(body);
     String change = AgentFields.text(body, 'change');
     List<SlotEdits.Run> runs = editRunsOf(body.get('runs'));

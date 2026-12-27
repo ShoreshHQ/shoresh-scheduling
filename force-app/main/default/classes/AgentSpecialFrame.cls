@@ -99,6 +99,7 @@ global with sharing class AgentSpecialFrame implements AgentRequest.Change, Agen
   }
 
   public String run(Map<String, Object> body) {
+    AgentAskFirst.requireAsked(this);
     String asked = AgentFields.text(body, 'action').toLowerCase();
     if (
       !ACTIONS.containsKey(asked) ||

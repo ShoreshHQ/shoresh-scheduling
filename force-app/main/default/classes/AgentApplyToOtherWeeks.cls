@@ -143,10 +143,7 @@ global with sharing class AgentApplyToOtherWeeks implements AgentRequest.Change,
   }
 
   public String run(Map<String, Object> body) {
-    if (previewed == null) {
-      // Run with no question before it: the weeks are read as the question reads them.
-      preview(body);
-    }
+    AgentAskFirst.requireAsked(this);
     WeekApply.Outcome done = WeekApply.apply(
       sourceId,
       previewed.weekId,
