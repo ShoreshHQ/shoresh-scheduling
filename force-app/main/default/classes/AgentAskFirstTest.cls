@@ -575,6 +575,7 @@ private class AgentAskFirstTest {
       new AgentFinalize(),
       new AgentForgetLearned(),
       new AgentForgetPattern(),
+      new AgentImportSpecialSchedule(),
       new AgentMergeLocations(),
       new AgentSpecialDay(),
       new AgentSpecialFrame(),
@@ -585,7 +586,8 @@ private class AgentAskFirstTest {
     for (AgentRequest.Change change : changes) {
       String said;
       try {
-        change.run(new Map<String, Object>());
+        // replace_edited: the one way the special schedule's import replaces what a person changed.
+        change.run(new Map<String, Object>{ 'replace_edited' => true });
       } catch (SchedulingException e) {
         said = e.getMessage();
       }
