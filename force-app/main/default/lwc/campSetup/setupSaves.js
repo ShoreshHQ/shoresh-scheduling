@@ -32,7 +32,6 @@ import { FIELD, OBJECT } from "c/schema";
 const LOCATION = FIELD.Location;
 const ACTIVITY = FIELD.Activity;
 
-/** The element with focus, looking inside components (their shadow roots). */
 /** A save refused because someone else changed it since it was shown (CORE-6.26). */
 function changedSince(error) {
   const body = error && error.body;
@@ -46,6 +45,7 @@ function refusalOf(message) {
   return Object.assign(new Error(message), { body: { message } });
 }
 
+/** The element with focus, looking inside components (their shadow roots). */
 export function focusedElement() {
   let element = document.activeElement;
   while (element && element.shadowRoot && element.shadowRoot.activeElement) {

@@ -23,17 +23,17 @@ export function rainAddKey(name) {
   return `rainAdd|${looseKey(name)}`;
 }
 
+/** Asked per block (its program and name), as Import last year does (ADR 0006 §15). */
 export function blockAddKey(program, name) {
   return `blockAdd|${looseKey(program)}|${looseKey(name)}`;
 }
 
-/** Asked per block (its program and name), as Import last year does (ADR 0006 §15). */
-/** One question per dash as written ("M-W", "Tu-Th"), per item. */
 /** One part of a question key: a "|" in a name can't run into the next part. */
 function keyPart(value) {
   return looseKey(value).replace(/\\/g, "\\\\").replace(/\|/g, "\\|");
 }
 
+/** One question per dash as written ("M-W", "Tu-Th"), per item. */
 export function dashKey(program, name, dash) {
   return `dash|${keyPart(program)}|${keyPart(name)}|${keyPart(dash)}`;
 }

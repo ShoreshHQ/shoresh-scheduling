@@ -49,7 +49,6 @@ export const TEMPLATES = Object.freeze([
 const MEAL = /^(lunch|menucha|breakfast|dinner|snack)(\s*\d+)?$/i;
 const MIN_STEM = 3;
 
-/** The parts of a key; "\|" and "\\" stand for themselves (c/lists adds.js keyPart). */
 /**
  * One part of a key, escaped so a "|" or "\\" in a name can't run into the next part (c/lists
  * adds.js keyPart; LearnedAnswers.cls partOf does the same). keyParts reads it back.
@@ -65,6 +64,7 @@ export function patternKey(template, antecedent) {
   return `${PATTERN_PREFIX}${keyPart(template)}|${keyPart(antecedent)}`;
 }
 
+/** The parts of a key; "\|" and "\\" stand for themselves (c/lists adds.js keyPart). */
 export function keyParts(key) {
   const parts = [];
   let part = "";
