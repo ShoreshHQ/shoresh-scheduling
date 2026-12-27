@@ -38,10 +38,15 @@ public virtual with sharing class AgentCells implements AgentRequest.ReadsItsOwn
     return RunsBody.ofRequest();
   }
 
-  public String run(Map<String, Object> body) {
+  /** A change that asks first (clear_cells) refuses to run without its question. */
+  private void askedFirst() {
     if (this instanceof AgentAskFirst.Preview) {
       AgentAskFirst.requireAsked(this);
     }
+  }
+
+  public String run(Map<String, Object> body) {
+    askedFirst();
     AgentWeeks.Week week = AgentSchedules.eitherOf(body);
     String change = AgentFields.text(body, 'change');
     List<SlotEdits.Run> runs = editRunsOf(body.get('runs'));
