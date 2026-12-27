@@ -61,19 +61,25 @@ const GIVE_WAY = (
     { screen: "generatedSchedule", file: "pieces", here: "core/pieces.ts" },
     // Its elective seats, in place of c/electiveEngine.
     { screen: "electiveSeats", file: "place", here: "core/place.ts" },
-    // What it says of its linked choices, as the core answered with the run.
+    // Which time each camper's choice is for, and how they ranked it, as the core answered with the run.
     {
       screen: "electiveSeats",
-      by: ["board"],
-      file: "given",
-      here: "core/given.ts"
-    },
-    // Which time each camper's choice is for, and how they ranked it: the same answer.
-    {
-      screen: "electiveSeats",
-      by: ["asked", "asking", "board", "takeBack"],
+      by: ["asked", "asking", "takeBack"],
       file: "chosen",
       here: "core/chosen.ts"
+    },
+    // Its run matched up, and its board with every sentence of the counter.
+    {
+      screen: "electiveSeats",
+      by: ["asked", "asking", "downloads", "electiveSeats", "takeBack", "time"],
+      file: "reading",
+      here: "../../screens/seats/reading.ts"
+    },
+    {
+      screen: "electiveSeats",
+      by: ["asked", "downloads", "electiveSeats"],
+      file: "board",
+      here: "seats/board.ts"
     },
     // Roots, which shows its table before the core has counted its seats.
     { screen: "roots", file: "seats", here: "page/roots-seats.ts" }
@@ -85,7 +91,7 @@ const GIVE_WAY = (
   here: path.join(HERE, here)
 }));
 /** Read only by a file that gives way, so out of the page with it. */
-const GONE = ["choiceTimes", "linked"].map((file) =>
+const GONE = ["choiceTimes", "given", "linked"].map((file) =>
   path.join(LWC, "electiveSeats", `${file}.js`)
 );
 export const BUILT = path.join(HERE, "built");
@@ -221,7 +227,10 @@ export default class extends LightningElement {
 const TODAYS_WORDS: Readonly<Record<string, string>> = {
   "todays/aboutText": path.join(LWC, "about/aboutText.js"),
   "todays/electiveSeats/asking": path.join(LWC, "electiveSeats/asking.js"),
-  "todays/electiveSeats/reading": path.join(LWC, "electiveSeats/reading.js"),
+  "todays/electiveSeats/chosenWords": path.join(
+    LWC,
+    "electiveSeats/chosenWords.js"
+  ),
   "todays/guideSteps": path.join(LWC, "guide/guideSteps.js")
 };
 /** Settings says only what is so on this page: which words, whose, and this page's in their place. */

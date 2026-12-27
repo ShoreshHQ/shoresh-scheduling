@@ -57,15 +57,56 @@ declare module "c/setupKinds" {
 declare module "todays/aboutText" {
   export const LEGAL: Readonly<Record<string, unknown>>;
 }
-/** The seats screen's own reading of a run (lwc/electiveSeats/reading.js). */
-declare module "todays/electiveSeats/reading" {
-  /** A run as the server reads it, matched up; `view` is what it was read from. */
-  export function readRun(view: object): { readonly view: object };
-}
 /** What the seats screen asks of its engine (lwc/electiveSeats/asking.js). */
 declare module "todays/electiveSeats/asking" {
+  type Run = import("../../screens/seats/reading.ts").Run;
   /** What the engine is asked of its linked choices: assignSeats' own input. */
-  export function linkedQuestion(run: { readonly view: object }): object;
+  export function linkedQuestion(run: Run): object;
+  /** The locked seats at a time their camper still takes, in something offered then; and the rest. */
+  export function locksOf(run: Run): {
+    readonly locks: readonly object[];
+    readonly stray: readonly import("../../screens/seats/reading.ts").Seat[];
+  };
+}
+/** The seats screen's sentences about choices and linked choices (lwc/electiveSeats/chosenWords.js). */
+declare module "todays/electiveSeats/chosenWords" {
+  type Run = import("../../screens/seats/reading.ts").Run;
+  type Chosen = import("./core/chosen.ts").Chosen;
+  type LinkedProblem = import("../../screens/seats/board.ts").LinkedProblem;
+  export const UNREAD: string;
+  export function awayWords(
+    choice: ReturnType<Chosen["of"]>["choices"][number],
+    t: import("c/terms").Terms
+  ): string;
+  export function gapProblems(
+    run: Run,
+    chosen: Pick<Chosen, "linked" | "gaps">
+  ): readonly LinkedProblem[];
+  export function namedGiven(
+    run: Run,
+    linked: Chosen["linked"],
+    given: import("./core/given.ts").LinkedGiven | null
+  ): {
+    readonly problems: readonly LinkedProblem[];
+    readonly split: readonly import("../../screens/seats/board.ts").Split[];
+    readonly unchecked: boolean;
+  };
+}
+declare module "c/terms" {
+  /** The camp's words, as every screen has them (buildTerms). */
+  export type Terms = Omit<
+    import("../../screens/seats/words.ts").SeatWords,
+    "aIn"
+  >;
+  /** "a time block", "an Edah" */
+  export function article(word: string): string;
+}
+declare module "c/scheduleViews" {
+  /** "Tuesday" and "Tue", or "Day 2" where the season numbers its days. */
+  export function dayLabel(date: string): {
+    readonly label: string;
+    readonly short: string;
+  };
 }
 declare module "todays/guideSteps" {
   export interface Step {

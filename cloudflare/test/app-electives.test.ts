@@ -186,7 +186,7 @@ describe("the seats screen", () => {
     );
     assert.deepEqual(
       [view["scheduleChanged"], view["dropped"], view["save"]],
-      [false, null, null]
+      [false, [], null]
     );
     assert.deepEqual(
       view.times.map(({ day, blockId, blockName, divisionId, groupIds }) => [

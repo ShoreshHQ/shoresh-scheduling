@@ -109,7 +109,19 @@ checked by the clash rule of fixed and recurring activities once at its end (`re
 | `camp-words.ts`    | The camp's own words (Bunk for Group)                                                                                          |
 | `days.ts`          | Days' names, or Day 1, Day 2                                                                                                   |
 
-A place gives it two things: its `CampRecords`, and the core at work (`CoreAtWork`). The page that
+`seats/` is one run of an elective set: who is where, and what needs a look. Who sits where, how many may, how each
+choice was ranked and what became of a linked choice are the core's answers. A few small seat rules are still here, as
+today's screen has them, until the core answers them too (`docs/conversion/register.md` 213): which time a camper takes,
+which seats count for nothing, and when an elective is over, below its minimum or dropped.
+
+| File         | What it does                                                                                                     |
+| ------------ | ---------------------------------------------------------------------------------------------------------------- |
+| `board.ts`   | `boardOf(...)`: each elective at each time, each camper's row, how many are placed, and the problems. Start here |
+| `counter.ts` | The problems as the counter's list, in the camp's words                                                          |
+| `reading.ts` | A run's records matched up, the times a camper takes, and bunks of one name told apart (DIV-1.5)                 |
+| `words.ts`   | How a time and a rank are said                                                                                   |
+
+A place gives the open week two things: its `CampRecords`, and the core at work (`CoreAtWork`). The page that
 draws it on Cloudflare is `cloudflare/page/`.
 
 **Another place** (a Salesforce adapter) writes its own `CampRecords`, makes a `CampUnderTest` from
