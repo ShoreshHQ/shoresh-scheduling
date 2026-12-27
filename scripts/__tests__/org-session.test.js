@@ -67,6 +67,18 @@ describe("apex", () => {
     expect(c.cwd).toBe(fs.realpathSync(path.join(__dirname, "..", "..")));
   });
 
+  it("a run that failed with no reason says that, not that nobody answered", () => {
+    for (const out of [
+      said({ success: false }),
+      JSON.stringify({ status: 1, data: { success: false } })
+    ]) {
+      sfSays(out);
+      expect(failure()).toBe(
+        "Anonymous Apex failed: the test org gave no reason"
+      );
+    }
+  });
+
   it("says the exception when sf answers a failed run under data, as it does", () => {
     sfSays(
       JSON.stringify({
@@ -127,13 +139,7 @@ describe("apex", () => {
   });
 
   it("says no answer when sf answered nothing usable", () => {
-    for (const out of [
-      "",
-      "{}",
-      "null",
-      "plain words",
-      said({ success: false })
-    ]) {
+    for (const out of ["", "{}", "null", "plain words"]) {
       sfSays(out);
       expect(failure()).toBe(`Anonymous Apex ${NO_ANSWER}`);
     }

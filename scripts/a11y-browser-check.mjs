@@ -7776,11 +7776,13 @@ async function electiveSeats() {
         // Said once, in its group "Elective Set" (word walk 2026-11-12, commit 9f1bc218).
         // A camp with one set has nothing to pick: its name stands there as plain words.
         const rail = page.locator(APP).locator(drawn("c-elective-seats"));
-        const plain = rail.getByText(SEATS_SET, { exact: true });
+        const plain = rail
+          .locator('[data-id="set-name"]')
+          .filter({ hasText: new RegExp(`^${SEATS_SET}$`) });
         const picker = rail
           .getByRole("group", { name: "Elective Set" })
           .getByRole("button");
-        if ((await picker.count()) || !(await plain.count())) {
+        if ((await picker.count()) || (await plain.count()) !== 1) {
           if (!(await tabTo(isSetPicker, { max: 20 })))
             throw new Error("The set picker was not reached with Tab.");
           await chooseOption(new RegExp(`^${SEATS_SET}$`));

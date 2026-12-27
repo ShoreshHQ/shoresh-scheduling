@@ -566,6 +566,15 @@ const AXE_SCREENS = {
     "Electives, an offering's linked choices open",
     "Electives, the seats corner open",
     "Manual Build: an elective set on the grid"
+  ],
+  seats: [
+    "Elective seats: By camper",
+    "Elective seats: By offering",
+    "Elective seats: Clear, one week",
+    "Elective seats: Clear, the whole season",
+    "Elective seats: the Download menu",
+    "Elective seats: the roster, full screen",
+    "Elective seats: the start"
   ]
 };
 
@@ -576,7 +585,9 @@ const AXE_SCREENS = {
  * @param {string|null} mode the --only value, or null for the whole run
  */
 function missingAxeScreens(results, mode) {
-  const want = AXE_SCREENS[mode || "all"] || [];
+  const want = AXE_SCREENS[mode || "all"];
+  // A mode with no list would let a screen axe never saw pass.
+  if (!want) throw new Error(`--only ${mode} has no list in AXE_SCREENS.`);
   const reported = new Set(
     results.rows
       .filter(
