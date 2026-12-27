@@ -124,6 +124,7 @@ const SAME = {
 // Numbers no JavaScript file names.
 const RUST_ONLY = {
   "learned.rs": ["MAX_ANTECEDENT", "ANSWER_ROOM"], // Apex's (LearnedAnswers, SetupGuessValues)
+  "order.rs": ["SHORT"], // which way a list is sorted; the order is the same either way
   "patterns/dates.rs": ["MAX_MS"], // JavaScript's own last date
   "week_search/flow.rs": ["SINK"] // a place in a list
 };

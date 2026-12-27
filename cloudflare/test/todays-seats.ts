@@ -54,8 +54,7 @@ export interface SeatsOnThePage extends Pick<TodaysSeats, "said"> {
 const SAID = `
 export const said = (view, section, terms = []) => {
   const words = buildTerms(terms);
-  return seats
-    .problemSections(seats.buildBoard(seats.readRun(view), words), words)
+  return problemSections(buildBoard(reading.readRun(view), words), words)
     .filter(({ key }) => key === section)
     .flatMap(({ rows }) => rows.map(({ text, aside }) => [text, aside]));
 };
@@ -63,15 +62,18 @@ export const said = (view, section, terms = []) => {
 const ENTRY = `
 export { assignSeats, linkedGiven } from "c/electiveEngine";
 import { buildTerms } from "c/terms";
-import * as seats from "${LWC}/electiveSeats/seats.js";
+import * as asking from "${LWC}/electiveSeats/asking.js";
+import { buildBoard, problemSections } from "${LWC}/electiveSeats/board.js";
+import * as reading from "${LWC}/electiveSeats/reading.js";
 const words = buildTerms([]);
-export const inputOf = (view) => seats.engineInput(seats.readRun(view), words).input;
-export const requestOf = (view, placed) => seats.assignRequest(seats.readRun(view), placed);
-export const planSeats = (view) => seats.planSeats(view, words);
+export const inputOf = (view) => asking.engineInput(reading.readRun(view), words).input;
+export const requestOf = (view, placed) => asking.assignRequest(reading.readRun(view), placed);
+export const planSeats = (view) => asking.planSeats(view, words);
 ${SAID}`;
 const ON_THE_PAGE = `
 import { buildTerms } from "c/terms";
-import * as seats from "${LWC}/electiveSeats/seats.js";
+import { buildBoard, problemSections } from "${LWC}/electiveSeats/board.js";
+import * as reading from "${LWC}/electiveSeats/reading.js";
 export { withLinkedGiven } from "${LWC}/../../../../cloudflare/app/core/linked-given.ts";
 ${SAID}`;
 

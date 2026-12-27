@@ -31,6 +31,7 @@ mod still;
 #[cfg(test)]
 mod random;
 
+use crate::order::sort_by_key;
 use crate::terms::Terms;
 use crate::week_rules::Rule;
 
@@ -98,7 +99,7 @@ pub fn check_week(days: &[ShownDay], m: &CheckModel<'_>, t: &Terms) -> Checked {
         limits::off_time(&cx),
     ]
     .concat();
-    marks.sort_by_key(|m| m.rule);
+    sort_by_key(&mut marks, |m| m.rule);
     let key = |m: &&Mark<'_>| Some(m.p.p.key.clone());
     let dots = grouped(&marks, key)
         .into_iter()

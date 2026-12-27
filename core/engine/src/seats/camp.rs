@@ -7,6 +7,7 @@ use std::collections::{HashMap, HashSet};
 use crate::js::compare_text;
 
 use super::read::{Offering, Request, Time};
+use crate::order::sort_by;
 
 /// A camper, with their place in id order.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -56,7 +57,7 @@ impl<'a> Camp<'a> {
         // A lock may seat someone the list leaves out.
         let locked = request.locks.iter().map(|l| l.camper);
         let mut ids: Vec<&str> = request.campers.iter().copied().chain(locked).collect();
-        ids.sort_by(|a, b| compare_text(a, b));
+        sort_by(&mut ids, |a, b| compare_text(a, b));
         ids.dedup();
         let everyone = ids.iter().enumerate().map(|(at, id)| Camper { at, id });
         let listed: Vec<Camper> = everyone
@@ -117,11 +118,11 @@ impl<'a> Camp<'a> {
             if request.attendance.is_none() {
                 time.here.clone_from(&self.listed);
             }
-            time.offered.sort_by(|a, b| {
+            sort_by(&mut time.offered, |a, b| {
                 let key = |o: &Offering<'a>| o.key.name().unwrap_or("");
                 compare_text(key(a), key(b)).then_with(|| compare_text(a.activity, b.activity))
             });
-            time.locked.sort_by(|a, b| {
+            sort_by(&mut time.locked, |a, b| {
                 let camper = a.camper.at.cmp(&b.camper.at);
                 camper.then_with(|| compare_text(a.activity, b.activity))
             });
@@ -148,7 +149,7 @@ fn time_order<'a>(times: &[Time<'a>]) -> impl Iterator<Item = &'a str> {
     let mut order: Vec<&Time> = times.iter().collect();
     // Adding 0 makes -0 a plain 0, equal to it.
     let number = |a: f64, b: f64| (a + 0.0).total_cmp(&(b + 0.0));
-    order.sort_by(|a, b| {
+    sort_by(&mut order, |a, b| {
         compare_text(a.date, b.date)
             .then_with(|| number(a.block_order, b.block_order))
             .then_with(|| number(a.division_order, b.division_order))

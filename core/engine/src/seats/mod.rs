@@ -46,6 +46,7 @@ use serde_json::{Map, Value, json};
 
 use crate::failure::Failure;
 use crate::js::compare_text;
+use crate::order::{sort_by, sort_by_key};
 
 use camp::Camp;
 use choices::Choices;
@@ -97,13 +98,13 @@ fn seated<'a>(camp: &Camp<'a>, sets: &[Set<'a>], choices: &Choices<'a>) -> Value
     let mut dropped = Vec::new();
     for (at, (time, set_seats)) in camp.times.iter().zip(set_seats).enumerate() {
         let (mut seats, not_run) = one_time::solve(at, time, set_seats, choices);
-        seats.sort_by_key(|s| s.camper.at);
+        sort_by_key(&mut seats, |s| s.camper.at);
         let seats: Vec<Value> = seats.iter().map(|s| s.to_json(time.id)).collect();
         solved.push((time.id, seats));
         dropped.extend(not_run.iter().map(|d| d.to_json(time.id)));
     }
     // Answered by time id, then camper id; what was dropped stays in the order it was.
-    solved.sort_by(|a, b| compare_text(a.0, b.0));
+    sort_by(&mut solved, |a, b| compare_text(a.0, b.0));
     let seats = solved.into_iter().flat_map(|(_, seats)| seats).collect();
     // Put in by hand: `json!` would copy every seat.
     let mut answer = Map::new();
@@ -229,6 +230,27 @@ mod tests {
         assert_eq!(
             got,
             r#"{"answer":{"dropped":[],"ok":true,"seats":[{"activityId":"a1","camperId":"c2","flags":["NOT_TOP_CHOICE"],"key":"a1","rank":3,"timeId":"t1"}]}}"#
+        );
+    }
+
+    /// ELECT-6.9: who couldn't take a linked choice whole is told by linked choice, by id, whatever
+    /// the choices are named.
+    #[test]
+    fn split_linked_choices_are_told_by_id_not_name() {
+        let got = answer(
+            r#"{"call":"linkedGiven","input":{"campers":[{"id":"c1"},{"id":"c2"}],
+               "times":[{"id":"t1"},{"id":"t2"}],
+               "offerings":[{"timeId":"t1","activityId":"a1","key":"a1","seats":5},{"timeId":"t2","activityId":"a1","key":"a1","seats":5},
+                            {"timeId":"t1","activityId":"a2","key":"a2","seats":5},{"timeId":"t2","activityId":"a2","key":"a2","seats":5}],
+               "linkedChoices":[{"id":"l1","name":"Zipline"},{"id":"l2","name":"Archery"}],
+               "linkedChoiceTimes":[{"linkedChoiceId":"l1","timeId":"t1","activityId":"a1"},{"linkedChoiceId":"l1","timeId":"t2","activityId":"a1"},
+                                    {"linkedChoiceId":"l2","timeId":"t1","activityId":"a2"},{"linkedChoiceId":"l2","timeId":"t2","activityId":"a2"}],
+               "choices":[{"camperId":"c1","linkedChoiceId":"l1","rank":1},{"camperId":"c2","linkedChoiceId":"l2","rank":1}],
+               "locks":[{"camperId":"c1","timeId":"t1","activityId":"a2"},{"camperId":"c2","timeId":"t1","activityId":"a1"}]}}"#,
+        );
+        assert_eq!(
+            got,
+            r#"{"answer":{"setAside":[],"split":[{"camperId":"c1","id":"l1","reason":"locked"},{"camperId":"c2","id":"l2","reason":"locked"}]}}"#
         );
     }
 }

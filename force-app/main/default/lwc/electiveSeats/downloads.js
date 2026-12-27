@@ -19,16 +19,9 @@ import { headingMeaning } from "c/choicesReader";
 import { sanitizeCell } from "c/lists";
 import { shortDate } from "c/terms";
 import { dayLabel, shortClock } from "c/scheduleViews";
-import {
-  bunkName,
-  buildBoard,
-  parseChoices,
-  CHOICES_READ,
-  readRun,
-  splitWords,
-  timeWords,
-  uncoveredWords
-} from "./seats";
+import { buildBoard, splitWords, timeWords, uncoveredWords } from "./board";
+import { CHOICES_READ, parseChoices } from "./choiceTimes";
+import { bunkName, readRun } from "./reading";
 
 const RANK_NAMES = {
   1: "First",

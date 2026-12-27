@@ -8,6 +8,7 @@ use std::rc::Rc;
 use super::matching::{Matching, Scarce};
 use super::{Round, empty_slots, spans, weekly_min};
 use crate::js::JsMap;
+use crate::order::sort_by;
 use crate::random::stream_for;
 use crate::week_options::{can_place, early_score};
 use crate::week_state::{Act, Group, IdSet, Slot, Table, WeekState};
@@ -165,7 +166,7 @@ fn free_groups(
     };
     let free = left.first().into_iter().flatten().filter(is_empty);
     let mut free: Vec<(f64, &Slot)> = free.map(|s| (to_spare(s.group), s)).collect();
-    free.sort_by(|(x_spare, x), (y_spare, y)| {
+    sort_by(&mut free, |(x_spare, x), (y_spare, y)| {
         let tie = |s: &Slot| *ties.get(s.group);
         x_spare.total_cmp(y_spare).then(tie(x).total_cmp(&tie(y)))
     });
@@ -186,7 +187,7 @@ fn wants(st: &mut WeekState, weighed: &[Weighed], free: &[Slot]) -> Table<Group,
                 && can_place(st, a, s.group, s.period)
         });
         let early = |x: &Weighed| early_score(st, x.scarce.act, s.group, s.day);
-        own.sort_by(|x, y| {
+        sort_by(&mut own, |x, y| {
             let urgency = y.urgency.total_cmp(&x.urgency);
             let ties = x.tie.total_cmp(&y.tie);
             early(x).cmp(&early(y)).then(urgency).then(ties)

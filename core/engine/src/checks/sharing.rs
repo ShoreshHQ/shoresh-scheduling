@@ -4,6 +4,7 @@
 //! in the block it is broken in, and said once for the whole placement.
 
 use crate::js::compare_text;
+use crate::order::sort_by;
 use crate::week_rules::Rule;
 use crate::words::{Named, reason_for};
 
@@ -161,7 +162,7 @@ pub fn place_capacity<'c>(cx: &Ctx<'c>) -> Vec<Mark<'c>> {
                 .find(|(k, _)| *k == m.p.p.key)
                 .map(|(_, names)| names.clone())
                 .unwrap_or_default();
-            in_use_by.sort_by(|a, b| compare_text(a, b));
+            sort_by(&mut in_use_by, |a, b| compare_text(a, b));
             let n = Named {
                 place,
                 in_use_by,

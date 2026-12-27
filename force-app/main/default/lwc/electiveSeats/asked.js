@@ -1,12 +1,6 @@
-import {
-  CHOICES_READ,
-  bunkOf,
-  ordinal,
-  parseChoices,
-  timeLabel,
-  timeOfChoice,
-  timeWords
-} from "./seats";
+import { ordinal, timeLabel, timeWords } from "./board";
+import { CHOICES_READ, parseChoices, timeOfChoice } from "./choiceTimes";
+import { bunkOf } from "./reading";
 import { linkedOf } from "./linked";
 
 /**

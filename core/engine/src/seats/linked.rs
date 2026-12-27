@@ -12,6 +12,7 @@ use super::camp::{Camp, Camper};
 use super::choices::{Choices, Held};
 use super::output::{How, NotWhole, Seat, SetAside, Split};
 use super::read::{LinkedTime, Request};
+use crate::order::sort_by;
 
 /// A linked choice taken whole: every period the run can give it, or none.
 pub struct Set<'a> {
@@ -110,7 +111,7 @@ pub fn sets<'a>(request: &'a Request<'a>, camp: &Camp<'a>) -> Sets<'a> {
             continue;
         };
         all.retain(|p| camp.time(p.time).is_some() && offered.contains(&slot(p.time, p.offering)));
-        all.sort_by(|a, b| {
+        sort_by(&mut all, |a, b| {
             compare_text(a.time, b.time).then_with(|| compare_text(a.activity, b.activity))
         });
         let left = |p: &&LinkedTime| seats_left.get(&slot(p.time, p.activity)).copied();
@@ -133,14 +134,9 @@ pub fn sets<'a>(request: &'a Request<'a>, camp: &Camp<'a>) -> Sets<'a> {
         }
     }
 
-    // One comparison for both orders, so the WebAssembly holds one sort.
-    let order = |by_name: bool| {
-        move |a: &Set, b: &Set| {
-            let names = if by_name { (a.name, b.name) } else { ("", "") };
-            compare_text(names.0, names.1).then_with(|| compare_text(a.id, b.id))
-        }
-    };
-    sets.sort_by(order(true));
+    sort_by(&mut sets, |a, b| {
+        compare_text(a.name, b.name).then_with(|| compare_text(a.id, b.id))
+    });
     let time_of = |time: usize| camp.times.get(time).map_or("", |t| t.id);
     // The periods whose seats are kept, and by which set.
     let mut holding: Vec<(String, &str)> = Vec::new();
@@ -160,7 +156,7 @@ pub fn sets<'a>(request: &'a Request<'a>, camp: &Camp<'a>) -> Sets<'a> {
             holding.push((slot, set.id));
         }
     }
-    sets.sort_by(order(false));
+    sort_by(&mut sets, |a, b| compare_text(a.id, b.id));
     Sets { all: sets, aside }
 }
 

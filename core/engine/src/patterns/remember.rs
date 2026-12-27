@@ -7,6 +7,7 @@ use serde_json::{Map, Value};
 use crate::js::{compare_text, text};
 
 use super::cards::{ById, Card, same};
+use crate::order::sort_by;
 
 /// One answer to remember, read once; the entry itself is kept, as it is saved as it came.
 pub struct Entry<'a> {
@@ -84,7 +85,7 @@ pub fn stale_auto(auto: &ById<'_>, cards: &[Card<'_>]) -> Vec<String> {
         })
         .map(str::to_string)
         .collect();
-    out.sort_by(|a, b| compare_text(a, b));
+    sort_by(&mut out, |a, b| compare_text(a, b));
     out
 }
 
@@ -92,7 +93,7 @@ pub fn stale_auto(auto: &ById<'_>, cards: &[Card<'_>]) -> Vec<String> {
 /// MEMO-7.5), each `{ key, answer }`, in key order.
 pub fn auto_applied_in(remember: &[Entry<'_>], auto: &ById<'_>) -> Vec<Value> {
     let mut saved: Vec<&Entry<'_>> = remember.iter().filter(|e| e.took(auto)).collect();
-    saved.sort_by(|a, b| compare_text(&a.key, &b.key));
+    sort_by(&mut saved, |a, b| compare_text(&a.key, &b.key));
     saved
         .into_iter()
         .map(|e| {

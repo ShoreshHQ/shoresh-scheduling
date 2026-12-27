@@ -10,6 +10,7 @@ use serde_json::Value;
 
 use crate::failure::{Failure, Problem};
 use crate::js::compare_text;
+use crate::order::sort_by;
 use crate::seat_rules::{list, missing, text};
 
 use super::calendar::{Clock, Date, Days, Weekday};
@@ -131,24 +132,12 @@ impl Place {
 fn sorted<T>(
     setup: &Value,
     field: &'static str,
-    mut read: impl FnMut(&Value) -> Read<(Place, T)>,
+    read: impl FnMut(&Value) -> Read<(Place, T)>,
 ) -> Read<Vec<T>> {
-    let (mut places, mut rows) = (Vec::new(), Vec::new());
-    for (at, record) in list(setup, field)?.iter().enumerate() {
-        let (place, row) = read(record)?;
-        places.push((place, at));
-        rows.push(Some(row));
-    }
-    // The places are sorted, not the rows: one sort in the WebAssembly, not one a record's kind.
-    sort_places(&mut places);
-    Ok(places
-        .into_iter()
-        .filter_map(|(_, at)| rows.get_mut(at)?.take())
-        .collect())
-}
-
-fn sort_places(places: &mut [(Place, usize)]) {
-    places.sort_by(|a, b| a.0.compare(&b.0));
+    let rows: Read<Vec<(Place, T)>> = list(setup, field)?.iter().map(read).collect();
+    let mut rows = rows?;
+    sort_by(&mut rows, |a, b| a.0.compare(&b.0));
+    Ok(rows.into_iter().map(|(_, row)| row).collect())
 }
 
 /// A place in a list as a rank.

@@ -10,7 +10,7 @@ import changeSeat from "@salesforce/apex/ElectiveSeatsController.changeSeat";
 import { flush } from "test-support/flush";
 import { nsRecord } from "test-support/namespace";
 import { placeSeats } from "../place";
-import { planSeats } from "../seats";
+import { planSeats } from "../asking";
 import { MONDAY, TUESDAY, assignedView, runView, seat } from "./data/run";
 
 jest.mock("../place", () => ({ placeSeats: jest.fn() }));

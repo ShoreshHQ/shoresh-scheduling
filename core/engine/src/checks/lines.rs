@@ -4,6 +4,7 @@
 
 use serde_json::Value;
 
+use crate::order::sort_by_key;
 use crate::terms::area_word;
 use crate::week_rules::Rule;
 
@@ -67,7 +68,9 @@ pub fn cell_lines<'c>(cx: &Ctx<'c>, marks: &[Mark<'c>]) -> Vec<CellLine> {
     let mut cells = grouped(in_cells, |(m, b)| {
         Some((m.p.p.d, *b, m.p.p.group_id.as_str()))
     });
-    cells.sort_by_key(|((d, b, group), _)| (*d, *b, cx.days.get(*d).and_then(|x| x.row_of(group))));
+    sort_by_key(&mut cells, |((d, b, group), _)| {
+        (*d, *b, cx.days.get(*d).and_then(|x| x.row_of(group)))
+    });
     cells
         .into_iter()
         .filter_map(|((_, b, group), marks)| {
@@ -97,13 +100,13 @@ pub fn cell_lines<'c>(cx: &Ctx<'c>, marks: &[Mark<'c>]) -> Vec<CellLine> {
 /// CORE-6.20: a staff member leading two different activities in one block of a day.
 pub fn leading(cx: &Ctx<'_>) -> Vec<LeadLine> {
     let mut slots: Vec<_> = cx.slots.iter().collect();
-    slots.sort_by_key(|s| s.at);
+    sort_by_key(&mut slots, |s| s.at);
     let mut lines = Vec::new();
     for s in slots {
         let day = s.day;
         let mut acts: Vec<&Placed<'_>> =
             s.here.iter().copied().filter(|x| x.is_activity()).collect();
-        acts.sort_by_key(|x| day.row_of(&x.p.group_id));
+        sort_by_key(&mut acts, |x| day.row_of(&x.p.group_id));
         // Each person, as first named, with the activities they lead here, each once.
         let mut by_person: Vec<(&Value, &str, Vec<_>)> = Vec::new();
         for act in acts.iter().filter_map(|x| x.act) {
@@ -161,7 +164,7 @@ pub fn walks(cx: &Ctx<'_>) -> Vec<WalkRow> {
             continue;
         };
         let mut by_day = grouped(mine.iter().copied(), |x| Some(x.p.d));
-        by_day.sort_by_key(|(d, _)| *d);
+        sort_by_key(&mut by_day, |(d, _)| *d);
         let days: Vec<_> = by_day
             .into_iter()
             .filter_map(|(d, list)| Some((cx.days.get(d)?, area_changes(cx, list))))
@@ -189,7 +192,7 @@ pub fn walks(cx: &Ctx<'_>) -> Vec<WalkRow> {
                 .collect(),
         });
     }
-    rows.sort_by_key(|row| std::cmp::Reverse(row.total()));
+    sort_by_key(&mut rows, |row| std::cmp::Reverse(row.total()));
     rows
 }
 
@@ -197,7 +200,7 @@ pub fn walks(cx: &Ctx<'_>) -> Vec<WalkRow> {
 /// one's, a place with no area being the rest of camp. Anything else placed starts the count again,
 /// since no schedule can save the change to it; an activity with no place is passed over.
 fn area_changes(cx: &Ctx<'_>, mut placed: Vec<&Placed<'_>>) -> usize {
-    placed.sort_by_key(|x| x.p.first);
+    sort_by_key(&mut placed, |x| x.p.first);
     let mut last: Option<Option<&str>> = None;
     let mut changes = 0;
     for x in placed {

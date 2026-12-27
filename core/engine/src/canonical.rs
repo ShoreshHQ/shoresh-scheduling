@@ -7,6 +7,8 @@ use std::fmt::Write;
 
 use serde_json::Value;
 
+use crate::order::sort_by;
+
 /// The bytes compared.
 pub fn canonical(value: &Value) -> String {
     let mut out = String::new();
@@ -36,7 +38,7 @@ fn write_value(out: &mut String, value: &Value) {
         }
         Value::Object(map) => {
             let mut keys: Vec<&String> = map.keys().collect();
-            keys.sort_by(|a, b| key_order(a, b));
+            sort_by(&mut keys, |a, b| key_order(a, b));
             out.push('{');
             for (i, key) in keys.into_iter().enumerate() {
                 if i > 0 {

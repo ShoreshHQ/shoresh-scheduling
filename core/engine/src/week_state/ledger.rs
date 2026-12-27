@@ -4,6 +4,7 @@
 use std::marker::PhantomData;
 
 use super::ids::Id;
+use crate::order::sort_by_key;
 
 /// A ledger in the order its keys went in, as a JavaScript `Map` keeps them: setting a key it has
 /// keeps the key's place, and a key taken out and put back goes last.
@@ -71,7 +72,7 @@ impl<K: Id, V> Ledger<K, V> {
             .enumerate()
             .filter_map(|(at, row)| row.as_ref().map(|(n, v)| (*n, K::new(at), v)))
             .collect();
-        entries.sort_unstable_by_key(|(n, _, _)| *n);
+        sort_by_key(&mut entries, |(n, _, _)| *n);
         entries.into_iter().map(|(_, k, v)| (k, v))
     }
 

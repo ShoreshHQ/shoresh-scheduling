@@ -186,7 +186,10 @@ const FAMILIES = {
     modules: [
       "terms.terms",
       "electiveEngine.electiveEngine",
-      "electiveSeats.seats"
+      "dayNames.dayNames",
+      "electiveSeats.asking",
+      "electiveSeats.board",
+      "electiveSeats.reading"
     ],
     cant: "can't assign elective seats",
     handle: (capability, input, { at, load }) =>

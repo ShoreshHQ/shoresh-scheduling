@@ -57,7 +57,7 @@ const GIVE_WAY = [
   // What it says of its linked choices, as the core answered with the run.
   {
     screen: "electiveSeats",
-    by: "seats",
+    by: "board",
     file: "given",
     here: "core/given.ts"
   },
@@ -201,7 +201,8 @@ export default class extends LightningElement {
 
 const TODAYS_WORDS: Readonly<Record<string, string>> = {
   "todays/aboutText": path.join(LWC, "about/aboutText.js"),
-  "todays/electiveSeats": path.join(LWC, "electiveSeats/seats.js"),
+  "todays/electiveSeats/asking": path.join(LWC, "electiveSeats/asking.js"),
+  "todays/electiveSeats/reading": path.join(LWC, "electiveSeats/reading.js"),
   "todays/guideSteps": path.join(LWC, "guide/guideSteps.js")
 };
 /** Settings says only what is so on this page: which words, whose, and this page's in their place. */

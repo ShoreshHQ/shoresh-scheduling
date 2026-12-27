@@ -30,17 +30,10 @@ import {
 import { buildTerms, countOf, electiveSeatsTitle, shortDate } from "c/terms";
 import { scheduleOptions } from "c/electiveEngine";
 import { placeSeats } from "./place";
-import {
-  assignRequest,
-  buildBoard,
-  engineInput,
-  movedOf,
-  needsLook,
-  rankAt,
-  problemSections,
-  readRun,
-  toldApart
-} from "./seats";
+import { assignRequest, engineInput, movedOf } from "./asking";
+import { buildBoard, needsLook, problemSections } from "./board";
+import { rankAt } from "./choiceTimes";
+import { readRun, toldApart } from "./reading";
 import { askedFor } from "./asked";
 import { askedAt, electiveAt } from "./time";
 import { NO_SEAT, seatIn, standOf, standsAsLeft, whyNotBack } from "./takeBack";

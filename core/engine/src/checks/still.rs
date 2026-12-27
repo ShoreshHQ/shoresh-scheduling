@@ -8,6 +8,7 @@ use serde_json::Value;
 
 use crate::canonical::js_number;
 use crate::js::compare_text;
+use crate::order::sort_by;
 use crate::setup::early_dates;
 
 use super::context::{Ctx, grouped};
@@ -52,7 +53,7 @@ pub struct Cells {
 /// The activities in settings order: by sort order (one that isn't a number last), then id.
 fn in_settings_order<'c>(acts: &'c [Act<'c>]) -> Vec<&'c Act<'c>> {
     let mut out: Vec<&Act<'_>> = acts.iter().collect();
-    out.sort_by(|a, b| {
+    sort_by(&mut out, |a, b| {
         match (a.sort, b.sort) {
             // Both finite: never NaN.
             (Some(x), Some(y)) => x.partial_cmp(&y).unwrap_or(Ordering::Equal),

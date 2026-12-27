@@ -8,6 +8,7 @@ use std::rc::Rc;
 use super::bounds::Bounds;
 use super::open::Cost;
 use super::over_run;
+use crate::order::{sort_by, sort_by_key};
 use crate::week_options::{
     ShortCounts, Shortfall, allowed, head_of, short_counts, shortfall, tie_of,
 };
@@ -355,7 +356,9 @@ impl Solver {
             )
         };
         let tie = |s: &Start| tie_of(st, v, s.act).unwrap_or(f64::NAN);
-        starts.sort_by(|x, y| rank(x).cmp(&rank(y)).then(tie(x).total_cmp(&tie(y))));
+        sort_by(&mut starts, |x, y| {
+            rank(x).cmp(&rank(y)).then(tie(x).total_cmp(&tie(y)))
+        });
         let starts = starts.into_iter().map(Choice::Start);
         starts.chain([Choice::Nothing]).collect()
     }
@@ -560,7 +563,7 @@ pub(super) fn solve(st: &mut WeekState, d: Day, cells: &[Cell], ask: Ask) -> Fou
         .filter_map(|&k| *st.search.free_at.get(k))
         .collect();
     // By time block, then in the build's order.
-    vars.sort_by_key(|v| (board.index_of(v.period), v.group.at()));
+    sort_by_key(&mut vars, |v| (board.index_of(v.period), v.group.at()));
     let mut was = Ledger::default();
     let mut groups: Vec<Group> = Vec::new();
     for slot in &vars {

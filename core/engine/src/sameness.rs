@@ -12,6 +12,7 @@ use serde_json::Value;
 use crate::canonical::js_number;
 use crate::js::{compare_text, compare_values, text, truthy};
 use crate::kept::places_kept_off_week;
+use crate::order::sort_by;
 use crate::read::Model;
 use crate::setup::Activity;
 
@@ -125,7 +126,7 @@ fn settings_key(model: &Model, a: &Activity, at: At) -> String {
     ];
     if !off.is_empty() {
         let mut off = off.clone();
-        off.sort_by(|x, y| compare_text(x, y));
+        sort_by(&mut off, |x, y| compare_text(x, y));
         parts.push(format!("off:{}", off.join(",")));
     }
     if let Some(area) = area {
@@ -147,7 +148,7 @@ pub fn acts_as_built(model: &Model) -> Vec<Activity> {
         let key = settings_key(model, &a, at);
         built.push((key, a));
     }
-    built.sort_by(|(ka, a), (kb, b)| {
+    sort_by(&mut built, |(ka, a), (kb, b)| {
         compare_text(ka, kb)
             .then_with(|| compare_values(Some(&a.name), Some(&b.name)))
             .then_with(|| compare_values(Some(&a.id), Some(&b.id)))

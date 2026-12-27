@@ -150,7 +150,6 @@
     "force-app/main/default/lwc/electiveSeats/__tests__/linked.test.js": 0.3,
     "force-app/main/default/lwc/electiveSeats/__tests__/menus.test.js": 2.1,
     "force-app/main/default/lwc/electiveSeats/__tests__/place.test.js": 0.3,
-    "force-app/main/default/lwc/electiveSeats/__tests__/seats.test.js": 0.5,
     "force-app/main/default/lwc/emptyState/__tests__/emptyState.test.js": 0.1,
     "force-app/main/default/lwc/engine/__tests__/across.test.js": 205.5,
     "force-app/main/default/lwc/engine/__tests__/areas.test.js": 35.8,

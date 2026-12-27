@@ -2,7 +2,7 @@
  * What the port adds to the desktop engine, in Salesforce's shapes: seat limits ("No limit",
  * blank or 0 seats placed as no limit), what didn't run, and which linked choice a seat came
  * from. What a director is told about a run is the seats screen's (problemSections), tested
- * there (electiveSeats seats.test.js, linked.test.js).
+ * there (electiveSeats asking.test.js, board.test.js, linked.test.js).
  */
 import { assignSeats, linkedSetPlan } from "c/electiveEngine";
 

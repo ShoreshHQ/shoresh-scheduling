@@ -2,7 +2,8 @@
 // seats in it, and a linked choice whose elective is closed closes whole. Every name is made up.
 import { assignSeats } from "c/electiveEngine";
 import { buildTerms } from "c/terms";
-import { assignRequest, engineInput, heldOf, movedOf, readRun } from "../seats";
+import { assignRequest, engineInput, heldOf, movedOf } from "../asking";
+import { readRun } from "../reading";
 import { MONDAY, TUESDAY, assignedView, runView, seat } from "./data/run";
 
 const t = buildTerms([
