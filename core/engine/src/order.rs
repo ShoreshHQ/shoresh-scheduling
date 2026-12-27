@@ -101,4 +101,29 @@ mod tests {
             }
         }
     }
+
+    /// A comparison that is no order at all (each item before every other, a round, drawn at
+    /// random): it ends, and every item is still there. On a long list Rust's sort may panic over
+    /// one, as it always could; that is before anything has moved.
+    #[test]
+    fn a_comparison_that_is_no_order_loses_nothing() {
+        let mut r = Mulberry32::new(11);
+        for len in [2, 3, SHORT, SHORT + 1, 50, 500] {
+            for kind in 0..3 {
+                let mut list: Vec<usize> = (0..len).collect();
+                let sorting = std::panic::AssertUnwindSafe(|| {
+                    sort_by(&mut list, |a, b| match kind {
+                        0 => Ordering::Less,
+                        1 => ((a + 1) % 3).cmp(&(b % 3)),
+                        _ => r.next_draw().total_cmp(&0.5),
+                    });
+                });
+                let ended = std::panic::catch_unwind(sorting).is_ok();
+                assert!(ended || len > SHORT);
+                assert!(ended || list.is_sorted(), "moved, then panicked");
+                list.sort_unstable();
+                assert!(list.into_iter().eq(0..len));
+            }
+        }
+    }
 }
