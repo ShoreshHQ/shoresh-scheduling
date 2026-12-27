@@ -1,7 +1,11 @@
 /** Today's own seat code, as its screen and its engine have it (lwc/electiveSeats, lwc/electiveEngine): for tests. */
+import path from "node:path";
 import type { LinkedGiven } from "../app/core/given.ts";
+import type { RunView } from "../../screens/seats/reading.ts";
 import type { withLinkedGiven } from "../app/core/linked-given.ts";
-import { LWC, todaysCode } from "./todays.ts";
+import { CORES_CHOICES, LWC, ON_THE_PAGE, todaysCode } from "./todays.ts";
+
+const REPO = path.resolve(import.meta.dirname, "../..");
 
 export interface SeatIn {
   readonly camperId: string | null;
@@ -57,14 +61,34 @@ export interface DayNaming {
   readonly firstDay: number;
 }
 export interface Shown {
-  readonly problems: Readonly<Record<string, unknown>>;
-  readonly offerings: readonly object[];
+  readonly problems: Readonly<Record<string, readonly unknown[]>> & {
+    readonly stray: readonly { readonly seat: { readonly id: string } }[];
+    readonly noSeats: readonly { readonly id: string }[];
+  };
+  readonly needsLook: boolean;
+  readonly offerings: readonly {
+    readonly key: string;
+    readonly subs: readonly { readonly text: string }[];
+    readonly cells: readonly {
+      readonly seats: number | null;
+      readonly key: string;
+      readonly offered: boolean;
+      readonly count: number;
+      readonly dots: readonly object[];
+    }[];
+  }[];
   readonly campers: readonly {
+    readonly name: string;
+    readonly noBunk: boolean;
     readonly rows: readonly {
       readonly cells: readonly { readonly words?: string }[];
     }[];
   }[];
-  readonly counter: readonly object[];
+  readonly counter: readonly {
+    readonly key: string;
+    readonly head: string;
+    readonly rows: readonly { readonly text: string; readonly aside: string }[];
+  }[];
   readonly panels: readonly {
     readonly none: boolean;
     readonly unreadable: boolean;
@@ -79,12 +103,19 @@ export interface Shown {
   /** Each linked choice's seats that could go back to it. */
   readonly back: readonly unknown[];
 }
-/** The seats screen as the app's page has it: what it says of choices comes with the run, from the core. */
+/** A made-up run as the door answers it but for `limit`, which is the core's, and how its camp says things. */
+export interface DrawnRun {
+  readonly view: RunView;
+  readonly words: readonly object[];
+  readonly naming: DayNaming | null;
+}
+/** The seats screen as the app's page has it: what it says of choices comes with the run, from the core, and its board is typed. */
 export interface SeatsOnThePage extends Pick<
   TodaysSeats,
   "said" | "shown" | "inputOf"
 > {
   readonly withLinkedGiven: typeof withLinkedGiven;
+  readonly runViewOfSeed: (seed: number) => DrawnRun;
   /** Does it in a season that says its days so. */
   readonly naming: <T>(
     days: DayNaming | null,
@@ -92,29 +123,81 @@ export interface SeatsOnThePage extends Pick<
   ) => Promise<T>;
 }
 
-const SAID = `
+/** The same exports, from the seats screen's files with these in the place of its own. */
+const entry = (instead: Readonly<Record<string, string>>): string => {
+  const at = (file: string): string => {
+    const ours = instead[file];
+    return JSON.stringify(
+      ours === undefined ? `${LWC}/electiveSeats/${file}.js` : `${REPO}/${ours}`
+    );
+  };
+  return `
+import { setDayNaming } from "c/dayNames";
+import { buildTerms } from "c/terms";
+import * as asking from ${at("asking")};
+import { askedFor } from ${at("asked")};
+import { buildBoard, needsLook, problemSections, splitWords, uncoveredWords } from ${at("board")};
+import { campersSheets, fullReportSheets, readDownload, rosterPages } from ${at("downloads")};
+import * as reading from ${at("reading")};
+import { whyNotBack } from ${at("takeBack")};
+import { askedAt, electiveAt } from ${at("time")};
+export { runViewOfSeed } from "${REPO}/rulebook/differential/boardCamps.js";
+export { assignSeats, linkedGiven } from "c/electiveEngine";
+export { withLinkedGiven } from "${REPO}/cloudflare/app/core/linked-given.ts";
+export const naming = async (days, does) => {
+  setDayNaming(days);
+  try {
+    return await does();
+  } finally {
+    setDayNaming(null);
+  }
+};
+export const requestOf = (view, placed) => asking.assignRequest(reading.readRun(view), placed);
+export const planSeats = (view) => asking.planSeats(view);
+export const inputOf = (view) => asking.engineInput(reading.readRun(view)).input;
 export const said = (view, section, terms = []) => {
   const words = buildTerms(terms);
   return problemSections(buildBoard(reading.readRun(view), words), words)
     .filter(({ key }) => key === section)
     .flatMap(({ rows }) => rows.map(({ text, aside }) => [text, aside]));
 };
-`;
-const SHOWN = `
-import { setDayNaming } from "c/dayNames";
-import * as asking from "${LWC}/electiveSeats/asking.js";
-import { askedFor } from "${LWC}/electiveSeats/asked.js";
-import { electiveAt } from "${LWC}/electiveSeats/time.js";
-import { campersSheets, fullReportSheets, readDownload } from "${LWC}/electiveSeats/downloads.js";
-import { whyNotBack } from "${LWC}/electiveSeats/takeBack.js";
-export const inputOf = (view) => asking.engineInput(reading.readRun(view)).input;
+/** What a cell of the board gives the screen; what isn't so may be false or left out. */
+const cellShown = ({ key, column, offering, offered, count, seats, text, of, dots, dropped, look, over, below, roster }) => ({
+  key, column, offering, count, seats, dots, roster,
+  offered: !!offered, look: !!look, over: !!over, below: !!below,
+  text: text || "", of: of || "", dropped: dropped || null
+});
+const camperCellShown = ({ key, attends, unplaced, name, words, locked }) => ({
+  key, attends: !!attends, unplaced: !!unplaced, name: name || "", words: words || "", locked: !!locked
+});
+const problemsShown = (board) => {
+  const p = board.problems;
+  return {
+    unplaced: p.unplaced,
+    dropped: p.dropped.map(({ offering, column, had, needed }) => ({ offering, column, had, needed })),
+    belowMinimum: p.belowMinimum.map(({ offering, column, count, minimum }) => ({ offering, column, count, minimum })),
+    overSeats: p.overSeats.map(({ offering, column, count, seats }) => ({ offering, column, count, seats })),
+    stray: p.stray,
+    noSeats: p.noSeats,
+    noOfferings: p.noOfferings,
+    linked: p.linked.map(({ key, ids, name, text }) => ({ key, ids, name, text })),
+    split: p.split.map((one) => ({
+      camper: one.camper, linkedChoiceId: one.linkedChoiceId, name: one.name, reason: one.reason,
+      words: splitWords(one, board), when: (board.columnByKey.get(one.timeKey) || {}).words || ""
+    })),
+    uncovered: p.uncovered.map((one) => ({
+      camper: one.camper, linkedChoiceId: one.linkedChoiceId, words: uncoveredWords(one)
+    })),
+    unreadable: p.unreadable,
+    unmatched: p.unmatched
+  };
+};
 export const shown = (view, terms = [], naming = null) => {
   setDayNaming(naming);
   try {
     const words = buildTerms(terms);
     const run = reading.readRun(view);
     const board = buildBoard(run, words);
-    const { linkedUnchecked, ...problems } = board.problems;
     const download = readDownload({ view, weekName: "Week 1" }, words);
     let campersFile;
     try {
@@ -123,13 +206,33 @@ export const shown = (view, terms = [], naming = null) => {
       campersFile = error.message;
     }
     const cells = board.offeringRows.flatMap((row) => row.cells);
+    const times = cells.map(({ key }) => electiveAt(run, board, key, words));
     return structuredClone({
-      problems: { ...problems, linkedUnchecked },
-      offerings: board.offeringRows,
-      campers: board.camperSections,
-      counter: problemSections(board, words),
+      run: {
+        campers: run.campers,
+        times: run.campers.map((one) => run.timesOf(one).map(({ key }) => key)),
+        apart: run.campers.map(({ id }) => reading.toldApart(run, words).get(id) || "")
+      },
+      problems: problemsShown(board),
+      needsLook: !!needsLook(board),
+      columns: board.columns,
+      camperTimes: board.camperTimes,
+      placed: board.counter,
+      seatAt: [...board.seatAt],
+      offerings: board.offeringRows.map((row) => ({ ...row, cells: row.cells.map(cellShown) })),
+      campers: board.camperSections.map((section) => ({
+        ...section,
+        rows: section.rows.map((row) => ({ ...row, cells: row.cells.map(camperCellShown) }))
+      })),
+      counter: problemSections(board, words).map(({ key, head, rows }) => ({
+        key, head, rows: rows.map(({ key, text, aside, target }) => ({ key, text, aside, target }))
+      })),
       panels: run.campers.map(({ id }) => askedFor(run, board.seatAt, id, words)),
-      times: cells.map(({ key }) => electiveAt(run, board, key, words)),
+      times,
+      panelsThen: times.flatMap((at) =>
+        at === null ? [] : run.campers.slice(0, 2).map(({ id }) => askedAt(run, board, id, at, words))
+      ),
+      rosters: rosterPages(download),
       report: fullReportSheets(download),
       campersFile,
       back: (view.linkedChoices ?? []).flatMap((linked) =>
@@ -151,30 +254,12 @@ export const shown = (view, terms = [], naming = null) => {
   }
 };
 `;
-const ENTRY = `
-export { assignSeats, linkedGiven } from "c/electiveEngine";
-import { buildTerms } from "c/terms";
-import { buildBoard, problemSections } from "${LWC}/electiveSeats/board.js";
-import * as reading from "${LWC}/electiveSeats/reading.js";
-export const requestOf = (view, placed) => asking.assignRequest(reading.readRun(view), placed);
-export const planSeats = (view) => asking.planSeats(view);
-${SAID}${SHOWN}`;
-const ON_THE_PAGE = `
-import { buildTerms } from "c/terms";
-import { buildBoard, problemSections } from "${LWC}/electiveSeats/board.js";
-import * as reading from "${LWC}/electiveSeats/reading.js";
-export { withLinkedGiven } from "${LWC}/../../../../cloudflare/app/core/linked-given.ts";
-export const naming = async (days, does) => {
-  setDayNaming(days);
-  try {
-    return await does();
-  } finally {
-    setDayNaming(null);
-  }
 };
-${SAID}${SHOWN}`;
 
 export const todaysSeats = (): Promise<TodaysSeats> =>
-  todaysCode(ENTRY) as Promise<TodaysSeats>;
+  todaysCode(entry({})) as Promise<TodaysSeats>;
+/** The page as it was before its board was typed: today's board, given the core's reading of the choices. */
+export const seatsBeforeTyped = (): Promise<SeatsOnThePage> =>
+  todaysCode(entry(CORES_CHOICES), CORES_CHOICES) as Promise<SeatsOnThePage>;
 export const seatsOnThePage = (): Promise<SeatsOnThePage> =>
-  todaysCode(ON_THE_PAGE, true) as Promise<SeatsOnThePage>;
+  todaysCode(entry(ON_THE_PAGE), ON_THE_PAGE) as Promise<SeatsOnThePage>;

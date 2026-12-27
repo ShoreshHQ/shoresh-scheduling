@@ -1,7 +1,8 @@
 /** How full an offering is, as the core counts it (Apex ElectiveSeatCounts, ELECT-4.1, 4.11), and Roots' seats. */
 import type { SeasonSetup } from "../../../screens/records/setup.ts";
+import type { ElectiveTime } from "../../../screens/seats/reading.ts";
 import type { CampInTab } from "./camp.ts";
-import { answerOf, type ElectiveTime } from "./elective-core.ts";
+import { answerOf, limitOf } from "./elective-core.ts";
 import type { Seat } from "./elective-rows.ts";
 import { runNow, runsOn } from "./elective-run.ts";
 import type { Here, Row } from "./here.ts";
@@ -50,21 +51,6 @@ export const countsOf = (
     seated,
     added,
     at: at.map(({ time, offering }) => ({ time, offering }))
-  });
-
-/** An offering's seats, and those free beside these locked ones; null for no limit. */
-export const limitOf = (
-  camp: Pick<CampInTab, "askCoreRaw">,
-  offering: SeasonSetup["offerings"][number] | undefined,
-  locked = 0
-): Promise<{ readonly limit: number | null; readonly free: number | null }> =>
-  answerOf(camp, {
-    call: "seatLimit",
-    offering: {
-      seats: offering?.seats ?? null,
-      noLimit: offering?.noSeatLimit ?? false
-    },
-    locked
   });
 
 const SEAT_ROWS = 4;

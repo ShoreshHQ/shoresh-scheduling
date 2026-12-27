@@ -19,7 +19,13 @@ import { headingMeaning } from "c/choicesReader";
 import { sanitizeCell } from "c/lists";
 import { shortDate } from "c/terms";
 import { dayLabel, shortClock } from "c/scheduleViews";
-import { buildBoard, splitWords, timeWords, uncoveredWords } from "./board";
+import {
+  buildBoard,
+  ordinal,
+  splitWords,
+  timeWords,
+  uncoveredWords
+} from "./board";
 import { refusal } from "c/errors";
 import { CHOICES_READ, UNREAD } from "./chosenWords";
 import { bunkName, readRun } from "./reading";
@@ -500,11 +506,11 @@ export function summaryRows(d) {
     .sort((a, b) => a - b)
     .forEach((rank) =>
       rows.push([
-        `${RANK_NAMES[rank] || `Choice ${rank}`} choice`,
+        `${RANK_NAMES[rank] || ordinal(rank)} choice`,
         byRank.get(rank)
       ])
     );
-  if (!board.chosen.known)
+  if (!board.chosen.known && board.problems.unreadable.length)
     rows.push([UNREAD, board.problems.unreadable.length]);
   if (oneOf) rows.push(["One of their choices", oneOf]);
   if (notChosen) rows.push(["Not one they chose", notChosen]);

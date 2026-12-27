@@ -2,6 +2,7 @@
 import type { Answer } from "../../../screens/records/failure.ts";
 import type { Day } from "../../../screens/records/records.ts";
 import type { SeasonSetup } from "../../../screens/records/setup.ts";
+import type { ElectiveTime } from "../../../screens/seats/reading.ts";
 import { CoreNotStarted } from "../../../screens/week/open-week.ts";
 import type { CampInTab } from "./camp.ts";
 import { thrown } from "./errors.ts";
@@ -32,19 +33,6 @@ export async function answerOf<T>(
   return reply.answer;
 }
 
-/** A day, a time block and a division where an elective set sits (Apex ElectivePeriod). */
-export interface ElectiveTime {
-  readonly key: string;
-  readonly day: string;
-  readonly blockId: string;
-  readonly blockName: string;
-  readonly startTime: string | null;
-  readonly blockOrder: number;
-  readonly divisionId: string | null;
-  readonly divisionOrder: number;
-  readonly groupIds: readonly string[];
-  readonly offeringIds: readonly string[];
-}
 export interface ElectiveTimes {
   readonly times: readonly ElectiveTime[];
   /** Every cell that holds the set, "2026-07-08|<block>|<division>|<group>". */
@@ -122,4 +110,20 @@ export const electiveTimes = (
       division,
       group
     }))
+  });
+
+/** An offering's seats, and those free beside these locked ones; null for no limit. */
+export const limitOf = (
+  camp: Pick<CampInTab, "askCoreRaw">,
+  offering:
+    Pick<SeasonSetup["offerings"][number], "seats" | "noSeatLimit"> | undefined,
+  locked = 0
+): Promise<{ readonly limit: number | null; readonly free: number | null }> =>
+  answerOf(camp, {
+    call: "seatLimit",
+    offering: {
+      seats: offering?.seats ?? null,
+      noLimit: offering?.noSeatLimit ?? false
+    },
+    locked
   });
