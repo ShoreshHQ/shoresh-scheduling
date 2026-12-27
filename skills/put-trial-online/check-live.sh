@@ -3,8 +3,61 @@
 #   sh check-live.sh <host>          the host's name only, such as try.example.org (the app at its root)
 #   PREFIX=/try sh check-live.sh <host>     the present trial, at /try/ of a site
 #   MAIN=www.example.org sh check-live.sh <host>   also looks that /try and /try/ of that site lead here
+#   ALSO_BUILD=<build name> sh check-live.sh <host>   also looks that this other build's files answer (the one
+#                                      kept beside the live one in an update, or the new one in its first step)
 # Needs curl. It prints one line for each thing looked at: ok, or WRONG with what it saw.
+#
+# Right after an update, Cloudflare's machines don't all hold the same files for a minute or two, so one look
+# can say WRONG for something that is about to be right. This looks again until it has SETTLE_LOOKS clean looks
+# in a row (default 3), SETTLE_PAUSE seconds apart (default 10), and says WRONG only when it has not got them within
+# SETTLE_LIMIT seconds (default 300): a real fault never gets clean looks and ends as WRONG, with what the last
+# look saw. SETTLE_LOOKS=1 SETTLE_LIMIT=0 is one look, as before. All of these are whole numbers of seconds
+# (looks at least 1). Every request waits at most CHECK_MAX_TIME seconds (default 5), so a machine that does not
+# answer ends as WRONG and does not hang this.
 # SCHEME=http (and a host with its port) is for trying this on this computer first (npm run app).
+whole() { # name value: a whole number of seconds, or a plain refusal
+  case "$2" in
+    "" | *[!0-9]*) echo "$1 must be a whole number of seconds, not '$2'"; exit 2 ;;
+  esac
+}
+if [ -z "${LOOKING-}" ]; then
+  looks="${SETTLE_LOOKS:-3}"
+  limit="${SETTLE_LIMIT:-300}"
+  pause="${SETTLE_PAUSE:-10}"
+  whole SETTLE_LOOKS "$looks"; whole SETTLE_LIMIT "$limit"; whole SETTLE_PAUSE "$pause"
+  whole CHECK_MAX_TIME "${CHECK_MAX_TIME:-5}"
+  [ "$looks" -ge 1 ] || { echo "SETTLE_LOOKS must be at least 1"; exit 2; }
+  log="$(mktemp)" || exit 2
+  start="$(date +%s)"
+  clean=0
+  count=0
+  while :; do
+    count=$((count + 1))
+    LOOKING=1 sh "$0" "$@" > "$log"
+    code=$?
+    if [ "$code" -eq 2 ]; then cat "$log"; rm -f "$log"; exit 2; fi
+    if [ "$code" -eq 0 ]; then clean=$((clean + 1)); else clean=0; fi
+    if [ "$clean" -ge "$looks" ]; then
+      cat "$log"; rm -f "$log"
+      echo "Settled: $clean clean looks in a row (look $count)."
+      exit 0
+    fi
+    if [ $(($(date +%s) - start)) -ge "$limit" ]; then
+      cat "$log"; rm -f "$log"
+      echo "Not settled after look $count: no $looks clean looks in a row within $limit seconds. What the last look saw is above."
+      exit 1
+    fi
+    if [ "$code" -eq 0 ]; then
+      echo "look $count: clean ($clean of $looks in a row); looking again in $pause seconds"
+    else
+      why="$(grep -m1 '^WRONG' "$log" | cut -c1-120)"
+      [ -n "$why" ] || why="ended with code $code and no WRONG line"
+      echo "look $count: not clean yet ($why); looking again in $pause seconds"
+    fi
+    sleep "$pause"
+  done
+fi
+curl() { command curl --max-time "${CHECK_MAX_TIME:-5}" "$@"; }
 host="$1"
 scheme="${SCHEME:-https}"
 p="${PREFIX-}"
@@ -45,6 +98,10 @@ for other in "$p/" "$p/medium/" "$p/blank/"; do
   now="$(curl -sS "$base$other" | grep -o 'v/[0-9a-f]\{12\}/' | sort -u)"
   [ "$now" = "$build" ] && say ok "$other names the same build" || say WRONG "$other names the same build" "$now"
 done
+# A page that still names the build kept beside is one from a machine that has not switched yet.
+if [ -n "${ALSO_BUILD-}" ] && [ "$build" = "v/$ALSO_BUILD/" ]; then
+  say WRONG "the pages name the new build" "they still name build $ALSO_BUILD (a machine that has not switched, or the wrong build was given)"
+fi
 id="$(printf '%s' "$build" | sed 's#^v/##; s#/$##')"
 for file in app.js opening.js app.css core-worker.js file-worker.js sheetjs.js engine.wasm camps/small.json camps/blank.json licences.txt files/inter-latin-400-normal.woff2; do
   h="$(head_of "$p/v/$id/$file" -H 'accept-encoding: br, gzip')"
@@ -58,6 +115,20 @@ for file in app.js opening.js app.css core-worker.js file-worker.js sheetjs.js e
       has "$h" '^content-encoding: \(br\|gzip\|zstd\)' && say ok "$file is squeezed" || say WRONG "$file is squeezed" "no content-encoding" ;;
   esac
 done
+
+# The build kept beside this one (an update keeps the one before; its first step holds the new one): its
+# files answer, and are kept a year. Pages never name it, so this is the only place it is looked at.
+if [ -n "${ALSO_BUILD-}" ]; then
+  case "$ALSO_BUILD" in
+    *[!0-9a-f]* | "") say WRONG "ALSO_BUILD is a build's name" "$ALSO_BUILD" ;;
+    *)
+      for also in app.js opening.js app.css core-worker.js engine.wasm camps/small.json licences.txt; do
+        h="$(head_of "$p/v/$ALSO_BUILD/$also")"
+        has "$h" '^http/[0-9.]* 200' && has "$h" '^cache-control: public, max-age=31536000, immutable' && say ok "$also of build $ALSO_BUILD answers" || say WRONG "$also of build $ALSO_BUILD answers" "$(printf '%s' "$h" | head -1)"
+        has "$h" "^content-security-policy: default-src 'none'" && has "$h" '^x-content-type-options: nosniff' && say ok "$also of build $ALSO_BUILD has the strict policy and nosniff" || say WRONG "$also of build $ALSO_BUILD has the strict policy and nosniff" "missing"
+      done ;;
+  esac
+fi
 
 # Addresses that are not there are 404, and the last slash is added.
 for none in "$p/nothing-here" "$p/nothing-here/" "$p/v/" "$p/v/$id/" "$p/v/000000000000/app.js" "$p/v/$id/nothing.js" "$p/_headers" "$p/try/"; do

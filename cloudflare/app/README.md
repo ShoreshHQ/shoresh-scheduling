@@ -25,7 +25,7 @@ What Salesforce would supply, and who does here:
   times meet. The build writes both: `built/` for a visitor, and `built-for-walks/`, the same app at the same
   addresses with the tests' camps (one of them has two programs, and is never offered or put online), which every
   walk opens unless it asks for `BUILT`. `npm run app:online` writes only a visitor's, at the root of its own address
-  (`trial/built-app`); every build's files are in the folder `v/<build>/`, named for what they are. A week no one has built is laid down from setup each
+  (`trial/built-app`); every build's files are in the folder `v/<build>/`, named for what they are. An online update's upload also holds the build live now, kept from the last upload and checked by its name (`keep-last.ts`; `skills/put-trial-online`). A week no one has built is laid down from setup each
   time it is opened (`door/start-week.ts`), and what has no room is said.
 - **Where the tab keeps it:** `door/kept.ts` and, in the browser's IndexedDB, `door/shelf.ts`: "What the browser keeps",
   below.
