@@ -174,9 +174,10 @@ export function headersFor(
   /**
    * The app's files are all in one folder for each build (`/v/<build>/`), and never change once given
    * out: the one year's rule is for that folder alone, never for `/v/` at large, so a file missing for a
-   * moment in a deploy is not remembered as missing.
+   * moment in a deploy is not remembered as missing. An update that keeps the build before it (the
+   * preview, skills/put-trial-online) names both: one rule each, never more than the builds given.
    */
-  build?: string
+  build?: string | readonly string[]
 ): string {
   const all: Record<string, string> = {
     "content-security-policy": POLICY,
@@ -189,10 +190,13 @@ export function headersFor(
   // The pages only, one rule each: Cloudflare must add no script to a page. Not on every file, which
   // would stop it compressing the core.
   const pages = [`${base}/`, ...camps.map((key) => `${base}/${key}/`)];
-  const kept =
-    build !== undefined
-      ? `\n${base}/v/${build}/*\n  cache-control: public, max-age=31536000, immutable\n`
-      : "";
+  const builds = build === undefined ? [] : [build].flat();
+  const kept = builds
+    .map(
+      (one) =>
+        `\n${base}/v/${one}/*\n  cache-control: public, max-age=31536000, immutable\n`
+    )
+    .join("");
   return `${every}${kept}${pages.map((page) => `\n${page}\n  cache-control: public, max-age=0, must-revalidate, no-transform\n`).join("")}`;
 }
 
