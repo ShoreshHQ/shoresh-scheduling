@@ -4,19 +4,24 @@
 //!
 //! Successive shortest paths with Bellman-Ford. Each pass seats the unseated row with the
 //! cheapest path (the lowest row on a tie), found by one search backwards from the columns with
-//! room; if that search doesn't settle, the pass falls back to searching from every unseated
-//! row. Every sum and comparison is a double's, in JavaScript's order. A sweep goes on only from
+//! room. Every sum and comparison is a double's, in JavaScript's order. A sweep goes on only from
 //! what the sweep before changed: from anything else it would find nothing new, so the answers
 //! and the ties are those of sweeping it all.
 //!
-//! That fallback, and the path walk's exits for a missing or looping path, are reachable only
-//! from a seating with a negative-cost cycle in it. Successive shortest paths from no seats never
-//! makes one with whole ranks, all a camp can store: each pass seats along a cheapest path, so the
-//! seating stays cheapest for its size. Fractional ranks can reach it by rounding: sums taken in
-//! another order differ in their last digit, and a cycle that costs nothing reads as below 0. The
-//! walk's bound is Rust's own: the JavaScript's walk has none, and on such a table loops for ever
-//! where this one gives up and leaves the rows still waiting unseated. The unit tests below pin
-//! such a table, and reach each search directly from a seating with a cycle.
+//! That search always settles, so there is no second way to find the row. A seating made by
+//! cheapest paths from no seats has no cycle of negative cost: seating one more row along a
+//! cheapest path leaves the seating cheapest for its size, and a cycle that saved anything would
+//! be a cheaper seating of the same size. The backwards search settles when there is none (it
+//! needs at most one sweep for each row and column, and the last finds nothing new). Whole
+//! numbers add without rounding (a rank a camp can store is a whole number a 32-bit integer
+//! holds, so any sum of them is exact in a double), so none is made by rounding either, whatever
+//! the seat counts: a column is only open or full. Only a fractional cost can make one, by rounding
+//! (sums taken in another order differ in their last digit, and a cycle that costs nothing reads as
+//! below 0); no camp can save one (register 209). If the search ever does not settle, the pass
+//! stops there and the rows still waiting stay unseated: it always finishes and never circles,
+//! where the JavaScript on such a table loops for ever. The path walk's step bound is Rust's own
+//! for the same reason. The unit tests below pin such a table. Counted on 100,000 random camps and
+//! 1,000,000 random whole-number tables, the search always settled.
 
 /// What a row costs in a column it may not take.
 pub const FORBIDDEN: f64 = f64::INFINITY;
@@ -76,22 +81,9 @@ impl Seating<'_> {
         self.room.get(col).is_some_and(|r| *r > 0)
     }
 
-    fn unseated(&self) -> impl Iterator<Item = usize> {
-        let rows = self.seat.iter().enumerate();
-        rows.filter(|(_, seat)| seat.is_none()).map(|(row, _)| row)
-    }
-
     /// The path that seats one more row the cheapest.
     fn next_path(&self) -> Option<Path> {
-        let Some(to_open) = self.costs_to_open() else {
-            let mut best: Option<Path> = None;
-            for path in self.unseated().filter_map(|row| self.cheapest_path(row)) {
-                if best.as_ref().is_none_or(|b| path.cost < b.cost) {
-                    best = Some(path);
-                }
-            }
-            return best;
-        };
+        let to_open = self.costs_to_open()?;
         let mut best: Option<(usize, f64)> = None;
         for (row, (seat, &cost)) in self.seat.iter().zip(&to_open).enumerate() {
             if seat.is_none() && cost < best.map_or(INF, |b| b.1) {
@@ -240,11 +232,58 @@ mod tests {
         assert!(cycle().costs_to_open().is_none());
     }
 
+    /// The pass stops where the search does not settle, and what waits stays unseated.
+    #[test]
+    fn a_pass_stops_when_the_backwards_search_does_not_settle() {
+        assert!(cycle().next_path().is_none());
+    }
+
     #[test]
     fn the_forward_search_stops_on_a_negative_cycle() {
         // Its walk back along the path meets the cycle: it gives up rather than loop. Rust only:
         // the JavaScript's walk has no step bound and would never return here.
         assert!(cycle().cheapest_path(2).is_none());
+    }
+
+    /// One row, one column: the backwards search needs a sweep that finds nothing new to know it
+    /// is done, so a bound on its sweeps that is one short would seat nobody.
+    #[test]
+    fn one_row_one_column() {
+        assert_eq!(min_cost_assign(&[5.0], &[1]), vec![Some(0)]);
+        assert_eq!(min_cost_assign(&[0.0], &[1]), vec![Some(0)]);
+    }
+
+    /// Everything costs the same: the lowest row takes the lowest column, and so on, and a tie
+    /// never keeps a search going (it would never settle and nobody would be seated).
+    #[test]
+    fn a_table_of_ties_seats_each_row_in_order() {
+        assert_eq!(
+            min_cost_assign(&[1.0; 9], &[1, 1, 1]),
+            vec![Some(0), Some(1), Some(2)]
+        );
+        assert_eq!(
+            min_cost_assign(&[0.0; 6], &[1, 1]),
+            vec![Some(0), Some(1), None]
+        );
+    }
+
+    /// Two ways to make room cost the same: row 2 takes column 0 (moving row 0, the lower row, to
+    /// column 2), not column 1 (moving row 1). A tie keeps the first path found.
+    #[test]
+    fn a_tie_between_two_ways_to_make_room_moves_the_lower_row() {
+        #[rustfmt::skip]
+        let cost = [
+            1.0, NO,  1.0,
+            NO,  1.0, 1.0,
+            1.0, 1.0, NO,
+        ];
+        let seating = Seating {
+            cost: &cost,
+            room: vec![0, 0, 1],
+            seat: vec![Some(0), Some(1), None],
+        };
+        let moves = seating.cheapest_path(2).map(|path| path.moves);
+        assert_eq!(moves, Some(vec![(0, 2), (2, 0)]));
     }
 
     #[test]

@@ -26,7 +26,7 @@
 //! | `linked.rs` | Linked choices: which are sets here, over which periods, and who gets each |
 //! | `one_time.rs` | One time solved: placed, minimums to run, why a camper got what they didn't ask for |
 //! | `output.rs` | The typed seats and what didn't run, written as JSON |
-//! | `reference/`, `differential.rs`, `error_order.rs` | Tests only: the old solver, run beside this one on seeded random camps, and which wrong field is named first |
+//! | `random.rs`, `error_order.rs` | Tests only: seeded random camps and what they must keep, and which wrong field is named first |
 
 mod camp;
 mod choices;
@@ -36,13 +36,9 @@ mod output;
 mod read;
 
 #[cfg(test)]
-mod differential;
-#[cfg(test)]
 mod error_order;
 #[cfg(test)]
 mod random;
-#[cfg(test)]
-mod reference;
 
 use serde_json::{Map, Value};
 
@@ -114,6 +110,28 @@ mod tests {
         assert_eq!(
             ask(r#"{"offerings":[{"timeId":"t1","activityId":"a1","seats":"5"}]}"#),
             refused("requestMissing", "seats")
+        );
+    }
+
+    /// A list of records with a row that is no record is refused whole, naming the list; the
+    /// door reads stricter than JavaScript here on purpose (a row that is not an object).
+    #[test]
+    fn a_list_with_a_row_that_is_no_record_is_refused() {
+        assert_eq!(
+            ask(r#"{"campers":[7]}"#),
+            refused("requestMissing", "campers")
+        );
+        assert_eq!(
+            ask(r#"{"campers":[{"id":"c1"},"x"]}"#),
+            refused("requestMissing", "campers")
+        );
+        assert_eq!(
+            ask(r#"{"offerings":[null]}"#),
+            refused("requestMissing", "offerings")
+        );
+        assert_eq!(
+            ask(r#"{"campers":"c1"}"#),
+            refused("requestMissing", "campers")
         );
     }
 

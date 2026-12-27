@@ -18,8 +18,6 @@
 )]
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
-use std::fs;
-use std::path::Path;
 
 use serde_json::{Map, Value, json};
 
@@ -775,24 +773,6 @@ pub(super) fn refusals() -> Vec<String> {
 }
 
 // ---- the camps, and what they must reach ----
-
-/// Every recorded seat case's input.
-pub(super) fn recorded() -> Vec<(String, Value)> {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../rulebook/cases/seats");
-    let mut paths: Vec<_> = fs::read_dir(&dir)
-        .unwrap()
-        .map(|e| e.unwrap().path())
-        .collect();
-    paths.sort();
-    let mut out = Vec::new();
-    for path in paths {
-        let doc: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
-        for case in rows(&doc, "cases") {
-            out.push((s(case, "id").to_owned(), case["input"].clone()));
-        }
-    }
-    out
-}
 
 pub(super) fn setting(name: &str, otherwise: u32) -> u32 {
     std::env::var(name)

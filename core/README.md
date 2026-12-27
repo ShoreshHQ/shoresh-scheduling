@@ -164,7 +164,7 @@ cargo build with `-j 2`; CI runs all of them, `docs/ci-setup.md`):
 | Patterns benchmark (point 7) | `cargo test -j 2 --release -p engine --test patterns_bench -- --ignored --nocapture` |
 | Seat rules differential, old against typed | `cargo test -j 2 -p engine --lib seat_rules::` (`DIFF_SEEDS=30000`, `DIFF_FROM` for the first seed) |
 | Seat rules benchmark | `cargo test -j 2 --release -p engine --test seat_rules_bench -- --ignored --nocapture` |
-| Elective seats differential, old against typed | `cargo test -j 2 -p engine --lib seats::` (`DIFF_SEEDS`, 20,000 by default; `DIFF_FROM`) |
+| Elective seats, random camps and invariants | `cargo test -j 2 -p engine --lib seats::` (`DIFF_SEEDS`, 20,000 by default; `DIFF_FROM`) |
 | Elective seats benchmark | `cargo test -j 2 --release -p engine --test seats_bench -- --ignored --nocapture` |
 | Learned screen, the core's own random requests and invariants | `cargo test -j 2 -p engine --lib learned_screen::` (`DIFF_SEEDS`, `DIFF_FROM`) |
 | Learned screen differential, JavaScript against the WebAssembly | `npx sfdx-lwc-jest -- --config jest.differential.config.js --maxWorkers=2 learned-screen` (`DIFF_LEARNED_SEEDS`, 5,000 by default; `DIFF_LEARNED_FROM`; build the WebAssembly first) |
@@ -250,16 +250,16 @@ Tests only:
 
 Elective seats (typed, convention points 1, 3, 5, 7, 10; PR #821): `engine/src/seats/` replaces `seats.rs`.
 
-| File                                              | What it does                                                                                                                                                                             |
-| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `mod.rs`                                          | The door, and the order of the work                                                                                                                                                      |
-| `read.rs`                                         | The edge: the request read once into typed rows that borrow its text, refused at its first wrong field                                                                                   |
-| `camp.rs`                                         | The run's campers and times in order, and what each time holds                                                                                                                           |
-| `choices.rs`                                      | The best rank each camper gave each key and each linked choice, at each time                                                                                                             |
-| `linked.rs`                                       | Linked choices: which are sets here, over which periods, and who gets each                                                                                                               |
-| `one_time.rs`                                     | One time solved: placed, minimums to run, why a camper got what they didn't ask for                                                                                                      |
-| `output.rs`                                       | The typed answer written as JSON                                                                                                                                                         |
-| `reference/`, `differential.rs`, `error_order.rs` | Tests only: the old solver and matching, word for word; both run on recorded cases and random camps with odd ids, failing unless every rule is reached; which wrong field is named first |
+| File                          | What it does                                                                                                                                                                                                       |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `mod.rs`                      | The door, and the order of the work                                                                                                                                                                                |
+| `read.rs`                     | The edge: the request read once into typed rows that borrow its text, refused at its first wrong field                                                                                                             |
+| `camp.rs`                     | The run's campers and times in order, and what each time holds                                                                                                                                                     |
+| `choices.rs`                  | The best rank each camper gave each key and each linked choice, at each time                                                                                                                                       |
+| `linked.rs`                   | Linked choices: which are sets here, over which periods, and who gets each                                                                                                                                         |
+| `one_time.rs`                 | One time solved: placed, minimums to run, why a camper got what they didn't ask for                                                                                                                                |
+| `output.rs`                   | The typed answer written as JSON                                                                                                                                                                                   |
+| `random.rs`, `error_order.rs` | Tests only: seeded random camps with odd ids, failing unless every rule is reached, and the rules every answer keeps; which wrong field is named first. Today's JavaScript is compared in `rulebook/differential/` |
 
 `min_cost.rs` takes a flat table of costs and whole seats. A time and an activity are matched as one text joined by a NUL (`linked.rs` `slot`), as the old code did, so ids that join alike still count as one. A caller sends each of a linked choice's periods once: one sent twice gives a camper two seats, counted as one.
 
