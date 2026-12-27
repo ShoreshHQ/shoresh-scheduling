@@ -19,7 +19,9 @@
  * exact answers in `__tests__/checks.test.js`, "where the two sides answer differently"):
  * - the checks of a special day's own schedule (`withSpecialDays`, register row 101): the weeks
  *   carry no `specials`; a day a special day replaces is still left out of the checks;
- * - a camp step 1 stops (no activity running, no days): the core answers nothing (counted);
+ * - a camp step 1 stops: the core answers nothing (counted, and each must be one of step 1's own
+ *   reasons). Of the weeks drawn about two in three are a week of special days only (a holiday
+ *   week, which a camp can reach: pinned), the rest no activity running or set up (protocol 1.3);
  * - an id that is not text or holds a "|", a record with no id or one given twice, a date given
  *   twice: the door refuses them before it reads anything (GEN-1.13, 1.14, `ids_apart.rs`);
  * - a day with no date, days out of date order, a row longer than its day's blocks, a place or a
@@ -48,7 +50,7 @@ import { canonical } from "../js/canonical";
 import { engineInput, inSeason, neutralCamp } from "../js/adapter";
 import { withPlaced } from "./compare";
 import { lockKey } from "../../force-app/main/default/lwc/engine/weekFixed";
-import { mulberry32 } from "../../force-app/main/default/lwc/engine/random";
+import { Draw } from "./draw";
 import {
   activity,
   block,
@@ -59,24 +61,6 @@ import { sizedCamp } from "./camps";
 
 const fs = require("fs");
 const path = require("path");
-
-class Draw {
-  constructor(seed) {
-    this.r = mulberry32(Math.imul(seed, 0x9e3779b9) >>> 0);
-  }
-  f() {
-    return this.r();
-  }
-  chance(p) {
-    return this.r() < p;
-  }
-  below(n) {
-    return Math.min(Math.floor(this.r() * n), Math.max(n - 1, 0));
-  }
-  pick(list) {
-    return list.length ? list[this.below(list.length)] : undefined;
-  }
-}
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
 
@@ -672,17 +656,18 @@ export function jsChecks(week) {
 }
 
 /**
- * Whether today's JavaScript stops this camp at step 1 (no activities set up or running, no
- * days, every day special). The core's door answers nothing for such a camp (a week was never
- * built from it); the screens' check runs on it anyway, on a week that cannot be there.
+ * Why today's JavaScript stops this camp at step 1 (no activities set up or running, no days,
+ * every day special), in its words; null when it does not. The core's door answers nothing for
+ * such a camp (a week was never built from it); the screens' check runs on it anyway, on a week
+ * that cannot be there.
  */
 export function jsStops({ camp, days }) {
   try {
     const input = engineInput({ ...clone(camp), days: clone(days) });
     const result = inSeason(camp, () => generateWeek(input));
-    return result.ok === false;
+    return result.ok === false ? result.error : null;
   } catch {
-    return false;
+    return null;
   }
 }
 

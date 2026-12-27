@@ -26,6 +26,9 @@ const SEEDS = Number(process.env.DIFF_CHECKS_SEEDS || 1000);
 const FROM = Number(process.env.DIFF_CHECKS_FROM || 1);
 
 const { module } = loadModule();
+/** What step 1 says when it stops a camp (engine.js stopWords), in whatever words the camp has. */
+const STEP_1_REASONS =
+  /^(No .+ run this .+\.|No .+ are set up yet\.|Every day this .+, so there is nothing to generate\.|This .+ has no days to build\.)$/;
 let engine = instance(module);
 let asked = 0;
 
@@ -96,8 +99,11 @@ it(`checks seeded random weeks the same, and reaches every kind (${SEEDS} weeks 
   for (let seed = FROM; seed < FROM + SEEDS; seed++) {
     const week = weekOf(seed);
     const { js, rust } = both(week);
-    if (rust === '{"answer":null}' && jsStops(week)) {
-      // Step 1 stops this camp: no week was built from it, so none is checked.
+    const stop = rust === '{"answer":null}' ? jsStops(week) : null;
+    if (stop) {
+      // Step 1 stops this camp: no week was built from it, so none is checked. Only for one of
+      // its own reasons (a new one is a failure, not a count).
+      expect(stop).toMatch(STEP_1_REASONS);
       cannotBuild++;
       continue;
     }
@@ -125,8 +131,9 @@ it(`checks seeded random weeks the same, and reaches every kind (${SEEDS} weeks 
   console.log(`${cannotBuild} weeks of camps step 1 stops, not checked`);
   expect(differ.slice(0, 3)).toEqual([]);
   expect(stopped).toBe(0);
-  // Most weeks must be checked.
-  expect(cannotBuild * 10).toBeLessThan(SEEDS);
+  // Most weeks must be checked: at most 1 in 20 skipped (2.7% in 10,000 weeks, 3.5% in the first
+  // 1,000).
+  expect(cannotBuild * 20).toBeLessThan(SEEDS);
   if (SEEDS >= 1000) {
     expect(MUST_REACH.filter((m) => !got.get(m))).toEqual([]);
   }
@@ -258,9 +265,30 @@ describe("where the two sides answer differently", () => {
       days: [day("2026-07-06", ["1,2,,", ",,,"])],
       locked: []
     };
-    expect(jsStops(week)).toBe(true);
+    expect(jsStops(week)).toMatch(STEP_1_REASONS);
     expect(rustChecks(engine, week)).toBe('{"answer":null}');
     expect(jsChecks(week).startsWith('{"answer"')).toBe(true);
+  });
+
+  it("every day of the week a special day: step 1 stops the week, the core answers nothing (a holiday week)", () => {
+    const c = camp({ replacedDates: ["2026-07-06", "2026-07-07"] });
+    const week = {
+      camp: c,
+      days: [
+        day("2026-07-06", ["1,,,", ",,,"]),
+        day("2026-07-07", ["1,,,", ",,,"])
+      ],
+      locked: []
+    };
+    expect(jsStops(week)).toBe(
+      "Every day this week is a special day, so there is nothing to generate."
+    );
+    expect(rustChecks(engine, week)).toBe('{"answer":null}');
+    // One day left to build and the week is checked as usual, by both.
+    const some = { ...week, camp: camp({ replacedDates: ["2026-07-06"] }) };
+    expect(jsStops(some)).toBe(null);
+    const { js, rust } = both(some);
+    expect(rust).toBe(js);
   });
 
   it("a day with no date: JavaScript leaves it out of the cells, the core counts it", () => {
@@ -270,7 +298,7 @@ describe("where the two sides answer differently", () => {
     expect(rust.cells).toEqual({ filled: 0, total: 16 });
   });
 
-  it("days out of date order: JavaScript sorts them, the core keeps the order given", () => {
+  it("days out of date order: JavaScript sorts them, the core keeps the order given, so the same two dots come in another order", () => {
     // Swim once a week; three sessions: the weekly limit dots the latest ones.
     const days = [
       day("2026-07-08", ["1,,,", ",,,"]),
@@ -279,7 +307,7 @@ describe("where the two sides answer differently", () => {
     ];
     const { js, rust } = ask(camp(), days);
     expect(js.flags.map((f) => f.date)).toEqual(["2026-07-07", "2026-07-08"]);
-    // The latest first, in the order given: Wednesday, then Monday's session is the one it keeps.
+    // The same two sessions are dotted; the core lists them in the order the days were given.
     expect(rust.flags.map((f) => f.date)).toEqual(["2026-07-08", "2026-07-07"]);
   });
 

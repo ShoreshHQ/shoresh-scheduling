@@ -84,7 +84,7 @@ and there may be few of them (about one in 500; 3 in 1,000 at most, checked from
 
 `__tests__/checks.test.js` gives today's `checks.js` checkWeek (on the model the engine checks its own
 builds with, `engineChecks` in `checkWeeks.js`) and the Rust core's door `writeWhy` the same week just
-as it is given, and compares the checks' answer byte for byte: each dot (with its rules and reason),
+as it is given, and compares the checks' 14 fields (not the whole answer) byte for byte: each dot (with its rules and reason),
 the reasons about a placement as a whole, the lines of cells, who leads two things at once, movement
 between areas, what is still needed and its spread, the cells filled and the cells to fill, and the
 activities checked. `DIFF_CHECKS_SEEDS` weeks (default 1,000; `DIFF_CHECKS_FROM` moves the first) from
@@ -93,7 +93,7 @@ grid redrawn or left as built; one week in a hundred is a real size (15 to 40 bu
 run fails unless the weeks reach every kind in `MUST_REACH` (from 1,000 weeks). It also plays every
 recorded step 9 case through both sides, which holds `engineChecks` to the engine's own checks. Left
 out because the two sides answer differently on purpose, each pinned with exact answers in the same
-file: a camp step 1 stops, a day with no date, days out of date order, a row longer than its day's
+file: a camp step 1 stops (mostly a week of special days only, a holiday week; the rest no activity running or set up), a day with no date, days out of date order, a row longer than its day's
 blocks, a place or division held whole in a link, a group with no name, and (register 101) the checks
 of a special day's own schedule. The JavaScript is the judge, known bugs included.
 
