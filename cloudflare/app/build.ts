@@ -81,6 +81,12 @@ const GIVE_WAY = (
       file: "board",
       here: "seats/board.ts"
     },
+    // Which week, set, schedule and version is open, and reading it.
+    {
+      screen: "electiveSeats",
+      file: "whichRun",
+      here: "seats/which-run.ts"
+    },
     // Roots, which shows its table before the core has counted its seats.
     { screen: "roots", file: "seats", here: "page/roots-seats.ts" }
   ] as readonly GivesWay[]

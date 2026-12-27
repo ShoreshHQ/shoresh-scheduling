@@ -100,8 +100,16 @@ and what may be done now.
    page draws, and goes with slice 8. Held to the board before it over made-up runs (`cloudflare/test/seat-boards.test.ts`,
    long on GitHub by `skills/engine-proof`) and to the rules (`seats-board-rules.test.ts`).
    Gone from the page: `reading.js`, `board.js` and `given.js`, whole.
-6. **Which run is open:** `open-run.ts` with `state` only, today's page still drawing it. Goes:
-   `loadSituation` to `afterPick`.
+6. **Which run is open. Done 2026-12-27.** `screens/seats/open-run.ts` holds which set, week, schedule and
+   version is open, reads it, and drops every answer that comes too late; `start-at.ts` says where it starts.
+   Its `state` is one of: being read, couldn't be read, open; and in that, its run: none, being read, couldn't
+   be read, open. Today's part of it is behind one file, `electiveSeats/whichRun.js`; the online page puts
+   `cloudflare/app/seats/which-run.ts` in its place, which gives today's page the state under the names it
+   draws. The pickers' members there go with slice 7, `view` with slice 8, what a save tells it (`took`,
+   `readRuns`, `visit`) with slice 9 and `closed` with slice 11, and the file with them. Held to the screen
+   before it, whole, over chosen and made-up visits (`cloudflare/test/seats-open-as-today.test.ts`, long on
+   GitHub by `skills/engine-proof`) and to the rules (`seats-open-run-rules.test.ts`).
+   Gone from the page: `whichRun.js` (`loadSituation` to `afterPick`), whole.
 7. **The heading and the pickers** drawn by the typed page. Register 207 ("Elective seats" in the core, the
    rulebook and Apex) is mended here. Goes: their part of the html, the css and the getters.
 8. **The board, to look at,** drawn by the typed page. Goes: its part of the html, the css and the getters.
