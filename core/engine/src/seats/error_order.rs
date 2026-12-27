@@ -5,7 +5,8 @@
 
 use serde_json::{Value, json};
 
-use super::differential::{new, old};
+use super::differential::old;
+use super::random::new;
 
 /// The sources of refusal, in order: where, and how it is made wrong.
 fn order() -> Vec<(&'static str, Value)> {

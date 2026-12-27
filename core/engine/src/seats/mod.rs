@@ -40,6 +40,8 @@ mod differential;
 #[cfg(test)]
 mod error_order;
 #[cfg(test)]
+mod random;
+#[cfg(test)]
 mod reference;
 
 use serde_json::{Map, Value};
