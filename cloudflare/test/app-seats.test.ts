@@ -766,6 +766,12 @@ describe("a linked choice's seats", () => {
       asked.push((JSON.parse(text) as { call: string }).call);
       return Promise.resolve(replyTo(text));
     };
+    // A camp with no linked choice has choices all the same.
+    const plain = await (await onThePage(listen)).openRun();
+    const read = plain["linkedGiven"] as RunGiven["linkedGiven"];
+    assert.ok(read?.campers.some(({ ranks }) => ranks.length > 0));
+    assert.deepEqual(read?.linked, []);
+    assert.deepEqual(asked.splice(0), ["linkedGiven"]);
     await twice();
     asksForBoth([camper]);
     const { door } = await onThePage(listen);
@@ -1010,12 +1016,9 @@ describe("what the campers chose", () => {
     const said = silent.said(run, "others").map(([text]) => text);
     assert.ok(said.some((text) => text.includes("couldn't be read")));
     assert.equal(said.at(-1), "Linked choices couldn't be checked");
-    assert.deepEqual(
-      silent
-        .said(run, "ranks")
-        .filter(([text]) => text.includes("first choice")),
-      []
-    );
+    // Where today's would count them, not a word.
+    assert.ok(today.said(run, "ranks").length > 0);
+    assert.deepEqual(silent.said(run, "ranks"), []);
     // Whoever nothing was written for is still said to have no choices; nobody else is.
     const wrote = (run["campers"] as readonly Row[]).map(
       (one) => one["choices"] !== "[]"
