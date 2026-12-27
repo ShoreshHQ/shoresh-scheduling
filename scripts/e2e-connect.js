@@ -26,6 +26,7 @@ const path = require("path");
 const { spawnSync } = require("child_process");
 const { orgNamespace, withNamespace } = require("./org-namespace");
 const { ciUsingTheOrg } = require("./ci-busy");
+const { apexFile } = require("./org-session");
 
 const ROOT = path.join(__dirname, "..");
 const SHIPPED = path.join(
@@ -56,25 +57,11 @@ const { toolResult, handle } = require(path.join(SHIPPED, "mcp.js"));
 // ---------- the org: CI not using it, the lock, the camp ----------
 
 function apex(file) {
-  const out = spawnSync(
-    "sf",
-    [
-      "apex",
-      "run",
-      "--file",
-      path.join(ROOT, "scripts/apex", file),
-      "--target-org",
-      ORG,
-      "--json"
-    ],
-    { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }
-  );
-  const said = JSON.parse(out.stdout || "{}");
-  if (!said.result?.success) {
-    throw new Error(
-      `${file} failed: ${said.result?.compileProblem || said.result?.exceptionMessage || said.message || "no answer"}`
-    );
-  }
+  apexFile(path.join(ROOT, "scripts/apex", file), {
+    org: ORG,
+    label: file,
+    unreadable: `${file} failed: no answer`
+  });
 }
 
 // ---------- one command, and the rules every answer is held to ----------

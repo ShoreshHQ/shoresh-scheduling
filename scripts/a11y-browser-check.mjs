@@ -166,14 +166,7 @@
  * How to run, and the org rules it follows: docs/ci-setup.md.
  */
 import { execFileSync } from "node:child_process";
-import {
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-  writeFileSync
-} from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -181,6 +174,7 @@ import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
 const { ciUsingTheOrg } = require("./ci-busy.js");
+const { apex: runApex } = require("./org-session.js");
 const { chromium } = require("playwright-core");
 const { AxeBuilder } = require("@axe-core/playwright");
 const {
@@ -320,40 +314,16 @@ function refuseWhileCiRuns() {
 }
 
 /** Runs anonymous Apex in the test org; returns its debug log. */
-function apex(code) {
-  const dir = mkdtempSync(join(tmpdir(), "a11y-browser-check-"));
-  const file = join(dir, "run.apex");
-  writeFileSync(file, code);
-  let out;
-  try {
-    out = run("sf", [
-      "apex",
-      "run",
-      "--file",
-      file,
-      "--target-org",
-      ORG,
-      "--json"
-    ]);
-  } catch (e) {
-    out = e.stdout || "";
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-  let result;
-  try {
-    result = JSON.parse(out).result;
-  } catch {
-    throw new Error("Anonymous Apex gave no answer from the test org.");
-  }
-  if (!result || !result.success) {
-    const where = result && result.line > 0 ? ` (line ${result.line})` : "";
-    throw new Error(
-      `Anonymous Apex failed: ${(result && (result.compileProblem || result.exceptionMessage || result.exceptionStackTrace)) || "no reason given"}${where}`
-    );
-  }
-  return result.logs || "";
-}
+const apex = (code) =>
+  runApex(code, {
+    org: ORG,
+    cwd: ROOT,
+    label: "Anonymous Apex",
+    unreadable: "Anonymous Apex gave no answer from the test org.",
+    lastResort: "stackTrace",
+    noReason: "no reason given",
+    showLine: true
+  });
 
 /**
  * The check's camp (first run only), then the check's own week in it, made fresh: the week an
