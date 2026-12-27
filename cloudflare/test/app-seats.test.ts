@@ -358,9 +358,9 @@ describe("Assign seats", () => {
         ]
       })
     );
-    assert.equal(view["dropped"], JSON.stringify([ran]));
+    assert.deepEqual(view["dropped"], [ran]);
     const next = await send(request([], { revision: 2, dropped: null }));
-    assert.equal(next["dropped"], null);
+    assert.deepEqual(next["dropped"], []);
     // Assigned, though nobody has a seat.
     assert.equal(next["assigned"], true);
   });
@@ -630,6 +630,74 @@ const onThePage = async (
       )
   };
 };
+
+describe("the board of a run opened over the door", () => {
+  it("ELECT-4.1: takes 0 seats as not chosen yet, and No limit over a number typed before", async () => {
+    const setTo: Readonly<Record<string, object>> = {
+      [ARCHERY]: { seats: 0, noSeatLimit: false },
+      [NATURE]: { seats: 9, noSeatLimit: true },
+      [ROPES]: { seats: 6, noSeatLimit: false }
+    };
+    storage = tab();
+    open(undefined, {
+      ...CAMP,
+      offerings: CAMP.offerings.map((one) => ({
+        ...one,
+        ...setTo[one.id],
+        proposed: false
+      }))
+    });
+    await build();
+    const page = await onThePage();
+    const view = await page.openRun();
+    const limits = new Map(
+      (
+        view["offerings"] as readonly {
+          readonly id: string;
+          readonly limit: number | null;
+        }[]
+      ).map(({ id, limit }) => [id, limit])
+    );
+    assert.deepEqual(
+      [ARCHERY, NATURE, ROPES].map((id) => limits.get(id)),
+      [null, null, 6]
+    );
+    const { offerings, problems } = page.shown(view);
+    const said = new Map(
+      offerings.map(({ key, subs, cells }) => [
+        key,
+        [subs[0]?.text, new Set(cells.map(({ seats }) => seats))]
+      ])
+    );
+    assert.deepEqual(
+      [ARCHERY, NATURE, ROPES].map((id) => said.get(id)),
+      [
+        ["Choose seats", new Set([null])],
+        ["No limit", new Set([null])],
+        ["6 seats", new Set([6])]
+      ]
+    );
+    assert.deepEqual(
+      problems.noSeats.map(({ id }) => id),
+      [ARCHERY]
+    );
+  });
+
+  it("CORE-6.1: is never opened with what was dropped misread: the tab says its changes couldn't be read", async () => {
+    const { times } = await openRun();
+    const activity = CAMP.offerings.find(({ id }) => id === ARCHERY)?.activity;
+    const ran = { t: times[0]?.key, a: activity, h: 2, m: 4 };
+    await send(request([], { dropped: [ran] }));
+    const key = storage.key(0) ?? "";
+    const kept = storage.getItem(key) ?? "";
+    const broken = kept.replace('"h":2,"m":4', '"h":"two","m":4');
+    assert.notEqual(broken, kept);
+    storage.setItem(key, broken);
+    open();
+    await camp.seasons();
+    assert.equal(camp.howLost, "unread");
+  });
+});
 
 describe("a linked choice's seats", () => {
   const MISMATCH =

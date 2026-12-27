@@ -1,8 +1,9 @@
 /**
  * The board of a run: each elective at each time with who is there, each camper with where they are,
- * how many are placed, and everything that needs a look (`counter.ts` says it in a list). It arranges
- * and says what it is given: which time is whose, how many may sit where, how a camper ranked what and
- * what became of a linked choice are the core's answers.
+ * how many are placed, and everything that needs a look (`counter.ts` says it in a list). How many may
+ * sit where, how a camper ranked what and what became of a linked choice are the core's answers. Two small
+ * seat rules are still here, as today's board has them (register 213): which seats count for nothing
+ * (`placedIn`), and when an elective is over its seats, below its minimum or dropped (`offeringRowsOf`).
  */
 import { listOf, type Section } from "./counter.ts";
 import {
@@ -60,15 +61,19 @@ export interface LinkedProblem {
   readonly name: string;
   readonly text: string;
 }
-export interface Split {
+export type Split = {
   readonly camperId: string;
   readonly linkedChoiceId: string;
   readonly name: string;
-  readonly reason: "shared" | "absent" | "locked";
-  /** The one kept as a set in its place, and the time they share. */
-  readonly keptName?: string;
-  readonly timeKey?: string;
-}
+} & (
+  | { readonly reason: "absent" | "locked" }
+  | {
+      readonly reason: "shared";
+      /** The one kept as a set in its place, and the time they share. */
+      readonly keptName: string;
+      readonly timeKey: string;
+    }
+);
 
 export interface Column {
   readonly key: string;
@@ -109,6 +114,9 @@ export interface Cell {
   /** Kept, with fewer than it needs. */
   readonly below: boolean;
 }
+interface DroppedCell extends Cell {
+  readonly dropped: Dropped;
+}
 interface OfferingRow {
   readonly offering: Offering;
   /** "12 seats", "at least 6" */
@@ -142,7 +150,7 @@ export interface Problems {
     readonly camper: Camper;
     readonly column: Column;
   }[];
-  readonly dropped: readonly Cell[];
+  readonly dropped: readonly DroppedCell[];
   readonly belowMinimum: readonly Cell[];
   readonly overSeats: readonly Cell[];
   readonly stray: readonly { readonly camper: Camper; readonly seat: Seat }[];
@@ -250,14 +258,8 @@ function placedIn(run: Run, { rankAt, stray }: Told): Placed[] {
 
 /** What didn't run when seats were last assigned, by time and activity. */
 function droppedIn({ view }: Run): Map<string, Dropped> {
-  const dropped = JSON.parse(view.dropped ?? "[]") as readonly {
-    readonly t: string;
-    readonly a: string;
-    readonly h: number;
-    readonly m: number;
-  }[];
   return new Map(
-    dropped.map(({ t, a, h, m }) => [cellKey(t, a), { had: h, needed: m }])
+    view.dropped.map(({ t, a, h, m }) => [cellKey(t, a), { had: h, needed: m }])
   );
 }
 
@@ -380,33 +382,40 @@ function camperSectionsOf(
 
 /** Why a camper is given their linked choice one time block at a time. */
 function splitWords(
-  { name, reason, keptName, timeKey }: Split,
+  split: Split,
   columnByKey: ReadonlyMap<string, Column>,
   words: SeatWords
 ): string {
-  const asked = `Asked for "${name}"`;
-  switch (reason) {
+  const asked = `Asked for "${split.name}"`;
+  switch (split.reason) {
     case "absent":
       return `${asked} but doesn't attend every ${words.sIn("TimeBlock")} it covers`;
     case "locked":
       return `${asked} but has a locked ${words.sIn("Seats")} in one of its ${words.pIn("TimeBlock")}`;
     case "shared": {
       const when =
-        columnByKey.get(timeKey ?? "")?.label ?? words.aIn("TimeBlock");
-      return `${asked}, which shares ${when} with "${keptName ?? ""}", kept as a set`;
+        columnByKey.get(split.timeKey)?.label ?? words.aIn("TimeBlock");
+      return `${asked}, which shares ${when} with "${split.keptName}", kept as a set`;
     }
   }
 }
 
-/** Why a linked choice counts only as its activity for a camper it isn't for. */
+/**
+ * Why a linked choice counts only as its activity for a camper it isn't for. Nothing where the run no
+ * longer has it: the heading still says what is wrong, and nothing is named wrongly.
+ */
 function uncoveredWords(
   run: Run,
   { group }: Camper,
   linkedChoiceId: string
 ): string {
   const linked = run.view.linkedChoices.find(({ id }) => id === linkedChoiceId);
-  const activity = run.offeringById.get(linked?.offeringId ?? "")?.name ?? "";
-  return `"${linked?.name ?? ""}" doesn't cover ${group?.divisionName ?? "them"}, so it counts as ${activity}`;
+  const offering = linked && run.offeringById.get(linked.offeringId);
+  if (!offering) {
+    return "";
+  }
+  const division = group?.divisionName ?? "";
+  return `"${linked.name}" doesn't cover ${division === "" ? "them" : division}, so it counts as ${offering.name}`;
 }
 
 export function boardOf(
@@ -452,7 +461,7 @@ export function boardOf(
     });
   const problems: Problems = {
     unplaced,
-    dropped: cells.filter(({ dropped }) => dropped !== null),
+    dropped: cells.filter((cell): cell is DroppedCell => cell.dropped !== null),
     belowMinimum: cells.filter(({ below }) => below),
     overSeats: cells.filter(({ over }) => over),
     stray: told.stray.flatMap((seat) => {

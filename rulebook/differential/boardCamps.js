@@ -6,7 +6,7 @@
  * What is added: bunks in divisions or in none, some of one name; campers in a bunk or in none, some of
  * one name, and names of every kind; seats where they belong, elsewhere, in something closed, not offered
  * then or gone, twice at one time, locked or by hand; electives with a limit, without, or not chosen yet;
- * what was dropped; a final run's kept names; the camp's own words; and days by name or by number.
+ * what was dropped (a list, as the online door gives it); a final run's kept names; the camp's own words; and days by name or by number.
  */
 import { runOfSeed } from "./choiceCamps";
 import { Draw } from "./draw";
@@ -162,7 +162,7 @@ export function runViewOfSeed(seed) {
       groups,
       campers,
       seats,
-      dropped: dropped.length ? JSON.stringify(dropped) : null,
+      dropped,
       unreadable: [],
       save: null
     }

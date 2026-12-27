@@ -333,7 +333,8 @@ export async function viewOf(here: Here, now: RunNow): Promise<Row & RunView> {
       locationName: one.locationName,
       groupName: one.groupName
     })),
-    dropped: run.dropped.length === 0 ? null : JSON.stringify(run.dropped),
+    // Each held to its shape as the camp was opened (elective-rows.ts), so the board has nothing to read.
+    dropped: run.dropped,
     unreadable: [],
     // Every save here is whole at once.
     save: null

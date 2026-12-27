@@ -13,6 +13,7 @@ import {
   seatsBeforeTyped,
   seatsOnThePage,
   todaysSeats,
+  type DrawnRun,
   type SeatsOnThePage,
   type Shown
 } from "./todays-seats.ts";
@@ -63,6 +64,12 @@ async function answered(
   );
   return { ...run, view: view as typeof run.view };
 }
+
+/** The same as today's board takes it: what was dropped is text there, as Salesforce keeps it. */
+const asToday = (view: DrawnRun["view"]): object => ({
+  ...view,
+  dropped: view.dropped.length === 0 ? null : JSON.stringify(view.dropped)
+});
 
 /** Where two answers first part, by the way to it. */
 function firstDifference(a: unknown, b: unknown, at = "shown"): string | null {
@@ -125,15 +132,13 @@ it(`draws and says ${String(RUNS)} made-up runs as it did before, from ${String(
   for (let seed = FROM; seed < FROM + RUNS; seed += 1) {
     const isSilent = seed % 5 === 0;
     const { view, words, naming } = await answered(now, seed, isSilent);
-    const [was, is] = [before, now].map(({ shown }) =>
-      shown(view, words, naming)
-    );
-    assert.ok(was && is);
+    const was = before.shown(asToday(view), words, naming);
+    const is = now.shown(view, words, naming);
     assert.equal(firstDifference(was, is), null, `run ${String(seed)}`);
     if (isSilent) {
       assert.equal(is.needsLook, true);
     } else {
-      const js = today.shown(view, words, naming);
+      const js = today.shown(asToday(view), words, naming);
       assert.equal(firstDifference(js, is), null, `run ${String(seed)}, today`);
     }
     // ELECT-4.11: a cell's count is the core's own for that elective then.

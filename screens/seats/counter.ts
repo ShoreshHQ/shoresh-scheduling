@@ -49,8 +49,8 @@ const toCamper = (camperId: string | null): Target => ({
 const atTime = (
   kind: string,
   { key, offering, column }: Cell,
-  count: number | undefined,
-  of: number | null | undefined
+  count: number,
+  of: number | null
 ): Line => ({
   key: `${kind}|${offering.id}|${column.key}`,
   text: offering.name,
@@ -191,7 +191,7 @@ export function listOf(
       "dropped",
       "dropped below minimum",
       p.dropped.map((one) =>
-        atTime("d", one, one.dropped?.had, one.dropped?.needed)
+        atTime("d", one, one.dropped.had, one.dropped.needed)
       )
     ),
     section(

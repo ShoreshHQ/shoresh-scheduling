@@ -109,8 +109,10 @@ checked by the clash rule of fixed and recurring activities once at its end (`re
 | `camp-words.ts`    | The camp's own words (Bunk for Group)                                                                                          |
 | `days.ts`          | Days' names, or Day 1, Day 2                                                                                                   |
 
-`seats/` is one run of an elective set: who is where, and what needs a look. It arranges and says what the core
-answered and holds no seat rule (who sits where, how many may, which time is whose):
+`seats/` is one run of an elective set: who is where, and what needs a look. Who sits where, how many may, how each
+choice was ranked and what became of a linked choice are the core's answers. A few small seat rules are still here, as
+today's screen has them, until the core answers them too (`docs/conversion/register.md` 213): which time a camper takes,
+which seats count for nothing, and when an elective is over, below its minimum or dropped.
 
 | File         | What it does                                                                                                     |
 | ------------ | ---------------------------------------------------------------------------------------------------------------- |

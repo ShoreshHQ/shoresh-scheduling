@@ -63,10 +63,14 @@ export interface DayNaming {
 export interface Shown {
   readonly problems: Readonly<Record<string, readonly unknown[]>> & {
     readonly stray: readonly { readonly seat: { readonly id: string } }[];
+    readonly noSeats: readonly { readonly id: string }[];
   };
   readonly needsLook: boolean;
   readonly offerings: readonly {
+    readonly key: string;
+    readonly subs: readonly { readonly text: string }[];
     readonly cells: readonly {
+      readonly seats: number | null;
       readonly key: string;
       readonly offered: boolean;
       readonly count: number;

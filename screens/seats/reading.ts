@@ -1,7 +1,8 @@
 /**
  * One run of an elective set as its place reads it, matched up: the times each camper takes, and what
- * their group is called. Who takes which time is not decided here: each time says its groups, as the
- * core gave them (`electiveTimes`).
+ * their group is called. Each time says its groups, as the core gave them (`electiveTimes`). One seat rule is
+ * still here, as today's reading has it (register 213): a camper takes their group's time, and one in no
+ * group the first at that day and time block (`takenOf`; the core's is `takenBy`).
  */
 import type { SeatWords } from "./words.ts";
 
@@ -72,8 +73,13 @@ export interface RunView {
   readonly groups: readonly Group[];
   readonly campers: readonly CamperRead[];
   readonly seats: readonly Seat[];
-  /** What didn't run when seats were last assigned, as text: `[{ t: time, a: activity, h: had, m: needed }]`. */
-  readonly dropped: string | null;
+  /** What didn't run when seats were last assigned: activity `a` at time `t` had `h` and needed `m`. */
+  readonly dropped: readonly {
+    readonly t: string;
+    readonly a: string;
+    readonly h: number;
+    readonly m: number;
+  }[];
 }
 
 /** A run matched up. `View`: all its place answered. */

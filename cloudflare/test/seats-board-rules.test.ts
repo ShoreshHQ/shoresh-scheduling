@@ -104,7 +104,7 @@ const VIEW: RunView = {
   ],
   campers: [camper("ivy", "cedar"), camper("maya", "cedar")],
   seats: [seat("ivy", "archery"), seat("maya", "archery")],
-  dropped: null
+  dropped: []
 };
 const TOLD: Told = {
   known: true,
@@ -179,7 +179,7 @@ describe("the seats board", () => {
         offering("archery", { minimum: 3 }),
         offering("drama", { minimum: 4 })
       ],
-      dropped: '[{"t":"t1","a":"drama-activity","h":2,"m":4}]'
+      dropped: [{ t: "t1", a: "drama-activity", h: 2, m: 4 }]
     });
     assert.deepEqual(list(run), [
       ["1 dropped below minimum", ["Drama", "Tue 12:30 · 2 of 4"]],
@@ -190,7 +190,7 @@ describe("the seats board", () => {
 
   it("ELECT-6.1: no longer calls an elective dropped once someone is in it", () => {
     const run = board({
-      dropped: '[{"t":"t1","a":"archery-activity","h":2,"m":4}]'
+      dropped: [{ t: "t1", a: "archery-activity", h: 2, m: 4 }]
     });
     assert.deepEqual(list(run), []);
   });
@@ -330,6 +330,37 @@ describe("the seats board", () => {
         "1 asked for a linked choice not for their unit",
         ["Ivy", `"Big show" doesn't cover Juniors, so it counts as Drama`]
       ]
+    ]);
+  });
+
+  it('CORE-6.1: says "them" for a camper whose division has no name, or who is in no bunk', () => {
+    const [cedar] = VIEW.groups;
+    assert.ok(cedar);
+    const uncovered = [
+      { camperId: "ivy", linkedChoiceId: "k1" },
+      { camperId: "zev", linkedChoiceId: "k1" }
+    ];
+    const run = board(
+      {
+        groups: [{ ...cedar, divisionName: "" }],
+        campers: [camper("ivy", "cedar"), camper("zev", null)]
+      },
+      { uncovered }
+    );
+    const says = `"Big show" doesn't cover them, so it counts as Drama`;
+    assert.deepEqual(
+      run.problems.uncovered.map(({ text }) => text),
+      [says, says]
+    );
+  });
+
+  it("CORE-6.1: still lists who asked for a linked choice the run no longer has, naming nothing", () => {
+    const run = board(
+      {},
+      { uncovered: [{ camperId: "ivy", linkedChoiceId: "gone" }] }
+    );
+    assert.deepEqual(list(run), [
+      ["1 asked for a linked choice not for their unit", "Ivy"]
     ]);
   });
 

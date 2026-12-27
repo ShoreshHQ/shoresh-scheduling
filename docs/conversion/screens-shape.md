@@ -95,7 +95,7 @@ and what may be done now.
    Gone from the page: `choiceTimes.js` and `linked.js`, whole (the build fails if either comes back).
 5. **The board and its sentences** in `reading.ts` and `board.ts`. **Done 2026-12-27.** `screens/seats/` holds
    `reading.ts` (a run matched up, the bunk names), `words.ts` (times and ranks), `board.ts` and `counter.ts` (its list).
-   They are given what the core said and hold no seat rule: how many may sit in an elective comes with the run as its
+   They are given what the core said, and still hold three small seat rules of today's (register 213): how many may sit in an elective comes with the run as its
    `limit`, the core's `seatLimit`, asked by the door. `cloudflare/app/seats/board.ts` puts the board in the shape today's
    page draws, and goes with slice 8. Held to the board before it over made-up runs (`cloudflare/test/seat-boards.test.ts`,
    long on GitHub by `skills/engine-proof`) and to the rules (`seats-board-rules.test.ts`).
@@ -105,6 +105,8 @@ and what may be done now.
 7. **The heading and the pickers** drawn by the typed page. Register 207 ("Elective seats" in the core, the
    rulebook and Apex) is mended here. Goes: their part of the html, the css and the getters.
 8. **The board, to look at,** drawn by the typed page. Goes: its part of the html, the css and the getters.
+   `downloads.js`, `asked.js`, `time.js` and `electiveSeats.js` still read `buildBoard`'s old shape online, through
+   `cloudflare/app/seats/board.ts`: that adapter can go only when each of the four is moved or reads `boardOf`'s own.
 9. **Assign, Finalize, New version,** with `asking.ts`. Goes: `followSave` to `newVersion`, `engineInput`,
    `locksOf`, `heldOf`, `assignRequest`, `movedOf`.
 10. **A seat by hand, locks, undo.** Goes: `change` to `undoByKey`, `takeBack.js`.
@@ -124,4 +126,5 @@ screens (`skills/walk-the-screens`), with pictures, for each slice that draws.
 limits, the elective times, linked seats, what changed since, a change by hand, clashes with other
 places, what Clear takes, and the camp's words (the door's `assignSeats`, `linkedGiven`, `seatLimit`,
 `electiveTimes`, `seatCounts`, `linkedSeats`, `seatsSeen`, `seatDifference`, `seatChange`, `othersAt`,
-`placeClashes`, `clearEarlier`, `linkedChoiceEdit`, `campWords`). `screens/seats` holds no seat rule.
+`placeClashes`, `clearEarlier`, `linkedChoiceEdit`, `campWords`). `screens/seats` holds only the three of register 213,
+until the core answers them.
