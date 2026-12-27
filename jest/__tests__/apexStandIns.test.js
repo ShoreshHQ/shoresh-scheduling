@@ -1,6 +1,6 @@
 // The shared stand-ins for Apex methods (jest/apex-stand-ins.js): each name in the list must be a
 // real @AuraEnabled method, so a typo or a method Apex no longer has cannot hide behind a stand-in;
-// a stand-in answers like an Apex import nobody mocked; and no suite declares a plain copy again.
+// a stand-in is a plain jest.fn; and no suite declares a plain copy again.
 const { readFileSync, readdirSync } = require("fs");
 const { join } = require("path");
 const list = require("../apex-stand-ins-list");
@@ -14,7 +14,7 @@ function auraMethods(apexClass) {
   const text = readFileSync(join(CLASSES, `${apexClass}.cls`), "utf8");
   const found = new Set();
   const method =
-    /@AuraEnabled[^\n]*\n(?:\s*@[^\n]*\n)*\s*(?:public|global)\s+static\s+[^(;=]*?\b(\w+)\s*\(/g;
+    /^[ \t]*@AuraEnabled[^\n]*\n(?:\s*@[^\n]*\n)*\s*(?:public|global)\s+static\s+[^(;=]*?\b(\w+)\s*\(/gm;
   for (let m = method.exec(text); m; m = method.exec(text)) found.add(m[1]);
   return found;
 }
@@ -35,12 +35,12 @@ describe("shared Apex stand-ins", () => {
     expect(Object.keys(list)).toEqual(Object.keys(list).sort());
   });
 
-  it("gives a fresh stand-in that answers with a resolved promise", async () => {
+  it("gives a fresh stand-in that answers undefined, so a call nobody set up shows", () => {
     const getVersions =
       require("@salesforce/apex/SchedulesController.getVersions").default;
     expect(jest.isMockFunction(getVersions)).toBe(true);
     expect(getVersions.mock.calls).toEqual([]);
-    await expect(getVersions({ weekId: "w" })).resolves.toBeUndefined();
+    expect(getVersions({ weekId: "w" })).toBeUndefined();
     expect(getVersions).toHaveBeenCalledWith({ weekId: "w" });
   });
 
@@ -52,7 +52,7 @@ describe("shared Apex stand-ins", () => {
 
   it("is not declared again in a suite as a plain copy", () => {
     const plain =
-      /jest\.mock\(\s*"@salesforce\/apex\/(\w+\.\w+)",\s*\(\)\s*=>\s*(?:apex\(\)|\(\{\s*default:\s*jest\.fn\(\)\s*\}\)),\s*\{\s*virtual:\s*true\s*\}/g;
+      /jest\.mock\(\s*"@salesforce\/apex\/(\w+\.\w+)",\s*\(\)\s*=>\s*(?:[A-Za-z_$][\w$]*\(\)|\(\{\s*default:\s*jest\.fn\(\)\s*\}\)),\s*\{\s*virtual:\s*true\s*\}/g;
     const again = [];
     for (const dir of readdirSync(LWC)) {
       let tests;

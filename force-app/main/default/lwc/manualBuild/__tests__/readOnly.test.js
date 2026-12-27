@@ -2,6 +2,13 @@ import { createElement } from "lwc";
 import ManualBuild from "c/manualBuild";
 import getDraft from "@salesforce/apex/ManualBuildController.getDraft";
 import getVersions from "@salesforce/apex/SchedulesController.getVersions";
+import startBlankWeek from "@salesforce/apex/ManualBuildController.startBlankWeek";
+import startFromWeek from "@salesforce/apex/ManualBuildController.startFromWeek";
+import saveSlots from "@salesforce/apex/ManualBuildController.saveSlots";
+import saveVersion from "@salesforce/apex/ManualBuildController.saveVersion";
+import publish from "@salesforce/apex/ManualBuildController.publish";
+import unpublish from "@salesforce/apex/ManualBuildController.unpublish";
+import keepManualWeek from "@salesforce/apex/RainyDayController.keepManualWeek";
 import { buildTerms } from "c/terms";
 import { nsRecord } from "test-support/namespace";
 import { find, findAll, versionsOf } from "test-support/week-editor";
@@ -79,6 +86,25 @@ describe("c-manual-build: an archived season (read-only)", () => {
     // The views stay.
     expect(findAll(element, "[data-view]").length).toBeGreaterThan(0);
     await expect(element).toBeAccessible();
+  });
+
+  it("WEEK-1.10: opening a week saves nothing: no week is started, and nothing is saved, kept or published", async () => {
+    const WRITES = [
+      startBlankWeek,
+      startFromWeek,
+      saveSlots,
+      saveVersion,
+      publish,
+      unpublish,
+      keepManualWeek
+    ];
+    for (const first of [draft(), null]) {
+      const element = await render(first, true);
+      expect(getDraft).toHaveBeenCalled();
+      WRITES.forEach((write) => expect(write).not.toHaveBeenCalled());
+      element.remove();
+      jest.clearAllMocks();
+    }
   });
 
   it("WEEK-1.10: a week not started offers no Start", async () => {
