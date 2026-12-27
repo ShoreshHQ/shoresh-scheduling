@@ -323,14 +323,15 @@ describe("what keeps a linked choice from being placed as a set", () => {
       ]
     });
     const run = readRun(view);
-    const { linkedChoices, problems } = linkedOf(run);
+    const { linkedChoices } = linkedOf(run);
     expect(linkedChoices.map((c) => c.id)).toEqual([
       "lc1|d1",
       "lc2|d1",
       "lc3|d1"
     ]);
     // Ceramics shares the times but not Drama's seats: not a problem (slice E9).
-    expect(problems.map((p) => [p.name, p.text])).toEqual([
+    const board = buildBoard(run, t);
+    expect(board.problems.linked.map((p) => [p.name, p.text])).toEqual([
       [
         "Ceramics both days",
         "Pottery isn't offered at Tuesday 12:30 for Juniors"
@@ -344,7 +345,6 @@ describe("what keeps a linked choice from being placed as a set", () => {
     const result = assignSeats(engineInput(run, t).input);
     expect(result.seats.some((s) => s.linkedChoiceId === "lc1|d1")).toBe(false);
     // Maya asked for the one set aside: said, with the set kept and the period.
-    const board = buildBoard(run, t);
     const section = problemSections(board, t).find((x) => x.key === "split");
     expect(section.rows.map((r) => [r.text, r.aside])).toEqual([
       [
@@ -578,6 +578,57 @@ describe("a camper who asked for a linked choice but can't have it as a set", ()
         ["split", "uncovered", "linked"].includes(s.key)
       )
     ).toEqual([]);
+  });
+});
+
+describe("ELECT-6.9: a camper in no bunk, in a linked choice several divisions take", () => {
+  // Juniors and Seniors on Monday, Seniors alone on Tuesday; Bea has no bunk, so she takes the
+  // first division's time each day: Juniors' on Monday, Seniors' on Tuesday.
+  const view = (seats = []) => {
+    const base = linkedView();
+    return {
+      ...base,
+      times: [
+        base.times[0],
+        seniorTime(MONDAY, "b1"),
+        seniorTime(TUESDAY, "b1")
+      ],
+      groups: [...base.groups, SENIORS],
+      campers: [
+        {
+          ...base.campers[3],
+          choices: choices([
+            { n: "Drama both days", a: "a2", l: "lc1", r: 1, k: "ranked" }
+          ])
+        }
+      ],
+      seats
+    };
+  };
+
+  it("is given one division's copy whole, and nothing says she wasn't", () => {
+    const run = readRun(view());
+    const { seats } = assignSeats(engineInput(run, t).input);
+    expect(
+      seats.map((s) => [s.timeId, s.activityId, linkedIdOf(s.linkedChoiceId)])
+    ).toEqual([
+      [`${MONDAY}|b1|d1`, "a2", "lc1"],
+      [`${TUESDAY}|b1|d2`, "a2", null]
+    ]);
+    expect(buildBoard(run, t).problems.split).toEqual([]);
+  });
+
+  it("is still told when no copy can be hers whole", () => {
+    // Locked into Archery on Monday: Juniors' copy is out, and Seniors' never was hers.
+    const run = readRun(
+      view([seat("x1", "c4", MONDAY, "o1", { locked: true, byHand: true })])
+    );
+    const { seats } = assignSeats(engineInput(run, t).input);
+    expect(seats.some((s) => s.linkedChoiceId)).toBe(false);
+    expect(buildBoard(run, t).problems.split.map((s) => s.reason)).toEqual([
+      "locked",
+      "absent"
+    ]);
   });
 });
 

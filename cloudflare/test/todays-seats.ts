@@ -1,4 +1,6 @@
 /** Today's own seat code, as its screen and its engine have it (lwc/electiveSeats, lwc/electiveEngine): for tests. */
+import type { LinkedGiven } from "../app/core/given.ts";
+import type { withLinkedGiven } from "../app/core/linked-given.ts";
 import { LWC, todaysCode } from "./todays.ts";
 
 export interface SeatIn {
@@ -28,20 +30,6 @@ export interface Placed {
   }[];
   readonly dropped: readonly object[];
 }
-interface Plan {
-  readonly sets: ReadonlyMap<
-    string,
-    {
-      readonly members: readonly {
-        readonly timeId: string;
-        readonly activityId: string;
-      }[];
-      readonly left: readonly string[];
-    }
-  >;
-  readonly setAside: readonly { readonly id: string }[];
-  readonly asideIds: ReadonlySet<string>;
-}
 export interface TodaysSeats {
   /** What the screen gives its engine for a run as it was opened, and what it then sends. */
   readonly inputOf: (view: object) => EngineInput;
@@ -49,33 +37,40 @@ export interface TodaysSeats {
   /** Today's whole answer to Assign seats, by its own engine. */
   readonly planSeats: (view: object) => AssignRequest;
   readonly assignSeats: (input: object) => Placed;
-  /** Which linked choices are placed whole, as the screen explains it. */
-  readonly planOf: (input: object) => Plan;
-  /** Who asked for a linked choice and is told they can't have it whole. */
-  readonly splitOf: (view: object) => readonly {
-    readonly camperId: string;
-    readonly linkedChoiceId: string;
-  }[];
+  /** What today's engine says became of the linked choices, from the same input. */
+  readonly linkedGiven: (input: object) => LinkedGiven;
+  /** What the seats screen says of campers not given a linked choice whole: who, and the sentence. */
+  readonly saidSplit: (view: object) => readonly (readonly [string, string])[];
+}
+/** The seats screen as the app's page has it: what it says of linked choices comes with the run, from the core. */
+export interface SeatsOnThePage extends Pick<TodaysSeats, "saidSplit"> {
+  readonly withLinkedGiven: typeof withLinkedGiven;
 }
 
+const SAID = `
+export const saidSplit = (view) =>
+  seats
+    .problemSections(seats.buildBoard(seats.readRun(view), words), words)
+    .filter(({ key }) => key === "split")
+    .flatMap(({ rows }) => rows.map(({ text, aside }) => [text, aside]));
+`;
 const ENTRY = `
-import { assignSeats, linkedSetPlan } from "c/electiveEngine";
+export { assignSeats, linkedGiven } from "c/electiveEngine";
 import { buildTerms } from "c/terms";
 import * as seats from "${LWC}/electiveSeats/seats.js";
-import * as linked from "${LWC}/electiveSeats/linked.js";
-export { assignSeats };
 const words = buildTerms([]);
 export const inputOf = (view) => seats.engineInput(seats.readRun(view), words).input;
 export const requestOf = (view, placed) => seats.assignRequest(seats.readRun(view), placed);
 export const planSeats = (view) => seats.planSeats(view, words);
-export const planOf = ({ times, ...input }) =>
-  linkedSetPlan({ ...input, timeIds: times.map(({ id }) => id) });
-export const splitOf = (view) => {
-  const run = seats.readRun(view);
-  const { choices, attendance, locks } = inputOf(view);
-  return linked.splitOf(linked.linkedOf(run), choices, attendance, locks);
-};
-`;
+${SAID}`;
+const ON_THE_PAGE = `
+import { buildTerms } from "c/terms";
+import * as seats from "${LWC}/electiveSeats/seats.js";
+export { withLinkedGiven } from "${LWC}/../../../../cloudflare/app/core/linked-given.ts";
+const words = buildTerms([]);
+${SAID}`;
 
 export const todaysSeats = (): Promise<TodaysSeats> =>
   todaysCode(ENTRY) as Promise<TodaysSeats>;
+export const seatsOnThePage = (): Promise<SeatsOnThePage> =>
+  todaysCode(ON_THE_PAGE, true) as Promise<SeatsOnThePage>;

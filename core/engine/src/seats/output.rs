@@ -72,6 +72,65 @@ impl Dropped<'_> {
     }
 }
 
+/// Why a camper can't take a linked choice whole.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum NotWhole {
+    /// It was set aside for another sharing its seats.
+    Shared,
+    /// They miss one of its times.
+    Absent,
+    /// They hold a locked seat at one.
+    Locked,
+}
+
+/// A linked choice set aside for another (`kept`) holding the same seats at a time.
+pub struct SetAside<'a> {
+    pub id: &'a str,
+    pub kept: &'a str,
+    pub time: &'a str,
+}
+
+/// A camper given their linked choice one period at a time.
+pub struct Split<'a> {
+    pub camper: &'a str,
+    pub id: &'a str,
+    pub why: NotWhole,
+    /// Set aside: for which, and where they meet.
+    pub aside: Option<&'a SetAside<'a>>,
+}
+
+impl SetAside<'_> {
+    pub fn to_json(&self) -> Value {
+        let mut row = Map::new();
+        self.write(&mut row);
+        row.insert("id".into(), self.id.into());
+        Value::Object(row)
+    }
+
+    fn write(&self, row: &mut Map<String, Value>) {
+        row.insert("keptId".into(), self.kept.into());
+        row.insert("timeId".into(), self.time.into());
+    }
+}
+
+impl Split<'_> {
+    pub fn to_json(&self) -> Value {
+        let reason = match self.why {
+            NotWhole::Shared => "shared",
+            NotWhole::Absent => "absent",
+            NotWhole::Locked => "locked",
+        };
+        let mut row = Map::new();
+        if let Some(aside) = self.aside {
+            aside.write(&mut row);
+        }
+        row.insert("camperId".into(), self.camper.into());
+        row.insert("id".into(), self.id.into());
+        row.insert("reason".into(), reason.into());
+        Value::Object(row)
+    }
+}
+
 fn flags(held: Held) -> Value {
     if held.not_top_choice() {
         json!(["NOT_TOP_CHOICE"])

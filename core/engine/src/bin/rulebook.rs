@@ -118,7 +118,8 @@ const RUNS: &str = "runs.json";
 const WHY: &str = "why/";
 
 /// The seat cases (`rulebook/README.md`, "A seat case"): each input through the door's
-/// `assignSeats`, its answer compared byte for byte with the case's `seats`.
+/// `assignSeats`, its answer compared byte for byte with the case's `seats`; and through
+/// `linkedGiven` where the case holds what that answers.
 const SEATS: &str = "seats/";
 
 struct Tally {
@@ -348,11 +349,18 @@ fn run_seats(root: &Path, name: &str, t: &mut Tally) -> Result<(), String> {
     let cases = doc["cases"].as_array().ok_or("no \"cases\" list")?;
     let before = t.pass;
     for case in cases {
-        let request = json!({ "call": "assignSeats", "input": case["input"] });
-        let reply: Value =
-            serde_json::from_str(&engine::answer(&request.to_string())).unwrap_or(Value::Null);
-        let got = canonical(&reply["answer"]);
-        let want = canonical(&case["seats"]);
+        let ask = |call: &str| {
+            let request = json!({ "call": call, "input": case["input"] });
+            let reply: Value =
+                serde_json::from_str(&engine::answer(&request.to_string())).unwrap_or(Value::Null);
+            canonical(&reply["answer"])
+        };
+        let mut got = ask("assignSeats");
+        let mut want = canonical(&case["seats"]);
+        if let Some(given) = case.get("linkedGiven") {
+            got.push_str(&ask("linkedGiven"));
+            want.push_str(&canonical(given));
+        }
         if got == want {
             t.pass += 1;
         } else {

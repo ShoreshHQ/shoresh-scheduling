@@ -19,10 +19,9 @@
  *   choice of it counted as its activity, and said (desktop D6 amendment 2026-09-30,
  *   BUNDLE_TIER_NOT_COVERED): never dropped.
  * - A camper it covers who can't have it as a set (the engine's UNSUPPORTED_LINKED_CHOICE for
- *   campers) is worked out here by the engine's own rule, and said.
+ *   campers) is the engine's to say (linkedGiven, through ./given.js); here it is put in names.
  */
 
-import { linkedSetPlan } from "c/electiveEngine";
 import { spokenWeekday } from "c/dayNames";
 
 const WEEKDAYS = [
@@ -70,10 +69,7 @@ function divisionsFor(choice, divisionIds) {
  * usable: linked choice Id -> { choice, offering, periods: Set("Tuesday|<block>"), timeKeys: the
  * run's times its copies hold, copies: [{ id, times, missing }] }.
  * problems: [{ key, ids, name, text }] in the linked choices' order: a period this schedule doesn't
- * have for a division it applies to, and a linked choice set aside because another of the same
- * offering, kept as a set, shares a time with it (two offerings' may share: each takes its own
- * offering's seats there, slice E9). ids: the linked choices the problem is about.
- * plan: the engine's linkedSetPlan for these, so the screen says what the engine did.
+ * have for a division it applies to. ids: the linked choices the problem is about.
  */
 export function linkedOf(run) {
   const choices = (run.view && run.view.linkedChoices) || [];
@@ -168,37 +164,7 @@ export function linkedOf(run) {
     });
   });
 
-  const plan = linkedSetPlan({
-    linkedChoices,
-    linkedChoiceTimes,
-    timeIds: run.times.map((t) => t.key),
-    offerings: run.times.flatMap((t) =>
-      (t.offeringIds || [])
-        .map((id) => run.offeringById.get(id))
-        .filter(Boolean)
-        .map((o) => ({
-          timeId: t.key,
-          activityId: o.activityId,
-          offeringId: o.id
-        }))
-    )
-  });
-  const nameOfCopy = (copyId) => {
-    const use = usable.get(linkedIdOf(copyId));
-    return use ? use.choice.name : "";
-  };
-  plan.setAside.forEach((aside) => {
-    const time = run.timeByKey.get(aside.timeId);
-    problems.push({
-      key: `shared|${aside.id}`,
-      ids: [linkedIdOf(aside.id)],
-      name: nameOfCopy(aside.id),
-      text: `Shares ${time ? timeWordsOf(time) : "a time"} with "${nameOfCopy(aside.keptId)}", which was kept as a set`,
-      shared: true
-    });
-  });
-
-  return { linkedChoices, linkedChoiceTimes, usable, problems, plan };
+  return { linkedChoices, linkedChoiceTimes, usable, problems };
 }
 
 function timeWordsOf(time) {
@@ -243,67 +209,35 @@ export function linkedRows(run, linked, camper, saved, base) {
 }
 
 /**
- * Campers who asked for a linked choice but can't have it as a set, by the engine's own rule
- * (electiveEngine placeLinkedChoices and linkedSetPlan, through linked.plan): over the
- * periods a set has in this run, they take some but not all ("absent"), or hold a locked seat at
- * one ("locked"); or the set was set aside because another of the same offering, kept as a set,
- * shares a period with it ("shared", with keptName and timeKey). The engine fills theirs one
- * period at a time. A camper who takes none of a copy's periods is another division's, and is
- * not one of these.
- * choices: the engine's choice rows; attendance: camperId -> the time keys the engine is given;
- * locks: the locks the engine is given.
- * Returns [{ camperId, linkedChoiceId, name, reason, keptName?, timeKey? }].
+ * What the engine says became of the linked choices (c/electiveEngine linkedGiven), in names:
+ * - problems, as linkedOf's: a linked choice set aside because another of the same offering, kept
+ *   as a set, shares a time with it (two offerings' may share: each takes its own offering's
+ *   seats there, slice E9);
+ * - split: [{ camperId, linkedChoiceId, name, reason, keptName?, timeKey? }], the campers who asked
+ *   for one but can't have it as a set. The engine fills theirs one period at a time.
  */
-export function splitOf(linked, choices, attendance, locks) {
+export function namedGiven(run, linked, { setAside, split }) {
   const nameOfCopy = (copyId) => {
     const use = linked.usable.get(linkedIdOf(copyId));
     return use ? use.choice.name : "";
   };
-  const asideOf = new Map(linked.plan.setAside.map((a) => [a.id, a]));
-  const lockedAt = new Set(locks.map((l) => `${l.camperId}|${l.timeId}`));
-  const split = [];
-  const said = new Set();
-  [...linked.plan.sets.keys()].forEach((copyId) => {
-    const times = [
-      ...new Set(linked.plan.sets.get(copyId).members.map((m) => m.timeId))
-    ];
-    if (times.length === 0) return;
-    const linkedChoiceId = linkedIdOf(copyId);
-    const aside = asideOf.get(copyId);
-    const key = linkedKey(linkedChoiceId);
-    const wanted = [];
-    choices.forEach((row) => {
-      if (
-        row.key === key &&
-        (row.timeId == null || times.includes(row.timeId)) &&
-        !wanted.includes(row.camperId)
-      ) {
-        wanted.push(row.camperId);
-      }
-    });
-    wanted.forEach((camperId) => {
-      const takes = attendance[camperId] || [];
-      const some = times.filter((x) => takes.includes(x)).length;
-      let reason = null;
-      if (some === 0) return;
-      if (aside) reason = "shared";
-      else if (some < times.length) reason = "absent";
-      else if (times.some((x) => lockedAt.has(`${camperId}|${x}`))) {
-        reason = "locked";
-      }
-      const once = `${camperId}|${linkedChoiceId}|${reason}`;
-      if (!reason || said.has(once)) return;
-      said.add(once);
-      split.push({
-        camperId,
-        linkedChoiceId,
-        name: nameOfCopy(copyId),
-        reason,
-        ...(aside
-          ? { keptName: nameOfCopy(aside.keptId), timeKey: aside.timeId }
-          : {})
-      });
-    });
-  });
-  return split;
+  return {
+    problems: setAside.map(({ id, keptId, timeId }) => {
+      const time = run.timeByKey.get(timeId);
+      return {
+        key: `shared|${id}`,
+        ids: [linkedIdOf(id)],
+        name: nameOfCopy(id),
+        text: `Shares ${time ? timeWordsOf(time) : "a time"} with "${nameOfCopy(keptId)}", which was kept as a set`,
+        shared: true
+      };
+    }),
+    split: split.map(({ camperId, id, reason, keptId, timeId }) => ({
+      camperId,
+      linkedChoiceId: linkedIdOf(id),
+      name: nameOfCopy(id),
+      reason,
+      ...(keptId ? { keptName: nameOfCopy(keptId), timeKey: timeId } : {})
+    }))
+  };
 }

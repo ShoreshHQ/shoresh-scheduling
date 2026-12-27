@@ -18,6 +18,8 @@
 //!   `[[at, now], ...]`, one per pause (`engine.js` generateWeekSteps' yields with `watch.now`)
 //! - `{"call":"assignSeats","input":{...}}` answers the elective seats, as `electiveEngine.js`
 //!   assignSeats answers them: `{ ok, seats, dropped }` (the rulebook's seat cases)
+//! - `{"call":"linkedGiven","input":{...}}`, the same input, answers what became of its linked
+//!   choices, as `electiveEngine.js` linkedGiven does: `{ setAside, split }` (the same cases)
 //! - `{"call":"campWords","words":[...],"terms":["Group"]}`, `englishWords` and `campWordsSave`
 //!   answer the camp's words (`camp_words.rs`; the rulebook's `campWords/` cases)
 //! - `{"call":"lockGate","was":[...],"now":[...],"locked":[...]}` answers `{"kept":1}` or
@@ -213,6 +215,8 @@ fn call(request: &str, listener: Option<Listener>) -> Result<Value, Failure> {
         }
         // Elective seats: who sits in which offering at each elective time (ADR 0016).
         "assignSeats" => crate::seats::assign_seats(request.get("input").unwrap_or(&Value::Null)),
+        // Who couldn't be given a linked choice whole, and why (ELECT-6.9).
+        "linkedGiven" => crate::seats::linked_given(request.get("input").unwrap_or(&Value::Null)),
         // The camp's words (CORE-1.34 to 1.37): what each term reads as, English plurals and
         // articles, and what a save of the camp's words writes or why it is refused.
         "campWords" => crate::camp_words::read(&request),

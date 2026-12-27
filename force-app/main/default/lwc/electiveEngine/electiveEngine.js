@@ -435,7 +435,7 @@ export function assignSeats({
     const timesOf = (id) => [...new Set(membersOf(id).map((m) => m.timeId))];
 
     // Linked means more than one time. Which periods each set can really have here, and which
-    // set keeps a shared period's seats, is linkedSetPlan's: the seats screen reads the same.
+    // set keeps a shared period's seats, is linkedSetPlan's: linkedGiven reads the same.
     plan = linkedSetPlan({
       linkedChoices,
       linkedChoiceTimes,
@@ -562,8 +562,8 @@ function seatsUnset(offering) {
 
 /**
  * Which linked choices are placed as sets, and over which periods (engine care PR 8; Greg, Q13:
- * never refuse a setup, place what's possible, flag the rest). Shared by the engine and the seats
- * screen, so both say the same. Linked means more than one time.
+ * never refuse a setup, place what's possible, flag the rest). Shared by the seating and what is
+ * said of it (linkedGiven), so both say the same. Linked means more than one time.
  * - A period this run can't give a set (its time isn't in the run, or its offering isn't offered
  *   then) is left out; the set is kept whole over the periods it has: all of them or none.
  * - Two sets holding the same offering's seats in one period: the first by name (then id) keeps
@@ -638,6 +638,105 @@ export function linkedSetPlan({
     }
   }
   return { sets, setAside, asideIds: new Set(setAside.map((a) => a.id)) };
+}
+
+/**
+ * What became of the linked choices in a run, from the input assignSeats takes (ELECT-4.2, 4.3, 6.9):
+ * { setAside, split }, ids and no words. The Rust core's door answers the same (`linkedGiven`).
+ * - setAside: [{ id, keptId, timeId }], linkedSetPlan's, in the order their names give.
+ * - split: [{ camperId, id, reason, keptId?, timeId? }], by linked choice, then in the campers'
+ *   order: a camper who asked for one and attends some of its periods, but can't take it as a
+ *   set: it was set aside ("shared", with the one kept and the period), they miss one of its
+ *   periods ("absent"), or they hold a locked seat at one ("locked"). Linked choices sharing a key
+ *   are one linked choice, a copy for each division: whoever can take one copy whole is in none of
+ *   these, and a reason is given once.
+ */
+export function linkedGiven({
+  campers = [],
+  times = [],
+  offerings = [],
+  choices = [],
+  attendance = null,
+  locks = [],
+  linkedChoices = [],
+  linkedChoiceTimes = []
+} = {}) {
+  const { sets, setAside } = linkedSetPlan({
+    linkedChoices,
+    linkedChoiceTimes,
+    timeIds: times.map((time) => time.id),
+    offerings
+  });
+  const asideOf = new Map(setAside.map((a) => [a.id, a]));
+  const keyOf = new Map(linkedChoices.map((c) => [c.id, c.key ?? c.id]));
+  const keysOf = new Map(linkedChoices.map((c) => [c.id, new Set()]));
+  linkedChoices.forEach((c) => keysOf.get(c.id).add(c.key ?? null));
+  const asked = new Map();
+  for (const p of choices) {
+    if (p.rank != null) {
+      asked.set(p.camperId, [...(asked.get(p.camperId) ?? []), p]);
+    }
+  }
+  const locked = new Set(locks.map((l) => `${l.camperId}\u0000${l.timeId}`));
+  // As placeLinkedChoices reads a choice: by the linked choice it names, else by its key.
+  const asksFor = (camperId, id, at) =>
+    (asked.get(camperId) ?? []).some(
+      (p) =>
+        (p.timeId == null || at.includes(p.timeId)) &&
+        (keyOf.has(p.linkedChoiceId)
+          ? p.linkedChoiceId === id
+          : p.key != null && keysOf.get(id).has(p.key))
+    );
+  const standing = (camperId, id, at) => {
+    const here = at.filter(
+      (x) => !attendance || (attendance[camperId] ?? []).includes(x)
+    );
+    if (here.length === 0 || !asksFor(camperId, id, at)) {
+      return null;
+    }
+    if (asideOf.has(id)) {
+      return "shared";
+    }
+    if (here.length < at.length) {
+      return "absent";
+    }
+    return at.some((x) => locked.has(`${camperId}\u0000${x}`))
+      ? "locked"
+      : "whole";
+  };
+
+  const found = [];
+  const whole = new Set();
+  for (const [id, { members }] of sets) {
+    const at = [...new Set(members.map((m) => m.timeId))];
+    for (const camperId of new Set(campers.map((c) => c.id))) {
+      const reason = standing(camperId, id, at);
+      const once = `${camperId}\u0000${keyOf.get(id)}`;
+      if (reason === "whole") {
+        whole.add(once);
+      } else if (reason) {
+        found.push({ camperId, id, reason, once });
+      }
+    }
+  }
+  const said = new Set();
+  const split = [];
+  for (const { camperId, id, reason, once } of found) {
+    if (whole.has(once) || said.has(`${once}\u0000${reason}`)) {
+      continue;
+    }
+    said.add(`${once}\u0000${reason}`);
+    const { keptId, timeId } = asideOf.get(id) ?? {};
+    split.push({ camperId, id, reason, ...(keptId ? { keptId, timeId } : {}) });
+  }
+  return {
+    setAside: setAside.map(({ id, keptId, timeId }) => ({
+      id,
+      keptId,
+      timeId
+    })),
+    split
+  };
 }
 
 function compareNumber(a, b) {

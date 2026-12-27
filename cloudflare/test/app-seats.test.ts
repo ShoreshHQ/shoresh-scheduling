@@ -9,6 +9,7 @@ import { campWithTimes, type Camp } from "../app/camps.ts";
 import type { CampInTab } from "../app/door/camp.ts";
 import {
   ask,
+  doorOver,
   fileOf,
   hereIn,
   rootsSeats,
@@ -20,6 +21,7 @@ import {
 } from "./app-doors.ts";
 import { answerTo, generated, replyTo } from "./engine.ts";
 import {
+  seatsOnThePage,
   todaysSeats,
   type AssignRequest,
   type SeatIn,
@@ -520,7 +522,10 @@ describe("Assign seats", () => {
 });
 
 /** Chugim twice, Wednesday and Thursday, for everyone, and Nature Walk both days as one. */
-const twice = async (more: object = {}): Promise<string> => {
+const twice = async (
+  more: object = {},
+  isThere: (date: string, group: string) => boolean = () => true
+): Promise<string> => {
   const { days } = (await hereIn(camp).ofSchedule("generated-p2-w2")).schedule;
   const row = {
     id: "by-hand",
@@ -535,8 +540,11 @@ const twice = async (more: object = {}): Promise<string> => {
     days: days.map((day) => ({
       ...day,
       items: [{ kind: "E", id: SET, name: "Chugim" }],
-      rows: day.rows.map(() =>
-        [WEDNESDAY, THURSDAY].includes(day.date) ? ",,1,,," : ",,,,,"
+      rows: day.rows.map((_, g) =>
+        [WEDNESDAY, THURSDAY].includes(day.date) &&
+        isThere(day.date, day.groups[g]?.id ?? "")
+          ? ",,1,,,"
+          : ",,,,,"
       )
     }))
   };
@@ -567,6 +575,44 @@ const twice = async (more: object = {}): Promise<string> => {
 const camper = "camper01";
 const part = (day: string, more: Partial<SeatIn> = {}): SeatIn =>
   sentSeat(camper, { day, linkedChoiceId: "both", ...more });
+
+/** These campers ask for it, and nothing else. */
+const asksForBoth = (campers: readonly string[], more: object = {}): void => {
+  for (const row of camp.kept("camperChoices")) {
+    if (campers.includes(row.camper)) {
+      const choices = [
+        {
+          n: "Twice",
+          a: "a8",
+          l: "both",
+          add: null,
+          r: 1,
+          k: "ranked",
+          d: null,
+          p: null
+        }
+      ];
+      camp.keep([
+        { kind: "camperChoices", id: row.id, row: { ...row, choices, ...more } }
+      ]);
+    }
+  }
+};
+const nameOfCamper = (id: string): string =>
+  camp.kept("campers").find((one) => one.id === id)?.name ?? "";
+/** The seats screen as the page has it: its runs come with what the core says of their linked choices. */
+const onThePage = async (
+  askCore = (text: string) => Promise.resolve(replyTo(text))
+) => {
+  const { withLinkedGiven, saidSplit } = await seatsOnThePage();
+  const door = withLinkedGiven(doorOver(camp), askCore);
+  return {
+    saidSplit,
+    door,
+    openRun: async () =>
+      (await door["ElectiveSeatsController.openRun"]?.({ runId: RUN })) as View
+  };
+};
 
 describe("a linked choice's seats", () => {
   const MISMATCH =
@@ -670,35 +716,97 @@ describe("a linked choice's seats", () => {
     assert.equal(camp.kept("seats").length, 2);
   });
 
+  it("given whole to a camper in no group by one division's copy, aren't said to be split (ELECT-6.9)", async () => {
+    // Everyone on Wednesday, one division alone on Thursday: a camper in no group takes the first
+    // division's time each day, so Wednesday's copy is theirs whole, and Thursday is a choice like any.
+    await twice(
+      {},
+      (date, group) => date === WEDNESDAY || UPPER.includes(group)
+    );
+    asksForBoth([camper], { group: null });
+    const page = await onThePage();
+    const opened = await page.openRun();
+    const view = await send(planned(opened));
+    assert.deepEqual(
+      view.seats
+        .filter(({ camperId }) => camperId === camper)
+        .map(({ day, offeringId, linkedChoiceId }) => [
+          day,
+          offeringId,
+          linkedChoiceId
+        ]),
+      [
+        [WEDNESDAY, NATURE, "both"],
+        [THURSDAY, NATURE, null]
+      ]
+    );
+    assert.deepEqual(page.saidSplit(await page.openRun()), []);
+  });
+
+  it("are explained by the core in every answer that holds a run, and it isn't asked where there is no linked choice", async () => {
+    const asked: string[] = [];
+    const listen = (text: string): Promise<string> => {
+      asked.push((JSON.parse(text) as { call: string }).call);
+      return Promise.resolve(replyTo(text));
+    };
+    const plain = await (await onThePage(listen)).openRun();
+    assert.deepEqual(plain["linkedGiven"], { setAside: [], split: [] });
+    assert.deepEqual(asked, []);
+    await twice();
+    asksForBoth([camper]);
+    const { door } = await onThePage(listen);
+    const call = async (name: string, sent: Row): Promise<Row> =>
+      (await door[`ElectiveSeatsController.${name}`]?.(sent)) as Row;
+    const explained = (run: unknown): void => {
+      assert.deepEqual((run as Row)["linkedGiven"], {
+        setAside: [],
+        split: []
+      });
+      assert.deepEqual(asked.splice(0), ["linkedGiven"]);
+    };
+    const opened = (await call("openRun", { runId: RUN })) as unknown as View;
+    explained(opened);
+    const assigned = await call("assignSeats", {
+      request: JSON.stringify(planned(opened))
+    });
+    explained(assigned);
+    const changed = await call("changeSeat", {
+      request: JSON.stringify({
+        runId: RUN,
+        revision: assigned["revision"],
+        camperId: "camper02",
+        day: WEDNESDAY,
+        blockId: "b2",
+        locked: true
+      })
+    });
+    // Still nobody who asked for it is without it.
+    explained(changed);
+    const final = await call("finalizeRun", {
+      runId: RUN,
+      revision: changed["revision"]
+    });
+    explained(final);
+    explained((await call("runDownload", { runId: RUN }))["view"]);
+    explained(await call("startNewVersion", { runId: RUN }));
+  });
+
   it("are placed by the core as the screen explains them", async () => {
     await twice();
     // Two ask for it: one can't have it whole, holding a lock on one of its days.
     const asks = [camper, "camper02"];
-    for (const row of camp.kept("camperChoices")) {
-      if (asks.includes(row.camper)) {
-        const choices = [
-          {
-            n: "Twice",
-            a: "a8",
-            l: "both",
-            add: null,
-            r: 1,
-            k: "ranked",
-            d: null,
-            p: null
-          }
-        ];
-        camp.keep([
-          { kind: "camperChoices", id: row.id, row: { ...row, choices } }
-        ]);
-      }
-    }
+    asksForBoth(asks);
     await change({ camperId: "camper02", offeringId: NATURE });
     const opened = await openRun();
-    assert.deepEqual(
-      today.splitOf(opened).map(({ camperId }) => camperId),
-      ["camper02"]
-    );
+    const page = await onThePage();
+    const said = page.saidSplit(await page.openRun());
+    assert.deepEqual(said, [
+      [
+        nameOfCamper("camper02"),
+        'Asked for "Nature Walk Twice" but has a locked seat in one of its time blocks'
+      ]
+    ]);
+    assert.deepEqual(said, today.saidSplit(opened));
     const sent = planned(opened);
     assert.deepEqual(sent, today.planSeats(opened));
     const view = await send(sent);

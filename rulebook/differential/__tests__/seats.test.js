@@ -1,12 +1,13 @@
 /**
- * Elective seats: today's `c/electiveEngine` assignSeats and the Rust core's door answer the same
+ * Elective seats: today's `c/electiveEngine` assignSeats, and linkedGiven, what it says of the
+ * linked choices (ELECT-6.9), and the Rust core's door answer the same
  * random synthetic camps, compared whole, byte for byte (rulebook/differential/README.md). First
  * every recorded seat case, then DIFF_SEATS_SEEDS camps (default 3,000; DIFF_SEATS_FROM moves the
  * first) from seatCamps.js. The JavaScript is the reference, known bugs included; agreement is
  * not a statement that either is right. The run fails unless the camps reach every kind of thing
  * listed in seatCamps.js MUST_REACH (checked from 1,000 camps).
  */
-import { assignSeats } from "c/electiveEngine";
+import { assignSeats, linkedGiven } from "c/electiveEngine";
 import { canonical } from "../../js/canonical";
 import { firstDifference } from "../compare";
 import { MUST_REACH, campOf, reached } from "../seatCamps";
@@ -22,12 +23,14 @@ const { module } = loadModule();
 let engine = instance(module);
 let asked = 0;
 
-/** Both answers to one input, written as the door writes its own. */
-function both(input) {
+const JS = { assignSeats, linkedGiven };
+
+/** Both answers to one call's input, written as the door writes its own. */
+function both(input, call = "assignSeats") {
   let js;
   let answer = null;
   try {
-    answer = assignSeats(JSON.parse(JSON.stringify(input)));
+    answer = JS[call](JSON.parse(JSON.stringify(input)));
     js = canonical({ answer });
   } catch (e) {
     js = `threw: ${e && e.message}`;
@@ -38,7 +41,7 @@ function both(input) {
     engine = instance(module);
   }
   try {
-    rust = engine.ask({ call: "assignSeats", input });
+    rust = engine.ask({ call, input });
   } catch (e) {
     // A trap leaves an instance broken: the next request gets a fresh one.
     engine = instance(module);
@@ -64,9 +67,11 @@ it("answers every recorded seat case the same", () => {
   expect(cases.length).toBeGreaterThan(500);
   const differ = [];
   for (const [id, input] of cases) {
-    const { js, rust } = both(input);
-    if (js !== rust) {
-      differ.push(`${id} ${firstDifference(js, rust)}`);
+    for (const call of Object.keys(JS)) {
+      const { js, rust } = both(input, call);
+      if (js !== rust) {
+        differ.push(`${id} ${call} ${firstDifference(js, rust)}`);
+      }
     }
   }
   expect(differ.slice(0, 5)).toEqual([]);
@@ -77,17 +82,19 @@ it(`answers seeded random camps the same, and reaches every kind (${SEEDS} camps
   const got = new Map();
   for (let seed = FROM; seed < FROM + SEEDS; seed++) {
     const input = campOf(seed);
-    const { js, rust, answer } = both(input);
-    if (js !== rust) {
+    const seated = both(input);
+    const given = both(input, "linkedGiven");
+    const wrong = [seated, given].find(({ js, rust }) => js !== rust);
+    if (wrong) {
       differ.push(
-        `seed ${seed} ${firstDifference(js, rust)}\ncamp ${JSON.stringify(input)}`
+        `seed ${seed} ${firstDifference(wrong.js, wrong.rust)}\ncamp ${JSON.stringify(input)}`
       );
       if (differ.length >= 3) {
         break;
       }
       continue;
     }
-    reached(input, answer, got);
+    reached(input, seated.answer, given.answer, got);
   }
   console.log(
     `seats differential: ${SEEDS} camps from ${FROM}, ${differ.length} differ. Reached:\n` +
