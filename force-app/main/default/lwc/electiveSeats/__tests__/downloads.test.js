@@ -261,6 +261,11 @@ describe("the full report", () => {
     expect(how(summaryRows(d)).map(([label]) => label)).not.toContain(
       "Choices couldn't be read"
     );
+    // Nobody had any to read: never a count of 0 (CORE-6.13).
+    const none = { ...board, problems: { ...problems, unreadable: [] } };
+    expect(how(summaryRows({ ...d, board: none }))).toEqual([
+      ["Choices from", "chugim.xlsx"]
+    ]);
   });
 
   it("CORE-6.13: leaves out a count of something to look at when it is 0", () => {

@@ -504,7 +504,7 @@ export function summaryRows(d) {
         byRank.get(rank)
       ])
     );
-  if (!board.chosen.known)
+  if (!board.chosen.known && board.problems.unreadable.length)
     rows.push([UNREAD, board.problems.unreadable.length]);
   if (oneOf) rows.push(["One of their choices", oneOf]);
   if (notChosen) rows.push(["Not one they chose", notChosen]);
