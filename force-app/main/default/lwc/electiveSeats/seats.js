@@ -363,7 +363,8 @@ export function engineInput(run, terms) {
 
 /**
  * What the engine is asked of a run's linked choices as it stands (linkedGiven): its input, with
- * only the seats someone locked as locks, never those held for Assign (ELECT-4.13).
+ * only the seats someone locked as locks, never those held for Assign (ELECT-4.13). The camp's words
+ * change only what is said of a choice, never which time it is for, so none are asked for.
  */
 export function linkedQuestion(run) {
   const linked = linkedOf(run);
@@ -698,6 +699,8 @@ export function buildBoard(run, t) {
     noOfferings: [],
     noSeats: run.offerings.filter((o) => !o.proposed && seatsUnset(o)),
     linked: linked.problems.concat(given.problems),
+    // The engine couldn't say what became of the linked choices: said, never hidden (CORE-6.1).
+    linkedUnchecked: given.unchecked,
     uncovered: uncovered.map((u) => {
       const camper = run.camperById.get(u.camperId);
       const use = linked.usable.get(u.linkedChoiceId);
@@ -1073,6 +1076,14 @@ export function problemSections(board, t) {
       target: { view: "camper", camperId: p.unreadable[0].id }
     });
   }
+  if (p.linkedUnchecked) {
+    others.push({
+      key: "x|linkedUnchecked",
+      text: `${t.pFirst("LinkedChoice")} couldn't be checked`,
+      aside: "",
+      target: null
+    });
+  }
   const seen = new Set();
   p.unmatched.forEach((u) => {
     if (seen.has(u.text)) return;
@@ -1105,6 +1116,7 @@ export function splitWords(s, board) {
 export function needsLook(board) {
   const p = board.problems;
   return (
+    p.linkedUnchecked ||
     p.unplaced.length +
       p.dropped.length +
       p.belowMinimum.length +
@@ -1119,7 +1131,7 @@ export function needsLook(board) {
       p.notOnSchedule +
       p.unreadable.length +
       p.unmatched.length >
-    0
+      0
   );
 }
 

@@ -25,20 +25,26 @@ const RUNS = [
 ].map((call) => `ElectiveSeatsController.${call}`);
 const DOWNLOAD = "ElectiveSeatsController.runDownload";
 
-/** The same door, each run it answers with saying what became of its linked choices. */
+/**
+ * The same door, each run it answers with saying what became of its linked choices. Only a side line of
+ * the screen: when the core gives no answer the run still opens, or its save still stands, and the
+ * screen says they couldn't be checked.
+ */
 export function withLinkedGiven(
   door: Door,
   askCoreRaw: (request: string) => Promise<string>
 ): Door {
+  const answered = (run: Run): Promise<LinkedGiven | null> =>
+    answerOf<LinkedGiven>(
+      { askCoreRaw },
+      { call: "linkedGiven", input: linkedQuestion(readRun(run)) }
+    ).catch((error: unknown) => {
+      console.warn("What became of the linked choices isn't known.", error);
+      return null;
+    });
   const given = async (run: Run): Promise<Run & RunGiven> => ({
     ...run,
-    linkedGiven:
-      run.linkedChoices.length === 0
-        ? NONE
-        : await answerOf<LinkedGiven>(
-            { askCoreRaw },
-            { call: "linkedGiven", input: linkedQuestion(readRun(run)) }
-          )
+    linkedGiven: run.linkedChoices.length === 0 ? NONE : await answered(run)
   });
   const over = (
     name: string,

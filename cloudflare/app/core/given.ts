@@ -20,8 +20,12 @@ export interface LinkedGiven {
 }
 /** A run as the door here answers it, in as much as is read here. */
 export interface RunGiven {
-  readonly linkedGiven: LinkedGiven;
+  /** Null when the core gave no answer. */
+  readonly linkedGiven: LinkedGiven | null;
 }
 
-export const givenOf = ({ view }: { readonly view: RunGiven }): LinkedGiven =>
-  view.linkedGiven;
+export const givenOf = ({
+  view
+}: {
+  readonly view: RunGiven;
+}): LinkedGiven | null => view.linkedGiven;

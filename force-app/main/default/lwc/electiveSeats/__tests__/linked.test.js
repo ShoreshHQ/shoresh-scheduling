@@ -8,13 +8,20 @@ import {
   buildBoard,
   choicesOf,
   engineInput,
+  linkedQuestion,
   needsLook,
   problemSections,
-  readRun
+  readRun,
+  setDayNaming
 } from "../seats";
+import * as given from "../given";
 import { fullReportSheets, readDownload } from "../downloads";
-import { linkedIdOf, linkedOf, weekdayOf } from "../linked";
+import { linkedIdOf, linkedOf, namedGiven, weekdayOf } from "../linked";
 import { MONDAY, TUESDAY, runView, seat } from "./data/run";
+
+jest.mock("../given", () => ({
+  givenOf: jest.fn(jest.requireActual("../given").givenOf)
+}));
 
 const t = buildTerms([
   { term: "Group", singular: "Bunk", plural: "Bunks", isCustom: true },
@@ -630,6 +637,77 @@ describe("ELECT-6.9: a camper in no bunk, in a linked choice several divisions t
       "absent"
     ]);
   });
+});
+
+describe("what the engine is asked of linked choices apart from the seats", () => {
+  afterEach(() => setDayNaming(null));
+
+  it("is the same in a camp of numbered days and its own words as the board asks", () => {
+    setDayNaming({ numbered: true, firstDay: 1 });
+    const words = buildTerms([
+      {
+        term: "TimeBlock",
+        singular: "Perek",
+        plural: "Prakim",
+        isCustom: true
+      },
+      {
+        term: "LinkedChoice",
+        singular: "Kesher",
+        plural: "Ksharim",
+        isCustom: true
+      }
+    ]);
+    const view = linkedView();
+    const run = readRun({
+      ...view,
+      campers: view.campers.map((c, i) => ({
+        ...c,
+        choices: choices([
+          // Found by its number, found by nothing, and one with no period.
+          {
+            n: "x",
+            a: "a2",
+            l: "lc1",
+            d: ["Day 1", "Day 2", "Day 6"][i % 3],
+            p: "Period 1",
+            r: 1,
+            k: "ranked"
+          },
+          { n: "y", a: "a1", d: "Day 2", r: 2, k: "ranked" }
+        ])
+      }))
+    });
+    given.givenOf.mockClear();
+    buildBoard(run, words);
+    const [[, asked]] = given.givenOf.mock.calls;
+    expect(asked).toEqual(linkedQuestion(run));
+    // Both days were found, so the days' numbers did count.
+    const days = asked.choices.filter((c) => c.timeId).map((c) => c.timeId);
+    expect(days.some((id) => id.startsWith(MONDAY))).toBe(true);
+    expect(days.some((id) => id.startsWith(TUESDAY))).toBe(true);
+  });
+
+  it.each([undefined, null])(
+    "unanswered (%s), is said and nothing else is lost",
+    (none) => {
+      const run = readRun(linkedView());
+      expect(namedGiven(run, linkedOf(run), none)).toEqual({
+        problems: [],
+        split: [],
+        unchecked: true
+      });
+      given.givenOf.mockReturnValueOnce(none);
+      const board = buildBoard(run, t);
+      expect(needsLook(board)).toBe(true);
+      const also = problemSections(board, t).find((s) => s.key === "others");
+      expect(also.rows.map((r) => r.text)).toContain(
+        "Linked choices couldn't be checked"
+      );
+      const without = problemSections(buildBoard(run, t), t);
+      expect(JSON.stringify(without)).not.toContain("couldn't be checked");
+    }
+  );
 });
 
 describe("the counter counts linked choices, not their problems", () => {

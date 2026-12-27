@@ -27,6 +27,17 @@ interface Case {
       readonly id: string;
       readonly key?: string | null;
     }[];
+    readonly linkedChoiceTimes?: readonly {
+      readonly linkedChoiceId: string;
+      readonly timeId: string;
+      readonly activityId: string;
+      readonly offeringId?: string | null;
+    }[];
+    readonly offerings?: readonly {
+      readonly timeId: string;
+      readonly activityId: string;
+      readonly offeringId?: string | null;
+    }[];
   };
 }
 const cases = readdirSync(CASES).flatMap(
@@ -44,8 +55,9 @@ describe("a linked choice, explained and seated", () => {
     today = await todaysSeats();
   });
 
-  it("is never given whole to a camper said not to have it so, nor when it was set aside", (t) => {
+  it("is given whole or not at all, never to a camper said not to have it so, nor when it was set aside", (t) => {
     let whole = 0;
+    let left = 0;
     let not = 0;
     let aside = 0;
     for (const { id, input } of cases) {
@@ -53,6 +65,29 @@ describe("a linked choice, explained and seated", () => {
       if (!linkedChoices?.length) {
         continue;
       }
+      // A linked choice's own periods, from the rule (ELECT-4.2): those the run can give, and those left out.
+      const periodsOf = (
+        copy: string
+      ): { readonly own: string[]; readonly left: number } => {
+        const all = (input.linkedChoiceTimes ?? []).filter(
+          (one) => one.linkedChoiceId === copy
+        );
+        const own = all.filter(
+          (one) =>
+            input.times.some((time) => time.id === one.timeId) &&
+            input.offerings?.some(
+              (offering) =>
+                offering.timeId === one.timeId &&
+                (one.offeringId == null
+                  ? offering.activityId === one.activityId
+                  : offering.offeringId === one.offeringId)
+            )
+        );
+        return {
+          own: own.map((one) => `${one.timeId} ${one.activityId}`).sort(),
+          left: all.length - own.length
+        };
+      };
       const ask = (call: string): unknown =>
         answerTo(JSON.stringify({ call, input }));
       const { seats } = ask("assignSeats") as Placed;
@@ -64,8 +99,14 @@ describe("a linked choice, explained and seated", () => {
       const refused = new Set(
         given.split.map((one) => `${one.camperId}\n${keyOf(one.id)}`)
       );
-      for (const { camperId, linkedChoiceId } of seats) {
+      const taken = new Map<string, string[]>();
+      for (const { camperId, linkedChoiceId, timeId, activityId } of seats) {
         if (linkedChoiceId !== undefined) {
+          const key = `${linkedChoiceId}\n${camperId}`;
+          taken.set(key, [
+            ...(taken.get(key) ?? []),
+            `${timeId} ${activityId}`
+          ]);
           assert.ok(
             !refused.has(`${camperId}\n${keyOf(linkedChoiceId)}`),
             `${id}: ${camperId} was given ${linkedChoiceId}`
@@ -74,17 +115,23 @@ describe("a linked choice, explained and seated", () => {
             !given.setAside.some((one) => one.id === linkedChoiceId),
             `${id}: ${linkedChoiceId} was set aside`
           );
-          whole += 1;
         }
+      }
+      for (const [key, at] of taken) {
+        const [copy = ""] = key.split("\n");
+        const { own, left: out } = periodsOf(copy);
+        assert.deepEqual(at.sort(), own, `${id}: ${key}`);
+        whole += 1;
+        left += out > 0 ? 1 : 0;
       }
       not += refused.size;
       aside += given.setAside.length;
     }
     // Enough of each kind for this to mean something.
     t.diagnostic(
-      `${String(whole)} seats given whole, ${String(not)} campers not, ${String(aside)} set aside`
+      `${String(whole)} given whole, ${String(left)} of them over the periods there are, ${String(not)} campers not, ${String(aside)} set aside`
     );
-    assert.ok(whole > 50 && not > 50 && aside > 0);
+    assert.ok(whole > 50 && left > 0 && not > 50 && aside > 0);
   });
 });
 

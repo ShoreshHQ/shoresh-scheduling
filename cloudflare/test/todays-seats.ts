@@ -39,20 +39,26 @@ export interface TodaysSeats {
   readonly assignSeats: (input: object) => Placed;
   /** What today's engine says became of the linked choices, from the same input. */
   readonly linkedGiven: (input: object) => LinkedGiven;
-  /** What the seats screen says of campers not given a linked choice whole: who, and the sentence. */
-  readonly saidSplit: (view: object) => readonly (readonly [string, string])[];
+  /** One section of what the seats screen's counter says ("split", "others"), in the camp's words. */
+  readonly said: (
+    view: object,
+    section: string,
+    terms?: readonly object[]
+  ) => readonly (readonly [string, string])[];
 }
 /** The seats screen as the app's page has it: what it says of linked choices comes with the run, from the core. */
-export interface SeatsOnThePage extends Pick<TodaysSeats, "saidSplit"> {
+export interface SeatsOnThePage extends Pick<TodaysSeats, "said"> {
   readonly withLinkedGiven: typeof withLinkedGiven;
 }
 
 const SAID = `
-export const saidSplit = (view) =>
-  seats
+export const said = (view, section, terms = []) => {
+  const words = buildTerms(terms);
+  return seats
     .problemSections(seats.buildBoard(seats.readRun(view), words), words)
-    .filter(({ key }) => key === "split")
+    .filter(({ key }) => key === section)
     .flatMap(({ rows }) => rows.map(({ text, aside }) => [text, aside]));
+};
 `;
 const ENTRY = `
 export { assignSeats, linkedGiven } from "c/electiveEngine";
@@ -67,7 +73,6 @@ const ON_THE_PAGE = `
 import { buildTerms } from "c/terms";
 import * as seats from "${LWC}/electiveSeats/seats.js";
 export { withLinkedGiven } from "${LWC}/../../../../cloudflare/app/core/linked-given.ts";
-const words = buildTerms([]);
 ${SAID}`;
 
 export const todaysSeats = (): Promise<TodaysSeats> =>

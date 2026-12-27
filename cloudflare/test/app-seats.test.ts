@@ -604,10 +604,10 @@ const nameOfCamper = (id: string): string =>
 const onThePage = async (
   askCore = (text: string) => Promise.resolve(replyTo(text))
 ) => {
-  const { withLinkedGiven, saidSplit } = await seatsOnThePage();
+  const { withLinkedGiven, said } = await seatsOnThePage();
   const door = withLinkedGiven(doorOver(camp), askCore);
   return {
-    saidSplit,
+    said,
     door,
     openRun: async () =>
       (await door["ElectiveSeatsController.openRun"]?.({ runId: RUN })) as View
@@ -740,7 +740,7 @@ describe("a linked choice's seats", () => {
         [THURSDAY, NATURE, null]
       ]
     );
-    assert.deepEqual(page.saidSplit(await page.openRun()), []);
+    assert.deepEqual(page.said(await page.openRun(), "split"), []);
   });
 
   it("are explained by the core in every answer that holds a run, and it isn't asked where there is no linked choice", async () => {
@@ -791,6 +791,75 @@ describe("a linked choice's seats", () => {
     explained(await call("startNewVersion", { runId: RUN }));
   });
 
+  it("unexplained by the core, still open, assign, lock, finalize and download, and the screen says so", async () => {
+    await twice();
+    asksForBoth([camper]);
+    const isSaid = (
+      { said }: Awaited<ReturnType<typeof onThePage>>,
+      run: Row
+    ) => {
+      assert.equal(run["linkedGiven"], null);
+      assert.deepEqual(said(run, "split"), []);
+      assert.deepEqual(said(run, "others").at(-1), [
+        "Linked choices couldn't be checked",
+        ""
+      ]);
+    };
+    // The core refuses, or never answers.
+    const refusing = await onThePage(() =>
+      Promise.resolve(JSON.stringify({ failure: { kind: "unexplained" } }))
+    );
+    isSaid(refusing, await refusing.openRun());
+    const silent = await onThePage(() => Promise.reject(new Error("it broke")));
+    const call = async (name: string, sent: Row): Promise<Row> =>
+      (await silent.door[`ElectiveSeatsController.${name}`]?.(sent)) as Row;
+    const opened = await silent.openRun();
+    isSaid(silent, opened);
+    const assigned = await call("assignSeats", {
+      request: JSON.stringify(planned(opened))
+    });
+    isSaid(silent, assigned);
+    const moved = await call("changeSeat", {
+      request: JSON.stringify({
+        runId: RUN,
+        revision: assigned["revision"],
+        camperId: camper,
+        day: WEDNESDAY,
+        blockId: "b2",
+        locked: true
+      })
+    });
+    isSaid(silent, moved);
+    assert.equal(seatOf(moved as unknown as View, camper)?.locked, true);
+    isSaid(
+      silent,
+      await call("finalizeRun", { runId: RUN, revision: moved["revision"] })
+    );
+    const { view } = await call("runDownload", { runId: RUN });
+    isSaid(silent, view as Row);
+  });
+
+  it("are explained the same in the camp's own words as today's screen explains them", async () => {
+    await twice();
+    asksForBoth([camper]);
+    await change({ camperId: camper, offeringId: NATURE });
+    const words = [
+      ["TimeBlock", "Perek", "Prakim"],
+      ["Seats", "Makom", "Mekomot"],
+      ["LinkedChoice", "Kesher", "Ksharim"]
+    ].map(([term, singular, plural]) => ({
+      term,
+      singular,
+      plural,
+      isCustom: true
+    }));
+    const page = await onThePage();
+    const run = await page.openRun();
+    const said = page.said(run, "split", words);
+    assert.match(said[0]?.[1] ?? "", /has a locked \S+ in one of its Prakim/i);
+    assert.deepEqual(said, today.said(run, "split", words));
+  });
+
   it("are placed by the core as the screen explains them", async () => {
     await twice();
     // Two ask for it: one can't have it whole, holding a lock on one of its days.
@@ -799,14 +868,14 @@ describe("a linked choice's seats", () => {
     await change({ camperId: "camper02", offeringId: NATURE });
     const opened = await openRun();
     const page = await onThePage();
-    const said = page.saidSplit(await page.openRun());
+    const said = page.said(await page.openRun(), "split");
     assert.deepEqual(said, [
       [
         nameOfCamper("camper02"),
         'Asked for "Nature Walk Twice" but has a locked seat in one of its time blocks'
       ]
     ]);
-    assert.deepEqual(said, today.saidSplit(opened));
+    assert.deepEqual(said, today.said(opened, "split"));
     const sent = planned(opened);
     assert.deepEqual(sent, today.planSeats(opened));
     const view = await send(sent);

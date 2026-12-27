@@ -50,10 +50,10 @@ one edit cost up to 8 calls.
 ## Elective Seats, slice by slice
 
 Planned 2026-12-27, from today's screen (`lwc/electiveSeats`: `electiveSeats.js` 2,087 lines,
-`seats.js` 1,114). `screens/seats/open-run.ts` opens a run: `openRun(...)` gives `state`, `do(action)`
-and `onChange`, as the open week does. It hides which run is open for a week, set and schedule, the
+`seats.js` 1,145). A new file, `screens/seats/open-run.ts`, will open a run: `openRun(...)` will give `state`, `do(action)`
+and `onChange`, as the open week does. It will hide which run is open for a week, set and schedule, the
 revision, a save that takes several parts, an answer that comes after the person has gone elsewhere,
-"changed since", undo and redo, and what the core is asked. A drawing layer sees rows, sentences
+"changed since", undo and redo, and what the core is asked. A drawing layer will see rows, sentences
 and what may be done now.
 
 **Where the two files really split, by what the code does**
@@ -77,21 +77,27 @@ and what may be done now.
    (`linkedGiven`). Goes: `splitOf` and the screen's own plan of the sets.
 2. **`seats.js` cut along the table's lines**, a pure move, so the online page can swap one part at a
    time (`GIVE_WAY` in `cloudflare/app/build.ts`, which fails if the old part is still in the page).
-3. **Which time a choice is for**, asked of the core. Goes: the third `seats.js` part and `linked.js`'s
-   copies per division. It needs room under the engine's size limit, so trimming comes first.
-4. **The board and its sentences** in `reading.ts` and `board.ts`. Goes: those parts of `seats.js`.
-5. **Open a run and look at it:** `open-run.ts` with `state` only, and a typed page drawing the pickers,
-   the heading and the board. The heading moves here, so register 207 ("Elective seats" in the core, the
-   rulebook and Apex) is mended here. Goes: the opening half of `electiveSeats.js`, its html and css.
-6. **Assign, Finalize, New version.** Goes: the save-following code.
-7. **A seat by hand, locks, undo.** Goes: `change` to `undoByKey`, `takeBack.js`.
-8. **Clear; then downloads and prints**, two changes. Goes: `clear.js`, `downloads.js`, and with them the
-   last of the old screen in the online app.
+3. **Room in the engine.** The core may be 1,789,501 bytes and is about 1,783,300: some 6,200 left. Trim it,
+   same answers, by what the next slice needs. Goes: nothing of the screen.
+4. **Which time a choice is for**, asked of the core. Goes: `parseChoices`, `timeOfChoice`, `choicesOf`,
+   `rankAt`, and in `linked.js` the copies of a linked choice for each division.
+5. **The board and its sentences** in `reading.ts` and `board.ts`. Goes: `readRun`, the bunk names,
+   `buildBoard`, `problemSections`, `splitWords`, `needsLook`.
+6. **Which run is open:** `open-run.ts` with `state` only, today's page still drawing it. Goes:
+   `loadSituation` to `afterPick`.
+7. **The heading and the pickers** drawn by the typed page. Register 207 ("Elective seats" in the core, the
+   rulebook and Apex) is mended here. Goes: their part of the html, the css and the getters.
+8. **The board, to look at,** drawn by the typed page. Goes: its part of the html, the css and the getters.
+9. **Assign, Finalize, New version,** with `asking.ts`. Goes: `followSave` to `newVersion`, `engineInput`,
+   `locksOf`, `heldOf`, `assignRequest`, `movedOf`.
+10. **A seat by hand, locks, undo.** Goes: `change` to `undoByKey`, `takeBack.js`.
+11. **Clear.** Goes: `clear.js` and its panel.
+12. **Downloads and prints.** Goes: `downloads.js`, and with it the last of the old screen online.
 
 "Goes" means out of the online app. Salesforce's screen and the connector keep today's files, held to
 the same cases, until they move; then the files are deleted.
 
-**How sameness is proven.** Slices 1 and 3: the shared cases (`rulebook/cases/seats`) and thousands of
+**How sameness is proven.** Slices 1, 3 and 4: the shared cases (`rulebook/cases/seats`) and thousands of
 random camps through today's JavaScript and the core, byte for byte. The others: recorded runs through
 old and new, comparing the requests, the state and every sentence; and the walk of the online app's
 screens (`skills/walk-the-screens`), with pictures, for each slice that draws.

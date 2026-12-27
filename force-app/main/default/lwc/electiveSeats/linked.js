@@ -214,14 +214,18 @@ export function linkedRows(run, linked, camper, saved, base) {
  *   as a set, shares a time with it (two offerings' may share: each takes its own offering's
  *   seats there, slice E9);
  * - split: [{ camperId, linkedChoiceId, name, reason, keptName?, timeKey? }], the campers who asked
- *   for one but can't have it as a set. The engine fills theirs one period at a time.
+ *   for one but can't have it as a set. The engine fills theirs one period at a time;
+ * - unchecked: the engine gave no answer (given null or missing), so the two above are not known.
  */
-export function namedGiven(run, linked, { setAside, split }) {
+export function namedGiven(run, linked, given) {
+  if (!given) return { problems: [], split: [], unchecked: true };
+  const { setAside, split } = given;
   const nameOfCopy = (copyId) => {
     const use = linked.usable.get(linkedIdOf(copyId));
     return use ? use.choice.name : "";
   };
   return {
+    unchecked: false,
     problems: setAside.map(({ id, keptId, timeId }) => {
       const time = run.timeByKey.get(timeId);
       return {
