@@ -10,6 +10,10 @@
  *   NO VERDICT      the test failed only once, or fails without the mistake too
  * Only CAUGHT counts as caught.
  *
+ * The test files that load the changed file are asked first, the quickest first; the others only when
+ * the mistake survives those. MISTAKES_STOP_AT (seconds since 1970) is when to stop: a mistake there is
+ * no time to finish is NOT TRIED, listed by name, and the job then fails, so it never reads as done.
+ *
  * Edits the files in <root>, so run it only on a throwaway checkout (.github/workflows/machine-mistakes.yml).
  * Not a mutation tool from npm: those switch a mistake on through an environment variable, which
  * the Worker's own runtime can't see, so every mistake would seem to survive.
@@ -196,35 +200,56 @@ function runsWith(ts, file, app) {
     ts.forEachChild(node, visit);
   };
   visit(source);
-  // What a test bundles from source as it runs (test/app-modules.ts), written out with ${APP}.
+  // What a test bundles from source as it runs (test/app-modules.ts), written out with ${APP}, or by
+  // its path in the repository (test/todays.ts).
   const bundled = [...source.text.matchAll(/"\$\{APP\}\/([^"]+\.ts)"/g)];
+  const named = [
+    ...source.text.matchAll(/["}]\/?((?:cloudflare|screens)\/[\w./-]+\.ts)\b/g)
+  ];
   return [
     ...said
       .filter((id) => id.startsWith("."))
       .map((id) => path.resolve(path.dirname(file), id)),
-    ...bundled.map(([, id]) => path.join(app, id))
+    ...bundled.map(([, id]) => path.join(app, id)),
+    ...named.map(([, id]) => path.join(app, "../..", id))
   ].filter((found) => found.endsWith(".ts") && existsSync(found));
 }
 
-/** Every file the Cloudflare tests load from source, by its path in the repository. */
-export function loadedByTests(ts, root) {
+/** What each Cloudflare test file loads from source, by its path in the repository: test -> files. */
+export function loadedByEach(ts, root) {
   const folder = path.resolve(root, "cloudflare/test");
   const app = path.resolve(root, "cloudflare/app");
-  const next = (existsSync(folder) ? readdirSync(folder) : [])
-    .filter((file) => file.endsWith(".test.ts"))
-    .map((file) => path.join(folder, file));
-  const loaded = new Set(next);
-  for (const file of next) {
-    for (const found of runsWith(ts, file, app)) {
-      if (!loaded.has(found)) {
-        loaded.add(found);
-        next.push(found);
-      }
-    }
-  }
-  return new Set(
-    [...loaded].map((file) => path.relative(path.resolve(root), file))
+  const inRepo = (file) => path.relative(path.resolve(root), file);
+  const known = new Map();
+  const runs = (file) => {
+    if (!known.has(file)) known.set(file, runsWith(ts, file, app));
+    return known.get(file);
+  };
+  return new Map(
+    (existsSync(folder) ? readdirSync(folder) : [])
+      .filter((file) => file.endsWith(".test.ts"))
+      .map((file) => {
+        const loaded = new Set([path.join(folder, file)]);
+        // A set gives what is added to it while it is walked.
+        for (const one of loaded) runs(one).forEach((id) => loaded.add(id));
+        return [`test/${file}`, new Set([...loaded].map(inRepo))];
+      })
   );
+}
+
+/** Every file the Cloudflare tests load from source, by its path in the repository. */
+export const loadedByTests = (ts, root) =>
+  new Set([...loadedByEach(ts, root).values()].flatMap((files) => [...files]));
+
+/** The tests to ask about a mistake in `file`: those that load it, the quickest first, then the rest. */
+export function inOrder(tests, file, loads, took) {
+  const quickest = (some) =>
+    some.toSorted((a, b) => (took.get(a) ?? 0) - (took.get(b) ?? 0));
+  const has = (test) => loads.get(test)?.has(file) ?? false;
+  return {
+    first: quickest(tests.filter(has)),
+    rest: quickest(tests.filter((test) => !has(test)))
+  };
 }
 
 /**
@@ -251,7 +276,8 @@ function changedMistakes(root, base) {
     { cwd: root, encoding: "utf8", maxBuffer: 1 << 28 }
   );
   if (diff.status !== 0) throw new Error(diff.stderr);
-  const loaded = loadedByTests(ts, root);
+  const loads = loadedByEach(ts, root);
+  const loaded = new Set([...loads.values()].flatMap((files) => [...files]));
   const all = [];
   const untried = [];
   let beyond = 0;
@@ -284,7 +310,7 @@ function changedMistakes(root, base) {
       all.push(...found.map((mistake) => ({ file, ...mistake })));
     }
   }
-  return { all, untried, beyond };
+  return { all, untried, beyond, loads };
 }
 
 /** Changed files with mistakes to try that none of the jobs picked. */
@@ -302,13 +328,13 @@ export function notPicked(all, shards, most) {
 }
 
 /**
- * How much of the change a run tries, for its summary: only some of a large change's mistakes are,
+ * How much of the change a run is given to try, for its summary: only some of a large change's mistakes are,
  * and a run that left some out must not read as a whole one.
  */
 export function howMany(possible, tried) {
   return tried === possible
-    ? `This run's jobs together try all ${possible} mistakes possible in the whole change.`
-    : `**ONLY PART OF THE CHANGE: this run's jobs together try ${tried} of the ${possible} possible mistakes. The other ${possible - tried} are NOT tried, and this run says nothing about them.**`;
+    ? `This run's jobs together are given all ${possible} mistakes possible in the whole change.`
+    : `**ONLY PART OF THE CHANGE: this run's jobs together are given ${tried} of the ${possible} possible mistakes. The other ${possible - tried} are NOT tried, and this run says nothing about them.**`;
 }
 
 /** The mistakes the workflow's 4 Rust jobs try, when cargo-mutants deals them out to so many parts. */
@@ -332,6 +358,21 @@ function sayHowMany(kind, possible, tried) {
   }
 }
 
+/** The job's time is up: whatever was being asked has no answer. */
+class OutOfTime extends Error {}
+
+/** Names the mistakes there was no time for, and fails the job: a run cut short is no pass. */
+function sayNotTried(mine, done) {
+  const left = mine.slice(done);
+  const said = `OUT OF TIME: this job tried ${done} of its ${mine.length} mistakes. The other ${left.length} are NOT TRIED, and this run says nothing about them. Run it again with a smaller \`most\`, or on fewer lines.`;
+  say(`\n**${said}**\n`);
+  for (const { file, line, what } of left) {
+    say(`- NOT TRIED: ${file}:${line} \`${what}\``);
+  }
+  console.log(`::error title=TypeScript::${said}`);
+  process.exitCode = 1;
+}
+
 async function main([root, base, ...numbers]) {
   if (root === "--rust-tried") {
     const [possible, parts] = [base, ...numbers].map(Number);
@@ -350,7 +391,7 @@ async function main([root, base, ...numbers]) {
   ) {
     throw new Error("Usage: <root> <base> <shard> <shards> <most, 1 or more>");
   }
-  const { all, untried, beyond } = changedMistakes(root, base);
+  const { all, untried, beyond, loads } = changedMistakes(root, base);
   const possible = all.length + beyond;
   /** So a run that tried nothing in a changed file can't read as a pass. */
   const sayUntried = (files) => {
@@ -387,6 +428,18 @@ async function main([root, base, ...numbers]) {
 
   const cloudflare = path.resolve(root, "cloudflare");
   const limit = Number(process.env.MISTAKES_TEST_LIMIT_MS ?? 6 * 60_000);
+  const stopAt = Number(process.env.MISTAKES_STOP_AT ?? Infinity) * 1000;
+  if (Number.isNaN(stopAt)) throw new Error("MISTAKES_STOP_AT is no number");
+  /** Runs it for as long as there is; stopped at the end of the job's time, it says nothing. */
+  const inTime = async (command, args) => {
+    const left = stopAt - Date.now();
+    const now =
+      left <= 0
+        ? "timed out"
+        : await run(command, args, cloudflare, Math.min(limit, left));
+    if (now === "timed out" && Date.now() >= stopAt) throw new OutOfTime();
+    return now;
+  };
   // strict.test.ts proves the lint rules on code of its own, never the Worker.
   const tests = readdirSync(path.join(cloudflare, "test"))
     .filter((file) => file.endsWith(".test.ts") && file !== "strict.test.ts")
@@ -399,21 +452,31 @@ async function main([root, base, ...numbers]) {
       recursive: true,
       force: true
     });
-    return run("node", testArgs(file), cloudflare, limit);
+    return inTime("node", testArgs(file));
   };
   const typesAllow = async () => {
     for (const name of readdirSync(cloudflare)) {
       if (!/^tsconfig(?!\.base).*\.json$/.test(name)) continue;
       const args = ["node_modules/typescript/bin/tsc", "--noEmit", "-p", name];
-      if ((await run("node", args, cloudflare, limit)) !== "passed") {
+      if ((await inTime("node", args)) !== "passed") {
         return false;
       }
     }
     return true;
   };
-  for (const file of tests) {
-    const now = await ask(file);
-    if (now !== "passed") {
+  const took = new Map();
+  const began = Date.now();
+  /** With none tried yet: every one of this job's is named, and the job fails. */
+  const noneTried = (error) => {
+    if (!(error instanceof OutOfTime)) throw error;
+    sayNotTried(mine, 0);
+  };
+  const clean = async () => {
+    for (const file of tests) {
+      const from = Date.now();
+      const now = await ask(file);
+      took.set(file, Date.now() - from);
+      if (now === "passed") continue;
       // Once more in sight, or nobody could tell why.
       spawnSync("node", testArgs(file), {
         cwd: cloudflare,
@@ -422,12 +485,24 @@ async function main([root, base, ...numbers]) {
       });
       throw new Error(`${file} ${now} with no mistake in it: nothing to learn`);
     }
+    if (!(await typesAllow())) {
+      throw new Error("the types fail with no mistake");
+    }
+    return true;
+  };
+  if (!(await clean().catch(noneTried))) return;
+  if (stopAt !== Infinity) {
+    const whole = Date.now() - began;
+    const fit = Math.floor(Math.max(0, stopAt - Date.now()) / whole);
+    say(
+      `Every test takes ${Math.ceil(whole / 60_000)} minutes here, which is what one that survives costs. There is time for ${fit} of those; one that is caught takes far less. This job has ${mine.length} to try.\n`
+    );
   }
-  if (!(await typesAllow())) throw new Error("the types fail with no mistake");
 
   /** The verdict, given how to put the file back; it is always put back. */
-  const judge = async (restore) => {
-    for (const file of tests) {
+  const judge = async (changed, restore) => {
+    const { first, rest } = inOrder(tests, changed, loads, took);
+    for (const file of [...first, ...rest]) {
       const now = await ask(file);
       if (now === "passed") continue;
       if (now === "timed out") return ["TIMED OUT", file];
@@ -443,6 +518,7 @@ async function main([root, base, ...numbers]) {
   say(`${possible} mistakes possible in the whole change.\n`);
   say("| Verdict | Test | Where | Mistake |\n| --- | --- | --- | --- |");
   const counts = {};
+  let done = 0;
   for (const mistake of mine) {
     const where = path.join(root, mistake.file);
     const text = readFileSync(where, "utf8");
@@ -454,10 +530,14 @@ async function main([root, base, ...numbers]) {
         where,
         text.slice(0, mistake.start) + mistake.to + text.slice(mistake.end)
       );
-      [verdict, by] = await judge(restore);
+      [verdict, by] = await judge(mistake.file, restore);
+    } catch (error) {
+      if (!(error instanceof OutOfTime)) throw error;
+      break;
     } finally {
       restore();
     }
+    done += 1;
     counts[verdict] = (counts[verdict] ?? 0) + 1;
     const what = mistake.what.replaceAll("|", "\\|");
     say(
@@ -465,7 +545,8 @@ async function main([root, base, ...numbers]) {
     );
   }
   const said = Object.entries(counts).map(([name, n]) => `${name} ${n}`);
-  say(`\nTried here: ${said.join(", ")}.`);
+  say(`\nTried here: ${said.join(", ") || "none"}.`);
+  if (done < mine.length) sayNotTried(mine, done);
 }
 
 if (

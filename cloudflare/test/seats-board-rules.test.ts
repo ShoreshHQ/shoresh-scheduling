@@ -436,6 +436,28 @@ describe("the seats board", () => {
     assert.equal(run.needsLook, false);
   });
 
+  it("says nothing of ranks when everyone got their first choice", () => {
+    const run = board();
+    assert.equal(
+      run.sections.some(({ key }) => key === "ranks"),
+      false
+    );
+  });
+
+  it("lists two campers of one name in the order of their ids, however they came", () => {
+    const run = board({
+      campers: ["b", "a", "c"].map((id) => ({
+        ...camper(id, "cedar"),
+        name: id === "a" ? "sam" : "Sam"
+      })),
+      seats: []
+    });
+    assert.deepEqual(
+      run.camperSections[0]?.rows.map(({ key }) => key),
+      ["a", "b", "c"]
+    );
+  });
+
   it("DIV-1.5: a section for each bunk, two of one name told apart, and those in none last", () => {
     const run = board({
       times: [

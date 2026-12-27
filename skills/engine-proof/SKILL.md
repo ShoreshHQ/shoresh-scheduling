@@ -109,10 +109,13 @@ rulebook's recorded answers cover that (trial, with the old build beside the new
 48 missed in camp records, one a clear gap; 0 of 48 in a same-behaviour split of the week builder,
 for 2 hours 45 minutes of machine time).
 
-1. Push the branch, then start it and watch it as above. `most` is how many each of the 4 Rust and 4
+1. Push the branch, then start it and watch it as above (`--ref` your own branch when it changes the script). `most` is how many each of the 4 Rust and 4
    TypeScript jobs tries, spread evenly over the change; raise it for a small, risky one.
-   A job stops at 120 minutes. The tests take about 9 minutes before the first mistake and about 9 more
-   for each that survives, so 12 survivors in one job nearly fill it; if one is cut off, run it with a smaller `most`.
+   A job stops itself at 112 minutes, before GitHub does at 120 and throws its summary away. What it had no
+   time for is listed as NOT TRIED under OUT OF TIME, and the job is red: never read it as passed; run it again
+   with a smaller `most`. All the tests take about 13 minutes, once before the first mistake and once for
+   each that survives; the summary says how many of those fit. One that is caught takes far less: the tests that load the
+   changed file are asked first, the quickest first, and the others only if it survives those.
 
    ```sh
    gh workflow run machine-mistakes.yml --ref main -f ref=my-branch -f base=origin/main -f most=12
