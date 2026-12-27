@@ -185,6 +185,11 @@ it("ELECT-6.5: sent by a Roots card, it starts on that card's run and schedule, 
   assert.deepEqual(opened(at).run, { is: "reading", id: "two" });
 });
 
+it("ELECT-6.5: a card whose run is on another schedule since starts on the set's own latest", async () => {
+  const at = await started({ ...WEEK_1, scheduleId: "man1", runId: "final" });
+  assert.deepEqual(opened(at).run, { is: "reading", id: "draft" });
+});
+
 it("sent somewhere before the season's runs are read: that run is the one opened", async () => {
   const at = page();
   void at.open.read();

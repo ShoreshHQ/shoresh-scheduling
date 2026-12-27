@@ -157,6 +157,7 @@ class Both {
       drawn["runId"] !== null && drawn["view"] === null && "a run not shown",
       drawn["isFinal"] === true && "final seats",
       drawn["clearing"] === true && "Clear open",
+      drawn["openCell"] !== null && "a time open",
       typeof error === "string" && error.replace(/ (That|Try).*/, "")
     ].forEach((found) => {
       if (typeof found === "string") {
@@ -284,6 +285,11 @@ class Both {
     return this.does(`version ${value}`, (screen) =>
       screen.handleRunMenu({ detail: { value } })
     );
+  }
+  firstCell(): string | undefined {
+    const rows = this.shows("offeringRows") as
+      readonly { readonly cells: readonly { readonly key: string }[] }[] | null;
+    return rows?.[0]?.cells[0]?.key;
   }
   shows(name: string): unknown {
     return this.visits[1].drawn()[name];
@@ -464,6 +470,7 @@ const REACHED = [
   "a run not shown",
   "final seats",
   "Clear open",
+  "a time open",
   "Couldn't open Elective Seats.",
   "Couldn't open these elective seats.",
   "Couldn't open these Chug Mekomot."
@@ -491,7 +498,12 @@ async function madeUp(seed: number, met: Map<string, number>): Promise<void> {
     pick([
       null,
       { weekId: pick(weeks), setId: pick(sets) },
-      ...both.camp.runs.map((one) => ({ ...one, runId: one.id }))
+      // A card may be older than the camp: its run on another schedule since.
+      ...both.camp.runs.map((one) => ({
+        ...one,
+        scheduleId: below(4) === 0 ? pick(schedules) : one.scheduleId,
+        runId: one.id
+      }))
     ]);
   /** Another tab, or another screen, saves. */
   const elsewhere = (): void => {
@@ -502,7 +514,12 @@ async function madeUp(seed: number, met: Map<string, number>): Promise<void> {
         ...camp,
         runs: [
           ...camp.runs,
-          run(`n${String(below(1000))}`, pick(sets), pick(schedules))
+          run(
+            `n${String(below(1000))}`,
+            pick(sets),
+            pick(schedules),
+            pick(["Committed", "Final"])
+          )
         ]
       },
       {
@@ -524,7 +541,7 @@ async function madeUp(seed: number, met: Map<string, number>): Promise<void> {
     const waiting = [...both.waiting];
     const can = both.shows("busy") !== true;
     const runs = [...both.camp.runs.map(({ id }) => id), "new"];
-    switch (below(16)) {
+    switch (below(18)) {
       case 0:
       case 1:
       case 2:
@@ -566,8 +583,9 @@ async function madeUp(seed: number, met: Map<string, number>): Promise<void> {
         break;
       case 11: {
         const to = pick(both.camp.runs.concat(run("gone", "e1", "s1a")));
+        const schedule = below(4) === 0 ? pick(schedules) : to.scheduleId;
         await both.does(`Roots ${to.id}`, (screen) =>
-          screen.openWeek(to.weekId, to.setId, to.scheduleId, to.id)
+          screen.openWeek(to.weekId, to.setId, schedule, to.id)
         );
         break;
       }
@@ -600,6 +618,17 @@ async function madeUp(seed: number, met: Map<string, number>): Promise<void> {
           }
         });
         break;
+      case 15:
+      case 16: {
+        const cell = both.firstCell();
+        if (cell !== undefined && both.shows("showsBoard") === true) {
+          await both.does("opens a time", (screen) => {
+            screen.openTime(cell);
+            screen.handleAsk({ detail: { camperId: "c1" } });
+          });
+        }
+        break;
+      }
       default:
         await (below(4) === 0
           ? both.opens(sentTo())
