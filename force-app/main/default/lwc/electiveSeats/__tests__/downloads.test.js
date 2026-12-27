@@ -244,6 +244,25 @@ describe("the full report", () => {
     expect(summary.get("In one elective more than once")).toBe(1);
   });
 
+  it("CORE-6.1: says the choices couldn't be read in place of how the seats were chosen", () => {
+    const d = reading();
+    const chosen = { ...d.board.chosen, known: false };
+    const seatAt = new Map(
+      [...d.board.seatAt].map(([key, one]) => [key, { ...one, ranked: null }])
+    );
+    const problems = { ...d.board.problems, unreadable: d.run.campers };
+    const board = { ...d.board, chosen, seatAt, problems };
+    const how = (rows) =>
+      rows.filter(([label]) => /choice|chose|read/i.test(label));
+    expect(how(summaryRows({ ...d, board }))).toEqual([
+      ["Choices from", "chugim.xlsx"],
+      ["Choices couldn't be read", d.run.campers.length]
+    ]);
+    expect(how(summaryRows(d)).map(([label]) => label)).not.toContain(
+      "Choices couldn't be read"
+    );
+  });
+
   it("CORE-6.13: leaves out a count of something to look at when it is 0", () => {
     const d = reading();
     const calm = {

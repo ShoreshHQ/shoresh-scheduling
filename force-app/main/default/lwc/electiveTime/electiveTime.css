@@ -116,6 +116,11 @@ ul {
   list-style: none;
 }
 
+.unread {
+  margin: 0;
+  color: var(--scheduler-text-2);
+}
+
 /* A camper: the padlock's own column, then the name. One line each. */
 .place {
   position: relative;

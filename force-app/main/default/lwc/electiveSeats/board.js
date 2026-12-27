@@ -13,6 +13,7 @@ import { chosenOf } from "./chosen";
 import {
   awayWords,
   CHOICES_READ,
+  UNREAD,
   gapProblems,
   namedGiven
 } from "./chosenWords";
@@ -567,7 +568,7 @@ export function problemSections(board, t) {
   if (p.unreadable.length) {
     others.push({
       key: "x|unreadable",
-      text: "Choices couldn't be read",
+      text: UNREAD,
       aside: String(p.unreadable.length),
       // The first of them in By camper, as a camper who couldn't be placed is shown.
       target: { view: "camper", camperId: p.unreadable[0].id }

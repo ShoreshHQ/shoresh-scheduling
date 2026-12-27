@@ -182,8 +182,8 @@ describe("downloads come once seats are final", () => {
     }));
     await choose(element, "primary", "campers");
     expect(downloadWorkbook).not.toHaveBeenCalled();
-    expect(text($(element, '[role="alert"]'))).toContain(
-      "Nothing was downloaded."
+    expect(text($(element, '[data-id="error"]'))).toBe(
+      "Nothing was downloaded. Choices couldn't be read."
     );
     chosenOf.mockImplementation(jest.requireActual("../chosen").chosenOf);
     await choose(element, "primary", "campers");

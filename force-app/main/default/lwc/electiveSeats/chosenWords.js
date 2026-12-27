@@ -33,6 +33,9 @@ export const CHOICES_READ = {
   UNREADABLE: "unreadable"
 };
 
+/** Said wherever the choices, or some camper's, can't be read (ELECT-2.10, CORE-6.1). */
+export const UNREAD = "Choices couldn't be read";
+
 /** Why a choice for a day and period counts for the whole week. */
 export const AWAY = {
   HALF_SAID: "halfSaid",

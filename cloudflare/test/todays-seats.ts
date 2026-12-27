@@ -69,8 +69,11 @@ export interface Shown {
     readonly none: boolean;
     readonly unreadable: boolean;
   }[];
-  readonly times: readonly object[];
-  readonly report: readonly { readonly rows: readonly unknown[][] }[];
+  readonly times: readonly ({ readonly unread: string } | null)[];
+  readonly report: readonly {
+    readonly name: string;
+    readonly rows: readonly unknown[][];
+  }[];
   /** The campers' file; or why there is none. */
   readonly campersFile: readonly unknown[] | string;
   /** Each linked choice's seats that could go back to it. */

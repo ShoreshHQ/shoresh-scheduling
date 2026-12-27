@@ -1033,12 +1033,52 @@ describe("what the campers chose", () => {
     );
     assert.ok(reported.includes("Choices couldn't be read"));
     assert.ok(!reported.includes("Not one they chose"));
+    const wroteOne = wrote.filter(Boolean).length;
+    assert.deepEqual(
+      here.report
+        .find(({ name }) => name === "Summary")
+        ?.rows.filter(([one]) => one === "Choices couldn't be read"),
+      [["Choices couldn't be read", wroteOne]]
+    );
+    // Who chose an activity and is placed elsewhere isn't known, never nobody.
+    assert.deepEqual(
+      [here, todays].map(({ times }) => [
+        ...new Set(times.flatMap((time) => (time ? [time.unread] : [])))
+      ]),
+      [["Choices couldn't be read"], [""]]
+    );
     // Never a file of the campers without their choices.
-    assert.equal(here.campersFile, "The choices couldn't be read");
+    assert.equal(here.campersFile, "Choices couldn't be read.");
     assert.ok(Array.isArray(todays.campersFile));
     // Whether a seat can go back to its linked choice is the save's to say.
     const LINKED = "Nature Walk isn't linked the same way any more.";
     assert.ok(here.back.includes(null) && !here.back.includes(LINKED));
+  });
+
+  it("CORE-6.1: of a camper the core's answer leaves out couldn't be read, never none", async () => {
+    await choose();
+    const page = await onThePage();
+    const run = await page.openRun();
+    const given = run["linkedGiven"] as NonNullable<RunGiven["linkedGiven"]>;
+    const gone = given.campers.find(({ read }) => read === "some")?.id;
+    assert.ok(gone);
+    const less = {
+      ...run,
+      linkedGiven: {
+        ...given,
+        campers: given.campers.filter(({ id }) => id !== gone)
+      }
+    };
+    const at = (run["campers"] as readonly Row[]).findIndex(
+      ({ id }) => id === gone
+    );
+    const [before, after] = [run, less].map((one) => page.shown(one)?.panels);
+    assert.equal(before?.[at]?.unreadable, false);
+    assert.deepEqual(
+      [after?.[at]?.none, after?.[at]?.unreadable],
+      [false, true]
+    );
+    assert.deepEqual(after?.toSpliced(at, 1), before?.toSpliced(at, 1));
   });
 });
 

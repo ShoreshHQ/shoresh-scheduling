@@ -136,7 +136,8 @@ function read(run: Run, given: ChoicesGiven) {
     of: (camperId: string) => {
       const camper = campers.get(camperId);
       return {
-        outcome: camper?.read ?? "none",
+        // Left out of the answer: not known, never "No choices" (CORE-6.1).
+        outcome: camper?.read ?? "unreadable",
         choices: (camper?.choices ?? []).map(({ choice, timeId, away }) => ({
           choice,
           timeKey: timeId,

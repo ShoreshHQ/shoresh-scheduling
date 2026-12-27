@@ -877,6 +877,14 @@ describe("electives, walked", () => {
           await picture(page, `18-not-checked-${String(width)}`);
           await page.keyboard.press("Escape");
           await page.keyboard.press("Escape");
+          // Nor who chose an activity and is placed elsewhere, in its place among the lists.
+          await page.locator("button[data-cell]:enabled").first().click();
+          await page
+            .locator('[data-group="elsewhere"]')
+            .getByText("Choices couldn't be read", { exact: true })
+            .waitFor();
+          await picture(page, `18-not-checked-lists-${String(width)}`);
+          await page.locator(`c-elective-time ${id("close")}`).click();
         }
       },
       {

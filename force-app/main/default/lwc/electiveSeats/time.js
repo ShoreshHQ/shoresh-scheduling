@@ -1,5 +1,6 @@
 import { toldApart } from "./reading";
 import { askedFor } from "./asked";
+import { UNREAD } from "./chosenWords";
 
 const byName = (a, b) => (a.name || "").localeCompare(b.name || "", "en");
 function wordsOf({ count, seats }) {
@@ -18,7 +19,8 @@ const tileOf = (cell) => ({
  * the board's cell.
  *
  * Returns null when the cell is gone, else { offeringId, name, when, timeKey, day, blockId, own, people,
- * tiles }: own is this elective as a tile, tiles the others offered then, in the board's order.
+ * unread, tiles }: own is this elective as a tile, tiles the others offered then, in the board's
+ * order. unread: what to say when nobody's choices are known, so nor is who chose it; else "".
  */
 export function electiveAt(run, board, cellKey, t) {
   const cells = board.offeringRows.flatMap((row) => row.cells);
@@ -63,6 +65,7 @@ export function electiveAt(run, board, cellKey, t) {
       )
       .map(personOf)
       .sort(byName),
+    unread: board.chosen.known ? "" : UNREAD,
     tiles: cells
       .filter(
         (one) =>
