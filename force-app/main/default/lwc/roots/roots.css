@@ -223,29 +223,36 @@
   padding: var(--scheduler-space-pad);
 }
 
+/*
+ * The last import: what gives way first is decided here, never left to the widths of the words.
+ * Undo Last Import and the import-questions button are always whole and on screen. The file's name
+ * is cut first (an ellipsis, its whole line on hover), then the time beside it; below that the
+ * piece takes a row of its own, and below that again its parts take a row each. It sits beside the
+ * buttons only while its least (a 64 px strip of words, the questions button when there is one, and
+ * Undo) fits there, so a 1024 wide window keeps one row.
+ */
 .last-import {
-  /* Beside the buttons, one row as tall as they are, for as long as the time and Undo fit whole
-     (a 1024 wide window with every button's name capitalized, 2026-12-27: the last import's
-     fixed 18rem ran 4 px past the bar and the whole bar fell to a second row, 17 px past the
-     window). It asks for no more than its own two ends, the file cut short between them; when
-     even those do not fit, it takes its own row. */
-  flex: 1 1 0;
-  min-width: min-content;
+  flex: 1 1 calc(var(--scheduler-u) * 53);
+  min-width: 0;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--scheduler-s2);
 }
 
-.last-words {
-  flex: 1;
-  /* The time line is the least it needs; the file's line gives way (width 0, then the room). */
-  min-width: min-content;
-  line-height: 16px;
+.last-import_open {
+  /* The questions button as well: 139 px and its gap more. */
+  flex-basis: calc(var(--scheduler-u) * 90);
 }
 
-.last-what {
-  width: 0;
-  min-width: 100%;
+.last-import > lightning-button {
+  flex: none;
+}
+
+.last-words {
+  flex: 1 1 calc(var(--scheduler-u) * 16);
+  min-width: 0;
+  line-height: 16px;
 }
 
 .last-what,
