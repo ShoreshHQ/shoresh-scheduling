@@ -831,7 +831,7 @@ describe("electives, walked", () => {
       }
     ));
 
-  it("opens and assigns seats when only what became of linked choices isn't known, and says so", () =>
+  it("opens and assigns seats when only what the campers chose isn't known, and says so", () =>
     chrome.walked(
       DESK,
       async (page) => {
@@ -870,17 +870,27 @@ describe("electives, walked", () => {
             .getByText("Linked choices couldn't be checked", { exact: true });
           await said.scrollIntoViewIfNeeded();
           await said.waitFor();
+          await page
+            .locator('[data-section="others"]:visible')
+            .getByText("Choices couldn't be read", { exact: true })
+            .waitFor();
           await picture(page, `18-not-checked-${String(width)}`);
           await page.keyboard.press("Escape");
           await page.keyboard.press("Escape");
+          // Nor who chose an activity and is placed elsewhere, in its place among the lists.
+          await page.locator("button[data-cell]:enabled").first().click();
+          await page
+            .locator('[data-group="elsewhere"]')
+            .getByText("Choices couldn't be read", { exact: true })
+            .waitFor();
+          await picture(page, `18-not-checked-lists-${String(width)}`);
+          await page.locator(`c-elective-time ${id("close")}`).click();
         }
       },
       {
         // The core answers everything but this, which is noted each of the three times it is
         // asked, for whoever looks into it.
-        allowed: Array<RegExp>(3).fill(
-          /^What became of the linked choices isn't known\./
-        ),
+        allowed: Array<RegExp>(3).fill(/^What the campers chose isn't known\./),
         start: (page) =>
           page.addInitScript(() => {
             globalThis.Worker = class extends Worker {

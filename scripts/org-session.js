@@ -26,7 +26,8 @@ function sfJson(args) {
 /**
  * Runs anonymous Apex in `org`; returns its debug log. A failure throws "<label> failed: <why>
  * (line N)": the compile problem, else the exception message, else the first line of its trace,
- * else no answer. Never sf's own words: they can hold a username or a sign-in link.
+ * else that none was given, or no answer. Never sf's own words: they can hold a username or a
+ * sign-in link.
  */
 function apex(source, { org, label = "Anonymous Apex" }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "org-session-"));
@@ -34,14 +35,17 @@ function apex(source, { org, label = "Anonymous Apex" }) {
     const file = path.join(dir, "run.apex");
     fs.writeFileSync(file, source);
     const said = sfJson(["apex", "run", "--file", file, "--target-org", org]);
-    const result = said && said.result;
+    // sf answers a run that failed under `data`, one that worked under `result`.
+    const result = said && (said.result || said.data);
     if (result && result.success) return result.logs || "";
     const why =
       (result &&
         (result.compileProblem ||
           result.exceptionMessage ||
           (result.exceptionStackTrace || "").split("\n")[0])) ||
-      "no answer from the test org: run sf org display to see why";
+      (result && result.success === false
+        ? "the test org gave no reason"
+        : "no answer from the test org: run sf org display to see why");
     const line = result && result.line > 0 ? ` (line ${result.line})` : "";
     throw new Error(`${label} failed: ${why}${line}`);
   } finally {

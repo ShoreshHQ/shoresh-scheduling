@@ -874,7 +874,25 @@ describe("missingAxeScreens: a screen axe never reported on is a failure", () =>
     expect(missingAxeScreens(withRows([]), null)).toEqual(AXE_SCREENS.all);
     expect(AXE_SCREENS.all.length).toBeGreaterThan(60);
     expect(Object.keys(AXE_SCREENS).sort()).toEqual(
-      ["all", "electives", "lists", "publish", "roots", "settings"].sort()
+      [
+        "all",
+        "electives",
+        "lists",
+        "publish",
+        "roots",
+        "seats",
+        "settings"
+      ].sort()
+    );
+  });
+  it("Elective Seats alone wants every seats screen the whole run wants", () => {
+    expect(missingAxeScreens(withRows([]), "seats")).toEqual(
+      AXE_SCREENS.all.filter((s) => s.startsWith("Elective seats: "))
+    );
+  });
+  it("refuses a mode with no list, instead of passing it", () => {
+    expect(() => missingAxeScreens(withRows([]), "new-mode")).toThrow(
+      "--only new-mode has no list"
     );
   });
 });

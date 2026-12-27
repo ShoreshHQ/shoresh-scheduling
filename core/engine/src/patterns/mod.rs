@@ -52,6 +52,7 @@ pub use groups::{Group, Instance};
 #[cfg(test)]
 pub use keys::key_part;
 pub use keys::key_parts;
+pub use names::fold_name;
 pub use requests::{
     ask_auto_answers, ask_auto_applied_in, ask_built_in, ask_from_answers, ask_patterns,
     ask_stale_auto, ask_suggestions, ask_templates, ask_whose, ask_with_learning,

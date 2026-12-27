@@ -67,6 +67,9 @@
               <span class="scheduler-look-mark" aria-hidden="true"></span>
             </template>
           </h3>
+          <template lwc:if={group.unread}>
+            <p class="unread" data-id="unread">{group.unread}</p>
+          </template>
           <ul>
             <template for:each={group.people} for:item="one">
               <li key={one.camperId} class="place">

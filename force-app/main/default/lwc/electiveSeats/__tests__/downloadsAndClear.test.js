@@ -16,7 +16,11 @@ import { assignedView } from "./data/run";
 import { finalDownload, finalView } from "./data/download";
 import { PICTURE } from "./data/clear";
 import { flush } from "test-support/flush";
+import { chosenOf } from "../chosen";
 
+jest.mock("../chosen", () => ({
+  chosenOf: jest.fn(jest.requireActual("../chosen").chosenOf)
+}));
 jest.mock("c/download", () => ({
   ...jest.requireActual("c/download"),
   downloadWorkbook: jest.fn(() => Promise.resolve())
@@ -167,6 +171,24 @@ describe("downloads come once seats are final", () => {
     await choose(element, "primary", "report");
     expect(runDownload).toHaveBeenCalledTimes(1);
     expect(downloadWorkbook).toHaveBeenCalledTimes(2);
+  });
+
+  it("CORE-6.1: the campers' file is never made without their choices, and is asked for again", async () => {
+    runDownload.mockResolvedValue(finalDownload());
+    const element = await render(finalView());
+    chosenOf.mockImplementation((run) => ({
+      ...jest.requireActual("../chosen").chosenOf(run),
+      known: false
+    }));
+    await choose(element, "primary", "campers");
+    expect(downloadWorkbook).not.toHaveBeenCalled();
+    expect(text($(element, '[data-id="error"]'))).toBe(
+      "Nothing was downloaded. Choices couldn't be read."
+    );
+    chosenOf.mockImplementation(jest.requireActual("../chosen").chosenOf);
+    await choose(element, "primary", "campers");
+    expect(runDownload).toHaveBeenCalledTimes(2);
+    expect(downloadWorkbook).toHaveBeenCalledTimes(1);
   });
 
   it("a refused download says why", async () => {

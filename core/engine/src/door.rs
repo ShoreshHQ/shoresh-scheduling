@@ -20,6 +20,9 @@
 //!   assignSeats answers them: `{ ok, seats, dropped }` (the rulebook's seat cases)
 //! - `{"call":"linkedGiven","input":{...}}`, the same input, answers what became of its linked
 //!   choices, as `electiveEngine.js` linkedGiven does: `{ setAside, split }` (the same cases)
+//! - both also take `input.saved` in place of `choices`, `linkedChoices` and `linkedChoiceTimes`: the
+//!   campers' choices as the camp keeps them, read here (`seats/saved.rs`; the rulebook's `seatChoices/`
+//!   cases). `linkedGiven` then also answers what was read: `{ campers, uncovered, linked, gaps }`
 //! - `{"call":"campWords","words":[...],"terms":["Group"]}`, `englishWords` and `campWordsSave`
 //!   answer the camp's words (`camp_words.rs`; the rulebook's `campWords/` cases)
 //! - `{"call":"lockGate","was":[...],"now":[...],"locked":[...]}` answers `{"kept":1}` or

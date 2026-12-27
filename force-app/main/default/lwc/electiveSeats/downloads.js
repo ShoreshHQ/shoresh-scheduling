@@ -20,7 +20,8 @@ import { sanitizeCell } from "c/lists";
 import { shortDate } from "c/terms";
 import { dayLabel, shortClock } from "c/scheduleViews";
 import { buildBoard, splitWords, timeWords, uncoveredWords } from "./board";
-import { CHOICES_READ, parseChoices } from "./choiceTimes";
+import { refusal } from "c/errors";
+import { CHOICES_READ, UNREAD } from "./chosenWords";
 import { bunkName, readRun } from "./reading";
 
 const RANK_NAMES = {
@@ -406,7 +407,7 @@ function exceptionRows(d) {
   );
   p.noOfferings.forEach((c) => body.push(["Nothing offered", "", c.words, ""]));
   board.seatAt.forEach((placed) => {
-    if (!placed.ranked) {
+    if (board.chosen.known && !placed.ranked) {
       body.push([
         "Not one they chose",
         placed.camper.name,
@@ -428,10 +429,10 @@ function exceptionRows(d) {
       ]);
     }
     // ELECT-2.10: choices that can't be read are never "No choices".
-    const read = parseChoices(camper.choices);
-    if (read.outcome === CHOICES_READ.UNREADABLE) {
-      body.push(["Choices couldn't be read", camper.name, "", ""]);
-    } else if (read.outcome === CHOICES_READ.NONE) {
+    const { outcome } = board.chosen.of(camper.id);
+    if (outcome === CHOICES_READ.UNREADABLE) {
+      body.push([UNREAD, camper.name, "", ""]);
+    } else if (outcome === CHOICES_READ.NONE) {
       body.push(["No choices", camper.name, "", ""]);
     }
   });
@@ -462,7 +463,8 @@ export function summaryRows(d) {
   let notChosen = 0;
   const offeringsOf = new Map();
   board.seatAt.forEach((placed) => {
-    if (!placed.ranked) notChosen += 1;
+    // Not known how they were chosen: said below, never counted.
+    if (!placed.ranked) notChosen += board.chosen.known ? 1 : 0;
     else if (placed.ranked.kind === UNORDERED_SET) oneOf += 1;
     else
       byRank.set(placed.ranked.rank, (byRank.get(placed.ranked.rank) || 0) + 1);
@@ -502,6 +504,8 @@ export function summaryRows(d) {
         byRank.get(rank)
       ])
     );
+  if (!board.chosen.known)
+    rows.push([UNREAD, board.problems.unreadable.length]);
   if (oneOf) rows.push(["One of their choices", oneOf]);
   if (notChosen) rows.push(["Not one they chose", notChosen]);
   if (repeats)
@@ -551,6 +555,9 @@ function headingFor(word, use, plain) {
  */
 export function campersRows(d, activityNames = new Map()) {
   const { t, run } = d;
+  const { chosen } = d.board;
+  // Never a file of campers and none of their choices, as if they had made none (CORE-6.1).
+  if (!chosen.known) throw refusal(`${UNREAD}.`);
   const linkedNames = new Map(
     ((d.view && d.view.linkedChoices) || []).map((l) => [l.id, l.name])
   );
@@ -582,7 +589,7 @@ export function campersRows(d, activityNames = new Map()) {
         ) || compareText(a.id, b.id)
     )
     .forEach((camper) => {
-      parseChoices(camper.choices).choices.forEach((choice) => {
+      chosen.of(camper.id).choices.forEach(({ choice }) => {
         body.push([
           camper.camperNumber || "",
           camper.name,

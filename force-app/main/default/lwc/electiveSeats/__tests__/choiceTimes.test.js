@@ -1,6 +1,8 @@
 // Which time each choice is for (choiceTimes.js), from the seats screen's working (electives slice E7; repo ADR 0018 choices 28 to 37).
 
+import { buildTerms } from "c/terms";
 import { rankWords } from "../board";
+import { awayWords } from "../chosenWords";
 import { choicesOf, rankAt, timeOfChoice } from "../choiceTimes";
 import { readRun } from "../reading";
 import { MONDAY, TUESDAY, runView } from "./data/run";
@@ -25,14 +27,22 @@ describe("choices", () => {
   it("uses a choice for a time this schedule doesn't have for the whole week, and says so", () => {
     const run = readRun(runView());
     const camper = run.camperById.get("c1");
-    expect(timeOfChoice(run, camper, { d: "Friday", p: "Period 9" })).toEqual({
-      timeKey: null,
-      unmatched: "No session at Friday Period 9 on this schedule."
-    });
-    expect(timeOfChoice(run, camper, { d: "Friday" })).toEqual({
-      timeKey: null,
-      unmatched: "Day or time block missing: Friday (no time block)."
-    });
+    const said = (choice) => {
+      const { timeKey, away } = timeOfChoice(run, camper, choice);
+      return [timeKey, awayWords({ choice, away }, buildTerms([]))];
+    };
+    expect(said({ d: "Friday", p: "Period 9" })).toEqual([
+      null,
+      "No session at Friday Period 9 on this schedule."
+    ]);
+    expect(said({ d: "Friday" })).toEqual([
+      null,
+      "Day or time block missing: Friday (no time block)."
+    ]);
+    expect(said({ p: "2" })).toEqual([
+      null,
+      "Day or time block missing: (no day) 2."
+    ]);
   });
 
   it("never makes choices in no order into ranks: each is one of their choices", () => {

@@ -17,7 +17,7 @@ public repository, no secrets, nothing goes online.
    `gh run list --workflow walk-screens.yml --branch <branch> --limit 1 --event workflow_dispatch --json databaseId,headSha,createdAt,status`
 4. Wait for it in the background: `gh run watch <id> --exit-status`
 5. If it fails: `gh run view <id> --log-failed`
-6. Look at the pictures: `gh run download <id> --pattern 'real-screens-pictures-*' --merge-multiple --dir <a new folder>`
+6. Look at the pictures: `gh run download <id> --pattern 'real-screens-pictures-*' --dir <a new folder>` (a folder for each part)
 
 Report the run's id and commit. A walk proves only the commit it ran on.
 

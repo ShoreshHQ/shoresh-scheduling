@@ -67,7 +67,7 @@ and what may be done now.
 | `download*`, `print*`; `*Clear*`                                                                             | Files and prints; the Clear panel                           | A file each                              |
 | `focus*`, `fitBar`, `renderedCallback`                                                                       | Focus and fitting                                           | Stays in the drawing layer               |
 | `reading.js`: `readRun`, bunk names, `slotOf`                                                                | A run's records matched up                                  | `reading.ts`                             |
-| `choiceTimes.js`: `parseChoices`, `timeOfChoice`, `choicesOf`, `rankAt`; `linked.js`                         | Which time each choice is for; a linked choice per division | The core                                 |
+| `choiceTimes.js`: `parseChoices`, `timeOfChoice`, `choicesOf`, `rankAt`; `linked.js`                         | Which time each choice is for; a linked choice per division | The core (slice 4)                       |
 | `asking.js`: `engineInput`, `locksOf`, `heldOf`, `assignRequest`, `movedOf`, `planSeats`                     | What the core is asked, what is saved                       | `asking.ts`                              |
 | `board.js`: `buildBoard`, `problemSections`, `splitWords`, `needsLook`, the time and rank words, `droppedOf` | The board, the counter and its sentences                    | `board.ts`                               |
 
@@ -84,12 +84,15 @@ and what may be done now.
    connector's assigning now lists `asking`, `board`, `reading` and `dayNames` where it listed `seats`.
 3. **Room in the engine** (done). The core was 1,783,300 bytes and is 1,456,264, same answers: one sort for
    every list (`core/engine/src/order.rs`). The limit followed it down, from 1,789,501 to 1,529,077, so some
-   72,800 are left for the slices below. Goes: nothing of the screen.
-4. **Which time a choice is for**, asked of the core. Goes: `parseChoices`, `timeOfChoice`, `choicesOf`,
-   `rankAt`, and in `linked.js` the copies of a linked choice for each division.
-   `rankAt` is used by the board for every seat (the rank words and the counter's "not their first choice"),
-   so this slice must say how the board gets each seat's rank from the core in the one answer that
-   gives the times, never a call per seat.
+   72,800 were left for the slices below; slice 4 took 48,580 of them. Goes: nothing of the screen.
+4. **Which time a choice is for**, asked of the core. **Done 2026-12-27.** `assignSeats` and `linkedGiven`
+   take the choices and linked choices as the camp keeps them (`saved`) and read them once
+   (`core/engine/src/seats/saved.rs`), so what is seated and what is said are one reading. The answer that
+   already comes with every run (slice 1's) also says each choice's time, how each camper ranked each
+   activity at each of their times, and what a linked choice can't give: one answer a run, never a call per seat.
+   Today's reading is behind one file, `electiveSeats/chosen.js`; the online page puts
+   `cloudflare/app/core/chosen.ts` in its place, and the sentences are in `chosenWords.js`, which both read.
+   Gone from the page: `choiceTimes.js` and `linked.js`, whole (the build fails if either comes back).
 5. **The board and its sentences** in `reading.ts` and `board.ts`. Goes: `readRun`, the bunk names,
    `buildBoard`, `problemSections`, `splitWords`, `needsLook`.
 6. **Which run is open:** `open-run.ts` with `state` only, today's page still drawing it. Goes:
@@ -106,7 +109,7 @@ and what may be done now.
 "Goes" means out of the online app. Salesforce's screen and the connector keep today's files, held to
 the same cases, until they move; then the files are deleted.
 
-**How sameness is proven.** Slices 1, 3 and 4: the shared cases (`rulebook/cases/seats`) and thousands of
+**How sameness is proven.** Slices 1, 3 and 4: the shared cases (`rulebook/cases/seats`, `seatChoices`) and thousands of
 random camps through today's JavaScript and the core, byte for byte. The others: recorded runs through
 old and new, comparing the requests, the state and every sentence; and the walk of the online app's
 screens (`skills/walk-the-screens`), with pictures, for each slice that draws.

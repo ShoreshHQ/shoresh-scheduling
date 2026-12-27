@@ -48,27 +48,46 @@ const HERE = import.meta.dirname;
 const REPO = path.resolve(HERE, "../..");
 const FORCE = path.join(REPO, "force-app/main/default");
 const LWC = path.join(FORCE, "lwc");
-/** The one place where a screen's own file (asked for `by` one of its files) gives way to this page's, which asks the Rust core. */
-const GIVE_WAY = [
-  // The week's builder, in place of c/engine.
-  { screen: "generatedSchedule", file: "pieces", here: "core/pieces.ts" },
-  // Its elective seats, in place of c/electiveEngine.
-  { screen: "electiveSeats", file: "place", here: "core/place.ts" },
-  // What it says of its linked choices, as the core answered with the run.
-  {
-    screen: "electiveSeats",
-    by: "board",
-    file: "given",
-    here: "core/given.ts"
-  },
-  // Roots, which shows its table before the core has counted its seats.
-  { screen: "roots", file: "seats", here: "page/roots-seats.ts" }
-].map(({ screen, by = screen, file, here }) => ({
-  asks: path.join(LWC, screen, `${by}.js`),
+interface GivesWay {
+  readonly screen: string;
+  readonly by?: readonly string[];
+  readonly file: string;
+  readonly here: string;
+}
+/** The one place where a screen's own file (asked for `by` some of its files) gives way to this page's, which asks the Rust core. */
+const GIVE_WAY = (
+  [
+    // The week's builder, in place of c/engine.
+    { screen: "generatedSchedule", file: "pieces", here: "core/pieces.ts" },
+    // Its elective seats, in place of c/electiveEngine.
+    { screen: "electiveSeats", file: "place", here: "core/place.ts" },
+    // What it says of its linked choices, as the core answered with the run.
+    {
+      screen: "electiveSeats",
+      by: ["board"],
+      file: "given",
+      here: "core/given.ts"
+    },
+    // Which time each camper's choice is for, and how they ranked it: the same answer.
+    {
+      screen: "electiveSeats",
+      by: ["asked", "asking", "board", "takeBack"],
+      file: "chosen",
+      here: "core/chosen.ts"
+    },
+    // Roots, which shows its table before the core has counted its seats.
+    { screen: "roots", file: "seats", here: "page/roots-seats.ts" }
+  ] as readonly GivesWay[]
+).map(({ screen, by = [screen], file, here }) => ({
+  asks: by.map((asker) => path.join(LWC, screen, `${asker}.js`)),
   as: `./${file}`,
   todays: path.join(LWC, screen, `${file}.js`),
   here: path.join(HERE, here)
 }));
+/** Read only by a file that gives way, so out of the page with it. */
+const GONE = ["choiceTimes", "linked"].map((file) =>
+  path.join(LWC, "electiveSeats", `${file}.js`)
+);
 export const BUILT = path.join(HERE, "built");
 /** The same app with the test camps in place of a visitor's, for the walks that know them cell by cell. */
 export const BUILT_FOR_WALKS = path.join(HERE, "built-for-walks");
@@ -274,7 +293,8 @@ const typescript: Plugin = {
       return path.join(HERE, "words", instead);
     }
     const given = GIVE_WAY.find(
-      ({ asks, as }) => as === id && asks === from?.split("?")[0]
+      ({ asks, as }) =>
+        as === id && asks.some((asker) => asker === from?.split("?")[0])
     );
     if (given !== undefined) {
       return given.here;
@@ -355,7 +375,7 @@ export async function script(
   more: string[] = []
 ): Promise<Script> {
   const { code: ours, from } = await bundled(input, more);
-  for (const { todays } of GIVE_WAY) {
+  for (const todays of [...GIVE_WAY.map((one) => one.todays), ...GONE]) {
     if (from.some((id) => id.startsWith(todays))) {
       throw new Error(`This page still has today's ${todays}.`);
     }

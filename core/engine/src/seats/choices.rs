@@ -6,14 +6,17 @@ use std::hash::Hash;
 
 use super::camp::{Camp, Camper};
 use super::linked::Set;
-use super::read::{Linked, Request};
+use super::read::{Kind, Linked, Request};
 
 /// The best rank a camper gave (1 is their first choice; lower is better).
 #[derive(Clone, Copy)]
 pub struct Held {
     pub rank: f64,
-    /// Whether every row giving this rank came from a sheet with an order.
+    /// Whether every row giving this rank came from a sheet with an order (`rankKind.js`
+    /// hasOrderingEvidence).
     ordered: bool,
+    /// How the first row giving it was written.
+    pub kind: Option<Kind>,
 }
 
 impl Held {
@@ -29,6 +32,7 @@ fn better(held: Option<Held>, other: Option<Held>) -> Option<Held> {
         (Some(h), Some(o)) if h.rank < o.rank => Some(h),
         (Some(h), Some(o)) if h.rank == o.rank => Some(Held {
             ordered: h.ordered && o.ordered,
+            kind: h.kind,
             ..o
         }),
         (held, other) => other.or(held),
@@ -85,7 +89,8 @@ impl<'a> Choices<'a> {
             let time = time.flatten();
             let given = c.rank.map(|rank| Held {
                 rank,
-                ordered: c.ordered,
+                ordered: matches!(c.kind, Some(Kind::Cell | Kind::Ordered)),
+                kind: c.kind,
             });
             let linked = c.linked.and_then(|id| known.get(id));
             if let Some(key) = c.key.or(linked.and_then(|l| l.key)) {

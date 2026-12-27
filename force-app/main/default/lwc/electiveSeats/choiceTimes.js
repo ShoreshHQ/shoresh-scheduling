@@ -1,13 +1,14 @@
 /**
  * A camper's saved choices and the time each is for (ELECT-2.10; ADR 0017 choice 16): read three
- * ways, matched to the times a camper takes, and ranked at a time. Pure: no server calls, no clock,
- * no chance.
+ * ways, matched to the times a camper takes, and ranked at a time. Only chosen.js reads this file and
+ * linked.js, so that a page whose engine is elsewhere can do without both. Pure: no server calls, no
+ * clock, no chance.
  */
 import { CELL_CHOICE, ORDERED_FALLBACK, UNORDERED_SET } from "c/electiveEngine";
 import { foldName } from "c/importEngine";
-import { buildTerms } from "c/terms";
 import { weekdayName } from "c/dayNames";
 import { dayLabel, shortClock } from "c/scheduleViews";
+import { AWAY, CHOICES_READ } from "./chosenWords";
 import { linkedOf, linkedRows } from "./linked";
 
 // The choices' kinds as Bring in choices saves them (ADR 0017 choice 16).
@@ -15,13 +16,6 @@ const KIND = {
   ranked: ORDERED_FALLBACK,
   cell: CELL_CHOICE,
   unordered: UNORDERED_SET
-};
-
-/** What reading a camper's saved choices found (ELECT-2.10). */
-export const CHOICES_READ = {
-  NONE: "none",
-  SOME: "some",
-  UNREADABLE: "unreadable"
 };
 
 /**
@@ -83,16 +77,11 @@ function periodAliases(text) {
  * The time a choice is for: the camper's time on that day in that period (desktop
  * resolvePreferenceCoordinates.js). A choice for no day and period is for the whole week (null).
  * One whose day or period this schedule doesn't have is also used for the whole week, and said:
- * { timeKey: null, unmatched: "No session at Tuesday Period 9 on this schedule." }.
+ * { timeKey: null, away: why (AWAY) }.
  */
-export function timeOfChoice(run, camper, choice, terms = buildTerms([])) {
+export function timeOfChoice(run, camper, choice) {
   if (!choice.d && !choice.p) return { timeKey: null };
-  if (!choice.d || !choice.p) {
-    return {
-      timeKey: null,
-      unmatched: `Day or ${terms.sIn("TimeBlock")} missing: ${choice.d || "(no day)"} ${choice.p || `(no ${terms.sIn("TimeBlock")})`}.`
-    };
-  }
+  if (!choice.d || !choice.p) return { timeKey: null, away: AWAY.HALF_SAID };
   const day = foldName(choice.d);
   const periods = periodAliases(choice.p);
   const found = run
@@ -105,40 +94,41 @@ export function timeOfChoice(run, camper, choice, terms = buildTerms([])) {
     );
   return found
     ? { timeKey: found.key }
-    : {
-        timeKey: null,
-        unmatched: `No session at ${choice.d} ${choice.p} on this schedule.`
-      };
+    : { timeKey: null, away: AWAY.NOT_ON_SCHEDULE };
+}
+
+/** One camper's saved choices, each with its time: { outcome, choices: [{ choice, timeKey, away }] }. */
+export function readChoices(run, camper) {
+  const { outcome, choices } = parseChoices(camper.choices);
+  return {
+    outcome,
+    choices: choices.map((choice) => ({
+      choice,
+      ...timeOfChoice(run, camper, choice)
+    }))
+  };
 }
 
 /**
- * Each camper's choices as the engine takes them, the choices whose day and period didn't
- * match ({ camperId, text }), the choices of a linked choice that doesn't cover the camper,
- * counted as its activity ({ camperId, linkedChoiceId }, once each), and the campers whose saved
- * choices can't be read (camper Ids, ELECT-2.10: seated as having none, and said). Unordered
- * choices are a tie among equals (rank 1, never an order: desktop owner ruling 2026-09-29); a
- * choice "left out" was never saved.
+ * Each camper's choices as the engine takes them (choices), as they were read (read: camper Id ->
+ * readChoices), and the choices of a linked choice that doesn't cover the camper, counted as its
+ * activity (uncovered: { camperId, linkedChoiceId }, once each). Choices that can't be read seat
+ * the camper as having none (ELECT-2.10). Unordered choices are a tie among equals (rank 1, never an
+ * order: desktop owner ruling 2026-09-29); a choice "left out" was never saved.
  */
-export function choicesOf(run, linked = linkedOf(run), t = buildTerms([])) {
+export function choicesOf(run, linked = linkedOf(run)) {
   const choices = [];
-  const unmatched = [];
   const uncovered = [];
-  const unreadable = [];
+  const read = new Map();
   const saidUncovered = new Set();
   run.campers.forEach((camper) => {
-    const read = parseChoices(camper.choices);
-    if (read.outcome === CHOICES_READ.UNREADABLE) {
-      unreadable.push(camper.id);
-    }
-    read.choices.forEach((c) => {
-      const where = timeOfChoice(run, camper, c, t);
-      if (where.unmatched) {
-        unmatched.push({ camperId: camper.id, text: where.unmatched });
-      }
+    const mine = readChoices(run, camper);
+    read.set(camper.id, mine);
+    mine.choices.forEach(({ choice: c, timeKey }) => {
       const base = {
         camperId: camper.id,
         key: c.a,
-        timeId: where.timeKey,
+        timeId: timeKey,
         rank: c.k === "unordered" || c.r == null ? 1 : Number(c.r),
         rankKind: KIND[c.k] || null
       };
@@ -154,7 +144,7 @@ export function choicesOf(run, linked = linkedOf(run), t = buildTerms([])) {
       choices.push(...(fromLinked ? fromLinked.rows : [base]));
     });
   });
-  return { choices, unmatched, uncovered, unreadable };
+  return { choices, read, uncovered };
 }
 
 /**

@@ -2477,7 +2477,7 @@ describe("Shoresh for AI tools and the command line", () => {
     const run = m.readRun(view);
     const expected = m.assignRequest(
       run,
-      m.assignSeats(m.engineInput(run, m.buildTerms([])).input)
+      m.assignSeats(m.engineInput(run).input)
     );
     expect(body).toEqual({
       ...asked,

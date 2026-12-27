@@ -8,10 +8,16 @@
 import { UNORDERED_SET } from "c/electiveEngine";
 import { article, buildTerms } from "c/terms";
 import { dayLabel, shortClock } from "c/scheduleViews";
-import { choicesOf, rankAt } from "./choiceTimes";
 import { inputOf, locksOf } from "./asking";
+import { chosenOf } from "./chosen";
+import {
+  awayWords,
+  CHOICES_READ,
+  UNREAD,
+  gapProblems,
+  namedGiven
+} from "./chosenWords";
 import { givenOf } from "./given";
-import { linkedOf, namedGiven } from "./linked";
 import { bunkName, slotOf } from "./reading";
 
 // A roster's dots: one per seat, up to this many; beyond, the count alone says it.
@@ -103,17 +109,12 @@ function dotsFor(count, seats) {
  */
 export function buildBoard(run, t) {
   const view = run.view;
-  const linked = linkedOf(run);
-  const { choices, unmatched, uncovered, unreadable } = choicesOf(
-    run,
-    linked,
-    t
-  );
+  const chosen = chosenOf(run);
   const { locks, stray } = locksOf(run);
   const given = namedGiven(
     run,
-    linked,
-    givenOf(run, inputOf(run, linked, choices, { locks, stray }))
+    chosen.linked,
+    givenOf(run, inputOf(run, chosen.asked, { locks, stray }))
   );
   const strayIds = new Set(stray.map((s) => s.id));
   const dropped = droppedOf(view);
@@ -164,7 +165,7 @@ export function buildBoard(run, t) {
     if (!time) return;
     const offering = run.offeringById.get(seat.offeringId);
     const ranked = offering
-      ? rankAt(choices, camper.id, time.key, offering.activityId)
+      ? chosen.rankAt(camper.id, time.key, offering.activityId)
       : null;
     const placed = { seat, camper, time, offering, ranked };
     seatAt.set(`${camper.id}|${time.key}`, placed);
@@ -182,17 +183,24 @@ export function buildBoard(run, t) {
     ranks: new Map(),
     noBunk: 0,
     notOnSchedule: 0,
-    unmatched,
+    unmatched: run.campers.flatMap(({ id }) =>
+      chosen
+        .of(id)
+        .choices.filter(({ away }) => away)
+        .map((one) => ({ camperId: id, text: awayWords(one, t) }))
+    ),
     // ELECT-2.10: campers whose saved choices can't be read, never counted as having none.
-    unreadable: unreadable.map((id) => run.camperById.get(id)).filter(Boolean),
+    unreadable: run.campers.filter(
+      ({ id }) => chosen.of(id).outcome === CHOICES_READ.UNREADABLE
+    ),
     noOfferings: [],
     noSeats: run.offerings.filter((o) => !o.proposed && seatsUnset(o)),
-    linked: linked.problems.concat(given.problems),
+    linked: gapProblems(run, chosen).concat(given.problems),
     // The engine couldn't say what became of the linked choices: said, never hidden (CORE-6.1).
     linkedUnchecked: given.unchecked,
-    uncovered: uncovered.map((u) => {
+    uncovered: chosen.uncovered.map((u) => {
       const camper = run.camperById.get(u.camperId);
-      const use = linked.usable.get(u.linkedChoiceId);
+      const use = chosen.linked.get(u.linkedChoiceId);
       return {
         camper,
         linkedChoiceId: u.linkedChoiceId,
@@ -260,8 +268,9 @@ export function buildBoard(run, t) {
         problems.unplaced.push({ camper, column });
         return { key, attends: true, unplaced: true };
       }
-      countRank(problems.ranks, placed.ranked);
-      const words = rankWords(placed.ranked);
+      // Not known how they ranked it: the counter says so, never "Not chosen" (CORE-6.1).
+      if (chosen.known) countRank(problems.ranks, placed.ranked);
+      const words = chosen.known ? rankWords(placed.ranked) : "";
       return {
         key,
         attends: true,
@@ -294,7 +303,7 @@ export function buildBoard(run, t) {
     problems,
     byCell,
     seatAt,
-    choices
+    chosen
   };
 }
 
@@ -559,7 +568,7 @@ export function problemSections(board, t) {
   if (p.unreadable.length) {
     others.push({
       key: "x|unreadable",
-      text: "Choices couldn't be read",
+      text: UNREAD,
       aside: String(p.unreadable.length),
       // The first of them in By camper, as a camper who couldn't be placed is shown.
       target: { view: "camper", camperId: p.unreadable[0].id }

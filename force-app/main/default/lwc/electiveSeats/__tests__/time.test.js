@@ -48,6 +48,15 @@ describe("electiveAt", () => {
     expect(ids.length).toBeGreaterThan(1);
     expect(electiveAt(run, board, "gone", t)).toBeNull();
   });
+
+  it("CORE-6.1: says the choices couldn't be read when nobody knows who chose it", () => {
+    const { run, board } = read(assignedView());
+    expect(electiveAt(run, board, ARCHERY, t).unread).toBe("");
+    const chosen = { ...board.chosen, known: false, rankAt: () => null };
+    expect(electiveAt(run, { ...board, chosen }, ARCHERY, t).unread).toBe(
+      "Choices couldn't be read"
+    );
+  });
 });
 
 it("a lock that no longer applies is a lock still, at its own time only, with no seat there", () => {
