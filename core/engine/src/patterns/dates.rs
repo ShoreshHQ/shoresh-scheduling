@@ -296,4 +296,41 @@ mod tests {
             assert_eq!(short_date(Some(&json!(text))), want, "{text}");
         }
     }
+
+    /// Answers `Date.parse` gives for these (node): a sign or an hour past 24 is no date-time, a
+    /// number's fraction is cut off toward zero, and the largest time is the end of the range.
+    /// The signs and the year -000000 are no ISO text; the legacy reading JavaScript then tries is
+    /// left out (register 113), so they read as none.
+    #[test]
+    fn signs_hours_and_the_end_of_the_range() {
+        for text in [
+            "2026-+5-01",
+            "2026-07-+5",
+            "20+6-07-01",
+            "2026-07-01T+5:00:00Z",
+            "2026-07-01T-5:00:00Z",
+            "2026-07-01T12:+5:00Z",
+            "2026-07-01T12:00:00+-5:00",
+            "2026-07-01T25:00:00Z",
+            "-000000-01-01",
+            "-5",
+            "+5",
+        ] {
+            assert_eq!(parse_ms(text), None, "{text}");
+        }
+        assert_eq!(parse_ms("+000000-01-01"), Some(-62_167_219_200_000));
+        for (value, want) in [
+            (json!(8.64e15), "Sep 13"),
+            (json!(8.64e15 + 2.0), ""),
+            (json!(-8.64e15), "Apr 20"),
+            (json!(-0.5), "Jan 1"),
+            (json!(0.5), "Jan 1"),
+            (json!(-1.5), "Dec 31"),
+            (json!(86_399_999.9), "Jan 1"),
+            (json!(-86_400_000.5), "Dec 31"),
+            (json!(1e300), ""),
+        ] {
+            assert_eq!(short_date(Some(&value)), want, "{value}");
+        }
+    }
 }

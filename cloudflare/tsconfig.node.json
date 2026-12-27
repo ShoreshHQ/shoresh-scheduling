@@ -12,6 +12,7 @@
     "bench",
     "build",
     "app/build.ts",
+    "app/keep-last.ts",
     "app/camps",
     "app/camps.ts",
     "app/licences.ts",

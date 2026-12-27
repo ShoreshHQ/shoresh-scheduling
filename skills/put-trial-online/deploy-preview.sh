@@ -3,14 +3,27 @@
 # starts, anything that could take over a site that is already there: Wrangler, run with no one at the
 # keyboard, asks nothing and replaces an existing host or DNS record.
 #
-#   sh deploy-preview.sh <preview host> <main host> "<words only the main site's own page has>" [update] [go]
+#   sh deploy-preview.sh <preview host> <main host> "<words only the main site's own page has>" [update [stage|onestep]] [go]
 #
 #   <preview host>  one name under the main host, such as try.example.org
 #   <main host>     the site's own name, such as example.org
+#   PREVIEW_KEEP    (environment) the folder that holds the kept copy of the build that is live, default
+#                   ~/.open-preview-kept: a full path of a folder of its own, not / or the home folder or in a
+#                   repository. It is judged on every run before Wrangler starts, and used only when it is missing,
+#                   empty or holds only a kept copy; an update refuses unless the copy there is what is live.
 #   words           text only that site's own home page carries (its name, say): the main host is refused
 #                   unless it answers with it, so a host that is only a public suffix (co.uk) can't pass
 #   go              really deploy; without it only a dry run is made
-#   update          the host already serves this preview, and this is a new version of it
+#   update          the host already serves this preview, and this is a new version of it. The upload holds the
+#                   new build and the one live now (kept from the last upload, and checked: see below), so
+#                   a page of either finds its files while Cloudflare's machines catch up with each other.
+#   onestep         with update and without stage: put the new pages online at once, though the new build's files are
+#                   not live yet. It leaves the gap the two steps close (a new page on a machine that has only the old
+#                   upload gets 404s for its files, for a minute or two). Without it, `update go` refuses until the
+#                   new build's files answer at the host, which the first step makes so.
+#   stage           with update: the first of two steps. The upload holds the pages that are live now, and
+#                   both builds' files. Wait until check-live.sh says everything is settled, then run the
+#                   same without `stage`, which switches the pages to the new build.
 #
 # It refuses when: a host has anything but lower-case letters, digits, dots and hyphens (a newline too), or
 # isn't a plain name; the preview host is the main host, its www, or anything but one name directly under
@@ -27,7 +40,7 @@
 # For tests, and nothing else: PREVIEW_DEPLOY_REPO (the repository), PREVIEW_DEPLOY_WRANGLER, PREVIEW_DEPLOY_DIG
 # (the program that asks DNS, called as dig is) and PREVIEW_DEPLOY_FETCH (given an address, prints what the host
 # answers; ends as curl does, 6 or 7 when nothing answers). `go` is refused when the repository, the DNS or the
-# request is a stand-in, unless Wrangler is a stand-in too.
+# request is a stand-in, unless Wrangler is a stand-in too. PREVIEW_DEPLOY_NODE: the node program.
 set -u
 
 refuse() { echo "REFUSED: $*" >&2; exit 1; }
@@ -37,6 +50,9 @@ repo="${PREVIEW_DEPLOY_REPO:-$(cd "$here/../.." && pwd)}"
 wrangler="${PREVIEW_DEPLOY_WRANGLER:-npx wrangler}"
 dig="${PREVIEW_DEPLOY_DIG:-dig}"
 config="trial/wrangler.app.jsonc"
+node="${PREVIEW_DEPLOY_NODE:-node}"
+lastjs="$here/../../cloudflare/app/keep-last.ts"
+keep="${PREVIEW_KEEP:-${HOME-}/.open-preview-kept}"
 
 [ $# -ge 3 ] || refuse "give the preview host, the main host and words only the main site's page has, such as: try.example.org example.org 'Example Camp'"
 host="$1"
@@ -44,14 +60,22 @@ main="$2"
 words="$3"
 shift 3
 update=0
+stage=0
+onestep=0
 go=0
 for word in "$@"; do
   case "$word" in
     update) update=1 ;;
+    stage) stage=1 ;;
+    onestep) onestep=1 ;;
     go) go=1 ;;
-    *) refuse "'$word' is not a word this knows (update, go)" ;;
+    *) refuse "'$word' is not a word this knows (update, stage, onestep, go)" ;;
   esac
 done
+[ "$stage" -eq 0 ] || [ "$update" -eq 1 ] || refuse "'stage' is the first step of an update: say 'update stage'"
+[ "$onestep" -eq 0 ] || [ "$update" -eq 1 ] || refuse "'onestep' is a way to update: say 'update onestep'"
+[ "$onestep" -eq 0 ] || [ "$stage" -eq 0 ] || refuse "'stage' and 'onestep' are two different ways to update"
+[ -n "$keep" ] && [ "$keep" != "/.open-preview-kept" ] || refuse "there is nowhere to keep the last build (set PREVIEW_KEEP to a folder)"
 [ -n "$words" ] || refuse "the words only the main site's page has are empty"
 # A blank line among them would match any page.
 if printf '%s\n' "$words" | grep -Eq '^[[:space:]]*$'; then
@@ -98,6 +122,10 @@ worker="$(sed -n 's/^ *"name": *"\([^"]*\)".*/\1/p' "$repo/cloudflare/$config" |
 for one in "$repo"/cloudflare/.env "$repo"/cloudflare/.env.* "$repo"/cloudflare/.dev.vars "$repo"/cloudflare/.dev.vars.* "$repo"/cloudflare/trial/.env "$repo"/cloudflare/trial/.env.* "$repo"/cloudflare/trial/.dev.vars "$repo"/cloudflare/trial/.dev.vars.*; do
   [ ! -e "$one" ] || refuse "$one is there, and Wrangler would read it: take it away for the deploy"
 done
+
+# The kept copy's folder is judged on every run, before anything else is asked of anyone: it is only used when
+# it is missing, empty or holds nothing but a kept copy, and it is never emptied otherwise.
+safe="$($node "$lastjs" safe "$keep" "$repo" 2>&1)" || refuse "$safe"
 
 # What a request ends with: 0 it answered (whatever it said), 6 or 7 nothing is there, any other can't be told.
 fetch() {
@@ -180,13 +208,56 @@ else
   refuse "Wrangler couldn't say whether the signed-in account has a Worker called $worker (signed in? online?), so it can't be told"
 fi
 
+# The folder Wrangler uploads, and the settings that point at it. A first deploy uploads the built files as
+# they are. An update lays out the new build and the one live now, which is kept from the last upload.
+work="$(mktemp -d)" || refuse "no temporary folder could be made"
+trap 'rm -rf "${work:?}"' EXIT
+upload="$repo/cloudflare/trial/built-app"
+upconfig="$config"
+keeps="nothing before (a first deploy)"
+if [ "$update" -eq 1 ]; then
+  kept_id="$($node "$lastjs" check "$keep" 2>&1)" || refuse "$kept_id"
+  # What the live address gives now is the kept copy: the build it names, and each page, byte for byte.
+  fetch "https://$host/" > "$work/live.html" || refuse "'$host' didn't answer, so the kept copy can't be set against what is live"
+  live_ids="$(grep -o 'v/[0-9a-f]\{12\}/' "$work/live.html" | sort -u | sed 's#^v/##; s#/$##')"
+  [ "$live_ids" = "$kept_id" ] || refuse "the live first page names build '$(printf '%s' "$live_ids" | tr '\n' ' ')', and the kept copy is build $kept_id: the kept copy is not what is live, so the old build can't be kept from it"
+  (cd "$keep" && find . -name index.html -not -path './v/*' | sed 's#^\./##' | sort) > "$work/pages"
+  while IFS= read -r page; do
+    where="${page%index.html}"
+    fetch "https://$host/$where" > "$work/live-page" || refuse "page /$where of '$host' didn't answer, so it can't be set against the kept copy"
+    cmp -s "$work/live-page" "$keep/$page" || refuse "page /$where is not what the kept copy holds: the kept copy is not what is live"
+  done < "$work/pages"
+  pages=new
+  [ "$stage" -eq 0 ] || pages=old
+  staged="$($node "$lastjs" stage "$upload" "$keep" "$work/upload" "$pages" 2>&1)" || refuse "$staged"
+  new_id="${staged%% *}"
+  if [ "$stage" -eq 0 ] && [ "$onestep" -eq 0 ]; then
+    # The new pages go online only when the new build's files already answer there (the first step made it so).
+    fetch "https://$host/v/$new_id/app.js" > "$work/live-app" 2>/dev/null
+    cmp -s "$work/live-app" "$upload/v/$new_id/app.js" || refuse "the new build's files are not online yet at '$host' (its app.js doesn't answer there): run 'update stage go' first and wait until check-live.sh says settled, or say 'onestep' to put the new pages online at once, which leaves the gap the two steps close"
+  fi
+  # The settings are the Worker's own, with the folder it serves swapped for this one.
+  grep -Eq '^ *"directory": *"\./built-app",' "$repo/cloudflare/$config" || refuse "the settings' folder line is not the one this knows how to swap"
+  sed "s#^\( *\"directory\": *\)\"\./built-app\"#\1\"$work/upload\"#" "$repo/cloudflare/$config" > "$work/wrangler.jsonc"
+  grep -Fq "\"$work/upload\"" "$work/wrangler.jsonc" || refuse "the settings couldn't be pointed at the upload"
+  upconfig="$work/wrangler.jsonc"
+  keeps="build $(printf '%s' "$staged" | cut -d' ' -f2) beside the new build $(printf '%s' "$staged" | cut -d' ' -f1), pages of the $pages build"
+fi
+
 echo "Host:    $host (under $main)"
 echo "Worker:  $worker"
 echo "Commit:  $commit"
+echo "Keeps:   $keeps"
 if [ "$go" -eq 1 ]; then
   echo "Deploying."
-  "$@" $wrangler deploy --config "$config" --domain "$host"
+  "$@" $wrangler deploy --config "$upconfig" --domain "$host" || exit 1
+  if [ "$stage" -eq 0 ]; then
+    # The next update keeps this build, and checks it against what is live then.
+    $node "$lastjs" remember "$upload" "$keep" || { echo "It is online, but the build could not be kept for the next update." >&2; exit 1; }
+  else
+    echo "First step done: the pages are still the old ones. Wait until check-live.sh says settled, then run the same without 'stage'."
+  fi
 else
   echo "Dry run only: add the word 'go' to deploy."
-  "$@" $wrangler deploy --config "$config" --domain "$host" --dry-run
+  "$@" $wrangler deploy --config "$upconfig" --domain "$host" --dry-run
 fi

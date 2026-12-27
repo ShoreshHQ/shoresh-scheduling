@@ -86,8 +86,22 @@ fn steps_of(name: &str) -> Vec<Step> {
             }
             let value = digits.trim_start_matches('0').to_string();
             out.push(Step::Number(value.len(), value));
+        } else if matches!(
+            c,
+            '\u{ad}' | '\u{180e}' | '\u{200b}'..='\u{200f}' | '\u{2060}' | '\u{feff}'
+        ) {
+            // Nothing at this strength: `localeCompare` skips them (a soft hyphen, a zero-width space).
         } else if js_space(c) {
-            out.push(Step::Space(u32::from(c)));
+            // Every kind of space ranks as a space; a tab, a line break and the like rank below it, in
+            // code order.
+            let code = u32::from(c);
+            out.push(Step::Space(
+                if code < 0x20 || matches!(code, 0x2028 | 0x2029) {
+                    code
+                } else {
+                    0x20
+                },
+            ));
         } else if let Some(at) = MARKS.find(c) {
             out.push(Step::Mark(at));
         } else if c.is_ascii_alphabetic() {
@@ -183,6 +197,63 @@ mod tests {
                 Some("Lunch 10".to_string()),
                 Some("Lunch-1".to_string()),
                 None
+            ]
+        );
+    }
+
+    /// Every answer here is what Node's `localeCompare` (numeric, base) gives: every kind of space
+    /// ranks as a space, a tab and a line break rank below it, a soft hyphen and a zero-width space
+    /// count for nothing.
+    #[test]
+    fn spaces_rank_as_javascript_ranks_them() {
+        let order = |names: &[&str]| {
+            let mut v: Vec<Option<String>> = names.iter().map(|n| Some((*n).to_string())).collect();
+            in_order(&mut v);
+            v.into_iter().flatten().collect::<Vec<_>>()
+        };
+        // A non-breaking space is no later than a space (seed 1128 of the patterns comparison).
+        assert_eq!(
+            order(&[" Snack Shack\u{a0}", " Snack\u{a0} 12", "\u{c9}clair 6"]),
+            [" Snack\u{a0} 12", " Snack Shack\u{a0}", "\u{c9}clair 6"]
+        );
+        // The same name with each space: a tie, so the order given stays.
+        for space in ["\u{a0}", "\u{202f}", "\u{2007}", "\u{2009}", "\u{3000}"] {
+            let (a, b) = (format!("a{space}b"), "a b".to_string());
+            assert_eq!(order(&[&a, &b]), [a.clone(), b.clone()]);
+            assert_eq!(order(&[&b, &a]), [b, a]);
+        }
+        // A tab and a line break come before a space; a space before a letter.
+        assert_eq!(order(&["a b", "a\tb", "a\nb"]), ["a\tb", "a\nb", "a b"]);
+        // Nothing to count: "a<soft hyphen>b" is "ab", after "a b".
+        assert_eq!(order(&["a\u{ad}b", "a b"]), ["a b", "a\u{ad}b"]);
+        assert_eq!(
+            order(&["ab", "a\u{200b}b", "a\u{feff}b"]),
+            ["ab", "a\u{200b}b", "a\u{feff}b"]
+        );
+        assert_eq!(order(&["a\u{200b}c", "ab"]), ["ab", "a\u{200b}c"]);
+    }
+
+    /// Node's `localeCompare` (numeric, base): an accented letter sorts with its plain letter, not
+    /// after "z".
+    #[test]
+    fn accented_letters_sort_with_their_letters() {
+        let mut names: Vec<Option<&str>> = vec![Some("Zip"), Some("\u{c9}clair"), Some("Eagle")];
+        in_order(&mut names);
+        assert_eq!(names, [Some("Eagle"), Some("\u{c9}clair"), Some("Zip")]);
+        let mut names: Vec<Option<&str>> = vec![
+            Some("Zip"),
+            Some("\u{c9}b\u{e8}ne"),
+            Some("Eb"),
+            Some("\u{c9}clair"),
+        ];
+        in_order(&mut names);
+        assert_eq!(
+            names,
+            [
+                Some("Eb"),
+                Some("\u{c9}b\u{e8}ne"),
+                Some("\u{c9}clair"),
+                Some("Zip")
             ]
         );
     }

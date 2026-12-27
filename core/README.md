@@ -175,9 +175,11 @@ cargo build with `-j 2`; CI runs all of them, `docs/ci-setup.md`):
 | Engine differential and benchmark, JavaScript against Rust | `npm run test:engine:differential` (`rulebook/differential/README.md`) |
 
 **Typed areas so far.** Each typed migration step kept the old code under `#[cfg(test)]` and asserted
-old == new until the typed code had stood on its own. Where that is done (the learned screen and the patterns) the old
-copy is gone, today's JavaScript is held to the typed code by `rulebook/differential/`, and the
-typed code's own requests and invariants are in the area's `requests.rs` (patterns: `random.rs`).
+old == new until the typed code had stood on its own. Where that is done (the learned screen and the
+patterns) the old copy is gone. What holds each area up now: the recorded cases, and today's JavaScript
+asked the same random requests as the typed code, through `rulebook/differential/` (the patterns:
+`patterns.test.js`, every call), and the typed code's own random requests and checks that must always
+hold (learned screen: `requests.rs`; patterns: `random.rs`).
 
 The week checks (protocol step 9, `engine/src/checks/`) were the first. The edge reads once:
 `day.rs` reads a day of the week (times in minutes as `Time`, the weekday, groups, items, each
