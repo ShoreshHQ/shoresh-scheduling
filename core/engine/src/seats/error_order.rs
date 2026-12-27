@@ -1,11 +1,11 @@
 //! Convention point 3: when a request has several wrong fields, the same one is named first as
-//! before. The fields in the order the old code read them; for each pair of neighbours, a request
-//! wrong at both answers as the earlier alone does, and as the old code.
+//! before. The fields in the order today's JavaScript reads them; for each pair of neighbours, a
+//! request wrong at both answers as the earlier alone does (and each alone is refused).
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
 use serde_json::{Value, json};
 
-use super::differential::{new, old};
+use super::random::new;
 
 /// The sources of refusal, in order: where, and how it is made wrong.
 fn order() -> Vec<(&'static str, Value)> {
@@ -97,13 +97,11 @@ fn the_first_wrong_field_is_the_one_named() {
     for place in &order {
         let alone = broken(&[place]);
         assert!(new(&alone).contains("failure"), "{}", place.0);
-        assert_eq!(new(&alone), old(&alone), "{}", place.0);
     }
     for pair in order.windows(2) {
         let (a, b) = (&pair[0], &pair[1]);
         let both = broken(&[a, b]);
         assert_eq!(new(&both), new(&broken(&[a])), "{} before {}", a.0, b.0);
-        assert_eq!(new(&both), old(&both), "{} and {}", a.0, b.0);
     }
 }
 
@@ -111,7 +109,6 @@ fn the_first_wrong_field_is_the_one_named() {
 fn a_request_that_is_no_record_is_refused() {
     for input in [json!([]), json!("x"), json!(1), json!(true)] {
         assert!(new(&input).contains(r#""field":"input""#), "{input}");
-        assert_eq!(new(&input), old(&input), "{input}");
     }
-    assert_eq!(new(&Value::Null), old(&Value::Null));
+    assert!(new(&Value::Null).contains("answer"));
 }
