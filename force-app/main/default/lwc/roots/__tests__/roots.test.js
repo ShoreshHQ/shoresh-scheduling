@@ -7,12 +7,6 @@ import getTable from "@salesforce/apex/RootsController.getTable";
 import { flush } from "test-support/flush";
 import { nameHoldsWhatIsSeen, seenOn } from "test-support/label-in-name";
 
-jest.mock(
-  "@salesforce/apex/RootsController.getTable",
-  () => ({ default: jest.fn() }),
-  { virtual: true }
-);
-
 const LABELS = [
   { term: "Group", singular: "Bunk", plural: "Bunks", isCustom: true },
   { term: "Division", singular: "Unit", plural: "Units", isCustom: true },

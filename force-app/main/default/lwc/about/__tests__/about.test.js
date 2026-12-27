@@ -5,10 +5,6 @@ import { PUBLISHER, SHORT_TERMS } from "c/termsText";
 import { ABOUT, LEGAL } from "../aboutText";
 import { flush } from "test-support/flush";
 
-jest.mock("@salesforce/apex/TermsGate.state", () => ({ default: jest.fn() }), {
-  virtual: true
-});
-
 // Node's own file reading, required as the repo's other tests do (an import would read as an
 // Aura library to the code analyzer).
 const { readFileSync } = require("fs");

@@ -12,17 +12,6 @@ import {
   saveWeek
 } from "c/generatedWeek";
 
-jest.mock(
-  "@salesforce/apex/GeneratedScheduleController.getInputs",
-  () => ({ default: jest.fn() }),
-  { virtual: true }
-);
-jest.mock(
-  "@salesforce/apex/GeneratedScheduleController.saveWeek",
-  () => ({ default: jest.fn() }),
-  { virtual: true }
-);
-
 // Made-up camp: two bunks, two periods, Flagpole fixed in Period 1.
 const DAY = {
   dateValue: "2026-06-29",

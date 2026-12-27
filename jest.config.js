@@ -42,6 +42,8 @@ module.exports = {
     "<rootDir>/jest/repeated-keys.js",
     // An empty session storage for each test (see the file).
     "<rootDir>/jest/session-storage.js",
+    // A stand-in for each Apex method the screens' tests only need to exist (see the file).
+    "<rootDir>/jest/apex-stand-ins.js",
     // Old pages are let go between tests: slots' observers and nwsapi's kept results (see the
     // files; campSetup's tests reached 4 GB without them, review 2026-11-29).
     "<rootDir>/jest/slot-change.js",
