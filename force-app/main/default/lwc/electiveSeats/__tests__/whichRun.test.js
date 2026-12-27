@@ -415,6 +415,22 @@ it("ELECT-5.11: a read sent during a large Finalize that fails after its end say
   expect(look(element)).toMatchObject({ cells: 6, error: null });
 });
 
+it("ELECT-5.12: what is said about Week 1 while Week 2 is read is outside the busy part, so it is heard", async () => {
+  const element = await start();
+  const out = held(finalizeRun);
+  await choose(element, "primary", "finalize");
+  held(openRun);
+  element.openWeek("w2", "e1");
+  await flush();
+  out.reject({ body: { message: "No." } });
+  await flush();
+  expect($(element, '[role="alert"]').textContent).toContain(
+    "Chugim · Week 1: Not finalized."
+  );
+  expect($(element, '[aria-busy="true"]')).not.toBeNull();
+  expect($(element, '[aria-busy="true"] [role="alert"]')).toBeNull();
+});
+
 it("ELECT-5.12: the work area says it is busy only while another week is read", async () => {
   const element = await start();
   const busy = () => $(element, '[data-id="work"]').getAttribute("aria-busy");
