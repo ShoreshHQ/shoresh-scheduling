@@ -2,6 +2,13 @@ import { createElement } from "lwc";
 import ManualBuild from "c/manualBuild";
 import getDraft from "@salesforce/apex/ManualBuildController.getDraft";
 import getVersions from "@salesforce/apex/SchedulesController.getVersions";
+import startBlankWeek from "@salesforce/apex/ManualBuildController.startBlankWeek";
+import startFromWeek from "@salesforce/apex/ManualBuildController.startFromWeek";
+import saveSlots from "@salesforce/apex/ManualBuildController.saveSlots";
+import saveVersion from "@salesforce/apex/ManualBuildController.saveVersion";
+import publish from "@salesforce/apex/ManualBuildController.publish";
+import unpublish from "@salesforce/apex/ManualBuildController.unpublish";
+import keepManualWeek from "@salesforce/apex/RainyDayController.keepManualWeek";
 import { buildTerms } from "c/terms";
 import { nsRecord } from "test-support/namespace";
 import { find, findAll, versionsOf } from "test-support/week-editor";
@@ -11,74 +18,6 @@ import { flush } from "test-support/flush";
 // An archived season's week on Manual Build (WEEK-1.10, ADR 0029): shown and looked at, with no
 // edit controls (no Edit menu, no tiles to drag, no typing in the grid, no Start, Versions or
 // Publish). Synthetic camp: draftFixture.
-
-const apex = () => ({ default: jest.fn() });
-jest.mock("@salesforce/apex/ManualBuildController.getDraft", () => apex(), {
-  virtual: true
-});
-jest.mock(
-  "@salesforce/apex/ManualBuildController.startBlankWeek",
-  () => apex(),
-  {
-    virtual: true
-  }
-);
-jest.mock("@salesforce/apex/ManualBuildController.saveSlots", () => apex(), {
-  virtual: true
-});
-jest.mock("@salesforce/apex/ManualBuildController.addActivity", () => apex(), {
-  virtual: true
-});
-jest.mock("@salesforce/apex/ManualBuildController.saveVersion", () => apex(), {
-  virtual: true
-});
-jest.mock(
-  "@salesforce/apex/ManualBuildController.restoreVersion",
-  () => apex(),
-  {
-    virtual: true
-  }
-);
-jest.mock(
-  "@salesforce/apex/ManualBuildController.deleteVersion",
-  () => apex(),
-  {
-    virtual: true
-  }
-);
-jest.mock(
-  "@salesforce/apex/ManualBuildController.getWeekSources",
-  () => apex(),
-  {
-    virtual: true
-  }
-);
-jest.mock(
-  "@salesforce/apex/ManualBuildController.startFromWeek",
-  () => apex(),
-  {
-    virtual: true
-  }
-);
-jest.mock(
-  "@salesforce/apex/ManualBuildController.previewPublish",
-  () => apex(),
-  {
-    virtual: true
-  }
-);
-jest.mock("@salesforce/apex/ManualBuildController.publish", () => apex(), {
-  virtual: true
-});
-jest.mock("@salesforce/apex/ManualBuildController.unpublish", () => apex(), {
-  virtual: true
-});
-jest.mock("@salesforce/apex/SchedulesController.getVersions", () => apex(), {
-  virtual: true
-});
-jest.mock("@salesforce/apex/SchedulesController.renameSchedule", () => apex(), {
-  virtual: true
-});
 
 const SETUP = {
   season: { Id: "se1", Name: "Summer 2026" },
@@ -147,6 +86,27 @@ describe("c-manual-build: an archived season (read-only)", () => {
     // The views stay.
     expect(findAll(element, "[data-view]").length).toBeGreaterThan(0);
     await expect(element).toBeAccessible();
+  });
+
+  it("WEEK-1.10: opening a week saves nothing: no week is started, and nothing is saved, kept or published", async () => {
+    const WRITES = [
+      startBlankWeek,
+      startFromWeek,
+      saveSlots,
+      saveVersion,
+      publish,
+      unpublish,
+      keepManualWeek
+    ];
+    const opensAndSavesNothing = async (first) => {
+      const element = await render(first, true);
+      expect(getDraft).toHaveBeenCalled();
+      WRITES.forEach((write) => expect(write).not.toHaveBeenCalled());
+      element.remove();
+      jest.clearAllMocks();
+    };
+    await opensAndSavesNothing(draft());
+    await opensAndSavesNothing(null);
   });
 
   it("WEEK-1.10: a week not started offers no Start", async () => {

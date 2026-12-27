@@ -13,30 +13,6 @@ import { nsRecord } from "test-support/namespace";
 import { flush } from "test-support/flush";
 import { drawnDots } from "test-support/week-editor";
 
-const apex = () => ({ default: jest.fn() });
-jest.mock("@salesforce/apex/SpecialScheduleController.openPlan", () => apex(), {
-  virtual: true
-});
-jest.mock(
-  "@salesforce/apex/SpecialScheduleController.saveCells",
-  () => apex(),
-  { virtual: true }
-);
-jest.mock(
-  "@salesforce/apex/SpecialScheduleController.changeFrame",
-  () => apex(),
-  { virtual: true }
-);
-jest.mock(
-  "@salesforce/apex/SpecialScheduleController.addActivity",
-  () => apex(),
-  { virtual: true }
-);
-jest.mock(
-  "@salesforce/apex/SpecialScheduleController.importPlan",
-  () => apex(),
-  { virtual: true }
-);
 jest.mock("c/download", () => ({
   downloadWorkbook: jest.fn(() => Promise.resolve()),
   fileNameOf: (title) => `${title}.xlsx`

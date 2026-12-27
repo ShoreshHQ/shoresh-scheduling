@@ -623,7 +623,7 @@ branch (`skills/walk-the-screens`).
 
 `node scripts/a11y-browser-check.mjs` drives the Shoresh Scheduling tab in the test org in Google Chrome
 with the keyboard only (Camp setup, Manual Build, Generated Schedule, Versions, Update to match
-setup, Publish) and writes `docs/a11y-browser-check-<date>.md`: where focus lands after each menu,
+setup, Publish) and writes a report beside its screenshots, in the Mac's temporary folder (`--report <file>` puts it elsewhere; never commit one): where focus lands after each menu,
 dialog and tool closes, what the live regions say, whether every toolbar action is reachable with
 Tab, and axe-core's findings on each screen. Run it on this Mac from your worktree after
 `npm ci`, with Chrome installed and `sf` signed in to `shoresh-test`: deploy what you want checked

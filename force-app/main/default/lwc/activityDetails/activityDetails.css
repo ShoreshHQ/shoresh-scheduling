@@ -1,3 +1,5 @@
+@import "c/detailsPanel";
+
 /*
  * The values are the design system's (c/tokens), inherited from the camp setup page that
  * holds this panel: importing the module again here would only repeat them. Its classes don't
@@ -8,98 +10,9 @@
  * another a step apart. It slides in from the row's side when an activity is opened. ADR 0015
  * choice 12.
  */
-:host {
-  display: block;
-  color: var(--scheduler-text-1);
-  font-family: var(--scheduler-font-sans);
-  font-size: var(--scheduler-font-size);
-}
-
-.panel {
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  gap: var(--scheduler-s4);
-  width: calc(var(--scheduler-u) * 72);
-  max-width: 100%;
-  min-height: 100%;
-  padding: var(--scheduler-space-pad);
-  border-left: 1px solid var(--scheduler-rule);
-  animation: slide-in 160ms ease-out;
-}
-
-@keyframes slide-in {
-  from {
-    opacity: 0;
-    transform: translateX(var(--scheduler-s4));
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .panel {
-    animation: none;
-  }
-}
-
-.panel-head {
-  display: flex;
-  align-items: center;
-  gap: var(--scheduler-s2);
-  height: var(--scheduler-touch-h);
-  padding-left: var(--scheduler-space-control-x);
-}
-
-/* Positioned, so its " details" for screen readers is cut off with a long name, not left
-   hanging past the page's edge. */
-.panel-title {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--scheduler-font-size-title);
-  font-weight: 600;
-  letter-spacing: var(--scheduler-tracking-tight);
-}
 
 .panel-saved {
   flex: none;
-}
-
-.panel-close {
-  box-sizing: border-box;
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: var(--scheduler-touch-h);
-  height: var(--scheduler-touch-h);
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: var(--scheduler-radius);
-  background: transparent;
-  color: var(--scheduler-text-2);
-  cursor: pointer;
-}
-
-/* A bare tool (ADR 0015 choice 12): the secondary words at rest, the highlight under the
-   pointer and with keyboard focus. No other hue. */
-.panel-close:hover {
-  background: var(--scheduler-surface-hover);
-  color: var(--scheduler-color-highlight);
-}
-
-.panel-close:focus-visible {
-  outline: 2px solid transparent;
-  box-shadow: var(--scheduler-focus-ring);
-  color: var(--scheduler-color-highlight);
 }
 
 .field {

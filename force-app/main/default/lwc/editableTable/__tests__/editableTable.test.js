@@ -2857,15 +2857,17 @@ describe("c-editable-table", () => {
         /overflow-x: auto;/
       );
       // A details panel's long name, with its hidden " details", stays inside the panel too.
+      // (The three panels draw it from one shared sheet, which each imports.)
       for (const panel of [
         "activityDetails",
         "electiveDetails",
         "specialDetails"
       ]) {
-        expect(read(panel).match(/\.panel-title\s*{[^}]*}/)[0]).toMatch(
-          /position: relative;/
-        );
+        expect(read(panel)).toMatch(/@import "c\/detailsPanel";/);
       }
+      expect(read("detailsPanel").match(/\.panel-title\s*{[^}]*}/)[0]).toMatch(
+        /position: relative;/
+      );
       expect(list).toMatch(/--scheduler-table-scroll: visible;/);
     });
 

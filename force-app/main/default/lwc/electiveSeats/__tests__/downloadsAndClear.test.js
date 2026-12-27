@@ -17,46 +17,6 @@ import { finalDownload, finalView } from "./data/download";
 import { PICTURE } from "./data/clear";
 import { flush } from "test-support/flush";
 
-const apex = () => ({ default: jest.fn() });
-jest.mock("@salesforce/apex/ElectiveSeatsController.seatsSetup", () => apex(), {
-  virtual: true
-});
-jest.mock("@salesforce/apex/ElectiveSeatsController.openRun", () => apex(), {
-  virtual: true
-});
-jest.mock(
-  "@salesforce/apex/ElectiveSeatsController.assignSeats",
-  () => apex(),
-  { virtual: true }
-);
-jest.mock("@salesforce/apex/ElectiveSeatsController.changeSeat", () => apex(), {
-  virtual: true
-});
-jest.mock(
-  "@salesforce/apex/ElectiveSeatsController.finalizeRun",
-  () => apex(),
-  { virtual: true }
-);
-jest.mock(
-  "@salesforce/apex/ElectiveSeatsController.startNewVersion",
-  () => apex(),
-  { virtual: true }
-);
-jest.mock(
-  "@salesforce/apex/ElectiveSeatsController.runDownload",
-  () => apex(),
-  { virtual: true }
-);
-jest.mock(
-  "@salesforce/apex/ElectiveSeatsController.clearPicture",
-  () => apex(),
-  { virtual: true }
-);
-jest.mock(
-  "@salesforce/apex/ElectiveSeatsController.clearElectives",
-  () => apex(),
-  { virtual: true }
-);
 jest.mock("c/download", () => ({
   ...jest.requireActual("c/download"),
   downloadWorkbook: jest.fn(() => Promise.resolve())

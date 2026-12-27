@@ -15,44 +15,6 @@ import { comingIn, withoutHolders } from "../summary";
 import { nsRecord } from "test-support/namespace";
 import { flush } from "test-support/flush";
 
-jest.mock(
-  "@salesforce/apex/ImportController.saveSetup",
-  () => ({ default: jest.fn() }),
-  {
-    virtual: true
-  }
-);
-
-jest.mock(
-  "@salesforce/apex/ImportController.getAnswers",
-  () => ({ default: jest.fn() }),
-  {
-    virtual: true
-  }
-);
-jest.mock(
-  "@salesforce/apex/ImportController.getImported",
-  () => ({ default: jest.fn() }),
-  { virtual: true }
-);
-jest.mock(
-  "@salesforce/apex/ImportController.getLastYearToReview",
-  () => ({ default: jest.fn() }),
-  { virtual: true }
-);
-jest.mock(
-  "@salesforce/apex/ImportController.getOpenFiles",
-  () => ({ default: jest.fn() }),
-  { virtual: true }
-);
-jest.mock(
-  "@salesforce/apex/ImportController.undoImport",
-  () => ({ default: jest.fn() }),
-  {
-    virtual: true
-  }
-);
-
 const SAMPLES = join(
   __dirname,
   "..",

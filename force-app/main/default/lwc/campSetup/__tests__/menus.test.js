@@ -13,22 +13,6 @@ import getSeasonSetup from "@salesforce/apex/SeasonSetupController.getSeasonSetu
 import { nsRecord } from "test-support/namespace";
 import { flush } from "test-support/flush";
 
-const apex = () => ({ default: jest.fn() });
-jest.mock("@salesforce/apex/SeasonSetupController.getCamps", () => apex(), {
-  virtual: true
-});
-jest.mock("@salesforce/apex/SeasonSetupController.getSeasons", () => apex(), {
-  virtual: true
-});
-jest.mock("@salesforce/apex/SeasonSetupController.getLabels", () => apex(), {
-  virtual: true
-});
-jest.mock(
-  "@salesforce/apex/SeasonSetupController.getSeasonSetupInCamp",
-  () => apex(),
-  { virtual: true }
-);
-
 const LABELS = [
   { term: "Group", singular: "Bunk", plural: "Bunks", isCustom: true }
 ];

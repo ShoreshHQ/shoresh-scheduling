@@ -11,16 +11,6 @@ import { find } from "test-support/week-editor";
 import { GROUPS, draft } from "../../weekEditor/__tests__/data/draftFixture";
 import { flush } from "test-support/flush";
 
-const apex = () => ({ default: jest.fn() });
-jest.mock("@salesforce/apex/ManualBuildController.getDraft", () => apex(), {
-  virtual: true
-});
-jest.mock(
-  "@salesforce/apex/SpecialPlacingController.takeOffDay",
-  () => apex(),
-  { virtual: true }
-);
-
 const SETUP = {
   season: { Id: "se1", Name: "Summer 2026" },
   weeks: [{ Id: "w1", Name: "Week 1" }],

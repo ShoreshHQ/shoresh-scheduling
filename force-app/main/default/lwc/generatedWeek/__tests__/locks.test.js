@@ -20,32 +20,6 @@ import {
   setLocks
 } from "c/generatedWeek";
 
-jest.mock(
-  "@salesforce/apex/GeneratedScheduleController.getInputs",
-  () => ({ default: jest.fn() }),
-  { virtual: true }
-);
-jest.mock(
-  "@salesforce/apex/GeneratedScheduleController.saveWeek",
-  () => ({ default: jest.fn() }),
-  { virtual: true }
-);
-jest.mock(
-  "@salesforce/apex/GeneratedScheduleController.saveSlots",
-  () => ({ default: jest.fn() }),
-  { virtual: true }
-);
-jest.mock(
-  "@salesforce/apex/GeneratedScheduleController.setLocks",
-  () => ({ default: jest.fn() }),
-  { virtual: true }
-);
-jest.mock(
-  "@salesforce/apex/GeneratedScheduleController.addActivity",
-  () => ({ default: jest.fn() }),
-  { virtual: true }
-);
-
 // Made-up camp: two bunks, two periods, Flagpole fixed in Period 1; Swim in Bunk 1's Period 2,
 // locked (a hand edit).
 const B1 = "a0B000000000001AAA";

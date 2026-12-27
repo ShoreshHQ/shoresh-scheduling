@@ -13,12 +13,6 @@ import { TERMS_VERSION } from "c/termsText";
 import { WAITING } from "c/termsGate";
 import { flush } from "test-support/flush";
 
-const apex = () => ({ default: jest.fn() });
-jest.mock("@salesforce/apex/TermsGate.state", () => apex(), { virtual: true });
-jest.mock("@salesforce/apex/TermsGate.accept", () => apex(), { virtual: true });
-jest.mock("@salesforce/apex/ErrorCodes.keepFromScreen", () => apex(), {
-  virtual: true
-});
 // The page, stood in for (jest/fixtures/lwc/pageFixture): what c-app asks of it, and nothing else.
 jest.mock("c/campSetup", () => require("c/pageFixture"));
 

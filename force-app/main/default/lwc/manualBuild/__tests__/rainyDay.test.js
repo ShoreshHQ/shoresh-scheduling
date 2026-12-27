@@ -20,25 +20,6 @@ import { flush } from "test-support/flush";
 // Period 1, Period 2, Lunch), where Soccer is outdoors with Gym games as its rain plan and the
 // Gym fits one bunk.
 
-const apex = () => ({ default: jest.fn() });
-jest.mock("@salesforce/apex/ManualBuildController.getDraft", () => apex(), {
-  virtual: true
-});
-jest.mock(
-  "@salesforce/apex/ManualBuildController.startBlankWeek",
-  () => apex(),
-  { virtual: true }
-);
-jest.mock("@salesforce/apex/ManualBuildController.saveSlots", () => apex(), {
-  virtual: true
-});
-jest.mock("@salesforce/apex/RainyDayController.keepManualWeek", () => apex(), {
-  virtual: true
-});
-jest.mock("@salesforce/apex/SchedulesController.getVersions", () => apex(), {
-  virtual: true
-});
-
 const SETUP = {
   season: { Id: "se1", Name: "Summer 2026" },
   weeks: [{ Id: "w1", Name: "Week 1" }],
