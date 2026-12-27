@@ -232,4 +232,25 @@ mod tests {
             r#"{"answer":{"dropped":[],"ok":true,"seats":[{"activityId":"a1","camperId":"c2","flags":["NOT_TOP_CHOICE"],"key":"a1","rank":3,"timeId":"t1"}]}}"#
         );
     }
+
+    /// ELECT-6.9: who couldn't take a linked choice whole is told by linked choice, by id, whatever
+    /// the choices are named.
+    #[test]
+    fn split_linked_choices_are_told_by_id_not_name() {
+        let got = answer(
+            r#"{"call":"linkedGiven","input":{"campers":[{"id":"c1"},{"id":"c2"}],
+               "times":[{"id":"t1"},{"id":"t2"}],
+               "offerings":[{"timeId":"t1","activityId":"a1","key":"a1","seats":5},{"timeId":"t2","activityId":"a1","key":"a1","seats":5},
+                            {"timeId":"t1","activityId":"a2","key":"a2","seats":5},{"timeId":"t2","activityId":"a2","key":"a2","seats":5}],
+               "linkedChoices":[{"id":"l1","name":"Zipline"},{"id":"l2","name":"Archery"}],
+               "linkedChoiceTimes":[{"linkedChoiceId":"l1","timeId":"t1","activityId":"a1"},{"linkedChoiceId":"l1","timeId":"t2","activityId":"a1"},
+                                    {"linkedChoiceId":"l2","timeId":"t1","activityId":"a2"},{"linkedChoiceId":"l2","timeId":"t2","activityId":"a2"}],
+               "choices":[{"camperId":"c1","linkedChoiceId":"l1","rank":1},{"camperId":"c2","linkedChoiceId":"l2","rank":1}],
+               "locks":[{"camperId":"c1","timeId":"t1","activityId":"a2"},{"camperId":"c2","timeId":"t1","activityId":"a1"}]}}"#,
+        );
+        assert_eq!(
+            got,
+            r#"{"answer":{"setAside":[],"split":[{"camperId":"c1","id":"l1","reason":"locked"},{"camperId":"c2","id":"l2","reason":"locked"}]}}"#
+        );
+    }
 }

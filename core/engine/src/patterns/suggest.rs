@@ -238,3 +238,29 @@ pub fn auto_answers_for<'s>(
         .iter()
         .filter(move |(k, _)| qualifying.binary_search(&k.as_str()).is_ok())
 }
+
+#[cfg(test)]
+mod tests {
+    use serde_json::{Value, json};
+
+    /// MEMO-5.1: every card that qualifies is filled in, however many there are and whatever order
+    /// they come in.
+    #[test]
+    fn memo_5_1_every_card_that_qualifies_is_filled_in() {
+        let meals = [("Lunch", 1), ("Snack", 8), ("Breakfast", 15)];
+        let rows = meals.map(|(meal, day)| {
+            json!({ "key": format!("kind|{meal}"), "answer": "fixed", "shape": "name",
+                "savedAt": format!("2026-06-{day:02}T10:00:00.000Z") })
+        });
+        let ids = ["kind|Menucha", "kind|Dinner", "kind|Dinner 2"];
+        let cards = ids.map(|id| {
+            json!({ "id": id, "learn": { "shape": "name" },
+                "options": [{ "value": "fixed" }, { "value": "recurring" }, { "value": "activity" }] })
+        });
+        let request = json!({ "call": "autoAnswers", "cards": cards, "rows": rows });
+        let reply: Value = serde_json::from_str(&crate::answer(&request.to_string())).unwrap();
+        for id in ids {
+            assert_eq!(reply["answer"][id]["value"], "fixed", "{id}: {reply}");
+        }
+    }
+}
