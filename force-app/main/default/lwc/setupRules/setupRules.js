@@ -1,3 +1,4 @@
+import { minutesOf } from "c/campClock";
 import { CHILDREN, childRows, FIELD, OBJECT } from "c/schema";
 import { spokenWeekday, weekDayText } from "c/dayNames";
 
@@ -98,7 +99,6 @@ const WEEKDAYS = [
   "Saturday",
   "Sunday"
 ];
-const MS_PER_MINUTE = 60000;
 
 /** The days a week's dates include. */
 function weekdaysIn(week) {
@@ -117,15 +117,6 @@ function weekdaysIn(week) {
     has.add(WEEKDAYS[(date.getUTCDay() + 6) % 7]);
   }
   return has;
-}
-
-/** Minutes past midnight from a time block's time (milliseconds) or a plan's ("HH:mm"). */
-function minutesOf(value) {
-  if (typeof value === "number") {
-    return Math.round(value / MS_PER_MINUTE);
-  }
-  const match = /^(\d{1,2}):(\d{2})/.exec(value || "");
-  return match ? Number(match[1]) * 60 + Number(match[2]) : null;
 }
 
 /** "12:30" from minutes, as a special day's details write its times. */
