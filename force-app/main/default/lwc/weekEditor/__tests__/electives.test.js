@@ -506,11 +506,11 @@ describe("c-week-editor: elective sets", () => {
     await fromGrid(element, "cellfocus", { key: "0-1" });
     const offer = q(element, '[data-id="set-up-offer"]');
     expect(offer.textContent.replace(/\s+/g, " ").trim()).toMatch(
-      /^Chugim isn't set up yet ·\s?Set it up$/
+      /^Chugim isn't set up yet ·\s?Set It Up$/
     );
     const button = q(element, '[data-id="set-up"]');
     expect(button.getAttribute("aria-label")).toBe(
-      "Set up Chugim as an elective set"
+      "Set Up Chugim As an Elective Set"
     );
     button.click();
     await flush();

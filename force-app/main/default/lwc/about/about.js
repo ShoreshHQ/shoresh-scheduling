@@ -70,7 +70,7 @@ export function readAbout(text) {
         key,
         note,
         text: rest,
-        label: `Back to note ${note} in the text`
+        label: `Back to Note ${note} in the Text`
       });
     } else {
       const italic = part.startsWith("*") && part.endsWith("*");

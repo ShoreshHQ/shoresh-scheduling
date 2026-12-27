@@ -86,6 +86,9 @@ function isChoicesFile(file, setup) {
   }
 }
 
+/** The button Getting started's electives step clicks (guide/guideSteps.js reads it from here). */
+export const IMPORT_LIST_LABEL = "Import a List";
+
 export default class ListImport extends LightningElement {
   @api screenKey;
   /**
@@ -283,7 +286,7 @@ export default class ListImport extends LightningElement {
     return screenLabels(this.terms)[this.screenKey];
   }
   get title() {
-    return this.workbook ? "Import worksheet" : `Import ${this.screenName}`;
+    return this.workbook ? "Import Worksheet" : `Import ${this.screenName}`;
   }
   /** Roots has its own "Download worksheet". */
   get showDownload() {
@@ -293,7 +296,7 @@ export default class ListImport extends LightningElement {
     return !this.readOnly;
   }
   get openLabel() {
-    return this.workbook ? "Import worksheet" : "Import a list";
+    return this.workbook ? "Import Worksheet" : IMPORT_LIST_LABEL;
   }
 
   get isRail() {
@@ -618,7 +621,7 @@ export default class ListImport extends LightningElement {
           text: why ? `“${name}” · ${why}` : `“${name}”`
         })),
         hasUnused: true,
-        unusedHeading: `Sheets not read (${this.proposal.unused.length})`,
+        unusedHeading: `Sheets Not Read (${this.proposal.unused.length})`,
         hasTable: false
       });
     }
@@ -983,7 +986,7 @@ export default class ListImport extends LightningElement {
         key: item.key,
         name: item.name,
         detail,
-        bringBackLabel: `Bring back ${item.name}, ${detail}`
+        bringBackLabel: `Bring Back ${item.name}, ${detail}`
       };
     });
   }
@@ -1144,7 +1147,7 @@ export default class ListImport extends LightningElement {
 
   get questionsHeading() {
     // One phrase for what needs a look, its count what is left (CORE-6.12).
-    return this.openCount ? `Needs a look (${this.openCount})` : "Needs a look";
+    return this.openCount ? `Needs a Look (${this.openCount})` : "Needs a Look";
   }
 
   /** Cancel while choosing or reviewing (nothing is saved); Close once saved. */

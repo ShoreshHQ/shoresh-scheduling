@@ -35,7 +35,7 @@ const ROW_CLASS = {
 const COUNTED = new Set(["same", "changed", "new"]);
 // Rows with no section of their own that won't be saved: a plain heading that says so, with no
 // count. Not Needs a look: that is the questions above, the one heading with a count (CORE-6.12).
-const NOT_IMPORTED = "Not imported";
+const NOT_IMPORTED = "Not Imported";
 
 function textOf(column, value, targets) {
   const text = cellText(column, value, targets);
@@ -124,8 +124,8 @@ function choiceOf(p, row, d, name, shown) {
     clears: d.clears,
     keepPressed: String(d.answer === KEEP),
     changePressed: String(d.answer === CHANGE),
-    keepLabel: `Keep ours, ${name}: ${text}`,
-    changeLabel: `Use the file's, ${name}: ${text}`,
+    keepLabel: `Keep Ours, ${name}: ${text}`,
+    changeLabel: `Use the File's, ${name}: ${text}`,
     keepClass:
       d.answer === KEEP
         ? "scheduler-item choice scheduler-raised"
@@ -192,7 +192,7 @@ function fileRow(p, row, columns, canLeaveOut) {
           ? {
               key: row.skipKey,
               pressed: String(!!row.skipped),
-              label: `Leave out ${name}`
+              label: `Leave Out ${name}`
             }
           : null
     };

@@ -5,7 +5,7 @@
  */
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
-import { ask, hereIn, OPEN_SEASON, tab } from "./app-doors.ts";
+import { ask, hereIn, OPEN_SEASON, tab, refusedWith } from "./app-doors.ts";
 import {
   archived,
   ARCHERY,
@@ -61,15 +61,6 @@ const BEFORE = "Before Update to match setup";
 
 let weeks: Weeks;
 let isFull = false;
-const refused = (message: string | RegExp) => (error: unknown) => {
-  const said = (error as { body: { message: string } }).body.message;
-  if (typeof message === "string") {
-    assert.equal(said, message);
-  } else {
-    assert.match(said, message);
-  }
-  return true;
-};
 const previewOf = (screen: Screen): Promise<Preview> =>
   ask("SetupMatchController.getSetupChanges", {
     scheduleId: weeks.draft(screen, ONE)
@@ -405,7 +396,7 @@ for (const screen of ["Generated", "Manual"] as const) {
           changes.map(({ key }) => key),
           revisions
         ),
-        refused(/didn't keep it/)
+        refusedWith(/didn't keep it/)
       );
       isFull = false;
       for (const again of [false, true]) {
@@ -571,7 +562,7 @@ for (const screen of ["Generated", "Manual"] as const) {
           before.changes.map(({ key }) => key),
           before.revisions
         ),
-        refused(why)
+        refusedWith(why)
       );
       assert.equal((await row(0, "g00"))[1], SWIM + mark);
       assert.deepEqual(await weeks.versions(screen, ONE), []);
@@ -592,14 +583,14 @@ for (const screen of ["Generated", "Manual"] as const) {
       const { problem, changes, dots } = await previewOf(screen);
       assert.equal(problem, "No Bunks of Day Camp are at camp in Week 1.");
       assert.deepEqual([changes, dots], [[], []]);
-      await assert.rejects(update(screen, ["any"], seen), refused(problem));
+      await assert.rejects(update(screen, ["any"], seen), refusedWith(problem));
     });
 
     it("are of a draft alone: a version and no schedule are refused", async () => {
       for (const scheduleId of ["none", null]) {
         await assert.rejects(
           ask("SetupMatchController.getSetupChanges", { scheduleId }),
-          refused(/./)
+          refusedWith(/./)
         );
       }
       await put(0, "g00", 1, SWIM);
@@ -611,14 +602,14 @@ for (const screen of ["Generated", "Manual"] as const) {
         ask("SetupMatchController.getSetupChanges", {
           scheduleId: version.id
         }),
-        refused(/./)
+        refusedWith(/./)
       );
       await assert.rejects(
         ask("SetupMatchController.updateToMatchSetup", {
           scheduleId: version.id,
           ask: { keys: ["any"], seenRevisions: "1", versionKept: false }
         }),
-        refused(/./)
+        refusedWith(/./)
       );
     });
   });

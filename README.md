@@ -24,7 +24,7 @@ is in [docs/try-camp-setup.md](docs/try-camp-setup.md). Build choices are in
 ## Not done yet (needs Greg)
 
 The namespace `HereComesThe` is registered and linked to the Dev Hub, but no package has been
-created. `sfdx-project.json` names the package, but `sf package create` and any package version wait for Greg's go-ahead.
+created. `sfdx-project.json` names the package, but `sf package create` and any package version (build the connector's copy first, `node scripts/build-connect.js`) wait for Greg's go-ahead.
 
 ## Licence
 

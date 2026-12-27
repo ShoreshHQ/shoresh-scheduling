@@ -663,7 +663,7 @@ function readWeeks(sheet, setup, answers, t) {
         ? [
             {
               key: "filled",
-              heading: "Will also add",
+              heading: "Will Also Add",
               lines: toFill.map((w) => ({
                 pairing: `${nameOf(w)} (${shortDate(w[WEEK.StartDate])})`
               }))
@@ -672,12 +672,12 @@ function readWeeks(sheet, setup, answers, t) {
         : []),
       {
         key: "paired",
-        heading: "Matched by order",
+        heading: "Matched by Order",
         lines: matched.pairs.filter((p) => p.week).map((p) => p.row)
       },
       {
         key: "untouched",
-        heading: "Not in the worksheet",
+        heading: "Not in the Worksheet",
         lines: bySeasonOrder(setup.weeks)
           .filter((w) => !paired.has(w.Id))
           .map((w) => ({

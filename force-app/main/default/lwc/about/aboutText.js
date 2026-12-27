@@ -66,7 +66,7 @@ export const LEGAL = {
   licenceText: "Full license text",
   code: "The code on GitHub",
   codeUrl: "https://github.com/ShoreshHQ/shoresh-scheduling",
-  partsTitle: "Open-source parts Shoresh includes",
+  partsTitle: "Open-source Parts Shoresh Includes",
   // Who accepted the terms for the camp (CORE-6.38): "Accepted by Dana Admin on December 13, 2026".
   acceptedBy: (who, on) => `Accepted by ${who} on ${on}`,
   // From the repo's NOTICE: what the packaged app ships (not the development-only skills).

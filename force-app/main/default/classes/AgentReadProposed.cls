@@ -46,7 +46,7 @@ global with sharing class AgentReadProposed implements AgentRequest.SentenceRead
     }
     return 'Guessed in "' +
       season.Name +
-      '" and not marked Looks right yet (Camp Setup shows each with Looks right; no camper gets a seat in it until then): ' +
+      '" and not marked Looks Right yet (Camp Setup shows each with Looks Right; no camper gets a seat in it until then): ' +
       String.join(said, '; ') +
       '. To say one looks right, use elective_looks_right with seen "guessed".';
   }

@@ -295,7 +295,7 @@ describe("c-apply-weeks: Copy from another week (WEEK-6.20)", () => {
       is: ApplyWeeks
     });
     element.sourceId = sourceId;
-    element.heading = "Copy from another week";
+    element.heading = "Copy From Another Week";
     element.sources = SOURCES;
     element.weeks = [{ value: "w3", label: "Week 3" }];
     element.terms = buildTerms([]);
@@ -327,7 +327,7 @@ describe("c-apply-weeks: Copy from another week (WEEK-6.20)", () => {
 
   it("WEEK-6.20: nothing is read until a source is chosen; then this week's preview, and nothing changes until Copy", async () => {
     const element = await renderCopy();
-    expect(q(element, "h2").textContent).toBe("Copy from another week");
+    expect(q(element, "h2").textContent).toBe("Copy From Another Week");
     expect(previewApply).not.toHaveBeenCalled();
     expect(element.shadowRoot.activeElement).toBe(
       q(element, '[data-id="from"]')

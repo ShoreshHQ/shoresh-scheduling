@@ -9,6 +9,12 @@ if ! sf org display --target-org "$ALIAS" >/dev/null 2>&1; then
   echo "The test org is missing or expired. Run scripts/renew-test-org.sh first."
   exit 1
 fi
+# The AI connector's copy (the Connector static resource) is not kept in git: it is built here, from
+# connect/ and the screens, and without it the deploy below would fail or ship an old one.
+if ! node scripts/build-connect.js > /dev/null; then
+  echo "The AI connector's copy couldn't be built (run npm ci, then node scripts/build-connect.js to see why), so nothing was put in the test org."
+  exit 1
+fi
 echo "Putting Shoresh into the test org..."
 sf project deploy start --source-dir force-app --target-org "$ALIAS" --ignore-conflicts --wait 30 > /dev/null
 # Giving yourself the Shoresh permission set fails harmlessly if you already have it.

@@ -555,7 +555,7 @@ export function spanChange(entry, item, terms, fields) {
   const was = blocks.findIndex((block) => block.Id === last);
   const first = blocks[start];
   const covers = (end) => range(first, blocks[end]);
-  const changed = `${terms.p("TimeBlock")} changed since it was saved:`;
+  const changed = `${terms.pFirst("TimeBlock")} changed since it was saved:`;
   const keep = {
     key: "keep",
     label: `Keep ${covers(now)}`,
@@ -613,7 +613,7 @@ export function spanChange(entry, item, terms, fields) {
 function shorter(covers, start, end, fields) {
   return {
     key: "shorter",
-    label: `Keep the shorter ${covers(end)}`,
+    label: `Keep the Shorter ${covers(end)}`,
     changes: { [fields.Length]: end - start + 1 }
   };
 }
@@ -787,30 +787,30 @@ export function stillNeeded(setup, terms, programId) {
   const needed = [];
   const add = (screen, label) => needed.push({ screen, label });
   if ((setup.weeks || []).length === 0) {
-    add("weeks", t.p("Week"));
+    add("weeks", t.pFirst("Week"));
   }
   const programs = setup.programs || [];
   const entry = programs.find((p) => p.program.Id === programId) || programs[0];
   if (!entry) {
-    add("programs", t.p("Program"));
+    add("programs", t.pFirst("Program"));
   } else {
     const divisions = entry.divisions || [];
     if (divisions.length === 0) {
-      add("divisions", t.p("Division"));
+      add("divisions", t.pFirst("Division"));
     }
     // As on the desktop, groups are needed until there are some, units or not.
     if (divisions.every((d) => (d.groups || []).length === 0)) {
-      add("groups", t.p("Group"));
+      add("groups", t.pFirst("Group"));
     }
     if (!runsOnADay(entry.program)) {
       add("programs", "Days");
     }
     if ((entry.timeBlocks || []).length === 0) {
-      add("timeBlocks", t.p("TimeBlock"));
+      add("timeBlocks", t.pFirst("TimeBlock"));
     }
   }
   if ((setup.activities || []).length === 0) {
-    add("activities", t.p("Activity"));
+    add("activities", t.pFirst("Activity"));
   }
   return needed;
 }
@@ -939,7 +939,7 @@ export function turnOffQuestion(placed, setup, terms) {
     return {
       heading: `Turn off "${names.get(only.target) || "this one"}" for ${week}?`,
       lines: [`Placed in ${cells(only.cells)} in ${week}.`, stay],
-      confirmLabel: "Turn off anyway"
+      confirmLabel: "Turn Off Anyway"
     };
   }
   return {
@@ -951,6 +951,6 @@ export function turnOffQuestion(placed, setup, terms) {
       ),
       stay
     ],
-    confirmLabel: "Turn off anyway"
+    confirmLabel: "Turn Off Anyway"
   };
 }

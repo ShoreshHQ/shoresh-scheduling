@@ -159,7 +159,7 @@ export function saveSeasonField(page, input) {
   const current = () => page.seasonForm.Id === seasonId;
   saveForm(page, {
     save: seasonSave(page, record, seen),
-    what: `${page.terms.s("Season")} not saved.`,
+    what: `${page.terms.sFirst("Season")} not saved.`,
     changed: `the ${page.terms.sIn("Season")}`,
     onSaved: () => {
       if (!current()) {
@@ -212,7 +212,7 @@ export function saveSeasonChoice(page, field, value, errorKey) {
       { sobjectType: OBJECT.Season, Id: seasonId, [field]: value },
       seen
     ),
-    what: `${page.terms.s("Season")} not saved.`,
+    what: `${page.terms.sFirst("Season")} not saved.`,
     changed: `the ${page.terms.sIn("Season")}`,
     onSaved: () => {
       if (current()) {

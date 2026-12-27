@@ -196,7 +196,7 @@ ul {
 /* Entries under a section title sit in from it. The screen shown is the raised box alone, with no
    dot (Greg, 2026-12-26): the box says it, and aria-current says it to a screen reader. */
 .section_titled .menu-action {
-  padding-left: calc(var(--scheduler-u) * 8.5);
+  padding-left: calc(var(--scheduler-u) * 8);
 }
 
 /* High contrast (forced colours) paints every background over, which would leave the shown screen

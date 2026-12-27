@@ -46,3 +46,8 @@ $RECYCLE.BIN/
 **/__pycache__/
 **/.venv/
 **/venv/
+
+# The connector copy is built from connect/ and the screens (scripts/build-connect.js), never kept in git
+force-app/main/default/staticresources/Connector/
+force-app/main/default/staticresources/Connector.*/
+.connector-build/

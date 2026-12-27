@@ -614,7 +614,7 @@ describe("the walkthrough's sample lists for a program (docs/samples/lists)", ()
     csvFile(name, readFileSync(join(SAMPLES, name), "utf8"));
   const at = (h, m) => (h * 60 + m) * MS;
 
-  // Maple Grove after "Import last year" (walkthrough section 14).
+  // Maple Grove after "Import Last Year" (walkthrough section 14).
   function mapleGrove() {
     const blocks = [
       ["Period 1", 9, 0, 9, 50],

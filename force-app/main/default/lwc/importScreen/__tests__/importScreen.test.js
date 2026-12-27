@@ -165,16 +165,16 @@ describe("c-import-screen", () => {
       "Back to Roots"
     );
     expect($(element, "[data-heading]").textContent.trim()).toBe(
-      "Import last year"
+      "Import Last Year"
     );
     expect(add(element)).toBeNull();
-    // The hidden file input is hidden from screen readers too, so "Choose files" is said once
+    // The hidden file input is hidden from screen readers too, so "Choose Files" is said once
     // (word walk 2026-11-12), and Choose files is its only tab stop.
     const input = $(element, 'input[data-id="files"]');
     expect(input.getAttribute("aria-hidden")).toBe("true");
     expect(input.getAttribute("tabindex")).toBe("-1");
     expect($(element, 'button[data-id="choose"]').textContent.trim()).toBe(
-      "Choose files"
+      "Choose Files"
     );
   });
 
@@ -425,7 +425,7 @@ describe("c-import-screen", () => {
     // Needs a look: every question on the one page, the file's names first, each marked
     // until it is answered (word walk W3: one phrase).
     const questions = $(element, '[data-id="questions"]');
-    expect(questions.querySelector("h3").textContent).toContain("Needs a look");
+    expect(questions.querySelector("h3").textContent).toContain("Needs a Look");
     const rows = $$(element, '[data-id="questions"] [data-card]');
     // Library time (all of Juniors on Wednesday) is recurring (rule 7, Greg 2026-10-27), not asked.
     expect(rows.map((r) => r.dataset.card)).toEqual([similarId(element)]);
@@ -469,7 +469,7 @@ describe("c-import-screen", () => {
     // INGEST-5.5: Add can keep an open question for later, and says so.
     expect(add(element).disabled).toBe(false);
     expect(add(element).textContent.trim()).toMatch(
-      /^Add, 1 question for later$/
+      /^Add, 1 Question for Later$/
     );
     await answer(element, similarId(element), "a");
     // Answered: the choice is pressed and raised, and the row loses its mark.
@@ -1075,7 +1075,7 @@ describe("c-import-screen", () => {
     await choose(element, ["maple-grove-2026-all-camp.xlsx"]);
     const section = $(element, '[data-id="read-as"]');
     expect(section.querySelector("h3").textContent).toContain(
-      "Shoresh read these as"
+      "Shoresh Read These As"
     );
     const tiles = $$(element, "button[data-read-as]");
     expect(tiles.map((t) => t.dataset.readAs)).toEqual(
@@ -1235,7 +1235,7 @@ describe("c-import-screen", () => {
       const element = await render();
       await choose(element, ["maple-grove-2026-all-camp.xlsx"]);
       expect($$(element, "[data-tile]").length).toBeGreaterThan(0);
-      expect(add(element).textContent.trim()).toBe("Add, 1 question for later");
+      expect(add(element).textContent.trim()).toBe("Add, 1 Question for Later");
     });
 
     it("INGEST-5.5 and 5.7: after Add, questions that did not fit and updates left as they were are said", async () => {
@@ -1632,7 +1632,7 @@ describe("c-import-screen", () => {
     const row = choice.closest("[data-card]");
     expect(row.querySelector(".corner")).not.toBeNull();
     expect(add(element).disabled).toBe(false);
-    expect(add(element).textContent.trim()).toMatch(/, 1 question for later$/);
+    expect(add(element).textContent.trim()).toMatch(/, 1 Question for Later$/);
     // Bunk 1's unit is open: Bunk 1 does not come in.
     expect($(element, 'button[data-tile="Group"]')).toBeNull();
   });
@@ -1676,7 +1676,7 @@ describe("c-import-screen", () => {
       { division: { Id: "d1", Name: "Juniors" }, groups: [] },
       { division: { Id: "d2", Name: "Seniors" }, groups: [] }
     ]);
-    expect(waiting).toMatch(/1 question for later/);
+    expect(waiting).toMatch(/1 Question for Later/);
     expect(waiting).not.toMatch(/added from its dates/);
     expect(waiting).not.toMatch(/Kept as a version/);
   });
@@ -2120,7 +2120,7 @@ describe("c-import-screen", () => {
       expect($(element, '[data-place="place|Pool"]')).toBeNull();
       const deleted = $(element, '[data-id="not-set-up"]');
       expect(deleted.querySelector("h3").textContent).toContain(
-        "Not set up yet"
+        "Not Set Up Yet"
       );
       const row = deleted.querySelector(
         '[data-deleted="deleted|Location||Pool"]'
@@ -2129,7 +2129,7 @@ describe("c-import-screen", () => {
       expect(row.textContent).toContain("location");
       const button = row.querySelector("button");
       expect(button.getAttribute("aria-label")).toBe(
-        "Bring back Pool, location"
+        "Bring Back Pool, location"
       );
       button.click();
       await flush();
@@ -2274,7 +2274,7 @@ describe("c-import-screen", () => {
       expect(version.textContent).toContain("Week 1 (Main)");
       // INGEST-5.15: a link that opens Saved versions.
       const toVersions = $(element, 'button[data-id="to-versions"]');
-      expect(toVersions.textContent).toContain("Saved versions");
+      expect(toVersions.textContent).toContain("Saved Versions");
       // Last year's schedule drawn small beside its words, hidden from screen readers.
       const mini = version.querySelector(".mini");
       expect(mini.getAttribute("aria-hidden")).toBe("true");
@@ -2286,7 +2286,7 @@ describe("c-import-screen", () => {
       expect(asked.heading).toBe(
         "Undo import of maple-grove-2026-all-camp.xlsx?"
       );
-      expect(asked.confirmLabel).toBe("Undo import");
+      expect(asked.confirmLabel).toBe("Undo Import");
       await flush();
       expect(undoImport).toHaveBeenCalledWith({ importId: "im1" });
       expect($(element, '[data-id="undone"]').textContent).toBe(
@@ -2320,7 +2320,7 @@ describe("c-import-screen", () => {
   });
 });
 
-// At 768 and 390 the review's file name ran under "Use this setup" and off the screen, and "6 days
+// At 768 and 390 the review's file name ran under "Use This Setup" and off the screen, and "6 days
 // by number" spilled out of its tile (UI pass, 2026-11-10, measured in Chrome: the page scrolled
 // 105 and 318 px). Jest draws no layout: these hold the rules the browser measurement checked.
 describe("c-import-screen: a narrow window", () => {
@@ -2376,6 +2376,8 @@ describe("INGEST-5.13: records that hold a group in no division are no division 
   const t = {
     s: (x) => x,
     p: (x) => `${x}s`,
+    sFirst: (x) => x,
+    pFirst: (x) => `${x}s`,
     sIn: (x) => x,
     pIn: (x) => `${x}s`
   };
@@ -2414,6 +2416,8 @@ describe("INGEST-5.16: a name added more than once says when and for whom", () =
   const t = {
     s: (x) => x,
     p: (x) => `${x}s`,
+    sFirst: (x) => x,
+    pFirst: (x) => `${x}s`,
     sIn: (x) => x,
     pIn: (x) => `${x}s`
   };
@@ -2446,6 +2450,8 @@ describe("INGEST-5.16: names told apart by the camp's own blocks and groups", ()
   const t = {
     s: (x) => x,
     p: (x) => `${x}s`,
+    sFirst: (x) => x,
+    pFirst: (x) => `${x}s`,
     sIn: (x) => x,
     pIn: (x) => `${x}s`
   };

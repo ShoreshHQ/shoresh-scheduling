@@ -14,6 +14,8 @@ const SHIPPED = path.join(
   ROOT,
   "force-app/main/default/staticresources/Connector"
 );
+const ensureConnector = require("../ensure-connector");
+ensureConnector();
 const ORG = "shoresh-test";
 const LOCK = "/tmp/shoresh-test-org.lock";
 const PREFIX = "BR ";
@@ -158,6 +160,7 @@ function classesOffBranch() {
 
 /** Puts this checkout's code in the org; call it holding the lock. Throws unless it succeeded. */
 function deployBranch() {
+  ensureConnector();
   const said = sfJson([
     "project",
     "deploy",

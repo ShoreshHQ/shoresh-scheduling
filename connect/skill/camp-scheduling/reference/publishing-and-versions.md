@@ -18,10 +18,10 @@
 
 ## Versions
 
-Shoresh keeps a version only where the screen does: Rebuild, Try another, bringing an option
-back, Start over, Restore and rain plans each keep one (API-1.12), and so do Clear day and Clear
+Shoresh keeps a version only where the screen does: Rebuild, Try Another, bringing an option
+back, Start Over, Restore and rain plans each keep one (API-1.12), and so do Clear Day and Clear
 week (WEEK-6.14); a cell edit keeps none. A first Generate and Fill the open
-cells keep none, and Update to match setup keeps one only when it replaces hand work. Never tell
+cells keep none, and Update to Match Setup keeps one only when it replaces hand work. Never tell
 the person "you can go back" unless a version exists: check with `list_versions` first.
 
 - `list_versions` to find a version by its name; never guess one.
@@ -35,9 +35,9 @@ the person "you can go back" unless a version exists: check with `list_versions`
   time, as the screen's Undo does (API-1.14). Every chat of the AI app shares the connector, so
   the last change may be from an earlier chat: the person's Yes says what it takes back and when
   that change was made (API-1.176). It is gone once the AI app is closed.
-- Some actions have no Undo, as on the screen: Generate, Try another, bringing back an option,
-  Fill the open cells, Set it up, Update to match setup. Where a version was kept, the answer
-  names it; Fill the open cells and a first Generate keep none.
+- Some actions have no Undo, as on the screen: Generate, Try Another, bringing back an option,
+  Fill the Open Cells, Set It Up, Update to Match Setup. Where a version was kept, the answer
+  names it; Fill the Open Cells and a first Generate keep none.
 - Anything from before the AI app was last closed: `restore_version`.
 - Imports and learned answers have their own: `undo_import`, `undo_learned_answer`.
 

@@ -13,7 +13,7 @@
  * camp (Cedar Ridge, Hermes's) is ever read or changed. It holds the org lock
  * (/tmp/shoresh-test-org.lock) and refuses to start while a CI Scratch-org job is queued or
  * running. Files the downloads make in ~/Downloads are removed again. It prints a pass/fail table.
- * The built copy must be the version the org holds (API-1.156): deploy this branch first, or every
+ * The built copy (made when this starts) must be the version the org holds (API-1.156): deploy this branch first, or every
  * step is refused as older or newer than the camp's Shoresh.
  *
  * The ask-first round trip (preview, then the same request with its confirm) is done once, on a
@@ -32,6 +32,7 @@ const SHIPPED = path.join(
   ROOT,
   "force-app/main/default/staticresources/Connector"
 );
+require("./ensure-connector")();
 const ORG = "shoresh-test";
 const LOCK = "/tmp/shoresh-test-org.lock";
 const SEASON = "E2E Pinecrest Summer 2027";

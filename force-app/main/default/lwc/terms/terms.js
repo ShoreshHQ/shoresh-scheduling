@@ -32,13 +32,46 @@ function pluralOf(text) {
   return `${text}s`;
 }
 
+// The words a name keeps small in the middle (scripts/wording-rule.js, SMALL_WORDS; terms.test.js pins them).
+export const SMALL_WORDS = Object.freeze([
+  "a",
+  "an",
+  "the",
+  "and",
+  "or",
+  "of",
+  "to",
+  "for",
+  "in",
+  "on",
+  "by"
+]);
+
+/** "Time block" -> "Time Block", "Minimum to run" -> "Minimum to Run": the rule for a heading or a button. */
+function eachWordCapitalized(text) {
+  const words = String(text).split(" ");
+  return words
+    .map((word, at) => {
+      const middle = at > 0 && at < words.length - 1;
+      return middle && SMALL_WORDS.includes(word)
+        ? word
+        : word.charAt(0).toUpperCase() + word.slice(1);
+    })
+    .join(" ");
+}
+
 /**
  * The camp's own words for model terms (decision 0006), for every Shoresh screen.
  * Built from the TermLabel list the server sends (CampLabels.all()).
  *
- * s('Group')   -> "Group" or the camp's "Bunk"     (headings, buttons, start of a sentence)
+ * s('Group')   -> "Group" or the camp's "Bunk"     (headings, buttons, tabs, menu items)
  * p('Group')   -> "Groups" or "Bunks"
+ *   Shoresh's own standard words keep the wording rule there (Greg, 2026-12-26: each word capitalized,
+ *   "Time Blocks"); a camp's own typed word stays as typed. The rule is only for display.
+ * sFirst / pFirst -> the start of a sentence or a line of data: the standard word as the server has it
+ *   ("Time block", "Time blocks changed since it was saved"), a camp's word as typed
  * sIn / pIn    -> inside a sentence: model terms in lower case, camp labels exactly as typed
+ * custom(term) -> whether the camp's own word stands for the term (typed, or followed, CORE-1.34)
  */
 export function buildTerms(labels) {
   const byTerm = new Map((labels || []).map((row) => [row.term, row]));
@@ -58,8 +91,11 @@ export function buildTerms(labels) {
       return { singular: elective.singular, plural: elective.plural };
     }
     if ((term === "GroupsThatFit" || term === "GroupsAtOnce") && own("Group")) {
-      const words = `${own("Group").plural} ${term === "GroupsThatFit" ? "that fit" : "at once"}`;
-      return { singular: words, plural: words };
+      const rest = term === "GroupsThatFit" ? "that fit" : "at once";
+      const words = `${own("Group").plural} ${rest}`;
+      // What Shoresh wrote after the camp's word keeps the wording rule on a heading or a button.
+      const shownAs = `${own("Group").plural} ${eachWordCapitalized(rest)}`;
+      return { singular: words, plural: words, shownAs };
     }
     return null;
   };
@@ -86,9 +122,21 @@ export function buildTerms(labels) {
     const text = word(term, plural);
     return own(term) || followed(term) ? text : text.toLowerCase();
   };
+  const shown = (asked, plural) => {
+    const term = said(asked);
+    const text = word(term, plural);
+    const follows = followed(term);
+    if (follows && follows.shownAs) {
+      return follows.shownAs;
+    }
+    return own(term) || follows ? text : eachWordCapitalized(text);
+  };
   return {
-    s: (term) => word(term, false),
-    p: (term) => word(term, true),
+    s: (term) => shown(term, false),
+    p: (term) => shown(term, true),
+    sFirst: (term) => word(term, false),
+    pFirst: (term) => word(term, true),
+    custom: (term) => Boolean(own(said(term)) || followed(said(term))),
     sIn: (term) => inSentence(term, false),
     pIn: (term) => inSentence(term, true)
   };
@@ -233,11 +281,11 @@ export function guessPlural(word, standardSingular, standardPlural) {
 }
 
 /**
- * The elective seats screen's name: "Elective seats", or the camp's "Chug spots" (word walk W1),
- * the camp's Seat word in its plural, small after the Elective word.
+ * The elective seats screen's name: "Elective Seats", or the camp's "Chug spots" (word walk W1),
+ * the camp's Seat word in its plural after the Elective word, each as the wording rule or the camp has it.
  */
 export function electiveSeatsTitle(t) {
-  return `${t.s("Elective")} ${t.p("Seats").toLowerCase()}`;
+  return `${t.s("Elective")} ${t.p("Seats")}`;
 }
 
 /** A count with its unit, in the camp's words: "1 spot", "3 spots", "2 Edot". */

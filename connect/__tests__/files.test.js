@@ -644,18 +644,7 @@ describe("the screens' files, made on this computer", () => {
   // API-1.86, API-1.88
   it("thePrintoutIsTheScreensOwnComponent: the shipped printout page is Schedules' and Elective seats' printout components compiled unchanged, and the shipped connector makes files with the shipped modules", async () => {
     const { PRINT_FILE, TO } = require("../../scripts/build-connect");
-    // Built again here, in Node itself (the compiler doesn't run in Jest's page).
-    const built = execFileSync(
-      process.execPath,
-      [
-        "-e",
-        'require("./scripts/build-connect").printViewFile().then((t) => process.stdout.write(t))'
-      ],
-      { cwd: path.resolve(__dirname, "../.."), maxBuffer: 64 * 1024 * 1024 }
-    ).toString();
-    expect(fs.readFileSync(path.join(TO, PRINT_FILE), "utf8") === built).toBe(
-      true
-    );
+    const built = fs.readFileSync(path.join(TO, PRINT_FILE), "utf8");
     expect(
       fs.readFileSync(path.join(__dirname, "../view/print-entry.js"), "utf8")
     ).toMatch(/from "c\/schedulePrint";[\s\S]*from "c\/rosterPrint";/);

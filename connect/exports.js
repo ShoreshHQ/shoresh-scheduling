@@ -233,7 +233,7 @@ function electiveFile(m, body, input, t) {
   return { sheets, name: m.fileNameOf(m.downloadTitle(d, what)) };
 }
 
-/** A setup list or the whole-camp worksheet, as Download this list and Download worksheet make them. */
+/** A setup list or the whole-camp worksheet, as Download This List and Download Worksheet make them. */
 function setupFile(m, body, input, t) {
   const setup = body.setup;
   if (!input.list || input.list === "worksheet") {

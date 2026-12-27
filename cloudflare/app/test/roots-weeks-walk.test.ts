@@ -5,11 +5,11 @@
  * state at a desk's width and a phone's when PICTURES=<folder> says where.
  */
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+import { describe, it } from "node:test";
 import type { Page } from "playwright-core";
 import { BUILT } from "../build.ts";
 import { weekOn } from "./week-screens.ts";
-import { picture, startChrome, type Chrome, type Size } from "./chrome.ts";
+import { picture, useChrome, type Size } from "./chrome.ts";
 
 const DESK: Size = { width: 1440, height: 900 };
 const PHONE: Size = { width: 390, height: 844, touch: true };
@@ -152,11 +152,7 @@ interface Colours {
 }
 
 describe("Roots shows what is done, walked", () => {
-  let chrome: Chrome;
-  before(async () => {
-    chrome = await startChrome(BUILT);
-  });
-  after(() => chrome.stop());
+  const chrome = useChrome(BUILT);
 
   for (const [where, size] of [
     ["desk", DESK],

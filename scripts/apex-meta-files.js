@@ -6,21 +6,13 @@
  *
  * Usage: node scripts/apex-meta-files.js   (exit 1, listing each one, if any is missing)
  */
-const fs = require("node:fs");
 const path = require("node:path");
+const { walk } = require("./check-kit");
 
 const ROOT = path.resolve(__dirname, "..");
 const SOURCE = "force-app";
 const APEX = /\.(cls|trigger)$/;
 const META = /\.(cls|trigger)-meta\.xml$/;
-
-function walk(dir) {
-  if (!fs.existsSync(dir)) return [];
-  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const full = path.join(dir, entry.name);
-    return entry.isDirectory() ? walk(full) : [full];
-  });
-}
 
 /** { missing: [class or trigger without -meta.xml], orphans: [-meta.xml without its file] }. */
 function check(root = ROOT) {

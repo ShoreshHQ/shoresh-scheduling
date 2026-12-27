@@ -1,18 +1,14 @@
 /** What the page does when one of its first files never comes. Each waits the page's own 15 seconds. */
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+import { describe, it } from "node:test";
 import type { Locator, Page } from "playwright-core";
-import { picture, startChrome, type Chrome, type Size } from "./chrome.ts";
+import { picture, useChrome, type Size } from "./chrome.ts";
 
 const DESK: Size = { width: 1440, height: 900 };
 const PHONE: Size = { width: 390, height: 844, touch: true };
 
 describe("the app, when a file never comes", () => {
-  let chrome: Chrome;
-  before(async () => {
-    chrome = await startChrome();
-  });
-  after(() => chrome.stop());
+  const chrome = useChrome();
 
   /** Read easily, whatever did not come: the tent, the words and the way on, in the middle. */
   async function looksRight(page: Page): Promise<void> {

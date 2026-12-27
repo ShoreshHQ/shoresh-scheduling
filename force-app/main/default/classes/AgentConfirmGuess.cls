@@ -49,7 +49,7 @@ global with sharing class AgentConfirmGuess implements AgentRequest.Change {
     String field = fieldOf(AgentFields.text(body, 'field'));
     String seen = AgentSeen.value(
       body,
-      'Say its value as read_setup_guesses gave it (seen), so a change someone made since isn\'t marked Looks right.'
+      'Say its value as read_setup_guesses gave it (seen), so a change someone made since isn\'t marked Looks Right.'
     );
     AgentGuesses.Entry asked = new AgentGuesses.Entry(
       null,
@@ -77,7 +77,7 @@ global with sharing class AgentConfirmGuess implements AgentRequest.Change {
     } catch (Exception e) {
       throw AgentRefusal.wrapped('', e, NOTHING);
     }
-    return 'Marked Looks right: the ' +
+    return 'Marked Looks Right: the ' +
       now.kind +
       ' "' +
       now.name +

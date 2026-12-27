@@ -110,11 +110,11 @@ export function clearBoard(picture, weekId, t) {
   const stays = [
     [
       "sets",
-      setsBesideElectives(t, true) || t.p("ElectiveSet"),
+      setsBesideElectives(t, true) || t.pFirst("ElectiveSet"),
       (picture && picture.sets) || []
     ],
-    ["offerings", t.p("Elective"), (picture && picture.offerings) || []],
-    ["linked", t.p("LinkedChoice"), (picture && picture.linked) || []]
+    ["offerings", t.pFirst("Elective"), (picture && picture.offerings) || []],
+    ["linked", t.pFirst("LinkedChoice"), (picture && picture.linked) || []]
   ]
     .filter(([, , names]) => names.length > 0)
     .map(([key, label, names]) => ({

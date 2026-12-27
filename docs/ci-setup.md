@@ -51,13 +51,15 @@ How the coordinator puts a batch in:
 
 1. Each change is ready: its own pull request, quick checks green, its reviews done and fixed.
 2. Make `batch/<yyyy-mm-dd>-<n>` from the latest main and merge each ready branch into it
-   (`git merge --no-ff`), in the order its track needs. If only the connector's built files or
-   its version clash, take main's side, run `node scripts/build-connect.js` once, and commit.
+   (`git merge --no-ff`), in the order its track needs. The connector's copy isn't in git, so only its
+   version can clash (`connect/extension/version.json`, with `Connector.resource-meta.xml`): take main's
+   side of both, run `node scripts/build-connect.js --bump` once, and commit those two files.
    Any other clash: leave that change out and send it back to its track.
 3. Add the batch's line to `CHANGELOG.md` under Unreleased (Added, Changed, Fixed or Security):
    what changed, in a camp director's words, with the date and the batch number. A batch of only
    CI, tests or docs a director never sees adds none. Run lint, then open a pull request from the
-   batch branch to main listing each pull request in it. It runs every check, the test org included, judged against main as above.
+   batch branch to main listing each pull request in it. Copy in every line their descriptions hold for a
+   check ("Old-name allowlist widened: ..."): it reads the batch's own (#892 lost a round to this). It runs every check, the test org included, judged against main as above.
 4. Green: merge the batch pull request with a merge commit, never squash
    (`gh pr merge <n> --merge --admin --match-head-commit <sha>`). main's ruleset (P1) refuses an
    ordinary merge; only someone on its bypass list going around it can update main, so the
@@ -80,11 +82,14 @@ the files the pull request changes and picks one of three:
 | Category | What changed                                                                                                                                                                                                                                                                                                                                                                        | What the org check does                                            |
 | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
 | `docs`   | Nothing the test org sees: `docs/`, `.md` files, `.claude/`, `prototypes/`, the Rust core (`core/`), the shared rulebook (`rulebook/`), the Cloudflare part (`cloudflare/`), the screens' plain TypeScript (`screens/`), the skills folders (`skills/`), Jest and lint settings, `package.json`, the other checks' workflows and scripts (named in the script; a new one is `full`) | Passes at once. Doesn't wait in line for the test org or touch it. |
-| `screen` | Only screens (`force-app/main/default/lwc/`, except those Apex repeats: `MIRRORED_SCREENS` in the script) and static resources (except shared examples an Apex test reads: `APEX_READ_RESOURCES`), plus any `docs` files                                                                                                                                                            | Deploys to the test org (proves it deploys); no Apex tests.        |
+| `screen` | Only screens (`force-app/main/default/lwc/`, except those Apex repeats: `MIRRORED_SCREENS` in the script) and static resources (except shared examples an Apex test reads: `APEX_READ_RESOURCES`), the connector's version and manifest (`connect/extension/`), plus any `docs` files                                                                                               | Deploys to the test org (proves it deploys); no Apex tests.        |
 | `full`   | Anything else: Apex, triggers, objects, fields, permission sets, tabs, `ci-org.yml`, other `scripts/`, `config/`                                                                                                                                                                                                                                                                    | Deploys and runs the Apex tests the change can affect (below).     |
 
-`package.json` and the other checks' files can be `docs` because the org check installs no npm
-package and runs only `scripts/run-apex-tests.mjs`; a test fails if that stops being true.
+`package.json` and the other checks' files can be `docs` because the org check installs the npm
+packages only to build the connector's copy (`scripts/build-connect.js`, without install scripts and before the org's sign-in is given to any step) and runs only that and
+`scripts/run-apex-tests.mjs`; a package change reaches the org only through what the connector ships,
+which moves `connect/extension/version.json` (a `screen` change). A test fails if the org check
+starts to run anything else.
 
 When in doubt it picks `full`: a path not in the first two rows, a failure to list the
 changed files, or the quick check itself failing runs everything. It uses the rules as they are
@@ -268,9 +273,10 @@ Recommended:Security`), and fails on moderate (3) or worse. A second step runs t
   nothing runs text as code (`eval`, `new Function`, `vm`) except `script.js`, whose walled-off
   worker runs the AI's code mode (API-1.119). A second step, `npm run scan:connect`, runs the
   security-review rules (`AppExchange`, `Recommended:Security`) on `connect/`; its report is
-  `connector-security-review.html` in the same artifact. The built copy of the connector's `.js`
-  files must match `connect/` (`connect.test.js`, `shipsInsideThePackage`); its engine modules and
-  pages are checked against their sources by the tests beside it.
+  `connector-security-review.html` in the same artifact. The connector's copy (the Connector static
+  resource) is built from `connect/` and the screens' modules, never kept in git; the tests,
+  CI's deploy and the by-hand deploys build it first (`scripts/build-connect.js`), and its engine
+  modules and pages are checked against their sources by the tests beside it.
   Not covered: the third-party code inside the resource (SheetJS, and the LWC runtime built into
   the week view and printout pages). Code Analyzer's known-vulnerable-library check doesn't
   recognise either (tried: an old SheetJS goes unflagged), so their versions are kept by hand
@@ -362,6 +368,28 @@ Recommended:Security`), and fails on moderate (3) or worse. A second step runs t
   one that is gone fails until it comes off the list, so a restyled file leaves it;
   `node scripts/style-drift.js --list` prints the list as it stands). Restyle a file by mapping each value to the token
   Generated Schedule uses for the same job (`skills/style-drift`).
+- **One wording rule for headings, buttons, tabs and menu items** (`npm run check:wording`, also in
+  `npm run lint`; Greg, 2026-12-26): each word is capitalized but a, an, the, and, or, of, to, for, in,
+  on, by in the middle (the first and last word always are). The rule is written once, in
+  `scripts/wording-rule.js`, which `scripts/wording.js` and the browser walks (`app/test/chrome.ts`)
+  both read; changing a word of the rule is one edit there. The check reads every template's
+  headings, buttons, tabs, menu items and their labels, and the names a script gives them
+  (`label`, `closeLabel`, `heading`, `title`, `ACTION_LABEL`, `screenLabels`), and names each offender
+  with how to write it. Sentences, check lines, messages, hints and a camp's own words are not under it;
+  a true exception is a line of `scripts/wording-exceptions.json` with its reason, and an exception
+  that covers nothing fails. It can't see words built while the app runs (`Assign ${t.p("Seats")}`),
+  option labels beside a value, or a string built from pieces: the browser walks check what is on screen.
+  After each walk (`app/test/wording-check.ts`, called by `walked()`; `mustKeepTheWordingRule` checks a
+  menu a walk has open), every visible heading, button, tab and menu item must keep the rule, and one
+  that is a screen's own name in other capitals fails. Outside it are only a camp's own typed words
+  and names, a line of more than eight words, a heading that is a sentence, and the exceptions: a
+  button that ends in a stop, or holds a comma, a colon, an & or a number, is split into parts and each
+  part judged. Shoresh's own standard words follow the rule too: `c/terms` gives `s` and `p` each word
+  capitalized ("Time Blocks") for display, a camp's own typed word as typed, and `sFirst` and `pFirst`
+  ("Time blocks changed since it was saved") for the start of a sentence and for data the server and the
+  workbooks keep (`t.custom(term)` says whether the camp typed its own word).
+  `<a>` links styled or clicked as buttons and an icon button's `title` are read too. Walks find
+  buttons by their exact new names.
   **A green run says less than it seems**: it does not look at widths, heights, minimum and maximum
   sizes, line heights, border widths, `z-index`, animation times, a `transform`'s nudge
   (`translateY(-2px)`: all of them hover or entrance movements, mostly false alarms), a style built
@@ -407,8 +435,8 @@ Recommended:Security`), and fails on moderate (3) or worse. A second step runs t
   `jest/__tests__/lwc-version.test.js` fails when they differ from what sfdx-lwc-jest pins: on a
   new sfdx-lwc-jest, move the overrides to its LWC. The connector's views are a different thing:
   they bundle their own engine, the project's `lwc` package (9.7.0), built by
-  `scripts/build-connect.js`, so an `lwc` or `@lwc/rollup-plugin` update rebuilds the connector in
-  the same pull request (the views and NOTICE name the version; `chat.test.js`, `files.test.js`
+  `scripts/build-connect.js`, so an `lwc` or `@lwc/rollup-plugin` update moves the connector's version in
+  the same pull request (`node scripts/build-connect.js --bump`; the views and NOTICE name the version; `build.test.js`, `chat.test.js`, `files.test.js`
   and `connect.test.js` fail until they match), and moves the version in `NOTICE` and the About
   page with it. Jest uses sfdx-lwc-jest's own resolver: from 8.0.2 it answers `lwc` with LWC 9's
   CommonJS build (sfdx-lwc-jest #528, fixed in #530), which our `jest/lwc-resolver.js` did until
@@ -660,8 +688,9 @@ a pull request of its own, so it is judged on its own (2026-11-29: the first gro
 every job). Each is a single change like any other: the
 quick checks and reviews, then it merges by itself (its org check says `docs`) or joins a batch (`later`; "Salesforce changes go in as
 batches" above). pdf.js (`pdfjs-dist`) and SheetJS (`xlsx`) ship inside the connector as copied files, so an
-update to either MUST rebuild the connector in the same pull request
-(`node scripts/build-connect.js`): `connect.test.js` fails when the shipped pdf.js differs from
+update to either MUST move the connector's version in the same pull request
+(`node scripts/build-connect.js --bump`): `build.test.js` fails when what ships no longer matches
+`connect/extension/version.json`, and `pdf.test.js` when the shipped pdf.js differs from
 the installed `pdfjs-dist`. The same holds for `lwc` and `@lwc/rollup-plugin`, which compile the
 connector's two views (#719 failed every connector check for want of it), and for
 `@salesforce/sfdx-lwc-jest`, whose LWC the `overrides` in `package.json` must follow ("Jest runs the

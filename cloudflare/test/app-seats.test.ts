@@ -8,16 +8,15 @@ import { before, beforeEach, describe, it } from "node:test";
 import { campWithTimes, type Camp } from "../app/camps.ts";
 import type { CampInTab } from "../app/door/camp.ts";
 import {
-  answerWith,
   ask,
-  campInThisTab,
-  doorOver,
   fileOf,
   hereIn,
   rootsSeats,
   tab,
   OPEN_SEASON,
-  withElectivesOpen
+  withElectivesOpen,
+  refusedWith,
+  openCamp
 } from "./app-doors.ts";
 import { answerTo, generated, replyTo } from "./engine.ts";
 import {
@@ -58,8 +57,7 @@ const open = (
   askCore?: (request: string) => Promise<string>,
   file: Camp = CAMP
 ): void => {
-  camp = campInThisTab(fileOf(file), storage, askCore);
-  answerWith(doorOver(camp));
+  camp = openCamp(fileOf(file), storage, askCore);
 };
 const build = async (): Promise<void> => {
   const week = await hereIn(camp).opened("p2", "w2");
@@ -136,18 +134,13 @@ const request = (seats: readonly SeatIn[], more: object = {}): object => ({
   dropped: [],
   ...more
 });
-const says = (sentence: string) => (error: unknown) => {
-  const { body } = error as { body?: { message: string } };
-  assert.equal(body?.message, sentence);
-  return true;
-};
 /** Refused in these words, and nothing kept. */
 const refused = async (
   asked: () => Promise<unknown>,
   sentence: string
 ): Promise<void> => {
   const saves = camp.saves();
-  await assert.rejects(asked(), says(sentence));
+  await assert.rejects(asked(), refusedWith(sentence));
   assert.equal(camp.saves(), saves);
 };
 const run = () => {
@@ -408,7 +401,7 @@ describe("Assign seats", () => {
       [[sentSeat(lower, { offeringId: null })], NOT_OFFERED],
       [
         [sentSeat(lower), sentSeat(lower)],
-        "Two seats were sent for one camper at one time. Assign again."
+        "Two seats were sent for one camper at one time. Assign Again."
       ],
       // The first that is wrong is the one said.
       [[sentSeat(lower, { blockId: "b0" }), sentSeat("nobody")], NO_TIME]
@@ -436,7 +429,7 @@ describe("Assign seats", () => {
 
   it("may not fill more than the seats locks leave free", async () => {
     const upper = campersIn(...UPPER);
-    const OVER = `"Ropes Course" has more campers than seats on Day 3, Period 3. Assign again.`;
+    const OVER = `"Ropes Course" has more campers than seats on Day 3, Period 3. Assign Again.`;
     const inRopes = (campers: readonly string[]): SeatIn[] =>
       campers.map((camper) => sentSeat(camper, { offeringId: ROPES }));
     const [first = "", second] = upper;
@@ -521,7 +514,7 @@ describe("Assign seats", () => {
       }
       return Promise.resolve(replyTo(asked));
     });
-    await assert.rejects(send(sent), says(CHANGED));
+    await assert.rejects(send(sent), refusedWith(CHANGED));
     assert.deepEqual(camp.kept("seats"), []);
   });
 });

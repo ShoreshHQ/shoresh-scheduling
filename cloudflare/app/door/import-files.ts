@@ -60,7 +60,7 @@ export function openFiles(camp: CampInTab, importId: unknown): string {
     last.open.length === 0
   ) {
     throw refusalFromServer(
-      "Those questions were answered or undone since. Open Import last year again from Roots."
+      "Those questions were answered or undone since. Open Import Last Year again from Roots."
     );
   }
   const files = camp.kept(FILES).find((one) => one.id === last.id);

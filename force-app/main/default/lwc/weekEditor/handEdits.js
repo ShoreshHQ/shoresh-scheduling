@@ -59,11 +59,11 @@ export function nameOfSlot(slot, day, find) {
     return named.name;
   }
   if (item.startsWith("E:")) {
-    return `${find.t.s("ElectiveSet")} (removed)`;
+    return `${find.t.sFirst("ElectiveSet")} (removed)`;
   }
   return item.startsWith("S:")
-    ? `${find.t.s("SpecialEvent")} (removed)`
-    : `${find.t.s("Activity")} (removed)`;
+    ? `${find.t.sFirst("SpecialEvent")} (removed)`
+    : `${find.t.sFirst("Activity")} (removed)`;
 }
 
 /** Whether a group isn't at camp in a block of a day (indexes) of some week: the draft's away blocks. */
@@ -167,7 +167,7 @@ export function refusalWords(ctx, reason, name, slot) {
       // The desktop's words (useSlotMutations.js): elective and event cells never swap. A camp
       // with its own word for electives (wiki decision 66) sees it, plural so no article is
       // built from it; the standard word keeps the desktop's sentence.
-      return t.s("Elective") === "Elective"
+      return t.sFirst("Elective") === "Elective"
         ? "Can’t swap with an elective or an event. Move it to an empty cell instead."
         : `Can’t swap with ${t.pIn("Elective")} or events. Move it to an empty cell instead.`;
     default:

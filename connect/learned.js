@@ -1,5 +1,5 @@
 /**
- * read_learned_answers (API-1.93): "What Shoresh has learned" as the screen lists it. What the
+ * read_learned_answers (API-1.93): "What Shoresh Has Learned" as the screen lists it. What the
  * screen reads is read as it reads it (GET /v1/read_learned_answers: the season's setup with the
  * camp's words, LearnedController.getLearned and getLearnedHistory), and the list is worked out
  * with the screen's own modules (c/learned history.js and builtIn.js, shipped beside this
@@ -107,7 +107,7 @@ async function forgetPattern(capability, input, { read, send, answer, load }) {
         { one: "pattern", many: "patterns there" },
         there,
         {
-          where: " on What Shoresh has learned now",
+          where: " on What Shoresh Has Learned now",
           input: "pattern"
         }
       )
@@ -154,7 +154,7 @@ async function answerLine(input, { read, answer, load }) {
     names: (line) => [`${line.when}: ${line.title}`, line.title],
     one: "answer remembered now",
     many: "answers remembered now",
-    where: " on What Shoresh has learned",
+    where: " on What Shoresh Has Learned",
     input: "line"
   });
   return found.problem
@@ -200,7 +200,7 @@ async function forgetAnswer(capability, input, at) {
 }
 
 /**
- * Undo on What Shoresh has learned lasts as long as the screen's (API-1.97): the screen holds each
+ * Undo on What Shoresh Has Learned lasts as long as the screen's (API-1.97): the screen holds each
  * Change, Forget and Forget pattern this visit made and offers Undo on it only while its page is
  * open (c/learned learned.js undos). The connector holds each undo its own actions
  * were given while it runs (every chat of the AI app shares it), and only those can be undone,
@@ -209,7 +209,7 @@ async function forgetAnswer(capability, input, at) {
 const undos = new Set();
 const UNDO_GIVEN = /use undo_learned_answer with undo "([^"]+)"/;
 const NOTHING_TO_UNDO =
-  "There's nothing to undo: Undo on What Shoresh has learned is only for a change, forget or forget pattern made through your AI, and lasts until the AI app is closed, as the screen offers Undo only while its page is open. Nothing was changed.";
+  "There's nothing to undo: Undo on What Shoresh Has Learned is only for a change, forget or forget pattern made through your AI, and lasts until the AI app is closed, as the screen offers Undo only while its page is open. Nothing was changed.";
 
 // The command line runs one command per process, so it holds no Undo, as a closed page holds none.
 let oneCommand = false;

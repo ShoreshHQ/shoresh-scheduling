@@ -1040,7 +1040,7 @@ export function problemSections(board, t) {
   if (p.notOnSchedule) {
     others.push({
       key: "x|off",
-      text: `${t.s("Group")} has no ${t.sIn("ElectiveSet")} this ${t.sIn("Week")}`,
+      text: `${t.sFirst("Group")} has no ${t.sIn("ElectiveSet")} this ${t.sIn("Week")}`,
       aside: String(p.notOnSchedule),
       target: null
     });

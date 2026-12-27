@@ -85,7 +85,7 @@ function staffScreen(t) {
     kind: "StaffMember",
     term: "StaffMember",
     columns: [
-      nameColumn(t.s("StaffMember"), [
+      nameColumn(t.sFirst("StaffMember"), [
         "staff member",
         "staff",
         "staff name",
@@ -114,7 +114,7 @@ function locationsScreen(t) {
     kind: "Location",
     term: "Location",
     columns: [
-      nameColumn(t.s("Location"), [
+      nameColumn(t.sFirst("Location"), [
         "location",
         "location name",
         "place",
@@ -122,7 +122,7 @@ function locationsScreen(t) {
       ]),
       {
         key: "type",
-        heading: t.s("LocationType"),
+        heading: t.sFirst("LocationType"),
         words: ["type", "kind", "location type", "category"],
         type: "ref",
         ref: "locationType",
@@ -132,7 +132,7 @@ function locationsScreen(t) {
       },
       {
         key: "fit",
-        heading: t.s("GroupsThatFit"),
+        heading: t.sFirst("GroupsThatFit"),
         words: ["groups that fit", "capacity", "fits"],
         type: "whole",
         min: 1,
@@ -165,10 +165,10 @@ function activitiesScreen(t) {
     kind: "Activity",
     term: "Activity",
     columns: [
-      nameColumn(t.s("Activity"), ["activity", "activity name"]),
+      nameColumn(t.sFirst("Activity"), ["activity", "activity name"]),
       {
         key: "location",
-        heading: t.s("Location"),
+        heading: t.sFirst("Location"),
         words: ["location", "place", "where", "room"],
         type: "ref",
         ref: "location",
@@ -177,7 +177,7 @@ function activitiesScreen(t) {
       },
       {
         key: "length",
-        heading: t.s("Length"),
+        heading: t.sFirst("Length"),
         words: ["length", "length (blocks)", "blocks", "how long"],
         type: "whole",
         min: 1,
@@ -188,12 +188,12 @@ function activitiesScreen(t) {
       },
       {
         key: "min",
-        heading: `${t.s("TimesPerWeek")}: at least`,
+        heading: `${t.sFirst("TimesPerWeek")}: at least`,
         words: [
           // The How often word alone ("Times per week", or the camp's own): a single number,
           // read as the least, as How often starts with it (word walk W6).
-          t.s("TimesPerWeek"),
-          SHOWN.s("TimesPerWeek"),
+          t.sFirst("TimesPerWeek"),
+          SHOWN.sFirst("TimesPerWeek"),
           "times a week: at least",
           "at least",
           "min",
@@ -211,7 +211,7 @@ function activitiesScreen(t) {
       },
       {
         key: "max",
-        heading: `${t.s("TimesPerWeek")}: at most`,
+        heading: `${t.sFirst("TimesPerWeek")}: at most`,
         words: [
           "times a week: at most",
           "at most",
@@ -259,7 +259,7 @@ function activitiesScreen(t) {
       },
       {
         key: "rainPlan",
-        heading: t.s("RainPlan"),
+        heading: t.sFirst("RainPlan"),
         words: [
           "rain plan",
           "if it rains",
@@ -274,7 +274,7 @@ function activitiesScreen(t) {
       },
       {
         key: "groupsAtOnce",
-        heading: t.s("GroupsAtOnce"),
+        heading: t.sFirst("GroupsAtOnce"),
         words: [
           "groups at once",
           "groups at a time",
@@ -374,7 +374,7 @@ function locationTypesScreen(t) {
     key: "locationTypes",
     kind: "LocationType",
     term: "LocationType",
-    columns: [nameColumn(t.s("LocationType"), ["location type", "type"])],
+    columns: [nameColumn(t.sFirst("LocationType"), ["location type", "type"])],
     records: (setup) => setup.locationTypes || []
   };
 }

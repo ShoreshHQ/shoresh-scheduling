@@ -4,11 +4,11 @@
  * and all of it after a reload. Every file here is made up.
  */
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+import { describe, it } from "node:test";
 import type { Page } from "playwright-core";
 import { bytesOf } from "../page/file-bytes.ts";
 import { workbookWith, zipOf } from "../../test/zips.ts";
-import { picture, startChrome, type Chrome } from "./chrome.ts";
+import { picture, useChrome } from "./chrome.ts";
 import { keptIn } from "./kept-in-tab.ts";
 import { workbook, XLSX_TYPE, type Cells } from "./files.ts";
 
@@ -114,11 +114,7 @@ async function keptText(page: Page): Promise<string> {
 }
 
 describe("a list imported in Chrome", () => {
-  let chrome: Chrome;
-  before(async () => {
-    chrome = await startChrome();
-  });
-  after(() => chrome.stop());
+  const chrome = useChrome();
 
   /** Each list, how it comes, and the kind it adds as the screen says it. */
   const LISTS: readonly (readonly [
@@ -262,7 +258,7 @@ describe("a list imported in Chrome", () => {
       await answer(page, "Rows for “Fencing” differ", "Row 4: 2");
       await answer(page, "“Bears” is new. What is it?", "Bunk in Lower Camp");
       await panel(page)
-        .getByRole("button", { name: /^Use the file's/ })
+        .getByRole("button", { name: /^Use the File's/ })
         .first()
         .click();
       await picture(page, "questions-2-answered");
@@ -532,7 +528,7 @@ describe("a list imported in Chrome", () => {
       await openImport(page, "activities");
       await giveFile(page, file);
       await saveButton(page).waitFor();
-      assert.equal(await saveButton(page).innerText(), "Add 1 activity");
+      assert.equal(await saveButton(page).innerText(), "Add 1 Activity");
     }));
 
   it("gives up a file that would take for ever, the page working all along, and reads the next", () =>

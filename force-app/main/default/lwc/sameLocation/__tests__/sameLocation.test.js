@@ -79,7 +79,7 @@ describe("c-same-location", () => {
       "Pool (Indoor) · Bunks that fit: 1 · 0 activities here · second in the list",
       "Pool (Indoor) · Bunks that fit: 1 · 0 activities here · third in the list"
     ]);
-    expect($(element, "keep").label).toBe("Which location to keep");
+    expect($(element, "keep").label).toBe("Which Location to Keep");
   });
 
   it("starts on the choice to keep; a place with no number shows a dash, and the number starts at 1 or more", async () => {

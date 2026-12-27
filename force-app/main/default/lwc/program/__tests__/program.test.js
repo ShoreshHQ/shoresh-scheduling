@@ -91,7 +91,7 @@ describe("c-program", () => {
       return { titles, hasForm };
     };
     expect(await titlesFor("timeBlocks")).toEqual({
-      titles: ["Time blocks in Main"],
+      titles: ["Time Blocks in Main"],
       hasForm: false
     });
     expect(await titlesFor("divisions")).toEqual({
@@ -765,7 +765,7 @@ describe("c-program", () => {
       ]);
       // One section, the whole camp's (docs/design/setup/fixed.html); length and location
       // are the row's details, not columns.
-      expect(fixed.heading).toBe("Whole camp");
+      expect(fixed.heading).toBe("Whole Camp");
       expect(fixed.showColumns).toBe(true);
       expect(
         fixed.columns.filter((c) => c.more).map((c) => bareName(c.fieldName))
@@ -804,7 +804,7 @@ describe("c-program", () => {
       await flush();
       expect(
         table(element).rowActions.f1.map((action) => action.label)
-      ).toEqual(["Keep the shorter Period 1", "Extend to Period 2"]);
+      ).toEqual(["Keep the Shorter Period 1", "Extend to Period 2"]);
       expect(table(element).rowNotes.f1).toContain(
         "changed since it was saved"
       );
@@ -1067,7 +1067,7 @@ describe("c-program", () => {
         "No time blocks yet"
       );
       const go = element.shadowRoot.querySelector('[data-id="go-time-blocks"]');
-      expect(go.label).toBe("Time blocks →");
+      expect(go.label).toBe("Time Blocks →");
       const handler = jest.fn();
       element.addEventListener("navigate", handler);
       go.click();

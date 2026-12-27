@@ -774,100 +774,22 @@
     "reason": "a wiki page name"
   },
   {
-    "path": "force-app/main/default/staticresources/Connector/client.js",
-    "text": "imshoresh@gmail.com",
-    "bucket": "C1",
-    "reason": "the support email address people are shown"
-  },
-  {
-    "path": "force-app/main/default/staticresources/Connector/connector.js",
-    "text": "--org shoresh",
-    "bucket": "C1",
-    "reason": "the sf CLI sign-in alias a camp computer gets (visible name) (generated copy)"
-  },
-  {
-    "path": "force-app/main/default/staticresources/Connector/engine.download.workbook.mjs",
-    "text": "|| \"Shoresh\"",
-    "bucket": "C1",
-    "reason": "the default download file name (Shoresh.xlsx)"
-  },
-  {
-    "path": "force-app/main/default/staticresources/Connector/engine.errors.errors.mjs",
-    "text": "imshoresh@gmail.com",
-    "bucket": "C1",
-    "reason": "the support email address people are shown"
-  },
-  {
-    "path": "force-app/main/default/staticresources/Connector/engine.importEngine.electives.mjs",
-    "text": "shoresh-sf-electives-plan",
-    "bucket": "D",
-    "reason": "a wiki page name"
-  },
-  {
-    "path": "force-app/main/default/staticresources/Connector/engine.patterns.campWords.mjs",
-    "text": "projects/shoresh-sf-learned-plan.md",
-    "bucket": "D",
-    "reason": "a wiki page name (the venture's wiki, outside the product)"
-  },
-  {
-    "path": "force-app/main/default/staticresources/Connector/manifest.json",
+    "path": "connect/extension/manifest.json",
     "text": "\"display_name\": \"Shoresh\"",
     "bucket": "C1",
     "reason": "the extension name a person sees when installing it"
   },
   {
-    "path": "force-app/main/default/staticresources/Connector/manifest.json",
+    "path": "connect/extension/manifest.json",
     "text": "\"name\": \"Shoresh\"",
     "bucket": "C1",
     "reason": "the extension author a person sees (also part of its id)"
   },
   {
-    "path": "force-app/main/default/staticresources/Connector/manifest.json",
+    "path": "connect/extension/manifest.json",
     "text": "\"shoresh\"",
     "bucket": "C1",
     "reason": "the sf CLI sign-in alias a camp computer gets (visible name)"
-  },
-  {
-    "path": "force-app/main/default/staticresources/Connector/mcp.js",
-    "text": "mcp-server-Shoresh.log",
-    "bucket": "C1",
-    "reason": "Claude desktop's log, named from the display name"
-  },
-  {
-    "path": "force-app/main/default/staticresources/Connector/mcp.js",
-    "text": "name: \"shoresh\"",
-    "bucket": "C1",
-    "reason": "the MCP server name a person sees in their AI app (visible name) (generated copy)"
-  },
-  {
-    "path": "force-app/main/default/staticresources/Connector/NOTICE.txt",
-    "text": "Shoresh.mcpb",
-    "bucket": "C1",
-    "reason": "the desktop extension file a person downloads"
-  },
-  {
-    "path": "force-app/main/default/staticresources/Connector/skill.camp-scheduling.SKILL.md",
-    "text": "Shoresh.mcpb",
-    "bucket": "C1",
-    "reason": "the desktop extension file a person downloads"
-  },
-  {
-    "path": "force-app/main/default/staticresources/Connector/week-view.html",
-    "text": "name: \"Shoresh\"",
-    "bucket": "C1",
-    "reason": "the app name the week view gives the chat app (appInfo)"
-  },
-  {
-    "path": "force-app/main/default/staticresources/Connector/yes.js",
-    "text": "${seconds}, 'Shoresh'",
-    "bucket": "C1",
-    "reason": "the Windows yes/no dialog title a person sees (generated copy)"
-  },
-  {
-    "path": "force-app/main/default/staticresources/Connector/yes.js",
-    "text": "title \"Shoresh\"",
-    "bucket": "C1",
-    "reason": "the Mac yes/no dialog title a person sees (generated copy)"
   },
   {
     "path": "jest/desktop-engine/README.md",

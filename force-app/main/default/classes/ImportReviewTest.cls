@@ -264,7 +264,7 @@ private class ImportReviewTest {
       }
       Test.stopTest();
       Assert.areEqual(
-        'Those questions were answered or undone since. Open Import last year again from Roots.',
+        'Those questions were answered or undone since. Open Import Last Year again from Roots.',
         refusal,
         'no questions were left open'
       );

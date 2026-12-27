@@ -258,7 +258,7 @@ export default class SpecialDetails extends LightningElement {
   }
 
   get closeLabel() {
-    return `Close ${this.name} details`;
+    return `Close ${this.name} Details`;
   }
 
   /** Where: the whole camp for a special day; an event's place, or none. */
@@ -296,7 +296,7 @@ export default class SpecialDetails extends LightningElement {
     return placedDays(this.brief, this.weeks).map((placed) => ({
       ...placed,
       key: `${placed.weekId}|${placed.day}`,
-      offLabel: `Take ${this.name} off ${weekDayText(placed.weekName, placed.day)}`
+      offLabel: `Take ${this.name} Off ${weekDayText(placed.weekName, placed.day)}`
     }));
   }
 
@@ -316,7 +316,7 @@ export default class SpecialDetails extends LightningElement {
   get labels() {
     const t = this.terms;
     return {
-      timeBlocks: t ? t.p("TimeBlock") : "Time blocks",
+      timeBlocks: t ? t.p("TimeBlock") : "Time Blocks",
       noTimeBlocks: t ? `No ${t.pIn("TimeBlock")} yet` : "No time blocks yet"
     };
   }
@@ -545,7 +545,7 @@ export default class SpecialDetails extends LightningElement {
 
   get putBackLabel() {
     return this.takenOff
-      ? `Put back ${this.name} on ${spokenWeekday(this.takenOff.day)}`
+      ? `Put Back ${this.name} on ${spokenWeekday(this.takenOff.day)}`
       : "";
   }
 

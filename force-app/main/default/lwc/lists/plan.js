@@ -137,7 +137,9 @@ export function changeAllCounts(proposal) {
 /** What saving a list does, as its Save button says it: "Add 3, change 2", or "Save". */
 export function saveListLabel(added, changed, t) {
   // Each count names its kind (word walk W1): "Add 2 Edot and 1 Track, change 2 Bunks".
-  const words = t || buildTerms([]);
+  const own = t || buildTerms([]);
+  // A button's name: each kind in the camp's word, a standard one with each word capitalized.
+  const words = { ...own, sIn: own.s, pIn: own.p };
   const said = (counts) => {
     if (typeof counts !== "object" || !counts) {
       return counts;
@@ -154,7 +156,7 @@ export function saveListLabel(added, changed, t) {
     parts.push(`Add ${adding}`);
   }
   if (changing) {
-    parts.push(`${parts.length ? "change" : "Change"} ${changing}`);
+    parts.push(`Change ${changing}`);
   }
   return parts.join(", ") || "Save";
 }

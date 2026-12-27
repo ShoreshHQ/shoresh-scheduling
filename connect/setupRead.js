@@ -1,6 +1,6 @@
 /**
  * read_from_setup (API-1.49), with what needs a look in the season's setup (API-1.179): what one
- * thing holds, as Shoresh reads it, then the season's "Needs a look" list as Camp Setup and Roots
+ * thing holds, as Shoresh reads it, then the season's "Needs a Look" list as Camp Setup and Roots
  * show it, worked out here with their own module (c/setupRules setupProblems) on the season
  * as Camp Setup reads it (GET /v1/import_list's setup). So an AI never says setup is fine while
  * Roots shows a problem (CORE-6.1). A list that can't be read this time is said, never left out.
@@ -31,7 +31,7 @@ function needsLookWords(problems, t, m) {
   return `Needs a look in this ${season}'s setup, as Camp Setup and Roots show it (each with the screen that fixes it): ${lines.join("; ")}`;
 }
 
-/** The season's Needs a look, in words; or that it couldn't be read this time. */
+/** The season's Needs a Look, in words; or that it couldn't be read this time. */
 async function needsLook(season, { read, load }) {
   try {
     const got = await read("import_list", season ? { season } : {});

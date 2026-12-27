@@ -5,6 +5,8 @@ module.exports = {
   // A failed comparison of page elements is reported, not the end of the worker (see the file).
   testEnvironment: "<rootDir>/jest/page-environment.js",
   modulePathIgnorePatterns: ["<rootDir>/.localdevserver"],
+  // The Connector static resource is built, not kept in git: once, before any worker starts.
+  globalSetup: "<rootDir>/jest/build-connector.js",
   // Before LWC loads: its list tidying must not freeze a later test (see the file).
   setupFiles: [
     ...(jestConfig.setupFiles || []),

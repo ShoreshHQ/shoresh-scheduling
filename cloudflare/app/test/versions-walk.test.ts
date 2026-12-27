@@ -3,9 +3,9 @@
  * replaced, compared, published, unpublished, restored, renamed, deleted, viewed, printed and downloaded.
  */
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+import { describe, it } from "node:test";
 import type { Page } from "playwright-core";
-import { focused, picture, startChrome, type Chrome } from "./chrome.ts";
+import { focused, picture, useChrome } from "./chrome.ts";
 import { keptIn } from "./kept-in-tab.ts";
 import { publishMenu } from "./week-screens.ts";
 import { downloaded } from "./workbook.ts";
@@ -93,11 +93,7 @@ async function printed(page: Page, choose: () => Promise<void>) {
 }
 
 describe("versions and publishing, walked", () => {
-  let chrome: Chrome;
-  before(async () => {
-    chrome = await startChrome();
-  });
-  after(() => chrome.stop());
+  const chrome = useChrome();
 
   for (const [key, sheets] of [
     ["small", 3],

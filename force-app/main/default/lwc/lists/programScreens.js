@@ -51,7 +51,7 @@ function minutes(ms) {
 function programColumn(t) {
   return {
     key: "program",
-    heading: t.s("Program"),
+    heading: t.sFirst("Program"),
     words: ["program", "cohort", "cohort_name"],
     type: "text",
     scope: true,
@@ -95,7 +95,7 @@ function daysColumn(fields, words) {
 function lengthColumn(t, fields) {
   return {
     key: "length",
-    heading: t.s("Length"),
+    heading: t.sFirst("Length"),
     words: ["length", "length (blocks)", "blocks", "how long"],
     type: "whole",
     min: 1,
@@ -109,7 +109,7 @@ function lengthColumn(t, fields) {
 function blockColumn(t, fields) {
   return {
     key: "timeBlock",
-    heading: t.s("TimeBlock"),
+    heading: t.sFirst("TimeBlock"),
     words: ["time block", "block", "period", "when", "time_block_name"],
     type: "ref",
     ref: "timeBlock",
@@ -123,7 +123,7 @@ function blockColumn(t, fields) {
 function locationColumn(t, fields) {
   return {
     key: "location",
-    heading: t.s("Location"),
+    heading: t.sFirst("Location"),
     words: ["location", "place", "where", "room"],
     type: "ref",
     ref: "location",
@@ -138,7 +138,7 @@ export function programsScreen(t) {
     kind: "Program",
     term: "Program",
     columns: [
-      nameColumn(t.s("Program"), ["program", "program name", "cohort"]),
+      nameColumn(t.sFirst("Program"), ["program", "program name", "cohort"]),
       daysColumn(FIELD.Program, [
         "days of operation",
         "operating days",
@@ -158,7 +158,12 @@ export function divisionsScreen(t) {
     scope: "program",
     columns: [
       programColumn(t),
-      nameColumn(t.s("Division"), ["division", "unit", "age division", "tier"])
+      nameColumn(t.sFirst("Division"), [
+        "division",
+        "unit",
+        "age division",
+        "tier"
+      ])
     ],
     records: (setup) =>
       inPrograms(setup, (entry) =>
@@ -178,7 +183,7 @@ export function groupsScreen(t) {
       programColumn(t),
       {
         key: "division",
-        heading: t.s("Division"),
+        heading: t.sFirst("Division"),
         words: ["division", "unit", "age division", "tier_name", "tier"],
         type: "ref",
         ref: "division",
@@ -191,10 +196,10 @@ export function groupsScreen(t) {
         // The screen's groups carry their division under the program's entry.
         fromId: (r) => r._divisionId
       },
-      nameColumn(t.s("Group"), ["group", "bunk", "cabin", "group name"]),
+      nameColumn(t.sFirst("Group"), ["group", "bunk", "cabin", "group name"]),
       {
         key: "availability",
-        heading: t.s("Availability"),
+        heading: t.sFirst("Availability"),
         words: ["availability", "available"],
         type: "choice",
         options: [
@@ -248,7 +253,7 @@ export function timeBlocksScreen(t) {
     scope: "program",
     columns: [
       programColumn(t),
-      nameColumn(t.s("TimeBlock"), ["time block", "block", "period"]),
+      nameColumn(t.sFirst("TimeBlock"), ["time block", "block", "period"]),
       timeColumn(
         "start",
         "Start",
@@ -300,7 +305,7 @@ function earlyColumns(t) {
     },
     {
       key: "earlyBlocks",
-      heading: `${t.p("TimeBlock")} earlier`,
+      heading: `${t.pFirst("TimeBlock")} earlier`,
       words: ["time blocks earlier", "blocks earlier", "early blocks"],
       type: "whole",
       min: 0,
@@ -321,7 +326,7 @@ export function fixedScreen(t) {
     scope: "program",
     columns: [
       programColumn(t),
-      nameColumn(t.s("FixedActivity"), ["fixed activity", "event"]),
+      nameColumn(t.sFirst("FixedActivity"), ["fixed activity", "event"]),
       blockColumn(t, FIELD.FixedActivity),
       lengthColumn(t, FIELD.FixedActivity),
       locationColumn(t, FIELD.FixedActivity),
@@ -341,7 +346,7 @@ export function recurringScreen(t) {
     scope: "program",
     columns: [
       programColumn(t),
-      nameColumn(t.s("RecurringActivity"), ["recurring activity"]),
+      nameColumn(t.sFirst("RecurringActivity"), ["recurring activity"]),
       blockColumn(t, FIELD.RecurringActivity),
       lengthColumn(t, FIELD.RecurringActivity),
       locationColumn(t, FIELD.RecurringActivity),

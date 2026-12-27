@@ -54,7 +54,7 @@ export default class ConnectAi extends LightningElement {
   }));
 
   get copyLabel() {
-    return this.copied ? "Copied" : "Copy prompt for your AI";
+    return this.copied ? "Copied" : "Copy Prompt for Your AI";
   }
 
   get copyIcon() {

@@ -171,7 +171,7 @@ describe("what the week can start from", () => {
     });
     expect(screen.weekSources).toEqual([{ id: "x" }]);
     expect(screen.hasWeekSources).toBe(true);
-    expect(screen.startFromLabel).toBe("Start from another week");
+    expect(screen.startFromLabel).toBe("Start From Another Week");
   });
 
   it("drops an answer for a week no longer shown, listed or failed", async () => {

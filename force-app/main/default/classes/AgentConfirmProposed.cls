@@ -96,7 +96,7 @@ global with sharing class AgentConfirmProposed implements AgentRequest.Change {
     }
     if (AgentFields.text(body, 'seen') != 'guessed') {
       throw new SchedulingException(
-        'Say what read_guessed_electives said it is (seen: "guessed"), so one marked Looks right since isn\'t marked again.'
+        'Say what read_guessed_electives said it is (seen: "guessed"), so one marked Looks Right since isn\'t marked again.'
       );
     }
   }

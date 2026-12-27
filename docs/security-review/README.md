@@ -32,7 +32,8 @@ From the partner security review docs (checked 2026-11-20; sources in the wiki's
 44808539035, Code Analyzer 5.16.0): 0 findings, with 40 suppressions in `code-analyzer.yml`, each
 one file or folder, one rule, a limit and a reason. CI's scan leaves out `staticresources/`
 (`code-analyzer.yml`), so the static resources were scanned separately with the same selection
-(2026-11-20): 2 findings, both `@lwc/lwc/no-inner-html` inside SheetJS's own minified code
+(2026-11-20; the connector's copy is built, not in git, so a by-hand scan of it starts with
+`node scripts/build-connect.js`): 2 findings, both `@lwc/lwc/no-inner-html` inside SheetJS's own minified code
 (`SheetJS.js` and the connector's copy, `engine.SheetJS.cjs`); retire-js found no
 known-vulnerable library. Both are explained in the reviewer notes. Since #503 CI also runs the selection on the
 connector's source (`npm run scan:connect`).

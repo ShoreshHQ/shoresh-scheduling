@@ -28,6 +28,7 @@
  */
 const fs = require("node:fs");
 const path = require("node:path");
+const { walk, lineAt } = require("./check-kit");
 const { lexApex } = require("./namespace-safety");
 
 const ROOT = path.resolve(__dirname, "..");
@@ -101,12 +102,6 @@ function innermost(blocks, at) {
     }
   }
   return found;
-}
-
-function lineAt(code, at) {
-  let line = 1;
-  for (let i = 0; i < at; i++) if (code[i] === "\n") line++;
-  return line;
 }
 
 /** Where the statement holding `at` began (just after the last `;`, `{` or `}`). */
@@ -308,14 +303,6 @@ function isTypePosition(code, at, name) {
   );
 }
 
-function walk(dir) {
-  if (!fs.existsSync(dir)) return [];
-  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const full = path.join(dir, entry.name);
-    return entry.isDirectory() ? walk(full) : [full];
-  });
-}
-
 /** { "force-app/...": [hits] } for every class and trigger with at least one hit. */
 function scan(root = ROOT) {
   const files = walk(path.join(root, SOURCE))
@@ -360,7 +347,7 @@ function main() {
   return 0;
 }
 
-module.exports = { scan, scanApex, codeOf, blocksOf, declarationsOf, walk };
+module.exports = { scan, scanApex, codeOf, blocksOf, declarationsOf };
 
 if (require.main === module) {
   process.exitCode = main();

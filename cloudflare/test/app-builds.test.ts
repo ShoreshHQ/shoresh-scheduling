@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
-import { ask } from "./app-doors.ts";
+import { ask, refusedWith } from "./app-doors.ts";
 import {
   ARCHERY,
   LUNCH,
@@ -15,10 +15,6 @@ import {
 } from "./app-weeks.ts";
 
 let weeks: Weeks;
-const refused = (message: string) => (error: unknown) => {
-  assert.equal((error as { body: { message: string } }).body.message, message);
-  return true;
-};
 const UNREADABLE =
   "That change could not be read. Reload the page and try again.";
 const MONDAY = [0, "g00", 1] as const;
@@ -80,7 +76,7 @@ describe("a build sent from before setup changed", () => {
       for (const action of ["Rebuild", "TryAnother", "FillOpen"]) {
         await assert.rejects(
           weeks.build(ONE, { ...swim, revision, action }),
-          refused(why)
+          refusedWith(why)
         );
       }
       assert.deepEqual(await weeks.camp.weeks(), before);
@@ -113,7 +109,7 @@ describe("a build sent from before setup changed", () => {
     assert.equal((await monday())[1], "");
     await assert.rejects(
       weeks.build(ONE, { ...swim, revision }),
-      refused("Swim is closed in Week 1.")
+      refusedWith("Swim is closed in Week 1.")
     );
   });
 
@@ -135,7 +131,7 @@ describe("a build sent from before setup changed", () => {
     await weeks.off(ONE, { activity: "a0" });
     await assert.rejects(
       weeks.build(ONE, { at: MONDAY, holds: "a1" }),
-      refused("Locked: Acorns · Day 1 · Period 2")
+      refusedWith("Locked: Acorns · Day 1 · Period 2")
     );
     assert.equal((await monday())[1], `${SWIM}*`);
   });
@@ -146,7 +142,7 @@ describe("a build sent from before setup changed", () => {
     // With mornings only Acorns isn't at camp in Period 5; a two-block activity from Period 4 runs into it.
     await assert.rejects(
       weeks.build(ONE, { at: [0, "g00", 3], holds: "a4", span: 2, revision }),
-      refused("Acorns isn't at camp in Period 5.")
+      refusedWith("Acorns isn't at camp in Period 5.")
     );
     assert.equal((await monday())[3], "");
   });
@@ -166,7 +162,7 @@ it("Fill the open cells changes only cells that were Open", async () => {
   for (const holds of ["a1", null]) {
     await assert.rejects(
       weeks.build(ONE, { action: "FillOpen", at: MONDAY, holds }),
-      refused(UNREADABLE)
+      refusedWith(UNREADABLE)
     );
   }
   assert.deepEqual(await weeks.camp.weeks(), before);
@@ -203,7 +199,7 @@ it("Start over can't take out or move a fixed activity", async () => {
           engineNotes: null
         }
       }),
-      refused(UNREADABLE)
+      refusedWith(UNREADABLE)
     );
   }
   assert.deepEqual(await weeks.camp.weeks(), before);

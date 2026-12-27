@@ -3,10 +3,10 @@
  * camper and thirty, in the list "212 of 214 placed" opens to, on a computer and on a phone.
  */
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+import { describe, it } from "node:test";
 import type { Locator, Page } from "playwright-core";
 import { BUILT } from "../build.ts";
-import { picture, startChrome, type Chrome } from "./chrome.ts";
+import { picture, useChrome } from "./chrome.ts";
 import { changeKept, type InTab } from "./kept-in-tab.ts";
 import { go, weekOn } from "./week-screens.ts";
 
@@ -78,11 +78,7 @@ const press = (page: Page, name: string): Promise<void> =>
     .click();
 
 describe("who moved, walked", () => {
-  let chrome: Chrome;
-  before(async () => {
-    chrome = await startChrome(BUILT);
-  });
-  after(() => chrome.stop());
+  const chrome = useChrome(BUILT);
 
   for (const many of [0, 1, 30]) {
     it(`is there with ${String(many)} moved, by name, each opening where they are now`, () =>

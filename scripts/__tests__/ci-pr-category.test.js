@@ -41,6 +41,13 @@ describe("ci-pr-category", () => {
     ).toBe("screen");
   });
 
+  it("screen: the connector's version, which the Connector static resource carries and the deploy builds", () => {
+    expect(
+      category(["connect/extension/version.json", "package-lock.json"])
+    ).toBe("screen");
+    expect(category(["connect/extension/manifest.json"])).toBe("screen");
+  });
+
   it("docs: files the test org never sees", () => {
     expect(
       category([
@@ -192,15 +199,24 @@ describe("ci-pr-category", () => {
     }
   });
 
-  it("the org job installs no npm package and runs only the files that stay full", () => {
+  it("the org job installs packages only to build the connector's copy, and runs only the files that stay full", () => {
     // Why package.json and the other checks' files can be docs above: fails if that changes.
     const root = path.join(__dirname, "..", "..");
     const job = yaml.load(
       fs.readFileSync(path.join(root, ".github/workflows/ci-org.yml"), "utf8")
     ).jobs["scratch-org"];
     const ran = job.steps.map((s) => s.run || "").join("\n");
-    expect(ran).not.toMatch(/npm (ci|run|test)|npm install(?! --global)|npx/);
+    // npm ci, for scripts/build-connect.js: what a package change alters there moves
+    // connect/extension/version.json, which is not docs (connector-built.test.js).
+    expect(ran).not.toMatch(/npm (run|test)|npm install(?! --global)|npx/);
+    // Without install scripts, and before the login, with no sign-in in its environment (ci-org.yml says why).
+    expect(ran.match(/npm ci.*/g)).toEqual(["npm ci --ignore-scripts"]);
+    const build = job.steps.find((s) => /build-connect/.test(s.run || ""));
+    expect(build.env).toBeUndefined();
+    expect(build.run).not.toMatch(/\|\||continue-on-error/);
+    expect(build["continue-on-error"]).toBeUndefined();
     expect([...new Set(ran.match(/scripts\/[\w.-]+\.m?js/g))]).toEqual([
+      "scripts/build-connect.js",
       "scripts/run-apex-tests.mjs"
     ]);
     // "type" decides how Node reads the org job's own .js files.
@@ -217,6 +233,7 @@ describe("ci-pr-category", () => {
       }
     };
     read("scripts/run-apex-tests.mjs");
+    read("scripts/build-connect.js");
     expect(seen.size).toBeGreaterThan(1);
     for (const f of seen) expect([f, category([f])]).toEqual([f, "full"]);
   });

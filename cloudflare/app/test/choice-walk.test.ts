@@ -4,15 +4,10 @@
  * by finger on a phone and by keyboard alone, and opens its own camp.
  */
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+import { describe, it } from "node:test";
 import type { Page } from "playwright-core";
-import {
-  focused,
-  picture,
-  startChrome,
-  type Chrome,
-  type Size
-} from "./chrome.ts";
+import { focused, picture, useChrome, type Size } from "./chrome.ts";
+import { isEachWordCapitalized } from "../../../scripts/wording-rule.js";
 import { BUILT } from "../build.ts";
 
 const DESK: Size = { width: 1440, height: 900 };
@@ -22,18 +17,6 @@ const CHOICES = [
   ["Medium Camp", "medium"],
   ["Start From Blank", "blank"]
 ] as const;
-const SMALL_WORDS = new Set("a an the and or of to for in on by".split(" "));
-
-/** Headings and buttons capitalize each word, but the small ones in the middle (the design guide). */
-function isEachWordCapitalized(words: string): boolean {
-  const all = words.split(" ");
-  return all.every(
-    (word, i) =>
-      /^[A-Z]/.test(word) ||
-      (SMALL_WORDS.has(word) && i > 0 && i < all.length - 1)
-  );
-}
-
 /** What is on the page that says something, and nothing it hides from a reader. */
 const said = (page: Page): Promise<string> =>
   page.evaluate(() => document.body.innerText.trim());
@@ -61,11 +44,7 @@ const back = async (page: Page): Promise<void> => {
 };
 
 describe("the first page", () => {
-  let chrome: Chrome;
-  before(async () => {
-    chrome = await startChrome(BUILT);
-  });
-  after(() => chrome.stop());
+  const chrome = useChrome(BUILT);
 
   for (const [where, size] of [
     ["desk", DESK],

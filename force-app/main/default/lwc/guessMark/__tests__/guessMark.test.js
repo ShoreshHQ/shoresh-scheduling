@@ -54,7 +54,7 @@ describe("c-guess-mark", () => {
       "Guessed from your file"
     );
     const looksRight = q(element, '[data-id="looks-right"]');
-    expect(looksRight.textContent.trim()).toBe("Looks right");
+    expect(looksRight.textContent.trim()).toBe("Looks Right");
     expect(element.shadowRoot.activeElement).toBe(looksRight);
     await expect(element).toBeAccessible();
   });

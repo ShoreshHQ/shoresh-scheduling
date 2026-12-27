@@ -181,7 +181,7 @@ describe("delete on a cell", () => {
 
 // The context the week editor and an AI's tools (connect/cells.js) both edit with.
 describe("a draft's edit context", () => {
-  const t = { s: (term) => term };
+  const t = { s: (term) => term, sFirst: (term) => term };
   const draftOf = (more = {}) => ({
     schedule: { days: [day("2026-06-29", ITEMS, ["1,2,", "1,3,^"])] },
     activities: [{ id: "a9", name: "Archery" }],

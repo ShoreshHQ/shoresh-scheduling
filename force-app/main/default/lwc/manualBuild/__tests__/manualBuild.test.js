@@ -141,7 +141,7 @@ describe("c-manual-build", () => {
     expect(getDraft).toHaveBeenCalledWith({ programId: "p1", weekId: "w1" });
     expect(grid(element)).toBeNull();
     const start = q(element, '[data-id="start-week"]');
-    expect(start.label).toBe("Start a blank week");
+    expect(start.label).toBe("Start a Blank Week");
     start.click();
     await flush();
     expect(startBlankWeek).toHaveBeenCalledWith({
@@ -215,7 +215,7 @@ describe("c-manual-build", () => {
     const handler = jest.fn();
     element.addEventListener("navigate", handler);
     const button = q(element, '[data-id="set-up-first"]');
-    expect(button.label).toBe("Set up Activities");
+    expect(button.label).toBe("Set Up Activities");
     button.click();
     expect(handler.mock.calls[0][0].detail).toEqual({ screen: "activities" });
   });

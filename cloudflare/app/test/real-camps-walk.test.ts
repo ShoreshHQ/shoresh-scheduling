@@ -1,19 +1,15 @@
 /** The two camps a visitor opens, the size of real ones, walked: chosen, built, rained on, published. */
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+import { describe, it } from "node:test";
 import { BUILT } from "../build.ts";
-import { picture, startChrome, type Chrome } from "./chrome.ts";
+import { picture, useChrome } from "./chrome.ts";
 import { go, weekOn } from "./week-screens.ts";
 
 const DESK = { width: 1440, height: 900 };
 const PHONE = { width: 390, height: 844, touch: true };
 
 describe("the camps of a real size, walked", () => {
-  let chrome: Chrome;
-  before(async () => {
-    chrome = await startChrome(BUILT);
-  });
-  after(() => chrome.stop());
+  const chrome = useChrome(BUILT);
 
   for (const [key, name, bunks] of [
     ["small", "Small Camp", 11],
@@ -97,11 +93,7 @@ const MEETS = [
 ] as const;
 
 describe("the camps' trips and Color War, met by a visitor", () => {
-  let chrome: Chrome;
-  before(async () => {
-    chrome = await startChrome(BUILT);
-  });
-  after(() => chrome.stop());
+  const chrome = useChrome(BUILT);
 
   for (const { key, name, trip, wars } of MEETS) {
     for (const [size, wide] of [

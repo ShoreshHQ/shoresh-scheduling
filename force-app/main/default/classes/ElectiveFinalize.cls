@@ -107,7 +107,7 @@ public with sharing class ElectiveFinalize {
           'Schedule changed since ' +
             state.labels().pluralInSentence('Seats') +
             ' were assigned.',
-          'Assign again first.'
+          'Assign Again first.'
         )
       );
     }

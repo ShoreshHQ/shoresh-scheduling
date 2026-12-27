@@ -56,13 +56,13 @@ function whoOptions(programs, t) {
   const several = programs.length > 1;
   const options = programs.map((p) => ({
     value: `division|${p.name}`,
-    label: `${t.s("Division")} in ${p.name}`
+    label: `${t.sFirst("Division")} in ${p.name}`
   }));
   programs.forEach((p) => {
     p.divisions.forEach((d) => {
       options.push({
         value: `group|${p.name}|${d.name}`,
-        label: `${t.s("Group")} in ${d.name}${several ? ` (${p.name})` : ""}`
+        label: `${t.sFirst("Group")} in ${d.name}${several ? ` (${p.name})` : ""}`
       });
     });
   });

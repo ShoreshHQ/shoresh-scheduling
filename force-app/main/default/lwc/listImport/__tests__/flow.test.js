@@ -39,7 +39,7 @@ describe("listReview", () => {
       {}
     );
     expect(review.waiting).toEqual([]);
-    expect(listSaveLabel(review)).toBe("Add 1 activity");
+    expect(listSaveLabel(review)).toBe("Add 1 Activity");
     const plan = listSavePlan(review, setup.season.Id);
     expect(plan.files).toBe("activities.csv (Activities)");
     expect(plan.records.map((r) => r.key)).toEqual(["Activity:Canoeing"]);
