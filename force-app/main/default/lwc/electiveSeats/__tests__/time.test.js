@@ -1,7 +1,8 @@
 // One elective at one time, as the pop-out is given it (ELECT-6.8). Every name is made up.
 import { buildTerms } from "c/terms";
 import { askedAt, electiveAt } from "../time";
-import { buildBoard, readRun, toldApart } from "../seats";
+import { buildBoard } from "../board";
+import { readRun, toldApart } from "../reading";
 import { MONDAY, TUESDAY, assignedView, seat } from "./data/run";
 
 const t = buildTerms([]);

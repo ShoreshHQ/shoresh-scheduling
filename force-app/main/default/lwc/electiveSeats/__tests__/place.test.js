@@ -3,7 +3,8 @@
 import { assignSeats } from "c/electiveEngine";
 import { buildTerms } from "c/terms";
 import { placeSeats } from "../place";
-import { assignRequest, engineInput, planSeats, readRun } from "../seats";
+import { assignRequest, engineInput, planSeats } from "../asking";
+import { readRun } from "../reading";
 import { runView } from "./data/run";
 
 describe("placeSeats", () => {

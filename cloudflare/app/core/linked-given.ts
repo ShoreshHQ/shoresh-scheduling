@@ -1,10 +1,11 @@
 /**
  * The core that seats the campers also says whom it couldn't give a linked choice whole, and why
  * (ELECT-6.9). The seats screen draws at once and the core answers later, so its answer comes with every
- * run the door gives, and `given.ts` reads it there. Apart from that file, which today's `seats.js` reads,
- * because this one reads `seats.js`.
+ * run the door gives, and `given.ts` reads it there. Apart from that file, which today's `board.js` reads,
+ * because this one reads `reading.js` and `asking.js`.
  */
-import { linkedQuestion, readRun } from "todays/electiveSeats";
+import { linkedQuestion } from "todays/electiveSeats/asking";
+import { readRun } from "todays/electiveSeats/reading";
 import type { Door } from "../door/calls.ts";
 import { answerOf } from "../door/elective-core.ts";
 import type { LinkedGiven, RunGiven } from "./given.ts";

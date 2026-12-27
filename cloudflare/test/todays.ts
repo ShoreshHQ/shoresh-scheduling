@@ -240,11 +240,14 @@ export async function todaysCode(
             const module = name.slice("c/".length);
             return { path: path.join(LWC, module, `${module}.js`) };
           });
-          at.onResolve({ filter: /^todays\/electiveSeats$/ }, () => ({
-            path: path.join(SEATS, "seats.js")
-          }));
+          at.onResolve(
+            { filter: /^todays\/electiveSeats\/(asking|reading)$/ },
+            ({ path: name }) => ({
+              path: path.join(SEATS, `${path.basename(name)}.js`)
+            })
+          );
           at.onResolve({ filter: /^\.\/given$/ }, ({ importer }) =>
-            asOnThePage && importer === path.join(SEATS, "seats.js")
+            asOnThePage && importer === path.join(SEATS, "board.js")
               ? { path: GIVEN }
               : undefined
           );

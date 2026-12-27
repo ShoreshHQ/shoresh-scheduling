@@ -1,7 +1,8 @@
 // What a camper asked for, ticked where they got it (ELECT-6.7). Every name is made up.
 import { buildTerms } from "c/terms";
 import { askedFor } from "../asked";
-import { buildBoard, readRun } from "../seats";
+import { buildBoard } from "../board";
+import { readRun } from "../reading";
 import { MONDAY, TUESDAY, runView, seat } from "./data/run";
 
 const t = buildTerms([]);

@@ -6,6 +6,6 @@
 import { answerOf } from "../door/elective-core.ts";
 import { core } from "./core.ts";
 
-/** Who sits where, and what did not run, for a run's input (seats.js engineInput). */
+/** Who sits where, and what did not run, for a run's input (asking.js engineInput). */
 export const placeSeats = (input: object): Promise<object> =>
   answerOf({ askCoreRaw: core.forSaves }, { call: "assignSeats", input });

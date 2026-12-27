@@ -50,7 +50,7 @@ one edit cost up to 8 calls.
 ## Elective Seats, slice by slice
 
 Planned 2026-12-27, from today's screen (`lwc/electiveSeats`: `electiveSeats.js` 2,087 lines,
-`seats.js` 1,145). A new file, `screens/seats/open-run.ts`, will open a run: `openRun(...)` will give `state`, `do(action)`
+`seats.js` 1,145, cut in slice 2 into `reading.js`, `choiceTimes.js`, `asking.js` and `board.js`). A new file, `screens/seats/open-run.ts`, will open a run: `openRun(...)` will give `state`, `do(action)`
 and `onChange`, as the open week does. It will hide which run is open for a week, set and schedule, the
 revision, a save that takes several parts, an answer that comes after the person has gone elsewhere,
 "changed since", undo and redo, and what the core is asked. A drawing layer will see rows, sentences
@@ -58,18 +58,18 @@ and what may be done now.
 
 **Where the two files really split, by what the code does**
 
-| Today                                                                | What it does                                                | Goes to                                  |
-| -------------------------------------------------------------------- | ----------------------------------------------------------- | ---------------------------------------- |
-| `electiveSeats.js`: `loadSituation` to `afterPick`                   | Which week, set, schedule and run is open                   | `open-run.ts`                            |
-| `followSave`, `follow`, `assign`, `finalize`, `newVersion`, `isHere` | Saves in parts, late answers                                | `open-run.ts`, over `week/save-queue.ts` |
-| `change`, `save`, `takeBack`, `goneSince`, the undo keys             | A seat by hand, undo                                        | `open-run.ts`, over `week/history.ts`    |
-| Its getters (about half the file)                                    | What shows, what is allowed, in which words                 | `state`; the rest is drawing             |
-| `download*`, `print*`; `*Clear*`                                     | Files and prints; the Clear panel                           | A file each                              |
-| `focus*`, `fitBar`, `renderedCallback`                               | Focus and fitting                                           | Stays in the drawing layer               |
-| `seats.js`: `readRun`, bunk names                                    | A run's records matched up                                  | `reading.ts`                             |
-| `parseChoices`, `timeOfChoice`, `choicesOf`, `rankAt`; `linked.js`   | Which time each choice is for; a linked choice per division | The core                                 |
-| `engineInput`, `locksOf`, `heldOf`, `assignRequest`, `movedOf`       | What the core is asked, what is saved                       | `asking.ts`                              |
-| `buildBoard`, `problemSections`, `splitWords`, `needsLook`           | The board, the counter and its sentences                    | `board.ts`                               |
+| Today                                                                                                        | What it does                                                | Goes to                                  |
+| ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------- | ---------------------------------------- |
+| `electiveSeats.js`: `loadSituation` to `afterPick`                                                           | Which week, set, schedule and run is open                   | `open-run.ts`                            |
+| `followSave`, `follow`, `assign`, `finalize`, `newVersion`, `isHere`                                         | Saves in parts, late answers                                | `open-run.ts`, over `week/save-queue.ts` |
+| `change`, `save`, `takeBack`, `goneSince`, the undo keys                                                     | A seat by hand, undo                                        | `open-run.ts`, over `week/history.ts`    |
+| Its getters (about half the file)                                                                            | What shows, what is allowed, in which words                 | `state`; the rest is drawing             |
+| `download*`, `print*`; `*Clear*`                                                                             | Files and prints; the Clear panel                           | A file each                              |
+| `focus*`, `fitBar`, `renderedCallback`                                                                       | Focus and fitting                                           | Stays in the drawing layer               |
+| `reading.js`: `readRun`, bunk names, `slotOf`, `moveTargets`                                                 | A run's records matched up                                  | `reading.ts`                             |
+| `choiceTimes.js`: `parseChoices`, `timeOfChoice`, `choicesOf`, `rankAt`; `linked.js`                         | Which time each choice is for; a linked choice per division | The core                                 |
+| `asking.js`: `engineInput`, `locksOf`, `heldOf`, `assignRequest`, `movedOf`, `planSeats`                     | What the core is asked, what is saved                       | `asking.ts`                              |
+| `board.js`: `buildBoard`, `problemSections`, `splitWords`, `needsLook`, the time and rank words, `droppedOf` | The board, the counter and its sentences                    | `board.ts`                               |
 
 **The slices, each merged alone**
 
@@ -77,6 +77,12 @@ and what may be done now.
    (`linkedGiven`). Goes: `splitOf` and the screen's own plan of the sets.
 2. **`seats.js` cut along the table's lines**, a pure move, so the online page can swap one part at a
    time (`GIVE_WAY` in `cloudflare/app/build.ts`, which fails if the old part is still in the page).
+   **Done 2026-12-27.** Every function's text is as it was; each importer reads from the file that holds
+   the thing, and no file only passes names on. `board.js` is what reads `given.js`, so `GIVE_WAY` now
+   names `board`. The table was right in its lines; it left unnamed `slotOf`, `moveTargets` (read by no
+   screen, only a test), the time words (`timeLabel`, `timeWords`), `rankWords`, `ordinal` and `droppedOf`,
+   which went with the board and the reading, and `planSeats`, which asks and goes with `asking.js`. The
+   connector's assigning now lists `asking`, `board`, `reading` and `dayNames` where it listed `seats`.
 3. **Room in the engine.** The core may be 1,789,501 bytes and is about 1,783,300: some 6,200 left. Trim it,
    same answers, by what the next slice needs. Goes: nothing of the screen.
 4. **Which time a choice is for**, asked of the core. Goes: `parseChoices`, `timeOfChoice`, `choicesOf`,

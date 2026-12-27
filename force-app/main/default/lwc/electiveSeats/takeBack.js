@@ -4,7 +4,7 @@
  * Pure: from the run's seats as the server sent them.
  */
 import { linkedOf } from "./linked";
-import { readRun } from "./seats";
+import { readRun } from "./reading";
 
 /** A seat as Undo needs it, at one camper's time; null when they have none. */
 export function seatIn(view, { camperId, day, blockId }) {

@@ -4,7 +4,7 @@
 // reached through ./data/desktopShape.js, which renames the desktop's fields to assignSeats's.
 // Findings are no longer the engine's (2026-11-30, 21e): what didn't run is `dropped`, and who
 // couldn't be placed or was kept below a minimum is the seats screen's to say (problemSections,
-// tested in electiveSeats seats.test.js); those assertions read the seats instead.
+// tested in electiveSeats board.test.js); those assertions read the seats instead.
 // T265 — an offering that does not make its minimum does not run, and its
 // campers cascade to their next available ranked choice.
 //

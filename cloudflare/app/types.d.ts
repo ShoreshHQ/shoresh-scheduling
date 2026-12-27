@@ -53,10 +53,13 @@ declare module "c/setupKinds" {
 declare module "todays/aboutText" {
   export const LEGAL: Readonly<Record<string, unknown>>;
 }
-/** The seats screen's own reading of a run (lwc/electiveSeats/seats.js). */
-declare module "todays/electiveSeats" {
+/** The seats screen's own reading of a run (lwc/electiveSeats/reading.js). */
+declare module "todays/electiveSeats/reading" {
   /** A run as the server reads it, matched up; `view` is what it was read from. */
   export function readRun(view: object): { readonly view: object };
+}
+/** What the seats screen asks of its engine (lwc/electiveSeats/asking.js). */
+declare module "todays/electiveSeats/asking" {
   /** What the engine is asked of its linked choices: assignSeats' own input. */
   export function linkedQuestion(run: { readonly view: object }): object;
 }

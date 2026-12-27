@@ -1,4 +1,5 @@
-import { rankAt, toldApart } from "./seats";
+import { rankAt } from "./choiceTimes";
+import { toldApart } from "./reading";
 import { askedFor } from "./asked";
 
 const byName = (a, b) => (a.name || "").localeCompare(b.name || "", "en");

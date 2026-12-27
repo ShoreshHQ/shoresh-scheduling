@@ -3,17 +3,11 @@
 // seats sends, what keeps one from being placed as a set, and the same seats in any order.
 import { assignSeats } from "c/electiveEngine";
 import { buildTerms } from "c/terms";
-import {
-  assignRequest,
-  buildBoard,
-  choicesOf,
-  engineInput,
-  linkedQuestion,
-  needsLook,
-  problemSections,
-  readRun,
-  setDayNaming
-} from "../seats";
+import { setDayNaming } from "c/dayNames";
+import { assignRequest, engineInput, linkedQuestion } from "../asking";
+import { buildBoard, needsLook, problemSections } from "../board";
+import { choicesOf } from "../choiceTimes";
+import { readRun } from "../reading";
 import * as given from "../given";
 import { fullReportSheets, readDownload } from "../downloads";
 import { linkedIdOf, linkedOf, namedGiven, weekdayOf } from "../linked";
