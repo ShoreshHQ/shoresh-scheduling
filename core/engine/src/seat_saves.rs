@@ -18,19 +18,9 @@ use crate::camp_words::same_text;
 use crate::failure::{Failure, Problem};
 use crate::js::compare_text;
 use crate::seat_rules::{day_of, list, missing, opt_text, or_null, text, ticked};
+use crate::setup::{WEEKDAYS, days_from_civil};
 
-/// Weekday names from Sunday, as `LinkedChoicePlaces.weekdayOf` says them.
-const DAY_NAMES: [&str; 7] = [
-    "Sunday",
-    "Monday",
-    "Tuesday",
-    "Wednesday",
-    "Thursday",
-    "Friday",
-    "Saturday",
-];
-
-/// Days since 1970-01-01 of a "2027-07-06" day (Howard Hinnant's days_from_civil).
+/// Days since 1970-01-01 of a "2027-07-06" day.
 fn days_of(day: &str) -> i64 {
     let part = |from: usize, to: usize| day.get(from..to).and_then(|p| p.parse::<i64>().ok());
     let (y, m, d) = (
@@ -38,19 +28,14 @@ fn days_of(day: &str) -> i64 {
         part(5, 7).unwrap_or(1),
         part(8, 10).unwrap_or(1),
     );
-    let y = if m <= 2 { y - 1 } else { y };
-    let era = y.div_euclid(400);
-    let yoe = y - era * 400;
-    let mp = (m + 9) % 12;
-    let doy = (153 * mp + 2) / 5 + d - 1;
-    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    era * 146_097 + doe - 719_468
+    days_from_civil(y, m, d)
 }
 
 /// The day's weekday, "Tuesday" (`LinkedChoicePlaces.weekdayOf`; 1970-01-01 was a Thursday).
 pub fn weekday_of(day: &str) -> &'static str {
-    let at = usize::try_from((days_of(day) + 4).rem_euclid(7)).unwrap_or(0);
-    DAY_NAMES.get(at).copied().unwrap_or("Sunday")
+    // Counted from Monday, 1970-01-01 is the Thursday at 3.
+    let at = usize::try_from((days_of(day) + 3).rem_euclid(7)).unwrap_or(0);
+    WEEKDAYS.get(at).copied().unwrap_or("Sunday")
 }
 
 /// "Tuesday|<block>": a linked choice's period (`ElectiveLinkedSeats.periodKey`).
