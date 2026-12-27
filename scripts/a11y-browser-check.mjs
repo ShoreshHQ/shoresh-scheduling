@@ -154,7 +154,7 @@
  *   footnotes go to their notes and back by keyboard, and Legal shows its copyright, licence
  *   and code;
  * - axe-core (WCAG 2.0/2.1/2.2 A and AA) on each screen.
- * It writes a plain report (default docs/a11y-browser-check-<today>.md). It fixes nothing.
+ * It writes a plain report (default report-<today>.md, beside the screenshots). It fixes nothing.
  *
  * The sign-in link comes from `sf org open --url-only --json` and stays in memory: it is never
  * printed, logged or written, and every message is scrubbed of links and session ids
@@ -257,12 +257,13 @@ const argValue = (name, fallback) => {
   return i >= 0 && args[i + 1] ? args[i + 1] : fallback;
 };
 const today = new Date().toISOString().slice(0, 10);
-const reportPath = resolve(
-  ROOT,
-  argValue("--report", `docs/a11y-browser-check-${today}.md`)
-);
 const shotsDir = resolve(
   argValue("--shots", join(tmpdir(), "a11y-browser-check"))
+);
+// Beside the screenshots, out of the repo: a run's report is a record of that day, not a document.
+const reportPath = resolve(
+  ROOT,
+  argValue("--report", join(shotsDir, `report-${today}.md`))
 );
 const headed = args.includes("--headed");
 // Where the hand's pictures go (Roots R2: cards in hand, one being played away, a calm hand), if
