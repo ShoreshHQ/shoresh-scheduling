@@ -7,6 +7,7 @@ use std::ops::Range;
 use crate::at_camp::at_camp;
 
 use super::calendar::{Clock, Date, Days, Weekday};
+use crate::order::sort_by_key;
 
 /// A season's setup, as far as set times go. Every list is in setup's own order (`read.rs`).
 pub(super) struct Season {
@@ -30,7 +31,7 @@ impl Season {
         let by_program = self.programs.iter().map(|program| {
             let mut groups: Vec<&Group> = program.groups.iter().collect();
             // Stable: within a division they are already in their own order.
-            groups.sort_by_key(|group| group.division_place);
+            sort_by_key(&mut groups, |group| group.division_place);
             groups
         });
         by_program.flatten().collect()

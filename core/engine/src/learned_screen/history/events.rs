@@ -7,6 +7,7 @@ use std::collections::HashSet;
 use serde_json::Value;
 
 use crate::js::{MapKey, compare_text, text, truthy};
+use crate::order::sort_by;
 use crate::patterns::{self, time};
 
 use super::super::answer_row::{Answer, Who, is_marker};
@@ -197,7 +198,7 @@ pub(super) fn all_events(events: &[Value], answers: &[StoredAnswer]) -> Vec<Even
             all.push(a.event.clone());
         }
     }
-    all.sort_by(|a, b| {
+    sort_by(&mut all, |a, b| {
         order_key(a.time)
             .total_cmp(&order_key(b.time))
             .then_with(|| u8::from(!a.older).cmp(&u8::from(!b.older)))

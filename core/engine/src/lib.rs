@@ -26,6 +26,9 @@
 //! Everything a platform calls goes through one door, [`answer`]: a request in JSON, an answer or
 //! a [`Failure`] back, never a panic (`docs/conversion/core-shape.md`).
 
+// What clippy.toml lists would swell the file every camp loads.
+#![cfg_attr(target_arch = "wasm32", deny(clippy::disallowed_methods))]
+
 pub mod at_camp;
 pub mod camp_words;
 pub mod canonical;
@@ -46,6 +49,7 @@ pub mod lock_gate;
 pub mod measure;
 pub mod min_cost;
 pub mod notes;
+mod order;
 pub mod patterns;
 pub mod progress;
 pub mod random;

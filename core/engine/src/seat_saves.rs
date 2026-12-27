@@ -17,6 +17,7 @@ use serde_json::{Value, json};
 use crate::camp_words::same_text;
 use crate::failure::{Failure, Problem};
 use crate::js::compare_text;
+use crate::order::sort_by;
 use crate::seat_rules::{day_of, list, missing, opt_text, or_null, text, ticked};
 use crate::setup::{WEEKDAYS, days_from_civil};
 
@@ -325,7 +326,7 @@ pub fn seat_difference(request: &Value) -> Result<Value, Failure> {
     }
     // In id order: the same seats are deleted either way (at once, or in parts on a large camp), so the order changes nothing.
     let mut deletes: Vec<Option<String>> = unlocked.into_iter().flatten().map(|s| s.id).collect();
-    deletes.sort_by(|a, b| match (a, b) {
+    sort_by(&mut deletes, |a, b| match (a, b) {
         (Some(x), Some(y)) => compare_text(x, y),
         (x, y) => x.is_some().cmp(&y.is_some()),
     });

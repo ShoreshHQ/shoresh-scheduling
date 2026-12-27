@@ -30,6 +30,8 @@ iter_over_hash_type = "deny"
 # Slicing text by bytes panics inside a letter.
 string_slice = "deny"
 redundant_clone = "deny"
+# What clippy.toml lists is refused in the WebAssembly only (engine/src/lib.rs); tests may use it.
+disallowed_methods = "allow"
 
 [profile.release]
 # Small WebAssembly: one copy goes into the Salesforce package and one onto Cloudflare.

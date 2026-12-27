@@ -7,6 +7,7 @@ use crate::js::js_space;
 use crate::letters;
 
 use super::answers::Who;
+use crate::order::sort_by;
 
 /// The bar's answers (`LEARNING_BAR.instances`): how many answers a card names.
 pub const SHOWN: usize = 3;
@@ -158,7 +159,7 @@ fn steps_of(name: &str) -> Vec<Step> {
 /// points, where a browser uses its full collation (register 115). A name that isn't there goes
 /// last.
 pub fn in_order<S: AsRef<str>>(names: &mut [Option<S>]) {
-    names.sort_by(|a, b| match (a, b) {
+    sort_by(names, |a, b| match (a, b) {
         (Some(a), Some(b)) => steps_of(a.as_ref()).cmp(&steps_of(b.as_ref())),
         (Some(_), None) => Ordering::Less,
         (None, Some(_)) => Ordering::Greater,

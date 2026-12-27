@@ -5,6 +5,7 @@
 use std::cmp::Ordering;
 
 use crate::js::compare_text;
+use crate::order::sort_by;
 use crate::setup::off_key;
 use crate::week_rules::Rule;
 use crate::words::Named;
@@ -33,7 +34,7 @@ fn slice_start(len: usize, start: f64) -> usize {
 fn in_week_order<'c>(list: &[&'c Placed<'c>]) -> Vec<&'c Placed<'c>> {
     let start = |x: &Placed<'_>| x.day.blocks.get(x.p.first).and_then(|b| b.start);
     let mut out = list.to_vec();
-    out.sort_by(|a, b| {
+    sort_by(&mut out, |a, b| {
         compare_text(&a.day.date, &b.day.date)
             .then_with(|| match (start(a), start(b)) {
                 (Some(x), Some(y)) => x.cmp(&y),

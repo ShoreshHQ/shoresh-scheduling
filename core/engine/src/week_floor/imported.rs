@@ -5,6 +5,7 @@ use std::collections::HashMap;
 
 use crate::cell::{owner, starts_activity};
 use crate::checks::{CheckModel, ShownDay, counted_cells};
+use crate::order::sort_by;
 
 /// The imported day of this day's date.
 fn same_day<'i>(day: &ShownDay, imported: &'i [ShownDay]) -> Option<&'i ShownDay> {
@@ -16,7 +17,7 @@ fn same_day<'i>(day: &ShownDay, imported: &'i [ShownDay]) -> Option<&'i ShownDay
 fn frame_of(day: &ShownDay) -> [Vec<&str>; 2] {
     let blocks = day.blocks.iter().map(|b| b.id.as_str()).collect();
     let mut groups: Vec<&str> = day.groups.iter().map(|g| g.id.as_str()).collect();
-    groups.sort_unstable();
+    sort_by(&mut groups, Ord::cmp);
     [blocks, groups]
 }
 

@@ -4,6 +4,7 @@
 
 use serde_json::{Value, json};
 
+use crate::order::sort_by_key;
 use crate::patterns::CAMP_WORDS;
 use crate::terms::{Terms, article};
 
@@ -114,7 +115,7 @@ pub(crate) fn built_in_rows(t: &Terms) -> Vec<Value> {
             .collect();
         // localeCompare in English: the camp words are ASCII letters and spaces, so capitals
         // aside (pinned by the builtIn cases).
-        names.sort_by_key(|n| n.to_ascii_lowercase());
+        sort_by_key(&mut names, |n| n.to_ascii_lowercase());
         rules.push(Rule::new(
             &format!("INGEST-3.10|{kind}"),
             "classify",

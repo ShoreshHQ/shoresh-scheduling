@@ -27,6 +27,7 @@ mod reshuffle;
 
 use std::rc::Rc;
 
+use crate::order::sort_by_key;
 use crate::progress::share;
 use crate::week_options::can_place;
 use crate::week_rules::priority_rank;
@@ -129,7 +130,9 @@ fn fits(st: &mut WeekState, cells: &Cells, s: &Slot) -> Vec<Act> {
 
 /// High priority first, then the one the group has had least, then settings order (a stable sort).
 fn by_rank(st: &WeekState, g: Group, acts: &mut [Act]) {
-    acts.sort_by_key(|&a| (priority_rank(st.board.act(a).priority), st.count(g, a)));
+    sort_by_key(acts, |&a| {
+        (priority_rank(st.board.act(a).priority), st.count(g, a))
+    });
 }
 
 #[cfg(test)]

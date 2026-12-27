@@ -12,6 +12,7 @@ use crate::failure::Failure;
 use crate::js::compare_text;
 
 use super::fields::{day_str, ids, list, missing, opt_int, opt_str, str_of, ticked};
+use crate::order::sort_by;
 
 struct Group<'a> {
     id: &'a str,
@@ -304,8 +305,8 @@ fn place<'a>(ask: &Ask<'a>) -> (Vec<Time<'a>>, Vec<String>) {
             }
         }
     }
-    times.sort_by(week_order);
-    cells.sort_by(|a, b| compare_text(a, b));
+    sort_by(&mut times, week_order);
+    sort_by(&mut cells, |a, b| compare_text(a, b));
     (times, cells)
 }
 

@@ -2,3 +2,12 @@ allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 allow-panic-in-tests = true
 allow-indexing-slicing-in-tests = true
+disallowed-methods = [
+  { path = "slice::sort", reason = "each use compiles the sort again into the WebAssembly: use crate::order" },
+  { path = "slice::sort_by", reason = "each use compiles the sort again into the WebAssembly: use crate::order" },
+  { path = "slice::sort_by_key", reason = "each use compiles the sort again into the WebAssembly: use crate::order" },
+  { path = "slice::sort_by_cached_key", reason = "each use compiles the sort again into the WebAssembly: use crate::order" },
+  { path = "slice::sort_unstable", reason = "each use compiles the sort again into the WebAssembly: use crate::order" },
+  { path = "slice::sort_unstable_by", reason = "each use compiles the sort again into the WebAssembly: use crate::order" },
+  { path = "slice::sort_unstable_by_key", reason = "each use compiles the sort again into the WebAssembly: use crate::order" },
+]

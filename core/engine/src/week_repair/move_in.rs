@@ -3,6 +3,7 @@
 
 use super::chain::{Chain, May};
 use super::{Cells, by_rank, fits};
+use crate::order::sort_by_key;
 use crate::progress::Now;
 use crate::week_options::{Blocker, blocked_by, can_place};
 use crate::week_state::{Act, Cell, IdSet, Slot, WeekState};
@@ -106,7 +107,7 @@ impl Chain<'_> {
             let sessions = pool.iter().filter(|s| self.may_move(s.cell, act, held));
             let mut sessions: Vec<Slot> = sessions.copied().collect();
             // The same day first (a stable sort).
-            sessions.sort_by_key(|s| s.day != u.day);
+            sort_by_key(&mut sessions, |s| s.day != u.day);
             for from in sessions {
                 if self.spent() {
                     break;
