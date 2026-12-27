@@ -7017,7 +7017,7 @@ async function electives() {
           }
         );
         // Looks right (Greg's pick 2026-11-12, commit 9a013035: Guessed + Looks right, never
-        // Proposed/Confirm; named "<activity>: Guessed. Looks right") as the mock-up draws it:
+        // Proposed/Confirm; named "<activity>: Guessed. Looks Right") as the mock-up draws it:
         // faded out at rest, shown under the pointer or with the keyboard in its row (repo ADR
         // 0018 choice 15).
         const confirmShown = () =>
@@ -7041,7 +7041,7 @@ async function electives() {
           !(await tabTo(
             named(
               new RegExp(
-                `^${names.proposed.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}: Guessed\\. Looks right$`
+                `^${names.proposed.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}: Guessed\\. Looks Right$`
               )
             ),
             { max: 30 }
