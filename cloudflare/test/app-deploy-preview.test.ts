@@ -11,6 +11,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync
@@ -18,6 +19,8 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
+import { remember } from "../app/keep-last.ts";
+import { CAMPS, makeBuild } from "./keep-build.ts";
 
 const REPO = path.resolve(import.meta.dirname, "../..");
 const SCRIPT = path.join(REPO, "skills/put-trial-online/deploy-preview.sh");
@@ -27,6 +30,7 @@ const HOST = "try.example.org";
 const MAIN = "example.org";
 const WORDS = "Example Camp";
 const HOME = `<html><body>${WORDS} home</body></html>`;
+let newId: string;
 
 /** What dig prints with +noall +comments +answer, as a name server answers. */
 const reply = (status: string, answer = ""): string =>
@@ -109,6 +113,8 @@ const run = (
     ...(stand && { PREVIEW_DEPLOY_WRANGLER: path.join(dir, "wrangler") }),
     PREVIEW_DEPLOY_DIG: path.join(dir, "dig"),
     PREVIEW_DEPLOY_FETCH: path.join(dir, "fetch"),
+    PREVIEW_DEPLOY_NODE: process.execPath,
+    PREVIEW_KEEP: path.join(dir, "kept"),
     ...env
   });
 /** The signed-in account has the preview's Worker already. */
@@ -125,6 +131,29 @@ const refused = (why: RegExp, ...args: string[]): void => {
   assert.equal(code, 1, err);
   assert.match(err, why);
   assert.equal(wrangled(), null, "Wrangler must not start");
+};
+/** The folders of builds an upload or a kept copy holds. */
+const builds = (root: string): string[] =>
+  readdirSync(path.join(root, "v")).sort();
+const kept = (): string => path.join(dir, "kept");
+/**
+ * A build is live at the host: its pages are what the host serves, and it is the build kept from the
+ * upload that put it there. Returns its name.
+ */
+const live = (label: string): string => {
+  const was = path.join(dir, `was-${label}`);
+  const id = makeBuild(was, label);
+  remember(was, kept());
+  dns(HAS_A, "A");
+  serves(HOST, readFileSync(path.join(was, "index.html"), "utf8"));
+  for (const camp of CAMPS) {
+    serves(
+      `${HOST}_${camp}`,
+      readFileSync(path.join(was, camp, "index.html"), "utf8")
+    );
+  }
+  online();
+  return id;
 };
 const ask = (...more: string[]): string[] => [HOST, MAIN, WORDS, ...more];
 
@@ -144,7 +173,7 @@ beforeEach(() => {
     path.join(REPO, "cloudflare/trial/wrangler.app.jsonc"),
     path.join(repo, "cloudflare/trial/wrangler.app.jsonc")
   );
-  writeFileSync(path.join(repo, "cloudflare/trial/built-app/index.html"), "x");
+  newId = makeBuild(path.join(repo, "cloudflare/trial/built-app"), "new");
   writeFileSync(
     path.join(repo, ".gitignore"),
     "cloudflare/trial/built-app*\ncloudflare/.env*\ncloudflare/.dev.vars*\ncloudflare/trial/.env*\ncloudflare/trial/.dev.vars*\n"
@@ -168,7 +197,7 @@ beforeEach(() => {
   // Wrangler: its read of the account's Worker (deployments) is answered from files; the rest is logged.
   standIn(
     "wrangler",
-    `if [ "$1" = deployments ]; then if [ -e "${dir}/wrangler-says" ]; then cat "${dir}/wrangler-says"; exit "$(cat "${dir}/wrangler-says.exit" 2>/dev/null || echo 1)"; fi; if [ -e "${dir}/wrangler-fails" ]; then echo "Authentication error [code: 10000]"; exit 1; fi; if [ -e "${dir}/worker-exists" ]; then echo deployed; exit 0; fi; echo "This Worker does not exist on your account. [code: 10007]"; exit 1; fi; echo "$@" >> "${dir}/wrangler.log"; env > "${dir}/wrangler.env"`
+    `if [ "$1" = deployments ]; then if [ -e "${dir}/wrangler-says" ]; then cat "${dir}/wrangler-says"; exit "$(cat "${dir}/wrangler-says.exit" 2>/dev/null || echo 1)"; fi; if [ -e "${dir}/wrangler-fails" ]; then echo "Authentication error [code: 10000]"; exit 1; fi; if [ -e "${dir}/worker-exists" ]; then echo deployed; exit 0; fi; echo "This Worker does not exist on your account. [code: 10007]"; exit 1; fi; echo "$@" >> "${dir}/wrangler.log"; env > "${dir}/wrangler.env"; n=$(wc -l < "${dir}/wrangler.log" | tr -d ' '); cfg=""; while [ $# -gt 0 ]; do [ "$1" = --config ] && cfg="$2"; shift; done; d="$(sed -n 's/.*"directory": *"\\([^"]*\\)".*/\\1/p' "$cfg")"; case "$d" in /*) ;; *) d="$(dirname "$cfg")/$d" ;; esac; cp -R "$d" "${dir}/uploaded-$n"; cp "$cfg" "${dir}/config-$n"`
   );
   // dig, as it is called: its last word is the kind of record asked for.
   standIn(
@@ -177,7 +206,7 @@ beforeEach(() => {
   );
   standIn(
     "fetch",
-    `h="\${1#https://}"; h="\${h%/}"; if [ -e "${dir}/$h.exit" ]; then c="$(cat "${dir}/$h.exit")"; elif [ -e "${dir}/$h.page" ]; then c=0; else c=7; fi; [ "$c" = 0 ] && cat "${dir}/$h.page"; exit "$c"`
+    `h="\${1#https://}"; h="\${h%/}"; h="$(printf %s "$h" | tr / _)"; if [ -e "${dir}/$h.exit" ]; then c="$(cat "${dir}/$h.exit")"; elif [ -e "${dir}/$h.page" ]; then c=0; else c=7; fi; [ "$c" = 0 ] && cat "${dir}/$h.page"; exit "$c"`
   );
   // A free host, and a main site that answers with its own words.
   dns(NXDOMAIN);
@@ -336,8 +365,11 @@ describe("the preview's deploy, what DNS and the host say", () => {
       serves(HOST, page);
       refused(/does not serve this preview/, ...ask("update"));
     }
-    serves(HOST, `<html><head><!-- x -->${tag}</head></html>`);
-    online();
+    // A comment before the real tag in the head is fine (the kept copy holds the same page).
+    const id = live("old");
+    const html = `<html><head><!-- x -->${tag}<script src="v/${id}/app.js"></script></head></html>`;
+    serves(HOST, html);
+    writeFileSync(path.join(kept(), "index.html"), html);
     assert.equal(run(ask("update")).code, 0);
   });
 
@@ -498,14 +530,24 @@ describe("the preview's deploy, when nothing is wrong", () => {
   });
 
   it("puts a new version where this preview already is, when told to update and go", () => {
-    dns(HAS_A, "A");
-    serves(HOST, OURS);
-    online();
+    live("old");
     assert.equal(run(ask("update", "go")).code, 0);
+    assert.match(
+      wrangled() ?? "",
+      new RegExp(`^deploy --config \\S+/wrangler\\.jsonc --domain ${HOST}$`)
+    );
+  });
+
+  it("deploys a first time with nothing live and nothing kept, as the built files are, and keeps that build", () => {
+    const { code, out } = run(ask("go"));
+    assert.equal(code, 0);
+    assert.ok(out.includes("Keeps:   nothing before"));
     assert.equal(
       wrangled(),
       `deploy --config trial/wrangler.app.jsonc --domain ${HOST}`
     );
+    assert.deepEqual(builds(path.join(dir, "uploaded-1")), [newId]);
+    assert.deepEqual(builds(path.join(dir, "kept")), [newId]);
   });
 
   it("starts Wrangler with its sign-in and nothing else of the environment", () => {
@@ -550,5 +592,161 @@ describe("the preview's deploy, when nothing is wrong", () => {
     );
     assert.equal(wrangled(), null);
     assert.deepEqual(reachedLive(), [], "the stand-in npx was called");
+  });
+});
+
+describe("the preview's update keeps the build that is live beside the new one", () => {
+  const upload = (n: number): string => path.join(dir, `uploaded-${String(n)}`);
+  const all = (root: string, from = root): Record<string, string> =>
+    Object.fromEntries(
+      readdirSync(root, { withFileTypes: true }).flatMap((one) =>
+        one.isDirectory()
+          ? Object.entries(all(path.join(root, one.name), from))
+          : [
+              [
+                path.relative(from, path.join(root, one.name)),
+                readFileSync(path.join(root, one.name)).toString("base64")
+              ]
+            ]
+      )
+    );
+  const pageOf = (n: number): string =>
+    readFileSync(path.join(upload(n), "small/index.html"), "utf8");
+
+  it("uploads a folder with both builds, the old build's files the same bytes as were kept, and the new pages", () => {
+    const oldId = live("old");
+    const before = all(path.join(kept(), "v", oldId));
+    const { code, out } = run(ask("update", "go"));
+    assert.equal(code, 0);
+    assert.match(
+      out,
+      new RegExp(`Keeps:   build ${oldId} beside the new build ${newId}`)
+    );
+    assert.deepEqual(builds(upload(1)), [newId, oldId].sort());
+    assert.deepEqual(all(path.join(upload(1), "v", oldId)), before);
+    assert.deepEqual(
+      all(path.join(upload(1), "v", newId)),
+      all(path.join(repo, "cloudflare/trial/built-app/v", newId))
+    );
+    assert.ok(pageOf(1).includes(`v/${newId}/`));
+    assert.ok(!pageOf(1).includes(oldId));
+    const rules = readFileSync(path.join(upload(1), "_headers"), "utf8");
+    assert.ok(
+      rules.includes(`/v/${newId}/*`) && rules.includes(`/v/${oldId}/*`)
+    );
+    // The Worker's own settings are used with only the folder swapped.
+    const settings = readFileSync(path.join(dir, "config-1"), "utf8");
+    const real = readFileSync(
+      path.join(REPO, "cloudflare/trial/wrangler.app.jsonc"),
+      "utf8"
+    );
+    assert.equal(
+      settings.replace(/"directory": "[^"]+"/, '"directory": "./built-app"'),
+      real
+    );
+    // And what is kept for the next update is the new build alone.
+    assert.deepEqual(builds(kept()), [newId]);
+  });
+
+  it("makes a dry run of the same, and keeps nothing new", () => {
+    const oldId = live("old");
+    assert.equal(run(ask("update")).code, 0);
+    assert.deepEqual(builds(upload(1)), [newId, oldId].sort());
+    assert.match(wrangled() ?? "", /--dry-run$/);
+    assert.deepEqual(builds(kept()), [oldId]);
+  });
+
+  it("in two steps: first the old pages with both builds, and the old build stays kept; then the new pages", () => {
+    const oldId = live("old");
+    const first = run(ask("update", "stage", "go"));
+    assert.equal(first.code, 0, first.err);
+    assert.deepEqual(builds(upload(1)), [newId, oldId].sort());
+    assert.ok(pageOf(1).includes(`v/${oldId}/`) && !pageOf(1).includes(newId));
+    assert.deepEqual(
+      builds(kept()),
+      [oldId],
+      "the pages are still the old ones, so the old build is still the live one"
+    );
+    assert.match(first.out, /First step done/);
+    const second = run(ask("update", "go"));
+    assert.equal(second.code, 0, second.err);
+    assert.deepEqual(builds(upload(2)), [newId, oldId].sort());
+    assert.ok(pageOf(2).includes(`v/${newId}/`) && !pageOf(2).includes(oldId));
+    assert.deepEqual(builds(kept()), [newId]);
+  });
+
+  it("drops the oldest build at the third update", () => {
+    const first = live("first");
+    assert.equal(run(ask("update", "go")).code, 0);
+    assert.deepEqual(builds(upload(1)), [newId, first].sort());
+    // The second build is live now: its pages are what the host serves.
+    const built = path.join(repo, "cloudflare/trial/built-app");
+    const second = newId;
+    serves(HOST, readFileSync(path.join(built, "index.html"), "utf8"));
+    for (const camp of CAMPS) {
+      serves(
+        `${HOST}_${camp}`,
+        readFileSync(path.join(built, camp, "index.html"), "utf8")
+      );
+    }
+    const third = makeBuild(built, "third");
+    assert.equal(run(ask("update", "go")).code, 0);
+    assert.deepEqual(builds(upload(2)), [third, second].sort());
+    assert.ok(!builds(upload(2)).includes(first));
+    assert.deepEqual(builds(kept()), [third]);
+  });
+
+  it("stops with a sentence when the kept copy is missing, and Wrangler never starts", () => {
+    live("old");
+    rmSync(kept(), { recursive: true });
+    refused(
+      /There is no kept copy of the build that is live/,
+      ...ask("update", "go")
+    );
+    refused(
+      /There is no kept copy of the build that is live/,
+      ...ask("update")
+    );
+  });
+
+  it("stops with a sentence when a file of the kept copy was altered, or is missing, or is one more", () => {
+    const oldId = live("old");
+    const file = path.join(kept(), "v", oldId, "engine.wasm");
+    const was = readFileSync(file);
+    writeFileSync(file, "tampered");
+    refused(/not the files that build was made of/, ...ask("update", "go"));
+    writeFileSync(file, was);
+    rmSync(file);
+    refused(/not the files that build was made of/, ...ask("update", "go"));
+    writeFileSync(file, was);
+    writeFileSync(path.join(kept(), "v", oldId, "more.js"), "x");
+    refused(/not the files that build was made of/, ...ask("update", "go"));
+  });
+
+  it("stops when the kept copy is not what is live: another build, or a page that differs", () => {
+    const oldId = live("old");
+    // Somebody put another build online since: the live page names it.
+    const other = path.join(dir, "other");
+    makeBuild(other, "somebody else's");
+    serves(HOST, readFileSync(path.join(other, "index.html"), "utf8"));
+    refused(
+      new RegExp(
+        `the live first page names build '[0-9a-f]{12}', and the kept copy is build ${oldId}`
+      ),
+      ...ask("update", "go")
+    );
+    // The same build is named, but a page is not the bytes that were kept.
+    live("old");
+    const page = path.join(kept(), "small/index.html");
+    writeFileSync(page, `${readFileSync(page, "utf8")}<!-- changed -->`);
+    refused(/not what the kept copy holds/, ...ask("update", "go"));
+    assert.ok(oldId.length === 12);
+  });
+
+  it("refuses 'stage' on its own and on a first deploy, which has no old pages to stay", () => {
+    refused(/'update stage'/, ...ask("stage", "go"));
+    live("old");
+    rmSync(kept(), { recursive: true });
+    refused(/There is no kept copy/, ...ask("update", "stage", "go"));
   });
 });
