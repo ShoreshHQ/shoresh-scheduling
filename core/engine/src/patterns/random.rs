@@ -17,8 +17,6 @@
 )]
 
 use std::collections::BTreeSet;
-use std::fs;
-use std::path::Path;
 
 use serde_json::{Value, json};
 
@@ -71,20 +69,6 @@ pub(super) fn new_patterns(rows: &[Value]) -> Vec<Value> {
         .as_array()
         .cloned()
         .unwrap()
-}
-
-pub(super) fn rulebook_asks(area: &str) -> Vec<(String, Value)> {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../rulebook/cases")
-        .join(area)
-        .join("cases.json");
-    let doc: Value = serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap();
-    doc["cases"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|c| (c["id"].as_str().unwrap_or("").to_owned(), c["ask"].clone()))
-        .collect()
 }
 
 /// The seeded draws a random ask is made with.
