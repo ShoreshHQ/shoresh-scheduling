@@ -156,7 +156,7 @@ npm run app:online` (the app at the root of `trial/built-app`: the choice page, 
    writer. Commits from before this was added don't have it, so build in a separate worktree at the commit that is
    live (the build log says which) and run the script from the checkout you deploy from, with full paths: in the old
    worktree run `npm ci` in `cloudflare/`, build its core (`core/build-wasm.sh --features live --target-dir
-   target/live`, so a stale core can't be shipped), then `npm run app:online` in `cloudflare/`; then
+target/live`, so a stale core can't be shipped), then `npm run app:online` in `cloudflare/`; then
    `node <this checkout>/cloudflare/app/keep-last.ts remember <old worktree>/cloudflare/trial/built-app "$PREVIEW_KEEP"`
    (with `PREVIEW_KEEP` set to the full path). A build of a commit has the same name everywhere, so a copy of the
    wrong commit is refused by its name, not accepted. A `go` keeps the new build for the next update; a first deploy

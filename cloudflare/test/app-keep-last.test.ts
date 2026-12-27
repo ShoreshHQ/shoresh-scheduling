@@ -339,7 +339,9 @@ describe("the folder of the kept copy is only ever used when it is for one", () 
     writeFileSync(path.join(site, "about/index.html"), "<html>about</html>");
     refuses(
       /(index\.html, about|about, index\.html) but no _headers, pages and v\/<build>\/ together/,
-      () => remember(upload, site)
+      () => {
+        remember(upload, site);
+      }
     );
     refuses(/not part of a kept copy/, () => keptPath(site));
     refuses(/not part of a kept copy/, () => checkedKept(site));
@@ -363,7 +365,9 @@ describe("the folder of the kept copy is only ever used when it is for one", () 
     const hanging = path.join(dir, "hanging");
     symlinkSync(path.join(dir, "not-there"), hanging);
     refuses(/link that leads nowhere/, () => keptPath(hanging));
-    refuses(/link that leads nowhere/, () => remember(upload, hanging));
+    refuses(/link that leads nowhere/, () => {
+      remember(upload, hanging);
+    });
     refuses(/link that leads nowhere/, () =>
       keptPath(path.join(hanging, "inside"))
     );
