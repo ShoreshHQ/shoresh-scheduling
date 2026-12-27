@@ -710,6 +710,42 @@ describe("what the engine is asked of linked choices apart from the seats", () =
   );
 });
 
+describe("a run with nothing else to look at, whose linked choices couldn't be checked", () => {
+  // Maya alone, seated at both her times.
+  const board = (answer, words) => {
+    const base = linkedView();
+    const run = readRun({
+      ...base,
+      campers: [base.campers[0]],
+      seats: [seat("x1", "c1", MONDAY, "o2"), seat("x2", "c1", TUESDAY, "o2")]
+    });
+    given.givenOf.mockReturnValueOnce(answer);
+    return buildBoard(run, words);
+  };
+
+  it("still needs a look", () => {
+    expect(needsLook(board({ setAside: [], split: [] }, t))).toBe(false);
+    expect(needsLook(board(null, t))).toBe(true);
+  });
+
+  it("says so in the camp's own word", () => {
+    const words = buildTerms([
+      {
+        term: "LinkedChoice",
+        singular: "Kesher",
+        plural: "Ksharim",
+        isCustom: true
+      }
+    ]);
+    const also = problemSections(board(null, words), words).find(
+      (s) => s.key === "others"
+    );
+    expect(also.rows.map((r) => r.text)).toEqual([
+      "Ksharim couldn't be checked"
+    ]);
+  });
+});
+
 describe("the counter counts linked choices, not their problems", () => {
   it("one linked choice missing Thursday for two divisions is one", () => {
     const thursday = {
