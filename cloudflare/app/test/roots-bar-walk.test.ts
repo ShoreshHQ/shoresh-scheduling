@@ -134,7 +134,6 @@ describe("Roots' worksheet bar holds at every width", () => {
   const but = {
     campWords: ["import question left", "import questions left"]
   };
-  const win = (size: Size) => size.width;
 
   for (const [name, size] of WIDTHS) {
     for (const [state, groups] of [
@@ -159,17 +158,20 @@ describe("Roots' worksheet bar holds at every width", () => {
               `the page scrolls sideways by ${String(bar.sideways)} px`
             );
             assert.ok(bar.inside, "a part of the bar lies outside the window");
-            assert.ok(bar.undo, "Undo Last Import is there");
-            assert.ok(
-              (bar.undo?.[0] ?? -1) >= 0 && (bar.undo?.[1] ?? 1e6) <= win(size),
-              `Undo Last Import is not whole on screen: ${JSON.stringify(bar.undo)}`
-            );
-            if (state === "questions") {
+            const whole = (
+              what: string,
+              box: readonly [number, number] | null
+            ): void => {
+              assert.ok(box, `${what} is there`);
+              const [left, right] = box;
               assert.ok(
-                (bar.questions?.[0] ?? -1) >= 0 &&
-                  (bar.questions?.[1] ?? 1e6) <= win(size),
-                `the questions button is not whole on screen: ${JSON.stringify(bar.questions)}`
+                left >= 0 && right <= size.width,
+                `${what} is not whole on screen: ${JSON.stringify(box)}`
               );
+            };
+            whole("Undo Last Import", bar.undo);
+            if (state === "questions") {
+              whole("the questions button", bar.questions);
             }
             // The file's name gives way first: with a name this long, it is cut wherever the bar is tight.
             if (size.width >= 1024 && state === "plain") {
