@@ -1,0 +1,47 @@
+/*
+ * What the slide-in details panels of Activities, Electives and Special events draw the same way:
+ * the panel's own box and slide, and the close button's hover. Only rules identical in all three
+ * live here; each panel's own sheet imports this one first and keeps the rest, so what it writes
+ * after still wins. It imports no tokens: the importing panel has them (or inherits them).
+ */
+:host {
+  display: block;
+  color: var(--scheduler-text-1);
+  font-family: var(--scheduler-font-sans);
+  font-size: var(--scheduler-font-size);
+}
+
+.panel {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--scheduler-s4);
+  width: calc(var(--scheduler-u) * 72);
+  max-width: 100%;
+  min-height: 100%;
+  padding: var(--scheduler-space-pad);
+  border-left: 1px solid var(--scheduler-rule);
+  animation: slide-in 160ms ease-out;
+}
+
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--scheduler-s4));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel {
+    animation: none;
+  }
+}
+
+.panel-close:hover {
+  background: var(--scheduler-surface-hover);
+  color: var(--scheduler-color-highlight);
+}

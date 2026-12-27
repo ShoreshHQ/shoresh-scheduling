@@ -1,46 +1,11 @@
 @import "c/tokens";
+@import "c/detailsPanel";
 
 /*
  * In the camp setup page, as activityDetails is: the same zone beside the list, one hairline
  * from it, 288 wide at 1440, sliding in from the row's side. Words at rest are secondary; values
  * are the text colour; a default reads quietly (ADR 0015 choices 2, 11, 12).
  */
-:host {
-  display: block;
-  color: var(--scheduler-text-1);
-  font-family: var(--scheduler-font-sans);
-  font-size: var(--scheduler-font-size);
-}
-
-.panel {
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  gap: var(--scheduler-s4);
-  width: calc(var(--scheduler-u) * 72);
-  max-width: 100%;
-  min-height: 100%;
-  padding: var(--scheduler-space-pad);
-  border-left: 1px solid var(--scheduler-rule);
-  animation: slide-in 160ms ease-out;
-}
-
-@keyframes slide-in {
-  from {
-    opacity: 0;
-    transform: translateX(var(--scheduler-s4));
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .panel {
-    animation: none;
-  }
-}
 
 .panel-head {
   display: flex;
@@ -80,11 +45,6 @@
   background: transparent;
   color: var(--scheduler-text-2);
   cursor: pointer;
-}
-
-.panel-close:hover {
-  background: var(--scheduler-surface-hover);
-  color: var(--scheduler-color-highlight);
 }
 
 .panel-close:focus-visible {
