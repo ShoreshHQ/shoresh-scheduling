@@ -7,6 +7,10 @@
 #
 #   <preview host>  one name under the main host, such as try.example.org
 #   <main host>     the site's own name, such as example.org
+#   PREVIEW_KEEP    (environment) the folder that holds the kept copy of the build that is live, default
+#                   ~/.open-preview-kept: a full path of a folder of its own, not / or the home folder or in a
+#                   repository. It is judged on every run before Wrangler starts, and used only when it is missing,
+#                   empty or holds only a kept copy; an update refuses unless the copy there is what is live.
 #   words           text only that site's own home page carries (its name, say): the main host is refused
 #                   unless it answers with it, so a host that is only a public suffix (co.uk) can't pass
 #   go              really deploy; without it only a dry run is made

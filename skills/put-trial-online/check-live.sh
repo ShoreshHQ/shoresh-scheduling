@@ -12,8 +12,8 @@
 # in a row (default 3), SETTLE_PAUSE seconds apart (default 10), and says WRONG only when it has not got them within
 # SETTLE_LIMIT seconds (default 300): a real fault never gets clean looks and ends as WRONG, with what the last
 # look saw. SETTLE_LOOKS=1 SETTLE_LIMIT=0 is one look, as before. All of these are whole numbers of seconds
-# (looks at least 1). Every request waits at most CHECK_MAX_TIME seconds (default 10), and one look at most
-# SETTLE_LOOK_MAX (default 120), so a machine that does not answer ends as WRONG and does not hang this.
+# (looks at least 1). Every request waits at most CHECK_MAX_TIME seconds (default 5), so a machine that does not
+# answer ends as WRONG and does not hang this.
 # SCHEME=http (and a host with its port) is for trying this on this computer first (npm run app).
 whole() { # name value: a whole number of seconds, or a plain refusal
   case "$2" in
@@ -24,9 +24,8 @@ if [ -z "${LOOKING-}" ]; then
   looks="${SETTLE_LOOKS:-3}"
   limit="${SETTLE_LIMIT:-300}"
   pause="${SETTLE_PAUSE:-10}"
-  lookmax="${SETTLE_LOOK_MAX:-120}"
-  whole SETTLE_LOOKS "$looks"; whole SETTLE_LIMIT "$limit"; whole SETTLE_PAUSE "$pause"; whole SETTLE_LOOK_MAX "$lookmax"
-  whole CHECK_MAX_TIME "${CHECK_MAX_TIME:-10}"
+  whole SETTLE_LOOKS "$looks"; whole SETTLE_LIMIT "$limit"; whole SETTLE_PAUSE "$pause"
+  whole CHECK_MAX_TIME "${CHECK_MAX_TIME:-5}"
   [ "$looks" -ge 1 ] || { echo "SETTLE_LOOKS must be at least 1"; exit 2; }
   log="$(mktemp)" || exit 2
   start="$(date +%s)"
@@ -34,14 +33,8 @@ if [ -z "${LOOKING-}" ]; then
   count=0
   while :; do
     count=$((count + 1))
-    LOOKING=1 sh "$0" "$@" > "$log" &
-    pid=$!
-    ( sleep "$lookmax"; kill "$pid" ) >/dev/null 2>&1 &
-    killer=$!
-    wait "$pid"
+    LOOKING=1 sh "$0" "$@" > "$log"
     code=$?
-    kill "$killer" >/dev/null 2>&1
-    if [ "$code" -ge 128 ]; then echo "WRONG  a look took longer than $lookmax seconds: something did not answer" >> "$log"; code=1; fi
     if [ "$code" -eq 2 ]; then cat "$log"; rm -f "$log"; exit 2; fi
     if [ "$code" -eq 0 ]; then clean=$((clean + 1)); else clean=0; fi
     if [ "$clean" -ge "$looks" ]; then
@@ -64,7 +57,7 @@ if [ -z "${LOOKING-}" ]; then
     sleep "$pause"
   done
 fi
-curl() { command curl --max-time "${CHECK_MAX_TIME:-10}" "$@"; }
+curl() { command curl --max-time "${CHECK_MAX_TIME:-5}" "$@"; }
 host="$1"
 scheme="${SCHEME:-https}"
 p="${PREFIX-}"
@@ -76,7 +69,6 @@ base="$scheme://$host"
 bad=0
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-trap 'exit 143' INT TERM
 
 say() { # ok|WRONG, what, detail
   if [ "$1" = ok ]; then echo "ok     $2"; else echo "WRONG  $2: $3"; bad=1; fi

@@ -822,7 +822,7 @@ describe("the folder of the kept copy, judged before Wrangler starts, on every r
     ]) {
       refusedWith(
         folder,
-        /precious\.txt, which is not part of a kept copy/,
+        /precious\.txt.*which is not part of a kept copy/,
         ...args
       );
       assert.equal(
@@ -842,6 +842,13 @@ describe("the folder of the kept copy, judged before Wrangler starts, on every r
     symlinkSync(path.join(dir, "home"), link);
     refusedWith(link, why, ...ask("go"));
     refusedWith(`${link}/`, why, ...ask("go"));
+  });
+
+  it("refuses a link that leads nowhere, with nothing uploaded", () => {
+    const link = path.join(dir, "hanging");
+    symlinkSync(path.join(dir, "not-there"), link);
+    refusedWith(link, /link that leads nowhere/, ...ask("go"));
+    assert.equal(existsSync(path.join(dir, "not-there")), false);
   });
 
   it("takes a folder with a last slash and leaves one whole copy", () => {

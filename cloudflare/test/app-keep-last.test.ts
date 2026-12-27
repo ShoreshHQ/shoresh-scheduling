@@ -209,9 +209,9 @@ describe("a kept copy that can't be trusted stops the update, with a sentence, a
     stops(/There is no kept copy of the build that is live/);
   });
 
-  it("is empty of builds", () => {
+  it("has no build left in it", () => {
     rmSync(path.join(kept, "v"), { recursive: true });
-    stops(/There is no kept copy/);
+    stops(/not part of a kept copy/);
   });
 
   it("has a file changed by a byte, in a script or in the engine", () => {
@@ -274,7 +274,7 @@ describe("the folder of the kept copy is only ever used when it is for one", () 
 
   it("is never emptied when it holds anything else: a stray file is a refusal, and nothing is deleted", () => {
     const folder = precious();
-    refuses(/precious\.txt, which is not part of a kept copy/, () => {
+    refuses(/precious\.txt.*which is not part of a kept copy/, () => {
       remember(upload, folder);
     });
     refuses(/precious\.txt/, () => keptPath(folder));
@@ -332,6 +332,44 @@ describe("the folder of the kept copy is only ever used when it is for one", () 
     });
   });
 
+  it("is never a small website of someone's: pages alone don't make a kept copy, and nothing of it is deleted", () => {
+    const site = path.join(dir, "site");
+    mkdirSync(path.join(site, "about"), { recursive: true });
+    writeFileSync(path.join(site, "index.html"), "<html>mine</html>");
+    writeFileSync(path.join(site, "about/index.html"), "<html>about</html>");
+    refuses(
+      /(index\.html, about|about, index\.html) but no _headers, pages and v\/<build>\/ together/,
+      () => remember(upload, site)
+    );
+    refuses(/not part of a kept copy/, () => keptPath(site));
+    refuses(/not part of a kept copy/, () => checkedKept(site));
+    assert.equal(
+      readFileSync(path.join(site, "index.html"), "utf8"),
+      "<html>mine</html>"
+    );
+    assert.ok(existsSync(path.join(site, "about/index.html")));
+    // The same for the copy left aside, but a copy still being made may have less.
+    renameSyncOver(site, `${kept}.old`);
+    rmSync(kept, { recursive: true });
+    refuses(/not part of a kept copy/, () => keptPath(kept));
+    rmSync(`${kept}.old`, { recursive: true });
+    mkdirSync(`${kept}.next/small`, { recursive: true });
+    writeFileSync(`${kept}.next/index.html`, "half");
+    remember(upload, kept);
+    assert.equal(checkedKept(kept), newId);
+  });
+
+  it("refuses a link that leads nowhere, before anything is made", () => {
+    const hanging = path.join(dir, "hanging");
+    symlinkSync(path.join(dir, "not-there"), hanging);
+    refuses(/link that leads nowhere/, () => keptPath(hanging));
+    refuses(/link that leads nowhere/, () => remember(upload, hanging));
+    refuses(/link that leads nowhere/, () =>
+      keptPath(path.join(hanging, "inside"))
+    );
+    assert.equal(existsSync(path.join(dir, "not-there")), false);
+  });
+
   it("takes a missing or empty folder, with or without a last slash, and leaves one copy whole", () => {
     const fresh = path.join(dir, "fresh");
     remember(upload, `${fresh}/`);
@@ -368,19 +406,6 @@ describe("the folder of the kept copy is only ever used when it is for one", () 
     assert.equal(existsSync(kept), false);
     assert.equal(checkedKept(kept), oldId);
     assert.equal(existsSync(`${kept}.old`), false);
-    // A stop (an error) in the moment between the two moves, with the real keeping: one whole copy is there.
-    assert.throws(() => {
-      remember(upload, kept, () => {
-        assert.equal(existsSync(kept), false, "the old copy is aside");
-        assert.equal(
-          existsSync(`${kept}.next`),
-          true,
-          "the new copy is whole beside"
-        );
-        throw new Error("stopped");
-      });
-    }, /stopped/);
-    assert.equal(checkedKept(kept), oldId);
     // Stopped while the new copy was being made: half a copy beside, the old one whole.
     mkdirSync(`${kept}.next/v`, { recursive: true });
     writeFileSync(`${kept}.next/index.html`, "half");

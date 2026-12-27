@@ -40,7 +40,8 @@ const fault = {
   /** The header is taken off only for addresses that contain this. */
   stripOn: "",
   breakLook: 0,
-  hang: false
+  /** Addresses that contain this never answer. */
+  hang: ""
 };
 /** Which look the requests belong to: a new one starts after a quiet moment (the script waits between looks). */
 const looks = { count: 0, last: 0 };
@@ -65,7 +66,7 @@ before(async () => {
       looks.count++;
     }
     looks.last = Date.now();
-    if (fault.hang) {
+    if (fault.hang !== "" && (req.url ?? "").includes(fault.hang)) {
       return;
     }
     if (Date.now() < fault.brokenUntil || looks.count === fault.breakLook) {
@@ -242,8 +243,7 @@ describe("check-live right after an update", () => {
       { SETTLE_LIMIT: "-1" },
       { SETTLE_PAUSE: "1.5" },
       { CHECK_MAX_TIME: "x" },
-      { SETTLE_LOOKS: "0" },
-      { SETTLE_LOOK_MAX: "1 2" }
+      { SETTLE_LOOKS: "0" }
     ]) {
       const { code, out } = await look(bad);
       assert.equal(code, 2, out);
@@ -252,19 +252,18 @@ describe("check-live right after an update", () => {
     }
   });
 
-  it("ends as WRONG, and does not hang, when the site does not answer at all", async () => {
-    fault.hang = true;
+  it("ends as WRONG, and does not hang, when a machine does not answer for a file", async () => {
+    fault.hang = "app.js";
     try {
       const { code, out } = await look({
         CHECK_MAX_TIME: "1",
-        SETTLE_LOOK_MAX: "3",
-        SETTLE_LIMIT: "5"
+        SETTLE_LIMIT: "3"
       });
       assert.equal(code, 1, out);
-      assert.match(out, /took longer than 3 seconds/);
+      assert.match(out, /WRONG {2}app\.js answers/);
       assert.match(out, /Not settled after look/);
     } finally {
-      fault.hang = false;
+      fault.hang = "";
     }
   });
 });

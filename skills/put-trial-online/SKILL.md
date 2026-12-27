@@ -153,13 +153,14 @@ npm run app:online` (the app at the root of `trial/built-app`: the choice page, 
    aside, new moved in, old removed), so a stop leaves one whole copy.
 
    If the copy is missing (the first update after this was added, or a new computer), make it once, with the only
-   writer: in a separate worktree at the commit that is live (the build log says which), build its core
-   (`core/build-wasm.sh --features live --target-dir target/live`, so a stale core can't be shipped), then
-   `cd cloudflare && npm run app:online`, then
-   `node cloudflare/app/keep-last.ts remember cloudflare/trial/built-app "$PREVIEW_KEEP"` (run in that worktree, with
-   `PREVIEW_KEEP` set to the full path). A build of a commit has the same name everywhere, so a copy of the wrong
-   commit is refused by its name, not accepted. A `go` keeps the new build for the next update; a first deploy needs
-   nothing kept.
+   writer. Commits from before this was added don't have it, so build in a separate worktree at the commit that is
+   live (the build log says which) and run the script from the checkout you deploy from, with full paths: in the old
+   worktree run `npm ci` in `cloudflare/`, build its core (`core/build-wasm.sh --features live --target-dir
+   target/live`, so a stale core can't be shipped), then `npm run app:online` in `cloudflare/`; then
+   `node <this checkout>/cloudflare/app/keep-last.ts remember <old worktree>/cloudflare/trial/built-app "$PREVIEW_KEEP"`
+   (with `PREVIEW_KEEP` set to the full path). A build of a commit has the same name everywhere, so a copy of the
+   wrong commit is refused by its name, not accepted. A `go` keeps the new build for the next update; a first deploy
+   needs nothing kept.
 
 5. **Deploy.** The same command with the word `go` after the words (`... "<words>" go`). Only the first
    deploy is without `update`: always say `update` for a later version, and only at the host the preview is
@@ -167,7 +168,7 @@ npm run app:online` (the app at the root of `trial/built-app`: the choice page, 
    build live now** (`/v/<new>/` and `/v/<old>/`, the old one the exact kept bytes), and rules that name both;
    never a third (the one before is dropped at the next update). Do an update in two steps (recommended; why in step 9):
    - **First step:** `... "<words>" update stage go`. The pages stay the old ones; both builds' files are put
-     there. Then `ALSO_BUILD=<the new build, printed as "Keeps:"> sh skills/put-trial-online/check-live.sh "$PREVIEW_HOST"`,
+     there. Then `ALSO_BUILD=<the new build, the one after "beside the new build" in the "Keeps:" line> sh skills/put-trial-online/check-live.sh "$PREVIEW_HOST"`,
      which looks again until it has three clean looks in a row (about a minute; up to five), and says that the new
      build's files answer (the pages must still name the old build). Only when it says "Settled" go on.
    - **Second step:** `... "<words>" update go`. The pages now name the new build; the old build's files are still
@@ -232,7 +233,7 @@ npm run app:online` (the app at the root of `trial/built-app`: the choice page, 
      that has been dropped: reload fixes it; keeping only one build is the choice, so this lasts as long as the tab
      stays open, not a minute. (2) "Settled" is three clean looks in a row from here, not a look at every machine:
      a machine nobody looked at could still lag, for the same few seconds to two minutes, with a small chance
-     that a new page is served by it before it has the new files. (3) The one-step update (`update go`) has the
+     that a new page is served by it before it has the new files. (3) The one-step update (`update onestep go`) has the
      whole gap: for up to a couple of minutes, new pages on a machine with the old upload get 404 for their
      files, which is what happened on 2026-12-26. It clears by itself.
      A tab open across an update keeps working on what it has already loaded (the page, its script, the camp, and the

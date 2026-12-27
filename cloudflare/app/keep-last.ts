@@ -23,6 +23,7 @@
 import {
   cpSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   readdirSync,
   readFileSync,
@@ -80,11 +81,24 @@ function buildsIn(root: string): string[] {
     : [];
 }
 
+const isLink = (at: string): boolean => {
+  try {
+    return lstatSync(at).isSymbolicLink();
+  } catch {
+    return false;
+  }
+};
+
 /** A path with every link in it followed, as far as it exists (the rest is added on as written). */
 function real(wanted: string): string {
   const rest: string[] = [];
   let at = path.resolve(wanted);
   while (!existsSync(at) && path.dirname(at) !== at) {
+    if (isLink(at)) {
+      throw new Refusal(
+        `${at} is a link that leads nowhere, so it can't be used as a folder.`
+      );
+    }
     rest.unshift(path.basename(at));
     at = path.dirname(at);
   }
@@ -95,9 +109,23 @@ const inside = (inner: string, outer: string): boolean =>
   inner === outer || inner.startsWith(outer + path.sep);
 
 /** What in a folder is not part of a kept copy (its pages, `_headers` and `v/<build>/`), if anything. */
-function stray(folder: string): string | undefined {
+function stray(folder: string, whole: boolean): string | undefined {
   if (!statSync(folder).isDirectory()) {
     return "something that is not a folder";
+  }
+  // A kept copy that is whole has `_headers` and a build; one being made (`.next`) may have less.
+  const entries = readdirSync(folder).filter((one) => one !== JUNK);
+  if (
+    whole &&
+    entries.length > 0 &&
+    !(
+      entries.includes("_headers") &&
+      entries.includes("index.html") &&
+      existsSync(path.join(folder, "v")) &&
+      readdirSync(path.join(folder, "v")).some((one) => BUILD_NAME.test(one))
+    )
+  ) {
+    return `${entries.join(", ")} but no _headers, pages and v/<build>/ together`;
   }
   for (const one of readdirSync(folder, { withFileTypes: true })) {
     const at = path.join(folder, one.name);
@@ -165,7 +193,7 @@ export function keptPath(
   const old = `${kept}.old`;
   const next = `${kept}.next`;
   for (const one of [kept, old, next]) {
-    const odd = existsSync(one) ? stray(one) : undefined;
+    const odd = existsSync(one) ? stray(one, one !== next) : undefined;
     if (odd !== undefined) {
       throw new Refusal(
         `${one} holds ${odd}, which is not part of a kept copy, so it is not used or emptied. Name a folder of its own for PREVIEW_KEEP.`
@@ -304,7 +332,7 @@ export function checkedKept(
     buildsIn(kept).length === 0
   ) {
     throw new Refusal(
-      `There is no kept copy of the build that is live (looked in ${kept}). Make it once: in a separate worktree at the commit that is live now, build its core (core/build-wasm.sh --features live --target-dir target/live), run npm run app:online in cloudflare/, then node cloudflare/app/keep-last.ts remember cloudflare/trial/built-app ${kept}`
+      `There is no kept copy of the build that is live (looked in ${kept}). Make it once: in a separate worktree at the commit that is live now, run npm ci in its cloudflare/ folder, build its core (core/build-wasm.sh --features live --target-dir target/live) and run npm run app:online in cloudflare/; then, from the checkout you deploy from, run: node <this checkout>/cloudflare/app/keep-last.ts remember <that worktree>/cloudflare/trial/built-app ${kept}`
     );
   }
   const id = checkedBuild(kept, "The kept copy");
@@ -390,12 +418,7 @@ export function stage(
  * made whole beside, the old one moved aside, the new one moved in, and only then the old one removed: a
  * stop at any point leaves one whole copy, which `keptPath` finds again.
  */
-export function remember(
-  upload: string,
-  wantedKept: string,
-  /** For a test: called when the old copy is aside and the new one is not yet in, where a stop could come. */
-  between?: () => void
-): void {
+export function remember(upload: string, wantedKept: string): void {
   const kept = keptPath(wantedKept);
   const id = checkedBuild(upload, "The upload");
   checkPagesName(upload, id, "The upload");
@@ -411,7 +434,6 @@ export function remember(
   if (existsSync(kept)) {
     renameSync(kept, old);
   }
-  between?.();
   renameSync(next, kept);
   rmSync(old, { recursive: true, force: true });
 }
