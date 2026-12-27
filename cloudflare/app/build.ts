@@ -48,16 +48,23 @@ const HERE = import.meta.dirname;
 const REPO = path.resolve(HERE, "../..");
 const FORCE = path.join(REPO, "force-app/main/default");
 const LWC = path.join(FORCE, "lwc");
-/** The one place where a screen's own file gives way to this page's, which asks the Rust core. */
+/** The one place where a screen's own file (asked for `by` one of its files) gives way to this page's, which asks the Rust core. */
 const GIVE_WAY = [
   // The week's builder, in place of c/engine.
   { screen: "generatedSchedule", file: "pieces", here: "core/pieces.ts" },
   // Its elective seats, in place of c/electiveEngine.
   { screen: "electiveSeats", file: "place", here: "core/place.ts" },
+  // What it says of its linked choices, as the core answered with the run.
+  {
+    screen: "electiveSeats",
+    by: "seats",
+    file: "given",
+    here: "core/given.ts"
+  },
   // Roots, which shows its table before the core has counted its seats.
   { screen: "roots", file: "seats", here: "page/roots-seats.ts" }
-].map(({ screen, file, here }) => ({
-  asks: path.join(LWC, screen, `${screen}.js`),
+].map(({ screen, by = screen, file, here }) => ({
+  asks: path.join(LWC, screen, `${by}.js`),
   as: `./${file}`,
   todays: path.join(LWC, screen, `${file}.js`),
   here: path.join(HERE, here)
@@ -194,6 +201,7 @@ export default class extends LightningElement {
 
 const TODAYS_WORDS: Readonly<Record<string, string>> = {
   "todays/aboutText": path.join(LWC, "about/aboutText.js"),
+  "todays/electiveSeats": path.join(LWC, "electiveSeats/seats.js"),
   "todays/guideSteps": path.join(LWC, "guide/guideSteps.js")
 };
 /** Settings says only what is so on this page: which words, whose, and this page's in their place. */

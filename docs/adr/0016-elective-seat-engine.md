@@ -179,9 +179,9 @@ choices 38 to 44), built in the browser (`c/shoreshElectiveSeats` `linked.js`) a
   alone would skip them without a word ("attends none of its times"), dropping a written answer.
 - **A camper the engine fills one period at a time** although the set is placed (they take some
   of its times but not all, or hold a lock at one: `UNSUPPORTED_LINKED_CHOICE` with `camperIds`)
-  is worked out on the screen by the same rule (`linked.js` `splitOf`, checked against the
-  engine's findings) and named in the counter, so it shows whenever the run is read, not only
-  just after Assign seats.
+  is said by the engine (`linkedGiven`, from the same input; ELECT-6.9, 2026-12-27) and named in
+  the counter, so it shows whenever the run is read, not only just after Assign seats. A camper in
+  no bunk who can take one division's copy whole isn't named for another's.
 - **What comes back**: a seat placed as part of a linked choice carries `linkedChoiceId`
   (`<Id>|<division>`); Assign seats sends the linked choice's Id with it, and the server checks
   and saves it (`ElectiveLinkedSeats`, `Assignment__c.LinkedChoice__c`).
@@ -212,8 +212,8 @@ This amends choices 2 (D8), 4 and 7, and slice E7's blank-seats refusal.
   rather than "Closed", and the week grid counts its place (`ElectivePlaces`,
   `readElectivePlaces`).
   Proposed, or not open to a division or period, is how an offering isn't offered.
-- **Which periods a set has** is `linkedSetPlan` (exported, so the seats screen says exactly
-  what the engine did). A period the run can't give it (its time is not in the run, or its
+- **Which periods a set has** is `linkedSetPlan` (read by the seating and by
+  `linkedGiven`, so the seats screen says exactly what the engine did). A period the run can't give it (its time is not in the run, or its
   offering isn't offered then) is **left out**: the set is kept whole over the periods it has,
   all of them or none (`LINKED_PERIOD_LEFT_OUT`, with the periods and the campers who asked:
   "“Drama all week”: Wed 12:30 can’t be given in this run; its other periods were kept

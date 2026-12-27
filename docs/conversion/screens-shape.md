@@ -46,3 +46,64 @@ one edit cost up to 8 calls.
 2. **Hand edits:** move, lock and undo. The save queue is the hardest part, so it comes early.
    What happens beneath the drawing is built (`screens/README.md`, "`week/`"); the page doesn't draw it yet.
 3. Then open season, versions and publishing, imports, elective seats, one at a time.
+
+## Elective Seats, slice by slice
+
+Planned 2026-12-27, from today's screen (`lwc/electiveSeats`: `electiveSeats.js` 2,087 lines,
+`seats.js` 1,145). A new file, `screens/seats/open-run.ts`, will open a run: `openRun(...)` will give `state`, `do(action)`
+and `onChange`, as the open week does. It will hide which run is open for a week, set and schedule, the
+revision, a save that takes several parts, an answer that comes after the person has gone elsewhere,
+"changed since", undo and redo, and what the core is asked. A drawing layer will see rows, sentences
+and what may be done now.
+
+**Where the two files really split, by what the code does**
+
+| Today                                                                | What it does                                                | Goes to                                  |
+| -------------------------------------------------------------------- | ----------------------------------------------------------- | ---------------------------------------- |
+| `electiveSeats.js`: `loadSituation` to `afterPick`                   | Which week, set, schedule and run is open                   | `open-run.ts`                            |
+| `followSave`, `follow`, `assign`, `finalize`, `newVersion`, `isHere` | Saves in parts, late answers                                | `open-run.ts`, over `week/save-queue.ts` |
+| `change`, `save`, `takeBack`, `goneSince`, the undo keys             | A seat by hand, undo                                        | `open-run.ts`, over `week/history.ts`    |
+| Its getters (about half the file)                                    | What shows, what is allowed, in which words                 | `state`; the rest is drawing             |
+| `download*`, `print*`; `*Clear*`                                     | Files and prints; the Clear panel                           | A file each                              |
+| `focus*`, `fitBar`, `renderedCallback`                               | Focus and fitting                                           | Stays in the drawing layer               |
+| `seats.js`: `readRun`, bunk names                                    | A run's records matched up                                  | `reading.ts`                             |
+| `parseChoices`, `timeOfChoice`, `choicesOf`, `rankAt`; `linked.js`   | Which time each choice is for; a linked choice per division | The core                                 |
+| `engineInput`, `locksOf`, `heldOf`, `assignRequest`, `movedOf`       | What the core is asked, what is saved                       | `asking.ts`                              |
+| `buildBoard`, `problemSections`, `splitWords`, `needsLook`           | The board, the counter and its sentences                    | `board.ts`                               |
+
+**The slices, each merged alone**
+
+1. **What became of a linked choice** (register 203, this one). The core that seats the campers says it
+   (`linkedGiven`). Goes: `splitOf` and the screen's own plan of the sets.
+2. **`seats.js` cut along the table's lines**, a pure move, so the online page can swap one part at a
+   time (`GIVE_WAY` in `cloudflare/app/build.ts`, which fails if the old part is still in the page).
+3. **Room in the engine.** The core may be 1,789,501 bytes and is about 1,783,300: some 6,200 left. Trim it,
+   same answers, by what the next slice needs. Goes: nothing of the screen.
+4. **Which time a choice is for**, asked of the core. Goes: `parseChoices`, `timeOfChoice`, `choicesOf`,
+   `rankAt`, and in `linked.js` the copies of a linked choice for each division.
+5. **The board and its sentences** in `reading.ts` and `board.ts`. Goes: `readRun`, the bunk names,
+   `buildBoard`, `problemSections`, `splitWords`, `needsLook`.
+6. **Which run is open:** `open-run.ts` with `state` only, today's page still drawing it. Goes:
+   `loadSituation` to `afterPick`.
+7. **The heading and the pickers** drawn by the typed page. Register 207 ("Elective seats" in the core, the
+   rulebook and Apex) is mended here. Goes: their part of the html, the css and the getters.
+8. **The board, to look at,** drawn by the typed page. Goes: its part of the html, the css and the getters.
+9. **Assign, Finalize, New version,** with `asking.ts`. Goes: `followSave` to `newVersion`, `engineInput`,
+   `locksOf`, `heldOf`, `assignRequest`, `movedOf`.
+10. **A seat by hand, locks, undo.** Goes: `change` to `undoByKey`, `takeBack.js`.
+11. **Clear.** Goes: `clear.js` and its panel.
+12. **Downloads and prints.** Goes: `downloads.js`, and with it the last of the old screen online.
+
+"Goes" means out of the online app. Salesforce's screen and the connector keep today's files, held to
+the same cases, until they move; then the files are deleted.
+
+**How sameness is proven.** Slices 1, 3 and 4: the shared cases (`rulebook/cases/seats`) and thousands of
+random camps through today's JavaScript and the core, byte for byte. The others: recorded runs through
+old and new, comparing the requests, the state and every sentence; and the walk of the online app's
+screens (`skills/walk-the-screens`), with pictures, for each slice that draws.
+
+**What stays in the core**, and is asked, never written again: who gets which seat, seats left and
+limits, the elective times, linked seats, what changed since, a change by hand, clashes with other
+places, what Clear takes, and the camp's words (the door's `assignSeats`, `linkedGiven`, `seatLimit`,
+`electiveTimes`, `seatCounts`, `linkedSeats`, `seatsSeen`, `seatDifference`, `seatChange`, `othersAt`,
+`placeClashes`, `clearEarlier`, `linkedChoiceEdit`, `campWords`). `screens/seats` holds no seat rule.

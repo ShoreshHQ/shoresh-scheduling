@@ -289,6 +289,9 @@ Rust door, rather than as a rules area below (the pure Apex seat rules are one, 
   "seats": { "ok": true, "seats": [ … ], "dropped": [ … ] } }
 ```
 
+A made-up case with linked choices also holds `linkedGiven`: what the engine says became of them,
+ids and no words (ELECT-6.9; `electiveEngine.js` linkedGiven, the door's `linkedGiven`).
+
 `input` is assignSeats's own input, already neutral (its shape is in `electiveEngine.js`); `seats`
 is its whole answer. Every id in `input` is text: the Rust door refuses a number, true or false where
 an id goes (`idNotText`), as GEN-1.13 holds the week engine to, and a camper, time, offering, lock or
@@ -298,7 +301,7 @@ linked choice without its ids (`requestMissing`).
 tests ("Making the cases", below).
 
 CI checks them in the LWC Jest job (`__tests__/seats.test.js`) and through the Rust door's
-`assignSeats` (`core/engine/src/bin/rulebook.rs`). Make them again only when the solver's behaviour
+`assignSeats` and `linkedGiven` (`core/engine/src/bin/rulebook.rs`). Make them again only when the solver's behaviour
 is meant to change.
 
 ## What is compared, byte for byte
@@ -379,7 +382,7 @@ copy, and shows what would change; `-- --write` then writes exactly that (the re
 
 `cases/seats/synthetic.json` is always written: made-up camps for paths no test reaches (an
 offering matched by its own id, a rank of 0, sets sharing a period, a choice listed twice, a
-linked choice with no key or name, a rank of 1500) and 60 random camps of up to 80 campers
+linked choice with no key or name, a rank of 1500, a camper in no bunk given one division's copy) and 60 random camps of up to 80 campers
 (`randomElectiveCamp`, seeds 1001-1060). Each case must give the answer recorded from its JSON
 alone, or the make fails.
 

@@ -831,6 +831,79 @@ describe("electives, walked", () => {
       }
     ));
 
+  it("opens and assigns seats when only what became of linked choices isn't known, and says so", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        await page.locator('c-roots [data-card="weeks"]').waitFor();
+        await buildTheWeek(page);
+        await go(page, "electives");
+        await page
+          .locator('[data-screen="electives"]:visible')
+          .locator('[data-row-key="row-of1"][data-id="details"]')
+          .click();
+        const details = page.locator(`c-elective-details ${id("details")}`);
+        await details.locator(id("add-linked-choice")).click();
+        await details.locator(id("period")).click();
+        await keeps(page, [{ name: "Archery" }]);
+        await page.reload();
+        await go(page, "electiveSeats");
+        await page.locator(id("primary")).click();
+        await page
+          .locator(id("status"))
+          .getByText(/^\d+ of 37 placed\.$/)
+          .waitFor();
+        assert.equal(await page.locator(id("error")).count(), 0);
+        for (const width of [1024, 390]) {
+          await page.setViewportSize({ width, height: 844 });
+          await page.waitForTimeout(400);
+          await page
+            .locator(`${id("build-menu")} button`)
+            .first()
+            .click();
+          await page
+            .locator(`${id("why")} button`)
+            .first()
+            .click();
+          const said = page
+            .locator('[data-section="others"]:visible')
+            .getByText("Linked choices couldn't be checked", { exact: true });
+          await said.scrollIntoViewIfNeeded();
+          await said.waitFor();
+          await picture(page, `18-not-checked-${String(width)}`);
+          await page.keyboard.press("Escape");
+          await page.keyboard.press("Escape");
+        }
+      },
+      {
+        // The core answers everything but this, which is noted each of the three times it is
+        // asked, for whoever looks into it.
+        allowed: Array<RegExp>(3).fill(
+          /^What became of the linked choices isn't known\./
+        ),
+        start: (page) =>
+          page.addInitScript(() => {
+            globalThis.Worker = class extends Worker {
+              override postMessage(message: unknown): void {
+                const { ask, request } = message as {
+                  ask?: number;
+                  request?: string;
+                };
+                if (request?.includes('"call":"linkedGiven"') === true) {
+                  setTimeout(() => {
+                    this.dispatchEvent(
+                      new MessageEvent("message", { data: { failed: ask } })
+                    );
+                  });
+                } else {
+                  super.postMessage(message);
+                }
+              }
+            };
+          })
+      }
+    ));
+
   it("draws Roots' schedules while the core is still coming, and its seats once it is there", () =>
     chrome.walked(DESK, async (page) => {
       await page.locator('c-roots [data-card="weeks"]').waitFor();

@@ -16,7 +16,9 @@
 //!    campers placed again; one holding a taken seat is never dropped.
 //! 5. A seat a camper didn't ask for says why when the time shows it (`notRequestedReason`).
 //!
-//! What a director is told about a run is worked out by the seats screen, never here.
+//! What a director is told about a run is worded by the seats screen, never here. What it can't
+//! see in the seats, which linked choices couldn't be given whole and why, [`linked_given`] answers
+//! by the same reading the seating goes by.
 //!
 //! | File | What it does |
 //! |---|---|
@@ -40,27 +42,61 @@ mod error_order;
 #[cfg(test)]
 mod random;
 
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 use crate::failure::Failure;
 use crate::js::compare_text;
 
 use camp::Camp;
 use choices::Choices;
+use linked::Set;
+use output::{SetAside, Split};
 use read::Request;
 
 /// `assignSeats(input)`: `{ ok: true, seats, dropped }`, or a refusal for a request it can't read.
 pub fn assign_seats(input: &Value) -> Result<Value, Failure> {
+    answer(input, Asked::Seats)
+}
+
+/// `linkedGiven(input)`: `{ setAside, split }`, what became of the linked choices in the run
+/// `assignSeats` would make of the same input.
+pub fn linked_given(input: &Value) -> Result<Value, Failure> {
+    answer(input, Asked::LinkedGiven)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Asked {
+    Seats,
+    LinkedGiven,
+}
+
+/// Both read a run in this one place, so what is said of the seating can't come to differ from it.
+fn answer(input: &Value, asked: Asked) -> Result<Value, Failure> {
     let request = Request::read(input)?;
     let camp = Camp::of(&request);
-    let sets = linked::sets(&request, &camp);
-    let choices = Choices::of(&request, &camp, &sets);
-    let set_seats = linked::place(&camp, &sets, &choices);
+    let mut sets = linked::sets(&request, &camp);
+    if asked == Asked::Seats {
+        sets.all.retain(|set| !set.is_aside);
+    }
+    let choices = Choices::of(&request, &camp, &sets.all);
+    Ok(match asked {
+        Asked::Seats => seated(&camp, &sets.all, &choices),
+        Asked::LinkedGiven => {
+            let split = linked::split(&camp, &sets, &choices, &request.campers);
+            let aside: Vec<Value> = sets.aside.iter().map(SetAside::to_json).collect();
+            let split: Vec<Value> = split.iter().map(Split::to_json).collect();
+            json!({ "setAside": aside, "split": split })
+        }
+    })
+}
+
+fn seated<'a>(camp: &Camp<'a>, sets: &[Set<'a>], choices: &Choices<'a>) -> Value {
+    let set_seats = linked::place(camp, sets, choices);
 
     let mut solved = Vec::new();
     let mut dropped = Vec::new();
     for (at, (time, set_seats)) in camp.times.iter().zip(set_seats).enumerate() {
-        let (mut seats, not_run) = one_time::solve(at, time, set_seats, &choices);
+        let (mut seats, not_run) = one_time::solve(at, time, set_seats, choices);
         seats.sort_by_key(|s| s.camper.at);
         let seats: Vec<Value> = seats.iter().map(|s| s.to_json(time.id)).collect();
         solved.push((time.id, seats));
@@ -74,7 +110,7 @@ pub fn assign_seats(input: &Value) -> Result<Value, Failure> {
     answer.insert("ok".into(), Value::Bool(true));
     answer.insert("seats".into(), Value::Array(seats));
     answer.insert("dropped".into(), Value::Array(dropped));
-    Ok(Value::Object(answer))
+    Value::Object(answer)
 }
 
 #[cfg(test)]
@@ -144,6 +180,39 @@ mod tests {
         assert_eq!(
             answer(r#"{"call":"assignSeats"}"#),
             r#"{"answer":{"dropped":[],"ok":true,"seats":[]}}"#
+        );
+    }
+
+    /// ELECT-6.9: Archery on Wednesday for divisions 1 and 2, on Friday for division 2 alone, and a
+    /// camper in no bunk, who takes the first division's time each day. They are given division 1's
+    /// copy whole, so division 2's, which they are at camp for on Friday only, isn't said.
+    #[test]
+    fn a_camper_given_one_copy_whole_is_not_told_of_another() {
+        let ask = |call: &str, locks: &str| {
+            answer(&format!(
+                r#"{{"call":"{call}","input":{{"campers":[{{"id":"c1"}}],
+                "times":[{{"id":"wed1"}},{{"id":"wed2"}},{{"id":"fri2"}}],
+                "offerings":[{{"timeId":"wed1","activityId":"a","key":"a"}},
+                    {{"timeId":"wed2","activityId":"a","key":"a"}},{{"timeId":"fri2","activityId":"a","key":"a"}}],
+                "choices":[{{"camperId":"c1","key":"both","rank":1}}],
+                "attendance":{{"c1":["wed1","fri2"]}},"locks":[{locks}],
+                "linkedChoices":[{{"id":"both|1","key":"both"}},{{"id":"both|2","key":"both"}}],
+                "linkedChoiceTimes":[{{"linkedChoiceId":"both|1","timeId":"wed1","activityId":"a"}},
+                    {{"linkedChoiceId":"both|1","timeId":"fri1","activityId":"a"}},
+                    {{"linkedChoiceId":"both|2","timeId":"wed2","activityId":"a"}},
+                    {{"linkedChoiceId":"both|2","timeId":"fri2","activityId":"a"}}]}}}}"#
+            ))
+        };
+        assert!(ask("assignSeats", "").contains(r#""linkedChoiceId":"both|1""#));
+        assert_eq!(
+            ask("linkedGiven", ""),
+            r#"{"answer":{"setAside":[],"split":[]}}"#
+        );
+        let locked = r#"{"camperId":"c1","timeId":"wed1","activityId":"a"}"#;
+        assert!(!ask("assignSeats", locked).contains("linkedChoiceId"));
+        assert_eq!(
+            ask("linkedGiven", locked),
+            r#"{"answer":{"setAside":[],"split":[{"camperId":"c1","id":"both|1","reason":"locked"},{"camperId":"c1","id":"both|2","reason":"absent"}]}}"#
         );
     }
 

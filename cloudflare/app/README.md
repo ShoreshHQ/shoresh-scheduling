@@ -120,7 +120,8 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
   over `apply-plan.ts` and `copy-week.ts`. A line said to be fine is `week-accepts.ts`; a build forgets it.
 - **Electives** (`door/elective*.ts`, `door/linked-choices.ts`): the rules of seats are the core's, asked in
   `elective-core.ts`. Seats are placed by the core in the background worker (`core/place.ts`, put in the place of
-  `lwc/electiveSeats/place.js`). Every save of a run goes
+  `lwc/electiveSeats/place.js`), and what became of a linked choice comes from it with every run (`core/linked-given.ts`, over
+  the door, read by `core/given.ts` in the place of `given.js`). Every save of a run goes
   through `saveRun` (`door/seat-checks.ts`), which checks its revision and moves it on. A made-up camp's seats
   wait for its week to be built: until its schedule is there, a run isn't shown and keeps nothing from being
   deleted.

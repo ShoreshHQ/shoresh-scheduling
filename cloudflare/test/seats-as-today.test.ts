@@ -1,12 +1,13 @@
 /**
- * The app's elective seats are the Rust core's (app/core/place.ts), while the screen still explains a
- * linked choice with today's own linkedSetPlan. Over every shared case (rulebook/cases/seats), what it
- * explains is what the core seated; and the core's own answer, or why it gave none, reaches the screen.
+ * The app's elective seats are the Rust core's (app/core/place.ts), and so is what the screen says of a
+ * linked choice (app/core/given.ts). Over every shared case (rulebook/cases/seats), what the core says is
+ * what it seated, and what today's engine says; and the core's own answer, or why it gave none, reaches the screen.
  */
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { before, describe, it } from "node:test";
+import type { LinkedGiven } from "../app/core/given.ts";
 import { answerOf } from "../app/door/elective-core.ts";
 import { thrown } from "../app/door/errors.ts";
 import { CoreNotStarted } from "../../screens/week/open-week.ts";
@@ -22,7 +23,21 @@ const CASES = path.resolve(import.meta.dirname, "../../rulebook/cases/seats");
 interface Case {
   readonly id: string;
   readonly input: EngineInput & {
-    readonly linkedChoices?: readonly object[];
+    readonly linkedChoices?: readonly {
+      readonly id: string;
+      readonly key?: string | null;
+    }[];
+    readonly linkedChoiceTimes?: readonly {
+      readonly linkedChoiceId: string;
+      readonly timeId: string;
+      readonly activityId: string;
+      readonly offeringId?: string | null;
+    }[];
+    readonly offerings?: readonly {
+      readonly timeId: string;
+      readonly activityId: string;
+      readonly offeringId?: string | null;
+    }[];
   };
 }
 const cases = readdirSync(CASES).flatMap(
@@ -40,50 +55,83 @@ describe("a linked choice, explained and seated", () => {
     today = await todaysSeats();
   });
 
-  it("is given whole or not at all, and only when the screen says it is kept", (t) => {
+  it("is given whole or not at all, never to a camper said not to have it so, nor when it was set aside", (t) => {
     let whole = 0;
-    let aside = 0;
     let left = 0;
+    let not = 0;
+    let aside = 0;
     for (const { id, input } of cases) {
-      if (!input.linkedChoices?.length) {
+      const { linkedChoices } = input;
+      if (!linkedChoices?.length) {
         continue;
       }
-      const { sets, asideIds } = today.planOf(input);
-      const { seats } = answerTo(
-        JSON.stringify({ call: "assignSeats", input })
-      ) as Placed;
-      const given = new Map<string, string[]>();
-      for (const seat of seats) {
-        if (seat.linkedChoiceId !== undefined) {
-          const key = `${seat.linkedChoiceId}\n${seat.camperId}`;
-          given.set(key, [
-            ...(given.get(key) ?? []),
-            `${seat.timeId} ${seat.activityId}`
+      // A linked choice's own periods, from the rule (ELECT-4.2): those the run can give, and those left out.
+      const periodsOf = (
+        copy: string
+      ): { readonly own: string[]; readonly left: number } => {
+        const all = (input.linkedChoiceTimes ?? []).filter(
+          (one) => one.linkedChoiceId === copy
+        );
+        const own = all.filter(
+          (one) =>
+            input.times.some((time) => time.id === one.timeId) &&
+            input.offerings?.some(
+              (offering) =>
+                offering.timeId === one.timeId &&
+                (one.offeringId == null
+                  ? offering.activityId === one.activityId
+                  : offering.offeringId === one.offeringId)
+            )
+        );
+        return {
+          own: own.map((one) => `${one.timeId} ${one.activityId}`).sort(),
+          left: all.length - own.length
+        };
+      };
+      const ask = (call: string): unknown =>
+        answerTo(JSON.stringify({ call, input }));
+      const { seats } = ask("assignSeats") as Placed;
+      const given = ask("linkedGiven") as LinkedGiven;
+      assert.deepEqual(given, today.linkedGiven(input), id);
+      // Its copies, one for each division, share a key.
+      const keyOf = (copy: string): string =>
+        linkedChoices.findLast((one) => one.id === copy)?.key ?? copy;
+      const refused = new Set(
+        given.split.map((one) => `${one.camperId}\n${keyOf(one.id)}`)
+      );
+      const taken = new Map<string, string[]>();
+      for (const { camperId, linkedChoiceId, timeId, activityId } of seats) {
+        if (linkedChoiceId !== undefined) {
+          const key = `${linkedChoiceId}\n${camperId}`;
+          taken.set(key, [
+            ...(taken.get(key) ?? []),
+            `${timeId} ${activityId}`
           ]);
+          assert.ok(
+            !refused.has(`${camperId}\n${keyOf(linkedChoiceId)}`),
+            `${id}: ${camperId} was given ${linkedChoiceId}`
+          );
+          assert.ok(
+            !given.setAside.some((one) => one.id === linkedChoiceId),
+            `${id}: ${linkedChoiceId} was set aside`
+          );
         }
       }
-      for (const [key, at] of given) {
-        const [linked = ""] = key.split("\n");
-        const set = sets.get(linked);
-        assert.ok(set, `${id}: ${linked} is no set`);
-        assert.ok(!asideIds.has(linked), `${id}: ${linked} was set aside`);
-        assert.deepEqual(
-          at.sort(),
-          set.members
-            .map(({ timeId, activityId }) => `${timeId} ${activityId}`)
-            .sort(),
-          `${id}: ${linked}`
-        );
+      for (const [key, at] of taken) {
+        const [copy = ""] = key.split("\n");
+        const { own, left: out } = periodsOf(copy);
+        assert.deepEqual(at.sort(), own, `${id}: ${key}`);
         whole += 1;
-        left += set.left.length > 0 ? 1 : 0;
+        left += out > 0 ? 1 : 0;
       }
-      aside += asideIds.size;
+      not += refused.size;
+      aside += given.setAside.length;
     }
     // Enough of each kind for this to mean something.
     t.diagnostic(
-      `${String(whole)} given whole, ${String(left)} of them over the periods there are, ${String(aside)} set aside`
+      `${String(whole)} given whole, ${String(left)} of them over the periods there are, ${String(not)} campers not, ${String(aside)} set aside`
     );
-    assert.ok(whole > 50 && left > 0 && aside > 0);
+    assert.ok(whole > 50 && left > 0 && not > 50 && aside > 0);
   });
 });
 

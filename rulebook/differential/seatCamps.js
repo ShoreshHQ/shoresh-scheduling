@@ -5,8 +5,7 @@
  *
  * THE JAVASCRIPT IS THE REFERENCE, KNOWN BUGS INCLUDED. A comparison says the two engines agree,
  * never that either is right: where `assignSeats` is wrong the core is held to the same wrong
- * answer until Greg decides otherwise (a camper in no bunk told a linked choice can't be given
- * whole, register row 203, lives in `electiveSeats/linked.js`, which this solver does not call).
+ * answer until Greg decides otherwise.
  *
  * What a camp holds: campers (some with no choices, some away at a time), elective times (by
  * date, block and division, with ties), offerings (with seats, none or blank or 0 as no limit,
@@ -167,6 +166,10 @@ export function campOf(seed) {
       r.pick(["Pottery", "Archery", "l1", "\u{1F600}", "\uFF5E"]),
       0.3
     );
+    // One linked choice's copies for several divisions share its key.
+    if (linkedChoices.length > 0 && r.chance(0.3)) {
+      row.key = linkedChoices[0].key;
+    }
     linkedChoices.push(row);
     if (r.chance(0.05)) {
       id = r.pick(LINKED);
@@ -277,6 +280,9 @@ export const MUST_REACH = [
   "a one-time elective seat",
   "a linked choice of several periods",
   "a linked choice placed whole",
+  "a linked choice set aside",
+  ...["shared", "absent", "locked"].map((why) => `not given whole: ${why}`),
+  "a linked choice whole in one copy, not in another",
   "a locked seat kept",
   "a lock at a time the run doesn't have",
   "a seat from a whole-week choice",
@@ -290,7 +296,7 @@ export const MUST_REACH = [
   ...KINDS.map((k) => `rank kind ${k}`)
 ];
 
-export function reached(input, answer, got) {
+export function reached(input, answer, given, got) {
   const seats = (answer && answer.seats) || [];
   const times = input.times || [];
   const ids = new Set((input.campers || []).map((c) => c.id));
@@ -342,6 +348,36 @@ export function reached(input, answer, got) {
   hit(
     "a linked choice placed whole",
     seats.some((s) => s.linkedChoiceId)
+  );
+  const { setAside, split } = given;
+  hit("a linked choice set aside", setAside.length > 0);
+  for (const { reason } of split) {
+    hit(`not given whole: ${reason}`, true);
+  }
+  // Someone seated by one copy, away at some of another's times.
+  hit(
+    "a linked choice whole in one copy, not in another",
+    seats.some(
+      (s) =>
+        s.linkedChoiceId &&
+        input.attendance &&
+        input.linkedChoices.some((other) => {
+          const mine = input.linkedChoices.find(
+            (l) => l.id === s.linkedChoiceId
+          );
+          const at = [...(periods.get(other.id) || [])].filter((t) =>
+            timeIds.has(t)
+          );
+          const here = input.attendance[s.camperId] || [];
+          return (
+            other.id !== mine.id &&
+            other.key != null &&
+            other.key === mine.key &&
+            at.some((t) => here.includes(t)) &&
+            at.some((t) => !here.includes(t))
+          );
+        })
+    )
   );
   hit(
     "a locked seat kept",

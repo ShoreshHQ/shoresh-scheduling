@@ -7,6 +7,7 @@ import { doorOver } from "../door/door.ts";
 import { hereIn } from "../door/here.ts";
 import { rootsSeats } from "../door/seat-counts.ts";
 import { core } from "../core/core.ts";
+import { withLinkedGiven } from "../core/linked-given.ts";
 import { buildsFrom } from "../core/request.ts";
 import { campInThisTab } from "../door/camp.ts";
 import { openShelf, tidiesUp, TooSlow } from "../door/shelf.ts";
@@ -66,7 +67,7 @@ const opening = opened.then(async (kept) => {
     shelf,
     core.forSaves
   );
-  answerWith(doorOver(camp));
+  answerWith(withLinkedGiven(doorOver(camp), core.forSaves));
   // Only once the door says what it answers.
   leaveOutWhatIsntSo(document);
   const here = hereIn(camp);

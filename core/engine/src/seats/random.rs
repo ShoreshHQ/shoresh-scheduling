@@ -834,6 +834,7 @@ fn rows_in_another_order_give_the_same_seats() {
 #[test]
 fn seats_keep_the_rules() {
     let mut checked = 0;
+    let (mut whole, mut split) = (0, 0);
     for seed in 1..6000 {
         let input = request(seed);
         let Some(answer) = answer(&input) else {
@@ -867,6 +868,25 @@ fn seats_keep_the_rules() {
         for campers in periods.values() {
             assert_eq!(campers.values().collect::<BTreeSet<_>>().len(), 1, "{seed}");
         }
+        // ELECT-6.9: whoever was given a linked choice isn't said to have been refused it, by the
+        // key its copies share.
+        let said = super::linked_given(&input).unwrap();
+        let key_of = |id: &str| {
+            let mut linked = rows(&input, "linkedChoices").iter().rev();
+            let its = linked.find(|l| s(l, "id") == id).unwrap();
+            its["key"].as_str().unwrap_or(id).to_owned()
+        };
+        let refused: HashSet<(&str, String)> = rows(&said, "split")
+            .iter()
+            .map(|x| (s(x, "camperId"), key_of(s(x, "id"))))
+            .collect();
+        for (id, campers) in &periods {
+            for camper in campers.keys() {
+                assert!(!refused.contains(&(*camper, key_of(id))), "{seed}");
+                whole += 1;
+            }
+        }
+        split += refused.len();
         // ELECT-4.4: past its locks, an offering never goes over its seats. An offering or a
         // linked choice's period listed twice is left aside: each copy has seats of its own.
         let offered = rows(&input, "offerings");
@@ -892,4 +912,5 @@ fn seats_keep_the_rules() {
         }
     }
     assert!(checked > 500, "{checked}");
+    assert!(whole > 500 && split > 500, "{whole} {split}");
 }

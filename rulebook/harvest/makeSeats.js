@@ -9,10 +9,12 @@
  * 2. Always: cases/seats/synthetic.json, made-up camps written here: random camps
  *    (randomElectiveCamp, larger than the property test's) and the paths no test's camp reaches.
  *
+ * A made-up camp with linked choices also holds what is said of them (`linkedGiven`, ELECT-6.9).
+ *
  * Every case is run again from its JSON alone and must give exactly the answer recorded, or the
  * make fails, so a case holds nothing JSON can't carry.
  */
-import { assignSeats } from "c/electiveEngine";
+import { assignSeats, linkedGiven } from "c/electiveEngine";
 import { randomElectiveCamp } from "../../force-app/main/default/lwc/electiveEngine/__tests__/data/electiveCamp";
 import { canonical } from "../js/canonical";
 
@@ -305,6 +307,46 @@ const EDGE_LATER = [
       ],
       choices: [{ camperId: "c1", key: "a1", rank: 1500 }]
     }
+  },
+  {
+    from: "ELECT-6.9: a camper in no bunk is given one division's copy of a linked choice whole, and isn't told of the other; one locked out of it is (register 203)",
+    input: {
+      campers: [{ id: "c1" }, { id: "c2" }],
+      times: [
+        { id: "wed|1", date: "2026-07-08", blockOrder: 1, divisionOrder: 1 },
+        { id: "wed|2", date: "2026-07-08", blockOrder: 1, divisionOrder: 2 },
+        { id: "fri|2", date: "2026-07-10", blockOrder: 1, divisionOrder: 2 }
+      ],
+      offerings: ["wed|1", "wed|2", "fri|2"].map((timeId) => ({
+        timeId,
+        activityId: "a1",
+        key: "a1",
+        name: "Archery",
+        seats: 5
+      })),
+      choices: ["c1", "c2"].flatMap((camperId) => [
+        { camperId, key: "linked|both", rank: 1, rankKind: "ordered-fallback" },
+        ...["wed|1", "fri|2"].map((timeId) => ({
+          camperId,
+          key: "a1",
+          timeId,
+          rank: 1,
+          rankKind: "ordered-fallback"
+        }))
+      ]),
+      attendance: { c1: ["wed|1", "fri|2"], c2: ["wed|1", "fri|2"] },
+      locks: [{ camperId: "c2", timeId: "wed|1", activityId: "a1" }],
+      linkedChoices: [
+        { id: "both|1", key: "linked|both", name: "Archery both days" },
+        { id: "both|2", key: "linked|both", name: "Archery both days" }
+      ],
+      linkedChoiceTimes: [
+        { linkedChoiceId: "both|1", timeId: "wed|1", activityId: "a1" },
+        { linkedChoiceId: "both|1", timeId: "missing|fri|1", activityId: "a1" },
+        { linkedChoiceId: "both|2", timeId: "wed|2", activityId: "a1" },
+        { linkedChoiceId: "both|2", timeId: "fri|2", activityId: "a1" }
+      ]
+    }
   }
 ];
 
@@ -338,9 +380,13 @@ it("makes the rulebook's seat cases", () => {
     expect(c).not.toBeNull();
     synthetic.push(c);
   };
-  for (const e of EDGE) {
-    add(e.from, e.input);
-  }
+  const addEdge = ({ from, input }) => {
+    add(from, input);
+    if (input.linkedChoices) {
+      synthetic.at(-1).linkedGiven = linkedGiven(input);
+    }
+  };
+  EDGE.forEach(addEdge);
   // Bigger random camps than the property test's (seeds 1-300, up to 30 campers).
   for (let seed = 1001; seed <= 1060; seed++) {
     add(
@@ -348,8 +394,6 @@ it("makes the rulebook's seat cases", () => {
       randomElectiveCamp(seed, { maxCampers: 80 })
     );
   }
-  for (const e of EDGE_LATER) {
-    add(e.from, e.input);
-  }
+  EDGE_LATER.forEach(addEdge);
   write("synthetic.json", "rulebook/harvest/makeSeats.js", synthetic);
 });

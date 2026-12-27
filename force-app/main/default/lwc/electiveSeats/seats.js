@@ -20,7 +20,8 @@ import { weekdayName } from "c/dayNames";
 // For the connector, which assigns seats with this module (WEEK-1.7).
 export { setDayNaming } from "c/dayNames";
 import { dayLabel, shortClock } from "c/scheduleViews";
-import { linkedIdOf, linkedOf, linkedRows, splitOf } from "./linked";
+import { givenOf } from "./given";
+import { linkedIdOf, linkedOf, linkedRows, namedGiven } from "./linked";
 
 // The choices' kinds as Bring in choices saves them (ADR 0017 choice 16).
 const KIND = {
@@ -344,6 +345,33 @@ export function ordinal(n) {
 export function engineInput(run, terms) {
   const linked = linkedOf(run);
   const { choices, unmatched } = choicesOf(run, linked, terms || undefined);
+  const { locks: locked, stray } = locksOf(run);
+  // Seats held beside the closed ones' campers, who alone are seated again (ELECT-4.13).
+  const locks = locked.concat(
+    heldOf(run).map(({ seat, time, offering }) => ({
+      camperId: seat.camperId,
+      timeId: time.key,
+      activityId: offering.activityId
+    }))
+  );
+  return {
+    input: inputOf(run, linked, choices, { locks, stray }),
+    unmatched,
+    stray
+  };
+}
+
+/**
+ * What the engine is asked of a run's linked choices as it stands (linkedGiven): its input, with
+ * only the seats someone locked as locks, never those held for Assign (ELECT-4.13). The camp's words
+ * change only what is said of a choice, never which time it is for, so none are asked for.
+ */
+export function linkedQuestion(run) {
+  const linked = linkedOf(run);
+  return inputOf(run, linked, choicesOf(run, linked).choices, locksOf(run));
+}
+
+function inputOf(run, linked, choices, { locks, stray }) {
   const offerings = [];
   run.times.forEach((t) => {
     (t.offeringIds || []).forEach((id) => {
@@ -361,36 +389,22 @@ export function engineInput(run, terms) {
       });
     });
   });
-  const { locks: locked, stray } = locksOf(run);
-  // Seats held beside the closed ones' campers, who alone are seated again (ELECT-4.13).
-  const locks = locked.concat(
-    heldOf(run).map(({ seat, time, offering }) => ({
-      camperId: seat.camperId,
-      timeId: time.key,
-      activityId: offering.activityId
-    }))
-  );
-  // A lock that no longer fits still holds its camper's day and block: the engine gets no time
-  // there, so nothing it places can trip over or replace the locked seat (ADR 0016).
-  const attendance = attendanceOf(run, stray);
   return {
-    input: {
-      campers: run.campers.map((c) => ({ id: c.id })),
-      times: run.times.map((t) => ({
-        id: t.key,
-        date: t.day,
-        blockOrder: t.blockOrder,
-        divisionOrder: t.divisionOrder
-      })),
-      offerings,
-      choices,
-      attendance,
-      locks,
-      linkedChoices: linked.linkedChoices,
-      linkedChoiceTimes: linked.linkedChoiceTimes
-    },
-    unmatched,
-    stray
+    campers: run.campers.map((c) => ({ id: c.id })),
+    times: run.times.map((t) => ({
+      id: t.key,
+      date: t.day,
+      blockOrder: t.blockOrder,
+      divisionOrder: t.divisionOrder
+    })),
+    offerings,
+    choices,
+    // A lock that no longer fits still holds its camper's day and block: the engine gets no time
+    // there, so nothing it places can trip over or replace the locked seat (ADR 0016).
+    attendance: attendanceOf(run, stray),
+    locks,
+    linkedChoices: linked.linkedChoices,
+    linkedChoiceTimes: linked.linkedChoiceTimes
   };
 }
 
@@ -607,6 +621,11 @@ export function buildBoard(run, t) {
     t
   );
   const { locks, stray } = locksOf(run);
+  const given = namedGiven(
+    run,
+    linked,
+    givenOf(run, inputOf(run, linked, choices, { locks, stray }))
+  );
   const strayIds = new Set(stray.map((s) => s.id));
   const dropped = droppedOf(view);
   const slotCount = new Map();
@@ -679,7 +698,9 @@ export function buildBoard(run, t) {
     unreadable: unreadable.map((id) => run.camperById.get(id)).filter(Boolean),
     noOfferings: [],
     noSeats: run.offerings.filter((o) => !o.proposed && seatsUnset(o)),
-    linked: linked.problems,
+    linked: linked.problems.concat(given.problems),
+    // The engine couldn't say what became of the linked choices: said, never hidden (CORE-6.1).
+    linkedUnchecked: given.unchecked,
     uncovered: uncovered.map((u) => {
       const camper = run.camperById.get(u.camperId);
       const use = linked.usable.get(u.linkedChoiceId);
@@ -691,9 +712,10 @@ export function buildBoard(run, t) {
         division: camper.group ? camper.group.divisionName : null
       };
     }),
-    split: splitOf(linked, choices, attendanceOf(run, stray), locks).map(
-      (s) => ({ ...s, camper: run.camperById.get(s.camperId) })
-    )
+    split: given.split.map((s) => ({
+      ...s,
+      camper: run.camperById.get(s.camperId)
+    }))
   };
 
   const offeringRows = run.offerings
@@ -1054,6 +1076,14 @@ export function problemSections(board, t) {
       target: { view: "camper", camperId: p.unreadable[0].id }
     });
   }
+  if (p.linkedUnchecked) {
+    others.push({
+      key: "x|linkedUnchecked",
+      text: `${t.pFirst("LinkedChoice")} couldn't be checked`,
+      aside: "",
+      target: null
+    });
+  }
   const seen = new Set();
   p.unmatched.forEach((u) => {
     if (seen.has(u.text)) return;
@@ -1086,6 +1116,7 @@ export function splitWords(s, board) {
 export function needsLook(board) {
   const p = board.problems;
   return (
+    p.linkedUnchecked ||
     p.unplaced.length +
       p.dropped.length +
       p.belowMinimum.length +
@@ -1100,7 +1131,7 @@ export function needsLook(board) {
       p.notOnSchedule +
       p.unreadable.length +
       p.unmatched.length >
-    0
+      0
   );
 }
 

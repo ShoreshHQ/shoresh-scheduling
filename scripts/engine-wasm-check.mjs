@@ -89,9 +89,11 @@ const checks = [
   ),
   // Every seat case: the elective seat solver (rulebook/README.md, "A seat case").
   ...seatFiles.flatMap((f) =>
-    read(`seats/${f}`).cases.map((c) => [
-      { call: "assignSeats", input: c.input },
-      { answer: c.seats }
+    read(`seats/${f}`).cases.flatMap((c) => [
+      [{ call: "assignSeats", input: c.input }, { answer: c.seats }],
+      ...(c.linkedGiven
+        ? [[{ call: "linkedGiven", input: c.input }, { answer: c.linkedGiven }]]
+        : [])
     ])
   ),
   // A request it can't read comes back as a failure, not a trap.

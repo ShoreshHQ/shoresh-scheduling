@@ -100,7 +100,7 @@ describe("the page that opens a camp", () => {
   it("starts the engine's file coming before the camp is read, so no first question waits to start it", () => {
     const warmed = start.indexOf("core.warm()");
     const read = start.indexOf("camp.seasons()");
-    const answers = start.indexOf("answerWith(doorOver(camp))");
+    const answers = start.indexOf("answerWith(withLinkedGiven(doorOver(camp)");
     assert.ok(warmed > 0 && warmed < answers, "before any call is answered");
     assert.ok(answers < read, "and so before the camp is read");
   });
