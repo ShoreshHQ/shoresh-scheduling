@@ -9,6 +9,11 @@ import {
   SHORT_DAYS
 } from "c/terms";
 
+// Node's own file reading, required as the repo's other tests do (an import would read as an
+// Aura library to the code analyzer).
+const { readFileSync } = require("fs");
+const { join } = require("path");
+
 const LABELS = [
   { term: "Group", singular: "Bunk", plural: "Bunks", isCustom: true },
   {
@@ -184,6 +189,42 @@ describe("one plural rule before the camp words load", () => {
     expect(t.p("Day")).toBe("Days");
     expect(t.p("Lunch")).toBe("Lunches");
     expect(t.p("TimesPerWeek")).toBe("Times Per Week");
+  });
+});
+
+// CORE-1.35: the screens' plural and article are held to the rulebook's shared cases, the ones
+// Apex's CampWordRules (CampWordsCasesTest) and the Rust core pass too. words-007 (a line break in
+// a word) differs on purpose (register 103).
+describe("the rulebook's shared plural cases (CORE-1.35)", () => {
+  const cases = JSON.parse(
+    readFileSync(
+      join(__dirname, "../../../../../../rulebook/cases/campWords/cases.json"),
+      "utf8"
+    )
+  ).cases.filter((c) => ["words-006", "words-009"].includes(c.id));
+
+  it("holds the two cases, with SKY, CY, BUNK and CIT in them", () => {
+    const words = cases.flatMap((c) => c.ask.english);
+    expect(cases.map((c) => c.id)).toEqual(["words-006", "words-009"]);
+    for (const word of ["SKY", "CY", "BUNK", "CIT"]) {
+      expect(words).toContain(word);
+    }
+  });
+
+  it("gives every word its plural and article as Apex and the core do (a capital Y takes a plain s: SKYs)", () => {
+    for (const c of cases) {
+      for (const { word, plural, withArticle } of c.reply.answer) {
+        if (word === "") {
+          // Apex says "s" for nothing; a blank camp word has no plural to guess.
+          continue;
+        }
+        expect({ word, plural: guessPlural(word) }).toEqual({ word, plural });
+        expect({ word, said: article(word) }).toEqual({
+          word,
+          said: withArticle
+        });
+      }
+    }
   });
 });
 

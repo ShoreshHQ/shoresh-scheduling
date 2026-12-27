@@ -138,14 +138,15 @@ pub(crate) fn same_text(a: &str, b: &str) -> bool {
 }
 
 /// CORE-1.35, `CampWordRules.pluralOf`: "ies" after a consonant and y, "es" after s, x, z, ch and
-/// sh, else "s". Read on the word in lower case; only a small final y gives way to "ies".
+/// sh, else "s". Read on the word in lower case; only a small final y gives way to "ies": a word
+/// ending in a capital Y ("SKY", "CY") takes a plain "s", as capitals stay as typed.
 pub fn plural_of(singular: &str) -> String {
     let low = lower(singular);
     let one_line = !low.chars().any(line_break);
     let mut back = low.chars().rev();
     let last = back.next();
     let vowel_y = one_line && last == Some('y') && back.next().is_some_and(|c| "aeiou".contains(c));
-    if last == Some('y') && !vowel_y {
+    if singular.ends_with('y') && !vowel_y {
         return format!("{}ies", singular.strip_suffix('y').unwrap_or(singular));
     }
     if one_line && ["s", "x", "z", "ch", "sh"].iter().any(|e| low.ends_with(e)) {
@@ -546,8 +547,15 @@ mod tests {
         assert_eq!(plural_of("Day"), "Days");
         assert_eq!(plural_of("Lunch"), "Lunches");
         assert_eq!(plural_of("Box"), "Boxes");
-        // Apex's removeEnd: only a small y gives way.
-        assert_eq!(plural_of("SKY"), "SKYies");
+        // CORE-1.35 (2026-12-27): capitals stay as typed and only a small y gives way to "ies",
+        // so a capital Y takes a plain "s" (the shared cases words-006 and words-009).
+        assert_eq!(plural_of("SKY"), "SKYs");
+        assert_eq!(plural_of("CY"), "CYs");
+        assert_eq!(plural_of("SkY"), "SkYs");
+        assert_eq!(plural_of("BUNK"), "BUNKs");
+        assert_eq!(plural_of("CIT"), "CITs");
+        assert_eq!(plural_of("Sky"), "Skies");
+        assert_eq!(plural_of("sky"), "skies");
         // A line break stops Apex's patterns.
         assert_eq!(plural_of("a\nbox"), "a\nboxs");
         assert_eq!(standard_plural("Times per week"), "Times per week");
