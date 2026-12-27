@@ -12,51 +12,11 @@ import installedVersion from "@salesforce/apex/AppVersion.installedVersion";
 import { flush } from "test-support/flush";
 
 jest.mock(
-  "@salesforce/apex/LearnedController.getLearned",
-  () => ({ default: jest.fn() }),
-  { virtual: true }
-);
-jest.mock(
-  "@salesforce/apex/LearnedController.getLearnedHistory",
-  () => ({ default: jest.fn() }),
-  { virtual: true }
-);
-jest.mock(
-  "@salesforce/apex/LearnedController.changeLearned",
-  () => ({ default: jest.fn() }),
-  { virtual: true }
-);
-jest.mock(
-  "@salesforce/apex/LearnedController.changeLearnedIn",
-  () => ({ default: jest.fn() }),
-  { virtual: true }
-);
-jest.mock(
-  "@salesforce/apex/LearnedController.forgetLearned",
-  () => ({ default: jest.fn() }),
-  { virtual: true }
-);
-jest.mock(
-  "@salesforce/apex/LearnedController.undoChangeLearned",
-  () => ({ default: jest.fn() }),
-  { virtual: true }
-);
-jest.mock(
-  "@salesforce/apex/LearnedController.forgetLearnedPattern",
-  () => ({ default: jest.fn() }),
-  { virtual: true }
-);
-jest.mock(
   "@salesforce/apex/AppVersion.installedVersion",
   () => {
     const { createApexTestWireAdapter } = require("@salesforce/sfdx-lwc-jest");
     return { default: createApexTestWireAdapter(jest.fn()) };
   },
-  { virtual: true }
-);
-jest.mock(
-  "@salesforce/apex/LearnedController.restoreLearned",
-  () => ({ default: jest.fn() }),
   { virtual: true }
 );
 

@@ -18,32 +18,6 @@ const written = (records) =>
     return copy;
   });
 
-jest.mock(
-  "@salesforce/apex/ImportController.saveList",
-  () => ({ default: jest.fn() }),
-  { virtual: true }
-);
-jest.mock(
-  "@salesforce/apex/ImportController.saveWorkbook",
-  () => ({ default: jest.fn() }),
-  { virtual: true }
-);
-jest.mock(
-  "@salesforce/apex/ImportController.getSetupToReview",
-  () => ({ default: jest.fn() }),
-  { virtual: true }
-);
-jest.mock(
-  "@salesforce/apex/ImportController.getAnswers",
-  () => ({ default: jest.fn() }),
-  { virtual: true }
-);
-jest.mock(
-  "@salesforce/apex/ImportController.undoImport",
-  () => ({ default: jest.fn() }),
-  { virtual: true }
-);
-
 // A made-up camp: two locations, one activity.
 const SETUP = {
   season: { Id: "se1", Name: "Summer 2027", Camp__c: "c1" },

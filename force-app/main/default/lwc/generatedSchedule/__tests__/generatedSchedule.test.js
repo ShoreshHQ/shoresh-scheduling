@@ -35,32 +35,6 @@ import {
 } from "./data/camp";
 import { flush, until } from "test-support/flush";
 
-jest.mock(
-  "@salesforce/apex/GeneratedScheduleController.getInputs",
-  () => ({ default: jest.fn() }),
-  { virtual: true }
-);
-jest.mock(
-  "@salesforce/apex/GeneratedScheduleController.saveWeek",
-  () => ({ default: jest.fn() }),
-  { virtual: true }
-);
-jest.mock(
-  "@salesforce/apex/WeekAccepts.accepted",
-  () => ({ default: jest.fn() }),
-  { virtual: true }
-);
-jest.mock(
-  "@salesforce/apex/WeekAccepts.accept",
-  () => ({ default: jest.fn() }),
-  { virtual: true }
-);
-jest.mock(
-  "@salesforce/apex/SetupMatchController.getSetupChanges",
-  () => ({ default: jest.fn() }),
-  { virtual: true }
-);
-
 const SETUP = nsRecord({
   season: { Id: "a0Z000000000001AAA", Name: "Summer 2026" },
   weeks: [

@@ -6,12 +6,6 @@ import { bareName, bareRecord, nsName, nsRecord } from "test-support/namespace";
 import groupPlacements from "@salesforce/apex/SetupTablesController.groupPlacements";
 import { flush } from "test-support/flush";
 
-jest.mock(
-  "@salesforce/apex/SetupTablesController.groupPlacements",
-  () => ({ default: jest.fn() }),
-  { virtual: true }
-);
-
 const terms = buildTerms([
   { term: "Group", singular: "Bunk", plural: "Bunks", isCustom: true },
   { term: "Division", singular: "Unit", plural: "Units", isCustom: true },

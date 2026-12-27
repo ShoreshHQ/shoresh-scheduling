@@ -17,22 +17,6 @@ import { flush } from "test-support/flush";
 // grid: wiki engine care plan Q18) (c/engine's checkWeek does
 // the working out; its checks.test.js covers every rule). Synthetic camp: draftFixture, with the setup below.
 
-const apex = () => ({ default: jest.fn() });
-jest.mock("@salesforce/apex/ManualBuildController.getDraft", () => apex(), {
-  virtual: true
-});
-jest.mock(
-  "@salesforce/apex/ManualBuildController.startBlankWeek",
-  () => apex(),
-  { virtual: true }
-);
-jest.mock("@salesforce/apex/ManualBuildController.saveSlots", () => apex(), {
-  virtual: true
-});
-jest.mock("@salesforce/apex/ManualBuildController.addActivity", () => apex(), {
-  virtual: true
-});
-
 // Swim: 1 to 2 a week. Soccer: 2 to 3 a week, one bunk at a time. Both bunks are in Juniors.
 const SETUP = nsRecord({
   season: { Id: "se1", Name: "Summer 2026" },

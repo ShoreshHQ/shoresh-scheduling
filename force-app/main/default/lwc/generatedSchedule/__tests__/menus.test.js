@@ -13,12 +13,6 @@ import { nsRecord } from "test-support/namespace";
 import { PROGRAM, SCHEDULE, SMALL, WEEK, camp } from "./data/camp";
 import { flush } from "test-support/flush";
 
-jest.mock(
-  "@salesforce/apex/GeneratedScheduleController.getInputs",
-  () => ({ default: jest.fn() }),
-  { virtual: true }
-);
-
 const SETUP = nsRecord({
   season: { Id: "a0Z000000000001AAA", Name: "Summer 2026" },
   weeks: [{ Id: WEEK, Name: "Week 1" }],

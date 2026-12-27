@@ -10,22 +10,6 @@ import { nsRecord } from "test-support/namespace";
 import { flush } from "test-support/flush";
 import { countDaysFrom } from "c/dayNames";
 
-jest.mock(
-  "@salesforce/apex/ChoicesImportController.choicesSetup",
-  () => ({ default: jest.fn() }),
-  { virtual: true }
-);
-jest.mock(
-  "@salesforce/apex/ChoicesImportController.checkChoices",
-  () => ({ default: jest.fn() }),
-  { virtual: true }
-);
-jest.mock(
-  "@salesforce/apex/ChoicesImportController.bringInChoices",
-  () => ({ default: jest.fn() }),
-  { virtual: true }
-);
-
 const SETUP = {
   season: { Id: "se1", Name: "Summer 2027", Camp__c: "ca1" },
   weeks: [

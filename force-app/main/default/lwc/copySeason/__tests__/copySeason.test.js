@@ -8,17 +8,6 @@ import { FIELD } from "c/schema";
 import { nsRecord } from "test-support/namespace";
 import { flush } from "test-support/flush";
 
-jest.mock(
-  "@salesforce/apex/SeasonSetupController.previewCopy",
-  () => ({ default: jest.fn() }),
-  { virtual: true }
-);
-jest.mock(
-  "@salesforce/apex/SeasonSetupController.copySeason",
-  () => ({ default: jest.fn() }),
-  { virtual: true }
-);
-
 const SEASON = {
   Id: "s1",
   Name: "Summer 2026",
