@@ -112,3 +112,65 @@ fn a_request_that_is_no_record_is_refused() {
     }
     assert!(new(&Value::Null).contains("answer"));
 }
+
+/// A run's choices as they were saved, asked about: refused when a field is of the wrong kind or an id
+/// is missing, and never for what a camper's choices say, which is read or said not to be.
+#[test]
+fn saved_choices_are_refused_for_their_fields_and_never_for_what_they_say() {
+    let mut camp = camp();
+    camp["saved"] = json!({
+        "times": [{ "id": "t", "day": "2027-07-05", "dayNumber": "Day 1", "blockId": "b",
+            "blockName": "Period 1", "startTime": "09:00", "divisionId": "d" }],
+        "campers": [{ "id": "c", "choices": "[]", "times": ["t"] }],
+        "offerings": [{ "id": "o", "activityId": "a" }],
+        "linkedChoices": [{ "id": "l", "name": "n", "offeringId": "o", "appliesTo": "All",
+            "divisionIds": [], "periods": [{ "weekday": "Monday", "blockId": "b" }] }],
+    });
+    let answered = |at: &str, to: Value| {
+        let mut input = camp.clone();
+        *input.pointer_mut(&format!("/saved{at}")).unwrap() = to;
+        super::linked_given(&input)
+    };
+    for at in [
+        "",
+        "/times",
+        "/times/0",
+        "/times/0/id",
+        "/times/0/day",
+        "/times/0/dayNumber",
+        "/times/0/blockId",
+        "/times/0/blockName",
+        "/times/0/startTime",
+        "/times/0/divisionId",
+        "/campers",
+        "/campers/0/id",
+        "/campers/0/choices",
+        "/campers/0/times",
+        "/campers/0/times/0",
+        "/offerings/0/id",
+        "/offerings/0/activityId",
+        "/linkedChoices/0/id",
+        "/linkedChoices/0/name",
+        "/linkedChoices/0/offeringId",
+        "/linkedChoices/0/appliesTo",
+        "/linkedChoices/0/periods",
+        "/linkedChoices/0/periods/0/weekday",
+        "/linkedChoices/0/periods/0/blockId",
+    ] {
+        assert!(answered(at, json!(7)).is_err(), "{at}");
+    }
+    // A time a camper takes that the run doesn't have.
+    assert!(answered("/campers/0/times/0", json!("t9")).is_err());
+    for said in [
+        "",
+        "[",
+        "7",
+        "[7]",
+        r#"[{"a":7,"l":7,"k":7,"r":"x","d":7,"p":7}]"#,
+    ] {
+        assert!(
+            answered("/campers/0/choices", json!(said)).is_ok(),
+            "{said}"
+        );
+    }
+}

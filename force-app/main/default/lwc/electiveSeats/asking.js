@@ -4,20 +4,18 @@
  * and who it moved. Pure: no server calls, no clock, no chance.
  */
 import { assignSeats } from "c/electiveEngine";
-import { choicesOf } from "./choiceTimes";
-import { linkedIdOf, linkedOf } from "./linked";
+import { chosenOf } from "./chosen";
+import { linkedIdOf } from "./chosenWords";
 import { readRun } from "./reading";
 
 /**
  * The seat engine's input for this run (ADR 0016 choice 3): campers by Id, the times, each time's
- * offerings (keyed by their activity, as choices name them), choices, who takes which time, and
- * the locked seats that still fit, and the set's linked choices (slice E8, ./linked.js). Also the
- * locks that no longer fit (shown, never sent); the camper is not placed at their day and block,
+ * offerings (keyed by their activity, as choices name them), who takes which time, the locked
+ * seats that still fit, and the choices and linked choices (chosen.js asked). Also the locks that
+ * no longer fit (shown, never sent); the camper is not placed at their day and block,
  * which they still hold.
  */
-export function engineInput(run, terms) {
-  const linked = linkedOf(run);
-  const { choices, unmatched } = choicesOf(run, linked, terms || undefined);
+export function engineInput(run) {
   const { locks: locked, stray } = locksOf(run);
   // Seats held beside the closed ones' campers, who alone are seated again (ELECT-4.13).
   const locks = locked.concat(
@@ -28,23 +26,20 @@ export function engineInput(run, terms) {
     }))
   );
   return {
-    input: inputOf(run, linked, choices, { locks, stray }),
-    unmatched,
+    input: inputOf(run, chosenOf(run).asked, { locks, stray }),
     stray
   };
 }
 
 /**
  * What the engine is asked of a run's linked choices as it stands (linkedGiven): its input, with
- * only the seats someone locked as locks, never those held for Assign (ELECT-4.13). The camp's words
- * change only what is said of a choice, never which time it is for, so none are asked for.
+ * only the seats someone locked as locks, never those held for Assign (ELECT-4.13).
  */
 export function linkedQuestion(run) {
-  const linked = linkedOf(run);
-  return inputOf(run, linked, choicesOf(run, linked).choices, locksOf(run));
+  return inputOf(run, chosenOf(run).asked, locksOf(run));
 }
 
-export function inputOf(run, linked, choices, { locks, stray }) {
+export function inputOf(run, asked, { locks, stray }) {
   const offerings = [];
   run.times.forEach((t) => {
     (t.offeringIds || []).forEach((id) => {
@@ -71,13 +66,11 @@ export function inputOf(run, linked, choices, { locks, stray }) {
       divisionOrder: t.divisionOrder
     })),
     offerings,
-    choices,
     // A lock that no longer fits still holds its camper's day and block: the engine gets no time
     // there, so nothing it places can trip over or replace the locked seat (ADR 0016).
     attendance: attendanceOf(run, stray),
     locks,
-    linkedChoices: linked.linkedChoices,
-    linkedChoiceTimes: linked.linkedChoiceTimes
+    ...asked
   };
 }
 
@@ -232,7 +225,7 @@ export function movedOf(run, request) {
  * the engine run on it and what is saved. The screen takes the same steps, waiting for the engine
  * (place.js).
  */
-export function planSeats(view, terms) {
+export function planSeats(view) {
   const run = readRun(view);
-  return assignRequest(run, assignSeats(engineInput(run, terms).input));
+  return assignRequest(run, assignSeats(engineInput(run).input));
 }

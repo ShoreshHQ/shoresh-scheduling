@@ -46,7 +46,7 @@ async function assignElectiveSeats(
   }
   m.setDayNaming(body.dayNaming);
   const t = m.buildTerms(body.labels);
-  const request = m.planSeats(body.view, t);
+  const request = m.planSeats(body.view);
   const saved = await send(capability.api, {
     ...fields,
     seen: input.seen,

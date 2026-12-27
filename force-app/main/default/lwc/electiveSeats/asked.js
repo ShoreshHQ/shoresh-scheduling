@@ -1,7 +1,7 @@
 import { ordinal, timeLabel, timeWords } from "./board";
-import { CHOICES_READ, parseChoices, timeOfChoice } from "./choiceTimes";
+import { chosenOf } from "./chosen";
+import { CHOICES_READ } from "./chosenWords";
 import { bunkOf } from "./reading";
-import { linkedOf } from "./linked";
 
 /**
  * What a camper asked for, in order, with a tick on what they got (ELECT-6.7): the panel their
@@ -18,7 +18,8 @@ export function askedFor(run, seatAt, camperId, t) {
     bunk: bunkOf(run, camper, t),
     comment: camper.comment || ""
   };
-  const read = parseChoices(camper.choices);
+  const { linked, of } = chosenOf(run);
+  const read = of(camperId);
   if (read.outcome !== CHOICES_READ.SOME) {
     const unreadable = read.outcome === CHOICES_READ.UNREADABLE;
     return { ...about, none: !unreadable, unreadable, lists: [] };
@@ -28,15 +29,12 @@ export function askedFor(run, seatAt, camperId, t) {
     const placed = seatAt.get(`${camperId}|${time.key}`);
     return placed && placed.offering ? placed.offering.activityId : null;
   };
-  const linked = linkedOf(run).usable;
   // away: a day and time on the sheet that this schedule doesn't have, in the sheet's own words.
-  const asked = read.choices.map((choice) => {
-    const { timeKey, unmatched } = timeOfChoice(run, camper, choice, t);
-    const away = unmatched
-      ? [choice.d, choice.p].filter(Boolean).join(" ")
-      : "";
-    return { choice, timeKey, away };
-  });
+  const asked = read.choices.map(({ choice, timeKey, away }) => ({
+    choice,
+    timeKey,
+    away: away ? [choice.d, choice.p].filter(Boolean).join(" ") : ""
+  }));
   // An activity chosen for one time by itself is that list's there, not the week's too.
   const byItself = new Set(
     asked.map(({ choice, timeKey }) => `${timeKey}|${choice.a}`)

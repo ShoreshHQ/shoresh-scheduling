@@ -1,20 +1,16 @@
 /**
- * The core that seats the campers also says whom it couldn't give a linked choice whole, and why
- * (ELECT-6.9). The seats screen draws at once and the core answers later, so its answer comes with every
- * run the door gives, and `given.ts` reads it there. Apart from that file, which today's `board.js` reads,
- * because this one reads `reading.js` and `asking.js`.
+ * The core that seats the campers also says which time each of their choices is for and how they ranked
+ * it (`chosen.ts`), and whom it couldn't give a linked choice whole, and why (ELECT-6.9). The seats screen draws at once and the core answers later, so its answer comes with every
+ * run the door gives, and `given.ts` and `chosen.ts` read it there. Apart from those files, which today's
+ * screen reads, because this one reads `reading.js` and `asking.js`.
  */
 import { linkedQuestion } from "todays/electiveSeats/asking";
 import { readRun } from "todays/electiveSeats/reading";
 import type { Door } from "../door/calls.ts";
 import { answerOf } from "../door/elective-core.ts";
-import type { LinkedGiven, RunGiven } from "./given.ts";
+import type { RunGiven } from "./given.ts";
 
-/** A run as the door answers it, in as much as is read here. */
-interface Run {
-  readonly linkedChoices: readonly object[];
-}
-const NONE: LinkedGiven = { setAside: [], split: [] };
+type Given = NonNullable<RunGiven["linkedGiven"]>;
 
 /** The calls that answer with a run as it is now, and the one that answers with it inside. */
 const RUNS = [
@@ -27,25 +23,25 @@ const RUNS = [
 const DOWNLOAD = "ElectiveSeatsController.runDownload";
 
 /**
- * The same door, each run it answers with saying what became of its linked choices. Only a side line of
- * the screen: when the core gives no answer the run still opens, or its save still stands, and the
- * screen says they couldn't be checked.
+ * The same door, each run it answers with saying what its campers chose and what became of its
+ * linked choices. When the core gives no answer the run still opens, or its save still stands, and the
+ * screen says they couldn't be read or checked.
  */
 export function withLinkedGiven(
   door: Door,
   askCoreRaw: (request: string) => Promise<string>
 ): Door {
-  const answered = (run: Run): Promise<LinkedGiven | null> =>
-    answerOf<LinkedGiven>(
+  const answered = (run: object): Promise<Given | null> =>
+    answerOf<Given>(
       { askCoreRaw },
       { call: "linkedGiven", input: linkedQuestion(readRun(run)) }
     ).catch((error: unknown) => {
-      console.warn("What became of the linked choices isn't known.", error);
+      console.warn("What the campers chose isn't known.", error);
       return null;
     });
-  const given = async (run: Run): Promise<Run & RunGiven> => ({
+  const given = async (run: object): Promise<RunGiven> => ({
     ...run,
-    linkedGiven: run.linkedChoices.length === 0 ? NONE : await answered(run)
+    linkedGiven: await answered(run)
   });
   const over = (
     name: string,
@@ -59,9 +55,9 @@ export function withLinkedGiven(
   };
   return Object.assign(
     { ...door },
-    ...RUNS.map((name) => over(name, (run) => given(run as Run))),
+    ...RUNS.map((name) => over(name, (run) => given(run as object))),
     over(DOWNLOAD, async (download) => {
-      const { view, ...rest } = download as { readonly view: Run };
+      const { view, ...rest } = download as { readonly view: object };
       return { ...rest, view: await given(view) };
     })
   ) as Door;

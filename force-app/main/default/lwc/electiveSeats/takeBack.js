@@ -3,7 +3,7 @@
  * still stands as a change left it, and what in setup now keeps it from going back.
  * Pure: from the run's seats as the server sent them.
  */
-import { linkedOf } from "./linked";
+import { chosenOf } from "./chosen";
 import { readRun } from "./reading";
 
 /** A seat as Undo needs it, at one camper's time; null when they have none. */
@@ -40,12 +40,11 @@ export function standsAsLeft(view, { before, ...at }) {
 
 /** Whether a seat then can still be this linked choice's (ElectiveLinkedSeats.add). */
 function fitsLinked(run, { offeringId, linkedChoiceId }, time) {
-  const use = linkedOf(run).usable.get(linkedChoiceId);
-  return (
-    !!use &&
-    use.offering.id === offeringId &&
-    use.copies.some(({ times }) => times.includes(time.key))
-  );
+  const { known, linked } = chosenOf(run);
+  // Not known here: the save checks it, and says so.
+  if (!known) return true;
+  const use = linked.get(linkedChoiceId);
+  return !!use && use.offering.id === offeringId && use.timeKeys.has(time.key);
 }
 
 /**

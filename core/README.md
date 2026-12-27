@@ -55,6 +55,7 @@ the old engine.
 | `patterns/`      | Rules area from JavaScript: all pass (door calls `patternTemplates`, `patterns`, `patternSuggestions`, `builtInSuggestion`, `autoAnswers`, `withLearning`, `whose`, `fromAnswers`, `staleAuto`, `autoAppliedIn`)             |
 | `learnedScreen/` | Rules area from JavaScript: all pass (door calls `learnedDescribe`, `learnedRow`, `learnedPatternRows`, `learnedBuiltIn`, `learnedMatches`, `learnedIsAnswer`, `learnedHistory`)                                             |
 | `setTimes/`      | Rules area from Apex: all pass (door calls `startWeek`, `startSpecialDay`, `setTimeClash`); some of them not yet run against today's Apex (register 175)                                                                     |
+| `seatChoices/`   | Rules area from JavaScript: all pass (door calls `assignSeats` and `linkedGiven`, asked with `saved`)                                                                                                                        |
 
 Every protocol step is ported: every step case in `steps/` and `why/` passes.
 One door call, `steps`, answers every step of a camp's Generate from one run (step 1, each
@@ -167,6 +168,7 @@ cargo build with `-j 2`; CI runs all of them, `docs/ci-setup.md`):
 | Seat rules benchmark | `cargo test -j 2 --release -p engine --test seat_rules_bench -- --ignored --nocapture` |
 | Elective seats, random camps and invariants | `cargo test -j 2 -p engine --lib seats::` (`DIFF_SEEDS`, 20,000 by default; `DIFF_FROM`) |
 | Elective seats benchmark | `cargo test -j 2 --release -p engine --test seats_bench -- --ignored --nocapture` |
+| Campers' choices differential, JavaScript against the WebAssembly | `npx sfdx-lwc-jest -- --config jest.differential.config.js --maxWorkers=2 seatChoices` (`DIFF_CHOICES_SEEDS`, 3,000 by default; `DIFF_CHOICES_FROM`; build the WebAssembly first) |
 | Learned screen, the core's own random requests and invariants | `cargo test -j 2 -p engine --lib learned_screen::` (`DIFF_SEEDS`, `DIFF_FROM`) |
 | Learned screen differential, JavaScript against the WebAssembly | `npx sfdx-lwc-jest -- --config jest.differential.config.js --maxWorkers=2 learned-screen` (`DIFF_LEARNED_SEEDS`, 5,000 by default; `DIFF_LEARNED_FROM`; build the WebAssembly first) |
 | Learned screen benchmark | `cargo test -j 2 --release -p engine --test learned_bench -- --ignored --nocapture` |

@@ -148,6 +148,11 @@ The engine is unchanged; Elective seats (repo ADR 0018 choices 28 to 37) is its 
 
 ## Slice E8: linked choices in the engine's input (2026-10-23)
 
+**Since 2026-12-27 the online app's core builds this input itself**, from the choices and linked choices as the
+camp keeps them (`core/engine/src/seats/saved.rs`), and says what it read of them. The rules below are the same;
+Salesforce's screen and the connector still build it in the browser, held to the core by
+`rulebook/cases/seatChoices` and random runs (`rulebook/differential/__tests__/seatChoices.test.js`).
+
 The engine is unchanged. Elective seats now passes the set's linked choices (repo ADR 0018
 choices 38 to 44), built in the browser (`c/shoreshElectiveSeats` `linked.js`) as the desktop's
 `deriveChoices.js` and `solvableBundles.js` build them (desktop ADR `2026-09-29-linked-elective-bundles`):

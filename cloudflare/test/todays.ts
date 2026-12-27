@@ -212,13 +212,11 @@ export async function todays(): Promise<Todays> {
   return (await todaysCode(ENTRY)) as Todays;
 }
 
-/** The seats screen's own files the app's page gives another place or name (app/build.ts). */
 const SEATS = path.join(LWC, "electiveSeats");
-const GIVEN = path.join(REPO, "cloudflare/app/core/given.ts");
 
 /**
  * Whatever `contents` takes from today's screens, which it imports as they do ("c/terms"). `asOnThePage`:
- * what the seats screen says of linked choices is the core's (app/core/given.ts), as app/build.ts puts it.
+ * what the seats screen says of choices is the core's (app/core/chosen.ts, given.ts), as app/build.ts puts it.
  */
 export async function todaysCode(
   contents: string,
@@ -246,10 +244,18 @@ export async function todaysCode(
               path: path.join(SEATS, `${path.basename(name)}.js`)
             })
           );
-          at.onResolve({ filter: /^\.\/given$/ }, ({ importer }) =>
-            asOnThePage && importer === path.join(SEATS, "board.js")
-              ? { path: GIVEN }
-              : undefined
+          at.onResolve(
+            { filter: /^\.\/(chosen|given)$/ },
+            ({ importer, path: name }) =>
+              asOnThePage && path.dirname(importer) === SEATS
+                ? {
+                    path: path.join(
+                      REPO,
+                      "cloudflare/app/core",
+                      `${path.basename(name)}.ts`
+                    )
+                  }
+                : undefined
           );
           at.onResolve({ filter: /^test-support\// }, ({ path: name }) => ({
             path: path.join(REPO, "jest", `${path.basename(name)}.js`)

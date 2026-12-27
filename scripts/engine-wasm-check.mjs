@@ -83,7 +83,8 @@ const checks = [
     "seatRules",
     "patterns",
     "learnedScreen",
-    "setTimes"
+    "setTimes",
+    "seatChoices"
   ].flatMap((area) =>
     read(`${area}/cases.json`).cases.map((c) => [c.ask, c.reply])
   ),

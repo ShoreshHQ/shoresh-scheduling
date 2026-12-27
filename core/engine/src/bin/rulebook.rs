@@ -70,6 +70,7 @@ const RULES: &[&str] = &[
     "patterns/",
     "learnedScreen/",
     "setTimes/",
+    "seatChoices/",
 ];
 
 /// Case folders not ported yet: every file in them is counted, none is run.

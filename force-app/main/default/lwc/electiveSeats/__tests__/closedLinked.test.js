@@ -1,14 +1,9 @@
 // ELECT-4.13 with a camper's two days and with a linked choice: closing one elective takes only the
 // seats in it, and a linked choice whose elective is closed closes whole. Every name is made up.
 import { assignSeats } from "c/electiveEngine";
-import { buildTerms } from "c/terms";
 import { assignRequest, engineInput, heldOf, movedOf } from "../asking";
 import { readRun } from "../reading";
 import { MONDAY, TUESDAY, assignedView, runView, seat } from "./data/run";
-
-const t = buildTerms([
-  { term: "Group", singular: "Bunk", plural: "Bunks", isCustom: true }
-]);
 
 const without = (offering) =>
   runView().times.map((time) => ({
@@ -27,7 +22,7 @@ describe("a camper with seats on two days, one elective closed", () => {
       })
     );
     expect(heldOf(run).map(({ seat: held }) => held.id)).toEqual(["m2"]);
-    const request = assignRequest(run, assignSeats(engineInput(run, t).input));
+    const request = assignRequest(run, assignSeats(engineInput(run).input));
     const tuesday = request.seats.filter(
       (s) => s.camperId === "c1" && s.day === TUESDAY
     );
@@ -69,7 +64,7 @@ describe("a linked choice whose elective is closed", () => {
       })
     );
     expect(heldOf(run)).toEqual([]);
-    const request = assignRequest(run, assignSeats(engineInput(run, t).input));
+    const request = assignRequest(run, assignSeats(engineInput(run).input));
     expect(request.seats.some((s) => s.offeringId === "o2")).toBe(false);
     expect(
       movedOf(run, request)

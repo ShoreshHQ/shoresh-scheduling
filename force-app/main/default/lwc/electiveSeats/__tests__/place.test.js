@@ -12,7 +12,7 @@ describe("placeSeats", () => {
 
   it("answers as the engine does, so what is saved is what the connector saves", async () => {
     const run = readRun(runView());
-    const { input } = engineInput(run, terms);
+    const { input } = engineInput(run);
     const placed = await placeSeats(input);
     expect(placed.seats.length).toBeGreaterThan(0);
     expect(placed).toEqual(assignSeats(input));

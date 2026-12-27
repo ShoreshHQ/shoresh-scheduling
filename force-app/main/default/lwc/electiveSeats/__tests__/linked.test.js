@@ -10,7 +10,8 @@ import { choicesOf } from "../choiceTimes";
 import { readRun } from "../reading";
 import * as given from "../given";
 import { fullReportSheets, readDownload } from "../downloads";
-import { linkedIdOf, linkedOf, namedGiven, weekdayOf } from "../linked";
+import { linkedIdOf, namedGiven, weekdayOf } from "../chosenWords";
+import { linkedOf } from "../linked";
 import { MONDAY, TUESDAY, runView, seat } from "./data/run";
 
 jest.mock("../given", () => ({
@@ -77,7 +78,7 @@ describe("linked choices in the engine's input", () => {
   });
 
   it("passes each linked choice once per division it applies to, at that division's times", () => {
-    const { input } = engineInput(readRun(linkedView()), t);
+    const { input } = engineInput(readRun(linkedView()));
     expect(input.linkedChoices).toEqual([
       { id: "lc1|d1", key: "linked|lc1", name: "Drama both days" }
     ]);
@@ -133,7 +134,7 @@ describe("linked choices in the engine's input", () => {
 
   it("places the camper in it as a set, and Assign sends which linked choice each seat is part of", () => {
     const run = readRun(linkedView());
-    const { input } = engineInput(run, t);
+    const { input } = engineInput(run);
     const result = assignSeats(input);
     expect(result.ok).toBe(true);
     const maya = result.seats.filter((s) => s.camperId === "c1");
@@ -203,8 +204,8 @@ describe("linked choices in the engine's input", () => {
       campers: [...view.campers].reverse(),
       times: [...view.times].reverse()
     };
-    const once = assignSeats(engineInput(readRun(view), t).input);
-    const again = assignSeats(engineInput(readRun(shuffled), t).input);
+    const once = assignSeats(engineInput(readRun(view)).input);
+    const again = assignSeats(engineInput(readRun(shuffled)).input);
     expect(again.seats).toEqual(once.seats);
     expect(again.dropped).toEqual(once.dropped);
   });
@@ -222,7 +223,7 @@ describe("linked choices in the engine's input", () => {
         ]
       })
     );
-    const { input } = engineInput(run, t);
+    const { input } = engineInput(run);
     expect(input.linkedChoices).toEqual([]);
     expect(input.choices).toEqual([
       {
@@ -265,7 +266,7 @@ describe("what keeps a linked choice from being placed as a set", () => {
     };
     const view = linkedView([wednesday]);
     const run = readRun(view);
-    const { input } = engineInput(run, t);
+    const { input } = engineInput(run);
     expect(input.linkedChoiceTimes.map((m) => m.timeId)).toEqual([
       `${MONDAY}|b1|d1`,
       `${TUESDAY}|b1|d1`,
@@ -343,7 +344,7 @@ describe("what keeps a linked choice from being placed as a set", () => {
       ]
     ]);
     // The engine keeps the first by name ("Drama again") as a set and sets the other aside.
-    const result = assignSeats(engineInput(run, t).input);
+    const result = assignSeats(engineInput(run).input);
     expect(result.seats.some((s) => s.linkedChoiceId === "lc1|d1")).toBe(false);
     // Maya asked for the one set aside: said, with the set kept and the period.
     const section = problemSections(board, t).find((x) => x.key === "split");
@@ -410,7 +411,7 @@ describe("a camper a linked choice doesn't cover", () => {
       [{ n: "Drama", a: "a2", l: "lc1", r: 1, k: "ranked" }]
     );
     const run = readRun(view);
-    const { input } = engineInput(run, t);
+    const { input } = engineInput(run);
     expect(input.linkedChoices.map((c) => c.id)).toEqual(["lc1|d1"]);
     expect(input.choices.filter((c) => c.camperId === "c5")).toEqual([
       {
@@ -487,7 +488,7 @@ describe("a camper a linked choice doesn't cover", () => {
         ])
       ]
     });
-    const { input } = engineInput(run, t);
+    const { input } = engineInput(run);
     expect(input.linkedChoices.map((c) => c.id)).toEqual(["lc1|d1"]);
     expect(
       input.choices
@@ -528,7 +529,7 @@ describe("a camper who asked for a linked choice but can't have it as a set", ()
       seats: [seat("x1", "c1", TUESDAY, "o1", { locked: true, byHand: true })]
     };
     const run = readRun(view);
-    const result = assignSeats(engineInput(run, t).input);
+    const result = assignSeats(engineInput(run).input);
     // The engine doesn't give either the set.
     expect(
       result.seats.filter(
@@ -609,7 +610,7 @@ describe("ELECT-6.9: a camper in no bunk, in a linked choice several divisions t
 
   it("is given one division's copy whole, and nothing says she wasn't", () => {
     const run = readRun(view());
-    const { seats } = assignSeats(engineInput(run, t).input);
+    const { seats } = assignSeats(engineInput(run).input);
     expect(
       seats.map((s) => [s.timeId, s.activityId, linkedIdOf(s.linkedChoiceId)])
     ).toEqual([
@@ -624,7 +625,7 @@ describe("ELECT-6.9: a camper in no bunk, in a linked choice several divisions t
     const run = readRun(
       view([seat("x1", "c4", MONDAY, "o1", { locked: true, byHand: true })])
     );
-    const { seats } = assignSeats(engineInput(run, t).input);
+    const { seats } = assignSeats(engineInput(run).input);
     expect(seats.some((s) => s.linkedChoiceId)).toBe(false);
     expect(buildBoard(run, t).problems.split.map((s) => s.reason)).toEqual([
       "locked",
@@ -686,7 +687,7 @@ describe("what the engine is asked of linked choices apart from the seats", () =
     "unanswered (%s), is said and nothing else is lost",
     (none) => {
       const run = readRun(linkedView());
-      expect(namedGiven(run, linkedOf(run), none)).toEqual({
+      expect(namedGiven(run, linkedOf(run).usable, none)).toEqual({
         problems: [],
         split: [],
         unchecked: true

@@ -20,7 +20,7 @@ const t = buildTerms([
 ]);
 describe("the engine's input, and what Assign seats sends", () => {
   it("offers each time its confirmed offerings, keyed by activity; a set with no linked choices sends none", () => {
-    const { input } = engineInput(readRun(runView()), t);
+    const { input } = engineInput(readRun(runView()));
     expect(input.campers.map((c) => c.id)).toEqual(["c1", "c2", "c3", "c4"]);
     expect(input.times.map((x) => x.id)).toEqual([
       `${MONDAY}|b1|d1`,
@@ -68,7 +68,7 @@ describe("the engine's input, and what Assign seats sends", () => {
         seats: [seat("x9", "c3", TUESDAY, "o4", { locked: true })]
       })
     );
-    const { input, stray } = engineInput(run, t);
+    const { input, stray } = engineInput(run);
     expect(stray.map((s) => s.id)).toEqual(["x9"]);
     expect(input.attendance.c3).toEqual([`${MONDAY}|b1|d1`]);
     const result = assignSeats(input);
@@ -85,7 +85,7 @@ describe("the engine's input, and what Assign seats sends", () => {
 
   it("sends the engine's seats except the locks, and what did not run", () => {
     const run = readRun(runView());
-    const { input } = engineInput(run, t);
+    const { input } = engineInput(run);
     const result = assignSeats(input);
     expect(result.ok).toBe(true);
     const request = assignRequest(run, result);
@@ -112,11 +112,8 @@ describe("the engine's input, and what Assign seats sends", () => {
         offerings: [...runView().offerings].reverse()
       })
     );
-    const a = assignRequest(first, assignSeats(engineInput(first, t).input));
-    const b = assignRequest(
-      shuffled,
-      assignSeats(engineInput(shuffled, t).input)
-    );
+    const a = assignRequest(first, assignSeats(engineInput(first).input));
+    const b = assignRequest(shuffled, assignSeats(engineInput(shuffled).input));
     const key = (s) => `${s.camperId}|${s.day}|${s.offeringId}`;
     expect(b.seats.map(key).sort()).toEqual(a.seats.map(key).sort());
   });
@@ -133,7 +130,7 @@ describe("the engine's input, and what Assign seats sends", () => {
     });
     const seatsFor = (campers) => {
       const run = readRun(runView({ campers }));
-      return assignRequest(run, assignSeats(engineInput(run, t).input))
+      return assignRequest(run, assignSeats(engineInput(run).input))
         .seats.filter((s) => s.offeringId === "o1")
         .map((s) => `${s.camperId}|${s.day}`)
         .sort();
@@ -160,7 +157,7 @@ describe("the engine's input, and what Assign seats sends", () => {
         }))
       })
     );
-    const result = assignSeats(engineInput(run, t).input);
+    const result = assignSeats(engineInput(run).input);
     expect(result.ok).toBe(true);
     const board = buildBoard(run, t);
     const section = problemSections(board, t).find((s) => s.key === "noSeats");
@@ -186,7 +183,7 @@ describe("the engine's input, and what Assign seats sends", () => {
       });
     }
     const run = readRun(runView({ campers }));
-    const result = assignSeats(engineInput(run, t).input);
+    const result = assignSeats(engineInput(run).input);
     const request = assignRequest(run, result);
     expect(request.seats).toHaveLength(520);
     ["o1", "o3"].forEach((o) => {
@@ -255,7 +252,7 @@ describe("a closed elective", () => {
       })
     );
     expect(heldOf(run).map(({ seat: held }) => held.id)).toEqual(["x3", "x4"]);
-    const { input } = engineInput(run, t);
+    const { input } = engineInput(run);
     expect(input.locks.map((l) => l.camperId).sort()).toEqual(["c1", "c3"]);
     const request = assignRequest(run, assignSeats(input));
     const held = request.seats.filter(

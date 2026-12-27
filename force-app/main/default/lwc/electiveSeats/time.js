@@ -1,4 +1,3 @@
-import { rankAt } from "./choiceTimes";
 import { toldApart } from "./reading";
 import { askedFor } from "./asked";
 
@@ -45,12 +44,7 @@ export function electiveAt(run, board, cellKey, t) {
       apart: apart.get(camper.id) || "",
       isPlaced: !!placed,
       at: at ? at.id : null,
-      choseIt: !!rankAt(
-        board.choices,
-        camper.id,
-        time.key,
-        offering.activityId
-      ),
+      choseIt: !!board.chosen.rankAt(camper.id, time.key, offering.activityId),
       locked: isHeld || (!!placed && !!placed.seat.locked)
     };
   };

@@ -18,6 +18,10 @@ declare module "c/importEngine" {
   /** The import's own words, when it was one of them that refused a file. */
   export function refusedFile(error: unknown): string | null;
 }
+declare module "c/dayNames" {
+  /** "Day 3" for a date in a season that numbers its days; null where days have names. */
+  export function numberedDay(day: string): string | null;
+}
 declare module "c/standIns" {
   const StandIns: unknown;
   export default StandIns;
