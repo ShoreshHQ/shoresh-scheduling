@@ -209,19 +209,19 @@ there is no error order to keep (convention point 3).
 
 The patterns in a camp's remembered answers and what they suggest on an import's questions (`engine/src/patterns/`, MEMO-3 to 7, INGEST-3.10) (PRs #797, #802). The edge reads once. `requests.rs` reads each door ask (`fromAnswers`' supporters included), field by field in the old order, and refuses at the first wrong field. `answers.rs` reads each remembered row into `Answer`: question, text answer, saved time in integer milliseconds, imported, explicit, shape, who (`Who`), the day as text and as a short date. Its `raw` row is kept only for the door's examples, and is none for an answer the learned screen's replay builds in place. `cards.rs` reads each import question into `Card`, and borrows request objects keyed by question id as `ById`; JavaScript's `===` lives there too. `remember.rs` reads the answers to save into `Entry`. The rows, a card's id, an entry's key and answer, a shape and `learn.same` are kept raw, because an answer writes them back or compares them with `===`. Then:
 
-| File                            | What it does                                                                                               |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `keys.rs`, `names.rs`           | A question key's parts; name rules (a numbered name's stem, a meal, a list's mark, names alike as `Alike`) |
-| `templates.rs`                  | The patterns a question belongs to (`Family`)                                                              |
-| `groups.rs`                     | Every pattern the answers show, forgotten ones aside, with an index by key                                 |
-| `evaluate.rs`                   | A pattern's `Band`, what it still lacks (`Missing`), its shared shape                                      |
-| `suggest.rs`                    | Suggestions (`Suggestion`, `Source`) and the answers filled in on their own                                |
-| `camp_words.rs`                 | What Shoresh already knew: common camp names and their kind                                                |
-| `remember.rs`                   | What an import saves with its answers                                                                      |
-| `wording.rs`, `dates.rs`        | Whose answers, which and when, as a card words them, from typed answers; `Date.parse` and the short date   |
-| `output.rs`                     | The typed results written as the answer's JSON                                                             |
-| `mod.rs`                        | `patterns_of` (typed answers in, typed patterns out; no JSON) and the module's exports                     |
-| `random.rs`                     | Tests only: seeded random asks, invariants, rule-reach and request-error-order tests                       |
+| File                     | What it does                                                                                               |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| `keys.rs`, `names.rs`    | A question key's parts; name rules (a numbered name's stem, a meal, a list's mark, names alike as `Alike`) |
+| `templates.rs`           | The patterns a question belongs to (`Family`)                                                              |
+| `groups.rs`              | Every pattern the answers show, forgotten ones aside, with an index by key                                 |
+| `evaluate.rs`            | A pattern's `Band`, what it still lacks (`Missing`), its shared shape                                      |
+| `suggest.rs`             | Suggestions (`Suggestion`, `Source`) and the answers filled in on their own                                |
+| `camp_words.rs`          | What Shoresh already knew: common camp names and their kind                                                |
+| `remember.rs`            | What an import saves with its answers                                                                      |
+| `wording.rs`, `dates.rs` | Whose answers, which and when, as a card words them, from typed answers; `Date.parse` and the short date   |
+| `output.rs`              | The typed results written as the answer's JSON                                                             |
+| `mod.rs`                 | `patterns_of` (typed answers in, typed patterns out; no JSON) and the module's exports                     |
+| `random.rs`              | Tests only: seeded random asks, invariants, rule-reach and request-error-order tests                       |
 
 Request errors keep the order the old code had: each ask's fields are read in turn, and the first one of the wrong kind is refused. A test covers every pair of neighbouring fields.
 
