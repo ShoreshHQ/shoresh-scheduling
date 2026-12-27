@@ -1,6 +1,7 @@
 /**
  * What LockGate refuses with, the cell named as the screen names it now: "Locked: Bunk 1
- * (Juniors) · Monday · Period 2" (ScheduleGridLocks.lockedWords; WEEK-6.21, DIV-1.4). Names are read
+ * (Juniors) · Monday · Period 2" (ScheduleGridLocks.lockedWords; WEEK-6.21, DIV-1.4), or that a
+ * build would change a cell changed by hand (byHandWords). Names are read
  * here, only once something is refused; a cell whose program can't be found keeps its saved names.
  * Runs in user mode.
  */
@@ -19,11 +20,11 @@ public with sharing class LockedCellWords {
         )
         .nameOf(grp);
     }
-    return ScheduleGridLocks.lockedWords(
-      groupName,
-      DayWords.say(day.day),
-      day.grid.blocks[b].name
-    );
+    String weekday = DayWords.say(day.day);
+    String blockName = day.grid.blocks[b].name;
+    return ScheduleGridLocks.isLocked(change.locked, change.g, b)
+      ? ScheduleGridLocks.lockedWords(groupName, weekday, blockName)
+      : ScheduleGridLocks.byHandWords(groupName, weekday, blockName);
   }
 
   /** The refused day with the week's others, as the screen counts same-named groups over them. */

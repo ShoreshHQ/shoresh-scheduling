@@ -57,12 +57,36 @@ private class ScheduleGridLocksTest {
     Assert.isFalse(ScheduleGridLocks.hasAny(grid));
   }
 
+  // A mark says two things, and Lock and Unlock change only one of them.
+  @IsTest
+  static void aCellChangedByHandIsKeptNotLockedAndLockAndUnlockLeaveItSo() {
+    ScheduleGrid grid = day(2);
+    ScheduleGridLocks.put(grid, at(0, 0), ScheduleGridLocks.BY_HAND);
+    Assert.areEqual(3, ScheduleGridLocks.formatOf(grid));
+    Assert.isTrue(grid.toText().endsWith(',"l":["2,",","]}'), grid.toText());
+    ScheduleGrid read = ScheduleGrid.fromText(grid.toText());
+    Assert.areEqual(grid.toText(), read.toText());
+    Assert.isTrue(ScheduleGridLocks.isKept(read, 0, 0));
+    Assert.isFalse(ScheduleGridLocks.isLocked(read, 0, 0));
+    ScheduleGridLocks.lock(read, at(0, 0));
+    Assert.areEqual('3', ScheduleGridLocks.markAt(read, 0, 0));
+    Assert.isTrue(ScheduleGridLocks.isLocked(read, 0, 0));
+    Assert.areEqual(3, ScheduleGridLocks.formatOf(read));
+    ScheduleGridLocks.unlock(read, at(0, 0));
+    Assert.areEqual(grid.toText(), read.toText());
+    // One only locked is a generated cell again.
+    ScheduleGridLocks.lock(read, at(1, 0));
+    ScheduleGridLocks.unlock(read, at(1, 0));
+    Assert.isFalse(ScheduleGridLocks.isKept(read, 1, 0));
+  }
+
   @IsTest
   static void unclearLocksAreRefused() {
     String unlocked = day(2).toText().removeEnd('}');
     for (
       String locks : new List<String>{
         '"l":["x,","1,"]',
+        '"l":["4,","1,"]',
         '"l":["1"]',
         '"l":["1,","1,","1,"]',
         '"l":"1,"'

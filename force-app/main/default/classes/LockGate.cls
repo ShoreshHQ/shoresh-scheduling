@@ -11,7 +11,8 @@
  * Set it up (a named cell bound to its record, what it holds unchanged) and undo_last_change (an
  * AI's Undo of its own change). A product rule, not a permission boundary: the Undo door trusts
  * the runs a direct caller holds, an accepted limit, since the same user may unlock through
- * setLocks anyway. No records and no queries,
+ * setLocks anyway. A build may not change a cell the person changed by hand either (byBuild); the
+ * person and their AI may, as any other cell. No records and no queries,
  * but to name the cell it refuses (LockedCellWords).
  */
 public with sharing class LockGate {
@@ -25,16 +26,25 @@ public with sharing class LockGate {
     public List<String> now;
     // The week's days as read, when known: a refusal counts same-named groups over them.
     public List<ScheduleDays.DayGrid> week = new List<ScheduleDays.DayGrid>();
+    // A build's change: it keeps what the person changed by hand as it keeps what they locked.
+    public Boolean byBuild = false;
 
     public RowChange(ScheduleGrid locked, Date day, Integer g) {
       this.locked = locked;
       this.day = day;
       this.g = g;
     }
+
+    /** Whether the time block's cell may not change. */
+    private Boolean keeps(Integer b) {
+      return byBuild
+        ? ScheduleGridLocks.isKept(locked, g, b)
+        : ScheduleGridLocks.isLocked(locked, g, b);
+    }
   }
 
   /**
-   * The first locked cell (its time block's position) the change would alter, or -1 when none:
+   * The first cell the gate keeps (its time block's position) that the change would alter, or -1:
    * locked before the change and holding anything else after it, or the last block of a locked
    * placement the change would make longer or shorter (the block after it carrying on into it,
    * or no longer).
@@ -44,16 +54,12 @@ public with sharing class LockGate {
       if (change.now[b].equals(change.was[b])) {
         continue;
       }
-      if (ScheduleGridLocks.isLocked(change.locked, change.g, b)) {
+      if (change.keeps(b)) {
         return b;
       }
       Boolean carries =
         SlotIds.isCarryOn(change.now[b]) || SlotIds.isCarryOn(change.was[b]);
-      if (
-        carries &&
-        b > 0 &&
-        ScheduleGridLocks.isLocked(change.locked, change.g, b - 1)
-      ) {
+      if (carries && b > 0 && change.keeps(b - 1)) {
         return b - 1;
       }
     }

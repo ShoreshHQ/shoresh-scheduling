@@ -22,11 +22,11 @@ public with sharing class GeneratedEdits implements SlotSaves.RunLocks {
     SlotEdits.Run run = made.run;
     List<Integer> at = made.at;
     for (Integer i = 0; i < run.after.size(); i++) {
-      Boolean saw =
-        run.locksBefore != null &&
-        i < run.locksBefore.size() &&
-        ScheduleGridLocks.LOCKED.equals(run.locksBefore[i]);
-      if (saw != ScheduleGridLocks.isLocked(grid, at[0], at[1] + i)) {
+      String saw = run.locksBefore != null &&
+        i < run.locksBefore.size()
+        ? run.locksBefore[i] ?? ''
+        : '';
+      if (!sameAsSeen(saw, markAt(grid, at, i), run.locksAfter != null)) {
         return false;
       }
     }
@@ -46,13 +46,29 @@ public with sharing class GeneratedEdits implements SlotSaves.RunLocks {
       if (
         kept >= 0 &&
         kept < at[1] &&
-        !ScheduleGridLocks.LOCKED.equals(run.previousLock)
+        !ScheduleGridLocks.saysLocked(run.previousLock)
       ) {
         return false;
       }
       LockGate.refuseKept(change);
     }
     return true;
+  }
+
+  /**
+   * Whether a cell's mark (now) is as the screen saw it. An edit asks only whether it is locked: a
+   * cell changed by hand is anyone's to change, and says so again after. An Undo or Redo names the
+   * marks it leaves, so it asks for the whole mark: a page that can't read "changed by hand" would
+   * otherwise take the mark off unseen, and the next build the person's change with it.
+   */
+  private static Boolean sameAsSeen(String saw, String now, Boolean isUndo) {
+    return isUndo
+      ? saw.equals(now)
+      : ScheduleGridLocks.saysLocked(saw) == ScheduleGridLocks.saysLocked(now);
+  }
+
+  private static String markAt(ScheduleGrid grid, List<Integer> at, Integer i) {
+    return ScheduleGridLocks.markAt(grid, at[0], at[1] + i);
   }
 
   /** The run's group's row once the run is made (as SlotSaves writes it). */
@@ -100,7 +116,7 @@ public with sharing class GeneratedEdits implements SlotSaves.RunLocks {
     ) {
       // A fixed or recurring activity cleared or moved away by hand: locked empty, so no build
       // fills it (Greg, 2026-10-26: the director's choice beats anything generated).
-      ScheduleGridLocks.lock(grid, cell);
+      ScheduleGridLocks.put(grid, cell, ScheduleGridLocks.LOCKED);
       return;
     }
     GeneratedLockCells.lockIfFilled(grid, cell);
@@ -123,17 +139,14 @@ public with sharing class GeneratedEdits implements SlotSaves.RunLocks {
     for (Integer i = 0; i < run.locksAfter.size(); i++) {
       List<Integer> cell = new List<Integer>{ at[0], at[1] + i };
       String lock = run.locksAfter[i] ?? '';
-      if (!(lock.equals(ScheduleGridLocks.LOCKED) || lock.equals(''))) {
+      if (!ScheduleGridLocks.isMark(lock)) {
         throw GeneratedFrames.unreadable();
       }
-      if (
-        lock.equals(ScheduleGridLocks.LOCKED) &&
-        !SlotIds.isSetTime(now[cell[1]])
-      ) {
-        ScheduleGridLocks.lock(grid, cell);
-      } else {
-        ScheduleGridLocks.unlock(grid, cell);
-      }
+      ScheduleGridLocks.put(
+        grid,
+        cell,
+        SlotIds.isSetTime(now[cell[1]]) ? '' : lock
+      );
     }
   }
 }
