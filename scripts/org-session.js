@@ -34,7 +34,8 @@ function apex(source, { org, label = "Anonymous Apex" }) {
     const file = path.join(dir, "run.apex");
     fs.writeFileSync(file, source);
     const said = sfJson(["apex", "run", "--file", file, "--target-org", org]);
-    const result = said && said.result;
+    // sf answers a run that failed under `data`, one that worked under `result`.
+    const result = said && (said.result || said.data);
     if (result && result.success) return result.logs || "";
     const why =
       (result &&

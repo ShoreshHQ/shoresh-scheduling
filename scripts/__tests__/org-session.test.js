@@ -67,6 +67,26 @@ describe("apex", () => {
     expect(c.cwd).toBe(fs.realpathSync(path.join(__dirname, "..", "..")));
   });
 
+  it("says the exception when sf answers a failed run under data, as it does", () => {
+    sfSays(
+      JSON.stringify({
+        name: "executeRuntimeFailure",
+        message: "someone@example.com",
+        status: 1,
+        data: {
+          success: false,
+          compiled: true,
+          compileProblem: "",
+          exceptionMessage: "System.QueryException: List has no rows",
+          line: 4
+        }
+      })
+    );
+    expect(failure()).toBe(
+      "Anonymous Apex failed: System.QueryException: List has no rows (line 4)"
+    );
+  });
+
   it("gives an empty log when the run had none, and the temp file is gone", () => {
     sfSays(said({ success: true }));
     expect(apex("x", ORG)).toBe("");
