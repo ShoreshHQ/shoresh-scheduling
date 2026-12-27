@@ -4,6 +4,7 @@
 use serde_json::Value;
 
 use crate::js::{text, truthy};
+use crate::setup::{civil_from_days, days_from_civil};
 
 /// The largest time JavaScript's `Date` holds, in milliseconds either side of 1970.
 const MAX_MS: i64 = 8_640_000_000_000_000;
@@ -16,17 +17,6 @@ fn digits_value(s: &str) -> Option<i64> {
     (!s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()))
         .then(|| s.parse().ok())
         .flatten()
-}
-
-/// Days from 1970-01-01 to the date (proleptic Gregorian).
-fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
-    let y = if m <= 2 { y - 1 } else { y };
-    let era = y.div_euclid(400);
-    let yoe = y - era * 400;
-    let mp = (m + 9) % 12;
-    let doy = (153 * mp + 2) / 5 + d - 1;
-    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    era * 146_097 + doe - 719_468
 }
 
 /// `Date.parse` for ECMAScript's date-time string format (`YYYY`, `YYYY-MM`, `YYYY-MM-DD`,
@@ -124,15 +114,7 @@ pub fn saved_at(saved: Option<&Value>) -> i64 {
 #[allow(clippy::cast_possible_truncation)]
 fn month_day(ms: f64) -> (usize, i64) {
     let days = (ms / 86_400_000.0).floor() as i64;
-    // Howard Hinnant's civil_from_days.
-    let z = days + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z - era * 146_097;
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = doy - (153 * mp + 2) / 5 + 1;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let (_, m, d) = civil_from_days(days);
     (usize::try_from(m - 1).unwrap_or_default(), d)
 }
 
