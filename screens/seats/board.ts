@@ -82,7 +82,7 @@ export interface Column {
   readonly heading: string | null;
 }
 /** A seat at the time its camper takes. */
-export interface Placed {
+interface Placed {
   readonly seat: Seat;
   readonly camper: Camper;
   readonly time: ElectiveTime;
@@ -109,10 +109,8 @@ export interface Cell {
   /** Kept, with fewer than it needs. */
   readonly below: boolean;
 }
-export interface OfferingRow {
-  readonly key: string;
+interface OfferingRow {
   readonly offering: Offering;
-  readonly name: string;
   /** "12 seats", "at least 6" */
   readonly subs: readonly string[];
   readonly cells: readonly Cell[];
@@ -131,7 +129,7 @@ interface CamperRow {
   readonly camper: Camper;
   readonly cells: readonly CamperCell[];
 }
-export interface CamperSection {
+interface CamperSection {
   readonly key: string;
   readonly name: string;
   readonly noBunk: boolean;
@@ -144,15 +142,9 @@ export interface Problems {
     readonly camper: Camper;
     readonly column: Column;
   }[];
-  readonly dropped: readonly (Dropped & At)[];
-  readonly belowMinimum: readonly (At & {
-    readonly count: number;
-    readonly minimum: number | null;
-  })[];
-  readonly overSeats: readonly (At & {
-    readonly count: number;
-    readonly seats: number | null;
-  })[];
+  readonly dropped: readonly Cell[];
+  readonly belowMinimum: readonly Cell[];
+  readonly overSeats: readonly Cell[];
   readonly stray: readonly { readonly camper: Camper; readonly seat: Seat }[];
   /** Their seats aren't chosen yet, so nobody was turned away (ELECT-4.1). */
   readonly noSeats: readonly Offering[];
@@ -171,13 +163,10 @@ export interface Problems {
   readonly unreadable: readonly Camper[];
   readonly unmatched: Told["unmatched"];
 }
-interface At {
-  readonly offering: Offering;
-  readonly column: Column;
-}
 
 export interface Board {
   readonly columns: readonly Column[];
+  readonly columnByKey: ReadonlyMap<string, Column>;
   /** By camper, a day and time block is one column, whichever division's time a camper takes. */
   readonly camperTimes: readonly {
     readonly key: string;
@@ -187,7 +176,7 @@ export interface Board {
   readonly camperSections: readonly CamperSection[];
   /** Campers with a seat at each of their times, of those with any time. */
   readonly counter: { readonly placed: number; readonly total: number };
-  /** By `seatKey`. */
+  /** By "camper|time". */
   readonly seatAt: ReadonlyMap<string, Placed>;
   readonly problems: Problems;
   /** The counter's list. */
@@ -196,7 +185,7 @@ export interface Board {
   readonly needsLook: boolean;
 }
 
-export const seatKey = (camperId: string, timeKey: string): string =>
+const seatKey = (camperId: string, timeKey: string): string =>
   `${camperId}|${timeKey}`;
 const cellKey = (timeKey: string, offeringId: string): string =>
   `${timeKey}|${offeringId}`;
@@ -323,9 +312,7 @@ function offeringRowsOf(
   return run.offerings
     .filter(({ proposed }) => !proposed)
     .map((offering) => ({
-      key: offering.id,
       offering,
-      name: offering.name,
       subs: subsOf(offering, words),
       cells: columns.map((column) => cellOf(offering, column))
     }));
@@ -465,17 +452,8 @@ export function boardOf(
     });
   const problems: Problems = {
     unplaced,
-    dropped: cells.flatMap(({ dropped, offering, column }) =>
-      dropped ? [{ ...dropped, offering, column }] : []
-    ),
-    belowMinimum: cells
-      .filter(({ below }) => below)
-      .map(({ offering, column, count }) => ({
-        offering,
-        column,
-        count,
-        minimum: offering.minimum
-      })),
+    dropped: cells.filter(({ dropped }) => dropped !== null),
+    belowMinimum: cells.filter(({ below }) => below),
     overSeats: cells.filter(({ over }) => over),
     stray: told.stray.flatMap((seat) => {
       const camper = run.camperById.get(seat.camperId);
@@ -505,6 +483,7 @@ export function boardOf(
   });
   return {
     columns,
+    columnByKey,
     camperTimes,
     offeringRows,
     camperSections: camperSectionsOf(

@@ -16,8 +16,7 @@ import {
 import {
   boardOf,
   type Board,
-  type Cell,
-  type Column
+  type Cell
 } from "../../../screens/seats/board.ts";
 import type { ElectiveTime, Run } from "../../../screens/seats/reading.ts";
 import * as words from "../../../screens/seats/words.ts";
@@ -56,9 +55,9 @@ const drawn = (cell: Cell): object => ({
   dots: dotsOf(cell)
 });
 
-interface Drawn extends Omit<Board, "offeringRows"> {
+interface Drawn extends Omit<Board, "offeringRows" | "problems"> {
   readonly offeringRows: readonly object[];
-  readonly columnByKey: ReadonlyMap<string, Column>;
+  readonly problems: object;
   readonly chosen: ReturnType<typeof chosenOf>;
 }
 export function buildBoard(run: Run<AnsweredView>, t: Terms): Drawn {
@@ -88,19 +87,34 @@ export function buildBoard(run: Run<AnsweredView>, t: Terms): Drawn {
   );
   return {
     ...board,
+    // The report reads what these had and needed beside the elective.
+    problems: {
+      ...board.problems,
+      dropped: board.problems.dropped.map((one) => ({
+        ...one,
+        ...one.dropped
+      })),
+      belowMinimum: board.problems.belowMinimum.map((one) => ({
+        ...one,
+        minimum: one.offering.minimum
+      }))
+    },
     offeringRows: board.offeringRows.map((row) => ({
       ...row,
+      key: row.offering.id,
+      name: row.offering.name,
       subs: row.subs.map((text, i) => ({ key: `s${String(i)}`, text })),
       cells: row.cells.map(drawn)
     })),
-    columnByKey: new Map(board.columns.map((column) => [column.key, column])),
     chosen
   };
 }
 
-export const problemSections = ({ sections }: Board): Board["sections"] =>
-  sections;
-export const needsLook = (board: Board): boolean => board.needsLook;
+export const problemSections = ({
+  sections
+}: Pick<Board, "sections">): Board["sections"] => sections;
+export const needsLook = (board: Pick<Board, "needsLook">): boolean =>
+  board.needsLook;
 /** The files say these as the counter does. */
 export const splitWords = ({ text }: { readonly text: string }): string => text;
 export const uncoveredWords = splitWords;

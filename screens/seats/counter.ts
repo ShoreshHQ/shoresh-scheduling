@@ -3,8 +3,7 @@
  * then how many didn't get their first choice. Everything a run needs a look at is in it, in the camp's
  * words (ELECT-6.2), or nobody is told of it (CORE-6.1).
  */
-import type { Column, Problems } from "./board.ts";
-import type { Offering } from "./reading.ts";
+import type { Cell, Problems } from "./board.ts";
 import {
   isInOrder,
   ordinal,
@@ -46,22 +45,18 @@ const toCamper = (camperId: string | null): Target => ({
   view: "camper",
   camperId
 });
-/** A line about an elective at a time; `said`: "4 of 6". */
+/** A line about an elective at a time, with how many it has or had, of how many. */
 const atTime = (
   kind: string,
-  {
-    offering,
-    column
-  }: { readonly offering: Offering; readonly column: Column },
-  said: string
+  { key, offering, column }: Cell,
+  count: number | undefined,
+  of: number | null | undefined
 ): Line => ({
   key: `${kind}|${offering.id}|${column.key}`,
   text: offering.name,
-  aside: `${column.label} · ${said}`,
-  target: { view: "offering", cell: `${column.key}|${offering.id}` }
+  aside: `${column.label} · ${String(count)} of ${String(of)}`,
+  target: { view: "offering", cell: key }
 });
-const outOf = (n: number, of: number | null): string =>
-  `${String(n)} of ${String(of)}`;
 
 const RANKS: Readonly<Record<number, string>> = {
   2: "Second",
@@ -111,49 +106,45 @@ function ranksOf(ranked: Also["ranked"]): Section[] {
       ];
 }
 
-/** Whole-run lines, each with how many campers where that is counted. */
+/** Whole-run lines, each with how many campers where that is counted: none, no line. */
 function alsoOf(
   { unreadable, unmatched }: Problems,
   words: SeatWords,
   { noGroup, notOnSchedule, unchecked, unread }: Also
 ): Line[] {
-  const line = (
-    key: string,
-    text: string,
-    count: number | null = null,
-    target: Target | null = null
-  ): Line => ({
+  const line = (key: string, text: string): Line => ({
     key: `x|${key}`,
     text,
-    aside: count === null ? "" : String(count),
-    target
+    aside: "",
+    target: null
   });
+  const counted = (
+    key: string,
+    text: string,
+    count: number,
+    target: Target | null
+  ): Line[] =>
+    count === 0 ? [] : [{ ...line(key, text), aside: String(count), target }];
   return [
-    ...(noGroup > 0
-      ? [
-          line(
-            "bunk",
-            `No ${words.sIn("Group")} on the sheet`,
-            noGroup,
-            toCamper(null)
-          )
-        ]
-      : []),
-    ...(notOnSchedule > 0
-      ? [
-          line(
-            "off",
-            `${words.sFirst("Group")} has no ${words.sIn("ElectiveSet")} this ${words.sIn("Week")}`,
-            notOnSchedule
-          )
-        ]
-      : []),
+    ...counted(
+      "bunk",
+      `No ${words.sIn("Group")} on the sheet`,
+      noGroup,
+      toCamper(null)
+    ),
+    ...counted(
+      "off",
+      `${words.sFirst("Group")} has no ${words.sIn("ElectiveSet")} this ${words.sIn("Week")}`,
+      notOnSchedule,
+      null
+    ),
     // It leads to the first of them.
-    ...unreadable
-      .slice(0, 1)
-      .map(({ id }) =>
-        line("unreadable", unread, unreadable.length, toCamper(id))
-      ),
+    ...counted(
+      "unreadable",
+      unread,
+      unreadable.length,
+      toCamper(unreadable[0]?.id ?? null)
+    ),
     ...(unchecked
       ? [
           line(
@@ -199,19 +190,21 @@ export function listOf(
     section(
       "dropped",
       "dropped below minimum",
-      p.dropped.map((one) => atTime("d", one, outOf(one.had, one.needed)))
+      p.dropped.map((one) =>
+        atTime("d", one, one.dropped?.had, one.dropped?.needed)
+      )
     ),
     section(
       "below",
       "kept below minimum",
       p.belowMinimum.map((one) =>
-        atTime("b", one, outOf(one.count, one.minimum))
+        atTime("b", one, one.count, one.offering.minimum)
       )
     ),
     section(
       "over",
       `over ${words.pIn("Seats")}`,
-      p.overSeats.map((one) => atTime("o", one, outOf(one.count, one.seats)))
+      p.overSeats.map((one) => atTime("o", one, one.count, one.seats))
     ),
     section(
       "stray",
