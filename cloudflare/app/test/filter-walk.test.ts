@@ -1,8 +1,8 @@
 /** The drawer's Filter in a real browser: "Short of Goal", chosen inside the box (Greg 2026-12-25). */
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+import { describe, it } from "node:test";
 import type { Locator } from "playwright-core";
-import { type Chrome, picture, startChrome } from "./chrome.ts";
+import { picture, useChrome } from "./chrome.ts";
 import { go, weekOn } from "./week-screens.ts";
 
 /** Whether all of it shows: inside the window, with nothing over any corner. */
@@ -23,11 +23,7 @@ const inFull = (list: Locator): Promise<boolean> =>
   });
 
 describe("the drawer's Filter, walked", () => {
-  let chrome: Chrome;
-  before(async () => {
-    chrome = await startChrome();
-  });
-  after(() => chrome.stop());
+  const chrome = useChrome();
 
   for (const width of [1440, 390, 320]) {
     it(`shows only what is short of its goal, at ${String(width)}`, () =>

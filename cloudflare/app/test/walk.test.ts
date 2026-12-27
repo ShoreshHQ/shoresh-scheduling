@@ -7,17 +7,11 @@ import assert from "node:assert/strict";
 import type { KeptCamp } from "../../../screens/records/setup-in-memory.ts";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { after, before, describe, it } from "node:test";
+import { describe, it } from "node:test";
 import type { Locator, Page } from "playwright-core";
 import { BUILT_FOR_WALKS, versionIn } from "../build.ts";
 import { notYet } from "../../test/app-doors.ts";
-import {
-  focused,
-  picture,
-  startChrome,
-  type Chrome,
-  type Size
-} from "./chrome.ts";
+import { focused, picture, useChrome, type Size } from "./chrome.ts";
 import { dragTo, finger } from "./gestures.ts";
 import { EMPTY_PAGE, keepFirst, keptIn, room } from "./kept-in-tab.ts";
 import { twoOf, weekOn } from "./week-screens.ts";
@@ -122,11 +116,7 @@ const middle = async (what: Locator): Promise<{ x: number; y: number }> => {
 };
 
 describe("the app, walked", () => {
-  let chrome: Chrome;
-  before(async () => {
-    chrome = await startChrome();
-  });
-  after(() => chrome.stop());
+  const chrome = useChrome();
 
   it("by mouse", (t) =>
     chrome.walked(DESK, async (page) => {

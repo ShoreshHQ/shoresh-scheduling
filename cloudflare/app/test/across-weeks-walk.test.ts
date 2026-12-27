@@ -3,9 +3,9 @@
  * started from another week, a week updated to match setup, and a line said to be fine.
  */
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+import { describe, it } from "node:test";
 import type { Page } from "playwright-core";
-import { picture, startChrome, type Chrome } from "./chrome.ts";
+import { picture, useChrome } from "./chrome.ts";
 import { go, twoOf, weekOn } from "./week-screens.ts";
 
 const DESK = { width: 1440, height: 900 };
@@ -20,11 +20,7 @@ const generated = async (page: Page) => {
 };
 
 describe("a week, another week and setup, walked", () => {
-  let chrome: Chrome;
-  before(async () => {
-    chrome = await startChrome();
-  });
-  after(() => chrome.stop());
+  const chrome = useChrome();
 
   /** One that is no rain plan and in no elective set, so setup lets it be deleted. */
   for (const [key, gone] of [

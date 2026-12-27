@@ -7,10 +7,10 @@
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
-import { after, before, describe } from "node:test";
+import { describe } from "node:test";
 import type { Locator, Page } from "playwright-core";
 import { notYet } from "../../test/app-doors.ts";
-import { startChrome, type Chrome, type Size } from "./chrome.ts";
+import { useChrome, type Chrome, type Size } from "./chrome.ts";
 import { weekOn } from "./week-screens.ts";
 
 export const DESK: Size = { width: 1440, height: 900 };
@@ -341,11 +341,7 @@ export function fitWalk(
   }) => void
 ): void {
   describe(`${group}: the touched screens, and whether they fit`, () => {
-    let chrome: Chrome;
-    before(async () => {
-      chrome = await startChrome();
-    });
-    after(() => chrome.stop());
+    const chrome = useChrome();
     for (const [w, size] of [
       ["1440", DESK],
       ["390", PHONE]

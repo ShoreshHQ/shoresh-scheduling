@@ -4,10 +4,10 @@
  * the next week's sheet, with what was answered remembered. Every camper here is made up.
  */
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+import { describe, it } from "node:test";
 import type { Page } from "playwright-core";
 import { campWithTimes } from "../camps.ts";
-import { focused, picture, startChrome, type Chrome } from "./chrome.ts";
+import { focused, picture, useChrome } from "./chrome.ts";
 import { workbook, XLSX_TYPE, type Cells } from "./files.ts";
 import { room } from "./kept-in-tab.ts";
 
@@ -156,11 +156,7 @@ async function fits(page: Page): Promise<void> {
 }
 
 describe("a choices sheet imported in Chrome", () => {
-  let chrome: Chrome;
-  before(async () => {
-    chrome = await startChrome();
-  });
-  after(() => chrome.stop());
+  const chrome = useChrome();
 
   for (const key of ["small", "medium"] as const) {
     const camp = campWithTimes(key);
