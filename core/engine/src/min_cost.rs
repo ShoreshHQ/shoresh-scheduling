@@ -51,9 +51,8 @@ pub fn min_cost_assign(cost: &[f64], room: &[u32]) -> Vec<Option<usize>> {
     seating.seat
 }
 
-/// The cheapest way found to seat a row: what it costs, and the moves, last one first.
+/// The cheapest way found to seat a row: its moves, last one first.
 struct Path {
-    cost: f64,
     moves: Vec<(usize, usize)>,
 }
 
@@ -182,14 +181,14 @@ impl Seating<'_> {
                 best = Some((col, *cost));
             }
         }
-        let (mut col, cost) = best?;
+        let (mut col, _) = best?;
         let mut moves = Vec::new();
         // A path never repeats a column; the bound only keeps a broken one from looping.
         for _ in 0..self.room.len() {
             let from = to_col.get(col)?.1?;
             moves.push((from, col));
             if from == row {
-                return Some(Path { cost, moves });
+                return Some(Path { moves });
             }
             col = self.seat.get(from).copied().flatten()?;
         }
