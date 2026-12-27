@@ -290,3 +290,23 @@ it("ELECT-5.12: Change Seats while the season's runs are read again stays on its
   expect(opened()).toEqual(["r3"]);
   expect(look(element)).toEqual(WEEK_ONE_SHOWN);
 });
+
+it.each([
+  ["answers", "resolve", assignedView({ run: { ...ONE, status: "Final" } })],
+  ["fails", "reject", { body: { message: "No." } }]
+])(
+  "ELECT-5.12: the new draft stays when an earlier read of the final seats %s after it",
+  async (_, how, answer) => {
+    const final = { ...ONE, status: "Final" };
+    const draft = { ...ONE, id: "r3", newVersionOf: "r1" };
+    const element = await start({ runs: [final] });
+    const older = held(openRun);
+    await readAgain(element);
+    startNewVersion.mockResolvedValue(assignedView({ run: draft }));
+    seatsSetup.mockResolvedValue({ runs: [final, draft] });
+    await choose(element, "primary", "new");
+    older[how](answer);
+    await flush();
+    expect(look(element)).toEqual(WEEK_ONE_SHOWN);
+  }
+);

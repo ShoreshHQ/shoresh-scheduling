@@ -427,13 +427,13 @@ export default class ElectiveSeats extends LightningElement {
     this.followWaiting = null;
     if (this.view && this.view.run.id !== runId) this.takeOff();
     if (!runId) return;
-    // An answer to a save of this run that lands while it is read is newer than the read.
+    // A save's answer shown while this is read is newer than the read, and may be of the version it
+    // started: the read then shows nothing, and says nothing if it fails.
     const answered = this.answered;
     try {
       const view = await openRun({ runId });
       if (ticket !== this.loadTicket) return;
-      if (this.answered !== answered && this.view && this.view.run.id === runId)
-        return;
+      if (this.answered !== answered) return;
       this.view = view;
       if (view.save && view.save.problem) {
         this.sayStopped(view);
@@ -445,7 +445,7 @@ export default class ElectiveSeats extends LightningElement {
       }
     } catch (e) {
       // A run already left says nothing over the run now shown.
-      if (ticket !== this.loadTicket) return;
+      if (ticket !== this.loadTicket || this.answered !== answered) return;
       this.sayOpenFailed(e);
     }
   }
