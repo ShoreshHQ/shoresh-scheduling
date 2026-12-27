@@ -493,6 +493,13 @@ export default class ElectiveSeats extends LightningElement {
     this.answered++;
   }
 
+  /** Its seats were cleared: none is open until the season is read again, whatever was asked before. */
+  closeRun() {
+    this.runId = null;
+    this.view = null;
+    this.answered++;
+  }
+
   /**
    * ELECT-5.12: an answer for runId is still this screen's: no run or week was opened since
    * (ticket), or its run is back on screen.
@@ -2044,8 +2051,7 @@ export default class ElectiveSeats extends LightningElement {
           // Cancel was pressed while it cleared: the cursor goes where Cancel sent it, and the
           // screen is read again (the seats on it are going).
           focusAfter = this.focusAfter;
-          this.runId = null;
-          this.view = null;
+          this.closeRun();
           this.downloadHeld = null;
           await this.loadSituation();
           return;
@@ -2063,8 +2069,7 @@ export default class ElectiveSeats extends LightningElement {
         ? ` and ${result.campers} ${result.campers === 1 ? this.t.sIn("Camper") : this.t.pIn("Camper")}`
         : "";
       this.status = `Cleared these ${this.t.pIn("Seats")}${campers}.`;
-      this.runId = null;
-      this.view = null;
+      this.closeRun();
       this.downloadHeld = null;
       focusAfter = "[data-heading]";
       await this.loadSituation();
