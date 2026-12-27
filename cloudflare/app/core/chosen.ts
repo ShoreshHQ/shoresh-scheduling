@@ -4,56 +4,53 @@
  * what it is asked (`asked`) is the choices as they were saved, for it to read.
  */
 import { numberedDay } from "c/dayNames";
+import type {
+  LinkedChoice,
+  Offering,
+  Run,
+  RunView
+} from "../../../screens/seats/reading.ts";
+import type { Ranked } from "../../../screens/seats/words.ts";
 import type { RunGiven } from "./given.ts";
 
-interface Time {
-  readonly key: string;
-  readonly day: string;
-  readonly blockId: string;
-  readonly blockName: string;
-  readonly startTime: string | null;
-  readonly divisionId: string | null;
-}
-interface Offering {
-  readonly id: string;
-  readonly activityId: string;
-  readonly proposed: boolean;
-}
-interface LinkedChoice {
-  readonly id: string;
-  readonly offeringId: string;
-}
-interface Camper {
-  readonly id: string;
-  readonly choices: string | null;
-}
-/** A run as the screen reads it (reading.js readRun), in as much as is read here. */
-export interface Run {
-  readonly view: Partial<RunGiven> & {
-    readonly linkedChoices?: readonly LinkedChoice[] | null;
-  };
-  readonly times: readonly Time[];
-  readonly campers: readonly Camper[];
-  readonly camperById: ReadonlyMap<string, Camper>;
-  readonly offerings: readonly Offering[];
-  readonly offeringById: ReadonlyMap<string, Offering>;
-  readonly timesOf: (camper: Camper) => readonly Time[];
-}
+/** A run's view as the door here answers it, with what the core read (`linked-given.ts`). */
+export type AnsweredView = RunView & RunGiven;
+type AnsweredRun = Run<AnsweredView>;
 
-/** How a camper ranked an activity. */
-interface Ranked {
-  readonly rank: number;
-  readonly kind: string | null;
+/** A choice as it was saved, in as much as the page says of it: the day and time block it names. */
+interface Choice {
+  readonly d?: string | null;
+  readonly p?: string | null;
 }
+/** Why a choice for a day and time block counts for the whole week (ELECT-2.13). */
+type Away = "halfSaid" | "notOnSchedule";
+interface CamperRead {
+  readonly outcome: "none" | "some" | "unreadable";
+  readonly choices: readonly {
+    readonly choice: Choice;
+    /** Null: the whole week. */
+    readonly timeKey: string | null;
+    readonly away?: Away | undefined;
+  }[];
+}
+/** The linked choices that can be used, by id. */
+type Linked = ReadonlyMap<
+  string,
+  {
+    readonly choice: LinkedChoice;
+    readonly offering: Offering;
+    readonly timeKeys: ReadonlySet<string>;
+  }
+>;
 /** What the core read of the choices: ids and reasons (core/engine/src/seats/saved.rs). */
 export interface ChoicesGiven {
   readonly campers: readonly {
     readonly id: string;
     readonly read: "none" | "some" | "unreadable";
     readonly choices: readonly {
-      readonly choice: object;
+      readonly choice: Choice;
       readonly timeId: string | null;
-      readonly away?: "halfSaid" | "notOnSchedule";
+      readonly away?: Away;
     }[];
     readonly ranks: readonly (Ranked & {
       readonly activityId: string;
@@ -78,7 +75,7 @@ export interface ChoicesGiven {
 }
 
 /** The run's choices and linked choices as they were saved. */
-const savedIn = (run: Run): object => ({
+const savedIn = (run: AnsweredRun): object => ({
   times: run.times.map((time) => ({
     id: time.key,
     day: time.day,
@@ -97,14 +94,29 @@ const savedIn = (run: Run): object => ({
   offerings: run.offerings
     .filter(({ proposed }) => !proposed)
     .map(({ id, activityId }) => ({ id, activityId })),
-  linkedChoices: run.view.linkedChoices ?? []
+  linkedChoices: run.view.linkedChoices
 });
 
 /** As the door writes a camper's choices when there are none (door/elective-run.ts). */
 const NONE = new Set([undefined, "", "[]"]);
 
+/** What the campers chose, as `chosen.js` answers it. */
+export interface Chosen {
+  /** False when the core gave no answer. */
+  readonly known: boolean;
+  readonly of: (camperId: string) => CamperRead;
+  readonly rankAt: (
+    camperId: string,
+    timeKey: string,
+    activityId: string
+  ) => Ranked | null;
+  readonly uncovered: ChoicesGiven["uncovered"];
+  readonly linked: Linked;
+  readonly gaps: ChoicesGiven["gaps"];
+}
+
 /** The core gave no answer: whoever chose something can't be read, and nothing is said of the rest. */
-const notRead = (run: Run) => ({
+const notRead = (run: AnsweredRun): Chosen => ({
   known: false,
   of: (camperId: string) => ({
     outcome: NONE.has(run.camperById.get(camperId)?.choices?.trim())
@@ -118,7 +130,7 @@ const notRead = (run: Run) => ({
   gaps: []
 });
 
-function read(run: Run, given: ChoicesGiven) {
+function read(run: AnsweredRun, given: ChoicesGiven): Chosen {
   const campers = new Map(given.campers.map((one) => [one.id, one]));
   const at = (...ids: readonly string[]): string => ids.join("\0");
   const ranks = new Map(
@@ -128,9 +140,7 @@ function read(run: Run, given: ChoicesGiven) {
       )
     ) as [string, Ranked][]
   );
-  const choices = new Map(
-    (run.view.linkedChoices ?? []).map((one) => [one.id, one])
-  );
+  const choices = new Map(run.view.linkedChoices.map((one) => [one.id, one]));
   return {
     known: true,
     of: (camperId: string) => {
@@ -149,17 +159,19 @@ function read(run: Run, given: ChoicesGiven) {
       ranks.get(at(camperId, timeKey, activityId)) ?? null,
     uncovered: given.uncovered,
     linked: new Map(
-      given.linked.map(({ id, timeIds }) => {
+      given.linked.flatMap(({ id, timeIds }) => {
         const choice = choices.get(id);
         const offering = run.offeringById.get(choice?.offeringId ?? "");
-        return [id, { choice, offering, timeKeys: new Set(timeIds) }];
+        return choice && offering
+          ? [[id, { choice, offering, timeKeys: new Set(timeIds) }]]
+          : [];
       })
     ),
     gaps: given.gaps
   };
 }
 
-export const chosenOf = (run: Run) => ({
+export const chosenOf = (run: AnsweredRun) => ({
   ...(run.view.linkedGiven ? read(run, run.view.linkedGiven) : notRead(run)),
   get asked() {
     return { saved: savedIn(run) };

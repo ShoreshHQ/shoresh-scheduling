@@ -261,6 +261,31 @@ describe("the full report", () => {
     expect(how(summaryRows(d)).map(([label]) => label)).not.toContain(
       "Choices couldn't be read"
     );
+    // Nobody had any to read: never a count of 0 (CORE-6.13).
+    const none = { ...board, problems: { ...problems, unreadable: [] } };
+    expect(how(summaryRows({ ...d, board: none }))).toEqual([
+      ["Choices from", "chugim.xlsx"]
+    ]);
+  });
+
+  it("says a sixth choice or later as the counter does", () => {
+    const d = reading();
+    const [one] = d.board.seatAt.values();
+    const seatAt = new Map(
+      [22, 6, 21, 11].map((rank) => [
+        String(rank),
+        { ...one, ranked: { ...one.ranked, rank, kind: null } }
+      ])
+    );
+    const labels = summaryRows({ ...d, board: { ...d.board, seatAt } }).map(
+      ([label]) => label
+    );
+    expect(labels.filter((label) => /^\d/.test(label))).toEqual([
+      "6th choice",
+      "11th choice",
+      "21st choice",
+      "22nd choice"
+    ]);
   });
 
   it("CORE-6.13: leaves out a count of something to look at when it is 0", () => {

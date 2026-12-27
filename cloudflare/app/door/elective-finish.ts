@@ -19,7 +19,8 @@ import {
   timeIn,
   timeWords
 } from "./seat-checks.ts";
-import { countsOf, limitOf, seatedBy } from "./seat-counts.ts";
+import { limitOf } from "./elective-core.ts";
+import { countsOf, seatedBy } from "./seat-counts.ts";
 import { newId } from "./setup-edit.ts";
 import { newSchedule } from "./version-rows.ts";
 import type { Words } from "./words.ts";

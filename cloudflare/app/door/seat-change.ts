@@ -15,7 +15,7 @@ import {
 import { sayDay } from "../../../screens/setup/day-words.ts";
 import { weekdayOf } from "../../../screens/setup/weekdays.ts";
 import type { KeptRow } from "./camp.ts";
-import type { ElectiveTime } from "./elective-core.ts";
+import type { ElectiveTime } from "../../../screens/seats/reading.ts";
 import type { Seat } from "./elective-rows.ts";
 import { heldAsLock, type RunNow } from "./elective-run.ts";
 import { refusalFromServer, type FromServer } from "./errors.ts";
