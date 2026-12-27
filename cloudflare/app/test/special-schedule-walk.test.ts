@@ -3,9 +3,9 @@
  * as a person uses them.
  */
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+import { describe, it } from "node:test";
 import type { Page } from "playwright-core";
-import { picture, startChrome, type Chrome } from "./chrome.ts";
+import { picture, useChrome } from "./chrome.ts";
 import { go, weekOn } from "./week-screens.ts";
 
 const DESK = { width: 1440, height: 900 };
@@ -52,11 +52,7 @@ const inForm = async (
 };
 
 describe("special schedules and rainy days, walked", () => {
-  let chrome: Chrome;
-  before(async () => {
-    chrome = await startChrome();
-  });
-  after(() => chrome.stop());
+  const chrome = useChrome();
 
   for (const key of ["small", "medium"] as const) {
     it(`an event's own schedule is made by hand in the ${key} camp, and another from a file`, () =>

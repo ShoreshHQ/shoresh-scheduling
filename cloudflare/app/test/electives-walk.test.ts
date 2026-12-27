@@ -4,9 +4,9 @@
  * again, cleared, and when the core never answers.
  */
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+import { describe, it } from "node:test";
 import type { Locator, Page, Route } from "playwright-core";
-import { focused, picture, startChrome, type Chrome } from "./chrome.ts";
+import { focused, picture, useChrome } from "./chrome.ts";
 import { changeKept, EMPTY_PAGE, keepFirst, keptIn } from "./kept-in-tab.ts";
 import { measures } from "./measures.ts";
 import { weekOn } from "./week-screens.ts";
@@ -111,11 +111,7 @@ async function openedWithTiles(page: Page): Promise<void> {
 }
 
 describe("electives, walked", () => {
-  let chrome: Chrome;
-  before(async () => {
-    chrome = await startChrome();
-  });
-  after(() => chrome.stop());
+  const chrome = useChrome();
 
   it("shows the campers and what they chose, once the week is built", () =>
     chrome.walked(DESK, async (page) => {

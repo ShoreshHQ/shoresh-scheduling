@@ -4,9 +4,9 @@
  * kept out of the pool the Teens fill on Mondays (camps/two-programs.ts).
  */
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+import { describe, it } from "node:test";
 import type { Page } from "playwright-core";
-import { picture, startChrome, type Chrome, type Size } from "./chrome.ts";
+import { picture, useChrome, type Size } from "./chrome.ts";
 import { go as chosen, weekOn } from "./week-screens.ts";
 
 const SIZES: readonly (readonly [string, Size])[] = [
@@ -64,11 +64,7 @@ async function besideTeens(
 }
 
 describe("a season with two programs, walked", () => {
-  let chrome: Chrome;
-  before(async () => {
-    chrome = await startChrome();
-  });
-  after(() => chrome.stop());
+  const chrome = useChrome();
 
   for (const [name, size] of SIZES) {
     const walked = (walk: (page: Page) => Promise<void>) => (): Promise<void> =>
