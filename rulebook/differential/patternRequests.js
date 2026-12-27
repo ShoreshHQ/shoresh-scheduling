@@ -403,7 +403,7 @@ function remember(r, cardList) {
 function tryAnswer(request) {
   try {
     return answerOf(JSON.parse(JSON.stringify(request)));
-  } catch (e) {
+  } catch {
     return undefined;
   }
 }
