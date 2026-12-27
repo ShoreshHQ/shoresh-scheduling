@@ -381,7 +381,7 @@ it("tells every change until it is stopped", async () => {
   await at.reads[1]?.answer(view("draft"));
   assert.equal(told, 2);
   // The version already open is not read again.
-  await at.open.pick({ version: "draft" });
+  void at.open.pick({ version: "draft" });
   assert.equal(told, 2);
   stop();
   void at.open.pick({ week: "w2" });
