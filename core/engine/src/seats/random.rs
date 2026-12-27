@@ -1,11 +1,11 @@
-//! Convention point 5: the typed seat solver against the old one ([`super::reference`]), whole
-//! answers byte for byte. Every recorded seat case as it is, then seeded random camps made odd on
-//! purpose: ids holding "|" or a NUL (the old code joined a time and an activity with one), ids
-//! that are bare numbers, shared or missing; choices repeated, blank, or for a time or linked
-//! choice the run doesn't have; ranks that tie, are 0, negative, fractional or huge; limits of 0,
-//! below 0 and fractional; minimums no one can meet; campers with no choices or away; linked
+//! Seeded random elective camps for the typed seat solver, and what it must keep on any of them
+//! (convention point 5: they stand on their own, apart from any other copy): seeded random camps
+//! made odd on purpose: ids holding "|" or a NUL (the old code joined a time and an activity with
+//! one), ids that are bare numbers, shared or missing; choices repeated, blank, or for a time or
+//! linked choice the run doesn't have; ranks that tie, are 0, negative, fractional or huge; limits
+//! of 0, below 0 and fractional; minimums no one can meet; campers with no choices or away; linked
 //! choices sharing seats, a name or an id. About one request in eight has a field of the wrong
-//! kind. The test fails unless every rule was reached often enough ([`RULES`]).
+//! kind. The random camps must reach every rule ([`RULES`]); then the invariants.
 //!
 //! `DIFF_SEEDS` sets how many camps (20,000 by default), `DIFF_FROM` the first seed.
 #![allow(
@@ -18,16 +18,11 @@
 )]
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
-use std::fs;
-use std::path::Path;
 
 use serde_json::{Map, Value, json};
 
 use crate::failure::Failure;
-use crate::min_cost::{FORBIDDEN, min_cost_assign};
 use crate::random::Mulberry32;
-
-use super::reference;
 
 fn written(r: Result<Value, Failure>) -> String {
     match r {
@@ -36,26 +31,22 @@ fn written(r: Result<Value, Failure>) -> String {
     }
 }
 
-pub(super) fn old(input: &Value) -> String {
-    written(reference::assign_seats(input))
-}
-
 pub(super) fn new(input: &Value) -> String {
     written(super::assign_seats(input))
 }
 
 // ---- drawing ----
 
-struct Draw(Mulberry32);
+pub(super) struct Draw(pub(super) Mulberry32);
 
 impl Draw {
-    fn below(&mut self, n: usize) -> usize {
+    pub(super) fn below(&mut self, n: usize) -> usize {
         ((self.0.next_draw() * n as f64) as usize).min(n.saturating_sub(1))
     }
-    fn chance(&mut self, p: f64) -> bool {
+    pub(super) fn chance(&mut self, p: f64) -> bool {
         self.0.next_draw() < p
     }
-    fn of<T: Clone>(&mut self, list: &[T]) -> T {
+    pub(super) fn of<T: Clone>(&mut self, list: &[T]) -> T {
         list[self.below(list.len())].clone()
     }
     /// Sets the field, or now and then (`p`) null, or leaves it out.
@@ -398,7 +389,7 @@ fn break_a_field(r: &mut Draw, input: &mut Value) {
 // ---- what a camp reached ----
 
 /// Every rule a run of the test must reach, read from the request and the old code's answer.
-const RULES: &[&str] = &[
+pub(super) const RULES: &[&str] = &[
     "seat asked for",
     "NOT_REQUESTED",
     "NOT_TOP_CHOICE",
@@ -444,11 +435,11 @@ const RULES: &[&str] = &[
     "refused",
 ];
 
-fn rows<'a>(v: &'a Value, field: &str) -> &'a [Value] {
+pub(super) fn rows<'a>(v: &'a Value, field: &str) -> &'a [Value] {
     v[field].as_array().map_or(&[], Vec::as_slice)
 }
 
-fn s<'a>(v: &'a Value, field: &str) -> &'a str {
+pub(super) fn s<'a>(v: &'a Value, field: &str) -> &'a str {
     v[field].as_str().unwrap_or("")
 }
 
@@ -457,7 +448,7 @@ fn repeats<T: std::hash::Hash + Eq>(items: impl IntoIterator<Item = T>) -> bool 
     items.into_iter().any(|x| !seen.insert(x))
 }
 
-fn reached(input: &Value, reply: &str) -> BTreeSet<String> {
+pub(super) fn reached(input: &Value, reply: &str) -> BTreeSet<String> {
     let mut out: BTreeSet<String> = BTreeSet::new();
     let reply: Value = serde_json::from_str(reply).unwrap();
     if let Some(p) = reply["failure"].get("problem") {
@@ -741,7 +732,7 @@ fn reached(input: &Value, reply: &str) -> BTreeSet<String> {
 }
 
 /// Every refusal the request's fields can bring.
-fn refusals() -> Vec<String> {
+pub(super) fn refusals() -> Vec<String> {
     let ids = [
         "id",
         "timeId",
@@ -781,36 +772,9 @@ fn refusals() -> Vec<String> {
         .collect()
 }
 
-// ---- old against new ----
+// ---- the camps, and what they must reach ----
 
-/// Every recorded seat case's input.
-pub(super) fn recorded() -> Vec<(String, Value)> {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../rulebook/cases/seats");
-    let mut paths: Vec<_> = fs::read_dir(&dir)
-        .unwrap()
-        .map(|e| e.unwrap().path())
-        .collect();
-    paths.sort();
-    let mut out = Vec::new();
-    for path in paths {
-        let doc: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
-        for case in rows(&doc, "cases") {
-            out.push((s(case, "id").to_owned(), case["input"].clone()));
-        }
-    }
-    out
-}
-
-#[test]
-fn recorded_cases_answer_as_before() {
-    let cases = recorded();
-    assert!(cases.len() > 500, "{}", cases.len());
-    for (id, input) in cases {
-        assert_eq!(new(&input), old(&input), "{id}");
-    }
-}
-
-fn setting(name: &str, otherwise: u32) -> u32 {
+pub(super) fn setting(name: &str, otherwise: u32) -> u32 {
     std::env::var(name)
         .ok()
         .and_then(|n| n.parse().ok())
@@ -818,18 +782,17 @@ fn setting(name: &str, otherwise: u32) -> u32 {
 }
 
 #[test]
-fn random_camps_answer_as_before() {
+fn random_camps_reach_every_rule() {
     let (from, seeds) = (setting("DIFF_FROM", 1), setting("DIFF_SEEDS", 20_000));
     let mut counts: BTreeMap<String, usize> = BTreeMap::new();
     for seed in from..from + seeds {
         let input = request(seed);
-        let (a, b) = (new(&input), old(&input));
-        assert_eq!(a, b, "seed {seed}: {input}");
-        for rule in reached(&input, &b) {
+        let reply = new(&input);
+        for rule in reached(&input, &reply) {
             *counts.entry(rule).or_default() += 1;
         }
     }
-    println!("{seeds} camps from seed {from}, 0 differ. Reached:");
+    println!("{seeds} camps from seed {from}, Reached:");
     for (rule, n) in &counts {
         println!("{n:>7}  {}", rule.escape_debug());
     }
@@ -843,56 +806,7 @@ fn random_camps_answer_as_before() {
     assert!(missed.is_empty(), "never reached: {missed:?}");
 }
 
-/// The matching on its own, on tables no camp makes: more rows than room, costs that tie,
-/// fractions whose sums round, below 0, and pairings not allowed.
-#[test]
-fn random_tables_match_as_before() {
-    let mut r = Draw(Mulberry32::new(setting("DIFF_FROM", 1)));
-    let fractions = [0.1, 0.2, 0.3, 0.7, 1.1, 1e16, 1.0, -0.3, 1000.0];
-    let tenths = [0.1, 0.2, 0.3, 0.6, 0.7, 1.1, 2.2, 3.3];
-    let (mut moved, mut left_out) = (0, 0);
-    for table in 0..setting("DIFF_SEEDS", 20_000) {
-        let (rows, cols) = (r.below(14), 1 + r.below(6));
-        let (kind, blank) = (r.below(5), r.of(&[0.0, 0.1, 0.5]));
-        let mut cell = |_| {
-            (!r.chance(blank)).then(|| match kind {
-                0 => (1 + r.below(3)) as f64,
-                1 => r.of(&fractions),
-                2 => r.below(9) as f64 - 4.0,
-                3 => r.of(&tenths),
-                _ => r.0.next_draw(),
-            })
-        };
-        let cost: Vec<Vec<Option<f64>>> = (0..rows)
-            .map(|_| (0..cols).map(&mut cell).collect())
-            .collect();
-        let room: Vec<f64> = (0..cols)
-            .map(|_| r.of(&[0.0, 1.0, 1.0, 2.0, 3.0, 0.5, 2.5]))
-            .collect();
-        let want = reference::min_cost::min_cost_assign(&cost, &room);
-        let flat: Vec<f64> = cost
-            .iter()
-            .flatten()
-            .map(|c| c.unwrap_or(FORBIDDEN))
-            .collect();
-        let seats: Vec<u32> = room.iter().map(|x| x.ceil() as u32).collect();
-        let got = min_cost_assign(&flat, &seats);
-        assert_eq!(got, want, "table {table}: {cost:?} {room:?}");
-        left_out += usize::from(want.contains(&None));
-        let cheapest = |row: &Vec<Option<f64>>| {
-            let costs = row.iter().flatten();
-            costs.copied().fold(f64::INFINITY, f64::min)
-        };
-        moved += usize::from(
-            cost.iter()
-                .zip(&want)
-                .any(|(row, col)| col.is_some_and(|c| row[c].is_some_and(|x| x > cheapest(row)))),
-        );
-    }
-    println!("{moved} tables seat a row past its cheapest column, {left_out} leave one out");
-}
-
-// ---- invariants that don't lean on the old code ----
+// ---- invariants ----
 
 fn answer(input: &Value) -> Option<Value> {
     let reply: Value = serde_json::from_str(&new(input)).unwrap();
