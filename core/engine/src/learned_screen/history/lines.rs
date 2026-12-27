@@ -6,6 +6,7 @@ use std::collections::{HashMap, HashSet};
 use serde_json::{Map, Value, json};
 
 use crate::js::{compare_text, num, truthy};
+use crate::order::sort_by;
 use crate::patterns::{self, patterns_of, short_date};
 use crate::terms::Terms;
 
@@ -199,7 +200,7 @@ pub(super) fn finish(
     spell: &Spell,
 ) -> Vec<Value> {
     let mut indexed: Vec<(usize, Line)> = lines.into_iter().enumerate().collect();
-    indexed.sort_by(|(i, a), (j, b)| {
+    sort_by(&mut indexed, |(i, a), (j, b)| {
         order_key(b.time)
             .total_cmp(&order_key(a.time))
             .then_with(|| u8::from(a.derived.is_none()).cmp(&u8::from(b.derived.is_none())))

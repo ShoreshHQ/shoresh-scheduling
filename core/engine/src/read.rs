@@ -7,6 +7,7 @@ use serde_json::{Map, Value, json};
 
 use crate::check_inputs::{ElectivePlace, every_activity, read_elective_places};
 use crate::js::{JsMap, compare_values, num, push_once, text, to_number, truthy};
+use crate::order::sort_by;
 use crate::sameness::acts_as_built;
 use crate::setup::{
     Activity, Day, Group, list, minutes, read_activities, read_days, read_eligibility, read_groups,
@@ -108,7 +109,7 @@ fn most_at_once(spans: &[(f64, f64, f64)]) -> f64 {
         changes.push((*from, *n));
         changes.push((*to, -n));
     }
-    changes.sort_by(|a, b| {
+    sort_by(&mut changes, |a, b| {
         let by = (a.0 - b.0)
             .partial_cmp(&0.0)
             .unwrap_or(std::cmp::Ordering::Equal);
@@ -204,7 +205,7 @@ fn other_programs(entries: Option<&Value>, days: &[Day]) -> Others {
     let mut names_sorted = JsMap::new();
     for (k, names) in place_names.iter() {
         let mut names = names.clone();
-        names.sort_by(|a, b| compare_values(Some(a), Some(b)));
+        sort_by(&mut names, |a, b| compare_values(Some(a), Some(b)));
         names_sorted.set(k.clone(), names);
     }
     (busiest(place_spans), busiest(activity_spans), names_sorted)
@@ -224,7 +225,7 @@ fn group_order(groups: &JsMap<Group>, days: &[Day]) -> Vec<Value> {
         .cloned()
         .collect();
     let mut unknown: Vec<Value> = in_grid.into_iter().filter(|id| !groups.has(id)).collect();
-    unknown.sort_by(|a, b| compare_values(Some(a), Some(b)));
+    sort_by(&mut unknown, |a, b| compare_values(Some(a), Some(b)));
     out.extend(unknown);
     out
 }

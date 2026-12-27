@@ -3,6 +3,7 @@
 use std::rc::Rc;
 
 use super::{Round, Suits};
+use crate::order::sort_by_key;
 use crate::progress::Now;
 use crate::week_options::can_place;
 use crate::week_state::{Act, Board, Slot, WeekState};
@@ -18,7 +19,7 @@ pub(super) fn fill(st: &mut WeekState, slots: &[Slot], round: Round) {
         order.push((choices(st, &board, s, round).count(), s));
     }
     order.retain(|&(n, _)| n > 0);
-    order.sort_by_key(|&(n, _)| n);
+    sort_by_key(&mut order, |&(n, _)| n);
     for (_, s) in order {
         if st.assigned.has(s.cell) {
             continue;

@@ -8,6 +8,7 @@ use serde_json::{Map, Value, json};
 
 use crate::checks::{WhenNone, write};
 use crate::js::{compare_values, num, text};
+use crate::order::sort_by;
 use crate::progress::{Listener, Points};
 use crate::read::{Model, Stop, read_setup, split_replaced};
 use crate::terms::{Terms, article};
@@ -84,7 +85,9 @@ pub(crate) fn run_generate(camp: &Value, run_work: u64, points: Option<Points>) 
     let mut all: Vec<Value> = chosen.days;
     if !replaced.is_empty() {
         all.extend(replaced.into_iter().cloned());
-        all.sort_by(|a, b| compare_values(a.get("dateValue"), b.get("dateValue")));
+        sort_by(&mut all, |a, b| {
+            compare_values(a.get("dateValue"), b.get("dateValue"))
+        });
     }
 
     let st = &chosen.state;

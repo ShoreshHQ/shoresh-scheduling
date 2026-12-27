@@ -9,6 +9,7 @@ use super::camp::{Camper, ElectiveTime};
 use super::choices::{Choices, Held};
 use super::output::{Dropped, How, Reason, Seat};
 use super::read::Offering;
+use crate::order::sort_by_key;
 
 /// ELECT-5.4: a seat not asked for costs more than any real rank (a 25-choice form tops out at
 /// 25) and less than no seat, so everyone is placed if a seat exists.
@@ -142,7 +143,7 @@ fn taken<'a>(
         }
     });
     let mut seats: Vec<Seat> = locked.chain(linked).collect();
-    seats.sort_by_key(|s| s.camper.at);
+    sort_by_key(&mut seats, |s| s.camper.at);
     seats
 }
 

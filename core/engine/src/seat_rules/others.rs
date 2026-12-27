@@ -9,6 +9,7 @@ use crate::failure::Failure;
 use crate::js::compare_text;
 
 use super::fields::{list, missing, opt_int, opt_str, or_null, rows};
+use crate::order::sort_by;
 
 /// Minutes after midnight of "09:00" (`ElectivePlaceOthers.minutesOf`): one or two digits, a
 /// colon, two digits, then anything but a line's end; None when it isn't a time.
@@ -141,7 +142,7 @@ pub fn others_at(request: &Value) -> Result<Value, Failure> {
             }
         }
     }
-    here.sort_by(|a, b| compare_text(or_null(a.0), or_null(b.0)));
+    sort_by(&mut here, |a, b| compare_text(or_null(a.0), or_null(b.0)));
     let places: Vec<Value> = here
         .iter()
         .map(|(place, groups)| {
@@ -150,7 +151,7 @@ pub fn others_at(request: &Value) -> Result<Value, Failure> {
                 .map_or((0, Vec::new()), |(spans, names)| {
                     (most_at_once(spans), names.clone())
                 });
-            names.sort_by(|a, b| compare_text(a, b));
+            sort_by(&mut names, |a, b| compare_text(a, b));
             json!({ "place": place, "groups": groups + most, "inUseBy": names })
         })
         .collect();

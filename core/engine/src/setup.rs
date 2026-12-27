@@ -14,6 +14,7 @@ use crate::js::{
     JsMap, compare_text, compare_values, js_space, num, number, or_empty, or_null, push_once,
     slice_end, text, to_number, truthy, whole_number,
 };
+use crate::order::sort_by;
 
 /// Weekday names from Monday (1) to Sunday (7), as the setup screens store them.
 pub(crate) const WEEKDAYS: [&str; 7] = [
@@ -60,7 +61,7 @@ pub fn in_order<'a>(records: Option<&'a Value>, sort_field: Option<&str>) -> Vec
         .iter()
         .filter(|r| r.is_object() && truthy(r.get("id")))
         .collect();
-    out.sort_by(|a, b| {
+    sort_by(&mut out, |a, b| {
         let (x, y) = if sort_field.is_some() {
             (sort_value(a, sort_field), sort_value(b, sort_field))
         } else {
@@ -166,7 +167,7 @@ pub fn early_dates(dates: &[String], by_day: u32, first_day: &Value) -> Vec<Stri
         .filter(|d| weekday_of(Some(&Value::from(d.as_str()))).is_some())
         .cloned()
         .collect();
-    days.sort_by(|a, b| compare_text(a, b));
+    sort_by(&mut days, |a, b| compare_text(a, b));
     if days.is_empty() || by_day == 0 {
         return Vec::new();
     }
@@ -535,7 +536,9 @@ pub fn read_days(days: &[&Value], parts: &JsMap<Value>) -> Vec<Day> {
         .copied()
         .filter(|d| d.is_object() && truthy(d.get("dateValue")))
         .collect();
-    sorted.sort_by(|a, b| compare_values(a.get("dateValue"), b.get("dateValue")));
+    sort_by(&mut sorted, |a, b| {
+        compare_values(a.get("dateValue"), b.get("dateValue"))
+    });
     sorted
         .into_iter()
         .enumerate()

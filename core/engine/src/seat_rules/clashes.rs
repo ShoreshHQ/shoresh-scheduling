@@ -9,6 +9,7 @@ use crate::failure::Failure;
 use crate::js::compare_text;
 
 use super::fields::{day_str, list, missing, opt_str, or_null, slot_of, str_of};
+use crate::order::sort_by;
 
 /// A period of the week: its slot ("2027-07-06|tb1"), day and block.
 struct Period<'a> {
@@ -106,7 +107,7 @@ pub fn place_clashes(request: &Value) -> Result<Value, Failure> {
                 (groups > p.fit).then(|| (format!("{}|{place}", or_null(p.name)), place))
             })
             .collect();
-        found.sort_by(|a, b| compare_text(&a.0, &b.0));
+        sort_by(&mut found, |a, b| compare_text(&a.0, &b.0));
         for (_, place) in found {
             over.push(json!({ "day": at.day, "block": at.block, "place": place }));
         }

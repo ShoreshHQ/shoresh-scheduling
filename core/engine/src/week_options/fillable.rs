@@ -3,6 +3,7 @@
 
 use std::collections::BTreeSet;
 
+use crate::order::sort_by;
 use crate::setup::Block;
 use crate::week_state::{Act, Board, Day, Period, WeekState};
 
@@ -77,7 +78,7 @@ impl<'a> DayBlocks<'a> {
 /// Where there are too many overlapping cells to weigh every choice: earliest end first, then
 /// earliest start, each that overlaps none already chosen.
 fn earliest_ends(day: &DayBlocks, mut contested: Vec<usize>) -> Vec<usize> {
-    contested.sort_by(|&x, &y| {
+    sort_by(&mut contested, |&x, &y| {
         let ((x_end, x_start), (y_end, y_start)) = (day.end_and_start(x), day.end_and_start(y));
         x_end.total_cmp(&y_end).then(x_start.total_cmp(&y_start))
     });

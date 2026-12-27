@@ -14,6 +14,7 @@ use serde_json::{Map, Value, json};
 use crate::camp_words::java_space;
 use crate::failure::{Failure, Problem};
 use crate::js::compare_text;
+use crate::order::sort_by;
 use crate::sha256;
 
 /// The pattern templates (`c/patterns` TEMPLATES, `LearnedAnswers.TEMPLATES`): a forgotten
@@ -230,7 +231,7 @@ pub fn remember(request: &Value) -> Result<Value, Failure> {
             None => rows.push((q, Some(a), false)),
         }
     }
-    rows.sort_by(|x, y| compare_text(&x.0, &y.0));
+    sort_by(&mut rows, |x, y| compare_text(&x.0, &y.0));
     let answers: Vec<Value> = rows
         .into_iter()
         .map(|(q, a, kept)| json!({ "question": q, "answer": a, "kept": kept }))
@@ -245,7 +246,7 @@ fn lower(value: &str) -> String {
 
 /// Apex `List<String>.sort()`: by UTF-16 code unit.
 fn sorted(mut values: Vec<String>) -> Vec<String> {
-    values.sort_by(|a, b| compare_text(a, b));
+    sort_by(&mut values, |a, b| compare_text(a, b));
     values
 }
 

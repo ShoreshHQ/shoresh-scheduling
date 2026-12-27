@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 use crate::failure::{Failure, Problem};
 use crate::grid::{activity_id, read_row};
 use crate::js::compare_text;
+use crate::order::sort_by;
 use crate::seat_rules::{list, text};
 
 use super::read::{id, read_season};
@@ -127,7 +128,7 @@ impl Tally {
 }
 
 fn sort_texts(texts: &mut [String]) {
-    texts.sort_by(|a, b| compare_text(a, b));
+    sort_by(texts, |a, b| compare_text(a, b));
 }
 
 /// What a published cell may hold that counts: an activity, a fixed or a recurring one, by its kind's

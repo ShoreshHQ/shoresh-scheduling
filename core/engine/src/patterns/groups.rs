@@ -8,6 +8,7 @@ use crate::js::compare_text;
 use super::answers::Answer;
 use super::keys::key_parts;
 use super::templates::{Family, group_key, templates_of};
+use crate::order::sort_by;
 
 /// One answer as one pattern reads it: the answer, what it says, and the question in camp words.
 #[derive(Debug)]
@@ -65,7 +66,7 @@ fn forgotten(answers: &[Answer<'_>]) -> Vec<(String, i64)> {
 pub fn pattern_groups<'b, 'a>(answers: &'b [Answer<'a>]) -> Groups<'b, 'a> {
     let vetoed = forgotten(answers);
     let mut newest_first: Vec<&Answer<'a>> = answers.iter().collect();
-    newest_first.sort_by(|a, b| {
+    sort_by(&mut newest_first, |a, b| {
         b.at.cmp(&a.at)
             .then_with(|| compare_text(&a.question, &b.question))
     });
@@ -101,7 +102,7 @@ pub fn pattern_groups<'b, 'a>(answers: &'b [Answer<'a>]) -> Groups<'b, 'a> {
         }
     }
     // Keys are unique, so this order is total.
-    keyed.sort_by(|a, b| compare_text(&a.0, &b.0));
+    sort_by(&mut keyed, |a, b| compare_text(&a.0, &b.0));
     let by_key = keyed
         .iter()
         .enumerate()

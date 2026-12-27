@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use super::{Round, Suits, empty_slots, weekly_min};
+use crate::order::sort_by_key;
 use crate::week_options::can_place;
 use crate::week_state::{Act, Day, Group, Slot, WeekState};
 
@@ -15,7 +16,7 @@ pub(super) fn place(st: &mut WeekState, round: Round) {
     let board = Rc::clone(&st.board);
     let long = |&a: &Act| round.takes(&board, a) && board.length(a) > 1;
     let mut acts: Vec<Act> = board.acts().filter(long).collect();
-    acts.sort_by_key(|&a| Reverse(board.length(a)));
+    sort_by_key(&mut acts, |&a| Reverse(board.length(a)));
     // The groups given each activity on each day.
     let mut that_day: HashMap<(Act, Day), u32> = HashMap::new();
     for a in acts {
