@@ -30,8 +30,8 @@ Work in your own worktree. On the shared Mac, `source ~/.profile` first, and hol
 4. **Change the Rust** (`core/engine/src/`) the same way, with the same rule id in a unit test
    there. `cd core && cargo test -j 2 && cargo clippy -j 2 --all-targets -- -D warnings`.
 5. **Fit the size limit.** The WebAssembly may be at most `wasmBytes` plus `sizeMargin` of
-   `rulebook/differential/baseline.json` (1,704,287 plus 5%: 1,789,501 bytes), and it was
-   1,784,356 when this was written, so a rule that adds code first trims code (same answers,
+   `rulebook/differential/baseline.json` (1,456,264 plus 5%: 1,529,077 bytes), and it was
+   1,456,264 when this was written, so a rule that adds code first trims code (same answers,
    proved by the cases). Build it once, here, and keep it for step 8: `cd core && ./build-wasm.sh`,
    then `ls -l target/wasm32-unknown-unknown/release/engine.wasm`. Never raise the limit to fit a rule.
 6. **Look.** Commit nothing yet, but have no hand edits in `rulebook/cases/`. Run

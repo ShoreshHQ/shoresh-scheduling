@@ -1,8 +1,8 @@
 {
-  "why": "Ratios to the yardstick (bench.js), from CI's ubuntu-24.04 runner on PR #813's final commit (run 51586595209, 2026-12-24). Margin: 50% on time, 5% on size.",
+  "why": "Ratios to the yardstick (bench.js), from CI's ubuntu-24.04 runner on PR #813's final commit (run 51586595209, 2026-12-24). Margin: 50% on time, 5% on size. The size was lowered from 1704287 on 2026-12-27 (PR #911), when every sort became one, so the saving can't leak away.",
   "margin": 0.5,
   "sizeMargin": 0.05,
-  "wasmBytes": 1704287,
+  "wasmBytes": 1456264,
   "camps": {
     "small": { "rustColdMs": 0.305, "rustWarmMs": 0.292 },
     "medium": { "rustColdMs": 0.416, "rustWarmMs": 0.402 },

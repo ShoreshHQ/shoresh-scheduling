@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 use serde_json::Value;
 
 use crate::js::truthy;
+use crate::order::sort_by;
 
 use super::answers::Answer;
 use super::camp_words::knew;
@@ -232,7 +233,7 @@ pub fn auto_answers_for<'s>(
         })
         .map(|card| card.key.as_str())
         .collect();
-    qualifying.sort_unstable();
+    sort_by(&mut qualifying, Ord::cmp);
     suggestions
         .iter()
         .filter(move |(k, _)| qualifying.binary_search(&k.as_str()).is_ok())

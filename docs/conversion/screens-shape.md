@@ -77,8 +77,9 @@ and what may be done now.
    (`linkedGiven`). Goes: `splitOf` and the screen's own plan of the sets.
 2. **`seats.js` cut along the table's lines**, a pure move, so the online page can swap one part at a
    time (`GIVE_WAY` in `cloudflare/app/build.ts`, which fails if the old part is still in the page).
-3. **Room in the engine** (done). The core may be 1,789,501 bytes; it was 1,783,300 and is 1,459,718, same
-   answers: one sort for every list (`core/engine/src/order.rs`). Goes: nothing of the screen.
+3. **Room in the engine** (done). The core was 1,783,300 bytes and is 1,456,264, same answers: one sort for
+   every list (`core/engine/src/order.rs`). The limit followed it down, from 1,789,501 to 1,529,077, so some
+   72,800 are left for the slices below. Goes: nothing of the screen.
 4. **Which time a choice is for**, asked of the core. Goes: `parseChoices`, `timeOfChoice`, `choicesOf`,
    `rankAt`, and in `linked.js` the copies of a linked choice for each division.
 5. **The board and its sentences** in `reading.ts` and `board.ts`. Goes: `readRun`, the bunk names,

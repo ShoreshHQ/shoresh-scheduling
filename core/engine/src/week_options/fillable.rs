@@ -113,7 +113,7 @@ fn most_held(
     };
     let weigh = |choice: u32| {
         let mut cells: Vec<usize> = chosen(choice).chain(settled.iter().copied()).collect();
-        cells.sort_unstable();
+        sort_by(&mut cells, Ord::cmp);
         let runs = cells.chunk_by(|x, y| x + 1 == *y);
         let held = runs
             .filter_map(|run| room.get(run.len()))
