@@ -201,6 +201,10 @@ export const SaveQueue = (Base) =>
       const before = this.whyRowsNow();
       const entry = {
         edit,
+        // The schedule it was made on, to be sent to and told of by name if the editor is shown
+        // another one before it is saved (CORE-6.39; the host's saveRuns is for that one).
+        saveRuns: this.saveRuns,
+        named: this.planName || this.weekName,
         key,
         label,
         stepId,
@@ -281,12 +285,16 @@ export const SaveQueue = (Base) =>
     /** Sends queued edits one at a time, so each names what the one before it left. */
     async saveNext() {
       // While "keep theirs or use yours" is open, the rest wait for the answer.
-      if (this.saving || this.conflict || !this.queue.length) {
+      if (this.saving || this.conflict) {
         return;
       }
-      const [entry] = this.queue;
+      // Edits made on a schedule since closed go first, each to its own (clear, CORE-6.39).
+      const entry = this.leftBehind[0] || this.queue[0];
+      if (!entry) {
+        return;
+      }
       const kept =
-        entry.kind === "edit" && entry.seen
+        !this.leftBehind.includes(entry) && entry.kind === "edit" && entry.seen
           ? lockedChange(entry.seen, entry.edit.runs, this.server.days)
           : null;
       if (kept) {
@@ -301,88 +309,133 @@ export const SaveQueue = (Base) =>
       this.saving = true;
       try {
         const sent = withLocks(entry);
-        const result = await this.saveRuns([sent]);
-        if (result.status === "refused") {
-          // What the host's save met (CORE-6.25: a refusal, or no answer), else its reason.
-          throw result.error || refusal(result.message);
-        }
-        this.queue = this.queue.slice(1);
-        this.server = result.schedule;
-        this.lockBase = locksAfterSave(this.lockBase, entry, result);
-        this.showServerAndWaiting();
-        // The host shows the week the server sent (never a patched copy).
-        this.dispatchEvent(
-          new CustomEvent("saved", {
-            detail: {
-              schedule: result.schedule,
-              conflicts: result.conflicts,
-              label: entry.label,
-              kind: entry.kind,
-              remind: this.remindsOf(entry.edit.runs)
-            }
-          })
-        );
-        if (result.conflicts.length) {
-          // A cell this edit touches that someone locked meanwhile is never sent again over their
-          // lock: it is said, and the edit is dropped.
-          const locked = newlyLocked(
-            this.lockBase,
-            sent.runs,
-            this.server.days
-          );
-          if (locked && entry.tool && !alreadySkipped(entry, locked)) {
-            // A tool does what it can: the locked cells are left out and the rest is made.
-            this.replanTool(entry);
-          } else if (locked) {
-            this.refuseNewlyLocked(entry, locked);
-          } else {
-            this.askAboutConflict(entry);
-          }
+        const result = await entry.saveRuns([sent]);
+        if (this.leftBehind.includes(entry)) {
+          // Closed while it saved or waited: its answer draws nothing here.
+          this.leftSettled(entry, result);
         } else {
-          this.reportError(null);
-          // A note that came with this change (Redo wasn't made.) is added to the line. Anything
-          // already there (an earlier change that couldn't be made) stays until the director's
-          // next change, and is said again with the first save after it, which would otherwise
-          // talk over it.
-          const fresh =
-            entry.note && !(this.notice || "").includes(entry.note)
-              ? entry.note
-              : null;
-          if (fresh) {
-            this.notice = this.notice ? `${this.notice} ${fresh}` : fresh;
+          if (result.status === "refused") {
+            // What the host's save met (CORE-6.25: a refusal, or no answer), else its reason.
+            throw result.error || refusal(result.message);
           }
-          const said = [this.unrepeated, fresh].filter(Boolean).join(" ");
-          this.unrepeated = null;
-          this.announce(
-            [entry.label, entry.extra, entry.news, said]
-              .filter(Boolean)
-              .join(". ")
+          this.queue = this.queue.slice(1);
+          this.server = result.schedule;
+          this.lockBase = locksAfterSave(this.lockBase, entry, result);
+          this.showServerAndWaiting();
+          // The host shows the week the server sent (never a patched copy).
+          this.dispatchEvent(
+            new CustomEvent("saved", {
+              detail: {
+                schedule: result.schedule,
+                conflicts: result.conflicts,
+                label: entry.label,
+                kind: entry.kind,
+                remind: this.remindsOf(entry.edit.runs)
+              }
+            })
           );
-          if (entry.kind === "undo") {
-            this.undoAdded(entry);
+          if (result.conflicts.length) {
+            // A cell this edit touches that someone locked meanwhile is never sent again over their
+            // lock: it is said, and the edit is dropped.
+            const locked = newlyLocked(
+              this.lockBase,
+              sent.runs,
+              this.server.days
+            );
+            if (locked && entry.tool && !alreadySkipped(entry, locked)) {
+              // A tool does what it can: the locked cells are left out and the rest is made.
+              this.replanTool(entry);
+            } else if (locked) {
+              this.refuseNewlyLocked(entry, locked);
+            } else {
+              this.askAboutConflict(entry);
+            }
+          } else {
+            this.reportError(null);
+            // A note that came with this change (Redo wasn't made.) is added to the line. Anything
+            // already there (an earlier change that couldn't be made) stays until the director's
+            // next change, and is said again with the first save after it, which would otherwise
+            // talk over it.
+            const fresh =
+              entry.note && !(this.notice || "").includes(entry.note)
+                ? entry.note
+                : null;
+            if (fresh) {
+              this.notice = this.notice ? `${this.notice} ${fresh}` : fresh;
+            }
+            const said = [this.unrepeated, fresh].filter(Boolean).join(" ");
+            this.unrepeated = null;
+            this.announce(
+              [entry.label, entry.extra, entry.news, said]
+                .filter(Boolean)
+                .join(". ")
+            );
+            if (entry.kind === "undo") {
+              this.undoAdded(entry);
+            }
           }
         }
       } catch (e) {
-        const dropped = this.queue.length - 1;
-        this.reportError(
-          saveFailed(`Your change wasn't saved: ${entry.label}.`, e, {
-            whether: `${doingOf(entry.label)} was saved`,
-            look: "The week is read again: check it before making the change again."
-          }) +
-            // Never sent: they waited behind this one (CORE-6.25).
-            (dropped > 0
-              ? ` ${dropped} more ${dropped === 1 ? "change" : "changes"} after it ${dropped === 1 ? "wasn't" : "weren't"} sent.`
-              : "")
-        );
-        this.queue = [];
-        // What is saved is no longer known here: undoing could only guess.
-        this.startHistoryOver();
-        // The host reads the week again.
-        this.dispatchEvent(new CustomEvent("reload"));
+        if (this.leftBehind.includes(entry)) {
+          this.leftFailed(entry, e);
+        } else {
+          const dropped = this.queue.length - 1;
+          this.reportError(
+            saveFailed(`Your change wasn't saved: ${entry.label}.`, e, {
+              whether: `${doingOf(entry.label)} was saved`,
+              look: "The week is read again: check it before making the change again."
+            }) +
+              // Never sent: they waited behind this one (CORE-6.25).
+              (dropped > 0
+                ? ` ${dropped} more ${dropped === 1 ? "change" : "changes"} after it ${dropped === 1 ? "wasn't" : "weren't"} sent.`
+                : "")
+          );
+          this.queue = [];
+          // What is saved is no longer known here: undoing could only guess.
+          this.startHistoryOver();
+          // The host reads the week again.
+          this.dispatchEvent(new CustomEvent("reload"));
+        }
       } finally {
         this.saving = false;
       }
       this.saveNext();
+    }
+
+    /**
+     * The answer to an edit made on a schedule since closed (CORE-6.39): nothing of it is drawn,
+     * said or read again here. Saved, the host is told (leftsaved); refused, it is told naming its
+     * schedule, as any failed save is.
+     */
+    leftSettled(entry, result) {
+      this.leftBehind = this.leftBehind.filter((w) => w !== entry);
+      if (result.status === "refused") {
+        this.leftFailed(entry, result.error || refusal(result.message));
+        return;
+      }
+      this.dispatchEvent(new CustomEvent("leftsaved"));
+    }
+
+    /** An edit for a schedule since closed that didn't save: told, with the ones behind it. */
+    leftFailed(entry, e) {
+      this.leftBehind = this.leftBehind.filter((w) => w !== entry);
+      const rest = this.leftBehind.filter((w) => w.saveRuns === entry.saveRuns);
+      this.leftBehind = this.leftBehind.filter(
+        (w) => w.saveRuns !== entry.saveRuns
+      );
+      // Named by its schedule, unless the label already says it.
+      const where =
+        entry.named && !String(entry.label).includes(entry.named)
+          ? ` in ${entry.named}`
+          : "";
+      this.reportError(
+        saveFailed(`Your change wasn't saved: ${entry.label}${where}.`, e, {
+          whether: `${doingOf(entry.label)}${where} was saved`
+        }) +
+          (rest.length > 0
+            ? ` ${rest.length} more ${rest.length === 1 ? "change" : "changes"} after it ${rest.length === 1 ? "wasn't" : "weren't"} sent.`
+            : "")
+      );
     }
 
     /** A lock keeps a cell this edit touches: the edit is dropped and the lock is named. */

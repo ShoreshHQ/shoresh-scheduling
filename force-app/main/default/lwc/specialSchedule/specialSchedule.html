@@ -19,6 +19,7 @@
       edit-items={editItems}
       onstatechange={handleEditorState}
       onsaved={handleSaved}
+      onleftsaved={handleLeftSaved}
       onerrorchange={handleEditorError}
       onreload={handleEditorReload}
       oneditselect={handleEditSelect}
@@ -253,7 +254,7 @@
               <button
                 type="button"
                 class="scheduler-item scheduler-item_primary"
-                disabled={busy}
+                disabled={controlsDisabled}
                 onclick={handleFormSave}
                 data-id="form-save"
               >

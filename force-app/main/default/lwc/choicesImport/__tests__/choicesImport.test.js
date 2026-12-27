@@ -227,6 +227,66 @@ describe("c-choices-import", () => {
     expect($(element, '[data-id="set"]').value).toBe("e1");
   });
 
+  const otherSeason = () =>
+    nsRecord({ ...SETUP, season: { ...SETUP.season, Id: "se2" } });
+
+  it("CORE-6.39: while another season is read, the last one's sets and drop place are off, and nothing can be dropped on them", async () => {
+    const element = await render();
+    expect($(element, '[data-id="drop"]')).not.toBeNull();
+    choicesSetup.mockReturnValueOnce(new Promise(() => {}));
+    element.setup = otherSeason();
+    await flush();
+    expect($(element, '[data-id="drop"]')).toBeNull();
+    expect($(element, '[data-id="set"]')).toBeNull();
+  });
+
+  it("CORE-6.39: a file being read when another season opens is not taken into it", async () => {
+    const element = await render();
+    let finish;
+    const slowFile = {
+      ...file("chugim-week1.csv", SHEET),
+      arrayBuffer: () =>
+        new Promise((resolve) => {
+          finish = () => resolve(new ArrayBuffer(4));
+        })
+    };
+    const input = $(element, 'input[data-id="file"]');
+    Object.defineProperty(input, "files", {
+      value: [slowFile],
+      configurable: true
+    });
+    input.dispatchEvent(new CustomEvent("change"));
+    await flush();
+    choicesSetup.mockResolvedValueOnce(SITUATION);
+    element.setup = otherSeason();
+    await flush();
+    finish();
+    await flush();
+    expect($(element, '[data-card="1"]')).toBeNull();
+    expect($(element, '[data-id="drop"]')).not.toBeNull();
+  });
+
+  it("CORE-6.39: a count asked for before another season opened is not shown in it", async () => {
+    const element = await render();
+    await choose(element, "chugim-week1.csv", SHEET);
+    await click(element, '[data-id="primary"]');
+    await click(element, '[data-settle="potterywheel"] [data-answer="leave"]');
+    let answer;
+    checkChoices.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      })
+    );
+    await click(element, '[data-id="primary"]');
+    choicesSetup.mockResolvedValueOnce(SITUATION);
+    element.setup = otherSeason();
+    await flush();
+    answer(CHECK);
+    await flush();
+    expect($(element, '[data-card="3"]')).toBeNull();
+    expect($(element, '[data-id="drop"]')).not.toBeNull();
+  });
+
   it("opened from Elective seats, starts on its set, week and schedule (slice E11)", async () => {
     choicesSetup.mockResolvedValue({
       ...SITUATION,

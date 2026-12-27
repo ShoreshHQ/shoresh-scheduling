@@ -117,9 +117,12 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Fixed
 
-- A special day's or event's schedule you left for another no longer stays on screen, editable,
-  while the next one opens, and a slow read that fails late no longer puts its message over a
-  screen that opened fine (Saved Versions, Import choices, Camp Setup too) (2026-12-27, #920).
+- Switching quickly between special schedules, weeks, versions, camps or seasons no longer
+  shows the one you left, or a slow answer or failure from it, over the one you chose; a change
+  you made just before switching is saved to the schedule or week it was made on, and told by
+  name if it fails; a question or file waiting on the one you left never acts on the next. This
+  covers Special Schedule, Manual Build, Saved Versions, Import choices and Camp Setup
+  (2026-12-27, #920).
 - Elective Seats no longer says a camper in no bunk can't have a linked choice whole when they were
   given it (2026-12-27).
 - Roots: Undo Last Import stays whole in the window on a small laptop while an import question is

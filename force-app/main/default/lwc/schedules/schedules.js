@@ -207,6 +207,8 @@ export default class Schedules extends LightningElement {
   async loadVersions() {
     const key = `${this.programId}|${this.weekId}`;
     if (!this.canChoose) {
+      // Any list read still on its way is out of date.
+      this.listTicket += 1;
       this.versions = [];
       this.opened = null;
       this.loadedFor = null;
@@ -219,6 +221,10 @@ export default class Schedules extends LightningElement {
     this.loadedFor = key;
     this.opened = null;
     this.openTicket += 1;
+    // Each read of the list is its own: only the latest one's answer or failure is shown, even
+    // when the same week is chosen again after another (Week 1, 2, 1).
+    const ticket = ++this.listTicket;
+    const current = () => ticket === this.listTicket;
     this.versions = [];
     this.loading = true;
     const loaded = await this.run(
@@ -228,28 +234,30 @@ export default class Schedules extends LightningElement {
           weekId: this.weekId
         });
         // Another program or week chosen meanwhile: its own load wins.
-        if (key === this.loadedFor) {
+        if (current()) {
           this.versions = versions || [];
         }
       },
       "Couldn't open the saved schedules.",
       false,
-      () => key === this.loadedFor
+      current
     );
-    if (!loaded && key === this.loadedFor) {
+    if (!loaded && current()) {
       // Choosing the same week again tries again.
       this.loadedFor = null;
-    } else if (loaded && key === this.loadedFor && this.versions.length) {
+    } else if (loaded && current() && this.versions.length) {
       // The newest version opens by itself (Greg, 2026-10-16); Versions switches to another.
       // The address's version, when it is one of this week's (API-1.28), opens instead.
       const asked = this.versions.find((v) => v.id === this.versionToOpen);
       this.versionToOpen = null;
       await this.open(asked ? asked.id : this.versions[0].id);
     }
-    if (key === this.loadedFor || this.loadedFor === null) {
+    if (current()) {
       this.loading = false;
     }
   }
+  listTicket = 0;
+  rereadTicket = 0;
 
   // ---------- versions ----------
 
@@ -286,6 +294,8 @@ export default class Schedules extends LightningElement {
   async handleRename(event) {
     const { id, name, onDone } = event.detail;
     const was = this.versions.find((v) => v.id === id);
+    // The week it was for, whichever is shown when the save answers (CORE-6.39).
+    const { weekId, programId } = this;
     let saved = false;
     await this.run(
       async () => {
@@ -306,11 +316,7 @@ export default class Schedules extends LightningElement {
         // Manual Build's and Generated Schedule's Versions lists say the new name (WEEK-6.7).
         this.dispatchEvent(
           new CustomEvent("scheduleschanged", {
-            detail: {
-              weekId: this.weekId,
-              programId: this.programId,
-              season: false
-            }
+            detail: { weekId, programId, season: false }
           })
         );
       },
@@ -779,7 +785,10 @@ export default class Schedules extends LightningElement {
    * read again, and one gone gives way to the newest. A version opened meanwhile is left open.
    */
   async readListAgain() {
-    const key = this.loadedFor;
+    const list = this.listTicket;
+    const reread = ++this.rereadTicket;
+    const current = () =>
+      list === this.listTicket && reread === this.rereadTicket;
     const ticket = this.openTicket;
     let versions = null;
     await this.run(
@@ -792,9 +801,9 @@ export default class Schedules extends LightningElement {
       },
       "Couldn't open the saved schedules.",
       false,
-      () => key === this.loadedFor
+      current
     );
-    if (!versions || key !== this.loadedFor) {
+    if (!versions || !current()) {
       return;
     }
     this.versions = versions;

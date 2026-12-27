@@ -1199,6 +1199,118 @@ describe("c-camp-setup", () => {
         expect(q(element, '[data-id="error"]')).toBeNull();
       });
 
+      // CORE-6.39: the screen shows the camp and season asked for last, whole or not at all.
+      const twoCamps = [CAMP, { Id: "c2", Name: "Camp Oak" }];
+      const pickCamp = async (element, id) => {
+        head(element)
+          .querySelector('[data-id="camp-picker"]')
+          .dispatchEvent(new CustomEvent("change", { detail: { value: id } }));
+        await flush();
+      };
+      const hasTables = (element) =>
+        q(element, '[data-screen="activities"] c-editable-table') !== null;
+
+      it("CORE-6.39: another camp picked takes the camp before off the screens, whether its read is slow or fails", async () => {
+        const element = await renderWith({}, twoCamps);
+        expect(hasTables(element)).toBe(true);
+        getSeasons.mockReturnValueOnce(new Promise(() => {}));
+        await pickCamp(element, "c2");
+        expect(hasTables(element)).toBe(false);
+        const failing = await renderWith({}, twoCamps);
+        getSeasons.mockRejectedValueOnce({ body: { message: "Offline." } });
+        await pickCamp(failing, "c2");
+        expect(hasTables(failing)).toBe(false);
+        expect(q(failing, '[data-id="error"]').textContent).toContain(
+          "Offline."
+        );
+      });
+
+      it("CORE-6.39: a season of the camp left that fails to read late shows no refusal over the camp picked after it", async () => {
+        const element = await renderWith({}, twoCamps);
+        let fail;
+        getSeasonSetup.mockReturnValueOnce(
+          new Promise((resolve, reject) => {
+            fail = reject;
+          })
+        );
+        getSeasons.mockResolvedValueOnce(
+          nsRecord([{ ...SEASON, Id: "s2", Camp__c: "c2" }])
+        );
+        await pickCamp(element, "c2");
+        await pickCamp(element, "c1");
+        fail({ body: { message: "Offline." } });
+        await flush();
+        expect(q(element, '[data-id="error"]')).toBeNull();
+        expect(hasTables(element)).toBe(true);
+      });
+
+      it("CORE-6.39: a season picked and then another: the first one's read failing late shows no refusal over the second", async () => {
+        const second = { ...SEASON, Id: "s2", Name: "Summer 2027" };
+        const element = await renderWith({}, twoCamps);
+        getSeasons.mockReset();
+        getSeasons.mockResolvedValue(nsRecord([SEASON, second]));
+        await pickCamp(element, "c1");
+        let fail;
+        getSeasonSetup.mockReturnValueOnce(
+          new Promise((resolve, reject) => {
+            fail = reject;
+          })
+        );
+        const pickSeason = async (value) => {
+          q(element, '[data-id="season-picker"]').dispatchEvent(
+            new CustomEvent("change", { detail: { value } })
+          );
+          await flush();
+        };
+        await pickSeason("s2");
+        getSeasonSetup.mockResolvedValue(nsRecord(setupWith({})));
+        await pickSeason("s1");
+        fail({ body: { message: "Offline." } });
+        await flush();
+        expect(q(element, '[data-id="error"]')).toBeNull();
+        expect(hasTables(element)).toBe(true);
+      });
+
+      it("CORE-6.39: a question open about the camp left goes with it, and is not answered on the next", async () => {
+        const element = await renderWith({}, twoCamps);
+        q(element, 'c-editable-table[data-id="weeks"]').dispatchEvent(
+          new CustomEvent("delete", {
+            detail: { recordId: "w1", name: "Week 1" }
+          })
+        );
+        await flush();
+        expect(openQuestion(element)).not.toBeNull();
+        getSeasons.mockReturnValueOnce(new Promise(() => {}));
+        await pickCamp(element, "c2");
+        expect(openQuestion(element)).toBeNull();
+        expect(deleteRecord).not.toHaveBeenCalled();
+      });
+
+      it("CORE-6.39: the camps read for an address that fails late shows no refusal over the one asked for after it, and one that fails last is told", async () => {
+        const element = await renderWith({}, twoCamps);
+        let fail;
+        getCamps.mockReturnValueOnce(
+          new Promise((resolve, reject) => {
+            fail = reject;
+          })
+        );
+        pageAddress({ c__season: "s2" });
+        await flush();
+        pageAddress({ c__season: "s1" });
+        await flush();
+        await flush();
+        fail({ body: { message: "Offline." } });
+        await flush();
+        expect(q(element, '[data-id="error"]')).toBeNull();
+        getCamps.mockRejectedValueOnce({ body: { message: "Offline." } });
+        pageAddress({ c__season: "s2" });
+        await flush();
+        await flush();
+        expect(q(element, '[data-id="error"]').textContent).toContain(
+          "Couldn't open the camp setup. Offline."
+        );
+      });
+
       it("New season and Copy this season are a small menu, named, held while the page is busy", async () => {
         const element = await renderWith();
         const menu = q(element, '[data-id="season-menu"]');

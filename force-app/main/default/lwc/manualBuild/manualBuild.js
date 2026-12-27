@@ -203,11 +203,22 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
     return this.weekEditor ? this.weekEditor.savedWeek : null;
   }
 
-  /** The editor saves through here: saveSlots, with a refusal turned into an answer. */
-  saveRuns = (edits) =>
-    savedRuns(() =>
-      this.adapter.saveSlots({ scheduleId: this.schedule.schedule.id, edits })
-    );
+  /**
+   * The editor saves through here: saveSlots, with a refusal turned into an answer. One for each
+   * week's schedule, so an edit saved after another week was chosen goes to the week it was made
+   * on (the editor keeps the one it was made with, CORE-6.39).
+   */
+  get saveRuns() {
+    const scheduleId = this.schedule ? this.schedule.schedule.id : null;
+    if (!this.savers.has(scheduleId)) {
+      this.savers.clear();
+      this.savers.set(scheduleId, (edits) =>
+        savedRuns(() => this.adapter.saveSlots({ scheduleId, edits }))
+      );
+    }
+    return this.savers.get(scheduleId);
+  }
+  savers = new Map();
 
   // ---------- what the editor says ----------
 

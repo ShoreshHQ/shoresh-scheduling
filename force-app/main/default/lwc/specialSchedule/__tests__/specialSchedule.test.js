@@ -117,6 +117,17 @@ async function render(plan) {
   return { element, heard };
 }
 
+/** A server call that answers (or fails) only when the test says so. */
+function later() {
+  let answer;
+  let fail;
+  const promise = new Promise((resolve, reject) => {
+    answer = resolve;
+    fail = reject;
+  });
+  return { promise, answer, fail };
+}
+
 const q = (element, selector) => element.shadowRoot.querySelector(selector);
 const editor = (element) => q(element, '[data-id="week-editor"]');
 
@@ -175,16 +186,10 @@ describe("c-special-schedule", () => {
     expect(q(element, "[data-id=error]").textContent).toContain("Offline.");
   });
 
-  it("CORE-6.39: an older schedule's read answering late never replaces the newer one, nor shows its failure over it", async () => {
+  it("CORE-6.39: an older schedule's read answering late never replaces the newer one", async () => {
     const { element } = await render(dayPlan());
-    let older;
-    let olderFails;
-    openPlan.mockReturnValueOnce(
-      new Promise((resolve, reject) => {
-        older = resolve;
-        olderFails = reject;
-      })
-    );
+    const older = later();
+    openPlan.mockReturnValueOnce(older.promise);
     element.itemId = "ev1";
     await flush();
     openPlan.mockResolvedValueOnce({
@@ -194,12 +199,27 @@ describe("c-special-schedule", () => {
     });
     element.itemId = "sd2";
     await flush();
-    expect(q(element, '[data-id="plan-name"]').textContent.trim()).toBe("Gala");
-    older(emptyEvent());
+    older.answer(emptyEvent());
     await flush();
     expect(q(element, '[data-id="plan-name"]').textContent.trim()).toBe("Gala");
-    olderFails({ body: { message: "Offline." } });
+  });
+
+  it("CORE-6.39: an older schedule's read failing late shows no refusal over the newer one", async () => {
+    const { element } = await render(dayPlan());
+    const older = later();
+    openPlan.mockReturnValueOnce(older.promise);
+    element.itemId = "ev1";
     await flush();
+    openPlan.mockResolvedValueOnce({
+      ...dayPlan(),
+      itemId: "sd2",
+      name: "Gala"
+    });
+    element.itemId = "sd2";
+    await flush();
+    older.fail({ body: { message: "Offline." } });
+    await flush();
+    expect(q(element, '[data-id="plan-name"]').textContent.trim()).toBe("Gala");
     expect(q(element, "[data-id=error]")).toBeNull();
   });
 
@@ -232,6 +252,369 @@ describe("c-special-schedule", () => {
     await flush();
     expect(q(element, '[data-id="plan-name"]').textContent.trim()).toBe("Gala");
     expect(q(element, '[data-id="download"]').disabled).toBe(false);
+  });
+
+  it("CORE-6.39: a form, a list and a question open on the schedule left are gone with it, and Save and Yes send nothing for the next", async () => {
+    const { element } = await render(dayPlan());
+    q(element, '[data-id="add-block"]').click();
+    q(element, '[data-id="edit-blocks"]').click();
+    editor(element).dispatchEvent(
+      new CustomEvent("editselect", { detail: { value: "clear" } })
+    );
+    await flush();
+    expect(q(element, '[data-id="frame-form"]')).not.toBeNull();
+    expect(q(element, '[data-id="blocks"]')).not.toBeNull();
+    expect(q(element, '[data-id="ask"]')).not.toBeNull();
+    const next = later();
+    openPlan.mockReturnValueOnce(next.promise);
+    element.itemId = "sd2";
+    await flush();
+    expect(q(element, '[data-id="frame-form"]')).toBeNull();
+    expect(q(element, '[data-id="blocks"]')).toBeNull();
+    expect(q(element, '[data-id="ask"]')).toBeNull();
+    next.answer({ ...dayPlan(), itemId: "sd2", name: "Gala" });
+    await flush();
+    expect(q(element, '[data-id="frame-form"]')).toBeNull();
+    expect(q(element, '[data-id="ask"]')).toBeNull();
+    expect(changeFrame).not.toHaveBeenCalled();
+  });
+
+  it("CORE-6.39: a failed read of the next schedule puts the cursor on the heading", async () => {
+    const { element } = await render(dayPlan());
+    openPlan.mockRejectedValueOnce({ body: { message: "Offline." } });
+    element.itemId = "sd2";
+    await flush();
+    expect(q(element, '[data-id="error"]')).not.toBeNull();
+    expect(element.shadowRoot.activeElement).toBe(q(element, "[data-heading]"));
+  });
+
+  /** The Saved mark's words, as shown. */
+  const savedWords = (element) =>
+    q(element, '[data-id="saved"]').shadowRoot.textContent.trim();
+
+  it("CORE-6.39: a period saved for the schedule left behind marks nothing Saved on the next, moves no cursor, and still tells the list", async () => {
+    const { element, heard } = await render(dayPlan());
+    q(element, '[data-id="add-block"]').click();
+    await flush();
+    const input = q(element, '[data-id="form-name"]');
+    input.value = "Relays";
+    input.dispatchEvent(new CustomEvent("change"));
+    const saving = later();
+    changeFrame.mockReturnValueOnce(saving.promise);
+    q(element, '[data-id="form-save"]').click();
+    await flush();
+    openPlan.mockResolvedValueOnce({
+      ...dayPlan(),
+      itemId: "sd2",
+      name: "Gala"
+    });
+    element.itemId = "sd2";
+    await flush();
+    const before = heard.changed;
+    saving.answer(dayPlan());
+    await flush();
+    expect(savedWords(element)).toBe("");
+    expect(element.shadowRoot.activeElement).toBe(q(element, "[data-heading]"));
+    expect(q(element, '[data-id="plan-name"]').textContent.trim()).toBe("Gala");
+    expect(heard.changed).toBe(before + 1);
+  });
+
+  it("CORE-6.39: a period that failed to save for the schedule left behind is still told, naming it", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const { element } = await render(dayPlan());
+      q(element, '[data-id="add-block"]').click();
+      await flush();
+      const saving = later();
+      changeFrame.mockReturnValueOnce(saving.promise);
+      q(element, '[data-id="form-save"]').click();
+      await flush();
+      openPlan.mockResolvedValueOnce({
+        ...dayPlan(),
+        itemId: "sd2",
+        name: "Gala"
+      });
+      element.itemId = "sd2";
+      await flush();
+      saving.fail({ body: { message: "Disconnected or Canceled" } });
+      await flush();
+      expect(q(element, '[data-id="error"]').textContent).toContain(
+        "the change to Color War was saved"
+      );
+      expect(savedWords(element)).toBe("");
+    } finally {
+      console.error.mockRestore();
+    }
+  });
+
+  it("CORE-6.39: a cell saved or failed for the schedule left behind is not Saved on the next, and does not read it again; its failure is told naming it", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const typeCell = async (element) => {
+        await press(cell(element, "0-0"), "Enter");
+        const input = inEditor(element, '[data-id="slot-input"]');
+        input.value = "relay";
+        input.dispatchEvent(new CustomEvent("input"));
+        await flush();
+        await press(input, "Enter");
+        await flush();
+      };
+      const run = async (settle) => {
+        const { element } = await render(dayPlan());
+        const saving = later();
+        saveCells.mockReturnValueOnce(saving.promise);
+        await typeCell(element);
+        openPlan.mockClear();
+        openPlan.mockResolvedValueOnce({
+          ...dayPlan(),
+          itemId: "sd2",
+          name: "Gala"
+        });
+        element.itemId = "sd2";
+        await flush();
+        openPlan.mockClear();
+        settle(saving);
+        await flush();
+        await flush();
+        return element;
+      };
+      const ok = await run((saving) =>
+        saving.answer({
+          conflicts: [],
+          revision: "2",
+          schedule: dayPlan(["2,1", ",1"]).schedule
+        })
+      );
+      expect(savedWords(ok)).toBe("");
+      expect(q(ok, '[data-id="error"]')).toBeNull();
+      expect(openPlan).not.toHaveBeenCalled();
+      const failed = await run((saving) =>
+        saving.fail({ body: { message: "Disconnected or Canceled" } })
+      );
+      expect(q(failed, '[data-id="error"]').textContent).toContain("Color War");
+      expect(openPlan).not.toHaveBeenCalled();
+    } finally {
+      console.error.mockRestore();
+    }
+  });
+
+  // The queue of edits belongs to the schedule they were made on (CORE-6.39).
+  const sentTo = () =>
+    saveCells.mock.calls.map(([c]) => [
+      c.itemId,
+      c.edits.map((e) => e.runs.map((r) => r.groupId))
+    ]);
+  const typeIn = async (element, key, text) => {
+    await press(cell(element, key), "Enter");
+    const input = inEditor(element, '[data-id="slot-input"]');
+    input.value = text;
+    input.dispatchEvent(new CustomEvent("input"));
+    await flush();
+    await press(input, "Enter");
+    await flush();
+  };
+  const galaPlan = () => ({
+    ...dayPlan([",", ","]),
+    itemId: "sd2",
+    name: "Gala"
+  });
+  const cellWords = (element) =>
+    [...grid(element).shadowRoot.querySelectorAll("[data-cell]")]
+      .map((c) => c.textContent.trim())
+      .join("|");
+  const savedPlan = () => ({
+    conflicts: [],
+    revision: "2",
+    schedule: dayPlan(["2,1", ",1"]).schedule
+  });
+
+  it.each(["before", "after"])(
+    "CORE-6.39: two edits made on one schedule are both sent to it when another is opened first (answer %s the next is read)",
+    async (when) => {
+      const { element } = await render(dayPlan());
+      const first = later();
+      saveCells.mockReturnValueOnce(first.promise);
+      saveCells.mockResolvedValue(savedPlan());
+      await typeIn(element, "0-0", "relay");
+      await typeIn(element, "1-0", "relay");
+      const next = later();
+      openPlan.mockReturnValueOnce(next.promise);
+      element.itemId = "sd2";
+      await flush();
+      if (when === "after") {
+        next.answer(galaPlan());
+        await flush();
+      }
+      first.answer(savedPlan());
+      await flush();
+      await flush();
+      expect(sentTo().map(([id]) => id)).toEqual(["sd1", "sd1"]);
+      expect(sentTo().map(([, runs]) => runs[0][0])).toEqual(["g1", "g2"]);
+      if (when === "before") {
+        next.answer(galaPlan());
+        await flush();
+      }
+      expect(q(element, '[data-id="plan-name"]').textContent.trim()).toBe(
+        "Gala"
+      );
+      expect(cellWords(element)).toBe("Open|Open|Open|Open");
+    }
+  );
+
+  it("CORE-6.39: an edit saved after another schedule opened draws nothing on it, and the next edit there goes to it", async () => {
+    const { element } = await render(dayPlan());
+    const first = later();
+    saveCells.mockReturnValueOnce(first.promise);
+    await typeIn(element, "0-0", "relay");
+    openPlan.mockResolvedValueOnce(galaPlan());
+    element.itemId = "sd2";
+    await flush();
+    first.answer(savedPlan());
+    await flush();
+    expect(q(element, '[data-id="plan-name"]').textContent.trim()).toBe("Gala");
+    expect(cellWords(element)).toBe("Open|Open|Open|Open");
+    saveCells.mockResolvedValue({
+      ...savedPlan(),
+      schedule: galaPlan().schedule
+    });
+    await typeIn(element, "0-1", "relay");
+    expect(sentTo().map(([id]) => id)).toEqual(["sd1", "sd2"]);
+  });
+
+  it("CORE-6.39: a save that fails for the schedule left behind is told, naming it", async () => {
+    const { element } = await render(dayPlan());
+    const first = later();
+    saveCells.mockReturnValueOnce(first.promise);
+    await typeIn(element, "0-0", "relay");
+    openPlan.mockResolvedValueOnce(galaPlan());
+    element.itemId = "sd2";
+    await flush();
+    first.fail({ body: { message: "Locked." } });
+    await flush();
+    expect(q(element, "[data-id=error]").textContent).toMatch(
+      /^Your change wasn't saved: .*Color War.*Locked\./
+    );
+    expect(cellWords(element)).toBe("Open|Open|Open|Open");
+  });
+
+  it("CORE-6.39: a save that fails on the schedule still open is told, and stays told after it is read again", async () => {
+    const { element } = await render(dayPlan());
+    saveCells.mockRejectedValueOnce({ body: { message: "Locked." } });
+    await typeIn(element, "0-0", "relay");
+    await flush();
+    expect(openPlan).toHaveBeenCalledTimes(2);
+    expect(q(element, "[data-id=error]").textContent).toContain("Locked.");
+  });
+
+  it("CORE-6.39: a period saved for the schedule left behind refreshes the list's counts, one that failed names its schedule", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const open = async () => {
+        const { element, heard } = await render(dayPlan());
+        q(element, '[data-id="add-block"]').click();
+        await flush();
+        const saving = later();
+        changeFrame.mockReturnValueOnce(saving.promise);
+        q(element, '[data-id="form-save"]').click();
+        await flush();
+        openPlan.mockResolvedValueOnce(galaPlan());
+        element.itemId = "sd2";
+        await flush();
+        return { element, heard, saving };
+      };
+      const ok = await open();
+      const before = ok.heard.changed;
+      ok.saving.answer(dayPlan());
+      await flush();
+      expect(ok.heard.changed).toBe(before + 1);
+      const bad = await open();
+      bad.saving.fail(new Error("timed out"));
+      await flush();
+      expect(q(bad.element, "[data-id=error]").textContent).toContain(
+        "the change to Color War was saved"
+      );
+    } finally {
+      console.error.mockRestore();
+    }
+  });
+
+  it("CORE-6.39: a download that fails after another schedule opened names the schedule it was for", async () => {
+    const { element } = await render(dayPlan());
+    const making = later();
+    downloadWorkbook.mockReturnValueOnce(making.promise);
+    q(element, '[data-id="download"]').click();
+    await flush();
+    openPlan.mockResolvedValueOnce(galaPlan());
+    element.itemId = "sd2";
+    await flush();
+    making.fail(new Error("XLSX is not defined"));
+    await flush();
+    expect(q(element, "[data-id=error]").textContent).toContain(
+      "Color War wasn't downloaded."
+    );
+  });
+
+  it("CORE-6.39: a Clear asked on one schedule is not answered on the next", async () => {
+    const { element } = await render(dayPlan());
+    editor(element).dispatchEvent(
+      new CustomEvent("editselect", { detail: { value: "clear" } })
+    );
+    await flush();
+    const ask = q(element, '[data-id="ask"]');
+    expect(ask.heading).toBe("Clear Color War?");
+    openPlan.mockResolvedValueOnce(galaPlan());
+    element.itemId = "sd2";
+    await flush();
+    ask.dispatchEvent(new CustomEvent("answer", { detail: { yes: true } }));
+    await flush();
+    expect(changeFrame).not.toHaveBeenCalled();
+    expect(q(element, '[data-id="ask"]')).toBeNull();
+  });
+
+  it("CORE-6.39: a file chosen for one schedule goes into that one only, even when another opens before it is answered", async () => {
+    const { element } = await render(dayPlan([",", ","]));
+    const answering = later();
+    importPlan.mockReturnValueOnce(answering.promise);
+    await chooseFile(element, "Color War.csv", "Time,Cedar\n9:00-9:45,Relay");
+    expect(importPlan.mock.calls[0][0].itemId).toBe("sd1");
+    openPlan.mockResolvedValueOnce(galaPlan());
+    element.itemId = "sd2";
+    await flush();
+    answering.answer({
+      plan: dayPlan([",", ","]),
+      added: [],
+      notGroups: [],
+      placed: 1,
+      replaced: []
+    });
+    await flush();
+    expect(importPlan).toHaveBeenCalledTimes(1);
+    expect(q(element, '[data-id="plan-name"]').textContent.trim()).toBe("Gala");
+    expect(q(element, '[data-id="import-note"]')).toBeNull();
+  });
+
+  it("CORE-6.39: a failed change to the periods names the schedule it was for, and a good one tells the list", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const { element, heard } = await render(dayPlan());
+      const saving = later();
+      changeFrame.mockReturnValueOnce(saving.promise);
+      q(element, '[data-id="add-block"]').click();
+      await flush();
+      q(element, '[data-id="form-save"]').click();
+      await flush();
+      openPlan.mockResolvedValueOnce(galaPlan());
+      element.itemId = "sd2";
+      await flush();
+      saving.fail(new Error("timed out"));
+      await flush();
+      const said = q(element, "[data-id=error]").textContent;
+      expect(said).toContain("the change to Color War was saved");
+      expect(said).not.toContain("Gala");
+      expect(heard.changed).toBe(0);
+    } finally {
+      console.error.mockRestore();
+    }
   });
 
   // SPECIAL-1.1
@@ -1257,14 +1640,14 @@ describe("c-special-schedule", () => {
           finish = resolve;
         })
     );
-    const later = () =>
+    const moveButton = () =>
       q(
         element,
         '[data-action="moveBlock"][data-target="b1"][data-direction="1"]'
       );
-    later().click();
+    moveButton().click();
     await flush();
-    expect(later().disabled).toBe(true);
+    expect(moveButton().disabled).toBe(true);
     // A click that still lands (it was on its way) changes nothing.
     element.shadowRoot
       .querySelectorAll('[data-action="moveBlock"]')
@@ -1274,7 +1657,7 @@ describe("c-special-schedule", () => {
     finish({ ...plan, revision: 2 });
     await flush();
     expect(q(element, '[data-id="error"]')).toBeNull();
-    expect(later().disabled).toBe(false);
+    expect(moveButton().disabled).toBe(false);
   });
 
   it("back goes to Special events", async () => {

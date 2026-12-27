@@ -175,17 +175,33 @@ export default class SpecialSchedule extends LightningElement {
   // ---------- reading ----------
 
   /** afterSave: read again after a save that was done, so a read that fails says so (CORE-6.25). */
-  async load(fresh, afterSave = false) {
+  async load(fresh, afterSave = false, keepError = false) {
     // Only the latest read is shown, its answer or its failure (CORE-6.39).
     const ticket = ++this.loadTicket;
     this.loading = true;
-    this.error = null;
+    // A save that failed asks for the plan to be read again: what it said stays (CORE-6.39).
+    if (!keepError) {
+      this.error = null;
+    }
     if (fresh) {
       // Another schedule: the one before, and every action on it, comes off now and stays off
       // if this read fails, so nothing is edited or saved against the wrong item.
       this.view = null;
       this.editorDraft = null;
       if (this.editor) this.editor.clear();
+      // And so does whatever was open on it: its form, its question, its lists, what an import
+      // said, where the cursor was to go. The cursor goes to the heading, the read's failure too.
+      this.form = null;
+      this.ask = null;
+      this.blocksOpen = false;
+      this.stationsOpen = false;
+      this.importHeadline = "";
+      this.importLines = [];
+      this.importLeftOut = 0;
+      this.focusAfter = null;
+      this.focusHeadingNext = true;
+      const mark = this.template.querySelector('[data-id="saved"]');
+      if (mark) mark.clear();
     }
     try {
       const view = await openPlan({ itemId: this._itemId });
@@ -197,7 +213,7 @@ export default class SpecialSchedule extends LightningElement {
         this.focusHeadingNext = true;
       }
     } catch (e) {
-      if (ticket === this.loadTicket) {
+      if (ticket === this.loadTicket && !(keepError && this.error)) {
         this.error = afterSave
           ? doneButUnshown(e)
           : failed("This schedule couldn't be opened.", e);
@@ -366,11 +382,21 @@ export default class SpecialSchedule extends LightningElement {
    * The editor saves through here, with a refusal turned into an answer, as on the build screens
    * (c/buildWeek savedRuns).
    */
-  saveRuns = (edits) =>
-    savedRuns(async () => {
-      const itemId = this._itemId;
+  get saveRuns() {
+    // One for each schedule, so an edit saved after another was opened is sent to the one it was
+    // made on and changes nothing here (the editor keeps the one it was made with, CORE-6.39).
+    const itemId = this._itemId;
+    if (!this.savers.has(itemId)) {
+      this.savers.clear();
+      this.savers.set(itemId, (edits) => this.saveCellsOf(itemId, edits));
+    }
+    return this.savers.get(itemId);
+  }
+  savers = new Map();
+
+  saveCellsOf(itemId, edits) {
+    return savedRuns(async () => {
       const result = await saveCells({ itemId, edits });
-      // Another schedule was opened while this saved: its answer is not that one's (CORE-6.39).
       if (itemId === this._itemId) {
         this.view = {
           ...this.view,
@@ -381,6 +407,7 @@ export default class SpecialSchedule extends LightningElement {
       }
       return result;
     });
+  }
 
   /** "Add <name>" from a cell: the season's activity of that name, or a new one. */
   addActivityWith = ({ name }) => addActivity({ itemId: this._itemId, name });
@@ -388,6 +415,11 @@ export default class SpecialSchedule extends LightningElement {
   handleEditorState(event) {
     this.editorDraft = event.detail.draft;
     this.editorBusy = !!event.detail.busy;
+  }
+
+  /** A save for a schedule since closed was made: its list's counts are read again. */
+  handleLeftSaved() {
+    this.dispatchEvent(new CustomEvent("changed"));
   }
 
   handleSaved() {
@@ -404,7 +436,7 @@ export default class SpecialSchedule extends LightningElement {
 
   /** A save failed: the plan is read again. */
   handleEditorReload() {
-    this.load(false);
+    this.load(false, false, true);
   }
 
   get editItems() {
@@ -481,6 +513,8 @@ export default class SpecialSchedule extends LightningElement {
       this.error = null;
     }
     this.downloadError = null;
+    // Named as it was when asked, whichever schedule is open when it fails (CORE-6.39).
+    const name = this.name;
     try {
       const [sheet] = scheduleSheets(
         { days: [day] },
@@ -488,13 +522,9 @@ export default class SpecialSchedule extends LightningElement {
         this.t,
         offeringNames(this.setup)
       );
-      await downloadWorkbook(
-        this,
-        [{ ...sheet, name: this.name }],
-        fileNameOf(this.name)
-      );
+      await downloadWorkbook(this, [{ ...sheet, name }], fileNameOf(name));
     } catch (e) {
-      this.downloadError = failed(`${this.name} wasn't downloaded.`, e);
+      this.downloadError = failed(`${name} wasn't downloaded.`, e);
       this.error = this.downloadError;
     }
   }
@@ -529,8 +559,13 @@ export default class SpecialSchedule extends LightningElement {
     this.busy = true;
     // CORE-6.25: a file that couldn't be read never reached Salesforce.
     let sent = false;
+    const itemId = this._itemId;
     try {
       const { pages, unclear, skipped } = pagesOf(await this.readFile(file));
+      // Another schedule opened while the file was read: it goes nowhere (CORE-6.39).
+      if (itemId !== this._itemId) {
+        return;
+      }
       // Desktop eventGridPopulate.js: a file whose times side can't be told is not guessed at.
       const noSide = `Couldn't tell which side of ${file.name} is the schedule's times. Check that the file has a clear time column or time row, and try again.`;
       if (unclear) {
@@ -555,6 +590,7 @@ export default class SpecialSchedule extends LightningElement {
           places,
           skipped,
           pageCount: pages.length,
+          itemId,
           revision: this.view.revision
         },
         false
@@ -575,7 +611,7 @@ export default class SpecialSchedule extends LightningElement {
    */
   async sendImport(pending, replaceEdited, unreadableSeen = null) {
     const outcome = await importPlan({
-      itemId: this._itemId,
+      itemId: pending.itemId,
       revision: pending.revision,
       imported: {
         ...pending.imported,
@@ -583,6 +619,11 @@ export default class SpecialSchedule extends LightningElement {
         ...(unreadableSeen ? { unreadableSeen } : {})
       }
     });
+    if (pending.itemId !== this._itemId) {
+      // Another schedule opened meanwhile: this answer is the one left behind's (CORE-6.39).
+      this.dispatchEvent(new CustomEvent("changed"));
+      return;
+    }
     if (outcome.unreadable) {
       // SPECIAL-6.4: the plan there can't be read; the file replaces it only on a yes.
       this.ask = {
@@ -939,6 +980,7 @@ export default class SpecialSchedule extends LightningElement {
       action = form.targetId ? "renameStation" : "addStation";
     }
     const name = (form.name || "").trim();
+    const itemId = this._itemId;
     const saved = await this.frame(
       {
         action,
@@ -951,7 +993,7 @@ export default class SpecialSchedule extends LightningElement {
         ? `${name || form.was} saved`
         : `${name || (block ? `New ${this.t.sIn("TimeBlock")}` : `New ${this.t.sIn("Station")}`)} added`
     );
-    if (saved) {
+    if (saved && itemId === this._itemId) {
       this.form = null;
       this.focusAfter = back;
     }
@@ -963,10 +1005,12 @@ export default class SpecialSchedule extends LightningElement {
     const item = list.find((x) => x.id === target);
     const other = direction === "1" ? "-1" : "1";
     const rename = action === "moveBlock" ? "change-block" : "rename-station";
+    const itemId = this._itemId;
     this.frame(
       { action, targetId: target, direction: Number(direction) },
       `${item.name} moved`
     ).then(() => {
+      if (itemId !== this._itemId) return;
       // Back to the button pressed; once the item is first or last that one is off, so its
       // other move button, then its Change or Rename.
       this.focusAfter = [
@@ -1008,15 +1052,21 @@ export default class SpecialSchedule extends LightningElement {
       };
       return;
     }
+    const itemId = this._itemId;
     this.frame({ action, targetId: target }, `${item.name} removed`).then(
       () => {
-        this.focusAfter = back;
+        if (itemId === this._itemId) this.focusAfter = back;
       }
     );
   }
 
   async handleAnswer(event) {
     const ask = this.ask;
+    if (!ask) {
+      // The question went with the schedule it was about.
+      return;
+    }
+    const itemId = this._itemId;
     this.ask = null;
     if (ask.action === "import") {
       await this.answerImport(ask, event.detail.yes);
@@ -1032,13 +1082,16 @@ export default class SpecialSchedule extends LightningElement {
         ask.said
       );
     }
-    this.focusAfter = ask.back;
+    if (itemId === this._itemId) {
+      this.focusAfter = ask.back;
+    }
   }
 
   /** One change to the frame, saved; the grid shows the plan as it now is. Resolves whether it saved. */
   async frame(change, said) {
-    if (this.busy) {
-      // A second click while the last change saves would send an old revision.
+    if (this.busy || !this.view) {
+      // A second click while the last change saves would send an old revision; and no
+      // schedule is open while another is read.
       return false;
     }
     if (this.editorBusy) {
@@ -1047,14 +1100,20 @@ export default class SpecialSchedule extends LightningElement {
     }
     this.busy = true;
     this.error = null;
+    const itemId = this._itemId;
+    const name = this.name;
     try {
-      const itemId = this._itemId;
       const view = await changeFrame({
         itemId,
         revision: this.view.revision,
         change
       });
-      if (itemId !== this._itemId) return true;
+      if (itemId !== this._itemId) {
+        // Saved, for the schedule left behind: the list's counts change, nothing here does (the
+        // callers' cursor and Saved stay too).
+        this.dispatchEvent(new CustomEvent("changed"));
+        return false;
+      }
       this.view = { ...view, activities: this.activities };
       this.editorDraft = null;
       this.showInEditor(false);
@@ -1064,7 +1123,7 @@ export default class SpecialSchedule extends LightningElement {
       return true;
     } catch (e) {
       this.error = saveFailed("That wasn't saved.", e, {
-        whether: `the change to ${this.name} was saved`
+        whether: `the change to ${name} was saved`
       });
       return false;
     } finally {

@@ -600,6 +600,88 @@ describe("c-schedules", () => {
     expect(q(element, '[data-id="schedules-error"]')).toBeNull();
   });
 
+  // CORE-6.39: each read is its own, also when the same week is chosen again (Week 1, 2, 1).
+  const pickWeek = async (element, value) => {
+    q(element, '[data-id="week"]').dispatchEvent(
+      new CustomEvent("change", { detail: { value } })
+    );
+    await flush();
+  };
+
+  it("CORE-6.39: Week 1, then 2, then 1: the first Week 1 read failing late shows no refusal over the last", async () => {
+    const first = later();
+    getVersions.mockReturnValueOnce(first.promise);
+    openSchedule.mockImplementation(answerFor);
+    const element = await render();
+    getVersions.mockResolvedValue(VERSIONS);
+    await pickWeek(element, "w2");
+    await pickWeek(element, "w1");
+    expect(q(element, "c-versions").label).toBe("Before my changes");
+    first.fail({ body: { message: "Lost access." } });
+    await flush();
+    expect(q(element, "c-versions").label).toBe("Before my changes");
+    expect(q(element, '[data-id="schedules-error"]')).toBeNull();
+  });
+
+  it("CORE-6.39: Week 1, then 2, then 1: the first Week 1 list answering late never replaces the last", async () => {
+    const first = later();
+    getVersions.mockReturnValueOnce(first.promise);
+    openSchedule.mockImplementation(answerFor);
+    const element = await render();
+    getVersions.mockResolvedValue(VERSIONS);
+    await pickWeek(element, "w2");
+    await pickWeek(element, "w1");
+    first.answer([]);
+    await flush();
+    expect(q(element, "c-versions").versions).toEqual(VERSIONS);
+    expect(q(element, "c-versions").label).toBe("Before my changes");
+  });
+
+  it.each(["answers", "fails"])(
+    "CORE-6.39: a list read again that %s after the week was left and chosen again changes nothing",
+    async (how) => {
+      getVersions.mockResolvedValue(VERSIONS);
+      openSchedule.mockImplementation(answerFor);
+      const element = await render();
+      const again = later();
+      getVersions.mockReturnValueOnce(again.promise);
+      element.readAgain({ weekId: "w1", programId: "p1" });
+      await flush();
+      await pickWeek(element, "w2");
+      await pickWeek(element, "w1");
+      expect(q(element, "c-versions").versions).toEqual(VERSIONS);
+      if (how === "answers") {
+        again.answer([]);
+      } else {
+        again.fail({ body: { message: "Lost access." } });
+      }
+      await flush();
+      expect(q(element, "c-versions").versions).toEqual(VERSIONS);
+      expect(q(element, "c-versions").label).toBe("Before my changes");
+      expect(q(element, '[data-id="schedules-error"]')).toBeNull();
+    }
+  );
+
+  it("CORE-6.39: a rename saved after another week was chosen tells the pages of the week it was for", async () => {
+    getVersions.mockResolvedValue(VERSIONS);
+    openSchedule.mockImplementation(answerFor);
+    const saving = later();
+    renameSchedule.mockReturnValueOnce(saving.promise);
+    const element = await render();
+    const told = [];
+    element.addEventListener("scheduleschanged", (e) => told.push(e.detail));
+    q(element, "c-versions").dispatchEvent(
+      new CustomEvent("rename", {
+        detail: { id: "s3", name: "Last summer", onDone: jest.fn() }
+      })
+    );
+    await flush();
+    await pickWeek(element, "w2");
+    saving.answer();
+    await flush();
+    expect(told).toEqual([{ weekId: "w1", programId: "p1", season: false }]);
+  });
+
   it("renames a version, on screen and in the list", async () => {
     getVersions.mockResolvedValue(VERSIONS);
     openSchedule.mockImplementation(answerFor);

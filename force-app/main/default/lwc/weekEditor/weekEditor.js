@@ -242,6 +242,8 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   _groupKey;
   // Edits waiting for the server, oldest first; each { edit, key, label }.
   _queue = [];
+  // Edits made on a week since left (clear), still to be sent to it: see saveQueue's saveNext.
+  leftBehind = [];
   _saving = false;
   // The week as the server last sent it, without edits still waiting to save.
   server;
@@ -662,6 +664,12 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   /** Another week is about to be shown: nothing of this visit to the last one is kept. */
   @api
   clear() {
+    // What is still waiting to save, or saving, was made on the week left: it is not lost, and
+    // goes on being sent to that week and no other, answered without drawing anything here
+    // (CORE-6.39). A question about one of those is gone with the week.
+    this.leftBehind = [...this.leftBehind, ...this.queue];
+    this.queue = [];
+    this.conflict = null;
     this.focusCellWhenDrawn = null;
     // A Clear asked about another week is never made on this one.
     this.clearAsk = null;

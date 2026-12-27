@@ -407,10 +407,14 @@ export default class CampSetup extends LightningElement {
       (address.camp && address.camp !== this.campId) ||
       (address.season && address.season !== this.seasonId);
     if (elsewhere) {
+      // Already open on another season: open the one asked for (loadCamp keeps seasonId).
+      const open = !!this.setup;
+      if (open && address.camp && address.camp !== this.campId) {
+        this.forgetSetup();
+      }
       this.campId = address.camp || this.campId;
       this.seasonId = address.season || this.seasonId;
-      // Already open on another season: open the one asked for (loadCamp keeps seasonId).
-      if (this.setup) {
+      if (open) {
         this.loadCamps(this.campId);
         return;
       }
@@ -629,6 +633,7 @@ export default class CampSetup extends LightningElement {
       this.setup = null;
       this.setupStates = {};
       this.importing = {};
+      this.closeQuestion();
     }
     const ticket = ++this.loadTicket;
     this.readingTicket = ticket;
@@ -638,6 +643,12 @@ export default class CampSetup extends LightningElement {
         campId: this.campId,
         seasonId: this.seasonId
       });
+    } catch (e) {
+      // An older read failing late says nothing over the one asked for since (CORE-6.39).
+      if (ticket === this.loadTicket) {
+        throw e;
+      }
+      return;
     } finally {
       if (this.readingTicket === ticket) {
         this.readingTicket = null;
@@ -2337,10 +2348,34 @@ export default class CampSetup extends LightningElement {
   }
 
   async handleCampChange(event) {
+    this.forgetSetup();
     this.campId = event.detail.value;
     this.seasonId = null;
-    this.importing = {};
     await this.run(() => this.loadCamp());
+  }
+
+  /**
+   * Another camp: the season on screen goes at once, with its screens and anything open on them,
+   * so a slow or failed read never leaves it under the new camp's name (CORE-6.39).
+   */
+  forgetSetup() {
+    this.loadTicket += 1;
+    this.setup = null;
+    this.setupStates = {};
+    this.importing = {};
+    this.closeQuestion();
+  }
+
+  /** A question open about the season left is answered no and goes with it (CORE-6.39). */
+  closeQuestion() {
+    const resolve = this.answerAsk;
+    if (!resolve) {
+      return;
+    }
+    this.ask = null;
+    this.answerAsk = null;
+    this.focusBack = null;
+    resolve(false);
   }
 
   /** Camp words saved (the editor shows "Saved"): every screen reads them again. */

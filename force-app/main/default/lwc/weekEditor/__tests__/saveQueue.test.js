@@ -43,6 +43,7 @@ class Editor {
     this.draft = draft();
     this.server = this.draft.schedule;
     this.queue = [];
+    this.leftBehind = [];
     this.saving = false;
     this.conflict = null;
     this.lockBase = null;
@@ -176,6 +177,54 @@ describe("the save queue", () => {
     expect(editor.queue).toEqual([]);
     expect(editor.announced).toEqual(["Soccer", "Swim"]);
     expect(editor.history.canUndo).toBe(true);
+  });
+
+  /** What clear() does with a week left (weekEditor.js): what waits goes on to its own week. */
+  const leaveWeek = (editor) => {
+    editor.leftBehind = [...editor.leftBehind, ...editor.queue];
+    editor.queue = [];
+  };
+
+  it("CORE-6.39: edits waiting when another week is shown are sent to their own week, in order, and draw nothing on the new one", async () => {
+    const editor = new Queue();
+    const forWeekOne = jest.fn();
+    editor.saveRuns = forWeekOne;
+    const first = held();
+    forWeekOne
+      .mockReturnValueOnce(first.promise)
+      .mockResolvedValueOnce(saved(WITH_SWIM, ["1,2,1", "1,,"]));
+    editor.commit([SOCCER_AT_P2], "Soccer", null);
+    editor.commit([SWIM_AT_LUNCH], "Swim", null);
+    // Week 2 is shown before either answers.
+    leaveWeek(editor);
+    const forWeekTwo = jest.fn();
+    editor.saveRuns = forWeekTwo;
+    const weekTwo = editor.server;
+    first.answer(saved(WITH_SOCCER, ["1,2,", "1,,"]));
+    await flush();
+    expect(forWeekOne).toHaveBeenCalledTimes(2);
+    expect(forWeekTwo).not.toHaveBeenCalled();
+    expect(editor.server).toBe(weekTwo);
+    expect(editor.events).toEqual(["leftsaved", "leftsaved"]);
+    expect(editor.announced).toEqual([]);
+    expect(editor.leftBehind).toEqual([]);
+    expect(editor.saving).toBe(false);
+  });
+
+  it("CORE-6.39: an edit for the week left that fails is told naming it, with the ones after it, and the new week is not read again", async () => {
+    const logged = jest.spyOn(console, "error").mockImplementation(() => {});
+    const editor = new Queue();
+    editor.saveRuns.mockRejectedValueOnce(new Error("offline"));
+    editor.commit([SOCCER_AT_P2], "Soccer", null);
+    editor.commit([SWIM_AT_LUNCH], "Swim", null);
+    leaveWeek(editor);
+    await flush();
+    expect(editor.errors[0]).toMatch(
+      /^Shoresh can't tell whether your change \(Soccer\) in Week 1 was saved\. .* 1 more change after it wasn't sent\.$/
+    );
+    expect(editor.events).not.toContain("reload");
+    expect(editor.leftBehind).toEqual([]);
+    logged.mockRestore();
   });
 
   it("CORE-6.25: on a save with no answer, says it can't tell whether it was done, how many after it weren't sent, and reads the week again", async () => {
