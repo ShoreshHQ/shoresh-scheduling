@@ -714,6 +714,107 @@ describe("isRootsPictureMismatch: only the words drawn in a card's hidden pictur
   });
 });
 
+/** A hand card as c-roots-hand draws it (c-roots-hand-face inside its button), its picture in c-roots-glimpse. */
+function handCard({
+  key = "hand:eventNoPlan|a0Y1",
+  name = "Hand check event",
+  small = "WEEK 2",
+  off = "no activities",
+  aria = "Hand check event, WEEK 2, no activities.",
+  hiddenPicture = true,
+  host = "c-roots-hand"
+} = {}) {
+  const outer = document.createElement("c-roots");
+  document.body.appendChild(outer);
+  const hand = document.createElement(host);
+  outer.attachShadow({ mode: "open" }).appendChild(hand);
+  const root = hand.attachShadow({ mode: "open" });
+  root.innerHTML = `<button class="hcard" type="button" data-hand="${key}" aria-label="${aria}"><c-roots-hand-face></c-roots-hand-face></button>`;
+  const face = root.querySelector("c-roots-hand-face");
+  face.attachShadow({ mode: "open" }).innerHTML =
+    `<span class="name" aria-hidden="true"><span class="name-text">${name}</span> <small>${small}</small></span> <span class="off" aria-hidden="true">${off}</span><span class="glimpse"><c-roots-glimpse></c-roots-glimpse></span>`;
+  face.shadowRoot
+    .querySelector("c-roots-glimpse")
+    .attachShadow({ mode: "open" }).innerHTML =
+    `<svg ${hiddenPicture ? 'aria-hidden="true"' : ""}><text>M</text><text>T</text></svg>`;
+  return root.querySelector("button");
+}
+const failingHand = (key = "hand:eventNoPlan|a0Y1") => ({
+  html: `<button lwc-66o0eri8i5s="" class="hcard" type="button" data-hand="${key}" tabindex="0" aria-label="x">`
+});
+
+describe("isRootsPictureMismatch: a hand card's drawn words are let go as a table card's are", () => {
+  it("lets go the picture's words when the name holds the name, the small tag and what is off, in that order", () => {
+    handCard();
+    const facts = describeRootsCards(document, SIZES);
+    expect(facts).toEqual([
+      expect.objectContaining({
+        card: "hand:eventNoPlan|a0Y1",
+        label: "Hand check event WEEK 2 no activities",
+        picture: ["M", "T"],
+        stray: [],
+        pictureHidden: true,
+        inRoots: true
+      })
+    ]);
+    expect(isRootsPictureMismatch(failingHand(), facts)).toBe(true);
+  });
+
+  it("holds a hand card whose name lacks a word its face shows (the small tag, or what is off)", () => {
+    handCard({ aria: "Hand check event, no activities." });
+    expect(
+      isRootsPictureMismatch(failingHand(), describeRootsCards(document, SIZES))
+    ).toBe(false);
+    document.body.innerHTML = "";
+    handCard({ aria: "Hand check event, WEEK 2." });
+    expect(
+      isRootsPictureMismatch(failingHand(), describeRootsCards(document, SIZES))
+    ).toBe(false);
+  });
+
+  it("holds a hand card whose name has the words in another order", () => {
+    handCard({ aria: "WEEK 2, Hand check event, no activities." });
+    expect(
+      isRootsPictureMismatch(failingHand(), describeRootsCards(document, SIZES))
+    ).toBe(false);
+  });
+
+  it("holds a hand card whose picture is not hidden, and one c-roots-hand did not draw", () => {
+    handCard({ hiddenPicture: false });
+    expect(
+      isRootsPictureMismatch(failingHand(), describeRootsCards(document, SIZES))
+    ).toBe(false);
+    document.body.innerHTML = "";
+    handCard({ host: "c-other-hand" });
+    expect(
+      isRootsPictureMismatch(failingHand(), describeRootsCards(document, SIZES))
+    ).toBe(false);
+  });
+
+  it("does not take a hand card's key for a table card's, nor the other way round", () => {
+    handCard();
+    const facts = describeRootsCards(document, SIZES);
+    expect(
+      isRootsPictureMismatch(
+        {
+          html: '<button class="card" type="button" data-card="hand:eventNoPlan|a0Y1">'
+        },
+        facts
+      )
+    ).toBe(false);
+    document.body.innerHTML = "";
+    rootsCard();
+    expect(
+      isRootsPictureMismatch(
+        {
+          html: '<button class="hcard" type="button" data-hand="divisions">'
+        },
+        describeRootsCards(document, SIZES)
+      )
+    ).toBe(false);
+  });
+});
+
 describe("missingAxeScreens: a screen axe never reported on is a failure", () => {
   const withRows = (rows) => {
     const r = new Results();

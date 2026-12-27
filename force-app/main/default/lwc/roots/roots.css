@@ -218,24 +218,34 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--scheduler-s2);
+  column-gap: var(--scheduler-s1);
+  row-gap: var(--scheduler-s2);
   padding: var(--scheduler-space-pad);
 }
 
 .last-import {
-  /* Beside the buttons, one row as tall as they are, from a 1024 wide window on (18rem there:
-     the time and Undo whole, the file cut short); on a narrower one, its own row. */
-  flex: 1 1 18rem;
-  min-width: 0;
+  /* Beside the buttons, one row as tall as they are, for as long as the time and Undo fit whole
+     (a 1024 wide window with every button's name capitalized, 2026-12-27: the last import's
+     fixed 18rem ran 4 px past the bar and the whole bar fell to a second row, 17 px past the
+     window). It asks for no more than its own two ends, the file cut short between them; when
+     even those do not fit, it takes its own row. */
+  flex: 1 1 0;
+  min-width: min-content;
   display: flex;
   align-items: center;
-  gap: var(--scheduler-s4);
+  gap: var(--scheduler-s2);
 }
 
 .last-words {
   flex: 1;
-  min-width: 0;
+  /* The time line is the least it needs; the file's line gives way (width 0, then the room). */
+  min-width: min-content;
   line-height: 16px;
+}
+
+.last-what {
+  width: 0;
+  min-width: 100%;
 }
 
 .last-what,

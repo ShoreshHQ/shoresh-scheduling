@@ -1,5 +1,6 @@
 import { createElement } from "lwc";
 import RootsHand from "c/rootsHand";
+import RootsHandFace from "c/rootsHandFace";
 import { flush } from "test-support/flush";
 
 // Made-up cards, as c/rootsLooks makes them (no real campers or staff).
@@ -423,5 +424,44 @@ describe("c-roots-hand-face: the corner's room", () => {
     expect(css.match(/\.name\s*{[^}]*}/)[0]).toMatch(
       /padding-right: max\(var\(--scheduler-s4\), var\(--scheduler-fit-16\)\);/
     );
+  });
+});
+
+// WCAG 2.5.3 in the real browser (the org check, 2026-12-27): axe joins the texts of a face's
+// elements as written, with nothing between them, and compares that with the button's spoken name.
+// "Field daySPECIAL DAYnot set up yet" is no part of "Field day, SPECIAL DAY, not set up yet."
+describe("c-roots-hand-face: the shown words stay apart", () => {
+  const shownText = (face) => {
+    const words = [];
+    const visit = (node) => {
+      if (node.nodeType === 3) {
+        words.push(node.textContent);
+      } else if (!node.classList || !node.classList.contains("glimpse")) {
+        node.childNodes.forEach(visit);
+      }
+    };
+    face.shadowRoot.childNodes.forEach(visit);
+    return words.join("");
+  };
+
+  const faceOf = (props) => {
+    const face = createElement("c-roots-hand-face", { is: RootsHandFace });
+    face.card = {
+      name: "Field day",
+      small: "SPECIAL DAY",
+      off: "not set up yet",
+      glimpse: null,
+      ...props
+    };
+    document.body.appendChild(face);
+    return face;
+  };
+
+  it("the name, the small tag and what is off are joined by spaces, as a checker reads them", () => {
+    expect(shownText(faceOf())).toBe("Field day SPECIAL DAY not set up yet");
+  });
+
+  it("a card with no small tag has its name and what is off apart too", () => {
+    expect(shownText(faceOf({ small: null }))).toBe("Field day not set up yet");
   });
 });

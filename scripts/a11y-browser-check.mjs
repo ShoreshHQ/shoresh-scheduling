@@ -933,7 +933,9 @@ async function rootsPictureProof(screen, violations) {
   );
   const letGo = mismatch.nodes.filter((n) => isRootsPictureMismatch(n, facts));
   if (letGo.length) {
-    const cards = letGo.map((n) => /data-card="([^"]+)"/.exec(n.html)[1]);
+    const cards = letGo.map(
+      (n) => /data-(?:card|hand)="([^"]+)"/.exec(n.html)[1]
+    );
     results.pass(
       screen,
       "axe: label-content-name-mismatch, words drawn in a Roots card's picture (named exception)",
@@ -1587,7 +1589,7 @@ async function bunkMoves() {
   /** Bunk 1's unit chosen in its details, its note read, then Enter in its name box. */
   const move = async (from, to, expectedNote) => {
     await (await nameBox()).focus();
-    const chevron = new RegExp(`^${BUNK} details$`);
+    const chevron = new RegExp(`^${BUNK} Details$`);
     if (!(await tabTo(named(chevron, { tag: "button" }), { max: 60 })))
       throw new Error(`${BUNK}'s details chevron not reached with Tab.`);
     await press("Enter", 600);
@@ -2514,7 +2516,7 @@ async function rootsTable() {
   await press("Escape", 900);
   const closed = !(await meldOpen("camp"));
   const back = await focus();
-  if (closed && back && /^Weeks$/.test(back.name)) {
+  if (closed && back && WEEKS_CARD.test(back.name)) {
     results.pass(
       S,
       "Escape closes the meld, the cursor on its front card",
@@ -2550,7 +2552,7 @@ async function rootsTable() {
   await press("Shift+Tab", 300);
   await expectFocus(S, "Shift+Tab back to the Weeks card", {
     tag: "button",
-    name: /^Weeks$/
+    name: WEEKS_CARD
   });
   await press("Enter", 30);
   // The first frame waits for the screen to be drawn; watch for the clip for up to 1.5 s.
@@ -2588,7 +2590,7 @@ async function rootsTable() {
   await press("Enter", 1800);
   await expectFocus(S, "Back on Roots: the cursor on the card it came from", {
     tag: "button",
-    name: /^Weeks$/
+    name: WEEKS_CARD
   });
   // The pointer: resting on Activities & Events opens it; leaving closes it.
   await press("Escape", 600);
@@ -2646,7 +2648,7 @@ async function rootsTable() {
       "The menu's Roots: the cursor on the card it came from",
       {
         tag: "button",
-        name: /^Weeks$/
+        name: WEEKS_CARD
       }
     );
   } finally {
@@ -3460,10 +3462,10 @@ async function focusedAttr(attr) {
 async function importLastYear() {
   const S = "Import last year";
   const link =
-    (await tabTo(named(/^(Re-)?[Ii]mport last year$/, { tag: "button" }), {
+    (await tabTo(named(/^(Re-import|Import) Last Year$/, { tag: "button" }), {
       max: 80
     })) ||
-    (await tabTo(named(/^(Re-)?[Ii]mport last year$/, { tag: "button" }), {
+    (await tabTo(named(/^(Re-import|Import) Last Year$/, { tag: "button" }), {
       max: 80,
       back: true
     }));
@@ -4120,7 +4122,7 @@ async function putOnADay(E, DAY) {
 async function takeOffADay(E, DAY) {
   if (
     !(await tabTo(
-      named(new RegExp(`^Take ${DAY} off .+ · \\w+day$`), { tag: "button" }),
+      named(new RegExp(`^Take ${DAY} Off .+ · \\w+day$`), { tag: "button" }),
       { max: 6, back: true }
     ))
   )
@@ -4284,7 +4286,11 @@ async function aboutLegal() {
     await shot(S, "note");
     results.fail(S, "Enter on Note 1: focus on the note", "Not on note 1.");
   }
-  if (!(await tabTo(named(/^Back to note 1 /, { tag: "a" }), { max: 3 })))
+  if (
+    !(await tabTo(named(/^Back to Note 1 in the Text$/, { tag: "a" }), {
+      max: 3
+    }))
+  )
     throw new Error("Note 1's way back was not reached with Tab.");
   await press("Enter", 600);
   await expectFocus(S, "The way back: focus on Note 1 in the text", {
@@ -4393,13 +4399,13 @@ async function electiveCampWord() {
   const electives = await label("electives");
   const seats = await label("electiveSeats");
   const STEP = "Electives: the menu uses the camp's word";
-  if (electives.startsWith(guess) && seats.startsWith(`${word} seats`)) {
+  if (electives.startsWith(guess) && seats.startsWith(`${word} Seats`)) {
     results.pass(W, STEP, `"${electives}" and "${seats}".`);
   } else {
     results.fail(
       W,
       STEP,
-      `"${electives}" and "${seats}", expected "${guess}" and "${word} seats".`
+      `"${electives}" and "${seats}", expected "${guess}" and "${word} Seats".`
     );
   }
   await box("singular").focus();
@@ -6621,7 +6627,7 @@ async function deleteSetupChange(S) {
 /** Adds the made-up fixed activity in the blank row, by keyboard. */
 async function addSetupChange(S) {
   await openFromMenu(S, /^Fixed Activities/);
-  const blank = await tabTo(named(/^Add Fixed activity\b/, { tag: "input" }), {
+  const blank = await tabTo(named(/^Add Fixed Activity\b/, { tag: "input" }), {
     max: 40
   });
   if (!blank) throw new Error("The blank row's name box not reached.");
@@ -6641,7 +6647,7 @@ async function addSetupChange(S) {
     "After adding: focus back in the blank row's first box",
     {
       tag: "input",
-      name: /^Add Fixed activity\b(?!.*(Length|Week))/
+      name: /^Add Fixed Activity\b(?!.*(Length|Week))/
     }
   );
 }
@@ -6963,7 +6969,7 @@ async function electives() {
           .first()
           .waitFor({ timeout: 60000 });
         await axe(E);
-        const chevron = named(new RegExp(`^${names.linked} details$`), {
+        const chevron = named(new RegExp(`^${names.linked} Details$`), {
           tag: "button"
         });
         if (!(await tabTo(chevron, { max: 80 })))
@@ -6974,7 +6980,7 @@ async function electives() {
           "An offering's chevron: focus on its details' heading",
           {
             tag: /^h[1-3]$/,
-            name: new RegExp(`^${names.linked} details$`)
+            name: new RegExp(`^${names.linked} Details$`)
           }
         );
         const shownName = await page
@@ -6994,7 +7000,7 @@ async function electives() {
         await axe("Electives, a linked choice edited");
         if (
           !(await tabTo(
-            named(new RegExp(`^Close ${names.linked} details$`), {
+            named(new RegExp(`^Close ${names.linked} Details$`), {
               tag: "button"
             }),
             { max: 60, back: true }
@@ -7007,7 +7013,7 @@ async function electives() {
           "Closing the details: focus back on the row's chevron",
           {
             tag: "button",
-            name: new RegExp(`^${names.linked} details$`)
+            name: new RegExp(`^${names.linked} Details$`)
           }
         );
         // Looks right (Greg's pick 2026-11-12, commit 9a013035: Guessed + Looks right, never
@@ -7340,7 +7346,7 @@ async function electivesImport(E, names) {
   // The button that says what saving does is on the rail, above the table, each count with its
   // kind (word walk W1, commit b340ae5b): "Change 1 elective", in the camp's Elective word.
   if (
-    !(await tabTo(named(/^Change 1 elective$/, { tag: "button" }), {
+    !(await tabTo(named(/^Change 1 Elective$/, { tag: "button" }), {
       max: 40,
       back: true
     }))

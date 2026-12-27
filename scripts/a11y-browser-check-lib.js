@@ -305,7 +305,8 @@ function matchDateButtons(nodes, facts) {
 
 /**
  * The words of a Roots card's label and of the picture on its face (runs inside the page). A card
- * is a button.card[data-card] drawn by c-roots; its label is every visible text outside the
+ * is a button.card[data-card] drawn by c-roots, or a button.hcard[data-hand] of the hand (the
+ * same: name, small tag and what is off as its label, a hidden picture beside them); its label is every visible text outside the
  * picture (the name, the small tag beside it); its face also draws a small picture of the camp's
  * own data (c-roots-glimpse, an svg hidden from screen readers) whose drawn words ("Juniors",
  * "Swim") are examples, not part of the label. axe's rule reads every visible word, pictures
@@ -319,55 +320,73 @@ function matchDateButtons(nodes, facts) {
 function describeRootsCards(doc, measure = (el) => el.getBoundingClientRect()) {
   const out = [];
   const words = (s) => (s || "").replace(/\s+/g, " ").trim();
+  const deepFind = (el, selector) => {
+    const here = el.querySelector(selector);
+    if (here) return here;
+    for (const child of el.querySelectorAll("*")) {
+      const inside = child.shadowRoot && deepFind(child.shadowRoot, selector);
+      if (inside) return inside;
+    }
+    return null;
+  };
   const walk = (root, hosts) => {
-    root.querySelectorAll("button.card[data-card]").forEach((b) => {
-      const box = measure(b);
-      if (!box.width || !box.height) return;
-      const glimpseHost = b.querySelector(".glimpse");
-      let label = "";
-      const picture = [];
-      const stray = [];
-      let svgs = 0;
-      let svgsShown = 0;
-      const visit = (node, inGlimpse, inHiddenSvg) => {
-        if (node.nodeType === 3) {
-          const text = words(node.textContent);
-          if (!text) return;
-          if (!inGlimpse) label += ` ${node.textContent}`;
-          else if (inHiddenSvg) picture.push(text);
-          else stray.push(text);
-          return;
-        }
-        if (node.nodeType !== 1) return;
-        const tag = node.tagName.toLowerCase();
-        if (tag === "style" || tag === "script" || node.hidden) return;
-        const isSvg = tag === "svg";
-        if (isSvg && inGlimpse) {
-          svgs += 1;
-          if (node.getAttribute("aria-hidden") !== "true") svgsShown += 1;
-        }
-        const glimpse = inGlimpse || node === glimpseHost;
-        const hiddenSvg =
-          inHiddenSvg || (isSvg && node.getAttribute("aria-hidden") === "true");
-        node.childNodes.forEach((c) => visit(c, glimpse, hiddenSvg));
-        if (node.shadowRoot) {
-          node.shadowRoot.childNodes.forEach((c) =>
-            visit(c, glimpse, hiddenSvg)
-          );
-        }
-      };
-      b.childNodes.forEach((c) => visit(c, false, false));
-      out.push({
-        card: b.getAttribute("data-card"),
-        name: words(b.getAttribute("aria-label")),
-        label: words(label),
-        picture,
-        stray,
-        pictureHidden: svgs > 0 && svgsShown === 0,
-        hasPicture: !!glimpseHost,
-        inRoots: hosts.some((h) => /(^|-)roots$/.test(h))
+    root
+      .querySelectorAll("button.card[data-card], button.hcard[data-hand]")
+      .forEach((b) => {
+        const box = measure(b);
+        if (!box.width || !box.height) return;
+        // A hand card's face is a component of its own: its picture's host is in that shadow.
+        const glimpseHost = deepFind(b, ".glimpse");
+        let label = "";
+        const picture = [];
+        const stray = [];
+        let svgs = 0;
+        let svgsShown = 0;
+        const visit = (node, inGlimpse, inHiddenSvg) => {
+          if (node.nodeType === 3) {
+            const text = words(node.textContent);
+            if (!text) return;
+            if (!inGlimpse) label += ` ${node.textContent}`;
+            else if (inHiddenSvg) picture.push(text);
+            else stray.push(text);
+            return;
+          }
+          if (node.nodeType !== 1) return;
+          const tag = node.tagName.toLowerCase();
+          if (tag === "style" || tag === "script" || node.hidden) return;
+          const isSvg = tag === "svg";
+          if (isSvg && inGlimpse) {
+            svgs += 1;
+            if (node.getAttribute("aria-hidden") !== "true") svgsShown += 1;
+          }
+          const glimpse = inGlimpse || node === glimpseHost;
+          const hiddenSvg =
+            inHiddenSvg ||
+            (isSvg && node.getAttribute("aria-hidden") === "true");
+          node.childNodes.forEach((c) => visit(c, glimpse, hiddenSvg));
+          if (node.shadowRoot) {
+            node.shadowRoot.childNodes.forEach((c) =>
+              visit(c, glimpse, hiddenSvg)
+            );
+          }
+        };
+        b.childNodes.forEach((c) => visit(c, false, false));
+        const inHand = b.classList.contains("hcard");
+        out.push({
+          card: b.getAttribute(inHand ? "data-hand" : "data-card"),
+          hand: inHand,
+          name: words(b.getAttribute("aria-label")),
+          label: words(label),
+          picture,
+          stray,
+          pictureHidden: svgs > 0 && svgsShown === 0,
+          hasPicture: !!glimpseHost,
+          // A table card is drawn by c-roots, a hand card by c-roots-hand inside it.
+          inRoots:
+            hosts.some((h) => /(^|-)roots$/.test(h)) &&
+            (!inHand || hosts.includes("c-roots-hand"))
+        });
       });
-    });
     root.querySelectorAll("*").forEach((el) => {
       if (el.shadowRoot)
         walk(el.shadowRoot, hosts.concat(el.tagName.toLowerCase()));
@@ -403,17 +422,24 @@ function nameHoldsLabel(name, label) {
  * Roots card's picture. axe reads them as part of the label, but they are examples drawn from the
  * camp's data, in an svg hidden from screen readers, not the label a person says to press the
  * card. The exception holds only for a card whose own label (name and small tag, outside the
- * picture) is in its spoken name, whose picture is that hidden svg, and which c-roots drew. A
+ * picture) is in its spoken name, whose picture is that hidden svg, and which c-roots (or its hand) drew. A
  * card whose name lacks a word of its label still fails. node: one of axe's failing nodes; facts:
  * describeRootsCards.
  */
 function isRootsPictureMismatch(node, facts) {
   const html = String((node && node.html) || "");
-  const key = /^<button\b[^>]*\bdata-card="([^"]+)"/.exec(html);
-  const fact = key && (facts || []).find((f) => f.card === key[1]);
+  // A table card is class "card" with data-card, a hand card class "hcard" with data-hand.
+  const hand = /\bclass="hcard"/.test(html);
+  const key =
+    hand || /\bclass="card"/.test(html)
+      ? new RegExp(
+          `^<button\\b[^>]*\\bdata-${hand ? "hand" : "card"}="([^"]+)"`
+        ).exec(html)
+      : null;
+  const fact =
+    key && (facts || []).find((f) => f.card === key[1] && f.hand === hand);
   return (
     !!fact &&
-    /\bclass="card"/.test(html) &&
     fact.inRoots &&
     fact.hasPicture &&
     fact.pictureHidden &&

@@ -1332,6 +1332,27 @@ describe("c-roots: the melds move", () => {
       expect(over).toBeLessThanOrEqual(0);
     });
 
+    // The org check (2026-12-27) found the bar on two rows at 1024 by 768, Roots 17 px past the window:
+    // the last import asked for a fixed 18rem, and with every button's name capitalized the buttons
+    // beside it left 4 px less than that. jsdom lays nothing out, so the rule is read from the file
+    // (the browser's own measure is a11y-browser-check's "whole and uncovered at 1024 by 768").
+    it("the last import asks for no more than its own two ends, never a fixed width that a wider name can push to a second row", () => {
+      const css = require("fs").readFileSync(
+        require("path").join(__dirname, "../roots.css"),
+        "utf8"
+      );
+      const rule = (selector) =>
+        css.match(new RegExp(`\\n${selector}\\s*{[^}]*}`))[0];
+      expect(rule("\\.last-import")).toMatch(/flex: 1 1 0;/);
+      expect(rule("\\.last-import")).toMatch(/min-width: min-content;/);
+      expect(rule("\\.last-import").replace(/\/\*[^]*?\*\//g, "")).not.toMatch(
+        /\d(rem|px)/
+      );
+      // The time line is whole; only the file's line gives way.
+      expect(rule("\\.last-words")).toMatch(/min-width: min-content;/);
+      expect(rule("\\.last-what")).toMatch(/width: 0;\s*min-width: 100%;/);
+    });
+
     it("a window too short for the table at rest (1440 by 560): the smallest cards, and Roots grows past it", async () => {
       const { table, size, over } = await inWindow({
         inner: 560,
