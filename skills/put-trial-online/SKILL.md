@@ -115,7 +115,9 @@ address of a person goes in a file; Greg signs in to Cloudflare, an agent never 
 3. **Build.** `core/build-wasm.sh --features live --target-dir target/live`, then `cd cloudflare &&
 npm run app:online` (the app at the root of `trial/built-app`: the choice page, `/small/`, `/medium/`,
    `/blank/`, and every other file under `/v/<build>/`). Check it:
-   `node --test --import ./test/limit.ts test/app-online.test.ts`.
+   `node --test --import ./test/limit.ts test/app-online.test.ts`. That folder holds the one new build; an
+   update's upload with the build before it is laid out by `cloudflare/app/keep-last.ts` (tested in
+   `test/app-keep-last.test.ts`), which `deploy-preview.sh` runs.
 4. **Deploy only with the script.** Never run `wrangler deploy --domain` by hand: run with no one at the keyboard,
    Wrangler asks nothing and replaces a host or DNS record that already exists, so a mistyped address could take
    over the main site. From a clean checkout of the merged commit, with the build above made from it (and from a
@@ -137,15 +139,54 @@ npm run app:online` (the app at the root of `trial/built-app`: the choice page, 
    your account. [code: 10007]", seen against Cloudflare; only that line counts as "none"), a first deploy when the signed-in account already has
    the Worker (it is online somewhere) and `update` when it has not. If Wrangler can't answer, it refuses. Check
    the same by eye in the dashboard (step 1: no Worker called `open-preview`). If the script refuses, stop and tell Greg; don't work around it.
+
+   An `update` also keeps the build that is live beside the new one (see step 5 and step 9). So it refuses, in a
+   sentence, unless the kept copy of the build now live is there (`$PREVIEW_KEEP`, default `~/.open-preview-kept`),
+   its files hash to its build's name (a build's name is the hash of its files, so altered, missing or extra files
+   are caught), and it is what the live address gives now: the first page names that build, and every page is the
+   same bytes as the kept page. It never rebuilds the old build. Its `_headers` are only read for the order of its
+   pages, so a later change of the header rules never blocks an update; the first step puts today's rules on the old
+   pages too. `$PREVIEW_KEEP` must be a full path of a folder of its own (not `/`, the home folder or anything in a
+   repo; links are followed). Every run (a dry run too) checks it before Wrangler starts: it must be missing, empty or
+   hold only a kept copy's own pages, `_headers` and `v/<build>/`, and anything else stops the run with a sentence
+   and nothing is deleted. Keeping a copy is the only thing that writes there (new copy made whole beside, old moved
+   aside, new moved in, old removed), so a stop leaves one whole copy.
+
+   If the copy is missing (the first update after this was added, or a new computer), make it once, with the only
+   writer. Commits from before this was added don't have it, so build in a separate worktree at the commit that is
+   live (the build log says which) and run the script from the checkout you deploy from, with full paths: in the old
+   worktree run `npm ci` in `cloudflare/`, build its core (`core/build-wasm.sh --features live --target-dir
+target/live`, so a stale core can't be shipped), then `npm run app:online` in `cloudflare/`; then
+   `node <this checkout>/cloudflare/app/keep-last.ts remember <old worktree>/cloudflare/trial/built-app "$PREVIEW_KEEP"`
+   (with `PREVIEW_KEEP` set to the full path). A build of a commit has the same name everywhere, so a copy of the
+   wrong commit is refused by its name, not accepted. A `go` keeps the new build for the next update; a first deploy
+   needs nothing kept.
+
 5. **Deploy.** The same command with the word `go` after the words (`... "<words>" go`). Only the first
-   deploy is without `update`: always say `update` for a later version (`... "<words>" update go`), and only
-   at the host the preview is on now. Wrangler makes the DNS record for the custom domain.
-   Then, for this address only (a rule whose test is "host equals `$PREVIEW_HOST`"), never for the whole site:
+   deploy is without `update`: always say `update` for a later version, and only at the host the preview is
+   on now. Wrangler makes the DNS record for the custom domain. An update's upload holds the new build **and the
+   build live now** (`/v/<new>/` and `/v/<old>/`, the old one the exact kept bytes), and rules that name both;
+   never a third (the one before is dropped at the next update). Do an update in two steps (recommended; why in step 9):
+   - **First step:** `... "<words>" update stage go`. The pages stay the old ones; both builds' files are put
+     there. Then `ALSO_BUILD=<the new build, the one after "beside the new build" in the "Keeps:" line> sh skills/put-trial-online/check-live.sh "$PREVIEW_HOST"`,
+     which looks again until it has three clean looks in a row (about a minute; up to five), and says that the new
+     build's files answer (the pages must still name the old build). Only when it says "Settled" go on.
+   - **Second step:** `... "<words>" update go`. The pages now name the new build; the old build's files are still
+     there. Then `ALSO_BUILD=<the old build> sh skills/put-trial-online/check-live.sh "$PREVIEW_HOST"` the same way:
+     it is WRONG while any page still names the old build (a machine that has not switched), so "Settled"
+     means the switch has reached what was looked at.
+     `update go` refuses unless the new build's `app.js` already answers at the host with the same bytes (which
+     the first step makes so), and refuses a build that is already live. `update onestep go` puts the new pages
+     online at once on purpose, when the first step can't be done, and leaves the whole gap (step 9).
+     Then, for this address only (a rule whose test is "host equals `$PREVIEW_HOST`"), never for the whole site:
    - a Configuration Rule turning Rocket Loader, Web Analytics, Zaraz, the tag gateway and Email
      Obfuscation off;
    - a Redirect Rule sending `http` to `https`, same host and path, keeping the query (not "Always Use
      HTTPS", which covers the whole site; no HSTS).
-     Check at once: `sh skills/put-trial-online/check-live.sh "$PREVIEW_HOST"` (pages' strict policy and
+     Check at once: `sh skills/put-trial-online/check-live.sh "$PREVIEW_HOST"` (it looks again until three clean
+     looks in a row, ten seconds apart, within five minutes: right after an update the machines don't agree for
+     a minute or two, and a real fault never gets clean looks and ends as WRONG; `SETTLE_LOOKS`, `SETTLE_PAUSE` and
+     `SETTLE_LIMIT` change that, `SETTLE_LOOKS=1 SETTLE_LIMIT=0` is one look; the pages' strict policy and
      nosniff, also on a 404 and on a slash redirect, one build everywhere, `/v/` files kept a year and squeezed,
      404s, redirects, http to https, only our scripts and nothing put in by Cloudflare, no cookie). It answers
      WRONG for http that doesn't go to https and for any script that isn't ours: fix the rule, not the check.
@@ -171,17 +212,39 @@ npm run app:online` (the app at the root of `trial/built-app`: the choice page, 
      two rules of F5. The preview address then answers nothing. The certificate made for the name is not
      taken back by this, and the name can show in the public certificate logs for good.
    - Roll the preview back to its last build: `npx wrangler rollback --config trial/wrangler.app.jsonc`
-     (not tried; try it once on the first deploy). Fallback: build the earlier commit and deploy again.
-9. A tab open across a deploy keeps working on what it has already loaded (the page, its script, the camp, and the
-   engine, which the page starts fetching as it opens). A deploy replaces the old build's `/v/<build>/` folder, so a
-   file the tab had not asked for yet, such as the reader of imported files, can then say it didn't come:
-   reloading fixes it. After a reload the camp is as it was: a camp is kept in its tab by the camp's own name, not
-   by a build's address, and is used again while the camp's own file is unchanged. When a new version changes a
-   made-up camp's file, the page says once "This camp was updated, so it's back to how it started." (a camp whose kept changes really can't be read says "Your changes in this tab couldn't be read, so this camp is back to how it started."). A reload keeps a camp, and
-   closing the tab erases nothing sooner: a camp is erased a day after it was chosen (`door/tab.ts`), and the
-   first page says so once. The camp is sealed and kept on the visitor's disk, and it is erased only when the
-   preview is next opened in that browser: a camp whose tab was closed and whose preview is not opened again stays on
-   the disk, unreadable without its key (which went with the tab), until then.
+     (not tried; try it once on the first deploy). Fallback: build the earlier commit and deploy again. A
+     rollback puts back the earlier upload, which holds the build before it; the kept copy then no longer
+     matches what is live, so the next `update` refuses until it is made again (step 4).
+9. **Updates and the machines that disagree.** Cloudflare's machines don't all get a new upload at the same moment
+   (its documentation says "up to a few seconds"; on 2026-12-26 it was one to two minutes, and a fixed wait or one
+   look at one place proves nothing). Each holds only its own upload's files. There are two ways a page can be
+   left asking for a file that machine lacks:
+   - _An old page, on a machine that has the new upload._ The upload holds the old build too, so its files are
+     there. Solved by keeping the build before (the old page's own files).
+   - _A new page, on a machine that still has the old upload._ The new build is not there yet. Keeping the old
+     build does not solve it. The two steps do: step one puts both builds' files there while the pages are still
+     the old ones, and check-live waits until the site has settled; only then step two switches the pages. A
+     machine that is late with step two serves the old pages, and the old build is still in its upload.
+     This is what Cloudflare's own documentation advises ("deploy the current HTML with both releases' assets
+     first, then change the HTML in a later deployment"). Version affinity and gradual deployments are not used:
+     they split traffic between versions, which is more skew rather than less, and need the second build kept
+     anyway; they are free but add moving parts for no gain here.
+   - **What can still happen.** (1) A page two updates old (a tab left open across two updates) asks for a build
+     that has been dropped: reload fixes it; keeping only one build is the choice, so this lasts as long as the tab
+     stays open, not a minute. (2) "Settled" is three clean looks in a row from here, not a look at every machine:
+     a machine nobody looked at could still lag, for the same few seconds to two minutes, with a small chance
+     that a new page is served by it before it has the new files. (3) The one-step update (`update onestep go`) has the
+     whole gap: for up to a couple of minutes, new pages on a machine with the old upload get 404 for their
+     files, which is what happened on 2026-12-26. It clears by itself.
+     A tab open across an update keeps working on what it has already loaded (the page, its script, the camp, and the
+     engine, which the page starts fetching as it opens). The build before is still there for files the tab had not
+     asked for yet, such as the reader of imported files; after a second update it is gone, and reloading fixes it. After a reload the camp is as it was: a camp is kept in its tab by the camp's own name, not
+     by a build's address, and is used again while the camp's own file is unchanged. When a new version changes a
+     made-up camp's file, the page says once "This camp was updated, so it's back to how it started." (a camp whose kept changes really can't be read says "Your changes in this tab couldn't be read, so this camp is back to how it started."). A reload keeps a camp, and
+     closing the tab erases nothing sooner: a camp is erased a day after it was chosen (`door/tab.ts`), and the
+     first page says so once. The camp is sealed and kept on the visitor's disk, and it is erased only when the
+     preview is next opened in that browser: a camp whose tab was closed and whose preview is not opened again stays on
+     the disk, unreadable without its key (which went with the tab), until then.
 10. When Greg decides to retire the present trial, take `open-trial`'s two routes away (part E) after the
     redirect has been seen working. That is a separate decision.
 
