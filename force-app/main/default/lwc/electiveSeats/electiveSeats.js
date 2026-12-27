@@ -193,10 +193,13 @@ export default class ElectiveSeats extends LightningElement {
   situationTicket = 0;
   // How many times the runs were read again after a save: a read asked for before one is older.
   refreshed = 0;
-  // The run openWeek asked for before the season's runs were read.
+  // The run openWeek asked for before the season's runs were read. Not its set and week: with no setup
+  // yet those are `opening`'s, and if that names others this run isn't there, so the start is the usual one.
   askedEarly = null;
   // How many save answers were shown: a read sent before one never replaces it (ELECT-5.12).
   answered = 0;
+  // While a run is read with nothing of it on screen yet.
+  reading = false;
   // Downloads: the final run as they read it (one read per run and revision), and the rosters
   // on paper while they print.
   downloadHeld = null;
@@ -293,6 +296,7 @@ export default class ElectiveSeats extends LightningElement {
 
   // ---------- the start: the season's runs, and which one is shown ----------
 
+  // Never for two seasons: another one's setup comes to a new screen (campSetup.js loadSeason).
   async loadSituation() {
     const seasonId = this._setup.season.Id;
     // Its own ticket: a week picked meanwhile never drops the season's runs (ELECT-5.11).
@@ -426,6 +430,7 @@ export default class ElectiveSeats extends LightningElement {
     const ticket = ++this.loadTicket;
     this.followWaiting = null;
     if (this.view && this.view.run.id !== runId) this.takeOff();
+    this.reading = Boolean(runId) && !this.view;
     if (!runId) return;
     // A save's answer shown while this is read is newer than the read, and may be of the version it
     // started: the read then shows nothing, and says nothing if it fails.
@@ -435,6 +440,7 @@ export default class ElectiveSeats extends LightningElement {
       if (ticket !== this.loadTicket) return;
       if (this.answered !== answered) return;
       this.view = view;
+      this.reading = false;
       if (view.save && view.save.problem) {
         this.sayStopped(view);
       } else if (view.save && this.busy) {
@@ -446,6 +452,7 @@ export default class ElectiveSeats extends LightningElement {
     } catch (e) {
       // A run already left says nothing over the run now shown.
       if (ticket !== this.loadTicket || this.answered !== answered) return;
+      this.reading = false;
       this.sayOpenFailed(e);
     }
   }
@@ -490,6 +497,7 @@ export default class ElectiveSeats extends LightningElement {
   /** A save's answer shown: a read of the run sent before it never puts older seats back. */
   showAnswer(view) {
     this.view = view;
+    this.reading = false;
     this.answered++;
   }
 
@@ -497,6 +505,7 @@ export default class ElectiveSeats extends LightningElement {
   closeRun() {
     this.runId = null;
     this.view = null;
+    this.reading = false;
     this.answered++;
   }
 
@@ -778,6 +787,10 @@ export default class ElectiveSeats extends LightningElement {
   get isByOffering() {
     return this.viewMode === "offering";
   }
+  /** Said to a screen reader: the seats of the week just picked are on their way. */
+  get isReading() {
+    return String(this.reading);
+  }
   get workClass() {
     return this.isByCamper ? "work work_campers" : "work";
   }
@@ -984,7 +997,9 @@ export default class ElectiveSeats extends LightningElement {
       () => openRun({ runId })
     );
     this.saveProgress = null;
-    if (now) this.view = now;
+    // Another run may have been opened while it was read this last time.
+    if (!now || this.runId !== runId) return null;
+    this.showAnswer(now);
     return now;
   }
 
@@ -1478,6 +1493,7 @@ export default class ElectiveSeats extends LightningElement {
   async takeBack(which, from) {
     const { step, runs } = this.history.next(which);
     const [change] = runs;
+    const changed = this.view;
     const { camperId, day, blockId, after } = change;
     const notChanged = `That ${this.t.sIn("Seats")} wasn't changed.`;
     if (!standsAsLeft(this.view, change)) {
@@ -1491,7 +1507,7 @@ export default class ElectiveSeats extends LightningElement {
       this.openCell ? TIME : from,
       from,
       async () => {
-        const why = await this.goneSince(change);
+        const why = await this.goneSince(changed, change);
         if (!why) return null;
         this.history.forget(step.id);
         return `${notChanged} ${why}`;
@@ -1503,10 +1519,10 @@ export default class ElectiveSeats extends LightningElement {
   }
   /**
    * After a refusal, the seats read again: what in setup keeps this one from going back; null for
-   * any other reason (someone else's change, no answer).
+   * any other reason (someone else's change, no answer). view: the seats it was made on, as another
+   * week may be on screen by now.
    */
-  async goneSince(change) {
-    const { view } = this;
+  async goneSince(view, change) {
     try {
       const now = await openRun({ runId: view.run.id });
       return standOf(now) === standOf(view) ? whyNotBack(now, change) : null;
