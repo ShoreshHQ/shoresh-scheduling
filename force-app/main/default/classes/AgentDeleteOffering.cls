@@ -31,6 +31,7 @@ global with sharing class AgentDeleteOffering implements AgentRequest.Change, Ag
   }
 
   public String run(Map<String, Object> body) {
+    AgentAskFirst.requireAsked(this);
     return AgentDeleteSetup.removed(found(body));
   }
 

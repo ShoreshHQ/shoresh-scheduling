@@ -895,11 +895,9 @@ export default class Roots extends LightningElement {
     const fan = Math.round(ch * 0.17);
     this.fitTable(cw, ch, Wt, fan);
     const open = this.melded.find((m) => m.open);
-    const restS = Math.min(
-      1,
-      (Wt / 3 - 20) / cw,
-      (Ht - 70) / (ch + 2 * fan + 40)
-    );
+    // As large as the width lets them, smaller only when the table is too short for a meld at
+    // rest exactly (the same need fitTable gives the table), so the spare room goes before the cards.
+    const restS = restScale(ch, fan, Ht, Math.min(1, (Wt / 3 - 20) / cw));
     // A stepped-aside meld is small, but never so small that its cards' names (11.5 px) are cut.
     const longest = Math.max(
       1,
@@ -977,7 +975,9 @@ export default class Roots extends LightningElement {
    * that while the hand keeps its narrowest cards (196 wide). The hand then takes what is left,
    * its cards the mock-up's size when that is room enough, smaller when not (never under 196).
    * Only a window too short for the table at rest and the narrowest hand (1440 by 560) has Roots
-   * grow past it (the page scrolls), rather than the table or the hand giving way.
+   * grow past it (the page scrolls), rather than the table or the hand giving way. The room the
+   * table keeps around its melds at rest (about 50 px) is the first to go when a taller bar
+   * (the last import's two rows) leaves too little: down to what the melds themselves need.
    */
   fitTable(cw, ch, Wt, fan) {
     const field = this.template.querySelector('[data-id="field"]');
@@ -990,6 +990,9 @@ export default class Roots extends LightningElement {
     const hand = this.handEl;
     const body = this.template.querySelector('[data-id="body"]');
     const room = this.room();
+    // The least a meld at rest needs, to the pixel: its stack and its name between restY's own
+    // margins (12 above, 8 below). `rest` is that with room to spare around it.
+    const snug = restNeed(ch, fan, restS);
     let least = Math.max(rest, wish);
     let handMost = null;
     if (hand && body && room) {
@@ -1010,7 +1013,16 @@ export default class Roots extends LightningElement {
         }
       });
       const left = Math.floor(room - others);
-      least = Math.max(rest, Math.min(wish, left - hand.leastHeight()));
+      const handLeast = hand.leastHeight();
+      // The spare room around the melds at rest goes first when the window is too short for it
+      // and the narrowest hand (a bar of two rows takes 38 px more); the cards keep their size.
+      // A window too short even for the melds exactly (1440 by 560) keeps the spare room, and Roots
+      // grows past the window. That step, about 50 px in a window one pixel shorter, is deliberate:
+      // the page scrolls from there anyway, so a table cut to the bone would only add a second
+      // change at the very place the page starts to scroll, and 1440 by 560 stays as it was.
+      const floor =
+        rest + handLeast > left && snug + handLeast <= left ? snug : rest;
+      least = Math.max(floor, Math.min(wish, left - handLeast));
       handMost = left - least;
     }
     const value = `${least}px`;
@@ -1028,9 +1040,7 @@ export default class Roots extends LightningElement {
    * and the cards' least strip (MIN_STRIP) make the stacks.
    */
   restY(wanted, s, fan, Ht) {
-    const strip = fan * s;
-    const above = (this.ch * s) / 2 + 2 * strip * liftOf(s, strip) + 22 + 12;
-    const below = (this.ch * s) / 2 + 6;
+    const { above, below } = restReach(this.ch, fan, s);
     const ys = [];
     wanted.forEach((y, i) => {
       const least = i ? ys[i - 1] + below + 10 + above : 12 + above;
@@ -1404,6 +1414,39 @@ function fullFace(cw, ch) {
     s += 0.01;
   }
   return s;
+}
+
+/** How far a meld's cards at rest reach above and below their centre line, its name included. */
+function restReach(ch, fan, s) {
+  const strip = fan * s;
+  return {
+    above: (ch * s) / 2 + 2 * strip * liftOf(s, strip) + 22 + 12,
+    below: (ch * s) / 2 + 6
+  };
+}
+
+/** The table height a meld at rest needs at scale s: its stack and name between restY's margins. */
+function restNeed(ch, fan, s) {
+  const { above, below } = restReach(ch, fan, s);
+  return Math.ceil(12 + above + below + 8);
+}
+
+/** The largest scale up to `widest` at which a meld at rest fits a table Ht tall. */
+function restScale(ch, fan, Ht, widest) {
+  if (restNeed(ch, fan, widest) <= Ht) {
+    return widest;
+  }
+  let low = 0;
+  let high = widest;
+  for (let i = 0; i < 20; i++) {
+    const mid = (low + high) / 2;
+    if (restNeed(ch, fan, mid) <= Ht) {
+      low = mid;
+    } else {
+      high = mid;
+    }
+  }
+  return low;
 }
 
 function liftOf(s, strip) {

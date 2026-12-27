@@ -56,6 +56,7 @@ global with sharing class AgentMergeLocations implements AgentRequest.Change, Ag
   }
 
   public String run(Map<String, Object> body) {
+    AgentAskFirst.requireAsked(this);
     Plan plan = plan(body);
     try {
       // The question's own Merge.

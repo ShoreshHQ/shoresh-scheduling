@@ -26,6 +26,7 @@ global with sharing class AgentForgetPattern implements AgentRequest.Change, Age
   }
 
   public String run(Map<String, Object> body) {
+    AgentAskFirst.requireAsked(this);
     return forgetPattern(body);
   }
 

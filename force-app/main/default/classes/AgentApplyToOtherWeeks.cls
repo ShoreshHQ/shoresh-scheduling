@@ -143,6 +143,7 @@ global with sharing class AgentApplyToOtherWeeks implements AgentRequest.Change,
   }
 
   public String run(Map<String, Object> body) {
+    AgentAskFirst.requireAsked(this);
     WeekApply.Outcome done = WeekApply.apply(
       sourceId,
       previewed.weekId,

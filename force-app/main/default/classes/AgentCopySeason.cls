@@ -53,6 +53,7 @@ global with sharing class AgentCopySeason implements AgentRequest.Change, AgentA
   }
 
   public String run(Map<String, Object> body) {
+    AgentAskFirst.requireAsked(this);
     Season__c season = AgentChangeCampWords.seasonOf(
       AgentFields.text(body, 'season')
     );

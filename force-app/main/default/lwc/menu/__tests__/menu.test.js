@@ -62,15 +62,13 @@ describe("c-menu", () => {
     expect(
       [...element.shadowRoot.querySelectorAll("h2")].map((h) => h.textContent)
     ).toEqual(["Camp", "Periods & Events", "Schedules"]);
-    // Each entry: its words, and whether it says "Coming".
+    // Each entry: its words, without the reason read out beside it.
     const entries = [...element.shadowRoot.querySelectorAll("[data-item]")].map(
       (item) => {
-        const badge = item.querySelector(".slds-badge");
         const reason = item.querySelector("[data-reason]");
-        const words = item.textContent
-          .replace(badge ? badge.textContent : "", "")
-          .replace(reason ? reason.textContent : "", "");
-        return badge ? `${words.trim()} (${badge.textContent})` : words.trim();
+        return item.textContent
+          .replace(reason ? reason.textContent : "", "")
+          .trim();
       }
     );
     expect(entries).toEqual([
@@ -320,7 +318,7 @@ describe("c-menu", () => {
     expect(handler.mock.calls[0][0].detail).toEqual({ screen: "locations" });
   });
 
-  it("coming entries, and before a season everything but camp words and what Shoresh has learned, cannot be opened", async () => {
+  it("before a season, everything but camp words and what Shoresh has learned, cannot be opened", async () => {
     const element = await render(false, null);
     const links = [...element.shadowRoot.querySelectorAll("a[data-screen]")];
     expect(links.map((a) => a.dataset.screen)).toEqual([

@@ -117,6 +117,10 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Fixed
 
+- Roots: Undo Last Import stays whole in the window on a small laptop while an import question is
+  left (2026-12-27, #901).
+- A camp word typed in all capitals that ends in Y has one plural everywhere: SKY, SKYs
+  (2026-12-27, #904).
 - The Build button on the schedule screens no longer carries a bronze dot for what needs a look; its
   menu still lists each one, and a screen reader still hears it (2026-12-26).
 - The left menu no longer puts a green dot beside the screen you are on: the raised box says it

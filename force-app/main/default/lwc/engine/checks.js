@@ -330,7 +330,7 @@ function sameDivision(ctx) {
     const b = blockOf(at);
     // At a place: a group doing a one-division activity shares it with no other division. A
     // bunk in an elective set is at each of its offerings' places, as for "more groups than fit"
-    // (ADR 0018 choice 24; GEN-6.4).
+    // (ADR 0018 choice 24; GEN-9.11).
     byPlace(ctx, here).forEach((list, locationId) => {
       const place = ctx.locations.get(locationId).name;
       const reason = reasonFor(RULES.SAME_DIVISION, {

@@ -319,6 +319,32 @@ private class AgentCopyAndMatchTest {
     }
   }
 
+  // API-1.106: run on its own, with no question before it, an update refuses and changes nothing.
+  @IsTest
+  static void anUpdateRunWithNoQuestionBeforeItIsRefusedAndChangesNothing() {
+    System.runAs(TestData.scheduler()) {
+      Id draftId = weekWithSwimGone(GeneratedTestData.camp());
+      Map<String, Object> weekAsked = weekAsk(draftId);
+      List<String> read = shown(draftId);
+      read.remove(2);
+      String said;
+      Test.startTest();
+      try {
+        new AgentUpdateToMatch().run(updateAsk(weekAsked, read));
+      } catch (SchedulingException e) {
+        said = e.getMessage();
+      }
+      Boolean stillDiffers = !SetupMatchController.getSetupChanges(draftId)
+        .changes.isEmpty();
+      Test.stopTest();
+      Assert.areEqual(
+        'Shoresh has to ask before it does this. Nothing was done.',
+        said
+      );
+      Assert.isTrue(stillDiffers, 'the week still differs from setup');
+    }
+  }
+
   // API-1.64
   @IsTest
   static void updateIsTheScreensUpdateWithTheWeekSeen() {

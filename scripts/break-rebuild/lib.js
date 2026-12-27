@@ -5,7 +5,6 @@
  * again. Not run in CI. It never reads or changes a camp whose name doesn't start with "BR ".
  */
 const fs = require("fs");
-const os = require("os");
 const path = require("path");
 const { spawnSync } = require("child_process");
 
@@ -27,6 +26,7 @@ const {
   restPath
 } = require("../org-namespace");
 const { ciUsingTheOrg } = require("../ci-busy");
+const { sfJson, apex: runApex } = require("../org-session");
 
 /** The test org's namespace ("HereComesThe", or "" for an org made without one), read once. */
 let namespaceRead;
@@ -86,19 +86,6 @@ async function withOrg(fn) {
   }
 }
 
-function sfJson(args) {
-  const run = spawnSync("sf", [...args, "--json"], {
-    encoding: "utf8",
-    maxBuffer: 256 * 1024 * 1024,
-    env: { ...process.env, SF_DISABLE_AUTOUPDATE: "true" }
-  });
-  try {
-    return JSON.parse(run.stdout);
-  } catch {
-    return { status: run.status, message: run.stderr || run.stdout };
-  }
-}
-
 /**
  * Every record of a query (read as the admin unless as names another signed-in person). Names are
  * written bare and records come back by bare names: the org's namespace, when it has one, goes on
@@ -118,24 +105,7 @@ function soql(query, as = ORG) {
 }
 
 /** Runs anonymous Apex as the admin; throws what it says if it fails. */
-function apex(source) {
-  const file = path.join(
-    fs.mkdtempSync(path.join(os.tmpdir(), "br-apex-")),
-    "run.apex"
-  );
-  fs.writeFileSync(file, source);
-  const said = sfJson(["apex", "run", "--file", file, "--target-org", ORG]);
-  fs.rmSync(path.dirname(file), { recursive: true, force: true });
-  if (!said.result?.success) {
-    throw new Error(
-      said.result?.compileProblem ||
-        said.result?.exceptionMessage ||
-        said.message ||
-        "no answer"
-    );
-  }
-  return said.result.logs || "";
-}
+const apex = (source) => runApex(source, { org: ORG });
 
 /** The Apex classes in this checkout that the org holds differently: a CI deploy can change them. */
 function classesOffBranch() {
