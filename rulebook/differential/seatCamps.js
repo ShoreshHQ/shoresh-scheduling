@@ -29,7 +29,7 @@
  * (core/README.md, "the door's `assignSeats`"): an id that is not text, a record without its ids,
  * a field of the wrong kind. The core's own random camps (`seats/random.rs`) draw those.
  */
-import { mulberry32 } from "../../force-app/main/default/lwc/engine/random";
+import { Draw } from "./draw";
 
 const CAMPERS = [
   "c1",
@@ -57,31 +57,6 @@ export const KINDS = [
   "unordered-set",
   "other"
 ];
-
-class Draw {
-  constructor(seed) {
-    this.r = mulberry32(Math.imul(seed, 0x9e3779b9) >>> 0);
-  }
-  chance(p) {
-    return this.r() < p;
-  }
-  below(n) {
-    return Math.min(Math.floor(this.r() * n), Math.max(n - 1, 0));
-  }
-  pick(list) {
-    return list[this.below(list.length)];
-  }
-  /** Sets the field, or now and then (p) null, or leaves it out. */
-  maybe(row, field, value, p) {
-    if (this.chance(p)) {
-      if (this.chance(0.5)) {
-        row[field] = null;
-      }
-    } else {
-      row[field] = value;
-    }
-  }
-}
 
 function rank(r, plain) {
   if (plain || r.chance(0.8)) {

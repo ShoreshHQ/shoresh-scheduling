@@ -14,7 +14,7 @@
 //! | `busy.rs` | A group in two blocks whose times overlap |
 //! | `lines.rs`, `still.rs`, `day_words.rs` | The lines that aren't dots, what is still to place, and how a day is said |
 //! | `output.rs` | The typed results written as JSON |
-//! | `reference.rs`, `differential.rs` | Tests only: the old checks, run beside these on seeded random weeks |
+//! | `random.rs` | Tests only: seeded random weeks and the invariants of every answer; JavaScript is held to the same answers beside it |
 
 mod busy;
 mod context;
@@ -29,9 +29,7 @@ mod sharing;
 mod still;
 
 #[cfg(test)]
-mod differential;
-#[cfg(test)]
-mod reference;
+mod random;
 
 use crate::terms::Terms;
 use crate::week_rules::Rule;
@@ -166,5 +164,81 @@ mod tests {
         let checked = check_week(&shown, &check, &Terms::default());
         let dotted: Vec<&str> = checked.dots.iter().map(|dot| dot.key.as_str()).collect();
         assert_eq!(dotted, ["2026-07-06|g1|b0", "2026-07-07|g1|b0"]);
+    }
+
+    /// GEN-9.9: a group's cell is held by the first placement met there. A day listing one group
+    /// twice (the door refuses it, but the core is asked directly too) keeps the first row's: its
+    /// two activities at overlapping times are busy, though the second row holds fixed ones.
+    #[test]
+    fn gen_9_9_the_first_placement_met_holds_a_groups_cell() {
+        let days = [json!({
+            "dateValue": "2026-07-06",
+            "blocks": [
+                { "id": "b0", "name": "P1", "startTime": "09:00", "endTime": "10:00" },
+                { "id": "b1", "name": "P2", "startTime": "09:30", "endTime": "10:30" },
+            ],
+            "groups": [{ "id": "g1", "name": "Bunk 1" }, { "id": "g1", "name": "Bunk 1" }],
+            "items": [
+                { "kind": "A", "id": "swim", "name": "Swim" },
+                { "kind": "A", "id": "arts", "name": "Arts" },
+                { "kind": "F", "id": "flag", "name": "Flag" },
+            ],
+            "rows": ["1,2", "3,3"],
+        })];
+        let camp = json!({
+            "days": days,
+            "groups": [{ "id": "g1", "name": "Bunk 1" }],
+            "activities": [
+                { "id": "swim", "name": "Swim" },
+                { "id": "arts", "name": "Arts" },
+            ],
+        });
+        let model = read_setup(&camp).unwrap();
+        let shown: Vec<ShownDay> = days.iter().map(ShownDay::read).collect();
+        let parts = read_parts_of_day(camp.get("timeBlocks"));
+        let check = CheckModel::new(&camp, &model, &parts, Vec::new(), None);
+        let checked = check_week(&shown, &check, &Terms::default());
+        let busy: Vec<&str> = checked
+            .dots
+            .iter()
+            .filter(|dot| dot.rules.contains(&Rule::Busy))
+            .map(|dot| dot.key.as_str())
+            .collect();
+        assert_eq!(busy, ["2026-07-06|g1|b0", "2026-07-06|g1|b1"]);
+    }
+
+    /// The give-way order of the rules is the order the checks are put together in
+    /// (`checks.js` RELAX_ORDER, then busy, then off time): sorting the marks by rule leaves a
+    /// week's marks as they are met.
+    #[test]
+    fn gen_9_1_the_rules_are_in_the_order_the_checks_run() {
+        let codes: Vec<&str> = [
+            Rule::OffTime,
+            Rule::Busy,
+            Rule::PlaceCapacity,
+            Rule::SameDivision,
+            Rule::GroupsAtOnce,
+            Rule::Eligibility,
+            Rule::OnceADay,
+            Rule::WeeklyMax,
+        ]
+        .into_iter()
+        .collect::<std::collections::BTreeSet<_>>()
+        .into_iter()
+        .map(Rule::code)
+        .collect();
+        assert_eq!(
+            codes,
+            [
+                "weeklyMax",
+                "onceADay",
+                "eligibility",
+                "groupsAtOnce",
+                "sameDivision",
+                "placeCapacity",
+                "busy",
+                "offTime"
+            ]
+        );
     }
 }

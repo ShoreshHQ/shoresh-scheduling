@@ -158,7 +158,7 @@ cargo build with `-j 2`; CI runs all of them, `docs/ci-setup.md`):
 | Repo lint (before every push)                  | `npm run lint`                                   |
 | TypeScript on the screens (convention point 8) | not yet in place; arrives with its own change    |
 
-| Checks differential, old against typed (convention point 5) | `cargo test -j 2 -p engine --lib checks::` (`DIFF_SEEDS=30000` and `--release` for a long run) |
+| Checks, the core's own random weeks and invariants (convention point 5) | `cargo test -j 2 -p engine --lib checks::` (`DIFF_SEEDS=30000` and `--release` for a long run) |
 | Checks benchmark (point 7) | `cargo test -j 2 --release -p engine --test checks_bench -- --ignored --nocapture` |
 | Patterns, the core's own random asks and invariants (convention point 5) | `cargo test -j 2 -p engine --lib patterns::` (`DIFF_SEEDS=30000` and `--release` for a long run) |
 | Patterns benchmark (point 7) | `cargo test -j 2 --release -p engine --test patterns_bench -- --ignored --nocapture` |
@@ -175,13 +175,16 @@ cargo build with `-j 2`; CI runs all of them, `docs/ci-setup.md`):
 | Engine differential and benchmark, JavaScript against Rust | `npm run test:engine:differential` (`rulebook/differential/README.md`) |
 
 **Typed areas so far.** Each typed migration step kept the old code under `#[cfg(test)]` and asserted
-old == new until the typed code had stood on its own. Where that is done (the learned screen and the
-patterns) the old copy is gone. What holds each area up now: the recorded cases, and today's JavaScript
-asked the same random requests as the typed code, through `rulebook/differential/` (the patterns:
-`patterns.test.js`, every call), and the typed code's own random requests and checks that must always
-hold (learned screen: `requests.rs`; patterns: `random.rs`).
+old == new until the typed code had stood on its own. Where that is done (the learned screen, the
+patterns, the elective seats and the week checks) the old copy is gone. What holds each area up now:
+the recorded cases, today's JavaScript asked the same random requests as the typed code through
+`rulebook/differential/` (learned screen: `learned-screen.test.js`; patterns: `patterns.test.js`, every
+call; seats: `seats.test.js`; the week checks: `checks.test.js`, `writeWhy` against `checks.js` checkWeek on
+the same arbitrary week), and the typed code's own random requests and checks that must always hold
+(learned screen: `requests.rs`; patterns: `random.rs`; seats: `random.rs`; checks: `random.rs`). Set
+times and seat rules keep their old Rust: their judge is Apex, which Jest can't run.
 
-The week checks (protocol step 9, `engine/src/checks/`) were the first. The edge reads once:
+The week checks (protocol step 9, `engine/src/checks/`) were the first typed area. The edge reads once:
 `day.rs` reads a day of the week (times in minutes as `Time`, the weekday, groups, items, each
 group's cells), and `model.rs` reads the camp's model (`CheckModel::new`, which `why.rs`
 `check_model` calls: the activities as `Act`, places from `check_inputs.rs` `places_by_id`,
@@ -199,7 +202,7 @@ activity's id). Then:
 | `lines.rs`, `still.rs`, `day_words.rs` | The lines that aren't dots, what is still to place, how a day is said                                                 |
 | `mod.rs`                               | `check_week`: the rules in give-way order, folded into each placement's dots, and everything found, typed (`Checked`) |
 | `output.rs`                            | `Checked` written as JSON: the one place its lines, dots and counts get their names in an answer                      |
-| `reference.rs`, `differential.rs`      | Tests only: the old checks, and the differential with its invariants                                                  |
+| `random.rs`                            | Tests only: seeded random weeks and the invariants of every answer (the old copy is gone: register row 210)           |
 
 The results stay typed to that edge. The floor and a second build (`week_floor/`, `week_run.rs`)
 and the measure (`measure.rs`) read `Checked`'s fields, a rule is a `Rule` (declared in the order
