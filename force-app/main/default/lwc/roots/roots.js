@@ -895,11 +895,9 @@ export default class Roots extends LightningElement {
     const fan = Math.round(ch * 0.17);
     this.fitTable(cw, ch, Wt, fan);
     const open = this.melded.find((m) => m.open);
-    const restS = Math.min(
-      1,
-      (Wt / 3 - 20) / cw,
-      (Ht - 70) / (ch + 2 * fan + 40)
-    );
+    // As large as the width lets them, smaller only when the table is too short for a meld at
+    // rest exactly (the same need fitTable gives the table), so the spare room goes before the cards.
+    const restS = restScale(ch, fan, Ht, Math.min(1, (Wt / 3 - 20) / cw));
     // A stepped-aside meld is small, but never so small that its cards' names (11.5 px) are cut.
     const longest = Math.max(
       1,
@@ -994,8 +992,7 @@ export default class Roots extends LightningElement {
     const room = this.room();
     // The least a meld at rest needs, to the pixel: its stack and its name between restY's own
     // margins (12 above, 8 below). `rest` is that with room to spare around it.
-    const reach = restReach(ch, fan, restS);
-    const snug = Math.ceil(12 + reach.above + reach.below + 8);
+    const snug = restNeed(ch, fan, restS);
     let least = Math.max(rest, wish);
     let handMost = null;
     if (hand && body && room) {
@@ -1018,8 +1015,11 @@ export default class Roots extends LightningElement {
       const left = Math.floor(room - others);
       const handLeast = hand.leastHeight();
       // The spare room around the melds at rest goes first when the window is too short for it
-      // and the narrowest hand (a bar of two rows takes 38 px more); a window too short even
-      // for the melds exactly (1440 by 560) keeps it, and Roots grows past the window.
+      // and the narrowest hand (a bar of two rows takes 38 px more); the cards keep their size.
+      // A window too short even for the melds exactly (1440 by 560) keeps the spare room, and Roots
+      // grows past the window. That step, about 50 px in a window one pixel shorter, is deliberate:
+      // the page scrolls from there anyway, so a table cut to the bone would only add a second
+      // change at the very place the page starts to scroll, and 1440 by 560 stays as it was.
       const floor =
         rest + handLeast > left && snug + handLeast <= left ? snug : rest;
       least = Math.max(floor, Math.min(wish, left - handLeast));
@@ -1423,6 +1423,30 @@ function restReach(ch, fan, s) {
     above: (ch * s) / 2 + 2 * strip * liftOf(s, strip) + 22 + 12,
     below: (ch * s) / 2 + 6
   };
+}
+
+/** The table height a meld at rest needs at scale s: its stack and name between restY's margins. */
+function restNeed(ch, fan, s) {
+  const { above, below } = restReach(ch, fan, s);
+  return Math.ceil(12 + above + below + 8);
+}
+
+/** The largest scale up to `widest` at which a meld at rest fits a table Ht tall. */
+function restScale(ch, fan, Ht, widest) {
+  if (restNeed(ch, fan, widest) <= Ht) {
+    return widest;
+  }
+  let low = 0;
+  let high = widest;
+  for (let i = 0; i < 20; i++) {
+    const mid = (low + high) / 2;
+    if (restNeed(ch, fan, mid) <= Ht) {
+      low = mid;
+    } else {
+      high = mid;
+    }
+  }
+  return low;
 }
 
 function liftOf(s, strip) {

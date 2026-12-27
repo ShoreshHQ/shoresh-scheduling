@@ -213,6 +213,32 @@ describe("Roots' worksheet bar holds at every width", () => {
             if (name === "bar810") {
               assert.equal(bar.width, SALESFORCE_BAR, "the bar's width");
               const high = await page.evaluate(() => window.innerHeight);
+              // The table gives up its spare room, never the cards' size: a meld's front card is as
+              // wide as the table's width lets it, the same with the questions as with the plain bar.
+              await page.mouse.move(2, 2);
+              await page.waitForTimeout(1200);
+              const sizes = await page
+                .locator('c-roots [data-id="table"]')
+                .evaluate((table) => {
+                  const wide = table.clientWidth;
+                  const cw = Math.round(
+                    Math.max(248, Math.min(300, wide * 0.25))
+                  );
+                  const front = table
+                    .querySelector("[data-meld] [data-card][data-front]")
+                    ?.getBoundingClientRect();
+                  return {
+                    expected: cw * Math.min(1, (wide / 3 - 20) / cw),
+                    drawn: front?.width ?? 0
+                  };
+                });
+              assert.ok(
+                Math.abs(sizes.drawn - sizes.expected) <= 2,
+                `the front card is ${sizes.drawn.toFixed(0)} px wide, not the ${sizes.expected.toFixed(0)} the table's width allows`
+              );
+              console.log(
+                `front card ${name} ${state}: ${sizes.drawn.toFixed(1)} of ${sizes.expected.toFixed(1)}`
+              );
               assert.ok(
                 bar.bottom <= high,
                 `the bar's bottom is ${String(bar.bottom)}, past the window's ${String(high)} (Salesforce's page height)`

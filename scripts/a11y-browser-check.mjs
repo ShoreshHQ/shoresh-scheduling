@@ -2664,17 +2664,23 @@ async function rootsTable() {
  * first trips (out of a card, and home) and outside the frames that are timed.
  *
  * Why: by the time the check opens its first card, the Salesforce page's memory (about 265 to
- * 420 MB, 165 MB of it in use) is owed a full clean-up, and Chrome does it in the middle of that
- * first click, a pause of 76 to 204 ms in the frame. Over 24 fresh page loads with the first trip
- * only, 9 went over the 120 ms limit (the longest frame 433 ms); with this call first, 0 of 12 did
- * (the longest 83 ms). The pause is Chrome's on Salesforce's page, not Roots' own work, which
- * is 50 to 83 ms either way (diagnosis of 2026-12-27). One call before the first trip only was
- * not enough in the check itself: the clean-up it forces leaves the page owing another soon
- * (about 1.1 s after the click home), and 3 of 3 loads showed it as a 167 to 200 ms frame on the
- * way home; with a call before each trip it did not (see the pull request for the 12 loads).
+ * 420 MB, 165 MB of it in use) is owed a full clean-up, and Chrome does it in whichever of the
+ * first two trips comes first, with the page frozen while it runs. Over 24 fresh page loads, going
+ * home went over the 120 ms limit in 9 (the longest frame 433 ms) and going out in 6 (the longest
+ * 250 ms); 15 of the 24 loads failed on one or the other. In 12 traced loads the clean-up took 76
+ * to 204 ms when it fell inside the click; the 433 ms frame was one where it came later in the
+ * trip's 2.5 s (not traced). With a clean-up asked for first, 0 of 12 loads went over on either
+ * trip (the longest 50 ms out, 83 ms home). The pause is Chrome's on Salesforce's page, not
+ * Roots' own work: the click handler ran 54 to 75 ms with no clean-up in it. One call before the
+ * first trip only was not enough in the check itself: the clean-up it forces leaves the page owing
+ * another soon (about 1.1 s after the click home), and 3 of 3 loads showed it as a 167 to 200 ms
+ * frame on the way home. With a call before each trip, 12 of 12 loads passed (the longest 67 ms
+ * out, 100 ms home).
+ *
  * The limits stay (250 and 120) and both trips stay measured: only the clean-up the page owed is
  * paid before them. A person can still meet that pause inside Salesforce; the check does not
- * claim they cannot.
+ * claim they cannot. And if our own screens start leaving much more memory to clean, these two
+ * steps will not show it: the clean-up is paid before the timing starts.
  *
  * Chrome is started with --js-flags=--expose-gc; without `gc` the step fails with a sentence.
  */
