@@ -84,7 +84,7 @@ const TERM_OF: Readonly<Record<Item["kind"], Term>> = {
   T: "Trip"
 };
 
-function clock(time: string): {
+export function clock(time: string): {
   readonly short: string;
   readonly half: string;
 } {

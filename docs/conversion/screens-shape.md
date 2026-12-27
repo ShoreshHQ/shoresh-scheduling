@@ -93,8 +93,13 @@ and what may be done now.
    Today's reading is behind one file, `electiveSeats/chosen.js`; the online page puts
    `cloudflare/app/core/chosen.ts` in its place, and the sentences are in `chosenWords.js`, which both read.
    Gone from the page: `choiceTimes.js` and `linked.js`, whole (the build fails if either comes back).
-5. **The board and its sentences** in `reading.ts` and `board.ts`. Goes: `readRun`, the bunk names,
-   `buildBoard`, `problemSections`, `splitWords`, `needsLook`.
+5. **The board and its sentences** in `reading.ts` and `board.ts`. **Done 2026-12-27.** `screens/seats/` holds
+   `reading.ts` (a run matched up, the bunk names), `words.ts` (times and ranks), `board.ts` and `counter.ts` (its list).
+   They are given what the core said and hold no seat rule: how many may sit in an elective comes with the run as its
+   `limit`, the core's `seatLimit`, asked by the door. `cloudflare/app/seats/board.ts` puts the board in the shape today's
+   page draws, and goes with slice 8. Held to the board before it over made-up runs (`cloudflare/test/seat-boards.test.ts`,
+   long on GitHub by `skills/engine-proof`) and to the rules (`seats-board-rules.test.ts`).
+   Gone from the page: `reading.js`, `board.js` and `given.js`, whole.
 6. **Which run is open:** `open-run.ts` with `state` only, today's page still drawing it. Goes:
    `loadSituation` to `afterPick`.
 7. **The heading and the pickers** drawn by the typed page. Register 207 ("Elective seats" in the core, the
@@ -110,7 +115,8 @@ and what may be done now.
 the same cases, until they move; then the files are deleted.
 
 **How sameness is proven.** Slices 1, 3 and 4: the shared cases (`rulebook/cases/seats`, `seatChoices`) and thousands of
-random camps through today's JavaScript and the core, byte for byte. The others: recorded runs through
+random camps through today's JavaScript and the core, byte for byte. Slice 5: made-up runs through the old board and
+the new, every field and sentence. The others: recorded runs through
 old and new, comparing the requests, the state and every sentence; and the walk of the online app's
 screens (`skills/walk-the-screens`), with pictures, for each slice that draws.
 
