@@ -170,6 +170,63 @@ describe("c-choices-import", () => {
     await expect(element).toBeAccessible();
   });
 
+  // CORE-6.39
+  it("CORE-6.39: a read for the season left that fails after the next season's read worked shows no refusal over it", async () => {
+    const element = await render();
+    let fail;
+    choicesSetup.mockReturnValueOnce(
+      new Promise((resolve, reject) => {
+        fail = reject;
+      })
+    );
+    element.setup = nsRecord({
+      ...SETUP,
+      season: { ...SETUP.season, Id: "se2" }
+    });
+    await flush();
+    choicesSetup.mockResolvedValueOnce(SITUATION);
+    element.setup = nsRecord({
+      ...SETUP,
+      season: { ...SETUP.season, Id: "se3" }
+    });
+    await flush();
+    fail({ body: { message: "Offline." } });
+    await flush();
+    expect($(element, '[data-id="set"]').value).toBe("e1");
+    expect($(element, '[data-id="error"]')).toBeNull();
+  });
+
+  it("CORE-6.39: an older answer for a season never replaces a newer one for the same season", async () => {
+    const element = await render();
+    const season = (Id) =>
+      nsRecord({ ...SETUP, season: { ...SETUP.season, Id } });
+    // Season 2, then back to season 1: that read is slow. Season 2 and season 1 once more: fast.
+    choicesSetup.mockResolvedValueOnce(SITUATION);
+    element.setup = season("se2");
+    await flush();
+    let older;
+    choicesSetup.mockReturnValueOnce(
+      new Promise((resolve) => {
+        older = resolve;
+      })
+    );
+    element.setup = season("se1");
+    await flush();
+    choicesSetup.mockResolvedValueOnce(SITUATION);
+    element.setup = season("se2");
+    await flush();
+    choicesSetup.mockResolvedValueOnce(SITUATION);
+    element.setup = season("se1");
+    await flush();
+    expect($(element, '[data-id="set"]').value).toBe("e1");
+    older({
+      ...SITUATION,
+      sets: [{ id: "eOld", name: "Old", activityIds: [] }]
+    });
+    await flush();
+    expect($(element, '[data-id="set"]').value).toBe("e1");
+  });
+
   it("opened from Elective seats, starts on its set, week and schedule (slice E11)", async () => {
     choicesSetup.mockResolvedValue({
       ...SITUATION,

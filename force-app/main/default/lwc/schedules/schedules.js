@@ -221,16 +221,21 @@ export default class Schedules extends LightningElement {
     this.openTicket += 1;
     this.versions = [];
     this.loading = true;
-    const loaded = await this.run(async () => {
-      const versions = await getVersions({
-        programId: this.programId,
-        weekId: this.weekId
-      });
-      // Another program or week chosen meanwhile: its own load wins.
-      if (key === this.loadedFor) {
-        this.versions = versions || [];
-      }
-    }, "Couldn't open the saved schedules.");
+    const loaded = await this.run(
+      async () => {
+        const versions = await getVersions({
+          programId: this.programId,
+          weekId: this.weekId
+        });
+        // Another program or week chosen meanwhile: its own load wins.
+        if (key === this.loadedFor) {
+          this.versions = versions || [];
+        }
+      },
+      "Couldn't open the saved schedules.",
+      false,
+      () => key === this.loadedFor
+    );
     if (!loaded && key === this.loadedFor) {
       // Choosing the same week again tries again.
       this.loadedFor = null;
@@ -258,19 +263,24 @@ export default class Schedules extends LightningElement {
   async open(scheduleId) {
     this.openTicket += 1;
     const ticket = this.openTicket;
-    await this.run(async () => {
-      const opened = await openSchedule({ scheduleId });
-      if (ticket !== this.openTicket) {
-        // Another version opened, or another week chosen, while this one loaded.
-        return;
-      }
-      this.opened = opened;
-      this.dayIndex = 0;
-      const all = groups(opened);
-      this.groupKey = all.length ? all[0].key : null;
-      this.activityId = null;
-      this.eventId = null;
-    }, "Couldn't open that schedule.");
+    await this.run(
+      async () => {
+        const opened = await openSchedule({ scheduleId });
+        if (ticket !== this.openTicket) {
+          // Another version opened, or another week chosen, while this one loaded.
+          return;
+        }
+        this.opened = opened;
+        this.dayIndex = 0;
+        const all = groups(opened);
+        this.groupKey = all.length ? all[0].key : null;
+        this.activityId = null;
+        this.eventId = null;
+      },
+      "Couldn't open that schedule.",
+      false,
+      () => ticket === this.openTicket
+    );
   }
 
   async handleRename(event) {
@@ -772,13 +782,18 @@ export default class Schedules extends LightningElement {
     const key = this.loadedFor;
     const ticket = this.openTicket;
     let versions = null;
-    await this.run(async () => {
-      versions =
-        (await getVersions({
-          programId: this.programId,
-          weekId: this.weekId
-        })) || [];
-    }, "Couldn't open the saved schedules.");
+    await this.run(
+      async () => {
+        versions =
+          (await getVersions({
+            programId: this.programId,
+            weekId: this.weekId
+          })) || [];
+      },
+      "Couldn't open the saved schedules.",
+      false,
+      () => key === this.loadedFor
+    );
     if (!versions || key !== this.loadedFor) {
       return;
     }
@@ -814,16 +829,24 @@ export default class Schedules extends LightningElement {
   /**
    * Runs a server call; if it fails, says what didn't happen (what), then why; for a save (save),
    * only when that is known, otherwise that Shoresh can't tell (CORE-6.25). Returns whether it
-   * worked.
+   * worked. A failure of a read that a later one has replaced (current() says no) is not shown
+   * over the later one's screen (CORE-6.39).
    */
-  async run(work, what = "That didn't go through.", save = false) {
+  async run(
+    work,
+    what = "That didn't go through.",
+    save = false,
+    current = () => true
+  ) {
     this.pending += 1;
     this.error = null;
     try {
       await work();
       return true;
     } catch (e) {
-      this.error = save ? saveFailed(what, e) : failed(what, e);
+      if (current()) {
+        this.error = save ? saveFailed(what, e) : failed(what, e);
+      }
       return false;
     } finally {
       this.pending -= 1;

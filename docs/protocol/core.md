@@ -536,3 +536,8 @@ These never bend for Shoresh.
   version the camp accepted, who and when ("Terms version 2026-12-13. Accepted by Dana Admin on
   December 13, 2026."), then the copyright, licence and open-source parts as before. Tests: Jest
   about "CORE-6.38".
+- **CORE-6.39** A screen that reads something again (a week's versions, a version, Import choices'
+  start) MUST show only the latest read: an older read answering late MUST NOT replace the later
+  one's answer, and an older read failing late MUST NOT show its refusal over a screen the later
+  one opened fine. A failure of the person's own save is still shown whenever it comes. Tests:
+  Jest schedules "CORE-6.39"; choicesImport "CORE-6.39".

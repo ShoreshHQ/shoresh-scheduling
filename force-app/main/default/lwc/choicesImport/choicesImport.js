@@ -190,8 +190,11 @@ export default class ChoicesImport extends LightningElement {
   async loadSituation(notRead = "Couldn't open Import choices.") {
     const seasonId = this._setup && this._setup.season && this._setup.season.Id;
     if (!seasonId) return;
+    // Only the latest read is shown, its answer or its failure (CORE-6.39).
+    const ticket = ++this.situationTicket;
     try {
       const situation = await choicesSetup({ seasonId });
+      if (ticket !== this.situationTicket) return;
       if (!this._setup || this._setup.season.Id !== seasonId) return;
       this.situation = situation;
       const sets = situation.sets || [];
@@ -204,9 +207,10 @@ export default class ChoicesImport extends LightningElement {
       }
       this.pickSchedule();
     } catch (e) {
-      this.error = failed(notRead, e);
+      if (ticket === this.situationTicket) this.error = failed(notRead, e);
     }
   }
+  situationTicket = 0;
 
   get isLoaded() {
     return !!this.situation;

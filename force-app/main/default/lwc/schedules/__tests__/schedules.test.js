@@ -68,10 +68,12 @@ const answerFor = ({ scheduleId }) => {
 /** A server call that answers only when the test says so. */
 function later() {
   let answer;
-  const promise = new Promise((resolve) => {
+  let fail;
+  const promise = new Promise((resolve, reject) => {
     answer = resolve;
+    fail = reject;
   });
-  return { promise, answer };
+  return { promise, answer, fail };
 }
 
 async function render(setup = SETUP) {
@@ -556,6 +558,46 @@ describe("c-schedules", () => {
     await flush();
     expect(q(element, "c-versions").label).toBeNull();
     expect(q(element, '[data-id="daily-grid"]')).toBeNull();
+  });
+
+  // CORE-6.39
+  it("CORE-6.39: an older version's read that fails after a newer one opened fine shows no refusal over it", async () => {
+    getVersions.mockResolvedValue(VERSIONS);
+    openSchedule.mockImplementation(answerFor);
+    const element = await render();
+    const older = later();
+    openSchedule.mockReturnValueOnce(older.promise);
+    q(element, "c-versions").dispatchEvent(
+      new CustomEvent("open", { detail: { id: "s2" } })
+    );
+    await flush();
+    openSchedule.mockImplementationOnce(answerFor);
+    q(element, "c-versions").dispatchEvent(
+      new CustomEvent("open", { detail: { id: "s1" } })
+    );
+    await flush();
+    expect(q(element, "c-versions").openId).toBe("s1");
+    older.fail({ body: { message: "Lost access." } });
+    await flush();
+    expect(q(element, "c-versions").openId).toBe("s1");
+    expect(q(element, '[data-id="schedules-error"]')).toBeNull();
+  });
+
+  it("CORE-6.39: a week's list that fails after another week's list was read shows no refusal over it", async () => {
+    const weekOne = later();
+    getVersions.mockReturnValueOnce(weekOne.promise);
+    openSchedule.mockImplementation(answerFor);
+    const element = await render();
+    getVersions.mockResolvedValueOnce(VERSIONS);
+    q(element, '[data-id="week"]').dispatchEvent(
+      new CustomEvent("change", { detail: { value: "w2" } })
+    );
+    await flush();
+    expect(q(element, "c-versions").label).toBe("Before my changes");
+    weekOne.fail({ body: { message: "Lost access." } });
+    await flush();
+    expect(q(element, "c-versions").label).toBe("Before my changes");
+    expect(q(element, '[data-id="schedules-error"]')).toBeNull();
   });
 
   it("renames a version, on screen and in the list", async () => {
