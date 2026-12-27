@@ -294,11 +294,11 @@ mod tests {
     /// written as a separate mark, and Hebrew with its vowel points, order as without.
     #[test]
     fn marks_on_letters_count_for_nothing() {
-        let order = |names: &[&str]| {
-            let mut v: Vec<Option<&str>> = names.iter().map(|n| Some(*n)).collect();
+        fn order<'a>(names: &[&'a str]) -> Vec<&'a str> {
+            let mut v: Vec<Option<&'a str>> = names.iter().map(|n| Some(*n)).collect();
             in_order(&mut v);
-            v.into_iter().flatten().collect::<Vec<_>>()
-        };
+            v.into_iter().flatten().collect()
+        }
         // "eb" (with the accent) before "ec"; the same name written either way is a tie.
         assert_eq!(order(&["ec", "e\u{301}b"]), ["e\u{301}b", "ec"]);
         assert_eq!(order(&["e\u{301}b", "\u{e9}b"]), ["e\u{301}b", "\u{e9}b"]);
