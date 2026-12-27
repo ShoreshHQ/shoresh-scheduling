@@ -209,4 +209,128 @@ mod tests {
         assert_eq!(short_date(Some(&json!(-1))), "Dec 31");
         assert_eq!(short_date(None), "");
     }
+
+    /// Answers `Date.parse` gave for the same text (node, UTC; register 113 leaves out the text it
+    /// reads in the machine's time zone or by its legacy rules).
+    #[test]
+    fn date_times_at_the_edges_as_javascript_reads_them() {
+        let cases: [(&str, Option<i64>); 26] = [
+            ("2026-07-01T24:00:00Z", Some(1_782_950_400_000)),
+            ("2026-07-01T24:00:01Z", None),
+            ("2026-07-01T24:01:00Z", None),
+            ("2026-07-01T24:00:00.001Z", None),
+            ("2026-07-01T23:59:59Z", Some(1_782_950_399_000)),
+            ("2026-07-01T23:60:00Z", None),
+            ("2026-07-01T23:59:60Z", None),
+            ("2026-07-01T23:59:59.999Z", Some(1_782_950_399_999)),
+            ("2026-07-01T12:00:00+23:59", Some(1_782_820_860_000)),
+            ("2026-07-01T12:00:00+24:00", None),
+            ("2026-07-01T12:00:00+23:60", None),
+            ("2026-07-01T12:00:00-05:30", Some(1_782_927_000_000)),
+            ("2026-07-01T12:00:00.5Z", Some(1_782_907_200_500)),
+            ("2026-07-01T12:00:00.123456Z", Some(1_782_907_200_123)),
+            ("2026-07-01T12:00:00.Z", None),
+            ("2026-07-01T12:00:00z", Some(1_782_907_200_000)),
+            ("2026-07-01t12:00:00Z", Some(1_782_907_200_000)),
+            ("2026-07-01T12:00:00Zx", None),
+            ("2026-00-10", None),
+            ("2026-12-31", Some(1_798_675_200_000)),
+            ("2026-12-32", None),
+            ("2026-01-00", None),
+            ("2026-13-01", None),
+            ("2026-07", Some(1_782_864_000_000)),
+            ("2026", Some(1_767_225_600_000)),
+            ("+275760-09-13T00:00:01Z", None),
+        ];
+        for (text, want) in cases {
+            assert_eq!(parse_ms(text), want, "{text}");
+        }
+        assert_eq!(parse_ms("+275760-09-13T00:00:00Z"), Some(MAX_MS));
+        assert_eq!(parse_ms("-271821-04-20T00:00:00Z"), Some(-MAX_MS));
+        assert_eq!(parse_ms("-271821-04-19T23:59:59Z"), None);
+        assert_eq!(parse_ms("+002026-07-01"), Some(1_782_864_000_000));
+        assert_eq!(parse_ms("-000001-01-01"), Some(-62_198_755_200_000));
+        assert_eq!(parse_ms("1969-12-31T23:59:59.999Z"), Some(-1));
+    }
+
+    /// Every day from 1960 to 2105 against a calendar walked by hand (month lengths and the leap
+    /// rule), as text, as the start of the day and as its last millisecond.
+    #[test]
+    #[allow(clippy::cast_precision_loss)]
+    fn every_day_reads_as_the_calendar_says() {
+        let leap = |y: i64| y % 4 == 0 && (y % 100 != 0 || y % 400 == 0);
+        let mut days: i64 = -3653; // 1960-01-01, 3,653 days before 1970-01-01
+        for y in 1960..=2105_i64 {
+            for (m, length) in [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+                .into_iter()
+                .enumerate()
+            {
+                let length = length + i64::from(m == 1 && leap(y));
+                for d in 1..=length {
+                    let start = days * 86_400_000;
+                    let text = format!("{y:04}-{:02}-{d:02}", m + 1);
+                    assert_eq!(parse_ms(&text), Some(start), "{text}");
+                    assert_eq!(month_day(start as f64), (m, d), "{text} start");
+                    assert_eq!(month_day((start + 86_399_999) as f64), (m, d), "{text} end");
+                    assert_eq!(short_date(Some(&json!(text))), format!("{} {d}", MONTHS[m]));
+                    days += 1;
+                }
+            }
+        }
+    }
+
+    /// `shortDate` reads a text of the shape 0000-00-00 as it stands, however the day reads in the
+    /// calendar; text of another shape goes through `Date`.
+    #[test]
+    fn short_dates_by_shape() {
+        for (text, want) in [
+            ("2026-02-30", "Feb 30"),
+            ("2026-04-31", "Apr 31"),
+            ("2026-12-31", "Dec 31"),
+            ("2026x07-03", ""),
+            ("2026-07x03", ""),
+            ("2026-07-0x", ""),
+            ("2026-07-03x", ""),
+            ("2026-13-03", ""),
+        ] {
+            assert_eq!(short_date(Some(&json!(text))), want, "{text}");
+        }
+    }
+
+    /// Answers `Date.parse` gives for these (node): a sign or an hour past 24 is no date-time, a
+    /// number's fraction is cut off toward zero, and the largest time is the end of the range.
+    /// The signs and the year -000000 are no ISO text; the legacy reading JavaScript then tries is
+    /// left out (register 113), so they read as none.
+    #[test]
+    fn signs_hours_and_the_end_of_the_range() {
+        for text in [
+            "2026-+5-01",
+            "2026-07-+5",
+            "20+6-07-01",
+            "2026-07-01T+5:00:00Z",
+            "2026-07-01T-5:00:00Z",
+            "2026-07-01T12:+5:00Z",
+            "2026-07-01T12:00:00+-5:00",
+            "2026-07-01T25:00:00Z",
+            "-000000-01-01",
+            "-5",
+            "+5",
+        ] {
+            assert_eq!(parse_ms(text), None, "{text}");
+        }
+        assert_eq!(parse_ms("+000000-01-01"), Some(-62_167_219_200_000));
+        for (value, want) in [
+            (json!(8.64e15), "Sep 13"),
+            (json!(8.64e15 + 2.0), ""),
+            (json!(-8.64e15), "Apr 20"),
+            (json!(-0.5), "Jan 1"),
+            (json!(0.5), "Jan 1"),
+            (json!(-1.5), "Dec 31"),
+            (json!(86_399_999.9), "Jan 1"),
+            (json!(-86_400_000.5), "Dec 31"),
+            (json!(1e300), ""),
+        ] {
+            assert_eq!(short_date(Some(&value)), want, "{value}");
+        }
+    }
 }

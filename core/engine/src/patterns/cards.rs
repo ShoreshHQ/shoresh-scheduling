@@ -92,3 +92,52 @@ impl<'a> ById<'a> {
             .map(|v| v.get("value"))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::{Card, same};
+
+    /// JavaScript's `===` on two values of one kind: numbers by value, and a whole number is one
+    /// number however it is written.
+    #[test]
+    fn numbers_match_by_value() {
+        assert!(same(Some(&json!(1)), Some(&json!(1))));
+        assert!(same(Some(&json!(1)), Some(&json!(1.0))));
+        assert!(same(Some(&json!(0.5)), Some(&json!(0.5))));
+        assert!(!same(Some(&json!(1)), Some(&json!(2))));
+        assert!(!same(Some(&json!(1)), Some(&json!("1"))));
+    }
+
+    /// JavaScript's `===` on true, false and null, and on a value that is not there.
+    #[test]
+    fn booleans_and_nothing_match_as_triple_equals() {
+        assert!(same(Some(&json!(true)), Some(&json!(true))));
+        assert!(same(Some(&json!(false)), Some(&json!(false))));
+        assert!(!same(Some(&json!(true)), Some(&json!(false))));
+        assert!(!same(Some(&json!(false)), Some(&json!(0))));
+        assert!(same(Some(&json!(null)), Some(&json!(null))));
+        assert!(!same(Some(&json!(null)), None));
+        assert!(same(None, None));
+        assert!(!same(Some(&json!(null)), Some(&json!(false))));
+        assert!(!same(Some(&json!([])), Some(&json!([]))));
+        assert!(!same(Some(&json!({})), Some(&json!({}))));
+    }
+
+    /// A question asks what kind a name is when its id starts "kind|" (`startsWith("kind|")`).
+    #[test]
+    fn only_kind_bar_asks_what_kind() {
+        for (id, want) in [
+            ("kind|Swim|", true),
+            ("kind|", true),
+            ("kind", false),
+            ("kinds|Swim", false),
+            ("a kind|Swim", false),
+            ("Kind|Swim", false),
+        ] {
+            let raw = json!({ "id": id });
+            assert_eq!(Card::read(&raw).asks_kind(), want, "{id}");
+        }
+    }
+}

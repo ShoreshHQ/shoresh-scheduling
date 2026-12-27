@@ -1,11 +1,9 @@
-//! Convention point 5: the typed patterns and suggestions against the old ones
-//! ([`super::reference`]), answer for answer. Every rulebook ask on patterns as it is, the rows
-//! of every "What Shoresh has learned" case, then seeded random asks of every kind: remembered
-//! answers drawn from numbered names, meals, camp words, names alike, lists and groups, with
-//! forgotten patterns, ties in time, odd dates, odd shapes and rows that are not objects; cards
-//! with odd ids, options and shapes; fields of the wrong kind. Both answer each; the answers must
-//! be equal, byte for byte. The random asks must reach every rule (see [`Reached`]). Then
-//! invariants that don't lean on the old code, and request errors in the old order.
+//! Seeded random asks to the typed patterns and suggestions, and what they must keep on any of them
+//! (convention point 5: they stand on their own, apart from any other copy). The asks are of every
+//! kind: remembered answers drawn from numbered names, meals, camp words, names alike, lists and
+//! groups, with forgotten patterns, ties in time, odd dates, odd shapes and rows that are not
+//! objects; cards with odd ids, options and shapes; fields of the wrong kind. The random asks must
+//! reach every rule (see [`Reached`]); then the invariants, and request errors in the door's order.
 //!
 //! `DIFF_SEEDS` sets how many random asks of each kind (2,000 by default), `DIFF_FROM` the first
 //! seed.
@@ -19,8 +17,6 @@
 )]
 
 use std::collections::BTreeSet;
-use std::fs;
-use std::path::Path;
 
 use serde_json::{Value, json};
 
@@ -28,10 +24,8 @@ use crate::canonical::canonical;
 use crate::failure::Failure;
 use crate::random::Mulberry32;
 
-use super::reference::{patterns as old_p, suggestions as old_s};
-
 /// The calls this area answers.
-const CALLS: [&str; 10] = [
+pub(super) const CALLS: [&str; 10] = [
     "patternTemplates",
     "patterns",
     "patternSuggestions",
@@ -51,25 +45,8 @@ fn render(r: Result<Value, Failure>) -> String {
     }
 }
 
-/// The old door's answer.
-fn old(request: &Value) -> String {
-    render(match request["call"].as_str().unwrap_or("") {
-        "patternTemplates" => Ok(old_p::ask_templates(request)),
-        "patterns" => old_p::ask_patterns(request),
-        "patternSuggestions" => old_s::ask_suggestions(request),
-        "builtInSuggestion" => Ok(old_s::ask_built_in(request)),
-        "autoAnswers" => old_s::ask_auto_answers(request),
-        "withLearning" => old_s::ask_with_learning(request),
-        "whose" => Ok(old_s::ask_whose(request)),
-        "fromAnswers" => old_s::ask_from_answers(request),
-        "staleAuto" => old_s::ask_stale_auto(request),
-        "autoAppliedIn" => old_s::ask_auto_applied_in(request),
-        other => panic!("not a patterns call: {other}"),
-    })
-}
-
 /// The typed door's answer.
-fn new(request: &Value) -> String {
+pub(super) fn new(request: &Value) -> String {
     render(match request["call"].as_str().unwrap_or("") {
         "patternTemplates" => Ok(super::ask_templates(request)),
         "patterns" => super::ask_patterns(request),
@@ -86,7 +63,7 @@ fn new(request: &Value) -> String {
 }
 
 /// The typed `patterns_of` on these rows, written as the door writes it.
-fn new_patterns(rows: &[Value]) -> Vec<Value> {
+pub(super) fn new_patterns(rows: &[Value]) -> Vec<Value> {
     super::ask_patterns(&json!({ "rows": rows }))
         .unwrap()
         .as_array()
@@ -94,77 +71,8 @@ fn new_patterns(rows: &[Value]) -> Vec<Value> {
         .unwrap()
 }
 
-/// The shared helpers the other screens use, old against new, on the rows of a request.
-fn helpers(rows: &[Value]) -> (String, String) {
-    let mut o = vec![canonical(&Value::Array(old_p::patterns_of(rows)))];
-    let mut n = vec![canonical(&Value::Array(new_patterns(rows)))];
-    for r in rows {
-        o.push(format!("{:?}", old_p::time(r).to_bits()));
-        n.push(format!("{:?}", super::time(r).to_bits()));
-        for k in ["answeredOn", "savedAt", "byName"] {
-            o.push(old_s::short_date(r.get(k)));
-            n.push(super::short_date(r.get(k)));
-        }
-        let q = r
-            .get("key")
-            .map(|k| crate::js::text(Some(k)))
-            .unwrap_or_default();
-        o.push(format!("{:?}", old_p::key_parts(&q)));
-        n.push(format!("{:?}", super::key_parts(&q)));
-    }
-    let mut names: Vec<Option<String>> = rows
-        .iter()
-        .map(|r| r.get("byName").and_then(Value::as_str).map(str::to_string))
-        .collect();
-    let mut names2 = names.clone();
-    old_s::in_order(&mut names);
-    super::in_order(&mut names2);
-    o.push(format!("{names:?}"));
-    n.push(format!("{names2:?}"));
-    let flat: Vec<String> = names.into_iter().flatten().collect();
-    o.push(old_s::join_names(&flat, flat.len() + rows.len() % 3));
-    n.push(super::join_names(&flat, flat.len() + rows.len() % 3));
-    (o.join("\n"), n.join("\n"))
-}
-
-fn rulebook_asks(area: &str) -> Vec<(String, Value)> {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../rulebook/cases")
-        .join(area)
-        .join("cases.json");
-    let doc: Value = serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap();
-    doc["cases"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|c| (c["id"].as_str().unwrap_or("").to_owned(), c["ask"].clone()))
-        .collect()
-}
-
-/// Where two texts first part, for the report.
-fn parting(a: &str, b: &str) -> String {
-    let at = a
-        .char_indices()
-        .zip(b.chars())
-        .find(|((_, x), y)| x != y)
-        .map_or(a.len().min(b.len()), |((i, _), _)| i);
-    let from = at.saturating_sub(200);
-    let cut = |s: &str| {
-        let mut f = from.min(s.len());
-        while !s.is_char_boundary(f) {
-            f -= 1;
-        }
-        let mut t = (at + 200).min(s.len());
-        while !s.is_char_boundary(t) {
-            t += 1;
-        }
-        s.get(f..t).unwrap().to_string()
-    };
-    format!("old …{}\nnew …{}", cut(a), cut(b))
-}
-
 /// The seeded draws a random ask is made with.
-struct Draw(Mulberry32);
+pub(super) struct Draw(pub(super) Mulberry32);
 
 impl Draw {
     fn f(&mut self) -> f64 {
@@ -574,7 +482,7 @@ fn remember(r: &mut Draw, cards: &[Value]) -> Vec<Value> {
 }
 
 /// One random ask of this kind.
-fn ask(r: &mut Draw, call: &str) -> Value {
+pub(super) fn ask(r: &mut Draw, call: &str) -> Value {
     let f = focus(r);
     match call {
         "patternTemplates" => {
@@ -890,27 +798,7 @@ fn env_number(name: &str, default: u32) -> u32 {
 }
 
 #[test]
-fn rulebook_asks_answer_as_before() {
-    let mut n = 0;
-    for (id, request) in rulebook_asks("patterns") {
-        let (o, w) = (old(&request), new(&request));
-        assert!(o == w, "case {id}\n{}", parting(&o, &w));
-        n += 1;
-    }
-    for (id, request) in rulebook_asks("learnedScreen") {
-        for field in ["rows", "answers"] {
-            if let Some(rows) = request[field].as_array() {
-                let (o, w) = helpers(rows);
-                assert!(o == w, "case {id}\n{}", parting(&o, &w));
-                n += 1;
-            }
-        }
-    }
-    assert!(n > 288, "{n} cases");
-}
-
-#[test]
-fn random_asks_answer_as_before_and_reach_every_rule() {
+fn random_asks_reach_every_rule() {
     let seeds = env_number("DIFF_SEEDS", 2000);
     let from = env_number("DIFF_FROM", 1);
     let mut reached = Reached::default();
@@ -920,16 +808,8 @@ fn random_asks_answer_as_before_and_reach_every_rule() {
                 seed.wrapping_mul(31).wrapping_add(k as u32),
             ));
             let request = ask(&mut r, call);
-            let (o, w) = (old(&request), new(&request));
-            assert!(o == w, "seed {seed}, {call}\n{}", parting(&o, &w));
+            let w = new(&request);
             reached.note(call, &request, &w);
-            if let Some(rows) = request["rows"]
-                .as_array()
-                .or_else(|| request["supporters"].as_array())
-            {
-                let (o, w) = helpers(rows);
-                assert!(o == w, "seed {seed}, {call}, helpers\n{}", parting(&o, &w));
-            }
         }
     }
     if from == 1 && seeds >= 2000 {
@@ -953,7 +833,7 @@ fn random_asks_answer_as_before_and_reach_every_rule() {
     }
 }
 
-/// Invariants that don't lean on the old code.
+/// Invariants of every answer.
 #[test]
 fn invariants() {
     for seed in 1..400 {
@@ -1010,10 +890,10 @@ fn invariants() {
     }
 }
 
-/// Convention point 3: with two fields of the wrong kind, the one the old door read first is
+/// Convention point 3: with two fields of the wrong kind, the one the door reads first is
 /// refused, for every pair of neighbouring fields.
 #[test]
-fn request_errors_in_the_old_order() {
+fn request_errors_follow_the_doors_order() {
     let pairs: [(&str, &[&str]); 6] = [
         ("patternSuggestions", &["cards", "rows", "remembered"]),
         ("autoAnswers", &["cards", "rows", "remembered", "undone"]),
@@ -1043,7 +923,6 @@ fn request_errors_in_the_old_order() {
                 answer.contains(&format!("\"{}\"", pair[0])),
                 "{call} {pair:?}: {answer}"
             );
-            assert_eq!(answer, old(&req));
         }
         let mut req = json!({"call": call});
         req[fields[0]] = wrong(fields[0]);
