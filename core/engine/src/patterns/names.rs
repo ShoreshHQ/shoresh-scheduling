@@ -273,4 +273,32 @@ mod tests {
             assert_eq!(similarity(a, b), want, "{a} / {b}");
         }
     }
+
+    /// Answers of `similarity` in `importEngine/names.js` (docs/import/names-and-divisions.md,
+    /// rules 3, 4 and 14) for pairs the rules above leave open: very short names, an ending that
+    /// is not one, a letter added at the very end, two letters that are not a swap, and a
+    /// one-letter word beside a longer one.
+    #[test]
+    fn names_the_rules_keep_apart_and_together() {
+        for (a, b, want) in [
+            ("Art", "Arts", Some(Alike::Ending)),
+            ("Paint", "Painting", Some(Alike::Ending)),
+            ("Paint", "Paints", Some(Alike::Ending)),
+            ("Art", "Arting", None),
+            ("Ab", "Abs", None),
+            ("Art", "Artx", None),
+            ("Swim", "Swimxing", None),
+            ("Paint", "Paintxing", None),
+            ("Chess", "Chesst", Some(Alike::Letter)),
+            ("Chesst", "Chess", Some(Alike::Letter)),
+            ("abcdef", "bxcdef", None),
+            ("abcdef", "xacdef", None),
+            ("Bunk A", "Bunk Ab", Some(Alike::Letter)),
+            ("Bunk Ab", "Bunk A", Some(Alike::Letter)),
+            ("Bunk A", "Bunk B", None),
+        ] {
+            assert_eq!(similarity(a, b), want, "{a} / {b}");
+            assert_eq!(similarity(b, a), want, "{b} / {a}");
+        }
+    }
 }
