@@ -98,13 +98,15 @@ describe("c-manual-build: an archived season (read-only)", () => {
       unpublish,
       keepManualWeek
     ];
-    for (const first of [draft(), null]) {
+    const opensAndSavesNothing = async (first) => {
       const element = await render(first, true);
       expect(getDraft).toHaveBeenCalled();
       WRITES.forEach((write) => expect(write).not.toHaveBeenCalled());
       element.remove();
       jest.clearAllMocks();
-    }
+    };
+    await opensAndSavesNothing(draft());
+    await opensAndSavesNothing(null);
   });
 
   it("WEEK-1.10: a week not started offers no Start", async () => {
