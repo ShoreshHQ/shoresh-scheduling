@@ -116,3 +116,26 @@ pub fn time(row: &Value) -> f64 {
     // Within Date's range, so exact as a float.
     saved_at(row.get("savedAt")) as f64
 }
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::Answer;
+
+    /// A row forgets a pattern only when its question starts "pattern|" (`startsWith`).
+    #[test]
+    fn a_forgotten_pattern_starts_the_question() {
+        for (key, want) in [
+            ("pattern|numbered", true),
+            ("pattern|", true),
+            ("pattern", false),
+            ("kind|pattern|numbered", false),
+            ("x pattern|meal", false),
+            ("Pattern|meal", false),
+        ] {
+            let raw = json!({ "key": key });
+            assert_eq!(Answer::read(&raw).forgets(), want, "{key}");
+        }
+    }
+}

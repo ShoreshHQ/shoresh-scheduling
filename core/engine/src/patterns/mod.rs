@@ -24,7 +24,7 @@
 //! | `wording.rs` | Whose answers, which and when, as a card words them, from typed answers |
 //! | `dates.rs` | `Date.parse` and the short date |
 //! | `output.rs` | The one place typed results become JSON |
-//! | `reference/`, `differential.rs` | Tests only: the old code, run beside this on seeded random asks |
+//! | `random.rs` | Tests only: seeded random asks, invariants and rule-reach checks |
 
 mod answers;
 mod camp_words;
@@ -42,9 +42,7 @@ mod templates;
 mod wording;
 
 #[cfg(test)]
-mod differential;
-#[cfg(test)]
-pub(crate) mod reference;
+mod random;
 
 pub use answers::{Answer, Who, read_answers, text_or_empty, time};
 pub use camp_words::CAMP_WORDS;

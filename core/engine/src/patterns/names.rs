@@ -234,6 +234,10 @@ mod tests {
         assert_eq!(stem("Group 2A"), None);
         assert_eq!(stem("Ab 2"), None);
         assert_eq!(stem("A1b 2"), None);
+        // Three letters is long enough, two is not (templatesOf gives "numbered" for "Art 1" and
+        // nothing for "Ar 1").
+        assert_eq!(stem("Art 1"), Some("art".into()));
+        assert_eq!(stem("Ar 1"), None);
     }
 
     #[test]
@@ -246,5 +250,72 @@ mod tests {
         assert_eq!(similarity("Music", "Musik"), Some(Alike::Letter));
         assert_eq!(similarity("Bunk A", "Bunk B"), None);
         assert_eq!(similarity("Lunch 1", "Lunch 2"), None);
+    }
+
+    /// Answers of `similarity` in `importEngine/names.js` for the same pairs: one letter changed,
+    /// added, dropped or swapped, from either side, and where the pair is too far apart.
+    #[test]
+    fn one_letter_apart_either_way() {
+        for (a, b, want) in [
+            ("Swim", "Swam", Some(Alike::Letter)),
+            ("Swim", "Siwm", Some(Alike::Letter)),
+            ("Swimming", "Swiming", Some(Alike::Letter)),
+            ("Swiming", "Swimming", Some(Alike::Letter)),
+            ("Musik", "Music", Some(Alike::Letter)),
+            ("Hockey", "Hocky", Some(Alike::Letter)),
+            ("Hocky", "Hockey", Some(Alike::Letter)),
+            ("Basketball", "Baskeball", Some(Alike::Letter)),
+            ("Baskeball", "Basketball", Some(Alike::Letter)),
+            ("Archery", "Archerx", Some(Alike::Letter)),
+            ("Archery", "Arhcery", Some(Alike::Letter)),
+            ("Archery", "Archry", Some(Alike::Letter)),
+            ("Archery", "Archeery", Some(Alike::Letter)),
+            ("Swim", "Swims", Some(Alike::Ending)),
+            ("Swims", "Swim", Some(Alike::Ending)),
+            ("Swim", "Swimss", None),
+        ] {
+            assert_eq!(similarity(a, b), want, "{a} / {b}");
+        }
+    }
+
+    /// Answers of `similarity` in `importEngine/names.js` (docs/import/names-and-divisions.md,
+    /// rules 3, 4 and 14) for pairs the rules above leave open: very short names, an ending that
+    /// is not one, a letter added at the very end, two letters that are not a swap, and a
+    /// one-letter word beside a longer one.
+    #[test]
+    fn names_the_rules_keep_apart_and_together() {
+        for (a, b, want) in [
+            ("Art", "Arts", Some(Alike::Ending)),
+            ("Paint", "Painting", Some(Alike::Ending)),
+            ("Paint", "Paints", Some(Alike::Ending)),
+            ("Art", "Arting", None),
+            ("Ab", "Abs", None),
+            ("Art", "Artx", None),
+            ("Swim", "Swimxing", None),
+            ("Paint", "Paintxing", None),
+            ("Chess", "Chesst", Some(Alike::Letter)),
+            ("Chesst", "Chess", Some(Alike::Letter)),
+            ("abcdef", "bxcdef", None),
+            ("abcdef", "xacdef", None),
+            ("Bunk A", "Bunk Ab", Some(Alike::Letter)),
+            ("Bunk Ab", "Bunk A", Some(Alike::Letter)),
+            ("Bunk A", "Bunk B", None),
+            ("Climb", "Climbers", Some(Alike::Ending)),
+            ("Bunk A", "Bunk Bc", None),
+            ("Bunk Ab", "Bunk Bc", None),
+            ("Bunk A", "Bunk 1", None),
+            ("Bunk A 1", "Bunk B 1", None),
+            ("Bunk A 1", "Bunk B 2", None),
+            ("A B", "A C", None),
+            ("Group A B", "Group A C", None),
+            ("Group Ab", "Group Ac", Some(Alike::Letter)),
+            ("x A y", "x B y", None),
+            ("Cabin 3 A", "Cabin 3 B", None),
+            ("A", "B", None),
+            ("A", "Ab", None),
+        ] {
+            assert_eq!(similarity(a, b), want, "{a} / {b}");
+            assert_eq!(similarity(b, a), want, "{b} / {a}");
+        }
     }
 }
