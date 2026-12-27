@@ -75,6 +75,7 @@ global with sharing class AgentUpdateToMatch implements AgentRequest.Change, Age
   }
 
   public String run(Map<String, Object> body) {
+    AgentAskFirst.requireAsked(this);
     List<String> keys = keysOf(body.get('changes'));
     String seen = AgentSeen.ticket(
       body,

@@ -13,11 +13,8 @@
  * Not run in CI. Each step is one anonymous Apex run, each well under Salesforce's limits. It
  * refuses to start while a CI Scratch-org job is queued or running (they share the one org).
  */
-const { spawnSync } = require("child_process");
-const fs = require("fs");
-const os = require("os");
-const path = require("path");
 const { ciUsingTheOrg } = require("./ci-busy");
+const { apex: runApex } = require("./org-session");
 
 const ORG = "shoresh-test";
 const CAMP = "Large Camp (made up)";
@@ -31,23 +28,8 @@ const FIRST_MONDAY = "2027, 6, 28";
 
 /** Runs one piece of anonymous Apex; its System.debug lines starting "LARGE " come back. */
 function apex(label, body) {
-  const file = path.join(
-    fs.mkdtempSync(path.join(os.tmpdir(), "large-camp-")),
-    "step.apex"
-  );
-  fs.writeFileSync(file, body);
-  const out = spawnSync(
-    "sf",
-    ["apex", "run", "--file", file, "--target-org", ORG, "--json"],
-    { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }
-  );
-  const said = JSON.parse(out.stdout || "{}");
-  if (!said.result?.success) {
-    throw new Error(
-      `${label} failed: ${said.result?.compileProblem || said.result?.exceptionMessage || said.message || "no answer"}`
-    );
-  }
-  const lines = (said.result.logs || "")
+  const logs = runApex(body, { org: ORG, label });
+  const lines = logs
     .split("\n")
     .filter((l) => l.includes("|DEBUG|LARGE "))
     .map((l) => l.slice(l.indexOf("LARGE ") + 6));

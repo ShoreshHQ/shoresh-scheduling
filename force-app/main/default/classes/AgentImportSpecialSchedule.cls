@@ -73,6 +73,10 @@ global with sharing class AgentImportSpecialSchedule implements AgentRequest.Cha
   }
 
   public String run(Map<String, Object> body) {
+    // Unasked, an unreadable plan is answered below; only this flag would replace what is theirs.
+    if (body.get('replace_edited') == true) {
+      AgentAskFirst.requireAsked(this);
+    }
     AgentSpecials.Found found = this.found ?? AgentSpecials.find(body);
     Integer seen = AgentSpecials.seenOf(body, 'imported');
     SpecialPlanImported imported = importedOf(body);

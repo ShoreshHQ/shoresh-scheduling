@@ -23,6 +23,22 @@ public with sharing class AgentAskFirst {
   // Flow makes) is skipped.
   public static Boolean trying = false;
 
+  // The change whose preview this request read, so its run() knows it was asked first.
+  private static AgentRequest.Change previewed;
+
+  /**
+   * Called first by the run() of every change that asks first: run() alone, with no preview() read
+   * before it, refuses and does nothing, so a caller that skipped the question can't make the
+   * change unasked (API-1.106). The runner always previews first, so it never meets this.
+   */
+  public static void requireAsked(AgentRequest.Change change) {
+    if (previewed !== change) {
+      throw new SchedulingException(
+        'Shoresh has to ask before it does this. Nothing was done.'
+      );
+    }
+  }
+
   /** Ties the ticket to state too, unsaid: a change since makes the ticket stale. */
   public static void stateIs(String now) {
     state = now ?? '';
@@ -63,6 +79,7 @@ public with sharing class AgentAskFirst {
     // digest, so a large camp's request is never held twice over (CORE-6.22).
     String sent = AgentRequestInOrder.digestOf(body);
     String words = ((Preview) change).preview(body);
+    previewed = change;
     if (words == null) {
       return null;
     }

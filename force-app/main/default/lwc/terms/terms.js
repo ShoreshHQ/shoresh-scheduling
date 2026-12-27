@@ -19,11 +19,12 @@ function standardWord(term) {
 }
 
 /**
- * The one English plural rule (CORE-1.35), as CampLabels.pluralOf: "ies" after a consonant and y,
- * "es" after s, x, z, ch and sh, else "s".
+ * The one English plural rule (CORE-1.35), as CampWordRules.pluralOf: "ies" after a consonant and
+ * a small y, "es" after s, x, z, ch and sh, else "s". A word ending in a capital Y ("SKY", "CY")
+ * takes a plain "s", as capitals stay as typed.
  */
 function pluralOf(text) {
-  if (/[^aeiou]y$/i.test(text)) {
+  if (/[^aeiou]y$/i.test(text) && !text.endsWith("Y")) {
     return `${text.slice(0, -1)}ies`;
   }
   if (/(s|x|z|ch|sh)$/i.test(text)) {

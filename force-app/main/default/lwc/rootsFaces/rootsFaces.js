@@ -1,3 +1,4 @@
+import { minutesOf } from "c/campClock";
 import { FIELD } from "c/schema";
 import { numberedWeekday } from "c/dayNames";
 import {
@@ -90,15 +91,6 @@ function dateParts(value) {
 export function shortDate(value) {
   const p = dateParts(value);
   return p ? `${MONTHS[p.m]} ${p.d}` : "";
-}
-
-/** Minutes past midnight from a time block's time (milliseconds) or "HH:mm". */
-function minutesOf(value) {
-  if (typeof value === "number") {
-    return Math.round(value / 60000);
-  }
-  const match = /^(\d{1,2}):(\d{2})/.exec(value || "");
-  return match ? Number(match[1]) * 60 + Number(match[2]) : null;
 }
 
 /** "9:00", "12:20", "3:30": the grid's short clock (no AM/PM: the day reads in order). */

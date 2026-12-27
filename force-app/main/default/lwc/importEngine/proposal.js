@@ -384,7 +384,6 @@ function colourOnly(reading, usable, ctx) {
   return added;
 }
 
-/** Places named in the file: the camp's (matched by name), or new ones only if ticked. */
 /** The most groups the file has at a place at once: how many must fit there. */
 function groupsAtOncePer(usable) {
   const counts = new Map();
@@ -410,6 +409,7 @@ function placesNamed(record) {
   return record.placesWritten || (record.place ? [record.place] : []);
 }
 
+/** Places named in the file: the camp's (matched by name), or new ones only if ticked. */
 function placesFor(records, existing, answers, usable) {
   const fits = groupsAtOncePer(usable);
   const deletions = deletionsIn(answers);

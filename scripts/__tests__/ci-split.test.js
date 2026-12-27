@@ -74,6 +74,18 @@ describe("assign", () => {
   });
 });
 
+describe("the committed times (scripts/ci-test-times.json)", () => {
+  it("name only files the suite still has, so a deleted or moved test file leaves the list", () => {
+    const { universe } = require("../ci-split");
+    const times = require("../ci-test-times.json");
+    for (const suite of Object.keys(times)) {
+      const has = new Set(universe(suite));
+      const stale = Object.keys(times[suite]).filter((f) => !has.has(f));
+      expect({ suite, stale }).toEqual({ suite, stale: [] });
+    }
+  });
+});
+
 describe("testPatterns", () => {
   it("reads the quoted patterns of the script npm test runs", () => {
     expect(

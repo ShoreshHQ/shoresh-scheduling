@@ -376,8 +376,8 @@
       "follow": false
     },
     "force-app/main/default/classes/AgentAskFirst.cls": {
-      "sites": 1,
-      "mark": "R row 200 (the connector's own findings before a save)",
+      "sites": 2,
+      "mark": "R row 200 (the connector's own findings before a save); R row 100 (run() with no question before it refuses)",
       "follow": false
     },
     "force-app/main/default/classes/AgentWeeks.cls": {

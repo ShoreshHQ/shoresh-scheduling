@@ -93,6 +93,7 @@ global with sharing class AgentSpecialDay implements AgentRequest.Change, AgentA
   }
 
   public String run(Map<String, Object> body) {
+    AgentAskFirst.requireAsked(this);
     String seen = seenOf(body);
     Season__c season = AgentChangeCampWords.seasonOf(
       AgentFields.text(body, 'season')

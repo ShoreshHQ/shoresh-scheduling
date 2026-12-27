@@ -43,6 +43,7 @@ global with sharing class AgentDeleteVersion implements AgentRequest.Change, Age
   }
 
   public String run(Map<String, Object> body) {
+    AgentAskFirst.requireAsked(this);
     AgentWeeks.Week week = AgentSchedules.eitherOf(body);
     ScheduleViews.VersionRow version = AgentVersions.named(week, body);
     try {

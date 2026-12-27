@@ -51,6 +51,7 @@ global with sharing class AgentDeleteSetup implements AgentRequest.Change, Agent
   }
 
   public String run(Map<String, Object> body) {
+    AgentAskFirst.requireAsked(this);
     AgentSetupRecords.Found found = AgentSetupRecords.find(body);
     return removed(found);
   }

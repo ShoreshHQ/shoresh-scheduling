@@ -25,14 +25,14 @@ const PREVIEWABLE = new Set([
   "electiveSeats",
   "schedules"
 ]);
-// Everything else needs a season first.
+// The only screens that open before there is a season; every other needs one first.
 const WITHOUT_SEASON = new Set(["campWords", "learned"]);
 
-/** Each screen's name, in the camp's words. */
 /** The season menu's New Season and the form's Create Season, in the camp's own word (Camp Setup draws them, and Getting Started's step clicks them). */
 export const newSeasonLabel = (t) => `New ${t.s("Season")}`;
 export const createSeasonLabel = (t) => `Create ${t.s("Season")}`;
 
+/** Each screen's name, in the camp's words. */
 export function screenLabels(t) {
   return {
     roots: "Roots",

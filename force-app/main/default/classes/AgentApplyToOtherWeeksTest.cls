@@ -108,6 +108,34 @@ private class AgentApplyToOtherWeeksTest {
     }
   }
 
+  // API-1.106: run on its own, with no question before it, it refuses and applies nothing.
+  @IsTest
+  static void runWithNoQuestionBeforeItIsRefusedAndAppliesNothing() {
+    System.runAs(TestData.scheduler()) {
+      numberedCampWithSwim();
+      String said;
+      Test.startTest();
+      try {
+        new AgentApplyToOtherWeeks()
+          .run(
+            new Map<String, Object>{
+              'week' => 'Week 1',
+              'to_week' => 'Week 2',
+              'program' => 'Main'
+            }
+          );
+      } catch (SchedulingException e) {
+        said = e.getMessage();
+      }
+      Test.stopTest();
+      Assert.areEqual(
+        'Shoresh has to ask before it does this. Nothing was done.',
+        said
+      );
+      Assert.areEqual(0, manualDraftsOfWeek2());
+    }
+  }
+
   // API-1.125, API-1.106: a confirm from before someone saved either week is refused.
   @IsTest
   static void aConfirmFromBeforeAChangeIsRefused() {

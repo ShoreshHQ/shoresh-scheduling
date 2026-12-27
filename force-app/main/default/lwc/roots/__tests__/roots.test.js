@@ -1332,6 +1332,27 @@ describe("c-roots: the melds move", () => {
       expect(over).toBeLessThanOrEqual(0);
     });
 
+    it("1024 by 768 with the last import's questions (the bar on two rows, 88 px): the table gives up its spare room, to what its melds need; nothing past the window", async () => {
+      const { table, size, over } = await inWindow({
+        inner: 768,
+        top: 163,
+        margin: 9,
+        wide: 791,
+        bar: 88
+      });
+      expect(size.w).toBe(196);
+      const restS = (791 / 3 - 20) / 248;
+      // What the melds at rest need, from restY's own margins (12 above, 8 below) and reach.
+      const strip = 30 * restS;
+      const snug = Math.ceil(12 + 179 * restS + 2 * strip + 22 + 12 + 6 + 8);
+      expect(table).toBeGreaterThanOrEqual(snug);
+      // Less than the roomy floor of the plain bar (70 + the stack + 40), which is what overflowed.
+      expect(table).toBeLessThan(
+        Math.ceil(70 + (restHeight(248) - 70) * restS)
+      );
+      expect(over).toBeLessThanOrEqual(0);
+    });
+
     // The org check (2026-12-27) found the bar on two rows at 1024 by 768, Roots 17 px past the window,
     // and (the review of the first fix) the bar off the side of a phone. jsdom lays nothing out, so the
     // rules are read from the file; the browser's own measure is the walk roots-bar-walk (every width,

@@ -23,3 +23,15 @@ export function setCampZone(timeZone) {
 export function campZone() {
   return zone || USER_ZONE || undefined;
 }
+
+/**
+ * Minutes past midnight from a time block's time (Salesforce's milliseconds) or a plan's "HH:mm"
+ * (seconds and the rest after it are ignored); anything else, null.
+ */
+export function minutesOf(value) {
+  if (typeof value === "number") {
+    return Math.round(value / 60000);
+  }
+  const match = /^(\d{1,2}):(\d{2})/.exec(value || "");
+  return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+}
