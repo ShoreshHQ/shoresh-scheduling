@@ -65,8 +65,33 @@ pub struct Choice<'a> {
     pub linked: Option<&'a str>,
     pub time: Option<&'a str>,
     pub rank: Option<f64>,
-    /// Whether the sheet gave an order (`rankKind.js` hasOrderingEvidence).
-    pub ordered: bool,
+    pub kind: Option<Kind>,
+}
+
+/// How a sheet gave a choice its rank.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    /// Its first, second, third choice for the week.
+    Ordered,
+    /// The one choice written for a day and time.
+    Cell,
+    /// One of several in no order.
+    Unordered,
+}
+
+impl Kind {
+    fn named(name: &str) -> Option<Self> {
+        let all = [Kind::Ordered, Kind::Cell, Kind::Unordered];
+        all.into_iter().find(|kind| kind.as_str() == name)
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Kind::Ordered => "ordered-fallback",
+            Kind::Cell => "cell-choice",
+            Kind::Unordered => "unordered-set",
+        }
+    }
 }
 
 pub struct Lock<'a> {
@@ -116,10 +141,7 @@ impl<'a> Request<'a> {
                     linked: opt_id(c, "linkedChoiceId")?,
                     time: opt_id(c, "timeId")?,
                     rank: opt_number(c, "rank")?,
-                    ordered: matches!(
-                        opt_text(c, "rankKind")?,
-                        Some("cell-choice" | "ordered-fallback")
-                    ),
+                    kind: opt_text(c, "rankKind")?.and_then(Kind::named),
                 })
             })?,
             attendance: attendance(input)?,
@@ -217,12 +239,12 @@ fn refused(says: &'static str, field: &'static str) -> Failure {
     }
 }
 
-fn missing(field: &'static str) -> Failure {
+pub(super) fn missing(field: &'static str) -> Failure {
     refused("requestMissing", field)
 }
 
 /// A list of records, each read by `read`; null or left out for none.
-fn rows<'a, T>(
+pub(super) fn rows<'a, T>(
     input: &'a Value,
     field: &'static str,
     read: impl Fn(&'a Value) -> Result<T, Failure>,
@@ -249,17 +271,20 @@ fn text_or<'a>(
     }
 }
 
-fn opt_text<'a>(row: &'a Value, field: &'static str) -> Result<Option<&'a str>, Failure> {
+pub(super) fn opt_text<'a>(
+    row: &'a Value,
+    field: &'static str,
+) -> Result<Option<&'a str>, Failure> {
     text_or(row, field, "requestMissing")
 }
 
 /// GEN-1.13: an id arrives as text.
-fn opt_id<'a>(row: &'a Value, field: &'static str) -> Result<Option<&'a str>, Failure> {
+pub(super) fn opt_id<'a>(row: &'a Value, field: &'static str) -> Result<Option<&'a str>, Failure> {
     text_or(row, field, "idNotText")
 }
 
 /// An id the row can't do without.
-fn id<'a>(row: &'a Value, field: &'static str) -> Result<&'a str, Failure> {
+pub(super) fn id<'a>(row: &'a Value, field: &'static str) -> Result<&'a str, Failure> {
     opt_id(row, field)?.ok_or_else(|| missing(field))
 }
 

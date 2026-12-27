@@ -145,6 +145,25 @@ describe("its lists", () => {
     await expect(view.screen).toBeAccessible();
   });
 
+  it("CORE-6.1: say so in the third one's place when the choices couldn't be read; a search still finds everyone", async () => {
+    const unread = "Choices couldn't be read";
+    const people = at().people.map((one) => ({ ...one, choseIt: false }));
+    const view = await open({ at: at({ people, unread }) });
+    const said = () =>
+      view.all("[data-group]").map((group) => {
+        const line = group.querySelector('[data-id="unread"]');
+        return line && text(line);
+      });
+    expect(said()).toEqual([null, null, unread]);
+    await expect(view.screen).toBeAccessible();
+    await search(view, "maple d");
+    expect(said()).toEqual([null, null, null]);
+    expect(view.lists()[2]).toEqual(["Placed Elsewhere", ["Dee Maple"]]);
+    view.screen.at = at();
+    await search(view, "");
+    expect(said()).toEqual([null, null, null]);
+  });
+
   it("a row holds the padlock and the name, and nothing else", async () => {
     const view = await open();
     expect(text(view.row("c1"))).toBe("Ada Pinecone");

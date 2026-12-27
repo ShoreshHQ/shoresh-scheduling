@@ -103,6 +103,8 @@ export default class ElectiveTime extends LightningElement {
       {
         key: ELSEWHERE,
         heading: typed ? "Placed Elsewhere" : "Chose It, Placed Elsewhere",
+        // Who chose it isn't known, never nobody (CORE-6.1); a search needs no choices.
+        unread: typed ? "" : this.at.unread,
         people: people.filter(
           (one) => one.isPlaced && !isHere(one) && (typed || one.choseIt)
         )

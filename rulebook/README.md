@@ -10,32 +10,33 @@ This folder sits at the top of the repository for now. When the repository is la
 
 ## What is here
 
-| Path                              | What it holds                                                                                                                             |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `cases/week/<test file>.json`     | The week cases, one per line, grouped by the engine test that first built each camp                                                       |
-| `cases/steps/<test file>.json`    | The step cases: the state after each ported protocol step of each week case's build (below)                                               |
-| `cases/why/<test file>.json`      | The step 9 cases: what step 9 was given and said of each week case's finished week (below)                                                |
-| `cases/progress.json`             | Each week case's progress points: what its Generate tells the screen as it builds (below)                                                 |
-| `cases/runs.json`                 | Whole Generates of chosen camps at chosen amounts of work: every step, point, week and count (below)                                      |
-| `cases/work.json`                 | Each week case's run work: the rule checks over its whole Generate (below)                                                                |
-| `cases/seats/<test file>.json`    | The seat cases: the elective seat solver given an input, and the seats it answers (below)                                                 |
-| `cases/campWords/cases.json`      | The camp's words, read and saved (a rules area, below)                                                                                    |
-| `cases/locks/cases.json`          | The one lock gate, LOCK-4.13 (a rules area, below)                                                                                        |
-| `cases/learned/cases.json`        | Learned answers' rules from Apex, MEMO-2.1, 4.4, 4.5, 8.1 (a rules area, below)                                                           |
-| `cases/seatRules/cases.json`      | The pure elective seat rules: limits, elective times, seat counts, Assign's save checks (a rules area, below)                             |
-| `cases/patterns/cases.json`       | The patterns in remembered answers and what they suggest, from JS, MEMO-3.1 to 3.4, 4.1, 4.5, 5.1, 6.5, 6.9 to 6.11 (a rules area, below) |
-| `cases/learnedScreen/cases.json`  | "What Shoresh has learned" in camp words, from JS, MEMO-6.7, 6.8, 7.2, 7.5, 7.6 (a rules area, below)                                     |
-| `cases/setTimes/cases.json`       | What setup puts in a new week and a new special day, and set times that clash (a rules area, below)                                       |
-| `js/apexCases.js`                 | Writes each rules area's cases into its Apex test (`npm run rulebook:apex`; below)                                                        |
-| `cases/cells.json`                | What a cell of the week's grid holds (lifted from `staticresources/CellExamples.json`)                                                    |
-| `cases/atCamp.json`               | Whether a group is at camp in a time block, GEN-2.6 (lifted from `staticresources/RuleExamples.json`)                                     |
-| `js/adapter.js`                   | Turns a case's neutral camp into what today's engine takes (and back, for making cases)                                                   |
-| `js/canonical.js`                 | What is compared, and how it is written out for the byte-for-byte check                                                                   |
-| `js/weeks.js`, `__tests__/`       | The runner: Jest, in CI's LWC Jest job                                                                                                    |
-| `core/engine/src/bin/rulebook.rs` | The Rust engine's runner (`core/README.md`), in CI's "Core engine on ..." jobs: every case file                                           |
-| `differential/`                   | The JavaScript engine against the Rust engine's WebAssembly on seeded random camps, and the speed guard (`differential/README.md`)        |
-| `regenerate.js`                   | `npm run rulebook:regenerate`: every derived file again, in order, in a temporary copy ("Making the cases", below)                        |
-| `harvest/`                        | How the week cases were made (below); never run by CI                                                                                     |
+| Path                              | What it holds                                                                                                                                              |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cases/week/<test file>.json`     | The week cases, one per line, grouped by the engine test that first built each camp                                                                        |
+| `cases/steps/<test file>.json`    | The step cases: the state after each ported protocol step of each week case's build (below)                                                                |
+| `cases/why/<test file>.json`      | The step 9 cases: what step 9 was given and said of each week case's finished week (below)                                                                 |
+| `cases/progress.json`             | Each week case's progress points: what its Generate tells the screen as it builds (below)                                                                  |
+| `cases/runs.json`                 | Whole Generates of chosen camps at chosen amounts of work: every step, point, week and count (below)                                                       |
+| `cases/work.json`                 | Each week case's run work: the rule checks over its whole Generate (below)                                                                                 |
+| `cases/seats/<test file>.json`    | The seat cases: the elective seat solver given an input, and the seats it answers (below)                                                                  |
+| `cases/campWords/cases.json`      | The camp's words, read and saved (a rules area, below)                                                                                                     |
+| `cases/locks/cases.json`          | The one lock gate, LOCK-4.13 (a rules area, below)                                                                                                         |
+| `cases/learned/cases.json`        | Learned answers' rules from Apex, MEMO-2.1, 4.4, 4.5, 8.1 (a rules area, below)                                                                            |
+| `cases/seatRules/cases.json`      | The pure elective seat rules: limits, elective times, seat counts, Assign's save checks (a rules area, below)                                              |
+| `cases/patterns/cases.json`       | The patterns in remembered answers and what they suggest, from JS, MEMO-3.1 to 3.4, 4.1, 4.5, 5.1, 6.5, 6.9 to 6.11 (a rules area, below)                  |
+| `cases/learnedScreen/cases.json`  | "What Shoresh has learned" in camp words, from JS, MEMO-6.7, 6.8, 7.2, 7.5, 7.6 (a rules area, below)                                                      |
+| `cases/setTimes/cases.json`       | What setup puts in a new week and a new special day, and set times that clash (a rules area, below)                                                        |
+| `cases/seatChoices/cases.json`    | Campers' choices as the camp keeps them: which time each is for, its rank then, and the seats that follow, from JS, ELECT-2.10, 2.13 (a rules area, below) |
+| `js/apexCases.js`                 | Writes each rules area's cases into its Apex test (`npm run rulebook:apex`; below)                                                                         |
+| `cases/cells.json`                | What a cell of the week's grid holds (lifted from `staticresources/CellExamples.json`)                                                                     |
+| `cases/atCamp.json`               | Whether a group is at camp in a time block, GEN-2.6 (lifted from `staticresources/RuleExamples.json`)                                                      |
+| `js/adapter.js`                   | Turns a case's neutral camp into what today's engine takes (and back, for making cases)                                                                    |
+| `js/canonical.js`                 | What is compared, and how it is written out for the byte-for-byte check                                                                                    |
+| `js/weeks.js`, `__tests__/`       | The runner: Jest, in CI's LWC Jest job                                                                                                                     |
+| `core/engine/src/bin/rulebook.rs` | The Rust engine's runner (`core/README.md`), in CI's "Core engine on ..." jobs: every case file                                                            |
+| `differential/`                   | The JavaScript engine against the Rust engine's WebAssembly on seeded random camps, and the speed guard (`differential/README.md`)                         |
+| `regenerate.js`                   | `npm run rulebook:regenerate`: every derived file again, in order, in a temporary copy ("Making the cases", below)                                         |
+| `harvest/`                        | How the week cases were made (below); never run by CI                                                                                                      |
 
 ## A week case
 
@@ -234,7 +235,7 @@ each, `cases/<area>/cases.json`:
   and a static resource would be installed with the app, so the test holds the cases as text,
   one string per case, between two marker lines: `npm run rulebook:apex` writes them from the
   case file, and `__tests__/apexCases.test.js` fails when they differ. Nothing a camp installs
-  changes but test code. An area whose rules are JavaScript today (`patterns`, `learnedScreen`) has no Apex test:
+  changes but test code. An area whose rules are JavaScript today (`patterns`, `learnedScreen`, `seatChoices`) has no Apex test:
   a Jest test passes its cases through today's JavaScript instead (`__tests__/patterns.test.js`,
   `__tests__/learnedScreen.test.js`).
 - **A new area** (the rest of elective seats next): its folder and cases, its door calls, its folder in the
@@ -257,6 +258,7 @@ each, `cases/<area>/cases.json`:
 | `patterns`      | 288   | `patternTemplates`, `patterns`, `patternSuggestions`, `builtInSuggestion`, `autoAnswers`, `withLearning`, `whose`, `fromAnswers`, `staleAuto`, `autoAppliedIn`         | none: JS (`__tests__/patterns.test.js`, through `js/patternCalls.js`; made by `npm run rulebook:patterns`)                                                                                                                                                                             | none: the screens' `c/patterns` (with `campWords.js`), `c/terms` listed and shortDate, and `c/importEngine` names.js                                                                                                                                                                                     |
 | `learnedScreen` | 325   | `learnedDescribe`, `learnedRow`, `learnedPatternRows`, `learnedBuiltIn`, `learnedMatches`, `learnedIsAnswer`, `learnedHistory`                                         | none: JS (`__tests__/learnedScreen.test.js`, through `js/learnedScreenCalls.js`; made by `npm run rulebook:learnedScreen`, which also writes the core's `headings.rs`)                                                                                                                 | none: the screens' `c/learned` (kinds.js, view.js, builtIn.js, history.js), with `c/lists` headings and `c/terms`                                                                                                                                                                                        |
 | `setTimes`      | 47    | `startWeek`, `startSpecialDay`, `setTimeClash`                                                                                                                         | none yet (register 175; made by `npm run rulebook:setTimes`, which `__tests__/setTimes.test.js` holds it to). The clash cases are `RuleExamples.json`'s, passed by `SetTimeClashExamplesTest` and importEngine's `ruleExamples.test.js`                                                | `BlankWeek`, `BlankDay`, `SetTimePlan`, `ElectiveSetPlacing`, `SpecialDaySeed`, `SpecialDayStart`, `SetTimeClashes`                                                                                                                                                                                      |
+| `seatChoices`   | 74    | `assignSeats`, `linkedGiven`, asked with `saved`                                                                                                                       | none: JS (`__tests__/seatChoices.test.js`, through `js/seatChoiceCalls.js`)                                                                                                                                                                                                            |
 
 `seatRules` cases name records by short ids; its Apex test makes up Ids for them in the order of
 the case's ids, so every sort comes out the same, and writes the answer back in the case's ids.
@@ -374,7 +376,7 @@ copy, and shows what would change; `-- --write` then writes exactly that (the re
    paths no engine test's camp reaches: a short week whose minimums the camp lowered, a season
    that numbers its days, and so many Open cells that the notes kept with the week are trimmed.
 4. `steps`, `why`, `progress`, `work` and `runs` are made from the week cases; `patterns`,
-   `learnedScreen` (also `headings.rs`), `learned`, `letters` (`letters.rs`, which follows the Node's Unicode version and is never written), `setTimes` and `seats`
+   `learnedScreen` (also `headings.rs`), `learned`, `letters` (`letters.rs`, which follows the Node's Unicode version and is never written), `setTimes`, `seatChoices` and `seats`
    (its own harvest of the elective engine's tests, `harvest/seatsSpy.js`) stand alone; `apex` writes
    the rules areas' cases into their Apex tests. Each is `npm run rulebook:<name>`; run one alone
    only to debug it (the week's `make` and the seats need `RULEBOOK_HARVEST_OUT` to be an empty

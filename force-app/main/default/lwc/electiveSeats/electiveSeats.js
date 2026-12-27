@@ -32,7 +32,6 @@ import { scheduleOptions } from "c/electiveEngine";
 import { placeSeats } from "./place";
 import { assignRequest, engineInput, movedOf } from "./asking";
 import { buildBoard, needsLook, problemSections } from "./board";
-import { rankAt } from "./choiceTimes";
 import { readRun, toldApart } from "./reading";
 import { askedFor } from "./asked";
 import { askedAt, electiveAt } from "./time";
@@ -1015,7 +1014,7 @@ export default class ElectiveSeats extends LightningElement {
     let done = false;
     try {
       const run = readRun(this.view);
-      const placed = await placeSeats(engineInput(run, this.t).input);
+      const placed = await placeSeats(engineInput(run).input);
       const request = assignRequest(run, placed);
       const moved = movedOf(run, request);
       sent = true;
@@ -1371,8 +1370,7 @@ export default class ElectiveSeats extends LightningElement {
   }
   /** Where an elective is among a camper's choices then; one not chosen comes last. */
   rankOf(camper, column, { offering }) {
-    const ranked = rankAt(
-      this.board.choices,
+    const ranked = this.board.chosen.rankAt(
       camper.id,
       column.key,
       offering.activityId
@@ -1697,12 +1695,15 @@ export default class ElectiveSeats extends LightningElement {
     }
     const data = await runDownload({ runId: view.run.id });
     const reading = readDownload(data, this.t);
-    this.downloadHeld = {
-      runId: view.run.id,
-      revision: view.revision,
-      terms: this.terms,
-      reading
-    };
+    // One read while the engine gave no answer isn't kept: trying again reads it again.
+    this.downloadHeld = reading.board.chosen.known
+      ? {
+          runId: view.run.id,
+          revision: view.revision,
+          terms: this.terms,
+          reading
+        }
+      : null;
     return reading;
   }
 

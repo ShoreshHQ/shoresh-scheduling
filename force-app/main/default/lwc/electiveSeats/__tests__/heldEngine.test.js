@@ -252,7 +252,7 @@ describe("what Assign seats sends", () => {
     await flush();
     await answer();
     const request = sent();
-    expect(request).toEqual(planSeats(everything(), buildTerms(CAMP_WORDS)));
+    expect(request).toEqual(planSeats(everything()));
     // And it has some of each, so that nothing left out goes unseen.
     const { runId, revision, seats, dropped } = request;
     expect([runId, revision]).toEqual(["r1", 4]);

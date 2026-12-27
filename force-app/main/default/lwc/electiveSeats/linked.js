@@ -12,42 +12,21 @@
  *   camper's choice of it reaches the one for their division (the engine's D4 broadcast).
  * - A period this run doesn't have for that division (or where its offering isn't offered) is
  *   still passed (desktop D5): the engine keeps the set whole over the periods it has
- *   (linkedSetPlan, engine care PR 8) and says so; here it is a problem in words.
+ *   (linkedSetPlan, engine care PR 8) and says so; chosenWords.js puts it in words.
  * - Two linked choices of one offering sharing a period: the first by name keeps it as a set, the
- *   other is filled one period at a time (linkedSetPlan); here it is a problem in words.
+ *   other is filled one period at a time (linkedSetPlan); chosenWords.js puts it in words.
  * - A camper it doesn't cover (their division left out, or holding none of its periods) has their
  *   choice of it counted as its activity, and said (desktop D6 amendment 2026-09-30,
  *   BUNDLE_TIER_NOT_COVERED): never dropped.
  * - A camper it covers who can't have it as a set (the engine's UNSUPPORTED_LINKED_CHOICE for
- *   campers) is the engine's to say (linkedGiven, through ./given.js); here it is put in names.
+ *   campers) is the engine's to say (linkedGiven, through ./given.js); chosenWords.js puts it in names.
  */
 
-import { spokenWeekday } from "c/dayNames";
-
-const WEEKDAYS = [
-  "Sunday",
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-  "Saturday"
-];
-
-/** "Tuesday" for "2027-07-06", the same in every time zone and language. */
-export function weekdayOf(day) {
-  const [y, m, d] = String(day).split("-").map(Number);
-  return WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
-}
+import { weekdayOf } from "./chosenWords";
 
 /** The key every division's copy of a linked choice shares, and a choice of it names. */
 export function linkedKey(linkedChoiceId) {
   return `linked|${linkedChoiceId}`;
-}
-
-/** The linked choice a seat came from: the Id before the division ("<Id>|<division>"). */
-export function linkedIdOf(engineLinkedId) {
-  return engineLinkedId ? String(engineLinkedId).split("|")[0] : null;
 }
 
 const periodKey = (weekday, blockId) => `${weekday}|${blockId}`;
@@ -65,11 +44,12 @@ function divisionsFor(choice, divisionIds) {
 }
 
 /**
- * The run's linked choices for the engine: { linkedChoices, linkedChoiceTimes, usable, problems }.
+ * The run's linked choices for the engine: { linkedChoices, linkedChoiceTimes, usable, gaps }.
  * usable: linked choice Id -> { choice, offering, periods: Set("Tuesday|<block>"), timeKeys: the
- * run's times its copies hold, copies: [{ id, times, missing }] }.
- * problems: [{ key, ids, name, text }] in the linked choices' order: a period this schedule doesn't
- * have for a division it applies to. ids: the linked choices the problem is about.
+ * run's times its copies hold }.
+ * gaps: [{ id, divisionId, weekday, blockId, why }] in the linked choices' order: a period a division
+ * it applies to can't be given, not on this schedule ("missing") or its offering not offered then
+ * ("closed"); chosenWords.js says them.
  */
 export function linkedOf(run) {
   const choices = (run.view && run.view.linkedChoices) || [];
@@ -84,14 +64,11 @@ export function linkedOf(run) {
       divisionOrder.set(t.divisionId, t.divisionOrder);
     }
   });
-  const divisionName = new Map(
-    [...run.groups.values()].map((g) => [g.divisionId, g.divisionName])
-  );
 
   const linkedChoices = [];
   const linkedChoiceTimes = [];
   const usable = new Map();
-  const problems = [];
+  const gaps = [];
 
   choices.forEach((choice) => {
     const offering = run.offeringById.get(choice.offeringId);
@@ -114,8 +91,7 @@ export function linkedOf(run) {
       choice,
       offering,
       periods: seen,
-      timeKeys: new Set(),
-      copies: []
+      timeKeys: new Set()
     };
     usable.set(choice.id, use);
     const present = [...divisionOrder.keys()].filter((divisionId) =>
@@ -123,8 +99,6 @@ export function linkedOf(run) {
     );
     divisionsFor(choice, present).forEach((divisionId) => {
       const id = `${choice.id}|${divisionId}`;
-      const copy = { id, times: [], missing: false };
-      use.copies.push(copy);
       linkedChoices.push({
         id,
         key: linkedKey(choice.id),
@@ -132,28 +106,19 @@ export function linkedOf(run) {
       });
       periods.forEach((p) => {
         const time = timeAt.get(`${p.weekday}|${p.blockId}|${divisionId}`);
-        const where = missingWhere(run, p, divisionName.get(divisionId));
-        if (!time) {
-          problems.push({
-            key: `missing|${id}|${p.weekday}|${p.blockId}`,
-            ids: [choice.id],
-            name: choice.name,
-            text: `Not on this schedule ${where}`
-          });
-        } else if (!(time.offeringIds || []).includes(offering.id)) {
-          problems.push({
-            key: `closed|${id}|${p.weekday}|${p.blockId}`,
-            ids: [choice.id],
-            name: choice.name,
-            text: `${offering.name} isn't offered ${where}`
-          });
+        const why = !time
+          ? "missing"
+          : (time.offeringIds || []).includes(offering.id)
+            ? null
+            : "closed";
+        if (why) {
+          const { weekday, blockId } = p;
+          gaps.push({ id: choice.id, divisionId, weekday, blockId, why });
         }
         const timeId = time
           ? time.key
           : `missing|${p.weekday}|${p.blockId}|${divisionId}`;
-        copy.times.push(timeId);
         if (time) use.timeKeys.add(time.key);
-        else copy.missing = true;
         linkedChoiceTimes.push({
           linkedChoiceId: id,
           timeId,
@@ -164,18 +129,7 @@ export function linkedOf(run) {
     });
   });
 
-  return { linkedChoices, linkedChoiceTimes, usable, problems };
-}
-
-function timeWordsOf(time) {
-  return `${spokenWeekday(weekdayOf(time.day))} ${time.startTime || time.blockName}`;
-}
-
-/** "at Thursday 12:30 for Seniors": a period by its weekday and its block's start or name. */
-function missingWhere(run, period, division) {
-  const block = run.times.find((t) => t.blockId === period.blockId);
-  const when = block ? block.startTime || block.blockName : "that time";
-  return `at ${spokenWeekday(period.weekday)} ${when}${division ? ` for ${division}` : ""}`;
+  return { linkedChoices, linkedChoiceTimes, usable, gaps };
 }
 
 /**
@@ -206,42 +160,4 @@ export function linkedRows(run, linked, camper, saved, base) {
       rows.push({ ...base, key: use.offering.activityId, timeId: t.key });
     });
   return { rows, uncovered: false };
-}
-
-/**
- * What the engine says became of the linked choices (c/electiveEngine linkedGiven), in names:
- * - problems, as linkedOf's: a linked choice set aside because another of the same offering, kept
- *   as a set, shares a time with it (two offerings' may share: each takes its own offering's
- *   seats there, slice E9);
- * - split: [{ camperId, linkedChoiceId, name, reason, keptName?, timeKey? }], the campers who asked
- *   for one but can't have it as a set. The engine fills theirs one period at a time;
- * - unchecked: the engine gave no answer (given null or missing), so the two above are not known.
- */
-export function namedGiven(run, linked, given) {
-  if (!given) return { problems: [], split: [], unchecked: true };
-  const { setAside, split } = given;
-  const nameOfCopy = (copyId) => {
-    const use = linked.usable.get(linkedIdOf(copyId));
-    return use ? use.choice.name : "";
-  };
-  return {
-    unchecked: false,
-    problems: setAside.map(({ id, keptId, timeId }) => {
-      const time = run.timeByKey.get(timeId);
-      return {
-        key: `shared|${id}`,
-        ids: [linkedIdOf(id)],
-        name: nameOfCopy(id),
-        text: `Shares ${time ? timeWordsOf(time) : "a time"} with "${nameOfCopy(keptId)}", which was kept as a set`,
-        shared: true
-      };
-    }),
-    split: split.map(({ camperId, id, reason, keptId, timeId }) => ({
-      camperId,
-      linkedChoiceId: linkedIdOf(id),
-      name: nameOfCopy(id),
-      reason,
-      ...(keptId ? { keptName: nameOfCopy(keptId), timeKey: timeId } : {})
-    }))
-  };
 }

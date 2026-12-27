@@ -23,6 +23,7 @@
 //! | File | What it does |
 //! |---|---|
 //! | `read.rs` | The edge: the request read once into typed rows, refused at its first wrong field |
+//! | `saved.rs` | A run's choices as the camp keeps them: the time each is for, and each linked choice for each division |
 //! | `camp.rs` | The run's campers and times in order, and what each time holds: offerings, who is here, locks |
 //! | `choices.rs` | The best rank each camper gave each key and each linked choice, at each time |
 //! | `linked.rs` | Linked choices: which are sets here, over which periods, and who gets each |
@@ -36,13 +37,14 @@ mod linked;
 mod one_time;
 mod output;
 mod read;
+mod saved;
 
 #[cfg(test)]
 mod error_order;
 #[cfg(test)]
 mod random;
 
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
 
 use crate::failure::Failure;
 use crate::js::compare_text;
@@ -53,6 +55,7 @@ use choices::Choices;
 use linked::Set;
 use output::{SetAside, Split};
 use read::Request;
+use saved::Saved;
 
 /// `assignSeats(input)`: `{ ok: true, seats, dropped }`, or a refusal for a request it can't read.
 pub fn assign_seats(input: &Value) -> Result<Value, Failure> {
@@ -60,7 +63,8 @@ pub fn assign_seats(input: &Value) -> Result<Value, Failure> {
 }
 
 /// `linkedGiven(input)`: `{ setAside, split }`, what became of the linked choices in the run
-/// `assignSeats` would make of the same input.
+/// `assignSeats` would make of the same input. Asked with the choices as they were `saved`, it also
+/// says what was read of them, and how each camper ranked what they chose at each of their times.
 pub fn linked_given(input: &Value) -> Result<Value, Failure> {
     answer(input, Asked::LinkedGiven)
 }
@@ -73,7 +77,11 @@ enum Asked {
 
 /// Both read a run in this one place, so what is said of the seating can't come to differ from it.
 fn answer(input: &Value, asked: Asked) -> Result<Value, Failure> {
-    let request = Request::read(input)?;
+    let mut request = Request::read(input)?;
+    let saved = Saved::read(input)?;
+    if let Some(saved) = &saved {
+        saved.fill(&mut request);
+    }
     let camp = Camp::of(&request);
     let mut sets = linked::sets(&request, &camp);
     if asked == Asked::Seats {
@@ -86,7 +94,13 @@ fn answer(input: &Value, asked: Asked) -> Result<Value, Failure> {
             let split = linked::split(&camp, &sets, &choices, &request.campers);
             let aside: Vec<Value> = sets.aside.iter().map(SetAside::to_json).collect();
             let split: Vec<Value> = split.iter().map(Split::to_json).collect();
-            json!({ "setAside": aside, "split": split })
+            let mut answer = Map::new();
+            answer.insert("setAside".into(), Value::Array(aside));
+            answer.insert("split".into(), Value::Array(split));
+            if let Some(saved) = &saved {
+                saved.say(&request, &camp, &choices, &mut answer);
+            }
+            Value::Object(answer)
         }
     })
 }

@@ -52,6 +52,7 @@ const STEPS = [
   step("setTimes", npm("rulebook:setTimes")),
   step("seats harvest", npm("rulebook:seats:harvest"), "seats"),
   step("seats", npm("rulebook:seats"), "seats", "rulebook/cases/seats"),
+  step("seatChoices", npm("rulebook:seatChoices")),
   step("apex", npm("rulebook:apex"))
 ];
 

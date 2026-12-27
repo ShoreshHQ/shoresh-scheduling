@@ -20,10 +20,12 @@ import {
   openCamp
 } from "./app-doors.ts";
 import { answerTo, generated, replyTo } from "./engine.ts";
+import type { RunGiven } from "../app/core/given.ts";
 import {
   seatsOnThePage,
   todaysSeats,
   type AssignRequest,
+  type DayNaming,
   type SeatIn,
   type TodaysSeats
 } from "./todays-seats.ts";
@@ -604,13 +606,28 @@ const nameOfCamper = (id: string): string =>
 const onThePage = async (
   askCore = (text: string) => Promise.resolve(replyTo(text))
 ) => {
-  const { withLinkedGiven, said } = await seatsOnThePage();
+  const { withLinkedGiven, naming, ...shows } = await seatsOnThePage();
   const door = withLinkedGiven(doorOver(camp), askCore);
   return {
-    said,
+    ...shows,
     door,
-    openRun: async () =>
-      (await door["ElectiveSeatsController.openRun"]?.({ runId: RUN })) as View
+    /** Another run in this one's place, as the door would answer it. */
+    again: async (run: object) =>
+      (await withLinkedGiven(
+        {
+          ...doorOver(camp),
+          "ElectiveSeatsController.openRun": () => Promise.resolve(run)
+        },
+        askCore
+      )["ElectiveSeatsController.openRun"]?.({})) as View,
+    openRun: (days: DayNaming | null = null) =>
+      naming(
+        days,
+        async () =>
+          (await door["ElectiveSeatsController.openRun"]?.({
+            runId: RUN
+          })) as View
+      )
   };
 };
 
@@ -743,25 +760,30 @@ describe("a linked choice's seats", () => {
     assert.deepEqual(page.said(await page.openRun(), "split"), []);
   });
 
-  it("are explained by the core in every answer that holds a run, and it isn't asked where there is no linked choice", async () => {
+  it("and the choices are read by the core in every answer that holds a run, asked once each", async () => {
     const asked: string[] = [];
     const listen = (text: string): Promise<string> => {
       asked.push((JSON.parse(text) as { call: string }).call);
       return Promise.resolve(replyTo(text));
     };
+    // A camp with no linked choice has choices all the same.
     const plain = await (await onThePage(listen)).openRun();
-    assert.deepEqual(plain["linkedGiven"], { setAside: [], split: [] });
-    assert.deepEqual(asked, []);
+    const read = plain["linkedGiven"] as RunGiven["linkedGiven"];
+    assert.ok(read?.campers.some(({ ranks }) => ranks.length > 0));
+    assert.deepEqual(read?.linked, []);
+    assert.deepEqual(asked.splice(0), ["linkedGiven"]);
     await twice();
     asksForBoth([camper]);
     const { door } = await onThePage(listen);
     const call = async (name: string, sent: Row): Promise<Row> =>
       (await door[`ElectiveSeatsController.${name}`]?.(sent)) as Row;
     const explained = (run: unknown): void => {
-      assert.deepEqual((run as Row)["linkedGiven"], {
-        setAside: [],
-        split: []
-      });
+      const given = (run as Row)["linkedGiven"] as RunGiven["linkedGiven"];
+      assert.deepEqual([given?.setAside, given?.split], [[], []]);
+      assert.equal(
+        given?.campers.find(({ id }) => id === camper)?.choices.length,
+        1
+      );
       assert.deepEqual(asked.splice(0), ["linkedGiven"]);
     };
     const opened = (await call("openRun", { runId: RUN })) as unknown as View;
@@ -890,6 +912,173 @@ describe("a linked choice's seats", () => {
         [null, null]
       ]
     );
+  });
+});
+
+describe("what the campers chose", () => {
+  const NAMED = { n: "Nature Walk", l: null, add: null, k: "ranked" as const };
+  /** The first campers' choices, each written another way: a day and time block, half, neither, twice. */
+  const choose = async (): Promise<void> => {
+    const { offerings, times } = await openRun();
+    const [archery, nature] = [ARCHERY, NATURE].map(
+      (id) =>
+        (offerings as readonly Row[]).find((one) => one["id"] === id)?.[
+          "activityId"
+        ]
+    );
+    assert.ok(archery !== undefined && nature !== undefined);
+    const one = (more: object) => ({
+      ...NAMED,
+      a: nature,
+      r: 1,
+      d: null,
+      p: null,
+      ...more
+    });
+    const name = String(
+      times.find((time) => time["blockId"] === "b2")?.["blockName"]
+    );
+    const ways: (readonly object[])[] = [
+      [one({ d: "Wednesday", p: name }), one({ r: 3 }), one({ a: archery })],
+      [one({ d: "Wed", p: name.toUpperCase(), k: "cell" })],
+      [one({ d: "Day 3", p: name }), one({ d: "thursday", p: name, r: 2 })],
+      [one({ d: "Wednesday" }), one({ p: name, a: archery, r: 2 })],
+      [one({ d: "Sunday", p: name }), one({ d: "Wednesday", p: "Period 99" })],
+      [one({ r: 2 }), one({ r: 1 }), one({ r: 2 })],
+      [one({ k: "unordered", r: null }), one({ k: "unordered", a: archery })],
+      [one({ l: "both" })],
+      [one({ l: "both", d: "Thursday", p: name, r: 2 }), one({ a: archery })],
+      [],
+      [one({ a: null, add: "Pottery" })]
+    ];
+    camp.keep(
+      camp.kept("camperChoices").map((row, i) => ({
+        kind: "camperChoices" as const,
+        id: row.id,
+        row: {
+          ...row,
+          choices: (ways[i % ways.length] ?? []) as typeof row.choices
+        }
+      }))
+    );
+  };
+
+  it("are shown as today's screen shows them, on every view and in every file, and seated the same", async () => {
+    await twice({ appliesTo: "OnlyThese", divisions: ["div1"] });
+    await choose();
+    const page = await onThePage();
+    const opened = await page.openRun();
+    const sent = answerTo(
+      JSON.stringify({ call: "assignSeats", input: page.inputOf(opened) })
+    ) as object;
+    assert.deepEqual(today.requestOf(opened, sent), today.planSeats(opened));
+    await send(today.requestOf(opened, sent));
+    await change({ camperId: camper, offeringId: NATURE, locked: true });
+    const run = await page.openRun();
+    const words = [
+      { term: "TimeBlock", singular: "Perek", plural: "Prakim", isCustom: true }
+    ];
+    for (const naming of [null, { numbered: true, firstDay: 1 }]) {
+      // The run is opened again as the days are now said, as the screen does.
+      const now = await page.openRun(naming);
+      const [here, todays] = [page, today].map(({ shown }) =>
+        shown(now, words, naming)
+      );
+      assert.deepEqual(here, todays);
+      const kinds = here?.problems as Record<string, readonly unknown[]>;
+      for (const kind of ["unmatched", "uncovered"]) {
+        assert.ok(kinds[kind]?.length, kind);
+      }
+    }
+    assert.ok(run.seats.length > 0);
+    // Not confirmed any more, what it is of can't be linked: the choice counts as its activity.
+    const offerings = (run["offerings"] as readonly Row[]).map((one) =>
+      one["id"] === NATURE ? { ...one, proposed: true } : one
+    );
+    const waiting = await page.again({ ...run, offerings });
+    const [here, todays] = [page, today].map(({ shown }) => shown(waiting));
+    assert.deepEqual(here, todays);
+    assert.deepEqual(here?.problems["uncovered"], []);
+  });
+
+  it("not read by the core, are said not to be, and nothing is said of how anyone ranked their seat", async () => {
+    await twice();
+    await choose();
+    await assign();
+    const silent = await onThePage(() => Promise.reject(new Error("it broke")));
+    const run = await silent.openRun();
+    const [here, todays] = [silent, today].map(({ shown }) => shown(run));
+    assert.ok(here && todays);
+    const cells = here.campers
+      .flatMap(({ rows }) => rows)
+      .flatMap((row) => row.cells);
+    assert.deepEqual([...new Set(cells.map(({ words }) => words ?? ""))], [""]);
+    const said = silent.said(run, "others").map(([text]) => text);
+    assert.ok(said.some((text) => text.includes("couldn't be read")));
+    assert.equal(said.at(-1), "Linked choices couldn't be checked");
+    // Where today's would count them, not a word.
+    assert.ok(today.said(run, "ranks").length > 0);
+    assert.deepEqual(silent.said(run, "ranks"), []);
+    // Whoever nothing was written for is still said to have no choices; nobody else is.
+    const wrote = (run["campers"] as readonly Row[]).map(
+      (one) => one["choices"] !== "[]"
+    );
+    assert.ok(wrote.includes(true) && wrote.includes(false));
+    assert.deepEqual(
+      here.panels.map(({ none, unreadable }) => [none, unreadable]),
+      wrote.map((is) => [!is, is])
+    );
+    const reported = here.report.flatMap(({ rows }) =>
+      rows.map(([one]) => one)
+    );
+    assert.ok(reported.includes("Choices couldn't be read"));
+    assert.ok(!reported.includes("Not one they chose"));
+    const wroteOne = wrote.filter(Boolean).length;
+    assert.deepEqual(
+      here.report
+        .find(({ name }) => name === "Summary")
+        ?.rows.filter(([one]) => one === "Choices couldn't be read"),
+      [["Choices couldn't be read", wroteOne]]
+    );
+    // Who chose an activity and is placed elsewhere isn't known, never nobody.
+    assert.deepEqual(
+      [here, todays].map(({ times }) => [
+        ...new Set(times.flatMap((time) => (time ? [time.unread] : [])))
+      ]),
+      [["Choices couldn't be read"], [""]]
+    );
+    // Never a file of the campers without their choices.
+    assert.equal(here.campersFile, "Choices couldn't be read.");
+    assert.ok(Array.isArray(todays.campersFile));
+    // Whether a seat can go back to its linked choice is the save's to say.
+    const LINKED = "Nature Walk isn't linked the same way any more.";
+    assert.ok(here.back.includes(null) && !here.back.includes(LINKED));
+  });
+
+  it("CORE-6.1: of a camper the core's answer leaves out couldn't be read, never none", async () => {
+    await choose();
+    const page = await onThePage();
+    const run = await page.openRun();
+    const given = run["linkedGiven"] as NonNullable<RunGiven["linkedGiven"]>;
+    const gone = given.campers.find(({ read }) => read === "some")?.id;
+    assert.ok(gone);
+    const less = {
+      ...run,
+      linkedGiven: {
+        ...given,
+        campers: given.campers.filter(({ id }) => id !== gone)
+      }
+    };
+    const at = (run["campers"] as readonly Row[]).findIndex(
+      ({ id }) => id === gone
+    );
+    const [before, after] = [run, less].map((one) => page.shown(one).panels);
+    assert.equal(before?.[at]?.unreadable, false);
+    assert.deepEqual(
+      [after?.[at]?.none, after?.[at]?.unreadable],
+      [false, true]
+    );
+    assert.deepEqual(after?.toSpliced(at, 1), before.toSpliced(at, 1));
   });
 });
 
