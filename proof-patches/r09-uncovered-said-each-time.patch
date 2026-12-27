@@ -1,0 +1,13 @@
+diff --git a/core/engine/src/seats/saved.rs b/core/engine/src/seats/saved.rs
+index 3b42df2e..338190f6 100644
+--- a/core/engine/src/seats/saved.rs
++++ b/core/engine/src/seats/saved.rs
+@@ -204,7 +204,7 @@ impl<'a> Saved<'a> {
+         for camper in &self.campers {
+             let mut said: HashSet<&str> = HashSet::new();
+             for linked in camper.chose.iter().flatten().filter_map(|c| c.uncovered) {
+-                if said.insert(linked) {
++                if said.insert(linked) || true {
+                     uncovered.push(json!({ "camperId": camper.id, "linkedChoiceId": linked }));
+                 }
+             }

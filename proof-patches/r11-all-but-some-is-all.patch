@@ -1,0 +1,13 @@
+diff --git a/core/engine/src/seats/saved.rs b/core/engine/src/seats/saved.rs
+index 3b42df2e..b52824a5 100644
+--- a/core/engine/src/seats/saved.rs
++++ b/core/engine/src/seats/saved.rs
+@@ -487,7 +487,7 @@ fn linked_choices<'a>(
+         for division in &divisions {
+             let is_for = match applies {
+                 Some("OnlyThese") => is_named(*division),
+-                Some("AllExcept") => !is_named(*division),
++                Some("AllExcept") => true,
+                 _ => true,
+             };
+             let time_of = |weekday: &str, block: &str| {

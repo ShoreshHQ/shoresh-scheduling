@@ -1,0 +1,13 @@
+diff --git a/cloudflare/app/core/chosen.ts b/cloudflare/app/core/chosen.ts
+index 3a3be06c..28212991 100644
+--- a/cloudflare/app/core/chosen.ts
++++ b/cloudflare/app/core/chosen.ts
+@@ -95,7 +95,7 @@ const savedIn = (run: Run): object => ({
+   })),
+   // Only a confirmed offering's linked choice is used.
+   offerings: run.offerings
+-    .filter(({ proposed }) => !proposed)
++    .filter(() => true)
+     .map(({ id, activityId }) => ({ id, activityId })),
+   linkedChoices: run.view.linkedChoices ?? []
+ });

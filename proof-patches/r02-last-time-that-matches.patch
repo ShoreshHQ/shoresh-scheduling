@@ -1,0 +1,13 @@
+diff --git a/core/engine/src/seats/saved.rs b/core/engine/src/seats/saved.rs
+index 3b42df2e..ebd61c27 100644
+--- a/core/engine/src/seats/saved.rs
++++ b/core/engine/src/seats/saved.rs
+@@ -399,7 +399,7 @@ fn chosen<'a>(saved: Value, takes: &[&Time<'a>], linked: &[LinkedChoice<'a>]) ->
+             let named = |t: &&&Time| {
+                 t.days.contains(&day) && t.blocks.iter().any(|block| periods.contains(block))
+             };
+-            let found = takes.iter().find(named).map(|t| t.id);
++            let found = takes.iter().rev().find(named).map(|t| t.id);
+             (found, found.is_none().then_some(Away::NotOnSchedule))
+         }
+         _ => (None, Some(Away::HalfSaid)),

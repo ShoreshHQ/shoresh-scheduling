@@ -1,0 +1,13 @@
+diff --git a/core/engine/src/seats/saved.rs b/core/engine/src/seats/saved.rs
+index 3b42df2e..e7c8fe78 100644
+--- a/core/engine/src/seats/saved.rs
++++ b/core/engine/src/seats/saved.rs
+@@ -285,7 +285,7 @@ impl Chosen<'_> {
+     /// 1 for a choice in no order, or with no rank; none for a rank that is no number.
+     fn rank(&self) -> Option<f64> {
+         match self.saved.get("r") {
+-            Some(rank) if !rank.is_null() && self.kind() != Some(Kind::Unordered) => {
++            Some(rank) if !rank.is_null() => {
+                 Some(to_number(rank)).filter(|rank| rank.is_finite())
+             }
+             _ => Some(1.0),

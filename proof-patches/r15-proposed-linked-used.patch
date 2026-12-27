@@ -1,0 +1,13 @@
+diff --git a/core/engine/src/seats/saved.rs b/core/engine/src/seats/saved.rs
+index 3b42df2e..bd3e0a27 100644
+--- a/core/engine/src/seats/saved.rs
++++ b/core/engine/src/seats/saved.rs
+@@ -480,7 +480,7 @@ fn linked_choices<'a>(
+         else {
+             return Ok(None);
+         };
+-        if periods.is_empty() {
++        if false && periods.is_empty() {
+             return Ok(None);
+         }
+         let mut copies = Vec::new();

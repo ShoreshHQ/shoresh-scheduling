@@ -1,0 +1,14 @@
+diff --git a/cloudflare/app/core/chosen.ts b/cloudflare/app/core/chosen.ts
+index 3a3be06c..b671d6eb 100644
+--- a/cloudflare/app/core/chosen.ts
++++ b/cloudflare/app/core/chosen.ts
+@@ -139,8 +139,7 @@ function read(run: Run, given: ChoicesGiven) {
+         outcome: camper?.read ?? "none",
+         choices: (camper?.choices ?? []).map(({ choice, timeId, away }) => ({
+           choice,
+-          timeKey: timeId,
+-          away
++          timeKey: timeId
+         }))
+       };
+     },

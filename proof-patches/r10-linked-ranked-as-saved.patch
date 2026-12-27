@@ -1,0 +1,13 @@
+diff --git a/core/engine/src/seats/saved.rs b/core/engine/src/seats/saved.rs
+index 3b42df2e..54a29e8b 100644
+--- a/core/engine/src/seats/saved.rs
++++ b/core/engine/src/seats/saved.rs
+@@ -418,7 +418,7 @@ fn chosen<'a>(saved: Value, takes: &[&Time<'a>], linked: &[LinkedChoice<'a>]) ->
+     Chosen {
+         time,
+         away,
+-        asks: asked.map(|l| (l.key.clone(), l.activity)),
++        asks: asked.map(|l| (l.key.clone(), l.id)),
+         periods: takes.iter().filter(its).map(|t| t.id).collect(),
+         uncovered: named.filter(|_| asked.is_none()).map(|l| l.id),
+         saved,

@@ -1,0 +1,14 @@
+diff --git a/core/engine/src/seats/saved.rs b/core/engine/src/seats/saved.rs
+index 3b42df2e..9ec85b49 100644
+--- a/core/engine/src/seats/saved.rs
++++ b/core/engine/src/seats/saved.rs
+@@ -348,7 +348,8 @@ impl LinkedChoice<'_> {
+ fn time(t: &Value) -> Result<Time<'_>, Failure> {
+     let weekday = weekday_of(opt_text(t, "day")?.ok_or_else(|| missing("day"))?);
+     let short = weekday.get(..3).unwrap_or(weekday);
+-    let mut days = vec![fold_name(weekday), fold_name(short)];
++    let _ = short;
++    let mut days = vec![fold_name(weekday)];
+     days.extend(opt_text(t, "dayNumber")?.map(fold_name));
+     let mut blocks = vec![fold_name(opt_text(t, "blockName")?.unwrap_or_default())];
+     blocks.extend(opt_text(t, "startTime")?.and_then(start));

@@ -1,0 +1,13 @@
+diff --git a/core/engine/src/seats/saved.rs b/core/engine/src/seats/saved.rs
+index 3b42df2e..73411938 100644
+--- a/core/engine/src/seats/saved.rs
++++ b/core/engine/src/seats/saved.rs
+@@ -413,7 +413,7 @@ fn chosen<'a>(saved: Value, takes: &[&Time<'a>], linked: &[LinkedChoice<'a>]) ->
+     let asked = named.filter(covers);
+     let its = |t: &&&Time| {
+         let period = period_key(t.weekday, t.block);
+-        asked.is_some_and(|l| l.periods.contains(&period)) && time.is_none_or(|time| time == t.id)
++        asked.is_some_and(|l| l.periods.contains(&period))
+     };
+     Chosen {
+         time,

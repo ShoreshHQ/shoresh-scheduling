@@ -1,0 +1,13 @@
+diff --git a/core/engine/src/seats/saved.rs b/core/engine/src/seats/saved.rs
+index 3b42df2e..a93f282d 100644
+--- a/core/engine/src/seats/saved.rs
++++ b/core/engine/src/seats/saved.rs
+@@ -327,7 +327,7 @@ impl LinkedChoice<'_> {
+             for period in &copy.periods {
+                 let why = match period.time {
+                     Err(_) => "missing",
+-                    Ok(time) if !offered.contains(&(time, self.offering)) => "closed",
++                    Ok(time) if !offered.contains(&(time, self.offering)) => continue,
+                     Ok(_) => continue,
+                 };
+                 gaps.push(json!({

@@ -1,0 +1,13 @@
+diff --git a/force-app/main/default/lwc/electiveSeats/takeBack.js b/force-app/main/default/lwc/electiveSeats/takeBack.js
+index c15e7900..b5775f21 100644
+--- a/force-app/main/default/lwc/electiveSeats/takeBack.js
++++ b/force-app/main/default/lwc/electiveSeats/takeBack.js
+@@ -42,7 +42,7 @@ export function standsAsLeft(view, { before, ...at }) {
+ function fitsLinked(run, { offeringId, linkedChoiceId }, time) {
+   const { known, linked } = chosenOf(run);
+   // Not known here: the save checks it, and says so.
+-  if (!known) return true;
++  if (!known) return false;
+   const use = linked.get(linkedChoiceId);
+   return !!use && use.offering.id === offeringId && use.timeKeys.has(time.key);
+ }

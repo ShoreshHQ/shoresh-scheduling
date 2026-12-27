@@ -1,0 +1,13 @@
+diff --git a/cloudflare/app/build.ts b/cloudflare/app/build.ts
+index b36620b2..6564203a 100644
+--- a/cloudflare/app/build.ts
++++ b/cloudflare/app/build.ts
+@@ -71,7 +71,7 @@ const GIVE_WAY = (
+     // Which time each camper's choice is for, and how they ranked it: the same answer.
+     {
+       screen: "electiveSeats",
+-      by: ["asked", "asking", "board", "takeBack"],
++      by: ["asked", "asking", "board"],
+       file: "chosen",
+       here: "core/chosen.ts"
+     },

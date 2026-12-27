@@ -1,0 +1,13 @@
+diff --git a/force-app/main/default/lwc/electiveSeats/downloads.js b/force-app/main/default/lwc/electiveSeats/downloads.js
+index 132dda30..86c105ef 100644
+--- a/force-app/main/default/lwc/electiveSeats/downloads.js
++++ b/force-app/main/default/lwc/electiveSeats/downloads.js
+@@ -406,7 +406,7 @@ function exceptionRows(d) {
+   );
+   p.noOfferings.forEach((c) => body.push(["Nothing offered", "", c.words, ""]));
+   board.seatAt.forEach((placed) => {
+-    if (board.chosen.known && !placed.ranked) {
++    if (!placed.ranked) {
+       body.push([
+         "Not one they chose",
+         placed.camper.name,

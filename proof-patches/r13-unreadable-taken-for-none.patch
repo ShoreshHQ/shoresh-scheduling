@@ -1,0 +1,13 @@
+diff --git a/core/engine/src/seats/saved.rs b/core/engine/src/seats/saved.rs
+index 3b42df2e..7c3422c0 100644
+--- a/core/engine/src/seats/saved.rs
++++ b/core/engine/src/seats/saved.rs
+@@ -381,7 +381,7 @@ fn choices_of(saved: Option<&str>) -> Option<Vec<Value>> {
+         return Some(Vec::new());
+     }
+     let Ok(Value::Array(all)) = serde_json::from_str(saved) else {
+-        return None;
++        return Some(Vec::new());
+     };
+     // An empty entry names nothing.
+     if !all.iter().all(|c| c.is_null() || c.is_object()) {

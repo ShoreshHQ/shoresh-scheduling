@@ -1,0 +1,13 @@
+diff --git a/force-app/main/default/lwc/electiveSeats/board.js b/force-app/main/default/lwc/electiveSeats/board.js
+index a2c03772..adb9b94a 100644
+--- a/force-app/main/default/lwc/electiveSeats/board.js
++++ b/force-app/main/default/lwc/electiveSeats/board.js
+@@ -268,7 +268,7 @@ export function buildBoard(run, t) {
+         return { key, attends: true, unplaced: true };
+       }
+       // Not known how they ranked it: the counter says so, never "Not chosen" (CORE-6.1).
+-      if (chosen.known) countRank(problems.ranks, placed.ranked);
++      countRank(problems.ranks, placed.ranked);
+       const words = chosen.known ? rankWords(placed.ranked) : "";
+       return {
+         key,

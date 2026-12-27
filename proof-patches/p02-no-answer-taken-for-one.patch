@@ -1,0 +1,13 @@
+diff --git a/cloudflare/app/core/chosen.ts b/cloudflare/app/core/chosen.ts
+index 3a3be06c..49d97f60 100644
+--- a/cloudflare/app/core/chosen.ts
++++ b/cloudflare/app/core/chosen.ts
+@@ -105,7 +105,7 @@ const NONE = new Set([undefined, "", "[]"]);
+ 
+ /** The core gave no answer: whoever chose something can't be read, and nothing is said of the rest. */
+ const notRead = (run: Run) => ({
+-  known: false,
++  known: true,
+   of: (camperId: string) => ({
+     outcome: NONE.has(run.camperById.get(camperId)?.choices?.trim())
+       ? "none"

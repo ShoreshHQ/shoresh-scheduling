@@ -1,0 +1,13 @@
+diff --git a/core/engine/src/seats/saved.rs b/core/engine/src/seats/saved.rs
+index 3b42df2e..b517a2e3 100644
+--- a/core/engine/src/seats/saved.rs
++++ b/core/engine/src/seats/saved.rs
+@@ -441,7 +441,7 @@ fn names_of(period: &str) -> Vec<String> {
+         {
+             let bare = raw.get(word.len()..).unwrap_or_default();
+             let bare = bare.trim_start_matches(js_space);
+-            names.extend(is_number(bare).then(|| bare.to_owned()));
++            let _ = bare;
+         }
+     }
+     names

@@ -1,0 +1,13 @@
+diff --git a/core/engine/src/seats/choices.rs b/core/engine/src/seats/choices.rs
+index abcaef58..ef624f68 100644
+--- a/core/engine/src/seats/choices.rs
++++ b/core/engine/src/seats/choices.rs
+@@ -32,7 +32,7 @@ fn better(held: Option<Held>, other: Option<Held>) -> Option<Held> {
+         (Some(h), Some(o)) if h.rank < o.rank => Some(h),
+         (Some(h), Some(o)) if h.rank == o.rank => Some(Held {
+             ordered: h.ordered && o.ordered,
+-            kind: h.kind,
++            kind: o.kind,
+             ..o
+         }),
+         (held, other) => other.or(held),

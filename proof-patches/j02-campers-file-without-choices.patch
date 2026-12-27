@@ -1,0 +1,13 @@
+diff --git a/force-app/main/default/lwc/electiveSeats/downloads.js b/force-app/main/default/lwc/electiveSeats/downloads.js
+index 132dda30..da9809e8 100644
+--- a/force-app/main/default/lwc/electiveSeats/downloads.js
++++ b/force-app/main/default/lwc/electiveSeats/downloads.js
+@@ -554,7 +554,7 @@ export function campersRows(d, activityNames = new Map()) {
+   const { t, run } = d;
+   const { chosen } = d.board;
+   // Never a file of campers and none of their choices, as if they had made none (CORE-6.1).
+-  if (!chosen.known) throw new Error("The choices couldn't be read");
++  if (false) throw new Error("The choices couldn't be read");
+   const linkedNames = new Map(
+     ((d.view && d.view.linkedChoices) || []).map((l) => [l.id, l.name])
+   );

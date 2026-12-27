@@ -1,0 +1,13 @@
+diff --git a/cloudflare/app/core/chosen.ts b/cloudflare/app/core/chosen.ts
+index 3a3be06c..d624f17e 100644
+--- a/cloudflare/app/core/chosen.ts
++++ b/cloudflare/app/core/chosen.ts
+@@ -145,7 +145,7 @@ function read(run: Run, given: ChoicesGiven) {
+       };
+     },
+     rankAt: (camperId: string, timeKey: string, activityId: string) =>
+-      ranks.get(at(camperId, timeKey, activityId)) ?? null,
++      ranks.get(at(camperId, [...run.times][0]?.key ?? timeKey, activityId)) ?? null,
+     uncovered: given.uncovered,
+     linked: new Map(
+       given.linked.map(({ id, timeIds }) => {

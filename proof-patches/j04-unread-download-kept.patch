@@ -1,0 +1,13 @@
+diff --git a/force-app/main/default/lwc/electiveSeats/electiveSeats.js b/force-app/main/default/lwc/electiveSeats/electiveSeats.js
+index 6a2bb2f5..46bae110 100644
+--- a/force-app/main/default/lwc/electiveSeats/electiveSeats.js
++++ b/force-app/main/default/lwc/electiveSeats/electiveSeats.js
+@@ -1696,7 +1696,7 @@ export default class ElectiveSeats extends LightningElement {
+     const data = await runDownload({ runId: view.run.id });
+     const reading = readDownload(data, this.t);
+     // One read while the engine gave no answer isn't kept: trying again reads it again.
+-    this.downloadHeld = reading.board.chosen.known
++    this.downloadHeld = reading
+       ? {
+           runId: view.run.id,
+           revision: view.revision,

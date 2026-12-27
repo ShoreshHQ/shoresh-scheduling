@@ -1,0 +1,13 @@
+diff --git a/cloudflare/app/core/linked-given.ts b/cloudflare/app/core/linked-given.ts
+index 157836ec..74639b41 100644
+--- a/cloudflare/app/core/linked-given.ts
++++ b/cloudflare/app/core/linked-given.ts
+@@ -42,7 +42,7 @@ export function withLinkedGiven(
+     });
+   const given = async (run: object): Promise<RunGiven> => ({
+     ...run,
+-    linkedGiven: await answered(run)
++    linkedGiven: (run as { linkedChoices: unknown[] }).linkedChoices.length ? await answered(run) : null
+   });
+   const over = (
+     name: string,

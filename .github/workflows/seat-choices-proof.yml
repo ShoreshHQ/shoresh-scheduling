@@ -1,0 +1,62 @@
+name: Seat choices, today's code against the core (scratch, never merged)
+on:
+  push:
+    branches: [proof/seats-times]
+permissions:
+  contents: read
+jobs:
+  runs:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: cd core && rustup toolchain install && ./build-wasm.sh
+      - name: 25,000 runs of choices, and 5,000 seat camps
+        run: |
+          DIFF_CHOICES_SEEDS=25000 DIFF_CHOICES_FROM=$(( ${{ matrix.part }} * 25000 + 1 )) npx sfdx-lwc-jest -- --config jest.differential.config.js --maxWorkers=1 seatChoices
+          DIFF_SEATS_SEEDS=5000 DIFF_SEATS_FROM=$(( ${{ matrix.part }} * 5000 + 100001 )) npx sfdx-lwc-jest -- --config jest.differential.config.js --maxWorkers=1 __tests__/seats.test
+  mistakes:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && cd cloudflare && npm ci
+      - run: cd core && rustup toolchain install
+      - name: Each mistake alone, after the clean copy passes
+        run: |
+          check() {
+            local log=$RUNNER_TEMP/$1; mkdir -p "$log"; failed=
+            (cd core && ./build-wasm.sh && ./build-wasm.sh --features live --target-dir target/live) > "$log/build" 2>&1 || { echo "$1: DID NOT COMPILE" | tee -a "$GITHUB_STEP_SUMMARY"; tail -20 "$log/build"; return; }
+            node scripts/engine-wasm-check.mjs core/target/wasm32-unknown-unknown/release/engine.wasm > "$log/cases" 2>&1 || failed="$failed shared-cases"
+            npx sfdx-lwc-jest -- --config jest.differential.config.js --maxWorkers=1 seatChoices > "$log/random" 2>&1 || failed="$failed random-runs"
+            (cd cloudflare && node --test --import ./test/limit.ts --test-concurrency=1 test/app-seats.test.ts) > "$log/page" 2>&1 || failed="$failed app-seats"
+            npx sfdx-lwc-jest -- --maxWorkers=2 electiveSeats > "$log/jest" 2>&1 || failed="$failed jest-electiveSeats"
+            (cd cloudflare && node app/build.ts) > "$log/app" 2>&1 || failed="$failed page-build"
+            if [ -n "$failed" ]; then echo "$1: CAUGHT by$failed" | tee -a "$GITHUB_STEP_SUMMARY"; else echo "$1: SURVIVED" | tee -a "$GITHUB_STEP_SUMMARY"; fi
+            grep -hE "✖|✕|Error:" "$log"/{cases,random,page,jest,app} | sort -u | head -6 || true
+          }
+          check unplanted; [ -z "$failed" ] || { tail -40 "$RUNNER_TEMP"/unplanted/*; exit 1; }
+          n=0; tried=0
+          for p in proof-patches/*.patch; do
+            if [ $(( n++ % 6 )) = ${{ matrix.part }} ]; then
+              git apply "$p" || { echo "$p DID NOT APPLY" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1; }
+              check "$(basename "$p" .patch)"; tried=$((tried+1))
+              git apply -R "$p"; git diff --exit-code
+            fi
+          done
+          echo "tried $tried"; [ "$tried" -gt 0 ]

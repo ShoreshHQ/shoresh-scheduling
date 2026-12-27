@@ -1,0 +1,13 @@
+diff --git a/core/engine/src/seats/saved.rs b/core/engine/src/seats/saved.rs
+index 3b42df2e..cb3e085f 100644
+--- a/core/engine/src/seats/saved.rs
++++ b/core/engine/src/seats/saved.rs
+@@ -432,7 +432,7 @@ fn names_of(period: &str) -> Vec<String> {
+     let is_number = |t: &str| !t.is_empty() && t.bytes().all(|b| b.is_ascii_digit());
+     let mut names = vec![fold_name(raw)];
+     if is_number(raw) {
+-        names.extend([format!("period{raw}"), format!("block{raw}")]);
++        names.extend([format!("period{raw}"), format!("blocks{raw}")]);
+     }
+     for word in ["period", "block"] {
+         if raw

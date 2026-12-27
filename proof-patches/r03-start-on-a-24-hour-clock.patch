@@ -1,0 +1,13 @@
+diff --git a/core/engine/src/seats/saved.rs b/core/engine/src/seats/saved.rs
+index 3b42df2e..54788ff3 100644
+--- a/core/engine/src/seats/saved.rs
++++ b/core/engine/src/seats/saved.rs
+@@ -369,7 +369,7 @@ fn start(clock: &str) -> Option<String> {
+     let hour = if hour % 12.0 == 0.0 {
+         12.0
+     } else {
+-        hour % 12.0
++        hour
+     };
+     Some(format!("{hour}{minute:02}"))
+ }
