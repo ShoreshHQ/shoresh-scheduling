@@ -203,9 +203,7 @@ export function openRun<
     const sent = page.sentTo() ?? {};
     const start = setAndWeek(spot, sent, now);
     // Only at first: later, the person stays where they have gone since.
-    const named =
-      isFirst && spot.runId === null ? onRun(start, early ?? sent, now) : null;
-    early = null;
+    const named = isFirst ? onRun(start, early ?? sent, now) : null;
     await open(settled(named ?? start, now));
   }
 

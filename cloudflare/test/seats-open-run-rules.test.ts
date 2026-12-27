@@ -356,6 +356,15 @@ it("no season yet: nothing is asked; no elective set: what to do first; cleared:
   assert.equal(opened(at).run.is, "none");
 });
 
+it("Clear left the seats that were open: what opens again is the draft, as on coming there", async () => {
+  const at = await started({ ...WEEK_1, scheduleId: "gen1", runId: "final" });
+  await at.reads[0]?.answer(view("final"));
+  at.open.closed();
+  void at.open.read();
+  await at.lists[1]?.answer(RUNS);
+  assert.deepEqual(opened(at).run, { is: "reading", id: "draft" });
+});
+
 it("tells every change until it is stopped", async () => {
   const at = await started();
   let told = 0;

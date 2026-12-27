@@ -180,7 +180,11 @@ class Both {
       case "clearPicture":
         return { stamp: "s", weeks: [], save: null };
       case "clearElectives":
-        this.camp = { ...this.camp, runs: [] };
+        // One week's, so what is open may be there still.
+        this.camp = {
+          ...this.camp,
+          runs: this.camp.runs.filter(({ weekId }) => weekId !== "w2")
+        };
         return { campers: 2, picture: null };
       case "openRun":
         return its && this.#view(its);
@@ -476,7 +480,11 @@ async function madeUp(seed: number, met: Map<string, number>): Promise<void> {
   const weeks = ["w1", "w2", "w3"];
   const schedules = CAMP.schedules.map(([id]) => id);
   const both = new Both(
-    { ...CAMP, runs: CAMP.runs.filter(() => below(3) > 0) },
+    {
+      ...CAMP,
+      ...(below(20) === 0 && { weeks: [], schedules: [] }),
+      runs: CAMP.runs.filter(() => below(3) > 0)
+    },
     below(3) === 0 ? WORDS : []
   );
   const sentTo = (): object | null =>
@@ -508,6 +516,9 @@ async function madeUp(seed: number, met: Map<string, number>): Promise<void> {
   };
   const save = (does: (screen: Screen) => Promise<void>) => (screen: Screen) =>
     does(screen);
+  if (both.camp.weeks.length === 0) {
+    both.camp = { ...both.camp, runs: [] };
+  }
   await both.opens(sentTo());
   for (let step = 0; step < 40; step += 1) {
     const waiting = [...both.waiting];
