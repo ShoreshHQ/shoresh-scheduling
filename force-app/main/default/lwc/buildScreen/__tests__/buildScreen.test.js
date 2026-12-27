@@ -8,18 +8,6 @@ import { buildTerms } from "c/terms";
 // rainy day's version, coming back to the window, the same on Generated Schedule and Manual
 // Build. Each screen's own suites show the same through its page.
 
-const apex = () => ({ default: jest.fn() });
-jest.mock("@salesforce/apex/SpecialPlacingController.setUpItem", () => apex(), {
-  virtual: true
-});
-jest.mock(
-  "@salesforce/apex/SpecialPlacingController.takeOffDay",
-  () => apex(),
-  {
-    virtual: true
-  }
-);
-
 const SEASON = {
   programs: [
     { program: { Id: "p1", Name: "Juniors" } },

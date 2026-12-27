@@ -14,21 +14,6 @@ import {
 import { flush } from "test-support/flush";
 import { drawnDots } from "test-support/week-editor";
 
-const apex = () => ({ default: jest.fn() });
-jest.mock(
-  "@salesforce/apex/SchedulesController.getSavedSchedules",
-  () => apex(),
-  {
-    virtual: true
-  }
-);
-jest.mock("@salesforce/apex/SchedulesController.openSchedule", () => apex(), {
-  virtual: true
-});
-jest.mock("@salesforce/apex/SchedulesController.renameSchedule", () => apex(), {
-  virtual: true
-});
-
 jest.mock("c/download", () => ({
   ...jest.requireActual("c/download"),
   downloadWorkbook: jest.fn(() => Promise.resolve())

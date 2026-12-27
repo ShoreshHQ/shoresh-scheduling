@@ -5,12 +5,6 @@ import { buildTerms } from "c/terms";
 import { buildInPieces, nextTurn } from "../pieces";
 import { BIG, PROGRAM, WEEK, camp } from "./data/camp";
 
-jest.mock(
-  "@salesforce/apex/GeneratedScheduleController.getInputs",
-  () => ({ default: jest.fn() }),
-  { virtual: true }
-);
-
 const terms = buildTerms([]);
 
 async function bigInput() {

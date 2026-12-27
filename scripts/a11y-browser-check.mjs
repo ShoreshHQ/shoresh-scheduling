@@ -154,7 +154,7 @@
  *   footnotes go to their notes and back by keyboard, and Legal shows its copyright, licence
  *   and code;
  * - axe-core (WCAG 2.0/2.1/2.2 A and AA) on each screen.
- * It writes a plain report (default docs/a11y-browser-check-<today>.md). It fixes nothing.
+ * It writes a plain report (default report-<today>.md, beside the screenshots). It fixes nothing.
  *
  * The sign-in link comes from `sf org open --url-only --json` and stays in memory: it is never
  * printed, logged or written, and every message is scrubbed of links and session ids
@@ -257,12 +257,13 @@ const argValue = (name, fallback) => {
   return i >= 0 && args[i + 1] ? args[i + 1] : fallback;
 };
 const today = new Date().toISOString().slice(0, 10);
-const reportPath = resolve(
-  ROOT,
-  argValue("--report", `docs/a11y-browser-check-${today}.md`)
-);
 const shotsDir = resolve(
   argValue("--shots", join(tmpdir(), "a11y-browser-check"))
+);
+// Beside the screenshots, out of the repo: a run's report is a record of that day, not a document.
+const reportPath = resolve(
+  ROOT,
+  argValue("--report", join(shotsDir, `report-${today}.md`))
 );
 const headed = args.includes("--headed");
 // Where the hand's pictures go (Roots R2: cards in hand, one being played away, a calm hand), if
@@ -933,7 +934,9 @@ async function rootsPictureProof(screen, violations) {
   );
   const letGo = mismatch.nodes.filter((n) => isRootsPictureMismatch(n, facts));
   if (letGo.length) {
-    const cards = letGo.map((n) => /data-card="([^"]+)"/.exec(n.html)[1]);
+    const cards = letGo.map(
+      (n) => /data-(?:card|hand)="([^"]+)"/.exec(n.html)[1]
+    );
     results.pass(
       screen,
       "axe: label-content-name-mismatch, words drawn in a Roots card's picture (named exception)",
@@ -1587,7 +1590,7 @@ async function bunkMoves() {
   /** Bunk 1's unit chosen in its details, its note read, then Enter in its name box. */
   const move = async (from, to, expectedNote) => {
     await (await nameBox()).focus();
-    const chevron = new RegExp(`^${BUNK} details$`);
+    const chevron = new RegExp(`^${BUNK} Details$`);
     if (!(await tabTo(named(chevron, { tag: "button" }), { max: 60 })))
       throw new Error(`${BUNK}'s details chevron not reached with Tab.`);
     await press("Enter", 600);
@@ -2469,9 +2472,11 @@ async function dotField() {
 
 // ---------- Roots: the canasta table (ADR 0020, wiki decisions 60 to 68) ----------
 
-// The Weeks card's spoken name (rootsFaces spokenName): the name, the year, then how many weeks have a schedule.
+// The Weeks card's spoken name (rootsFaces spokenName): the name, the year, then how many weeks have a
+// schedule and how many are set up without one. The made-up camp has the year and both counts, so
+// all are required: a card that lost one is not the card this check means.
 const WEEKS_CARD =
-  /^Weeks(, \d{4})?(\. \d+ weeks? with a schedule(, \d+ weeks? set up without one)?\.)?$/;
+  /^Weeks, \d{4}\. \d+ weeks? with a schedule, \d+ weeks? set up without one\.$/;
 const isCard = (re) => (f) =>
   f.tag === "button" && f.components.includes("c-roots") && re.test(f.name);
 const meldOpen = (key) =>
@@ -2514,7 +2519,7 @@ async function rootsTable() {
   await press("Escape", 900);
   const closed = !(await meldOpen("camp"));
   const back = await focus();
-  if (closed && back && /^Weeks$/.test(back.name)) {
+  if (closed && back && WEEKS_CARD.test(back.name)) {
     results.pass(
       S,
       "Escape closes the meld, the cursor on its front card",
@@ -2550,7 +2555,7 @@ async function rootsTable() {
   await press("Shift+Tab", 300);
   await expectFocus(S, "Shift+Tab back to the Weeks card", {
     tag: "button",
-    name: /^Weeks$/
+    name: WEEKS_CARD
   });
   await press("Enter", 30);
   // The first frame waits for the screen to be drawn; watch for the clip for up to 1.5 s.
@@ -2588,7 +2593,7 @@ async function rootsTable() {
   await press("Enter", 1800);
   await expectFocus(S, "Back on Roots: the cursor on the card it came from", {
     tag: "button",
-    name: /^Weeks$/
+    name: WEEKS_CARD
   });
   // The pointer: resting on Activities & Events opens it; leaving closes it.
   await press("Escape", 600);
@@ -2646,7 +2651,7 @@ async function rootsTable() {
       "The menu's Roots: the cursor on the card it came from",
       {
         tag: "button",
-        name: /^Weeks$/
+        name: WEEKS_CARD
       }
     );
   } finally {
@@ -3460,10 +3465,10 @@ async function focusedAttr(attr) {
 async function importLastYear() {
   const S = "Import last year";
   const link =
-    (await tabTo(named(/^(Re-)?[Ii]mport last year$/, { tag: "button" }), {
+    (await tabTo(named(/^(Re-import|Import) Last Year$/, { tag: "button" }), {
       max: 80
     })) ||
-    (await tabTo(named(/^(Re-)?[Ii]mport last year$/, { tag: "button" }), {
+    (await tabTo(named(/^(Re-import|Import) Last Year$/, { tag: "button" }), {
       max: 80,
       back: true
     }));
@@ -3988,14 +3993,14 @@ async function specialEvents() {
   ).indexOf(DAY);
   await inputs.nth(at).focus();
   const chevron = await tabTo(
-    named(new RegExp(`^${DAY} details$`, "i"), { tag: "button" }),
+    named(new RegExp(`^${DAY} Details$`), { tag: "button" }),
     { max: 20 }
   );
   if (!chevron) throw new Error(`${DAY}'s details chevron not reached.`);
   await press("Enter", 1200);
   await expectFocus(E, "Opening an item's details: focus on their heading", {
     tag: /^h[1-3]$/,
-    name: new RegExp(`^${DAY} details$`, "i")
+    name: new RegExp(`^${DAY} Details$`)
   });
   await axe("Special events, an item's details open");
   await specialSchedule(E, DAY);
@@ -4003,7 +4008,7 @@ async function specialEvents() {
   await takeOffADay(E, DAY);
   if (
     !(await tabTo(
-      named(new RegExp(`^Close ${DAY} details$`, "i"), { tag: "button" }),
+      named(new RegExp(`^Close ${DAY} Details$`), { tag: "button" }),
       {
         max: 8,
         back: true
@@ -4014,7 +4019,7 @@ async function specialEvents() {
   await press("Enter", 800);
   await expectFocus(E, "Closing the details: focus back on the row's chevron", {
     tag: "button",
-    name: new RegExp(`^${DAY} details$`, "i")
+    name: new RegExp(`^${DAY} Details$`)
   });
   // On a day, it can't be deleted (ADR 0014 choice 8): takeOffADay took it off.
   await inputs.nth(at).focus();
@@ -4120,7 +4125,7 @@ async function putOnADay(E, DAY) {
 async function takeOffADay(E, DAY) {
   if (
     !(await tabTo(
-      named(new RegExp(`^Take ${DAY} off .+ · \\w+day$`), { tag: "button" }),
+      named(new RegExp(`^Take ${DAY} Off .+ · \\w+day$`), { tag: "button" }),
       { max: 6, back: true }
     ))
   )
@@ -4284,7 +4289,11 @@ async function aboutLegal() {
     await shot(S, "note");
     results.fail(S, "Enter on Note 1: focus on the note", "Not on note 1.");
   }
-  if (!(await tabTo(named(/^Back to note 1 /, { tag: "a" }), { max: 3 })))
+  if (
+    !(await tabTo(named(/^Back to Note 1 in the Text$/, { tag: "a" }), {
+      max: 3
+    }))
+  )
     throw new Error("Note 1's way back was not reached with Tab.");
   await press("Enter", 600);
   await expectFocus(S, "The way back: focus on Note 1 in the text", {
@@ -4393,13 +4402,13 @@ async function electiveCampWord() {
   const electives = await label("electives");
   const seats = await label("electiveSeats");
   const STEP = "Electives: the menu uses the camp's word";
-  if (electives.startsWith(guess) && seats.startsWith(`${word} seats`)) {
+  if (electives.startsWith(guess) && seats.startsWith(`${word} Seats`)) {
     results.pass(W, STEP, `"${electives}" and "${seats}".`);
   } else {
     results.fail(
       W,
       STEP,
-      `"${electives}" and "${seats}", expected "${guess}" and "${word} seats".`
+      `"${electives}" and "${seats}", expected "${guess}" and "${word} Seats".`
     );
   }
   await box("singular").focus();
@@ -4568,7 +4577,7 @@ async function activityChangesPriority() {
   await inputs.first().focus();
   const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const chevron = await tabTo(
-    named(new RegExp(`^${escaped} details$`, "i"), { tag: "button" }),
+    named(new RegExp(`^${escaped} Details$`), { tag: "button" }),
     { max: 40 }
   );
   if (!chevron) throw new Error(`${name}'s details chevron not reached.`);
@@ -4623,7 +4632,7 @@ async function activityChangesPriority() {
   await expectFocus(
     A,
     `Closing the details: focus on ${name}'s chevron in the ${to} section`,
-    { tag: "button", name: new RegExp(`^${escaped} details$`, "i") }
+    { tag: "button", name: new RegExp(`^${escaped} Details$`) }
   );
   // Back as it began: the details again, Priority back.
   await press("Enter", 1500);
@@ -4833,7 +4842,7 @@ async function manualBuild(openManual) {
     await expectFocus(S, "Edit opens: focus on its first row", {
       role: "menuitem"
     });
-    if (!(await arrowTo(/^Clear day$/i))) {
+    if (!(await arrowTo(/^Clear Day$/))) {
       throw new Error("Clear day not reached with the arrows in Edit.");
     }
     // Clear asks first with its preview when the day has anything on it (WEEK-6.15, Greg
@@ -4900,7 +4909,7 @@ async function manualBuild(openManual) {
   await step(S, "Copy day to…, then focus", async () => {
     if (!(await openRailMenu(/^Edit$/)))
       throw new Error("Edit not reached with Tab.");
-    if (!(await arrowTo(/^Copy day to/i)))
+    if (!(await arrowTo(/^Copy Day To/)))
       throw new Error("Copy day to… not reached with the arrows in Edit.");
     // Enter opens its days under it; Down goes to the first.
     await press("Enter", 400);
@@ -4912,7 +4921,7 @@ async function manualBuild(openManual) {
     await press("Escape", 400);
     await expectFocus(S, "Escape: focus back on Edit", { name: /^Edit$/ });
     await press("Enter", 500);
-    if (!(await arrowTo(/^Copy day to/i)))
+    if (!(await arrowTo(/^Copy Day To/)))
       throw new Error("Copy day to… not reached again.");
     await press("Enter", 400);
     await press("ArrowDown", 200);
@@ -6621,7 +6630,7 @@ async function deleteSetupChange(S) {
 /** Adds the made-up fixed activity in the blank row, by keyboard. */
 async function addSetupChange(S) {
   await openFromMenu(S, /^Fixed Activities/);
-  const blank = await tabTo(named(/^Add Fixed activity\b/, { tag: "input" }), {
+  const blank = await tabTo(named(/^Add Fixed Activity\b/, { tag: "input" }), {
     max: 40
   });
   if (!blank) throw new Error("The blank row's name box not reached.");
@@ -6641,7 +6650,7 @@ async function addSetupChange(S) {
     "After adding: focus back in the blank row's first box",
     {
       tag: "input",
-      name: /^Add Fixed activity\b(?!.*(Length|Week))/
+      name: /^Add Fixed Activity\b(?!.*(Length|Week))/
     }
   );
 }
@@ -6963,7 +6972,7 @@ async function electives() {
           .first()
           .waitFor({ timeout: 60000 });
         await axe(E);
-        const chevron = named(new RegExp(`^${names.linked} details$`), {
+        const chevron = named(new RegExp(`^${names.linked} Details$`), {
           tag: "button"
         });
         if (!(await tabTo(chevron, { max: 80 })))
@@ -6974,7 +6983,7 @@ async function electives() {
           "An offering's chevron: focus on its details' heading",
           {
             tag: /^h[1-3]$/,
-            name: new RegExp(`^${names.linked} details$`)
+            name: new RegExp(`^${names.linked} Details$`)
           }
         );
         const shownName = await page
@@ -6994,7 +7003,7 @@ async function electives() {
         await axe("Electives, a linked choice edited");
         if (
           !(await tabTo(
-            named(new RegExp(`^Close ${names.linked} details$`), {
+            named(new RegExp(`^Close ${names.linked} Details$`), {
               tag: "button"
             }),
             { max: 60, back: true }
@@ -7007,11 +7016,11 @@ async function electives() {
           "Closing the details: focus back on the row's chevron",
           {
             tag: "button",
-            name: new RegExp(`^${names.linked} details$`)
+            name: new RegExp(`^${names.linked} Details$`)
           }
         );
         // Looks right (Greg's pick 2026-11-12, commit 9a013035: Guessed + Looks right, never
-        // Proposed/Confirm; named "<activity>: Guessed. Looks right") as the mock-up draws it:
+        // Proposed/Confirm; named "<activity>: Guessed. Looks Right") as the mock-up draws it:
         // faded out at rest, shown under the pointer or with the keyboard in its row (repo ADR
         // 0018 choice 15).
         const confirmShown = () =>
@@ -7035,7 +7044,7 @@ async function electives() {
           !(await tabTo(
             named(
               new RegExp(
-                `^${names.proposed.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}: Guessed\\. Looks right$`
+                `^${names.proposed.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}: Guessed\\. Looks Right$`
               )
             ),
             { max: 30 }
@@ -7340,7 +7349,7 @@ async function electivesImport(E, names) {
   // The button that says what saving does is on the rail, above the table, each count with its
   // kind (word walk W1, commit b340ae5b): "Change 1 elective", in the camp's Elective word.
   if (
-    !(await tabTo(named(/^Change 1 elective$/, { tag: "button" }), {
+    !(await tabTo(named(/^Change 1 Elective$/, { tag: "button" }), {
       max: 40,
       back: true
     }))

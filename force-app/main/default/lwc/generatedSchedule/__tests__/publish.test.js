@@ -28,43 +28,6 @@ import {
 } from "./data/camp";
 import { flush, until } from "test-support/flush";
 
-const apex = () => ({ default: jest.fn() });
-jest.mock(
-  "@salesforce/apex/GeneratedScheduleController.getInputs",
-  () => apex(),
-  { virtual: true }
-);
-jest.mock(
-  "@salesforce/apex/GeneratedScheduleController.saveWeek",
-  () => apex(),
-  { virtual: true }
-);
-jest.mock(
-  "@salesforce/apex/GeneratedScheduleController.setLocks",
-  () => apex(),
-  { virtual: true }
-);
-jest.mock(
-  "@salesforce/apex/GeneratedScheduleController.saveSlots",
-  () => apex(),
-  { virtual: true }
-);
-jest.mock(
-  "@salesforce/apex/GeneratedScheduleController.previewPublish",
-  () => apex(),
-  { virtual: true }
-);
-jest.mock(
-  "@salesforce/apex/GeneratedScheduleController.publish",
-  () => apex(),
-  { virtual: true }
-);
-jest.mock(
-  "@salesforce/apex/GeneratedScheduleController.unpublish",
-  () => apex(),
-  { virtual: true }
-);
-
 const SETUP = nsRecord({
   season: { Id: "a0Z000000000001AAA", Name: "Summer 2026" },
   weeks: [{ Id: WEEK, Name: "Week 1" }],

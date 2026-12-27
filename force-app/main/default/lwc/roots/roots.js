@@ -512,6 +512,13 @@ export default class Roots extends LightningElement {
     return !this.campHasData;
   }
 
+  /** The last import's row: asks for more room beside the buttons while it holds the questions button. */
+  get lastImportClass() {
+    return this.lastImport && this.lastImport.open
+      ? "last-import last-import_open"
+      : "last-import";
+  }
+
   /**
    * The season's last import that stands: "Last import: <files>", and <when> under it (the
    * whole line, "Last import: <files>, <when>", when the pointer rests on it).

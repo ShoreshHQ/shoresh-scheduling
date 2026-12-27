@@ -10,17 +10,6 @@ import { nsRecord } from "test-support/namespace";
 import { MONDAY, TUESDAY, assignedView, seat } from "./data/run";
 import { flush } from "test-support/flush";
 
-const apex = () => ({ default: jest.fn() });
-jest.mock("@salesforce/apex/ElectiveSeatsController.seatsSetup", () => apex(), {
-  virtual: true
-});
-jest.mock("@salesforce/apex/ElectiveSeatsController.openRun", () => apex(), {
-  virtual: true
-});
-jest.mock("@salesforce/apex/ElectiveSeatsController.changeSeat", () => apex(), {
-  virtual: true
-});
-
 const SETUP = {
   season: { Id: "se1", Name: "Summer 2027", Camp__c: "ca1" },
   weeks: [{ Id: "w1", Name: "Week 1" }],

@@ -15,26 +15,6 @@ import { flush } from "test-support/flush";
 // cell setup changed, a full rain plan and a placement with no room; the Build list still names
 // each (CORE-6.1). Synthetic data only.
 
-const apex = () => ({ default: jest.fn() });
-jest.mock(
-  "@salesforce/apex/GeneratedScheduleController.getInputs",
-  () => apex(),
-  { virtual: true }
-);
-jest.mock(
-  "@salesforce/apex/GeneratedScheduleController.saveWeek",
-  () => apex(),
-  { virtual: true }
-);
-jest.mock(
-  "@salesforce/apex/SetupMatchController.getSetupChanges",
-  () => apex(),
-  { virtual: true }
-);
-jest.mock("@salesforce/apex/SchedulesController.getVersions", () => apex(), {
-  virtual: true
-});
-
 const SETUP = nsRecord({
   season: { Id: "a0Z000000000001AAA", Name: "Summer 2026" },
   weeks: [{ Id: WEEK, Name: "Week 1" }],

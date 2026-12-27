@@ -9,14 +9,6 @@ import applyToWeek from "@salesforce/apex/WeekApplyController.applyToWeek";
 import { buildTerms } from "c/terms";
 import { flush } from "test-support/flush";
 
-const apex = () => ({ default: jest.fn() });
-jest.mock("@salesforce/apex/WeekApplyController.previewApply", () => apex(), {
-  virtual: true
-});
-jest.mock("@salesforce/apex/WeekApplyController.applyToWeek", () => apex(), {
-  virtual: true
-});
-
 const WEEKS = [
   { value: "w2", label: "Week 2" },
   { value: "w3", label: "Week 3" },

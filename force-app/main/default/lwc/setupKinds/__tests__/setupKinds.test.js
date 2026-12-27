@@ -24,12 +24,6 @@ import {
 } from "../../campSetup/setupColumns";
 import { newRowIn, orderField, SETUP_KINDS, setupKind } from "c/setupKinds";
 
-jest.mock(
-  "@salesforce/apex/SetupTablesController.groupPlacements",
-  () => ({ default: jest.fn() }),
-  { virtual: true }
-);
-
 const { kinds } = JSON.parse(
   require("fs").readFileSync(
     require("path").join(__dirname, "../../../staticresources/SetupKinds.json"),

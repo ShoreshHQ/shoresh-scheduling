@@ -9,17 +9,6 @@ import { buildTerms } from "c/terms";
 import { nsRecord } from "test-support/namespace";
 import { flush } from "test-support/flush";
 
-jest.mock(
-  "@salesforce/apex/SpecialPlacingController.putOnDay",
-  () => ({ default: jest.fn() }),
-  { virtual: true }
-);
-jest.mock(
-  "@salesforce/apex/SpecialPlacingController.takeOffDay",
-  () => ({ default: jest.fn() }),
-  { virtual: true }
-);
-
 const SETUP = {
   weeks: [
     {

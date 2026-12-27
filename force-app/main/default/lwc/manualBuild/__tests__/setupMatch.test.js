@@ -24,45 +24,6 @@ import { flush } from "test-support/flush";
 // works out (SetupMatch), the line under the toolbar, and "Update to Match Setup", shown first,
 // one change at a time or all at once. Synthetic camp: draftFixture.
 
-const apex = () => ({ default: jest.fn() });
-jest.mock("@salesforce/apex/ManualBuildController.getDraft", () => apex(), {
-  virtual: true
-});
-jest.mock(
-  "@salesforce/apex/ManualBuildController.startBlankWeek",
-  () => apex(),
-  {
-    virtual: true
-  }
-);
-jest.mock("@salesforce/apex/ManualBuildController.saveSlots", () => apex(), {
-  virtual: true
-});
-jest.mock(
-  "@salesforce/apex/SetupMatchController.getSetupChanges",
-  () => apex(),
-  {
-    virtual: true
-  }
-);
-jest.mock(
-  "@salesforce/apex/SetupMatchController.updateToMatchSetup",
-  () => apex(),
-  {
-    virtual: true
-  }
-);
-jest.mock("@salesforce/apex/SchedulesController.getVersions", () => apex(), {
-  virtual: true
-});
-jest.mock(
-  "@salesforce/apex/ManualBuildController.restoreVersion",
-  () => apex(),
-  {
-    virtual: true
-  }
-);
-
 const SETUP = nsRecord({
   season: { Id: "se1", Name: "Summer 2026" },
   weeks: [{ Id: "w1", Name: "Week 1" }],

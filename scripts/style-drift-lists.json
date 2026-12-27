@@ -473,12 +473,9 @@
     ],
     "force-app/main/default/lwc/specialDetails/specialDetails.css": [
       "focus-shadow-only .open-schedule:focus-visible { box-shadow }",
-      "focus-shadow-only .panel-close:focus-visible { box-shadow }",
       "focus-shadow-only .place-select:focus-visible { box-shadow }",
       "focus-shadow-only .placed-off:focus-visible { box-shadow }",
       "raw-colour color: #fff",
-      "raw-size font-size: 15px",
-      "raw-size letter-spacing: -0.01em",
       "raw-size letter-spacing: 0.06em"
     ],
     "force-app/main/default/lwc/weekEditor/weekEditor.css": [

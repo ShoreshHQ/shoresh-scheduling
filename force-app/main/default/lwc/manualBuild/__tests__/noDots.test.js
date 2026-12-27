@@ -15,30 +15,6 @@ import { flush } from "test-support/flush";
 // setup changed, a full rain plan and something left out; the Build list still names each problem
 // (CORE-6.1). Synthetic camp: draftFixture, with the setup below.
 
-const apex = () => ({ default: jest.fn() });
-jest.mock("@salesforce/apex/ManualBuildController.getDraft", () => apex(), {
-  virtual: true
-});
-jest.mock(
-  "@salesforce/apex/ManualBuildController.startBlankWeek",
-  () => apex(),
-  { virtual: true }
-);
-jest.mock("@salesforce/apex/ManualBuildController.saveSlots", () => apex(), {
-  virtual: true
-});
-jest.mock("@salesforce/apex/ManualBuildController.addActivity", () => apex(), {
-  virtual: true
-});
-jest.mock(
-  "@salesforce/apex/SetupMatchController.getSetupChanges",
-  () => apex(),
-  { virtual: true }
-);
-jest.mock("@salesforce/apex/SchedulesController.getVersions", () => apex(), {
-  virtual: true
-});
-
 // Swim: 1 to 2 a week. Soccer: 2 to 3 a week, one bunk at a time. Both bunks are in Juniors.
 const SETUP = nsRecord({
   season: { Id: "se1", Name: "Summer 2026" },

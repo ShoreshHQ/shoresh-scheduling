@@ -24,12 +24,6 @@ import { buildTerms } from "c/terms";
 import { nsRecord } from "test-support/namespace";
 import { flush } from "test-support/flush";
 
-jest.mock(
-  "@salesforce/apex/LinkedChoicesController.linkedChoicePlaces",
-  () => ({ default: jest.fn() }),
-  { virtual: true }
-);
-
 const terms = buildTerms([
   {
     term: "LinkedChoice",

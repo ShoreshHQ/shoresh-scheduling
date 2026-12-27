@@ -30,24 +30,6 @@ const apexCode = (name) => {
   return found ? found[1] : null;
 };
 
-const apex = () => ({ default: jest.fn() });
-jest.mock(
-  "@salesforce/apex/SetupMatchController.getSetupChanges",
-  () => apex(),
-  { virtual: true }
-);
-jest.mock(
-  "@salesforce/apex/SetupMatchController.updateToMatchSetup",
-  () => apex(),
-  { virtual: true }
-);
-jest.mock("@salesforce/apex/SchedulesController.getVersions", () => apex(), {
-  virtual: true
-});
-jest.mock("@salesforce/apex/SchedulesController.renameSchedule", () => apex(), {
-  virtual: true
-});
-
 const ROW = (key) => ({ key, lines: [] });
 const PREVIEW = {
   revisions: "r1",

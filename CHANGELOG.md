@@ -30,6 +30,11 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Changed
 
+- Roots: the worksheet bar keeps every button in the window from a phone to a wide screen, on one row
+  on a laptop once no import questions are left, and the cards at the bottom read aloud with their
+  words apart (2026-12-26).
+- Special Events' details panel looks like the ones on Activities and Electives (2026-12-26).
+
 - Headings, buttons, tabs and menu names capitalize each word on every screen, Shoresh's own names
   like Time Blocks and Elective Seats included; a word your camp typed stays as you typed it. The
   cards at the bottom of Roots say aloud the words they show (2026-12-26).

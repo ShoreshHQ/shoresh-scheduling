@@ -23,51 +23,6 @@ import { flush } from "test-support/flush";
 // Versions on Manual Build (Save version, Restore, rename, delete) and Start from another week.
 // Synthetic camp: draftFixture.
 
-const apex = () => ({ default: jest.fn() });
-jest.mock("@salesforce/apex/ManualBuildController.getDraft", () => apex(), {
-  virtual: true
-});
-jest.mock(
-  "@salesforce/apex/ManualBuildController.startBlankWeek",
-  () => apex(),
-  { virtual: true }
-);
-jest.mock("@salesforce/apex/ManualBuildController.saveSlots", () => apex(), {
-  virtual: true
-});
-jest.mock("@salesforce/apex/ManualBuildController.addActivity", () => apex(), {
-  virtual: true
-});
-jest.mock("@salesforce/apex/ManualBuildController.saveVersion", () => apex(), {
-  virtual: true
-});
-jest.mock(
-  "@salesforce/apex/ManualBuildController.restoreVersion",
-  () => apex(),
-  { virtual: true }
-);
-jest.mock(
-  "@salesforce/apex/ManualBuildController.deleteVersion",
-  () => apex(),
-  { virtual: true }
-);
-jest.mock(
-  "@salesforce/apex/ManualBuildController.getWeekSources",
-  () => apex(),
-  { virtual: true }
-);
-jest.mock(
-  "@salesforce/apex/ManualBuildController.startFromWeek",
-  () => apex(),
-  { virtual: true }
-);
-jest.mock("@salesforce/apex/SchedulesController.getVersions", () => apex(), {
-  virtual: true
-});
-jest.mock("@salesforce/apex/SchedulesController.renameSchedule", () => apex(), {
-  virtual: true
-});
-
 const SETUP = {
   season: { Id: "se1", Name: "Summer 2026" },
   weeks: [

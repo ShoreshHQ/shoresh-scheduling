@@ -8,11 +8,6 @@ import getTable from "@salesforce/apex/RootsController.getTable";
 import { flush } from "test-support/flush";
 import { showWithSeats } from "../seats";
 
-jest.mock(
-  "@salesforce/apex/RootsController.getTable",
-  () => ({ default: jest.fn() }),
-  { virtual: true }
-);
 jest.mock("../seats", () => ({ showWithSeats: jest.fn() }));
 
 const setupOf = (Id) => ({
