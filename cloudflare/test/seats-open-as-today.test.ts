@@ -158,6 +158,9 @@ class Both {
       drawn["isFinal"] === true && "final seats",
       drawn["clearing"] === true && "Clear open",
       drawn["openCell"] !== null && "a time open",
+      typeof drawn["status"] === "string" &&
+        drawn["status"].startsWith("Cleared") &&
+        "cleared",
       typeof error === "string" && error.replace(/ (That|Try).*/, "")
     ].forEach((found) => {
       if (typeof found === "string") {
@@ -179,7 +182,22 @@ class Both {
       case "seatsSetup":
         return { runs: camp.runs };
       case "clearPicture":
-        return { stamp: "s", weeks: [], save: null };
+        return {
+          stamp: "s",
+          campers: 3,
+          weeks: camp.weeks.map((weekId) => ({
+            weekId,
+            name: weekId,
+            runs: camp.runs.filter((one) => one.weekId === weekId).length,
+            campers: 3,
+            campersOnlyHere: 1,
+            choices: 4,
+            seats: 2,
+            working: [],
+            workingEarlierWhy: []
+          })),
+          save: null
+        };
       case "clearElectives":
         // One week's, so what is open may be there still.
         this.camp = {
@@ -432,6 +450,22 @@ it("a new version, seats made final and changed by hand while the season is read
   assert.equal(both.shows("isFinal"), false);
 });
 
+it("Clear, beside a refusal that offers Assign Again", async () => {
+  const both = await opened(CAMP, { weekId: "w1", setId: "e1" });
+  await both.does("finalize", (screen) => screen.finalize());
+  const [n = -1] = both.waiting;
+  await both.answers(n, {
+    body: { message: "Schedule changed. Assign Again first." }
+  });
+  assert.equal(both.shows("errorAction"), "assign");
+  await both.does("Clear", (screen) => screen.openClear(""));
+  await both.settles();
+  await both.does("clears", (screen) => screen.handleClearGo());
+  await both.settles();
+  assert.ok(both.visits[0].requests.some((r) => r.name === "clearElectives"));
+  assert.equal(both.shows("clearing"), false);
+});
+
 it("left while a run is read, and opened again", async () => {
   const both = await opened();
   await both.picks("Week", "w2");
@@ -471,6 +505,7 @@ const REACHED = [
   "final seats",
   "Clear open",
   "a time open",
+  "cleared",
   "Couldn't open Elective Seats.",
   "Couldn't open these elective seats.",
   "Couldn't open these Chug Mekomot."
@@ -607,17 +642,21 @@ async function madeUp(seed: number, met: Map<string, number>): Promise<void> {
           )
         );
         break;
-      case 14:
-        await both.does("Clear", async (screen) => {
-          if (screen["clearing"] !== true) {
-            await (screen["showsClear"] === true
-              ? screen.openClear("")
-              : undefined);
-          } else if (below(2) === 0) {
-            await screen.handleClearGo();
+      case 14: {
+        if (both.shows("clearing") !== true) {
+          if (both.shows("showsClear") !== true) {
+            break;
           }
-        });
+          await both.does("opens Clear", (screen) => screen.openClear(""));
+          if (below(2) === 0) {
+            await both.settles();
+          }
+        }
+        if (below(2) === 0) {
+          await both.does("clears", (screen) => screen.handleClearGo());
+        }
         break;
+      }
       case 15:
       case 16: {
         const cell = both.firstCell();
