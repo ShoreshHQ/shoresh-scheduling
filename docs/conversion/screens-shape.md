@@ -66,7 +66,7 @@ and what may be done now.
 | Its getters (about half the file)                                                                            | What shows, what is allowed, in which words                 | `state`; the rest is drawing             |
 | `download*`, `print*`; `*Clear*`                                                                             | Files and prints; the Clear panel                           | A file each                              |
 | `focus*`, `fitBar`, `renderedCallback`                                                                       | Focus and fitting                                           | Stays in the drawing layer               |
-| `reading.js`: `readRun`, bunk names, `slotOf`, `moveTargets`                                                 | A run's records matched up                                  | `reading.ts`                             |
+| `reading.js`: `readRun`, bunk names, `slotOf`                                                                | A run's records matched up                                  | `reading.ts`                             |
 | `choiceTimes.js`: `parseChoices`, `timeOfChoice`, `choicesOf`, `rankAt`; `linked.js`                         | Which time each choice is for; a linked choice per division | The core                                 |
 | `asking.js`: `engineInput`, `locksOf`, `heldOf`, `assignRequest`, `movedOf`, `planSeats`                     | What the core is asked, what is saved                       | `asking.ts`                              |
 | `board.js`: `buildBoard`, `problemSections`, `splitWords`, `needsLook`, the time and rank words, `droppedOf` | The board, the counter and its sentences                    | `board.ts`                               |
@@ -79,14 +79,16 @@ and what may be done now.
    time (`GIVE_WAY` in `cloudflare/app/build.ts`, which fails if the old part is still in the page).
    **Done 2026-12-27.** Every function's text is as it was; each importer reads from the file that holds
    the thing, and no file only passes names on. `board.js` is what reads `given.js`, so `GIVE_WAY` now
-   names `board`. The table was right in its lines; it left unnamed `slotOf`, `moveTargets` (read by no
-   screen, only a test), the time words (`timeLabel`, `timeWords`), `rankWords`, `ordinal` and `droppedOf`,
+   names `board`. The table was right in its lines; it left unnamed `slotOf`, the time words (`timeLabel`, `timeWords`), `rankWords`, `ordinal` and `droppedOf`,
    which went with the board and the reading, and `planSeats`, which asks and goes with `asking.js`. The
    connector's assigning now lists `asking`, `board`, `reading` and `dayNames` where it listed `seats`.
 3. **Room in the engine.** The core may be 1,789,501 bytes and is about 1,783,300: some 6,200 left. Trim it,
    same answers, by what the next slice needs. Goes: nothing of the screen.
 4. **Which time a choice is for**, asked of the core. Goes: `parseChoices`, `timeOfChoice`, `choicesOf`,
    `rankAt`, and in `linked.js` the copies of a linked choice for each division.
+   `rankAt` is used by the board for every seat (the rank words and the counter's "not their first choice"),
+   so this slice must say how the board gets each seat's rank from the core in the one answer that
+   gives the times, never a call per seat.
 5. **The board and its sentences** in `reading.ts` and `board.ts`. Goes: `readRun`, the bunk names,
    `buildBoard`, `problemSections`, `splitWords`, `needsLook`.
 6. **Which run is open:** `open-run.ts` with `state` only, today's page still drawing it. Goes:
