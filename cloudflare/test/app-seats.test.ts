@@ -1072,13 +1072,13 @@ describe("what the campers chose", () => {
     const at = (run["campers"] as readonly Row[]).findIndex(
       ({ id }) => id === gone
     );
-    const [before, after] = [run, less].map((one) => page.shown(one)?.panels);
+    const [before, after] = [run, less].map((one) => page.shown(one).panels);
     assert.equal(before?.[at]?.unreadable, false);
     assert.deepEqual(
       [after?.[at]?.none, after?.[at]?.unreadable],
       [false, true]
     );
-    assert.deepEqual(after?.toSpliced(at, 1), before?.toSpliced(at, 1));
+    assert.deepEqual(after?.toSpliced(at, 1), before.toSpliced(at, 1));
   });
 });
 
