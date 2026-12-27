@@ -12,9 +12,17 @@
  * date, block and division, with ties), offerings (with seats, none or blank or 0 as no limit,
  * `noLimit`, a minimum nobody can meet), linked choices of one or several periods (taken together
  * or not at all) with their periods, choices (whole-week and per time, repeated, with ranks that
- * tie, are 0, negative, fractional or huge, and each rank kind), and locked seats (some at a time
- * the run doesn't have). One camp in three is plain (whole ranks, few blanks) so the deeper rules
+ * tie, are 0, negative or up to 1001, and each rank kind), and locked seats (some at a time the
+ * run doesn't have). One camp in three is plain (whole ranks, few blanks) so the deeper rules
  * are reached too; one in twenty-five is wide (25 to 55 campers).
+ *
+ * Ranks are whole numbers only. Today's JavaScript does not finish on fractional ranks (0.1 and
+ * 0.7 beside 1000 leave rounding errors, a path looks a hair cheaper, `prev` closes into a circle
+ * and the walk back pushes moves until memory runs out: register row 209). No camp can save one:
+ * `choicesReader/headings.js` reads whole numbers of one or two digits and `SheetChoice.r` is an
+ * Integer, so only a choices field edited by hand in Salesforce could hold one. Fractional and
+ * odd seat counts, a blank or odd `noLimit` and minimums nobody can meet stay in: JavaScript
+ * answers them, they are harmless, and they reach rules whole-number camps don't.
  *
  * Left out, because the door reads a request more strictly than the JavaScript on purpose
  * (core/README.md, "the door's `assignSeats`"): an id that is not text, a record without its ids,
@@ -78,7 +86,7 @@ function rank(r, plain) {
   if (plain || r.chance(0.8)) {
     return 1 + r.below(3);
   }
-  return r.pick([0, -1, 1.5, 0.1, 0.7, 1000, 1001, 1e300, 7]);
+  return r.pick([0, -1, 1000, 1001, 7]);
 }
 
 /** One camp's seat run, as the input of assignSeats. */
