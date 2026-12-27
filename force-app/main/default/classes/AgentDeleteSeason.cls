@@ -43,6 +43,10 @@ global with sharing class AgentDeleteSeason implements AgentRequest.Change, Agen
    * failure of the delete itself reaches the runner as it is, keeping its kind (API-1.177).
    */
   public String run(Map<String, Object> body) {
+    if (found == null) {
+      // Run with no question before it: the season is read, and refused, as the question does.
+      preview(body);
+    }
     SetupDelete.remove(found.id);
     return 'Deleted "' + found.name + '".';
   }

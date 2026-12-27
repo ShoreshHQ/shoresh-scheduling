@@ -108,6 +108,29 @@ private class AgentApplyToOtherWeeksTest {
     }
   }
 
+  // API-1.125: run on its own, with no question before it, it reads the weeks and applies.
+  @IsTest
+  static void runWithNoQuestionBeforeItReadsTheWeeksAndApplies() {
+    System.runAs(TestData.scheduler()) {
+      numberedCampWithSwim();
+      Test.startTest();
+      String said = new AgentApplyToOtherWeeks()
+        .run(
+          new Map<String, Object>{
+            'week' => 'Week 1',
+            'to_week' => 'Week 2',
+            'program' => 'Main'
+          }
+        );
+      Test.stopTest();
+      Assert.isTrue(
+        said.startsWith('Applied Week 1 (Main, Manual Build) to Week 2'),
+        said
+      );
+      Assert.areEqual(1, manualDraftsOfWeek2());
+    }
+  }
+
   // API-1.125, API-1.106: a confirm from before someone saved either week is refused.
   @IsTest
   static void aConfirmFromBeforeAChangeIsRefused() {

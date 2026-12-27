@@ -223,6 +223,63 @@ private class AgentCampSeasonTest {
     }
   }
 
+  // API-1.141: run on its own, with no question before it, it still reads the season it names.
+  @IsTest
+  static void aDeleteRunWithNoQuestionBeforeItStillDeletesTheSeasonNamed() {
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Database.insert(
+        new Season__c(
+          Camp__c = camp.Id,
+          Name = 'Summer',
+          Status__c = 'Planning',
+          StartDate__c = Date.newInstance(2027, 6, 28),
+          EndDate__c = Date.newInstance(2027, 8, 6)
+        ),
+        AccessLevel.USER_MODE
+      );
+      Test.startTest();
+      String said = new AgentDeleteSeason()
+        .run(new Map<String, Object>{ 'season' => 'Summer' });
+      Test.stopTest();
+      Assert.areEqual('Deleted "Summer".', said);
+      Assert.areEqual(0, [SELECT COUNT() FROM Season__c]);
+    }
+  }
+
+  // API-1.141: and it refuses what the question refuses, in Shoresh's words, removing nothing.
+  @IsTest
+  static void aDeleteRunWithNoQuestionBeforeItRefusesPublishedHistoryInPlainWords() {
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = new Season__c(
+        Camp__c = camp.Id,
+        Name = 'Summer',
+        Status__c = 'Planning',
+        StartDate__c = Date.newInstance(2027, 6, 28),
+        EndDate__c = Date.newInstance(2027, 8, 6)
+      );
+      Database.insert(season, AccessLevel.USER_MODE);
+      PublishedTestData.schedule(
+        TestData.program(season.Id, 'Main').Id,
+        TestData.weeks(season.Id, 1)[0].Id
+      );
+      String said;
+      Test.startTest();
+      try {
+        new AgentDeleteSeason()
+          .run(new Map<String, Object>{ 'season' => 'Summer' });
+      } catch (SchedulingException e) {
+        said = e.getMessage();
+      }
+      Test.stopTest();
+      Assert.isNotNull(said, 'The delete should have been refused');
+      Assert.isTrue(said.contains('Nothing was removed'), said);
+      Assert.isTrue(said.contains('kept as history'), said);
+      Assert.areEqual(1, [SELECT COUNT() FROM Season__c]);
+    }
+  }
+
   // API-1.141
   @IsTest
   static void aSeasonIsDeletedOnlyByNameAndPublishedHistoryRefusesIt() {
