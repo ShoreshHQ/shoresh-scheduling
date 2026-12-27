@@ -65,7 +65,11 @@ no objects: nothing uses the module yet, so nothing a director sees changes.
    before. A test runs both on 1,000 random tables and requires identical answers; a one-off
    check during this work ran the whole port against the desktop engine on 3,150 random camps
    with identical results. If the backwards search ever fails to settle, the step falls back to
-   the desktop's way.
+   the desktop's way. _Note, 2026-12-27: the Rust core has no such fallback. With whole-number
+   costs the backwards search always settles (counted: never failed in 100,000 random camps and
+   1,000,000 random whole-number tables), a failure needs fractional ranks that no camp can
+   save, so the core stops the pass there and leaves the rows still waiting unseated. See
+   `docs/conversion/register.md` row 209._
 7. **Findings**, the desktop's kinds and words, with the offering's or linked choice's name (the
    desktop puts an internal key in and swaps it for the name on screen): `NO_OFFERINGS`,
    `NO_CAMPERS` (with the camp's word for division, through `c/shoreshTerms`), `NO_CAPACITY`,

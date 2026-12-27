@@ -14,7 +14,8 @@
  * or not at all) with their periods, choices (whole-week and per time, repeated, with ranks that
  * tie, are 0, negative or up to 1001, and each rank kind), and locked seats (some at a time the
  * run doesn't have). One camp in three is plain (whole ranks, few blanks) so the deeper rules
- * are reached too; one in twenty-five is wide (25 to 55 campers).
+ * are reached too; one in twenty-five is wide (25 to 55 campers); one in a hundred is a real camp (150 to 400
+ * campers, 8 to 25 offerings over several times, 3 to 5 choices each).
  *
  * Ranks are whole numbers only. Today's JavaScript does not finish on fractional ranks (0.1 and
  * 0.7 beside 1000 leave rounding errors, a path looks a hair cheaper, `prev` closes into a circle
@@ -95,15 +96,22 @@ export function campOf(seed) {
   const plain = r.chance(0.33);
   const gap = plain ? 0 : 0.08;
   const wide = r.chance(0.04);
+  // One camp in a hundred is a real one: 150 to 400 campers, 8 to 25 offerings over several
+  // times, each camper asking for 3 to 5.
+  const real = r.chance(0.01);
 
-  const camperIds = wide
-    ? Array.from({ length: 25 + r.below(30) }, (_, i) => `c${i}`)
-    : Array.from({ length: r.below(10) }, () => r.pick(CAMPERS));
+  const camperIds = real
+    ? Array.from({ length: 150 + r.below(251) }, (_, i) => `c${i}`)
+    : wide
+      ? Array.from({ length: 25 + r.below(30) }, (_, i) => `c${i}`)
+      : Array.from({ length: r.below(10) }, () => r.pick(CAMPERS));
   const campers = camperIds.map((id) => ({ id }));
   // Choices and locks may name someone not in the list.
   camperIds.push(r.pick(CAMPERS));
 
-  const timeIds = Array.from({ length: 1 + r.below(5) }, () => r.pick(TIMES));
+  const timeIds = real
+    ? TIMES.slice(0, 3 + r.below(3))
+    : Array.from({ length: 1 + r.below(5) }, () => r.pick(TIMES));
   const times = timeIds.map((id) => {
     const row = { id };
     r.maybe(
@@ -123,33 +131,53 @@ export function campOf(seed) {
   }
 
   const offerings = [];
+  const total = 8 + r.below(18);
   for (const t of namedTimes) {
-    for (let n = r.below(6); n > 0; n--) {
+    for (
+      let n = real ? Math.ceil(total / timeIds.length) : r.below(6);
+      n > 0;
+      n--
+    ) {
       const a = r.below(ACTIVITIES.length);
       const row = { timeId: t, activityId: ACTIVITIES[a] };
-      const key = r.chance(0.8) ? KEYS[a % KEYS.length] : r.pick(KEYS);
+      let key = r.chance(0.8) ? KEYS[a % KEYS.length] : r.pick(KEYS);
+      if (real) {
+        // Each offering its own activity and key, so the choices have many to choose among.
+        row.activityId = `a${offerings.length}`;
+        key = `k${offerings.length}`;
+      }
       r.maybe(row, "key", key, gap);
       if (r.chance(0.3)) {
         r.maybe(row, "offeringId", r.pick(["o1", "o2", ACTIVITIES[a]]), gap);
       }
       const seats =
         plain || r.chance(0.8)
-          ? wide
-            ? 3 + r.below(8)
-            : r.below(4)
+          ? real
+            ? 8 + r.below(40)
+            : wide
+              ? 3 + r.below(8)
+              : r.below(4)
           : r.pick([-1, 1.5, 0.5, 1e300]);
       r.maybe(row, "seats", seats, gap);
       if (r.chance(0.15)) {
         row.noLimit = r.pick([true, false, 0, 1, "", "no", null]);
       }
       if (r.chance(0.5)) {
-        const m = wide ? 2 + r.below(12) : 1 + r.below(4);
+        const m = real
+          ? 5 + r.below(20)
+          : wide
+            ? 2 + r.below(12)
+            : 1 + r.below(4);
         const minimum =
           plain || r.chance(0.8) ? m : r.pick([0, -1, 1.5, 99, 0.5]);
         r.maybe(row, "minimum", minimum, gap);
       }
       offerings.push(row);
     }
+  }
+
+  if (real) {
+    offerings.length = Math.min(offerings.length, total);
   }
 
   const linkedChoices = [];
@@ -195,11 +223,16 @@ export function campOf(seed) {
 
   const choices = [];
   for (const c of camperIds) {
-    for (let n = r.below(6); n > 0; n--) {
+    for (let n = real ? 3 + r.below(3) : r.below(6); n > 0; n--) {
       const row = {};
       r.maybe(row, "camperId", c, gap / 4);
       const byLinked = linkedChoices.length > 0 && r.chance(0.4);
-      r.maybe(row, "key", r.pick(KEYS), byLinked ? 0.6 : gap);
+      r.maybe(
+        row,
+        "key",
+        real ? r.pick(offerings).key : r.pick(KEYS),
+        byLinked ? 0.6 : gap
+      );
       if (byLinked) {
         row.linkedChoiceId = r.chance(0.9)
           ? linkedChoices[r.below(linkedChoices.length)].id
@@ -263,6 +296,7 @@ export function campOf(seed) {
 /** What a run reached: each thing is named, and counted over all the runs. */
 export const MUST_REACH = [
   "several times",
+  "a real-sized camp",
   "a camper with no choices",
   "a camper away at a time they chose",
   "a one-time elective seat",
@@ -293,6 +327,13 @@ export function reached(input, answer, got) {
     }
   };
   hit("several times", timeIds.size > 1);
+  hit(
+    "a real-sized camp",
+    ids.size >= 150 &&
+      (input.offerings || []).length >= 8 &&
+      timeIds.size > 2 &&
+      choices.length >= 3 * ids.size
+  );
   hit(
     "a camper with no choices",
     [...ids].some((id) => !choices.some((c) => c.camperId === id))

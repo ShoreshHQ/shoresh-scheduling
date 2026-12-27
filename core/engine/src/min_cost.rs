@@ -51,6 +51,12 @@ pub fn min_cost_assign(cost: &[f64], room: &[u32]) -> Vec<Option<usize>> {
     seating.seat
 }
 
+// How many sweeps the forward searches made, for the test that holds them to a few.
+#[cfg(test)]
+thread_local! {
+    static SWEEPS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// The cheapest way found to seat a row: its moves, last one first.
 struct Path {
     moves: Vec<(usize, usize)>,
@@ -147,6 +153,8 @@ impl Seating<'_> {
         // The rows the last sweep changed, with what each costs now.
         let mut moved = vec![(row, 0.0)];
         for _ in 0..self.seat.len() + self.room.len() {
+            #[cfg(test)]
+            SWEEPS.with(|n| n.set(n.get() + 1));
             for &(row, from) in &moved {
                 let seat = self.seat.get(row).copied().flatten();
                 for (col, (cost, to)) in self.costs(row).iter().zip(&mut to_col).enumerate() {
@@ -283,6 +291,36 @@ mod tests {
         };
         let moves = seating.cheapest_path(2).map(|path| path.moves);
         assert_eq!(moves, Some(vec![(0, 2), (2, 0)]));
+    }
+
+    /// A camp-sized table (300 rows, 20 columns, every seat taken): the forward search settles in
+    /// a few sweeps. One that ran to its bound every time (rows + columns, 320) was 20 times
+    /// slower and gave the same seats, so only the count of sweeps shows it.
+    #[test]
+    fn a_camp_sized_table_settles_in_a_few_sweeps() {
+        let (rows, cols) = (300, 20);
+        let mut state = 12_345_u32;
+        let mut draw = |n: u32| {
+            state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (state >> 8) % n
+        };
+        let cost: Vec<f64> = (0..rows * cols)
+            .map(|_| match draw(10) {
+                0..=4 => f64::from(1 + draw(3)),
+                5..=7 => 1000.0,
+                _ => FORBIDDEN,
+            })
+            .collect();
+        super::SWEEPS.with(|n| n.set(0));
+        let seats = min_cost_assign(&cost, &[15; 20]);
+        let sweeps = super::SWEEPS.with(std::cell::Cell::get);
+        let seated = seats.iter().flatten().count();
+        assert!(seated > 250, "{seated} seated");
+        println!("{sweeps} sweeps, {seated} seated");
+        assert!(
+            sweeps < rows * 8,
+            "{sweeps} sweeps for {seated} rows seated"
+        );
     }
 
     #[test]
