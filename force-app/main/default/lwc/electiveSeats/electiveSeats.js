@@ -26,7 +26,7 @@ import {
   floatRefusal,
   saveFailed
 } from "c/errors";
-import { buildTerms, countOf, electiveSeatsTitle, shortDate } from "c/terms";
+import { buildTerms, countOf, shortDate } from "c/terms";
 import { scheduleOptions } from "c/electiveEngine";
 import { placeSeats } from "./place";
 import { assignRequest, engineInput, movedOf } from "./asking";
@@ -248,6 +248,7 @@ export default class ElectiveSeats extends WhichRun(LightningElement) {
 
   /** What is on the bar, for how much room it needs (c/barFit): not which view shows. */
   fitBar() {
+    const where = this.whereShown();
     const bar = this.template.querySelector(".bar");
     if (!bar) {
       this.barFit.stop();
@@ -257,9 +258,7 @@ export default class ElectiveSeats extends WhichRun(LightningElement) {
       bar,
       [
         bar.childElementCount,
-        this.setName,
-        this.weekId,
-        this.scheduleId,
+        where,
         this.primaryLabel,
         this.showsAssign,
         this.clearLabel,
@@ -413,16 +412,6 @@ export default class ElectiveSeats extends WhichRun(LightningElement) {
     );
   }
 
-  /** "Elective seats", or the camp's "Chug spots" (wiki decision 66, word walk W1). */
-  get screenTitle() {
-    return electiveSeatsTitle(this.t);
-  }
-  get setWord() {
-    return this.t.s("ElectiveSet");
-  }
-  get weekWord() {
-    return this.t.s("Week");
-  }
   /** Another of this set's runs, from the run's menu. */
   async handleRunMenu(event) {
     const value = event.detail.value;

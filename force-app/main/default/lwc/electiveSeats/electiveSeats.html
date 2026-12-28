@@ -74,11 +74,14 @@
       </div>
     </template>
     <template lwc:else>
+      <!-- heading: a page of its own draws this (cloudflare/app/build.ts, CUT) -->
       <h2 class="slds-assistive-text" tabindex="-1" data-heading>
         {screenTitle}
       </h2>
+      <!-- /heading -->
       <div class="bar" data-id="rail">
         <template lwc:if={showsPickers}>
+          <!-- where: and this -->
           <div class="bar-part bar-week">
             <c-rail-picker
               data-id="week"
@@ -121,6 +124,7 @@
               ></c-rail-picker>
             </div>
           </template>
+          <!-- /where -->
         </template>
         <template lwc:if={showsBoard}>
           <div class="bar-part bar-views">

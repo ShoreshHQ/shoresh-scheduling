@@ -145,11 +145,11 @@ public with sharing class CampLabels {
   }
 
   /**
-   * The Elective seats screen's name, as the screens' electiveSeatsTitle: "Elective seats", or
-   * the camp's "Chug spots" (word walk W1).
+   * The Elective Seats screen's name, as the screens' electiveSeatsTitle: "Elective Seats", or
+   * the camp's "Chug Spots" (word walk W1; Greg's one wording rule, 2026-12-26).
    */
   public String electiveSeatsTitle() {
-    return singular('Elective') + ' ' + plural('Seats').toLowerCase();
+    return singular('Elective') + ' ' + plural('Seats');
   }
 
   /** CORE-1.34: this word has no record of its own and follows a word the camp set. */

@@ -148,6 +148,7 @@ tangled_kind() {
 cmd_plan() {
   local dseeds=${DIFF_SEEDS:-0} dfrom=${DIFF_FROM:-1} full=${DIFF_FULL:-1} dshards=${DIFF_SHARDS:-4}
   local tshards=${TANGLED_SHARDS:-4} dbg=${DEBUG_SEEDS:-30} patch_dir=${PATCH_DIR:-} n k
+  local boards=${SEAT_BOARDS:-0}
   local seeds_loose=${TANGLED_LOOSE_SEEDS:-0} from_loose=${TANGLED_LOOSE_FROM:-$LOOSE_LO}
   local seeds_dense=${TANGLED_DENSE_SEEDS:-0} from_dense=${TANGLED_DENSE_FROM:-$DENSE_LO}
   local seeds_tight=${TANGLED_TIGHT_SEEDS:-0} from_tight=${TANGLED_TIGHT_FROM:-$TIGHT_LO}
@@ -174,8 +175,11 @@ cmd_plan() {
     fi
     total=$((total + n))
   done
-  if [ -z "$patch_dir" ] && [ "$total" -eq 0 ]; then
-    fail "no camps asked for, and no folder of deliberate mistakes"
+  # The seats visits are the workflow's own jobs (boards), so nothing here but whether there are any.
+  uint SEAT_BOARDS "$boards" 0 999999
+  [ "$boards" -eq 0 ] || [ "$boards" -ge 300 ] || fail "SEAT_BOARDS must be 0, or 300 or more, got '$boards'"
+  if [ -z "$patch_dir" ] && [ "$total" -eq 0 ] && [ "$boards" -eq 0 ]; then
+    fail "nothing asked for: no camps, no elective seats visits, and no folder of deliberate mistakes"
   fi
 
   if [ "$dseeds" -gt 0 ]; then
@@ -584,6 +588,8 @@ cmd_report() {
   [ $# -eq 1 ] || fail "usage: report DIR"
   local dir=$1 shards=${PROOF_SHARDS:-} bad=0 files f
   uint PROOF_SHARDS "$shards" 0 1000
+  # A run of seats visits alone leaves no files.
+  mkdir -p "$dir"
   files=$(find "$dir" -name 'count-*.tsv' -type f 2>/dev/null | LC_ALL=C sort | tr '\n' ' ')
   say "## Engine proof"
   say ""
@@ -681,8 +687,24 @@ cmd_report() {
     bad=1
     ;;
   esac
+  # The seats visits, whose own four jobs say what they ran.
+  local boards=${SEAT_BOARDS:-0}
+  if [ "$boards" != 0 ]; then
+    if [ "${RESULT_BOARDS:-}" = success ]; then
+      say "**Elective seats: $((4 * boards)) made-up runs and as many visits, the screen before and now the same.**"
+    else
+      say "**The elective seats visits did not succeed (${RESULT_BOARDS:-no result}).**"
+      bad=1
+    fi
+    say ""
+  elif [ "$shards" -eq 0 ] && [ ! -f "$mfile" ]; then
+    say "**Nothing ran.**"
+    bad=1
+  fi
   [ "$bad" -eq 0 ] || fail "the proof is not complete: see the summary"
-  say "Every shard reported, ran at least one camp, and the seed ranges are covered exactly once."
+  if [ "$shards" -gt 0 ]; then
+    say "Every shard reported, ran at least one camp, and the seed ranges are covered exactly once."
+  fi
 }
 
 case "${1:-}" in

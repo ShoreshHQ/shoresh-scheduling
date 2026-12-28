@@ -2,6 +2,7 @@ import {
   article,
   buildTerms,
   capital,
+  electiveSeatsTitle,
   guessPlural,
   listed,
   shortDate,
@@ -226,6 +227,31 @@ describe("the rulebook's shared plural cases (CORE-1.35)", () => {
       }
     }
   });
+});
+
+it("names the Elective Seats screen as Apex and the core do, in every shared case", () => {
+  const said = JSON.parse(
+    readFileSync(
+      join(__dirname, "../../../../../../rulebook/cases/campWords/cases.json"),
+      "utf8"
+    )
+  ).cases.flatMap(({ ask, reply }) =>
+    reply.answer?.electiveSeatsTitle
+      ? [
+          [
+            electiveSeatsTitle(
+              buildTerms(ask.words.map((w) => ({ ...w, isCustom: true })))
+            ),
+            reply.answer.electiveSeatsTitle
+          ]
+        ]
+      : []
+  );
+  expect(said.length).toBeGreaterThan(5);
+  said.forEach(([screens, shared]) => expect(screens).toBe(shared));
+  expect(said.map(([, shared]) => shared)).toEqual(
+    expect.arrayContaining(["Elective Seats", "Chug Seats", "Elective Spots"])
+  );
 });
 
 describe("guessPlural (Camp words, wiki decision 56)", () => {

@@ -390,6 +390,27 @@ describe("electives, walked", () => {
       await go(page, "electiveSeats");
       const bar = page.locator(id("rail"));
       await page.locator(id("set")).waitFor();
+      // The name and pickers this page draws are in the bar's own styles, each part with its line.
+      assert.deepEqual(
+        await page.locator(id("where")).evaluate((where) =>
+          [...where.children].map((part) => {
+            const { display, justifyContent } = getComputedStyle(part);
+            return [
+              display,
+              justifyContent,
+              part.querySelectorAll(".scheduler-rail-line").length
+            ];
+          })
+        ),
+        [
+          ["flex", "flex-start", 0],
+          ["flex", "center", 1],
+          ["none", "normal", 0]
+        ]
+      );
+      const heading = page.locator("c-elective-seats [data-heading]");
+      assert.equal(await heading.innerText(), "Elective Seats");
+      assert.ok(((await heading.boundingBox())?.width ?? 9) <= 1);
       /** How far the bar's last part goes past its margin, and how many lines it is on. */
       const measured = async (what: string): Promise<void> => {
         for (const width of [1920, 1440, 1100, 900, 390, 375, 360, 320]) {
@@ -399,7 +420,13 @@ describe("electives, walked", () => {
           const { past, lines } = await bar.evaluate((rail) => {
             const { right } = rail.getBoundingClientRect();
             const margin = parseFloat(getComputedStyle(rail).paddingRight);
+            // The pickers' own place has no box: its parts are the bar's.
             const parts = [...rail.children]
+              .flatMap((part) =>
+                getComputedStyle(part).display === "contents"
+                  ? [...part.children]
+                  : [part]
+              )
               .filter((part) => getComputedStyle(part).position !== "fixed")
               .map((part) => part.getBoundingClientRect())
               .filter((box) => box.width > 0);

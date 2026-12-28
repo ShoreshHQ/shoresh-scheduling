@@ -76,7 +76,7 @@ first job, and every job checks out exactly that commit; every summary prints it
      seed 1,000 up, through the online seats board as it was and as it is
      (`cloudflare/test/seat-boards.test.ts`), and as many made-up visits to the whole screen, opening
      runs as it did and as it does (`seats-open-as-today.test.ts`; about 40 a second). Each job's own check that every kind of run was reached
-     runs in it; the totals job doesn't count these.
+     runs in it; the totals job fails unless all four pass. For these alone, set every kind of camp to `0`.
    - `allow_untried=1` lets the job pass when a patch did not apply, did not compile or got no
      verdict; by default any of those fails it. A run where every patch went untried fails either
      way: put a mistake a test should catch beside ones the compiler should refuse.
