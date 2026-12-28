@@ -26,7 +26,7 @@ import {
   setupWordsRequest,
   type SetupWordsAnswer
 } from "../../screens/records/setup-words.ts";
-import { locksIn, slotsIn } from "../../screens/records/slots.ts";
+import { marksIn, slotsIn } from "../../screens/records/slots.ts";
 import {
   add,
   aSeason,
@@ -241,7 +241,7 @@ function byHand(opened: OpenedWeek): Change {
         before: slotsIn(day, 0),
         // Its second cell only: the locked one stays as it is, so it is saved once the core works.
         after: slotsIn(day, 0).map((slot, b) => (b === 1 ? "A:art" : slot)),
-        locked: locksIn(day, 0),
+        locked: marksIn(day, 0),
         leaves: null
       }
     ],

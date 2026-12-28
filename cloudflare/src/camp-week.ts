@@ -77,8 +77,15 @@ const YES_OR_NO = new Set([
   "noSeatLimit"
 ]);
 
-/** How a day's cells are written now. An older format is read as it is; a newer one can't be. */
-export const FORMAT = 1;
+/** The newest way a day's cells are written. An older one is read as it is; a newer one can't be. */
+const FORMAT = 2;
+
+/**
+ * How a day with these marks is written: as it always was, unless a cell was changed by hand. Shoresh
+ * from before that would build over such a cell, so it is told that it can't read the day.
+ */
+export const formatOf = (locks: readonly string[]): number =>
+  locks.some((row) => /[23]/.test(row)) ? FORMAT : 1;
 
 export function withYesOrNo(row: Row): Record<string, unknown> {
   return Object.fromEntries(
@@ -394,7 +401,7 @@ export class CampWeeks {
       this.#rows(
         `UPDATE "scheduleDay" SET "format" = ?, "items" = ?, "rows" = ?
          WHERE "season" = ? AND "program" = ? AND "week" = ? AND "date" = ?`,
-        FORMAT,
+        formatOf(days[d] === undefined ? [] : dayOf(days[d]).locks),
         items,
         rows,
         season,
@@ -474,7 +481,7 @@ export class CampWeeks {
       this.#rows(
         `UPDATE "scheduleDay" SET "format" = ?, "items" = ?, "rows" = ?, "locks" = ?
          WHERE "season" = ? AND "program" = ? AND "week" = ? AND "date" = ?`,
-        FORMAT,
+        formatOf(locks),
         JSON.stringify(items),
         JSON.stringify(rows),
         JSON.stringify(locks),
@@ -512,7 +519,7 @@ export class CampWeeks {
     return row && textIn(row["name"]);
   }
 
-  /** The locked cell of a row that the core's one lock gate says stays, or null (LOCK-4.13). */
+  /** The cell of a row that the core's one lock gate says stays, or null (LOCK-4.13). */
   #keptIn(row: ChangedRow): number | null {
     if (!hasLock(row)) {
       return null;

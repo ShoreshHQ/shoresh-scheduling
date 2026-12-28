@@ -4,10 +4,10 @@
  * stayed. The camp's own Worker (cloudflare/src/camp-week.ts) and the records in a visitor's browser
  * (in-browser.ts) both read a week this way, so it is written once.
  */
-import { lockedAt, type ChangedRow } from "./edited.ts";
+import { keptCells, lockedAt, type ChangedRow } from "./edited.ts";
 import { refused, type Failure } from "./failure.ts";
 import type { Day, DayCells, Item, Notes, WholeWeekSave } from "./records.ts";
-import { cellsOf, locksIn, readable, slotOf, slotsOf } from "./slots.ts";
+import { cellsOf, marksIn, readable, slotOf, slotsOf } from "./slots.ts";
 
 /**
  * What a built week's cells hold, for telling what Generate moved. An activity is its id, called what
@@ -168,18 +168,19 @@ export function builtRows(
         timeBlocks: day.blocks.map(({ id }) => id),
         was: slots(day, g),
         now: slots(those, g),
-        locked: locksIn(day, g)
+        marks: marksIn(day, g),
+        byBuild: true
       }));
     })
   };
 }
 
 /** Whether the core's lock gate has anything to say of a row. */
-export const hasLock = ({ locked }: ChangedRow): boolean =>
-  locked.includes(true);
+export const hasLock = (row: ChangedRow): boolean =>
+  keptCells(row).includes(true);
 
 /**
- * Why a built week can't have this row, or null: `kept` is the locked cell the core's gate says
+ * Why a built week can't have this row, or null: `kept` is the cell the core's gate says
  * stays (LOCK-4.13), if any, and only setup and people place anything but an activity.
  */
 export function staysIn(row: ChangedRow, kept: number | null): Refusal | null {
