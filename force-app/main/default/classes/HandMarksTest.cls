@@ -271,10 +271,10 @@ private class HandMarksTest {
       Id versionId = GeneratedTestData.save(over).versionId;
       Assert.isTrue(marksOf(draftId).isEmpty(), 'Start over clears them all');
       Assert.areEqual(MIXED, marksOf(versionId));
-      ManualVersions.restore(
+      GeneratedScheduleController.restoreVersion(
         draftId,
         versionId,
-        WeekTickets.stamp(ScheduleDays.read(draftId))
+        GeneratedTestData.inputs().revision
       );
       Test.stopTest();
       Assert.areEqual(MIXED, marksOf(draftId));
