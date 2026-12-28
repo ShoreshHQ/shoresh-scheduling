@@ -1545,6 +1545,22 @@ describe("c-manual-build: the drawer, holding and the outlines (ADR 0008 part 8)
     expect(saveSlots).toHaveBeenCalledTimes(1);
   });
 
+  // LOCK-4.15
+  it("a key from a cell the week no longer has shows and says nothing", async () => {
+    const element = await render(withRecords());
+    const bring = jest.spyOn(grid(element), "bring").mockReturnValue(true);
+    grid(element).dispatchEvent(
+      new CustomEvent("cellkey", { detail: { key: "9-9", repeat: false } })
+    );
+    await flush();
+    expect(bring).not.toHaveBeenCalled();
+    expect(q(element, '[data-id="announce"]').textContent).toBe("");
+    // Nothing is left waiting: the next cell's key is asked about as ever.
+    bring.mockReturnValue(false);
+    await press(cell(element, "0-1"), "Delete");
+    expect(saveSlots).toHaveBeenCalledTimes(1);
+  });
+
   // LOCK-4.15, LOCK-4.16
   it("a letter on a cell out of sight opens its box all the same, with the letter in", async () => {
     const element = await render(withRecords());

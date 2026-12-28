@@ -116,4 +116,55 @@ describe("campers dragged, walked", () => {
         { at: "try/medium/" }
       ));
   }
+
+  it("let go just under an elective scrolled out of the list, the one that shows takes them", () =>
+    chrome.walked(
+      { width: 1024, height: 768 },
+      async (page) => {
+        await opened(page);
+        const mouse = await hand(page);
+        const list = page.locator(id("tiles"));
+        const [hidden, shows] = [
+          page.locator(id("tile")).nth(0),
+          page.locator(id("tile")).nth(1)
+        ];
+        // The sample camp has two there: one above the other in a low list, they scroll as many do.
+        const tall = (await hidden.boundingBox())?.height ?? 0;
+        await list.evaluate((it, high) => {
+          it.style.gridTemplateColumns = "1fr";
+          it.style.boxSizing = "border-box";
+          it.style.maxHeight = `${String(high)}px`;
+        }, tall + 8);
+        await page.waitForTimeout(200);
+        const placed = page
+          .locator('[data-group="here"]:visible .person[draggable=true]')
+          .first();
+        await placed.scrollIntoViewIfNeeded();
+        const edge = await point(list, 0.5, 0);
+        const foot = await point(hidden, 0.5, 1);
+        // Its foot ends a pixel above the list's edge.
+        await list.evaluate(
+          (it, far) => {
+            it.scrollTop += far;
+          },
+          foot.y - edge.y + 1
+        );
+        await page.waitForTimeout(200);
+        const gone = edge.y - (await point(hidden, 0.5, 1)).y;
+        assert.ok(gone >= 0 && gone < 2, `scrolled ${String(gone)} past it`);
+        const seats = async (of: Locator): Promise<number> =>
+          Number(/\d+/.exec(await of.locator(".tile-words").innerText())?.[0]);
+        const was = [await seats(hidden), await seats(shows)];
+        await mouse.drag(await point(placed, 0.4), {
+          x: foot.x,
+          y: edge.y + 1.5
+        });
+        await page.waitForTimeout(500);
+        assert.deepEqual(
+          [await seats(hidden), await seats(shows)],
+          [was[0], (was[1] ?? 0) + 1]
+        );
+      },
+      { at: "try/medium/" }
+    ));
 });

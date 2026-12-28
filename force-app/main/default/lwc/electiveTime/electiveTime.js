@@ -260,8 +260,12 @@ export default class ElectiveTime extends LightningElement {
     if (at.contains(event.relatedTarget)) return;
     if (!at.dataset.to || this.over === at.dataset.to) this.over = null;
   }
-  /** The place the pointer is on; between two electives along the bottom, the nearer. */
-  placeOf({ currentTarget, target, clientX, clientY }) {
+  /**
+   * The place the pointer is on; between two electives along the bottom, the nearer. Someone picked
+   * from the panel goes by a press: what is dragged meanwhile is something else.
+   */
+  placeOf({ type, currentTarget, target, clientX, clientY }) {
+    if (this.picked && type !== "click") return null;
     const { to } = currentTarget.dataset;
     // On an elective, its own handler has answered.
     if (to || target.closest("[data-to]")) return to;

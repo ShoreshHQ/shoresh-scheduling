@@ -367,6 +367,12 @@ describe("moving a camper", () => {
         bottom: 40
       });
     });
+    // What is drawn at a point; jsdom draws nothing.
+    let shown = ["o2", "o3", "o4"];
+    tiles.getRootNode().elementFromPoint = (x) => {
+      const id = ["o2", "o3", "o4"][Math.floor(x / 108)];
+      return shown.includes(id) ? view.tile(id) : tiles;
+    };
     await drag(view.row("c5"), "dragstart");
     const lit = () => view.all(".tile_target").map(({ dataset }) => dataset.to);
     const between = (type, clientX) =>
@@ -378,8 +384,56 @@ describe("moving a camper", () => {
     await drag(tiles, "dragleave", view.row("c1"));
     expect(lit()).toEqual([]);
     expect((await between("dragover", 400)).defaultPrevented).toBe(false);
+    // Scrolled out of the list, the nearer one takes nothing.
+    shown = ["o4"];
+    expect((await between("dragover", 102)).defaultPrevented).toBe(false);
+    await between("drop", 102);
+    expect(lit()).toEqual([]);
+    expect(view.sent).toEqual([]);
+    shown = ["o2", "o3"];
     await between("drop", 106);
     expect(view.sent).toEqual([["move", { camperId: "c5", offeringId: "o3" }]]);
+  });
+
+  // CORE-6.41
+  it("let go on an elective that refuses, nothing moves: the one beside it doesn't take them", async () => {
+    const view = await open();
+    const [tiles] = view.all('[data-id="tiles"]');
+    tiles.style.columnGap = "8px";
+    // c3 is in o2, and let go on its edge; o3 is within the gap.
+    ["o2", "o3"].forEach((id, n) => {
+      const [left, right] = [n * 108, n * 108 + 100];
+      view.tile(id).getBoundingClientRect = () => ({
+        left,
+        right,
+        top: 0,
+        bottom: 40
+      });
+    });
+    tiles.getRootNode().elementFromPoint = () => view.tile("o3");
+    await drag(view.row("c3"), "dragstart");
+    const edge = { clientX: 102, clientY: 20 };
+    const on = view.tile("o2");
+    expect((await drag(on, "dragover", null, edge)).defaultPrevented).toBe(
+      false
+    );
+    await drag(on, "drop", null, edge);
+    expect(view.sent).toEqual([]);
+  });
+
+  // CORE-6.41
+  it("someone picked from the panel isn't moved by something else dragged in and let go", async () => {
+    const view = await open();
+    await pick(view, "c5");
+    const to = view.tile("o3");
+    expect((await drag(to, "dragenter")).defaultPrevented).toBe(false);
+    expect((await drag(to, "dragover")).defaultPrevented).toBe(false);
+    await drag(to, "drop");
+    expect(view.sent.filter(([name]) => name === "move")).toEqual([]);
+    to.click();
+    expect(view.sent.slice(-1)).toEqual([
+      ["move", { camperId: "c5", offeringId: "o3" }]
+    ]);
   });
 
   it("shows which elective it is over, until it leaves it", async () => {

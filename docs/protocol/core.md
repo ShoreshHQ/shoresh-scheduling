@@ -551,6 +551,6 @@ These never bend for Shoresh.
   `generatedSchedule` `handEditing.test.js`; `railPop`, `campSetup`).
 - **CORE-6.41** Whatever is dragged (an activity, a camper, a file) and let go on a place that takes
   it MUST be taken, however quickly it is let go; between two places side by side the nearer MUST
-  take it. A place that takes nothing (Elective Seats' Not Placed and Placed Elsewhere) MUST change
-  nothing. Tests: Jest "CORE-6.41" (`scripts` `drop-answers.test.js`, `nearest`, `electiveTime`); the
+  take it, and one that doesn't show there (scrolled away, or under something) MUST NOT. A place that
+  takes nothing (Elective Seats' Not Placed and Placed Elsewhere) MUST change nothing. Tests: Jest "CORE-6.41" (`scripts` `drop-answers.test.js`, `nearest`, `electiveTime`); the
   walk `cloudflare/app/test/drops-walk.test.ts`. A week's grid: LOCK-4.14 (Greg, 2026-12-27).
