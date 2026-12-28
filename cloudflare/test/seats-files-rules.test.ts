@@ -292,6 +292,24 @@ describe("the elective files", () => {
     assert.equal(made("schedules", read).sheets[0]?.name, "Kid schedules");
     assert.equal(made("report", read).sheets[0]?.name, "Kid schedules");
   });
+  it("a heading made of a camp's word that a spreadsheet would take for a formula is guarded too", () => {
+    const read = {
+      ...readOf(),
+      words: wordsOfFiles({
+        ...words,
+        sFirst: (term) =>
+          term === "Camper"
+            ? "=Kid"
+            : term === "Group"
+              ? "+Bunk"
+              : words.sFirst(term)
+      })
+    };
+    assert.deepEqual(rowsOf("schedules", read)?.[0]?.slice(0, 2), [
+      "'=Kid",
+      "'+Bunk"
+    ]);
+  });
   it("a file is named for its set and week, never a camper", () => {
     const read = readOf();
     assert.equal(titleOf(read, "rosters"), "Chugim Week 1 rosters");
@@ -563,8 +581,10 @@ describe("the elective files", () => {
 });
 
 /** Filing on Week 1's seats, all it was told, and its reads of the run for the files. */
-async function filing(more: { canFile?: boolean; chosenKnown?: boolean } = {}) {
-  const view = viewOf(ONE, { revision: 3 });
+async function filing(
+  more: { canFile?: boolean; chosenKnown?: boolean; revision?: number } = {}
+) {
+  const view = viewOf(ONE, { revision: more.revision ?? 3 });
   const at = await onWeekOne(view);
   const told: unknown[] = [];
   const reads: string[] = [];
@@ -667,6 +687,14 @@ describe("sending the files", () => {
     Object.assign(at.view, { revision: 4 });
     await at.run.download("rosters");
     assert.deepEqual(at.reads, ["one", "one"]);
+  });
+  it("never gives another week the files read for this one, even at the same revision and words", async () => {
+    const at = await filing({ revision: 4 });
+    await at.run.download("rosters");
+    await at.goesToWeekTwo();
+    await at.run.download("rosters");
+    await at.run.print();
+    assert.deepEqual(at.reads, ["one", "two"]);
   });
   it("reads again when the core gave no answer, and makes no file of campers", async () => {
     const at = await filing({ chosenKnown: false });

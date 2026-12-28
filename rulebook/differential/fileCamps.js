@@ -120,6 +120,10 @@ export function downloadOfSeed(seed) {
           ]),
           finalizedBy: r.pick([null, "Dana Levy", "Mo", ""])
         },
+        // A linked choice's name a spreadsheet would take for a formula.
+        linkedChoices: (view.linkedChoices ?? []).map((one) =>
+          r.chance(0.3) ? { ...one, name: `=${one.name ?? "Linked"}` } : one
+        ),
         setName: r.pick([
           "Chugim",
           "Chugim, Level 2",
