@@ -657,7 +657,7 @@ function setTimeProblems(setup, terms) {
           )
         ) {
           add(
-            "noTimeBlock",
+            "timeBlockNotTheirs",
             `${
               item[itemFields.TimeBlock]
                 ? `Its ${terms.sIn("TimeBlock")} isn't one of ${(entry.program || {}).Name}'s`

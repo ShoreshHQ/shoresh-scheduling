@@ -838,14 +838,20 @@ function specialDayCases() {
         fixed("lunchBreak", "Lunch break", "lunch"),
         fixed("lineup", "Lineup", "late"),
         fixed("flag", "Flag", null)
-      ]
+      ],
+      // No time block and Mondays only: said once, never also as not every day.
+      recurringActivities: [recurring("team", "Team", null)]
     }),
     {
       items: [F("lunchBreak", "Lunch break")],
       rows: [",,1", ",,1", ",,1"],
       said: {
         broughtIn: [named("F", "lunchBreak")],
-        otherTimes: [named("F", "flag"), named("F", "lineup")]
+        otherTimes: [
+          named("F", "flag"),
+          named("F", "lineup"),
+          named("R", "team")
+        ]
       }
     },
     "SPECIAL-2.10"

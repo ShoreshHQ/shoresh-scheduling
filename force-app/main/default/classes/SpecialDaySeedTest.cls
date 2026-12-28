@@ -174,6 +174,8 @@ private class SpecialDaySeedTest {
         start.seed.otherTimes
       );
       Assert.areEqual(new List<String>{ 'Lunch break' }, start.seed.broughtIn);
+      // Swim team runs on Mondays only: said once, in other time blocks, not also as not every day.
+      Assert.areEqual(new List<String>(), start.seed.notEveryDay);
     }
   }
 

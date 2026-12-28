@@ -28,7 +28,7 @@ public with sharing class SpecialDaySeed {
     /** Left out: they are off in some week. */
     @AuraEnabled
     public List<String> notEveryWeek = new List<String>();
-    /** Left out: another program's, in time blocks this day doesn't have. */
+    /** Left out: in time blocks this day doesn't have: another program's, or none (SPECIAL-2.10). */
     @AuraEnabled
     public List<String> otherTimes = new List<String>();
     /** Left out for one group, whose slot was already taken: "Rest · Bunk 3". */

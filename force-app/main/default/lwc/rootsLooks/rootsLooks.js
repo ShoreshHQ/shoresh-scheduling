@@ -378,7 +378,7 @@ function fromProblems(kind, list, t, labels, days) {
         off: `its ${t.sIn("TimeBlock")} changed`,
         picture: outOfStep()
       };
-    case "noTimeBlock":
+    case "timeBlockNotTheirs":
       return {
         ...card,
         off: `no ${t.sIn("TimeBlock")} here`,

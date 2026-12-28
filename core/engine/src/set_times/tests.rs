@@ -738,22 +738,36 @@ fn special_2_1_two_blocks_alike_are_the_first_of_them() {
 /// new special day left out, with the ones in other time blocks, never skipped without a word.
 #[test]
 fn special_2_10_a_block_of_another_program_or_none_is_named_as_left_out() {
-    let setup = with_teens(
+    let mut setup = with_teens(
         &[block("t1", "teens", ("09:00", "10:00"), "Morning")],
-        &[(
-            "fixedActivities",
-            json!([
-                item("lineup", "t1"),
-                more(item("flag", "p1"), &[("timeBlock", Value::Null)]),
-                item("swim", "p1")
-            ]),
-        )],
+        &[
+            (
+                "fixedActivities",
+                json!([
+                    item("lineup", "t1"),
+                    more(item("flag", "p1"), &[("timeBlock", Value::Null)]),
+                    item("swim", "p1")
+                ]),
+            ),
+            // No time block, and on Mondays only: said once, as in other time blocks, never also
+            // as not every day.
+            (
+                "recurringActivities",
+                json!([more(item("team", "p1"), &[("timeBlock", Value::Null)])]),
+            ),
+        ],
     );
+    setup["programs"][0]["days"] = json!(["Monday", "Tuesday"]);
     let said = ask("startSpecialDay", &setup)["answer"].clone();
     assert_eq!(
         said["otherTimes"],
-        json!([{ "kind": "F", "id": "flag" }, { "kind": "F", "id": "lineup" }])
+        json!([
+            { "kind": "F", "id": "flag" },
+            { "kind": "F", "id": "lineup" },
+            { "kind": "R", "id": "team" }
+        ])
     );
+    assert_eq!(said["notEveryDay"], json!([]));
     assert_eq!(said["broughtIn"], json!([{ "kind": "F", "id": "swim" }]));
 }
 

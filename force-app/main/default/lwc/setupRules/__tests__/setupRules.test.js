@@ -906,7 +906,7 @@ describe("CORE-3.10: a fixed or recurring activity whose time block isn't its pr
   });
   const noBlock = (list) =>
     setupProblems(list, terms)
-      .filter(({ kind }) => kind === "noTimeBlock")
+      .filter(({ kind }) => kind === "timeBlockNotTheirs")
       .map(({ screen, name, why }) => [screen, name, why]);
 
   it("CORE-3.10: another program's time block is named on the row, with where it leads", () => {
