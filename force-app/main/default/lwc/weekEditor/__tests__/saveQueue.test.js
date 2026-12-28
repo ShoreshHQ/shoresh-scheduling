@@ -576,9 +576,8 @@ describe("held through a change that a lock stops", () => {
     editor.commit([SOCCER_AT_P2], "Soccer", null);
     editor.commit([SWIM_AT_LUNCH], "Swim", null);
     // The second was made over a lock the director saw, on a row the week no longer has.
-    editor.queue = editor.queue.map((waiting, i) =>
-      i === 1 ? { ...waiting, seen: new Set([LUNCH]) } : waiting
-    );
+    const [sending, waiting] = editor.queue;
+    editor.queue = [sending, { ...waiting, seen: new Set([LUNCH]) }];
     editor.locate = () => null;
     editor.told = [];
     first.answer(saved(WITH_SOCCER, ["1,2,", "1,,"]));

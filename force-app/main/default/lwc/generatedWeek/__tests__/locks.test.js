@@ -127,6 +127,16 @@ describe("c/generatedWeek locks", () => {
     expect(moved).toBe(true);
   });
 
+  const LOADED = {
+    scheduleId: "a0S000000000001AAA",
+    revision: "2026-06-29:2",
+    input: {
+      programId: "a0P000000000001AAA",
+      days: [DAY],
+      locks: locksOf([DAY])
+    }
+  };
+
   // LOCK-4.3: a build keeps every mark; the engine is told only which cells to keep.
   it("a cell changed by hand is kept by every option, as a locked one is, with its mark beside it", async () => {
     const cell = { date: "2026-06-29", groupId: G1, blockId: B2 };
@@ -182,16 +192,6 @@ describe("c/generatedWeek locks", () => {
       ["", "3"]
     ]);
   });
-
-  const LOADED = {
-    scheduleId: "a0S000000000001AAA",
-    revision: "2026-06-29:2",
-    input: {
-      programId: "a0P000000000001AAA",
-      days: [DAY],
-      locks: locksOf([DAY])
-    }
-  };
   const AFTER = {
     ...DAY,
     rows: ["1,2", "1,2"],
