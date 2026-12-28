@@ -84,7 +84,7 @@ const GIVE_WAY = (
     // Assign Seats (seated by the core, core/place.ts), Finalize, a new version, and a seat by hand with Undo.
     {
       screen: "electiveSeats",
-      by: ["clearing", "electiveSeats", "filing"],
+      by: ["clearing", "electiveSeats"],
       file: "saves",
       here: "seats/saves.ts"
     },
