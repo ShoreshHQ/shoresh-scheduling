@@ -20,7 +20,9 @@
       onstatechange={handleEditorState}
       onsaved={handleSaved}
       onerrorchange={handleEditorError}
+      onleftproblem={passOnLeftProblem}
       onreload={handleEditorReload}
+      onedited={forgetReads}
       oneditselect={handleEditSelect}
     >
       <div slot="pickers" class="where">
@@ -104,11 +106,11 @@
           </template>
         </div>
       </template>
-      <!-- What the file did, short, in the message place of the bar (c/barNote): "Imported: 4 cells
+      <!-- "Opening…" while another schedule is waited for or read. Else what the file did, short, in the message place of the bar (c/barNote): "Imported: 4 cells
            placed", whole at any width. What it added is whole under the grid (below). -->
-      <template lwc:if={hasImportNote}>
+      <template lwc:if={barLine}>
         <c-bar-note class="notice" slot="status" data-id="import-note"
-          >{importNote}</c-bar-note
+          >{barLine}</c-bar-note
         >
       </template>
       <div slot="outcome">

@@ -414,10 +414,14 @@ describe("the start", () => {
       // Every Apex method the screen imports, read from its source so one added later is
       // covered too: only Seats setup's two reads (one a visit) were called. A method this file
       // doesn't mock fails here, as it isn't a Jest mock.
-      const source = require("fs").readFileSync(
-        require("path").join(__dirname, "..", "electiveSeats.js"),
-        "utf8"
-      );
+      const source = ["electiveSeats.js", "whichRun.js"]
+        .map((file) =>
+          require("fs").readFileSync(
+            require("path").join(__dirname, "..", file),
+            "utf8"
+          )
+        )
+        .join("\n");
       const imported = [
         ...source.matchAll(/from "(@salesforce\/apex\/[^"]+)"/g)
       ].map((m) => m[1]);

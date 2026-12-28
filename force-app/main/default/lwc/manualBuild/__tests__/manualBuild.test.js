@@ -143,7 +143,9 @@ describe("c-manual-build", () => {
     await flush();
     const [start] = told;
     expect(start.done(draft())).toBe("Started Week 1.");
-    expect(start.refused(draft())).toBeFalsy();
+    expect(start.refused(draft())).toBeNull();
+    // No week came back: never said as started.
+    expect(start.refused(null)).toBe("Week 1 not started.");
     expect(start.failed({ body: { message: "Offline." } })).toBe(
       "Week 1 not started. Offline."
     );

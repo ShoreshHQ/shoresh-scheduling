@@ -27,7 +27,7 @@ export function manualWeekAdapter(host) {
     revision: () => (host.server ? host.server.revisions : null),
     origin: "Manual",
     weekKey: () => host.weekKey,
-    busy: () => host.editBusy || host.versionsWorking || host.publishing,
+    busy: () => host.editorHeld || host.versionsWorking || host.publishing,
     reading: () => host.reads > 0,
     // Each call spelled out with the Apex method's own parameter names, so CI-3 checks them.
     getDraft: ({ programId, weekId }) => getDraft({ programId, weekId }),

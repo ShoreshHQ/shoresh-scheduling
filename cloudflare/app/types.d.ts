@@ -108,6 +108,30 @@ declare module "c/scheduleViews" {
     readonly short: string;
   };
 }
+/** The seats screen's reads, as the door here answers them (door/elective-run.ts). */
+declare module "@salesforce/apex/ElectiveSeatsController.seatsSetup" {
+  export default function seatsSetup(sent: {
+    readonly seasonId: string;
+  }): Promise<{
+    readonly runs: readonly (import("../../screens/seats/start-at.ts").RunInfo & {
+      readonly createdAt: string;
+      readonly finalizedAt: string | null;
+      readonly finalizedBy: string | null;
+    })[];
+  }>;
+}
+declare module "@salesforce/apex/ElectiveSeatsController.openRun" {
+  export default function openRun(sent: {
+    readonly runId: string;
+  }): Promise<import("./seats/which-run.ts").OpenedView>;
+}
+declare module "c/electiveEngine" {
+  /** A week's working schedules, named so a person can tell them apart. */
+  export function scheduleOptions(
+    setup: object,
+    weekId: string
+  ): readonly { readonly label: string; readonly value: string }[];
+}
 declare module "todays/guideSteps" {
   export interface Step {
     readonly key: string;
@@ -122,4 +146,6 @@ declare module "c/errors" {
   /** What the cursor is on, looking inside components. */
   export function focusedNow(): HTMLElement | null;
   export function nowhere(el: Element | null): boolean;
+  /** Why it failed, in Shoresh's words: "Try again." */
+  export function reasonOf(error: unknown): string;
 }

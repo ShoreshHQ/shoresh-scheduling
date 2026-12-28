@@ -212,24 +212,58 @@
 /* A director's Lock (Greg, 2026-10-22): the padlock (c-lock) in the cell's bottom-right
    corner, in the colour of the cell's words, and no edge of its own. The left of the name is the
    special event flag's, so both show at once. On a
-   placement running several blocks it is once, on the last block. The words keep 18 px clear
-   above and below (6 px in plus the 12 px padlock), so a long name wrapping in a narrow cell
-   never runs under the padlock, and stays centred. */
+   placement running several blocks it is once, on the last block. A lock never makes its row
+   taller (LOCK-6.4): the room a cell keeps above and below its words is all below them here, for
+   the padlock, and what the row has over is shared so the words stay centred where they can. */
 .cell_locked .cell-inner {
-  padding-top: 18px;
-  padding-bottom: 18px;
+  --lock-room: calc(2 * var(--scheduler-s2));
+  flex-direction: column;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.cell_locked .cell-inner::before {
+  content: "";
+  flex: 1 1 0;
+  /* Takes back the gap to the words, as the padlock's room does below. */
+  margin-bottom: calc(-1 * var(--scheduler-fit-2));
 }
 
 .cell-lock {
-  position: absolute;
-  right: 6px;
-  bottom: 6px;
-  display: inline-flex;
+  order: 1;
+  flex: 1 1 0;
+  min-height: var(--lock-room);
+  align-self: flex-end;
+  margin-top: calc(-1 * var(--scheduler-fit-2));
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
   line-height: 0;
+}
+
+/* 6 px in from the corner's foot, or less where the words need the room. */
+.cell-lock::after {
+  content: "";
+  flex: 0 1 6px;
+}
+
+/* A long cell's name slides to stay in view: its room is the cell's own, so it stops above the
+   padlock. */
+.cell_locked.cell_down .cell-inner {
+  position: relative;
+  padding-bottom: var(--lock-room);
+}
+
+.cell_locked.cell_down .cell-lock {
+  position: absolute;
+  right: min(var(--scheduler-s2), var(--scheduler-fit-8));
+  bottom: 0;
 }
 
 .cell-lock .cell-padlock {
   color: inherit;
+  /* Its half pixel up is for a padlock beside a word: here it would touch the name. */
+  transform: translateY(0.5px);
 }
 
 /* High contrast (forced colours): the padlock and the mark take the system's text colour. */

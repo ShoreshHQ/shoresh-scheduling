@@ -10,9 +10,16 @@
          the screen (word walk W4; Greg 2026-11-12). -->
     <template lwc:if={hasRefusals}>
       <div class={refusalClass} role="alert">
-        <div class="scheduler-refusal" data-id="error">
-          <template for:each={refusals} for:item="line">
-            <p key={line.key}>{line.said}</p>
+        <div class="scheduler-refusal">
+          <template lwc:if={refusals.length}>
+            <div data-id="error">
+              <template for:each={refusals} for:item="line">
+                <p key={line.key}>{line.said}</p>
+              </template>
+            </div>
+          </template>
+          <template for:each={leftLines} for:item="line">
+            <p key={line.key} data-id="left-problem">{line.text}</p>
           </template>
         </div>
         <lightning-button-icon
@@ -1408,6 +1415,7 @@
                     setup={setup}
                     onclose={handleCloseSpecialSchedule}
                     onchanged={handleSpecialScheduleChanged}
+                    onleftproblem={handleLeftProblem}
                     data-id="special-schedule"
                   ></c-special-schedule>
                 </template>
@@ -1650,6 +1658,7 @@
                   onsetupstate={handleSetupState}
                   onweekstate={handleWeekState}
                   onsetupfocus={handleSetupFocus}
+                  onleftproblem={handleLeftProblem}
                   data-setup-state="generatedSchedule"
                 ></c-generated-schedule>
               </div>
@@ -1673,6 +1682,7 @@
                   onsetupstate={handleSetupState}
                   onweekstate={handleWeekState}
                   onsetupfocus={handleSetupFocus}
+                  onleftproblem={handleLeftProblem}
                   data-setup-state="manualBuild"
                 ></c-manual-build>
               </div>

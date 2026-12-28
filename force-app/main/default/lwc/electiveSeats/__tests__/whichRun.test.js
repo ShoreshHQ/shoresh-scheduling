@@ -257,6 +257,117 @@ it("ELECT-5.11: another version that can't be read leaves the Versions menu, to 
   expect(look(element)).toEqual(WEEK_ONE_SHOWN);
 });
 
+const failsOnce = (mock, message) =>
+  mock.mockRejectedValueOnce({ body: { message } });
+const NOT_OPENED = "Couldn't open these elective seats. No.";
+/** On Week 2's seats, which couldn't be read again. */
+async function weekTwoNotReadAgain() {
+  const element = await start({ opening: { weekId: "w2", setId: "e1" } });
+  openRun.mockImplementation(({ runId }) =>
+    Promise.resolve(assignedView(runId === "r2" ? { run: TWO } : {}))
+  );
+  await readAgain(element);
+  const cell = $(element, "button[data-cell]");
+  cell.focus();
+  failsOnce(openRun, "No.");
+  await readAgain(element);
+  expect(look(element).error).toBe(NOT_OPENED);
+  expect($(element, "button[data-cell]")).toBe(cell);
+  return { element, cell };
+}
+/** Another tab deletes Week 2 with its seats, and the season is read again. */
+async function weekTwoDeleted(element) {
+  seatsSetup.mockResolvedValue({ runs: [ONE] });
+  await readAgain(element, { ...SETUP, weeks: SETUP.weeks.slice(0, 1) });
+}
+/** The cursor on a button of the message (a real one takes it; the stand-in needs telling). */
+function cursorOn(element, id) {
+  const button = $(element, `[data-id="${id}"]`);
+  button.tabIndex = 0;
+  button.focus();
+  expect(element.shadowRoot.activeElement).toBe(button);
+}
+
+it("ELECT-5.11: seats that couldn't be read again and were deleted since say nothing over the ones opened instead", async () => {
+  const { element } = await weekTwoNotReadAgain();
+  const weekOne = held(openRun);
+  await weekTwoDeleted(element);
+  // Gone at once: Week 1 is what is named now, though it is still being read.
+  expect(look(element)).toMatchObject({ week: "w1", cells: 0, error: null });
+  weekOne.resolve(assignedView());
+  await flush();
+  expect(look(element)).toEqual(WEEK_ONE_SHOWN);
+});
+
+it("ELECT-5.11: the season that couldn't be read says so only until it is", async () => {
+  seatsSetup.mockResolvedValue({ runs: [ONE, TWO] });
+  failsOnce(seatsSetup, "No.");
+  const element = await start();
+  expect(look(element).error).toBe("Couldn't open Elective Seats. No.");
+  await readAgain(element);
+  expect(look(element)).toEqual(WEEK_ONE_SHOWN);
+});
+
+it("ELECT-5.11: the same seats read again keep what is said of them until they are read, so it isn't said twice", async () => {
+  const { element } = await weekTwoNotReadAgain();
+  const said = $(element, '[data-id="error"]');
+  const again = held(openRun);
+  await readAgain(element);
+  expect(look(element).error).toBe(NOT_OPENED);
+  again.reject({ body: { message: "No." } });
+  await flush();
+  expect($(element, '[data-id="error"]')).toBe(said);
+  expect(look(element).error).toBe(NOT_OPENED);
+  await readAgain(element);
+  expect(look(element)).toMatchObject({ week: "w2", cells: 6, error: null });
+});
+
+it("a message that goes by itself takes the cursor on its Close back to where it was", async () => {
+  const { element, cell } = await weekTwoNotReadAgain();
+  cursorOn(element, "error-close");
+  await readAgain(element);
+  expect(look(element).error).toBeNull();
+  expect(element.shadowRoot.activeElement).toBe(cell);
+});
+
+it("a message that goes with the seats it was about takes the cursor on its Close to the heading", async () => {
+  const { element } = await weekTwoNotReadAgain();
+  cursorOn(element, "error-close");
+  await weekTwoDeleted(element);
+  expect(look(element)).toEqual(WEEK_ONE_SHOWN);
+  expect(element.shadowRoot.activeElement).toBe($(element, "[data-heading]"));
+});
+
+it("ELECT-5.12: a read that fails takes the message before with its Assign Again, and the cursor there goes to Close", async () => {
+  const element = await start();
+  finalizeRun.mockRejectedValue({
+    body: { message: "Schedule changed. Assign Again first." }
+  });
+  await choose(element, "primary", "finalize");
+  cursorOn(element, "error-action");
+  $(element, '[data-id="error-close"]').tabIndex = 0;
+  failsOnce(openRun, "No.");
+  await readAgain(element);
+  expect(look(element).error).toBe(NOT_OPENED);
+  expect($(element, '[data-id="error-action"]')).toBeNull();
+  expect(element.shadowRoot.activeElement).toBe(
+    $(element, '[data-id="error-close"]')
+  );
+});
+
+it("ELECT-5.11: what is said of a save that failed stays when the season is read again", async () => {
+  const element = await start();
+  // Said of a read first, then of the save: only the last is on screen.
+  failsOnce(openRun, "No.");
+  await readAgain(element);
+  finalizeRun.mockRejectedValue({ body: { message: "Not now." } });
+  await choose(element, "primary", "finalize");
+  const { error } = look(element);
+  expect(error).toContain("Not now.");
+  await readAgain(element);
+  expect(look(element)).toEqual({ ...WEEK_ONE_SHOWN, error });
+});
+
 it("ELECT-5.11: an older read of the season's runs that fails late says nothing", async () => {
   const element = await start();
   const older = held(seatsSetup);
@@ -414,6 +525,56 @@ it("ELECT-5.11: a read sent during a large Finalize that fails after its end say
   older.reject({ body: { message: "No." } });
   await flush();
   expect(look(element)).toMatchObject({ cells: 6, error: null });
+});
+
+it("ELECT-5.12: what is said about Week 1 while Week 2 is read is outside the busy part, so it is heard", async () => {
+  const element = await start();
+  const out = held(finalizeRun);
+  await choose(element, "primary", "finalize");
+  held(openRun);
+  element.openWeek("w2", "e1");
+  await flush();
+  out.reject({ body: { message: "No." } });
+  await flush();
+  expect($(element, '[role="alert"]').textContent).toContain(
+    "Chugim · Week 1: Not finalized."
+  );
+  expect($(element, '[aria-busy="true"]')).not.toBeNull();
+  expect($(element, '[aria-busy="true"] [role="alert"]')).toBeNull();
+});
+
+it("the cursor stays on the board's cell as a message comes and goes, and on the week's picker while that week is read", async () => {
+  const element = await start();
+  const cell = $(element, "button[data-cell]");
+  const picker = $(element, 'c-rail-picker[data-id="week"]');
+  const focused = () => element.shadowRoot.activeElement;
+  cell.focus();
+  expect(focused()).toBe(cell);
+
+  // The same seats read again: they stay, with what is said of the read that failed.
+  const again = held(openRun);
+  await readAgain(element);
+  expect(focused()).toBe(cell);
+  again.reject({ body: { message: "No." } });
+  await flush();
+  expect($(element, '[role="alert"]')).not.toBeNull();
+  expect(focused()).toBe(cell);
+  $(element, '[data-id="error-close"]').click();
+  await flush();
+  expect($(element, '[role="alert"]')).toBeNull();
+  expect(focused()).toBe(cell);
+
+  // Another week takes the board away; the picker it was chosen from stays, and keeps the cursor.
+  picker.tabIndex = 0;
+  picker.focus();
+  const weekTwo = held(openRun);
+  await pickWeekTwo(element);
+  expect($(element, "button[data-cell]")).toBeNull();
+  expect(focused()).toBe(picker);
+  weekTwo.reject({ body: { message: "No." } });
+  await flush();
+  expect($(element, '[role="alert"]')).not.toBeNull();
+  expect(focused()).toBe(picker);
 });
 
 it("ELECT-5.12: the work area says it is busy only while another week is read", async () => {

@@ -137,7 +137,18 @@ describe("c-build-palette (the drawer)", () => {
     element.addEventListener("removedrop", removes);
     element.addEventListener("filter", filters);
     q(element, 'button[data-id="a3"]').click();
-    expect(picks.mock.calls[0][0].detail).toEqual({ id: "a3" });
+    // A click no button was pressed for: Enter, Space or a screen reader's.
+    expect(picks.mock.calls[0][0].detail).toEqual({
+      id: "a3",
+      byPointer: false
+    });
+    q(element, 'button[data-id="a3"]').dispatchEvent(
+      new MouseEvent("click", { detail: 1 })
+    );
+    expect(picks.mock.calls[1][0].detail).toEqual({
+      id: "a3",
+      byPointer: true
+    });
     q(element, 'button[data-id="a1"]').dispatchEvent(
       new CustomEvent("dragstart")
     );

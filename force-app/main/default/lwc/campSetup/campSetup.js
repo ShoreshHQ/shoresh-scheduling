@@ -254,6 +254,9 @@ export default class CampSetup extends SaysAndHolds(LightningElement) {
   // changes that wasn't made ({ work, said }), which stays until they close it or do that work again.
   floatingError = null;
   undone = [];
+  // What failed on a week or special schedule once it was being left (CORE-6.40): each stays,
+  // whatever is done next, until the message is closed.
+  leftProblems = [];
   // The person's own saves on their way (their answer, not the reads after them), and how often a
   // camp or season was asked for meanwhile: why not yet is said until the save is answered.
   saves = 0;
@@ -830,6 +833,7 @@ export default class CampSetup extends SaysAndHolds(LightningElement) {
   /** The floating refusal is put away. */
   handleCloseError() {
     this.undone = [];
+    this.leftProblems = [];
     closeRefusal(this, () => {
       if (this.mode === "screens") {
         this.focusScreenHeading(this.screen);
@@ -2073,6 +2077,11 @@ export default class CampSetup extends SaysAndHolds(LightningElement) {
   }
 
   handleSpecialScheduleChanged() {
+    if (!this.specialScheduleFor) {
+      // Saved after its schedule was closed: the list is on screen, read again now.
+      this.readSeasonAgain();
+      return;
+    }
     this.specialScheduleChanged = true;
   }
 

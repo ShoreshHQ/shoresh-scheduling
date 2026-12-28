@@ -26,6 +26,8 @@ export default class RailPicker extends LightningElement {
   @api value;
   @api options = [];
   @api disabled = false;
+  /** While disabled: why, said by a screen reader; focus stays, and a press fires heldpress. */
+  @api heldFor;
   @api arrows = false;
   /** Keeps the room its longest choice needs, so choosing another moves nothing after it. */
   @api steady = false;
@@ -106,6 +108,9 @@ export default class RailPicker extends LightningElement {
   handleSelect(event) {
     event.stopPropagation();
     this.choose(event.detail.value);
+  }
+  passOnHeldPress() {
+    this.dispatchEvent(new CustomEvent("heldpress"));
   }
   handlePrevious() {
     if (this.previous) {

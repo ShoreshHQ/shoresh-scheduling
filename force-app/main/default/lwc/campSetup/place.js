@@ -194,7 +194,7 @@ function keepCursor(page, held) {
 /**
  * What Camp Setup says of the person's own changes, and its pickers held while one is saved
  * (CORE-6.39), written here so the page's own file stays under Salesforce's size limit. The page
- * keeps the fields: floatingError, undone, isAbove, saves, heldAsked.
+ * keeps the fields: floatingError, undone, leftProblems, isAbove, saves, heldAsked.
  */
 export const SaysAndHolds = (Base) =>
   class extends Base {
@@ -242,8 +242,17 @@ export const SaysAndHolds = (Base) =>
         ? [...lines, { key: "error", said: this.floatingError }]
         : lines;
     }
+    /** Work on a week or special schedule failed once it was being left: told here (CORE-6.40). */
+    handleLeftProblem(event) {
+      floatRefusal(this, event.detail.message, this.hasRefusals);
+      this.isAbove = false;
+      this.leftProblems = [...this.leftProblems, event.detail.message];
+    }
+    get leftLines() {
+      return this.leftProblems.map((text, key) => ({ key, text }));
+    }
     get hasRefusals() {
-      return this.refusals.length > 0;
+      return this.refusals.length > 0 || this.leftProblems.length > 0;
     }
     get refusalClass() {
       return `scheduler-refusal_float${this.isAbove || this.heldSaid ? " refusal_above" : ""}`;

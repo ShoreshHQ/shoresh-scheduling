@@ -1,0 +1,754 @@
+/**
+ * Which run Elective Seats opens, before `open-run.ts` and now: the same steps on the whole screen, and
+ * after each, at once and when its answers are heard, the same requests in the same order, everything
+ * drawn, every sentence and everything told to the page. Chosen steps first, then made-up ones: `SEAT_OPENS`
+ * visits of 40 steps (default 300; more on GitHub, skills/engine-proof), from `SEAT_OPENS_FROM`.
+ */
+import assert from "node:assert/strict";
+import { before, it } from "node:test";
+import {
+  heard,
+  opensAsItDid,
+  opensNow,
+  type Opener,
+  type Screen,
+  type Visit
+} from "./seats-open-run.ts";
+
+const VISITS = Number(process.env["SEAT_OPENS"] ?? 300);
+const FROM = Number(process.env["SEAT_OPENS_FROM"] ?? 1);
+
+let openers: readonly [Opener, Opener];
+before(async () => {
+  // Where the cursor is, which the floating refusal asks.
+  Object.assign(globalThis, { document: { activeElement: null, body: null } });
+  openers = await Promise.all([opensAsItDid(), opensNow()]);
+});
+
+interface Run {
+  readonly id: string;
+  readonly setId: string;
+  readonly weekId: string;
+  readonly scheduleId: string;
+  readonly status: string;
+  readonly createdAt: string;
+  readonly finalizedAt: string | null;
+  readonly finalizedBy: null;
+  readonly name: string;
+  readonly revision: number;
+}
+/** What the camp has saved, which another tab may change. */
+interface Camp {
+  readonly sets: readonly string[];
+  readonly weeks: readonly string[];
+  readonly schedules: readonly (readonly [id: string, week: string])[];
+  readonly runs: readonly Run[];
+}
+const run = (
+  id: string,
+  setId: string,
+  scheduleId: string,
+  status = "Committed"
+): Run => ({
+  id,
+  setId,
+  scheduleId,
+  weekId: `w${scheduleId.slice(1, 2)}`,
+  status,
+  createdAt: "2027-07-01T12:00:00.000Z",
+  finalizedAt: status === "Final" ? "2027-07-02T12:00:00.000Z" : null,
+  finalizedBy: null,
+  name: `${setId} ${id}`,
+  revision: 1
+});
+const CAMP: Camp = {
+  sets: ["e1", "e2"],
+  weeks: ["w1", "w2", "w3"],
+  schedules: [
+    ["s1a", "w1"],
+    ["s1b", "w1"],
+    ["s2a", "w2"]
+  ],
+  runs: [
+    run("r1", "e1", "s1a", "Final"),
+    run("r2", "e1", "s1a"),
+    run("r3", "e1", "s2a"),
+    run("r4", "e2", "s1b", "Final")
+  ]
+};
+const setupOf = ({ sets, weeks, schedules }: Camp): object => ({
+  season: { Id: "se1", Name: "Summer 2027" },
+  weeks: weeks.map((id) => ({ Id: id, Name: `Week ${id.slice(1)}` })),
+  programs: [{ program: { Id: "p1", Name: "Main" }, divisions: [] }],
+  schedules: schedules.map(([id, week]) => ({
+    Id: id,
+    Week__c: week,
+    Program__c: "p1",
+    Status__c: id.endsWith("a") ? "Published" : "Draft",
+    Origin__c: id.endsWith("a") ? "Generated" : "Manual"
+  })),
+  electives: {
+    sets: sets.map((id) => ({ Id: id, Name: `Set ${id.slice(1)}` }))
+  }
+});
+const NO = { body: { message: "That isn't there any more." } };
+const LOST = { message: "the network went" };
+
+/** One screen before, one now, and the camp they both read. */
+class Both {
+  camp: Camp;
+  readonly #openers = openers;
+  readonly #words: readonly object[];
+  visits: readonly [Visit, Visit];
+  /** What is in the camp when each request is sent: what its answer says. */
+  #asked: Camp[] = [];
+  /** The requests not answered yet, by number. */
+  readonly waiting = new Set<number>();
+  readonly met = new Set<string>();
+  readonly #did: string[] = [];
+
+  constructor(camp = CAMP, words: readonly object[] = []) {
+    this.camp = camp;
+    this.#words = words;
+    this.visits = this.#fresh();
+  }
+  #fresh(): readonly [Visit, Visit] {
+    return [
+      this.#openers[0].visit(this.#words),
+      this.#openers[1].visit(this.#words)
+    ];
+  }
+  /** Both do this, and are the same at once and once it is heard. */
+  async does(what: string, act: (screen: Screen) => unknown): Promise<this> {
+    this.#did.push(what);
+    for (const { screen } of this.visits) {
+      void Promise.resolve(act(screen)).catch((error: unknown) => {
+        throw error;
+      });
+    }
+    this.#same();
+    await heard();
+    this.#same();
+    return this;
+  }
+  #same(): void {
+    const [was, is] = this.visits;
+    const steps = this.#did.join(", ");
+    const sent = ({ requests }: Visit): unknown =>
+      requests.map((one) => [one.name, one.sent]);
+    assert.deepEqual(sent(is), sent(was), `asked: ${steps}`);
+    for (let n = this.#asked.length; n < was.requests.length; n += 1) {
+      this.#asked.push(this.camp);
+      this.waiting.add(n);
+    }
+    assert.deepEqual(is.events, was.events, `told: ${steps}`);
+    const [before, now] = [was.drawn(), is.drawn()];
+    assert.deepEqual(seen(now), seen(before), `drawn: ${steps}`);
+    this.#note(before);
+  }
+  #note(drawn: Readonly<Record<string, unknown>>): void {
+    const { error } = drawn;
+    [
+      drawn["hasNoSets"] === true && "no sets",
+      drawn["hasNoRun"] === true && "no run",
+      drawn["showsPickers"] === true && drawn["asksSet"] === false && "one set",
+      drawn["showsPickers"] === true && drawn["weekId"] === null && "no week",
+      drawn["asksSchedule"] === true && "two schedules",
+      drawn["runId"] !== null && drawn["view"] === null && "a run not shown",
+      drawn["isFinal"] === true && "final seats",
+      drawn["clearing"] === true && "Clear open",
+      drawn["openCell"] !== null && "a time open",
+      typeof drawn["status"] === "string" &&
+        drawn["status"].startsWith("Cleared") &&
+        "cleared",
+      typeof error === "string" && error.replace(/ (That|Try).*/, "")
+    ].forEach((found) => {
+      if (typeof found === "string") {
+        this.met.add(found);
+      }
+    });
+  }
+  /** What the camp answers to a request, as it was when asked. */
+  #answer(n: number): unknown {
+    const request = this.visits[0].requests[n];
+    const camp = this.#asked[n] ?? this.camp;
+    const sent = request?.sent ?? {};
+    const change = JSON.parse(
+      typeof sent["request"] === "string" ? sent["request"] : "{}"
+    ) as { readonly runId?: string };
+    const id = change.runId ?? sent["runId"];
+    const its = camp.runs.find((one) => one.id === id);
+    switch (request?.name ?? "") {
+      case "seatsSetup":
+        return { runs: camp.runs };
+      case "clearPicture":
+        return {
+          stamp: "s",
+          campers: 3,
+          weeks: camp.weeks.map((weekId) => ({
+            weekId,
+            name: weekId,
+            runs: camp.runs.filter((one) => one.weekId === weekId).length,
+            campers: 3,
+            campersOnlyHere: 1,
+            choices: 4,
+            seats: 2,
+            working: [],
+            workingEarlierWhy: []
+          })),
+          save: null
+        };
+      case "clearElectives":
+        // One week's, so what is open may be there still.
+        this.camp = {
+          ...this.camp,
+          runs: this.camp.runs.filter(({ weekId }) => weekId !== "w2")
+        };
+        return { campers: 2, picture: null };
+      case "openRun":
+        return its && this.#view(its);
+      case "startNewVersion": {
+        const draft = {
+          ...run(`d${String(n)}`, "e1", "s1a"),
+          ...(its && {
+            setId: its.setId,
+            weekId: its.weekId,
+            scheduleId: its.scheduleId
+          })
+        };
+        this.camp = { ...this.camp, runs: [...this.camp.runs, draft] };
+        return this.#view(draft);
+      }
+      default: {
+        if (its === undefined) {
+          return undefined;
+        }
+        const saved: Run = {
+          ...its,
+          revision: its.revision + 1,
+          ...(request?.name === "finalizeRun" && {
+            status: "Final",
+            finalizedAt: "2027-07-03T12:00:00.000Z"
+          })
+        };
+        this.camp = {
+          ...this.camp,
+          runs: this.camp.runs.map((one) => (one.id === id ? saved : one))
+        };
+        return this.#view(saved);
+      }
+    }
+  }
+  #view(its: Run): object {
+    const seed = Array.from(its.id).reduce(
+      (sum, c) => sum + c.charCodeAt(0),
+      0
+    );
+    const { view } = this.#openers[0].runViewOfSeed(seed);
+    return {
+      ...view,
+      offerings: view.offerings.map((one) => ({ ...one, limit: one.seats })),
+      run: its,
+      revision: its.revision,
+      assigned: true,
+      scheduleChanged: false,
+      linkedGiven: null,
+      save: null
+    };
+  }
+  answers(n: number, error?: object): Promise<this> {
+    this.waiting.delete(n);
+    const answer = error ? undefined : this.#answer(n);
+    const name = this.visits[0].requests[n]?.name ?? "";
+    this.#did.push(`${name} ${String(n)} ${error ? "fails" : "answers"}`);
+    for (const { requests } of this.visits) {
+      if (error !== undefined || answer === undefined) {
+        requests[n]?.reject(error ?? NO);
+      } else {
+        requests[n]?.resolve(answer);
+      }
+    }
+    return this.does("", () => undefined);
+  }
+  /** Every request answered, the oldest first, those the answers bring too. */
+  async settles(): Promise<this> {
+    for (const n of this.waiting) {
+      await this.answers(n);
+    }
+    return this;
+  }
+  /** The screen drawn anew, as each time it is opened; what the old one asked is no longer compared. */
+  async opens(opening: object | null = null): Promise<this> {
+    this.waiting.clear();
+    this.#asked = [];
+    this.visits = this.#fresh();
+    return this.does("opens", (screen) => {
+      // The page gives the setup first (campSetup.html).
+      screen.setup = setupOf(this.camp);
+      screen.opening = opening;
+    });
+  }
+  setupChanges(): Promise<this> {
+    const setup = setupOf(this.camp);
+    return this.does("setup", (screen) => {
+      screen.setup = setup;
+    });
+  }
+  picks(kind: "Week" | "Set" | "Schedule", value: string): Promise<this> {
+    return this.does(`picks ${value}`, (screen) =>
+      screen[`handle${kind}`]({ detail: { value } })
+    );
+  }
+  chooses(value: string): Promise<this> {
+    return this.does(`version ${value}`, (screen) =>
+      screen.handleRunMenu({ detail: { value } })
+    );
+  }
+  firstCell(): string | undefined {
+    const rows = this.shows("offeringRows") as
+      readonly { readonly cells: readonly { readonly key: string }[] }[] | null;
+    return rows?.[0]?.cells[0]?.key;
+  }
+  shows(name: string): unknown {
+    return this.visits[1].drawn()[name];
+  }
+}
+/** What a person can see of it: the template draws these only under what is asked here. */
+function seen(
+  all: Readonly<Record<string, unknown>>
+): Readonly<Record<string, unknown>> {
+  const { hasNoSets, hasNoRun, hasNoTimes, showsPickers } = all;
+  return Object.fromEntries(
+    Object.entries(all)
+      .filter(
+        ([name]) =>
+          (name !== "noSetsText" || hasNoSets === true) &&
+          (name !== "noRunText" || hasNoRun === true) &&
+          (name !== "noTimesText" || hasNoTimes === true) &&
+          (!IN_PICKERS.has(name) || showsPickers === true || hasNoSets === true)
+      )
+      .map(([name, value]) => [
+        name,
+        // A picker takes a choice's label and value; its program is today's own.
+        name === "scheduleOptions" && Array.isArray(value)
+          ? (value as readonly { label: string; value: string }[]).map(
+              (one) => [one.label, one.value]
+            )
+          : value
+      ])
+  );
+}
+/** What only the pickers draw, or what is under them. */
+const IN_PICKERS = new Set([
+  "asksSchedule",
+  "asksSet",
+  "loadTicket",
+  "noRunText",
+  "noSetsText",
+  "scheduleId",
+  "scheduleName",
+  "scheduleOptions",
+  "setId",
+  "setName",
+  "setOptions",
+  "weekId",
+  "weekOptions",
+  "clearScopes",
+  "clearScopeOptions"
+]);
+
+const opened = async (camp?: Camp, opening?: object): Promise<Both> =>
+  (await new Both(camp).opens(opening)).settles();
+
+it("opens on the latest run's week and set, and on the run it was sent to", async () => {
+  const first = await opened();
+  assert.deepEqual(
+    [first.shows("setId"), first.shows("weekId"), first.shows("runId")],
+    ["e2", "w1", "r4"]
+  );
+  const sent = await opened(CAMP, {
+    weekId: "w1",
+    setId: "e1",
+    scheduleId: "s1a",
+    runId: "r1"
+  });
+  assert.equal(sent.shows("runId"), "r1");
+  const gone = await opened(CAMP, { weekId: "w2", setId: "e1", runId: "r9" });
+  assert.equal(gone.shows("runId"), "r3");
+});
+
+it("a set, week and schedule picked fast, answered in every order", async () => {
+  for (const order of [
+    [0, 1, 2],
+    [0, 2, 1],
+    [1, 0, 2],
+    [1, 2, 0],
+    [2, 0, 1],
+    [2, 1, 0]
+  ]) {
+    const both = await opened(CAMP, { weekId: "w1", setId: "e1" });
+    await both.picks("Week", "w2");
+    await both.picks("Week", "w1");
+    await both.picks("Schedule", "s1b");
+    assert.equal(both.shows("hasNoRun"), true);
+    await both.picks("Set", "e2");
+    const waiting = [...both.waiting];
+    assert.equal(waiting.length, 3);
+    for (const [step, at] of order.entries()) {
+      const n = waiting[at];
+      assert.ok(n !== undefined);
+      await both.answers(n, step === 1 ? NO : undefined);
+    }
+    assert.equal(both.shows("runId"), "r4");
+  }
+});
+
+it("ELECT-5.12: the work area is busy while another week is read, and not once it can't be", async () => {
+  const both = await opened(CAMP, { weekId: "w1", setId: "e1" });
+  await both.picks("Week", "w2");
+  assert.equal(both.shows("isReading"), "true");
+  await both.answers([...both.waiting][0] ?? -1, NO);
+  assert.equal(both.shows("isReading"), "false");
+});
+
+it("a season with no sets, one set, no weeks, and a week with no run", async () => {
+  const none = await opened({ ...CAMP, sets: [], runs: [] });
+  assert.equal(none.shows("hasNoSets"), true);
+  const one = await opened({
+    ...CAMP,
+    sets: ["e1"],
+    runs: CAMP.runs.filter(({ setId }) => setId === "e1")
+  });
+  assert.equal(one.shows("asksSet"), false);
+  await one.picks("Week", "w3");
+  assert.equal(
+    one.shows("noRunText"),
+    "No choices imported for Set 1 in Week 3 yet."
+  );
+  const noWeeks = await opened({ ...CAMP, weeks: [], schedules: [], runs: [] });
+  assert.equal(noWeeks.shows("weekId"), null);
+});
+
+it("a read refused, and one not answered, and the version tried again", async () => {
+  const both = await new Both().opens();
+  await both.answers(0, LOST);
+  await both.setupChanges();
+  await both.settles();
+  await both.picks("Set", "e1");
+  const [n = -1] = both.waiting;
+  await both.answers(n, LOST);
+  assert.equal(both.shows("view"), null);
+  await both.chooses("r2");
+  await both.settles();
+  assert.notEqual(both.shows("view"), null);
+  await both.chooses("r1");
+  await both.settles();
+  assert.equal(both.shows("isFinal"), true);
+});
+
+it("a message that goes with the cursor on its Close: back to where it was, or to the heading when that went too", async () => {
+  const part = (id: string) => ({
+    dataset: { id },
+    isConnected: true,
+    focus() {
+      Object.assign(document, { activeElement: this });
+    }
+  });
+  for (const isDeleted of [false, true]) {
+    const both = await opened(CAMP, { weekId: "w2", setId: "e1" });
+    const cell = part("cell");
+    const close = part("error-close");
+    const heading = part("heading");
+    cell.focus();
+    await both.setupChanges();
+    await both.answers([...both.waiting][0] ?? -1);
+    await both.answers([...both.waiting][0] ?? -1, LOST);
+    assert.match(String(both.shows("error")), /^Couldn't open these/);
+    for (const { screen } of both.visits) {
+      screen["template"] = {
+        activeElement: close,
+        querySelector: (of: string) =>
+          of === "[data-heading]" ? heading : null
+      };
+    }
+    if (isDeleted) {
+      both.camp = {
+        ...CAMP,
+        weeks: ["w1"],
+        runs: CAMP.runs.filter(({ weekId }) => weekId === "w1")
+      };
+    }
+    await both.setupChanges();
+    await both.settles();
+    assert.equal(both.shows("error"), null);
+    // Drawn: the old seats' cell is off the page, when they are.
+    cell.isConnected = !isDeleted;
+    for (const { screen } of both.visits) {
+      close.focus();
+      screen.renderedCallback();
+      assert.equal(document.activeElement, isDeleted ? heading : cell);
+    }
+  }
+  Object.assign(document, { activeElement: null });
+});
+
+it("a new version, seats made final and changed by hand while the season is read again", async () => {
+  const both = await opened(CAMP, { weekId: "w1", setId: "e1" });
+  await both.does("finalize", (screen) => screen.finalize());
+  await both.setupChanges();
+  await both.settles();
+  assert.equal(both.shows("isFinal"), true);
+  await both.setupChanges();
+  await both.chooses("new");
+  await both.settles();
+  assert.equal(both.shows("isFinal"), false);
+});
+
+it("Clear, beside a refusal that offers Assign Again", async () => {
+  const both = await opened(CAMP, { weekId: "w1", setId: "e1" });
+  await both.does("finalize", (screen) => screen.finalize());
+  const [n = -1] = both.waiting;
+  await both.answers(n, {
+    body: { message: "Schedule changed. Assign Again first." }
+  });
+  assert.equal(both.shows("errorAction"), "assign");
+  await both.does("Clear", (screen) => screen.openClear(""));
+  await both.settles();
+  await both.does("clears", (screen) => screen.handleClearGo());
+  await both.settles();
+  assert.ok(both.visits[0].requests.some((r) => r.name === "clearElectives"));
+  assert.equal(both.shows("clearing"), false);
+});
+
+it("left while a run is read, and opened again", async () => {
+  const both = await opened();
+  await both.picks("Week", "w2");
+  await both.does("leaves", (screen) => {
+    screen["connected"] = false;
+    screen.leave();
+  });
+  await both.settles();
+  await both.opens({ weekId: "w2", setId: "e1" });
+  await both.settles();
+  assert.equal(both.shows("runId"), "r3");
+});
+
+/** Numbers that are the same for the same seed. */
+function draws(seed: number): (below: number) => number {
+  let at = seed * 2654435761;
+  return (below) => {
+    at = (at + 0x6d2b79f5) | 0;
+    let t = Math.imul(at ^ (at >>> 15), 1 | at);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) % below;
+  };
+}
+const WORDS = [
+  { term: "Elective", singular: "Chug", plural: "Chugim", isCustom: true },
+  { term: "Seats", singular: "Makom", plural: "Mekomot", isCustom: true }
+];
+
+/** What enough made-up visits must have met. */
+const REACHED = [
+  "no sets",
+  "one set",
+  "no week",
+  "no run",
+  "two schedules",
+  "a run not shown",
+  "final seats",
+  "Clear open",
+  "a time open",
+  "cleared",
+  "Couldn't open Elective Seats.",
+  "Couldn't open these elective seats.",
+  "Couldn't open these Chug Mekomot."
+];
+
+async function madeUp(seed: number, met: Map<string, number>): Promise<void> {
+  const below = draws(seed);
+  const pick = <T>(rows: readonly T[]): T => {
+    const row = rows[below(rows.length)];
+    assert.ok(row !== undefined);
+    return row;
+  };
+  const sets = ["e1", "e2"];
+  const weeks = ["w1", "w2", "w3"];
+  const schedules = CAMP.schedules.map(([id]) => id);
+  const both = new Both(
+    {
+      ...CAMP,
+      ...(below(20) === 0 && { weeks: [], schedules: [] }),
+      runs: CAMP.runs.filter(() => below(3) > 0)
+    },
+    below(3) === 0 ? WORDS : []
+  );
+  const sentTo = (): object | null =>
+    pick([
+      null,
+      { weekId: pick(weeks), setId: pick(sets) },
+      // A card may be older than the camp: its run on another schedule since.
+      ...both.camp.runs.map((one) => ({
+        ...one,
+        scheduleId: below(4) === 0 ? pick(schedules) : one.scheduleId,
+        runId: one.id
+      }))
+    ]);
+  /** Another tab, or another screen, saves. */
+  const elsewhere = (): void => {
+    const { camp } = both;
+    both.camp = pick<Camp>([
+      { ...camp, runs: camp.runs.slice(1) },
+      {
+        ...camp,
+        runs: [
+          ...camp.runs,
+          run(
+            `n${String(below(1000))}`,
+            pick(sets),
+            pick(schedules),
+            pick(["Committed", "Final"])
+          )
+        ]
+      },
+      {
+        ...camp,
+        runs: camp.runs.map((one) => ({ ...one, revision: one.revision + 1 }))
+      },
+      { ...camp, sets: pick([[], ["e1"], ["e2"], sets]) },
+      { ...camp, weeks: pick([[], ["w2"], weeks, weeks]) },
+      { ...camp, schedules: CAMP.schedules.filter(() => below(3) > 0) }
+    ]);
+  };
+  const save = (does: (screen: Screen) => Promise<void>) => (screen: Screen) =>
+    does(screen);
+  if (both.camp.weeks.length === 0) {
+    both.camp = { ...both.camp, runs: [] };
+  }
+  await both.opens(sentTo());
+  for (let step = 0; step < 40; step += 1) {
+    const waiting = [...both.waiting];
+    const can = both.shows("busy") !== true;
+    const runs = [...both.camp.runs.map(({ id }) => id), "new"];
+    switch (below(18)) {
+      case 0:
+      case 1:
+      case 2:
+      case 3:
+      case 4:
+      case 5:
+        if (waiting.length > 0) {
+          await both.answers(
+            pick(waiting),
+            pick([null, null, null, NO, LOST]) ?? undefined
+          );
+        }
+        break;
+      case 6:
+        if (can && both.shows("showsPickers") === true) {
+          await both.picks("Week", pick(both.camp.weeks.concat("w1")));
+        }
+        break;
+      case 7:
+        if (can && both.shows("asksSet") === true) {
+          await both.picks("Set", pick(sets));
+        }
+        break;
+      case 8:
+        if (can && both.shows("asksSchedule") === true) {
+          await both.picks("Schedule", pick(schedules));
+        }
+        break;
+      case 9:
+        if (can && both.shows("showsMenu") === true) {
+          await both.chooses(pick(runs));
+        }
+        break;
+      case 10:
+        elsewhere();
+        if (below(3) > 0) {
+          await both.setupChanges();
+        }
+        break;
+      case 11: {
+        const to = pick(both.camp.runs.concat(run("gone", "e1", "s1a")));
+        const schedule = below(4) === 0 ? pick(schedules) : to.scheduleId;
+        await both.does(`Roots ${to.id}`, (screen) =>
+          screen.openWeek(to.weekId, to.setId, schedule, to.id)
+        );
+        break;
+      }
+      case 12:
+        await both.does(
+          "finalize",
+          save((screen) => screen.finalize())
+        );
+        break;
+      case 13:
+        await both.does(
+          "seat",
+          save((screen) =>
+            screen.change(
+              { camperId: "c1", day: "d", blockId: "b", locked: true },
+              "Locked.",
+              "Locked"
+            )
+          )
+        );
+        break;
+      case 14: {
+        if (both.shows("clearing") !== true) {
+          if (both.shows("showsClear") !== true) {
+            break;
+          }
+          await both.does("opens Clear", (screen) => screen.openClear(""));
+          if (below(2) === 0) {
+            await both.settles();
+          }
+        }
+        if (below(2) === 0) {
+          await both.does("clears", (screen) => screen.handleClearGo());
+        }
+        break;
+      }
+      case 15:
+      case 16: {
+        const cell = both.firstCell();
+        if (cell !== undefined && both.shows("showsBoard") === true) {
+          await both.does("opens a time", (screen) => {
+            screen.openTime(cell);
+            screen.handleAsk({ detail: { camperId: "c1" } });
+          });
+        }
+        break;
+      }
+      default:
+        await (below(4) === 0
+          ? both.opens(sentTo())
+          : both.does("closes what is said", (screen) => {
+              screen.leave();
+            }));
+    }
+  }
+  await both.settles();
+  both.met.forEach((what) => met.set(what, (met.get(what) ?? 0) + 1));
+}
+
+it(`the same in ${String(VISITS)} made-up visits, from ${String(FROM)}`, async (t) => {
+  t.mock.method(console, "error", () => undefined);
+  t.mock.method(console, "warn", () => undefined);
+  const met = new Map<string, number>();
+  for (let seed = FROM; seed < FROM + VISITS; seed += 1) {
+    try {
+      await madeUp(seed, met);
+    } catch (error) {
+      throw new Error(`visit ${String(seed)}`, { cause: error });
+    }
+  }
+  if (VISITS >= 300) {
+    REACHED.forEach((what) => {
+      assert.ok(met.has(what), `no visit had: ${what}`);
+    });
+  }
+  t.diagnostic([...met].map(([what, n]) => `${what}: ${String(n)}`).join(", "));
+});

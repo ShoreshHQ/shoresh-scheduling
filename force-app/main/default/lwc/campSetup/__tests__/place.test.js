@@ -1054,9 +1054,44 @@ describe("CORE-6.39: the person's own change that wasn't made stays said", () =>
     expect(said(page)).toContain("Season not created. Offline.");
     expect(other.error).toBe("Its own.");
     expect(
-      byId(page, "error").parentElement.classList.contains("refusal_above")
+      byId(page, "error")
+        .closest('[role="alert"]')
+        .classList.contains("refusal_above")
     ).toBe(true);
   });
+});
+
+it("CORE-6.39, CORE-6.40: a change not made, a schedule's late failure and a failed read share one alert, and Close takes them all", async () => {
+  const page = await open();
+  const lines = () =>
+    [...page.shadowRoot.querySelectorAll('[role="alert"] p')].map(
+      (line) => line.textContent
+    );
+  const save = await creating(page);
+  await save.fail();
+  await tell(q(page, "c-generated-schedule"), "leftproblem", {
+    message: "In Week 1: Swim wasn't saved."
+  });
+  getSeasonSetup.mockRejectedValueOnce(OFFLINE);
+  await pick(page, "season", "s2");
+  expect(lines()).toEqual([
+    expect.stringContaining("not created"),
+    expect.stringContaining("Offline."),
+    "In Week 1: Swim wasn't saved."
+  ]);
+  expect(page.shadowRoot.querySelectorAll('[role="alert"]')).toHaveLength(1);
+  // The next season is read well: only what was said of the read goes.
+  await pick(page, "season", "s1");
+  expect(lines()).toHaveLength(2);
+  // Another screen's refusal goes nearer the foot: these stay, above it.
+  const other = { error: "Other." };
+  floatRefusal(other, "Other.");
+  await settle();
+  expect(lines()).toHaveLength(2);
+  byId(page, "error-close").click();
+  await settle();
+  expect(lines()).toEqual([]);
+  expect(byId(page, "error-close")).toBeNull();
 });
 
 it("CORE-6.39: a first camp created while a link is followed opens, not left on the first-visit form", async () => {
