@@ -64,6 +64,7 @@ public with sharing class SlotSaves {
       return new List<GeneratedWeek.Cell>();
     }
     public void lock(RunAt made, ScheduleGrid grid) {
+      return;
     }
   }
 
