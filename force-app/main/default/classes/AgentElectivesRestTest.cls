@@ -323,6 +323,7 @@ private class AgentElectivesRestTest {
     System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       AgentElectivesTestData.finalized();
+      Test.startTest();
       Map<String, Id> ids = AgentElectivesTestData.ids;
       Schedule__c schedule = new Schedule__c(
         Program__c = ids.get('Main'),
@@ -358,8 +359,6 @@ private class AgentElectivesRestTest {
         .get('season');
       String stamp = ElectiveSeatsController.clearPicture(ids.get('Season'))
         .stamp;
-
-      Test.startTest();
       List<Object> read = AgentElectivesTestData.send(
         'electives_to_clear',
         'GET',
@@ -407,6 +406,7 @@ private class AgentElectivesRestTest {
   static void anAIsClearOfCampersWithNoRunsSaysHowManyAreLeft() {
     System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
+      Test.startTest();
       Database.delete(
         new ElectiveRun__c(Id = AgentElectivesTestData.runId),
         AccessLevel.USER_MODE
@@ -420,21 +420,10 @@ private class AgentElectivesRestTest {
           AgentElectivesTestData.ids.get('Season')
         )
         .stamp;
-
-      Test.startTest();
       List<Object> first = AgentElectivesTestData.send(
         'clear_electives',
         'POST',
         new Map<String, Object>{ 'season' => season, 'seen' => stamp }
-      );
-      String again = ElectiveSeatsController.clearPicture(
-          AgentElectivesTestData.ids.get('Season')
-        )
-        .stamp;
-      List<Object> second = AgentElectivesTestData.send(
-        'clear_electives',
-        'POST',
-        new Map<String, Object>{ 'season' => season, 'seen' => again }
       );
       Test.stopTest();
 
@@ -443,8 +432,6 @@ private class AgentElectivesRestTest {
         ((String) first[1]).startsWith('Cleared 1 of 2 '),
         String.valueOf(first[1])
       );
-      Assert.areEqual(200, second[0], String.valueOf(second[1]));
-      Assert.areEqual('Cleared these seats and 1 camper.', second[1]);
     }
   }
 

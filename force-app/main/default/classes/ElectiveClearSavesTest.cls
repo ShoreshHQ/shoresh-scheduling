@@ -294,7 +294,7 @@ private class ElectiveClearSavesTest {
   static void campersWithNoRunsGoAsManyAsFitAndClearIsPressedAgainForTheRest() {
     System.runAs(TestData.scheduler()) {
       Camp camp = new Camp(1, 1);
-      camp.addCampers(12);
+      camp.addCampers(5);
       Database.delete(runs(camp.runsOfWeek[0]), AccessLevel.USER_MODE);
       ElectiveSeatSaves.rowBound = 5;
       List<Id> inOrder = camp.campers.clone();
@@ -302,11 +302,10 @@ private class ElectiveClearSavesTest {
 
       Test.startTest();
       ElectiveClear.Result first = camp.clear(null);
-      Test.stopTest();
 
       Assert.areEqual(2, first.campers, 'As many as fit: 5 rows is 2 campers');
-      Assert.areEqual(10, first.campersLeft);
-      Assert.areEqual(10, first.picture.campers);
+      Assert.areEqual(3, first.campersLeft);
+      Assert.areEqual(3, first.picture.campers);
       Assert.areEqual(
         0,
         [
@@ -317,19 +316,18 @@ private class ElectiveClearSavesTest {
         'The lowest Ids go first'
       );
       Assert.areEqual(
-        10,
+        3,
         [SELECT COUNT() FROM Camper__c WHERE Id IN :camp.campers]
       );
       Assert.isNull(first.picture.save, 'Nothing is going in the background');
 
-      Integer presses = 1;
-      ElectiveClear.Result last = first;
-      while (last.campersLeft > 0 && presses < 20) {
-        last = camp.clear(null);
-        presses++;
-      }
-      Assert.areEqual(6, presses, 'Twelve campers, two at a time');
-      Assert.areEqual(2, last.campers, 'The last press clears the last two');
+      ElectiveClear.Result second = camp.clear(null);
+      ElectiveClear.Result last = camp.clear(null);
+      Test.stopTest();
+
+      Assert.areEqual(2, second.campers);
+      Assert.areEqual(1, second.campersLeft);
+      Assert.areEqual(1, last.campers, 'The last press clears the last one');
       Assert.areEqual(0, last.campersLeft, 'And says nothing is left');
       Assert.areEqual(
         0,

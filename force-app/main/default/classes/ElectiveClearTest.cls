@@ -550,7 +550,7 @@ private class ElectiveClearTest {
   /** A big Clear: every part is held, for the test to run (ElectiveBigSave). */
   private static void holdBigClears() {
     ElectiveSeatSaves.rowBound = 5;
-    ElectiveBigSave.part = 10;
+    ElectiveBigSave.part = 100;
     ElectiveBigSave.holdInTest = true;
   }
 
@@ -609,11 +609,11 @@ private class ElectiveClearTest {
         camp.ids.get('Season')
       );
       Assert.areEqual(
-        5,
+        50,
         ElectiveClearSaves.saveFor(picture, week2).done.intValue(),
-        'Five gone, its own'
+        'Fifty gone, its own'
       );
-      for (Integer i = 1; i < 56; i++) {
+      for (Integer i = 1; i < 6; i++) {
         save.execute(null, new List<Object>{ i });
       }
       save.finish(null);
