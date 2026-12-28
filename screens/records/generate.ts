@@ -76,7 +76,7 @@ function dayForCore(day: Day): object {
   };
 }
 
-/** Every locked cell. */
+/** Every cell a build keeps: one a person locked or changed by hand. */
 function locksOf(
   days: readonly Day[]
 ): { date: string; groupId: string; blockId: string }[] {
@@ -85,7 +85,7 @@ function locksOf(
       row.split(",").flatMap((cell, b) => {
         const group = day.groups[g];
         const block = day.blocks[b];
-        return cell === "1" && group !== undefined && block !== undefined
+        return cell !== "" && group !== undefined && block !== undefined
           ? [{ date: day.date, groupId: group.id, blockId: block.id }]
           : [];
       })
@@ -260,7 +260,7 @@ function whyRequest(
 
 /**
  * The placements a build keeps as they are, as `writeWhy` takes them: the date, group and first time
- * block of each one with a locked cell, and of each one of a group away or no longer in setup.
+ * block of each one with a cell locked or changed by hand, and of each one of a group away or no longer in setup.
  */
 function keptOf(opened: CampWeek, days: readonly Day[]): string[] {
   const here = groupsHere(opened);

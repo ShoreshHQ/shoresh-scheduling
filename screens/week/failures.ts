@@ -110,6 +110,9 @@ export function notSaved(
     if (failure.problem.says === "cellLocked" && cell !== "") {
       return `${name} isn't saved. Locked: ${cell}`;
     }
+    if (failure.problem.says === "cellByHand" && cell !== "") {
+      return `${name} isn't saved. Changed by hand: ${cell}. Reload the page and try again.`;
+    }
     if (failure.problem.says === "requestTooBig") {
       return `${name} isn't saved. It holds more than Shoresh can save at once.`;
     }

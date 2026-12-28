@@ -69,13 +69,50 @@ export function slotsIn(day: Day, g: number): string[] {
   );
 }
 
+/**
+ * What a person did to a cell, two things in one mark: `1` they locked it, so nothing changes it, `2`
+ * they changed it by hand, `3` both, and nothing for neither. Every build keeps a cell with either
+ * (Apex ScheduleGridLocks).
+ */
+export const MARKS = ["", "1", "2", "3"] as const;
+export type Mark = (typeof MARKS)[number];
+
+/** Only Unlock lets it change. */
+export const saysLocked = (mark: Mark): boolean => mark === "1" || mark === "3";
+export const saysByHand = (mark: Mark): boolean => mark === "2" || mark === "3";
+
+export function markOf(isLocked: boolean, isByHand: boolean): Mark {
+  return MARKS[isByHand ? (isLocked ? 3 : 2) : isLocked ? 1 : 0];
+}
+
+/** What either says: of two cells that are one now, or of a placement's cells together. */
+export const bothMarks = (one: Mark, other: Mark): Mark =>
+  markOf(
+    saysLocked(one) || saysLocked(other),
+    saysByHand(one) || saysByHand(other)
+  );
+
+/** The mark of each time block of a group's day. */
+export function marksIn(day: Pick<Day, "blocks" | "locks">, g: number): Mark[] {
+  const cells = (day.locks[g] ?? "").split(",");
+  return day.blocks.map(
+    (_, b) => MARKS.find((mark) => mark === cells[b]) ?? ""
+  );
+}
+
+/** A day's marks as it keeps them, from each group's: none at all when no cell has one. */
+export function marksKept(rows: readonly (readonly Mark[])[]): string[] {
+  return rows.flat().some((mark) => mark !== "")
+    ? rows.map((row) => row.join(","))
+    : [];
+}
+
 /** Whether each time block of a group's day is locked. */
 export function locksIn(
   day: Pick<Day, "blocks" | "locks">,
   g: number
 ): boolean[] {
-  const cells = (day.locks[g] ?? "").split(",");
-  return day.blocks.map((_, b) => cells[b] === "1");
+  return marksIn(day, g).map(saysLocked);
 }
 
 /** Where the placement a cell is part of starts, and how many time blocks it runs. */

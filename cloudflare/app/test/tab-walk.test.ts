@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Page } from "playwright-core";
 import { focused, picture } from "./chrome.ts";
+import { keptAsFormat, keptIn } from "./kept-in-tab.ts";
 import {
   camps,
   FIRST,
@@ -350,6 +351,31 @@ describe("how long a preview camp lives", () => {
           .first()
           .waitFor();
       }
+    }));
+
+  it("leaves a camp a newer Shoresh saved as it is, and asks for a reload; one saved before there was a number opens", () =>
+    RealTabs.walked(async (real) => {
+      const page = await real.camp();
+      await rename(page, "Acorn Owls");
+      const before = await keptIn(page);
+      // Twice: the first look doesn't take it away.
+      for (let n = 0; n < 2; n += 1) {
+        await keptAsFormat(page, 99);
+        await page.reload();
+        await page
+          .getByRole("heading", { name: "Your camp didn't open" })
+          .waitFor();
+        await page
+          .getByText("It was saved by a newer Shoresh. Reload to open it.")
+          .waitFor();
+        await page.getByRole("link", { name: "Reload" }).waitFor();
+      }
+      // As the build online before this one leaves it.
+      await keptAsFormat(page, null);
+      assert.deepEqual(await keptIn(page), before);
+      await page.reload();
+      assert.equal(await firstBunk(page), "Acorn Owls");
+      assert.equal(await page.getByRole("alert").count(), 0);
     }));
 
   it("takes a clock set back for no time gone by", () =>

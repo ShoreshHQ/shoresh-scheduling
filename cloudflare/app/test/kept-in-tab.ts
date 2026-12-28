@@ -101,6 +101,66 @@ export async function changeKept(
   await page.reload();
 }
 
+/** Says in the head of what this tab keeps that it is kept this way: null, with no number at all, as before there was one. */
+export async function keptAsFormat(
+  page: Page,
+  format: number | null,
+  camp = "medium"
+): Promise<void> {
+  await withShelves(page);
+  await page.evaluate(
+    async ([where, as]) => {
+      const { opened, fromTab } = (globalThis as unknown as WithShelves)
+        .shelves;
+      const mine = await fromTab(sessionStorage, where);
+      if (mine === null) {
+        throw new Error("nothing is kept");
+      }
+      const db = await opened();
+      const heads = (): IDBObjectStore =>
+        db.transaction("heads", "readwrite").objectStore("heads");
+      const done = <T>(asked: IDBRequest<T>): Promise<T> =>
+        new Promise((resolve, reject) => {
+          asked.onsuccess = () => {
+            resolve(asked.result);
+          };
+          asked.onerror = () => {
+            reject(new Error("not answered"));
+          };
+        });
+      const head = (await done(heads().get(mine.id))) as {
+        started: number;
+        nonce: Uint8Array<ArrayBuffer>;
+        data: ArrayBuffer;
+      };
+      const how = (iv: Uint8Array<ArrayBuffer>): AesGcmParams => ({
+        name: "AES-GCM",
+        iv,
+        additionalData: new TextEncoder().encode(
+          `${mine.id} head ${String(mine.started)}`
+        )
+      });
+      const which = JSON.parse(
+        new TextDecoder().decode(
+          await crypto.subtle.decrypt(how(head.nonce), mine.key, head.data)
+        )
+      ) as Record<string, unknown>;
+      const nonce = crypto.getRandomValues(new Uint8Array(12));
+      const data = await crypto.subtle.encrypt(
+        how(nonce),
+        mine.key,
+        new TextEncoder().encode(
+          // Undefined is left out.
+          JSON.stringify({ ...which, format: as ?? undefined })
+        )
+      );
+      await done(heads().put({ ...head, nonce, data }, mine.id));
+      db.close();
+    },
+    [`app-kept ${camp}`, format] as const
+  );
+}
+
 /** A page of the app's own address with nothing on it: what a tab does there, the app finds after. */
 export const EMPTY_PAGE = "try/empty.txt";
 

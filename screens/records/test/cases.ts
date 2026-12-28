@@ -13,7 +13,7 @@ import type {
   OpenedWeek,
   WhatToRead
 } from "../records.ts";
-import { slotsIn } from "../slots.ts";
+import { slotsIn, type Mark } from "../slots.ts";
 
 /** A made-up camp, new for each case, with one started week nobody has built yet. */
 export interface CampUnderTest {
@@ -25,8 +25,12 @@ export interface CampUnderTest {
   readonly unreachable: CampRecords;
   /** A week Generate could have built from it: `option` 1, 2 and 3 are different weeks. */
   readonly built: (opened: OpenedWeek, option: number) => BuiltWeekSave;
-  /** Locks a group's first cell on a day, each by where it is in the week, as a person does. */
-  readonly lock: (day: number, group: number) => Promise<void>;
+  /** Gives a group's first cells on a day these marks, each by where it is in a week not built yet. */
+  readonly mark: (
+    day: number,
+    group: number,
+    marks: readonly Mark[]
+  ) => Promise<void>;
   /**
    * Puts Lunch, a Fixed activity, in the first group's second time block on the first day, lasting
    * this many time blocks (one unless said).
@@ -157,7 +161,7 @@ export const cases: Readonly<
       [last, lastGroup],
       [0, 0]
     ] as const) {
-      await camp.lock(d, g);
+      await camp.mark(d, g, ["1"]);
       const { seen, schedule } = await open(camp);
       const day = schedule.days[d];
       await refusedEach(camp, [
@@ -169,6 +173,33 @@ export const cases: Readonly<
             day: day?.date,
             group: day?.groups[g]?.id,
             timeBlock: day?.blocks[0]?.id
+          }
+        ]
+      ]);
+    }
+  },
+
+  "refused: a build that takes a cell changed by hand for its own": async (
+    camp
+  ) => {
+    // Built by a page that can't read the mark: it fills the cell as any other.
+    const built = camp.built(await open(camp), 1);
+    for (const [mark, says] of [
+      ["2", "cellByHand"],
+      ["3", "cellLocked"]
+    ] as const) {
+      await camp.mark(0, 0, [mark]);
+      const { seen, schedule } = await open(camp);
+      const [day] = schedule.days;
+      await refusedEach(camp, [
+        [
+          mark,
+          { ...built, seen },
+          {
+            day: day?.date,
+            group: day?.groups[0]?.id,
+            timeBlock: day?.blocks[0]?.id,
+            says
           }
         ]
       ]);
@@ -381,7 +412,7 @@ export const cases: Readonly<
   ) => {
     const before = await open(camp);
     const unlocked = camp.built(before, 1);
-    await camp.lock(0, 0);
+    await camp.mark(0, 0, ["1"]);
     const { seen, schedule } = await open(camp);
     const [day] = schedule.days;
     const restored = { ...unlocked, what: "restoredWeek", seen } as const;
@@ -499,7 +530,7 @@ export const cases: Readonly<
       const before = await open(camp);
       const unlocked = camp.built(before, 1);
       await camp.setLunch();
-      await camp.lock(1, 0);
+      await camp.mark(1, 0, ["1"]);
       const opened = await open(camp);
       const { days } = opened.schedule;
       const last = days.length - 1;
@@ -550,7 +581,7 @@ export const cases: Readonly<
     async (camp) => {
       const unlocked = camp.built(await open(camp), 1);
       await camp.setLunch();
-      await camp.lock(0, 0);
+      await camp.mark(0, 0, ["1"]);
       const { seen, schedule } = await open(camp);
       const [day] = schedule.days;
       assert.ok(day && slotsIn(day, 0)[1] === "F:lunch");
