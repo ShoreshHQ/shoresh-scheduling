@@ -547,6 +547,7 @@ const AXE_SCREENS = {
     "Special events, putting a special day on a day",
     "Weeks"
   ],
+  locks: [],
   roots: ["Roots", "Season details, blank name"],
   publish: ["Manual Build: Publish question"],
   settings: ["Settings", "Settings, About and Legal"],
@@ -691,6 +692,42 @@ function renderReport(results, about) {
   return parts.join("\n");
 }
 
+/**
+ * LOCK-1.1 (docs/protocol): what the browser check judges of one cell on Generated Schedule.
+ * cell: { name, locked (drawn as a locked cell), padlock (its padlock is seen) } as measured, or
+ * nothing when the cell is not on the grid; want: { name, padlock }. A cell changed by hand wants
+ * its choice and no padlock, whether it was just changed or a Rebuild has run since; a cell a
+ * person locked wants its padlock. Returns the problems, empty when it is right.
+ */
+function handEditProblems(cell, want) {
+  if (!cell) return ["is not on the grid"];
+  const problems = [];
+  if (cell.name !== want.name) {
+    problems.push(`shows "${cell.name}", not "${want.name}"`);
+  }
+  if (want.padlock) {
+    if (!cell.padlock)
+      problems.push("shows no padlock though a person locked it");
+  } else {
+    if (cell.padlock) problems.push("shows a padlock though no one locked it");
+    if (cell.locked) problems.push("is drawn locked though no one locked it");
+  }
+  return problems;
+}
+
+/**
+ * A locked cell refuses a change and says why: said is the words the screen showed ("Locked: Bunk
+ * 1 · Monday · Period 2"), before and after the cell's name around the try.
+ */
+function lockRefusalProblems({ said, before, after }) {
+  const problems = [];
+  if (!/^Locked: /.test(said || "")) {
+    problems.push('said no reason (wanted words starting "Locked: ")');
+  }
+  if (before !== after) problems.push(`changed from "${before}" to "${after}"`);
+  return problems;
+}
+
 module.exports = {
   describeFocus,
   formatFocus,
@@ -708,5 +745,7 @@ module.exports = {
   Results,
   renderReport,
   AXE_SCREENS,
-  missingAxeScreens
+  missingAxeScreens,
+  handEditProblems,
+  lockRefusalProblems
 };
