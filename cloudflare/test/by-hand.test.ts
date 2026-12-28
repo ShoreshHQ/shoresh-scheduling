@@ -555,7 +555,20 @@ describe("locked cells", () => {
   });
 });
 
+/** Someone else makes a group's Monday this. */
+const theirs = (g: number, row: string) => (days: readonly Day[]) =>
+  days.map((day, d) => (d === 0 ? dayOf(day, rowsOf(day).with(g, row)) : day));
+
+/** The first group's Monday as it is saved, its marks too: the screen draws only a lock. */
+const isKept = (
+  { records }: Awaited<ReturnType<typeof opened>>,
+  expected: string
+): void => {
+  assert.equal(rowsOf(records.week.schedule.days[0])[0], expected);
+};
+
 describe("Undo and Redo", () => {
+  const bare = Array<string>(3).fill(", , , , ");
   it("take back and make again the change and its locks (LOCK-5.2)", async () => {
     const screen = await opened();
     await screen.do(move(cell(0, 3), cell(1, 3)));
@@ -601,6 +614,49 @@ describe("Undo and Redo", () => {
     quick.records.letGo(true);
     await last;
     quick.is(0, "Swim, *, Lunch, Hike, ^");
+  });
+
+  it("ask that a cell be changed by hand again as it was, whatever lock the person chose since (LOCK-5.2)", async () => {
+    // Nothing marks a cell changed by hand yet, so no place takes one back (edited.ts): what is sent
+    // is all there is to see until hand edits do.
+    const screen = await opened(["Swim+, , , , ", ...bare]);
+    const asked = (): unknown => {
+      const last = screen.records.sent.at(-1);
+      assert.ok(last?.what === "handEdit");
+      const [run] = last.runs;
+      return [run?.after, run?.locked, run?.leaves];
+    };
+    await screen.do(place(cell(0, 0), "Art"));
+    assert.equal(screen.shows(0), "Art*, , , , ");
+    await screen.do(undo);
+    assert.deepEqual(asked(), [["A:swim"], ["1"], ["2"]]);
+    const locked = await opened(["Swim+, , , , ", ...bare]);
+    assert.equal(locked.shows(0), "Swim, , , , ", "no padlock");
+    await locked.do(place(cell(0, 0), null));
+    isKept(locked, ", , , , ");
+    await locked.lock(cell(0, 0), "Lock Bunk 1 · Monday · Period 1");
+    await locked.do(undo);
+    const last = locked.records.sent.at(-1);
+    assert.ok(last?.what === "handEdit");
+    assert.deepEqual(last.runs[0]?.leaves, ["3"]);
+  });
+
+  it("an Undo is made over the same put there by hand by someone else, whose mark stays", async () => {
+    const screen = await opened(["Swim, , , , ", ...bare]);
+    await screen.do(place(cell(0, 0), "Art"));
+    screen.records.byAnother(theirs(0, "Art+, , , , "));
+    await screen.do(undo);
+    isKept(screen, "Swim+, , , , ");
+  });
+
+  it("a cell someone else changed by hand is asked about, not called locked (LOCK-4.4)", async () => {
+    const screen = await opened(["Swim, , , , ", ...bare]);
+    screen.records.byAnother(theirs(0, "Swim+, Art+, , , "));
+    await screen.do(place(cell(0, 0), "Hike"));
+    assert.deepEqual(
+      screen.now.byHand?.question?.rows.map(({ where }) => where),
+      ["Bunk 1 · Monday · Period 2"]
+    );
   });
 
   it("an Undo passes a lock put on the change's own cells since", async () => {
@@ -855,11 +911,6 @@ describe("changes made faster than they save", () => {
 });
 
 describe("someone else changed the week since", () => {
-  const theirs = (g: number, row: string) => (days: readonly Day[]) =>
-    days.map((day, d) =>
-      d === 0 ? dayOf(day, rowsOf(day).with(g, row)) : day
-    );
-
   it("elsewhere: the change is made, and theirs is shown", async () => {
     const screen = await opened();
     screen.records.byAnother(theirs(1, "Swim, , Lunch, , "));

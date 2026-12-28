@@ -123,7 +123,7 @@ export const runOf = (
     timeBlocks: blocks.slice(first, first + length).map(({ id }) => id),
     before: way === "fill" ? open : cells,
     after: way === "fill" ? cells : open,
-    locked: cells.map(() => false),
+    locked: cells.map(() => ""),
     leaves: null
   };
 };

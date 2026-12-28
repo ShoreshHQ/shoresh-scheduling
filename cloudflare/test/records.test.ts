@@ -841,7 +841,7 @@ describe("a request that can't be read", () => {
     }
   });
 
-  it("a change by hand that points to a cell's activity or time block that isn't there: refused", async () => {
+  it("a change by hand that points to a cell's activity, time block or mark that isn't there: refused", async () => {
     const { local, opened: first } = await put(benchCamp("small"));
     const good = asSent({
       ...everyCellChanged(first),
@@ -850,7 +850,10 @@ describe("a request that can't be read", () => {
     for (const [field, number] of [
       ["timeBlocks", 6],
       ["before", good.slots.length + 1],
-      ["after", -good.slots.length - 1]
+      ["after", -good.slots.length - 1],
+      // A mark there is none of: 3 is the last (slots.ts MARKS).
+      ["locked", 4],
+      ["leaves", 4]
     ] as const) {
       const [run, ...rest] = good.runs;
       const got = await sent(
@@ -1263,6 +1266,21 @@ describe("a week with more in it than any camp's: 60 groups, 10 time blocks, 56 
     assert.deepEqual(
       readAs(changeSent, JSON.parse(JSON.stringify(asSent(both)))),
       { answer: both }
+    );
+  });
+
+  it("a page from before a cell could say it was changed by hand is understood, its locks as they were, and writes the same", () => {
+    // What the preview's build ba8f512bf8a9 (commit b6d8ca01) sent.
+    const theirs =
+      '{"format":2,"what":"handEdit","season":"s","program":"p","week":"w","seen":"1.1","runs":[{"date":"2026-07-06","group":"g00","timeBlocks":[1,2],"before":[1,2],"after":[0,2],"locked":[1,0],"leaves":[0,1]}],"items":[{"kind":"A","id":"swim","name":"Swim"}],"slots":["A:art","A:swim"],"timeBlocks":["b0","b1"]}';
+    const read = readAs(changeSent, JSON.parse(theirs));
+    assert.ok("answer" in read && read.answer.what === "handEdit");
+    const [run] = read.answer.runs;
+    assert.deepEqual(run?.locked, ["1", ""]);
+    assert.deepEqual(run.leaves, ["", "1"]);
+    assert.deepEqual(
+      JSON.parse(JSON.stringify(asSent(read.answer))),
+      JSON.parse(theirs)
     );
   });
 

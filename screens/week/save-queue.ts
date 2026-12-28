@@ -26,7 +26,14 @@ import type {
   Run,
   Saved
 } from "../records/records.ts";
-import { locksIn, slotsIn } from "../records/slots.ts";
+import {
+  markOf,
+  marksIn,
+  saysByHand,
+  saysLocked,
+  slotsIn,
+  type Mark
+} from "../records/slots.ts";
 import { ByHand, type Step } from "./by-hand.ts";
 import {
   cellsOf,
@@ -80,10 +87,10 @@ interface HandChange {
   readonly changes: readonly Stretch[];
   readonly items: readonly Item[];
   readonly intent: Intent;
-  /** The locked cells the person saw when they made it: never a newer lock, which must stop it. */
-  readonly locksSeen: ReadonlySet<string>;
-  /** For an Undo or Redo, the cells of its own it leaves locked. */
-  readonly leaves: ReadonlySet<string> | null;
+  /** The marks the person saw when they made it: never a newer lock, which must stop it. */
+  readonly locksSeen: MarkedCells;
+  /** For an Undo or Redo, the marks it leaves on its own cells. */
+  readonly leaves: MarkedCells | null;
   /** For an Undo or Redo, its step's locks, as it turns them. */
   readonly turns: readonly KeptStretch[] | null;
   /** The week it was made on, for the name of a cell that has gone since. */
@@ -112,21 +119,19 @@ const WEEK_CHANGED: Failure = {
 /** How often one is sent again with nothing new to ask before it is given up. */
 const MOST_TIMES = 2;
 
-function lockedCells(days: readonly Day[]): Set<string> {
-  return new Set(
+/** The mark of each cell that has one, by its key. */
+type MarkedCells = ReadonlyMap<string, Mark>;
+
+function markedCells(days: readonly Day[]): MarkedCells {
+  return new Map(
     days.flatMap((day) =>
       day.groups.flatMap(({ id: group }, g) =>
-        locksIn(day, g).flatMap((locked, b) =>
-          locked
-            ? [
-                keyOf({
-                  date: day.date,
-                  group,
-                  timeBlock: day.blocks[b]?.id ?? ""
-                })
-              ]
-            : []
-        )
+        marksIn(day, g).flatMap((mark, b) => {
+          const timeBlock = day.blocks[b]?.id ?? "";
+          return mark === ""
+            ? []
+            : [[keyOf({ date: day.date, group, timeBlock }), mark] as const];
+        })
       )
     )
   );
@@ -139,14 +144,14 @@ function sameCells(one: Week, other: Week): boolean {
       opened.schedule.days.map((day) => [
         day.date,
         day.blocks.map(({ id }) => id),
-        day.groups.map(({ id }, g) => [id, slotsIn(day, g), locksIn(day, g)])
+        day.groups.map(({ id }, g) => [id, slotsIn(day, g), marksIn(day, g)])
       ])
     );
   return cells(one) === cells(other);
 }
 
-function marks(cells: ReadonlySet<string>, change: Stretch): boolean[] {
-  return cellsOf(change).map((at) => cells.has(keyOf(at)));
+function marks(cells: MarkedCells, change: Stretch): Mark[] {
+  return cellsOf(change).map((at) => cells.get(keyOf(at)) ?? "");
 }
 
 function runsOf({ changes, locksSeen, leaves }: HandChange): Run[] {
@@ -363,7 +368,7 @@ export class SaveQueue {
       changes,
       items: madeOn.itemsOf(changes, items),
       intent: intentOf(days, changes),
-      locksSeen: lockedCells(days),
+      locksSeen: markedCells(days),
       leaves: null,
       turns: null,
       madeOn,
@@ -388,8 +393,9 @@ export class SaveQueue {
   }
 
   /**
-   * The locks an Undo or Redo leaves: a cell's own only where its step changed it and the person
-   * hasn't chosen it since; everywhere else, the lock it has now (LOCK-5.2).
+   * The marks an Undo or Redo leaves. Whether a cell was changed by hand goes back with its step; its
+   * lock only where the step changed it and the person hasn't chosen it since; everywhere else, both
+   * are as they are now (LOCK-5.2).
    */
   #leaving(entry: HandChange): HandChange {
     if (entry.turns === null) {
@@ -401,27 +407,30 @@ export class SaveQueue {
         one.choice.cells.forEach((cell) => chosen.set(cell, one.step));
       }
     }
-    const locked = new Set(entry.locksSeen);
+    const leaves = new Map(entry.locksSeen);
     for (const change of entry.turns) {
       cellsOf(change).forEach((at, i) => {
         const key = keyOf(at);
-        const [found, left] = [change.locksBefore[i], change.locksAfter[i]];
+        const now = leaves.get(key) ?? "";
+        const found = change.locksBefore[i] ?? "";
+        const left = change.locksAfter[i] ?? "";
         const isChosen = (chosen.get(key) ?? -1) >= entry.stepId;
-        if (found !== left && !isChosen) {
-          if (left === true) {
-            locked.add(key);
-          } else {
-            locked.delete(key);
-          }
-        }
+        const turned = (
+          says: (mark: Mark) => boolean,
+          stays = false
+        ): boolean => says(!stays && says(found) !== says(left) ? left : now);
+        leaves.set(
+          key,
+          markOf(turned(saysLocked, isChosen), turned(saysByHand))
+        );
       });
     }
-    return { ...entry, leaves: locked };
+    return { ...entry, leaves };
   }
 
   /** A change as Undo and Redo need it: its cells' locks, and what it put in and took out. */
   #stepOf(entry: HandChange, on: Week): KeptStep {
-    const after = lockedCells(made(on, entry).opened.schedule.days);
+    const after = markedCells(made(on, entry).opened.schedule.days);
     const { stepId: id, step: label, changes, items } = entry;
     return {
       id,
@@ -628,10 +637,12 @@ export class SaveQueue {
   #settle(entry: HandChange): void {
     const { days } = this.#saved.opened.schedule;
     const byHand = new ByHand(this.#saved);
-    const locked = lockedCells(days);
+    const now = markedCells(days);
+    const saw = (key: string): Mark => entry.locksSeen.get(key) ?? "";
+    const isLocked = (key: string): boolean => saysLocked(now.get(key) ?? "");
     const touched = entry.changes.flatMap(cellsOf);
     const lockedSince = touched.find(
-      (at) => locked.has(keyOf(at)) && !entry.locksSeen.has(keyOf(at))
+      (at) => isLocked(keyOf(at)) && !saysLocked(saw(keyOf(at)))
     );
     if (lockedSince !== undefined) {
       this.#stopAtLock(entry, lockedSince);
@@ -648,13 +659,14 @@ export class SaveQueue {
       return;
     }
     if (plan.clashes.length === 0) {
-      const unlocked = touched
+      const marked = touched
         .map(keyOf)
-        .filter((key) => entry.locksSeen.has(key) && !locked.has(key));
-      if (unlocked.length > 0) {
-        // Someone only took a lock off: nothing of theirs is covered. Each time takes one out.
-        const locksSeen = new Set(entry.locksSeen);
-        unlocked.forEach((key) => locksSeen.delete(key));
+        .filter((key) => saw(key) !== (now.get(key) ?? ""));
+      if (marked.length > 0) {
+        // Someone only took a lock off, or put in what is there already: nothing of theirs is
+        // covered. The marks are seen now, so the next time it isn't this.
+        const locksSeen = new Map(entry.locksSeen);
+        marked.forEach((key) => locksSeen.set(key, now.get(key) ?? ""));
         this.#waiting = [
           this.#leaving({ ...entry, locksSeen }),
           ...this.#waiting

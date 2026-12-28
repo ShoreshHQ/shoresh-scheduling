@@ -2,11 +2,18 @@
  * One day of "Update to match setup" (SetupMatchDay): the week's day as it is beside the day setup makes
  * now. The cells that differ are changes a person can make one at a time, always whole placements on both
  * sides; when the day's time blocks or groups changed the whole day is one. Cells are compared by record,
- * so a new name alone is no change. A lock stays on every cell that keeps what it held, and goes only with
- * the placement it kept, which its line says (LOCK-5.6).
+ * so a new name alone is no change. A lock, or that it was changed by hand, stays on every cell that
+ * keeps what it held, and goes only with the placement it kept, which its line says (LOCK-5.6).
  */
 import type { Day } from "../../../screens/records/records.ts";
-import { isSetTime, locksIn, OPEN } from "../../../screens/records/slots.ts";
+import {
+  isSetTime,
+  marksIn,
+  marksKept,
+  OPEN,
+  saysLocked,
+  type Mark
+} from "../../../screens/records/slots.ts";
 import { carriedOver, type Carried } from "./match-carry.ts";
 import {
   blockOf,
@@ -48,28 +55,33 @@ export interface ComparedDay {
   readonly madeWith: (keys: ReadonlySet<string>) => Day | null;
 }
 
-const lockedCells = (day: Day | null): ReadonlySet<string> =>
-  new Set(
+/** The mark of each of the day's cells that has one. */
+const markedCells = (day: Day | null): ReadonlyMap<string, Mark> =>
+  new Map(
     day?.groups.flatMap((group, g) =>
-      locksIn(day, g).flatMap((isLocked, b) =>
-        isLocked ? [cellOf(group.id, day.blocks[b]?.id ?? "")] : []
+      marksIn(day, g).flatMap((mark, b) =>
+        mark === ""
+          ? []
+          : [[cellOf(group.id, day.blocks[b]?.id ?? ""), mark] as const]
       )
     )
   );
 
-/** The day with the week's own locks on the cells that still hold what they held. */
-function withLocks(day: Day, before: Cells, locked: ReadonlySet<string>): Day {
+/** The day with the week's own marks on the cells that still hold what they held. */
+function withLocks(
+  day: Day,
+  before: Cells,
+  marks: ReadonlyMap<string, Mark>
+): Day {
   const made = cellsOf(day);
   const locks = day.groups.map((group) =>
-    day.blocks
-      .map(({ id }) => {
-        const cell = cellOf(group.id, id);
-        const slot = made.at(cell);
-        return locked.has(cell) && slot === before.at(cell) ? "1" : "";
-      })
-      .join(",")
+    day.blocks.map(({ id }) => {
+      const cell = cellOf(group.id, id);
+      const isHeld = made.at(cell) === before.at(cell);
+      return (isHeld ? marks.get(cell) : undefined) ?? "";
+    })
   );
-  return { ...day, locks: locks.some((row) => row.includes("1")) ? locks : [] };
+  return { ...day, locks: marksKept(locks) };
 }
 
 /** The cells that differ, each with every cell of the placements it is part of on either side, and theirs. */
@@ -165,7 +177,7 @@ export function comparedDay(
       : carriedOver(before, target, rules, names);
   const now = target === null ? null : dayWith(target, carried.held, names);
   const after = cellsOf(now);
-  const locked = lockedCells(was);
+  const marks = markedCells(was);
   const why = dotsOn(before, after, carried.why, {
     rules,
     names,
@@ -192,13 +204,28 @@ export function comparedDay(
     return slot !== OPEN && !isSetTime(slot);
   };
   const withLock = (words: string, cells: readonly string[]): string => {
-    const kept = cells.filter((cell) => locked.has(cell));
-    if (words === "Open" && kept.some((cell) => before.at(cell) === OPEN)) {
-      return "Locked empty";
+    const has = (isLocked: boolean, isOpen: boolean): boolean =>
+      cells.some((cell) => {
+        const mark = marks.get(cell);
+        return (
+          mark !== undefined &&
+          saysLocked(mark) === isLocked &&
+          (before.at(cell) === OPEN) === isOpen
+        );
+      });
+    if (words === "Open") {
+      if (has(true, true)) {
+        return "Locked empty";
+      }
+      if (has(false, true)) {
+        return "Cleared by hand";
+      }
     }
-    return kept.some((cell) => before.at(cell) !== OPEN)
+    return has(true, false)
       ? `${words} (Locked)`
-      : words;
+      : has(false, false)
+        ? `${words} (changed by hand)`
+        : words;
   };
   const lineOf = (cells: readonly string[]): Line => {
     const [first = ""] = cells;
@@ -234,9 +261,7 @@ export function comparedDay(
     dateValue: date,
     summary,
     lines: parts.map(lineOf),
-    takesChoices: parts
-      .flat()
-      .some((cell) => locked.has(cell) || isPlaced(cell))
+    takesChoices: parts.flat().some((cell) => marks.has(cell) || isPlaced(cell))
   });
 
   const differing = clusters(before, after, [was, now], names);
@@ -261,7 +286,7 @@ export function comparedDay(
         return null;
       }
       if (!isFrameKept) {
-        return withLocks(now, before, locked);
+        return withLocks(now, before, marks);
       }
       const cells = new Map(before.held);
       for (const { change, cells: its } of changes) {
@@ -271,7 +296,7 @@ export function comparedDay(
           }
         }
       }
-      return withLocks(dayWith(now, cells, names), before, locked);
+      return withLocks(dayWith(now, cells, names), before, marks);
     }
   };
 }

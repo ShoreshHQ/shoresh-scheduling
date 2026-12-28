@@ -18,6 +18,7 @@ import type {
   LockChange
 } from "../../screens/records/records.ts";
 import type { CellAt } from "../../screens/records/edited.ts";
+import { markOf } from "../../screens/records/slots.ts";
 import { keyOf } from "../../screens/week/conflict.ts";
 import type { HandAction } from "../../screens/week/open-week.ts";
 import {
@@ -253,8 +254,9 @@ class TodaysScreen {
         timeBlocks: run.blockIds,
         before: run.before.map(asNoted),
         after: run.after.map(asNoted),
-        locked: run.locksBefore.map((lock) => lock !== ""),
-        leaves: run.locksAfter?.map((lock) => lock !== "") ?? null
+        locked: run.locksBefore.map((lock) => markOf(lock !== "", false)),
+        leaves:
+          run.locksAfter?.map((lock) => markOf(lock !== "", false)) ?? null
       })),
       items: []
     };
@@ -737,10 +739,10 @@ function sent({ sent: changes }: HandRecords): object[] {
               [
                 keyOf({ date: run.date, group: run.group, timeBlock }),
                 `${run.before[i] ?? ""} > ${run.after[i] ?? ""}`,
-                run.locked[i] === true ? "locked" : "",
+                run.locked[i] === "1" ? "locked" : "",
                 run.leaves === null
                   ? ""
-                  : run.leaves[i] === true
+                  : run.leaves[i] === "1"
                     ? "leaves locked"
                     : "leaves open"
               ].join(" ")

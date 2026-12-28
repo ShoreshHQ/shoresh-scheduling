@@ -11,7 +11,14 @@ import type {
   OpenedWeek,
   Run
 } from "../records.ts";
-import { locksIn, slotsIn } from "../slots.ts";
+import {
+  locksIn,
+  markOf,
+  marksIn,
+  saysLocked,
+  slotsIn,
+  type Mark
+} from "../slots.ts";
 import { open, type CampUnderTest } from "./cases.ts";
 
 type Cells = readonly string[];
@@ -39,15 +46,17 @@ function rowOf(opened: OpenedWeek, g = 0): Row {
 
 /** A whole row as given, from what it holds now. */
 function runOf(opened: OpenedWeek, cells: Cells, g = 0, leaves?: Marks): Run {
-  const { day, group, slots, locks } = rowOf(opened, g);
+  const { day, group, slots } = rowOf(opened, g);
   return {
     date: day.date,
     group,
     timeBlocks: day.blocks.map(({ id }) => id),
     before: slots,
     after: slots.map((_, b) => cells[b] ?? ""),
-    locked: locks,
-    leaves: leaves ? slots.map((_, b) => leaves[b] === true) : null
+    locked: marksIn(day, g),
+    leaves: leaves
+      ? slots.map((_, b) => markOf(leaves[b] === true, false))
+      : null
   };
 }
 
@@ -108,6 +117,42 @@ async function begun(
   await saved(camp, editOf(now, runOf(now, cells(one, other), 0, [])));
   return { opened: await open(camp), one, other };
 }
+
+/**
+ * A week not built yet, its first group's first day given these marks, then built and made to hold
+ * this: an Undo leaves the marks it names, where the cells have them.
+ */
+async function marked(
+  camp: CampUnderTest,
+  cells: (one: string, other: string) => Cells,
+  marks: readonly Mark[]
+): Promise<{ opened: OpenedWeek; one: string; other: string }> {
+  await camp.mark(0, 0, marks);
+  await saved(camp, camp.built(await open(camp), 1));
+  const now = await open(camp);
+  const [first, second] = now.activities;
+  assert.ok(first && second);
+  const [one, other] = [`A:${first.id}`, `A:${second.id}`];
+  const run = runOf(now, cells(one, other));
+  await saved(camp, editOf(now, { ...run, leaves: run.locked }));
+  return { opened: await open(camp), one, other };
+}
+
+function marksNow({ schedule }: OpenedWeek): readonly Mark[] {
+  const [day] = schedule.days;
+  assert.ok(day);
+  return marksIn(day, 0);
+}
+
+/** Every mark at once: changed by hand on one block of two, both, cleared by hand, and locked. */
+const MIXED = ["", "2", "3", "2", "1"] as const;
+const mixedCells = (one: string, other: string): Cells => [
+  one,
+  `^${one}`,
+  other,
+  "",
+  other
+];
 
 async function refuses(
   camp: CampUnderTest,
@@ -186,7 +231,7 @@ export const byHandCases: Readonly<
         timeBlocks: next.blocks.map(({ id }) => id),
         before: slots,
         after: slots.map((_, b) => (b === 1 ? one : "")),
-        locked: locksIn(next, 0),
+        locked: marksIn(next, 0),
         leaves: null
       };
       await saved(camp, editOf(opened, whole, there));
@@ -352,6 +397,98 @@ export const byHandCases: Readonly<
       assert.notEqual(rowOf(await open(camp)).slots[0], "A=Pottery");
     },
 
+  "marks: a build keeps every cell locked or changed by hand, and its mark (LOCK-4.1, LOCK-4.3)":
+    async (camp) => {
+      await marked(camp, mixedCells, MIXED);
+      const { slots } = rowOf(await open(camp));
+      for (const option of [2, 3, 1]) {
+        await saved(camp, camp.built(await open(camp), option));
+        const after = await open(camp);
+        assert.equal(after.schedule.option, option);
+        assert.deepEqual(rowOf(after).slots, slots);
+        assert.deepEqual(marksNow(after), MIXED);
+      }
+    },
+
+  "marks: a cell changed by hand is anyone's to change, one locked too isn't (LOCK-4.13)":
+    async (camp) => {
+      const { opened, one, other } = await marked(camp, (a, b) => [a, b], [
+        "2",
+        "3"
+      ]);
+      // Seen as only what a page that can't read "changed by hand" sees.
+      const run = runOf(opened, [other, other]);
+      const locked = run.locked.map((mark) => markOf(saysLocked(mark), false));
+      assert.deepEqual(locked.slice(0, 2), ["", "1"]);
+      await saved(camp, editOf(opened, { ...run, locked }));
+      const after = await open(camp);
+      assert.equal(rowOf(after).slots[0], other);
+      // Until the switch a hand edit locks, and only that.
+      assert.deepEqual(marksNow(after).slice(0, 2), ["1", "3"]);
+      await refuses(camp, editOf(after, runOf(after, [other, one])), {
+        kind: "refused",
+        problem: {
+          says: "cellLocked",
+          day: run.date,
+          group: run.group,
+          timeBlock: run.timeBlocks[1]
+        }
+      });
+    },
+
+  "marks: an Undo can't make up that a cell was changed by hand": async (
+    camp
+  ) => {
+    const { opened, other } = await begun(camp, (a) => [a]);
+    const run = runOf(opened, [other]);
+    for (const mark of ["2", "3"] as const) {
+      await refuses(
+        camp,
+        editOf(opened, { ...run, leaves: run.locked.with(0, mark) }),
+        {
+          kind: "refused",
+          problem: { says: "notThisWeek", field: "runs[0].leaves" }
+        }
+      );
+    }
+  },
+
+  "marks: an Undo that didn't see a cell's mark is a change since, one that did leaves its own (LOCK-5.2)":
+    async (camp) => {
+      const { opened, other } = await marked(camp, (a) => [a], ["2"]);
+      const run = runOf(opened, [other]);
+      const none = run.after.map((): Mark => "");
+      for (const saw of ["", "1", "3"] as const) {
+        await refuses(
+          camp,
+          editOf(opened, { ...run, locked: none.with(0, saw), leaves: none }),
+          {
+            kind: "changedSince",
+            problem: {
+              says: "cellChangedSince",
+              day: run.date,
+              group: run.group,
+              timeBlock: run.timeBlocks[0]
+            }
+          }
+        );
+      }
+      await saved(camp, editOf(opened, { ...run, leaves: none.with(0, "3") }));
+      assert.equal(marksNow(await open(camp))[0], "3");
+    },
+
+  "marks: Lock and Unlock leave a cell changed by hand": async (camp) => {
+    const { opened } = await marked(camp, (one) => [one, one], ["2"]);
+    const { day, group } = rowOf(opened);
+    const where = { date: day.date, group };
+    const after = async (lock: boolean): Promise<readonly Mark[]> => {
+      await saved(camp, lockOf(await open(camp), lock, where));
+      return marksNow(await open(camp)).slice(0, 3);
+    };
+    assert.deepEqual(await after(true), ["3", "1", ""]);
+    assert.deepEqual(await after(false), ["2", "", ""]);
+  },
+
   "by hand: all of it or none": async (camp) => {
     const { opened, other } = await begun(camp, (a) => [a]);
     const second = runOf(opened, [other], 1);
@@ -412,7 +549,7 @@ export const byHandCases: Readonly<
       timeBlocks: whole.timeBlocks.slice(0, 1),
       before: [one],
       after: [other],
-      locked: [false]
+      locked: [""]
     };
     await saved(camp, editOf(opened, runOf(opened, [one, `^${one}`], 0, [])));
     await refuses(camp, editOf(opened, first), {
@@ -446,7 +583,7 @@ export const byHandCases: Readonly<
       const second = {
         ...runOf(opened, ["", one]),
         before: after,
-        locked: after.map((slot) => slot !== "")
+        locked: after.map((slot) => markOf(slot !== "", false))
       };
       const late = await camp.records.save(
         editOf(opened, first, { ...second, before: first.before })
@@ -530,7 +667,7 @@ export const byHandCases: Readonly<
       ["runs[0].date", { date: "2099-07-05" }],
       ["runs[0].timeBlocks", { after: run.after.slice(1) }],
       ["runs[0].timeBlocks", { locked: [] }],
-      ["runs[0].timeBlocks", { leaves: [true] }],
+      ["runs[0].timeBlocks", { leaves: ["1"] }],
       ["runs[0].after[0]", { after: run.after.with(0, `^${one}`) }],
       ["runs[0].after[3]", { after: run.after.with(3, `^${one}`) }]
     ];

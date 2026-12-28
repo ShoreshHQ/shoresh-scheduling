@@ -33,7 +33,14 @@ const LOCKS = new Map<unknown, boolean>([
   ["Unlock", false]
 ]);
 
-/** "Locked: Bunk 1 (Juniors) · Monday · Period 2" (LockedCellWords) */
+/** Whether a refusal is about a cell the lock gate keeps. */
+export const isKeptCell = (says: string): boolean =>
+  says === "cellLocked" || says === "cellByHand";
+
+/**
+ * "Locked: Bunk 1 (Juniors) · Monday · Period 2", or that a build would change a cell changed by hand
+ * (LockedCellWords)
+ */
 export async function lockedWords(
   { setup }: Pick<Here, "setup">,
   week: Week,
@@ -45,7 +52,10 @@ export async function lockedWords(
   const group = day?.groups.find(({ id }) => id === at["group"])?.name ?? "";
   const block =
     day?.blocks.find(({ id }) => id === at["timeBlock"])?.name ?? "";
-  return `Locked: ${group} · ${sayDay(await setup(week.week.id), at["day"] ?? "")} · ${block}`;
+  const cell = `${group} · ${sayDay(await setup(week.week.id), at["day"] ?? "")} · ${block}`;
+  return at["says"] === "cellByHand"
+    ? `Changed by hand: ${cell}. Reload the page and try again.`
+    : `Locked: ${cell}`;
 }
 
 /** Why a change by hand wasn't made, as Apex says it. */

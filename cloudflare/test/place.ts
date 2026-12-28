@@ -4,6 +4,7 @@ import type {
   Day,
   WhatToRead
 } from "../../screens/records/records.ts";
+import { saysByHand } from "../../screens/records/slots.ts";
 import type { CampUnderTest } from "../../screens/records/test/cases.ts";
 import { recordsOnTheWeb } from "../../screens/records/web.ts";
 import { localCamp, type LocalCamp } from "../local/camp.ts";
@@ -107,18 +108,19 @@ export async function campUnderTest(place: Place): Promise<CampUnderTest> {
     }),
     unreachable: recordsOnTheWeb("http://127.0.0.1:1"),
     built: generated,
-    lock: async (d, group) => {
+    mark: async (d, group, marks) => {
       const day = camp.schedule.days[d];
       await local.run({
-        query: `UPDATE "scheduleDay" SET "locks" = ? WHERE "date" = ?`,
+        query: `UPDATE "scheduleDay" SET "locks" = ?, "format" = ? WHERE "date" = ?`,
         values: [
           JSON.stringify(
             day?.groups.map((_, g) =>
               day.blocks
-                .map((_block, b) => (g === group && b === 0 ? "1" : ""))
+                .map((_block, b) => (g === group ? (marks[b] ?? "") : ""))
                 .join(",")
             )
           ),
+          marks.some((mark) => saysByHand(mark)) ? 2 : 1,
           day?.date ?? ""
         ]
       });

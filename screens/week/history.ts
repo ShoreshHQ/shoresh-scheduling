@@ -3,12 +3,13 @@
  * it found and left. Today's: undo/history.js, and handEditSave.js for the locks.
  */
 import type { Item } from "../records/records.ts";
+import type { Mark } from "../records/slots.ts";
 import { takenBack, type Stretch } from "./runs.ts";
 
-/** One stretch of a change, and its cells' locks before it and after. */
+/** One stretch of a change, and its cells' marks before it and after. */
 export interface KeptStretch extends Stretch {
-  readonly locksBefore: readonly boolean[];
-  readonly locksAfter: readonly boolean[];
+  readonly locksBefore: readonly Mark[];
+  readonly locksAfter: readonly Mark[];
 }
 
 export interface KeptStep {

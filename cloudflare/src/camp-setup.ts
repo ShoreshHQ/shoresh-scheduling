@@ -9,7 +9,7 @@
 import type { Core } from "./core.ts";
 import {
   columns,
-  FORMAT,
+  formatOf,
   kept,
   TABLES,
   textIn,
@@ -318,7 +318,7 @@ export class CampSetupRows implements SetupKept {
         program,
         week,
         date,
-        FORMAT,
+        formatOf(locks),
         JSON.stringify(blocks),
         JSON.stringify(groups),
         JSON.stringify(items),
