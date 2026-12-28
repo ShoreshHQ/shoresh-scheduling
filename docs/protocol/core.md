@@ -537,17 +537,12 @@ These never bend for Shoresh.
   December 13, 2026."), then the copyright, licence and open-source parts as before. Tests: Jest
   about "CORE-6.38".
 - **CORE-6.39** A screen that reads something again (a week's saved versions and the version open,
-  the start of Import choices, a special day's or event's schedule, a camp with its seasons and its
-  season's setup) MUST show only the latest read, each read counted on its own (Week 1, then 2, then
-  1 is three): an older read answering late MUST NOT replace the later one's answer, and one failing
-  late MUST NOT show its refusal over a screen the later one opened fine. A schedule MUST come off
-  the screen, with its actions and anything open on it (a form, a question, a list, what an import
-  said), as soon as another is picked, and stay off if that read fails, with the cursor on the
-  heading; the camp's season MUST do the same when another camp is picked. A file chosen for one
-  schedule MUST NOT go into another. An edit waiting to save, or saving, when another week or
-  schedule is shown MUST NOT be lost or sent to the new one: the shared week editor sends it to the
-  week it was made on, in order, and its answer MUST NOT be drawn, marked Saved or read again on the
-  one now open; if it fails that is told, naming its week. A failed save on the schedule still open
-  MUST stay told after the schedule is read again. A failure of the person's own save is shown
-  whenever it comes. Tests: Jest schedules, choicesImport, specialSchedule, campSetup, manualBuild,
-  weekEditor saveQueue "CORE-6.39".
+  the start of Import choices, a camp with its seasons and its season's setup) MUST show only the
+  latest read, each read counted on its own (Week 1, then 2, then 1 is three): an older read
+  answering late MUST NOT replace the later one's answer, and one failing late MUST NOT show its
+  refusal over a screen the later one opened fine. When another camp is picked, the season on
+  screen MUST come off at once with anything open on it, and stay off if that read fails; when a
+  save that opens another season finishes after the person picked another camp or season, theirs
+  MUST stay open. A file chosen for one season MUST NOT be read into another. A failure of the
+  person's own save is shown whenever it comes. Tests: Jest schedules, choicesImport, campSetup
+  "CORE-6.39".

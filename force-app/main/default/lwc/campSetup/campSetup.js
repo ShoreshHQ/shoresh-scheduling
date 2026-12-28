@@ -558,6 +558,25 @@ export default class CampSetup extends LightningElement {
   }
 
   /**
+   * The camp and season open now, as a question to ask later: are they still? A save that would
+   * open another season asks it first: the pickers stay open while it saves, and a camp or
+   * season picked meanwhile stays (CORE-6.39).
+   */
+  whereNow() {
+    const { campId, seasonId } = this;
+    return () => campId === this.campId && seasonId === this.seasonId;
+  }
+
+  /** The camp's seasons for its picker, never put under a camp picked since (CORE-6.39). */
+  async readSeasonsAgain() {
+    const ticket = this.campTicket;
+    const seasons = await getSeasons({ campId: this.campId });
+    if (ticket === this.campTicket) {
+      this.seasons = seasons;
+    }
+  }
+
+  /**
    * After a reload, the screen this tab was on, and on a schedule screen its program, week and
    * version; never when the address asked for somewhere, or the season is another.
    */
@@ -2504,6 +2523,7 @@ export default class CampSetup extends LightningElement {
     if (!this.validInputs('[data-form="new-season"]')) {
       return;
     }
+    const stillHere = this.whereNow();
     await this.run(
       async (saved) => {
         const [seasonId] = await saveRecords({
@@ -2517,6 +2537,10 @@ export default class CampSetup extends LightningElement {
           ]
         });
         saved();
+        if (!stillHere()) {
+          await this.readSeasonsAgain();
+          return;
+        }
         this.screen = "roots";
         await this.loadCamp(seasonId);
       },
@@ -2560,7 +2584,7 @@ export default class CampSetup extends LightningElement {
   async handleImported() {
     await this.run(async () => {
       await this.loadSeason();
-      this.seasons = await getSeasons({ campId: this.campId });
+      await this.readSeasonsAgain();
     });
   }
 
@@ -2601,11 +2625,16 @@ export default class CampSetup extends LightningElement {
     if (!ok) {
       return;
     }
+    const stillHere = this.whereNow();
     await this.run(
       async (saved) => {
         const result = await undoImport({ importId });
         saved();
         this.toast(undoMessage(result));
+        if (result.seasonRemoved && !stillHere()) {
+          await this.readSeasonsAgain();
+          return;
+        }
         if (result.seasonRemoved) {
           // Undoing Copy season took the new season away (INGEST-5.10): back to the camp.
           this.seasonId = null;

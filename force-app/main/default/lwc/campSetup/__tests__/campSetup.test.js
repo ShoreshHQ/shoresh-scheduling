@@ -1311,6 +1311,62 @@ describe("c-camp-setup", () => {
         );
       });
 
+      const seasonValue = (element) =>
+        q(element, '[data-id="season-picker"]').value;
+      const slowOnce = (mock) => {
+        let answer;
+        mock.mockReturnValueOnce(
+          new Promise((resolve) => {
+            answer = resolve;
+          })
+        );
+        return (value) => answer(value);
+      };
+
+      it("CORE-6.39: the seasons read again after an import never go under a camp picked meanwhile", async () => {
+        const element = await renderWith({}, twoCamps);
+        const answer = slowOnce(getSeasons);
+        q(element, "c-roots").dispatchEvent(new CustomEvent("imported"));
+        await flush();
+        const oaks = { ...SEASON, Id: "s2", Name: "Oak 2027", Camp__c: "c2" };
+        getSeasons.mockResolvedValueOnce(nsRecord([oaks]));
+        await pickCamp(element, "c2");
+        answer(nsRecord([SEASON]));
+        await flush();
+        expect(
+          q(element, '[data-id="season-picker"]').options.map((o) => o.value)
+        ).toEqual(["s2"]);
+        expect(seasonValue(element)).toBe("s2");
+      });
+
+      it("CORE-6.39: undoing an import that made a season leaves open the season picked while it was undone", async () => {
+        const second = { ...SEASON, Id: "s2", Name: "Summer 2027" };
+        const element = await renderWith({}, twoCamps);
+        getSeasons.mockReset();
+        getSeasons.mockResolvedValue(nsRecord([SEASON, second]));
+        await pickCamp(element, "c1");
+        const answer = slowOnce(undoImport);
+        q(element, "c-roots").dispatchEvent(
+          new CustomEvent("undoimport", {
+            detail: { importId: "i1", files: "Copy" }
+          })
+        );
+        await flush();
+        openQuestion(element).dispatchEvent(
+          new CustomEvent("answer", { detail: { yes: true } })
+        );
+        await flush();
+        expect(undoImport).toHaveBeenCalledTimes(1);
+        q(element, '[data-id="season-picker"]').dispatchEvent(
+          new CustomEvent("change", { detail: { value: "s2" } })
+        );
+        await flush();
+        answer({ removed: 1, restored: 0, kept: [], seasonRemoved: true });
+        await flush();
+        await flush();
+        expect(seasonValue(element)).toBe("s2");
+      });
+
       it("New season and Copy this season are a small menu, named, held while the page is busy", async () => {
         const element = await renderWith();
         const menu = q(element, '[data-id="season-menu"]');

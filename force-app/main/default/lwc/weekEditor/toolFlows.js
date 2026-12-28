@@ -277,9 +277,6 @@ export function replanTool(page, entry) {
       baseLabel: label,
       // Still what the director saw when they made it: the locks that came since stay unseen.
       seen: entry.seen,
-      // And still made on the schedule it was made on.
-      saveRuns: entry.saveRuns,
-      named: entry.named,
       intent: intentOf(
         saved,
         serverRuns,

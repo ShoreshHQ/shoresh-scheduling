@@ -7,7 +7,7 @@
  * Each function takes the page (c/campSetup) first. Read: seasonForm, seasonDirty,
  * seasonSending, seasonSeen, seasonErrors, seasonId, setup, seasonName, showSeasonForm, deleting,
  * terms, labels, template. Set: seasonForm, seasonErrors, seasonSeen, seasonId, seasonOpen, screen,
- * deleting, changedOnServer. Called: loadCamp(seasonId), run(work, what), askFirst(question),
+ * deleting, changedOnServer. Called: loadCamp(seasonId), whereNow(), readSeasonsAgain(), run(work, what), askFirst(question),
  * showError(e, what), toast(text); and saveForm (./setupSaves).
  */
 import deleteRecord from "@salesforce/apex/SeasonSetupController.deleteRecord";
@@ -286,11 +286,16 @@ async function askAndDeleteSeason(page, seasonId, name) {
   if (!ok) {
     return;
   }
+  const stillHere = page.whereNow();
   await page.run(
     async (saved) => {
       await deleteRecord({ recordId: seasonId });
       saved();
       page.toast(`Deleted "${name}".`);
+      if (!stillHere()) {
+        await page.readSeasonsAgain();
+        return;
+      }
       page.seasonId = null;
       page.seasonOpen = false;
       page.screen = "roots";
@@ -314,11 +319,16 @@ async function offerArchive(page, seasonId, name, refusal) {
   if (!ok) {
     return;
   }
+  const stillHere = page.whereNow();
   await page.run(
     async (saved) => {
       await archiveSeason({ seasonId });
       saved();
       page.toast(`Archived "${name}".`);
+      if (!stillHere()) {
+        await page.readSeasonsAgain();
+        return;
+      }
       page.seasonId = null;
       page.seasonOpen = false;
       page.screen = "roots";
@@ -333,11 +343,16 @@ async function offerArchive(page, seasonId, name, refusal) {
 export async function bringBack(page) {
   const name = page.seasonName;
   const seasonId = page.seasonId;
+  const stillHere = page.whereNow();
   await page.run(
     async (saved) => {
       await bringBackSeason({ seasonId });
       saved();
       page.toast(`Brought back "${name}".`);
+      if (!stillHere()) {
+        await page.readSeasonsAgain();
+        return;
+      }
       await page.loadCamp(seasonId);
     },
     `"${name}" not brought back.`,

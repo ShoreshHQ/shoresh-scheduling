@@ -7,12 +7,11 @@
  *
  * Each function takes the page (c/campSetup) first. Read: screen, mode, setup, seasonId,
  * campId, terms, template, weeksFollowed, deleting, merging, sameLocation, rowSaves.
- * Set: error, rowSaves, seasons, seededNote, weeksFollowed, activityDetailsFor, busy,
+ * Set: error, rowSaves, seededNote, weeksFollowed, activityDetailsFor, busy,
  * changedOnServer, deleting, merging, sameLocation, sameLocationError. Called: loadSeason(),
- * run(work, what), askFirst(question), notSaved(records), showError(e, what),
+ * readSeasonsAgain(), run(work, what), askFirst(question), notSaved(records), showError(e, what),
  * showSaveError(e, notDone, whether), showDoneButUnshown(e), toast(text).
  */
-import getSeasons from "@salesforce/apex/SeasonSetupController.getSeasons";
 import putWeeksBack from "@salesforce/apex/SeasonSetupController.putWeeksBack";
 import deleteRecord from "@salesforce/apex/SeasonSetupController.deleteRecord";
 import deletePreview from "@salesforce/apex/SeasonSetupController.deletePreview";
@@ -199,7 +198,7 @@ export function saveForm(
         }
         await page.loadSeason();
         if (reloadSeasons) {
-          page.seasons = await getSeasons({ campId: page.campId });
+          await page.readSeasonsAgain();
         }
       } catch (e) {
         if (saved) {
