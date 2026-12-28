@@ -1399,8 +1399,7 @@ export default class ElectiveSeats extends WhichRun(LightningElement) {
       done = view;
     } catch (e) {
       const refused =
-        (await whyRefused()) ||
-        saveFailed(notChanged, e, options);
+        (await whyRefused()) || saveFailed(notChanged, e, options);
       if (this.isHere(ticket, runId)) this.error = refused;
       else this.sayElsewhere(seatsName, refused);
     } finally {
@@ -1878,7 +1877,7 @@ export default class ElectiveSeats extends WhichRun(LightningElement) {
           })
         }),
         {
-          work: "clear seats",
+          work: `clear seats ${this._setup.season.Id} ${this.clearWeekId}`,
           done: `Cleared these ${this.t.pIn("Seats")}.`,
           notDone: "Nothing was cleared.",
           options: { whether: cleared }

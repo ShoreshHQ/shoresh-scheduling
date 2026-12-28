@@ -1093,7 +1093,11 @@ export default class ListImport extends LightningElement {
       this.result = await savingNow(
         this,
         this.workbook ? saveWorkbook({ plan }) : saveList({ plan }),
-        { work: "import", done: () => "Imported.", failed: notSaved }
+        {
+          work: `import ${this.setup.season.Id} ${this.screenName} ${this.fileName}`,
+          done: () => "Imported.",
+          failed: notSaved
+        }
       );
       this.stage = "done";
       this.focusNext = { selector: '[data-id="saved"]' };
@@ -1138,7 +1142,7 @@ export default class ListImport extends LightningElement {
     try {
       this.undone = undone(
         await savingNow(this, undoImport({ importId: this.result.importId }), {
-          work: "undo import",
+          work: `undo import ${this.result.importId}`,
           done: undone,
           failed: notUndone
         })

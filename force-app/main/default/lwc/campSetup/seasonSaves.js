@@ -188,6 +188,7 @@ export function saveSeasonField(page, input) {
     },
     // A new name shows in the season picker.
     reloadSeasons: true,
+    works: fields.map((f) => `season ${record.Id} ${f}`),
     // The season box is beside the picker, on every screen, until its pencil closes it.
     shown: () => page.showSeasonForm,
     sameRecord: current
@@ -231,6 +232,7 @@ export function saveSeasonChoice(page, field, value, errorKey) {
         showError(message);
       }
     },
+    works: `season ${seasonId} ${field}`,
     shown: () => page.showSeasonForm,
     sameRecord: current
   });
@@ -264,13 +266,14 @@ async function askAndDeleteSeason(page, seasonId, name, from) {
   const notDeleted = `"${name}" not deleted.`;
   // The server's question (SetupDelete), as the AI asks it: what goes with the season, or why
   // it can't be deleted.
-  page.workAgain(notDeleted);
+  const which = `delete ${seasonId}`;
+  page.workAgain(which);
   let preview;
   try {
     preview = await deletePreview({ recordId: seasonId });
   } catch (e) {
     if (from.isHere()) {
-      page.tellUndone(notDeleted, failed(notDeleted, e));
+      page.tellUndone(which, failed(notDeleted, e));
     }
     return;
   }
@@ -283,7 +286,7 @@ async function askAndDeleteSeason(page, seasonId, name, from) {
     return;
   }
   if (preview.refusal) {
-    page.tellUndone(notDeleted, failed(notDeleted, refusalOf(preview.refusal)));
+    page.tellUndone(which, failed(notDeleted, refusalOf(preview.refusal)));
     return;
   }
   const ok = await page.askFirst({
@@ -303,7 +306,8 @@ async function askAndDeleteSeason(page, seasonId, name, from) {
       await page.seasonGone(from);
     },
     notDeleted,
-    `"${name}" was deleted`
+    `"${name}" was deleted`,
+    which
   );
 }
 
@@ -328,7 +332,8 @@ async function offerArchive(page, seasonId, name, refusal, from) {
       await page.seasonGone(from);
     },
     `"${name}" not archived.`,
-    `"${name}" was archived`
+    `"${name}" was archived`,
+    `archive ${seasonId}`
   );
 }
 
@@ -348,6 +353,7 @@ export async function bringBack(page) {
       );
     },
     `"${name}" not brought back.`,
-    `"${name}" was brought back`
+    `"${name}" was brought back`,
+    `bring back ${seasonId}`
   );
 }

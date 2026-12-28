@@ -2154,10 +2154,18 @@ export default class EditableTable extends LightningElement {
     };
     this.sending = draft.key;
     draft.inFlight = draft.isNew ? null : sent.changes;
+    // A new row by all it holds, and as it was sent last time if that was refused.
+    const { sentAs: sentBefore = null } = draft;
+    const sentAs = draft.isNew
+      ? `${this.objectApiName} new ${JSON.stringify(draft.values)}`
+      : null;
+    draft.sentAs = sentAs;
     this.dispatchEvent(
       new CustomEvent("save", {
         detail: {
           record,
+          sentAs,
+          sentBefore,
           seen,
           extras,
           seenWho,

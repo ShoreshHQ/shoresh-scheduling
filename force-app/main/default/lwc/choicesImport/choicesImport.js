@@ -873,7 +873,7 @@ export default class ChoicesImport extends LightningElement {
         this,
         bringInChoices({ request: JSON.stringify(request) }),
         {
-          work: "import choices",
+          work: `import choices ${this.setup.season.Id} ${this.fileName}`,
           done: (result) => importedSaid(result, t).text,
           failed: notImported
         }

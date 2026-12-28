@@ -160,6 +160,9 @@ describe("locks on the Generated Schedule screen", () => {
     const told = savesTold(element);
     setLocksOnServer.mockReturnValueOnce(new Promise(() => {}));
     await choose(element, "Lock Monday");
+    // By its cells: another day's lock is other work.
+    expect(told[0].work.length).toBeGreaterThan(0);
+    expect(new Set(told[0].work).size).toBe(told[0].work.length);
     expect(told[0].done()).toBe("Locked Monday.");
     expect(
       told[0].refused({

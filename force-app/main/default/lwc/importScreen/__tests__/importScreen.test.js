@@ -2226,6 +2226,7 @@ describe("c-import-screen", () => {
       const told = savesTold(element);
       add(element).click();
       await flush();
+      expect(told[0].work).toContain("maple-grove-2026-all-camp.xlsx");
       const plan = JSON.parse(saveSetup.mock.calls[0][0].plan);
       expect(plan.versions).toHaveLength(1);
       expect(plan.remember.map((r) => r.key)).toContain(

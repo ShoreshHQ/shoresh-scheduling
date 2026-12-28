@@ -552,7 +552,7 @@ export default class Learned extends LightningElement {
     const maySaid = { whether: "your change was saved" };
     try {
       const found = await savingNow(this, call(), {
-        work: `learned ${line.key}`,
+        work: `learned ${pending} ${line.key}`,
         done: () => (pending === "forget" ? "Forgotten." : "Updated."),
         failed: (e) => saveFailed(NOT_SAVED, e, maySaid),
         refused: (answer) =>

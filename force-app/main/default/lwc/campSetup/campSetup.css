@@ -382,3 +382,9 @@
 .refusal_above {
   margin-bottom: calc(5 * var(--scheduler-s3));
 }
+
+/* However many changes weren't made, the screen under them can still be used. */
+.refusal-lines {
+  max-height: 30vh;
+  overflow-y: auto;
+}

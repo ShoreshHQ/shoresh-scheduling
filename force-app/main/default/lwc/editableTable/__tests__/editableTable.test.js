@@ -1716,6 +1716,29 @@ describe("c-editable-table", () => {
       ).toBe("Edit: Who, Swim");
     });
 
+    it("CORE-6.39: a new row says which it is by all it holds, and what it was when last refused", async () => {
+      const element = render({ columns: COLUMNS, rows: ROWS });
+      const sent = listen(element);
+      await flush();
+      const add = async (name) => {
+        change(field(element, 2, "Name"), name);
+        change(field(element, 2, "StartTime__c"), "09:00");
+        await flush();
+        allValid(element);
+        addButton(element).click();
+        await flush();
+      };
+      await add("Carpool");
+      expect(sent[0].sentAs).toContain("Carpool");
+      expect(sent[0].sentBefore).toBeNull();
+      sent[0].onFailure();
+      sent[0].onDone();
+      await flush();
+      await add("Bus");
+      expect(sent[1].sentAs).toContain("Bus");
+      expect(sent[1].sentBefore).toBe(sent[0].sentAs);
+    });
+
     it("a refused add puts the cursor back where it was: the field, or the Add button", async () => {
       const element = render({ columns: COLUMNS, rows: ROWS });
       const sent = listen(element);

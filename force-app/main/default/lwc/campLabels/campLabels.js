@@ -372,7 +372,9 @@ export default class CampLabels extends LightningElement {
         if (mark && !this.held.size) {
           mark.saved();
         }
-        this.dispatchEvent(new CustomEvent("saved"));
+        this.dispatchEvent(
+          new CustomEvent("saved", { detail: { waits: this.held.size > 0 } })
+        );
       } catch (e) {
         // Still to save: the next box left sends it again. An earlier save's Saved goes with it.
         this.dirty = true;

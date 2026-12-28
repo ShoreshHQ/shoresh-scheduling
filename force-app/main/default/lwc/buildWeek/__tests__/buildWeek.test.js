@@ -1167,6 +1167,13 @@ describe("c/buildWeek: Versions", () => {
         "Before the trip wasn't deleted. Offline.",
         "Before the trip wasn't restored. Offline."
       ]);
+      // Each is its own work: one done never takes away what is said of another.
+      expect(told.map((save) => save.work)).toEqual([
+        expect.stringMatching(/^save version .* Rainy plan$/),
+        "rename v1",
+        "delete v1",
+        "restore v1"
+      ]);
       expect(told[3].refused({ refused: true })).toBe(
         "Before the trip wasn't restored. Someone else changed it since you opened it."
       );

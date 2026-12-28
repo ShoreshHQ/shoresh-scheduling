@@ -203,7 +203,7 @@ export default class ApplyWeeks extends LightningElement {
     this.phase = "applying";
     const chosen = this.states.filter((state) => state.checked);
     await savingNow(this, this.applyAll(chosen, 0), {
-      work: `apply ${this.chosenId}`,
+      work: chosen.map(({ weekId }) => `apply ${this.chosenId} ${weekId}`),
       done: () => `Applied to ${chosen.map(({ name }) => name).join(", ")}.`,
       failed: (e) => failed("Not applied.", e),
       refused: () => this.notAllApplied()

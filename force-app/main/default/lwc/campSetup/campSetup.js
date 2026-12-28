@@ -86,8 +86,8 @@ import {
 
 // Names as the package has them (c/schema).
 const SEASON = FIELD.Season;
-// The camp words' save, among the changes not made (tellUndone).
-const CAMP_WORDS = "camp words";
+/** A camp's words, among the changes not made (tellUndone). */
+const campWords = (editor) => `camp words ${editor.campId}`;
 const LOCATION = FIELD.Location;
 const ACTIVITY = FIELD.Activity;
 const OFFER = FIELD.Offering;
@@ -251,12 +251,11 @@ export default class CampSetup extends SaysAndHolds(LightningElement) {
   // cursor back where it was (errors floatRefusal).
   // It says two kinds of thing (CORE-6.39). error: a message about a read, or one said for this
   // place alone, gone with the next change, screen or season. undone: each of the person's own
-  // changes that wasn't made ({ work, said }), which stays until they close it or do that work again.
+  // changes that wasn't made ({ key, works, said }), which stays until they close it or do that work again.
   floatingError = null;
   undone = [];
-  // What failed on a week or special schedule once it was being left (CORE-6.40): each stays,
-  // whatever is done next, until the message is closed.
-  leftProblems = [];
+  // The New season or New camp form last sent (its work).
+  formSent = null;
   // The person's own saves on their way (their answer, not the reads after them), and how often a
   // camp or season was asked for meanwhile: why not yet is said until the save is answered.
   saves = 0;
@@ -833,7 +832,6 @@ export default class CampSetup extends SaysAndHolds(LightningElement) {
   /** The floating refusal is put away. */
   handleCloseError() {
     this.undone = [];
-    this.leftProblems = [];
     closeRefusal(this, () => {
       if (this.mode === "screens") {
         this.focusScreenHeading(this.screen);
@@ -1127,6 +1125,11 @@ export default class CampSetup extends SaysAndHolds(LightningElement) {
     if (changed.season) {
       this.readSeasonAgain();
     }
+    this.tellVersions(changed, from);
+  }
+
+  /** The screens that list a week's versions read them again (WEEK-6.7), but the one saying so. */
+  tellVersions(changed, from = null) {
     this.template
       .querySelectorAll(
         '[data-id="manual-build"], [data-id="generated-schedule"], [data-id="schedules"]'
@@ -1167,7 +1170,8 @@ export default class CampSetup extends SaysAndHolds(LightningElement) {
         await this.readSaved(from);
       },
       `"${name}" wasn't set up.`,
-      `"${name}" was set up`
+      `"${name}" was set up`,
+      `set up ${this.seasonId} ${kind} ${name}`
     );
     if (!done || this.error) {
       return;
@@ -1904,7 +1908,8 @@ export default class CampSetup extends SaysAndHolds(LightningElement) {
         }
       },
       "Not marked as looked at.",
-      "it was marked as looked at"
+      "it was marked as looked at",
+      `guess ${recordId} ${field}`
     );
   }
 
@@ -2186,7 +2191,8 @@ export default class CampSetup extends SaysAndHolds(LightningElement) {
         await this.readSaved(from);
       },
       `"${name}" wasn't added.`,
-      `"${name}" was added`
+      `"${name}" was added`,
+      `add activity ${this.seasonId} ${name}`
     );
     return id || null;
   }
@@ -2428,6 +2434,8 @@ export default class CampSetup extends SaysAndHolds(LightningElement) {
     }
     const from = this.place.now();
     const name = this.newCamp.Name;
+    const which = `create camp ${name}`;
+    this.formAgain(which);
     await this.run(
       async (saved) => {
         const [campId] = await saveRecords({
@@ -2443,7 +2451,8 @@ export default class CampSetup extends SaysAndHolds(LightningElement) {
         await this.loadCamps();
       },
       "Camp not created.",
-      `the camp "${name}" was created`
+      `the camp "${name}" was created`,
+      which
     );
   }
 
@@ -2456,11 +2465,14 @@ export default class CampSetup extends SaysAndHolds(LightningElement) {
   }
 
   /** Camp words saved (the editor shows "Saved"): every screen reads them again. */
-  async handleLabelsSaved() {
+  async handleLabelsSaved(event) {
     // The director stays where they are: the save ran as they left a box, maybe by clicking
     // another screen, New season or Copy this season. So only the words and the season are read
     // again, never loadCamp, which would choose the screen.
-    this.workAgain(CAMP_WORDS);
+    // A word still waiting on the person was not saved with the rest: its message stays.
+    if (!(event.detail && event.detail.waits)) {
+      this.workAgain(campWords(event.target));
+    }
     await this.run(async () => {
       await this.readWords();
       await this.loadSeason();
@@ -2472,7 +2484,7 @@ export default class CampSetup extends SaysAndHolds(LightningElement) {
     // Another camp's words are on that screen by now: the editor that failed is gone.
     const isGone = !event.target.isConnected;
     if (isGone || this.currentScreen !== "campWords") {
-      this.tellUndone(CAMP_WORDS, event.detail.message);
+      this.tellUndone(campWords(event.target), event.detail.message);
     }
   }
 
@@ -2589,6 +2601,8 @@ export default class CampSetup extends SaysAndHolds(LightningElement) {
     }
     const from = this.place.now();
     const name = this.newSeason.Name;
+    const which = `create season ${this.campId} ${name}`;
+    this.formAgain(which);
     await this.run(
       async (saved) => {
         const [seasonId] = await saveRecords({
@@ -2615,11 +2629,13 @@ export default class CampSetup extends SaysAndHolds(LightningElement) {
         });
       },
       `${this.terms.s("Season")} not created.`,
-      `the ${this.terms.sIn("Season")} was created`
+      `the ${this.terms.sIn("Season")} was created`,
+      which
     );
   }
 
   handleCancelNewSeason() {
+    this.formSent = null;
     // Back on the camp row's menu that opened it (its rows show only while it is open).
     const selector = '[data-id="season-menu"]';
     if (this.seasonId) {
@@ -2732,7 +2748,8 @@ export default class CampSetup extends SaysAndHolds(LightningElement) {
         }
       },
       "That import could not be undone.",
-      "the import was undone"
+      "the import was undone",
+      `undo import ${importId}`
     );
   }
 
@@ -2757,7 +2774,8 @@ export default class CampSetup extends SaysAndHolds(LightningElement) {
         await this.readSaved(from);
       },
       `${this.terms.p("Week")} not added.`,
-      `the ${this.terms.pIn("Week")} were added`
+      `the ${this.terms.pIn("Week")} were added`,
+      `add weeks ${this.seasonId}`
     );
   }
 
@@ -2845,11 +2863,13 @@ export default class CampSetup extends SaysAndHolds(LightningElement) {
    * done: kept for this call only, so two runs at once never clear each other's. A save's failure
    * is said wherever the person is by then; a read's only where it was asked for (CORE-6.39).
    */
-  async run(work, notDone, whether) {
+  async run(work, notDone, whether, which = notDone) {
     const { isHere } = this.place.now();
     this.runs += 1;
     this.error = null;
-    this.workAgain(notDone);
+    if (notDone) {
+      this.workAgain(which);
+    }
     let changed = false;
     // A save holds the pickers until it is answered; a read, or the read after a save, never does.
     const release = notDone ? this.holdPickers() : () => {};
@@ -2862,7 +2882,7 @@ export default class CampSetup extends SaysAndHolds(LightningElement) {
       if (changed) {
         this.showDoneButUnshown(e);
       } else if (notDone) {
-        this.showSaveError(e, notDone, whether);
+        this.showSaveError(e, notDone, whether, which);
       } else if (isHere()) {
         this.showError(e);
       }

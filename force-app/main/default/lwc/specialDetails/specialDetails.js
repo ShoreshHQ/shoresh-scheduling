@@ -469,7 +469,7 @@ export default class SpecialDetails extends LightningElement {
           }
         }),
         {
-          work: `put ${itemId} on a day`,
+          work: `put ${itemId} on ${asked.weekId} ${asked.day}`,
           done: ({ said }) => said,
           failed: notPut,
           // The day has another one: nobody is here to say which.

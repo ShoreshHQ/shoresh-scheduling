@@ -475,6 +475,7 @@ describe("c-list-import", () => {
     const told = savesTold(element);
     save.click();
     await flush();
+    expect(told[0].work).toContain("activities.csv");
     const plan = bareRecord(JSON.parse(saveList.mock.calls[0][0].plan));
     expect(plan.files).toBe("activities.csv (Activities)");
     expect(plan.records.map((r) => r.key || r.id)).toEqual([

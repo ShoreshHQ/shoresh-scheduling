@@ -304,7 +304,7 @@ export default class Schedules extends LightningElement {
     await this.run(
       async () => {
         await savingNow(this, renameSchedule({ scheduleId: id, name }), {
-          work: what,
+          work: `rename ${id}`,
           done: () => "Renamed.",
           failed: (e) => saveFailed(what, e)
         });

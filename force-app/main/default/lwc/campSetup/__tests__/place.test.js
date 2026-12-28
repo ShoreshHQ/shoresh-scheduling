@@ -20,6 +20,8 @@ import deletePreview from "@salesforce/apex/SeasonSetupController.deletePreview"
 import putWeeksBack from "@salesforce/apex/SeasonSetupController.putWeeksBack";
 import previewCopy from "@salesforce/apex/SeasonSetupController.previewCopy";
 import copySeason from "@salesforce/apex/SeasonSetupController.copySeason";
+import saveActivityDetails from "@salesforce/apex/ActivitiesController.saveActivityDetails";
+import saveLinkedChoice from "@salesforce/apex/LinkedChoicesController.saveLinkedChoice";
 import saveRow from "@salesforce/apex/SetupTablesController.saveRow";
 import mergeLocations from "@salesforce/apex/SetupTablesController.mergeLocations";
 import placedInWeeks from "@salesforce/apex/RunsInController.placedInWeeks";
@@ -31,6 +33,8 @@ import putOnDay from "@salesforce/apex/SpecialPlacingController.putOnDay";
 import takeOffDay from "@salesforce/apex/SpecialPlacingController.takeOffDay";
 
 const MOCKS = [
+  saveActivityDetails,
+  saveLinkedChoice,
   getCamps,
   getSeasons,
   getLabels,
@@ -1061,6 +1065,273 @@ describe("CORE-6.39: the person's own change that wasn't made stays said", () =>
   });
 });
 
+describe("CORE-6.39: other work never takes away what is said of work that wasn't done", () => {
+  const LOCATION = { sobjectType: "Location__c" };
+  const lines = (page) =>
+    [...page.shadowRoot.querySelectorAll('[data-id="error"] p')].map(
+      (line) => line.textContent
+    );
+  /** Two rows sent, then the season left: the first refused, the second saved. */
+  const refusedThenSaved = async (id, first, second) => {
+    const page = await open();
+    const refused = slow(saveRow);
+    const saved = slow(saveRow);
+    const rows = table(page, id);
+    [first, second].forEach((detail) =>
+      rows.dispatchEvent(
+        new CustomEvent("save", {
+          detail: { ...rowOf(detail.record), ...detail }
+        })
+      )
+    );
+    await settle();
+    await toSeason2();
+    await refused.fail();
+    await saved.answer(nsRecord({ id: "x", changed: [] }));
+    await settle(12);
+    expect(saveRow).toHaveBeenCalledTimes(2);
+    return page;
+  };
+
+  it.each([
+    [
+      "two new rows",
+      { record: { ...LOCATION, Name: "Gym" } },
+      { record: { ...LOCATION, Name: "Field" } }
+    ],
+    [
+      "two new rows of one name, in two places",
+      { record: { ...LOCATION, Name: "Gym", LocationType__c: "Indoor" } },
+      { record: { ...LOCATION, Name: "Gym", LocationType__c: "Outdoor" } }
+    ],
+    [
+      "two saved rows",
+      { record: { ...LOCATION, Id: "l1", Name: "Gym" } },
+      { record: { ...LOCATION, Id: "l2", Name: "Field" } }
+    ],
+    [
+      "two fields of one row",
+      { record: { ...LOCATION, Id: "l1", Name: "Gym" } },
+      { record: { ...LOCATION, Id: "l1", Capacity__c: 3 } }
+    ],
+    [
+      "one row off for two weeks",
+      {
+        record: { ...LOCATION, Id: "l1" },
+        extras: { weeksOff: [{ target: "l1", week: "w1" }] }
+      },
+      {
+        record: { ...LOCATION, Id: "l1" },
+        extras: { weeksOff: [{ target: "l1", week: "w2" }] }
+      }
+    ]
+  ])("%s", async (_, first, second) => {
+    const page = await refusedThenSaved("locations", first, second);
+    expect(lines(page)).toEqual([expect.stringContaining("Offline.")]);
+  });
+
+  it("the same row's field, saved with another, takes it away", async () => {
+    const page = await refusedThenSaved(
+      "locations",
+      { record: { ...LOCATION, Id: "l1", Name: "Gym" } },
+      { record: { ...LOCATION, Id: "l1", Name: "Gym", Capacity__c: 3 } }
+    );
+    expect(lines(page)).toEqual([]);
+  });
+
+  it("a new row refused, then typed over and saved, takes it away", async () => {
+    const page = await refusedThenSaved(
+      "locations",
+      { record: { ...LOCATION, Name: "Gym" }, sentAs: "Gym" },
+      {
+        record: { ...LOCATION, Name: "Gym 2" },
+        sentAs: "Gym 2",
+        sentBefore: "Gym"
+      }
+    );
+    expect(lines(page)).toEqual([]);
+  });
+
+  it("a season's name, then its dates", async () => {
+    const page = await open();
+    byId(page, "edit-season").click();
+    await settle();
+    page.shadowRoot
+      .querySelectorAll('[data-form="season"]')
+      .forEach((input) => {
+        input.reportValidity = () => true;
+      });
+    const refused = slow(saveRow);
+    const saved = slow(saveRow);
+    const type = async (field, value) => {
+      const input = q(page, `[data-form="season"][data-field="${field}"]`);
+      await tell(input, "change", { value });
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+    };
+    await type("name", "Camp X");
+    await type("end", "2026-08-14");
+    await toSeason2();
+    await refused.fail();
+    await saved.answer(nsRecord({ id: "s1", changed: [] }));
+    await settle(12);
+    expect(saveRow).toHaveBeenCalledTimes(2);
+    expect(lines(page)).toEqual([expect.stringContaining("Offline.")]);
+  });
+
+  it.each([
+    [
+      "an activity's rules",
+      "activity-details",
+      saveActivityDetails,
+      { activityId: "a1", rules: { MaxPerDay__c: 1 } },
+      { activityId: "a1", rules: { MinGrade__c: 2 } }
+    ],
+    [
+      "linked choices",
+      "elective-details",
+      saveLinkedChoice,
+      { edit: { id: "lc1", name: "Swim Pair", seenName: "Swim" } },
+      { edit: { id: "lc2", name: "Art Pair", seenName: "Art" } }
+    ]
+  ])("two %s", async (_, id, saves, first, second) => {
+    const page = await open();
+    const refused = slow(saves);
+    const saved = slow(saves);
+    const details = byId(page, id);
+    [first, second].forEach((detail) =>
+      details.dispatchEvent(
+        new CustomEvent("save", {
+          detail: {
+            ...detail,
+            seen: () => ({ seen: {} }),
+            onSaved: jest.fn(),
+            onFailure: jest.fn(),
+            shown: () => false
+          }
+        })
+      )
+    );
+    await settle();
+    await toSeason2();
+    await refused.fail();
+    await saved.answer({});
+    await settle(12);
+    expect(saves).toHaveBeenCalledTimes(2);
+    expect(lines(page)).toEqual([expect.stringContaining("Offline.")]);
+  });
+
+  it("a message about two pieces of work goes once both are done", async () => {
+    const page = await open();
+    const save = async (works) => {
+      const host = q(page, "c-roots");
+      const answer = slow(saveRecords);
+      savingNow(host, saveRecords(), {
+        work: works,
+        done: () => "Done.",
+        failed: () => `${works[0]} not saved.`
+      }).catch(() => {});
+      await settle();
+      return answer;
+    };
+    const both = await save(["A", "B"]);
+    await toSeason2();
+    await both.fail();
+    expect(lines(page)).toEqual(["A not saved."]);
+    await (await save(["A"])).answer({});
+    expect(lines(page)).toEqual(["A not saved."]);
+    await (await save(["B"])).answer({});
+    expect(lines(page)).toEqual([]);
+  });
+
+  it("one camp's words, then another's; and a word still waiting on the person", async () => {
+    const page = await open();
+    const words = (camp) =>
+      Object.assign(document.createElement("div"), { campId: camp });
+    const tellPage = async (type, camp, detail) => {
+      const editor = byId(page, "camp-labels");
+      const real = editor.campId;
+      expect(real).toBe("c1");
+      const event = new CustomEvent(type, { detail });
+      Object.defineProperty(event, "target", { value: words(camp) });
+      editor.dispatchEvent(event);
+      await settle();
+    };
+    await tellPage("failed", "c1", { message: "Words not saved." });
+    await tellPage("saved", "c2", { waits: false });
+    expect(lines(page)).toEqual(["Words not saved."]);
+    await tellPage("saved", "c1", { waits: true });
+    expect(lines(page)).toEqual(["Words not saved."]);
+    await tellPage("saved", "c1", { waits: false });
+    expect(lines(page)).toEqual([]);
+  });
+
+  it("a season created, then another by another name; the same form sent again takes it away", async () => {
+    const page = await open();
+    const type = async (value) => {
+      await tell(
+        q(page, '[data-form="new-season"][data-field="name"]'),
+        "change",
+        { value }
+      );
+      const save = slow(saveRecords);
+      byId(page, "create-season").click();
+      await settle();
+      return save;
+    };
+    const form = async () => {
+      await inMenu(page, "new");
+      page.shadowRoot.querySelectorAll("lightning-input").forEach((input) => {
+        input.reportValidity = () => true;
+      });
+    };
+    await form();
+    await (await type("Fall")).fail();
+    expect(lines(page)).toHaveLength(1);
+    const again = await type("Winter");
+    expect(lines(page)).toEqual([]);
+    await toSeason2();
+    await again.fail();
+    await form();
+    await type("Spring");
+    expect(lines(page)).toHaveLength(1);
+  });
+
+  it("the messages scroll in a box the keyboard reaches", async () => {
+    const page = await open();
+    await (await creating(page)).fail();
+    const box = byId(page, "error");
+    expect(box.tabIndex).toBe(0);
+    expect(box.classList.contains("refusal-lines")).toBe(true);
+    expect(box.getAttribute("aria-label")).toBe("Messages");
+  });
+});
+
+it("CORE-6.39, WEEK-6.7: a save whose screen has gone still has Saved Versions and both schedules read their versions again", async () => {
+  const page = await open();
+  const save = slow(saveRecords);
+  const host = document.createElement("div");
+  q(page, "c-roots").shadowRoot.appendChild(host);
+  savingNow(host, saveRecords(), {
+    work: "finalize r1",
+    done: () => "Finalized.",
+    failed: () => "Not finalized."
+  });
+  host.remove();
+  const again = jest.fn();
+  const screens = ["schedules", "manual-build", "generated-schedule"];
+  jest
+    .spyOn(byId(page, "schedules"), "readAgain")
+    .mockImplementation(() => again("schedules"));
+  ["manual-build", "generated-schedule"].forEach((id) =>
+    jest
+      .spyOn(byId(page, id), "readVersions")
+      .mockImplementation(() => again(id))
+  );
+  await save.answer({});
+  await settle(12);
+  expect(again.mock.calls.flat().sort()).toEqual([...screens].sort());
+});
+
 it("CORE-6.39, CORE-6.40: a change not made, a schedule's late failure and a failed read share one alert, and Close takes them all", async () => {
   const page = await open();
   const lines = () =>
@@ -1076,8 +1347,8 @@ it("CORE-6.39, CORE-6.40: a change not made, a schedule's late failure and a fai
   await pick(page, "season", "s2");
   expect(lines()).toEqual([
     expect.stringContaining("not created"),
-    expect.stringContaining("Offline."),
-    "In Week 1: Swim wasn't saved."
+    "In Week 1: Swim wasn't saved.",
+    expect.stringContaining("Offline.")
   ]);
   expect(page.shadowRoot.querySelectorAll('[role="alert"]')).toHaveLength(1);
   // The next season is read well: only what was said of the read goes.

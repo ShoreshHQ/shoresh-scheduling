@@ -10,16 +10,16 @@
          the screen (word walk W4; Greg 2026-11-12). -->
     <template lwc:if={hasRefusals}>
       <div class={refusalClass} role="alert">
-        <div class="scheduler-refusal">
-          <template lwc:if={refusals.length}>
-            <div data-id="error">
-              <template for:each={refusals} for:item="line">
-                <p key={line.key}>{line.said}</p>
-              </template>
-            </div>
-          </template>
-          <template for:each={leftLines} for:item="line">
-            <p key={line.key} data-id="left-problem">{line.text}</p>
+        <!-- Many can stay: the box scrolls, by keyboard too, and never covers the page. -->
+        <div
+          class="scheduler-refusal refusal-lines"
+          data-id="error"
+          role="group"
+          aria-label="Messages"
+          tabindex="0"
+        >
+          <template for:each={refusals} for:item="line">
+            <p key={line.key}>{line.said}</p>
           </template>
         </div>
         <lightning-button-icon

@@ -35,8 +35,6 @@ import { FIELD, OBJECT } from "c/schema";
 
 const LOCATION = FIELD.Location;
 const ACTIVITY = FIELD.Activity;
-// "Same location?", among the changes not made (page.tellUndone).
-const MERGE = "merge";
 
 /** A save refused because someone else changed it since it was shown (CORE-6.26). */
 function changedSince(error) {
@@ -96,6 +94,36 @@ export function closeActivityDetails(page, event) {
   }
 }
 
+/** Which of an activity's details a save changes. */
+function detailWorks({
+  activityId,
+  record,
+  offTimes,
+  leaders,
+  rules,
+  whoCanDoIt
+}) {
+  if (record) {
+    return rowWorks({ record });
+  }
+  const parts = [
+    ...(offTimes ? ["when it runs"] : []),
+    ...(leaders ? ["who leads it"] : []),
+    ...Object.keys(rules || {}),
+    ...(whoCanDoIt ? ["who can do it"] : [])
+  ];
+  return parts.map((part) => `activity details ${activityId} ${part}`);
+}
+
+/** One gesture on a linked choice: what it asks, not what was on screen when it did. */
+function gestureOf(edit) {
+  const asked = Object.entries(edit).filter(([key]) => !key.startsWith("seen"));
+  return `linked choice ${JSON.stringify(asked)}`;
+}
+
+/** "Same location?" for these places, in whatever order. */
+const mergeOf = (ids) => `merge ${[...ids].sort().join(" ")}`;
+
 /**
  * A field of an activity's details, saved as the director leaves it: a rule or who can do it
  * (ActivityDetails), When it runs (ActivityOffTimes), Who leads it (ActivityLeaders), or one of
@@ -150,6 +178,7 @@ export function saveActivityField(page, event) {
   return saveForm(page, {
     save,
     what: `${page.terms.sFirst("Activity")} details not saved.`,
+    works: detailWorks(event.detail),
     changed: `the ${page.terms.sIn("Activity")}'s details`,
     onSaved,
     onFailure,
@@ -177,6 +206,7 @@ export function saveLinkedChoiceEdit(page, event) {
       }
     },
     what: `${page.terms.sFirst("LinkedChoice")} not saved.`,
+    works: gestureOf(edit),
     changed: `the ${page.terms.sIn("LinkedChoice")}`,
     onSaved,
     onFailure
@@ -194,7 +224,17 @@ export function saveLinkedChoiceEdit(page, event) {
  */
 export function saveForm(
   page,
-  { save, what, changed, onSaved, onFailure, reloadSeasons, shown, sameRecord }
+  {
+    save,
+    what,
+    works,
+    changed,
+    onSaved,
+    onFailure,
+    reloadSeasons,
+    shown,
+    sameRecord
+  }
 ) {
   // Where the field is: by default the screen it was left on (the click that left it may
   // open another). A refusal the director can't see there is also said at the top.
@@ -215,7 +255,7 @@ export function saveForm(
       if (from.isHere()) {
         page.error = null;
       }
-      page.workAgain(what);
+      page.workAgain(works);
       try {
         // Each save says what was seen (CORE-6.26): none writes a saved record blind.
         const result = await save();
@@ -238,10 +278,10 @@ export function saveForm(
           onFailure(saveRefusedBecause(what, e, { whether }));
           if (!stillShown()) {
             // The row is gone, so the floating message names what failed.
-            page.tellUndone(what, saveFailed(what, e, { whether }));
+            page.tellUndone(works, saveFailed(what, e, { whether }));
           }
         } else {
-          page.showSaveError(e, what, whether);
+          page.showSaveError(e, what, whether, works);
         }
       }
     })
@@ -270,6 +310,7 @@ export function saveProblemFix(page, problem, chosen) {
       return result;
     },
     what: page.notSaved([record]),
+    works: rowWorks({ record }),
     changed: `"${problem.name}"`,
     onSaved: () => page.toast("Saved.")
   });
@@ -324,8 +365,27 @@ export async function weeksBack(page) {
       await page.readSaved(from);
     },
     `The ${page.terms.pIn("Week")} weren't put back.`,
-    `the ${page.terms.pIn("Week")} were put back`
+    `the ${page.terms.pIn("Week")} were put back`,
+    `weeks back ${JSON.stringify(moved)}`
   );
+}
+
+/** A row's save as the changes it makes: each field, and what goes with it; a new row, whole. */
+function rowWorks({ record, extras, sentAs }) {
+  const { sobjectType, Id, ...fields } = record;
+  if (!Id) {
+    return [sentAs || `${sobjectType} new ${JSON.stringify(fields)}`];
+  }
+  const { weeksOff = [], weeksBackOn = [], who } = extras || {};
+  const parts = [
+    ...Object.keys(fields),
+    ...weeksOff.map(({ week }) => `off ${week}`),
+    ...weeksBackOn.map((off) => `back on ${off}`),
+    ...(who && who.length ? ["who"] : [])
+  ];
+  return parts.length
+    ? parts.map((part) => `${sobjectType} ${Id} ${part}`)
+    : [`${sobjectType} ${Id}`];
 }
 
 async function saveOneRow(page, detail, from) {
@@ -336,9 +396,9 @@ async function saveOneRow(page, detail, from) {
   if (from.isHere()) {
     page.error = null;
   }
-  // A row by its record; one still to be made, by its kind.
-  const work = `${record.sobjectType} ${record.Id || "new"}`;
-  page.workAgain(work);
+  const work = rowWorks(detail);
+  // The blank row sent before with something else typed is done again too.
+  page.workAgain(detail.sentBefore ? [...work, detail.sentBefore] : work);
   // The rail's quiet Saved: gone while a row is on its way, back once it is saved.
   const screen = page.screen;
   const markSaved = (saved) => from.isHere() && railSaved(page, screen, saved);
@@ -433,20 +493,21 @@ export async function turnOffAnyway(
     return true;
   }
   const from = page.place.now();
-  page.workAgain(failedWhat);
+  const works = asks.map(({ target, week }) => `turn off ${target} ${week}`);
+  page.workAgain(works);
   let placed = [];
   page.runs += 1;
   try {
     placed = await placedInWeeks({ weeksOff: asks });
   } catch (e) {
-    page.tellUndone(failedWhat, failed(failedWhat, e));
+    page.tellUndone(works, failed(failedWhat, e));
     return false;
   } finally {
     page.runs -= 1;
   }
   if (!from.isHere()) {
     // The question would be about the season left, and its row has gone: said, never lost.
-    page.tellUndone(failedWhat, failedWhat);
+    page.tellUndone(works, failedWhat);
     return false;
   }
   if (!placed.length) {
@@ -475,13 +536,14 @@ async function askAndDelete(page, { recordId, name, onDeleted }, from) {
   const notDeleted = `"${name}" not deleted.`;
   // The server's question (SetupDelete), as the AI asks it: what goes with the record, or why
   // it can't be deleted yet.
-  page.workAgain(notDeleted);
+  const which = `delete ${recordId}`;
+  page.workAgain(which);
   let preview;
   try {
     preview = await deletePreview({ recordId });
   } catch (e) {
     if (from.isHere()) {
-      page.tellUndone(notDeleted, failed(notDeleted, e));
+      page.tellUndone(which, failed(notDeleted, e));
     }
     return;
   }
@@ -490,7 +552,7 @@ async function askAndDelete(page, { recordId, name, onDeleted }, from) {
     return;
   }
   if (preview.refusal) {
-    page.tellUndone(notDeleted, failed(notDeleted, refusalOf(preview.refusal)));
+    page.tellUndone(which, failed(notDeleted, refusalOf(preview.refusal)));
     return;
   }
   // Asked without making the page busy: the row's delete button keeps the focus, so Cancel
@@ -517,14 +579,15 @@ async function askAndDelete(page, { recordId, name, onDeleted }, from) {
       }
     },
     notDeleted,
-    `"${name}" was deleted`
+    `"${name}" was deleted`,
+    which
   );
 }
 
 /** "Same location?" for a place and the places whose names match it (ADR 0012). */
 export function showSameLocation(page, event) {
   page.error = null;
-  page.workAgain(MERGE);
+  page.workAgain(mergeOf(event.detail.recordIds));
   page.sameLocationError = null;
   page.leftSaid = "";
   page.sameLocation = placesFor(page, event.detail.recordIds);
@@ -643,7 +706,8 @@ export async function mergeAsked(page, event) {
   const asked = page.sameLocation.map((place) => place.id);
   const from = page.place.now();
   const release = page.holdPickers();
-  page.workAgain(MERGE);
+  const which = mergeOf(asked);
+  page.workAgain(which);
   page.merging = true;
   page.sameLocationError = null;
   let merged = false;
@@ -683,7 +747,7 @@ export async function mergeAsked(page, event) {
     // The refusal says more than a failed reload would.
     await page.readSaved(from).catch(() => null);
     if (!from.isHere()) {
-      page.tellUndone(MERGE, saveFailed(notMerged, e, { whether: mergedInto }));
+      page.tellUndone(which, saveFailed(notMerged, e, { whether: mergedInto }));
       return;
     }
     const places = placesFor(page, asked);
@@ -694,7 +758,7 @@ export async function mergeAsked(page, event) {
       });
     } else {
       page.sameLocation = null;
-      page.tellUndone(MERGE, saveFailed(notMerged, e, { whether: mergedInto }));
+      page.tellUndone(which, saveFailed(notMerged, e, { whether: mergedInto }));
       locationsTable(page, keepId).focusRowOf(keepId);
     }
   } finally {

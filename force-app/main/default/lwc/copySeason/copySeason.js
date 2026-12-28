@@ -229,7 +229,11 @@ export default class CopySeason extends LightningElement {
           newName: this.newName,
           newStartDate: this.newStart
         }),
-        { work: "copy", done: () => `Copied "${name}".`, failed: notCopied }
+        {
+          work: `copy ${this.season.Id} ${name}`,
+          done: () => `Copied "${name}".`,
+          failed: notCopied
+        }
       );
       this.dispatchEvent(new CustomEvent("copied", { detail: { seasonId } }));
     } catch (e) {

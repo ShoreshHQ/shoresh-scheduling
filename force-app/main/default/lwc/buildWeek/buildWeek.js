@@ -302,7 +302,7 @@ export class BuildWeek {
           ask: { keys, seenRevisions: preview.revisions, versionKept: !!kept }
         }),
         {
-          work: `update ${adapter.weekKey()}`,
+          work: keys.map((key) => `update ${adapter.weekKey()} ${key}`),
           done: () => `Updated ${weekName} to match setup.`,
           failed: notUpdated,
           refused: ({ refused }) =>
@@ -584,7 +584,7 @@ export class BuildWeek {
         seenPublishedId: ask.publishedId
       }),
       {
-        work: `publish ${ask.week}`,
+        work: `unpublish ${ask.week}`,
         done: (answer) => this.unpublishedText(ask.weekName, answer),
         failed: (e) => saveFailed(`${ask.weekName} was not unpublished.`, e),
         refused: ({ publishedChanged }) =>
@@ -763,10 +763,10 @@ export class BuildWeek {
     return done && week === adapter.weekKey();
   }
 
-  /** A versions action's save, told to the page (c/savingNow): what isn't done, and what is. */
-  versionSave(save, what, said, refused) {
+  /** A versions action's save, told to the page (c/savingNow): which it is, what isn't done, and what is. */
+  versionSave(which, save, what, said, refused) {
     return savingNow(this.adapter.screen, save, {
-      work: what,
+      work: which,
       done: () => said,
       failed: (e) => saveFailed(what, e),
       refused
@@ -794,6 +794,7 @@ export class BuildWeek {
     const notSaved = `${name} wasn't saved.`;
     const saved = await this.versionsAction(notSaved, () =>
       this.versionSave(
+        `save version ${scheduleId} ${name}`,
         adapter.saveVersion({ scheduleId, name }),
         notSaved,
         `Saved ${name}.`
@@ -813,6 +814,7 @@ export class BuildWeek {
     const what = notRenamed(this.versionName(id));
     const renamed = await this.versionsAction(what, () =>
       this.versionSave(
+        `rename ${id}`,
         renameSchedule({ scheduleId: id, name }),
         what,
         "Renamed."
@@ -832,6 +834,7 @@ export class BuildWeek {
     const notDeleted = `${name || "That version"} wasn't deleted.`;
     const done = await this.versionsAction(notDeleted, () =>
       this.versionSave(
+        `delete ${id}`,
         adapter.deleteVersion({ scheduleId, versionId: id }),
         notDeleted,
         `Deleted ${name || "that version"}.`
@@ -875,6 +878,7 @@ export class BuildWeek {
       notRestored,
       async () => {
         const result = await this.versionSave(
+          `restore ${id}`,
           adapter.restoreVersion({
             scheduleId,
             versionId: id,

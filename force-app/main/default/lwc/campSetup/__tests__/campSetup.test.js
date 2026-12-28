@@ -5829,9 +5829,9 @@ describe("c-camp-setup", () => {
       );
       await flush();
       const said = () =>
-        [
-          ...element.shadowRoot.querySelectorAll('[data-id="left-problem"]')
-        ].map((line) => line.textContent.trim());
+        [...element.shadowRoot.querySelectorAll('[data-id="error"] p')].map(
+          (line) => line.textContent.trim()
+        );
       expect(said()).toEqual(problems);
       // What is done next takes neither away; closing the message does.
       await openScreen(element, "roots");

@@ -560,9 +560,12 @@ These never bend for Shoresh.
     season was left MUST be said too. So MUST a week still being built when its screen was left: it
     isn't saved.
   - After a save that changes a camp's seasons, their list MUST be read again, whatever was picked
-    meanwhile.
+    meanwhile. The screens that list a week's versions MUST read them again after a save whose own
+    screen has gone.
   - A change of the person's own that wasn't made MUST stay said until they close it or do that work
-    again. What is said of a read goes with its place.
+    again: that row's field, that list, that file. Other work done, or another message, MUST NOT
+    take it away. All of them stand in one box, which scrolls and has one Close. What is said of a
+    read goes with its place.
 
   Tests: Jest "CORE-6.39" (campSetup and its place, and each of the screens above).
 - **CORE-6.40** A schedule MUST NOT be left while anything a person made on it is still on its way

@@ -307,7 +307,7 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
     if (this.busy && this.busy.building) {
       const why = `${this.notRun} You left this ${this.t.sIn("Week")} before it was done.`;
       savingNow(this, Promise.resolve(), {
-        work: `build ${this.loadedFor}`,
+        work: `${this.busy.action} ${this.loadedFor}`,
         refused: () => why
       });
     }
@@ -995,7 +995,7 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
           engineNotes: built ? built.notes : null
         }),
         {
-          work: `build ${week}`,
+          work: `${action} ${week}`,
           done: () =>
             this.runDoneText(action, option) || "The open cells were filled.",
           failed: (e) => saveFailed(notRun, e),
@@ -1383,7 +1383,7 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
     try {
       const notLocked = this.lockFailedText(choice);
       const result = await savingNow(this, setLocks(loaded, [choice.change]), {
-        work: `lock ${this.weekKey}`,
+        work: choice.keys.map((key) => `lock ${this.weekKey} ${key}`),
         done: () => lockedText(choice),
         failed: (e) => saveFailed(notLocked, e),
         refused: (answer) => notSavedText(notLocked, answer)

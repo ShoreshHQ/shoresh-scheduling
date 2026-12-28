@@ -247,6 +247,8 @@ describe("c-apply-weeks (WEEK-6.2)", () => {
     const told = savesTold(element);
     q(element, '[data-id="yes"]').click();
     await flush();
+    // One for each week it changes.
+    expect(told[0].work).toHaveLength(3);
     expect(told[0].refused()).toBeNull();
     expect(told[0].done()).toBe("Applied to Week 2, Week 3, Week 4.");
   });

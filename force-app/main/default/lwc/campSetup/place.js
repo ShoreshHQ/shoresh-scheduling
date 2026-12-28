@@ -12,6 +12,17 @@ import { floatRefusal } from "c/errors";
 import { STILL_SAVING } from "c/savingNow";
 import { focusedElement } from "./setupSaves";
 
+// Messages told so far: each one's key.
+let told = 0;
+
+/** What is still not made once this work is done again. */
+function withoutWork(undone, work) {
+  const again = new Set([].concat(work));
+  return undone
+    .map((one) => ({ ...one, works: one.works.filter((w) => !again.has(w)) }))
+    .filter((one) => one.works.length);
+}
+
 // The keys that open a picker.
 const OPENS_PICKER = new Set(["Enter", " ", "ArrowDown", "ArrowUp"]);
 
@@ -145,6 +156,7 @@ function leaveSeason(page) {
   page.electiveDetailsFor = null;
   // Forms.
   page.newSeason = {};
+  page.formSent = null;
   page.seasonForm = {};
   page.seasonDirty = new Set();
   page.seasonSending = new Map();
@@ -194,7 +206,7 @@ function keepCursor(page, held) {
 /**
  * What Camp Setup says of the person's own changes, and its pickers held while one is saved
  * (CORE-6.39), written here so the page's own file stays under Salesforce's size limit. The page
- * keeps the fields: floatingError, undone, leftProblems, isAbove, saves, heldAsked.
+ * keeps the fields: floatingError, undone, formSent, isAbove, saves, heldAsked.
  */
 export const SaysAndHolds = (Base) =>
   class extends Base {
@@ -209,21 +221,34 @@ export const SaysAndHolds = (Base) =>
       this.floatingError = message || null;
       this.letGo();
     }
-    /** The person's own change that wasn't made. work: what it was, so doing it again clears it. */
+    /**
+     * The person's own change that wasn't made. work: exactly which (this row's field, this list,
+     * this file), one name or several, so only doing that again takes the message away.
+     */
     tellUndone(work, said) {
       floatRefusal(this, said, this.hasRefusals);
       this.isAbove = false;
+      told += 1;
+      const named = [].concat(work);
       this.undone = [
-        ...this.undone.filter((one) => one.work !== work),
-        { work, said }
+        ...withoutWork(this.undone, work),
+        // Work with no name of its own is never done again: only Close takes it away.
+        { key: `told-${told}`, works: named.length ? named : [told], said }
       ];
     }
-    /** The same work is being done again: what was said of the last time goes. */
+    /** This work is being done again: a message goes once all it was about is. */
     workAgain(work) {
-      if (this.undone.some((one) => one.work === work)) {
-        this.undone = this.undone.filter((one) => one.work !== work);
+      if (this.undone.length) {
+        this.undone = withoutWork(this.undone, work);
         this.letGo();
       }
+    }
+    /** A form being sent: the same form sent before with something else typed is done again too. */
+    formAgain(work) {
+      if (this.formSent) {
+        this.workAgain(this.formSent);
+      }
+      this.formSent = work;
     }
     /** Another component's refusal is newer (c/errors): only the changes not made stay, above it. */
     makeWay() {
@@ -237,22 +262,17 @@ export const SaysAndHolds = (Base) =>
       }
     }
     get refusals() {
-      const lines = this.undone.map(({ work, said }) => ({ key: work, said }));
       return this.floatingError
-        ? [...lines, { key: "error", said: this.floatingError }]
-        : lines;
+        ? [...this.undone, { key: "error", said: this.floatingError }]
+        : this.undone;
     }
     /** Work on a week or special schedule failed once it was being left: told here (CORE-6.40). */
     handleLeftProblem(event) {
-      floatRefusal(this, event.detail.message, this.hasRefusals);
-      this.isAbove = false;
-      this.leftProblems = [...this.leftProblems, event.detail.message];
-    }
-    get leftLines() {
-      return this.leftProblems.map((text, key) => ({ key, text }));
+      // Each is a work of its own: none replaces another, and only Close takes it away.
+      this.tellUndone(`left ${told}`, event.detail.message);
     }
     get hasRefusals() {
-      return this.refusals.length > 0 || this.leftProblems.length > 0;
+      return this.refusals.length > 0;
     }
     get refusalClass() {
       return `scheduler-refusal_float${this.isAbove || this.heldSaid ? " refusal_above" : ""}`;
@@ -359,6 +379,10 @@ export const SaysAndHolds = (Base) =>
       await this.run(async (saved) => {
         saved();
         await this.seasonsChanged(from, () => this.readSaved(from));
+        // What the screen would have told the others (WEEK-6.7): the versions they list.
+        if (from.isSeason()) {
+          this.tellVersions({});
+        }
       });
     }
 

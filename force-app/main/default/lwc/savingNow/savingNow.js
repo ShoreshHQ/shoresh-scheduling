@@ -9,7 +9,8 @@ export const STILL_SAVING = "One moment: a change is still being saved.";
  *
  * host: the screen; save: the save itself, a promise. words, each a sentence the page says for a
  * screen that has gone:
- * - work: which work it is ("copy"), so what is said of a failure goes once that is done again.
+ * - work: exactly which work it is (this version's rename, this file's import), one name or a
+ *   list, so what is said of a failure goes once that is done again, and never with other work.
  * - done(result), failed(error), and, for a save the server can answer without making it (someone
  *   else's change came first), refused(result): why not, or nothing when it was made.
  * composed, because three of its screens sit inside another component and Camp Setup must hear them
