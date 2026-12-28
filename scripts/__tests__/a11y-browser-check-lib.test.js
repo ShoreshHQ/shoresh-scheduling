@@ -19,7 +19,9 @@ const {
   Results,
   renderReport,
   AXE_SCREENS,
-  missingAxeScreens
+  missingAxeScreens,
+  handEditProblems,
+  lockRefusalProblems
 } = require("../a11y-browser-check-lib.js");
 const { ownTags } = require("../org-namespace.js");
 
@@ -878,6 +880,7 @@ describe("missingAxeScreens: a screen axe never reported on is a failure", () =>
         "all",
         "electives",
         "lists",
+        "locks",
         "publish",
         "roots",
         "seats",
@@ -894,5 +897,79 @@ describe("missingAxeScreens: a screen axe never reported on is a failure", () =>
     expect(() => missingAxeScreens(withRows([]), "new-mode")).toThrow(
       "--only new-mode has no list"
     );
+  });
+});
+
+// LOCK-1.1 (docs/protocol): a cell changed by hand shows no padlock, stays free to change, and a
+// build keeps it; only a cell a person locks shows a padlock and refuses a change.
+describe("handEditProblems: what the browser check judges of one cell", () => {
+  const free = { name: "Swim", locked: false, padlock: false };
+  it("passes a cell showing the hand's choice with no padlock", () => {
+    expect(handEditProblems(free, { name: "Swim", padlock: false })).toEqual(
+      []
+    );
+  });
+  it("fails a padlock drawn on a cell changed by hand", () => {
+    expect(
+      handEditProblems(
+        { ...free, padlock: true },
+        { name: "Swim", padlock: false }
+      )
+    ).toEqual(["shows a padlock though no one locked it"]);
+  });
+  it("fails a cell the grid draws as locked, even with no padlock seen", () => {
+    expect(
+      handEditProblems(
+        { ...free, locked: true },
+        { name: "Swim", padlock: false }
+      )
+    ).toEqual(["is drawn locked though no one locked it"]);
+  });
+  it("fails a Rebuild that dropped the hand's choice", () => {
+    expect(
+      handEditProblems(
+        { ...free, name: "Open" },
+        { name: "Swim", padlock: false }
+      )
+    ).toEqual(['shows "Open", not "Swim"']);
+  });
+  it("fails a cell that is gone", () => {
+    expect(
+      handEditProblems(undefined, { name: "Swim", padlock: false })
+    ).toEqual(["is not on the grid"]);
+  });
+  it("wants the padlock on a cell the person locked", () => {
+    const locked = { name: "Swim", locked: true, padlock: true };
+    expect(handEditProblems(locked, { name: "Swim", padlock: true })).toEqual(
+      []
+    );
+    expect(
+      handEditProblems(
+        { ...locked, padlock: false },
+        { name: "Swim", padlock: true }
+      )
+    ).toEqual(["shows no padlock though a person locked it"]);
+  });
+});
+
+describe("lockRefusalProblems: a locked cell refuses a change and says why", () => {
+  it("passes when it says Locked and the cell stays", () => {
+    expect(
+      lockRefusalProblems({
+        said: "Locked: Bunk 1 · Monday · Period 2",
+        before: "Swim",
+        after: "Swim"
+      })
+    ).toEqual([]);
+  });
+  it("fails a refusal that says nothing", () => {
+    expect(
+      lockRefusalProblems({ said: "", before: "Swim", after: "Swim" })
+    ).toEqual(['said no reason (wanted words starting "Locked: ")']);
+  });
+  it("fails a locked cell that changed", () => {
+    expect(
+      lockRefusalProblems({ said: "Locked: x", before: "Swim", after: "Open" })
+    ).toEqual(['changed from "Swim" to "Open"']);
   });
 });
