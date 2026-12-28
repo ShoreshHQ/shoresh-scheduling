@@ -10,7 +10,7 @@ public with sharing class ElectiveSeats {
     @AuraEnabled
     public List<RunInfo> runs = new List<RunInfo>();
 
-    /** Whether the season still has campers: a Clear that stopped partway can be finished (ELECT-5.17). */
+    /** Whether the season has something Clear removes: runs, or campers with no run (a Clear stopped partway is finished, ELECT-5.17). */
     @AuraEnabled
     public Boolean hasCampers = false;
 
@@ -219,14 +219,17 @@ public with sharing class ElectiveSeats {
       item.onVersion = run.Schedule__r?.Status__c == ManualVersions.VERSION;
       result.runs.add(item);
     }
-    result.hasCampers = ![
-        SELECT Id
-        FROM Camper__c
-        WHERE Season__c = :seasonId
-        WITH USER_MODE
-        LIMIT 1
-      ]
-      .isEmpty();
+    // Runs are something to clear already; the one query asks only when there are none.
+    result.hasCampers =
+      !result.runs.isEmpty() ||
+      ![
+          SELECT Id
+          FROM Camper__c
+          WHERE Season__c = :seasonId
+          WITH USER_MODE
+          LIMIT 1
+        ]
+        .isEmpty();
     return result;
   }
 
