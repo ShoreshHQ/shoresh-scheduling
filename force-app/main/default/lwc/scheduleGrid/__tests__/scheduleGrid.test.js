@@ -653,12 +653,15 @@ describe("c-schedule-grid, the round 13 look (ADR 0008 part 8)", () => {
     expect(cells[0].querySelector(".set-lock svg")).not.toBeNull();
     // Not a director's Lock: no "Locked" words.
     expect(cells[0].querySelector(".cell-lock")).toBeNull();
+    // A tile tall, or two lines of a name where that is more.
+    const tall =
+      "minmax(max(var(--scheduler-tile-h), 2.5em + 2 * var(--scheduler-s2)), auto)";
     expect(
       element.shadowRoot
         .querySelector('[data-id="schedule-grid"] .grid_body')
         .getAttribute("style")
     ).toContain(
-      "grid-template-rows: minmax(var(--scheduler-tile-h), auto) minmax(var(--scheduler-tile-h), auto) var(--scheduler-short-h) minmax(var(--scheduler-tile-h), auto)"
+      `grid-template-rows: ${tall} ${tall} var(--scheduler-short-h) ${tall}`
     );
   });
 

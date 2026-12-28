@@ -165,7 +165,9 @@ describe("placing things from the bar, walked", () => {
     ["generated", "small", generated],
     // Its columns are narrow: some names take two lines, and its first tile is an elective set's.
     ["generated", "medium", generated],
-    ["manual", "small", blank]
+    ["manual", "small", blank],
+    // Nothing on it is two lines tall until something is placed.
+    ["manual", "medium", blank]
   ] as const) {
     it(`drag after drag lands and nothing moves, on the ${camp} camp's ${screen} week`, () =>
       chrome.walked(
