@@ -159,7 +159,7 @@ const facts = (more: Partial<BarFacts> = {}): BarFacts => ({
   board: PLAIN_BOARD,
   of: { groups: new Map(), campers: [] },
   rankAt: () => null,
-  moved: [],
+  moved: {},
   asksWhere: true,
   versions: [version("r1", "Committed")],
   versionId: "r1",
@@ -516,30 +516,38 @@ it("ELECT-4.13: whom Assign moved out of something closed is listed, once, openi
           ["c1|t2", { seat, camper: ada }]
         ])
       }),
-      moved: [
-        {
-          camperId: "c1",
-          timeKey: "t1",
-          from: spot,
-          to: spot,
-          was: "assigned"
-        },
-        {
-          camperId: "c1",
-          timeKey: "t2",
-          from: spot,
-          to: spot,
-          was: "assigned"
-        },
-        {
-          camperId: "c9",
-          timeKey: "t1",
-          from: spot,
-          to: spot,
-          was: "assigned"
-        },
-        { camperId: "c1", timeKey: "t3", from: spot, to: null, was: "assigned" }
-      ],
+      moved: {
+        r1: [
+          {
+            camperId: "c1",
+            timeKey: "t1",
+            from: spot,
+            to: spot,
+            was: "assigned"
+          },
+          {
+            camperId: "c1",
+            timeKey: "t2",
+            from: spot,
+            to: spot,
+            was: "assigned"
+          },
+          {
+            camperId: "c9",
+            timeKey: "t1",
+            from: spot,
+            to: spot,
+            was: "assigned"
+          },
+          {
+            camperId: "c1",
+            timeKey: "t3",
+            from: spot,
+            to: null,
+            was: "assigned"
+          }
+        ]
+      },
       of: { groups: new Map(), campers: [ada] }
     })
   );
@@ -551,12 +559,13 @@ it("ELECT-4.13: whom Assign moved out of something closed is listed, once, openi
     [["moved", ["t1|o2"]]]
   );
   assert.equal(built(bar).placed?.hasNotPlaced, false);
-  // Before seats are assigned, there is nothing to say of who moved.
-  assert.deepEqual(
-    barOf(
-      facts({
-        run: { ...DRAFT, isAssigned: false },
-        moved: [
+  // The same camper is in the week after's seats too: what was said of this run is for this run alone.
+  const other = barOf(
+    facts({
+      versionId: "r2",
+      board: boardWith({ seatAt: new Map([["c1|t1", { seat, camper: ada }]]) }),
+      moved: {
+        r1: [
           {
             camperId: "c1",
             timeKey: "t1",
@@ -565,6 +574,27 @@ it("ELECT-4.13: whom Assign moved out of something closed is listed, once, openi
             was: "assigned"
           }
         ]
+      },
+      of: { groups: new Map(), campers: [ada] }
+    })
+  );
+  assert.equal(built(other).placed?.lists.length ?? 0, 0);
+  // Before seats are assigned, there is nothing to say of who moved.
+  assert.deepEqual(
+    barOf(
+      facts({
+        run: { ...DRAFT, isAssigned: false },
+        moved: {
+          r1: [
+            {
+              camperId: "c1",
+              timeKey: "t1",
+              from: spot,
+              to: spot,
+              was: "assigned"
+            }
+          ]
+        }
       })
     ).build?.placed,
     null

@@ -147,7 +147,7 @@ export const BarView = (Base: new () => Screen) =>
         of: run,
         rankAt: (camperId, timeKey, activityId) =>
           board?.chosen.rankAt(camperId, timeKey, activityId) ?? null,
-        moved: this.moved[this.runId ?? ""] ?? [],
+        moved: this.moved,
         asksWhere: this.showsPickers,
         versions: this.runsHere,
         versionId: this.runId,

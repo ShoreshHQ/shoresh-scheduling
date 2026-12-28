@@ -82,8 +82,8 @@ export interface BarFacts {
     timeKey: string,
     activityId: string
   ) => { readonly rank?: number | null } | null;
-  /** Whom the last Assign moved out of something closed. */
-  readonly moved: readonly Moved[];
+  /** By run, whom its last Assign moved out of something closed (ELECT-4.13): only the run on screen's is said. */
+  readonly moved: Readonly<Record<string, readonly Moved[]>>;
   /** The week, set and schedule can be chosen: the season has an elective set. */
   readonly asksWhere: boolean;
   readonly versions: readonly Version[];
@@ -199,7 +199,7 @@ const finishedBy = (
 
 /** Everyone with no seat at a time that is theirs, and whom Assign moved when their elective closed. */
 function placedLists(facts: BarFacts): readonly PlacedList[] {
-  const { board, of, run, words, moved } = facts;
+  const { board, of, run, words } = facts;
   if (board === null || of === null || !run?.isAssigned) {
     return [];
   }
@@ -239,7 +239,8 @@ function placedLists(facts: BarFacts): readonly PlacedList[] {
   }
 
   const movedTo = new Map<string, [string, string | null]>();
-  for (const { camperId, timeKey, to } of moved) {
+  for (const { camperId, timeKey, to } of facts.moved[facts.versionId ?? ""] ??
+    []) {
     const now = board.seatAt.get(`${camperId}|${String(timeKey)}`);
     if (to !== null && now && !movedTo.has(now.camper.id)) {
       movedTo.set(now.camper.id, [
