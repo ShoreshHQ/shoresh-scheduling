@@ -118,15 +118,24 @@ function main(base) {
   const gone = [
     ...new Set(changed.flatMap(({ was, now }) => goneWords(was, now, all)))
   ];
-  const found = fs
+  // By what they are, not their names: made-up camps and shared cases are test classes too.
+  const tests = fs
     .readdirSync(path.join(ROOT, CLASSES))
-    .filter((name) => name.endsWith("Test.cls"))
-    .flatMap((name) =>
-      stillSaid(
-        fs.readFileSync(path.join(ROOT, CLASSES, name), "utf8"),
-        gone
-      ).map(({ line, words }) => `${CLASSES}/${name}:${line} says "${words}"`)
-    );
+    .filter((name) => name.endsWith(".cls"))
+    .map((name) => [
+      name,
+      fs.readFileSync(path.join(ROOT, CLASSES, name), "utf8")
+    ])
+    .filter(([, source]) => /@IsTest\b/i.test(lexApex(source).code));
+  if (tests.length === 0) {
+    console.error(`No Apex test class found in ${CLASSES}.`);
+    process.exit(1);
+  }
+  const found = tests.flatMap(([name, source]) =>
+    stillSaid(source, gone).map(
+      ({ line, words }) => `${CLASSES}/${name}:${line} says "${words}"`
+    )
+  );
   if (found.length > 0) {
     console.error(
       `The rulebook no longer says these words, and an Apex test still expects them:\n${found.join("\n")}`
@@ -134,7 +143,7 @@ function main(base) {
     process.exit(1);
   }
   console.log(
-    `Old words check passed: ${gone.length} gone from the rulebook, none left in an Apex test.`
+    `Old words check passed: ${gone.length} gone from the rulebook, none left in ${tests.length} Apex test classes.`
   );
 }
 

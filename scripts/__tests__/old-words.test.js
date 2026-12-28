@@ -159,6 +159,58 @@ describe("the script, run as CI runs it", () => {
     expect(run("HEAD").status).toBe(0);
   });
 
+  it("reads every test class, whatever its name, says how many, and no other class", () => {
+    const old = "  String s = 'the Elective seats screen';";
+    const classes = path.dirname(APEX);
+    write(CASES, NEW);
+    write(APEX, test("  // mended"));
+    write(
+      `${classes}/Plain.cls`,
+      `// @IsTest\npublic class Plain {\n${old}\n}`
+    );
+    write(
+      `${classes}/PlaceCases.cls`,
+      test("  // none").replace("@IsTest", "@isTest(SeeAllData=false)")
+    );
+    expect(run("HEAD")).toEqual({
+      status: 0,
+      said: expect.stringContaining("none left in 2 Apex test classes")
+    });
+    write(`${classes}/PlaceCases.cls`, test(old));
+    const { status, said } = run("HEAD");
+    expect(status).toBe(1);
+    expect(said).toContain(`${classes}/PlaceCases.cls:3 says`);
+    expect(said).not.toContain("Plain.cls");
+  });
+
+  it("fails when it finds no test class to read", () => {
+    write(CASES, NEW);
+    write(APEX, "public class IncomingTest {}");
+    expect(run("HEAD")).toEqual({
+      status: 1,
+      said: expect.stringContaining("No Apex test class")
+    });
+  });
+
+  it.each(["atCamp", "cells", "work"])(
+    "has nothing to compare in %s, which holds no cases, and only there",
+    (name) => {
+      write(`rulebook/cases/${name}.json`, { [name]: ["Old row"] });
+      git("add", ".");
+      git(
+        ...["-c", "user.name=t", "-c", "user.email=t@example.com"],
+        ...["-c", "core.hooksPath=/dev/null", "commit", "-qm", "more"]
+      );
+      write(`rulebook/cases/${name}.json`, { [name]: ["New row"] });
+      expect(run("HEAD")).toEqual({
+        status: 0,
+        said: expect.stringContaining("Nothing to compare")
+      });
+      write(CASES, NEW);
+      expect(run("HEAD").status).toBe(1);
+    }
+  );
+
   it("follows a file that was renamed", () => {
     git("mv", CASES, "rulebook/cases/words.json");
     write("rulebook/cases/words.json", NEW);
