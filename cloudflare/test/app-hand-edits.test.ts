@@ -190,6 +190,96 @@ const setup = async (...rows: readonly object[]): Promise<void> => {
 const activity = async (id: string) =>
   (await camp.setup(OPEN_SEASON)).activities.find((one) => one.id === id);
 
+/** The camp's file with its first locked cell, Swim in Monday's second period, marked otherwise, and no other that day. */
+const markedFile = (mark: "2" | "3") => {
+  const sent = campWithTimes("medium");
+  const [monday, ...rest] = sent.schedule.days;
+  assert.ok(monday);
+  assert.equal(monday.locks[0], ",1,,,,");
+  const locks = monday.locks.map((_, g) =>
+    g === 0 ? `,${mark},,,,` : ",,,,,"
+  );
+  return fileOf({
+    ...sent,
+    schedule: { ...sent.schedule, days: [{ ...monday, locks }, ...rest] }
+  });
+};
+/** The week sent as a build sends it, with Monday's first group changed to `row` where one is given. */
+const rebuild = async (row?: string, action = "Rebuild") => {
+  const { revision, days, scheduleId } = await inputs();
+  return (await ask("GeneratedScheduleController.saveWeek", {
+    request: {
+      ...WEEK,
+      scheduleId,
+      revision,
+      action,
+      option: 1,
+      days: days.map(({ dateValue, items, rows }, d) => ({
+        dateValue,
+        items: items.map(({ kind, id, name }) => ({ kind, id, name })),
+        rows: d === 0 && row !== undefined ? rows.with(0, row) : rows
+      })),
+      engineNotes: null
+    }
+  })) as { conflict: boolean; message?: string; locks?: { mark: string }[] };
+};
+
+describe("a cell changed by hand, told apart from a locked one", () => {
+  it("comes with the camp's file, and a build keeps it and says which it is", async () => {
+    for (const mark of ["2", "3"] as const) {
+      camp = openCamp(markedFile(mark), tab());
+      assert.equal((await inputs()).days[0]?.locks[0], `,${mark},,,,`);
+      await buildNothing();
+      const built = await rebuild();
+      assert.equal(built.conflict, false);
+      assert.equal(built.locks?.[0]?.mark, mark);
+      assert.equal((await inputs()).days[0]?.locks[0], `,${mark},,,,`);
+      const { generated: shown } = (await ask(
+        "RootsController.getTable",
+        WEEK
+      )) as {
+        generated: { rows: { cells: { name: string; locked: boolean }[] }[] };
+      };
+      assert.deepEqual(
+        shown.rows[1]?.cells[0],
+        { name: "Swim", locked: mark === "3" },
+        "a padlock on Roots only where the person locked it"
+      );
+    }
+  });
+
+  it("is never a build's to change, and that is said in its own words", async () => {
+    camp = openCamp(markedFile("2"), tab());
+    await buildNothing();
+    const { days } = await inputs();
+    for (const action of ["Rebuild", "FillOpen"]) {
+      await assert.rejects(
+        rebuild(days[0]?.rows[0]?.replace(/^,[^,]*,/, ",,"), action),
+        refusedWith(
+          "Changed by hand: Acorns · Day 1 · Period 2. Reload the page and try again."
+        )
+      );
+    }
+    assert.deepEqual(row(await inputs(), 0, 0)[1], SWIM);
+  });
+
+  it("is what an Undo leaves when it says so", async () => {
+    camp = openCamp(CAMP, tab());
+    await buildNothing();
+    for (const mark of ["2", "3"]) {
+      const { schedule } = await edit([
+        { before: [""], after: [ARCHERY], leaves: [mark] }
+      ]);
+      assert.equal(schedule.days[0]?.locks[0], `${mark},1,,,,`);
+      const back = await edit([
+        { before: [ARCHERY], after: [""], seen: [mark], leaves: [""] }
+      ]);
+      assert.deepEqual(back.conflicts, []);
+      assert.equal(back.schedule.days[0]?.locks[0], ",1,,,,");
+    }
+  });
+});
+
 describe("a hand edit on Generated Schedule", () => {
   beforeEach(async () => {
     open();

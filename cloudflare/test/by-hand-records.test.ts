@@ -148,6 +148,9 @@ describe("changes made by hand, in the camp's own store", () => {
       byHand[0],
       "a build leaves the marks and what they are written as"
     );
+    const both = (await after(await edit("", ["3"])))[0] as unknown[];
+    assert.equal(both[0], 2);
+    assert.match(String(both[1]), /^,3,/);
     assert.equal(((await after(await edit("", [""])))[0] as unknown[])[0], 1);
   });
 
