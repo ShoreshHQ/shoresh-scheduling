@@ -129,6 +129,14 @@ behaviour unchanged):
   (`staticresources/FixedOverExamples.json`), which the screen and the AI (API-1.147) both
   pass.
 
+- **CORE-3.10** A fixed or recurring activity whose time block is another program's, or none,
+  MUST be shown in Needs a Look, in the list above the rows, never left out quietly: "Its time
+  block isn't one of Main's, so a new Week or special day leaves it out." or "It has no time
+  block, so a new Week or special day leaves it out." (CORE-6.1). Setup's own save refuses one
+  (`pastEnd`), so only data loaded around Shoresh holds one; a new special day names it too
+  (SPECIAL-2.10), and a new week lists nothing of its own, since Needs a Look is where a person
+  can fix it.
+
 ## Layer 4: Limits
 
 These never bend for Shoresh.

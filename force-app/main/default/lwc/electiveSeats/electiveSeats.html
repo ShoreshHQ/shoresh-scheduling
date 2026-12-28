@@ -5,6 +5,7 @@
     <!-- End-of-season Clear takes over the screen (decision 59, clear-b): a column a
          week, what goes struck through, what stays plain. -->
     <template lwc:if={clearing}>
+      <!-- clear-rail: and Clear, its bar -->
       <div class="bar" data-id="clear-rail" onkeydown={handleClearKey}>
         <div class="bar-part clear-lead">
           <h2 class="clear-title" tabindex="-1" data-id="clear-heading">
@@ -72,6 +73,7 @@
           </button>
         </div>
       </div>
+      <!-- /clear-rail -->
     </template>
     <template lwc:else>
       <!-- heading: a page of its own draws this (cloudflare/app/build.ts, CUT) -->
@@ -474,6 +476,7 @@
     </div>
 
     <template lwc:if={clearing}>
+      <!-- clear: and what goes -->
       <div class="clear-body" data-id="clear" onkeydown={handleClearKey}>
         <!-- What a narrow bar has no room for; the title and the warning are read out from the bar. -->
         <div class="clear-below" data-id="clear-below">
@@ -491,6 +494,11 @@
         <template lwc:elseif={clearWorking}>
           <div class="message" id="clear-why" data-id="clear-why">
             <span>{clearWorking}</span>
+          </div>
+        </template>
+        <template lwc:if={clearLeft}>
+          <div class="message" data-id="clear-left">
+            <span>{clearLeft}</span>
           </div>
         </template>
         <template lwc:if={clearView}>
@@ -589,6 +597,7 @@
           </div>
         </template>
       </div>
+      <!-- /clear -->
     </template>
     <template lwc:else>
       <div class="below">

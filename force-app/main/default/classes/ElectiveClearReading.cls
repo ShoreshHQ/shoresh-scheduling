@@ -21,6 +21,8 @@ public with sharing class ElectiveClearReading {
   private Map<String, Integer> countedChoices = new Map<String, Integer>();
   // Each run's rows under it: its choices and seats, what a Clear in parts deletes before it.
   private Map<Id, Integer> rowsOfRun = new Map<Id, Integer>();
+  // Each week's own Clear in the background (ELECT-5.17).
+  private ElectiveClearSaves saves = new ElectiveClearSaves();
 
   public ElectiveClearReading(Id seasonId) {
     this.seasonId = seasonId;
@@ -84,12 +86,6 @@ public with sharing class ElectiveClearReading {
       ORDER BY Id
     ];
     for (ElectiveRun__c run : runs) {
-      // The season's Clear in parts, under way or stopped: every run it clears carries the same
-      // count. Only Clear saves a final run in parts; a committed run's is its own Assign or
-      // Finalize.
-      if (run.Status__c != ElectiveClear.COMMITTED) {
-        picture.save = picture.save ?? ElectiveBigSave.progressOf(run);
-      }
       weekOfRun.put(run.Id, run.Week__c);
       setOfRun.put(run.Id, run.ElectiveSet__c);
       ElectiveClear.WeekCounts week = weeks.get(run.Week__c);
@@ -104,9 +100,11 @@ public with sharing class ElectiveClearReading {
       } else {
         week.finals++;
         week.lastFinalized = later(week.lastFinalized, run.FinalizedAt__c);
+        week.save = week.save ?? saves.of(run);
       }
     }
     ElectiveClearEarlier.explain(runs, weeks, seasonId);
+    picture.save = ElectiveClearSaves.firstOf(picture.weeks);
   }
 
   private static Datetime later(Datetime held, Datetime other) {

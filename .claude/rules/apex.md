@@ -45,6 +45,9 @@ Lessons from real failures in this repo. They load when Apex files are touched.
   1. Deploy your branch (the command above without `--dry-run`, built first as there).
   2. Run each test class you wrote or changed:
      `sf apex run test --synchronous --class-names <Class> --target-org shoresh-test`.
+     When a rule changes, also run every class that asserts the old one: search the tests for the
+     helper they ask (`ScheduleGridLocks.isLocked`), not only for the classes you edited (2026-12-28:
+     #939 lost an hour to one such test that two reviews and a 27-class turn had missed).
   3. Put the org back, whether the tests passed or not. Deploying leaves behind what `main` doesn't
      have, and a leftover can fail the next batch. List what you added:
      `git diff --diff-filter=A --no-renames --name-only origin/main...HEAD -- force-app`. Then, in a fresh
@@ -57,6 +60,9 @@ Lessons from real failures in this repo. They load when Apex files are touched.
      coordinator: that run may have failed because of your leftovers.
 
   If the org is busy, or no turn comes, push without it and say in the PR that the class hasn't run.
+  **While anyone is mid-turn there, nobody pushes to a pull request**, the one with the turn included:
+  each push queues an org check that does nothing on an ordinary PR, yet the guard rightly takes it for
+  CI using the org and stops the turn (2026-12-28, with a planted mistake left in the org meanwhile).
   The coordinator then runs that class in the org before the batch's full run starts (2026-12-26: a
   test added while the org was busy first ran in #886's full run, failed on its own made-up data, and
   cost the hour again).

@@ -1,26 +1,18 @@
 import { LightningElement, api } from "lwc";
 import runDownload from "@salesforce/apex/ElectiveSeatsController.runDownload";
-import clearPicture from "@salesforce/apex/ElectiveSeatsController.clearPicture";
-import clearElectives from "@salesforce/apex/ElectiveSeatsController.clearElectives";
 import { loadStyle } from "lightning/platformResourceLoader";
 import PRINT_STYLE from "@salesforce/resourceUrl/Print";
 import { BarFit } from "c/barFit";
 import { isUndoKey, keysOf, nothingFocused, takesTyping } from "c/undo";
-import { gridMinWidth } from "c/scheduleViews";
 import { downloadWorkbook, fileNameOf } from "c/download";
-import {
-  closeRefusal,
-  failed,
-  doneButUnshown,
-  floatRefusal,
-  saveFailed
-} from "c/errors";
+import { closeRefusal, failed, floatRefusal, saveFailed } from "c/errors";
 import { savingNow } from "c/savingNow";
-import { buildTerms, countOf, shortDate } from "c/terms";
+import { buildTerms, shortDate } from "c/terms";
 import { scheduleOptions } from "c/electiveEngine";
 import { buildBoard, needsLook, problemSections } from "./board";
 import { readRun, toldApart } from "./reading";
 import { BoardView } from "./boardView";
+import { Clearing } from "./clearing";
 import { askedAt, electiveAt } from "./time";
 import { PRIMARY, Saves, TIME } from "./saves";
 import { COMMITTED, WhichRun } from "./whichRun";
@@ -33,13 +25,6 @@ import {
   rosterPages,
   rosterSheets
 } from "./downloads";
-import {
-  campersGoing,
-  clearBoard,
-  clearCell,
-  saysAnything,
-  workingWords
-} from "./clear";
 
 const MEMO = new WeakMap();
 // What people see for a run being worked on (stored as Committed): Greg's pick, 2026-11-12.
@@ -57,18 +42,7 @@ export function assignLabel(t) {
 const FINAL = "Final";
 // Import choices and Assign again: one rail menu, where the cursor goes back after Assign again.
 const BUILD_MENU_SELECTOR = '[data-id="build-menu"]';
-// The run's menu: where the cursor goes after Finalize (the main button is then held for good)
-// and after Start a new version (the menu it was chosen from).
-const STATE_MENU = PRIMARY;
 const DOWNLOAD_MENU = PRIMARY;
-const CLEAR_HEADING = '[data-id="clear-heading"]';
-// A large camp's save goes on in the background (repo ADR 0018 choice 59): the screen reads it
-// again this often, its button saying how far it got, until it is done or stopped.
-const FOLLOW_MS = 3000;
-// Reads in a row that may fail while following before it is said.
-const FAILED_READS = 5;
-// The one timer: eslint.config.js and code-analyzer.yml allow it in this file only.
-const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const count = (n) => Number(n || 0).toLocaleString("en-US");
 
 // The menus' glyphs (the mock-ups' icons), one path each.
@@ -78,8 +52,7 @@ const ICONS = {
   person:
     "M5.5 5.5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0M3 13.5c.6-2.6 2.6-4 5-4s4.4 1.4 5 4",
   sheet: "M2.5 2.5h11v11h-11ZM2.5 6.5h11M6.5 6.5v7",
-  edit: "M10.5 3 13 5.5 6 12.5H3.5V10Z",
-  trash: "M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 8.5h5.6l.7-8.5"
+  edit: "M10.5 3 13 5.5 6 12.5H3.5V10Z"
 };
 
 /**
@@ -96,8 +69,8 @@ const ICONS = {
  * Download (slice E10). Seats are worked out in the browser (c/electiveEngine) and checked
  * by the server as it saves them; locks and hand moves always beat the engine.
  */
-export default class ElectiveSeats extends Saves(
-  BoardView(WhichRun(LightningElement))
+export default class ElectiveSeats extends Clearing(
+  Saves(BoardView(WhichRun(LightningElement)))
 ) {
   @api terms;
   // Where the screen starts when Roots' hand opened it ({ weekId, setId, scheduleId, runId }),
@@ -135,7 +108,7 @@ export default class ElectiveSeats extends Saves(
   workingNow = false;
   followWaiting = null;
   get busy() {
-    return this.workingNow;
+    return this.workingNow || Boolean(this.clearsHere);
   }
   set busy(value) {
     this.workingNow = value;
@@ -158,8 +131,8 @@ export default class ElectiveSeats extends Saves(
   set error(message) {
     floatRefusal(this, message, this.floatingError);
     this.floatingError = message || null;
-    // The refusal's button goes with it, however it is put away (ELECT-5.12).
-    if (!message) this.errorAction = null;
+    // A refusal's button goes with it, put away or replaced (ELECT-5.12): another's is set after it.
+    this.errorAction = null;
   }
   // The last thing said of a read that failed, and of which run ({ message, runId }: sayNotOpened).
   notOpened = null;
@@ -184,18 +157,22 @@ export default class ElectiveSeats extends Saves(
   printout = null;
   printPending = false;
   printStyleLoaded = false;
-  // End-of-season Clear: open, its picture, which week (null: the whole season), why refused,
-  // and where the cursor goes back to.
+  // End-of-season Clear: open, its season and week as they were then, its picture and the latest
+  // asked for, which week (null: the whole season), why refused, and where the cursor goes back to.
   clearing = false;
   // The camper whose panel is open: what they asked for.
   openAsked = null;
+  clearSeason = null;
+  clearWeek = null;
+  clearAsked = null;
   clearData = null;
   clearWeekId = null;
   clearError = null;
   clearFrom = null;
   // A save going on in the background: { done, total }, shown on the button that started it.
   saveProgress = null;
-  failedReads = 0;
+  // A Clear going on in the background: its week (null: the whole season), and how far it got.
+  clearGoing = null;
   connected = false;
 
   /** The screen's heading takes the cursor when it opens (the page asks). */
@@ -212,7 +189,6 @@ export default class ElectiveSeats extends Saves(
   @api
   leave() {
     this.error = null;
-    this.errorAction = null;
     if (!this.busy) {
       this.status = "";
     }
@@ -244,8 +220,7 @@ export default class ElectiveSeats extends Saves(
         where,
         this.primaryLabel,
         this.showsAssign,
-        this.clearLabel,
-        ...this.clearScopes.map(({ label }) => label)
+        ...this.clearWords
       ].join()
     );
   }
@@ -263,6 +238,9 @@ export default class ElectiveSeats extends Saves(
       // Now, not before: the seats it came from may have gone with the message.
       if (!this.error) this.handleCloseError();
     }
+    this.placeCursor();
+  }
+  placeCursor() {
     if (!this.focusAfter) return;
     const selectors = [].concat(this.focusAfter);
     this.focusAfter = null;
@@ -292,7 +270,7 @@ export default class ElectiveSeats extends Saves(
   takeOff() {
     this.view = null;
     this.dropErrorAction();
-    if (this.clearing && !this.busy) this.handleClearCancel();
+    if (this.clearing) this.handleClearCancel();
   }
 
   /** ELECT-5.11: the run on screen couldn't be read. */
@@ -337,11 +315,21 @@ export default class ElectiveSeats extends Saves(
   }
   /** Never what was said since of something the person did (a save that failed). */
   forgetNotOpened() {
-    if (this.error === this.notOpened.message) {
-      this.cursorLeft = this.cursorIn("error-close");
-      this.error = null;
+    const { message, also = null } = this.notOpened;
+    if (this.error === message) {
+      this.cursorLeft = !also && this.cursorIn("error-close");
+      this.error = also;
     }
     this.notOpened = null;
+  }
+  /** Said after what is said already, whose button stays: a Clear can't be undone (ELECT-5.12). */
+  sayAlso(also) {
+    const { error, errorAction, notOpened } = this;
+    this.error = error ? `${error} ${also}` : also;
+    this.errorAction = errorAction;
+    if (error && notOpened && notOpened.message === error) {
+      this.notOpened = { ...notOpened, message: this.error, also };
+    }
   }
   cursorIn(id) {
     const on = this.template.activeElement;
@@ -585,10 +573,15 @@ export default class ElectiveSeats extends Saves(
 
   // ---------- the main button and Assign again ----------
 
+  /** What goes on in the background with the seats on screen: a save, or a Clear that was left. */
+  get saving() {
+    return this.clearsHere ? this.clearGoing.save : this.saveProgress;
+  }
   /** Before Finalize: Assign seats, then Finalize. A final run's main button is Download. */
   get primaryLabel() {
-    if (this.saveProgress) {
-      return `Saving ${count(this.saveProgress.done)} of ${count(this.saveProgress.total)}`;
+    const { saving } = this;
+    if (saving) {
+      return `Saving ${count(saving.done)} of ${count(saving.total)}`;
     }
     if (this.isFinal) return FINAL;
     // Nothing to finalize (the set isn't on the schedule, or the run isn't read): the menu holds
@@ -598,7 +591,7 @@ export default class ElectiveSeats extends Saves(
   }
   /** What Assign assigns: a phone's bar has room for Assign alone. */
   get assignsWhat() {
-    return this.saveProgress ? null : ` ${this.t.p("Seats")}`;
+    return this.saving ? null : ` ${this.t.p("Seats")}`;
   }
   /** Every word the green button may show, but the counting as seats are saved. */
   get primaryWords() {
@@ -684,43 +677,6 @@ export default class ElectiveSeats extends Saves(
     if (this.errorAction === "assign") {
       // The button goes with the message: the cursor goes to the main button.
       await this.assign(PRIMARY);
-    }
-  }
-
-  /** "Saving stopped after 9,000 of 12,000. Why." for a save that stopped in the background. */
-  stoppedWords(verb, save) {
-    return `${verb} stopped after ${count(save.done)} of ${count(save.total)}. ${save.problem}`;
-  }
-
-  /**
-   * Reads a save in the background again after a pause, its progress on the button, until it is
-   * done or stopped (returned as it ended), or the screen moved on (null).
-   */
-  async follow(now, stillHere, read) {
-    if (!now || !now.save || now.save.problem) return now;
-    this.saveProgress = now.save;
-    await pause(FOLLOW_MS);
-    if (!this.connected || !stillHere()) return null;
-    return this.follow(await this.readAgain(read, now), stillHere, read);
-  }
-
-  /**
-   * One read while a save goes on in the background. A read that fails (the network for a moment)
-   * keeps what was last read and tries again on the next turn; it says nothing about the save,
-   * which goes on. Only several in a row are said, as a read that failed.
-   */
-  async readAgain(read, last) {
-    try {
-      const fresh = await read();
-      this.failedReads = 0;
-      return fresh;
-    } catch (e) {
-      this.failedReads = (this.failedReads || 0) + 1;
-      if (this.failedReads >= FAILED_READS) {
-        this.failedReads = 0;
-        throw e;
-      }
-      return last;
     }
   }
 
@@ -1001,9 +957,6 @@ export default class ElectiveSeats extends Saves(
 
   // ---------- Download (a final run's main button) ----------
 
-  get trashIcon() {
-    return ICONS.trash;
-  }
   /** The mock-up's menu (downloads.png), and the rosters on paper (decision 53.4). */
   get downloadRows() {
     return [
@@ -1133,272 +1086,6 @@ export default class ElectiveSeats extends Saves(
     window.removeEventListener("keydown", this.onPageKey);
     this.connected = false;
     this.endPrint();
-  }
-
-  // ---------- End-of-season Clear (decision 59, clear-b) ----------
-
-  /** Clear takes over the screen: the summer is read and drawn, the whole season picked. */
-  async openClear(from) {
-    if (this.busy) return;
-    this.clearFrom = from;
-    this.clearWeekId = null;
-    this.clearError = null;
-    this.clearData = null;
-    this.clearing = true;
-    this.focusAfter = CLEAR_HEADING;
-    await this.readClear();
-  }
-
-  async readClear() {
-    try {
-      this.clearData = await clearPicture({ seasonId: this._setup.season.Id });
-      if (this.clearData.save && this.clearData.save.problem) {
-        this.clearError = this.clearStopped(this.clearData);
-      }
-    } catch (e) {
-      // What a Clear that failed said stays: drawing the season again can't take its place.
-      this.clearError =
-        this.clearError || failed("Couldn't draw the season.", e);
-    }
-  }
-
-  clearStopped(picture) {
-    return this.stoppedWords("Clearing", picture.save);
-  }
-
-  /**
-   * A large season's Clear goes on in the background (repo ADR 0018 choice 59): the season is read
-   * again until it is done or stopped, the Clear button saying how far it got. Returns the picture
-   * as it ended (stopped: shown with why), or null when Clear was left.
-   */
-  async followClear(picture) {
-    const now = await this.follow(
-      picture,
-      () => this.clearing,
-      () => clearPicture({ seasonId: this._setup.season.Id })
-    );
-    this.saveProgress = null;
-    if (!now) return null;
-    if (now.save && now.save.problem) {
-      this.clearData = now;
-      this.clearError = this.clearStopped(now);
-    }
-    return now;
-  }
-
-  get clearLabel() {
-    return this.saveProgress
-      ? `Clearing ${count(this.saveProgress.done)} of ${count(this.saveProgress.total)}`
-      : "Clear";
-  }
-
-  get clearTitle() {
-    const season = this._setup && this._setup.season;
-    return `Clear ${season ? season.Name : ""}`.trim();
-  }
-  /**
-   * "Whole season · 7 weeks · 52 campers", or the week on screen: every camper it deletes, counted
-   * once, those with no seats in any week too.
-   */
-  get clearScopes() {
-    const weeks = this.clearData ? this.clearData.weeks.length : 0;
-    const week = this.weeks.find((w) => w.Id === this.weekId);
-    const scopes = [
-      [
-        "season",
-        "Whole season",
-        `${weeks} ${weeks === 1 ? this.t.sIn("Week") : this.t.pIn("Week")}`
-      ]
-    ];
-    if (week) scopes.push([week.Id, week.Name]);
-    return scopes.map(([key, name, length]) => {
-      const goes = campersGoing(this.clearData, key === "season" ? null : key);
-      const what = [length, goes ? countOf(this.t, goes, "Camper") : null]
-        .filter(Boolean)
-        .join(" · ");
-      const on = key === this.clearScope;
-      return {
-        key,
-        name,
-        what,
-        label: what ? `${name} · ${what}` : name,
-        pressed: String(on),
-        className: on
-          ? "scheduler-item view-button scheduler-raised"
-          : "scheduler-item view-button"
-      };
-    });
-  }
-  get clearScope() {
-    return this.clearWeekId || "season";
-  }
-  /** The same on a narrow bar, as a menu; how many campers go is said under the bar. */
-  get clearScopeOptions() {
-    return this.clearScopes.map(({ key, name }) => ({
-      value: key,
-      label: name
-    }));
-  }
-  get clearWhat() {
-    return this.clearScopes.find(({ key }) => key === this.clearScope).what;
-  }
-  get clearView() {
-    return this.clearData
-      ? clearBoard(this.clearData, this.clearWeekId, this.t)
-      : null;
-  }
-  get clearWeeks() {
-    return Math.max(this.clearView.columns.length, 1);
-  }
-  /**
-   * The schedule grid's own columns and rows: the labels', then one a week, all of one width; the
-   * weeks' names, what goes, the line and what stays.
-   */
-  get clearGridStyle() {
-    const weeks = this.clearWeeks;
-    const row = "minmax(var(--scheduler-tile-h), auto)";
-    const heights = [
-      "var(--scheduler-control-h)",
-      ...this.clearRows.map(() => row),
-      ...(this.clearHasLine ? ["auto"] : []),
-      ...this.clearView.stays.map(() => row)
-    ];
-    return `grid-template-columns: minmax(var(--scheduler-head-w), max-content) repeat(${weeks}, minmax(0, 1fr)); grid-template-rows: ${heights.join(" ")}; min-width: calc(${gridMinWidth(weeks)} + 2 * var(--scheduler-space-pad) + 6px);`;
-  }
-  /** The line between what goes and what stays, as between the schedule grid and its tray. */
-  get clearHasLine() {
-    return this.clearRows.length > 0 && this.clearView.stays.length > 0;
-  }
-  /** The four rows that go, a cell per week. */
-  get clearRows() {
-    const view = this.clearView;
-    if (!view) return [];
-    return [
-      ["campers", this.t.p("Camper")],
-      ["choices", "Choices"],
-      ["seats", this.t.p("Seats")],
-      ["runs", "Draft / Final"]
-    ]
-      .filter(([key]) => saysAnything(key, view.columns))
-      .map(([key, label]) => ({
-        key,
-        label,
-        cells: view.columns.map((column) => clearCell(key, column))
-      }));
-  }
-  get clearDisabled() {
-    return (
-      this.busy ||
-      !this.clearView ||
-      this.clearView.nothing ||
-      !!this.clearWorking
-    );
-  }
-  /**
-   * Seats still being worked on where Clear would go: Clear would be refused for them, so it is
-   * said before it is pressed, in Clear's own words, and Clear can't be pressed (API-1.181).
-   */
-  get clearWorking() {
-    return workingWords(this.clearView);
-  }
-
-  handleClearScope(event) {
-    this.pickClearScope(event.currentTarget.dataset.scope);
-  }
-  handleClearPicked(event) {
-    this.pickClearScope(event.detail.value);
-  }
-  pickClearScope(key) {
-    this.clearWeekId = key === "season" ? null : key;
-    this.clearError = null;
-  }
-
-  handleClearKey(event) {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      this.handleClearCancel();
-    }
-  }
-
-  handleClearCancel() {
-    this.clearing = false;
-    this.clearData = null;
-    this.clearError = null;
-    this.focusAfter = [this.clearFrom, PRIMARY, STATE_MENU].filter(Boolean);
-  }
-
-  /**
-   * Clear: exactly what the picture shows (its stamp goes with it). Refused, the reason is said
-   * and the season drawn again as it now is; done, the screen is read again and says what went.
-   */
-  async handleClearGo() {
-    if (this.clearDisabled) return;
-    this.busy = true;
-    this.clearError = null;
-    const cleared = `these ${this.t.pIn("Seats")} were cleared`;
-    let focusAfter;
-    let accepted = false;
-    let done = false;
-    try {
-      const result = await this.telling(
-        clearElectives({
-          request: JSON.stringify({
-            seasonId: this._setup.season.Id,
-            weekId: this.clearWeekId,
-            stamp: this.clearData.stamp
-          })
-        }),
-        {
-          work: `clear seats ${this._setup.season.Id} ${this.clearWeekId}`,
-          done: `Cleared these ${this.t.pIn("Seats")}.`,
-          notDone: "Nothing was cleared.",
-          options: { whether: cleared }
-        }
-      );
-      accepted = true;
-      done = !(result.picture && result.picture.save);
-      if (result.picture && result.picture.save) {
-        const ended = await this.followClear(result.picture);
-        if (!ended) {
-          // Cancel was pressed while it cleared: the cursor goes where Cancel sent it, and the
-          // screen is read again (the seats on it are going).
-          focusAfter = this.focusAfter;
-          this.closeRun();
-          this.downloadHeld = null;
-          await this.loadSituation();
-          return;
-        }
-        if (ended.save && ended.save.problem) {
-          focusAfter = ['[data-id="clear-go"]', '[data-id="clear-cancel"]'];
-          return;
-        }
-        done = true;
-      }
-      this.clearing = false;
-      this.clearData = null;
-      // Named, never "runs" (Greg's pick, 2026-11-12): these seats, and the campers that went.
-      const campers = result.campers
-        ? ` and ${result.campers} ${result.campers === 1 ? this.t.sIn("Camper") : this.t.pIn("Camper")}`
-        : "";
-      this.status = `Cleared these ${this.t.pIn("Seats")}${campers}.`;
-      this.closeRun();
-      this.downloadHeld = null;
-      focusAfter = "[data-heading]";
-      await this.loadSituation();
-    } catch (e) {
-      this.clearError = done
-        ? doneButUnshown(e)
-        : saveFailed("Nothing was cleared.", e, {
-            accepted,
-            whether: cleared
-          });
-      focusAfter = ['[data-id="clear-go"]', '[data-id="clear-cancel"]'];
-      await this.readClear();
-    } finally {
-      // Set once the buttons are free again, so the cursor can land on them.
-      this.busy = false;
-      this.focusAfter = focusAfter;
-    }
   }
 }
 

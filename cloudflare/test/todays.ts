@@ -225,6 +225,7 @@ export const ON_THE_PAGE: Readonly<Record<string, string>> = {
   reading: "screens/seats/reading.ts",
   board: "cloudflare/app/seats/board.ts",
   boardView: "cloudflare/app/seats/board-view.ts",
+  clearing: "cloudflare/app/seats/clear.ts",
   saves: "cloudflare/app/seats/saves.ts",
   whichRun: "cloudflare/app/seats/which-run.ts"
 };

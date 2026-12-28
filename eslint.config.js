@@ -59,7 +59,7 @@ module.exports = defineConfig([
   // Elective seats follows a large camp's save in the background (repo ADR 0018 choice 59): one
   // pause between reads. One file, one rule; the same in code-analyzer.yml.
   {
-    files: ["**/lwc/electiveSeats/electiveSeats.js"],
+    files: ["**/lwc/electiveSeats/saves.js"],
     rules: {
       "@lwc/lwc/no-async-operation": "off"
     }

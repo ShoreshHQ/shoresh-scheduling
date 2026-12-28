@@ -127,6 +127,7 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
   `by-hand.ts` (what Undo knows of a seat) and `saves.ts` there, joined to today's page by `seats/saves.ts`;
   the screen's name and pickers are `heading.ts` there, drawn by `seats/heading.ts` where the build cuts today's out (`CUT`);
   the board is `shown.ts` there, drawn by `seats/board-drawn.ts` the same way, and `seats/board-view.ts` joins it to today's page;
+  end-of-season Clear is `clear.ts` there, drawn by `seats/clear-drawn.ts` the same way and joined by `seats/clear.ts`;
   how many may sit in an elective comes with the run (`limit`, the core's). Every save of a run goes
   through `saveRun` (`door/seat-checks.ts`), which checks its revision and moves it on. A made-up camp's seats
   wait for its week to be built: until its schedule is there, a run isn't shown and keeps nothing from being

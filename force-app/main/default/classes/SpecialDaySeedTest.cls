@@ -128,6 +128,57 @@ private class SpecialDaySeedTest {
     }
   }
 
+  // SPECIAL-2.10: setup's own save refuses an activity whose time block is another program's or
+  // blank (SetTimeClashes, past end), so only data loaded around Shoresh holds one: the plan
+  // read from the saved setup has its start taken away, as such data would read.
+  @IsTest
+  static void anActivityInAnotherProgramsOrNoTimeBlockIsNamedAsLeftOut() {
+    System.runAs(TestData.scheduler()) {
+      Map<String, Id> ids = SetTimeTestData.camp();
+      Id seasonId = ids.get('Season');
+      SetTimeTestData.save(
+        new List<SObject>{
+          SetTimeTestData.fixed(ids, 'Lunch break', 'Lunch'),
+          SetTimeTestData.fixed(ids, 'Lineup', 'Period 1'),
+          SetTimeTestData.recurring(ids, 'Swim team', 'Period 2')
+        }
+      );
+      Program__c main = [
+        SELECT
+          Id,
+          Name,
+          (
+            SELECT Id, Name, StartTime__c, EndTime__c
+            FROM TimeBlocks__r
+            WHERE StartTime__c != NULL AND EndTime__c != NULL
+            ORDER BY StartTime__c, SortOrder__c, Id
+          )
+        FROM Program__c
+        WHERE Id = :ids.get('Main')
+        WITH USER_MODE
+      ];
+      SetTimePlan plan = SetTimePlanReader.read(new Set<Id>{ seasonId })
+        .get(seasonId);
+      for (SetTimePlan.Item item : plan.items) {
+        if (item.name != 'Lunch break') {
+          item.start = null;
+        }
+      }
+      SpecialDayStart start = new SpecialDayStart(
+        main,
+        SpecialDaySeed.groupsOf(seasonId)
+      );
+      start.bringIn(plan);
+      Assert.areEqual(
+        new List<String>{ 'Lineup', 'Swim team' },
+        start.seed.otherTimes
+      );
+      Assert.areEqual(new List<String>{ 'Lunch break' }, start.seed.broughtIn);
+      // Swim team runs on Mondays only: said once, in other time blocks, not also as not every day.
+      Assert.areEqual(new List<String>(), start.seed.notEveryDay);
+    }
+  }
+
   // SPECIAL-5.1
   @IsTest
   static void theSameSetupAlwaysGivesTheSamePlan() {

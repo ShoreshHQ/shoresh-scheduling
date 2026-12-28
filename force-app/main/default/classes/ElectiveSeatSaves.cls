@@ -35,6 +35,11 @@ public with sharing class ElectiveSeatSaves {
     return rows <= rowBound;
   }
 
+  /** How many campers one request removes (each deleted, then emptied from the Recycle Bin). */
+  public static Integer campersAtOnce() {
+    return rowBound / 2;
+  }
+
   /** Assign seats: every seat the engine placed, and what did not run. */
   public class AssignRequest {
     public Id runId;

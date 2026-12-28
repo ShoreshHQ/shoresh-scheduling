@@ -9,6 +9,9 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Added
 
+- Setup's Needs a Look names a fixed or recurring activity whose time block belongs to another program or is
+  blank, and a new special day lists it among what it did not copy, instead of leaving it out
+  without a word (2026-12-28).
 - Filter under a week can show only the activities short of their goal, each with how far; the
   "3 short" beside it is gone (2026-12-25).
 - Your AI can look up a support code and explain it, and problems only the AI met get a code too
@@ -129,6 +132,11 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Fixed
 
+- Elective Seats: Clear says how far its own week got and how it ended. A big Clear of Week 1 left
+  stopped no longer shows as the "stopped after 4,500 of 9,000" of a later Clear of Week 2, whether
+  that one finished or is still going; each week keeps its own count, Week 1 stays shown as half
+  cleared, and pressing Clear is refused while any week's is still going. The whole season names the
+  week, and your AI is told each week's by name (2026-12-28).
 - Generated Schedule: when you choose Use Yours over a cell someone else locked, then Undo, their lock
   comes back with their activity, so Rebuild keeps it (2026-12-28, #934).
 - Build's list counts every Open cell. It counted only those with a reason to show, so it could say
@@ -147,11 +155,15 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 - Elective Seats: "Couldn't open…" goes once seats do open, instead of staying over seats it isn't
   about (2026-12-27, #927).
 - Elective Seats keeps working when a camper is withdrawn in your other system while you have their name
-  open in an elective: their panel closes and the rest stays. Before, the whole screen stopped (2026-12-28).
+  open in an elective: their panel closes and the rest stays. Before, the whole screen stopped
+  (2026-12-28, #940).
 - Elective Seats: when the seats you were told to Assign Again are deleted in another tab, a keyboard user
-  stays on the message instead of losing their place (2026-12-28).
+  stays on the message instead of losing their place (2026-12-28, #940).
 - Elective Seats: Assign Again is offered only beside the message it answers, no longer beside an Undo
-  that couldn't be done (2026-12-28).
+  that couldn't be done (2026-12-28, #939).
+- Clear on Elective Seats: when you press Cancel while it is clearing, or open another week from Roots, the
+  screen says how the Clear ended, also in a big season, where it takes a while. Before, a Clear that
+  failed then said nothing, and opening another week stopped the whole screen (2026-12-28).
 - Dragging an activity, event or elective set from the bar under a week lands every time, also let go
   between two cells or by finger. Nothing on the screen jumps: a click on the bar no longer scrolls
   the week, a lock no longer makes its row taller, and the bar's activities keep their places while

@@ -178,7 +178,9 @@ export const WhichRun = (Base) =>
         this.view = view;
         this.reading = false;
         this.seatsRead();
-        if (view.save && view.save.problem) {
+        if (this.clearsHere) {
+          // A Clear left while it goes on: followed already, and it says how it ends (clearing.js).
+        } else if (view.save && view.save.problem) {
           this.sayStopped(view);
         } else if (view.save && this.busy) {
           // Another run's work still holds the buttons: this save is followed once that is done.
