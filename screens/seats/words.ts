@@ -5,6 +5,7 @@ import type { ElectiveTime } from "./reading.ts";
 
 export type SeatTerm =
   | "Division"
+  | "Elective"
   | "ElectiveSet"
   | "Group"
   | "LinkedChoice"
@@ -14,6 +15,9 @@ export type SeatTerm =
 
 /** The camp's words, in the ways these sentences use them (`setup/words.ts` SetupWords). */
 export interface SeatWords {
+  /** On its own, as a heading or a button has it: "Bunk", "Bunks". */
+  readonly s: (term: SeatTerm) => string;
+  readonly p: (term: SeatTerm) => string;
   /** Inside a sentence: "bunk", or the camp's own word as it typed it. */
   readonly sIn: (term: SeatTerm) => string;
   readonly pIn: (term: SeatTerm) => string;

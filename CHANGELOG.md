@@ -122,6 +122,8 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Fixed
 
+- Elective Seats: "Couldn't open…" goes once seats do open, instead of staying over seats it isn't
+  about (2026-12-27, #927).
 - Elective Seats no longer says a camper in no bunk can't have a linked choice whole when they were
   given it (2026-12-27).
 - Roots: Undo Last Import stays whole in the window on a small laptop while an import question is
