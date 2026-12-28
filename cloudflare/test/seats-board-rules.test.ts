@@ -458,6 +458,21 @@ describe("the seats board", () => {
     );
   });
 
+  it("lists a bunk's campers by name, whatever their ids", () => {
+    const run = board({
+      campers: [
+        { ...camper("c", "cedar"), name: "abe" },
+        { ...camper("b", "cedar"), name: "Zoe" },
+        { ...camper("a", "cedar"), name: "Maya" }
+      ],
+      seats: []
+    });
+    assert.deepEqual(
+      run.camperSections[0]?.rows.map(({ camper: { name } }) => name),
+      ["abe", "Maya", "Zoe"]
+    );
+  });
+
   it("DIV-1.5: a section for each bunk, two of one name told apart, and those in none last", () => {
     const run = board({
       times: [
@@ -538,7 +553,7 @@ describe("the seats board's words", () => {
       ],
       ["Not chosen", "", "2nd", "One of their choices"]
     );
-    assert.deepEqual([1, 3, 4, 11, 12, 13, 21, 111, 122].map(ordinal), [
+    assert.deepEqual([1, 3, 4, 11, 12, 13, 21, 111, 122, 1211].map(ordinal), [
       "1st",
       "3rd",
       "4th",
@@ -547,7 +562,8 @@ describe("the seats board's words", () => {
       "13th",
       "21st",
       "111th",
-      "122nd"
+      "122nd",
+      "1211th"
     ]);
   });
 });

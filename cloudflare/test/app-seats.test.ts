@@ -697,6 +697,32 @@ describe("the board of a run opened over the door", () => {
     );
   });
 
+  it("draws a dot for each of up to 40 seats, and none beyond", async () => {
+    storage = tab();
+    open(undefined, {
+      ...CAMP,
+      offerings: CAMP.offerings.map((one) => ({
+        ...one,
+        seats: one.id === ROPES ? 40 : 41,
+        noSeatLimit: false,
+        proposed: false
+      }))
+    });
+    await build();
+    const page = await onThePage();
+    const { offerings } = page.shown(await page.openRun());
+    const drawn = (id: string): Set<number> =>
+      new Set(
+        offerings
+          .find(({ key }) => key === id)
+          ?.cells.flatMap(({ offered, dots }) => (offered ? [dots.length] : []))
+      );
+    assert.deepEqual(
+      [drawn(ROPES), drawn(NATURE)],
+      [new Set([40]), new Set([0])]
+    );
+  });
+
   it("CORE-6.1: is never opened with what was dropped misread: the tab says its changes couldn't be read", async () => {
     const { times } = await openRun();
     const activity = CAMP.offerings.find(({ id }) => id === ARCHERY)?.activity;
