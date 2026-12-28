@@ -214,7 +214,9 @@ public with sharing class ElectiveClear {
       for (Camper__c camper : campers) {
         camperIds.add(camper.Id);
       }
-      total = under;
+      // The campers are rows of the save too, a part at a time after the seats and choices they
+      // point from: a season of thousands of campers is never deleted all at once.
+      total = under + camperIds.size();
       emptiesRecycleBin = true;
     }
 
@@ -241,7 +243,20 @@ public with sharing class ElectiveClear {
         ];
       }
       ElectiveSeatSaves.deleteForGood(choices);
-      return seats.size() + choices.size();
+      left -= choices.size();
+      List<Camper__c> campers = new List<Camper__c>();
+      if (left > 0) {
+        campers = [
+          SELECT Id
+          FROM Camper__c
+          WHERE Id IN :camperIds
+          WITH USER_MODE
+          ORDER BY Id
+          LIMIT :left
+        ];
+      }
+      ElectiveSeatSaves.deleteForGood(campers);
+      return seats.size() + choices.size() + campers.size();
     }
 
     public override void finish() {
@@ -255,11 +270,7 @@ public with sharing class ElectiveClear {
       ]) {
         runs.add(new ElectiveRun__c(Id = still.Id));
       }
-      List<Camper__c> campers = new List<Camper__c>();
-      for (Id camperId : camperIds) {
-        campers.add(new Camper__c(Id = camperId));
-      }
-      deleteForGood(runs, campers);
+      deleteForGood(runs, new List<Camper__c>());
     }
   }
 

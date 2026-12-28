@@ -581,6 +581,70 @@ describe("end-of-season Clear", () => {
       );
     });
 
+    it("ELECT-5.17: Cancel while a Clear of too many campers is out still says how many went, and Clear stays offered", async () => {
+      const element = await open();
+      $(element, 'button[data-scope="w1"]').click();
+      await flush();
+      let answer;
+      clearElectives.mockReturnValue(
+        new Promise((resolve) => {
+          answer = resolve;
+        })
+      );
+      go(element).click();
+      await flush();
+      $(element, '[data-id="clear-cancel"]').click();
+      await flush();
+      seatsSetup.mockResolvedValue({ runs: [] });
+      answer({
+        runs: 0,
+        campers: 3000,
+        campersLeft: 1500,
+        picture: { ...PICTURE, campers: 1500, weeks: [] }
+      });
+      await flush();
+      await flush();
+      expect(text($(element, '[data-id="status"]'))).toBe(
+        "Cleared 3,000 of 4,500 campers. Press Clear again for the rest."
+      );
+      // No run is open, and campers are left: Clear is still offered.
+      expect($(element, '[data-id="no-run"]')).not.toBeNull();
+      expect($(element, '[data-id="clear-open"]')).not.toBeNull();
+    });
+
+    it("ELECT-5.17: a Clear that stopped says so once, however the screen is looked at again", async () => {
+      const element = await open();
+      $(element, 'button[data-scope="w1"]').click();
+      await flush();
+      jest.useFakeTimers();
+      try {
+        clearElectives.mockResolvedValue({
+          runs: 0,
+          campers: 0,
+          picture: withWeekOne({ done: 0, total: 9000 })
+        });
+        clearPicture.mockResolvedValue(
+          withWeekOne({ ...STOPPED, total: 9000 })
+        );
+        go(element).click();
+        await flush();
+        jest.advanceTimersByTime(3000);
+        await flush();
+        const lines = () =>
+          $$(element, ".message")
+            .map(text)
+            .filter((said) => said.includes("Clearing stopped after"));
+        expect(lines()).toHaveLength(1);
+        $(element, 'button[data-scope="season"]').click();
+        await flush();
+        $(element, 'button[data-scope="w1"]').click();
+        await flush();
+        expect(lines()).toHaveLength(1);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
     it("ELECT-5.17: a small Clear of Week 1 that finished says so, not Week 2's message", async () => {
       const element = await open();
       $(element, 'button[data-scope="w1"]').click();

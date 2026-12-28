@@ -137,6 +137,11 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
   that one finished or is still going; each week keeps its own count, Week 1 stays shown as half
   cleared, and pressing Clear is refused while any week's is still going. The whole season names the
   week, and your AI is told each week's by name (2026-12-28).
+- Elective Seats: a Clear of a very large season (thousands of campers) now finishes, takes the
+  campers a part at a time, and a save whose background job has vanished no longer blocks every
+  Clear. When there are too many campers with no seats for one go, it says "Cleared 3,000 of 4,500
+  campers. Press Clear again for the rest." and Clear stays on the menu until they are gone
+  (2026-12-28).
 - Generated Schedule: when you choose Use Yours over a cell someone else locked, then Undo, their lock
   comes back with their activity, so Rebuild keeps it (2026-12-28, #934).
 - Build's list counts every Open cell. It counted only those with a reason to show, so it could say

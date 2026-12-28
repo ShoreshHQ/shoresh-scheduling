@@ -261,6 +261,68 @@ private class ElectiveClearSavesTest {
     }
   }
 
+  // ELECT-5.9, ELECT-5.17: a mark whose job record is gone (a job Salesforce no longer lists, or
+  // none ever made) is a dead save: stopped, never refusing every Clear for ever.
+  @IsTest
+  static void aSaveWhoseJobRecordIsGoneIsStoppedAndRefusesNothing() {
+    System.runAs(TestData.scheduler()) {
+      Camp camp = new Camp(3, 1);
+      Id vanished =
+        AsyncApexJob.SObjectType.getDescribe().getKeyPrefix() +
+        '000000000001AAA';
+      camp.mark(0, 0, save(vanished, 10, null));
+
+      Test.startTest();
+      ElectiveClear.Picture picture = camp.picture();
+      ElectiveClear.Result result = camp.clear(camp.weekIds[1]);
+      Test.stopTest();
+
+      Assert.isFalse(picture.weeks[0].save.isSaving());
+      Assert.areEqual(ENDED, picture.weeks[0].save.problem);
+      Assert.areEqual(1, result.runs, 'Week 2 was cleared');
+    }
+  }
+
+  // ELECT-5.8, ELECT-5.17: a season's campers go in the job's own parts, after the seats and choices
+  // they follow; the end takes only the runs, so thousands of campers never go in one request.
+  @IsTest
+  static void campersGoInTheJobsPartsAndTheEndTakesOnlyTheRuns() {
+    System.runAs(TestData.scheduler()) {
+      Camp camp = new Camp(1, 1);
+      camp.addCampers(6);
+      List<Id> runIds = new List<Id>{ camp.runsOfWeek[0][0] };
+
+      Test.startTest();
+      ElectiveBigSave save = begin(camp, runIds);
+      ElectiveRun__c marked = [
+        SELECT SaveTotal__c
+        FROM ElectiveRun__c
+        WHERE Id = :runIds[0]
+      ];
+      save.execute(null, new List<Object>{ 0 });
+      Integer left = [SELECT COUNT() FROM Camper__c WHERE Id IN :camp.campers];
+      Integer before = Limits.getDmlRows();
+      save.finish(null);
+      Integer finishRows = Limits.getDmlRows() - before;
+      Test.stopTest();
+
+      Assert.areEqual(
+        6,
+        marked.SaveTotal__c.intValue(),
+        'The campers are rows of it'
+      );
+      Assert.areEqual(0, left, 'The parts took the campers');
+      Assert.isTrue(
+        finishRows <= 2,
+        'The end takes the one run: ' + finishRows
+      );
+      Assert.areEqual(
+        0,
+        [SELECT COUNT() FROM ElectiveRun__c WHERE Id IN :runIds]
+      );
+    }
+  }
+
   // ELECT-5.17: a Clear is refused while another week's is going, naming that week when one week has it.
   @IsTest
   static void theRefusalNamesTheWeekOnlyWhenOneWeekHasIt() {

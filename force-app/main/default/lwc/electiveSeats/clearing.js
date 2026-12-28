@@ -48,6 +48,7 @@ export const Clearing = (Base) =>
         });
         if (this.clearAsked !== asked) return;
         this.clearData = picture;
+        this.clearCampers = picture.campers || 0;
       } catch (e) {
         if (this.clearAsked !== asked) return;
         // What a Clear that failed said stays: drawing the season again can't take its place.
@@ -316,6 +317,7 @@ export const Clearing = (Base) =>
       // Named, never "runs" (Greg's pick, 2026-11-12): these seats, and the campers that went.
       const sayDone = (gone) => {
         done = true;
+        this.clearCampers = 0;
         const campers = gone
           ? ` and ${gone} ${gone === 1 ? this.t.sIn("Camper") : this.t.pIn("Camper")}`
           : "";
@@ -407,8 +409,9 @@ export const Clearing = (Base) =>
           // went, and Clear is pressed again for the rest.
           const gone = result.campers;
           const more = `Cleared ${count(gone)} of ${count(gone + result.campersLeft)} ${this.t.pIn("Camper")}. Press Clear again for the rest.`;
+          this.clearCampers = result.picture.campers || 0;
           if (isLeft) {
-            sayLeft(more);
+            this.status = named(more);
             focusAfter = await readLeft();
           } else {
             this.clearData = result.picture;
