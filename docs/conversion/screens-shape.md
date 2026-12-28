@@ -59,18 +59,18 @@ and what may be done now.
 
 **Where the two files really split, by what the code does**
 
-| Today                                                                                                        | What it does                                                | Goes to                                  |
-| ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------- | ---------------------------------------- |
-| `electiveSeats.js`: `loadSituation` to `afterPick`                                                           | Which week, set, schedule and run is open                   | `open-run.ts`                            |
-| `followSave`, `follow`, `assign`, `finalize`, `newVersion`, `isHere`                                         | Saves, late answers                                         | `saves.ts`                               |
-| `change`, `save`, `takeBack`, `goneSince`, the undo keys                                                     | A seat by hand, undo                                        | `open-run.ts`, over `week/history.ts`    |
-| Its getters (about half the file)                                                                            | What shows, what is allowed, in which words                 | `state`; the rest is drawing             |
-| `download*`, `print*`; `*Clear*`                                                                             | Files and prints; the Clear panel                           | A file each                              |
-| `focus*`, `fitBar`, `renderedCallback`                                                                       | Focus and fitting                                           | Stays in the drawing layer               |
-| `reading.js`: `readRun`, bunk names, `slotOf`                                                                | A run's records matched up                                  | `reading.ts`                             |
-| `choiceTimes.js`: `parseChoices`, `timeOfChoice`, `choicesOf`, `rankAt`; `linked.js`                         | Which time each choice is for; a linked choice per division | The core (slice 4)                       |
-| `asking.js`: `engineInput`, `locksOf`, `heldOf`, `assignRequest`, `movedOf`, `planSeats`                     | What the core is asked, what is saved                       | `asking.ts`                              |
-| `board.js`: `buildBoard`, `problemSections`, `splitWords`, `needsLook`, the time and rank words, `droppedOf` | The board, the counter and its sentences                    | `board.ts`                               |
+| Today                                                                                                        | What it does                                                | Goes to                               |
+| ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------- | ------------------------------------- |
+| `electiveSeats.js`: `loadSituation` to `afterPick`                                                           | Which week, set, schedule and run is open                   | `open-run.ts`                         |
+| `followSave`, `follow`, `assign`, `finalize`, `newVersion`, `isHere`                                         | Saves, late answers                                         | `saves.ts`                            |
+| `change`, `save`, `takeBack`, `goneSince`, the undo keys                                                     | A seat by hand, undo                                        | `open-run.ts`, over `week/history.ts` |
+| Its getters (about half the file)                                                                            | What shows, what is allowed, in which words                 | `state`; the rest is drawing          |
+| `download*`, `print*`; `*Clear*`                                                                             | Files and prints; the Clear panel                           | A file each                           |
+| `focus*`, `fitBar`, `renderedCallback`                                                                       | Focus and fitting                                           | Stays in the drawing layer            |
+| `reading.js`: `readRun`, bunk names, `slotOf`                                                                | A run's records matched up                                  | `reading.ts`                          |
+| `choiceTimes.js`: `parseChoices`, `timeOfChoice`, `choicesOf`, `rankAt`; `linked.js`                         | Which time each choice is for; a linked choice per division | The core (slice 4)                    |
+| `asking.js`: `engineInput`, `locksOf`, `heldOf`, `assignRequest`, `movedOf`, `planSeats`                     | What the core is asked, what is saved                       | `asking.ts`                           |
+| `board.js`: `buildBoard`, `problemSections`, `splitWords`, `needsLook`, the time and rank words, `droppedOf` | The board, the counter and its sentences                    | `board.ts`                            |
 
 **The slices, each merged alone**
 
