@@ -153,9 +153,28 @@ describe("Elective Seats' dots, walked", () => {
           .first()
           .click();
         await page.waitForTimeout(400);
+        await only();
         await picture(page, `dots-build-why-${String(size.width)}`);
         await page.keyboard.press("Escape");
         await page.keyboard.press("Escape");
+        // By Camper, and the pop-out of a cell over its seats.
+        await page
+          .locator(
+            '[data-view="camper"]:visible, [data-id="view-picker"]:visible'
+          )
+          .first()
+          .waitFor();
+        if (await page.locator('[data-view="camper"]:visible').count()) {
+          await page.locator('[data-view="camper"]:visible').click();
+          await page.locator(id("by-camper")).waitFor();
+          await only();
+          await page.locator('[data-view="offering"]:visible').click();
+        }
+        await page.locator("button[data-cell]:visible").first().click();
+        await page.locator("c-elective-time").waitFor();
+        await page.waitForTimeout(400);
+        await only();
+        await picture(page, `dots-popout-${String(size.width)}`);
       }));
   }
 });

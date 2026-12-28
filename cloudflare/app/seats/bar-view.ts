@@ -42,11 +42,13 @@ interface Keys {
 }
 interface Screen extends LightningElement {
   whereShown(): string;
+  placeCursor(): void;
 }
 
 export const BarView = (Base: new () => Screen) =>
   class extends Base {
     declare readonly t: Terms;
+    declare readonly barFit: { readonly fit: () => void };
     declare readonly view: Opened | null;
     declare readonly run: Run<AnsweredView> | null;
     declare readonly board: (Board & { readonly chosen: Chosen }) | null;
@@ -83,6 +85,8 @@ export const BarView = (Base: new () => Screen) =>
     }) => Promise<void>;
 
     #bar: Bar | null = null;
+    /** Whether the bar was drawn anew since the cursor was last placed. */
+    #redrew = false;
     /** What was last drawn, and where. */
     #drawn: { readonly at: readonly unknown[]; readonly is: string } | null =
       null;
@@ -157,6 +161,20 @@ export const BarView = (Base: new () => Screen) =>
       });
       return super.render();
     }
+    /**
+     * The cursor goes to what was drawn here only once its parts have drawn themselves (a menu's own
+     * button is off until then, and takes no cursor).
+     */
+    placeCursor(): void {
+      if (this.#redrew) {
+        this.#redrew = false;
+        void Promise.resolve().then(() => {
+          super.placeCursor();
+        });
+        return;
+      }
+      super.placeCursor();
+    }
     /** Drawn with the pickers, before the cursor goes to anything on it. */
     override whereShown(): string {
       const bar = this.#bar;
@@ -171,6 +189,11 @@ export const BarView = (Base: new () => Screen) =>
           middle.style.display = "contents";
           redraw(middle, middleParts(bar, this.#presses));
           redraw(main, mainParts(bar.main, this.#presses));
+          this.#redrew = true;
+          // What is new there has its looks a moment later, still before anything is seen.
+          void Promise.resolve().then(() => {
+            this.barFit.fit();
+          });
         }
       }
       // What is on the bar decides how much room it needs (c/barFit).

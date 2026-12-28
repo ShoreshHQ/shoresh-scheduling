@@ -18,6 +18,7 @@ import type {
   WhySection
 } from "../../../screens/seats/bar.ts";
 import type { Held, Part } from "../../page/redraw.ts";
+import { keyed, part, UNSEEN } from "./part.ts";
 
 /**
  * A menu's rows are put in by code, which a page's shadow of its own making (synthetic) never slots: they stay
@@ -29,7 +30,6 @@ class NativePop extends RailPop {
 class NativeSub extends RailSub {
   static shadowSupportMode = "native";
 }
-import { keyed, part, UNSEEN } from "./part.ts";
 
 /** What a press does: today's page. */
 export interface Presses {

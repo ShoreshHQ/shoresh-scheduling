@@ -995,7 +995,9 @@ it("measures the bar again for what its pickers now say, and once they say it", 
   assert.notEqual(screen.whereShown(), where);
   assert.equal(fits, already);
   await heard();
-  assert.equal(fits, Number(already) + 1);
+  // One for what its pickers say, and one for the bar drawn anew beside them (the bar's own parts have their
+  // looks a moment after they are drawn).
+  assert.equal(fits, Number(already) + 2);
 });
 
 it("a season with no sets, one set, no weeks, and a week with no run", async () => {

@@ -383,7 +383,6 @@ it("ELECT-6.2: Build counts who is placed in words, opens to who isn't, and has 
       rows: [{ key: "d1", text: "Art", aside: "had 1 of 2" }]
     }
   ]);
-  assert.equal(built(bar).needsLook, true);
   assert.equal(built(bar).name, "Build, needs a look");
   // Nothing is said of how many are placed before seats are assigned, or where there is nobody to place.
   const unseated = barOf(facts({ run: { ...DRAFT, isAssigned: false } }));
@@ -393,7 +392,7 @@ it("ELECT-6.2: Build counts who is placed in words, opens to who isn't, and has 
       .build?.placed,
     null
   );
-  assert.equal(built(unseated).needsLook, false);
+  assert.equal(built(unseated).name, "Build");
 });
 
 it("ELECT-6.6: whoever has no seat is listed once, by name, opening where they asked for first", () => {

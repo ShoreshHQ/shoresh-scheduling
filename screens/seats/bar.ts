@@ -119,8 +119,6 @@ export interface WhySection {
 export interface BuildMenu {
   readonly label: string;
   readonly name: string;
-  /** Something in it needs a look: said in its name and its Why list, by no dot (CORE-6.14). */
-  readonly needsLook: boolean;
   readonly isHeld: boolean;
   /** "212 of 214 placed", opening to who isn't; or, with nobody to list, only the words. */
   readonly placed: {
@@ -383,7 +381,6 @@ export function barOf(facts: BarFacts): Bar {
       ? {
           label: BUILD,
           name: needsLook ? `${BUILD}, needs a look` : BUILD,
-          needsLook,
           isHeld: isBusy,
           placed:
             placedWords === null && lists.length === 0
