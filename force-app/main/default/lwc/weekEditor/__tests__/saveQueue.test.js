@@ -44,6 +44,7 @@ class Editor {
     this.server = this.draft.schedule;
     this.queue = [];
     this.saving = false;
+    this.waits = 0;
     this.conflict = null;
     this.lockBase = null;
     this.stepLocks = new Map();
@@ -74,6 +75,7 @@ class Editor {
     return serverRunsOf(runs, week);
   }
   edited() {}
+  tell() {}
   whyRowsNow() {
     return [];
   }

@@ -736,6 +736,16 @@ describe("c-special-schedule", () => {
     ).toHaveLength(1);
   });
 
+  it("opened without an import, what is not placed is listed under the grid and the bar says nothing", async () => {
+    const plan = dayPlan([",", ","]);
+    const { element } = await render({
+      ...plan,
+      schedule: { ...plan.schedule, notPlaced: ["Art · Cedar · Opening"] }
+    });
+    expect(q(element, '[data-id="not-placed"]')).not.toBeNull();
+    expect(q(element, '[data-id="import-note"]')).toBeNull();
+  });
+
   it("the bar's line is just the placed cells when nothing was left out or not placed", async () => {
     const { element } = await render(dayPlan([",", ","]));
     importPlan.mockResolvedValue({

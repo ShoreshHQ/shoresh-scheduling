@@ -1,6 +1,7 @@
 import { createElement } from "lwc";
 import ManualBuild from "c/manualBuild";
 import getDraft from "@salesforce/apex/ManualBuildController.getDraft";
+import addActivity from "@salesforce/apex/ManualBuildController.addActivity";
 import saveSlots from "@salesforce/apex/ManualBuildController.saveSlots";
 import { buildTerms } from "c/terms";
 import { draft, schedule } from "../../weekEditor/__tests__/data/draftFixture";
@@ -1379,11 +1380,231 @@ describe("c-manual-build: the drawer, holding and the outlines (ADR 0008 part 8)
     await flush();
     expect(palette(element).short).toBe(0);
     expect(palette(element).shortOnly).toBe(false);
-    expect(names(element)).toEqual(["Boating", "Soccer", "Swim"]);
+    // All of them, Soccer still in the place it had.
+    expect(names(element)).toEqual(["Soccer", "Boating", "Swim"]);
     await press(cell(element, "0-2"), "z", { ctrlKey: true });
     await flush();
     expect(palette(element).short).toBe(1);
     expect(palette(element).shortOnly).toBe(false);
+  });
+
+  // LOCK-4.17
+  it("the tiles keep their places while things are placed, and short ones lead again on another day", async () => {
+    const start = withRecords();
+    const activities = start.activities.map((one) => ({
+      ...one,
+      minPerWeek: Math.min(one.minPerWeek || 0, 1)
+    }));
+    const element = await render({ ...start, activities });
+    expect(names(element)).toEqual(["Soccer", "Boating", "Swim"]);
+    saveSlots.mockResolvedValueOnce({
+      conflicts: [],
+      schedule: schedule(MONDAY_ITEMS, ["1,2,3", "1,3,"])
+    });
+    chip(element, "a3").click();
+    await press(cell(element, "0-2"), " ");
+    await flush();
+    // None is short now, and nothing moved.
+    expect(palette(element).short).toBe(0);
+    expect(names(element)).toEqual(["Soccer", "Boating", "Swim"]);
+    q(element, '[data-id="day-pills"] button[data-index="1"]').click();
+    await flush();
+    expect(names(element)).toEqual(["Boating", "Soccer", "Swim"]);
+  });
+
+  /** Once a week is every goal, and Soccer put in Bunk 1's Lunch: nothing is short any more. */
+  const allPlaced = async (extra = {}) => {
+    const start = { ...withRecords(), ...extra };
+    const activities = start.activities.map((one) => ({
+      ...one,
+      minPerWeek: Math.min(one.minPerWeek || 0, 1)
+    }));
+    const element = await render({ ...start, activities });
+    saveSlots.mockResolvedValueOnce({
+      conflicts: [],
+      schedule: schedule(MONDAY_ITEMS, ["1,2,3", "1,3,"])
+    });
+    chip(element, "a3").click();
+    await press(cell(element, "0-2"), " ");
+    await flush();
+    expect(names(element)).toEqual(["Soccer", "Boating", "Swim"]);
+    return element;
+  };
+  const choose = async (element, selector) => {
+    q(element, selector).click();
+    await flush();
+  };
+
+  // LOCK-4.17
+  it("back from Activity View the tiles are sorted again", async () => {
+    const element = await allPlaced();
+    await choose(element, 'button[data-view="activity"]');
+    expect(palette(element)).toBeNull();
+    await choose(element, 'button[data-view="day"]');
+    expect(names(element)).toEqual(["Boating", "Soccer", "Swim"]);
+  });
+
+  // LOCK-4.17
+  it("and back from a day a special day replaces", async () => {
+    const element = await allPlaced({
+      specials: { days: [{ dateValue: "2026-06-30", name: "Visiting Day" }] }
+    });
+    await choose(element, '[data-id="day-pills"] button[data-index="1"]');
+    expect(palette(element)).toBeNull();
+    await choose(element, '[data-id="day-pills"] button[data-index="0"]');
+    expect(names(element)).toEqual(["Boating", "Soccer", "Swim"]);
+  });
+
+  // LOCK-4.17
+  it("a filter and Short of Goal hide tiles and bring them back in their places", async () => {
+    const element = await allPlaced();
+    await tell(element, "filter", { value: "s" });
+    expect(names(element)).toEqual(["Soccer", "Swim"]);
+    await tell(element, "filter", { value: "" });
+    expect(names(element)).toEqual(["Soccer", "Boating", "Swim"]);
+    await tell(element, "shortonly", { on: true });
+    await tell(element, "filter", { value: "" });
+    expect(names(element)).toEqual(["Soccer", "Boating", "Swim"]);
+  });
+
+  // LOCK-4.17
+  it("an activity added from a cell goes after the others, which stay", async () => {
+    const element = await allPlaced();
+    addActivity.mockResolvedValue({
+      id: "a7",
+      name: "Archery",
+      length: 1,
+      notFor: []
+    });
+    await press(cell(element, "0-2"), "Enter");
+    const input = q(element, '[data-id="slot-input"]');
+    input.value = "Archery";
+    input.dispatchEvent(new CustomEvent("input"));
+    await flush();
+    await press(input, "Enter");
+    await flush();
+    expect(names(element)).toEqual(["Soccer", "Boating", "Swim", "Archery"]);
+  });
+
+  // LOCK-4.17
+  it("a week built again starts with its short ones", async () => {
+    const element = await allPlaced();
+    const editor = q(element, "c-week-editor");
+    const shown = withRecords();
+    editor.restored({
+      ...shown,
+      activities: shown.activities.map((one) => ({
+        ...one,
+        minPerWeek: one.id === "a1" ? 2 : 0
+      }))
+    });
+    await flush();
+    expect(names(element)[0]).toBe("Swim");
+  });
+
+  const clicked = async (target) => {
+    target.focus();
+    target.dispatchEvent(
+      new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 })
+    );
+    await flush();
+  };
+  const cellFocused = (element) =>
+    grid(element).shadowRoot.activeElement?.dataset.cell;
+
+  // LOCK-4.15
+  it("picked with the mouse the keys stay on the tile, where Escape lets go; from the keyboard they go to the week", async () => {
+    const element = await render(withRecords());
+    await clicked(chip(element, "a3"));
+    expect(palette(element).pickedId).toBe("a3");
+    expect(cellFocused(element)).toBeUndefined();
+    expect(palette(element).shadowRoot.activeElement).toBe(chip(element, "a3"));
+    await press(palette(element), "Escape");
+    expect(palette(element).pickedId).toBeNull();
+    chip(element, "a3").click();
+    await flush();
+    expect(cellFocused(element)).toBe("0-0");
+  });
+
+  // LOCK-4.15
+  it("a key on a cell out of sight only shows it, held down too; the next press changes it", async () => {
+    const element = await render(withRecords());
+    const bring = jest.spyOn(grid(element), "bring").mockReturnValue(true);
+    const swim = cell(element, "0-1");
+    await press(swim, "Delete");
+    await press(swim, "Delete", { repeat: true });
+    expect(bring).toHaveBeenCalledTimes(1);
+    expect(bring.mock.calls[0][0]).toBe("0-1");
+    // Nothing else tells a screen reader why the key did nothing.
+    expect(q(element, '[data-id="announce"]').textContent.trim()).toBe(
+      "Bunk 1 · Monday · Period 2: Swim"
+    );
+    expect(saveSlots).not.toHaveBeenCalled();
+    bring.mockReturnValue(false);
+    await press(swim, "Delete");
+    expect(saveSlots).toHaveBeenCalledTimes(1);
+  });
+
+  // LOCK-4.15, LOCK-4.16
+  it("a letter on a cell out of sight opens its box all the same, with the letter in", async () => {
+    const element = await render(withRecords());
+    const bring = jest.spyOn(grid(element), "bring").mockReturnValue(true);
+    await press(cell(element, "0-2"), "S");
+    expect(bring).toHaveBeenCalledTimes(1);
+    expect(q(element, '[data-id="slot-input"]').value).toBe("S");
+    expect(saveSlots).not.toHaveBeenCalled();
+  });
+
+  // LOCK-4.14
+  it.each([
+    ["a tile", (element) => chip(element, "a1")],
+    ["a cell", (element) => cell(element, "0-1")]
+  ])(
+    "a drag lets go of what was picked up before, dragging %s",
+    async (_, from) => {
+      const element = await render(withRecords());
+      chip(element, "a3").click();
+      await flush();
+      expect(palette(element).pickedId).toBe("a3");
+      await fire(from(element), "dragstart");
+      await fire(palette(element), "dragend");
+      expect(palette(element).pickedId).toBeNull();
+      // So the next plain click on a cell puts nothing there.
+      cell(element, "0-2").click();
+      await flush();
+      expect(saveSlots).not.toHaveBeenCalled();
+    }
+  );
+
+  // LOCK-4.14
+  it.each(["event", "elective"])(
+    "so does a drag of an %s's tile",
+    async (kind) => {
+      const element = await render(withRecords());
+      chip(element, "a3").click();
+      await flush();
+      await tell(element, `${kind}dragstart`, { id: "x1" });
+      await fire(palette(element), "dragend");
+      expect(palette(element).pickedId).toBeNull();
+    }
+  );
+
+  // LOCK-4.16
+  it("typing on a cell opens its typing box with the letter in", async () => {
+    const element = await render(withRecords());
+    chip(element, "a3").click();
+    await flush();
+    await press(cell(element, "0-2"), "b");
+    // What was held is let go, not put down by the letter.
+    expect(palette(element).pickedId).toBeNull();
+    const input = q(element, '[data-id="slot-input"]');
+    expect(input.value).toBe("b");
+    expect(
+      [
+        ...q(element, '[data-id="slot-editor"]').querySelectorAll(".option")
+      ].map((one) => one.textContent)
+    ).toEqual(["Boating", 'Add "b" to activities']);
+    expect(saveSlots).not.toHaveBeenCalled();
   });
 
   it("a tile under the pointer outlines its activity's cells; leaving it takes them away", async () => {

@@ -3142,7 +3142,7 @@ describe("c-camp-setup", () => {
       const line = q(element, '[data-id="error"]');
       // Nothing beside it names what failed, so it does: the subject, then why.
       expect(line.textContent).toBe("Weeks not added. No dates.");
-      expect(line.parentElement.className).toBe("scheduler-refusal_float");
+      expect(line.closest(".scheduler-refusal_float")).not.toBeNull();
       expect(scrolled).toEqual([]);
       q(element, '[data-id="error-close"]').focus();
       q(element, '[data-id="error-close"]').click();
@@ -5476,6 +5476,51 @@ describe("c-camp-setup", () => {
         details.shadowRoot.querySelector('[data-id="open-schedule"]')
       );
       expect(getSeasonSetup.mock.calls.length).toBe(reads + 1);
+    });
+
+    it("CORE-6.40: a change still saving when its schedule was closed is told if it fails, and reads the season again if it saves", async () => {
+      const element = await renderSpecial();
+      openPlan.mockReturnValue(new Promise(() => {}));
+      list(element, "events")
+        .shadowRoot.querySelector('[data-id="details"][data-row-key="row-se1"]')
+        .click();
+      await flush();
+      q(element, "c-special-details")
+        .shadowRoot.querySelector('[data-id="open-schedule"]')
+        .click();
+      await flush();
+      const schedule = q(element, "c-special-schedule");
+      schedule.dispatchEvent(
+        new CustomEvent("close", { detail: { itemId: "se1" } })
+      );
+      await flush();
+      expect(schedule.isConnected).toBe(false);
+      const reads = getSeasonSetup.mock.calls.length;
+      schedule.dispatchEvent(new CustomEvent("changed"));
+      await flush();
+      expect(getSeasonSetup.mock.calls.length).toBe(reads + 1);
+      const problems = [
+        "In Carnival: Your change wasn't saved: Swim.",
+        "In Carnival: That wasn't saved. Two periods overlap."
+      ];
+      problems.forEach((message) =>
+        schedule.dispatchEvent(
+          new CustomEvent("leftproblem", { detail: { message } })
+        )
+      );
+      await flush();
+      const said = () =>
+        [
+          ...element.shadowRoot.querySelectorAll('[data-id="left-problem"]')
+        ].map((line) => line.textContent.trim());
+      expect(said()).toEqual(problems);
+      // What is done next takes neither away; closing the message does.
+      await openScreen(element, "roots");
+      expect(said()).toEqual(problems);
+      q(element, '[data-id="error-close"]').click();
+      await flush();
+      expect(said()).toEqual([]);
+      expect(q(element, '[data-id="error-close"]')).toBeNull();
     });
 
     it("WEEK-6.11: back from a saved schedule, a read of the season that fails is said", async () => {

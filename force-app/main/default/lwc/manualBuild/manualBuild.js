@@ -48,6 +48,9 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
   groupKey;
   // An edit is saving or waiting to (the editor says).
   editBusy = false;
+  // Work on this week is on its way or asked about in the editor (the editor's held).
+  editorHeld = false;
+  editorAsks = false;
   loadTicket = 0;
   // Reads of the week on their way (a reload whose answer is dropped is read again).
   reads = 0;
@@ -212,12 +215,14 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
   // ---------- what the editor says ----------
 
   handleEditorState(event) {
-    const { draft, view, dayIndex, groupKey, busy } = event.detail;
+    const { draft, view, dayIndex, groupKey, busy, held, asks } = event.detail;
     this.draft = draft;
     this.view = view;
     this.dayIndex = dayIndex;
     this.groupKey = groupKey;
     this.editBusy = busy;
+    this.editorHeld = held;
+    this.editorAsks = asks;
   }
 
   /**
@@ -304,6 +309,8 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
       return;
     }
     this.loadedFor = key;
+    // What is said from here on (leaving the last week, say) stays once this one is read.
+    const errorBefore = this.error;
     this.loadTicket += 1;
     const ticket = this.loadTicket;
     this.readAfterRun = false;
@@ -339,8 +346,8 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
       });
       if (ticket === this.loadTicket) {
         // A reload after a refused save keeps saying why, not that an earlier read failed;
-        // another week starts clean.
-        if (!again || this.error === this.readError) {
+        // another week starts clean of what was said on the last.
+        if (this.error === (again ? this.readError : errorBefore)) {
           this.error = null;
         }
         this.readError = null;
@@ -437,9 +444,13 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
     );
   }
 
-  /** The week and program can't change while a start, a Restore or a publish is on its way. */
+  /**
+   * The week and program can't change while a start, a Restore or a publish is on its way, nor
+   * while anything made in the editor is (pickerWaits): it finishes on the week it was made on.
+   */
   get pickersLocked() {
     return (
+      this.editorHeld ||
       this.starting ||
       this.versionsWorking ||
       this.publishing ||
@@ -528,12 +539,15 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
 
   // ---------- versions (desktop VersionsDropdown, useSnapshots) ----------
 
-  /** Versions wait while a version action, an edit's save or a publish is on its way. */
+  /**
+   * Versions wait while a version action, a publish or anything made in the editor is on its way: a
+   * Restore would put another week under it (CORE-6.40).
+   */
   get versionsBusy() {
     return (
       this.versionsWorking ||
       this.applying ||
-      this.editBusy ||
+      this.editorHeld ||
       this.publishing ||
       this.setupWorking ||
       !!this.setupAsk
@@ -702,7 +716,7 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
     }
     const disabled = !!this.editsWait;
     // A Clear keeps the week as saved first (WEEK-6.14): it waits while an edit is on its way.
-    const clearHeld = disabled || this.editBusy;
+    const clearHeld = disabled || this.editorHeld;
     const items = [];
     if (this.isDaily) {
       if (this.dayReadable) {

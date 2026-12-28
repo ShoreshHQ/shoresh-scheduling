@@ -35,6 +35,8 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
   slow to open or can't be opened (2026-12-27, #918).
 - Elective Seats' downloaded Summary says "6th choice" for a sixth choice or later, as the screen does,
   not "Choice 6 choice" (2026-12-27, #916 in #917).
+- A change is finished on the week or special schedule it was made on before another one opens, so it
+  never lands on, or is lost to, the next; if it couldn't be made, that is said by name (2026-12-27).
 - Roots: the worksheet bar keeps every button in the window from a phone to a wide screen, on one row
   on a laptop once no import questions are left, and the cards at the bottom read aloud with their
   words apart (2026-12-26).
@@ -122,6 +124,13 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Fixed
 
+- Elective Seats: "Couldn't open…" goes once seats do open, instead of staying over seats it isn't
+  about (2026-12-27, #927).
+- Dragging an activity, event or elective set from the bar under a week lands every time, also let go
+  between two cells or by finger. Nothing on the screen jumps: a click on the bar no longer scrolls
+  the week, a lock no longer makes its row taller, and the bar's activities keep their places while
+  you work. A drag lets go of anything picked up before it. With a cell chosen, just start typing an
+  activity's name to put it there (2026-12-27).
 - Elective Seats no longer says a camper in no bunk can't have a linked choice whole when they were
   given it (2026-12-27).
 - Roots: Undo Last Import stays whole in the window on a small laptop while an import question is

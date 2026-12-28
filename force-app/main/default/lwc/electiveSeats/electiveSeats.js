@@ -1,5 +1,4 @@
 import { LightningElement, api } from "lwc";
-import seatsSetup from "@salesforce/apex/ElectiveSeatsController.seatsSetup";
 import openRun from "@salesforce/apex/ElectiveSeatsController.openRun";
 import assignSeats from "@salesforce/apex/ElectiveSeatsController.assignSeats";
 import changeSeat from "@salesforce/apex/ElectiveSeatsController.changeSeat";
@@ -35,6 +34,7 @@ import { buildBoard, needsLook, problemSections } from "./board";
 import { readRun, toldApart } from "./reading";
 import { askedFor } from "./asked";
 import { askedAt, electiveAt } from "./time";
+import { COMMITTED, WhichRun } from "./whichRun";
 import { NO_SEAT, seatIn, standOf, standsAsLeft, whyNotBack } from "./takeBack";
 import {
   camperScheduleSheets,
@@ -54,7 +54,6 @@ import {
 } from "./clear";
 
 const MEMO = new WeakMap();
-const COMMITTED = "Committed";
 // What people see for a run being worked on (stored as Committed): Greg's pick, 2026-11-12.
 const DRAFT = "Draft";
 const CHANGED = "Changed since";
@@ -115,7 +114,7 @@ const ICONS = {
  * Download (slice E10). Seats are worked out in the browser (c/electiveEngine) and checked
  * by the server as it saves them; locks and hand moves always beat the engine.
  */
-export default class ElectiveSeats extends LightningElement {
+export default class ElectiveSeats extends WhichRun(LightningElement) {
   @api terms;
   // Where the screen starts when Roots' hand opened it ({ weekId, setId, scheduleId, runId }),
   // before the latest run.
@@ -178,6 +177,10 @@ export default class ElectiveSeats extends LightningElement {
     // The refusal's button goes with it, however it is put away (ELECT-5.12).
     if (!message) this.errorAction = null;
   }
+  // The last thing said of a read that failed, and of which run ({ message, runId }: sayNotOpened).
+  notOpened = null;
+  // That message went by itself with the cursor on its Close: once drawn, it goes where Close sends it.
+  cursorLeft = false;
   // The refusal's action in place ("Schedule changed. Assign Again first." offers Assign again).
   errorAction = null;
   status = "";
@@ -188,16 +191,8 @@ export default class ElectiveSeats extends LightningElement {
   historyAt = null;
   // By run, whom its last Assign here moved out of something closed: for this visit (ELECT-4.13).
   moved = {};
-  // The latest read asked for of a run, and of the season's runs: an earlier one's answer is dropped.
+  // The latest read asked for of a run: an earlier one's answer is dropped.
   loadTicket = 0;
-  situationTicket = 0;
-  // How many times the runs were read again after a save: a read asked for before one is older.
-  refreshed = 0;
-  // The run openWeek asked for before the season's runs were read. Not its set and week: with no setup
-  // yet those are `opening`'s, and if that names others this run isn't there, so the start is the usual one.
-  askedEarly = null;
-  // How many save answers were shown: a read sent before one never replaces it (ELECT-5.12).
-  answered = 0;
   // While a run is read with nothing of it on screen yet.
   reading = false;
   // Downloads: the final run as they read it (one read per run and revision), and the rosters
@@ -281,6 +276,11 @@ export default class ElectiveSeats extends LightningElement {
     ) {
       this.startPrint();
     }
+    if (this.cursorLeft) {
+      this.cursorLeft = false;
+      // Now, not before: the seats it came from may have gone with the message.
+      if (!this.error) this.handleCloseError();
+    }
     if (!this.focusAfter) return;
     const selectors = [].concat(this.focusAfter);
     this.focusAfter = null;
@@ -294,167 +294,12 @@ export default class ElectiveSeats extends LightningElement {
     return this.terms || buildTerms([]);
   }
 
-  // ---------- the start: the season's runs, and which one is shown ----------
+  // ---------- the start: the season's runs, and which one is shown (whichRun.js) ----------
 
-  // Never for two seasons: another one's setup comes to a new screen (campSetup.js loadSeason).
-  async loadSituation() {
-    const seasonId = this._setup.season.Id;
-    // Its own ticket: a week picked meanwhile never drops the season's runs (ELECT-5.11).
-    const ticket = ++this.situationTicket;
-    const { refreshed } = this;
-    try {
-      const situation = await seatsSetup({ seasonId });
-      if (ticket !== this.situationTicket) return;
-      if (refreshed !== this.refreshed) {
-        // A save here added or changed a run since: read again, with that run in it.
-        await this.loadSituation();
-        return;
-      }
-      const isFirst = !this.situation;
-      this.situation = situation;
-      this.pickStart(isFirst);
-      await this.loadRun();
-    } catch (e) {
-      if (ticket !== this.situationTicket) return;
-      this.error = failed(`Couldn't open ${this.screenTitle}.`, e);
-    }
-  }
-
-  /**
-   * Opens on a run (Roots' hand, repo ADR 0020 choice 10: the offerings kept below their minimum
-   * are that run's): its set, week, schedule and the run itself; when that run is gone, its set
-   * and week as before. Always true: nothing here waits to change week.
-   */
+  /** Opens on a run (Roots' hand). Always true: nothing here waits to change week. */
   @api
   openWeek(weekId, setId, scheduleId, runId) {
-    const set = this.sets.some((s) => s.Id === setId) ? setId : this.setId;
-    const week = this.weeks.some((w) => w.Id === weekId) ? weekId : this.weekId;
-    const run = this.runAsked(set, week, scheduleId, runId);
-    if (!this.isLoaded) this.askedEarly = { scheduleId, runId };
-    if (
-      set !== this.setId ||
-      week !== this.weekId ||
-      (run && run.id !== this.runId)
-    ) {
-      this.setId = set;
-      this.weekId = week;
-      this.scheduleId = run ? run.scheduleId : null;
-      this.error = null;
-      this.runId = run ? run.id : null;
-      this.pickSchedule();
-      this.loadRun().catch(() => {});
-    }
-    return true;
-  }
-
-  /** The run asked for, while it is still the season's and on that set and week; else null. */
-  runAsked(setId, weekId, scheduleId, runId) {
-    return (
-      this.runs.find(
-        (r) =>
-          r.id === runId &&
-          r.setId === setId &&
-          r.weekId === weekId &&
-          r.scheduleId === scheduleId
-      ) || null
-    );
-  }
-
-  /**
-   * Where the screen starts: as it was, else where it was opened on (opening), else the latest
-   * run's set and week, else the first. The run it was opened on is only for the first time: read
-   * again, the screen stays where the person has gone since.
-   */
-  pickStart(isFirst) {
-    const runs = this.runs;
-    const latest = runs.length ? runs[runs.length - 1] : null;
-    const asked = this.opening || {};
-    if (!this.sets.some((s) => s.Id === this.setId)) {
-      this.setId = this.sets.some((s) => s.Id === asked.setId)
-        ? asked.setId
-        : latest
-          ? latest.setId
-          : this.sets.length
-            ? this.sets[0].Id
-            : null;
-    }
-    if (!this.weeks.some((w) => w.Id === this.weekId)) {
-      this.weekId = this.weeks.some((w) => w.Id === asked.weekId)
-        ? asked.weekId
-        : latest
-          ? latest.weekId
-          : this.weeks.length
-            ? this.weeks[0].Id
-            : null;
-    }
-    const { scheduleId, runId } = this.askedEarly || asked;
-    this.askedEarly = null;
-    const run = this.runAsked(this.setId, this.weekId, scheduleId, runId);
-    if (isFirst && run && !this.runId) {
-      this.scheduleId = run.scheduleId;
-      this.runId = run.id;
-    }
-    this.pickSchedule();
-  }
-
-  pickSchedule() {
-    const options = this.scheduleOptions;
-    if (!options.some((o) => o.value === this.scheduleId)) {
-      // The schedule of this set's latest run on the week (as Roots' hand counts it: RootsSeats).
-      const latest = this.runs
-        .filter(
-          (r) =>
-            r.setId === this.setId &&
-            r.weekId === this.weekId &&
-            options.some((o) => o.value === r.scheduleId)
-        )
-        .pop();
-      this.scheduleId = latest
-        ? latest.scheduleId
-        : options.length
-          ? options[0].value
-          : null;
-    }
-    const mine = this.runsHere;
-    if (!mine.some((r) => r.id === this.runId)) {
-      const committed = mine.find((r) => r.status === COMMITTED);
-      this.runId = committed ? committed.id : mine.length ? mine[0].id : null;
-    }
-  }
-
-  async loadRun() {
-    const runId = this.runId;
-    this.openCell = null;
-    this.openAsked = null;
-    // Taken before "no run", so a slow read of a run already left never lands over this.
-    const ticket = ++this.loadTicket;
-    this.followWaiting = null;
-    if (this.view && this.view.run.id !== runId) this.takeOff();
-    this.reading = Boolean(runId) && !this.view;
-    if (!runId) return;
-    // A save's answer shown while this is read is newer than the read, and may be of the version it
-    // started: the read then shows nothing, and says nothing if it fails.
-    const answered = this.answered;
-    try {
-      const view = await openRun({ runId });
-      if (ticket !== this.loadTicket) return;
-      if (this.answered !== answered) return;
-      this.view = view;
-      this.reading = false;
-      if (view.save && view.save.problem) {
-        this.sayStopped(view);
-      } else if (view.save && this.busy) {
-        // Another run's work still holds the buttons: this save is followed once that is done.
-        this.followWaiting = view;
-      } else if (view.save) {
-        await this.followOpened(view);
-      }
-    } catch (e) {
-      // A run already left says nothing over the run now shown.
-      if (ticket !== this.loadTicket || this.answered !== answered) return;
-      this.reading = false;
-      this.sayOpenFailed(e);
-    }
+    return this.goTo(weekId, setId, scheduleId, runId);
   }
 
   /**
@@ -470,10 +315,49 @@ export default class ElectiveSeats extends LightningElement {
 
   /** ELECT-5.11: the run on screen couldn't be read. */
   sayOpenFailed(e) {
-    this.error = failed(
-      `Couldn't open these ${this.t.sIn("Elective")} ${this.t.pIn("Seats")}.`,
-      e
+    this.sayNotOpened(
+      failed(
+        `Couldn't open these ${this.t.sIn("Elective")} ${this.t.pIn("Seats")}.`,
+        e
+      ),
+      this.runId
     );
+  }
+  /** A read that failed: of a run, or (null) of the season's runs. */
+  sayNotOpened(message, runId) {
+    // The message before goes with its button; the cursor there goes to this one's Close.
+    if (this.cursorIn("error-action")) {
+      this.focusAfter = '[data-id="error-close"]';
+    }
+    this.errorAction = null;
+    this.error = message;
+    this.notOpened = { message, runId };
+  }
+  /**
+   * ELECT-5.11: the season is read, and this run is opened. What was said of a read before goes, but
+   * for the same run's: that stays until its seats are in, so a second failure isn't read aloud twice.
+   */
+  runOpened(runId) {
+    const { notOpened } = this;
+    if (notOpened && (!notOpened.runId || notOpened.runId !== runId)) {
+      this.forgetNotOpened();
+    }
+  }
+  /** The run's seats are in: read, or a save's answer. That the season's runs couldn't be read since is still so. */
+  seatsRead() {
+    if (this.notOpened && this.notOpened.runId) this.forgetNotOpened();
+  }
+  /** Never what was said since of something the person did (a save that failed). */
+  forgetNotOpened() {
+    if (this.error === this.notOpened.message) {
+      this.cursorLeft = this.cursorIn("error-close");
+      this.error = null;
+    }
+    this.notOpened = null;
+  }
+  cursorIn(id) {
+    const on = this.template.activeElement;
+    return Boolean(on && on.dataset.id === id);
   }
 
   /**
@@ -492,21 +376,6 @@ export default class ElectiveSeats extends LightningElement {
     } finally {
       this.busy = false;
     }
-  }
-
-  /** A save's answer shown: a read of the run sent before it never puts older seats back. */
-  showAnswer(view) {
-    this.view = view;
-    this.reading = false;
-    this.answered++;
-  }
-
-  /** Its seats were cleared: none is open until the season is read again, whatever was asked before. */
-  closeRun() {
-    this.runId = null;
-    this.view = null;
-    this.reading = false;
-    this.answered++;
   }
 
   /**
@@ -544,55 +413,6 @@ export default class ElectiveSeats extends LightningElement {
     );
   }
 
-  get runs() {
-    return (this.situation && this.situation.runs) || [];
-  }
-  get sets() {
-    return (
-      (this._setup && this._setup.electives && this._setup.electives.sets) || []
-    );
-  }
-  get weeks() {
-    return (this._setup && this._setup.weeks) || [];
-  }
-  get setOptions() {
-    return this.sets.map((s) => ({ label: s.Name, value: s.Id }));
-  }
-  /** One set is only named; with more, it is a choice. */
-  get asksSet() {
-    return this.sets.length > 1;
-  }
-  get setName() {
-    const set = this.sets.find(({ Id }) => Id === this.setId);
-    return set ? set.Name : "";
-  }
-  get weekOptions() {
-    return this.weeks.map((w) => ({ label: w.Name, value: w.Id }));
-  }
-  /** The week's working schedules (Bring in choices' list): a run names the one it assigns against. */
-  get scheduleOptions() {
-    return scheduleOptions(this._setup, this.weekId);
-  }
-  /** The schedule picker's whole name, on hover (its choice stops at about 8em). */
-  get scheduleName() {
-    const shown = this.scheduleOptions.find((o) => o.value === this.scheduleId);
-    return shown ? shown.label : null;
-  }
-  /** "Schedule:" only when the week has more than one schedule (desktop D2.7). */
-  get asksSchedule() {
-    return this.scheduleOptions.length > 1;
-  }
-  /** This set's runs on this week's schedule, newest first. */
-  get runsHere() {
-    return this.runs
-      .filter(
-        (r) =>
-          r.setId === this.setId &&
-          r.weekId === this.weekId &&
-          r.scheduleId === this.scheduleId
-      )
-      .reverse();
-  }
   /** "Elective seats", or the camp's "Chug spots" (wiki decision 66, word walk W1). */
   get screenTitle() {
     return electiveSeatsTitle(this.t);
@@ -603,55 +423,6 @@ export default class ElectiveSeats extends LightningElement {
   get weekWord() {
     return this.t.s("Week");
   }
-  get isLoaded() {
-    return !!this.situation;
-  }
-  get hasNoSets() {
-    return this.isLoaded && this.sets.length === 0;
-  }
-  get showsPickers() {
-    return this.isLoaded && this.sets.length > 0;
-  }
-  get hasNoRun() {
-    return this.showsPickers && !this.runId;
-  }
-  get noSetsText() {
-    return `No ${this.t.pIn("ElectiveSet")} yet. Make one on ${this.t.p("Elective")} first.`;
-  }
-  get noRunText() {
-    const set = this.sets.find((s) => s.Id === this.setId);
-    const week = this.weeks.find((w) => w.Id === this.weekId);
-    // With more than one schedule, the one picked: Week 1's choices may be on the other one
-    // (word walk W6: "…on Week 1's Generated Schedule yet.").
-    const schedule = this.asksSchedule
-      ? this.scheduleOptions.find((o) => o.value === this.scheduleId)
-      : null;
-    if (schedule && week) {
-      return `No choices imported for ${set ? set.Name : ""} on ${week.Name}'s ${schedule.label.replace(" · Published", "")} yet.`;
-    }
-    return `No choices imported for ${set ? set.Name : ""} in ${week ? week.Name : ""} yet.`;
-  }
-
-  async handleSet(event) {
-    this.setId = event.detail.value;
-    await this.afterPick();
-  }
-  async handleWeek(event) {
-    this.weekId = event.detail.value;
-    this.scheduleId = null;
-    await this.afterPick();
-  }
-  async handleSchedule(event) {
-    this.scheduleId = event.detail.value;
-    await this.afterPick();
-  }
-  async afterPick() {
-    this.runId = null;
-    this.error = null;
-    this.pickSchedule();
-    await this.loadRun();
-  }
-
   /** Another of this set's runs, from the run's menu. */
   async handleRunMenu(event) {
     const value = event.detail.value;
@@ -659,12 +430,7 @@ export default class ElectiveSeats extends LightningElement {
       await this.newVersion();
       return;
     }
-    // The run named again, when it couldn't be read, reads it again.
-    if (value && (value !== this.runId || !this.view)) {
-      this.runId = value;
-      this.error = null;
-      await this.loadRun();
-    }
+    await this.openVersion(value);
   }
 
   // ---------- what is shown ----------
@@ -1202,9 +968,8 @@ export default class ElectiveSeats extends LightningElement {
 
   /** The season's runs read again after a save (a run's state changed, or one was added). */
   async refreshRuns(ticket = this.loadTicket) {
-    this.refreshed++;
     try {
-      this.situation = await seatsSetup({ seasonId: this._setup.season.Id });
+      await this.readRunsAgain();
     } catch (e) {
       // The run on screen is already right; its menu isn't, and the screen says so: never over
       // a run opened since, nor over what is already said (a save that stopped says why).

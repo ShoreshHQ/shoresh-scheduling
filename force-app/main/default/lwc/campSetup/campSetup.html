@@ -8,9 +8,18 @@
 
     <!-- A refusal with no row of its own floats at the foot of the window, so it never moves
          the screen (word walk W4; Greg 2026-11-12). -->
-    <template lwc:if={error}>
+    <template lwc:if={refusalShown}>
       <div class="scheduler-refusal_float" role="alert">
-        <p class="scheduler-refusal" data-id="error">{error}</p>
+        <div>
+          <template lwc:if={error}>
+            <p class="scheduler-refusal" data-id="error">{error}</p>
+          </template>
+          <template for:each={leftLines} for:item="line">
+            <p key={line.key} class="scheduler-refusal" data-id="left-problem">
+              {line.text}
+            </p>
+          </template>
+        </div>
         <lightning-button-icon
           icon-name="utility:close"
           variant="bare"
@@ -1376,6 +1385,7 @@
                     setup={setup}
                     onclose={handleCloseSpecialSchedule}
                     onchanged={handleSpecialScheduleChanged}
+                    onleftproblem={handleLeftProblem}
                     data-id="special-schedule"
                   ></c-special-schedule>
                 </template>
@@ -1617,6 +1627,7 @@
                   onsetupstate={handleSetupState}
                   onweekstate={handleWeekState}
                   onsetupfocus={handleSetupFocus}
+                  onleftproblem={handleLeftProblem}
                   data-setup-state="generatedSchedule"
                 ></c-generated-schedule>
               </div>
@@ -1639,6 +1650,7 @@
                   onsetupstate={handleSetupState}
                   onweekstate={handleWeekState}
                   onsetupfocus={handleSetupFocus}
+                  onleftproblem={handleLeftProblem}
                   data-setup-state="manualBuild"
                 ></c-manual-build>
               </div>

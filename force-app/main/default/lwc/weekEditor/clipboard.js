@@ -6,7 +6,7 @@
  * Each function takes the page (c/weekEditor) first. Read: picked, chosen, focusKey,
  * editGrid, editCtx, schedule, isDaily, dayIndex, groupKey, clipboard, editor, conflict,
  * dailyGridLabel, groupGridLabel. Set: focusKey, chosen, clipboard. Called: handleCellSpace,
- * cellByKey, announce, refuse, say, slotName, runTool.
+ * onlyShows, cellByKey, announce, refuse, say, slotName, runTool.
  */
 import { pasteTool } from "./handEdits";
 import { copyCells } from "./commands";
@@ -205,7 +205,18 @@ export function clipboardShortcut(page, event) {
   }
   if (key === "v") {
     event.preventDefault();
-    handlePaste(page, { keepFocus: true });
+    const at = page.clipboard && pasteOrigin(page);
+    const first =
+      at &&
+      page.editGrid.cells.find(
+        (c) =>
+          c.column === at.column &&
+          c.row <= at.row &&
+          at.row < c.row + (c.length || 1)
+      );
+    if (!first || !page.onlyShows({ key: first.key, repeat: event.repeat })) {
+      handlePaste(page, { keepFocus: true });
+    }
     return true;
   }
   return false;

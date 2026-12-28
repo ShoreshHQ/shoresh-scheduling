@@ -5,7 +5,8 @@
  * counts missing sessions. An activity over its weekly limit carries
  * the needs-a-look corner, and on hover or hold a tile shows "placed of goal" in the counter's
  * dropdown's words. Activities still under their goal come first, then the rest, each by name
- * (as the desktop's ActivityPalette lists still needed first).
+ * (as the desktop's ActivityPalette lists still needed first); the page keeps those places while
+ * things are placed (`order`, LOCK-4.17).
  *
  * In Daily View the measure is the camp's; in Group View the page measures the one bunk shown
  * (the desktop's palette counts one group there), so its tiles and what is short are that bunk's.
@@ -43,9 +44,16 @@ function wordsFor(id, measure) {
  * The tiles: [{ id, name, length, under, over, words, said }]. measure: measureWeek's answer for
  * what the drawer counts. activities: those that can be placed ({ id, name, length }). filter:
  * what was typed in the drawer's Filter box. shortOnly: only those short of their goal, each saying
- * how far (one also over its limit for some bunk too).
+ * how far (one also over its limit for some bunk too). order: activity ids in the places they
+ * keep; one not in it (added since) comes after them.
  */
-export function drawerTiles(measure, activities, filter, shortOnly = false) {
+export function drawerTiles(
+  measure,
+  activities,
+  filter,
+  shortOnly = false,
+  order = []
+) {
   const typed = loose(filter);
   const m = measure || {
     under: { rows: [] },
@@ -73,10 +81,15 @@ export function drawerTiles(measure, activities, filter, shortOnly = false) {
       };
     });
   const byName = (x, y) => x.name.localeCompare(y.name);
-  const short = tiles.filter((t) => t.under).sort(byName);
-  return shortOnly
-    ? short
-    : [...short, ...tiles.filter((t) => !t.under).sort(byName)];
+  const place = new Map(order.map((id, i) => [id, i]));
+  const placeOf = (t) => place.get(t.id) ?? order.length;
+  const first = shortOnly ? tiles.filter((t) => t.under) : tiles;
+  return first.sort(
+    (x, y) =>
+      placeOf(x) - placeOf(y) ||
+      Number(y.under) - Number(x.under) ||
+      byName(x, y)
+  );
 }
 
 /** How many activities are short of their goal: the tiles shortOnly shows. */
