@@ -81,6 +81,8 @@ const GIVE_WAY = (
       file: "board",
       here: "seats/board.ts"
     },
+    // The board as drawn: each elective at each time, or each camper.
+    { screen: "electiveSeats", file: "boardView", here: "seats/board-view.ts" },
     // Which week, set, schedule and version is open, and reading it.
     {
       screen: "electiveSeats",
@@ -107,8 +109,8 @@ const CUT: readonly {
   readonly mark: string;
   readonly by: string;
 }[] = [
-  // The name over the seats, and its pickers (seats/heading.ts).
-  ...["heading", "where"].map((mark) => ({
+  // The name over the seats and its pickers (seats/heading.ts), and the board (seats/board-drawn.ts).
+  ...["heading", "where", "board"].map((mark) => ({
     html: SEATS_HTML,
     mark,
     by: `<div lwc:dom="manual" data-id="${mark}"></div>`
@@ -246,6 +248,7 @@ export default class extends LightningElement {
 
 const TODAYS_WORDS: Readonly<Record<string, string>> = {
   "todays/aboutText": path.join(LWC, "about/aboutText.js"),
+  "todays/electiveSeats/asked": path.join(LWC, "electiveSeats/asked.js"),
   "todays/electiveSeats/asking": path.join(LWC, "electiveSeats/asking.js"),
   "todays/electiveSeats/chosenWords": path.join(
     LWC,

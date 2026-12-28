@@ -678,9 +678,9 @@ describe("the board of a run opened over the door", () => {
     );
     const { offerings, problems } = page.shown(view);
     const said = new Map(
-      offerings.map(({ key, subs, cells }) => [
-        key,
-        [subs[0]?.text, new Set(cells.map(({ seats }) => seats))]
+      offerings.map(({ offering, subs, cells }) => [
+        offering.id,
+        [subs[0], new Set(cells.map(({ seats }) => seats))]
       ])
     );
     assert.deepEqual(
@@ -694,32 +694,6 @@ describe("the board of a run opened over the door", () => {
     assert.deepEqual(
       problems.noSeats.map(({ id }) => id),
       [ARCHERY]
-    );
-  });
-
-  it("draws a dot for each of up to 40 seats, and none beyond", async () => {
-    storage = tab();
-    open(undefined, {
-      ...CAMP,
-      offerings: CAMP.offerings.map((one) => ({
-        ...one,
-        seats: one.id === ROPES ? 40 : 41,
-        noSeatLimit: false,
-        proposed: false
-      }))
-    });
-    await build();
-    const page = await onThePage();
-    const { offerings } = page.shown(await page.openRun());
-    const drawn = (id: string): Set<number> =>
-      new Set(
-        offerings
-          .find(({ key }) => key === id)
-          ?.cells.flatMap(({ offered, dots }) => (offered ? [dots.length] : []))
-      );
-    assert.deepEqual(
-      [drawn(ROPES), drawn(NATURE)],
-      [new Set([40]), new Set([0])]
     );
   });
 

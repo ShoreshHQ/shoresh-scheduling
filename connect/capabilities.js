@@ -232,14 +232,14 @@ function importFile(name, api, description, more = {}, required = []) {
 }
 
 /**
- * import_choices (API-1.117): the Elective seats screen's own Import Choices, a file like an
+ * import_choices (API-1.117): the Elective Seats screen's own Import Choices, a file like an
  * import's, worked out with the screen's own modules (connect/choices.js).
  */
 function bringInChoicesFile() {
   const c = importFile(
     "import_choices",
     "import_choices",
-    "Import campers' elective choices. As the Elective seats screen's Import Choices does: the first import starts the week's seats, later sheets import choices again. Each camper, their bunk and their choices in order are read with the screen's code. The review (without save) gives how many campers, new or already here, choices made by hand that are kept, and names Shoresh doesn't have yet, each at the answer the screen starts it at, with its seen; change a new name's answer only when the person wants it otherwise (ask them about anything the file doesn't make plain), then save. All or none; choices changed by hand are kept. This is how a person's AI imports campers, their bunks and their choices, from a file or from the person's own words: one camper's new or changed choices go as a sheet of that one camper (csv_text with their camper number when the camp uses them, their name exactly as Shoresh has it, their bunk and their choices in order). Campers not on the sheet keep their choices. A camper is matched by number, or by name when there is none, so if the review counts that camper as new, stop and ask the person: saving would add a second camper. When the review asks whether rows of one name are different campers, or which camper a row is, ask the person and answer with different_campers or which_camper.",
+    "Import campers' elective choices. As the Elective Seats screen's Import Choices does: the first import starts the week's seats, later sheets import choices again. Each camper, their bunk and their choices in order are read with the screen's code. The review (without save) gives how many campers, new or already here, choices made by hand that are kept, and names Shoresh doesn't have yet, each at the answer the screen starts it at, with its seen; change a new name's answer only when the person wants it otherwise (ask them about anything the file doesn't make plain), then save. All or none; choices changed by hand are kept. This is how a person's AI imports campers, their bunks and their choices, from a file or from the person's own words: one camper's new or changed choices go as a sheet of that one camper (csv_text with their camper number when the camp uses them, their name exactly as Shoresh has it, their bunk and their choices in order). Campers not on the sheet keep their choices. A camper is matched by number, or by name when there is none, so if the review counts that camper as new, stop and ask the person: saving would add a second camper. When the review asks whether rows of one name are different campers, or which camper a row is, ask the person and answer with different_campers or which_camper.",
     {
       elective_set: {
         type: "string",
@@ -254,7 +254,7 @@ function bringInChoicesFile() {
     },
     ["elective_set", "week"]
   );
-  // Its own family: the Elective seats screen's Import Choices, not an import screen's.
+  // Its own family: the Elective Seats screen's Import Choices, not an import screen's.
   delete c.does;
   delete c.importsWorkbook;
   c.family = "choices";
@@ -1459,7 +1459,7 @@ const CAPABILITIES = [
     ...act(
       "finalize_electives",
       "finalize_electives",
-      "Finalize a week's elective seats. As the Elective seats screen's Finalize does; seats must already be assigned. If it can't be finalized, Shoresh says why: pass that on.",
+      "Finalize a week's elective seats. As the Elective Seats screen's Finalize does; seats must already be assigned. If it can't be finalized, Shoresh says why: pass that on.",
       {
         season: SEASON,
         week: WEEK_FIELDS.week,
@@ -1478,9 +1478,9 @@ const CAPABILITIES = [
     api: "elective_seats_now",
     method: "GET",
     description:
-      "Read a week's elective seats as they are now. As the Elective seats screen shows them: the Draft, or the Final seats when there is none. Each time and what is offered then, each camper's seat at each time (locked, or moved by hand), and seen for assign_elective_seats, move_elective_seat, lock_elective_seat and change_seats: read it right before.",
+      "Read a week's elective seats as they are now. As the Elective Seats screen shows them: the Draft, or the Final seats when there is none. Each time and what is offered then, each camper's seat at each time (locked, or moved by hand), and seen for assign_elective_seats, move_elective_seat, lock_elective_seat and change_seats: read it right before.",
     about:
-      "The seats now, as the Elective seats screen shows them: the Draft, or the Final seats when there is no Draft (it says which). They hold no findings or problems.",
+      "The seats now, as the Elective Seats screen shows them: the Draft, or the Final seats when there is no Draft (it says which). They hold no findings or problems.",
     inputSchema: {
       type: "object",
       properties: ELECTIVE_RUN,
@@ -1497,7 +1497,7 @@ const CAPABILITIES = [
     method: "POST",
     family: "electives",
     description:
-      "Assign a week's elective seats. As the Elective seats screen's Assign seats (or Assign Again) does: every camper is placed from their choices around the locked seats, which stay. Worked out on this computer with the screen's own code: the same choices give the same seats. Send the seen from read_elective_seats_now. There is no undo; assigning again replaces every seat that isn't locked.",
+      "Assign a week's elective seats. As the Elective Seats screen's Assign seats (or Assign Again) does: every camper is placed from their choices around the locked seats, which stay. Worked out on this computer with the screen's own code: the same choices give the same seats. Send the seen from read_elective_seats_now. There is no undo; assigning again replaces every seat that isn't locked.",
     inputSchema: {
       type: "object",
       properties: { ...ELECTIVE_RUN, seen: ELECTIVE_SEEN },
@@ -1573,7 +1573,7 @@ const CAPABILITIES = [
     ...act(
       "change_seats",
       "change_seats",
-      "Start a new draft of final elective seats. As the Elective seats screen's Change seats does: the draft has the campers' choices, locks and moves made by hand; the final seats stay until it is finalized. Send the seen from read_elective_seats_now (it says when they are finalized).",
+      "Start a new draft of final elective seats. As the Elective Seats screen's Change seats does: the draft has the campers' choices, locks and moves made by hand; the final seats stay until it is finalized. Send the seen from read_elective_seats_now (it says when they are finalized).",
       { ...ELECTIVE_RUN, seen: ELECTIVE_SEEN },
       ["seen"]
     )
@@ -1586,7 +1586,7 @@ const CAPABILITIES = [
     api: "electives_to_clear",
     method: "GET",
     description:
-      "Read what clearing electives would take. As the Elective seats screen's end-of-season Clear shows it: each week's campers, choices and seats, draft or final, and what stays for next summer (elective sets, electives, linked choices), with seen for clear_electives.",
+      "Read what clearing electives would take. As the Elective Seats screen's end-of-season Clear shows it: each week's campers, choices and seats, draft or final, and what stays for next summer (elective sets, electives, linked choices), with seen for clear_electives.",
     about:
       "The season's electives as the Clear shows them now. They hold no findings or problems.",
     inputSchema: {
@@ -1604,7 +1604,7 @@ const CAPABILITIES = [
     api: "clear_electives",
     method: "POST",
     description:
-      "Clear a season's electives at its end. As the Elective seats screen's Clear does, the whole season or one week: each week's seats and choices go, and every camper no remaining week uses, for good; elective sets, electives and linked choices stay for next summer. It can't be undone. Send the seen from read_electives_to_clear. Seats not yet finalized are refused.",
+      "Clear a season's electives at its end. As the Elective Seats screen's Clear does, the whole season or one week: each week's seats and choices go, and every camper no remaining week uses, for good; elective sets, electives and linked choices stay for next summer. It can't be undone. Send the seen from read_electives_to_clear. Seats not yet finalized are refused.",
     inputSchema: {
       type: "object",
       properties: {
@@ -2667,9 +2667,9 @@ const CAPABILITIES = [
     family: "files",
     does: "electives",
     description:
-      "Download a finalized week's elective file. Make it exactly as the Elective seats screen's Download menu does, and save it in the Downloads folder on this computer (nothing is sent anywhere else): rosters, print_rosters (a page per elective that opens the browser's Print; Save as PDF there), camper_schedules, full_report, or campers (to edit and import again). It is the newest finalized version; before Finalize there is nothing. Tell the person the file's name and where it was saved.",
+      "Download a finalized week's elective file. Make it exactly as the Elective Seats screen's Download menu does, and save it in the Downloads folder on this computer (nothing is sent anywhere else): rosters, print_rosters (a page per elective that opens the browser's Print; Save as PDF there), camper_schedules, full_report, or campers (to edit and import again). It is the newest finalized version; before Finalize there is nothing. Tell the person the file's name and where it was saved.",
     about:
-      "The file was made on this computer exactly as the Elective seats screen makes it and saved in its Downloads folder; nothing else was changed or sent.",
+      "The file was made on this computer exactly as the Elective Seats screen makes it and saved in its Downloads folder; nothing else was changed or sent.",
     inputSchema: {
       type: "object",
       properties: {

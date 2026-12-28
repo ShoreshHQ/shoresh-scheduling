@@ -618,6 +618,7 @@
           </div>
         </template>
 
+        <!-- board: its places and what stands in for them; this page's own online (cloudflare/app/seats/board-view.ts). -->
         <div class={workClass} aria-busy={isReading} data-id="work">
           <template lwc:if={hasNoSets}>
             <c-empty-state title={noSetsText} data-id="no-sets"></c-empty-state>
@@ -833,6 +834,7 @@
             </template>
           </template>
         </div>
+        <!-- /board -->
 
         <template lwc:if={opened}>
           <c-elective-time

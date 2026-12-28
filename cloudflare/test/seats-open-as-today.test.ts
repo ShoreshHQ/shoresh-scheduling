@@ -1,5 +1,5 @@
 /**
- * Which run Elective Seats opens, before `open-run.ts` and now: the same steps on the whole screen, and
+ * Elective Seats as today's own files open its runs and draw it, and as the online page does: the same steps on the whole screen, and
  * after each, at once and when its answers are heard, the same requests in the same order, everything
  * drawn, every sentence and everything told to the page. Chosen steps first, then made-up ones: `SEAT_OPENS`
  * visits of 40 steps (default 300; more on GitHub, skills/engine-proof), from `SEAT_OPENS_FROM`.
@@ -7,6 +7,7 @@
 import assert from "node:assert/strict";
 import { before, it } from "node:test";
 import {
+  firstDifference,
   heard,
   IN_HEADING,
   opensAsItDid,
@@ -14,10 +15,12 @@ import {
   pageOf,
   type HeadingDrawn,
   type Opener,
+  type Press,
   type PickerId,
   type Screen,
   type Visit
 } from "./seats-open-run.ts";
+import type { Drawn } from "./todays-html.ts";
 
 const VISITS = Number(process.env["SEAT_OPENS"] ?? 300);
 const FROM = Number(process.env["SEAT_OPENS_FROM"] ?? 1);
@@ -147,15 +150,18 @@ class Both {
     }
     assert.deepEqual(is.events, was.events, `told: ${steps}`);
     const [before, now] = [was.drawn(), is.drawn()];
-    assert.deepEqual(seen(now), seen(before), `drawn: ${steps}`);
+    assert.equal(
+      firstDifference(seen(before), seen(now), "drawn"),
+      null,
+      steps
+    );
     this.#note(before);
   }
   #note(drawn: Readonly<Record<string, unknown>>): void {
     const { error } = drawn;
     const pickers = pickersOf(drawn);
     [
-      drawn["hasNoSets"] === true && "no sets",
-      drawn["hasNoRun"] === true && "no run",
+      insteadOfBoard(drawn)?.why.replaceAll("-", " "),
       pickers.length > 0 && !pickers.includes("set") && "one set",
       drawn["showsPickers"] === true && drawn["weekId"] === null && "no week",
       pickers.includes("schedule") && "two schedules",
@@ -252,7 +258,10 @@ class Both {
     const { view } = this.#openers[0].runViewOfSeed(seed);
     return {
       ...view,
-      offerings: view.offerings.map((one) => ({ ...one, limit: one.seats })),
+      offerings: view.offerings.map((one) => ({
+        ...one,
+        limit: one.noLimit || one.seats === 0 ? null : one.seats
+      })),
       run: its,
       revision: its.revision,
       assigned: true,
@@ -313,10 +322,31 @@ class Both {
       screen.handleRunMenu({ detail: { value } })
     );
   }
-  firstCell(): string | undefined {
-    const rows = this.shows("offeringRows") as
-      readonly { readonly cells: readonly { readonly key: string }[] }[] | null;
-    return rows?.[0]?.cells[0]?.key;
+  /** What there is to press on the board, of each kind. */
+  pressable(of: "cell" | "camper" | "seat"): readonly string[] {
+    const ids = (held: Drawn): readonly string[] => {
+      if (typeof held === "string") {
+        return [];
+      }
+      const { [`data-${of}`]: id, disabled } = held.attributes;
+      const isIt =
+        held.tag === "button" && id !== undefined && disabled === undefined;
+      return [...(isIt ? [id] : []), ...held.holds.flatMap(ids)];
+    };
+    return ((this.shows("board") ?? []) as readonly Drawn[]).flatMap(ids);
+  }
+  instead(): ReturnType<typeof insteadOfBoard> {
+    return insteadOfBoard(this.visits[1].drawn());
+  }
+  /** Whether its place is said to be busy. */
+  busyWork(): string | undefined {
+    const [work] = this.shows("board") as readonly Drawn[];
+    return typeof work === "object" ? work.attributes["aria-busy"] : undefined;
+  }
+  presses(press: Press): Promise<this> {
+    return this.does(`presses ${press.join(" ")}`, (screen) => {
+      this.visits.find((one) => one.screen === screen)?.presses(press);
+    });
   }
   shows(name: string): unknown {
     return this.visits[1].drawn()[name];
@@ -331,27 +361,33 @@ function pickersOf(
     typeof shown === "string" ? [] : [shown.id]
   );
 }
+/** What the board's place says when there is no board. */
+function insteadOfBoard(
+  drawn: Readonly<Record<string, unknown>>
+): { readonly why: string; readonly words: unknown } | null {
+  const [work] = (drawn["board"] ?? []) as readonly Drawn[];
+  const [first] = typeof work === "object" ? work.holds : [];
+  return typeof first === "object" && first.tag === "c-empty-state"
+    ? { why: first.attributes["data-id"] ?? "", words: first.has["title"] }
+    : null;
+}
 /** What a person can see of it: the template draws these only under what is asked here. */
 function seen(
   all: Readonly<Record<string, unknown>>
 ): Readonly<Record<string, unknown>> {
-  const { hasNoSets, hasNoRun, hasNoTimes, showsPickers } = all;
+  const hasPickers =
+    all["showsPickers"] === true || insteadOfBoard(all)?.why === "no-sets";
   return Object.fromEntries(
     Object.entries(all)
-      .filter(
-        ([name]) =>
-          (name !== "noSetsText" || hasNoSets === true) &&
-          (name !== "noRunText" || hasNoRun === true) &&
-          (name !== "noTimesText" || hasNoTimes === true) &&
-          (!IN_PICKERS.has(name) || showsPickers === true || hasNoSets === true)
-      )
+      .filter(([name]) => hasPickers || !IN_PICKERS.has(name))
       .map(([name, value]) => [
         name,
-        // A picker takes a choice's label and value; its program is today's own.
-        name === "scheduleOptions" && Array.isArray(value)
-          ? (value as readonly { label: string; value: string }[]).map(
-              (one) => [one.label, one.value]
-            )
+        // Today's keeps the lock itself on a counter's row, which nothing draws or reads.
+        name === "problemList"
+          ? (value as { rows: object[] }[]).map((section) => ({
+              ...section,
+              rows: section.rows.map((row) => ({ ...row, stray: null }))
+            }))
           : value
       ])
   );
@@ -359,10 +395,7 @@ function seen(
 /** What only the pickers draw, or what is under them. */
 const IN_PICKERS = new Set([
   "loadTicket",
-  "noRunText",
-  "noSetsText",
   "scheduleId",
-  "scheduleOptions",
   "setId",
   "weekId",
   "clearScopes",
@@ -412,7 +445,7 @@ it("a set, week and schedule picked fast, answered in every order", async () => 
     await both.picks("week", "w2");
     await both.picks("week", "w1");
     await both.picks("schedule", "s1b");
-    assert.equal(both.shows("hasNoRun"), true);
+    assert.equal(both.instead()?.why, "no-run");
     await both.picks("set", "e2");
     const waiting = [...both.waiting];
     assert.equal(waiting.length, 3);
@@ -428,9 +461,9 @@ it("a set, week and schedule picked fast, answered in every order", async () => 
 it("ELECT-5.12: the work area is busy while another week is read, and not once it can't be", async () => {
   const both = await opened(CAMP, { weekId: "w1", setId: "e1" });
   await both.picks("week", "w2");
-  assert.equal(both.shows("isReading"), "true");
+  assert.equal(both.busyWork(), "true");
   await both.answers([...both.waiting][0] ?? -1, NO);
-  assert.equal(both.shows("isReading"), "false");
+  assert.equal(both.busyWork(), "false");
 });
 
 it("the camp changes its words while the screen is open", async () => {
@@ -526,7 +559,7 @@ it("measures the bar again for what its pickers now say, and once they say it", 
 
 it("a season with no sets, one set, no weeks, and a week with no run", async () => {
   const none = await opened({ ...CAMP, sets: [], runs: [] });
-  assert.equal(none.shows("hasNoSets"), true);
+  assert.equal(none.instead()?.why, "no-sets");
   const one = await opened({
     ...CAMP,
     sets: ["e1"],
@@ -535,7 +568,7 @@ it("a season with no sets, one set, no weeks, and a week with no run", async () 
   assert.deepEqual(one.pickers(), ["week"]);
   await one.picks("week", "w3");
   assert.equal(
-    one.shows("noRunText"),
+    one.instead()?.words,
     "No choices imported for Set 1 in Week 3 yet."
   );
   const noWeeks = await opened({ ...CAMP, weeks: [], schedules: [], runs: [] });
@@ -744,7 +777,7 @@ async function madeUp(seed: number, met: Map<string, number>): Promise<void> {
     const waiting = [...both.waiting];
     const can = both.shows("busy") !== true;
     const runs = [...both.camp.runs.map(({ id }) => id), "new"];
-    switch (below(18)) {
+    switch (below(23)) {
       case 0:
       case 1:
       case 2:
@@ -827,12 +860,38 @@ async function madeUp(seed: number, met: Map<string, number>): Promise<void> {
       }
       case 15:
       case 16: {
-        const cell = both.firstCell();
-        if (cell !== undefined && both.shows("showsBoard") === true) {
-          await both.does("opens a time", (screen) => {
-            screen.openTime(cell);
+        const [cell] = both.pressable("cell");
+        if (cell !== undefined) {
+          await both.presses(["cell", cell]);
+          await both.does("asks", (screen) => {
             screen.handleAsk({ detail: { camperId: "c1" } });
           });
+        }
+        break;
+      }
+      case 17:
+      case 18: {
+        const view = pick(["offering", "camper"]);
+        await both.does(`by ${view}`, (screen) => {
+          screen.showView(view);
+        });
+        break;
+      }
+      case 19:
+      case 20: {
+        const names = both.pressable("camper");
+        const open = both.shows("openAsked");
+        if (typeof open === "string" && below(2) === 0) {
+          await both.presses(["close", open, below(2) === 0]);
+        } else if (names.length > 0) {
+          await both.presses(["camper", pick(names)]);
+        }
+        break;
+      }
+      case 21: {
+        const locks = both.pressable("seat");
+        if (locks.length > 0) {
+          await both.presses(["seat", pick(locks)]);
         }
         break;
       }
