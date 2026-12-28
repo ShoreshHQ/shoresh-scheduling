@@ -4,7 +4,8 @@
  * made, anything but Open or a fixed or recurring activity (PLACED); one they locked (LOCKED) or
  * changed by hand (BY_HAND); an Open cell kept empty by a Lock (LOCKED_EMPTY) or by hand, a fixed
  * activity cleared (CLEARED). A change that takes any keeps the week as a version first, and its
- * line names the locks and hand edits it takes (SetupMatchLines.withLock). Manual Build's draft has no locks, so only PLACED is asked there.
+ * line names the locks and hand edits it takes (SetupMatchLines.withLock). Manual Build's draft has
+ * no marks, so only PLACED is asked there.
  * Generated Schedule can't tell an unlocked placement the director left from one a build made, so
  * both are asked of alike, but only a mark shows it was chosen by hand (byHand): what is said of
  * the others never claims it.
