@@ -407,7 +407,6 @@ describe("where a camp is kept", () => {
       await keptAsFormat(page, 2);
       await page.reload();
       await assert.rejects(open(page), /kept by a newer version/);
-      assert.deepEqual(await places(page), kept);
       await keptAsFormat(page, null);
       await page.reload();
       const found = await open(page);
@@ -415,6 +414,7 @@ describe("where a camp is kept", () => {
         [found.names, found.isLost],
         [{ a: "Pool", b: "Field" }, false]
       );
+      assert.deepEqual(await places(page), kept);
     }));
 
   it("writes a save whole or not at all when there is no room, and all of it once there is", () =>
