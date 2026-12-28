@@ -17,6 +17,14 @@ private class HandMarksTest {
     ',3,'
   };
 
+  // Those marks as a build's answer gives them: a cell each, in the grid's order.
+  private static final List<String> KEPT = new List<String>{
+    '2',
+    '2',
+    '1',
+    '3'
+  };
+
   /** The generated week, Monday saved with these marks. */
   private static Id weekWith(List<String> marks) {
     Id draftId = GeneratedTestData.generated();
@@ -80,8 +88,9 @@ private class HandMarksTest {
   }
 
   // As LOCK-4.3 has it for a lock: each build leaves every mark as it was, and its answer has them
-  // for the screen to go on with. Group B's Open Lunch is filled, so the build does write the day.
-  private static void keepsEveryMark(String action, Integer option) {
+  // (given back here) for the screen to go on with. Group B's Open Lunch is filled, so the build does write the day.
+  private static List<String> marksKeptBy(String action, Integer option) {
+    List<String> marks = new List<String>();
     System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = weekWith(MIXED);
@@ -99,11 +108,9 @@ private class HandMarksTest {
       GeneratedWeek.Result saved = GeneratedTestData.save(built);
       Test.stopTest();
       Assert.isFalse(saved.conflict);
-      List<String> marks = new List<String>();
       for (GeneratedWeek.Cell cell : saved.locks) {
         marks.add(cell.mark);
       }
-      Assert.areEqual(new List<String>{ '2', '2', '1', '3' }, marks);
       Assert.areEqual(MIXED, marksOf(draftId));
       Assert.areEqual(
         GeneratedTestData.a('Soccer'),
@@ -115,21 +122,22 @@ private class HandMarksTest {
         ]
       );
     }
+    return marks;
   }
 
   @IsTest
   static void rebuildKeepsEveryMark() {
-    keepsEveryMark(GeneratedSaves.REBUILD, 1);
+    Assert.areEqual(KEPT, marksKeptBy(GeneratedSaves.REBUILD, 1));
   }
 
   @IsTest
   static void tryAnotherKeepsEveryMark() {
-    keepsEveryMark(GeneratedSaves.TRY_ANOTHER, 2);
+    Assert.areEqual(KEPT, marksKeptBy(GeneratedSaves.TRY_ANOTHER, 2));
   }
 
   @IsTest
   static void fillOpenKeepsEveryMark() {
-    keepsEveryMark(GeneratedSaves.FILL_OPEN, 1);
+    Assert.areEqual(KEPT, marksKeptBy(GeneratedSaves.FILL_OPEN, 1));
   }
 
   // The same, from the server's side: a build from a page that can't read the mark takes the cell for its own.

@@ -15,6 +15,11 @@ Lessons from real failures in this repo. They load when Apex files are touched.
   and fail only in the org (seen in #45, #46, #48). Keep a whole request well under 100 SOQL queries;
   its test must assert the bound with `Limits.getQueries()` for a realistic camp.
 - **Read camp words, labels and describe data once per request**, never per row or in a loop (#60).
+- **Run Code Analyzer on the classes you changed before you push** (#923: four findings cost a round),
+  exactly as CI does, or its limits don't match: `sf code-analyzer run --workspace force-app --target <each
+  changed .cls> --rule-selector Recommended --rule-selector AppExchange --rule-selector Recommended:Security
+  --severity-threshold 3`. A test needs an assertion of its own (one inside a helper doesn't count), and a
+  class near the complexity limit is split, never excused.
 - **Every new Apex class or trigger ships with its `-meta.xml`** (#55). `npm run check:meta` fails
   without one, `npm run check:name-clash` fails on a variable named like a class or static under
   another spelling (Apex ignores case; #46, #48), and `npm run check:reserved-words` on a name that
@@ -46,7 +51,7 @@ Lessons from real failures in this repo. They load when Apex files are touched.
      checkout of the latest `main` (`git fetch`, `git worktree add --detach <folder> origin/main`), never in
      your own worktree, build and deploy with the command from step 1 (link `node_modules` there as your worktree does), then delete the whole list in one command
      (`sf project delete source --target-org shoresh-test --no-prompt`, with a `--metadata
-     <Type>:<Name>` for each: Salesforce refuses to delete one that another still uses). Check that
+<Type>:<Name>` for each: Salesforce refuses to delete one that another still uses). Check that
      it says it succeeded, and remove the checkout (`git worktree remove <folder>`).
   4. If a CI run starts before the org is back, wait for it, finish step 3, and tell the
      coordinator: that run may have failed because of your leftovers.
@@ -55,6 +60,7 @@ Lessons from real failures in this repo. They load when Apex files are touched.
   The coordinator then runs that class in the org before the batch's full run starts (2026-12-26: a
   test added while the org was busy first ran in #886's full run, failed on its own made-up data, and
   cost the hour again).
+
 - **Test setup goes before `Test.startTest()`**, so the code under test gets its own limits; read
   `Limits.getQueries()` (or the bound you care about) before `Test.stopTest()`, and assert async
   results after it.

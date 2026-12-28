@@ -3,9 +3,9 @@
  * two things: whether the person locked it, so nothing changes it, and whether they changed it by
  * hand. Every build keeps a cell with either (Rebuild, Try another, Fill the open cells); Start
  * over clears both. Stored as ScheduleGrid.locks, one row per group in the order of its rows, one
- * cell per time block: '1' locked, '2' changed by hand, '3' both, '' neither. A grid with no mark
- * is stored as version 1, and one with only locks as version 2, exactly as before, so the same day
- * always gives the same text.
+ * cell per time block (ScheduleGridLockRows): '1' locked, '2' changed by hand, '3' both, ''
+ * neither. A grid with no mark is stored as version 1, and one with only locks as version 2,
+ * exactly as before, so the same day always gives the same text.
  */
 public with sharing class ScheduleGridLocks {
   public static final String LOCKED = '1';
@@ -61,45 +61,6 @@ public with sharing class ScheduleGridLocks {
     return MARKS.contains(mark);
   }
 
-  /**
-   * A locked cell asked to change, in the screen's own words (weekEditor lockedWords):
-   * "Locked: Bunk 1 · Monday · Period 2". Both pass staticresources/CellExamples.json.
-   */
-  public static String lockedWords(
-    String groupName,
-    String weekday,
-    String blockName
-  ) {
-    return 'Locked: ' + placeOf(groupName, weekday, blockName);
-  }
-
-  /**
-   * A build that would change a cell changed by hand. No Shoresh as it is now sends one: only a page
-   * or an AI's connector from before builds kept these cells.
-   */
-  public static String byHandWords(
-    String groupName,
-    String weekday,
-    String blockName
-  ) {
-    return AgentRefusal.reloadOr(
-      'Changed by hand: ' + placeOf(groupName, weekday, blockName) + '.',
-      'and try again',
-      'Update the Shoresh connector and try again.'
-    );
-  }
-
-  private static String placeOf(
-    String groupName,
-    String weekday,
-    String blockName
-  ) {
-    return String.join(
-      new List<String>{ groupName, weekday, blockName },
-      ' · '
-    );
-  }
-
   /** Gives one cell (cell: group and time block positions) exactly this mark. */
   public static void put(ScheduleGrid grid, List<Integer> cell, String mark) {
     if (mark != '') {
@@ -138,32 +99,6 @@ public with sharing class ScheduleGridLocks {
     return none;
   }
 
-  /** Writes the lock rows ("l"), only when a cell has a mark. */
-  public static void write(JSONGenerator out, ScheduleGrid grid) {
-    if (!hasAny(grid)) {
-      return;
-    }
-    out.writeFieldName('l');
-    out.writeStartArray();
-    for (List<String> row : grid.locks) {
-      out.writeString(String.join(row, ','));
-    }
-    out.writeEndArray();
-  }
-
-  /** Reads the lock rows, if the stored text has them. */
-  public static void read(Object raw, ScheduleGrid grid) {
-    if (raw == null) {
-      return;
-    }
-    if (!(raw instanceof List<Object>)) {
-      throw new ScheduleGridRules.GridException('its locks can\'t be read');
-    }
-    for (Object row : (List<Object>) raw) {
-      grid.locks.add(String.valueOf(row).split(',', -1));
-    }
-  }
-
   /** Whether any cell has a mark. */
   public static Boolean hasAny(ScheduleGrid grid) {
     return formatOf(grid) != ScheduleGrid.FORMAT_VERSION;
@@ -187,34 +122,6 @@ public with sharing class ScheduleGridLocks {
   public static void tidy(ScheduleGrid grid) {
     if (!hasAny(grid)) {
       grid.locks.clear();
-    }
-  }
-
-  /** The lock rows, when there are any: one per group, one mark per time block. */
-  public static void check(ScheduleGrid grid) {
-    if (grid.locks.isEmpty()) {
-      return;
-    }
-    if (grid.locks.size() != grid.rows.size()) {
-      throw new ScheduleGridRules.GridException(
-        'its locks do not match its groups'
-      );
-    }
-    for (List<String> row : grid.locks) {
-      checkRow(row, grid.blocks.size());
-    }
-  }
-
-  private static void checkRow(List<String> row, Integer blockCount) {
-    if (row.size() != blockCount) {
-      throw new ScheduleGridRules.GridException(
-        'its locks do not match its time blocks'
-      );
-    }
-    for (String cell : row) {
-      if (!isMark(cell)) {
-        throw new ScheduleGridRules.GridException('it has an unclear lock');
-      }
     }
   }
 }

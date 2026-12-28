@@ -1,6 +1,6 @@
 /**
  * What LockGate refuses with, the cell named as the screen names it now: "Locked: Bunk 1
- * (Juniors) · Monday · Period 2" (ScheduleGridLocks.lockedWords; WEEK-6.21, DIV-1.4), or that a
+ * (Juniors) · Monday · Period 2" (lockedWords; WEEK-6.21, DIV-1.4), or that a
  * build would change a cell changed by hand (byHandWords). Names are read
  * here, only once something is refused; a cell whose program can't be found keeps its saved names.
  * Runs in user mode.
@@ -23,8 +23,47 @@ public with sharing class LockedCellWords {
     String weekday = DayWords.say(day.day);
     String blockName = day.grid.blocks[b].name;
     return ScheduleGridLocks.isLocked(change.locked, change.g, b)
-      ? ScheduleGridLocks.lockedWords(groupName, weekday, blockName)
-      : ScheduleGridLocks.byHandWords(groupName, weekday, blockName);
+      ? lockedWords(groupName, weekday, blockName)
+      : byHandWords(groupName, weekday, blockName);
+  }
+
+  /**
+   * A locked cell asked to change, in the screen's own words (weekEditor lockedWords):
+   * "Locked: Bunk 1 · Monday · Period 2". Both pass staticresources/CellExamples.json.
+   */
+  public static String lockedWords(
+    String groupName,
+    String weekday,
+    String blockName
+  ) {
+    return 'Locked: ' + placeOf(groupName, weekday, blockName);
+  }
+
+  /**
+   * A build that would change a cell changed by hand. No Shoresh as it is now sends one: only a page
+   * or an AI's connector from before builds kept these cells.
+   */
+  private static String byHandWords(
+    String groupName,
+    String weekday,
+    String blockName
+  ) {
+    return AgentRefusal.reloadOr(
+      'Changed by hand: ' + placeOf(groupName, weekday, blockName) + '.',
+      'and try again',
+      'Update the Shoresh connector and try again.'
+    );
+  }
+
+  private static String placeOf(
+    String groupName,
+    String weekday,
+    String blockName
+  ) {
+    return String.join(
+      new List<String>{ groupName, weekday, blockName },
+      ' · '
+    );
   }
 
   /** The refused day with the week's others, as the screen counts same-named groups over them. */

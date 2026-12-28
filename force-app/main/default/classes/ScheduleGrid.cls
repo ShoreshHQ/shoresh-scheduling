@@ -149,7 +149,7 @@ public with sharing class ScheduleGrid {
       out.writeString(String.join(row, ','));
     }
     out.writeEndArray();
-    ScheduleGridLocks.write(out, this);
+    ScheduleGridLockRows.write(out, this);
     out.writeEndObject();
     return out.getAsString();
   }
@@ -185,7 +185,7 @@ public with sharing class ScheduleGrid {
         ScheduleGridFrameRules.cellsOf(String.valueOf(row), grid.blocks.size())
       );
     }
-    ScheduleGridLocks.read(raw.get('l'), grid);
+    ScheduleGridLockRows.read(raw.get('l'), grid);
     ScheduleGridRules.check(grid);
     return grid;
   }
