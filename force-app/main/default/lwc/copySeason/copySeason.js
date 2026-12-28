@@ -5,7 +5,7 @@ import { suggestedCopyName, suggestedCopyStart } from "c/setupRules";
 import { failed, saveFailed } from "c/errors";
 import { electiveSeatsTitle } from "c/terms";
 import { FIELD } from "c/schema";
-import { savingNow } from "c/savingNow";
+import { savingNow, wholeRequest } from "c/savingNow";
 import { numberedDay } from "c/dayNames";
 import { dayLabel } from "c/scheduleViews";
 
@@ -221,20 +221,17 @@ export default class CopySeason extends LightningElement {
         whether: `"${name}" was made`,
         look: `Reload the page and look for "${name}" in the ${this.terms.sIn("Season")} list before copying again.`
       });
+    const request = {
+      seasonId: this.season.Id,
+      newName: this.newName,
+      newStartDate: this.newStart
+    };
     try {
-      const seasonId = await savingNow(
-        this,
-        copySeason({
-          seasonId: this.season.Id,
-          newName: this.newName,
-          newStartDate: this.newStart
-        }),
-        {
-          work: `copy ${this.season.Id} ${name}`,
-          done: () => `Copied "${name}".`,
-          failed: notCopied
-        }
-      );
+      const seasonId = await savingNow(this, copySeason(request), {
+        work: wholeRequest("copy a season", request),
+        done: () => `Copied "${name}".`,
+        failed: notCopied
+      });
       this.dispatchEvent(new CustomEvent("copied", { detail: { seasonId } }));
     } catch (e) {
       this.error = notCopied(e);

@@ -46,6 +46,7 @@ export class Place {
     const { page, visit, campVisit } = this;
     const { campId, seasonId } = page;
     return {
+      seasonId,
       isHere: () => visit === this.visit,
       isCampVisit: () => campVisit === this.campVisit,
       isCamp: () => campId === page.campId,

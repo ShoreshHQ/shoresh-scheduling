@@ -10,7 +10,7 @@
  * Set: error, rowSaves, seededNote, weeksFollowed, activityDetailsFor, runs,
  * changedOnServer, deleting, merging, sameLocation, sameLocationError. Called: loadSeason(),
  * readSaved(from), seasonsChanged(from, lead), holdPickers(), run(work, what), askFirst(question),
- * notSaved(records), showError(e), showSaveError(e, notDone, whether, work), showDoneButUnshown(e),
+ * notSaved(records, name), showError(e), showSaveError(e, notDone, whether, work), showDoneButUnshown(e),
  * tellUndone(work, said), workAgain(work), toast(text).
  *
  * Each save takes the place it was made from (page.place.now(), CORE-6.39) before it waits for
@@ -30,6 +30,7 @@ import saveLinkedChoice from "@salesforce/apex/LinkedChoicesController.saveLinke
 import { WEEKDAYS } from "c/importEngine";
 import { turnOffQuestion } from "c/setupRules";
 import { failed, saveFailed, saveRefusedBecause } from "c/errors";
+import { wholeRequest } from "c/savingNow";
 import { seededLines } from "c/specialDetails";
 import { FIELD, OBJECT } from "c/schema";
 
@@ -116,9 +117,9 @@ function detailWorks({
 }
 
 /** One gesture on a linked choice: what it asks, not what was on screen when it did. */
-function gestureOf(edit) {
+function gestureOf(edit, seasonId) {
   const asked = Object.entries(edit).filter(([key]) => !key.startsWith("seen"));
-  return `linked choice ${JSON.stringify(asked)}`;
+  return wholeRequest("linked choice", asked, seasonId);
 }
 
 /** "Same location?" for these places, in whatever order. */
@@ -206,7 +207,7 @@ export function saveLinkedChoiceEdit(page, event) {
       }
     },
     what: `${page.terms.sFirst("LinkedChoice")} not saved.`,
-    works: gestureOf(edit),
+    works: gestureOf(edit, page.seasonId),
     changed: `the ${page.terms.sIn("LinkedChoice")}`,
     onSaved,
     onFailure
@@ -309,7 +310,7 @@ export function saveProblemFix(page, problem, chosen) {
       }
       return result;
     },
-    what: page.notSaved([record]),
+    what: page.notSaved([record], problem.name),
     works: rowWorks({ record }),
     changed: `"${problem.name}"`,
     onSaved: () => page.toast("Saved.")
@@ -326,7 +327,9 @@ export function saveTableRow(page, event) {
   const { detail, target } = event;
   const now = page.place.now();
   // A row that waited its turn in a table since gone was left with that table's season.
-  const from = target.isConnected ? now : { ...now, isHere: () => false };
+  const from = target.isConnected
+    ? now
+    : { ...now, isHere: () => false, seasonId: null };
   // A step that fails in a way no one expected is shown, and the rows after it still go.
   page.rowSaves = page.rowSaves
     .then(() => saveOneRow(page, detail, from))
@@ -370,45 +373,58 @@ export async function weeksBack(page) {
   );
 }
 
-/** A row's save as the changes it makes: each field, and what goes with it; a new row, whole. */
-function rowWorks({ record, extras, sentAs }) {
+/** A saved row's save as the changes it makes: each field, and each thing that goes with it. */
+function rowWorks({ record, extras }) {
   const { sobjectType, Id, ...fields } = record;
-  if (!Id) {
-    return [sentAs || `${sobjectType} new ${JSON.stringify(fields)}`];
-  }
-  const { weeksOff = [], weeksBackOn = [], who } = extras || {};
+  const { weeksOff = [], weeksBackOn = [], who, ...others } = extras || {};
   const parts = [
     ...Object.keys(fields),
     ...weeksOff.map(({ week }) => `off ${week}`),
     ...weeksBackOn.map((off) => `back on ${off}`),
-    ...(who && who.length ? ["who"] : [])
+    ...(who && who.length ? ["who"] : []),
+    // Anything else sent, but what was on screen (seenWho).
+    ...Object.entries(others)
+      .filter(([key]) => !key.startsWith("seen"))
+      .map((other) => JSON.stringify(other))
   ];
   return parts.length
     ? parts.map((part) => `${sobjectType} ${Id} ${part}`)
     : [`${sobjectType} ${Id}`];
 }
 
+/**
+ * Which work a table row's save is, from the request itself. A new row whose table had gone has no
+ * season to go by, so it has no name: what is said of it stays until Close.
+ */
+function requestWorks(request, seasonId) {
+  if (request.record.Id) {
+    return rowWorks(request);
+  }
+  return seasonId ? [wholeRequest("new row", request, seasonId)] : [];
+}
+
 async function saveOneRow(page, detail, from) {
-  const { record, seen, extras, seenWho, onSaved, onFailure, onDone } = detail;
+  const { record, seen, name, sentBefore, onSaved, onFailure, onDone } = detail;
+  const request = {
+    record,
+    seen,
+    extras: { ...detail.extras, seenWho: detail.seenWho }
+  };
   // A place's row with the cursor in it may leave its section once saved (its type changed).
   const held = from.isHere() ? focusedLocation(page) : null;
   let answered = false;
   if (from.isHere()) {
     page.error = null;
   }
-  const work = rowWorks(detail);
-  // The blank row sent before with something else typed is done again too.
-  page.workAgain(detail.sentBefore ? [...work, detail.sentBefore] : work);
+  const work = requestWorks(request, from.seasonId);
+  // The blank row refused before and typed over is done again too.
+  page.workAgain([...work, ...(sentBefore || [])]);
   // The rail's quiet Saved: gone while a row is on its way, back once it is saved.
   const screen = page.screen;
   const markSaved = (saved) => from.isHere() && railSaved(page, screen, saved);
   markSaved(false);
   try {
-    const result = await saveRow({
-      record,
-      seen,
-      extras: { ...extras, seenWho }
-    });
+    const result = await saveRow(request);
     // Someone else changed the row: the table asks, and nothing is saved yet.
     const asked = asksFirst(result);
     if (asked && !from.isHere()) {
@@ -436,7 +452,7 @@ async function saveOneRow(page, detail, from) {
     } else {
       page.showSaveError(
         e,
-        page.notSaved([record]),
+        page.notSaved([record], name),
         page.changeSaved([record]),
         work
       );
@@ -444,7 +460,8 @@ async function saveOneRow(page, detail, from) {
   }
   try {
     if (!answered) {
-      onFailure();
+      // The table's blank row keeps what this was called, to say so when it is sent again.
+      onFailure(work);
     }
   } finally {
     // Always: the table may only send its next row once this one is done.

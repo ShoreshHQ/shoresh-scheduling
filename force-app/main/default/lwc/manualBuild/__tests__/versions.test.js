@@ -629,6 +629,22 @@ describe("c-manual-build: versions and Start from another week", () => {
     expect(labels).toEqual(["Week 1 · Published Oct 18, 2:40 PM (version)"]);
   });
 
+  it("a blank week someone else had started: theirs is shown, and never said as started here", async () => {
+    const element = await render(null);
+    startBlankWeek.mockResolvedValue({
+      ...draft(WITH_SWIM, ["1,2,", "1,,"]),
+      startedBySomeoneElse: true
+    });
+    q(element, '[data-id="start-week"]').click();
+    await flush();
+    expect(q(element, '[data-id="notice"]').textContent).toBe(
+      "Someone else started this week."
+    );
+    expect(q(element, '[data-id="announce"]').textContent).not.toContain(
+      "Started"
+    );
+  });
+
   it("says so when someone else had started the week (nothing copied)", async () => {
     getWeekSources.mockResolvedValue([
       { id: "d9", weekName: "Week 2", name: "Manual Build", isVersion: false }

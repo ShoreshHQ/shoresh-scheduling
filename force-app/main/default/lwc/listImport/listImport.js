@@ -47,7 +47,7 @@ import {
 } from "c/errors";
 import { ANSWERS_UNREAD, rememberedFor } from "c/remembered";
 import { downloadWorkbook, fileNameOf, loadSheetJs } from "c/download";
-import { savingNow } from "c/savingNow";
+import { savingNow, wholeRequest } from "c/savingNow";
 import { ShowToastEvent } from "lightning/platformShowToastEvent";
 import { importTable } from "./table";
 import { listReview, listSaveLabel, listSavePlan, listSaved } from "./flow";
@@ -1094,7 +1094,7 @@ export default class ListImport extends LightningElement {
         this,
         this.workbook ? saveWorkbook({ plan }) : saveList({ plan }),
         {
-          work: `import ${this.setup.season.Id} ${this.screenName} ${this.fileName}`,
+          work: wholeRequest("import a list", plan, this.setup.season.Id),
           done: () => "Imported.",
           failed: notSaved
         }

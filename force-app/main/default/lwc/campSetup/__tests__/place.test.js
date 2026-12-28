@@ -1141,17 +1141,219 @@ describe("CORE-6.39: other work never takes away what is said of work that wasn'
     expect(lines(page)).toEqual([]);
   });
 
-  it("a new row refused, then typed over and saved, takes it away", async () => {
+  // Everything the save sends names it: a field added to the request later is in it by itself.
+  it.each([
+    ["who it covers", { extras: { who: [{ row: 0, targets: ["d1"] }] } }],
+    ["the weeks off", { extras: { weeksOff: [{ row: 0, week: "w1" }] } }],
+    ["the program", { extras: { noDivisionProgram: "p2" } }],
+    ["a field no one has thought of", { extras: { addedLater: 1 } }],
+    [
+      "a field of the row's",
+      { record: { ...LOCATION, Name: "Gym", Later__c: 1 } }
+    ]
+  ])("two new rows alike but for %s", async (_, more) => {
+    const gym = { record: { ...LOCATION, Name: "Gym" } };
+    const page = await refusedThenSaved("locations", gym, {
+      name: "Gym",
+      ...gym,
+      ...more
+    });
+    expect(lines(page)).toHaveLength(1);
+  });
+
+  it("one saved row's change alike but for a part of the request added later", async () => {
+    const row = { record: { ...LOCATION, Id: "l1" } };
     const page = await refusedThenSaved(
       "locations",
-      { record: { ...LOCATION, Name: "Gym" }, sentAs: "Gym" },
-      {
-        record: { ...LOCATION, Name: "Gym 2" },
-        sentAs: "Gym 2",
-        sentBefore: "Gym"
-      }
+      { ...row, extras: { addedLater: 1 } },
+      { ...row, extras: { addedLater: 2 } }
     );
+    expect(lines(page)).toHaveLength(1);
+  });
+
+  /** A new row refused once its season was left, and the same words added again. */
+  const refusedThenAgain = async (send, between) => {
+    const page = await open();
+    const refused = slow(saveRow);
+    await send(page);
+    await toSeason2();
+    await refused.fail();
+    expect(lines(page)).toEqual(['"Cedar" not saved. Offline.']);
+    await between();
+    const saved = slow(saveRow);
+    await send(page);
+    await saved.answer(nsRecord({ id: "x", changed: [] }));
+    await settle(12);
+    expect(saveRow).toHaveBeenCalledTimes(2);
+    return lines(page);
+  };
+  const newRow = (Name, more = {}) =>
+    rowOf({ ...LOCATION, Name }, { name: Name, ...more });
+  const cedar = (page) =>
+    tell(table(page, "locations"), "save", newRow("Cedar"));
+
+  it.each([
+    ["another season", () => null, 1],
+    ["its own season", toSeason1, 0]
+  ])("one new row refused, then added in %s", async (_, between, left) => {
+    expect(await refusedThenAgain(cedar, between)).toHaveLength(left);
+  });
+
+  it("a new row whose table went before its turn can't be placed: it stays until Close", async () => {
+    const page = await open();
+    const first = slow(saveRow);
+    const refused = slow(saveRow);
+    const rows = table(page, "locations");
+    await tell(rows, "save", rowOf({ ...LOCATION, Id: "l1", Name: "Gym" }));
+    await toSeason2();
+    expect(rows.isConnected).toBe(false);
+    // The gone table's next row, once the page has moved on.
+    const event = new CustomEvent("save", {
+      bubbles: true,
+      detail: newRow("Cedar")
+    });
+    Object.defineProperty(event, "target", { value: rows });
+    table(page, "locations").dispatchEvent(event);
+    await first.answer(nsRecord({ id: "l1", changed: [] }));
+    await refused.fail();
+    expect(lines(page)).toEqual(['"Cedar" not saved. Offline.']);
+    const saved = slow(saveRow);
+    await cedar(page);
+    await saved.answer(nsRecord({ id: "x", changed: [] }));
+    await settle(12);
+    expect(lines(page)).toHaveLength(1);
+  });
+
+  it("a new row refused, then typed over in the same row and saved, takes it away", async () => {
+    const page = await open();
+    const rows = table(page, "locations");
+    const refused = slow(saveRow);
+    const gym = newRow("Gym");
+    await tell(rows, "save", gym);
+    await refused.fail();
+    expect(lines(page)).toEqual(['"Gym" not saved. Offline.']);
+    const [[sentBefore]] = gym.onFailure.mock.calls;
+    const saved = slow(saveRow);
+    await tell(rows, "save", newRow("Gym 2", { sentBefore }));
+    await saved.answer(nsRecord({ id: "x", changed: [] }));
+    await settle(12);
     expect(lines(page)).toEqual([]);
+  });
+
+  /** The season with two divisions, on Recurring Activities, or with none, on Bunks. */
+  const typeIn = async (rows, name) => {
+    const fields = [...rows.shadowRoot.querySelectorAll("[data-field]")];
+    const type = (field, detail) => {
+      const input = fields.find((one) => field.test(one.dataset.field));
+      if (input) {
+        Object.assign(input, detail);
+        input.dispatchEvent(new CustomEvent("change", { detail }));
+      }
+    };
+    type(/(^|__)Name$/, { value: name });
+    type(/TimeBlock__c$/, { value: "b1" });
+    type(/Monday__c$/, { checked: true, value: true });
+    await settle();
+    rows.shadowRoot
+      .querySelectorAll("lightning-input, lightning-combobox, input, select")
+      .forEach((input) => {
+        input.reportValidity = () => true;
+        input.checkValidity = () => true;
+      });
+    byId(rows, "add").click();
+    await settle();
+  };
+  const inPrograms = (page, id) =>
+    [...page.shadowRoot.querySelectorAll("c-program")].flatMap((program) => [
+      ...program.shadowRoot.querySelectorAll(
+        `c-editable-table[data-id="${id}"]`
+      )
+    ]);
+
+  it("typed on the screen: one recurring activity's name for Juniors, then for Seniors", async () => {
+    const division = (id, name) => ({
+      division: { Id: id, Name: name },
+      groups: [{ Id: `g-${id}`, Name: `${name} 1`, Division__c: id }]
+    });
+    getSeasonSetup.mockImplementation(async ({ seasonId }) => ({
+      ...setupOf(seasonId),
+      programs: nsRecord([
+        {
+          program: { Id: "p1", Name: "Main", Monday__c: true },
+          timeBlocks: [
+            {
+              Id: "b1",
+              Name: "Period 1",
+              StartTime__c: "09:00",
+              EndTime__c: "10:00"
+            }
+          ],
+          divisions: [division("d1", "Juniors"), division("d2", "Seniors")],
+          fixedActivities: [],
+          recurringActivities: []
+        }
+      ])
+    }));
+    const page = await open();
+    await tell(byId(page, "menu"), "navigate", {
+      screen: "recurringActivities"
+    });
+    await settle(12);
+    const of = (id) =>
+      inPrograms(page, "recurring-activities").find(
+        (rows) => rows.dataset.section === id
+      );
+    const refused = slow(saveRow);
+    const saved = slow(saveRow);
+    await typeIn(of("d1"), "Swim Lessons");
+    await typeIn(of("d2"), "Swim Lessons");
+    await toSeason2();
+    await refused.fail();
+    await saved.answer(nsRecord({ id: "x", changed: [] }));
+    await settle(12);
+    expect(saveRow).toHaveBeenCalledTimes(2);
+    expect(lines(page)).toEqual(['"Swim Lessons" not saved. Offline.']);
+  });
+
+  it("typed on the screen: one bunk's name in two seasons with no divisions", async () => {
+    getSeasonSetup.mockImplementation(async ({ seasonId }) =>
+      JSON.parse(
+        JSON.stringify(setupOf(seasonId)).replace(/"p1"/g, `"p-${seasonId}"`)
+      )
+    );
+    const add = async (page) => {
+      await tell(byId(page, "menu"), "navigate", { screen: "groups" });
+      await typeIn(inPrograms(page, "groups")[0], "Cedar");
+    };
+    expect(await refusedThenAgain(add, () => null)).toHaveLength(1);
+  });
+
+  it("a season's form sent whole: the same name with other dates is another season", async () => {
+    const page = await open();
+    const make = async (start) => {
+      await inMenu(page, "new");
+      page.shadowRoot.querySelectorAll("lightning-input").forEach((input) => {
+        input.reportValidity = () => true;
+      });
+      const type = (field, value) =>
+        tell(
+          q(page, `[data-form="new-season"][data-field="${field}"]`),
+          "change",
+          { value }
+        );
+      await type("name", "Fall");
+      await type("start", start);
+      const save = slow(saveRecords);
+      byId(page, "create-season").click();
+      await settle();
+      return save;
+    };
+    const refused = await make("2026-09-01");
+    await toSeason2();
+    await refused.fail();
+    expect(lines(page)).toHaveLength(1);
+    await make("2027-09-01");
+    expect(lines(page)).toHaveLength(1);
   });
 
   it("a season's name, then its dates", async () => {

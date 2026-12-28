@@ -519,7 +519,11 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
         weekId: this.weekId
       })
     );
-    if (draft) {
+    if (draft && draft.startedBySomeoneElse) {
+      this.weekEditor.setNotice(
+        `Someone else started this ${this.t.sIn("Week")}.`
+      );
+    } else if (draft) {
       this.announce(`Started ${this.weekName}.`);
     }
   }

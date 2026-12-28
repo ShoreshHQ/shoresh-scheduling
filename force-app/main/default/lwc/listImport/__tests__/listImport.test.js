@@ -1879,6 +1879,20 @@ describe("cells pasted from a spreadsheet (INGEST-1.6)", () => {
     ]);
   });
 
+  it("CORE-6.39: two pastes are two works, though both read Pasted cells", async () => {
+    const send = async (name) => {
+      const element = await opened();
+      const told = savesTold(element);
+      await paste(element, ["Activity\tLength", `${name}\t1`].join("\n"));
+      saveOf(element).click();
+      await flush();
+      return told[0].work;
+    };
+    const canoeing = await send("Canoeing");
+    expect(await send("Hiking")).not.toBe(canoeing);
+    expect(await send("Canoeing")).toBe(canoeing);
+  });
+
   it("INGEST-1.6: Paste cells reads what was copied, as ⌘V does", async () => {
     navigator.clipboard = {
       readText: jest.fn(() =>

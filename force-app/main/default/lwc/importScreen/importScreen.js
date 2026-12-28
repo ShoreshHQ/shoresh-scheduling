@@ -53,7 +53,7 @@ import {
 } from "./flow";
 import { loadSheetJs } from "c/download";
 import { FIELD } from "c/schema";
-import { savingNow } from "c/savingNow";
+import { savingNow, wholeRequest } from "c/savingNow";
 
 /**
  * Import last year (slice 4b; ADR 0006), drawn as Greg's approved mock-ups
@@ -1186,21 +1186,16 @@ export default class ImportScreen extends LightningElement {
       if (!plan) {
         throw new Error("The plan could not be made.");
       }
+      const request = JSON.stringify({
+        ...plan,
+        seen: (this.reviewSetup && this.reviewSetup.seen) || null
+      });
       sent = true;
-      this.result = await savingNow(
-        this,
-        saveSetup({
-          plan: JSON.stringify({
-            ...plan,
-            seen: (this.reviewSetup && this.reviewSetup.seen) || null
-          })
-        }),
-        {
-          work: `import ${this.setup.season.Id} ${this.fileNames}`,
-          done: () => "Imported.",
-          failed: notSaved
-        }
-      );
+      this.result = await savingNow(this, saveSetup({ plan: request }), {
+        work: wholeRequest("import", request, this.setup.season.Id),
+        done: () => "Imported.",
+        failed: notSaved
+      });
       this.savedPlan = plan;
       this.savedOpen = plan.open;
       this.stage = "done";

@@ -26,6 +26,7 @@ import { buildTerms } from "c/terms";
 import { eventWords } from "c/lists";
 import { menuMarks, setupProblems } from "c/setupRules";
 import { closeRefusal, failed, doneButUnshown, saveFailed } from "c/errors";
+import { wholeRequest } from "c/savingNow";
 import {
   canOpen,
   createSeasonLabel,
@@ -2434,13 +2435,12 @@ export default class CampSetup extends SaysAndHolds(LightningElement) {
     }
     const from = this.place.now();
     const name = this.newCamp.Name;
-    const which = `create camp ${name}`;
+    const records = [{ sobjectType: OBJECT.Camp, Name: name }];
+    const which = wholeRequest("create", records);
     this.formAgain(which);
     await this.run(
       async (saved) => {
-        const [campId] = await saveRecords({
-          records: [{ sobjectType: OBJECT.Camp, Name: name }]
-        });
+        const [campId] = await saveRecords({ records });
         saved();
         if (from.isHere()) {
           goTo(this, campId, null);
@@ -2601,20 +2601,19 @@ export default class CampSetup extends SaysAndHolds(LightningElement) {
     }
     const from = this.place.now();
     const name = this.newSeason.Name;
-    const which = `create season ${this.campId} ${name}`;
+    const records = [
+      {
+        sobjectType: OBJECT.Season,
+        [SEASON.Camp]: this.campId,
+        [SEASON.Status]: "Planning",
+        ...this.newSeason
+      }
+    ];
+    const which = wholeRequest("create", records);
     this.formAgain(which);
     await this.run(
       async (saved) => {
-        const [seasonId] = await saveRecords({
-          records: [
-            {
-              sobjectType: OBJECT.Season,
-              [SEASON.Camp]: this.campId,
-              [SEASON.Status]: "Planning",
-              ...this.newSeason
-            }
-          ]
-        });
+        const [seasonId] = await saveRecords({ records });
         saved();
         await this.seasonsChanged(from, async () => {
           if (from.isHere() && this.mode === "newSeason") {
@@ -2926,10 +2925,13 @@ export default class CampSetup extends SaysAndHolds(LightningElement) {
   }
 
   /**
-   * A save that didn't go through: what it was (the rows' kind in the camp's words, or the
+   * A save that didn't go through: what it was (the row's name, else the rows' kind in the camp's words, or the
    * screen's name), said only when the reason isn't Shoresh's own (W4); what was typed is kept (ADR 0001 §9).
    */
-  notSaved(records) {
+  notSaved(records, name) {
+    if (name) {
+      return `"${name}" not saved.`;
+    }
     const type = records && records.length ? records[0].sobjectType : null;
     const kind = Object.keys(OBJECT).find((k) => OBJECT[k] === type);
     const what = kind

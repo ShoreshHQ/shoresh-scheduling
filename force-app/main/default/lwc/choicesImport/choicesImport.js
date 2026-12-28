@@ -42,7 +42,7 @@ import {
   whichRows
 } from "./review";
 import { loadSheetJs } from "c/download";
-import { savingNow } from "c/savingNow";
+import { savingNow, wholeRequest } from "c/savingNow";
 
 const STEPS = 3;
 
@@ -873,7 +873,7 @@ export default class ChoicesImport extends LightningElement {
         this,
         bringInChoices({ request: JSON.stringify(request) }),
         {
-          work: `import choices ${this.setup.season.Id} ${this.fileName}`,
+          work: wholeRequest("import choices", request, this.setup.season.Id),
           done: (result) => importedSaid(result, t).text,
           failed: notImported
         }
