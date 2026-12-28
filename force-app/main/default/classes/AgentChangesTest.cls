@@ -347,6 +347,26 @@ private class AgentChangesTest {
     }
   }
 
+  // LOCK-5.2, API-1.176: a cell the person changed by hand since the agent read it, holding the
+  // same: the change is made, and what the connector holds for Undo names their mark.
+  @IsTest
+  static void aCellChangeSaysTheHandEditItFoundForItsUndo() {
+    System.runAs(TestData.scheduler()) {
+      GeneratedTestData.camp();
+      Id draftId = GeneratedTestData.generated();
+      GeneratedTestData.changedByHand(draftId);
+      Test.startTest();
+      List<Object> answer = send('schedule_cell', cell('Gym games', 'Soccer'));
+      Test.stopTest();
+      Assert.areEqual(200, answer[0], String.valueOf(answer[1]));
+      Assert.areEqual(GeneratedTestData.a('Soccer'), periodTwo(draftId));
+      Assert.areEqual(
+        GeneratedTestData.changedByHandFound(),
+        undo.get('marks_found')
+      );
+    }
+  }
+
   // LOCK-4.13: the lock gate is the server's too. A change an AI sends over a lock it saw, or
   // naming the locks to leave as only an Undo does, is refused, nothing changed: the person unlocks
   // first (unlock_cells), as on the screen.

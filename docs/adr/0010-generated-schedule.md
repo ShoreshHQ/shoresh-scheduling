@@ -570,9 +570,9 @@ limits.
       shows every line; clicking a line opens that group's week at that cell. Manual Build's
       route is unchanged;
     - after a save, a screen reader hears _Filled 34 of 36._
-25. **No hand edits on this screen yet.** A hand edit is a lock (decision 2), so an edit without
-    one would be undone by the next Rebuild. Changing cells (drag, type, Delete, undo) comes with
-    locks in G4, reusing Manual Build's editing then.
+25. **No hand edits on this screen yet.** A hand edit is kept by every build, which
+    needs its cell marked (the amendment "hand edits are kept, not locked", 2026-12-27). Changing cells (drag, type, Delete, undo) comes with
+    those marks in G4, reusing Manual Build's editing then.
 26. **Shared layout CSS** `c/shoreshScheduleScreen` (CSS only, like `c/shoreshTokens`): the
     toolbar, view toggle, pills, Activity View cards and legend. Manual Build imports it too
     (wave 4 review, 2026-11-25), so the rules both build screens share are written once.
@@ -894,7 +894,7 @@ refused; `saveWeek`'s locks after a save (none after Start over); `inputFor`.
     toolbar as in Manual Build (before the week is drawn, under the pickers). The screen keeps its
     counters below the grid, its confirms and its conflict box. What it hands the editor:
     - **its saver**: each hand edit goes through `saveEdits` (`GeneratedScheduleController.
-saveSlots`, §33), so every cell it changes is locked (decision 2). A run keeps the locks the
+saveSlots`, §33), so every cell it changes is marked changed by hand. A run keeps the locks the
       editor names as seen when the director made it (`locksBefore`; the data module fills them
       in only for a run that names none). After each save the screen goes on with the week the
       server sent (`saved`; days, locks and revision replaced together, never patched), so a
