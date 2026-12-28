@@ -182,9 +182,9 @@ describe("a file being made is said, for a screen reader", () => {
 describe("the campers' file leaves out whose choices can't be read, and says so", () => {
   it("names the Full Report as where they are", async () => {
     const view = finalView();
-    view.campers = view.campers.map((c) =>
-      c.id === "c2" ? { ...c, choices: "{not a list" } : c
-    );
+    view.campers = view.campers.map((c) => {
+      return c.id === "c2" ? { ...c, choices: "{not a list" } : c;
+    });
     seatsSetup.mockResolvedValue({ runs: [ONE, TWO] });
     openRun.mockResolvedValue(view);
     runDownload.mockResolvedValue(finalDownload({ view }));
