@@ -79,6 +79,10 @@ These take seconds and have each cost a full round when left to GitHub:
   that names it (2026-12-25, #866)
 - `npx sfdx-lwc-jest -- --maxWorkers=1 rulebook/__tests__/limits` when you named or changed a number in
   `core/`: it lists them all, beside JavaScript's (2026-12-27, #911)
+- when you changed a call to Apex or an event a screen fires:
+  `npx sfdx-lwc-jest -- --maxWorkers=1 scripts/__tests__/apex-aura-inputs` (a call spells out its
+  parameter names) and, in `cloudflare/`, `node --test --import ./test/limit.ts test/seats-open-as-today.test.ts`
+  (it runs the seats screen whole and compares what it tells the page) (2026-12-28, #920)
 - current `main` is merged in
 - on a branch stacked on another, a clash in a file you didn't touch belongs to the branch below:
   take neither side whole, get that branch's own merge (2026-12-24: taking main's whole `ci.yml`,

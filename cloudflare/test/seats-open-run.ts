@@ -263,6 +263,43 @@ const CALLS = [
   "clearElectives"
 ];
 
+/** A save told to the page (`lwc/savingNow`). */
+interface Saving {
+  readonly save: Promise<unknown>;
+  readonly isShown: () => boolean;
+  readonly work: unknown;
+  readonly done: (result: unknown) => string;
+  readonly failed: (error: unknown) => string;
+  readonly refused: (result: unknown) => string | null;
+}
+/** What the page can say of it: which work, and once it is answered, every sentence it holds. */
+function toldOf({
+  save,
+  isShown,
+  work,
+  done,
+  failed,
+  refused
+}: Saving): object {
+  const told = { work, shown: isShown(), said: ["not answered"] as unknown[] };
+  const say = (sentence: () => unknown): unknown => {
+    try {
+      return uncoded(String(sentence()));
+    } catch (error) {
+      return `threw ${String(error)}`;
+    }
+  };
+  save.then(
+    (result) => {
+      told.said = [say(() => done(result)), say(() => refused(result))];
+    },
+    (error: unknown) => {
+      told.said = [say(() => failed(error))];
+    }
+  );
+  return told;
+}
+
 async function opener(
   instead: Readonly<Record<string, string>>
 ): Promise<Opener> {
@@ -298,10 +335,15 @@ export { runViewOfSeed } from "${REPO}/rulebook/differential/boardCamps.js";
       });
       const screen = Object.assign(makeScreen(), {
         connected: true,
+        // On the page, as every screen here: a save is answered only to a screen still there.
+        isConnected: true,
         terms: buildTerms(words),
         barFit: { fit: () => undefined, stop: () => undefined },
         dispatchEvent: ({ type, detail }: CustomEvent) => {
-          events.push([type, detail]);
+          events.push([
+            type,
+            type === "saving" ? toldOf(detail as Saving) : detail
+          ]);
         }
       });
       const read = (name: string): unknown => {

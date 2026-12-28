@@ -227,11 +227,19 @@ export default class CopySeason extends LightningElement {
       newStartDate: this.newStart
     };
     try {
-      const seasonId = await savingNow(this, copySeason(request), {
-        work: wholeRequest("copy a season", request),
-        done: () => `Copied "${name}".`,
-        failed: notCopied
-      });
+      const seasonId = await savingNow(
+        this,
+        copySeason({
+          seasonId: request.seasonId,
+          newName: request.newName,
+          newStartDate: request.newStartDate
+        }),
+        {
+          work: wholeRequest("copy a season", request),
+          done: () => `Copied "${name}".`,
+          failed: notCopied
+        }
+      );
       this.dispatchEvent(new CustomEvent("copied", { detail: { seasonId } }));
     } catch (e) {
       this.error = notCopied(e);
