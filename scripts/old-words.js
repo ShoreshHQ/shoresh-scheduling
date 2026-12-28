@@ -6,7 +6,8 @@
  *
  * The words: what a case in rulebook/cases answered on the base branch, two words or more, that no answer
  * there says now, but for the names the cases themselves were given ("Group A"). Fails on each string in
- * an Apex test that still has them, and on a changed file it can't compare: taken out, or without "cases".
+ * an Apex test that still has them, and on a changed file without "cases", which it can't read. All that a
+ * deleted file said counts as gone.
  *
  * What it can't see: a message the rulebook doesn't hold, words split over two strings or with a
  * placeholder in them ({0}), and a case whose id changed with its words.
@@ -52,12 +53,12 @@ const givenBy = ({ cases: _, ...rest }, cases) => [
 ];
 
 /**
- * The words the cases in both files answered before, and none in `all` (every file as it is now)
+ * The words the cases in both files answered before (every case, when `after` is gone), and none in `all` (every file as it is now)
  * answers. A name the cases were given is the made-up camp's, not Shoresh's wording.
  */
 function goneWords(before, after, all = [after]) {
   const kept = new Set(casesOf(after).map(({ id }) => id));
-  const cases = casesOf(before).filter(({ id }) => kept.has(id));
+  const cases = casesOf(before).filter(({ id }) => !after || kept.has(id));
   const rest = new Set([
     ...givenBy(before, casesOf(before)),
     ...all.flatMap((file) => casesOf(file).flatMap(answersOf))
@@ -104,8 +105,8 @@ function main(base) {
     return;
   }
   const lost = changed
-    .filter(({ was, now }) => ![was, now].every(hasCases))
-    .map(({ name, now }) => `${name} ${now ? "has no cases" : "is gone"}`);
+    .filter(({ now }) => now && !hasCases(now))
+    .map(({ name }) => `${name} has no cases`);
   if (lost.length > 0) {
     console.error(`Can't compare the rulebook's words:\n${lost.join("\n")}`);
     process.exit(1);
@@ -133,7 +134,7 @@ function main(base) {
     process.exit(1);
   }
   console.log(
-    `Old words check passed: ${gone.length} changed in the rulebook, none left in an Apex test.`
+    `Old words check passed: ${gone.length} gone from the rulebook, none left in an Apex test.`
   );
 }
 

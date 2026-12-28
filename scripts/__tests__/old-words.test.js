@@ -168,16 +168,33 @@ describe("the script, run as CI runs it", () => {
     expect(said).toContain(`${APEX}:3`);
   });
 
-  it("fails, naming it, on a file it can't compare: taken out, or with no cases", () => {
+  it("fails, naming it, on a file whose cases are no longer under that name", () => {
     write(CASES, { rows: NEW.cases });
     expect(run("HEAD")).toEqual({
       status: 1,
       said: expect.stringContaining(`${CASES} has no cases`)
     });
-    git("rm", "-qf", CASES);
+  });
+
+  it("counts all a deleted file said as gone, and fails only on what a test still says", () => {
+    git("rm", "-q", CASES);
+    const { status, said } = run("HEAD");
+    expect(status).toBe(1);
+    expect(said).toContain(`${APEX}:3 says "Elective seats"`);
+
+    write(APEX, test("  String s = 'on the Elective Seats screen';"));
     expect(run("HEAD")).toEqual({
-      status: 1,
-      said: expect.stringContaining(`${CASES} is gone`)
+      status: 0,
+      said: expect.stringContaining("passed: 2 ")
+    });
+  });
+
+  it("lets a deleted file's words stand where another file says them", () => {
+    git("rm", "-q", CASES);
+    write("rulebook/cases/other.json", OLD);
+    expect(run("HEAD")).toEqual({
+      status: 0,
+      said: expect.stringContaining("passed: 0 ")
     });
   });
 
