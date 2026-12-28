@@ -5,6 +5,7 @@
  */
 import { createElement } from "lwc";
 import CampSetup from "c/campSetup";
+import { floatRefusal } from "c/errors";
 import { savingNow } from "c/savingNow";
 import { openQuestion } from "test-support/ask";
 import { flush } from "test-support/flush";
@@ -26,6 +27,8 @@ import archiveSeason from "@salesforce/apex/SeasonArchive.archive";
 import bringBackSeason from "@salesforce/apex/SeasonArchive.bringBack";
 import undoImport from "@salesforce/apex/ImportController.undoImport";
 import setUpNamed from "@salesforce/apex/SpecialPlacingController.setUpNamed";
+import putOnDay from "@salesforce/apex/SpecialPlacingController.putOnDay";
+import takeOffDay from "@salesforce/apex/SpecialPlacingController.takeOffDay";
 
 const MOCKS = [
   getCamps,
@@ -44,7 +47,9 @@ const MOCKS = [
   archiveSeason,
   bringBackSeason,
   undoImport,
-  setUpNamed
+  setUpNamed,
+  putOnDay,
+  takeOffDay
 ];
 
 const HELD = "One moment: a change is still being saved.";
@@ -899,4 +904,308 @@ describe("CORE-6.39: a screen's save whose screen has gone is told by the page",
     expect(heard).toHaveBeenCalledWith(OFFLINE);
     expect(said(page)).toBeNull();
   });
+});
+
+// ---------- review of 2026-12-27, third round ----------
+
+describe("CORE-6.39: the seasons list is read again after a save that changes it, whatever is picked meanwhile", () => {
+  /** The save answered, and season 2 picked while the camp's words are still read after it. */
+  const pickedMeanwhile = async (page, answer, after) => {
+    const words = slow(getLabels);
+    await answer();
+    seasonsOf.c1 = after;
+    await pick(page, "season", "s2");
+    await words.answer(nsRecord(LABELS));
+    await settle(12);
+    return [seasonShown(page), seasonsOffered(page)];
+  };
+
+  it.each([
+    ["deleted", (page) => deletingSeason(page)],
+    ["archived", (page) => deletingSeason(page, archiveSeason)]
+  ])("a season %s", async (_, start) => {
+    const page = await open();
+    const save = await start(page);
+    expect(await pickedMeanwhile(page, () => save.answer(), [S2])).toEqual([
+      "s2",
+      ["s2"]
+    ]);
+  });
+
+  it("a copied season undone", async () => {
+    const page = await open();
+    const save = await undoing(page);
+    const undone = { removed: 1, restored: 0, kept: [], seasonRemoved: true };
+    expect(
+      await pickedMeanwhile(page, () => save.answer(undone), [S2])
+    ).toEqual(["s2", ["s2"]]);
+  });
+
+  it("a season brought back", async () => {
+    seasonsOf.c1 = [{ ...S1, Archived__c: true }, S2];
+    const page = await open();
+    await inMenu(page, "open:s1");
+    bringBackSeason.mockResolvedValueOnce();
+    expect(
+      await pickedMeanwhile(page, () => inMenu(page, "bringBack"), [S1, S2])
+    ).toEqual(["s2", ["s1", "s2"]]);
+  });
+
+  it("a season deleted whose camp can't be read again is not offered", async () => {
+    const page = await open();
+    const save = await deletingSeason(page);
+    getLabels.mockRejectedValueOnce(OFFLINE);
+    seasonsOf.c1 = [S2];
+    await save.answer();
+    await settle(12);
+    expect(seasonsOffered(page)).toEqual(["s2"]);
+  });
+});
+
+describe("CORE-6.39: a link to a season that is gone still opens the screen it asked for", () => {
+  const gone = { c__season: "zz", c__preview: "electives" };
+
+  it("while the page is open", async () => {
+    const page = await open();
+    await link({ c__camp: "c2", ...gone });
+    await settle(12);
+    expect([seasonShown(page), screensShown(page)]).toEqual([
+      "o1",
+      ["electives"]
+    ]);
+  });
+
+  it("as the page opens", async () => {
+    const opening = open();
+    await link({ c__camp: "c1", ...gone });
+    const page = await opening;
+    await settle(12);
+    expect([seasonShown(page), screensShown(page)]).toEqual([
+      "s1",
+      ["electives"]
+    ]);
+  });
+});
+
+describe("CORE-6.39: the person's own change that wasn't made stays said", () => {
+  /** A season's creation refused while a link's season is read, then its screen opened. */
+  async function refusedThenOpened() {
+    const page = await open();
+    const save = await creating(page);
+    seasonsOf.c1 = [S1, S2];
+    const read = slow(getSeasonSetup);
+    await link({ c__season: "s2", c__preview: "electives" });
+    await save.fail();
+    await read.answer(setupOf("s2"));
+    await settle(12);
+    expect(screensShown(page)).toEqual(["electives"]);
+    return page;
+  }
+
+  it("after the link's screen opens, and after another season is picked", async () => {
+    const page = await refusedThenOpened();
+    expect(said(page)).toContain("Season not created. Offline.");
+    await pick(page, "season", "s1");
+    expect(said(page)).toContain("Season not created. Offline.");
+  });
+
+  it("until it is closed", async () => {
+    const page = await refusedThenOpened();
+    byId(page, "error-close").click();
+    await settle();
+    expect(said(page)).toBeNull();
+  });
+
+  it("until the same work is done again", async () => {
+    const page = await refusedThenOpened();
+    await creating(page);
+    expect(said(page)).toBeNull();
+  });
+
+  it("beside a read that failed since, which goes with its season", async () => {
+    const page = await refusedThenOpened();
+    getSeasonSetup.mockRejectedValueOnce({ body: { message: "No access." } });
+    await pick(page, "season", "s1");
+    expect(said(page)).toContain("Season not created. Offline.");
+    expect(said(page)).toContain("No access.");
+    await pick(page, "season", "s2");
+    expect(said(page)).toContain("Season not created. Offline.");
+    expect(said(page)).not.toContain("No access.");
+  });
+
+  it("above another screen's newer refusal", async () => {
+    const page = await refusedThenOpened();
+    const other = { error: "Its own." };
+    floatRefusal(other, "Its own.", null);
+    await settle();
+    expect(said(page)).toContain("Season not created. Offline.");
+    expect(other.error).toBe("Its own.");
+    expect(
+      byId(page, "error").parentElement.classList.contains("refusal_above")
+    ).toBe(true);
+  });
+});
+
+it("CORE-6.39: a first camp created while a link is followed opens, not left on the first-visit form", async () => {
+  getCamps.mockImplementation(async () => nsRecord([]));
+  const page = await open();
+  byId(page, "camp-name").reportValidity = () => true;
+  const save = slow(saveRecords);
+  page.shadowRoot.querySelector("lightning-button").click();
+  await settle();
+  await link({ c__camp: "c2", c__season: "o1" });
+  getCamps.mockImplementation(async () => nsRecord([WILLOW]));
+  await save.answer(["c1"]);
+  await settle(12);
+  expect(byId(page, "camp-name").textContent).toBe("Camp Willow");
+  expect(toastsSaid()).toHaveLength(1);
+});
+
+it("CORE-6.39: a second pick while the pickers are held is read out again, in the same words", async () => {
+  const page = await open();
+  const save = await creating(page);
+  const heard = [];
+  const pickHeld = async () => {
+    await pick(page, "season", "s2");
+    heard.push(byId(page, "held-said").textContent);
+  };
+  await pickHeld();
+  await pickHeld();
+  expect(heard[1]).not.toBe(heard[0]);
+  expect(heard.map((text) => text.trim())).toEqual([HELD, HELD]);
+  await save.fail();
+});
+
+it("CORE-6.39: a held picker has why as its description, and each press says it again", async () => {
+  const page = await open();
+  const picker = byId(page, "season-picker");
+  const press = async (event) => {
+    picker.dispatchEvent(event);
+    await settle();
+    return byId(page, "held").textContent;
+  };
+  const click = () => new MouseEvent("click", { bubbles: true });
+  const key = (name) =>
+    new KeyboardEvent("keydown", { key: name, bubbles: true });
+  expect((await press(click())).trim()).toBe("");
+  expect(byId(page, "held-why")).toBeNull();
+  const save = await creating(page);
+  expect(byId(page, "held-why").textContent).toBe(HELD);
+  for (const which of ["season-picker", "camp-picker"]) {
+    expect(byId(page, which).getAttribute("aria-describedby")).toMatch(
+      /^held-why/
+    );
+  }
+  const first = await press(click());
+  const second = await press(key("Enter"));
+  expect([first.trim(), second.trim()]).toEqual([HELD, HELD]);
+  expect(second).not.toBe(first);
+  // Passing by it says nothing more; the pick a click makes, with that click, does.
+  expect(await press(key("Tab"))).toBe(second);
+  picker.dispatchEvent(new CustomEvent("change", { detail: { value: "s2" } }));
+  expect(await press(click())).not.toBe(second);
+  await save.fail();
+  expect(byId(page, "held-why")).toBeNull();
+  expect(picker.getAttribute("aria-describedby")).toBeNull();
+});
+
+describe("CORE-6.39: a question that closes because another season opened is said in the status line", () => {
+  const leftSaid = (page) => byId(page, "left-said").textContent;
+
+  it("an ordinary question; gone as the next one is asked", async () => {
+    const page = await open();
+    await tell(table(page, "weeks"), "delete", {
+      recordId: "w1",
+      label: "Week 1"
+    });
+    const { heading } = q(page, "c-ask");
+    expect(leftSaid(page)).toBe("");
+    await toSeason2();
+    expect(q(page, "c-ask")).toBeNull();
+    expect(leftSaid(page)).toBe(
+      `"${heading}" was closed: another season is open now.`
+    );
+    await tell(table(page, "locations"), "merge", { recordIds: ["l1", "l2"] });
+    expect(leftSaid(page)).toBe("");
+  });
+
+  it("Same location?", async () => {
+    const page = await open();
+    await tell(table(page, "locations"), "merge", { recordIds: ["l1", "l2"] });
+    await toSeason2();
+    expect(leftSaid(page)).toBe(
+      '"Same location?" was closed: another season is open now.'
+    );
+  });
+
+  it("nothing open, or a merge already on its way: nothing is said of a question", async () => {
+    const page = await open();
+    await toSeason2();
+    expect(leftSaid(page)).toBe("");
+    await tell(table(page, "locations"), "merge", { recordIds: ["l1", "l2"] });
+    slow(mergeLocations);
+    await tell(q(page, "c-same-location"), "merge", {
+      keepId: "l1",
+      groupsThatFit: 1
+    });
+    await toSeason1();
+    expect(leftSaid(page)).toBe("");
+  });
+});
+
+describe("CORE-6.39: a special day put on, or taken off, a day", () => {
+  const DAY = { Id: "sd1", Name: "Visiting Day" };
+  async function openDetails(dates = []) {
+    getSeasonSetup.mockImplementation(async ({ seasonId }) => ({
+      ...setupOf(seasonId),
+      special: {
+        specialDays: [nsRecord(DAY)],
+        specialEvents: [],
+        briefs: dates
+      }
+    }));
+    const page = await open();
+    const details = byId(page, "special-details");
+    details.open("sd1");
+    await settle();
+    return {
+      page,
+      press: async (id) => {
+        details.shadowRoot.querySelector(`[data-id="${id}"]`).click();
+        await settle();
+      }
+    };
+  }
+
+  it("holds the pickers", async () => {
+    const { page, press } = await openDetails();
+    const save = slow(putOnDay);
+    await press("put-on-day");
+    await press("put");
+    await pick(page, "season", "s2");
+    expect(byId(page, "held").textContent.trim()).toBe(HELD);
+    expect(seasonShown(page)).toBe("s1");
+    await save.fail();
+  });
+
+  it.each([
+    ["refused", (save) => save.fail(), "Visiting Day wasn't put on a day."],
+    [
+      "asked which to keep",
+      (save) => save.answer({ asks: "Use this one instead?" }),
+      "Visiting Day wasn't put on a day. That day has another one."
+    ]
+  ])(
+    "%s once a link opened another season: said there",
+    async (_, end, why) => {
+      const { page, press } = await openDetails();
+      const save = slow(putOnDay);
+      await press("put-on-day");
+      await press("put");
+      await toSeason2();
+      await end(save);
+      await settle(12);
+      expect(said(page)).toContain(why);
+    }
+  );
 });

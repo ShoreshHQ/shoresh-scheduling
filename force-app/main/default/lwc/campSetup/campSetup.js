@@ -25,13 +25,7 @@ import {
 import { buildTerms } from "c/terms";
 import { eventWords } from "c/lists";
 import { menuMarks, setupProblems } from "c/setupRules";
-import {
-  closeRefusal,
-  failed,
-  doneButUnshown,
-  floatRefusal,
-  saveFailed
-} from "c/errors";
+import { closeRefusal, failed, doneButUnshown, saveFailed } from "c/errors";
 import {
   canOpen,
   createSeasonLabel,
@@ -81,7 +75,7 @@ import {
   turnOffAnyway,
   weeksBack
 } from "./setupSaves";
-import { Place, goTo } from "./place";
+import { Place, SaysAndHolds, goTo } from "./place";
 import {
   bringBack,
   deleteSeasonAsked,
@@ -92,8 +86,8 @@ import {
 
 // Names as the package has them (c/schema).
 const SEASON = FIELD.Season;
-// Why the camp and season pickers wait (CORE-6.39).
-const HELD = "One moment: a change is still being saved.";
+// The camp words' save, among the changes not made (tellUndone).
+const CAMP_WORDS = "camp words";
 const LOCATION = FIELD.Location;
 const ACTIVITY = FIELD.Activity;
 const OFFER = FIELD.Offering;
@@ -244,7 +238,7 @@ function linkOf(fields) {
   );
 }
 
-export default class CampSetup extends LightningElement {
+export default class CampSetup extends SaysAndHolds(LightningElement) {
   camps = [];
   campId;
   seasons = [];
@@ -255,14 +249,19 @@ export default class CampSetup extends LightningElement {
   screen = "roots";
   // The floating refusal at the window's foot: one at a time on the page, and Close puts the
   // cursor back where it was (errors floatRefusal).
+  // It says two kinds of thing (CORE-6.39). error: a message about a read, or one said for this
+  // place alone, gone with the next change, screen or season. undone: each of the person's own
+  // changes that wasn't made ({ work, said }), which stays until they close it or do that work again.
   floatingError = null;
-  get error() {
-    return this.floatingError;
-  }
-  set error(message) {
-    floatRefusal(this, message, this.floatingError);
-    this.floatingError = message || null;
-  }
+  undone = [];
+  // The person's own saves on their way (their answer, not the reads after them), and how often a
+  // camp or season was asked for meanwhile: why not yet is said until the save is answered.
+  saves = 0;
+  heldAsked = 0;
+  // The question that closed because another season opened, for the status line.
+  leftSaid = "";
+  // Another component's refusal floats too: this one stands above it (makeWay).
+  isAbove = false;
   // A question before saving (c-ask): { heading, lines, confirmLabel }.
   ask;
   // The screen's heading is to take the cursor once the screen is drawn (focusHeading).
@@ -559,7 +558,10 @@ export default class CampSetup extends LightningElement {
           ? live.Id
           : null;
       if (this.seasonId && next !== this.seasonId) {
+        // A link's season that is gone: the screen it asked for still opens, on the one shown.
+        const { previewOpened } = this;
         goTo(this, this.campId, next);
+        this.previewOpened = previewOpened;
         still = this.place.opening();
       }
       this.seasonId = next;
@@ -617,23 +619,35 @@ export default class CampSetup extends LightningElement {
     }
   }
 
-  /** Its camp's seasons, if that camp is the one open now. */
-  async readSavedSeasons(from) {
-    if (from.isCamp()) {
-      await this.readSeasons();
+  /**
+   * After every save that changes a camp's list of seasons: lead() goes where the save leads (true
+   * once it opened the camp, its list with it). Whatever stopped that (another season picked
+   * meanwhile, a read that failed), the list is still read again, so a season gone is never offered
+   * and a new one always is. Whether it opened.
+   */
+  async seasonsChanged(from, lead) {
+    let opened = false;
+    try {
+      opened = (await lead()) === true;
+    } finally {
+      if (!opened && from.isCamp()) {
+        await this.readSeasons();
+      }
     }
+    return opened;
   }
 
   /** The season is gone (deleted, archived, undone): the camp opens on another, if it was open. */
   async seasonGone(from) {
-    if (!from.isSeason()) {
-      await this.readSavedSeasons(from);
-      return;
-    }
-    goTo(this, this.campId, null);
-    this.seasonOpen = false;
-    this.screen = "roots";
-    await this.loadCamp();
+    await this.seasonsChanged(from, () => {
+      if (!from.isSeason()) {
+        return false;
+      }
+      goTo(this, this.campId, null);
+      this.seasonOpen = false;
+      this.screen = "roots";
+      return this.loadCamp();
+    });
   }
 
   /**
@@ -813,8 +827,9 @@ export default class CampSetup extends LightningElement {
     }
   }
 
-  /** The floating refusal is put away (it goes by itself with the next change too). */
+  /** The floating refusal is put away. */
   handleCloseError() {
+    this.undone = [];
     closeRefusal(this, () => {
       if (this.mode === "screens") {
         this.focusScreenHeading(this.screen);
@@ -2410,12 +2425,12 @@ export default class CampSetup extends LightningElement {
           records: [{ sobjectType: OBJECT.Camp, Name: name }]
         });
         saved();
-        if (!from.isHere()) {
-          // A link opened another camp meanwhile: that one stays.
+        if (from.isHere()) {
+          goTo(this, campId, null);
+        } else {
+          // A link opened another camp meanwhile: that one stays, if there is one.
           this.toast(`Created "${name}".`);
-          return;
         }
-        goTo(this, campId, null);
         await this.loadCamps();
       },
       "Camp not created.",
@@ -2431,89 +2446,12 @@ export default class CampSetup extends LightningElement {
     await this.run(() => this.loadCamp());
   }
 
-  // ---------- the pickers held while a save is running (CORE-6.39) ----------
-
-  // The person's own saves on their way (their answer, not the reads after them).
-  saves = 0;
-  // A camp or season was asked for meanwhile: why not yet, said until the save is answered.
-  heldAsked = false;
-
-  get pickersHeld() {
-    return this.saves > 0;
-  }
-  get heldSaid() {
-    return this.pickersHeld && this.heldAsked ? HELD : null;
-  }
-  get campPickTitle() {
-    return this.pickersHeld ? HELD : this.campName;
-  }
-  get seasonPickTitle() {
-    return this.pickersHeld ? HELD : this.seasonName;
-  }
-  get pickClass() {
-    return `head-pick herecomesthe-row herecomesthe-row_name${this.pickersHeld ? " head-pick_held" : ""}`;
-  }
-
-  /** A save begins: the pickers wait. Gives back what lets them go, once. */
-  holdPickers() {
-    this.saves += 1;
-    let held = true;
-    return () => {
-      if (held) {
-        held = false;
-        this.saves -= 1;
-        this.heldAsked = this.heldAsked && this.saves > 0;
-      }
-    };
-  }
-
-  /**
-   * A save on a screen inside the page (c/savingNow): the pickers are held until it is answered.
-   * The screen says how it went; gone by then, the page does, and reads what it changed.
-   */
-  async handleSaving(event) {
-    const { save, isShown, done, failed: notDone } = event.detail;
-    const from = this.place.now();
-    const release = this.holdPickers();
-    let result;
-    try {
-      result = await save;
-    } catch (e) {
-      if (!isShown()) {
-        this.error = notDone(e);
-      }
-      return;
-    } finally {
-      release();
-    }
-    if (isShown()) {
-      return;
-    }
-    this.toast(done(result));
-    await this.run(async (saved) => {
-      saved();
-      await this.readSaved(from);
-      await this.readSavedSeasons(from);
-    });
-  }
-
-  /** Whether a pick has to wait: the picker keeps the cursor and what it showed, and it is said. */
-  heldForSave(picker, shown) {
-    if (!this.pickersHeld) {
-      return false;
-    }
-    this.heldAsked = true;
-    if (picker) {
-      picker.value = shown;
-    }
-    return true;
-  }
-
   /** Camp words saved (the editor shows "Saved"): every screen reads them again. */
   async handleLabelsSaved() {
     // The director stays where they are: the save ran as they left a box, maybe by clicking
     // another screen, New season or Copy this season. So only the words and the season are read
     // again, never loadCamp, which would choose the screen.
+    this.workAgain(CAMP_WORDS);
     await this.run(async () => {
       await this.readWords();
       await this.loadSeason();
@@ -2525,7 +2463,7 @@ export default class CampSetup extends LightningElement {
     // Another camp's words are on that screen by now: the editor that failed is gone.
     const isGone = !event.target.isConnected;
     if (isGone || this.currentScreen !== "campWords") {
-      this.error = event.detail.message;
+      this.tellUndone(CAMP_WORDS, event.detail.message);
     }
   }
 
@@ -2655,15 +2593,17 @@ export default class CampSetup extends LightningElement {
           ]
         });
         saved();
-        if (from.isHere() && this.mode === "newSeason") {
-          this.screen = "roots";
-          if (await this.loadCamp(seasonId)) {
-            return;
+        await this.seasonsChanged(from, async () => {
+          if (from.isHere() && this.mode === "newSeason") {
+            this.screen = "roots";
+            if (await this.loadCamp(seasonId)) {
+              return true;
+            }
           }
-        }
-        // Another place was picked meanwhile, or the form was cancelled: the person stays there.
-        this.toast(`Created "${name}".`);
-        await this.readSavedSeasons(from);
+          // Another place was picked meanwhile, or the form was cancelled: the person stays there.
+          this.toast(`Created "${name}".`);
+          return false;
+        });
       },
       `${this.terms.s("Season")} not created.`,
       `the ${this.terms.sIn("Season")} was created`
@@ -2696,28 +2636,28 @@ export default class CampSetup extends LightningElement {
     const from = this.place.now();
     await this.run(async (saved) => {
       saved();
-      if (this.isCopy) {
-        this.mode = "screens";
-        this.screen = "roots";
-        if (await this.loadCamp(event.detail.seasonId)) {
-          this.toast(
-            `Copied. You are now looking at the new ${this.terms.sIn("Season")}.`
-          );
-          return;
+      await this.seasonsChanged(from, async () => {
+        if (this.isCopy) {
+          this.mode = "screens";
+          this.screen = "roots";
+          if (await this.loadCamp(event.detail.seasonId)) {
+            this.toast(
+              `Copied. You are now looking at the new ${this.terms.sIn("Season")}.`
+            );
+            return true;
+          }
         }
-      }
-      // Another place was picked meanwhile: the person stays there.
-      this.toast("Copied.");
-      await this.readSavedSeasons(from);
+        // Another place was picked meanwhile: the person stays there.
+        this.toast("Copied.");
+        return false;
+      });
     });
   }
 
   /** After an import is saved: the season again, with what it added (the summary stays up). */
   async handleImported() {
-    await this.run(async () => {
-      await this.loadSeason();
-      await this.readSeasons();
-    });
+    const from = this.place.now();
+    await this.run(() => this.seasonsChanged(from, () => this.loadSeason()));
   }
 
   /** In Settings, each outside system's last batch that stands (API-2.6). */
@@ -2849,6 +2789,7 @@ export default class CampSetup extends LightningElement {
    */
   askFirst(question) {
     this.focusBack = focusedElement();
+    this.leftSaid = "";
     this.ask = question;
     return new Promise((resolve) => {
       this.answerAsk = resolve;
@@ -2899,6 +2840,7 @@ export default class CampSetup extends LightningElement {
     const { isHere } = this.place.now();
     this.runs += 1;
     this.error = null;
+    this.workAgain(notDone);
     let changed = false;
     // A save holds the pickers until it is answered; a read, or the read after a save, never does.
     const release = notDone ? this.holdPickers() : () => {};
@@ -2996,8 +2938,8 @@ export default class CampSetup extends LightningElement {
    * A save that failed, at the window's foot: notDone only when that is known, otherwise that
    * Shoresh can't tell whether it was done (whether names it; CORE-6.25).
    */
-  showSaveError(e, notDone, whether) {
-    this.error = saveFailed(notDone, e, { whether });
+  showSaveError(e, notDone, whether, work = notDone) {
+    this.tellUndone(work, saveFailed(notDone, e, { whether }));
     if (this.mode === "loading") {
       this.mode = "screens";
     }

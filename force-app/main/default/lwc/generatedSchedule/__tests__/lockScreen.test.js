@@ -19,6 +19,7 @@ import setLocksOnServer from "@salesforce/apex/GeneratedScheduleController.setLo
 import { buildTerms } from "c/terms";
 import { nsRecord } from "test-support/namespace";
 import { PROGRAM, SCHEDULE, SMALL, WEEK, camp, keeping } from "./data/camp";
+import { savesTold } from "test-support/saves-told";
 import { flush, until } from "test-support/flush";
 
 const SETUP = nsRecord({
@@ -152,6 +153,20 @@ describe("locks on the Generated Schedule screen", () => {
     await flush();
     expect(menuLabels(element)).toContain("Lock Bunk 1");
     expect(menuLabels(element)).not.toContain("Lock Monday");
+  });
+
+  it("CORE-6.39: a Lock on its way is told to the page, with what to say if this screen goes", async () => {
+    const element = await render(savedWeek());
+    const told = savesTold(element);
+    setLocksOnServer.mockReturnValueOnce(new Promise(() => {}));
+    await choose(element, "Lock Monday");
+    expect(told[0].done()).toBe("Locked Monday.");
+    expect(
+      told[0].refused({
+        status: "refused",
+        error: { body: { message: "Offline." } }
+      })
+    ).toBe("Monday wasn't locked. Offline.");
   });
 
   it("Lock saves through the data module, then shows the week as saved and says so", async () => {

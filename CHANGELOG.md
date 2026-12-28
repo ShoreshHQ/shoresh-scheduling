@@ -122,13 +122,13 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Fixed
 
-- Saved Versions weeks and versions, camps and seasons: switching quickly from one to another no
-  longer shows the one you left, or a slow answer or failure from it, over the one you chose. A
+- When you switch quickly between camps, seasons, weeks or saved versions, the one you chose is the
+  one you see: a slow answer or failure from the one you left no longer shows over it. A
   question, an Undo, open details or a file for the camp or season you left never acts on the next.
   While your own change is being saved (a season created, copied, deleted, archived or brought back,
-  or an import) the camp and season pickers wait and say so, and if a link opened another season
-  meanwhile you are still told how it went. This covers Saved Versions, Import choices and Camp
-  Setup (2026-12-27, #920).
+  an import, a week built or published, elective seats) the camp and season pickers wait and say
+  so, and if a link opened another season meanwhile you are still told how it went. A change of
+  yours that wasn't saved stays said until you close it or do it again (2026-12-27, #920).
 - Elective Seats no longer says a camper in no bunk can't have a linked choice whole when they were
   given it (2026-12-27).
 - Roots: Undo Last Import stays whole in the window on a small laptop while an import question is

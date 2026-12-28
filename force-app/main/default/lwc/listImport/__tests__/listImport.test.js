@@ -8,6 +8,7 @@ import undoImport from "@salesforce/apex/ImportController.undoImport";
 import { answerAsk } from "test-support/ask";
 import { buildTerms } from "c/terms";
 import { bareRecord, nsRecord } from "test-support/namespace";
+import { savesTold } from "test-support/saves-told";
 import { flush } from "test-support/flush";
 
 /** What a plan writes, without what its review showed (each record's seen, CORE-6.29). */
@@ -145,13 +146,6 @@ function choice(label, within) {
   return [...within.querySelectorAll("button")].find(
     (b) => b.textContent.trim() === label
   );
-}
-
-/** What a screen tells Camp Setup of its own saves (c/savingNow), as { done, failed } said. */
-function savesTold(element) {
-  const told = [];
-  element.addEventListener("saving", ({ detail }) => told.push(detail));
-  return told;
 }
 
 describe("c-list-import", () => {

@@ -10,25 +10,20 @@ const CHILD_PROCESS = "/^(node:)?child_process$/";
 const NO_SHELL = [
   {
     selector: `CallExpression[callee.name='require'][arguments.0.value=${CHILD_PROCESS}]:not(VariableDeclarator[id.type='ObjectPattern'] > CallExpression)`,
-    message:
-      'Take only execFile from child_process: const { execFile } = require("child_process").'
+    message: "Take only execFile from child_process: const { execFile } = require(\"child_process\")."
   },
   {
     selector: `VariableDeclarator[init.arguments.0.value=${CHILD_PROCESS}] > ObjectPattern > Property[key.name!='execFile']`,
-    message:
-      "Run a program with execFile and its arguments as a list, so no shell reads them."
+    message: "Run a program with execFile and its arguments as a list, so no shell reads them."
   },
   {
     selector: "Property[key.name='shell'], Property[key.value='shell']",
-    message:
-      "No shell: run the program with execFile and its arguments as a list."
+    message: "No shell: run the program with execFile and its arguments as a list."
   }
 ];
 const NO_VM = {
-  selector:
-    "CallExpression[callee.name='require'][arguments.0.value=/^(node:)?vm$/]",
-  message:
-    "Only script.js runs text as code, in its walled-off worker (API-1.119)."
+  selector: "CallExpression[callee.name='require'][arguments.0.value=/^(node:)?vm$/]",
+  message: "Only script.js runs text as code, in its walled-off worker (API-1.119)."
 };
 
 module.exports = defineConfig([
@@ -219,7 +214,8 @@ module.exports = defineConfig([
   // Every test file: no test left focused (`it.only` would run alone, and CI would stay green) or
   // switched off, and every test asserts something: a complete expect(...).toX(...), or one of the
   // repository's helpers that does (jest/week-editor.js's two, lists' roundtrip and
-  // noDivision suites', version.test.js's checkGrid, Camp Setup's three on its held pickers). A new helper that asserts goes in this list.
+  // noDivision suites', version.test.js's checkGrid, Camp Setup's three on its held
+  // pickers). A new helper that asserts goes in this list.
   {
     files: ["**/__tests__/**/*.js"],
     plugins: { jest: jestPlugin },

@@ -377,3 +377,8 @@
     calc(var(--scheduler-s4) * 2);
   list-style: disc;
 }
+
+/* A change not made stays while a newer message floats at the window's foot: it stands above it. */
+.refusal_above {
+  margin-bottom: calc(5 * var(--scheduler-s3));
+}

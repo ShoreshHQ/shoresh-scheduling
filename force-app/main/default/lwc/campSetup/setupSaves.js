@@ -9,9 +9,9 @@
  * campId, terms, template, weeksFollowed, deleting, merging, sameLocation, rowSaves, place.
  * Set: error, rowSaves, seededNote, weeksFollowed, activityDetailsFor, runs,
  * changedOnServer, deleting, merging, sameLocation, sameLocationError. Called: loadSeason(),
- * readSaved(from), readSavedSeasons(from), holdPickers(), run(work, what), askFirst(question),
- * notSaved(records), showError(e, what), showSaveError(e, notDone, whether), showDoneButUnshown(e),
- * toast(text).
+ * readSaved(from), seasonsChanged(from, lead), holdPickers(), run(work, what), askFirst(question),
+ * notSaved(records), showError(e), showSaveError(e, notDone, whether, work), showDoneButUnshown(e),
+ * tellUndone(work, said), workAgain(work), toast(text).
  *
  * Each save takes the place it was made from (page.place.now(), CORE-6.39) before it waits for
  * anything: it always goes, a failure is always said, and what else it does to the page (notes,
@@ -29,12 +29,14 @@ import saveWhoLeadsIt from "@salesforce/apex/ActivitiesController.saveWhoLeadsIt
 import saveLinkedChoice from "@salesforce/apex/LinkedChoicesController.saveLinkedChoice";
 import { WEEKDAYS } from "c/importEngine";
 import { turnOffQuestion } from "c/setupRules";
-import { saveFailed, saveRefusedBecause } from "c/errors";
+import { failed, saveFailed, saveRefusedBecause } from "c/errors";
 import { seededLines } from "c/specialDetails";
 import { FIELD, OBJECT } from "c/schema";
 
 const LOCATION = FIELD.Location;
 const ACTIVITY = FIELD.Activity;
+// "Same location?", among the changes not made (page.tellUndone).
+const MERGE = "merge";
 
 /** A save refused because someone else changed it since it was shown (CORE-6.26). */
 function changedSince(error) {
@@ -213,6 +215,7 @@ export function saveForm(
       if (from.isHere()) {
         page.error = null;
       }
+      page.workAgain(what);
       try {
         // Each save says what was seen (CORE-6.26): none writes a saved record blind.
         const result = await save();
@@ -223,10 +226,10 @@ export function saveForm(
         if (onSaved) {
           onSaved(result);
         }
-        await page.readSaved(from);
-        if (reloadSeasons) {
-          await page.readSavedSeasons(from);
-        }
+        const readSaved = () => page.readSaved(from);
+        await (reloadSeasons
+          ? page.seasonsChanged(from, readSaved)
+          : readSaved());
       } catch (e) {
         if (saved) {
           page.showDoneButUnshown(e);
@@ -235,7 +238,7 @@ export function saveForm(
           onFailure(saveRefusedBecause(what, e, { whether }));
           if (!stillShown()) {
             // The row is gone, so the floating message names what failed.
-            page.error = saveFailed(what, e, { whether });
+            page.tellUndone(what, saveFailed(what, e, { whether }));
           }
         } else {
           page.showSaveError(e, what, whether);
@@ -333,6 +336,9 @@ async function saveOneRow(page, detail, from) {
   if (from.isHere()) {
     page.error = null;
   }
+  // A row by its record; one still to be made, by its kind.
+  const work = `${record.sobjectType} ${record.Id || "new"}`;
+  page.workAgain(work);
   // The rail's quiet Saved: gone while a row is on its way, back once it is saved.
   const screen = page.screen;
   const markSaved = (saved) => from.isHere() && railSaved(page, screen, saved);
@@ -371,7 +377,8 @@ async function saveOneRow(page, detail, from) {
       page.showSaveError(
         e,
         page.notSaved([record]),
-        page.changeSaved([record])
+        page.changeSaved([record]),
+        work
       );
     }
   }
@@ -426,19 +433,20 @@ export async function turnOffAnyway(
     return true;
   }
   const from = page.place.now();
+  page.workAgain(failedWhat);
   let placed = [];
   page.runs += 1;
   try {
     placed = await placedInWeeks({ weeksOff: asks });
   } catch (e) {
-    page.showError(e, failedWhat);
+    page.tellUndone(failedWhat, failed(failedWhat, e));
     return false;
   } finally {
     page.runs -= 1;
   }
   if (!from.isHere()) {
     // The question would be about the season left, and its row has gone: said, never lost.
-    page.error = failedWhat;
+    page.tellUndone(failedWhat, failedWhat);
     return false;
   }
   if (!placed.length) {
@@ -467,12 +475,13 @@ async function askAndDelete(page, { recordId, name, onDeleted }, from) {
   const notDeleted = `"${name}" not deleted.`;
   // The server's question (SetupDelete), as the AI asks it: what goes with the record, or why
   // it can't be deleted yet.
+  page.workAgain(notDeleted);
   let preview;
   try {
     preview = await deletePreview({ recordId });
   } catch (e) {
     if (from.isHere()) {
-      page.showError(e, notDeleted);
+      page.tellUndone(notDeleted, failed(notDeleted, e));
     }
     return;
   }
@@ -481,7 +490,7 @@ async function askAndDelete(page, { recordId, name, onDeleted }, from) {
     return;
   }
   if (preview.refusal) {
-    page.showError({ body: { message: preview.refusal } }, notDeleted);
+    page.tellUndone(notDeleted, failed(notDeleted, refusalOf(preview.refusal)));
     return;
   }
   // Asked without making the page busy: the row's delete button keeps the focus, so Cancel
@@ -515,7 +524,9 @@ async function askAndDelete(page, { recordId, name, onDeleted }, from) {
 /** "Same location?" for a place and the places whose names match it (ADR 0012). */
 export function showSameLocation(page, event) {
   page.error = null;
+  page.workAgain(MERGE);
   page.sameLocationError = null;
+  page.leftSaid = "";
   page.sameLocation = placesFor(page, event.detail.recordIds);
 }
 
@@ -632,6 +643,7 @@ export async function mergeAsked(page, event) {
   const asked = page.sameLocation.map((place) => place.id);
   const from = page.place.now();
   const release = page.holdPickers();
+  page.workAgain(MERGE);
   page.merging = true;
   page.sameLocationError = null;
   let merged = false;
@@ -671,7 +683,7 @@ export async function mergeAsked(page, event) {
     // The refusal says more than a failed reload would.
     await page.readSaved(from).catch(() => null);
     if (!from.isHere()) {
-      page.error = saveFailed(notMerged, e, { whether: mergedInto });
+      page.tellUndone(MERGE, saveFailed(notMerged, e, { whether: mergedInto }));
       return;
     }
     const places = placesFor(page, asked);
@@ -682,7 +694,7 @@ export async function mergeAsked(page, event) {
       });
     } else {
       page.sameLocation = null;
-      page.error = saveFailed(notMerged, e, { whether: mergedInto });
+      page.tellUndone(MERGE, saveFailed(notMerged, e, { whether: mergedInto }));
       locationsTable(page, keepId).focusRowOf(keepId);
     }
   } finally {

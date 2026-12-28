@@ -9,6 +9,7 @@ import restoreLearned from "@salesforce/apex/LearnedController.restoreLearned";
 import undoChangeLearned from "@salesforce/apex/LearnedController.undoChangeLearned";
 import forgetLearnedPattern from "@salesforce/apex/LearnedController.forgetLearnedPattern";
 import installedVersion from "@salesforce/apex/AppVersion.installedVersion";
+import { savesTold } from "test-support/saves-told";
 import { flush } from "test-support/flush";
 
 jest.mock(
@@ -500,6 +501,23 @@ describe("c-learned: one row per answer", () => {
     // The screen-reader line says what forgetting really does.
     expect($(element, '[data-id="said"]').textContent.trim()).toBe(
       "Forgotten. Shoresh will ask this question again."
+    );
+  });
+
+  it("CORE-6.39: a write is told to the page, with what to say if this screen goes", async () => {
+    const element = await mount([answer("1", "kind|Lunch", "fixed")]);
+    const told = savesTold(element);
+    forgetLearned.mockReturnValueOnce(new Promise(() => {}));
+    $(element, '[data-id="forget"]').click();
+    await flush();
+    const [save] = told;
+    expect(save.done(true)).toBe("Forgotten.");
+    expect(save.failed({ body: { message: "Offline." } })).toBe(
+      "Couldn't save that. Offline."
+    );
+    expect(save.refused(true)).toBe(false);
+    expect(save.refused(false)).toBe(
+      "Couldn't save that. Someone else changed it just now."
     );
   });
 

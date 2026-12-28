@@ -2174,9 +2174,14 @@ describe("c-camp-setup", () => {
     await flush();
     expect(openQuestion(element)).toBeNull();
     expect(deleteRecord).not.toHaveBeenCalled();
-    expect(q(element, '[data-id="error"]').textContent.trim()).toBe(
+    // Both of the person's own changes that weren't made, until they close them (CORE-6.39).
+    const lines = [
+      ...element.shadowRoot.querySelectorAll('[data-id="error"] p')
+    ];
+    expect(lines.map((line) => line.textContent)).toEqual([
+      expect.stringMatching(/^"Gym" not deleted\./),
       '"Week 1" not deleted. Locked.'
-    );
+    ]);
   });
 
   describe("the season, beside its picker", () => {

@@ -2,6 +2,7 @@ import { LightningElement, api } from "lwc";
 import previewApply from "@salesforce/apex/WeekApplyController.previewApply";
 import applyToWeek from "@salesforce/apex/WeekApplyController.applyToWeek";
 import { failed, saveRefusedBecause } from "c/errors";
+import { savingNow } from "c/savingNow";
 
 /** "1 cell changes", "12 cells change"; once done, "changed". */
 function cellWords(count, done) {
@@ -200,12 +201,30 @@ export default class ApplyWeeks extends LightningElement {
 
   async handleApply() {
     this.phase = "applying";
-    await this.applyAll(
-      this.states.filter((state) => state.checked),
-      0
-    );
+    const chosen = this.states.filter((state) => state.checked);
+    await savingNow(this, this.applyAll(chosen, 0), {
+      work: `apply ${this.chosenId}`,
+      done: () => `Applied to ${chosen.map(({ name }) => name).join(", ")}.`,
+      failed: (e) => failed("Not applied.", e),
+      refused: () => this.notAllApplied()
+    });
     this.phase = "finished";
     this.focusClose = true;
+  }
+
+  /** Each week tried and how it went, once one of them wasn't changed; null when all were. */
+  notAllApplied() {
+    const tried = this.states.filter((state) => state.tried);
+    const isLeft = ({ refused, changedSince, outcome }) =>
+      refused || changedSince || (outcome && outcome.problem);
+    return tried.some(isLeft)
+      ? tried
+          .map((state) => {
+            const said = this.saidOf(state, state.outcome || {}, true);
+            return `${state.name}: ${said.replace(/\.$/, "")}.`;
+          })
+          .join(" ")
+      : null;
   }
 
   async applyAll(chosen, i) {

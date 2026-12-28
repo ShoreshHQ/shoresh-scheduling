@@ -6,6 +6,7 @@ import saveSlots from "@salesforce/apex/ManualBuildController.saveSlots";
 import addActivity from "@salesforce/apex/ManualBuildController.addActivity";
 import removeAddedActivity from "@salesforce/apex/AddedActivityController.removeFromManualBuild";
 import { buildTerms } from "c/terms";
+import { savesTold } from "test-support/saves-told";
 import { nsRecord } from "test-support/namespace";
 import {
   editorRoot,
@@ -131,6 +132,24 @@ describe("c-manual-build", () => {
     expect(cellText(element, "0-0")).toBe("Flagpole");
     expect(cellText(element, "0-1")).toBe("Open");
     await expect(element).toBeAccessible();
+  });
+
+  it("CORE-6.39: a start on its way is told to the page, with what to say if this screen goes", async () => {
+    getDraft.mockResolvedValue(null);
+    startBlankWeek.mockReturnValue(later().promise);
+    const element = await render(READY);
+    const told = savesTold(element);
+    q(element, '[data-id="start-week"]').click();
+    await flush();
+    const [start] = told;
+    expect(start.done(draft())).toBe("Started Week 1.");
+    expect(start.refused(draft())).toBeFalsy();
+    expect(start.failed({ body: { message: "Offline." } })).toBe(
+      "Week 1 not started. Offline."
+    );
+    expect(start.refused({ ...draft(), startedBySomeoneElse: true })).toBe(
+      "Week 1 not started. Someone else started it."
+    );
   });
 
   // The button goes once the week is started; focus fell to the page in a real browser

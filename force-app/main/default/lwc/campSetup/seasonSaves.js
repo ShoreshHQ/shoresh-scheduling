@@ -7,15 +7,16 @@
  * Each function takes the page (c/campSetup) first. Read: seasonForm, seasonDirty,
  * seasonSending, seasonSeen, seasonErrors, seasonId, setup, seasonName, showSeasonForm, deleting,
  * terms, labels, template, place. Set: seasonForm, seasonErrors, seasonSeen, deleting,
- * changedOnServer. Called: loadCamp(seasonId), seasonGone(from), readSavedSeasons(from),
- * run(work, what), askFirst(question), showError(e, what), toast(text); and saveForm
- * (./setupSaves).
+ * changedOnServer. Called: loadCamp(seasonId), seasonGone(from), seasonsChanged(from, lead),
+ * run(work, what), askFirst(question), tellUndone(work, said), workAgain(work), toast(text); and
+ * saveForm (./setupSaves).
  */
 import deleteRecord from "@salesforce/apex/SeasonSetupController.deleteRecord";
 import saveRow from "@salesforce/apex/SetupTablesController.saveRow";
 import deletePreview from "@salesforce/apex/SeasonSetupController.deletePreview";
 import archiveSeason from "@salesforce/apex/SeasonArchive.archive";
 import bringBackSeason from "@salesforce/apex/SeasonArchive.bringBack";
+import { failed } from "c/errors";
 import { FIELD, OBJECT } from "c/schema";
 import { saveForm } from "./setupSaves";
 
@@ -263,12 +264,13 @@ async function askAndDeleteSeason(page, seasonId, name, from) {
   const notDeleted = `"${name}" not deleted.`;
   // The server's question (SetupDelete), as the AI asks it: what goes with the season, or why
   // it can't be deleted.
+  page.workAgain(notDeleted);
   let preview;
   try {
     preview = await deletePreview({ recordId: seasonId });
   } catch (e) {
     if (from.isHere()) {
-      page.showError(e, notDeleted);
+      page.tellUndone(notDeleted, failed(notDeleted, e));
     }
     return;
   }
@@ -281,7 +283,7 @@ async function askAndDeleteSeason(page, seasonId, name, from) {
     return;
   }
   if (preview.refusal) {
-    page.showError({ body: { message: preview.refusal } }, notDeleted);
+    page.tellUndone(notDeleted, failed(notDeleted, refusalOf(preview.refusal)));
     return;
   }
   const ok = await page.askFirst({
@@ -340,11 +342,10 @@ export async function bringBack(page) {
       await bringBackSeason({ seasonId });
       saved();
       page.toast(`Brought back "${name}".`);
-      if (from.isSeason()) {
-        await page.loadCamp(seasonId);
-      } else {
-        await page.readSavedSeasons(from);
-      }
+      await page.seasonsChanged(
+        from,
+        () => from.isSeason() && page.loadCamp(seasonId)
+      );
     },
     `"${name}" not brought back.`,
     `"${name}" was brought back`

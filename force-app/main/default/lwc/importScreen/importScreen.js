@@ -1195,7 +1195,7 @@ export default class ImportScreen extends LightningElement {
             seen: (this.reviewSetup && this.reviewSetup.seen) || null
           })
         }),
-        { done: () => "Imported.", failed: notSaved }
+        { work: "import", done: () => "Imported.", failed: notSaved }
       );
       this.savedPlan = plan;
       this.savedOpen = plan.open;
@@ -1401,6 +1401,7 @@ export default class ImportScreen extends LightningElement {
     try {
       this.undone = undone(
         await savingNow(this, undoImport({ importId: this.result.importId }), {
+          work: "undo import",
           done: undone,
           failed: notUndone
         })

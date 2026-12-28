@@ -8,7 +8,12 @@
  * The page (c/campSetup) is handed in. Read: campId, seasonId, template, mode. Set: everything
  * leaveSeason clears. Called: endTravel().
  */
+import { floatRefusal } from "c/errors";
+import { STILL_SAVING } from "c/savingNow";
 import { focusedElement } from "./setupSaves";
+
+// The keys that open a picker.
+const OPENS_PICKER = new Set(["Enter", " ", "ArrowDown", "ArrowUp"]);
 
 export class Place {
   // Moved on by every visit to a season, and to a camp: season 1, then 2, then 1 is three.
@@ -98,6 +103,14 @@ export function goTo(page, campId, seasonId) {
   page.seasonId = seasonId;
 }
 
+/** The question on the page, unanswered: its words. */
+function questionOpen(page) {
+  if (page.ask) {
+    return page.ask.heading;
+  }
+  return page.sameLocation && !page.merging ? page.labels.sameLocation : null;
+}
+
 /** Everything that belongs to the season left, in one place: a new one is added here. */
 function leaveSeason(page) {
   const held = focusedElement();
@@ -110,6 +123,10 @@ function leaveSeason(page) {
   page.importing = {};
   // Questions, answered no, and the acts that waited on them.
   const answer = page.answerAsk;
+  const asked = questionOpen(page);
+  if (asked) {
+    page.leftSaid = `"${asked}" was closed: another season is open now.`;
+  }
   page.ask = null;
   page.answerAsk = null;
   page.focusBack = null;
@@ -173,3 +190,178 @@ function keepCursor(page, held) {
     }
   });
 }
+
+/**
+ * What Camp Setup says of the person's own changes, and its pickers held while one is saved
+ * (CORE-6.39), written here so the page's own file stays under Salesforce's size limit. The page
+ * keeps the fields: floatingError, undone, isAbove, saves, heldAsked.
+ */
+export const SaysAndHolds = (Base) =>
+  class extends Base {
+    get error() {
+      return this.floatingError;
+    }
+    set error(message) {
+      if (message) {
+        floatRefusal(this, message, this.hasRefusals);
+        this.isAbove = false;
+      }
+      this.floatingError = message || null;
+      this.letGo();
+    }
+    /** The person's own change that wasn't made. work: what it was, so doing it again clears it. */
+    tellUndone(work, said) {
+      floatRefusal(this, said, this.hasRefusals);
+      this.isAbove = false;
+      this.undone = [
+        ...this.undone.filter((one) => one.work !== work),
+        { work, said }
+      ];
+    }
+    /** The same work is being done again: what was said of the last time goes. */
+    workAgain(work) {
+      if (this.undone.some((one) => one.work === work)) {
+        this.undone = this.undone.filter((one) => one.work !== work);
+        this.letGo();
+      }
+    }
+    /** Another component's refusal is newer (c/errors): only the changes not made stay, above it. */
+    makeWay() {
+      this.floatingError = null;
+      this.isAbove = this.hasRefusals;
+    }
+    letGo() {
+      if (!this.hasRefusals) {
+        floatRefusal(this, null);
+        this.isAbove = false;
+      }
+    }
+    get refusals() {
+      const lines = this.undone.map(({ work, said }) => ({ key: work, said }));
+      return this.floatingError
+        ? [...lines, { key: "error", said: this.floatingError }]
+        : lines;
+    }
+    get hasRefusals() {
+      return this.refusals.length > 0;
+    }
+    get refusalClass() {
+      return `scheduler-refusal_float${this.isAbove || this.heldSaid ? " refusal_above" : ""}`;
+    }
+
+    // ---------- the pickers held while a save is running (CORE-6.39) ----------
+
+    get pickersHeld() {
+      return this.saves > 0;
+    }
+    get heldSaid() {
+      if (!this.pickersHeld || !this.heldAsked) {
+        return null;
+      }
+      // A space more or fewer each time, so the same words are read out again. Three lengths: a
+      // press and the pick it makes count as two, and must still differ from what was there.
+      return STILL_SAVING + "\u00a0".repeat((this.heldAsked - 1) % 3);
+    }
+    /** Why the pickers wait, as each one's description. */
+    get heldWhy() {
+      return STILL_SAVING;
+    }
+    get heldBy() {
+      return this.pickersHeld ? "held-why" : null;
+    }
+    /**
+     * A picker pressed while it waits: why, said again each time. lightning-combobox can't be kept
+     * from opening without being disabled, which would drop the cursor; what is picked in it is put
+     * back (heldForSave).
+     */
+    handlePickerPress() {
+      if (this.pickersHeld) {
+        this.heldAsked += 1;
+      }
+    }
+    handlePickerKey(event) {
+      if (OPENS_PICKER.has(event.key)) {
+        this.handlePickerPress();
+      }
+    }
+    get campPickTitle() {
+      return this.pickersHeld ? STILL_SAVING : this.campName;
+    }
+    get seasonPickTitle() {
+      return this.pickersHeld ? STILL_SAVING : this.seasonName;
+    }
+    get pickClass() {
+      return `head-pick herecomesthe-row herecomesthe-row_name${this.pickersHeld ? " head-pick_held" : ""}`;
+    }
+
+    /** A save begins: the pickers wait. Gives back what lets them go, once. */
+    holdPickers() {
+      this.saves += 1;
+      let held = true;
+      return () => {
+        if (held) {
+          held = false;
+          this.saves -= 1;
+          this.heldAsked = this.saves > 0 ? this.heldAsked : 0;
+        }
+      };
+    }
+
+    /**
+     * A save on a screen inside the page (c/savingNow): the pickers are held until it is answered.
+     * The screen says how it went; gone by then, the page does, and reads what it changed. Heard on
+     * the layout for them all, and on the screens that work something out before they save (a build,
+     * seats, a publish) themselves: one that has gone by then is no longer inside the layout.
+     */
+    async handleSaving(event) {
+      event.stopPropagation();
+      const {
+        save,
+        isShown,
+        work,
+        done,
+        failed: notDone,
+        refused
+      } = event.detail;
+      this.workAgain(work);
+      const from = this.place.now();
+      const release = this.holdPickers();
+      let result;
+      try {
+        result = await save;
+      } catch (e) {
+        if (!isShown() && this.isConnected) {
+          this.tellUndone(work, notDone(e));
+        }
+        return;
+      } finally {
+        release();
+      }
+      // The page itself may have closed meanwhile, with its screens.
+      if (isShown() || !this.isConnected) {
+        return;
+      }
+      const why = refused(result);
+      if (why) {
+        this.tellUndone(work, why);
+      } else {
+        this.toast(done(result));
+      }
+      await this.run(async (saved) => {
+        saved();
+        await this.seasonsChanged(from, () => this.readSaved(from));
+      });
+    }
+
+    /** Whether a pick has to wait: the picker keeps the cursor and what it showed, and it is said. */
+    heldForSave(picker, shown) {
+      if (!this.pickersHeld) {
+        return false;
+      }
+      this.heldAsked += 1;
+      if (picker) {
+        picker.value = shown;
+      }
+      return true;
+    }
+  };

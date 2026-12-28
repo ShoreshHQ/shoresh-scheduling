@@ -56,6 +56,8 @@ const pending = () => {
 function fakeScreen() {
   const said = [];
   const screen = {
+    isConnected: true,
+    dispatchEvent: jest.fn(),
     weekName: "Week 1",
     t: buildTerms([
       { term: "Week", singular: "Session", plural: "Sessions", isCustom: true }
@@ -715,6 +717,21 @@ describe("c/buildWeek: Publish and Unpublish", () => {
       expect(fake.screen.focusOn).toBe("publish");
     });
 
+    it("CORE-6.39: a publish is told to the page, with what to say if the screen goes", async () => {
+      const { week, screen, adapter } = await asked();
+      adapter.publish.mockResolvedValue(DONE);
+      await week.answerPublish(true);
+      const [[{ detail }]] = screen.dispatchEvent.mock.calls;
+      expect(detail.done()).toBe("Published Week 1.");
+      expect(detail.failed({ body: { message: "Offline." } })).toBe(
+        "Week 1 was not published. Offline."
+      );
+      expect(detail.refused(REFUSED)).toBe(
+        "Week 1 was not published. Someone else changed it since."
+      );
+      expect(detail.refused(DONE)).toBeFalsy();
+    });
+
     it("a preview or publish that fails says the week was not published", async () => {
       let fake = fakeScreen();
       fake.adapter.previewPublish.mockRejectedValue(new Error("offline"));
@@ -1132,6 +1149,27 @@ describe("c/buildWeek: Versions", () => {
       await week.deleteVersion("v1");
       expect(adapter.deleteVersion).not.toHaveBeenCalled();
       expect(said).toEqual([]);
+    });
+
+    it("CORE-6.39: each versions action is told to the page, with what to say if the screen goes", async () => {
+      const { week, screen, adapter } = listed();
+      adapter.restoreVersion.mockResolvedValue({});
+      await week.saveVersion("Rainy plan", jest.fn());
+      await week.renameVersion("v1", "Trip", jest.fn());
+      await week.deleteVersion("v1");
+      await week.restoreVersion("v1");
+      const told = screen.dispatchEvent.mock.calls.map(([e]) => e.detail);
+      expect(
+        told.map((save) => save.failed({ body: { message: "Offline." } }))
+      ).toEqual([
+        "Rainy plan wasn't saved. Offline.",
+        "Before the trip wasn't renamed. Offline.",
+        "Before the trip wasn't deleted. Offline.",
+        "Before the trip wasn't restored. Offline."
+      ]);
+      expect(told[3].refused({ refused: true })).toBe(
+        "Before the trip wasn't restored. Someone else changed it since you opened it."
+      );
     });
 
     it("a Save version that fails says what wasn't saved and why, keeps the name typed, and tells no one", async () => {
