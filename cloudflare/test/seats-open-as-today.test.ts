@@ -667,6 +667,44 @@ it("Clear, beside a refusal that offers Assign Again", async () => {
   assert.equal(both.shows("clearing"), false);
 });
 
+it("a camper whose panel is open, gone from the run a save gives back: their panel goes, the board stays", async () => {
+  const both = await opened(CAMP, {
+    weekId: "w1",
+    setId: "e1",
+    scheduleId: "s1a",
+    runId: "r1"
+  });
+  // Two more requests, so that the draft is one with fewer campers (`#view`).
+  await (await both.setupChanges()).settles();
+  await both.does("by camper", (screen) => {
+    screen.showView("camper");
+  });
+  const camper = "c3";
+  await both.presses(["camper", camper]);
+  assert.equal(both.shows("openAsked"), camper);
+  await both.chooses("new");
+  await both.settles();
+  assert.equal(both.shows("isFinal"), false);
+  const left = both.pressable("camper");
+  assert.ok(left.length > 0 && !left.includes(camper));
+});
+
+it("while Clear is open, nothing on the board is there to press", async () => {
+  const both = await opened();
+  await both.does("by camper", (screen) => {
+    screen.showView("camper");
+  });
+  const [camper = ""] = both.pressable("camper");
+  await both.presses(["camper", camper]);
+  assert.equal(both.shows("openAsked"), camper);
+  await both.does("opens Clear", (screen) => screen.openClear(""));
+  await both.settles();
+  assert.deepEqual(
+    both.visits.map((one) => one.presses(["close", camper, false])),
+    [false, false]
+  );
+});
+
 it("left while a run is read, and opened again", async () => {
   const both = await opened();
   await both.picks("week", "w2");

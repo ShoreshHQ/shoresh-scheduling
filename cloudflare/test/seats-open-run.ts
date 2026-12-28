@@ -452,13 +452,19 @@ export { runViewOfSeed } from "${REPO}/rulebook/differential/boardCamps.js";
         try {
           return screen[name];
         } catch (error) {
-          return `threw ${String(error)}`;
+          // Its kind: the words are JavaScript's, and follow how the line was written.
+          return `threw ${error instanceof Error ? error.name : String(error)}`;
         }
       };
       const rooms = new Rooms(read);
       screen["template"] = rooms;
       let heard: readonly Heard[] = [];
       const boardOfTodays = (): unknown => {
+        if (read("clearing") === true) {
+          // Not drawn: nothing on it can be pressed.
+          heard = [];
+          return null;
+        }
         const from = drawnFrom(BOARD.content as unknown as Element, read);
         ({ heard } = from);
         return from.drawn;
@@ -535,14 +541,7 @@ export { runViewOfSeed } from "${REPO}/rulebook/differential/boardCamps.js";
                         ? null
                         : headingOfTodays(read)
                   ],
-                  [
-                    "board",
-                    drawsItself
-                      ? rooms.board()
-                      : read("clearing") === true
-                        ? null
-                        : boardOfTodays()
-                  ],
+                  ["board", drawsItself ? rooms.board() : boardOfTodays()],
                   // Whether there is one, and which: what it says, the board shows.
                   [
                     "view",
