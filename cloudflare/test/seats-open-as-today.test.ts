@@ -1178,6 +1178,21 @@ it("Clear of a season changed since it was drawn: nothing goes, and it is drawn 
   assert.deepEqual(runsIn(both), ["r3"]);
 });
 
+it("Clear refused, and by then a draft is in the way: what is said is why it was refused", async () => {
+  const both = await clearsWeekOne();
+  both.camp = CAMP;
+  await goes(both);
+  await both.settles();
+  const said = JSON.stringify(both.shows("clear"));
+  assert.match(said, /Nothing was cleared\. Something changed/);
+  assert.ok(!said.includes("still being worked on"));
+  await both.presses(["scope", "w1"]);
+  assert.match(
+    JSON.stringify(both.shows("clear")),
+    /still being worked on\. Finalize first, then clear\./
+  );
+});
+
 it("CORE-6.25: cleared, and its answer lost: it says it can't tell, and shows the season as it now is", async () => {
   const both = await clearsWeekOne();
   await goes(both);
