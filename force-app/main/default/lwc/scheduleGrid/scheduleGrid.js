@@ -9,13 +9,17 @@ function dragData(event) {
   return event.dataTransfer ? event.dataTransfer.getData("text/plain") : "";
 }
 const CLEAR_KEYS = new Set(["Delete", "Backspace"]);
-/** A letter or number typed on a cell: not a shortcut, nor part of an input method's word. */
+/**
+ * A letter or number typed on a cell: not a shortcut, nor part of an input method's word. AltGr
+ * types letters on many keyboards, and Windows calls it Ctrl with Alt.
+ */
 const startsTyping = (event) =>
   /^[\p{L}\p{N}]$/u.test(event.key) &&
-  !event.ctrlKey &&
   !event.metaKey &&
-  !event.altKey &&
-  !event.isComposing;
+  !event.isComposing &&
+  (event.getModifierState("AltGraph") || !(event.ctrlKey || event.altKey));
+/** Held while the mouse chooses cells, and repeated by the keyboard: not a move to the keys. */
+const MODIFIERS = new Set(["Shift", "Control", "Alt", "AltGraph", "Meta"]);
 // What may cut a name shown whole again ("blur": a press in another frame).
 const CUT_AGAIN = ["pointerdown", "keydown", "blur"];
 
@@ -55,6 +59,8 @@ const CUT_AGAIN = ["pointerdown", "keydown", "blur"];
  *
  * Editable, it says which cell keyboard focus has reached ("cellfocus", with the cell's key), so
  * the page can offer actions on it.
+ * Before a key changes a cell, "cellkey" says where the cell, the names over it and the times beside
+ * it are; a page that prevents it has the cell brought into view instead.
  * A locked cell's lock says `lockLabel` ("Locked" when not given) in assistive text.
  *
  * Choosing cells together (Greg decision 45, for Copy and Paste): Cmd/Ctrl with a click asks to
@@ -116,6 +122,8 @@ export default class ScheduleGrid extends LightningElement {
   choosing = null;
   // The cell focus is being moved to while cells are chosen (its cellfocus says extend), or null.
   extendFocusKey = null;
+  // The key held now only showed its cell (showFirst): its repeats do nothing.
+  onlyShowed = false;
 
   /**
    * Moves keyboard focus to a cell (after an editor closes, say). still: after a press of the mouse
@@ -371,11 +379,20 @@ export default class ScheduleGrid extends LightningElement {
   }
   /** A press in the grid clears it here first; its click then shows the cell pressed. */
   cutAgain = (event) => {
-    if (event.type !== "blur") {
-      this.byPointer = event.type === "pointerdown";
+    if (event.type === "pointerdown") {
+      this.byPointer = true;
+    } else if (event.type === "keydown" && !MODIFIERS.has(event.key)) {
+      this.byPointer = false;
     }
     if (event.type !== "keydown" || event.key === "Escape") {
       this.wholeKey = null;
+    }
+  };
+
+  /** A screen reader's click, which nothing was pressed for, is the keyboard's. */
+  heardClick = (event) => {
+    if (event.detail === 0) {
+      this.byPointer = false;
     }
   };
 
@@ -404,6 +421,7 @@ export default class ScheduleGrid extends LightningElement {
   }
 
   connectedCallback() {
+    window.addEventListener("click", this.heardClick, true);
     CUT_AGAIN.forEach((type) =>
       window.addEventListener(type, this.cutAgain, true)
     );
@@ -653,6 +671,9 @@ export default class ScheduleGrid extends LightningElement {
       (event.key === "ArrowUp" || event.key === "ArrowDown")
     ) {
       event.preventDefault();
+      if (this.showFirst(event)) {
+        return;
+      }
       this.send("cellresize", {
         key,
         delta: event.key === "ArrowDown" ? 1 : -1
@@ -661,18 +682,26 @@ export default class ScheduleGrid extends LightningElement {
     }
     if (event.key === " " || event.key === "Escape") {
       event.preventDefault();
+      if (event.key === " " && this.showFirst(event)) {
+        return;
+      }
       this.send(event.key === " " ? "cellspace" : "cellescape", { key });
       return;
     }
     if (!ARROWS.has(event.key)) {
+      const typed = startsTyping(event);
+      if (!typed && !EDIT_KEYS.has(event.key) && !CLEAR_KEYS.has(event.key)) {
+        return;
+      }
+      event.preventDefault();
+      if (this.showFirst(event)) {
+        return;
+      }
       if (EDIT_KEYS.has(event.key)) {
-        event.preventDefault();
         this.ask("editcell", key, event.target);
       } else if (CLEAR_KEYS.has(event.key)) {
-        event.preventDefault();
         this.ask("clearcell", key, event.target);
-      } else if (startsTyping(event)) {
-        event.preventDefault();
+      } else {
         this.ask("editcell", key, event.target, { typed: event.key });
       }
       return;
@@ -683,6 +712,34 @@ export default class ScheduleGrid extends LightningElement {
       this.navColumn = next.colSpan > 1 ? column : next.column;
       this.focusCell(next.key);
     }
+  }
+
+  /**
+   * A key would change the cell focus is on, and the page says it can't be seen ("cellkey",
+   * refused): someone scrolled away from it. It is brought into view, and nothing else.
+   */
+  showFirst(event) {
+    if (event.repeat && this.onlyShowed) {
+      return true;
+    }
+    const cell = event.target;
+    const { top, bottom, left, right } = cell.getBoundingClientRect();
+    const edge = (selector) =>
+      this.template.querySelector(selector).getBoundingClientRect();
+    this.onlyShowed = !this.dispatchEvent(
+      new CustomEvent("cellkey", {
+        cancelable: true,
+        detail: {
+          cell: { top, bottom, left, right },
+          names: edge(".grid_header").bottom,
+          times: edge(".corner").right
+        }
+      })
+    );
+    if (this.onlyShowed) {
+      cell.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+    return this.onlyShowed;
   }
 
   /** The cell an arrow key goes to from a cell (in `column`, for Up and Down), if any. */
@@ -942,6 +999,7 @@ export default class ScheduleGrid extends LightningElement {
   }
 
   disconnectedCallback() {
+    window.removeEventListener("click", this.heardClick, true);
     CUT_AGAIN.forEach((type) =>
       window.removeEventListener(type, this.cutAgain, true)
     );

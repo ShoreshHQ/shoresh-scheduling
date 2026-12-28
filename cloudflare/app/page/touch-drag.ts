@@ -30,7 +30,7 @@ interface Drag {
   over: Element | null;
   /** The last dragover was taken (preventDefault): letting go here drops. */
   taken: boolean;
-  /** Picked up and put down where it was is a slow tap. */
+  /** The screen has been told (dragstart). Picked up and put down where it was is a slow tap. */
   moved: boolean;
 }
 
@@ -178,6 +178,9 @@ export function dragByTouch(document: Document): void {
     drag = undefined;
     cancelAnimationFrame(scrolling);
     one.shown.remove();
+    if (!one.moved) {
+      return;
+    }
     if (one.over) {
       send(drop && one.taken ? "drop" : "dragleave", one.over, one);
     }
@@ -224,15 +227,23 @@ export function dragByTouch(document: Document): void {
       taken: false,
       moved: false
     };
-    // A screen may refuse the drag, as with a mouse.
-    if (send("dragstart", source, one)) {
-      return;
-    }
     drag = one;
     document.body.append(one.shown);
     place(one);
-    look(one);
     scrolling = requestAnimationFrame(scroll);
+  };
+
+  /**
+   * It moves: only now does the screen hear of a drag, so one put down where it was is a tap and
+   * nothing else. False when a screen refuses the drag, as one may with a mouse.
+   */
+  const start = (one: Drag): boolean => {
+    if (send("dragstart", one.source, one)) {
+      end(false);
+      return false;
+    }
+    one.moved = true;
+    return true;
   };
 
   document.addEventListener(
@@ -263,22 +274,27 @@ export function dragByTouch(document: Document): void {
         return;
       }
       const first = { clientX: touch.clientX, clientY: touch.clientY };
-      const still = new AbortController();
       holding = setTimeout(() => {
         pickUp(source, touched, first);
       }, HOLD);
       // On what was touched, and only while it is: elsewhere the browser scrolls without asking us.
+      // Taken off one by one: a Lightning element's addEventListener takes no options, so a signal
+      // would leave them there, each answering every later finger for its own old tile.
+      const listening: (readonly [string, (event: Event) => void])[] = [];
       const listen = (
         kind: string,
         heard: (event: TouchEvent) => void
       ): void => {
-        finger.addEventListener(
-          kind,
-          (heardEvent) => {
-            heard(heardEvent as TouchEvent);
-          },
-          { passive: false, signal: still.signal }
-        );
+        const listener = (event: Event): void => {
+          heard(event as TouchEvent);
+        };
+        listening.push([kind, listener]);
+        finger.addEventListener(kind, listener);
+      };
+      const stop = (): void => {
+        for (const [kind, listener] of listening.splice(0)) {
+          finger.removeEventListener(kind, listener);
+        }
       };
       const isAway = ({ clientX, clientY }: At): boolean =>
         Math.hypot(clientX - first.clientX, clientY - first.clientY) > WOBBLE;
@@ -286,16 +302,20 @@ export function dragByTouch(document: Document): void {
         const [now] = moved.touches;
         if (!now || moved.touches.length > 1) {
           end(false);
-          still.abort();
+          stop();
         } else if (drag) {
           moved.preventDefault();
+          if (!drag.moved && isAway(now) && !start(drag)) {
+            return;
+          }
           drag.at = { clientX: now.clientX, clientY: now.clientY };
-          drag.moved ||= isAway(now);
           place(drag);
-          look(drag);
+          if (drag.moved) {
+            look(drag);
+          }
         } else if (isAway(now)) {
           clearTimeout(holding);
-          still.abort();
+          stop();
         }
       });
       listen("touchend", (ended) => {
@@ -305,16 +325,24 @@ export function dragByTouch(document: Document): void {
           ended.preventDefault();
         }
         end(!tapped);
-        still.abort();
+        stop();
         if (tapped) {
           // What was touched, not `finger`: seen from the page that is the whole app, and a click on it
-          // reaches no tile and no cell.
-          (touched instanceof HTMLElement ? touched : source).click();
+          // reaches no tile and no cell. One press (detail), as the browser says of a quick tap.
+          touched.dispatchEvent(
+            new MouseEvent("click", {
+              bubbles: true,
+              composed: true,
+              cancelable: true,
+              detail: 1,
+              ...first
+            })
+          );
         }
       });
       listen("touchcancel", () => {
         end(false);
-        still.abort();
+        stop();
       });
     },
     { capture: true, passive: true }

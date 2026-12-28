@@ -150,6 +150,8 @@ const SET_UP_HERE = new Set(["S", "D", "T", "E"]);
  */
 // Asks to unlock the same cell closer together than this are one gesture (a double-click).
 const UNLOCK_ASK_MS = 600;
+// Less of a cell than this showing (px), and it is out of sight.
+const IN_SIGHT = 24;
 
 export default class WeekEditor extends SaveQueue(LightningElement) {
   @api terms;
@@ -1386,10 +1388,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     }
     this.picked = { kind: "event", id };
     this.announce(`${found ? found.name : ""} picked up.`);
-    const grid = this.template.querySelector('[data-id="edit-grid"]');
-    if (grid) {
-      grid.focusCell(null, { still: true });
-    }
+    this.goToWeek(event);
   }
 
   handleEventDragStart(event) {
@@ -1501,10 +1500,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     }
     this.picked = { kind: "elective", id };
     this.announce(`${found ? found.name : ""} picked up.`);
-    const grid = this.template.querySelector('[data-id="edit-grid"]');
-    if (grid) {
-      grid.focusCell(null, { still: true });
-    }
+    this.goToWeek(event);
   }
 
   handleElectiveDragStart(event) {
@@ -2065,7 +2061,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     if (refocus && key) {
       const grid = this.template.querySelector('[data-id="edit-grid"]');
       if (grid) {
-        grid.focusCell(key);
+        grid.focusCell(key, { still: true });
       }
     }
   }
@@ -2425,6 +2421,11 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     if (inGrid && clipboardShortcut(this, event)) {
       return;
     }
+    // Escape on a tile picked with the mouse: the grid hears its own.
+    if (this.picked && event.key === "Escape" && !event.defaultPrevented) {
+      this.letGo();
+      return;
+    }
     this.undoShortcut(event);
   }
 
@@ -2449,6 +2450,10 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     // Copy only takes cells chosen together here: with nothing chosen, Ctrl+C is the page's.
     const key = String(event.key).toLowerCase();
     if ((key === "c" && !this.chosen) || clipboardShortcut(this, event)) {
+      return;
+    }
+    if (this.picked && event.key === "Escape") {
+      this.letGo();
       return;
     }
     this.undoShortcut(event);
@@ -2796,9 +2801,17 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     }
     this.picked = { kind: "activity", id };
     this.announce(`${this.activityName(id)} picked up.`);
+    this.goToWeek(event);
+  }
+
+  /**
+   * Picked from the keyboard, the keys go on to the week, to put it down. Picked by the mouse or a
+   * finger, they stay on the tile: on a cell out of sight, the next key would change it unseen.
+   */
+  goToWeek(event) {
     const grid = this.template.querySelector('[data-id="edit-grid"]');
-    if (grid) {
-      grid.focusCell(null, { still: true });
+    if (grid && !event.detail.byPointer) {
+      grid.focusCell();
     }
   }
 
@@ -2922,6 +2935,27 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     }
     this.picked = { kind: "resize", slot: cell.slot, key: cell.key };
     this.announce(`${cell.text}: choose where it ends.`);
+  }
+
+  /**
+   * A key is about to change a cell. Scrolled out of sight (under the names and times counts), the
+   * grid shows it instead, and the next press changes it (LOCK-4.15).
+   */
+  handleCellKey(event) {
+    const { cell, names, times } = event.detail;
+    const zone = this.template.querySelector(".below").getBoundingClientRect();
+    const down =
+      Math.min(cell.bottom, zone.bottom, window.innerHeight) -
+      Math.max(cell.top, names, 0);
+    const across =
+      Math.min(cell.right, zone.right, window.innerWidth) -
+      Math.max(cell.left, times, 0);
+    if (
+      down < Math.min(IN_SIGHT, (cell.bottom - cell.top) / 2) ||
+      across < Math.min(IN_SIGHT, (cell.right - cell.left) / 2)
+    ) {
+      event.preventDefault();
+    }
   }
 
   handleCellEscape() {
@@ -3112,6 +3146,10 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     this.fitBar();
     this.tellOut();
     this.endShortOnly();
+    if (!this.template.querySelector("c-build-palette")) {
+      // The bar has gone (Activity View, a day a special day replaces): opened again, it is sorted.
+      this.tileOrderMemo.key = null;
+    }
     // A list whose counter went to zero is closed, so it doesn't open again by itself later.
     if (this.focusUndoAfterRender) {
       // The line's Undo is gone with the line: focus goes to the Edit menu, where Undo and Redo

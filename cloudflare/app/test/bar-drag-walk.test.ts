@@ -101,6 +101,9 @@ const inView = (week: Week): Promise<string[]> =>
       .map((cell) => cell.dataset["cell"] ?? "");
   });
 
+const box = (week: Week): Locator =>
+  week.within.locator('[data-id="slot-input"]');
+
 describe("placing things from the bar, walked", () => {
   const chrome = useChrome();
 
@@ -139,6 +142,19 @@ describe("placing things from the bar, walked", () => {
           await mouse.click(await point(first));
           await page.waitForTimeout(300);
           assert.equal(await held(week), 0, "a second click lets go");
+        }
+        // The keys are on the tile, not on a cell out of sight: none of them changes the week.
+        const before = await week.all();
+        for (const key of ["Delete", "k"]) {
+          await mouse.click(await point(first));
+          await page.keyboard.press(key);
+          await page.waitForTimeout(300);
+          assert.deepEqual(await week.all(), before, `${key} changed a cell`);
+          assert.equal(await box(week).count(), 0, `${key} opened the box`);
+          await page.keyboard.press("Escape");
+          await page.waitForTimeout(200);
+          assert.equal(await held(week), 0, "Escape lets go");
+          assert.deepEqual(await places(week), was);
         }
         await mouse.click(await point(first));
         const [target = "", next = ""] = await inView(week);
@@ -355,6 +371,143 @@ describe("placing things from the bar, walked", () => {
       { at: "try/small/" }
     ));
 
+  // LOCK-4.14
+  it("a finger's slow press is a tap: it takes the tile it is on, and puts it in the cell it is on", () =>
+    chrome.walked(
+      { ...LOW, touch: true },
+      async (page) => {
+        const week = await generated(page);
+        await toTheBar(week);
+        const touch = await finger(page);
+        const press = async (at: Locator, ms: number): Promise<void> => {
+          await touch.down(await point(at));
+          await page.waitForTimeout(ms);
+          await touch.up();
+          await page.waitForTimeout(400);
+        };
+        const holds = (): Promise<string[]> =>
+          week.within
+            .locator("c-build-palette .tile_held .tile-name")
+            .allInnerTexts();
+        const [a, b] = [tiles(week).nth(0), tiles(week).nth(1)];
+        const [nameA, nameB] = [
+          await a.locator(".tile-name").innerText(),
+          await b.locator(".tile-name").innerText()
+        ];
+        const cells = await inView(week);
+        for (const [n, ms] of [30, 600].entries()) {
+          await press(a, ms);
+          assert.deepEqual(await holds(), [nameA]);
+          await press(b, 600);
+          assert.deepEqual(await holds(), [nameB], "not the tile pressed");
+          // Onto a filled cell, as a quick tap does.
+          const key = cells[n] ?? "";
+          await press(week.at(key), 600);
+          assert.equal((await week.all())[key]?.replace("*", ""), nameB.trim());
+          assert.deepEqual(await holds(), []);
+          await press(a, ms);
+          await press(a, 600);
+          assert.deepEqual(await holds(), [], "a second press lets go");
+        }
+      },
+      { at: "try/small/" }
+    ));
+
+  // LOCK-4.15
+  it("a cell scrolled out of sight is shown by the first key, and changed by the next", () =>
+    chrome.walked(
+      { width: 1024, height: 460 },
+      async (page) => {
+        const week = await generated(page);
+        const mouse = await hand(page);
+        const was = await week.all();
+        const key = "0-0";
+        /** How far one of its edges is below the top of the week's zone. */
+        const down = async (edge: 0 | 1): Promise<number> =>
+          (await point(week.at(key), 0.5, edge)).y -
+          (await point(zone(week), 0.5, 0)).y;
+        for (const pressed of ["Delete", "Enter", "k"]) {
+          await zone(week).evaluate((it) => {
+            it.scrollTop = 0;
+          });
+          await mouse.click(await point(week.at(key)));
+          await toTheBar(week);
+          assert.ok((await down(1)) < 0, "it is still in sight");
+          await page.keyboard.press(pressed);
+          await page.waitForTimeout(400);
+          assert.deepEqual(
+            await week.all(),
+            was,
+            `${pressed} changed it unseen`
+          );
+          assert.equal(await box(week).count(), 0);
+          assert.ok((await down(0)) >= 24, "it is brought into view");
+        }
+        await page.keyboard.press("k");
+        assert.equal(await box(week).inputValue(), "k");
+        await page.keyboard.press("Escape");
+        await page.keyboard.press("Delete");
+        await week.shows(was, { [key]: "Open" });
+      },
+      { at: "try/small/" }
+    ));
+
+  // LOCK-4.15
+  it("choosing from the typing box, and choosing cells with Shift held, scroll nothing", () =>
+    chrome.walked(
+      LOW,
+      async (page) => {
+        const week = await blank(page);
+        const mouse = await hand(page);
+        // A little of the first row is left under the names: focus going to it would scroll.
+        const [key = ""] = Object.entries(await week.all())
+          .filter(([, name]) => name === "Open")
+          .map(([one]) => one);
+        await week.at(key).dblclick();
+        await box(week).waitFor();
+        const top = await point(week.at(key), 0.5, 0);
+        const zoneAt = await zone(week).boundingBox();
+        assert.ok(zoneAt);
+        await zone(week).evaluate((it) => {
+          it.scrollTop += 30;
+        });
+        await page.waitForTimeout(300);
+        assert.ok((await point(week.at(key), 0.5, 0)).y < top.y);
+        const was = await scrolled(week);
+        await mouse.click(
+          await point(
+            week.within.locator('[data-id="slot-editor"] .option').nth(1)
+          )
+        );
+        await page.waitForTimeout(500);
+        assert.notEqual((await week.all())[key], "Open", "nothing was chosen");
+        assert.equal(await scrolled(week), was, "choosing scrolled the week");
+
+        const [one = "", two = ""] = await inView(week);
+        await toTheBar(week);
+        const foot = await scrolled(week);
+        const seen = await inView(week);
+        const [from = one, to = two] = [seen[0], seen.at(-1)];
+        const [a, z] = [await point(week.at(from)), await point(week.at(to))];
+        await page.keyboard.down("Shift");
+        await page.mouse.move(a.x, a.y);
+        await page.mouse.down();
+        for (let n = 1; n <= 8; n++) {
+          // Held, the key says so again and again.
+          await page.keyboard.down("Shift");
+          await page.mouse.move(
+            a.x + ((z.x - a.x) * n) / 8,
+            a.y + ((z.y - a.y) * n) / 8
+          );
+        }
+        await page.mouse.up();
+        await page.keyboard.up("Shift");
+        await page.waitForTimeout(300);
+        assert.equal(await scrolled(week), foot, "choosing cells scrolled");
+      },
+      { at: "try/small/" }
+    ));
+
   // LOCK-6.4
   for (const width of [1024, 1440]) {
     it(`a lock leaves its row as tall, and its padlock off the name, at ${String(width)}`, () =>
@@ -425,8 +578,7 @@ describe("placing things from the bar, walked", () => {
         );
         await week.at(one).click();
         await page.keyboard.type("Swim", { delay: 20 });
-        const box = week.within.locator('[data-id="slot-input"]');
-        assert.equal(await box.inputValue(), "Swim");
+        assert.equal(await box(week).inputValue(), "Swim");
         await picture(page, "typed-onto-a-cell");
         await page.keyboard.press("Enter");
         await week.shows(was, { [one]: "Swim" });
@@ -438,7 +590,7 @@ describe("placing things from the bar, walked", () => {
         await week.shows(was, { [two]: "Swim" });
         await week.at(two).focus();
         await page.keyboard.press("ControlOrMeta+c");
-        assert.equal(await box.count(), 0);
+        assert.equal(await box(week).count(), 0);
         await page.keyboard.press("Delete");
         await week.shows(was, {});
       },

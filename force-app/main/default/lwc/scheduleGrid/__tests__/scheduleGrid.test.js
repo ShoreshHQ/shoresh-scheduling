@@ -307,7 +307,6 @@ describe("c-schedule-grid", () => {
       const key = (init) => {
         const event = new KeyboardEvent("keydown", {
           bubbles: true,
-          composed: true,
           cancelable: true,
           ...init
         });
@@ -328,8 +327,15 @@ describe("c-schedule-grid", () => {
         "\u00e9"
       ]);
       asked.mockClear();
+      // AltGr types letters; Windows calls it Ctrl with Alt.
+      const altGr = { modifierAltGraph: true };
+      key({ key: "\u0142", ...altGr });
+      key({ key: "\u0105", ctrlKey: true, altKey: true, ...altGr });
+      expect(asked.mock.calls.flat()).toEqual(["\u0142", "\u0105"]);
+      asked.mockClear();
       [
         { key: "c", ctrlKey: true },
+        { key: "c", ctrlKey: true, altKey: true },
         { key: "v", metaKey: true },
         { key: "f", altKey: true },
         { key: "k", isComposing: true },
@@ -364,7 +370,60 @@ describe("c-schedule-grid", () => {
       expect(await after(enter(), { still: true })).toBe(false);
       // Asked to show a cell (from the Why list), it is brought into view all the same.
       expect(await after(press())).toBe(false);
+      // Shift held to choose cells with the mouse, and repeating, is still the mouse.
+      window.dispatchEvent(press());
+      const shift = new KeyboardEvent("keydown", {
+        key: "Shift",
+        repeat: true
+      });
+      expect(await after(shift, { still: true })).toBe(true);
+      // A screen reader's click presses nothing: it is the keyboard's.
+      window.dispatchEvent(press());
+      const click = (detail) => new MouseEvent("click", { detail });
+      expect(await after(click(1), { still: true })).toBe(true);
+      expect(await after(click(0), { still: true })).toBe(false);
     });
+
+    // LOCK-4.15
+    it.each(["Delete", "Backspace", "Enter", "F2", " ", "k"])(
+      "%s on a cell the page says is out of sight shows it; the next press acts",
+      async (key) => {
+        const element = editable([GRID.cells[0], GRID.cells[1]]);
+        const acted = jest.fn();
+        ["editcell", "clearcell", "cellspace"].forEach((name) =>
+          element.addEventListener(name, acted)
+        );
+        let hidden = true;
+        element.addEventListener("cellkey", (e) => {
+          if (hidden) {
+            e.preventDefault();
+          }
+        });
+        await flush();
+        const cell = element.shadowRoot.querySelector('[data-cell="1-0"]');
+        cell.scrollIntoView = jest.fn(() => {
+          hidden = false;
+        });
+        const press = (repeat = false) => {
+          const event = new KeyboardEvent("keydown", {
+            key,
+            repeat,
+            bubbles: true,
+            cancelable: true
+          });
+          cell.dispatchEvent(event);
+          return event.defaultPrevented;
+        };
+        expect(press()).toBe(true);
+        expect(cell.scrollIntoView).toHaveBeenCalledTimes(1);
+        // Held down, it repeats: still the same press.
+        expect(press(true)).toBe(true);
+        expect(acted).not.toHaveBeenCalled();
+        press();
+        expect(acted).toHaveBeenCalledTimes(1);
+        expect(cell.scrollIntoView).toHaveBeenCalledTimes(1);
+      }
+    );
 
     // LOCK-4.14
     it("a drag is answered as it comes onto a cell, and between two cells the nearer takes the drop", async () => {
@@ -384,7 +443,6 @@ describe("c-schedule-grid", () => {
       const drag = (type, on, clientX = 0) => {
         const event = new MouseEvent(type, {
           bubbles: true,
-          composed: true,
           cancelable: true,
           clientX,
           clientY: 20

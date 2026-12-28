@@ -211,7 +211,8 @@ the baseline), `projects/shoresh-design-guide`. Desktop: `src/screens/ScheduleSc
 18. **Keyboard, at parity with drag** (accessibility):
     - Space on a placement picks it up (_Swim picked up from Bunk 1 · Monday · Period 2._);
       arrow keys move; Space or Enter puts it down (move or swap); Escape puts it back;
-    - Enter, Space, or a click on a list activity picks it up, and focus goes to the grid;
+    - Enter, Space, or a click on a list activity picks it up; from the keyboard, focus goes to
+      the grid (since 2026-12-27 a mouse or finger leaves it on the tile, LOCK-4.15);
     - while something is picked up, a click on a slot puts it down too;
     - the picked slot and the picked list activity are outlined; `aria-pressed` is on the
       list chip.
