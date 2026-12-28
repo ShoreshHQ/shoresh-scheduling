@@ -115,20 +115,15 @@ export const SaveQueue = (Base) =>
     }
 
     /**
-     * A step made differently (Use yours, a tool worked out again): its locks after follow. Before it
-     * the cells are as someone else left them, so an Undo says they were changed by hand (LOCK-5.2).
+     * A step made differently (Use yours, a tool worked out again), on the week as the server has it:
+     * the marks before it are the server's too, so its Undo gives back someone else's lock, or that
+     * they changed a cell by hand (LOCK-5.2).
      */
     refreshLocks(stepId, runs) {
       const record = this.stepLocks.get(stepId);
       if (record) {
-        const now = seenAgain(this.lockBase, {
-          seen: record.before,
-          edit: { runs }
-        });
-        this.stepLocks.set(
-          stepId,
-          locksAround(now ? now.seen : record.before, runs)
-        );
+        const before = this.lockBase || record.before;
+        this.stepLocks.set(stepId, locksAround(before, runs));
       }
     }
 

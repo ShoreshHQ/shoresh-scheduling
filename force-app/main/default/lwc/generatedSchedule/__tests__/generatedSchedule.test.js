@@ -418,6 +418,26 @@ describe("c-generated-schedule", () => {
         ok: false,
         error: "Week 1 has no open cells to fill."
       });
+
+      // Every cell left empty was cleared by hand, which no build fills: refused the same.
+      const cleared = {
+        ...inputs,
+        days: inputs.days.map((day) => ({
+          ...day,
+          locks: day.rows.map((row) =>
+            row
+              .split(",")
+              .map((cell) => (cell === "" ? "2" : ""))
+              .join(",")
+          )
+        }))
+      };
+      const clearedScreen = await render(cleared);
+      expect(action(clearedScreen, "FillOpen").disabled).toBe(true);
+      expect(menu(cleared, { action: "FillOpen" })).toEqual({
+        ok: false,
+        error: "Week 1 has no open cells to fill."
+      });
     });
 
     // API-1.130, LOCK-5.1
