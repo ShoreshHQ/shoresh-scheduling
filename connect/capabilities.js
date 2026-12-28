@@ -980,7 +980,7 @@ const CAPABILITIES = [
     ...buildMenuAction(
       "try_another_option",
       "TryAnother",
-      "Build the next option of a built week. As Generated Schedule's Try Another does: built fresh, so hand edits that aren't locked are replaced; locked cells are kept. The week is kept in Versions first (\"Before Try Another\"); as on the screen there is no Undo: restore that version to go back."
+      'Build the next option of a built week. As Generated Schedule\'s Try Another does: built fresh, around what the person chose: locked cells and hand edits are kept. The week is kept in Versions first ("Before Try Another"); as on the screen there is no Undo: restore that version to go back.'
     )
   },
   {
@@ -989,7 +989,7 @@ const CAPABILITIES = [
     ...buildMenuAction(
       "bring_back_option",
       "BringBack",
-      "Bring back an earlier option of a built week. As the Option rows of Generated Schedule's Build menu do: that option is built again on the week as set up now, so hand edits that aren't locked are replaced; locked cells are kept. The week is kept in Versions first (\"Before Try Another\"); as on the screen there is no Undo: restore that version to go back. An option above the week's current one hasn't been tried: try_another_option builds the next.",
+      "Bring back an earlier option of a built week. As the Option rows of Generated Schedule's Build menu do: that option is built again on the week as set up now, around what the person chose: locked cells and hand edits are kept. The week is kept in Versions first (\"Before Try Another\"); as on the screen there is no Undo: restore that version to go back. An option above the week's current one hasn't been tried: try_another_option builds the next.",
       {
         option: {
           type: "number",
@@ -1006,7 +1006,7 @@ const CAPABILITIES = [
     ...buildMenuAction(
       "fill_open_cells",
       "FillOpen",
-      "Fill a built week's Open cells. As Fill the Open Cells in Generated Schedule's Build menu does: filled cells stay, and a cell locked empty stays empty. As on the screen, no version is kept and there is no Undo."
+      "Fill a built week's Open cells. As Fill the Open Cells in Generated Schedule's Build menu does: filled cells stay, and a cell locked empty or cleared by hand stays empty. As on the screen, no version is kept and there is no Undo."
     )
   },
   {
@@ -1252,7 +1252,7 @@ const CAPABILITIES = [
     family: "checks",
     does: "counter",
     description:
-      "Read a week's checks. Exactly as the counter on Generated Schedule or Manual Build shows them, in its words: cells placed, still needed, priorities met, and its lines (Open cells and why, activities short of their weekly goal or over their limit, things to look at, notes), each saying whether it has an Accept. While setup has changed since the week was built and it can be updated to match, things to look at begins with \"Changed since: setup\" (nothing to accept: read_setup_changes lists the changes), as the screen's list does and counts it. movement: groups that often change area of camp in a day, a note and never a problem, with nothing to accept. Lines accepted and no worse since are left out, as on the screen. On Generated Schedule it also lists the locked cells and gives seen, for cell changes, lock_cells and unlock_cells. Worked out on this computer with the screen's own code, from the week as it is now (built, not necessarily published).",
+      "Read a week's checks. Exactly as the counter on Generated Schedule or Manual Build shows them, in its words: cells placed, still needed, priorities met, and its lines (Open cells and why, activities short of their weekly goal or over their limit, things to look at, notes), each saying whether it has an Accept. While setup has changed since the week was built and it can be updated to match, things to look at begins with \"Changed since: setup\" (nothing to accept: read_setup_changes lists the changes), as the screen's list does and counts it. movement: groups that often change area of camp in a day, a note and never a problem, with nothing to accept. Lines accepted and no worse since are left out, as on the screen. An Open line with cleared_by_hand is a cell the person emptied on purpose: say so if it matters, and never offer to fill it. needs_a_look is the screen's own mark: true for any cell not filled (listed with a reason or not) and any line left but those cleared by hand; a Manual Build week that is only Open or short isn't marked. On Generated Schedule it also lists the locked cells and gives seen, for cell changes, lock_cells and unlock_cells. Worked out on this computer with the screen's own code, from the week as it is now (built, not necessarily published).",
     about:
       "The counter for this week on its screen (Generated Schedule or Manual Build), exactly as the screen shows it now. These are all of Shoresh's checks of the week: anything not listed, Shoresh didn't find.",
     inputSchema: {

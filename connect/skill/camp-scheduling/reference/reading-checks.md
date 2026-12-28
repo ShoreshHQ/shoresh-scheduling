@@ -3,7 +3,9 @@
 `read_week_checks` gives exactly what the counter beside the grid shows (API-1.30): "29 of 35
 placed", what is still needed, priorities met, and its lines:
 
-- **Open:** a cell nothing fills, each with one reason (CORE-6.2).
+- **Open:** a cell nothing fills, each with one reason (CORE-6.2). One marked `cleared_by_hand` is a
+  cell the person emptied on purpose, and every build leaves it empty (LOCK-4.6). Never offer to
+  fill it, or count it among what is still to do.
 - **Still needed / under:** a group short of an activity's minimum this week.
 - **Over:** past an activity's maximum. The maximum may be exceeded, and it is shown (CORE-4.7).
 - **To look at:** clashes; a staff member leading two activities at once (CORE-6.20); setup changed
@@ -12,6 +14,10 @@ placed", what is still needed, priorities met, and its lines:
 - **Movement:** groups that change area of camp often in a day (CORE-6.21): a note, never a problem.
   Nothing to accept or fix; say it only when asked about it, or apart from the problems. Once one
   place has an area, a place with none is the rest of camp.
+
+`needs_a_look` is the screen's own mark. It is true when any cell isn't filled, listed with a reason
+or not, or any line is left, but for lines accepted and cells cleared by hand. A Manual Build week
+that is only Open or short isn't marked: it is unfinished, not wrong.
 
 ## How to pass them on
 

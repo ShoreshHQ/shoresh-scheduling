@@ -10,10 +10,11 @@
 
 Neither is better. Never pick for the person; if the week has neither and they didn't say, ask.
 
-What a build keeps: locked cells and hand edits (a hand edit on Generated Schedule becomes a lock).
-Nothing else carries over (LOCK-4.3, API-1.19). `start_over_week` clears every lock, after keeping
-a version that has them (LOCK-5.1). The same week and setup always give the same schedule
-(CORE-5.8), so building again without a change gives nothing new: use `try_another_option`.
+What a build keeps: locked cells and hand edits. A hand edit isn't a lock: anyone may change the
+cell again, and only a cell the person locks refuses changes (LOCK-1.1). Nothing else carries over
+(LOCK-4.3, API-1.19). `start_over_week` clears every lock and hand edit, after keeping a version
+that has them (LOCK-5.1). The same week and setup always give the same schedule (CORE-5.8), so
+building again without a change gives nothing new: use `try_another_option`.
 
 ## Setup changed: update, don't rebuild
 
