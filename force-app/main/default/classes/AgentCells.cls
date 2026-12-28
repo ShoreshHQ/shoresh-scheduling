@@ -67,7 +67,8 @@ public virtual with sharing class AgentCells implements AgentRequest.ReadsItsOwn
       throw AgentWeeks.changedSince(change);
     }
     AgentUndoRecord.Made undo = AgentUndoRecord.edit(week.draft.Id, change)
-      .after(result.revision);
+      .after(result.revision)
+      .finding(result.marksFound);
     if (kept != null) {
       undo.keeping(kept.version, kept.name);
     }

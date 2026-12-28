@@ -191,6 +191,7 @@ export async function saveEdits(loaded, edits, engineNotes) {
     return {
       status: SAVED,
       conflicts: result.conflicts || [],
+      marksFound: result.marksFound || [],
       schedule: result.schedule,
       loaded: withWeek(loaded, result.schedule, result.revision || "")
     };

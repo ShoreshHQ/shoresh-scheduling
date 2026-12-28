@@ -9,7 +9,7 @@
  * Each day of the draft is compared with the day setup makes now (SetupMatchDay): every cell
  * that differs gets a dot saying why, and the differences are listed as changes the director
  * can make one at a time or all at once, each shown before it is made. Nothing changes unless
- * the director chooses it. A change that takes away a placement or a cell locked empty keeps the
+ * the director chooses it. A change that takes away a placement or a cell kept empty by a Lock or by hand keeps the
  * week as it was first, as an automatic version (the desktop's way back before a restore), once
  * per opening of the list. Runs in user mode.
  *
@@ -50,7 +50,7 @@ public with sharing class SetupMatch {
     public String summary;
     @AuraEnabled
     public List<Line> lines = new List<Line>();
-    // It takes away or replaces a placement, locked or not, or a cell locked empty: an AI asks
+    // It takes away or replaces a placement, locked or not, or a cell locked empty or cleared by hand: an AI asks
     // first, and the week is kept as a version first.
     @AuraEnabled
     public Boolean takesChoices = false;
@@ -154,7 +154,7 @@ public with sharing class SetupMatch {
    * changed since so a chosen change is no longer the one shown (SETUP_CHANGED). One opening of
    * the list keeps at most one version (ask.versionKept: an earlier update in it kept one), so
    * the way back is the week as it was before the list's first change that took a placement or a
-   * cell locked empty.
+   * cell locked empty or cleared by hand.
    */
   public static Updated make(Id draftId, SetupMatchAsk asked) {
     SetupMatchAsk ask = asked == null ? new SetupMatchAsk() : asked;

@@ -289,7 +289,7 @@ export class HandRecords implements CampRecords {
         { option: schedule.option, notes: schedule.notes, days: kept }
       )
     ) {
-      return { answer: { seen } };
+      return { answer: { seen, marksFound: [] } };
     }
     if (seen !== this.seen) {
       return changedSince("weekChangedSince", { program, week });
@@ -303,7 +303,7 @@ export class HandRecords implements CampRecords {
       }
     };
     this.#revision += 1;
-    return { answer: { seen: this.seen } };
+    return { answer: { seen: this.seen, marksFound: [] } };
   }
 
   #save(change: HandEdit | LockChange): Answer<Saved> {
@@ -327,7 +327,7 @@ export class HandRecords implements CampRecords {
       }
     }
     if (made.days === was.days) {
-      return { answer: { seen: change.seen } };
+      return { answer: { seen: change.seen, marksFound: [] } };
     }
     this.week = {
       ...this.week,
@@ -335,7 +335,10 @@ export class HandRecords implements CampRecords {
     };
     this.#revision += 1;
     return {
-      answer: { seen: seenAfter(was, change.seen, String(this.#revision)) }
+      answer: {
+        seen: seenAfter(was, change.seen, String(this.#revision)),
+        marksFound: [...made.marksFound]
+      }
     };
   }
 }

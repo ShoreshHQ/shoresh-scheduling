@@ -22,7 +22,7 @@ public with sharing class LockedCellWords {
     }
     String weekday = DayWords.say(day.day);
     String blockName = day.grid.blocks[b].name;
-    return ScheduleGridLocks.isLocked(change.locked, change.g, b)
+    return change.isLockedAt(b)
       ? lockedWords(groupName, weekday, blockName)
       : byHandWords(groupName, weekday, blockName);
   }

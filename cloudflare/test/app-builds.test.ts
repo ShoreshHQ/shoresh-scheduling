@@ -113,12 +113,12 @@ describe("a build sent from before setup changed", () => {
     );
   });
 
-  it("keeps a leftover, locked or not, and may clear one", async () => {
+  it("keeps a leftover, changed by hand or not, and may clear one", async () => {
     await weeks.put("Generated", ONE, MONDAY, [SWIM]);
     await weeks.off(ONE, { activity: "a0" });
     assert.equal((await weeks.build(ONE)).conflict, false);
-    assert.equal((await monday())[1], `${SWIM}*`);
-    await weeks.lock(ONE, { action: "Unlock", groupId: "g00" });
+    assert.equal((await monday())[1], `${SWIM}+`);
+    await weeks.put("Generated", ONE, MONDAY, [SWIM], [""]);
     assert.equal((await weeks.build(ONE)).conflict, false);
     assert.equal((await monday())[1], SWIM);
     const cleared = await weeks.build(ONE, { at: MONDAY, holds: null });
@@ -128,12 +128,18 @@ describe("a build sent from before setup changed", () => {
 
   it("keeps a locked leftover and checks anything put over it by the lock rule, not by what setup now closes", async () => {
     await weeks.put("Generated", ONE, MONDAY, [SWIM]);
+    await weeks.lock(ONE, {
+      action: "Lock",
+      dateValue: "2026-07-06",
+      groupId: "g00",
+      blockId: "b1"
+    });
     await weeks.off(ONE, { activity: "a0" });
     await assert.rejects(
       weeks.build(ONE, { at: MONDAY, holds: "a1" }),
       refusedWith("Locked: Acorns · Day 1 · Period 2")
     );
-    assert.equal((await monday())[1], `${SWIM}*`);
+    assert.equal((await monday())[1], `${SWIM}*+`);
   });
 
   it("checks the later blocks of a long activity too, not only the first", async () => {

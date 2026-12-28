@@ -356,7 +356,7 @@ function eventEdit(capability, ctx, m, input, weekName) {
       nothing: `Nothing to place: ${m.rangeName(ctx, result.rows)} already holds ${event.Name}.`
     };
   }
-  return { runs: result.runs, label: result.label };
+  return { runs: result.runs, label: result.label, said: result.said };
 }
 
 /**
@@ -459,7 +459,7 @@ function typedIn(ctx, m, input, slot) {
           nothing: `Nothing to change: ${m.rangeName(ctx, result.rows)} already holds ${now}.`
         };
       }
-      return { runs: result.runs, label: result.label };
+      return { runs: result.runs, label: result.label, said: result.said };
     }
     return placed(
       m.placeStep(ctx, slot, `A:${typed.activity.id}`, typed.activity.length),
@@ -628,7 +628,10 @@ async function editCells(
   });
   if (saved.undo && saved.undo.kind === "edit") {
     // Its Undo, as the editor's history holds it: the runs back, while the connector runs.
-    hold(saved.undo, m.heldEdit(edit, step.rain, step.seen));
+    hold(
+      saved.undo,
+      m.heldEdit(edit, step.rain, step.seen, saved.undo.marks_found)
+    );
   }
   return answer(saved);
 }
@@ -770,7 +773,7 @@ const DRAFT_COLUMNS = [
  * thing a group does (the published read's rows, day by day, each group in the day's order,
  * consecutive time blocks of one placement as one row), with Open cells said, each cell named as
  * the grid names it (nameOfSlot), and notes for what only the draft has: locked wherever the grid
- * shows a padlock, away, and what the cell holds if not a plain activity. A day a special day
+ * shows a padlock, changed by hand (cleared by hand on an Open cell), which a build keeps, away, and what the cell holds if not a plain activity. A day a special day
  * takes over is said as that day, not its cells (its own schedule has them); a day that can't be
  * read is said, never left out. Groups with one name are named with their division, as the screen
  * shows them (DIV-1.4); any still alike stay apart: said, and each row notes which it is. input.day and input.group narrow the rows, never the checks; one the week doesn't
@@ -876,6 +879,9 @@ function draftOf(m, body, input) {
         const marks = [
           ...(m.isSetTime(p.slot) || cells.some((slot) => ctx.isLocked(slot))
             ? ["locked"]
+            : []),
+          ...(cells.some((slot) => ctx.isByHand(slot))
+            ? [p.slot === m.OPEN ? "cleared by hand" : "changed by hand"]
             : []),
           ...(cells.some((slot) => ctx.isAwayOn(ctx.week, d, g, slot.block))
             ? ["away"]

@@ -1,6 +1,6 @@
 /**
  * Generated Schedule's hand edit through its own module (GeneratedHandEdit), as a scheduler with
- * the Shoresh Scheduler permission set: the edit is made and what it fills is locked (LOCK-1.1);
+ * the Shoresh Scheduler permission set: the edit is made and what it fills is marked changed by hand (LOCK-1.1);
  * the answer has the week as the screen shows it and the revision after the edit; the engine's
  * notes it sends are kept only when nobody saved the week since. Camp and helpers:
  * GeneratedTestData. The lock rules themselves: GeneratedLocksTest, GeneratedEditLocksTest.
@@ -95,7 +95,7 @@ private class GeneratedHandEditTest {
 
   // LOCK-1.1
   @IsTest
-  static void aHandEditIsMadeLockedAndAnsweredWithTheWeekAndItsRevision() {
+  static void aHandEditIsMadeMarkedAndAnsweredWithTheWeekAndItsRevision() {
     System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = generatedWith(null);
@@ -114,8 +114,9 @@ private class GeneratedHandEditTest {
         GeneratedTestData.a('Swim'),
         GeneratedTestData.slots(draftId, mondayA)[GeneratedTestData.LUNCH]
       );
-      Assert.isTrue(
-        ScheduleGridLocks.isLocked(
+      Assert.areEqual(
+        ScheduleGridLocks.BY_HAND,
+        ScheduleGridLocks.markAt(
           ScheduleDays.read(draftId)[0].grid,
           GeneratedTestData.GROUP_A,
           GeneratedTestData.LUNCH

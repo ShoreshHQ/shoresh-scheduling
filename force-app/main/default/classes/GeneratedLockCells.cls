@@ -1,6 +1,6 @@
 /**
  * The cells a lock change names, and the placements they belong to (GeneratedLocks), and what a
- * hand edit locks (GeneratedEdits). A lock always covers a whole placement, the blocks a
+ * hand edit marks (GeneratedEdits). A lock always covers a whole placement, the blocks a
  * multi-block activity carries on into, as the engine keeps it; fixed and recurring activities
  * are never locked.
  */
@@ -87,38 +87,51 @@ public with sharing class GeneratedLockCells {
   }
 
   /**
-   * A hand edit on Generated Schedule changed this cell: the placement it now belongs to is
-   * locked when it holds something, unlocked when Open. Fixed and recurring activities always
-   * stay where setup puts them, so they are never locked.
+   * A hand edit on Generated Schedule changed this cell (cell: group and block): the placement it
+   * now belongs to is changed by hand when it holds something, unmarked when Open. A hand edit
+   * locks nothing; a block of it the edit didn't touch (changed: the blocks it did) keeps the lock
+   * a person put there. Fixed and recurring activities always stay where setup puts them, so they
+   * are never marked.
    */
-  public static void lockIfFilled(ScheduleGrid grid, List<Integer> cell) {
+  public static void markIfFilled(
+    ScheduleGrid grid,
+    List<Integer> cell,
+    Set<Integer> changed
+  ) {
     String slot = SlotCells.ofCell(grid, cell[0], cell[1]);
     if (SlotIds.isSetTime(slot)) {
       return;
     }
     for (Integer b : placementOf(grid, cell)) {
       List<Integer> each = new List<Integer>{ cell[0], b };
-      ScheduleGridLocks.put(
-        grid,
-        each,
-        slot == SlotIds.OPEN ? '' : ScheduleGridLocks.LOCKED
-      );
+      if (slot == SlotIds.OPEN) {
+        ScheduleGridLocks.put(grid, each, '');
+      } else if (changed.contains(b)) {
+        ScheduleGridLocks.put(grid, each, ScheduleGridLocks.BY_HAND);
+      } else {
+        ScheduleGridLocks.addByHand(grid, each);
+      }
     }
   }
 
   /**
-   * Every placed cell of these days locked, as a hand edit locks it (lockIfFilled); fixed and
-   * recurring activities are never locked. Open cells are left as they are: unlocked ones stay
-   * unlocked, so a Rebuild fills them, and one locked to keep it empty stays locked. A version
-   * Generated Schedule didn't build, restored there (ManualVersions).
+   * Every placed cell of these days changed by hand, as a hand edit marks it; fixed and recurring
+   * activities are never marked. Open cells are left as they are: unmarked ones stay so, and a
+   * Rebuild fills them, and one locked to keep it empty stays locked. A version Generated Schedule
+   * didn't build, restored there (ManualVersions).
    */
-  public static void lockPlaced(List<ScheduleDays.DayGrid> days) {
+  public static void markPlaced(List<ScheduleDays.DayGrid> days) {
     for (ScheduleDays.DayGrid day : days) {
       for (Integer g = 0; g < day.grid.rows.size(); g++) {
         List<String> slots = SlotIds.ofRow(day.grid, g);
         for (Integer b = 0; b < slots.size(); b++) {
           if (slots[b] != SlotIds.OPEN) {
-            lockIfFilled(day.grid, new List<Integer>{ g, b });
+            // Nothing is changed in it, so a lock it came with stays one.
+            markIfFilled(
+              day.grid,
+              new List<Integer>{ g, b },
+              new Set<Integer>()
+            );
           }
         }
       }

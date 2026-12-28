@@ -281,8 +281,8 @@ module.exports = [
         );
         rec.check(
           "LOCK-1.1",
-          "read back: the change locked it",
-          /locked/.test(
+          "read back: it is changed by hand",
+          /changed by hand/.test(
             d.cell(cell.day, "Bunk 1", cell.time_block).notes ?? ""
           ),
           JSON.stringify(d.cell(cell.day, "Bunk 1", cell.time_block))
@@ -570,8 +570,9 @@ module.exports = [
         const kept = d.cell(cell.day, "Bunk 1", cell.time_block);
         rec.check(
           "LOCK-1.1",
-          "the rebuild kept the person's locked change",
-          kept.activity === change.activity && /locked/.test(kept.notes ?? ""),
+          "the rebuild kept the person's change",
+          kept.activity === change.activity &&
+            /changed by hand/.test(kept.notes ?? ""),
           JSON.stringify(kept)
         );
 

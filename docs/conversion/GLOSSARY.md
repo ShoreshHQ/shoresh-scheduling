@@ -53,7 +53,7 @@ code words in `code`.
 - **Generate / Rebuild / Try another / Option N / Fill the open cells / Start over:** the build
   actions. An option is the build's seed number.
 - **Lock / Locked empty / Hand edit:** a cell the director keeps, always; an Open cell held open; a
-  person's change (on Generated it locks what it changes).
+  person's change (on Generated every build keeps it, free to change by hand).
 - **Open cell:** an empty cell, which always comes with a reason (why).
 - **Bend / dot:** a rule a placement breaks, shown on the Why list.
 - **Never-blank:** fill an empty cell by going over a weekly maximum only.

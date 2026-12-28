@@ -76,7 +76,7 @@ class KeptHere implements CampRecords {
     assert.equal(change.what, "builtWeek");
     const asText = JSON.stringify(change);
     if (this.#last === asText) {
-      return { answer: { seen: change.seen } };
+      return { answer: { seen: change.seen, marksFound: [] } };
     }
     if (change.seen !== this.#seen) {
       return change.seen.endsWith(`.${String(this.saves)}`)
@@ -94,7 +94,7 @@ class KeptHere implements CampRecords {
     };
     this.saves += 1;
     this.#last = asText;
-    return { answer: { seen: this.#seen } };
+    return { answer: { seen: this.#seen, marksFound: [] } };
   }
 }
 

@@ -31,6 +31,9 @@ const savedLocked = (items, rows, mondayLocks, conflicts = []) => {
   return result;
 };
 
+/** Period 2 changed by hand, as the marks say it beside its lock. */
+const HAND = `${P2}|hand`;
+
 const BOATING = [
   { kind: "F", id: "f1", name: "Flagpole", gone: false },
   { kind: "A", id: "a2", name: "Boating", gone: false }
@@ -152,12 +155,12 @@ describe("c-week-editor seams for Generated Schedule", () => {
       expect(cellText(element, "0-1")).toBe("Open");
     });
 
-    it("a lock covers the whole placement, and an edit locks the cell it made at once", async () => {
+    it("a cell placed by hand shows no lock while it saves", async () => {
       const saveRuns = jest.fn().mockReturnValue(new Promise(() => {}));
       const { element } = await render(saveRuns, { locks: [] });
       await placeSwim(element);
       expect(cellText(element, "0-1")).toBe("Swim");
-      expect(lockText(element, "0-1")).toBe("Locked");
+      expect(lockText(element, "0-1")).toBeNull();
     });
   });
 
@@ -292,7 +295,7 @@ describe("c-week-editor seams for Generated Schedule", () => {
     const bySent = (saveRuns, n) => saveRuns.mock.calls[n][0][0].runs[0];
 
     // LOCK-4.5, LOCK-4.13
-    it("a tool leaves a locked cell as it is and says so; Undo and Redo of a hand edit restore its lock exactly", async () => {
+    it("a tool leaves a locked cell as it is and says so; Undo and Redo of a hand edit restore its mark exactly", async () => {
       const untouched = jest.fn();
       const locked = await render(untouched, {
         items: WITH_SWIM,
@@ -313,22 +316,22 @@ describe("c-week-editor seams for Generated Schedule", () => {
         .mockResolvedValueOnce(saved(WITH_SWIM, SWIM_AT_P2));
       const { element } = await render(saveRuns, { locks: [] });
       await placeSwim(element);
-      expect(lockText(element, "0-1")).toBe("Locked");
+      expect(lockText(element, "0-1")).toBeNull();
 
       q(element, '[data-id="undo"]').click();
       await flush();
-      // Undo: the edit's lock goes with it.
-      expect(bySent(saveRuns, 1).locksBefore).toEqual(["1"]);
+      // Undo: the edit's mark goes with it.
+      expect(bySent(saveRuns, 1).locksBefore).toEqual(["2"]);
       expect(bySent(saveRuns, 1).locksAfter).toEqual([""]);
       expect(lockText(element, "0-1")).toBeNull();
 
       q(element, '[data-id="redo"]').click();
       await flush();
-      // Redo: the cell is unlocked on the server now; it must be locked again.
+      // Redo: the cell has no mark on the server now; it must be changed by hand again.
       expect(bySent(saveRuns, 2).locksBefore).toEqual([""]);
-      expect(bySent(saveRuns, 2).locksAfter).toEqual(["1"]);
+      expect(bySent(saveRuns, 2).locksAfter).toEqual(["2"]);
       expect(bySent(saveRuns, 2).after).toEqual(["A:a1"]);
-      expect(lockText(element, "0-1")).toBe("Locked");
+      expect(lockText(element, "0-1")).toBeNull();
     });
 
     it("a hand edit names the locks the screen saw, and Undo puts back the ones from before it", async () => {
@@ -343,8 +346,8 @@ describe("c-week-editor seams for Generated Schedule", () => {
 
       q(element, '[data-id="undo"]').click();
       await flush();
-      // The edit locked the cell; undoing it leaves the cell as it was: unlocked.
-      expect(bySent(saveRuns, 1).locksBefore).toEqual(["1"]);
+      // The edit marked the cell changed by hand; undoing it leaves the cell as it was.
+      expect(bySent(saveRuns, 1).locksBefore).toEqual(["2"]);
       expect(bySent(saveRuns, 1).locksAfter).toEqual([""]);
     });
 
@@ -430,18 +433,20 @@ describe("c-week-editor seams for Generated Schedule", () => {
           .mockResolvedValueOnce(saved(WITH_SWIM, SWIM_AT_P2));
         const { element } = await render(saveRuns, { locks: [] });
         await placeSwim(element);
+        // The director locks what they placed, then unlocks it: changed by hand, as it was.
+        await fromLockMenu(element, [P2, HAND]);
         expect(lockText(element, "0-1")).toBe("Locked");
-        // The director unlocks the cell the edit locked.
-        await fromLockMenu(element, []);
+        await fromLockMenu(element, [HAND]);
+        expect(lockText(element, "0-1")).toBeNull();
 
         q(element, '[data-id="undo"]').click();
         await flush();
-        expect(bySent(saveRuns, 1).locksBefore).toEqual([""]);
+        expect(bySent(saveRuns, 1).locksBefore).toEqual(["2"]);
         expect(bySent(saveRuns, 1).locksAfter).toEqual([""]);
         q(element, '[data-id="redo"]').click();
         await flush();
         expect(bySent(saveRuns, 2).after).toEqual(["A:a1"]);
-        expect(bySent(saveRuns, 2).locksAfter).toEqual([""]);
+        expect(bySent(saveRuns, 2).locksAfter).toEqual(["2"]);
         expect(lockText(element, "0-1")).toBeNull();
       });
 
@@ -453,20 +458,19 @@ describe("c-week-editor seams for Generated Schedule", () => {
           .mockResolvedValueOnce(saved(WITH_SWIM, SWIM_AT_P2))
           .mockResolvedValueOnce(saved(undefined, EMPTY));
         const { element } = await render(saveRuns, { locks: [] });
-        // Step 1 places Swim (and locks it); the director unlocks it to change it again.
+        // Step 1 places Swim.
         await placeSwim(element);
-        await fromLockMenu(element, []);
         // Step 2 clears it; then the director locks the empty cell.
         await press(cell(element, "0-1"), "Delete");
         await fromLockMenu(element, [P2]);
 
         await undo(element);
         expect(bySent(saveRuns, 2).after).toEqual(["A:a1"]);
-        expect(bySent(saveRuns, 2).locksAfter).toEqual(["1"]);
-        // Step 1 made its lock before the director's Lock: undoing it keeps the Lock.
+        expect(bySent(saveRuns, 2).locksAfter).toEqual(["3"]);
+        // Step 1 was made before the director's Lock: undoing it keeps the Lock.
         await undo(element);
         expect(bySent(saveRuns, 3).after).toEqual([""]);
-        expect(bySent(saveRuns, 3).locksBefore).toEqual(["1"]);
+        expect(bySent(saveRuns, 3).locksBefore).toEqual(["3"]);
         expect(bySent(saveRuns, 3).locksAfter).toEqual(["1"]);
         expect(lockText(element, "0-1")).toBe("Locked empty");
       });
@@ -479,16 +483,16 @@ describe("c-week-editor seams for Generated Schedule", () => {
           .mockResolvedValueOnce(saved(WITH_SWIM, SWIM_AT_P2));
         const { element } = await render(saveRuns, { locks: [] });
         await placeSwim(element);
-        // Unlock, then Lock again: the cell ends locked, as the edit left it, but by the director.
-        await fromLockMenu(element, []);
-        await fromLockMenu(element, [P2]);
+        await fromLockMenu(element, [P2, HAND]);
+        await fromLockMenu(element, [HAND]);
+        await fromLockMenu(element, [P2, HAND]);
 
         await undo(element);
         expect(bySent(saveRuns, 1).after).toEqual([""]);
         expect(bySent(saveRuns, 1).locksAfter).toEqual(["1"]);
         expect(lockText(element, "0-1")).toBe("Locked empty");
         await redo(element);
-        expect(bySent(saveRuns, 2).locksAfter).toEqual(["1"]);
+        expect(bySent(saveRuns, 2).locksAfter).toEqual(["3"]);
         expect(lockText(element, "0-1")).toBe("Locked");
       });
 
@@ -501,8 +505,7 @@ describe("c-week-editor seams for Generated Schedule", () => {
           .mockResolvedValue(saved(undefined, EMPTY));
         const { element } = await render(saveRuns, { locks: [] });
         await placeSwim(element);
-        await fromLockMenu(element, []);
-        await fromLockMenu(element, [P2]);
+        await fromLockMenu(element, [P2, HAND]);
         await undo(element);
         expect(q(element, '[data-id="conflict"]')).not.toBeNull();
         q(element, '[data-id="use-yours"]').click();
@@ -527,12 +530,12 @@ describe("c-week-editor seams for Generated Schedule", () => {
         await fromLockMenu(element, [P2]);
         await redo(element);
         expect(q(element, '[data-id="conflict"]')).not.toBeNull();
-        // The Lock-menu Lock came after the step: kept, though the Redo leaves the cell locked anyway.
+        // The Lock-menu Lock came after the step: kept, with the mark the Redo makes.
         q(element, '[data-id="use-yours"]').click();
         await flush();
         expect(saveRuns).toHaveBeenCalledTimes(4);
         expect(bySent(saveRuns, 3).after).toEqual(["A:a1"]);
-        expect(bySent(saveRuns, 3).locksAfter).toEqual(["1"]);
+        expect(bySent(saveRuns, 3).locksAfter).toEqual(["3"]);
       });
 
       it("two steps on one cell, a Lock after them, then Undo, Undo, Redo, Redo: the Lock stays throughout", async () => {
@@ -545,27 +548,26 @@ describe("c-week-editor seams for Generated Schedule", () => {
           .mockResolvedValueOnce(saved(WITH_SWIM, SWIM_AT_P2))
           .mockResolvedValueOnce(saved(undefined, EMPTY));
         const { element } = await render(saveRuns, { locks: [] });
-        // Edit A places Swim; the cell is unlocked so edit B can clear it; then the Lock.
+        // Edit A places Swim; edit B clears it; then the Lock.
         await placeSwim(element);
-        await fromLockMenu(element, []);
         await press(cell(element, "0-1"), "Delete");
         await fromLockMenu(element, [P2]);
 
-        const leaves = (n, after, shown) => {
+        const leaves = (n, after, marks, shown) => {
           const sent = bySent(saveRuns, n);
           expect(sent.after).toEqual([after]);
-          expect(sent.locksBefore).toEqual(["1"]);
-          expect(sent.locksAfter).toEqual(["1"]);
+          expect(sent.locksBefore).toEqual([marks[0]]);
+          expect(sent.locksAfter).toEqual([marks[1]]);
           expect(lockText(element, "0-1")).toBe(shown);
         };
         await undo(element);
-        leaves(2, "A:a1", "Locked");
+        leaves(2, "A:a1", ["1", "3"], "Locked");
         await undo(element);
-        leaves(3, "", "Locked empty");
+        leaves(3, "", ["3", "1"], "Locked empty");
         await redo(element);
-        leaves(4, "A:a1", "Locked");
+        leaves(4, "A:a1", ["1", "3"], "Locked");
         await redo(element);
-        leaves(5, "", "Locked empty");
+        leaves(5, "", ["3", "1"], "Locked empty");
       });
 
       it("a Lock-menu choice made before a step doesn't hold its cell when that step is undone and redone", async () => {
@@ -582,7 +584,7 @@ describe("c-week-editor seams for Generated Schedule", () => {
           rows: SWIM_AT_P2,
           locks: [P2]
         });
-        // The director's Unlock comes before both steps: each Undo and Redo leaves its own lock.
+        // The director's Unlock comes before both steps: each Undo and Redo leaves its own mark.
         await fromLockMenu(element, []);
         await press(cell(element, "0-1"), "Delete");
         await placeSwim(element);
@@ -594,11 +596,11 @@ describe("c-week-editor seams for Generated Schedule", () => {
         await redo(element);
         expect(bySent(saveRuns, 4).locksAfter).toEqual([""]);
         await redo(element);
-        expect(bySent(saveRuns, 5).locksAfter).toEqual(["1"]);
-        expect(lockText(element, "0-1")).toBe("Locked");
+        expect(bySent(saveRuns, 5).locksAfter).toEqual(["2"]);
+        expect(lockText(element, "0-1")).toBeNull();
       });
 
-      it("with no Lock changed, Undo then Redo takes back and makes again the edit's own lock", async () => {
+      it("with no Lock changed, Undo then Redo takes back and makes again the edit's own mark", async () => {
         const saveRuns = jest
           .fn()
           .mockResolvedValueOnce(saved(WITH_SWIM, SWIM_AT_P2))
@@ -613,8 +615,8 @@ describe("c-week-editor seams for Generated Schedule", () => {
         q(element, '[data-id="redo"]').click();
         await flush();
         expect(bySent(saveRuns, 2).locksBefore).toEqual([""]);
-        expect(bySent(saveRuns, 2).locksAfter).toEqual(["1"]);
-        expect(lockText(element, "0-1")).toBe("Locked");
+        expect(bySent(saveRuns, 2).locksAfter).toEqual(["2"]);
+        expect(lockText(element, "0-1")).toBeNull();
       });
 
       it("an Undo leaves a lock someone else set since on a cell its step didn't lock or unlock", async () => {
@@ -662,22 +664,22 @@ describe("c-week-editor seams for Generated Schedule", () => {
         expect(lockText(element, "0-1")).toBe("Locked empty");
       });
 
-      it("a Lock chosen on a cell the step had already locked still keeps it", async () => {
+      it("a Lock chosen on a cell the step changed keeps it", async () => {
         const saveRuns = jest
           .fn()
           .mockResolvedValueOnce(saved(WITH_SWIM, SWIM_AT_P2))
           .mockResolvedValueOnce(saved(undefined, EMPTY));
         const { element } = await render(saveRuns, { locks: [] });
         await placeSwim(element);
-        // A day or bunk Lock covers the cell the edit locked: the lock doesn't flip, it is chosen.
-        await fromLockMenu(element, [P2]);
+        // A day or bunk Lock covers the cell the edit changed.
+        await fromLockMenu(element, [P2, HAND]);
         await undo(element);
         expect(bySent(saveRuns, 1).after).toEqual([""]);
         expect(bySent(saveRuns, 1).locksAfter).toEqual(["1"]);
         expect(lockText(element, "0-1")).toBe("Locked empty");
       });
 
-      it("a Lock-menu choice made before the step doesn't hold the cell the step locked", async () => {
+      it("a Lock-menu choice made before the step doesn't hold the cell the step changed", async () => {
         const saveRuns = jest
           .fn()
           .mockResolvedValueOnce(saved(WITH_SWIM, SWIM_AT_P2))
@@ -688,7 +690,7 @@ describe("c-week-editor seams for Generated Schedule", () => {
         await fromLockMenu(element, []);
         await placeSwim(element);
         await undo(element);
-        expect(bySent(saveRuns, 1).locksBefore).toEqual(["1"]);
+        expect(bySent(saveRuns, 1).locksBefore).toEqual(["2"]);
         expect(bySent(saveRuns, 1).locksAfter).toEqual([""]);
         expect(lockText(element, "0-1")).toBeNull();
       });
@@ -702,7 +704,7 @@ describe("c-week-editor seams for Generated Schedule", () => {
           .mockResolvedValueOnce(saved(undefined, EMPTY));
         const { element } = await render(saveRuns, { locks: [] });
         await placeSwim(element);
-        await fromLockMenu(element, [P2]);
+        await fromLockMenu(element, [P2, HAND]);
         // A second step, on Lunch.
         await typeInto(element, "0-2", "swim");
         expect(bySent(saveRuns, 1).blockIds).toEqual(["t3"]);
@@ -745,7 +747,7 @@ describe("c-week-editor seams for Generated Schedule", () => {
       expect(lockText(element, "0-1")).toBeNull();
     });
 
-    it("an edit made while the one before still saves sees the lock that one made", async () => {
+    it("an edit made while the one before still saves sees the mark that one made", async () => {
       let answer;
       const saveRuns = jest
         .fn()
@@ -761,7 +763,7 @@ describe("c-week-editor seams for Generated Schedule", () => {
       await flush();
       answer(saved(WITH_SWIM, SWIM_AT_P2));
       await flush();
-      expect(bySent(saveRuns, 1).locksBefore).toEqual(["1"]);
+      expect(bySent(saveRuns, 1).locksBefore).toEqual(["2"]);
       expect(bySent(saveRuns, 1).locksAfter).toEqual([""]);
     });
 
@@ -913,7 +915,7 @@ describe("c-week-editor seams for Generated Schedule", () => {
     const resize = (element, delta) =>
       fromGrid(element, "cellresize", { key: "0-1", delta });
 
-    it("lengthening an unlocked activity locks all of it, so Undo and Redo name every block", async () => {
+    it("lengthening an unlocked activity marks all of it, so Undo and Redo name every block", async () => {
       const LONG = ["1,2,^", "1,,"];
       const saveRuns = jest
         .fn()
@@ -929,18 +931,20 @@ describe("c-week-editor seams for Generated Schedule", () => {
       await flush();
       const undone = saveRuns.mock.calls[1][0][0].runs[0];
       expect(undone.blockIds).toEqual(["t2", "t3"]);
-      expect(undone.locksBefore).toEqual(["1", "1"]);
+      expect(undone.locksBefore).toEqual(["2", "2"]);
       expect(undone.locksAfter).toEqual(["", ""]);
       q(element, '[data-id="redo"]').click();
       await flush();
       expect(saveRuns.mock.calls[2][0][0].runs[0].locksAfter).toEqual([
-        "1",
-        "1"
+        "2",
+        "2"
       ]);
     });
 
-    it("shortening one locks what is left, and the freed block stays unlocked", async () => {
-      const saveRuns = jest.fn().mockReturnValue(new Promise(() => {}));
+    it("shortening one marks what is left, and not the freed block", async () => {
+      const saveRuns = jest
+        .fn()
+        .mockResolvedValue(saved(BOATING, ["1,2,", "1,,"]));
       const { element } = await render(saveRuns, {
         items: BOATING,
         rows: ["1,2,^", "1,,"],
@@ -948,8 +952,14 @@ describe("c-week-editor seams for Generated Schedule", () => {
       });
       await resize(element, -1);
       expect(saveRuns).toHaveBeenCalledTimes(1);
-      expect(lockText(element, "0-1")).toBe("Locked");
+      expect(lockText(element, "0-1")).toBeNull();
       expect(lockText(element, "0-2")).toBeNull();
+      q(element, '[data-id="undo"]').click();
+      await flush();
+      const undone = saveRuns.mock.calls[1][0][0].runs[0];
+      expect(undone.blockIds).toEqual(["t2", "t3"]);
+      expect(undone.locksBefore).toEqual(["2", ""]);
+      expect(undone.locksAfter).toEqual(["", ""]);
     });
 
     it("a lock on any block of a placement locks the placement", async () => {
@@ -1129,9 +1139,12 @@ describe("c-week-editor seams for Generated Schedule", () => {
         );
       const { element } = await render(saveRuns, { locks: [] });
       await placeSwim(element);
+      element.lockChosen([P2]);
+      element.locks = [P2, HAND];
+      await flush();
       q(element, '[data-id="undo"]').click();
       await flush();
-      // The Undo saw P2 locked (the Swim edit locked it), and it still is: their Soccer is asked about.
+      // The Undo saw P2 locked (the director locked it after placing Swim), and it still is: their Soccer is asked about.
       expect(saveRuns).toHaveBeenCalledTimes(2);
       expect(q(element, '[data-id="conflict"]')).not.toBeNull();
     });
@@ -1198,9 +1211,9 @@ describe("c-week-editor seams for Generated Schedule", () => {
       expect(saveRuns).toHaveBeenCalledTimes(1);
     });
 
-    it("Redo after Use yours restores the locks of what Use yours made, not of the first try", async () => {
+    it("Redo after Use yours restores the marks of what Use yours made, not of the first try", async () => {
       // Theirs is a two-block Boating over Period 2 and Lunch, so Use yours clears Lunch too:
-      // Redo locks Swim and leaves Lunch unlocked, as Use yours left them.
+      // Redo marks Swim and not Lunch, as Use yours left them.
       const saveRuns = jest
         .fn()
         .mockResolvedValueOnce(saved(BOATING, ["1,2,^", "1,,"], [0]))
@@ -1214,7 +1227,7 @@ describe("c-week-editor seams for Generated Schedule", () => {
       await flush();
       q(element, '[data-id="redo"]').click();
       await flush();
-      expect(bySent(saveRuns, 3).locksAfter).toEqual(["1", ""]);
+      expect(bySent(saveRuns, 3).locksAfter).toEqual(["2", ""]);
     });
 
     // LOCK-4.13
@@ -1337,7 +1350,7 @@ describe("c-week-editor seams for Generated Schedule", () => {
       expect(saveRuns).toHaveBeenCalledTimes(4);
       const again = bySent(saveRuns, 3);
       expect(again.after).toEqual(["A:a1", ""]);
-      expect(again.locksAfter).toEqual(["1", ""]);
+      expect(again.locksAfter).toEqual(["2", ""]);
     });
 
     it("an Undo sent again by Use yours still carries the locks from before its step", async () => {

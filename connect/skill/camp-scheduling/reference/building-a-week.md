@@ -10,10 +10,11 @@
 
 Neither is better. Never pick for the person; if the week has neither and they didn't say, ask.
 
-What a build keeps: locked cells and hand edits (a hand edit on Generated Schedule becomes a lock).
-Nothing else carries over (LOCK-4.3, API-1.19). `start_over_week` clears every lock, after keeping
-a version that has them (LOCK-5.1). The same week and setup always give the same schedule
-(CORE-5.8), so building again without a change gives nothing new: use `try_another_option`.
+What a build keeps: locked cells and hand edits. A hand edit isn't a lock: anyone may change the
+cell again, and only a cell the person locks refuses changes (LOCK-1.1). Nothing else carries over
+(LOCK-4.3, API-1.19). `start_over_week` clears every lock and hand edit, after keeping a version
+that has them (LOCK-5.1). The same week and setup always give the same schedule (CORE-5.8), so
+building again without a change gives nothing new: use `try_another_option`.
 
 ## Setup changed: update, don't rebuild
 
@@ -23,10 +24,10 @@ week to follow, use **Update to Match Setup**, not a rebuild:
 1. `read_setup_changes`: each change it can make, cell by cell, with its `seen`.
 2. Tell the person what would change.
 3. `update_to_match_setup` for the changes they want. If one replaces a placement (locked or
-   not) or a cell locked empty, Shoresh asks the person first (API-1.106).
+   not) or a cell locked or cleared by hand to stay empty, Shoresh asks the person first (API-1.106).
 
 It has no Undo; a version is kept when it makes such a change (API-1.64). A rebuild instead would
-throw away every unlocked choice. Rebuild only when the person asks for a new schedule.
+build every cell anew that is neither locked nor changed by hand. Rebuild only when the person asks for a new schedule.
 
 ## Everyday requests as cell edits
 
@@ -51,4 +52,4 @@ A cell change that would break a limit is still the person's call: Shoresh allow
 
 `lock_cells` and `unlock_cells` always name the group and the day. "All" means every one, on
 purpose; never leave one out to mean everyone (API-1.107). Lock exactly what was asked: one bunk's
-day is one bunk's day.
+day is one bunk's day. Never lock a cell only to protect a hand edit: a build keeps that already.

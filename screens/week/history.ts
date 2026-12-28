@@ -79,6 +79,13 @@ export class History<Step extends { readonly id: number } = KeptStep> {
     }
   }
 
+  /** What a change turned out to be, where it still is. */
+  note(step: Step): void {
+    const swap = (one: Step): Step => (one.id === step.id ? step : one);
+    this.#undos = this.#undos.map(swap);
+    this.#redos = this.#redos.map(swap);
+  }
+
   /** A change made differently: in the same place, or on top of Undo when it had none left. */
   replace(step: Step): void {
     const isIt = ({ id }: Step): boolean => id === step.id;
@@ -86,9 +93,7 @@ export class History<Step extends { readonly id: number } = KeptStep> {
       this.keep(step);
       return;
     }
-    const swap = (one: Step): Step => (isIt(one) ? step : one);
-    this.#undos = this.#undos.map(swap);
-    this.#redos = this.#redos.map(swap);
+    this.note(step);
   }
 
   clear(): void {

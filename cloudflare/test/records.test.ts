@@ -22,7 +22,7 @@ import type {
 } from "../../screens/records/records.ts";
 import { asSent, changeSent } from "../../screens/records/sent.ts";
 import { readAs } from "../../screens/records/shape.ts";
-import { locksIn, slotsIn } from "../../screens/records/slots.ts";
+import { marksIn, slotsIn } from "../../screens/records/slots.ts";
 import { cases, open } from "../../screens/records/test/cases.ts";
 import {
   campWordsIn,
@@ -530,7 +530,7 @@ describe("the same save twice", () => {
     });
     assert.deepEqual(
       await local.records.save({ ...built, seen: first.seen, notes: null }),
-      { answer: { seen: first.seen } }
+      { answer: { seen: first.seen, marksFound: [] } }
     );
   });
 
@@ -540,11 +540,12 @@ describe("the same save twice", () => {
     const saved = await under.records.save(under.built(old, 1));
     await under.changeSetup();
     assert.deepEqual(await under.records.save(under.built(old, 1)), {
-      answer: { seen: old.seen }
+      answer: { seen: old.seen, marksFound: [] }
     });
+    assert.ok("answer" in saved);
     const next = await under.records.save({
       ...under.built(old, 2),
-      ...("answer" in saved ? saved.answer : {})
+      seen: saved.answer.seen
     });
     assert.ok("failure" in next);
     assert.equal(next.failure.kind, "changedSince");
@@ -1192,9 +1193,9 @@ describe("a week with more in it than any camp's: 60 groups, 10 time blocks, 56 
     );
     assert.ok(
       days.every((day) =>
-        day.groups.every((_, g) => locksIn(day, g).every(Boolean))
+        day.groups.every((_, g) => marksIn(day, g).every((one) => one === "2"))
       ),
-      "what a person placed is locked"
+      "what a person placed is changed by hand"
     );
   });
 

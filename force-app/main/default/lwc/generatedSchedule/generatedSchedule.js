@@ -102,8 +102,8 @@ const SAY_MS = 5000;
  * week on screen with the engine's own rules, whether it was just built or saved before.
  *
  * The week is drawn and edited by hand in the shared week editor (c-week-editor, ADR
- * 0010 §38), the same as Manual Build's, with this screen's saver: every hand edit locks what it
- * changes (Greg's decision 2), so Rebuild keeps it. Builds and Lock wait while an edit saves.
+ * 0010 §38), the same as Manual Build's, with this screen's saver: every hand edit marks what it
+ * changes as changed by hand (LOCK-1.1), so Rebuild keeps it. Builds and Lock wait while an edit saves.
  *
  * Publish and Unpublish work as on Manual Build (ADR 0008 part 5, ADR 0010 "Publish"): what would
  * change and what is still to do are shown first (a clean first publish goes at once); Unpublish

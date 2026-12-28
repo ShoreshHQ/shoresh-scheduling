@@ -35,7 +35,10 @@ import {
   open,
   type CampUnderTest
 } from "../../screens/records/test/cases.ts";
-import { byHandCases } from "../../screens/records/test/by-hand-cases.ts";
+import {
+  byHandCases,
+  shorterBuildCases
+} from "../../screens/records/test/by-hand-cases.ts";
 import { trialCamps } from "../build/trial-camps.ts";
 import { generated, replyTo } from "./engine.ts";
 import { weekOf } from "./place.ts";
@@ -362,7 +365,11 @@ function aloneIn(day: Day, g: number, from: number): number {
 }
 
 describe("what every place that keeps camp records does", () => {
-  for (const [name, run] of Object.entries({ ...cases, ...byHandCases })) {
+  for (const [name, run] of Object.entries({
+    ...cases,
+    ...byHandCases,
+    ...shorterBuildCases
+  })) {
     it(name, async () => {
       await run(made().camp);
     });
@@ -657,7 +664,8 @@ describe("what it keeps in the tab", () => {
     assert.ok(changed);
     assert.deepEqual(slotsIn(changed, 0).slice(0, 2), ["F:lunch", first]);
     assert.equal(slotsIn(changed, 1)[other], elective);
-    assert.deepEqual(locksIn(changed, 0).slice(0, 2), [false, true]);
+    // Lunch has no mark, as anywhere; what changed places with it was changed by hand.
+    assert.deepEqual(marksIn(changed, 0).slice(0, 2), ["", "2"]);
 
     // The camp's own file still has Lunch where it was.
     const again = made(keeping).camp;
@@ -673,7 +681,7 @@ describe("what it keeps in the tab", () => {
     const [back] = (await open(again)).schedule.days;
     assert.ok(back);
     assert.deepEqual(slotsIn(back, 0), slotsIn(day, 0));
-    assert.equal(locksIn(back, 0).includes(true), false);
+    assert.deepEqual(marksIn(back, 0), marksIn(day, 0));
   });
 
   it("a week kept for a day started with other time blocks is ignored", async () => {
@@ -793,7 +801,11 @@ describe("when the browser keeps nothing", () => {
   };
 
   it("every case still passes, as the week is held until the tab is reloaded", async () => {
-    for (const run of Object.values({ ...cases, ...byHandCases })) {
+    for (const run of Object.values({
+      ...cases,
+      ...byHandCases,
+      ...shorterBuildCases
+    })) {
       await run(made(refusing).camp);
     }
   });

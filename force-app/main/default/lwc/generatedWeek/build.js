@@ -169,7 +169,7 @@ export function locksOf(days) {
 /**
  * How the engine builds for each action: Fill the open cells keeps every filled cell; Generate,
  * Try another and Rebuild build the week fresh, keeping only the director's locks and hand-placed
- * cells (a hand edit locks its cell), so Rebuild is Generate on the same option (protocol 10.13,
+ * cells (a cell changed by hand), so Rebuild is Generate on the same option (protocol 10.13,
  * Greg 2026-11-12).
  */
 function modeOf(action) {
