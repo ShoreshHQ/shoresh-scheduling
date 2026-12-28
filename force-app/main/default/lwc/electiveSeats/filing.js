@@ -22,6 +22,7 @@ import {
 import { PRIMARY } from "./saves";
 
 const DOWNLOAD_MENU = PRIMARY;
+const UNDER_WAY = new Set(["Making the file…", "Preparing the rosters…"]);
 
 export const Filing = (Base) =>
   class extends Base {
@@ -82,6 +83,8 @@ export const Filing = (Base) =>
       const [ticket, run] = [this.loadTicket, this.view.run];
       this.busy = true;
       this.error = null;
+      // A screen reader hears the file is being made.
+      this.status = "Making the file…";
       try {
         const d = await this.downloadData();
         const made = {
@@ -104,6 +107,8 @@ export const Filing = (Base) =>
         this.saidOfFile(ticket, run, failed("Nothing was downloaded.", e));
       } finally {
         if (this.isHere(ticket, run.id)) this.focusAfter = DOWNLOAD_MENU;
+        // What says it is under way doesn't stay once it is over (it is nowhere else said).
+        if (UNDER_WAY.has(this.status)) this.status = "";
         this.busy = false;
       }
     }
@@ -119,6 +124,7 @@ export const Filing = (Base) =>
       const [ticket, run] = [this.loadTicket, this.view.run];
       this.busy = true;
       this.error = null;
+      this.status = "Preparing the rosters…";
       try {
         const d = await this.downloadData();
         if (!this.printStyleLoaded) {
@@ -139,6 +145,8 @@ export const Filing = (Base) =>
         this.saidOfFile(ticket, run, failed("The rosters weren't printed.", e));
       } finally {
         if (this.isHere(ticket, run.id)) this.focusAfter = DOWNLOAD_MENU;
+        // What says it is under way doesn't stay once it is over (it is nowhere else said).
+        if (UNDER_WAY.has(this.status)) this.status = "";
         this.busy = false;
       }
     }

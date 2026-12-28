@@ -151,6 +151,8 @@ declare module "c/scheduleViews" {
 declare module "c/lists" {
   /** A text cell made safe to open in a spreadsheet program. */
   export function sanitizeCell<Cell extends string | number>(value: Cell): Cell;
+  /** A sheet name as Excel takes it. */
+  export function sheetName(name: string): string;
 }
 declare module "c/choicesReader" {
   /** How Bring in choices uses a column heading, or null when it doesn't. */

@@ -146,6 +146,8 @@ export interface FileSays {
   readonly timeWords: (time: Run["times"][number]) => string;
   /** What Bring in choices makes of a column heading: how it uses it, or null. */
   readonly headingUse: (heading: string) => string | null;
+  /** A sheet name as Excel takes it (c/lists `sheetName`): none of : \\ / ? * [ ], 31 letters at most. */
+  readonly sheetName: (name: string) => string;
   /** "Choices couldn't be read". */
   readonly unread: string;
 }

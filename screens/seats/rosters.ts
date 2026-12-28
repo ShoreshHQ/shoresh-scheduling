@@ -4,7 +4,13 @@
  * each name. A time it was dropped at says so, with nobody under it. The same pages are the Rosters file,
  * a sheet each, and what is printed, a page each.
  */
-import { guarded, type FilesRead, type KeptSeat, type Sheet } from "./files.ts";
+import {
+  guarded,
+  type FileSays,
+  type FilesRead,
+  type KeptSeat,
+  type Sheet
+} from "./files.ts";
 
 export interface RosterPerson {
   readonly key: string;
@@ -64,8 +70,13 @@ export function rosterPages(read: FilesRead): readonly RosterPage[] {
 }
 
 /** Excel's sheet names are 31 characters and unique, capitals aside. */
-function uniqueName(title: string, used: Set<string>): string {
-  const base = (title || "Sheet").slice(0, 28);
+function uniqueName(
+  title: string,
+  used: Set<string>,
+  { sheetName }: FileSays
+): string {
+  // Told apart once Excel's refused characters are gone: "Arts/Crafts" and "Arts Crafts" are one name to it.
+  const base = sheetName(sheetName(title).slice(0, 28));
   let name = base;
   for (let n = 2; used.has(name.toLowerCase()); n += 1) {
     name = `${base} ${String(n)}`;
@@ -80,7 +91,7 @@ export function rosterSheets(read: FilesRead): readonly Sheet[] {
   return rosterPages(read).map((page) => {
     const longest = Math.max(0, ...page.columns.map((c) => c.people.length));
     return {
-      name: uniqueName(page.title, used),
+      name: uniqueName(page.title, used, read.says),
       rows: guarded(
         [
           [page.title],

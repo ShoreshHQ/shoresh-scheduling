@@ -4,7 +4,7 @@
  * the files hold is `screens/seats/files.ts`; filing.ts joins it to today's page.
  */
 import { headingMeaning } from "c/choicesReader";
-import { sanitizeCell } from "c/lists";
+import { sanitizeCell, sheetName } from "c/lists";
 import { dayLabel, shortClock } from "c/scheduleViews";
 import { article, shortDate, type Terms } from "c/terms";
 import { UNREAD } from "todays/electiveSeats/chosenWords";
@@ -26,6 +26,7 @@ export const SAYS: FileSays = {
   clock: shortClock,
   shortDate,
   timeWords,
+  sheetName,
   headingUse: (heading) => headingMeaning(heading)?.use ?? null,
   unread: UNREAD
 };

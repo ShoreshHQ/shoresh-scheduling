@@ -21,13 +21,16 @@ import {
 /** A heading Bring in choices reads as `use`: the camp's word if it does, else `plain`. */
 const headingFor = (
   read: FilesRead,
+  word: string,
+  use: string,
+  plain: string
+): string => (read.says.headingUse(word) === use ? word : plain);
+const termHeading = (
+  read: FilesRead,
   term: FileTerm,
   use: string,
   plain: string
-): string => {
-  const word = read.words.sFirst(term);
-  return read.says.headingUse(word) === use ? word : plain;
-};
+): string => headingFor(read, read.words.sFirst(term), use, plain);
 
 /**
  * `activityNames`: the season's activities by id, for choices of activities the set doesn't offer. Never a
@@ -59,14 +62,24 @@ export function campersRows(
   };
   return [
     [
-      "Camper number",
-      "Camper name",
-      headingFor(read, "Division", "division", "Division"),
-      headingFor(read, "Group", "bunk", "Bunk"),
+      headingFor(
+        read,
+        `${read.words.sFirst("Camper")} number`,
+        "number",
+        "Camper number"
+      ),
+      headingFor(
+        read,
+        `${read.words.sFirst("Camper")} name`,
+        "name",
+        "Camper name"
+      ),
+      termHeading(read, "Division", "division", "Division"),
+      termHeading(read, "Group", "bunk", "Bunk"),
       "Day",
-      headingFor(read, "TimeBlock", "periodValue", "Period"),
+      termHeading(read, "TimeBlock", "periodValue", "Period"),
       "Rank",
-      headingFor(read, "Activity", "choiceValue", "Activity")
+      termHeading(read, "Activity", "choiceValue", "Activity")
     ],
     ...run.campers
       .toSorted(

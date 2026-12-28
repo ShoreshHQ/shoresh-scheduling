@@ -117,6 +117,8 @@ export function seatFiling<
   /** The same steps for both: read, make what is asked, say how it ended. */
   async function filing(
     notDone: string,
+    /** What a screen reader hears while it goes on. */
+    underWay: string,
     make: (read: FilesRead) => Promise<string | null>
   ): Promise<void> {
     const view = viewNow();
@@ -135,12 +137,19 @@ export function seatFiling<
     const named = (text: string): string =>
       isHere() ? text : `${run.name}: ${text}`;
     page.started();
+    page.tells(underWay);
     try {
       const said = await make(await readOf(view));
       if (said !== null) {
         page.tells(named(said));
+      } else if (isHere()) {
+        page.tells("");
       }
     } catch (error) {
+      // What says it is under way isn't left on a screen it doesn't go on in.
+      if (isHere()) {
+        page.tells("");
+      }
       page.problem({
         words: named(page.failed(notDone, error)),
         yields: !isHere()
@@ -153,7 +162,7 @@ export function seatFiling<
   return {
     menu: () => menuOf(page.words()),
     download: (kind) =>
-      filing("Nothing was downloaded.", async (read) => {
+      filing("Nothing was downloaded.", "Making the file…", async (read) => {
         const made = fileOf(kind, read, page.activityNames());
         if ("refused" in made) {
           throw page.refusal(made.refused);
@@ -163,9 +172,13 @@ export function seatFiling<
         return `Downloaded ${file}.`;
       }),
     print: () =>
-      filing("The rosters weren't printed.", async (read) => {
-        await page.onPaper(paperOf(read, titleOf(read, "rosters")));
-        return null;
-      })
+      filing(
+        "The rosters weren't printed.",
+        "Preparing the rosters…",
+        async (read) => {
+          await page.onPaper(paperOf(read, titleOf(read, "rosters")));
+          return null;
+        }
+      )
   };
 }

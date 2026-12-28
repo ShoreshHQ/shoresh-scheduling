@@ -237,7 +237,7 @@ export function summaryRows(read: FilesRead): readonly (readonly Cell[])[] {
 
 export const fullReportSheets = (read: FilesRead): readonly Sheet[] => [
   {
-    name: "Camper schedules",
+    name: `${read.words.sFirst("Camper")} schedules`,
     rows: guarded(camperScheduleRows(read), read.says),
     widths: [24, 12, 12, 14, 8, 22, 14, 8]
   },

@@ -85,6 +85,21 @@ async function askedThenWeekTwo(value) {
   return { element, answer, cell };
 }
 
+/** Week 1 final and on screen, a file or the rosters asked of it and not answered yet. */
+async function askedOnly(value) {
+  seatsSetup.mockResolvedValue({ runs: [ONE, TWO] });
+  openRun.mockResolvedValue(finalView());
+  const element = createElement("c-elective-seats", { is: ElectiveSeats });
+  element.terms = buildTerms([]);
+  element.opening = { weekId: "w1", setId: "e1" };
+  element.setup = nsRecord(SETUP);
+  document.body.appendChild(element);
+  await flush();
+  const answer = held(runDownload);
+  await choose(element, value);
+  return { element, answer };
+}
+
 afterEach(() => {
   while (document.body.firstChild)
     document.body.removeChild(document.body.firstChild);
@@ -123,5 +138,43 @@ describe("a file asked of a week that has gone from the screen", () => {
     await flush();
     expect(window.print).toHaveBeenCalled();
     expect(element.shadowRoot.activeElement === cell).toBe(true);
+  });
+});
+
+describe("a file being made is said, for a screen reader", () => {
+  it("says it is being made until it is done, then that it was", async () => {
+    const { element, answer } = await askedOnly("rosters");
+    expect($(element, '[data-id="status"]').textContent).toBe(
+      "Making the file…"
+    );
+    answer.resolve(finalDownload());
+    await flush();
+    await flush();
+    expect($(element, '[data-id="status"]').textContent).toBe(
+      "Downloaded Chugim Week 1 rosters.xlsx."
+    );
+  });
+
+  it("takes it back when nothing was made", async () => {
+    const { element, answer } = await askedOnly("rosters");
+    answer.reject({ body: { message: "Try later." } });
+    await flush();
+    await flush();
+    expect($(element, '[data-id="status"]').textContent).toBe("");
+    expect($(element, '[data-id="error"]').textContent).toBe(
+      "Nothing was downloaded. Try later."
+    );
+  });
+
+  it("says the rosters are being got ready, and takes that back once they are on the page", async () => {
+    window.print = jest.fn();
+    const { element, answer } = await askedOnly("print");
+    expect($(element, '[data-id="status"]').textContent).toBe(
+      "Preparing the rosters…"
+    );
+    answer.resolve(finalDownload());
+    await flush();
+    await flush();
+    expect($(element, '[data-id="status"]').textContent).toBe("");
   });
 });

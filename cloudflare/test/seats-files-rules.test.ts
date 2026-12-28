@@ -57,9 +57,18 @@ const says: FileSays = {
   clock: (hhmm) => hhmm.replace(/^0/, "").slice(0, 4),
   shortDate: (value) => (value.startsWith("2027-07-14") ? "Jul 14" : ""),
   timeWords: (time) => `Tuesday ${time.startTime ?? ""}`,
-  headingUse: () => null,
+  headingUse: (heading) =>
+    ({ "Student number": "number", "Student name": "name" })[heading] ?? null,
+  sheetName: (name) =>
+    name
+      .replace(/[:\\/?*[\]]/g, " ")
+      .trim()
+      .slice(0, 31)
+      .trim() || "Sheet",
   unread: "Choices couldn't be read"
 };
+const MAKING = "Making the file…";
+const PREPARING = "Preparing the rosters…";
 const dayName = () => ({ long: "Tuesday", short: "Tue" });
 
 const seat = (
@@ -244,6 +253,44 @@ describe("the elective files", () => {
       made("rosters", read).sheets.map(({ name }) => name),
       ["Archery and a very long name", "ARCHERY AND A VERY LONG NAME 2"]
     );
+  });
+  it("sheet names are told apart after Excel's refused characters are gone: Arts/Crafts and Arts Crafts", () => {
+    const read = readOf({
+      offerings: VIEW.offerings.map((one) =>
+        one.id === "archery"
+          ? { ...one, name: "Arts/Crafts" }
+          : { ...one, name: "Arts Crafts" }
+      ),
+      seats: [seat("ivy", "archery"), seat("cy", "drama")]
+    });
+    assert.deepEqual(
+      made("rosters", read).sheets.map(({ name }) => name),
+      ["Arts Crafts", "Arts Crafts 2"]
+    );
+  });
+  it("the camp's word for a camper heads the campers file where Bring in choices reads it back, else the plain one", () => {
+    const withWord = (camper: string) => ({
+      ...readOf(),
+      words: wordsOfFiles({
+        ...words,
+        sFirst: (term) => (term === "Camper" ? camper : words.sFirst(term))
+      })
+    });
+    const head = (camper: string) =>
+      rowsOf("campers", withWord(camper))?.[0]?.slice(0, 2);
+    assert.deepEqual(head("Student"), ["Student number", "Student name"]);
+    assert.deepEqual(head("Kid"), ["Camper number", "Camper name"]);
+  });
+  it("the schedules sheet is named with the camp's word for a camper, in the schedules file and the full report", () => {
+    const read = {
+      ...readOf(),
+      words: wordsOfFiles({
+        ...words,
+        sFirst: (term) => (term === "Camper" ? "Kid" : words.sFirst(term))
+      })
+    };
+    assert.equal(made("schedules", read).sheets[0]?.name, "Kid schedules");
+    assert.equal(made("report", read).sheets[0]?.name, "Kid schedules");
   });
   it("a file is named for its set and week, never a camper", () => {
     const read = readOf();
@@ -599,6 +646,7 @@ describe("sending the files", () => {
     assert.deepEqual(at.files, [["Chugim Week 1 full report.xlsx", 4]]);
     assert.deepEqual(at.told(), [
       "started",
+      MAKING,
       "Downloaded Chugim Week 1 full report.xlsx.",
       ["ended", true]
     ]);
@@ -625,8 +673,10 @@ describe("sending the files", () => {
     await at.run.download("campers");
     await at.run.download("rosters");
     assert.deepEqual(at.reads, ["one", "one"]);
-    assert.deepEqual(at.told().slice(0, 3), [
+    assert.deepEqual(at.told().slice(0, 5), [
       "started",
+      MAKING,
+      "",
       {
         words: "Nothing was downloaded. Choices couldn't be read.",
         yields: false
@@ -641,6 +691,8 @@ describe("sending the files", () => {
     await at.run.download("rosters");
     assert.deepEqual(at.told(), [
       "started",
+      MAKING,
+      "",
       { words: "Nothing was downloaded. Disk full.", yields: false },
       ["ended", true]
     ]);
@@ -648,20 +700,30 @@ describe("sending the files", () => {
     at.state.saves = null;
     at.state.wordsAre = {};
     await at.run.download("rosters");
-    assert.deepEqual(at.told()[1], {
+    assert.deepEqual(at.told()[3], {
       words: "Nothing was downloaded. No answer.",
       yields: false
     });
+  });
+  it("says a file is being made, takes that back when nothing was made, and the rosters are being got ready", async () => {
+    const at = await filing();
+    await at.run.download("rosters");
+    assert.deepEqual(at.told().slice(0, 2), ["started", MAKING]);
+    at.state.saves = new Error("Disk full.");
+    await at.run.download("rosters");
+    assert.deepEqual(at.told().slice(0, 3), ["started", MAKING, ""]);
+    await at.run.print();
+    assert.deepEqual(at.told(), ["started", PREPARING, "", ["ended", true]]);
   });
   it("puts the rosters on paper, and says nothing of it", async () => {
     const at = await filing();
     await at.run.print();
     assert.deepEqual(at.papers, ["Chugim Week 1 rosters"]);
-    assert.deepEqual(at.told(), ["started", ["ended", true]]);
+    assert.deepEqual(at.told(), ["started", PREPARING, "", ["ended", true]]);
     at.state.read = new Error("No answer.");
     at.state.wordsAre = {};
     await at.run.print();
-    assert.deepEqual(at.told()[1], {
+    assert.deepEqual(at.told()[3], {
       words: "The rosters weren't printed. No answer.",
       yields: false
     });
@@ -675,6 +737,7 @@ describe("sending the files", () => {
     assert.deepEqual(at.files, [["Chugim Week 1 rosters.xlsx", 2]]);
     assert.deepEqual(at.told(), [
       "started",
+      MAKING,
       "Chugim · Week 1: Downloaded Chugim Week 1 rosters.xlsx.",
       ["ended", false]
     ]);
@@ -691,6 +754,7 @@ describe("sending the files", () => {
     await held;
     assert.deepEqual(at.told(), [
       "started",
+      MAKING,
       {
         words: "Chugim · Week 1: Nothing was downloaded. Disk full.",
         yields: true
@@ -711,6 +775,7 @@ describe("sending the files", () => {
     await held;
     assert.deepEqual(at.told(), [
       "started",
+      MAKING,
       "Downloaded Chugim Week 1 rosters.xlsx.",
       ["ended", true]
     ]);
