@@ -132,7 +132,7 @@ public with sharing class ElectiveSeatChange {
 
   /** "Locked: Ivy Snowberry · Monday · Period 2": a locked seat isn't moved (ELECT-5.2, LOCK-4.13). */
   private static String isLocked(Id camperId, ElectivePeriod at) {
-    return ScheduleGridLocks.lockedWords(
+    return LockedCellWords.lockedWords(
       nameOf(camperId),
       DayWords.say(at.day),
       at.blockName

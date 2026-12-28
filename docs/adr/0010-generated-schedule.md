@@ -703,7 +703,14 @@ taken out; the Apex tests run only in CI.
     same order, one cell per time block, `1` locked or empty (`"l":[",1,",",,"]`), and is saved
     with `GridFormatVersion__c` 2. A day with no lock is stored as version 1, exactly as before,
     so the same day always gives the same text and every day saved so far reads unchanged. Lock
-    rows are refused when they don't match the groups or time blocks or hold anything but `1`. A
+    rows are refused when they don't match the groups or time blocks or hold anything unclear.
+    **Version 3** (2026-12-27) is the same with two more marks: `2`, a cell the person changed by
+    hand, and `3`, one they also locked. A day is version 3 only when it has a `2` or a `3`; with
+    locks alone it stays version 2, the same text as before, and an older Shoresh refuses a
+    version 3 day as saved by a newer one rather than read its marks wrongly. Builds keep a cell
+    with any mark; only `1` and `3` are locked. Every reader knows version 3, and nothing writes
+    it yet: until hand edits do, an Undo that names a `2` or `3` is taken only where the cell
+    already has one (`GeneratedEdits.restore`). A
     day split into parts (ADR 0005 §8) keeps each group's lock row with it; a part with no lock
     has no `"l"`, and joining gives every group a lock row or none. Versions copy a day as it is,
     locks included, with one exception (**Greg's decision, 2026-10-19**): a Manual Build version

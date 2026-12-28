@@ -51,7 +51,7 @@ private class CellExamplesTest {
       Map<String, Object> cell = (Map<String, Object>) each;
       Assert.areEqual(
         (String) cell.get('words'),
-        ScheduleGridLocks.lockedWords(
+        LockedCellWords.lockedWords(
           (String) cell.get('group'),
           (String) cell.get('weekday'),
           (String) cell.get('block')

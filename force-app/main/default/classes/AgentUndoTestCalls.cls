@@ -98,9 +98,7 @@ public class AgentUndoTestCalls {
     List<Object> marks = new List<Object>();
     for (Object blockId : (List<Object>) run.get('blockIds')) {
       Integer b = blockAt(grid, String.valueOf(blockId));
-      marks.add(
-        ScheduleGridLocks.isLocked(grid, g, b) ? ScheduleGridLocks.LOCKED : ''
-      );
+      marks.add(ScheduleGridLocks.markAt(grid, g, b));
     }
     return marks;
   }

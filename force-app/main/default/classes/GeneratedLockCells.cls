@@ -98,11 +98,11 @@ public with sharing class GeneratedLockCells {
     }
     for (Integer b : placementOf(grid, cell)) {
       List<Integer> each = new List<Integer>{ cell[0], b };
-      if (slot == SlotIds.OPEN) {
-        ScheduleGridLocks.unlock(grid, each);
-      } else {
-        ScheduleGridLocks.lock(grid, each);
-      }
+      ScheduleGridLocks.put(
+        grid,
+        each,
+        slot == SlotIds.OPEN ? '' : ScheduleGridLocks.LOCKED
+      );
     }
   }
 
@@ -143,7 +143,7 @@ public with sharing class GeneratedLockCells {
     return result;
   }
 
-  /** The locked cells of grids saved for these days (in the days' order). */
+  /** The cells builds keep, each with its mark, of grids saved for these days (in the days' order). */
   public static List<GeneratedWeek.Cell> lockedIn(
     List<ScheduleDays.DayGrid> days,
     List<ScheduleGrid> grids
@@ -153,11 +153,12 @@ public with sharing class GeneratedLockCells {
       ScheduleGrid grid = grids[d];
       for (Integer g = 0; g < grid.locks.size(); g++) {
         for (Integer b = 0; b < grid.locks[g].size(); b++) {
-          if (ScheduleGridLocks.isLocked(grid, g, b)) {
+          if (ScheduleGridLocks.isKept(grid, g, b)) {
             GeneratedWeek.Cell cell = new GeneratedWeek.Cell();
             cell.dateValue = days[d].day;
             cell.groupId = grid.groups[g].id;
             cell.blockId = grid.blocks[b].id;
+            cell.mark = ScheduleGridLocks.markAt(grid, g, b);
             cells.add(cell);
           }
         }

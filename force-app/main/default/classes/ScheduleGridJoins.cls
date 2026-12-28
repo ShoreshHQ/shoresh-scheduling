@@ -1,9 +1,9 @@
 /**
  * A day saved with one time block or group in it twice (an import before INGEST-4.20 kept two of
  * the file's as one of the camp's), joined as it is read: each is there once, and nothing stored is
- * changed. Where two cells become one, the filled one is kept, a locked one before an unlocked one
- * (LOCK-4.3), else the first; what it doesn't keep is named, once a cell, never dropped unseen
- * (CORE-6.1).
+ * changed. Where two cells become one, the filled one is kept, a locked one before one changed by
+ * hand before any other (LOCK-4.3), else the first; what it doesn't keep is named, once a cell,
+ * never dropped unseen (CORE-6.1).
  * staticresources/JoinExamples.json holds the cases every reader of a saved day must pass.
  */
 public with sharing class ScheduleGridJoins {
@@ -48,17 +48,31 @@ public with sharing class ScheduleGridJoins {
   }
 
   /**
-   * One saved cell: its item's number ('' when Open), whether it carries on or is locked, and,
+   * One saved cell: its item's number ('' when Open), whether it carries on, its mark, and,
    * once joined, the items it had no room for.
    */
   private class Cell {
     private String item = '';
     private Boolean carriesOn = false;
-    private Boolean isLocked = false;
+    private String mark = '';
     private List<String> lost = new List<String>();
 
     private Boolean isFree() {
-      return item == '' && !isLocked;
+      return item == '' && mark == '';
+    }
+
+    /** Which of two that clash stays: the one locked, else the one changed by hand. */
+    private Integer rank() {
+      return ScheduleGridLocks.saysLocked(mark) ? 2 : (mark == '' ? 0 : 1);
+    }
+
+    /** Two cells holding the same become one, with what either's mark says. */
+    private void addMark(String other) {
+      if (mark == '' || other == ScheduleGridLocks.LOCKED_BY_HAND) {
+        mark = other;
+      } else if (other != '' && other != mark) {
+        mark = ScheduleGridLocks.LOCKED_BY_HAND;
+      }
     }
   }
 
@@ -141,7 +155,7 @@ public with sharing class ScheduleGridJoins {
         added.carriesOn = ScheduleGridCells.carriesOn(grid, g, b);
         carrying = added.carriesOn ? carrying : grid.rows[g][b];
         added.item = carrying;
-        added.isLocked = ScheduleGridLocks.isLocked(grid, g, b);
+        added.mark = ScheduleGridLocks.markAt(grid, g, b);
         cells[groupAt[g]][blockAt[b]] = kept(
           cells[groupAt[g]][blockAt[b]],
           added
@@ -158,14 +172,14 @@ public with sharing class ScheduleGridJoins {
         return first;
       }
       if (isSame(first.item, second.item)) {
-        first.isLocked = first.isLocked || second.isLocked;
+        first.addMark(second.mark);
         return first;
       }
-      if (first.isLocked || !second.isLocked) {
+      if (first.rank() >= second.rank()) {
         first.lost.add(second.item);
         return first;
       }
-      // The first was unlocked, so it came before all it had already kept out.
+      // The first gives way, and with it all it had already kept out.
       second.lost.add(first.item);
       second.lost.addAll(first.lost);
       return second;
@@ -204,7 +218,7 @@ public with sharing class ScheduleGridJoins {
       for (Integer g = 0; g < cells.size(); g++) {
         List<Cell> row = cells[g];
         List<String> held = new List<String>();
-        List<String> locked = new List<String>();
+        List<String> marks = new List<String>();
         for (Integer b = 0; b < row.size(); b++) {
           nameLost(g, b);
           // It still carries on only where the cell before it holds the same.
@@ -214,11 +228,11 @@ public with sharing class ScheduleGridJoins {
             row[b].item != '' &&
             isSame(row[b - 1].item, row[b].item);
           held.add(carriesOn ? ScheduleGrid.CARRIES_ON : row[b].item);
-          locked.add(row[b].isLocked ? ScheduleGridLocks.LOCKED : '');
+          marks.add(row[b].mark);
         }
         grid.rows.add(held);
         if (hasLocks) {
-          grid.locks.add(locked);
+          grid.locks.add(marks);
         }
       }
       grid.dropUnusedItems();
