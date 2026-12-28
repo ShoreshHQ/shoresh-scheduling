@@ -26,9 +26,14 @@ import {
 } from "c/scheduleViews";
 import { buildInPieces } from "./pieces";
 import { namesOf, progressLine } from "./progressWords";
-import { lockChoices, lockedKeys, lockedText, weekCells } from "./locks";
+import {
+  lockChoices,
+  lockedKeys,
+  lockedText,
+  locksFrom,
+  weekCells
+} from "./locks";
 import { clearedDays, editedKeys } from "./week";
-import { lockOf } from "./editing";
 import { checkDays, editorDraftOf } from "./counter";
 import { generatedWeekAdapter } from "./weekAdapter";
 
@@ -1508,10 +1513,8 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
 
   weekCheck() {
     return (days, locks) =>
-      this.checkDays(
-        days,
-        locks ? [...locks].map(lockOf) : this.loaded.input.locks
-      ).checked;
+      this.checkDays(days, locks ? locksFrom(locks) : this.loaded.input.locks)
+        .checked;
   }
 
   /**

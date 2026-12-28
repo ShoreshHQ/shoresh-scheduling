@@ -1,0 +1,360 @@
+// A cell changed by hand, told apart from a locked one (LOCK-1.1, LOCK-4.1, LOCK-5.2). Nothing writes
+// the marks yet, so each week here comes with them: "1" locked, "2" changed by hand, "3" both.
+import { createElement } from "lwc";
+import WeekEditor from "c/weekEditor";
+import { buildTerms } from "c/terms";
+import { nsRecord } from "test-support/namespace";
+import { flush } from "test-support/flush";
+import { inverse } from "c/undo";
+import { handEdit, lockTargetOf, undoOf } from "../handEditSave";
+import {
+  foldRun,
+  isByHandAt,
+  isLockedAt,
+  lockedOnly,
+  lockedSince,
+  locksAfterSave,
+  locksOfWeek,
+  marks,
+  newlyLocked,
+  runsAsSent,
+  seenAgain
+} from "../locks";
+import { WITH_SOCCER, WITH_SWIM, draft, schedule } from "./data/draftFixture";
+
+// Bunk 1 on Monday: Period 2 and Lunch.
+const P2 = "2026-06-29|g1|t2";
+const LUNCH = "2026-06-29|g1|t3";
+const BY_HAND = (key) => `${key}|hand`;
+const RUN = { day: "2026-06-29", groupId: "g1", blockIds: ["t1", "t2", "t3"] };
+
+/** The week with Monday's marks for Bunk 1. */
+function marked(row, items = WITH_SWIM, rows = ["1,2,", "1,,"]) {
+  const week = schedule(items, rows);
+  week.days[0].locks = [row, ",,"];
+  week.days[1].locks = [];
+  return week;
+}
+const locksOf = (row, ...more) => locksOfWeek(marked(row, ...more).days);
+const at = (block) => ({ day: 0, group: 0, block });
+
+// Bunk 1's Period 2: Swim there, given Soccer.
+const SOCCER_OVER_SWIM = {
+  day: 0,
+  group: 0,
+  first: 1,
+  before: ["A:a1"],
+  after: ["A:a3"]
+};
+
+describe("the four marks, read and sent", () => {
+  it("come back as they were saved, whichever they are", () => {
+    expect(marks(locksOf("1,2,3"), RUN)).toEqual(["1", "2", "3"]);
+    expect(marks(locksOf(",,"), RUN)).toEqual(["", "", ""]);
+  });
+
+  it("only 1 and 3 are locked; 2 is changed by hand, and 3 shows as locked alone", () => {
+    const week = marked("1,2,3").days;
+    const locks = locksOfWeek(week);
+    expect([0, 1, 2].map((b) => isLockedAt(week, locks, at(b)))).toEqual([
+      true,
+      false,
+      true
+    ]);
+    expect([0, 1, 2].map((b) => isByHandAt(week, locks, at(b)))).toEqual([
+      false,
+      true,
+      false
+    ]);
+    expect(isByHandAt(week, null, at(1))).toBe(false);
+    expect([...lockedOnly(locks)].sort()).toEqual(
+      ["2026-06-29|g1|t1", LUNCH].sort()
+    );
+    expect(lockedOnly(null)).toEqual(new Set());
+  });
+
+  // LOCK-4.1
+  it("one marked time block says it for the whole of a longer activity", () => {
+    const week = marked(",,2", WITH_SWIM, ["1,2,^", "1,,"]).days;
+    const locks = locksOfWeek(week);
+    expect(isByHandAt(week, locks, at(1))).toBe(true);
+    expect(isByHandAt(week, locks, at(0))).toBe(false);
+    const both = marked(",1,2", WITH_SWIM, ["1,2,^", "1,,"]).days;
+    expect(isByHandAt(both, locksOfWeek(both), at(1))).toBe(false);
+  });
+});
+
+describe("a hand edit over a cell changed by hand", () => {
+  it("is made, naming the mark it saw; over 1 or 3 it is refused", () => {
+    const week = marked(",2,");
+    const seen = locksOfWeek(week.days);
+    const edit = handEdit([SOCCER_OVER_SWIM], week.days, seen);
+    expect(edit.locked).toBeUndefined();
+    expect(runsAsSent(edit.runs, seen)[0].locksBefore).toEqual(["2"]);
+    for (const mark of ["1", "3"]) {
+      const kept = marked(`,${mark},`);
+      expect(
+        handEdit([SOCCER_OVER_SWIM], kept.days, locksOfWeek(kept.days)).locked
+      ).toEqual(at(1));
+    }
+  });
+
+  it("locks what it places and frees what it clears, as the server does until hand edits write 2", () => {
+    const week = marked(",2,");
+    const seen = locksOfWeek(week.days);
+    expect(handEdit([SOCCER_OVER_SWIM], week.days, seen).locks.after).toEqual(
+      new Set([P2])
+    );
+    const cleared = { ...SOCCER_OVER_SWIM, after: [""] };
+    expect(handEdit([cleared], week.days, seen).locks.after).toEqual(new Set());
+  });
+
+  it("names the mark of the cell before, when it makes that one longer", () => {
+    const week = marked(",2,");
+    const seen = locksOfWeek(week.days);
+    const longer = {
+      day: 0,
+      group: 0,
+      first: 2,
+      before: [""],
+      after: ["^A:a1"]
+    };
+    const { runs } = handEdit([longer], week.days, seen);
+    expect(runsAsSent(runs, seen)[0].previousLock).toBe("2");
+    // Never taken for a lock put there since.
+    expect(newlyLocked(seen, runsAsSent(runs, seen), week.days)).toBeNull();
+  });
+});
+
+// LOCK-5.2
+describe("Undo and Redo of an edit over a cell changed by hand", () => {
+  const week = marked(",2,").days;
+  const seen = locksOfWeek(week);
+  const edit = handEdit([SOCCER_OVER_SWIM], week, seen);
+  const step = {
+    id: 1,
+    sent: edit.runs,
+    before: edit.locks.before,
+    after: edit.locks.after
+  };
+
+  it("Undo leaves it changed by hand again, never blank", () => {
+    const { runs, locks } = undoOf(step, edit.locks.after, new Map());
+    expect(runs[0]).toMatchObject({
+      after: ["A:a1"],
+      locksBefore: ["1"],
+      locksAfter: ["2"]
+    });
+    expect(locks).toEqual(new Set([BY_HAND(P2)]));
+  });
+
+  it("Undo of a clear does the same", () => {
+    const clear = handEdit([{ ...SOCCER_OVER_SWIM, after: [""] }], week, seen);
+    const { runs } = undoOf(
+      { ...step, sent: clear.runs, after: clear.locks.after },
+      clear.locks.after,
+      new Map()
+    );
+    expect(runs[0]).toMatchObject({ locksBefore: [""], locksAfter: ["2"] });
+  });
+
+  it("a Lock the person chose since stays, and the cell is changed by hand again under it", () => {
+    const { runs } = undoOf(step, new Set([P2]), new Map([[P2, 1]]));
+    expect(runs[0].locksAfter).toEqual(["3"]);
+  });
+
+  it("Redo leaves what the edit left", () => {
+    const target = lockTargetOf(step, 1, "redo", seen, new Map());
+    expect(target).toEqual(new Set([P2]));
+    const [run] = runsAsSent(edit.runs, seen, target);
+    expect(run).toMatchObject({ locksBefore: ["2"], locksAfter: ["1"] });
+  });
+
+  it("the locks after it are the whole marks it left, both ways", () => {
+    const back = inverse(edit.runs)[0];
+    expect(foldRun(new Set([P2]), back, new Set([BY_HAND(P2)]))).toEqual(
+      new Set([BY_HAND(P2)])
+    );
+    expect(
+      foldRun(new Set([BY_HAND(P2)]), back, new Set([P2, BY_HAND(P2)]))
+    ).toEqual(new Set([P2, BY_HAND(P2)]));
+    expect(foldRun(new Set([P2, BY_HAND(P2)]), back, new Set())).toEqual(
+      new Set()
+    );
+  });
+});
+
+describe("someone else changed a mark since", () => {
+  const entry = (before) => ({
+    seen: before,
+    edit: { runs: [{ ...RUN, blockIds: ["t2"], before: [""], after: [""] }] }
+  });
+
+  it("changed by hand isn't a lock that came since", () => {
+    expect(lockedSince(locksOf(",2,"), entry(new Set()))).toEqual(new Set());
+    expect(lockedSince(locksOf(",3,"), entry(new Set()))).toEqual(
+      new Set([P2])
+    );
+  });
+
+  it("what was seen follows a mark that came or went, and a lock taken off, on this edit's cells alone", () => {
+    expect(seenAgain(locksOf(",2,2"), entry(new Set()))).toEqual({
+      seen: new Set([BY_HAND(P2)]),
+      unlocked: false
+    });
+    expect(seenAgain(locksOf(",,"), entry(new Set([BY_HAND(P2)])))).toEqual({
+      seen: new Set(),
+      unlocked: false
+    });
+    expect(
+      seenAgain(locksOf(",2,"), entry(new Set([P2, BY_HAND(P2)])))
+    ).toEqual({ seen: new Set([BY_HAND(P2)]), unlocked: true });
+    expect(seenAgain(locksOf(",2,"), entry(new Set([BY_HAND(P2)])))).toBeNull();
+    expect(seenAgain(null, entry(new Set()))).toBeNull();
+    expect(seenAgain(locksOf(",2,"), { ...entry(null) })).toBeNull();
+  });
+
+  it("a save's answer gives every mark of the week it sent", () => {
+    const result = { conflicts: [], schedule: marked(",2,3") };
+    expect(locksAfterSave(new Set(), entry(new Set()), result)).toEqual(
+      new Set([BY_HAND(P2), LUNCH, BY_HAND(LUNCH)])
+    );
+  });
+});
+
+describe("on the grid", () => {
+  afterEach(() => {
+    while (document.body.firstChild) {
+      document.body.removeChild(document.body.firstChild);
+    }
+  });
+
+  async function render(row, saveRuns = jest.fn(), rows = ["1,2,", "1,,"]) {
+    const element = createElement("c-week-editor", { is: WeekEditor });
+    element.terms = buildTerms([
+      { term: "Group", singular: "Bunk", plural: "Bunks", isCustom: true }
+    ]);
+    element.setup = nsRecord({ activities: [], locations: [] });
+    element.weekName = "Week 1";
+    element.programName = "Main";
+    element.saveRuns = saveRuns;
+    element.locks = [...locksOf(row, WITH_SWIM, rows)];
+    document.body.appendChild(element);
+    element.show(draft(WITH_SWIM, rows), true);
+    await flush();
+    return element;
+  }
+  const q = (element, selector) => element.shadowRoot.querySelector(selector);
+  const cell = (element, key) =>
+    q(element, '[data-id="edit-grid"]').shadowRoot.querySelector(
+      `[data-cell="${key}"]`
+    );
+  // What a screen reader reads on the cell, however it is drawn.
+  const heard = (element, key) =>
+    cell(element, key).textContent.replace(/\s+/g, " ").trim();
+  async function press(target, key) {
+    target.dispatchEvent(
+      new KeyboardEvent("keydown", { key, bubbles: true, composed: true })
+    );
+    await flush();
+  }
+
+  it("a cell changed by hand says why Rebuild leaves it, on hover and to a screen reader, with no padlock", async () => {
+    const element = await render(",2,");
+    const swim = cell(element, "0-1");
+    expect(swim.title).toBe("Swim: changed by hand, Rebuild keeps it");
+    expect(heard(element, "0-1")).toBe(
+      "Swim changed by hand, Rebuild keeps it"
+    );
+    expect(swim.querySelector(".cell-lock")).toBeNull();
+    expect(swim.className).not.toContain("lock");
+    expect(swim.getAttribute("draggable")).toBe("true");
+    // The cell itself takes the keyboard's focus, so its words are heard there.
+    expect(swim.hasAttribute("tabindex")).toBe(true);
+  });
+
+  it("one cleared by hand says so, and doesn't say it is locked", async () => {
+    const element = await render(",,2");
+    const lunch = cell(element, "0-2");
+    expect(lunch.title).toBe("Cleared by hand, Rebuild leaves it empty");
+    expect(heard(element, "0-2")).toBe(
+      "Cleared by hand, Rebuild leaves it empty"
+    );
+    expect(lunch.querySelector(".cell-lock")).toBeNull();
+  });
+
+  it("one also locked has its padlock and Locked, as any locked cell", async () => {
+    const element = await render(",3,");
+    expect(
+      cell(element, "0-1").querySelector('[data-id="lock-words"]').textContent
+    ).toBe("Locked");
+    expect(cell(element, "0-1").title).toBe("Swim");
+  });
+
+  it("is cleared with one key, then Undo asks for it back as it was", async () => {
+    const saveRuns = jest
+      .fn()
+      .mockResolvedValueOnce({
+        status: "saved",
+        conflicts: [],
+        schedule: marked(",,", WITH_SWIM, ["1,,", "1,,"])
+      })
+      .mockResolvedValueOnce({
+        status: "saved",
+        conflicts: [],
+        schedule: marked(",2,")
+      });
+    const element = await render(",2,", saveRuns);
+    await press(cell(element, "0-1"), "Delete");
+    expect(saveRuns.mock.calls[0][0][0].runs[0]).toMatchObject({
+      after: [""],
+      locksBefore: ["2"]
+    });
+    q(element, '[data-id="undo"]').click();
+    await flush();
+    expect(saveRuns.mock.calls[1][0][0].runs[0]).toMatchObject({
+      after: ["A:a1"],
+      locksBefore: [""],
+      locksAfter: ["2"]
+    });
+    expect(cell(element, "0-1").title).toBe(
+      "Swim: changed by hand, Rebuild keeps it"
+    );
+  });
+
+  it("an Undo refused because someone else put the same there by hand is sent again, their mark named", async () => {
+    const saveRuns = jest
+      .fn()
+      .mockResolvedValueOnce({
+        status: "saved",
+        conflicts: [],
+        schedule: marked(",1,", WITH_SOCCER)
+      })
+      // Meanwhile they locked and changed the same cell: 1 is now 3.
+      .mockResolvedValueOnce({
+        status: "saved",
+        conflicts: [0],
+        schedule: marked(",3,", WITH_SOCCER)
+      })
+      .mockResolvedValueOnce({
+        status: "saved",
+        conflicts: [],
+        schedule: marked(",2,")
+      });
+    const element = await render(",,", saveRuns);
+    await press(cell(element, "0-1"), "Enter");
+    const input = q(element, '[data-id="slot-input"]');
+    input.value = "soccer";
+    input.dispatchEvent(new CustomEvent("input"));
+    await flush();
+    await press(input, "Enter");
+    q(element, '[data-id="undo"]').click();
+    await flush();
+    await flush();
+    expect(saveRuns).toHaveBeenCalledTimes(3);
+    expect(saveRuns.mock.calls[2][0][0].runs[0]).toMatchObject({
+      locksBefore: ["3"],
+      locksAfter: ["2"]
+    });
+  });
+});

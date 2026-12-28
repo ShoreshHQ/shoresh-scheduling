@@ -127,6 +127,62 @@ describe("c/generatedWeek locks", () => {
     expect(moved).toBe(true);
   });
 
+  // LOCK-4.3: a build keeps every mark; the engine is told only which cells to keep.
+  it("a cell changed by hand is kept by every option, as a locked one is, with its mark beside it", async () => {
+    const cell = { date: "2026-06-29", groupId: G1, blockId: B2 };
+    const options = [1, 2, 3, 4, 5, 6, 7, 8];
+    getInputs.mockResolvedValue(nsRecord(SERVER_INPUTS));
+    const { input } = await loadWeek(
+      "a0P000000000001AAA",
+      "a0K000000000001AAA"
+    );
+    const builtWith = (locks) =>
+      options.map((option) => generateWeek({ ...input, locks, option }));
+    const asLocked = builtWith([cell]);
+    for (const mark of ["2", "3"]) {
+      const locks = locksOf([{ ...DAY, locks: [`,${mark}`, ","] }]);
+      expect(locks).toEqual([{ ...cell, mark }]);
+      expect(builtWith(locks)).toEqual(asLocked);
+    }
+    expect(locksOf([{ ...DAY, locks: [",4", "x,"] }])).toEqual([]);
+  });
+
+  it("a build's answer keeps each mark, for the next build and hand edit", async () => {
+    const day = "2026-06-29";
+    saveWeekOnServer.mockResolvedValue({
+      revision: "r2",
+      locks: [
+        { dateValue: day, groupId: G1, blockId: B1, mark: "1" },
+        { dateValue: day, groupId: G1, blockId: B2, mark: "2" },
+        { dateValue: day, groupId: G2, blockId: B2, mark: "3" }
+      ]
+    });
+    const { loaded } = await saveWeek(LOADED, {
+      action: ACTION.REBUILD,
+      option: 1,
+      days: [DAY]
+    });
+    expect(loaded.input.locks).toEqual([
+      { date: day, groupId: G1, blockId: B1 },
+      { date: day, groupId: G1, blockId: B2, mark: "2" },
+      { date: day, groupId: G2, blockId: B2, mark: "3" }
+    ]);
+    saveSlots.mockResolvedValue({ schedule: { days: [DAY] }, revision: "r3" });
+    await saveEdits(loaded, [
+      {
+        runs: [
+          { day, groupId: G1, blockIds: [B1, B2] },
+          { day, groupId: G2, blockIds: [B1, B2] }
+        ]
+      }
+    ]);
+    const [edit] = saveSlots.mock.calls[0][0].request.edits;
+    expect(edit.runs.map((run) => run.locksBefore)).toEqual([
+      ["1", "2"],
+      ["", "3"]
+    ]);
+  });
+
   const LOADED = {
     scheduleId: "a0S000000000001AAA",
     revision: "2026-06-29:2",

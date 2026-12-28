@@ -365,6 +365,24 @@ describe("hand editing on the Generated Schedule screen", () => {
     expect(legend ? legend.textContent : "").not.toContain("Locked");
   });
 
+  it("a cell changed by hand has no padlock, says what the Build menu calls Rebuild, takes typing, and is offered a Lock, never an Unlock", async () => {
+    const element = await render(savedWeek({ locks: [[",2,,", ",,,"]] }));
+    const cell = cellAt(element, "0-1");
+    const rebuild = action(element, "Rebuild").textContent.trim();
+    expect(rebuild).not.toBe("");
+    expect(cell.title).toBe(`Swim: changed by hand, ${rebuild} keeps it`);
+    expect(lockAt(element, "0-1")).toBeNull();
+    cell.dispatchEvent(
+      new CustomEvent("focusin", { bubbles: true, composed: true })
+    );
+    await flush();
+    const offered = menuLabels(element);
+    expect(offered).toContain("Lock Bunk 1 · Monday · Period 1");
+    expect(offered).not.toContain("Unlock Bunk 1 · Monday · Period 1");
+    await press(cell, "Enter");
+    expect(q(element, '[data-id="slot-editor"]')).not.toBeNull();
+  });
+
   it("Enter on a locked cell doesn't unlock it: the Lock menu offers its Unlock, the line says it is locked, and focus stays on the cell", async () => {
     const element = await render(savedWeek({ locks: [[",1,,", ",,,"]] }));
     const cell = cellAt(element, "0-1");

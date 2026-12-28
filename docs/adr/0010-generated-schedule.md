@@ -1542,7 +1542,8 @@ The grid and the drawer (§59 to §61): none (look and screen behaviour only).
 G4:
 
 - Grid format version 2: the `"l"` list and `GridFormatVersion__c` 2 (every reader must keep
-  reading versions 1 and 2).
+  reading versions 1 and 2). Version 3 (§32) adds the marks for a cell changed by hand: every
+  reader reads 1, 2 and 3.
 - `GeneratedWeek.LockChange` actions `Lock` and `Unlock` (sent by the screen, not stored).
 
 ## Amendment: Rebuild asks nothing (Greg, 2026-11-12)

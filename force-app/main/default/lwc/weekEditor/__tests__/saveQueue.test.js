@@ -8,6 +8,7 @@ import {
 } from "../saveQueue";
 import { History } from "c/undo";
 import { serverRunsOf } from "../handEdits";
+import { answerQuestion } from "../stayPut";
 import { slots } from "../slotEdits";
 import { WITH_SOCCER, WITH_SWIM, draft, schedule } from "./data/draftFixture";
 import { flush } from "test-support/flush";
@@ -487,6 +488,91 @@ describe("the lock gate", () => {
       locksAfter: [""]
     });
     expect(editor.refuseLocked).not.toHaveBeenCalled();
+  });
+});
+
+// The host reads the week again as soon as nothing is held, so a gap here loses what waits.
+describe("held through a change that a lock stops", () => {
+  /** The editor telling its host each time it is held or free. */
+  class Told extends Queue {
+    constructor() {
+      super();
+      this.told = [];
+      this.isBuilt = true;
+    }
+    tell() {
+      if (!this.isBuilt) {
+        return;
+      }
+      const isHeld =
+        this.saving ||
+        this.queue.length > 0 ||
+        !!this.conflict ||
+        this.waits > 0;
+      if (this.told.at(-1) !== isHeld) {
+        this.told.push(isHeld);
+      }
+    }
+    get queue() {
+      return this._queue;
+    }
+    set queue(value) {
+      this._queue = value;
+      this.tell();
+    }
+    get saving() {
+      return this._saving;
+    }
+    set saving(value) {
+      this._saving = value;
+      this.tell();
+    }
+    get conflict() {
+      return this._conflict;
+    }
+    set conflict(value) {
+      this._conflict = value;
+      this.tell();
+    }
+  }
+
+  it("a lock on a cell that can't be found: the change is asked about or sent, with no moment free between", async () => {
+    const editor = new Told();
+    editor.lockBase = new Set();
+    const first = held();
+    const second = held();
+    editor.saveRuns
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise);
+    editor.commit([SOCCER_AT_P2], "Soccer", null);
+    editor.commit([SWIM_AT_LUNCH], "Swim", null);
+    // The second was made over a lock the director saw, on a row the week no longer has.
+    editor.queue = editor.queue.map((waiting, i) =>
+      i === 1 ? { ...waiting, seen: new Set([LUNCH]) } : waiting
+    );
+    editor.locate = () => null;
+    editor.told = [];
+    first.answer(saved(WITH_SOCCER, ["1,2,", "1,,"]));
+    await flush();
+    expect(editor.saveRuns).toHaveBeenCalledTimes(2);
+    expect(editor.told).toEqual([true]);
+    second.answer(saved(WITH_SOCCER, ["1,2,", "1,,"]));
+    await flush();
+    expect(editor.told).toEqual([true, false]);
+    expect(editor.waits).toBe(0);
+  });
+
+  it("an answer to a question already answered does nothing", () => {
+    const editor = new Told();
+    const act = jest.fn();
+    editor.told = [];
+    answerQuestion(editor, act);
+    editor.handleKeepTheirs();
+    editor.handleUseYours();
+    expect(act).not.toHaveBeenCalled();
+    expect(editor.saveRuns).not.toHaveBeenCalled();
+    expect(editor.told).toEqual([]);
+    expect(editor.waits).toBe(0);
   });
 });
 

@@ -98,6 +98,43 @@ function refKey(ref) {
 // What a screen reader hears, and the pointer shows, after a switched cell's name.
 export const RAIN_PLAN = "rain plan";
 
+/**
+ * A saved cell's mark, per time block (ScheduleGridLocks): locked by the person, changed by hand, or
+ * both. A build keeps a cell with any mark; only a lock refuses a change.
+ */
+export const LOCKED = "1";
+export const BY_HAND = "2";
+export const LOCKED_BY_HAND = "3";
+
+/**
+ * The marks of a week are one set of keys: a locked cell's own key ("date|groupId|blockId"), and for
+ * a cell changed by hand this one beside it. So a set asked for a cell's key answers "is it locked".
+ */
+const HAND = "|hand";
+export function handKey(key) {
+  return `${key}${HAND}`;
+}
+export function isHandKey(key) {
+  return key.endsWith(HAND);
+}
+
+/** The keys a mark puts in the set, for the cell of this key. */
+export function keysOfMark(key, mark) {
+  return [
+    ...(mark === LOCKED || mark === LOCKED_BY_HAND ? [key] : []),
+    ...(mark === BY_HAND || mark === LOCKED_BY_HAND ? [handKey(key)] : [])
+  ];
+}
+
+/** A cell's mark in a set of them; "" for none. */
+export function markAt(marks, key) {
+  const byHand = marks.has(handKey(key));
+  if (marks.has(key)) {
+    return byHand ? LOCKED_BY_HAND : LOCKED;
+  }
+  return byHand ? BY_HAND : "";
+}
+
 /** An Id as the first 15 characters, so a mark matches whichever length it was written in. */
 const shortId = (id) => String(id || "").slice(0, 15);
 

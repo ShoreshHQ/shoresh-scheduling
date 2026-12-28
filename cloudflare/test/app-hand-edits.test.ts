@@ -5,6 +5,7 @@
  */
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
+import { day } from "../../screens/records/records.ts";
 import type { RowChange } from "../../screens/records/setup.ts";
 import { campWithTimes } from "../app/camps.ts";
 import type { CampInTab } from "../app/door/camp.ts";
@@ -314,6 +315,27 @@ describe("a cell changed by hand, told apart from a locked one", () => {
     }
   });
 
+  it("is one of three marks in a kept day: any other isn't read as one", () => {
+    const kept = (locks: string): unknown =>
+      day(
+        {
+          date: MONDAY,
+          blocks: [],
+          groups: [],
+          items: [],
+          rows: [],
+          locks: [locks]
+        },
+        "day"
+      );
+    for (const locks of ["", "1,2,3", ",,3", "2,"]) {
+      assert.doesNotThrow(() => kept(locks), locks);
+    }
+    for (const locks of ["4", "0", ",9", "12", "2,x", "1 "]) {
+      assert.throws(() => kept(locks), locks);
+    }
+  });
+
   it("is never made up by an Undo, nor any mark there is none of", async () => {
     camp = openCamp(CAMP, tab());
     await buildNothing();
@@ -323,6 +345,14 @@ describe("a cell changed by hand, told apart from a locked one", () => {
         edit([{ before: [""], after: [ARCHERY], leaves }]),
         refusedWith(UNREADABLE),
         JSON.stringify(leaves)
+      );
+    }
+    // Nor is a list of what was seen filled in or cut to fit.
+    for (const seen of [["4"], ["2 "], [], ["", ""]]) {
+      await assert.rejects(
+        edit([{ before: [""], after: [ARCHERY], seen }]),
+        refusedWith(UNREADABLE),
+        JSON.stringify(seen)
       );
     }
     assert.deepEqual(await inputs(), before);
