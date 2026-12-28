@@ -107,14 +107,14 @@ and what may be done now.
    be read, open. Today's part of it is behind one file, `electiveSeats/whichRun.js`; the online page puts
    `cloudflare/app/seats/which-run.ts` in its place, which gives today's page the state under the names it
    draws. The pickers' members there went with slice 7, and reading the runs after a save with slice 9. `showAnswer` and
-   `loadTicket` went with slice 10; `closeRun` and `weeks` go with slice 11, and `view` with the files (slice 12), which
-   read it last; the file goes then. Held to the screen
+   `loadTicket` went with slice 10, and `closeRun` and `weeks` with slice 11; `view` goes with the bar and the rest (slice
+   13), which read it last; the file goes then. Held to the screen
    before it, whole, over chosen and made-up visits (`cloudflare/test/seats-open-as-today.test.ts`, long on
    GitHub by `skills/engine-proof`) and to the rules (`seats-open-run-rules.test.ts`).
    Gone from the page: `whichRun.js` (`loadSituation` to `afterPick`), whole.
    **For slices 7 to 10:** a message now has two owners. A read that failed is `state`'s `problem`; a save that failed is
    the page's `error`, where today's page shows both and closes both. A save's problem says of itself whether it may replace what is said (`yields`,
-   slice 9), so the typed page can hold the two as one when today's last message goes (slice 12).
+   slice 9), so the typed page can hold the two as one when today's last message goes (slice 13).
 7. **The heading and the pickers. Done 2026-12-27.** `screens/seats/heading.ts` says what stands over a run: the
    screen's name, and the week, set and schedule to choose from. `cloudflare/app/seats/heading.ts` draws it, in two
    empty places the build leaves in today's html (`CUT` in `cloudflare/app/build.ts`: what stands between two marks
@@ -130,7 +130,7 @@ and what may be done now.
    online page puts `cloudflare/app/seats/board-view.ts` in its place. A press still tells today's page (`openTime`,
    `toggleAsked`, `closeAsked`, `unlockStray`). `downloads.js`, `asked.js`, `time.js` and `electiveSeats.js` read
    `boardOf`'s own shape: today's `board.js` gives those names too now, so `cloudflare/app/seats/board.ts` reshapes
-   nothing and only puts together what the board is told. It goes with the last of the four (slice 12).
+   nothing and only puts together what the board is told. It goes with the last of the four (slice 13).
    Held to what today's html draws, worked out from the html itself (`cloudflare/test/todays-html.ts`), over the visits of
    slice 6 and the runs of slice 5, in both views; to the rules (`seats-shown-rules.test.ts`); and in a browser
    (`app/test/seats-board-walk.test.ts`).
@@ -148,7 +148,7 @@ and what may be done now.
    answered in any order; to today's `asking.js` over the made-up runs of slice 5; and to the rules
    (`seats-asking-rules.test.ts`, `seats-saves-rules.test.ts`).
    Gone from the page: `followOpened`, `followSave`, `sayStopped` and `assign` to `refreshRuns` (`saves.js`, whole),
-   `asking.js` and `place.js`, whole. `follow` stays in `electiveSeats.js` until Clear, which uses it (slice 11).
+   `asking.js` and `place.js`, whole. `follow` went with Clear, the last to use it (slice 11).
 10. **A seat by hand, locks, undo. Done 2026-12-28.** `screens/seats/by-hand.ts` says what Undo knows of a seat, and what
     in setup keeps it from going back. `saves.ts` there sends the change, and Undo or Redo of it, and says which change
     each would take. The list of changes is the week's own (`screens/week/history.ts`), which takes any step now.
@@ -159,8 +159,21 @@ and what may be done now.
     Gone from the page: `change`, `save` and `historyStands` to `goneSince`, and `takeBack.js`, whole. The keys
     (`handleUndoKey` to `undoByKey`), `handleLock`, `handleMove` and `unlockStray` stay in `electiveSeats.js`: they are what is
     pressed, and go when the typed page draws the bar and the pop-out.
-11. **Clear.** Goes: `clear.js` and its panel.
-12. **Downloads and prints.** Goes: `downloads.js`, and with it the last of the old screen online.
+11. **Clear. Done 2026-12-28.** `screens/seats/clear.ts` says what a Clear of the season, or of one week, takes and
+    leaves, and why it can't be pressed; and sends it once, with what was drawn. Left while it is sent, the seats screen
+    says how it ended (ELECT-5.12). `cloudflare/app/seats/clear-drawn.ts` draws the panel's bar and body where the build cuts
+    today's out (`CUT`). Today's part of it is behind one file, `electiveSeats/clearing.js`; the online page puts
+    `cloudflare/app/seats/clear.ts` in its place. Following a Clear in the background isn't there, as with slice 9's saves.
+    Held to the screen before it by the visits, in which the camp now really clears: one week or all of it, drawn since
+    changed, its answer lost once it was done, and left while it is sent; to the rules (`seats-clear-rules.test.ts`); and in
+    a browser (`app/test/electives-walk.test.ts`, `clear-season-walk.test.ts`).
+    Gone from the page: its html, `clearing.js` and `clear.js`, whole.
+12. **Files and rosters.** Goes: `downloads.js`, and the rosters on paper.
+13. **The bar, the placed lists, the pop-out and a camper's panel.** Everything else today's page still draws online: the
+    bar and its menus, who is and isn't placed, the elective opened over the board with its moves and locks, and what a
+    camper asked for. Goes: `time.js`, `asked.js`, `electiveSeats.js` and its html, and with them what only joins the typed
+    files to it (`which-run.ts`, `board-view.ts`, `board.ts`, `saves.ts` and `clear.ts` in `cloudflare/app/seats/`): the
+    last of the old screen online.
 
 "Goes" means out of the online app. Salesforce's screen and the connector keep today's files, held to
 the same cases, until they move; then the files are deleted.

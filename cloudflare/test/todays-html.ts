@@ -27,6 +27,16 @@ const saidOf = (value: unknown): string =>
 const camel = (name: string): string =>
   name.replace(/-(\w)/g, (_, letter: string) => letter.toUpperCase());
 
+/** A style says the same however it is spaced. */
+const styled = (name: string, value: string): string =>
+  name === "style"
+    ? value
+        .split(";")
+        .map((one) => one.trim().replace(/:\s*/, ": "))
+        .filter((one) => one !== "")
+        .join("; ")
+    : value;
+
 /** Side by side texts are one, and one with nothing in it is nothing. */
 const joined = (holds: readonly Drawn[]): Drawn[] =>
   holds.reduce<Drawn[]>((all, one) => {
@@ -79,7 +89,7 @@ export function drawnFrom(
       } else if (isComponent(tag) && !/^(class|data-.*)$/.test(name)) {
         has[camel(name)] = value;
       } else if (value !== null && value !== undefined && value !== false) {
-        attributes[name] = value === true ? "" : saidOf(value);
+        attributes[name] = value === true ? "" : styled(name, saidOf(value));
       }
     }
     const element = { tag, attributes, has, holds: under(from, scope) };
@@ -153,7 +163,7 @@ export function drawnOn(
         attributes: Object.fromEntries(
           [...from.attributes]
             .filter(({ name }) => !names.includes(name))
-            .map(({ name, value }) => [name, value])
+            .map(({ name, value }) => [name, styled(name, value)])
         ),
         has: Object.fromEntries(names.map((name) => [name, own[name]])),
         holds: drawnOn(from, given)

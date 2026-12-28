@@ -129,7 +129,7 @@ suppressions:
       reason: "requestAnimationFrame and cancelAnimationFrame for the motion engine's frames."
   # Elective seats waits between reads while a large camp's save goes on in the background (repo
   # ADR 0018 choice 59): one setTimeout, in its pause.
-  "main/default/lwc/electiveSeats/electiveSeats.js":
+  "main/default/lwc/electiveSeats/saves.js":
     - rule_selector: "eslint:@lwc/lwc/no-async-operation"
       max_suppressed_violations: 1
       reason: "The pause between reads of a save in the background, one call."

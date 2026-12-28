@@ -819,7 +819,7 @@ describe("electives, walked", () => {
       );
       // Picked from the narrow bar's menu, then the whole season again.
       const scope = page.locator(id("clear-scope"));
-      for (const row of [/^Week 1$/, /^Whole season/]) {
+      for (const row of [/^Week 1$/, /^Whole Season/]) {
         await scope.locator('[data-id="button"]').click();
         await scope.locator('[role="menuitemradio"]', { hasText: row }).click();
         await scope.locator(".label", { hasText: row }).first().waitFor();

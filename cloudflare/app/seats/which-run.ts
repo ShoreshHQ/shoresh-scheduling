@@ -2,8 +2,8 @@
  * Which run Elective Seats has open (screens/seats/open-run.ts) in the place of
  * `lwc/electiveSeats/whichRun.js` (app/build.ts): the same members, for today's screen to draw and save
  * through. A field is drawn again only when the component itself declares it, so each change is put in
- * those. The screen's name and its pickers are drawn from here (heading.ts), and saves.ts saves what is open;
- * the rest goes with Clear and the files.
+ * those. The screen's name and its pickers are drawn from here (heading.ts), saves.ts saves what is open, and
+ * clear.ts clears it; the rest goes with the bar (docs/conversion/screens-shape.md, slice 13).
  */
 import openRunAt from "@salesforce/apex/ElectiveSeatsController.openRun";
 import type { LightningElement } from "lwc";
@@ -40,7 +40,7 @@ export type OpenedView = AnsweredView & {
 };
 /** The season as the page hands it to every screen. */
 export interface Season {
-  readonly season?: { readonly Id: string } | null;
+  readonly season?: Row | null;
   readonly weeks?: readonly Row[];
   readonly schedules?: readonly { readonly Week__c: string }[];
   readonly electives?: { readonly sets?: readonly Row[] };
@@ -218,16 +218,6 @@ export const WhichRun = (Base: new () => LightningElement) =>
     ): boolean {
       void this.#go(() => this.open.goTo({ weekId, setId, scheduleId, runId }));
       return true;
-    }
-    closeRun(): void {
-      // Not taken off: Clear, which asks, closes itself.
-      this.view = null;
-      this.open.closed();
-    }
-
-    /** As the page names them, for Clear. */
-    get weeks(): readonly Row[] {
-      return this._setup?.weeks ?? [];
     }
     get runsHere() {
       return this.#now?.versions ?? [];

@@ -82,7 +82,14 @@ const GIVE_WAY = (
     // The board as drawn: each elective at each time, or each camper.
     { screen: "electiveSeats", file: "boardView", here: "seats/board-view.ts" },
     // Assign Seats (seated by the core, core/place.ts), Finalize, a new version, and a seat by hand with Undo.
-    { screen: "electiveSeats", file: "saves", here: "seats/saves.ts" },
+    {
+      screen: "electiveSeats",
+      by: ["clearing", "electiveSeats"],
+      file: "saves",
+      here: "seats/saves.ts"
+    },
+    // End-of-season Clear.
+    { screen: "electiveSeats", file: "clearing", here: "seats/clear.ts" },
     // Which week, set, schedule and version is open, and reading it.
     {
       screen: "electiveSeats",
@@ -102,6 +109,7 @@ const GIVE_WAY = (
 const GONE = [
   "asking",
   "choiceTimes",
+  "clear",
   "given",
   "linked",
   "place",
@@ -119,6 +127,15 @@ const CUT: readonly {
     html: SEATS_HTML,
     mark,
     by: `<div lwc:dom="manual" data-id="${mark}"></div>`
+  })),
+  // Clear's bar and body (seats/clear-drawn.ts), which are those places themselves: the page's styles go by them.
+  ...[
+    ["clear-rail", "bar"],
+    ["clear", "clear-body"]
+  ].map(([mark = "", looks = ""]) => ({
+    html: SEATS_HTML,
+    mark,
+    by: `<div class="${looks}" lwc:dom="manual" data-id="${mark}" onkeydown={handleClearKey}></div>`
   }))
 ];
 export const BUILT = path.join(HERE, "built");

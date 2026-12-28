@@ -64,6 +64,14 @@ export function drawing(name: string, ...paths: readonly string[]): SVGElement {
   return svg;
 }
 
+/** One of the bar's own drawings, 16 by 16; it says nothing either. */
+export function glyph(name: string, ...paths: readonly string[]): SVGElement {
+  const svg = drawing(name, ...paths);
+  svg.setAttribute("viewBox", "0 0 16 16");
+  svg.removeAttribute("focusable");
+  return svg;
+}
+
 /** Words only a screen reader says. */
 export function unseen(words: string): HTMLElement {
   return make("span", { class: "assistive-text" }, words);

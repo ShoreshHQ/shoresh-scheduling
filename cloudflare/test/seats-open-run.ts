@@ -27,6 +27,8 @@ export const pageOf = (): object => ({
   activeElement: null,
   body: null,
   createElement: (tag: string) => window.document.createElement(tag),
+  createElementNS: (at: string, tag: string) =>
+    window.document.createElementNS(at, tag),
   createTextNode: (text: string) => window.document.createTextNode(text)
 });
 /** Where two answers first part, by the way to it. */
@@ -85,8 +87,7 @@ export type Screen = Record<string, unknown> & {
   readonly showView: (view: string) => void;
   readonly handleAsk: (event: object) => void;
   readonly openClear: (from: string) => Promise<void>;
-  readonly handleClearGo: () => Promise<void>;
-  readonly handleClearCancel: () => void;
+  readonly handleClearKey: (event: object) => void;
   readonly handleLock: (event: object) => Promise<void>;
   readonly handleMove: (event: object) => Promise<void>;
   readonly handleUndo: () => void;
@@ -133,6 +134,8 @@ export interface Visit {
 /** By what a button is of: its `data-` name and value. */
 export type Press =
   | readonly ["cell" | "camper" | "seat", id: string]
+  /** On Clear: how much of the season, and its two buttons. */
+  | readonly ["scope" | "id", id: string]
   | readonly ["close", id: string, isBack: boolean];
 export interface Opener {
   readonly visit: (words?: readonly object[]) => Visit;
@@ -148,27 +151,40 @@ export interface Opener {
 const HTML = readFileSync(`${LWC}/electiveSeats/electiveSeats.html`, "utf8");
 const namesIn = (html: string): string[] =>
   [...html.matchAll(/\{([a-z]\w*)[.}]/gi)].map((found) => found[1] ?? "");
-/** The parts the page draws itself (app/build.ts, CUT); compared as `heading` and `board`. */
-const CUT = /<!-- (heading|where|board):[^>]*-->[^]*?<!-- \/\1 -->/g;
+/** The parts the page draws itself (app/build.ts, CUT); compared as `heading`, `board` and Clear's own. */
+const CUT =
+  /<!-- (heading|where|board|clear-rail|clear):[^>]*-->[^]*?<!-- \/\1 -->/g;
 /** Each name the rest of the template takes from the screen itself. */
 const TEMPLATE = [...new Set(namesIn(HTML.replace(CUT, "")))];
 const PARTS = [...HTML.matchAll(CUT)];
 /** What the heading takes; a name new to it has to be compared below. */
 export const IN_HEADING = [
   ...new Set(
-    PARTS.filter(([, mark]) => mark !== "board").flatMap(([html]) =>
-      namesIn(html)
+    PARTS.filter(([, mark]) => mark === "heading" || mark === "where").flatMap(
+      ([html]) => namesIn(html)
     )
   )
 ].sort();
-/** The board's html, as today's screen has it. */
-const BOARD = window.document.createElement("template");
-BOARD.innerHTML = PARTS.find(([, mark]) => mark === "board")?.[0] ?? "";
+/** The html of the board and of Clear, as today's screen has it. */
+type Panel = "board" | "clear-rail" | "clear";
+const htmlOf = (of: Panel): Element => {
+  const template = window.document.createElement("template");
+  template.innerHTML = PARTS.find(([, mark]) => mark === of)?.[0] ?? "";
+  return template.content as unknown as Element;
+};
+const TODAYS_HTML: Readonly<Record<Panel, Element>> = {
+  board: htmlOf("board"),
+  "clear-rail": htmlOf("clear-rail"),
+  clear: htmlOf("clear")
+};
+const PANELS = Object.keys(TODAYS_HTML) as readonly Panel[];
+const isOnClear = (panel: Panel): boolean => panel !== "board";
 /** What each component on the board is given. */
 const GIVEN = {
   "c-asked-for": ["name", "asked"],
   "c-empty-state": ["title"],
-  "c-lock": ["label"]
+  "c-lock": ["label"],
+  "c-rail-picker": ["label", "value", "options", "disabled"]
 };
 /** The run as today's own board reads it: what was dropped is text there, as Salesforce keeps it. */
 export const asToday = <View extends object>(view: View): View => {
@@ -191,7 +207,8 @@ const HELD = [
   "error",
   "errorAction",
   "focusAfter",
-  "clearing"
+  "clearing",
+  "clearWords"
 ];
 /**
  * The values that fail when they are read here, before and now: the test reads every one each time, the
@@ -200,13 +217,7 @@ const HELD = [
  */
 export const MAY_FAIL: Readonly<
   Record<string, { readonly over: readonly string[]; readonly why: string }>
-> = {
-  clearWeeks: {
-    over: ["columns"],
-    why: "Read only while Clear is open; closed, it has nothing to show."
-  },
-  clearGridStyle: { over: ["columns"], why: "As clearWeeks, which it reads." }
-};
+> = {};
 /** The property a failure names, however the line that failed was written. */
 const failedOver = (error: unknown): string | null =>
   /(?:\(reading |destructure property )'(\w+)'/.exec(String(error))?.[1] ??
@@ -262,32 +273,39 @@ function headingOfTodays(read: (name: string) => unknown): object {
 type Drawn = HTMLElement & Readonly<Record<string, unknown>>;
 /** The places today's html leaves, as it is drawn; new ones each time they come back. */
 class Rooms {
+  /** Where the cursor is; a test puts it there. */
+  activeElement: object | null = null;
   #heading: HTMLElement | null = null;
   #where: HTMLElement | null = null;
-  #board: HTMLElement | null = null;
+  readonly #panels = new Map<Panel, HTMLElement>();
   readonly #read: (name: string) => unknown;
 
   constructor(read: (name: string) => unknown) {
     this.#read = read;
   }
   querySelector(of: string): HTMLElement | null {
-    return of === '[data-id="heading"]'
-      ? this.#heading
-      : of === '[data-id="where"]'
-        ? this.#where
-        : of === '[data-id="board"]'
-          ? this.#board
+    const panel = PANELS.find((one) => of === `[data-id="${one}"]`);
+    return panel !== undefined
+      ? (this.#panels.get(panel) ?? null)
+      : of === '[data-id="heading"]'
+        ? this.#heading
+        : of === '[data-id="where"]'
+          ? this.#where
           : null;
   }
   onBoard(selector: string): HTMLElement | null {
-    return this.#board?.querySelector<HTMLElement>(selector) ?? null;
+    return (
+      [...this.#panels.values()]
+        .map((panel) => panel.querySelector<HTMLElement>(selector))
+        .find((found) => found !== null) ?? null
+    );
   }
   picker(of: PickerId): HTMLElement | null {
     return this.#where?.querySelector<HTMLElement>(`[data-id="${of}"]`) ?? null;
   }
   /** Another place for each, as when all of it is drawn anew. */
   another(): HTMLElement {
-    this.#board = document.createElement("div");
+    this.#panels.set("board", document.createElement("div"));
     this.#where = document.createElement("div");
     return this.#where;
   }
@@ -301,7 +319,17 @@ class Rooms {
       this.#where,
       isThere && this.#read("showsPickers") === true
     );
-    this.#board = place(this.#board, isThere);
+    for (const panel of PANELS) {
+      const now = place(
+        this.#panels.get(panel) ?? null,
+        isOnClear(panel) !== isThere
+      );
+      if (now === null) {
+        this.#panels.delete(panel);
+      } else {
+        this.#panels.set(panel, now);
+      }
+    }
     screen.render();
     screen.whereShown();
     if (this.#heading === null) {
@@ -336,10 +364,15 @@ class Rooms {
             })
     };
   }
-  /** What is drawn of the board; `heading` draws it. */
-  board(): readonly Part[] | null {
-    assert.equal(this.#board?.style.display ?? "contents", "contents");
-    return this.#board && drawnOn(this.#board, GIVEN);
+  /** What is drawn there; `heading` draws it. */
+  panel(of: Panel): readonly Part[] | null {
+    const at = this.#panels.get(of);
+    if (at === undefined) {
+      return null;
+    }
+    // Clear's are its bar and its body themselves; the board's is only a place.
+    assert.equal(at.style.display, isOnClear(of) ? "" : "contents");
+    return drawnOn(at, GIVEN);
   }
   #drawn(shown: Drawn | undefined): unknown {
     if (shown?.localName !== "c-rail-picker") {
@@ -500,16 +533,21 @@ export { runViewOfSeed } from "${REPO}/rulebook/differential/boardCamps.js";
       };
       const rooms = new Rooms(read);
       screen["template"] = rooms;
-      let heard: readonly Heard[] = [];
-      const boardOfTodays = (): unknown => {
-        if (read("clearing") === true) {
-          // Not drawn: nothing on it can be pressed.
-          heard = [];
+      const heardOn = new Map<Panel, readonly Heard[]>();
+      const panelOfTodays = (of: Panel): unknown => {
+        // Not drawn, nothing on it can be pressed.
+        heardOn.delete(of);
+        if (isOnClear(of) !== (read("clearing") === true)) {
           return null;
         }
-        const from = drawnFrom(BOARD.content as unknown as Element, read);
-        ({ heard } = from);
-        return from.drawn;
+        const from = drawnFrom(TODAYS_HTML[of], read);
+        heardOn.set(of, from.heard);
+        if (!isOnClear(of)) {
+          return from.drawn;
+        }
+        // The place left for it is that element itself.
+        const [whole] = from.drawn.filter((one) => typeof one !== "string");
+        return whole?.holds;
       };
       /** Today's: the function its html names, given what a browser gives it. */
       const tells = (
@@ -517,10 +555,12 @@ export { runViewOfSeed } from "${REPO}/rulebook/differential/boardCamps.js";
         [name, id]: readonly [string, string],
         detail?: object
       ): boolean => {
-        const its = heard.find(
-          ({ element, handlers }) =>
-            type in handlers && element.attributes[`data-${name}`] === id
-        );
+        const its = [...heardOn.values()]
+          .flat()
+          .find(
+            ({ element, handlers }) =>
+              type in handlers && element.attributes[`data-${name}`] === id
+          );
         if (!its || "disabled" in its.element.attributes) {
           return false;
         }
@@ -584,7 +624,10 @@ export { runViewOfSeed } from "${REPO}/rulebook/differential/boardCamps.js";
                         ? null
                         : headingOfTodays(read)
                   ],
-                  ["board", drawsItself ? rooms.board() : boardOfTodays()],
+                  ...PANELS.map((of) => [
+                    of,
+                    drawsItself ? rooms.panel(of) : panelOfTodays(of)
+                  ]),
                   // Whether there is one, and which: what it says, the board shows.
                   [
                     "view",

@@ -21,6 +21,14 @@ import { COMMITTED } from "./whichRun";
 export const PRIMARY = '[data-id="primary"]';
 /** The open elective's time. */
 export const TIME = '[data-id="time"]';
+// A large camp's save goes on in the background (repo ADR 0018 choice 59): the screen reads it
+// again this often, its button saying how far it got, until it is done or stopped.
+const FOLLOW_MS = 3000;
+// Reads in a row that may fail while following before it is said.
+const FAILED_READS = 5;
+// The one timer: eslint.config.js and code-analyzer.yml allow it in this file only.
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const count = (n) => Number(n || 0).toLocaleString("en-US");
 const EDIT_MENU = '[data-id="edit-menu"]';
 
 export const Saves = (Base) =>
@@ -43,7 +51,6 @@ export const Saves = (Base) =>
     sayElsewhere(seatsName, message) {
       if (this.error) return;
       this.error = `${seatsName}: ${message}`;
-      this.errorAction = null;
     }
 
     /**
@@ -74,7 +81,10 @@ export const Saves = (Base) =>
       const now = await this.follow(
         view,
         () => this.runId === runId,
-        () => openRun({ runId })
+        () => openRun({ runId }),
+        (save) => {
+          this.saveProgress = save;
+        }
       );
       this.saveProgress = null;
       // Another run may have been opened while it was read this last time.
@@ -83,10 +93,43 @@ export const Saves = (Base) =>
       return now;
     }
 
+    /** "Saving stopped after 9,000 of 12,000. Why." for a save that stopped in the background. */
+    stoppedWords(verb, save) {
+      return `${verb} stopped after ${count(save.done)} of ${count(save.total)}. ${save.problem}`;
+    }
+
+    /**
+     * Reads a save in the background again after a pause, showing its progress, until it is
+     * done or stopped (returned as it ended), or the screen moved on (null).
+     */
+    async follow(now, stillHere, read, shows, failedReads = 0) {
+      if (!now || !now.save || now.save.problem) return now;
+      shows(now.save);
+      await pause(FOLLOW_MS);
+      if (!this.connected || !stillHere()) return null;
+      const { fresh, failed } = await this.readAgain(read, now, failedReads);
+      return this.follow(fresh, stillHere, read, shows, failed);
+    }
+
+    /**
+     * One read while a save goes on in the background. A read that fails (the network for a moment)
+     * keeps what was last read and tries again on the next turn; it says nothing about the save,
+     * which goes on. Only several in a row are said, as a read that failed.
+     */
+    async readAgain(read, last, failedReads) {
+      try {
+        return { fresh: await read(), failed: 0 };
+      } catch (e) {
+        const failed = failedReads + 1;
+        if (failed >= FAILED_READS) throw e;
+        return { fresh: last, failed };
+      }
+    }
+
     /** Why a save in the background stopped, said as a refusal is, with Assign again beside it. */
     sayStopped(view) {
       this.error = this.stoppedWords("Saving", view.save);
-      this.errorAction = view.run.status === COMMITTED ? "assign" : null;
+      if (view.run.status === COMMITTED) this.errorAction = "assign";
     }
 
     /**
@@ -104,7 +147,6 @@ export const Saves = (Base) =>
       const seatsName = this.view.run.name;
       this.busy = true;
       this.error = null;
-      this.errorAction = null;
       this.status = `Assigning ${this.t.pIn("Seats")}…`;
       const notAssigned = `${this.t.p("Seats")} weren't assigned.`;
       const assignDone = `Assign ${this.t.pIn("Seats")} for ${seatsName} was done`;
@@ -176,7 +218,6 @@ export const Saves = (Base) =>
       const seatsName = this.view.run.name;
       this.busy = true;
       this.error = null;
-      this.errorAction = null;
       let accepted = false;
       let done = false;
       try {
@@ -337,7 +378,6 @@ export const Saves = (Base) =>
       const notChanged = `That ${this.t.sIn("Seats")} wasn't changed.`;
       if (!standsAsLeft(this.view, change)) {
         this.error = `${notChanged} It was changed again later, and that change can't be ${which === "undo" ? "undone" : "made again"}.`;
-        this.errorAction = null;
         this.focusAfter = [from, TIME, PRIMARY].filter(Boolean);
         return;
       }
