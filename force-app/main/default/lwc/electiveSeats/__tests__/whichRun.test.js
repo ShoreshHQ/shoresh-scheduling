@@ -425,6 +425,49 @@ describe("a Clear that is being sent", () => {
     }
   );
 
+  it("Week 1, deleted in another tab before Clear is pressed, is still the one asked about", async () => {
+    const element = await start();
+    clearPicture.mockResolvedValue({
+      ...{ stamp: "s", campers: 3, weeks: [week("w1", "Week 1")] }
+    });
+    await choose(element, "build-menu", "clear");
+    $(element, 'button[data-scope="w1"]').click();
+    held(seatsSetup);
+    element.setup = nsRecord({
+      ...{ ...SETUP, weeks: SETUP.weeks.slice(1) },
+      schedules: SETUP.schedules.slice(1)
+    });
+    await flush();
+    clearElectives.mockRejectedValueOnce({
+      body: { message: "Something changed." }
+    });
+    $(element, '[data-id="clear-go"]').click();
+    await flush();
+    const [[{ request }]] = clearElectives.mock.calls;
+    expect(JSON.parse(request)).toMatchObject({ weekId: "w1", stamp: "s" });
+    expect($(element, '[data-id="clear-error"]').textContent).toBe(
+      "Nothing was cleared. Something changed."
+    );
+  });
+
+  it("a large Clear that stopped after Cancel is still said when what is left can't be read", async () => {
+    jest.useFakeTimers();
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const { element, read } = await stillClearing();
+      $(element, '[data-id="clear-cancel"]').click();
+      await flush();
+      seatsSetup.mockRejectedValue({ body: { message: "No." } });
+      read.resolve(STOPPED);
+      await flush();
+      await flush();
+      expect(look(element).error).toBe(WHY);
+    } finally {
+      console.error.mockRestore();
+      jest.useRealTimers();
+    }
+  });
+
   it("another season's picture, asked for by a Clear since closed, never takes this one's place", async () => {
     const element = await start();
     const first = held(clearPicture);
