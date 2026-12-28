@@ -400,7 +400,7 @@ it("ELECT-6.2: Build counts who is placed in words, opens to who isn't, and has 
 it("ELECT-6.6: whoever has no seat is listed once, by name, opening where they asked for first", () => {
   const [ada, bea, cy] = [
     camper("c1", "Ada", "g1"),
-    camper("c2", "bea", "g1"),
+    camper("c2", "<i>bea</i> & Co", "g1"),
     camper("c3", "Cy", "g2")
   ];
   const [t1, t2] = [column("t1"), column("t2")];
@@ -444,8 +444,9 @@ it("ELECT-6.6: whoever has no seat is listed once, by name, opening where they a
   assert.deepEqual(
     list.rows.map(({ name, opens }) => [name, opens]),
     [
+      // A name is its own words, markup and all; marks sort before letters.
+      ["<i>bea</i> & Co", "t1|o1"],
       ["Ada", "t2|o1"],
-      ["bea", "t1|o1"],
       ["Cy", "t2|o1"]
     ]
   );
