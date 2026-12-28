@@ -20,13 +20,11 @@
  * What went wrong with work whose schedule has been left (or is being left): one sentence each,
  * naming it. The page of screens keeps them all until they are closed, so none takes another's
  * place and nothing done on the next schedule takes them away. Fires: leftproblem { message },
- * heard past the screen, also once that screen is off the page.
+ * which the screen passes on, also once it is off the page.
  */
 function tellLeft(page, where, text) {
   page.dispatchEvent(
     new CustomEvent("leftproblem", {
-      bubbles: true,
-      composed: true,
       detail: { message: where ? `In ${where}: ${text}` : text }
     })
   );

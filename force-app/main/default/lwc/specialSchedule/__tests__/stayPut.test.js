@@ -102,6 +102,9 @@ function later() {
   return held;
 }
 
+/** What the page was told went wrong on the schedule left. */
+let told = [];
+const left = () => told.join("\n");
 async function render() {
   openPlan.mockResolvedValue(war());
   const element = createElement("c-special-schedule", { is: SpecialSchedule });
@@ -134,9 +137,6 @@ const error = (element) => {
   const said = q(element, '[data-id="error"]');
   return said ? said.textContent.trim() : null;
 };
-/** What the page was told went wrong on the schedule left. */
-let told = [];
-const left = () => told.join("\n");
 /** The bar's quiet line. */
 const barLine = (element) => {
   const line = q(element, '[data-id="import-note"]');
@@ -145,9 +145,7 @@ const barLine = (element) => {
 const announced = (element) =>
   q(element, '[data-id="announce"]').textContent.trim();
 async function press(target, key) {
-  target.dispatchEvent(
-    new KeyboardEvent("keydown", { key, bubbles: true, composed: true })
-  );
+  target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
   await flush();
 }
 async function typeIn(element, key, text = "relay") {
@@ -605,7 +603,7 @@ describe("CORE-6.40: another special schedule opens once this one is settled", (
   });
 
   it("off the page, what was queued is still sent; a cell's and a period's failure are told to the page", async () => {
-    const { element, heard } = await render();
+    const { element } = await render();
     const first = later();
     const second = later();
     saveCells
@@ -627,7 +625,7 @@ describe("CORE-6.40: another special schedule opens once this one is settled", (
   });
 
   it("off the page, a file that needed an answer is told to the page as not imported", async () => {
-    const { element, heard } = await render();
+    const { element } = await render();
     const sending = later();
     importPlan.mockReturnValueOnce(sending.promise);
     await chooseFile(element, () => Promise.resolve(CSV));
@@ -640,7 +638,7 @@ describe("CORE-6.40: another special schedule opens once this one is settled", (
   });
 
   it("off the page, a period change that fails is told to the page", async () => {
-    const { element, heard } = await render();
+    const { element } = await render();
     const change = later();
     changeFrame.mockReturnValueOnce(change.promise);
     await addPeriod(element);

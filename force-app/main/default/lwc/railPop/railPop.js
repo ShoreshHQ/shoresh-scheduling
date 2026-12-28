@@ -187,9 +187,7 @@ export default class RailPop extends LightningElement {
   open(focusRow) {
     if (this.disabled) {
       if (this.heldFor) {
-        this.dispatchEvent(
-          new CustomEvent("heldpress", { bubbles: true, composed: true })
-        );
+        this.dispatchEvent(new CustomEvent("heldpress"));
       }
       return;
     }

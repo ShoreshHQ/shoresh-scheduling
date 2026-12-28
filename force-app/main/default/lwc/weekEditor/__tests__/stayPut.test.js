@@ -63,9 +63,7 @@ const cell = (element, key) =>
 const cellText = (element, key) =>
   cell(element, key).querySelector(".cell-name").textContent;
 async function press(target, key) {
-  target.dispatchEvent(
-    new KeyboardEvent("keydown", { key, bubbles: true, composed: true })
-  );
+  target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
   await flush();
 }
 async function typeIn(element, key, text) {
@@ -214,7 +212,7 @@ describe("CORE-6.40: work begun on one schedule never lands on another", () => {
   it("the activity an Undo takes off is this week's, and not said as the next week's", async () => {
     const removing = later();
     const removeActivityWith = jest.fn(() => removing.promise);
-    const { element, heard } = await withArchery({ removeActivityWith });
+    const { element } = await withArchery({ removeActivityWith });
     q(element, '[data-id="undo"]').click();
     await flush();
     expect(removeActivityWith).toHaveBeenCalledWith({

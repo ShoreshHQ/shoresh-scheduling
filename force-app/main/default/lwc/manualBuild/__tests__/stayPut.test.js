@@ -71,9 +71,7 @@ const cell = (element, key) =>
 const cellText = (element, key) =>
   cell(element, key).querySelector(".cell-name").textContent;
 async function press(target, key) {
-  target.dispatchEvent(
-    new KeyboardEvent("keydown", { key, bubbles: true, composed: true })
-  );
+  target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
   await flush();
 }
 async function typeIn(element, key, text) {

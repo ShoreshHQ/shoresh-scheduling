@@ -352,6 +352,12 @@ export const BuildScreen = (Base) =>
         ? "One moment: a change is still being saved."
         : null;
     }
+    /** The editor's leftproblem, passed on to the page; heard also once this screen is off it. */
+    passOnLeftProblem(event) {
+      this.dispatchEvent(
+        new CustomEvent("leftproblem", { detail: event.detail })
+      );
+    }
     /** A picker pressed while it waits: why, said by a screen reader. */
     sayWhyHeld() {
       this.announce(this.pickerWaits);

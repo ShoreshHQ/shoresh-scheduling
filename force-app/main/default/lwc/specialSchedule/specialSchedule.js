@@ -208,12 +208,16 @@ export default class SpecialSchedule extends LightningElement {
     }
   }
 
+  passOnLeftProblem(event) {
+    this.dispatchEvent(
+      new CustomEvent("leftproblem", { detail: event.detail })
+    );
+  }
+
   /** As the editor says its own (c/weekEditor leftproblem): the page keeps each until closed. */
   sayLeft(text) {
     this.dispatchEvent(
       new CustomEvent("leftproblem", {
-        bubbles: true,
-        composed: true,
         detail: { message: this.name ? `In ${this.name}: ${text}` : text }
       })
     );

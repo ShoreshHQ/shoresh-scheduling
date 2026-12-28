@@ -537,15 +537,15 @@ These never bend for Shoresh.
   December 13, 2026."), then the copyright, licence and open-source parts as before. Tests: Jest
   about "CORE-6.38".
 - **CORE-6.40** A schedule MUST NOT be left while anything a person made on it is still on its way
-  or asked about: an edit saving or queued, an activity being added or taken off, a tool keeping
-  its safety copy, "Set it up", "Take off", or "Keep Theirs / Use Yours". Restore, Rebuild, Start Over and every other action on the
-  whole week wait for it too. On Manual Build and
-  Generated Schedule the week and program pickers wait: they keep the keyboard's focus, a screen
-  reader says why, and they let go however it ends, an error too. Reading a week
-  holds nothing. A special schedule asked for from outside opens once the one on screen has been
-  answered: every queued edit is still sent to the one it was made on, and a question left open
-  keeps theirs. What went wrong meanwhile is said naming its schedule (and the cell of a question):
-  each such message stays until it is closed, and none replaces another. Work that waited and finds another schedule open does nothing to
-  it and says so. Leaving the screen altogether sends what is queued; what then fails is told by
-  the page. Tests: Jest "CORE-6.40" (`manualBuild`, `specialSchedule` and `weekEditor`
-  `stayPut.test.js`; `generatedSchedule` `handEditing.test.js`; `railPop`, `campSetup`).
+  or asked about: an edit saving or queued, an activity being added or taken off, a tool keeping its
+  safety copy, "Set it up", "Take off", or "Keep Theirs / Use Yours". Restore, Rebuild, Start Over
+  and every other action on the whole week wait for it too. On Manual Build and Generated Schedule
+  the week and program pickers wait: they keep the keyboard's focus, a screen reader says why, and
+  they let go however it ends, an error too. Reading a week holds nothing. A special schedule asked
+  for from outside opens once the one on screen has been answered: every queued edit is still sent
+  to the one it was made on, and a question left open keeps theirs. What went wrong meanwhile is
+  said naming its schedule (and the cell of a question): each such message stays until it is closed,
+  and none replaces another. Work that waited and finds another schedule open does nothing to it and
+  says so. Leaving the screen altogether sends what is queued; what then fails is told by the page.
+  Tests: Jest "CORE-6.40" (`manualBuild`, `specialSchedule` and `weekEditor` `stayPut.test.js`;
+  `generatedSchedule` `handEditing.test.js`; `railPop`, `campSetup`).
