@@ -5,6 +5,7 @@ import getVersions from "@salesforce/apex/SchedulesController.getSavedSchedules"
 import openSchedule from "@salesforce/apex/SchedulesController.openSchedule";
 import renameSchedule from "@salesforce/apex/SchedulesController.renameSchedule";
 import { closeRefusal, failed, floatRefusal, saveFailed } from "c/errors";
+import { savingNow } from "c/savingNow";
 import { notRenamed } from "c/versions";
 import { FIELD } from "c/schema";
 import {
@@ -59,6 +60,7 @@ const sameVersion = (a, b) =>
  * published; any other, the week's as they are now (SchedulesController.openSchedule).
  *
  * setup: the season (SeasonSetupController.getSeasonSetup). terms: the camp's words.
+ * Fires saving (c/savingNow) while a rename is on its way.
  */
 export default class Schedules extends LightningElement {
   barFit = new BarFit();
@@ -207,8 +209,9 @@ export default class Schedules extends LightningElement {
   async loadVersions() {
     const key = `${this.programId}|${this.weekId}`;
     if (!this.canChoose) {
-      // Any list read still on its way is out of date.
+      // Any list or version read still on its way is out of date.
       this.listTicket += 1;
+      this.openTicket += 1;
       this.versions = [];
       this.opened = null;
       this.loadedFor = null;
@@ -297,9 +300,13 @@ export default class Schedules extends LightningElement {
     // The week it was for, whichever is shown when the save answers (CORE-6.39).
     const { weekId, programId } = this;
     let saved = false;
+    const what = notRenamed(was && was.name);
     await this.run(
       async () => {
-        await renameSchedule({ scheduleId: id, name });
+        await savingNow(this, renameSchedule({ scheduleId: id, name }), {
+          done: () => "Renamed.",
+          failed: (e) => saveFailed(what, e)
+        });
         saved = true;
         this.versions = this.versions.map((v) => {
           return v.id === id ? { ...v, name } : v;
@@ -320,7 +327,7 @@ export default class Schedules extends LightningElement {
           })
         );
       },
-      notRenamed(was && was.name),
+      what,
       true
     );
     onDone(saved);

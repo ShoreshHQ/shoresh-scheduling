@@ -93,6 +93,13 @@ const similarId = (element) =>
 
 const add = (element) => $(element, 'button[data-id="save"]');
 
+/** What a screen tells Camp Setup of its own saves (c/savingNow), as { done, failed } said. */
+function savesTold(element) {
+  const told = [];
+  element.addEventListener("saving", ({ detail }) => told.push(detail));
+  return told;
+}
+
 describe("c-import-screen", () => {
   beforeEach(() => {
     window.XLSX = XLSX;
@@ -2222,6 +2229,7 @@ describe("c-import-screen", () => {
       });
       const element = await renderWith(WITH_WEEK);
       await choose(element, ["maple-grove-2026-all-camp.xlsx"]);
+      const told = savesTold(element);
       add(element).click();
       await flush();
       const plan = JSON.parse(saveSetup.mock.calls[0][0].plan);
@@ -2254,6 +2262,14 @@ describe("c-import-screen", () => {
       expect($(element, '[data-id="undone"]').textContent).toBe(
         "Import undone. Removed what it added."
       );
+      // CORE-6.39: the page holds its pickers for both, and says how they went if this screen goes.
+      expect(
+        told.map(({ failed }) => failed({ body: { message: "Offline." } }))
+      ).toEqual([
+        "Nothing was saved. Offline.",
+        "That import could not be undone. Offline."
+      ]);
+      expect(told[0].done()).toBe("Imported.");
       expect($(element, 'button[data-id="undo"]')).toBeNull();
       // The cursor isn't left on the Undo that is gone: it is on Done (WCAG 2.4.3).
       expect(element.shadowRoot.activeElement).toBe(

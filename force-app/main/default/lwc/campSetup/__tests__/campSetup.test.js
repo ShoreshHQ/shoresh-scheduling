@@ -1339,7 +1339,7 @@ describe("c-camp-setup", () => {
         expect(seasonValue(element)).toBe("s2");
       });
 
-      it("CORE-6.39: undoing an import that made a season leaves open the season picked while it was undone", async () => {
+      it("CORE-6.39: undoing an import that made a season leaves open the season a link opened while it was undone", async () => {
         const second = { ...SEASON, Id: "s2", Name: "Summer 2027" };
         const element = await renderWith({}, twoCamps);
         getSeasons.mockReset();
@@ -1357,9 +1357,14 @@ describe("c-camp-setup", () => {
         );
         await flush();
         expect(undoImport).toHaveBeenCalledTimes(1);
+        // The picker is held while it is undone; a link still opens another season.
         q(element, '[data-id="season-picker"]').dispatchEvent(
           new CustomEvent("change", { detail: { value: "s2" } })
         );
+        await flush();
+        expect(seasonValue(element)).toBe("s1");
+        pageAddress({ c__season: "s2" });
+        await flush();
         await flush();
         answer({ removed: 1, restored: 0, kept: [], seasonRemoved: true });
         await flush();
@@ -1367,8 +1372,9 @@ describe("c-camp-setup", () => {
         expect(seasonValue(element)).toBe("s2");
       });
 
-      // Each of these opens a season when it is done: never over the one picked while it saved.
-      describe("CORE-6.39: a season picked while another is saved stays open", () => {
+      // Each of these opens a season when it is done: the picker is held meanwhile, and a season a
+      // link opened stays.
+      describe("CORE-6.39: while a season is saved the picker is held, and a link's season stays", () => {
         const second = { ...SEASON, Id: "s2", Name: "Summer 2027" };
         const old = {
           ...SEASON,
@@ -1403,9 +1409,14 @@ describe("c-camp-setup", () => {
           );
           await flush();
         };
-        const afterwards = async (element, saveMock, answer, value) => {
+        const expectLinkStays = async (element, saveMock, answer, value) => {
           expect(saveMock).toHaveBeenCalledTimes(1);
+          const shown = seasonValue(element);
           await pickSeason(element, "s2");
+          expect(seasonValue(element)).toBe(shown);
+          pageAddress({ c__season: "s2" });
+          await flush();
+          await flush();
           answer(value);
           await flush();
           await flush();
@@ -1425,7 +1436,7 @@ describe("c-camp-setup", () => {
           validAll(element);
           button(element, "Create Season").click();
           await flush();
-          await afterwards(element, saveRecords, answer, nsRecord(["s3"]));
+          await expectLinkStays(element, saveRecords, answer, nsRecord(["s3"]));
         });
 
         it("deleting one", async () => {
@@ -1434,7 +1445,7 @@ describe("c-camp-setup", () => {
           deleteRecord.mockClear();
           const answer = slowOnce(deleteRecord);
           await deleteAskedAndYes(element);
-          await afterwards(element, deleteRecord, answer);
+          await expectLinkStays(element, deleteRecord, answer);
         });
 
         it("archiving one", async () => {
@@ -1446,7 +1457,7 @@ describe("c-camp-setup", () => {
           archiveSeason.mockClear();
           const answer = slowOnce(archiveSeason);
           await deleteAskedAndYes(element);
-          await afterwards(element, archiveSeason, answer);
+          await expectLinkStays(element, archiveSeason, answer);
         });
 
         it("bringing one back", async () => {
@@ -1455,7 +1466,7 @@ describe("c-camp-setup", () => {
           bringBackSeason.mockClear();
           const answer = slowOnce(bringBackSeason);
           await chooseInMenu(element, "bringBack");
-          await afterwards(element, bringBackSeason, answer);
+          await expectLinkStays(element, bringBackSeason, answer);
         });
       });
 

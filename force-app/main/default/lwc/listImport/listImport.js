@@ -1078,6 +1078,12 @@ export default class ListImport extends LightningElement {
     this.stage = "saving";
     this.error = null;
     let sent = false;
+    const notSaved = (e) =>
+      saveFailed("Nothing was saved.", e, {
+        sent,
+        whether: `${this.workbook ? "the worksheet" : "the list"} was saved`,
+        look: `Look at ${this.workbook ? "Roots" : this.screenName} before saving it again.`
+      });
     try {
       const plan = JSON.stringify({
         ...listSavePlan(this.review, this.setup.season.Id),
@@ -1086,7 +1092,8 @@ export default class ListImport extends LightningElement {
       sent = true;
       this.result = await savingNow(
         this,
-        this.workbook ? saveWorkbook({ plan }) : saveList({ plan })
+        this.workbook ? saveWorkbook({ plan }) : saveList({ plan }),
+        { done: () => "Imported.", failed: notSaved }
       );
       this.stage = "done";
       this.focusNext = { selector: '[data-id="saved"]' };
@@ -1101,11 +1108,7 @@ export default class ListImport extends LightningElement {
           .catch(() => null);
         this.dispatchEvent(new CustomEvent("imported"));
       }
-      this.error = saveFailed("Nothing was saved.", e, {
-        sent,
-        whether: `${this.workbook ? "the worksheet" : "the list"} was saved`,
-        look: `Look at ${this.workbook ? "Roots" : this.screenName} before saving it again.`
-      });
+      this.error = notSaved(e);
     }
   }
 
@@ -1125,19 +1128,25 @@ export default class ListImport extends LightningElement {
       return;
     }
     this.undoing = true;
+    const notUndone = (e) =>
+      saveFailed("That import could not be undone.", e, {
+        whether: "the import was undone"
+      });
+    const added = (this.result && this.result.added) || {};
+    const undone = (result) =>
+      undoMessage(result, countedKinds(added, this.terms));
     try {
-      const added = (this.result && this.result.added) || {};
-      this.undone = undoMessage(
-        await savingNow(this, undoImport({ importId: this.result.importId })),
-        countedKinds(added, this.terms)
+      this.undone = undone(
+        await savingNow(this, undoImport({ importId: this.result.importId }), {
+          done: undone,
+          failed: notUndone
+        })
       );
       // Undo is gone from the rail: the cursor goes to Close, beside where it was.
       this.focusNext = { selector: '[data-id="done"]' };
       this.dispatchEvent(new CustomEvent("imported"));
     } catch (e) {
-      this.error = saveFailed("That import could not be undone.", e, {
-        whether: "the import was undone"
-      });
+      this.error = notUndone(e);
     } finally {
       this.undoing = false;
     }

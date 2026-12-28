@@ -287,6 +287,116 @@ describe("c-choices-import", () => {
     expect($(element, '[data-id="drop"]')).not.toBeNull();
   });
 
+  // A sheet whose two campers of one name each ask "which camper?", taken to card 3.
+  const TWO_ASKED = {
+    ...CHECK,
+    added: 0,
+    whichCamper: [0, 1].map((index) => ({
+      index,
+      row: index + 2,
+      choices: [{ id: "c7", label: "Noa Oakhollow, Willow" }]
+    }))
+  };
+  async function countingAgain() {
+    checkChoices.mockResolvedValue(TWO_ASKED);
+    const element = await render();
+    await choose(element, "same.csv", SAME_NAME);
+    await click(element, '[data-id="primary"]');
+    await click(element, '[data-apart="apart-0"] [data-answer="different"]');
+    await click(element, '[data-id="primary"]');
+    let answer;
+    let fail;
+    checkChoices.mockReturnValueOnce(
+      new Promise((resolve, reject) => {
+        answer = resolve;
+        fail = reject;
+      })
+    );
+    $(element, "[data-which] lightning-combobox").dispatchEvent(
+      new CustomEvent("change", { detail: { value: "c7" } })
+    );
+    await flush();
+    return { element, answer, fail };
+  }
+
+  it("CORE-6.39: a count asked again that fails after another season opened shows no refusal over it", async () => {
+    const { element, fail } = await countingAgain();
+    choicesSetup.mockResolvedValueOnce(SITUATION);
+    element.setup = otherSeason();
+    await flush();
+    fail({ body: { message: "Offline." } });
+    await flush();
+    expect($(element, '[data-id="error"]')).toBeNull();
+    // The next season's file is counted and can be imported.
+    checkChoices.mockResolvedValue(CHECK);
+    await choose(element, "chugim-week1.csv", SHEET);
+    await click(element, '[data-id="primary"]');
+    await click(element, '[data-settle="potterywheel"] [data-answer="leave"]');
+    await click(element, '[data-id="primary"]');
+    expect($(element, '[data-id="primary"]').disabled).toBe(false);
+  });
+
+  it("CORE-6.39: a count asked again never replaces the one asked for after going back", async () => {
+    const { element, answer } = await countingAgain();
+    checkChoices.mockResolvedValue({ ...CHECK, added: 0, known: 2 });
+    await click(element, '[data-id="back"]');
+    await click(element, '[data-id="forward"]');
+    const count = () => $(element, '[data-line="count"]').textContent;
+    expect(count()).toContain("2 already here");
+    answer({ ...CHECK, known: 1, added: 1 });
+    await flush();
+    expect(count()).toContain("2 already here");
+  });
+
+  describe("CORE-6.39: an import answered after another season opened", () => {
+    async function importing() {
+      const element = await render();
+      await choose(element, "chugim-week1.csv", SHEET);
+      await click(element, '[data-id="primary"]');
+      await click(
+        element,
+        '[data-settle="potterywheel"] [data-answer="leave"]'
+      );
+      await click(element, '[data-id="primary"]');
+      let answer;
+      let fail;
+      bringInChoices.mockReturnValueOnce(
+        new Promise((resolve, reject) => {
+          answer = resolve;
+          fail = reject;
+        })
+      );
+      const told = [];
+      element.addEventListener("saving", (event) => told.push(event.detail));
+      await click(element, '[data-id="primary"]');
+      choicesSetup.mockResolvedValue(SITUATION);
+      element.setup = otherSeason();
+      await flush();
+      return { element, answer, fail, told };
+    }
+
+    it("done: its summary isn't put on the next season", async () => {
+      const { element, answer, told } = await importing();
+      // The page holds its pickers for it, and says it if this screen goes.
+      expect(told).toHaveLength(1);
+      expect(told[0].done({ campers: 3, added: 3 })).toContain("3");
+      answer({ runId: "r1", runName: "x", campers: 3, added: 3 });
+      await flush();
+      expect($(element, '[data-id="done"]')).toBeNull();
+      expect($(element, '[data-id="drop"]')).not.toBeNull();
+    });
+
+    it("refused: told, with the next season's start as it was", async () => {
+      const { element, fail } = await importing();
+      fail({ body: { message: "Offline." } });
+      await flush();
+      expect($(element, '[data-id="error"]').textContent).toContain(
+        "Nothing was imported. Offline."
+      );
+      expect($(element, '[data-id="drop"]')).not.toBeNull();
+    });
+  });
+
   it("opened from Elective seats, starts on its set, week and schedule (slice E11)", async () => {
     choicesSetup.mockResolvedValue({
       ...SITUATION,

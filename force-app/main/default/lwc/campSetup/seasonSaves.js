@@ -6,9 +6,10 @@
  *
  * Each function takes the page (c/campSetup) first. Read: seasonForm, seasonDirty,
  * seasonSending, seasonSeen, seasonErrors, seasonId, setup, seasonName, showSeasonForm, deleting,
- * terms, labels, template. Set: seasonForm, seasonErrors, seasonSeen, seasonId, seasonOpen, screen,
- * deleting, changedOnServer. Called: loadCamp(seasonId), whereNow(), readSeasonsAgain(), run(work, what), askFirst(question),
- * showError(e, what), toast(text); and saveForm (./setupSaves).
+ * terms, labels, template, place. Set: seasonForm, seasonErrors, seasonSeen, deleting,
+ * changedOnServer. Called: loadCamp(seasonId), seasonGone(from), readSavedSeasons(from),
+ * run(work, what), askFirst(question), showError(e, what), toast(text); and saveForm
+ * (./setupSaves).
  */
 import deleteRecord from "@salesforce/apex/SeasonSetupController.deleteRecord";
 import saveRow from "@salesforce/apex/SetupTablesController.saveRow";
@@ -71,7 +72,7 @@ function heldNow(page, field, value) {
  * director saw it (seen). Changed by someone else since, nothing is saved, and the refusal says
  * what it holds now; what was seen becomes that, so leaving the field again saves the typing.
  */
-function seasonSave(page, record, seen) {
+function seasonSave(page, record, seen, isHere) {
   return async () => {
     const result = await saveRow({ record, seen, extras: null });
     const changed = (result && result.changed) || [];
@@ -79,7 +80,7 @@ function seasonSave(page, record, seen) {
       return result;
     }
     const theirs = result.theirs || {};
-    if (page.seasonForm.Id === record.Id) {
+    if (isHere()) {
       // Said, so what was seen is theirs now; never for a season no longer shown.
       changed.forEach((field) => page.seasonSeen.set(field, theirs[field]));
     }
@@ -137,7 +138,6 @@ export function saveSeasonField(page, input) {
     page.seasonSending.set(f, (page.seasonSending.get(f) || 0) + 1);
     record[f] = page.seasonForm[f];
   });
-  const seasonId = page.seasonForm.Id;
   const done = () => {
     fields.forEach((f) => {
       const left = (page.seasonSending.get(f) || 0) - 1;
@@ -156,9 +156,10 @@ export function saveSeasonField(page, input) {
     });
     page.seasonErrors = errors;
   };
-  const current = () => page.seasonForm.Id === seasonId;
+  // Another season picked since, or this one again: the box no longer holds what was sent.
+  const { isHere: current } = page.place.now();
   saveForm(page, {
-    save: seasonSave(page, record, seen),
+    save: seasonSave(page, record, seen, current),
     what: `${page.terms.sFirst("Season")} not saved.`,
     changed: `the ${page.terms.sIn("Season")}`,
     onSaved: () => {
@@ -188,7 +189,6 @@ export function saveSeasonField(page, input) {
     reloadSeasons: true,
     // The season box is beside the picker, on every screen, until its pencil closes it.
     shown: () => page.showSeasonForm,
-    // Another season picked since: the box no longer shows this one.
     sameRecord: current
   });
 }
@@ -202,7 +202,8 @@ export function saveSeasonChoice(page, field, value, errorKey) {
   };
   page.seasonSeen.delete(field);
   page.seasonForm = { ...page.seasonForm, [field]: value };
-  const current = () => page.seasonForm.Id === seasonId;
+  // Another season picked since, or this one again: the box no longer holds what was sent.
+  const { isHere: current } = page.place.now();
   const showError = (message) => {
     page.seasonErrors = { ...page.seasonErrors, [errorKey]: message };
   };
@@ -210,7 +211,8 @@ export function saveSeasonChoice(page, field, value, errorKey) {
     save: seasonSave(
       page,
       { sobjectType: OBJECT.Season, Id: seasonId, [field]: value },
-      seen
+      seen,
+      current
     ),
     what: `${page.terms.sFirst("Season")} not saved.`,
     changed: `the ${page.terms.sIn("Season")}`,
@@ -246,15 +248,18 @@ export async function deleteSeasonAsked(page) {
   if (page.deleting) {
     return;
   }
+  const from = page.place.now();
   page.deleting = true;
   try {
-    await askAndDeleteSeason(page, page.seasonId, page.setup.season.Name);
+    await askAndDeleteSeason(page, page.seasonId, page.setup.season.Name, from);
   } finally {
-    page.deleting = false;
+    if (from.isHere()) {
+      page.deleting = false;
+    }
   }
 }
 
-async function askAndDeleteSeason(page, seasonId, name) {
+async function askAndDeleteSeason(page, seasonId, name, from) {
   const notDeleted = `"${name}" not deleted.`;
   // The server's question (SetupDelete), as the AI asks it: what goes with the season, or why
   // it can't be deleted.
@@ -262,15 +267,17 @@ async function askAndDeleteSeason(page, seasonId, name) {
   try {
     preview = await deletePreview({ recordId: seasonId });
   } catch (e) {
-    page.showError(e, notDeleted);
+    if (from.isHere()) {
+      page.showError(e, notDeleted);
+    }
     return;
   }
-  // Another season was picked meanwhile: nothing to ask about any more.
-  if (page.seasonId !== seasonId) {
+  // Another camp or season was picked meanwhile: nothing to ask about any more.
+  if (!from.isHere()) {
     return;
   }
   if (preview.refusal && preview.archivable) {
-    await offerArchive(page, seasonId, name, preview.refusal);
+    await offerArchive(page, seasonId, name, preview.refusal, from);
     return;
   }
   if (preview.refusal) {
@@ -286,20 +293,12 @@ async function askAndDeleteSeason(page, seasonId, name) {
   if (!ok) {
     return;
   }
-  const stillHere = page.whereNow();
   await page.run(
     async (saved) => {
       await deleteRecord({ recordId: seasonId });
       saved();
       page.toast(`Deleted "${name}".`);
-      if (!stillHere()) {
-        await page.readSeasonsAgain();
-        return;
-      }
-      page.seasonId = null;
-      page.seasonOpen = false;
-      page.screen = "roots";
-      await page.loadCamp();
+      await page.seasonGone(from);
     },
     notDeleted,
     `"${name}" was deleted`
@@ -310,7 +309,7 @@ async function askAndDeleteSeason(page, seasonId, name) {
  * WEEK-1.9: a season with published history isn't deleted; the refusal is the question, and
  * its button archives the season instead. Archived, the camp opens on another season.
  */
-async function offerArchive(page, seasonId, name, refusal) {
+async function offerArchive(page, seasonId, name, refusal, from) {
   const ok = await page.askFirst({
     heading: refusal,
     lines: [],
@@ -319,20 +318,12 @@ async function offerArchive(page, seasonId, name, refusal) {
   if (!ok) {
     return;
   }
-  const stillHere = page.whereNow();
   await page.run(
     async (saved) => {
       await archiveSeason({ seasonId });
       saved();
       page.toast(`Archived "${name}".`);
-      if (!stillHere()) {
-        await page.readSeasonsAgain();
-        return;
-      }
-      page.seasonId = null;
-      page.seasonOpen = false;
-      page.screen = "roots";
-      await page.loadCamp();
+      await page.seasonGone(from);
     },
     `"${name}" not archived.`,
     `"${name}" was archived`
@@ -343,17 +334,17 @@ async function offerArchive(page, seasonId, name, refusal) {
 export async function bringBack(page) {
   const name = page.seasonName;
   const seasonId = page.seasonId;
-  const stillHere = page.whereNow();
+  const from = page.place.now();
   await page.run(
     async (saved) => {
       await bringBackSeason({ seasonId });
       saved();
       page.toast(`Brought back "${name}".`);
-      if (!stillHere()) {
-        await page.readSeasonsAgain();
-        return;
+      if (from.isSeason()) {
+        await page.loadCamp(seasonId);
+      } else {
+        await page.readSavedSeasons(from);
       }
-      await page.loadCamp(seasonId);
     },
     `"${name}" not brought back.`,
     `"${name}" was brought back`

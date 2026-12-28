@@ -577,6 +577,7 @@ export default class ChoicesImport extends LightningElement {
 
   answer(key, value) {
     this.answers = { ...this.answers, [key]: value };
+    this.dropCounts();
     this.check = null;
   }
   handleProposal(event) {
@@ -684,6 +685,16 @@ export default class ChoicesImport extends LightningElement {
     return left ? String(left) : "";
   }
   /**
+   * What is being counted again is out of date: another answer, another count or another file
+   * replaces it, and it never shows (CORE-6.39). Gives the next count's number.
+   */
+  dropCounts() {
+    this.recounting = false;
+    this.recounts += 1;
+    return this.recounts;
+  }
+
+  /**
    * An answer counts again with it (hand changes kept, who is on the sheet), in place. Only the
    * latest count is kept, and Import waits for it. A count that fails takes the old count and
    * Import away (the questions stay, so changing an answer counts again), so Import never brings
@@ -692,7 +703,7 @@ export default class ChoicesImport extends LightningElement {
   async handleWhich(event) {
     const key = event.currentTarget.dataset.key;
     this.which = { ...this.which, [key]: event.detail.value };
-    const mine = ++this.recounts;
+    const mine = this.dropCounts();
     this.recounting = true;
     try {
       const check = await checkChoices({
@@ -719,6 +730,7 @@ export default class ChoicesImport extends LightningElement {
   handleDifferent(event) {
     const key = event.currentTarget.dataset.key;
     this.apart = { ...this.apart, [key]: !this.apart[key] };
+    this.dropCounts();
     this.check = null;
   }
 
@@ -777,6 +789,7 @@ export default class ChoicesImport extends LightningElement {
   flowTicket = 0;
   startOver() {
     this.flowTicket += 1;
+    this.dropCounts();
     this.phase = "pick";
     this.step = 1;
     this.file = null;
@@ -809,6 +822,7 @@ export default class ChoicesImport extends LightningElement {
     if (!request) return;
     this.phase = "checking";
     this.countFailed = false;
+    this.dropCounts();
     const mine = this.flowTicket;
     try {
       const check = await checkChoices({ request: JSON.stringify(request) });
@@ -843,14 +857,25 @@ export default class ChoicesImport extends LightningElement {
     this.phase = "saving";
     this.status = "Importing";
     let sent = false;
-    // The pickers are held while it saves, but the page's address can still open another season
-    // (startOver moves this on): what it did is then said nowhere here, and a failure still is.
+    const { t } = this;
+    const notImported = (e) =>
+      saveFailed("Nothing was imported.", e, {
+        sent,
+        whether: "the choices were imported",
+        look: `Look at ${electiveSeatsTitle(t)} before importing them again.`
+      });
+    // Another season opened here meanwhile (startOver moves this on) has its own file and
+    // summary: this one's are not put over them.
     const mine = this.flowTicket;
     try {
       sent = true;
       const done = await savingNow(
         this,
-        bringInChoices({ request: JSON.stringify(request) })
+        bringInChoices({ request: JSON.stringify(request) }),
+        {
+          done: (result) => importedSaid(result, t).text,
+          failed: notImported
+        }
       );
       if (mine !== this.flowTicket) {
         this.dispatchEvent(new CustomEvent("seasonchanged"));
@@ -870,14 +895,10 @@ export default class ChoicesImport extends LightningElement {
       if (mine === this.flowTicket) {
         this.phase = "card";
         this.status = "";
+        // Import couldn't be pressed while it saved, so the cursor had left it (WCAG 2.4.3).
+        this.focusAfter = '[data-id="primary"]';
       }
-      // Import couldn't be pressed while it saved, so the cursor had left it (WCAG 2.4.3).
-      this.focusAfter = '[data-id="primary"]';
-      this.error = saveFailed("Nothing was imported.", e, {
-        sent,
-        whether: "the choices were imported",
-        look: `Look at ${electiveSeatsTitle(this.t)} before importing them again.`
-      });
+      this.error = notImported(e);
     }
   }
 

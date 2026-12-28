@@ -147,6 +147,13 @@ function choice(label, within) {
   );
 }
 
+/** What a screen tells Camp Setup of its own saves (c/savingNow), as { done, failed } said. */
+function savesTold(element) {
+  const told = [];
+  element.addEventListener("saving", ({ detail }) => told.push(detail));
+  return told;
+}
+
 describe("c-list-import", () => {
   beforeEach(() => {
     getAnswers.mockResolvedValue([]);
@@ -471,6 +478,7 @@ describe("c-list-import", () => {
     expect(save.disabled).toBe(false);
     // Each count names its kind (word walk W1).
     expect(textOf(save)).toBe("Add 1 Activity and 1 Location");
+    const told = savesTold(element);
     save.click();
     await flush();
     const plan = bareRecord(JSON.parse(saveList.mock.calls[0][0].plan));
@@ -502,6 +510,14 @@ describe("c-list-import", () => {
     await flush();
     expect(undoImport).toHaveBeenCalledWith({ importId: "imp1" });
     expect($(element, '[data-id="undone"]')).not.toBeNull();
+    // CORE-6.39: the page holds its pickers for both, and says how they went if this screen goes.
+    expect(
+      told.map(({ failed }) => failed({ body: { message: "Offline." } }))
+    ).toEqual([
+      "Nothing was saved. Offline.",
+      "That import could not be undone. Offline."
+    ]);
+    expect(told[0].done()).toBe("Imported.");
     // Word walk W4: the old "Saved · Added …" line goes with what it said.
     expect($(element, '[data-id="summary"]')).toBeNull();
     // Undo is gone from the rail: the cursor is on Close beside it, never lost (WCAG 2.4.3).

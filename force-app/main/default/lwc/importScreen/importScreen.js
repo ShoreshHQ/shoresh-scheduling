@@ -1174,6 +1174,12 @@ export default class ImportScreen extends LightningElement {
     this.stage = "saving";
     this.error = null;
     let sent = false;
+    const notSaved = (e) =>
+      saveFailed("Nothing was saved.", e, {
+        sent,
+        whether: "the import was saved",
+        look: "Look at Roots before adding these files again."
+      });
     try {
       // The files as read go with open questions, so they can be answered later.
       const plan = reviewSavePlan(this.currentReview);
@@ -1188,7 +1194,8 @@ export default class ImportScreen extends LightningElement {
             ...plan,
             seen: (this.reviewSetup && this.reviewSetup.seen) || null
           })
-        })
+        }),
+        { done: () => "Imported.", failed: notSaved }
       );
       this.savedPlan = plan;
       this.savedOpen = plan.open;
@@ -1209,11 +1216,7 @@ export default class ImportScreen extends LightningElement {
         );
         this.dispatchEvent(new CustomEvent("imported"));
         // The refusal's own words, said now or once a later read shows the setup as it is.
-        this.refusedSaid = saveFailed("Nothing was saved.", e, {
-          sent,
-          whether: "the import was saved",
-          look: "Look at Roots before adding these files again."
-        });
+        this.refusedSaid = notSaved(e);
         // This read failed, or a newer one did and Add waits for it: not shown as it is now, so
         // never said as shown; what couldn't be done instead.
         const notRead =
@@ -1232,11 +1235,7 @@ export default class ImportScreen extends LightningElement {
         }
         return;
       }
-      this.error = saveFailed("Nothing was saved.", e, {
-        sent,
-        whether: "the import was saved",
-        look: "Look at Roots before adding these files again."
-      });
+      this.error = notSaved(e);
     }
   }
 
@@ -1390,22 +1389,27 @@ export default class ImportScreen extends LightningElement {
       return;
     }
     this.undoing = true;
-    try {
-      const result = await savingNow(
-        this,
-        undoImport({ importId: this.result.importId })
-      );
-      this.undone = undoMessage(
+    const notUndone = (e) =>
+      saveFailed("That import could not be undone.", e, {
+        whether: "the import was undone"
+      });
+    const undone = (result) =>
+      undoMessage(
         result,
         this.addedTiles.map((tile) => tile.spoken)
+      );
+    try {
+      this.undone = undone(
+        await savingNow(this, undoImport({ importId: this.result.importId }), {
+          done: undone,
+          failed: notUndone
+        })
       );
       // Undo is gone from the rail: the cursor goes to Done.
       this.focusNext = { selector: '[data-id="continue"]' };
       this.dispatchEvent(new CustomEvent("imported"));
     } catch (e) {
-      this.error = saveFailed("That import could not be undone.", e, {
-        whether: "the import was undone"
-      });
+      this.error = notUndone(e);
     } finally {
       this.undoing = false;
     }

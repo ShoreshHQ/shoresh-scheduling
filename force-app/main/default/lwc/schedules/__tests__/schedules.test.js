@@ -682,6 +682,38 @@ describe("c-schedules", () => {
     expect(told).toEqual([{ weekId: "w1", programId: "p1", season: false }]);
   });
 
+  it("CORE-6.39: a version still opening when the last week goes is not shown", async () => {
+    getVersions.mockResolvedValue(VERSIONS);
+    const opening = later();
+    openSchedule.mockReturnValueOnce(opening.promise);
+    const element = await render();
+    element.setup = nsRecord({ ...SETUP, weeks: [] });
+    await flush();
+    opening.answer(await answerFor({ scheduleId: "s3" }));
+    await flush();
+    expect(q(element, '[data-id="daily-grid"]')).toBeNull();
+  });
+
+  it("CORE-6.39: a rename on its way is told to the page, with what to say if this screen goes", async () => {
+    getVersions.mockResolvedValue(VERSIONS);
+    openSchedule.mockImplementation(answerFor);
+    renameSchedule.mockReturnValueOnce(new Promise(() => {}));
+    const element = await render();
+    const told = [];
+    element.addEventListener("saving", (e) => told.push(e.detail));
+    q(element, "c-versions").dispatchEvent(
+      new CustomEvent("rename", {
+        detail: { id: "s3", name: "Last summer", onDone: jest.fn() }
+      })
+    );
+    await flush();
+    expect(told).toHaveLength(1);
+    expect(told[0].done()).toBe("Renamed.");
+    expect(told[0].failed({ body: { message: "Offline." } })).toContain(
+      "Offline."
+    );
+  });
+
   it("renames a version, on screen and in the list", async () => {
     getVersions.mockResolvedValue(VERSIONS);
     openSchedule.mockImplementation(answerFor);

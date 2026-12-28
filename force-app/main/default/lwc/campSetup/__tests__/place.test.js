@@ -1,0 +1,901 @@
+/**
+ * CORE-6.39 on Camp Setup: the place ticket (./place.js) and the pickers held while a save runs.
+ * Nothing that arrives late shows over, or acts on, the camp or season picked since; nothing the
+ * person did themself is lost or untold.
+ */
+import { createElement } from "lwc";
+import CampSetup from "c/campSetup";
+import { savingNow } from "c/savingNow";
+import { openQuestion } from "test-support/ask";
+import { flush } from "test-support/flush";
+import { nsRecord } from "test-support/namespace";
+import getCamps from "@salesforce/apex/SeasonSetupController.getCamps";
+import getSeasons from "@salesforce/apex/SeasonSetupController.getSeasons";
+import getLabels from "@salesforce/apex/SeasonSetupController.getLabels";
+import getSeasonSetup from "@salesforce/apex/SeasonSetupController.getSeasonSetupInCamp";
+import saveRecords from "@salesforce/apex/SeasonSetupController.saveRecords";
+import deleteRecord from "@salesforce/apex/SeasonSetupController.deleteRecord";
+import deletePreview from "@salesforce/apex/SeasonSetupController.deletePreview";
+import putWeeksBack from "@salesforce/apex/SeasonSetupController.putWeeksBack";
+import previewCopy from "@salesforce/apex/SeasonSetupController.previewCopy";
+import copySeason from "@salesforce/apex/SeasonSetupController.copySeason";
+import saveRow from "@salesforce/apex/SetupTablesController.saveRow";
+import mergeLocations from "@salesforce/apex/SetupTablesController.mergeLocations";
+import placedInWeeks from "@salesforce/apex/RunsInController.placedInWeeks";
+import archiveSeason from "@salesforce/apex/SeasonArchive.archive";
+import bringBackSeason from "@salesforce/apex/SeasonArchive.bringBack";
+import undoImport from "@salesforce/apex/ImportController.undoImport";
+import setUpNamed from "@salesforce/apex/SpecialPlacingController.setUpNamed";
+
+const MOCKS = [
+  getCamps,
+  getSeasons,
+  getLabels,
+  getSeasonSetup,
+  saveRecords,
+  deleteRecord,
+  deletePreview,
+  putWeeksBack,
+  previewCopy,
+  copySeason,
+  saveRow,
+  mergeLocations,
+  placedInWeeks,
+  archiveSeason,
+  bringBackSeason,
+  undoImport,
+  setUpNamed
+];
+
+const HELD = "One moment: a change is still being saved.";
+const OFFLINE = { body: { message: "Offline." } };
+const LABELS = ["Season", "Week", "Program", "Location", "Activity"].map(
+  (term) => ({
+    term,
+    singular: term,
+    plural: term === "Activity" ? "Activities" : `${term}s`,
+    isCustom: false
+  })
+);
+const SESSIONS = [
+  { term: "Season", singular: "Session", plural: "Sessions", isCustom: true },
+  ...LABELS.filter((label) => label.term !== "Season")
+];
+const WILLOW = { Id: "c1", Name: "Camp Willow" };
+const OAK = { Id: "c2", Name: "Camp Oak" };
+const season = (Id, Name, Camp__c = "c1", more = {}) => ({
+  Id,
+  Name,
+  Camp__c,
+  StartDate__c: "2026-06-29",
+  EndDate__c: "2026-08-07",
+  Status__c: "Planning",
+  ...more
+});
+const S1 = season("s1", "Summer 2026");
+const S2 = season("s2", "Summer 2027");
+const MADE = season("s3", "Summer 2028");
+const OAKS = season("o1", "Oak 2027", "c2");
+const EVERY = [S1, S2, MADE, OAKS];
+const PLACES = [
+  { Id: "l1", Name: "Pool", GroupsThatFit__c: 1 },
+  { Id: "l2", Name: "pool", GroupsThatFit__c: 2 }
+];
+
+/** A season as the server reads it. */
+const setupOf = (seasonId) =>
+  nsRecord({
+    season: EVERY.find((s) => s.Id === seasonId),
+    weeks: [
+      {
+        Id: "w1",
+        Name: "Week 1",
+        StartDate__c: "2026-06-29",
+        EndDate__c: "2026-07-03"
+      }
+    ],
+    programs: [
+      {
+        program: { Id: "p1", Name: "Main", Monday__c: true },
+        timeBlocks: [],
+        divisions: []
+      }
+    ],
+    locations: PLACES,
+    activities: [{ Id: "a1", Name: "Swim", Season__c: seasonId }],
+    labels: LABELS
+  });
+
+let seasonsOf;
+let toasts;
+
+/** A server call that answers only when the test says so. */
+function slow(mock) {
+  let answer;
+  let fail;
+  mock.mockReturnValueOnce(
+    new Promise((resolve, reject) => {
+      answer = resolve;
+      fail = reject;
+    })
+  );
+  return {
+    answer: async (value) => {
+      answer(value);
+      await settle();
+    },
+    fail: async (e = OFFLINE) => {
+      fail(e);
+      await settle();
+    }
+  };
+}
+async function settle(times = 6) {
+  await flush();
+  if (times > 1) {
+    await settle(times - 1);
+  }
+}
+
+const q = (page, selector) => page.shadowRoot.querySelector(selector);
+const byId = (page, id) => q(page, `[data-id="${id}"]`);
+const said = (page) => byId(page, "error")?.textContent ?? null;
+const toastsSaid = () => toasts.map((toast) => toast.detail.title);
+const seasonShown = (page) => byId(page, "season-picker")?.value;
+const campShown = (page) => byId(page, "camp-picker").value;
+const seasonsOffered = (page) =>
+  (byId(page, "season-picker")?.options || []).map((o) => o.value);
+const screensShown = (page) =>
+  [...page.shadowRoot.querySelectorAll("[data-screen]")]
+    .filter((screen) => !screen.className.includes("slds-hide"))
+    .map((screen) => screen.dataset.screen);
+const table = (page, id) => q(page, `c-editable-table[data-id="${id}"]`);
+const tell = async (target, name, detail) => {
+  target.dispatchEvent(new CustomEvent(name, { detail }));
+  await settle();
+};
+const pick = (page, which, value) =>
+  tell(byId(page, `${which}-picker`), "change", { value });
+const link = async (state) => {
+  require("lightning/navigation").CurrentPageReference.emit({ state });
+  await settle();
+};
+const toSeason2 = () => link({ c__season: "s2" });
+const toSeason1 = () => link({ c__season: "s1" });
+/** Links followed one after another. */
+const followAll = ([first, ...rest]) =>
+  first().then(() => (rest.length ? followAll(rest) : null));
+const toOak = () => link({ c__camp: "c2", c__season: "o1" });
+const answerYes = (page) => tell(openQuestion(page), "answer", { yes: true });
+const inMenu = async (page, value) => {
+  q(page, `[data-id="season-menu"] [data-value="${value}"]`).click();
+  await settle();
+};
+
+async function open() {
+  const page = createElement("c-camp-setup", { is: CampSetup });
+  document.body.appendChild(page);
+  page.addEventListener("lightning__showtoast", (event) => toasts.push(event));
+  await settle();
+  return page;
+}
+
+/** Create Season pressed, its save on its way. */
+async function creating(page) {
+  await inMenu(page, "new");
+  page.shadowRoot.querySelectorAll("lightning-input").forEach((input) => {
+    input.reportValidity = () => true;
+  });
+  const name = q(page, '[data-form="new-season"][data-field="name"]');
+  await tell(name, "change", { value: MADE.Name });
+  const save = slow(saveRecords);
+  byId(page, "create-season").click();
+  await settle();
+  seasonsOf.c1 = [S1, S2, MADE];
+  return save;
+}
+
+const inCopy = (page, id) =>
+  q(page, "c-copy-season").shadowRoot.querySelector(`[data-id="${id}"]`);
+
+/** Copy pressed on Copy This Season, its save on its way. */
+async function copying(page) {
+  await inMenu(page, "copy");
+  const save = slow(copySeason);
+  inCopy(page, "copy").click();
+  await settle();
+  seasonsOf.c1 = [S1, S2, MADE];
+  return save;
+}
+
+async function deletingSeason(page, mock = deleteRecord) {
+  if (mock === archiveSeason) {
+    deletePreview.mockResolvedValueOnce({ refusal: "Kept.", archivable: true });
+  }
+  const save = slow(mock);
+  byId(page, "edit-season").click();
+  await settle();
+  [...page.shadowRoot.querySelectorAll("lightning-button")]
+    .find((b) => b.label === "Delete Season")
+    .click();
+  await settle();
+  await answerYes(page);
+  seasonsOf.c1 = [S2];
+  return save;
+}
+
+async function undoing(page) {
+  const save = slow(undoImport);
+  await tell(q(page, "c-roots"), "undoimport", { importId: "i1", files: "x" });
+  await answerYes(page);
+  return save;
+}
+
+const rowOf = (record, more = {}) =>
+  nsRecord({
+    record,
+    seen: {},
+    extras: {},
+    onSaved: jest.fn(),
+    onFailure: jest.fn(),
+    onDone: jest.fn(),
+    ...more
+  });
+const PROGRAM_ROW = { sobjectType: "Program__c", Id: "p1", Saturday__c: true };
+
+beforeEach(() => {
+  sessionStorage.clear();
+  MOCKS.forEach((mock) => mock.mockReset());
+  toasts = [];
+  seasonsOf = { c1: [S1, S2], c2: [OAKS] };
+  getCamps.mockImplementation(async () => nsRecord([WILLOW, OAK]));
+  getLabels.mockImplementation(async () => nsRecord(LABELS));
+  getSeasons.mockImplementation(async ({ campId }) =>
+    nsRecord(seasonsOf[campId])
+  );
+  getSeasonSetup.mockImplementation(async ({ seasonId }) => setupOf(seasonId));
+  previewCopy.mockResolvedValue({
+    startDate: "2027-06-28",
+    endDate: "2027-08-06",
+    oldWeekday: "Monday",
+    newWeekday: "Monday",
+    weekdaysChange: false,
+    weeks: []
+  });
+  deletePreview.mockResolvedValue({ label: "Delete?", lines: [] });
+});
+afterEach(() => {
+  while (document.body.firstChild) {
+    document.body.firstChild.remove();
+  }
+});
+
+// Another camp or season chosen while something slow is on its way.
+const ELSEWHERE = [
+  ["camp", "c2", "o1"],
+  ["season", "s2", "s2"]
+];
+
+describe("CORE-6.39: a link opens its own camp and season, whatever was opening", () => {
+  it("after a camp picked whose seasons are slow", async () => {
+    const page = await open();
+    const seasons = slow(getSeasons);
+    await pick(page, "camp", "c2");
+    await link({ c__camp: "c1", c__season: "s2" });
+    const opened = () => [campShown(page), seasonShown(page)];
+    expect(opened()).toEqual(["c1", "s2"]);
+    expect(q(page, "c-roots")).not.toBeNull();
+    await seasons.answer(nsRecord([OAKS]));
+    expect(opened()).toEqual(["c1", "s2"]);
+    expect(seasonsOffered(page)).toEqual(["s1", "s2"]);
+  });
+
+  it("after a camp picked that couldn't be read", async () => {
+    const page = await open();
+    getSeasons.mockRejectedValueOnce(OFFLINE);
+    await pick(page, "camp", "c2");
+    expect(said(page)).toContain("Offline.");
+    await link({ c__camp: "c1", c__season: "s2" });
+    expect([campShown(page), seasonShown(page)]).toEqual(["c1", "s2"]);
+    expect(q(page, "c-roots")).not.toBeNull();
+    expect(said(page)).toBeNull();
+  });
+
+  it("two followed quickly: the last one, on its own screen", async () => {
+    const page = await open();
+    const camps = slow(getCamps);
+    await link({ c__camp: "c2", c__season: "o1", c__preview: "weeks" });
+    await link({ c__camp: "c1", c__season: "s2", c__preview: "electives" });
+    await camps.answer(nsRecord([WILLOW, OAK]));
+    expect([campShown(page), seasonShown(page)]).toEqual(["c1", "s2"]);
+    expect(screensShown(page)).toEqual(["electives"]);
+  });
+});
+
+describe("CORE-6.39: a season picked while a saved one opens stays", () => {
+  it("a season just created: told, and in the picker", async () => {
+    const page = await open();
+    const save = await creating(page);
+    const words = slow(getLabels);
+    await save.answer(["s3"]);
+    await pick(page, "season", "s2");
+    await words.answer(nsRecord(LABELS));
+    expect(seasonShown(page)).toBe("s2");
+    expect(seasonsOffered(page)).toContain("s3");
+    expect(toastsSaid()).toEqual(['Created "Summer 2028".']);
+  });
+
+  it("a season just brought back", async () => {
+    seasonsOf.c1 = [{ ...S1, Archived__c: true }, S2];
+    const page = await open();
+    await inMenu(page, "open:s1");
+    bringBackSeason.mockResolvedValueOnce();
+    const words = slow(getLabels);
+    await inMenu(page, "bringBack");
+    await pick(page, "season", "s2");
+    await words.answer(nsRecord(LABELS));
+    expect(seasonShown(page)).toBe("s2");
+  });
+});
+
+describe("CORE-6.39: a link followed while a save runs keeps its season, and the save is told", () => {
+  const LINKS = [
+    ["another season", [toSeason2], "s2"],
+    ["another camp", [toOak], "o1"],
+    ["another season and back", [toSeason2, toSeason1], "s1"]
+  ];
+
+  it.each(LINKS)("creating, then %s", async (_, links, stays) => {
+    const page = await open();
+    const save = await creating(page);
+    await followAll(links);
+    await save.answer(["s3"]);
+    expect(seasonShown(page)).toBe(stays);
+    expect(toastsSaid()).toEqual(['Created "Summer 2028".']);
+    expect(seasonsOffered(page)).toEqual(
+      stays === "o1" ? ["o1"] : ["s1", "s2", "s3"]
+    );
+  });
+
+  it.each(LINKS)("copying, then %s", async (_, links, stays) => {
+    const page = await open();
+    const save = await copying(page);
+    expect(copySeason).toHaveBeenCalledTimes(1);
+    await followAll(links);
+    await save.answer("s3");
+    expect(seasonShown(page)).toBe(stays);
+    expect(toastsSaid()).toHaveLength(1);
+    expect(toastsSaid()[0]).toMatch(/^Copied "/);
+    expect(seasonsOffered(page)).toEqual(
+      stays === "o1" ? ["o1"] : ["s1", "s2", "s3"]
+    );
+  });
+
+  it("copying, then another season: a copy that fails is told there", async () => {
+    const page = await open();
+    const save = await copying(page);
+    await toSeason2();
+    await save.fail();
+    expect(said(page)).toContain("Season not copied. Offline.");
+    expect(seasonShown(page)).toBe("s2");
+  });
+
+  it.each([
+    ["creating", creating, "Season not created. Offline."],
+    ["deleting", deletingSeason, '"Summer 2026" not deleted. Offline.'],
+    ["undoing", undoing, "That import could not be undone. Offline."]
+  ])(
+    "%s, then another season: refused, it is told there",
+    async (_, start, why) => {
+      const page = await open();
+      const save = await start(page);
+      seasonsOf.c1 = [S1, S2];
+      await toSeason2();
+      await save.fail();
+      expect(said(page)).toContain(why);
+      expect(seasonShown(page)).toBe("s2");
+    }
+  );
+
+  it("copying, then Cancel: the season open stays, and the copy is told", async () => {
+    const page = await open();
+    const save = await copying(page);
+    inCopy(page, "cancel").click();
+    await settle();
+    await save.answer("s3");
+    expect(seasonShown(page)).toBe("s1");
+    expect(toastsSaid()[0]).toMatch(/^Copied "/);
+    expect(seasonsOffered(page)).toContain("s3");
+  });
+
+  it("creating, then Cancel: the season open stays, and the new one is told", async () => {
+    const page = await open();
+    const save = await creating(page);
+    [...page.shadowRoot.querySelectorAll("lightning-button")]
+      .find((b) => b.label === "Cancel")
+      .click();
+    await settle();
+    await save.answer(["s3"]);
+    expect(seasonShown(page)).toBe("s1");
+    expect(toastsSaid()).toEqual(['Created "Summer 2028".']);
+  });
+
+  it("deleting, then another season and back: the deleted one doesn't stay open", async () => {
+    const page = await open();
+    const save = await deletingSeason(page);
+    seasonsOf.c1 = [S1, S2];
+    await toSeason2();
+    await toSeason1();
+    expect(seasonShown(page)).toBe("s1");
+    seasonsOf.c1 = [S2];
+    await save.answer();
+    expect(seasonShown(page)).toBe("s2");
+    expect(toastsSaid()).toEqual(['Deleted "Summer 2026".']);
+  });
+});
+
+describe("CORE-6.39: a question about the season left is never asked on the next", () => {
+  it.each(ELSEWHERE)(
+    "Delete Week 1?, another %s picked",
+    async (which, value) => {
+      const page = await open();
+      const preview = slow(deletePreview);
+      await tell(table(page, "weeks"), "delete", {
+        recordId: "w1",
+        name: "Week 1"
+      });
+      await pick(page, which, value);
+      await preview.answer({ label: "Delete Week 1?", lines: [] });
+      expect(openQuestion(page)).toBeNull();
+      expect(deleteRecord).not.toHaveBeenCalled();
+      // The next season's own Delete works at once.
+      await tell(table(page, "weeks"), "delete", {
+        recordId: "w1",
+        name: "Week 1"
+      });
+      expect(openQuestion(page)).not.toBeNull();
+    }
+  );
+
+  it.each(ELSEWHERE)(
+    "a delete's question that can't be read says nothing over another %s",
+    async (which, value) => {
+      const page = await open();
+      const preview = slow(deletePreview);
+      await tell(table(page, "weeks"), "delete", {
+        recordId: "w1",
+        name: "Week 1"
+      });
+      await pick(page, which, value);
+      await preview.fail();
+      expect(said(page)).toBeNull();
+    }
+  );
+
+  it.each(ELSEWHERE)(
+    "Turn off anyway?, another %s picked: not asked, and told it wasn't turned off",
+    async (which, value) => {
+      const page = await open();
+      const placed = slow(placedInWeeks);
+      const goOn = table(page, "locations").beforeWeekOff({
+        recordId: "l1",
+        name: "Pool",
+        weekId: "w1",
+        weekName: "Week 1"
+      });
+      await settle();
+      await pick(page, which, value);
+      await placed.answer([{ target: "l1", week: "w1", cells: 2 }]);
+      expect(openQuestion(page)).toBeNull();
+      expect(await goOn).toBe(false);
+      expect(said(page)).toBe('"Pool" not turned off for Week 1.');
+    }
+  );
+
+  it("a question that a link takes away leaves the cursor on the season's picker", async () => {
+    const page = await open();
+    await tell(table(page, "weeks"), "delete", {
+      recordId: "w1",
+      name: "Week 1"
+    });
+    const question = openQuestion(page);
+    const button = question.shadowRoot.querySelector(
+      "button, lightning-button"
+    );
+    button.focus();
+    expect(page.shadowRoot.activeElement).toBe(question);
+    const focus = jest.spyOn(byId(page, "season-picker"), "focus");
+    await toSeason2();
+    expect(openQuestion(page)).toBeNull();
+    expect(focus).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("CORE-6.39: what is open on a season goes with it", () => {
+  it.each(ELSEWHERE)("Same location?, another %s", async (which, value) => {
+    const page = await open();
+    await tell(table(page, "locations"), "merge", { recordIds: ["l1", "l2"] });
+    expect(q(page, "c-same-location")).not.toBeNull();
+    await pick(page, which, value);
+    expect(q(page, "c-same-location")).toBeNull();
+  });
+
+  it.each(ELSEWHERE)(
+    "the weeks moved, and their Undo, another %s",
+    async (which, value) => {
+      const page = await open();
+      saveRow.mockResolvedValue(
+        nsRecord({
+          id: "p1",
+          changed: [],
+          weeksFollowed: { said: "Week 1 moved.", moved: [{ id: "w1" }] }
+        })
+      );
+      await tell(table(page, "programs"), "save", rowOf(PROGRAM_ROW));
+      expect(byId(page, "weeks-back")).not.toBeNull();
+      await pick(page, which, value);
+      expect(byId(page, "weeks-back")).toBeNull();
+    }
+  );
+
+  it.each(ELSEWHERE)(
+    "the note of what a special day started from, another %s",
+    async (which, value) => {
+      const page = await open();
+      saveRow.mockResolvedValue(
+        nsRecord({
+          id: "d1",
+          changed: [],
+          seeded: { program: "Main", slotTaken: ["Swim"] }
+        })
+      );
+      await tell(
+        table(page, "special-days"),
+        "save",
+        rowOf({ sobjectType: "SpecialDay__c", Name: "Field Day" })
+      );
+      expect(byId(page, "seeded-note").textContent).not.toBe("");
+      await pick(page, which, value);
+      expect(byId(page, "seeded-note").textContent).toBe("");
+    }
+  );
+
+  it.each(ELSEWHERE)("open details, another %s", async (which, value) => {
+    const page = await open();
+    const activities = () => table(page, "activities");
+    await tell(activities(), "details", { recordId: "a1" });
+    expect(activities().detailsOpenFor).toBe("a1");
+    await pick(page, which, value);
+    expect(activities().detailsOpenFor).toBeNull();
+  });
+});
+
+describe("CORE-6.39: the seasons in the picker", () => {
+  const readAgain = (page) => tell(q(page, "c-roots"), "imported");
+
+  it("read again and failing late say nothing over another camp", async () => {
+    const page = await open();
+    const seasons = slow(getSeasons);
+    await readAgain(page);
+    await pick(page, "camp", "c2");
+    await seasons.fail();
+    expect(said(page)).toBeNull();
+    expect(seasonsOffered(page)).toEqual(["o1"]);
+  });
+
+  it("an older list never replaces a newer one", async () => {
+    const page = await open();
+    const seasons = slow(getSeasons);
+    await readAgain(page);
+    seasonsOf.c1 = [S1, S2, MADE];
+    await readAgain(page);
+    await seasons.answer(nsRecord([S1, S2]));
+    expect(seasonsOffered(page)).toEqual(["s1", "s2", "s3"]);
+  });
+
+  it("an older list never replaces the one read as the camp opened again", async () => {
+    const page = await open();
+    const seasons = slow(getSeasons);
+    await readAgain(page);
+    seasonsOf.c1 = [S1, S2, MADE];
+    await toSeason2();
+    await seasons.answer(nsRecord([S1, S2]));
+    expect(seasonsOffered(page)).toEqual(["s1", "s2", "s3"]);
+  });
+
+  it("the last camp's are never offered under the next one's name", async () => {
+    const page = await open();
+    slow(getSeasons);
+    await pick(page, "camp", "c2");
+    expect(campShown(page)).toBe("c2");
+    expect(seasonsOffered(page)).toEqual([]);
+  });
+});
+
+it("CORE-6.39: the last camp's words never land on the next", async () => {
+  seasonsOf.c2 = [];
+  const page = await open();
+  const words = slow(getLabels);
+  await tell(byId(page, "camp-labels"), "saved");
+  await pick(page, "camp", "c2");
+  await words.answer(nsRecord(SESSIONS));
+  expect(byId(page, "new-season-title").textContent.trim()).toBe(
+    "Start a New Season"
+  );
+});
+
+it("CORE-6.39: words and seasons read for the last camp never land while a link's camp is still opening", async () => {
+  const page = await open();
+  const words = slow(getLabels);
+  await tell(byId(page, "camp-labels"), "saved");
+  const seasons = slow(getSeasons);
+  await tell(q(page, "c-roots"), "imported");
+  slow(getCamps);
+  await toOak();
+  await words.answer(nsRecord(SESSIONS));
+  await seasons.answer(nsRecord([S1, S2]));
+  expect(byId(page, "new-season").textContent.trim()).toBe("New Season");
+  expect(seasonsOffered(page)).toEqual([]);
+});
+
+it("CORE-6.39: the last camp's words are off the page while the next one's are read", async () => {
+  getLabels.mockImplementation(async () => nsRecord(SESSIONS));
+  getSeasonSetup.mockRejectedValue(OFFLINE);
+  const page = await open();
+  expect(byId(page, "season-picker").label).toBe("Session");
+  slow(getLabels);
+  await pick(page, "camp", "c2");
+  expect(byId(page, "new-season").textContent.trim()).toBe("New Season");
+});
+
+describe('CORE-6.39: "Set it up" finishing late leaves the person where they are, and tells them', () => {
+  const settingUp = async (page) => {
+    const save = slow(setUpNamed);
+    await tell(q(page, "c-roots"), "navigate", {
+      screen: "specialEvents",
+      setUpNoted: { kind: "D", name: "Field Day" }
+    });
+    return save;
+  };
+
+  it("another season opened by a link", async () => {
+    const page = await open();
+    const save = await settingUp(page);
+    await toSeason2();
+    await save.answer({ itemId: "sd1" });
+    expect(screensShown(page)).toEqual(["roots"]);
+    expect(toastsSaid()).toEqual(['Set up "Field Day".']);
+  });
+
+  it("another screen opened", async () => {
+    const page = await open();
+    const save = await settingUp(page);
+    await tell(byId(page, "menu"), "navigate", { screen: "weeks" });
+    await save.answer({ itemId: "sd1" });
+    expect(screensShown(page)).toEqual(["weeks"]);
+    expect(toastsSaid()).toEqual(['Set up "Field Day".']);
+  });
+});
+
+describe("CORE-6.39: a row left for another season is still saved, or told", () => {
+  it("changed by someone else meanwhile: said, never lost with its table", async () => {
+    const page = await open();
+    const save = slow(saveRow);
+    const row = rowOf({ sobjectType: "Week__c", Id: "w1", Name: "Week One" });
+    await tell(table(page, "weeks"), "save", row);
+    await pick(page, "season", "s2");
+    await save.answer(
+      nsRecord({ id: "w1", changed: ["Name"], theirs: { Name: "First" } })
+    );
+    expect(said(page)).toContain("Weeks not saved. Changed by someone else");
+    expect(row.onFailure).toHaveBeenCalledTimes(1);
+  });
+
+  it("saved: its note and Undo don't show on the next season, which isn't read again", async () => {
+    const page = await open();
+    const save = slow(saveRow);
+    await tell(table(page, "programs"), "save", rowOf(PROGRAM_ROW));
+    await pick(page, "season", "s2");
+    getSeasonSetup.mockClear();
+    await save.answer(
+      nsRecord({
+        id: "p1",
+        changed: [],
+        weeksFollowed: { said: "Week 1 moved.", moved: [{ id: "w1" }] }
+      })
+    );
+    expect(byId(page, "weeks-back")).toBeNull();
+    expect(getSeasonSetup).not.toHaveBeenCalled();
+  });
+
+  it("saved after coming back to its season: that season is read again, with it", async () => {
+    const page = await open();
+    const save = slow(saveRow);
+    await tell(table(page, "programs"), "save", rowOf(PROGRAM_ROW));
+    await pick(page, "season", "s2");
+    await pick(page, "season", "s1");
+    getSeasonSetup.mockClear();
+    await save.answer(nsRecord({ id: "p1", changed: [] }));
+    expect(getSeasonSetup).toHaveBeenCalledTimes(1);
+  });
+
+  it("a merge refused after a link opened another season is told there", async () => {
+    const page = await open();
+    await tell(table(page, "locations"), "merge", { recordIds: ["l1", "l2"] });
+    const save = slow(mergeLocations);
+    await tell(q(page, "c-same-location"), "merge", {
+      keepId: "l1",
+      groupsThatFit: 1
+    });
+    await toSeason2();
+    await save.fail();
+    expect(said(page)).toContain('Nothing was merged into "Pool". Offline.');
+    expect(q(page, "c-same-location")).toBeNull();
+  });
+});
+
+describe("CORE-6.39: the camp and season pickers are held while the person's own save runs", () => {
+  const SAVES = [
+    ["creating a season", creating, ["s3"]],
+    ["copying a season", copying, "s3"],
+    ["deleting a season", deletingSeason, undefined],
+    [
+      "archiving a season",
+      (page) => deletingSeason(page, archiveSeason),
+      undefined
+    ],
+    ["undoing an import", undoing, { removed: 1, restored: 0, kept: [] }],
+    [
+      "a screen's own save, such as an import",
+      async (page) => {
+        const save = slow(saveRecords);
+        const words = { done: () => "Imported.", failed: () => "Not." };
+        savingNow(q(page, "c-roots"), saveRecords(), words).catch(() => {});
+        await settle();
+        return save;
+      },
+      {}
+    ]
+  ];
+  const heldSaid = (page) => byId(page, "held").textContent.trim();
+  const expectHeld = async (page) => {
+    const picker = byId(page, "season-picker");
+    const camp = campShown(page);
+    const was = seasonShown(page);
+    expect(heldSaid(page)).toBe("");
+    // As the real picker does: it shows the choice, then says so.
+    picker.value = "s2";
+    await pick(page, "season", "s2");
+    expect(picker.value).toBe(was);
+    expect(heldSaid(page)).toBe(HELD);
+    byId(page, "camp-picker").value = "c2";
+    await pick(page, "camp", "c2");
+    expect(campShown(page)).toBe(camp);
+    expect(seasonShown(page)).toBe(was);
+    // Never disabled, which would drop the cursor.
+    expect(picker.disabled).toBeFalsy();
+  };
+  const expectLetGo = async (page) => {
+    expect(heldSaid(page)).toBe("");
+    await pick(page, "camp", "c2");
+    expect(campShown(page)).toBe("c2");
+    expect(seasonShown(page)).toBe("o1");
+  };
+
+  it.each(SAVES)(
+    "%s: held, said, and let go once saved",
+    async (_, start, result) => {
+      const page = await open();
+      const save = await start(page);
+      await expectHeld(page);
+      await save.answer(result);
+      await expectLetGo(page);
+    }
+  );
+
+  it.each(SAVES)("%s: let go when it is refused", async (_, start) => {
+    const page = await open();
+    const save = await start(page);
+    await expectHeld(page);
+    await save.fail();
+    await expectLetGo(page);
+  });
+
+  it.each(SAVES)("%s: let go when no answer comes", async (_, start) => {
+    const page = await open();
+    const save = await start(page);
+    await expectHeld(page);
+    await save.fail(new Error("The request timed out."));
+    await expectLetGo(page);
+  });
+
+  it("bringing a season back", async () => {
+    seasonsOf.c1 = [{ ...S1, Archived__c: true }, S2];
+    const page = await open();
+    await inMenu(page, "open:s1");
+    const save = slow(bringBackSeason);
+    await inMenu(page, "bringBack");
+    await expectHeld(page);
+    await save.answer();
+    await expectLetGo(page);
+  });
+
+  it("two saves at once: held until both are answered", async () => {
+    const page = await open();
+    const first = await SAVES[5][1](page);
+    const second = await SAVES[5][1](page);
+    await first.answer({});
+    await expectHeld(page);
+    await second.answer({});
+    await expectLetGo(page);
+  });
+
+  it("a slow read never holds them, nor the read after a save", async () => {
+    const page = await open();
+    slow(getSeasonSetup);
+    await pick(page, "season", "s2");
+    await pick(page, "season", "s1");
+    expect(seasonShown(page)).toBe("s1");
+    const save = await undoing(page);
+    slow(getSeasonSetup);
+    await save.answer({ removed: 1, restored: 0, kept: [] });
+    await pick(page, "season", "s2");
+    expect(seasonShown(page)).toBe("s2");
+  });
+
+  it("the page stays busy until the last of two overlapping runs ends", async () => {
+    const page = await open();
+    const first = slow(getSeasonSetup);
+    await pick(page, "season", "s2");
+    const second = slow(getSeasonSetup);
+    await pick(page, "season", "s1");
+    await first.answer(setupOf("s2"));
+    expect(byId(page, "new-season").disabled).toBe(true);
+    await second.answer(setupOf("s1"));
+    expect(byId(page, "new-season").disabled).toBe(false);
+  });
+});
+
+describe("CORE-6.39: a screen's save whose screen has gone is told by the page", () => {
+  const words = {
+    done: (result) => `Imported ${result.count}.`,
+    failed: (e) => `Nothing was imported. ${e.body.message}`
+  };
+  const importing = async (page) => {
+    const save = slow(saveRecords);
+    const heard = jest.fn();
+    savingNow(q(page, "c-import-screen"), saveRecords(), words).then(
+      heard,
+      heard
+    );
+    await settle();
+    return { save, heard };
+  };
+
+  it("done: said once, and the screen gone hears nothing", async () => {
+    const page = await open();
+    const { save, heard } = await importing(page);
+    await toSeason2();
+    await save.answer({ count: 3 });
+    expect(toastsSaid()).toEqual(["Imported 3."]);
+    expect(heard).not.toHaveBeenCalled();
+    expect(seasonShown(page)).toBe("s2");
+  });
+
+  it("refused: said over the season open now", async () => {
+    const page = await open();
+    const { save, heard } = await importing(page);
+    await toSeason2();
+    await save.fail();
+    expect(said(page)).toBe("Nothing was imported. Offline.");
+    expect(heard).not.toHaveBeenCalled();
+  });
+
+  it("still open: the screen says it, and the page says nothing", async () => {
+    const page = await open();
+    const { save, heard } = await importing(page);
+    await save.fail();
+    expect(heard).toHaveBeenCalledWith(OFFLINE);
+    expect(said(page)).toBeNull();
+  });
+});

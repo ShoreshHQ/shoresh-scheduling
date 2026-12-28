@@ -6,11 +6,16 @@
  * a row's delete, and "Same location?" with its merge.
  *
  * Each function takes the page (c/campSetup) first. Read: screen, mode, setup, seasonId,
- * campId, terms, template, weeksFollowed, deleting, merging, sameLocation, rowSaves.
+ * campId, terms, template, weeksFollowed, deleting, merging, sameLocation, rowSaves, place.
  * Set: error, rowSaves, seededNote, weeksFollowed, activityDetailsFor, runs,
  * changedOnServer, deleting, merging, sameLocation, sameLocationError. Called: loadSeason(),
- * readSeasonsAgain(), run(work, what), askFirst(question), notSaved(records), showError(e, what),
- * showSaveError(e, notDone, whether), showDoneButUnshown(e), toast(text).
+ * readSaved(from), readSavedSeasons(from), holdPickers(), run(work, what), askFirst(question),
+ * notSaved(records), showError(e, what), showSaveError(e, notDone, whether), showDoneButUnshown(e),
+ * toast(text).
+ *
+ * Each save takes the place it was made from (page.place.now(), CORE-6.39) before it waits for
+ * anything: it always goes, a failure is always said, and what else it does to the page (notes,
+ * marks, the cursor) is only for that place.
  */
 import putWeeksBack from "@salesforce/apex/SeasonSetupController.putWeeksBack";
 import deleteRecord from "@salesforce/apex/SeasonSetupController.deleteRecord";
@@ -39,6 +44,19 @@ function changedSince(error) {
   );
 }
 
+/** A save's answer that saved nothing: someone else changed the row since, so its table asks. */
+function asksFirst(result) {
+  return (
+    !!result &&
+    ((!!result.changed && result.changed.length > 0) || !!result.theirWho)
+  );
+}
+
+/** That answer with no table left to ask in (another season was picked): said as not saved. */
+function changedElsewhere() {
+  return refusalOf("Changed by someone else since you opened it.");
+}
+
 /** A refusal in Shoresh's own words, said as any other (c/errors reads its body). */
 function refusalOf(message) {
   return Object.assign(new Error(message), { body: { message } });
@@ -56,8 +74,9 @@ export function focusedElement() {
 /** An activity row's Details: its details open below the table (desktop's row Edit). */
 export async function openActivityDetails(page, event) {
   const { recordId } = event.detail;
+  const from = page.place.now();
   const details = page.template.querySelector('[data-id="activity-details"]');
-  if (details && (await details.open(recordId))) {
+  if (details && (await details.open(recordId)) && from.isHere()) {
     page.activityDetailsFor = recordId;
   }
 }
@@ -142,6 +161,7 @@ export function saveActivityField(page, event) {
  */
 export function saveLinkedChoiceEdit(page, event) {
   const { edit, onSaved, onFailure } = event.detail;
+  const from = page.place.now();
   return saveForm(page, {
     save: async () => {
       try {
@@ -149,7 +169,7 @@ export function saveLinkedChoiceEdit(page, event) {
       } catch (e) {
         if (changedSince(e)) {
           // Read again, so the editor shows it as it is now (CORE-6.26).
-          await page.loadSeason().catch(() => null);
+          await page.readSaved(from).catch(() => null);
         }
         throw e;
       }
@@ -176,10 +196,12 @@ export function saveForm(
 ) {
   // Where the field is: by default the screen it was left on (the click that left it may
   // open another). A refusal the director can't see there is also said at the top.
+  const from = page.place.now();
   const screen = page.screen;
   const onScreen =
     shown || (() => page.mode === "screens" && page.screen === screen);
-  const stillShown = () => onScreen() && (!sameRecord || sameRecord());
+  const stillShown = () =>
+    from.isHere() && onScreen() && (!sameRecord || sameRecord());
   // changed: what the change was to, mid-sentence ("the season"), for "Shoresh can't tell
   // whether your change to the season was saved" (CORE-6.25).
   const whether = changed
@@ -188,17 +210,22 @@ export function saveForm(
   page.rowSaves = page.rowSaves
     .then(async () => {
       let saved = false;
-      page.error = null;
+      if (from.isHere()) {
+        page.error = null;
+      }
       try {
         // Each save says what was seen (CORE-6.26): none writes a saved record blind.
         const result = await save();
+        if (!from.isHere() && asksFirst(result)) {
+          throw changedElsewhere();
+        }
         saved = true;
         if (onSaved) {
           onSaved(result);
         }
-        await page.loadSeason();
+        await page.readSaved(from);
         if (reloadSeasons) {
-          await page.readSeasonsAgain();
+          await page.readSavedSeasons(from);
         }
       } catch (e) {
         if (saved) {
@@ -227,11 +254,12 @@ export function saveForm(
  */
 export function saveProblemFix(page, problem, chosen) {
   const { record, seen } = chosen;
+  const from = page.place.now();
   return saveForm(page, {
     save: async () => {
       const result = await saveRow({ record, seen, extras: null });
       if (result && result.changed && result.changed.length) {
-        await page.loadSeason().catch(() => null);
+        await page.readSaved(from).catch(() => null);
         throw refusalOf(
           `Changed by someone else since you opened it: "${problem.name}" shows as it is now.`
         );
@@ -250,10 +278,14 @@ export function saveProblemFix(page, problem, chosen) {
  * season is read again, and only then may the next row go. A row save doesn't make the page
  * busy: buttons stay as they are, so a click that moved focus out of a row still lands.
  */
-export function saveTableRow(page, detail) {
+export function saveTableRow(page, event) {
+  const { detail, target } = event;
+  const now = page.place.now();
+  // A row that waited its turn in a table since gone was left with that table's season.
+  const from = target.isConnected ? now : { ...now, isHere: () => false };
   // A step that fails in a way no one expected is shown, and the rows after it still go.
   page.rowSaves = page.rowSaves
-    .then(() => saveOneRow(page, detail))
+    .then(() => saveOneRow(page, detail, from))
     .catch((e) => page.showError(e));
   return page.rowSaves;
 }
@@ -280,51 +312,56 @@ function weeksFollowDays(page, record, result) {
 /** Undo: the weeks back on the dates they had. */
 export async function weeksBack(page) {
   const moved = page.weeksFollowed ? page.weeksFollowed.moved : [];
+  const from = page.place.now();
   page.weeksFollowed = null;
   await page.run(
     async (saved) => {
       await putWeeksBack({ moved: JSON.stringify(moved) });
       saved();
-      await page.loadSeason();
+      await page.readSaved(from);
     },
     `The ${page.terms.pIn("Week")} weren't put back.`,
     `the ${page.terms.pIn("Week")} were put back`
   );
 }
 
-async function saveOneRow(page, detail) {
+async function saveOneRow(page, detail, from) {
   const { record, seen, extras, seenWho, onSaved, onFailure, onDone } = detail;
   // A place's row with the cursor in it may leave its section once saved (its type changed).
-  const held = focusedLocation(page);
+  const held = from.isHere() ? focusedLocation(page) : null;
   let answered = false;
-  page.error = null;
+  if (from.isHere()) {
+    page.error = null;
+  }
   // The rail's quiet Saved: gone while a row is on its way, back once it is saved.
   const screen = page.screen;
-  railSaved(page, screen, false);
+  const markSaved = (saved) => from.isHere() && railSaved(page, screen, saved);
+  markSaved(false);
   try {
     const result = await saveRow({
       record,
       seen,
       extras: { ...extras, seenWho }
     });
+    // Someone else changed the row: the table asks, and nothing is saved yet.
+    const asked = asksFirst(result);
+    if (asked && !from.isHere()) {
+      throw changedElsewhere();
+    }
     answered = true;
     onSaved(result);
-    if (result && result.seeded) {
+    if (result && result.seeded && from.isHere()) {
       page.seededNote = seededLines(
         result.seeded,
         record.Name,
         page.terms
       ).join(" ");
     }
-    // Someone else changed the row: the table asks, and nothing is saved yet.
-    const asked =
-      !!result &&
-      ((result.changed && result.changed.length > 0) || !!result.theirWho);
-    if (!asked) {
-      railSaved(page, screen, true);
+    if (!asked && from.isHere()) {
+      markSaved(true);
       weeksFollowDays(page, record, result);
     }
-    await page.loadSeason();
+    await page.readSaved(from);
   } catch (e) {
     // What didn't happen, then why (or, with no answer, that Shoresh can't tell: CORE-6.25); a
     // row saved whose screen didn't refresh says so.
@@ -347,7 +384,9 @@ async function saveOneRow(page, detail) {
     onDone();
     if (held) {
       // Once the table has redrawn without the row.
-      Promise.resolve().then(() => followMovedLocation(page, held));
+      Promise.resolve().then(
+        () => from.isHere() && followMovedLocation(page, held)
+      );
     }
   }
 }
@@ -386,6 +425,7 @@ export async function turnOffAnyway(
   if (!asks.length) {
     return true;
   }
+  const from = page.place.now();
   let placed = [];
   page.runs += 1;
   try {
@@ -395,6 +435,11 @@ export async function turnOffAnyway(
     return false;
   } finally {
     page.runs -= 1;
+  }
+  if (!from.isHere()) {
+    // The question would be about the season left, and its row has gone: said, never lost.
+    page.error = failedWhat;
+    return false;
   }
   if (!placed.length) {
     return true;
@@ -407,15 +452,18 @@ export async function deleteAsked(page, event) {
   if (page.deleting) {
     return;
   }
+  const from = page.place.now();
   page.deleting = true;
   try {
-    await askAndDelete(page, event.detail);
+    await askAndDelete(page, event.detail, from);
   } finally {
-    page.deleting = false;
+    if (from.isHere()) {
+      page.deleting = false;
+    }
   }
 }
 
-async function askAndDelete(page, { recordId, name, onDeleted }) {
+async function askAndDelete(page, { recordId, name, onDeleted }, from) {
   const notDeleted = `"${name}" not deleted.`;
   // The server's question (SetupDelete), as the AI asks it: what goes with the record, or why
   // it can't be deleted yet.
@@ -423,7 +471,13 @@ async function askAndDelete(page, { recordId, name, onDeleted }) {
   try {
     preview = await deletePreview({ recordId });
   } catch (e) {
-    page.showError(e, notDeleted);
+    if (from.isHere()) {
+      page.showError(e, notDeleted);
+    }
+    return;
+  }
+  // Another camp or season was picked meanwhile: nothing to ask about any more.
+  if (!from.isHere()) {
     return;
   }
   if (preview.refusal) {
@@ -447,9 +501,9 @@ async function askAndDelete(page, { recordId, name, onDeleted }) {
       await deleteRecord({ recordId });
       saved();
       page.toast(`Deleted "${name}".`);
-      await page.loadSeason();
+      await page.readSaved(from);
       // The table says so in its live region and moves the cursor off the gone row.
-      if (onDeleted) {
+      if (onDeleted && from.isHere()) {
         onDeleted();
       }
     },
@@ -576,6 +630,8 @@ export async function mergeAsked(page, event) {
   const { keepId, groupsThatFit } = event.detail;
   const kept = page.sameLocation.find((place) => place.id === keepId);
   const asked = page.sameLocation.map((place) => place.id);
+  const from = page.place.now();
+  const release = page.holdPickers();
   page.merging = true;
   page.sameLocationError = null;
   let merged = false;
@@ -592,10 +648,15 @@ export async function mergeAsked(page, event) {
     }));
     await mergeLocations({ keepId, groupsThatFit, seen });
     merged = true;
-    page.sameLocation = null;
+    release();
+    if (from.isHere()) {
+      page.sameLocation = null;
+    }
     page.toast(`Merged into "${kept.name}".`);
-    await page.loadSeason();
-    locationsTable(page, keepId).focusRowOf(keepId);
+    await page.readSaved(from);
+    if (from.isHere()) {
+      locationsTable(page, keepId).focusRowOf(keepId);
+    }
   } catch (e) {
     if (merged) {
       // Done, but the screen couldn't read it back: said so (the page's usual words), never
@@ -605,9 +666,14 @@ export async function mergeAsked(page, event) {
     }
     const notMerged = `Nothing was merged into "${kept.name}".`;
     const mergedInto = `the places were merged into "${kept.name}"`;
+    release();
     // CORE-6.25: with no answer it may have merged; the season read again shows which.
     // The refusal says more than a failed reload would.
-    await page.loadSeason().catch(() => null);
+    await page.readSaved(from).catch(() => null);
+    if (!from.isHere()) {
+      page.error = saveFailed(notMerged, e, { whether: mergedInto });
+      return;
+    }
     const places = placesFor(page, asked);
     if (places.length >= 2) {
       page.sameLocation = places;
@@ -620,6 +686,9 @@ export async function mergeAsked(page, event) {
       locationsTable(page, keepId).focusRowOf(keepId);
     }
   } finally {
-    page.merging = false;
+    release();
+    if (from.isHere()) {
+      page.merging = false;
+    }
   }
 }

@@ -536,13 +536,22 @@ These never bend for Shoresh.
   version the camp accepted, who and when ("Terms version 2026-12-13. Accepted by Dana Admin on
   December 13, 2026."), then the copyright, licence and open-source parts as before. Tests: Jest
   about "CORE-6.38".
-- **CORE-6.39** A screen that reads something again (a week's saved versions and the version open,
-  the start of Import choices, a camp with its seasons and its season's setup) MUST show only the
-  latest read, each read counted on its own (Week 1, then 2, then 1 is three): an older read
-  answering late MUST NOT replace the later one's answer, and one failing late MUST NOT show its
-  refusal over a screen the later one opened fine. When another camp is picked, the season on
-  screen MUST come off at once with anything open on it, and stay off if that read fails; when a
-  save that opens another season finishes after the person picked another camp or season, theirs
-  MUST stay open. A file chosen for one season MUST NOT be read into another. A failure of the
-  person's own save is shown whenever it comes. Tests: Jest schedules, choicesImport, campSetup
-  "CORE-6.39".
+- **CORE-6.39** Nothing that arrives late shows over, or acts on, the camp, season or week picked
+  since, and nothing a person did themself is lost or untold. On Saved Versions, Import choices and
+  Camp Setup:
+  - Each read counts on its own (Week 1, then 2, then 1 is three), and only the latest one's answer
+    or failure MUST show. A camp's words and seasons MUST NOT show under another camp's name, and a
+    file or count for one season MUST NOT be taken into another.
+  - Every pick of a camp or season, and every link, opens what was asked for last. What belonged to
+    the season left MUST go at once and stay gone if the next can't be read: its screens, open
+    question (answered no), forms, Undo offers, notes and open details. A question still being
+    worked out for it MUST NOT be asked.
+  - While the person's own save runs (creating, copying, deleting, archiving or bringing back a
+    season, an import or its Undo, a merge, a rename) the camp and season pickers MUST be held: they
+    keep the cursor and what they show, and say why when used. They MUST be let go when the save is
+    answered, refused or gets no answer. A read MUST NOT hold them.
+  - A link can still open another season meanwhile: that one MUST stay open, and how the save went,
+    done or refused, MUST be said there. A row or a week turned off that wasn't saved because its
+    season was left MUST be said too.
+
+  Tests: Jest schedules, choicesImport, campSetup and its place "CORE-6.39".
