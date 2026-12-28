@@ -30,6 +30,13 @@ import {
   type Saved
 } from "../../screens/records/records.ts";
 import { readAs } from "../../screens/records/shape.ts";
+import {
+  markOf,
+  marksIn,
+  marksKept,
+  saysByHand,
+  saysLocked
+} from "../../screens/records/slots.ts";
 import type { CampUnderTest } from "../../screens/records/test/cases.ts";
 import { benchCamp } from "../local/made-up.ts";
 import { answerTo, generated } from "./engine.ts";
@@ -52,19 +59,21 @@ const ITEMS: Readonly<Record<string, Item>> = {
   "Color War": { kind: "S", id: null, name: "Color War" }
 };
 
-/** A day from its rows as a person reads them: "Swim, , Lunch, Hike, ^"; a `*` after one locks it. */
+const heldIn = (cell: string): string => cell.replace(/[*+]+$/, "");
+
+/** A day from its rows as a person reads them: "Swim, , Lunch, Hike, ^"; a `*` after one locks it, a `+` says it was changed by hand. */
 export function dayOf(day: Day, rows: readonly string[]): Day {
   const cells = rows.map((row) => row.split(",").map((cell) => cell.trim()));
   const names = [
     ...new Set(
       cells
         .flat()
-        .map((cell) => cell.replace("*", ""))
+        .map(heldIn)
         .filter((name) => name !== "" && name !== "^")
     )
   ];
   const locks = cells.map((row) =>
-    row.map((cell) => (cell.endsWith("*") ? "1" : "")).join(",")
+    row.map((cell) => markOf(cell.includes("*"), cell.includes("+")))
   );
   return {
     ...day,
@@ -77,25 +86,26 @@ export function dayOf(day: Day, rows: readonly string[]): Day {
     }),
     rows: cells.map((row) =>
       row
-        .map((cell) => cell.replace("*", ""))
+        .map(heldIn)
         .map((name) =>
           name === "" || name === "^" ? name : String(names.indexOf(name) + 1)
         )
         .join(",")
     ),
-    locks: locks.some((row) => row.includes("1")) ? locks : []
+    locks: marksKept(locks)
   };
 }
 
 /** The same the other way: each group's day as `dayOf` takes it. */
 export function rowsOf(day: Day | undefined): string[] {
   return (day?.rows ?? []).map((row, g) => {
-    const locks = (day?.locks[g] ?? "").split(",");
+    const marks = day === undefined ? [] : marksIn(day, g);
     return row
       .split(",")
       .map((cell, b) => {
         const held = cell === "^" ? cell : day?.items[Number(cell) - 1]?.name;
-        return `${held ?? ""}${locks[b] === "1" ? "*" : ""}`;
+        const mark = marks[b] ?? "";
+        return `${held ?? ""}${saysLocked(mark) ? "*" : ""}${saysByHand(mark) ? "+" : ""}`;
       })
       .join(", ");
   });
