@@ -44,7 +44,6 @@ export const Clearing = (Base: new () => Screen) =>
     declare error: string | null;
     declare status: string;
     declare focusAfter: string | readonly string[] | null;
-    declare downloadHeld: object | null;
     declare clearing: boolean;
     /** What the panel holds. */
     declare clearData: ClearPanel | null;
@@ -85,7 +84,6 @@ export const Clearing = (Base: new () => Screen) =>
         },
         cleared: (isHere) => {
           this.#cursor = this.template.activeElement;
-          this.downloadHeld = null;
           if (isHere) {
             // Not taken off as for another run: the panel closes by itself.
             this.view = null;
