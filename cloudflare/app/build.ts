@@ -548,7 +548,12 @@ export function laidOut(
   }
   pages.set(
     "index.html",
-    choicePage(camps, `v/${BUILD_ID}/`, STARTS_OVER, PREVIEW_MARKER)
+    choicePage(
+      camps,
+      `v/${BUILD_ID}/`,
+      `Use fictional data only. ${STARTS_OVER}`,
+      PREVIEW_MARKER
+    )
   );
   const id = nameOf(kept);
   const named = (

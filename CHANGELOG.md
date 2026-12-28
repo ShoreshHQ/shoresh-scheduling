@@ -30,6 +30,7 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Changed
 
+- The preview asks you to use fictional data before you choose a camp (2026-12-27).
 - Elective Seats: picking another week, schedule or version takes the seats on screen away at once, so
   Finalize, Assign and Clear can only act on the week you see named, even when the one you picked is
   slow to open or can't be opened (2026-12-27, #918).
