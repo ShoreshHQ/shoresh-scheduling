@@ -267,9 +267,8 @@ private class ElectiveClearSavesTest {
   static void aSaveWhoseJobRecordIsGoneIsStoppedAndRefusesNothing() {
     System.runAs(TestData.scheduler()) {
       Camp camp = new Camp(3, 1);
-      Id vanished =
-        AsyncApexJob.SObjectType.getDescribe().getKeyPrefix() +
-        '000000000001AAA';
+      // An Id no job has: the season's own.
+      Id vanished = camp.seasonId;
       camp.mark(0, 0, save(vanished, 10, null));
 
       Test.startTest();
