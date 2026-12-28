@@ -338,7 +338,7 @@ describe("a Clear", () => {
     at.told();
     await at.next("clear").fail("No.");
     assert.deepEqual(at.told(), [
-      { words: FAILED, yields: false },
+      { words: FAILED, isElsewhere: false },
       ["ended", { isDone: false, wasOpen: false }]
     ]);
     assert.equal(at.calls.length, 0);
@@ -355,7 +355,7 @@ describe("a Clear", () => {
     assert.deepEqual(at.told(), [`Week 1: ${CLEARED}`, ["cleared", false]]);
     assert.deepEqual(at.shown(), ["two", 4]);
   });
-  it("ELECT-5.12: failed then, it is never said over what that week says", async () => {
+  it("ELECT-5.12: failed then, it is said after what that week says", async () => {
     const at = await clearing();
     at.clear.pick("w1");
     void at.clear.clear();
@@ -366,7 +366,7 @@ describe("a Clear", () => {
     await sent.fail("No.");
     assert.deepEqual(at.told()[0], {
       words: `Week 1: ${FAILED}`,
-      yields: true
+      isElsewhere: true
     });
   });
   it("of the whole season, takes whichever week is open by then", async () => {
@@ -408,7 +408,7 @@ it("setup taken away while a Clear is sent: how it ended is said by the season's
       at.told()[0],
       isDone
         ? "Summer 2027: Cleared these spots."
-        : { words: `Summer 2027: ${FAILED}`, yields: true }
+        : { words: `Summer 2027: ${FAILED}`, isElsewhere: true }
     );
   }
 });
