@@ -56,6 +56,8 @@ interface Camp {
   /** The electives closed since, and those setup no longer offers. */
   readonly closed?: readonly string[];
   readonly gone?: readonly string[];
+  /** Those setup has only one seat in since. */
+  readonly full?: readonly string[];
 }
 interface Seat {
   readonly id: string;
@@ -163,6 +165,29 @@ const setupOf = ({ sets, weeks, schedules }: Camp): object => ({
     sets: sets.map((id) => ({ Id: id, Name: `Set ${id.slice(1)}` }))
   }
 });
+/** The camp says no. */
+class Refused {
+  readonly why: string;
+  constructor(why: string) {
+    this.why = why;
+  }
+}
+const TOO_MANY =
+  '"Archery" has more campers than seats on Tuesday, Period 1. Assign Again.';
+const OVER =
+  "Archery is over its seats on Tue Period 1: 2 of 1. Move a camper, then finalize.";
+/** Whether an elective has more in it, at one time, than it has seats since (ELECT-4.1). */
+const isOver = (
+  seats: readonly Pick<Seat, "day" | "blockId" | "offeringId">[],
+  { full = [] }: Camp
+): boolean => {
+  const taken = seats
+    .filter(({ offeringId }) => full.includes(offeringId ?? ""))
+    .map(({ day, blockId, offeringId }) =>
+      [day, blockId, offeringId].join(" ")
+    );
+  return new Set(taken).size < taken.length;
+};
 const NO = { body: { message: "That isn't there any more." } };
 const LOST = { message: "the network went" };
 const AGAIN = { body: { message: "Schedule changed. Assign Again first." } };
@@ -327,6 +352,9 @@ class Both {
         }
         if (request?.name === "assignSeats") {
           const { seats, closedOfferingIds } = this.#view(its);
+          if (isOver(change.seats ?? [], camp)) {
+            return new Refused(TOO_MANY);
+          }
           this.#seated.set(its.id, [
             ...seats.filter(
               ({ locked, offeringId }) =>
@@ -350,6 +378,12 @@ class Both {
           }
           this.#seated.set(its.id, seats);
         }
+        if (
+          request?.name === "finalizeRun" &&
+          isOver(this.#view(its).seats, camp)
+        ) {
+          return new Refused(OVER);
+        }
         const saved: Run = {
           ...its,
           revision: its.revision + 1,
@@ -372,7 +406,7 @@ class Both {
       0
     );
     const { view } = this.#openers[0].runViewOfSeed(seed);
-    const { closed = [], gone = [], withdrawn = [] } = this.camp;
+    const { closed = [], gone = [], full = [], withdrawn = [] } = this.camp;
     return {
       ...view,
       campers: view.campers.filter(({ id }) => !withdrawn.includes(id)),
@@ -382,10 +416,11 @@ class Both {
         ...time,
         offeringIds: time.offeringIds.filter((id) => !gone.includes(id))
       })),
-      offerings: view.offerings.map((one) => ({
-        ...one,
-        limit: one.noLimit || one.seats === 0 ? null : one.seats
-      })),
+      offerings: view.offerings.map((one) =>
+        full.includes(one.id)
+          ? { ...one, noLimit: false, seats: 1, limit: 1 }
+          : { ...one, limit: one.noLimit || one.seats === 0 ? null : one.seats }
+      ),
       run: its,
       revision: its.revision,
       assigned: true,
@@ -402,6 +437,8 @@ class Both {
     for (const { requests } of this.visits) {
       if (error !== undefined || answer === undefined) {
         requests[n]?.reject(error ?? NO);
+      } else if (answer instanceof Refused) {
+        requests[n]?.reject({ body: { message: answer.why } });
       } else {
         requests[n]?.resolve(answer);
       }
@@ -953,6 +990,33 @@ it("a camper withdrawn with their panel open: the panel goes, the elective stays
   assert.equal(both.shows("openAsked"), null);
 });
 
+it("ELECT-4.1: an elective full since it was read: Assign is refused, and Finalize while it is over", async () => {
+  // Its board has electives with more than one camper in them.
+  const both = await opened(
+    { ...CAMP, runs: [run("a", "e1", "s1a")] },
+    { weekId: "w1", setId: "e1" }
+  );
+  const full = ["o1", "o2", "o3", "o4"];
+  both.camp = { ...both.camp, full };
+  for (const [what, act, said] of [
+    [
+      "assigns",
+      (screen: Screen) => screen.assign(),
+      `Seats weren't assigned. ${TOO_MANY}`
+    ],
+    [
+      "finalize",
+      (screen: Screen) => screen.finalize(),
+      `Not finalized. ${OVER}`
+    ]
+  ] as const) {
+    await both.does(what, act);
+    await both.settles();
+    assert.equal(both.shows("error"), said);
+    assert.equal(both.shows("isFinal"), false);
+  }
+});
+
 it("ELECT-5.12: Week 1's save, failed on Week 2, leaves what is said there of a read", async () => {
   const both = await opened(CAMP, { weekId: "w1", setId: "e1" });
   await both.does("finalize", (screen) => screen.finalize());
@@ -1045,6 +1109,64 @@ const WORDS = [
   { term: "Seats", singular: "Makom", plural: "Mekomot", isCustom: true }
 ];
 
+/** One visit each to what the made-up ones meet by luck: too few of them to count on (`REACHED`). */
+const ON_PURPOSE: Readonly<Record<string, () => Promise<Both>>> = {
+  async "no week"() {
+    return opened({ ...CAMP, weeks: [], schedules: [], runs: [] });
+  },
+  async "Assign Again offered"() {
+    const both = await opened(CAMP, { weekId: "w1", setId: "e1" });
+    await both.does("finalize", (screen) => screen.finalize());
+    await both.answers([...both.waiting][0] ?? -1, AGAIN);
+    await both.does("Assign Again", (screen) => screen.handleErrorAction());
+    return both.settles();
+  },
+  async "said by its seats' name"() {
+    const both = await opened(CAMP, { weekId: "w1", setId: "e1" });
+    await both.does("finalize", (screen) => screen.finalize());
+    const [finalize = -1] = both.waiting;
+    await both.does("Roots", (screen) => screen.openWeek("w2", "e1"));
+    await both.answers(finalize, NO);
+    return both.settles();
+  },
+  async "A new draft"() {
+    const both = await opened(CAMP, {
+      ...{ weekId: "w1", setId: "e1", scheduleId: "s1a", runId: "r1" }
+    });
+    await both.chooses("new");
+    return both.settles();
+  },
+  async cleared() {
+    const both = await opened(CAMP, { weekId: "w2", setId: "e1" });
+    await both.does("Clear", (screen) => screen.openClear(""));
+    await both.settles();
+    await both.does("clears", (screen) => screen.handleClearGo());
+    return both.settles();
+  }
+};
+/** The same for those that work by hand. */
+const BY_HAND_ON_PURPOSE: typeof ON_PURPOSE = {
+  async Redone() {
+    const both = await opened(CAMP, { weekId: "w2", setId: "e1" });
+    await both.presses(["cell", both.pressable("cell")[0] ?? ""]);
+    const [person] = both.opened()?.people ?? [];
+    assert.ok(person);
+    const { camperId, locked } = person;
+    await both.does("locks", (screen) =>
+      screen.handleLock({ detail: { camperId, locked: !locked } })
+    );
+    await both.settles();
+    await both.does("undo", (screen) => {
+      screen.handleUndo();
+    });
+    await both.settles();
+    await both.does("redo", (screen) => {
+      screen.handleRedo();
+    });
+    return both.settles();
+  }
+};
+
 /** What enough made-up visits must have met. */
 const REACHED = [
   "no sets",
@@ -1126,7 +1248,8 @@ async function worksByHand(
       "";
     both.camp = {
       ...both.camp,
-      [below(2) === 0 ? "closed" : "gone"]: below(4) === 0 ? [] : [elective]
+      [["closed", "gone", "full"][below(3)] ?? ""]:
+        below(4) === 0 ? [] : [elective]
     };
   }
 }
@@ -1385,21 +1508,33 @@ async function madeUp(seed: number, met: Map<string, number>): Promise<void> {
 }
 
 const MADE_UP = [
-  { kind: "made-up visits", visit: madeUp, visits: VISITS, reached: REACHED },
+  {
+    kind: "made-up visits",
+    visit: madeUp,
+    visits: VISITS,
+    reached: REACHED,
+    onPurpose: ON_PURPOSE
+  },
   {
     kind: "made-up visits to work by hand",
     // Each draws the elective open over a whole board, many times over.
     visits: Math.ceil(VISITS / 6),
     visit: byHand,
     // The rest by the chosen steps above.
-    reached: ["Moved", "Locked", "Unlocked", "Undone", "Redone", "placed."]
+    reached: ["Moved", "Locked", "Unlocked", "Undone", "Redone", "placed."],
+    onPurpose: BY_HAND_ON_PURPOSE
   }
 ];
-for (const { kind, visit, visits, reached } of MADE_UP) {
+for (const { kind, visit, visits, reached, onPurpose = {} } of MADE_UP) {
   it(`the same in ${String(visits)} ${kind}, from ${String(FROM)}`, async (t) => {
     t.mock.method(console, "error", () => undefined);
     t.mock.method(console, "warn", () => undefined);
     const met = new Map<string, number>();
+    for (const [what, visitIt] of Object.entries(onPurpose)) {
+      const both = await visitIt();
+      assert.ok(both.met.has(what), `the visit on purpose had no: ${what}`);
+      met.set(what, 1);
+    }
     for (let seed = FROM; seed < FROM + visits; seed += 1) {
       try {
         await visit(seed, met);
@@ -1407,13 +1542,13 @@ for (const { kind, visit, visits, reached } of MADE_UP) {
         throw new Error(`visit ${String(seed)}`, { cause: error });
       }
     }
+    t.diagnostic(
+      [...met].map(([what, n]) => `${what}: ${String(n)}`).join(", ")
+    );
     if (VISITS >= 300) {
       reached.forEach((what) => {
         assert.ok(met.has(what), `no visit had: ${what}`);
       });
     }
-    t.diagnostic(
-      [...met].map(([what, n]) => `${what}: ${String(n)}`).join(", ")
-    );
   });
 }
