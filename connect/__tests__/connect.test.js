@@ -6934,7 +6934,8 @@ describe("Shoresh for AI tools and the command line", () => {
                 rows: [
                   `1,${day.items.length + 1},${day.items.length + 2},${day.items.length + 3}`,
                   day.rows[1]
-                ]
+                ],
+                locks: [",2,,", ",,,"]
               }
             : { ...day, problem: "It can't be opened." }
         )
@@ -6952,7 +6953,7 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(rows(kinds).slice(1, 4)).toEqual([
       expect.objectContaining({
         activity: "Color War",
-        notes: "special event"
+        notes: "changed by hand, special event"
       }),
       expect.objectContaining({ activity: "Chug A", notes: "elective set" }),
       expect.objectContaining({
@@ -6991,7 +6992,10 @@ describe("Shoresh for AI tools and the command line", () => {
     );
     expect(rows(inCampWords).slice(0, 4)).toEqual([
       expect.objectContaining({ notes: "locked, Flag time" }),
-      expect.objectContaining({ activity: "Color War", notes: "Maccabiah" }),
+      expect.objectContaining({
+        activity: "Color War",
+        notes: "changed by hand, Maccabiah"
+      }),
       expect.objectContaining({ activity: "Chug A", notes: "Chug" }),
       expect.objectContaining({ activity: "Rest", notes: "locked, Rest time" })
     ]);

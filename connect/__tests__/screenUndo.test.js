@@ -584,7 +584,7 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
   // API-1.14: a Lock between an edit and its Undo, as on the screen (weekEditor lockChosen).
   it("undoGoesOnPastALock: the history is kept, Undo is from the week the Lock left, and a cell the Lock reached keeps its lock", async () => {
     const label = "Placed Soccer · Bunk 1 · Monday · Period 2";
-    // The week as the edit left it: Soccer over Period 2 and 3 for Bunk 1, both locked.
+    // The week as the edit left it: Soccer over Period 2 and 3 for Bunk 1, by hand.
     const edited = JSON.parse(READ.slice(READ.indexOf("{")));
     edited.inputs.days = edited.inputs.days.map((day, d) =>
       d === 0
@@ -595,7 +595,7 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
               { id: soccer, name: "Soccer", kind: "A", gone: false }
             ],
             rows: ["1,2,4,^", "1,3,2,"],
-            locks: [",,1,1", ",,1,"]
+            locks: [",,2,2", ",,1,"]
           }
         : day
     );
@@ -654,7 +654,7 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
       expect.objectContaining({
         before: [`A:${soccer}`, `^A:${soccer}`],
         after: [`A:${art}`, ""],
-        locksBefore: ["1", "1"],
+        locksBefore: ["3", "3"],
         locksAfter: ["1", "1"]
       })
     ]);
