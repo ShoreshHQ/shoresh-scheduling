@@ -124,6 +124,12 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Fixed
 
+- Generated Schedule: when you choose Use Yours over a cell someone else locked, then Undo, their lock
+  comes back with their activity, so Rebuild keeps it (2026-12-28, #934).
+- Build's list counts every Open cell. It counted only those with a reason to show, so it could say
+  "1 Open" for a week with 34 (2026-12-28, #934).
+- Your AI says a week needs a look exactly when the screen marks it: also for Open cells with no reason
+  listed, and no longer for a Manual Build week that is only unfinished (2026-12-28, #934).
 - Dragging a camper onto an elective, or files onto an import, works every time, also let go quickly or
   between two electives (2026-12-27).
 - When you switch quickly between camps, seasons, weeks or saved versions, the one you chose is the

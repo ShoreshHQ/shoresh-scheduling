@@ -128,6 +128,22 @@ describe("rainy day", () => {
     ]);
   });
 
+  // LOCK-4.5
+  it("switches a cell changed by hand, and leaves only a locked one", () => {
+    const SOCCER = "2026-06-29|g1|t1";
+    const draft = draftOf();
+    const rained = (locks) =>
+      rainyDay(ctxOf(draft, new Set(locks)), draft, "2026-06-29");
+    const switched = rained([`${SOCCER}|hand`]);
+    expect(switched.result.rain.locked).toEqual([]);
+    expect(switched.result.runs.map((r) => [r.group, r.after])).toEqual([
+      [0, ["A:gym"]]
+    ]);
+    const both = rained([SOCCER, `${SOCCER}|hand`]);
+    expect(both.result.rain.locked).toHaveLength(1);
+    expect(both.result.runs).toEqual([]);
+  });
+
   it("on a dry day is nothing, said with the receipt", () => {
     const draft = draftOf();
     expect(rainyDay(ctxOf(draft), draft, "2026-06-30")).toEqual({

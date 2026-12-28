@@ -403,6 +403,51 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
     expect(sf.seen[4].body.held).toEqual({});
   });
 
+  it("aCellChangedByHandIsTheAIsToChange: it isn't refused or named locked, the save names the mark seen, and Undo asks for it back", async () => {
+    const read = JSON.parse(READ.slice(READ.indexOf("{")));
+    read.inputs.days[0].locks = [",,2,", ",,3,"];
+    const label = "Placed Soccer · Bunk 1 · Monday · Period 2";
+    const change = {
+      ...WEEK,
+      day: "Monday",
+      time: "Period 2",
+      activity: "Soccer",
+      seen: "before"
+    };
+    const sf = sfAnswering([
+      answer(read),
+      answer({ message: `${label}.`, undo: undoAnswer("edit", label) }),
+      answer(ASKS),
+      answer(read)
+    ]);
+    const done = await call(
+      "change_schedule_cell",
+      { ...change, group: "Bunk 1", was: "Art" },
+      sf
+    );
+    expect(done.text).toBe(`${label}.`);
+    expect(sf.seen[1].body.runs[0].locksBefore).toEqual(["2", ""]);
+    await call("undo_last_change", WEEK, sf);
+    expect(sf.seen[2].body.held[SCHEDULE].runs).toEqual([
+      expect.objectContaining({
+        after: [`A:${art}`, ""],
+        locksBefore: ["1", "1"],
+        locksAfter: ["2", ""]
+      })
+    ]);
+    // The person's own lock still stops it, though the cell was changed by hand too.
+    const refused = await call(
+      "change_schedule_cell",
+      { ...change, group: "Bunk 2", was: "Swim" },
+      sf
+    );
+    expect(refused).toEqual({
+      ok: false,
+      status: 400,
+      text: "Locked: Bunk 2 · Monday · Period 2"
+    });
+  });
+
   it("eachUndoTakesBackTheOneBefore: two edits are undone newest first, the second from the week the first Undo left", async () => {
     const first = "Placed Soccer · Bunk 1 · Monday · Period 2";
     const second = "Cleared Swim · Bunk 1 · Monday · Period 1";

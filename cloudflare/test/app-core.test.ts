@@ -217,7 +217,7 @@ describe("the app's weeks, built by the Rust core", () => {
     }
   });
 
-  it("keep a cell changed by hand, which the screen's locks don't name", async () => {
+  it("keep a cell changed by hand, as the screen's locks name it beside the locked ones", async () => {
     const camp = campWithTimes("medium");
     const [monday, ...rest] = camp.schedule.days;
     assert.ok(monday);
@@ -236,11 +236,12 @@ describe("the app's weeks, built by the Rust core", () => {
       (from.locks as { date: string; groupId: string; blockId: string }[])
         .filter(({ date }) => date === "2026-07-06")
         .map(({ groupId, blockId }) => `${groupId} ${blockId}`);
-    assert.deepEqual(locksIn(input), ["g00 b1"]);
+    const kept = ["g00 b0", "g00 b1", "g00 b2"];
+    assert.deepEqual(locksIn(input), kept);
     const request = JSON.parse(await app.requestFor(input)) as {
       camp: object;
     };
-    assert.deepEqual(locksIn(request.camp), ["g00 b0", "g00 b1", "g00 b2"]);
+    assert.deepEqual(locksIn(request.camp), kept);
   });
 
   it("stops at what changes a week and isn't sent to the core yet", async () => {

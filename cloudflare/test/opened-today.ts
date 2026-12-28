@@ -87,10 +87,27 @@ export function openedToday(
       offerings: electiveOfferings
     }
   };
+  const marked = week.schedule.days.flatMap((day) =>
+    day.locks.flatMap((row, g) =>
+      row
+        .split(",")
+        .flatMap((mark, b) => (mark === "" ? [] : [{ day, g, b, mark }]))
+    )
+  );
   const loaded = {
     scheduleId: "the week",
     engineNotes: week.schedule.notes,
-    input: { ...input, days: daysForToday(week) }
+    input: {
+      ...input,
+      days: daysForToday(week),
+      // With their marks, as today's data module keeps them (c/generatedWeek locksOf).
+      locks: marked.map(({ day, g, b, mark }) => ({
+        date: day.date,
+        groupId: day.groups[g]?.id,
+        blockId: day.blocks[b]?.id,
+        mark
+      }))
+    }
   };
   const divisionOf = new Map(
     week.groups.flatMap(({ id, division }) => {
@@ -113,13 +130,10 @@ export function openedToday(
     terms,
     setup,
     locks: new Set(
-      week.schedule.days.flatMap((day) =>
-        day.locks.flatMap((row, g) =>
-          row
-            .split(",")
-            .flatMap((lock, b) => (lock === "1" ? [cellKey(day, g, b)] : []))
-        )
-      )
+      marked.flatMap(({ day, g, b, mark }) => [
+        ...(mark === "2" ? [] : [cellKey(day, g, b)]),
+        ...(mark === "1" ? [] : [`${cellKey(day, g, b)}|hand`])
+      ])
     ),
     days: apart
   };

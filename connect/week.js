@@ -109,21 +109,21 @@ async function counterAfter(fields, at, checks) {
     const got = await at.read("week_checks", query);
     if (!got || got.status !== 200) return "";
     const m = await checks();
-    const { measure, accepted, groupWords, activity, setupChanged } = counterOf(
-      m,
-      JSON.parse(got.body)
-    );
+    const { measure, accepted, groupWords, activity, setupChanged, byHand } =
+      counterOf(m, JSON.parse(got.body));
     const words = m.counterWords(
       measure,
       accepted,
       groupWords,
       activity,
-      setupChanged
+      setupChanged,
+      byHand
     );
     // A line's own full stop goes, so the list ends with one ("…kept as it was..").
     const said = (rows) => rows.map((l) => l.line.replace(/\.$/, ""));
     const look = said([
-      ...(words.open || []),
+      // A cell the person cleared is explained by read_week_checks, not a thing to look at.
+      ...(words.open || []).filter((l) => !l.cleared_by_hand),
       ...((words.under && words.under.lines) || []),
       ...((words.over && words.over.lines) || []),
       ...(words.to_look_at || [])
@@ -158,17 +158,16 @@ async function weekChecks(capability, input, at, checks, edits) {
   if (got.status !== 200) return at.answer(got);
   const body = JSON.parse(got.body);
   const m = await checks();
-  const { measure, accepted, groupWords, activity, setupChanged } = counterOf(
-    m,
-    body
-  );
+  const { measure, accepted, groupWords, activity, setupChanged, byHand } =
+    counterOf(m, body);
   if (capability.name === "read_week_checks") {
     const words = m.counterWords(
       measure,
       accepted,
       groupWords,
       activity,
-      setupChanged
+      setupChanged,
+      byHand
     );
     // A Generated Schedule week as read (its revision): its edits, locks and unlocks hand it
     // back. Its locked cells, as the screen shows each with its lock.
@@ -231,10 +230,8 @@ async function readDraft(capability, input, at, checks, edits) {
   if (got.status !== 200) return at.answer(got);
   const body = JSON.parse(got.body);
   const m = { ...(await checks()), ...(await edits()) };
-  const { measure, accepted, groupWords, activity, setupChanged } = counterOf(
-    m,
-    body
-  );
+  const { measure, accepted, groupWords, activity, setupChanged, byHand } =
+    counterOf(m, body);
   const seen = body.inputs && body.inputs.revision;
   let draft;
   try {
@@ -256,7 +253,8 @@ async function readDraft(capability, input, at, checks, edits) {
       accepted,
       groupWords,
       activity,
-      setupChanged
+      setupChanged,
+      byHand
     ),
     ...(seen ? { seen } : {}),
     ...draft
@@ -304,7 +302,8 @@ function counterOf(m, body) {
       accepted: m.readKept(body.accepted),
       groupWords,
       activity,
-      setupChanged
+      setupChanged,
+      byHand: true
     };
   }
   const loaded = m.loadedOf(body.inputs || {});
@@ -324,7 +323,8 @@ function counterOf(m, body) {
     accepted: m.readKept(body.accepted),
     groupWords,
     activity,
-    setupChanged
+    setupChanged,
+    byHand: false
   };
 }
 

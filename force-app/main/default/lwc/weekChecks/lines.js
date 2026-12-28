@@ -68,6 +68,37 @@ export function checkLines(m, accepted, groupWords = GROUP_WORDS) {
   };
 }
 
+/** How many of these Open lines are cells to fill, not ones the person cleared. */
+const toFill = (open) => open.filter((line) => !line.kept).length;
+
+/**
+ * How many cells are Open: every one not placed, listed with a reason or not, but for those
+ * accepted. One cleared by hand is not to fill, so it is counted apart. open: the Open lines shown.
+ */
+export function openCountOf(m, open) {
+  const accepted = toFill(m.open || []) - toFill(open);
+  return m.total - m.placed - accepted;
+}
+
+/** How many of the Open lines shown are cells the person cleared. */
+export function clearedCountOf(open) {
+  return open.length - toFill(open);
+}
+
+/**
+ * Whether the week needs a look, the screen's mark and the AI's needs_a_look alike: anything shown
+ * does but cells the person cleared (LOCK-4.6), and on a week built by hand (byHand) only a real
+ * problem, since it is Open and short until it is done. lines: those still shown (checkLines), a
+ * changed setup among those to look at.
+ */
+export function needsALook(m, lines, byHand) {
+  const unfinished = openCountOf(m, lines.open) > 0 || lines.under.length > 0;
+  return (
+    (unfinished && !byHand) ||
+    lines.over.length + lines.look.length + lines.notes.length > 0
+  );
+}
+
 /** Accepted and no worse since: the same line, its size no bigger (CORE-6.8). */
 export function tucked(accepted, line) {
   return accepted.some((a) => {
@@ -153,13 +184,15 @@ export function wordsOf(line) {
  * lines still shown, each with whether it has an Accept. Sections the dropdown leaves out are
  * left out. movement: the week's movement between areas of camp, noted apart from all of them
  * (CORE-6.21). activity: the camp's Activity word, as in a sentence, as the counter says it.
+ * byHand: a week of Manual Build (needsALook).
  */
 export function counterWords(
   m,
   accepted,
   groupWords,
   activity,
-  setupChanged = false
+  setupChanged = false,
+  byHand = false
 ) {
   const lines = checkLines(m, accepted, groupWords);
   const listed = (rows) =>
@@ -169,16 +202,9 @@ export function counterWords(
   const look = setupChanged
     ? [{ line: SETUP_CHANGED_WORDS, can_accept: false }, ...listed(lines.look)]
     : listed(lines.look);
-  const shown =
-    lines.open.length +
-      lines.under.length +
-      lines.over.length +
-      look.length +
-      lines.notes.length >
-    0;
   const out = {
     placed: `${m.placed} of ${m.total} placed`,
-    needs_a_look: shown,
+    needs_a_look: needsALook(m, { ...lines, look }, byHand),
     still_needed: m.stillNeeded,
     priorities: priorityRowsOf(m, activity).map((row) => row.words)
   };
@@ -187,7 +213,11 @@ export function counterWords(
     out.spread = `Spread across the week ${spread.days} of ${spread.sessions} on different days`;
   }
   if (lines.open.length) {
-    out.open = listed(lines.open);
+    // A cell the person cleared is explained, not a thing to look at: marked, to be told apart.
+    out.open = listed(lines.open).map((row, i) => ({
+      ...row,
+      ...(lines.open[i].kept && { cleared_by_hand: true })
+    }));
   }
   // As the counter: no section at 0 (CORE-6.13).
   if (m.under.count > 0) {

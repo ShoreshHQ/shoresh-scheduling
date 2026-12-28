@@ -1,5 +1,11 @@
 import { LOCK, UNLOCK } from "c/generatedWeek";
-import { lockChoices, lockedKeys, lockedText, weekCells } from "../locks";
+import {
+  lockChoices,
+  lockedKeys,
+  lockedText,
+  locksFrom,
+  weekCells
+} from "../locks";
 
 // A made-up Monday: Flagpole fixed in Flag, a two-block Hike for Bunk 1, Swim for Bunk 2 in
 // Period 1, Bunk 2's Period 2 Open; Bunk 2 is away in Period 3.
@@ -189,5 +195,25 @@ describe("lockedText", () => {
     expect(
       lockedText({ label: "Unlock Bunk 2", change: { action: UNLOCK } })
     ).toBe("Unlocked Bunk 2.");
+  });
+});
+
+describe("a cell changed by hand", () => {
+  const byHand = { ...lock("g2", "b2"), mark: "2" };
+  const both = { ...lock("g1", "b2"), mark: "3" };
+
+  it("goes to the editor and back with its mark, beside the locked ones", () => {
+    const locks = [lock("g1", "b1"), byHand, both];
+    expect(locksFrom(lockedKeys(locks))).toEqual(locks);
+    expect(locksFrom([])).toEqual([]);
+  });
+
+  it("isn't locked to the Lock menu; one also locked is", () => {
+    const cells = cellsWith([byHand, both]);
+    const locked = (groupId, blockId) =>
+      cells.find((c) => c.groupId === groupId && c.blockIds.includes(blockId))
+        .locked;
+    expect(locked("g2", "b2")).toBe(false);
+    expect(locked("g1", "b2")).toBe(true);
   });
 });

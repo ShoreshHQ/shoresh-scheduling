@@ -649,6 +649,18 @@ describe("Undo and Redo", () => {
     isKept(screen, "Swim+, , , , ");
   });
 
+  it("is made at once over the same cell someone else only changed by hand: nothing locked, nothing asked", async () => {
+    // The lock is the step's own in both, so the one thing that differs is the mark.
+    const screen = await opened(["Swim, , , , ", ...bare]);
+    await screen.do(place(cell(0, 0), "Art"));
+    screen.records.byAnother(theirs(0, "Art*+, , , , "));
+    const before = screen.records.sent.length;
+    await screen.do(undo);
+    isKept(screen, "Swim+, , , , ");
+    assert.equal(screen.records.sent.length - before, 2, "sent once more");
+    assert.equal(screen.now.byHand?.question, null);
+  });
+
   it("a cell someone else changed by hand is asked about, not called locked (LOCK-4.4)", async () => {
     const screen = await opened(["Swim, , , , ", ...bare]);
     screen.records.byAnother(theirs(0, "Swim+, Art+, , , "));
@@ -1255,6 +1267,27 @@ describe("someone else changed the week since", () => {
         `Shoresh can't tell whether placing Art for Bunk 1, Monday, Period 2 was saved. The week is read again: check it before making the change again.${tail}`
       );
     }
+  });
+
+  it("a waiting Lock isn't made on a week where someone else only changed a cell by hand to what it held (LOCK-4.4)", async () => {
+    const screen = await opened();
+    const { records } = screen;
+    const read = records.read.bind(records);
+    let second: Promise<void> | undefined;
+    records.next.push("reply lost");
+    records.read = () => {
+      second ??= screen.lock(cell(1, 0), "Lock Bunk 2");
+      return read();
+    };
+    records.byAnother(theirs(1, "Art+, , Lunch, , "));
+    await screen.do(place(cell(0, 1), "Art"));
+    await second;
+    assert.equal(
+      rowsOf(records.week.schedule.days[0])[1],
+      "Art+, , Lunch, , ",
+      "no lock"
+    );
+    assert.match(screen.said ?? "", /Bunk 2 wasn't locked\./);
   });
 
   it("a Lock that wasn't made chose nothing: Undo still puts back its step's own locks (LOCK-5.2)", async () => {
