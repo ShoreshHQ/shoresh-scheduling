@@ -77,6 +77,8 @@ export type Screen = Record<string, unknown> & {
   readonly render: () => unknown;
   readonly whereShown: () => string;
   readonly handleRunMenu: (event: object) => Promise<void>;
+  readonly assign: () => Promise<void>;
+  readonly handleErrorAction: () => Promise<void>;
   readonly finalize: () => Promise<void>;
   readonly openTime: (cell: string) => void;
   readonly showView: (view: string) => void;
@@ -99,6 +101,7 @@ interface Module {
   readonly buildTerms: (words: readonly object[]) => object;
   readonly runViewOfSeed: (seed: number) => DrawnRun;
   readonly setDayNaming: (naming: DayNaming | null) => void;
+  readonly placed: (input: object) => object;
 }
 export type PickerId = "week" | "set" | "schedule";
 export interface Request {
@@ -138,6 +141,8 @@ export interface Opener {
   readonly runViewOfSeed: Module["runViewOfSeed"];
   /** How its season names its days, from now on. */
   readonly names: Module["setDayNaming"];
+  /** Who sits where, for what the engine is asked. */
+  readonly placed: Module["placed"];
 }
 
 const HTML = readFileSync(`${LWC}/electiveSeats/electiveSeats.html`, "utf8");
@@ -358,6 +363,7 @@ class Rooms {
 const CALLS = [
   "seatsSetup",
   "openRun",
+  "placeSeats",
   "assignSeats",
   "changeSeat",
   "finalizeRun",
@@ -413,22 +419,30 @@ async function opener(
   instead: Readonly<Record<string, string>>
 ): Promise<Opener> {
   const drawsItself = "whichRun" in instead;
-  const { makeScreen, answerWith, buildTerms, runViewOfSeed, setDayNaming } =
-    (await todaysCode(
-      `
+  const {
+    makeScreen,
+    answerWith,
+    buildTerms,
+    runViewOfSeed,
+    setDayNaming,
+    placed
+  } = (await todaysCode(
+    `
 import Screen from "${LWC}/electiveSeats/electiveSeats.js";
 export const makeScreen = () => new Screen();
 export { answerWith } from "${REPO}/cloudflare/app/door/calls.ts";
 export { buildTerms } from "c/terms";
 export { setDayNaming } from "c/dayNames";
+export { assignSeats as placed } from "c/electiveEngine";
 export { runViewOfSeed } from "${REPO}/rulebook/differential/boardCamps.js";
 `,
-      instead
-    )) as Module;
+    instead
+  )) as Module;
   return {
     runViewOfSeed,
     termsOf: buildTerms,
     names: setDayNaming,
+    placed,
     visit(words = []) {
       const requests: Request[] = [];
       const events: unknown[] = [];
@@ -436,7 +450,9 @@ export { runViewOfSeed } from "${REPO}/rulebook/differential/boardCamps.js";
         "ErrorCodes.keepFromScreen": () => Promise.resolve(true),
         ...Object.fromEntries(
           CALLS.map((name) => [
-            `ElectiveSeatsController.${name}`,
+            name === "placeSeats"
+              ? `Engine.${name}`
+              : `ElectiveSeatsController.${name}`,
             (sent: object) =>
               new Promise((resolve, reject) => {
                 requests.push({
@@ -444,7 +460,9 @@ export { runViewOfSeed } from "${REPO}/rulebook/differential/boardCamps.js";
                   sent: { ...sent },
                   resolve: (answer) => {
                     resolve(
-                      drawsItself || answer === undefined
+                      drawsItself ||
+                        answer === undefined ||
+                        name === "placeSeats"
                         ? answer
                         : asToday(answer as object)
                     );
@@ -586,8 +604,11 @@ export { runViewOfSeed } from "${REPO}/rulebook/differential/boardCamps.js";
   };
 }
 
-export const opensAsItDid = (): Promise<Opener> => opener(CORES_CHOICES);
-export const opensNow = (): Promise<Opener> => opener(ON_THE_PAGE);
+const PLACED = "cloudflare/test/placed-when-told.ts";
+export const opensAsItDid = (): Promise<Opener> =>
+  opener({ ...CORES_CHOICES, place: PLACED });
+export const opensNow = (): Promise<Opener> =>
+  opener({ ...ON_THE_PAGE, "../core/place.ts": PLACED });
 /** Lets every answer given so far be heard. */
 export const heard = (): Promise<void> =>
   new Promise((resolve) => setImmediate(resolve));

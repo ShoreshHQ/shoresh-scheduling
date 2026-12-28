@@ -2,7 +2,8 @@
  * Which run Elective Seats has open (screens/seats/open-run.ts) in the place of
  * `lwc/electiveSeats/whichRun.js` (app/build.ts): the same members, for today's screen to draw and save
  * through. A field is drawn again only when the component itself declares it, so each change is put in
- * those. The screen's name and its pickers are drawn from here (heading.ts); the rest goes with its board and saves.
+ * those. The screen's name and its pickers are drawn from here (heading.ts), and saves.ts saves what is open;
+ * the rest goes with the seats changed by hand, Clear and the files.
  */
 import openRunAt from "@salesforce/apex/ElectiveSeatsController.openRun";
 import type { LightningElement } from "lwc";
@@ -18,6 +19,7 @@ import {
 import type { SeatWords } from "../../../screens/seats/words.ts";
 import type {
   Named,
+  RunInfo,
   SeatsSetup,
   SentTo
 } from "../../../screens/seats/start-at.ts";
@@ -33,7 +35,8 @@ interface Row {
 }
 /** A run as the door here answers it. */
 export type OpenedView = AnsweredView & {
-  readonly run: { readonly id: string };
+  readonly run: RunInfo & { readonly name: string };
+  readonly revision: number;
 };
 /** The season as the page hands it to every screen. */
 export interface Season {
@@ -93,7 +96,8 @@ export const WhichRun = (Base: new () => LightningElement) =>
       is: null
     };
     #said: Problem | null = null;
-    readonly #open = openRun(
+    /** For what saves it (saves.ts). */
+    readonly open = openRun(
       {
         runs: async (seasonId) => (await seatsSetup({ seasonId })).runs,
         run: (runId) => openRunAt({ runId }),
@@ -119,7 +123,7 @@ export const WhichRun = (Base: new () => LightningElement) =>
 
     constructor() {
       super();
-      this.#open.onChange(() => {
+      this.open.onChange(() => {
         this.#show();
       });
     }
@@ -149,7 +153,7 @@ export const WhichRun = (Base: new () => LightningElement) =>
 
     /** What changed, in the component's own fields. */
     #show(): void {
-      const { state, visit } = this.#open;
+      const { state, visit } = this.open;
       const isOpened = visit !== this.loadTicket;
       if (isOpened) {
         this.loadTicket = visit;
@@ -186,24 +190,24 @@ export const WhichRun = (Base: new () => LightningElement) =>
     }
     /** The state, once the season's runs are read. */
     get #now() {
-      const { state } = this.#open;
+      const { state } = this.open;
       return this.situation && state.is === "open" ? state : null;
     }
     /** What was said goes when the person goes anywhere. */
     async #go(does: () => Promise<void>): Promise<void> {
-      const { visit } = this.#open;
+      const { visit } = this.open;
       const done = does();
-      if (visit !== this.#open.visit) {
+      if (visit !== this.open.visit) {
         this.error = null;
       }
       await done;
     }
     #pick(picked: Picked): Promise<void> {
-      return this.#go(() => this.#open.pick(picked));
+      return this.#go(() => this.open.pick(picked));
     }
 
     loadSituation(): Promise<void> {
-      return this.#open.read();
+      return this.open.read();
     }
     goTo(
       weekId?: string,
@@ -211,21 +215,16 @@ export const WhichRun = (Base: new () => LightningElement) =>
       scheduleId?: string,
       runId?: string
     ): boolean {
-      void this.#go(() =>
-        this.#open.goTo({ weekId, setId, scheduleId, runId })
-      );
+      void this.#go(() => this.open.goTo({ weekId, setId, scheduleId, runId }));
       return true;
     }
     showAnswer(view: OpenedView): void {
-      this.#open.took(view);
-    }
-    readRunsAgain(): Promise<void> {
-      return this.#open.readRuns();
+      this.open.took(view);
     }
     closeRun(): void {
       // Not taken off: Clear, which asks, closes itself.
       this.view = null;
-      this.#open.closed();
+      this.open.closed();
     }
 
     /** As the page names them, for Clear. */

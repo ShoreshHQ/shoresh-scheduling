@@ -2,13 +2,13 @@
  * The core that seats the campers also says which time each of their choices is for and how they ranked
  * it (`chosen.ts`), and whom it couldn't give a linked choice whole, and why (ELECT-6.9).
  * The seats screen draws at once and the core answers later, so its answer comes with every run the door
- * gives, and `given.ts` and `chosen.ts` read it there. Apart from those files, which today's screen
- * reads, because this one reads `asking.js`, which reads them.
+ * gives, and `given.ts` and `chosen.ts` read it there.
  */
-import { linkedQuestion } from "todays/electiveSeats/asking";
+import { linkedQuestion } from "../../../screens/seats/asking.ts";
 import { readRun, type RunView } from "../../../screens/seats/reading.ts";
 import type { Door } from "../door/calls.ts";
 import { answerOf } from "../door/elective-core.ts";
+import { chosenOf, type AnsweredView } from "./chosen.ts";
 import type { RunGiven } from "./given.ts";
 
 type Given = NonNullable<RunGiven["linkedGiven"]>;
@@ -23,6 +23,11 @@ const RUNS = [
 ].map((call) => `ElectiveSeatsController.${call}`);
 const DOWNLOAD = "ElectiveSeatsController.runDownload";
 
+const asks = (view: RunView): object => {
+  const run = readRun<AnsweredView>({ ...view, linkedGiven: null });
+  return linkedQuestion(run, chosenOf(run).asked);
+};
+
 /**
  * The same door, each run it answers with saying what its campers chose and what became of its
  * linked choices. When the core gives no answer the run still opens, or its save still stands, and the
@@ -35,7 +40,7 @@ export function withLinkedGiven(
   const answered = (run: RunView): Promise<Given | null> =>
     answerOf<Given>(
       { askCoreRaw },
-      { call: "linkedGiven", input: linkedQuestion(readRun(run)) }
+      { call: "linkedGiven", input: asks(run) }
     ).catch((error: unknown) => {
       console.warn("What the campers chose isn't known.", error);
       return null;

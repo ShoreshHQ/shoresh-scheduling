@@ -123,11 +123,11 @@ function asksTheSame(before: SeatsOnThePage, view: RunView, seed: number) {
   );
   const { saved } = was.input;
   const matched = readRun(run);
-  const { question, answered: answeredBy } = seating(matched, { saved });
-  assert.deepEqual(question, was.input, `asked ${String(seed)}`);
+  const asked = seating(matched, { saved });
+  assert.deepEqual(asked.question, was.input, `asked ${String(seed)}`);
   assert.deepEqual(linkedQuestion(matched, { saved }), was.linked);
   assert.deepEqual(strayLocks(matched), was.stray);
-  const { request, moved } = answeredBy(was.placed);
+  const { request, moved } = asked.answered(was.placed);
   assert.deepEqual(request, was.request, `sent ${String(seed)}`);
   assert.deepEqual(moved, was.moved, `moved ${String(seed)}`);
   return [

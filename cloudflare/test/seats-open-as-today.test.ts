@@ -101,6 +101,7 @@ const setupOf = ({ sets, weeks, schedules }: Camp): object => ({
 });
 const NO = { body: { message: "That isn't there any more." } };
 const LOST = { message: "the network went" };
+const AGAIN = { body: { message: "Schedule changed. Assign Again first." } };
 
 /** One screen before, one now, and the camp they both read. */
 class Both {
@@ -114,6 +115,8 @@ class Both {
   readonly waiting = new Set<number>();
   readonly met = new Set<string>();
   readonly #did: string[] = [];
+  /** By run, the seats its last Assign saved. */
+  readonly #seated = new Map<string, readonly object[]>();
 
   constructor(camp = CAMP, words: readonly object[] = []) {
     this.camp = camp;
@@ -159,9 +162,17 @@ class Both {
     this.#note(before);
   }
   #note(drawn: Readonly<Record<string, unknown>>): void {
-    const { error } = drawn;
+    const { error, status } = drawn;
     const pickers = pickersOf(drawn);
+    const lists = (drawn["placedLists"] ?? []) as readonly { key: string }[];
     [
+      typeof status === "string" &&
+        /^(Assigning|Finalized|A new draft)|placed\.$/.exec(status)?.[0],
+      drawn["errorAction"] === "assign" && "Assign Again offered",
+      typeof error === "string" &&
+        /^e\d \w+: /.test(error) &&
+        "said by its seats' name",
+      lists.some(({ key }) => key === "moved") && "campers moved",
       insteadOfBoard(drawn)?.why.replaceAll("-", " "),
       pickers.length > 0 && !pickers.includes("set") && "one set",
       drawn["showsPickers"] === true && drawn["weekId"] === null && "no week",
@@ -187,7 +198,7 @@ class Both {
     const sent = request?.sent ?? {};
     const change = JSON.parse(
       typeof sent["request"] === "string" ? sent["request"] : "{}"
-    ) as { readonly runId?: string };
+    ) as { readonly runId?: string; readonly seats?: readonly object[] };
     const id = change.runId ?? sent["runId"];
     const its = camp.runs.find((one) => one.id === id);
     switch (request?.name ?? "") {
@@ -219,6 +230,8 @@ class Both {
         return { campers: 2, picture: null };
       case "openRun":
         return its && this.#view(its);
+      case "placeSeats":
+        return this.#openers[0].placed(sent["input"] as object);
       case "startNewVersion": {
         const draft = {
           ...run(`d${String(n)}`, "e1", "s1a"),
@@ -234,6 +247,16 @@ class Both {
       default: {
         if (its === undefined) {
           return undefined;
+        }
+        if (request?.name === "assignSeats") {
+          this.#seated.set(
+            its.id,
+            (change.seats ?? []).map((seat, i) => ({
+              ...seat,
+              id: `s${String(i)}`,
+              locked: false
+            }))
+          );
         }
         const saved: Run = {
           ...its,
@@ -257,8 +280,18 @@ class Both {
       0
     );
     const { view } = this.#openers[0].runViewOfSeed(seed);
+    const seated = this.#seated.get(its.id);
     return {
       ...view,
+      ...(seated && {
+        seats: [
+          ...view.seats.filter(
+            ({ locked, offeringId }) =>
+              locked && !view.closedOfferingIds.includes(offeringId)
+          ),
+          ...seated
+        ]
+      }),
       offerings: view.offerings.map((one) => ({
         ...one,
         limit: one.noLimit || one.seats === 0 ? null : one.seats
@@ -652,6 +685,37 @@ it("a new version, seats made final and changed by hand while the season is read
   assert.equal(both.shows("isFinal"), false);
 });
 
+it("Assign Again beside a Finalize refused: seated, and the cursor back on the main button", async () => {
+  const both = await opened(CAMP, { weekId: "w1", setId: "e1" });
+  await both.does("finalize", (screen) => screen.finalize());
+  await both.answers([...both.waiting][0] ?? -1, AGAIN);
+  await both.does("Assign Again", (screen) => screen.handleErrorAction());
+  assert.deepEqual(
+    [both.shows("status"), both.shows("error"), both.shows("busy")],
+    ["Assigning seats…", null, true]
+  );
+  await both.settles();
+  assert.match(String(both.shows("status")), /^\d+ of \d+ placed\.$/);
+  assert.equal(both.shows("focusAfter"), '[data-id="primary"]');
+});
+
+it("ELECT-4.13: the campers Assign moved out of something closed, that run's alone", async () => {
+  // Its board has seats in something closed, and somewhere to move them to.
+  const both = await opened(
+    { ...CAMP, runs: [...CAMP.runs, run("e", "e1", "s1b")] },
+    { weekId: "w1", setId: "e1", scheduleId: "s1b" }
+  );
+  await both.does("assigns", (screen) => screen.assign());
+  await both.settles();
+  assert.ok(both.met.has("campers moved"));
+  await both.picks("week", "w2");
+  await both.settles();
+  const lists = both.shows("placedLists") as readonly { key: string }[];
+  assert.ok(lists.every(({ key }) => key !== "moved"));
+  await both.picks("week", "w1");
+  await both.settles();
+});
+
 it("Clear, beside a refusal that offers Assign Again", async () => {
   const both = await opened(CAMP, { weekId: "w1", setId: "e1" });
   await both.does("finalize", (screen) => screen.finalize());
@@ -807,7 +871,9 @@ const REACHED = [
   "cleared",
   "Couldn't open Elective Seats.",
   "Couldn't open these elective seats.",
-  "Couldn't open these Chug Mekomot."
+  "Couldn't open these Chug Mekomot.",
+  ...["Assigning", "placed.", "Assign Again offered"],
+  ...["Finalized", "A new draft", "said by its seats' name"]
 ];
 
 async function madeUp(seed: number, met: Map<string, number>): Promise<void> {
@@ -875,7 +941,7 @@ async function madeUp(seed: number, met: Map<string, number>): Promise<void> {
     const waiting = [...both.waiting];
     const can = both.shows("busy") !== true;
     const runs = [...both.camp.runs.map(({ id }) => id), "new"];
-    switch (below(23)) {
+    switch (below(25)) {
       case 0:
       case 1:
       case 2:
@@ -885,7 +951,7 @@ async function madeUp(seed: number, met: Map<string, number>): Promise<void> {
         if (waiting.length > 0) {
           await both.answers(
             pick(waiting),
-            pick([null, null, null, NO, LOST]) ?? undefined
+            pick([null, null, null, null, NO, LOST, AGAIN]) ?? undefined
           );
         }
         break;
@@ -920,6 +986,17 @@ async function madeUp(seed: number, met: Map<string, number>): Promise<void> {
         const schedule = below(4) === 0 ? pick(schedules) : to.scheduleId;
         await both.does(`Roots ${to.id}`, (screen) =>
           screen.openWeek(to.weekId, to.setId, schedule, to.id)
+        );
+        break;
+      }
+      case 23:
+      case 24: {
+        const offers = both.shows("errorAction") === "assign";
+        await both.does(
+          offers ? "Assign Again beside what is said" : "assigns",
+          save((screen) =>
+            offers ? screen.handleErrorAction() : screen.assign()
+          )
         );
         break;
       }

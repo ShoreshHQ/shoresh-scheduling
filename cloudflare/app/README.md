@@ -119,11 +119,12 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
   (what still fits), `match-dots.ts` (why not) and `match-cells.ts`. One week repeated on others is `week-apply.ts`,
   over `apply-plan.ts` and `copy-week.ts`. A line said to be fine is `week-accepts.ts`; a build forgets it.
 - **Electives** (`door/elective*.ts`, `door/linked-choices.ts`): the rules of seats are the core's, asked in
-  `elective-core.ts`. Seats are placed by the core in the background worker (`core/place.ts`, put in the place of
-  `lwc/electiveSeats/place.js`), and which time each choice is for, how it was ranked and what became of a linked choice come from it with
+  `elective-core.ts`. Seats are placed by the core in the background worker (`core/place.ts`), and which time each choice is for, how it was ranked and what became of a linked choice come from it with
   every run, in one answer (`core/linked-given.ts`, over the door; read by `core/chosen.ts` in the place of `chosen.js`,
   and by `core/given.ts`). The board and its sentences are `../../screens/seats/`, given what they need by `seats/board.ts`;
   which run is open is `open-run.ts` there, under today's names by `seats/which-run.ts`;
+  Assign Seats, Finalize and a new version are `asking.ts` (what is asked, what is saved) and `saves.ts` there, joined
+  to today's page by `seats/saves.ts`;
   the screen's name and pickers are `heading.ts` there, drawn by `seats/heading.ts` where the build cuts today's out (`CUT`);
   the board is `shown.ts` there, drawn by `seats/board-drawn.ts` the same way, and `seats/board-view.ts` joins it to today's page;
   how many may sit in an elective comes with the run (`limit`, the core's). Every save of a run goes
