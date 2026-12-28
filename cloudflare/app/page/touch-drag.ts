@@ -306,8 +306,10 @@ export function dragByTouch(document: Document): void {
         }
         end(!tapped);
         still.abort();
-        if (tapped && finger instanceof HTMLElement) {
-          finger.click();
+        if (tapped) {
+          // What was touched, not `finger`: seen from the page that is the whole app, and a click on it
+          // reaches no tile and no cell.
+          (touched instanceof HTMLElement ? touched : source).click();
         }
       });
       listen("touchcancel", () => {

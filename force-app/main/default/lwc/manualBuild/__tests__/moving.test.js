@@ -1379,11 +1379,94 @@ describe("c-manual-build: the drawer, holding and the outlines (ADR 0008 part 8)
     await flush();
     expect(palette(element).short).toBe(0);
     expect(palette(element).shortOnly).toBe(false);
-    expect(names(element)).toEqual(["Boating", "Soccer", "Swim"]);
+    // All of them, Soccer still in the place it had.
+    expect(names(element)).toEqual(["Soccer", "Boating", "Swim"]);
     await press(cell(element, "0-2"), "z", { ctrlKey: true });
     await flush();
     expect(palette(element).short).toBe(1);
     expect(palette(element).shortOnly).toBe(false);
+  });
+
+  // LOCK-4.17
+  it("the tiles keep their places while things are placed, and short ones lead again on another day", async () => {
+    const start = withRecords();
+    const activities = start.activities.map((one) => ({
+      ...one,
+      minPerWeek: Math.min(one.minPerWeek || 0, 1)
+    }));
+    const element = await render({ ...start, activities });
+    expect(names(element)).toEqual(["Soccer", "Boating", "Swim"]);
+    saveSlots.mockResolvedValueOnce({
+      conflicts: [],
+      schedule: schedule(MONDAY_ITEMS, ["1,2,3", "1,3,"])
+    });
+    chip(element, "a3").click();
+    await press(cell(element, "0-2"), " ");
+    await flush();
+    // None is short now, and nothing moved.
+    expect(palette(element).short).toBe(0);
+    expect(names(element)).toEqual(["Soccer", "Boating", "Swim"]);
+    q(element, '[data-id="day-pills"] button[data-index="1"]').click();
+    await flush();
+    expect(names(element)).toEqual(["Boating", "Soccer", "Swim"]);
+  });
+
+  // LOCK-4.14
+  it.each([
+    ["a tile", (element) => chip(element, "a1")],
+    ["a cell", (element) => cell(element, "0-1")]
+  ])(
+    "a drag lets go of what was picked up before, dragging %s",
+    async (_, from) => {
+      const element = await render(withRecords());
+      chip(element, "a3").click();
+      await flush();
+      expect(palette(element).pickedId).toBe("a3");
+      await fire(from(element), "dragstart");
+      from(element).dispatchEvent(
+        new CustomEvent("dragend", { bubbles: true, composed: true })
+      );
+      await flush();
+      expect(palette(element).pickedId).toBeNull();
+      // So the next plain click on a cell puts nothing there.
+      cell(element, "0-2").click();
+      await flush();
+      expect(saveSlots).not.toHaveBeenCalled();
+    }
+  );
+
+  // LOCK-4.14
+  it.each(["event", "elective"])(
+    "so does a drag of an %s's tile",
+    async (kind) => {
+      const element = await render(withRecords());
+      chip(element, "a3").click();
+      await flush();
+      await tell(element, `${kind}dragstart`, { id: "x1" });
+      palette(element).dispatchEvent(
+        new CustomEvent("dragend", { bubbles: true, composed: true })
+      );
+      await flush();
+      expect(palette(element).pickedId).toBeNull();
+    }
+  );
+
+  // LOCK-4.16
+  it("typing on a cell opens its typing box with the letter in", async () => {
+    const element = await render(withRecords());
+    chip(element, "a3").click();
+    await flush();
+    await press(cell(element, "0-2"), "b");
+    // What was held is let go, not put down by the letter.
+    expect(palette(element).pickedId).toBeNull();
+    const input = q(element, '[data-id="slot-input"]');
+    expect(input.value).toBe("b");
+    expect(
+      [
+        ...q(element, '[data-id="slot-editor"]').querySelectorAll(".option")
+      ].map((one) => one.textContent)
+    ).toEqual(["Boating", 'Add "b" to activities']);
+    expect(saveSlots).not.toHaveBeenCalled();
   });
 
   it("a tile under the pointer outlines its activity's cells; leaving it takes them away", async () => {

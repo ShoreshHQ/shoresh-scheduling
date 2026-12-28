@@ -287,6 +287,8 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   measureMemo = { checked: null, activities: null, result: null };
   // The drawer's measure in Group View (one bunk's), and the Open cells a held activity fits.
   bunkMeasureMemo = { key: null, checked: null, result: null };
+  // Where the drawer's tiles sit (tileOrder), until another week, day, view or bunk is opened.
+  tileOrderMemo = { key: null, ids: [] };
   fitsMemo = { key: null, checked: null, result: [] };
   barFit = new BarFit();
   // The week's replaced days, worked out once per draft's specials.
@@ -648,6 +650,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     // The week as the server last sent it, without edits still waiting to save.
     this.server = draft ? draft.schedule : null;
     if (fresh && draft) {
+      this.tileOrderMemo.key = null;
       this.toolNotice = null;
       this.pulseKeys = [];
       this.chosen = null;
@@ -683,6 +686,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   @api
   restored(draft) {
     this.startHistoryOver();
+    this.tileOrderMemo.key = null;
     this.toolNotice = null;
     this.show(draft, false);
   }
@@ -1384,13 +1388,14 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     this.announce(`${found ? found.name : ""} picked up.`);
     const grid = this.template.querySelector('[data-id="edit-grid"]');
     if (grid) {
-      grid.focusCell();
+      grid.focusCell(null, { still: true });
     }
   }
 
   handleEventDragStart(event) {
     const { id } = event.detail;
     const found = this.events.find((e) => e.id === id);
+    this.picked = null;
     this.dragging = { kind: "event", id, name: found ? found.name : "" };
   }
 
@@ -1498,13 +1503,14 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     this.announce(`${found ? found.name : ""} picked up.`);
     const grid = this.template.querySelector('[data-id="edit-grid"]');
     if (grid) {
-      grid.focusCell();
+      grid.focusCell(null, { still: true });
     }
   }
 
   handleElectiveDragStart(event) {
     const { id } = event.detail;
     const found = this.electives.find((e) => e.id === id);
+    this.picked = null;
     this.dragging = { kind: "elective", id, name: found ? found.name : "" };
   }
 
@@ -1784,7 +1790,11 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     if (!cell || !cell.slot) {
       return;
     }
-    if (this.picked) {
+    const { rect, typed = "" } = event.detail;
+    if (this.picked && typed) {
+      // Typing a name isn't putting down what is held.
+      this.letGo();
+    } else if (this.picked) {
       this.handleCellSpace(event);
       return;
     }
@@ -1792,13 +1802,12 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
       this.requestUnlock(cell);
       return;
     }
-    const { rect } = event.detail;
     this.editor = {
       key: cell.key,
       slot: cell.slot,
       top: rect.bottom + 4,
       left: rect.left,
-      text: "",
+      text: typed,
       highlight: 0
     };
 
@@ -1831,7 +1840,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     if (last && last.key === cell.key && now - last.at < UNLOCK_ASK_MS) {
       // A double-click (click, click, double-click) or Enter after a click is one request.
       if (grid) {
-        grid.focusCell(cell.key);
+        grid.focusCell(cell.key, { still: true });
       }
       return;
     }
@@ -1841,7 +1850,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
       })
     );
     if (grid) {
-      grid.focusCell(cell.key);
+      grid.focusCell(cell.key, { still: true });
     }
   }
 
@@ -2621,8 +2630,26 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
       this.drawerMeasure,
       (this.draft && this.draft.activities) || [],
       this.filter,
-      this.isShortOnly
+      this.isShortOnly,
+      this.tileOrder
     );
+  }
+  /**
+   * The tiles' places, worked out when a week, day, view or bunk is opened and kept while things are
+   * placed on it, so the next tile is where it was (LOCK-4.17).
+   */
+  get tileOrder() {
+    const memo = this.tileOrderMemo;
+    const key = `${this.view}|${this.dayIndex}|${this.groupKey}`;
+    if (memo.key !== key && this.draft) {
+      memo.key = key;
+      memo.ids = drawerTiles(
+        this.drawerMeasure,
+        this.draft.activities || [],
+        ""
+      ).map((tile) => tile.id);
+    }
+    return memo.ids;
   }
   get shortActivities() {
     return shortCount(
@@ -2771,12 +2798,13 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     this.announce(`${this.activityName(id)} picked up.`);
     const grid = this.template.querySelector('[data-id="edit-grid"]');
     if (grid) {
-      grid.focusCell();
+      grid.focusCell(null, { still: true });
     }
   }
 
   handleActivityDragStart(event) {
     const { id } = event.detail;
+    this.picked = null;
     this.dragging = { kind: "activity", id, name: this.activityName(id) };
   }
 
@@ -2820,6 +2848,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   // ---------- dragging, picking up, putting down ----------
 
   handleCellDragStart(event) {
+    this.picked = null;
     const cell = this.cellByKey(event.detail.key);
     if (cell && cell.movable) {
       this.dragging = {

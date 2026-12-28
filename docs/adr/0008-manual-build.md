@@ -102,7 +102,8 @@ the baseline), `projects/shoresh-design-guide`. Desktop: `src/screens/ScheduleSc
      not offered as a conflict).
      Slots are compared exactly (Apex `==` ignores capitals, so `equals` is used).
      Items no slot uses any more are dropped from the day's list (`ScheduleGrid.dropUnusedItems`).
-6. **Typing a name** (desktop `CellInlineEditor`). Double-click, Enter, or F2 on a slot opens a
+6. **Typing a name** (desktop `CellInlineEditor`). Double-click, Enter, or F2 on a slot, or (since
+   2026-12-27, LOCK-4.16) typing the name's first letter there, opens a
    small box under it, named for the slot (_Bunk 1 · Monday · Period 2_). It lists, filtered as
    you type (spaces and capitals aside):
    - **Open**, when the slot is filled and nothing is typed;
@@ -1221,7 +1222,8 @@ Generated Schedule (ADR 0010) and the Schedules page get the same look.
      (`measureWeek`'s under count adds up what each is missing). When the last one is placed it
      takes itself off.
    - **Order:** activities under their goal first, then the rest, each by name (the desktop
-     lists still needed first).
+     lists still needed first), worked out when a week, day, view or bunk is opened and kept
+     while things are placed (LOCK-4.17), so no tile moves from under the pointer.
    - **What it counts:** Daily View the camp, by `measureWeek` (the counter's numbers: a bunk
      counts only up to its own goal; over counts only the bunks past the limit). Group View the
      one bunk shown, measured the same way on its own (the desktop's list counts one group
@@ -1229,8 +1231,8 @@ Generated Schedule (ADR 0010) and the Schedules page get the same look.
      targets times the bunks, `countLabel`) so the drawer and the counter can never disagree
      (`spacing-spec.md` part 1).
    - **Every way to place stays:** drag a tile onto a cell; click (or Enter, or Space on) a tile
-     to hold it, then click a cell or press Space on it; type in a cell (Enter, F2 or a
-     double-click); drag a placement back onto the drawer to take it out.
+     to hold it, then click a cell or press Space on it; type in a cell (its first
+     letter, Enter, F2 or a double-click); drag a placement back onto the drawer to take it out.
 7. **Holding a tile** (picked up, or being dragged) outlines every cell of its activity and
    draws the dashed **fits here** inside each Open cell where it fits: there is room for its
    whole length (no bunk away, nothing locked or filled in the way) and putting it there gives

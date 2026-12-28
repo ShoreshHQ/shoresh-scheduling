@@ -110,7 +110,7 @@ function commitPlaced(page, result, cell) {
     // The cell keeps focus, or the cell it is now drawn as one with (its own may be gone).
     const grid = page.template.querySelector('[data-id="edit-grid"]');
     if (grid) {
-      grid.focusCell(cell.key);
+      grid.focusCell(cell.key, { still: true });
     }
   }
 }

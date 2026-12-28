@@ -271,10 +271,8 @@ describe("c-schedule-grid", () => {
           .map((r) => r.body)
           .join(";");
       const lock = body(".cell-lock");
-      expect(lock).toMatch(/position:\s*absolute/);
-      expect(lock).toMatch(/right:\s*6px/);
-      expect(lock).toMatch(/bottom:\s*6px/);
-      expect(lock).not.toMatch(/top:/);
+      expect(lock).toMatch(/align-self:\s*flex-end/);
+      expect(lock).toMatch(/justify-content:\s*flex-end/);
       // No border, outline or edge for a lock: the padlock is the whole mark. (Locked empty
       // keeps the recessed look every empty cell has.)
       rules
@@ -282,10 +280,130 @@ describe("c-schedule-grid", () => {
         .forEach((r) =>
           expect(r.body).not.toMatch(/border|outline|box-shadow/)
         );
-      // The name keeps clear of the padlock (6 + 12).
-      const locked = body(".cell_locked .cell-inner");
-      expect(locked).toMatch(/padding-top:\s*18px/);
-      expect(locked).toMatch(/padding-bottom:\s*18px/);
+    });
+
+    // LOCK-6.4: measured in a real browser by cloudflare/app/test/bar-drag-walk.test.ts.
+    it("a lock asks for no more height than the cell had", () => {
+      const css = require("fs").readFileSync(
+        require("path").join(__dirname, "../scheduleGrid.css"),
+        "utf8"
+      );
+      const rule = (selector) =>
+        css.split(`\n${selector} {`)[1].split("}")[0].replace(/\s+/g, " ");
+      // Unlocked: one step above the words and one below. Locked: both of them below, no more.
+      expect(rule(".cell-inner")).toContain("padding: var(--scheduler-s2) ");
+      const locked = rule(".cell_locked .cell-inner");
+      expect(locked).toContain("--lock-room: calc(2 * var(--scheduler-s2))");
+      expect(locked).toContain("padding-top: 0; padding-bottom: 0;");
+      expect(rule(".cell-lock")).toContain("min-height: var(--lock-room)");
+    });
+
+    // LOCK-4.16
+    it("typing a letter or number on a cell asks to change it with that letter, and no shortcut does", async () => {
+      const element = editable([GRID.cells[0], GRID.cells[1]]);
+      const asked = jest.fn();
+      element.addEventListener("editcell", (e) => asked(e.detail.typed));
+      await flush();
+      const key = (init) => {
+        const event = new KeyboardEvent("keydown", {
+          bubbles: true,
+          composed: true,
+          cancelable: true,
+          ...init
+        });
+        element.shadowRoot
+          .querySelector('[data-cell="1-0"]')
+          .dispatchEvent(event);
+        return event.defaultPrevented;
+      };
+      // The letter goes in the box once: not typed there by the browser as well.
+      ["k", "K", "4", "\u05d0", "\u00e9"].forEach((one) =>
+        expect(key({ key: one })).toBe(true)
+      );
+      expect(asked.mock.calls.flat()).toEqual([
+        "k",
+        "K",
+        "4",
+        "\u05d0",
+        "\u00e9"
+      ]);
+      asked.mockClear();
+      [
+        { key: "c", ctrlKey: true },
+        { key: "v", metaKey: true },
+        { key: "f", altKey: true },
+        { key: "k", isComposing: true },
+        { key: "Process" },
+        { key: "Dead" },
+        { key: "Tab" },
+        { key: "?" },
+        { key: " " },
+        { key: "Delete" },
+        { key: "ArrowDown" }
+      ].forEach((init) => key(init));
+      expect(asked).not.toHaveBeenCalled();
+    });
+
+    // LOCK-4.15
+    it("a press of the mouse never scrolls to the cell focus goes to, a key does", async () => {
+      const element = editable([GRID.cells[0], GRID.cells[1]]);
+      await flush();
+      const focus = jest.spyOn(
+        element.shadowRoot.querySelector('[data-cell="1-0"]'),
+        "focus"
+      );
+      const after = async (event, how) => {
+        window.dispatchEvent(event);
+        element.focusCell("1-0", how);
+        await flush();
+        return focus.mock.lastCall[0].preventScroll;
+      };
+      const press = () => new CustomEvent("pointerdown");
+      const enter = () => new KeyboardEvent("keydown", { key: "Enter" });
+      expect(await after(press(), { still: true })).toBe(true);
+      expect(await after(enter(), { still: true })).toBe(false);
+      // Asked to show a cell (from the Why list), it is brought into view all the same.
+      expect(await after(press())).toBe(false);
+    });
+
+    // LOCK-4.14
+    it("a drag is answered as it comes onto a cell, and between two cells the nearer takes the drop", async () => {
+      const element = editable([GRID.cells[0], GRID.cells[1]]);
+      const dropped = jest.fn();
+      element.addEventListener("celldrop", (e) => dropped(e.detail.key));
+      await flush();
+      const root = element.shadowRoot;
+      const body = root.querySelector(".grid_body");
+      body.style.columnGap = "8px";
+      const place = (key, left, right) => {
+        root.querySelector(`[data-cell="${key}"]`).getBoundingClientRect =
+          () => ({ left, right, top: 0, bottom: 50, height: 50 });
+      };
+      place("0-0", 0, 100);
+      place("1-0", 108, 208);
+      const drag = (type, on, clientX = 0) => {
+        const event = new MouseEvent(type, {
+          bubbles: true,
+          composed: true,
+          cancelable: true,
+          clientX,
+          clientY: 20
+        });
+        on.dispatchEvent(event);
+        return event.defaultPrevented;
+      };
+      const name = root.querySelector('[data-cell="1-0"] .cell-name');
+      expect(drag("dragenter", name)).toBe(true);
+      expect(drag("dragover", name)).toBe(true);
+      ["dragenter", "dragover", "drop"].forEach((type) => {
+        expect(drag(type, body, 102)).toBe(true);
+        expect(drag(type, body, 106)).toBe(true);
+      });
+      expect(dropped.mock.calls.flat()).toEqual(["0-0", "1-0"]);
+      // Farther than the gap from any cell, or on a time or a name over the columns: nothing.
+      expect(drag("dragover", body, 300)).toBe(false);
+      expect(drag("dragover", root.querySelector(".row-head"), 2)).toBe(false);
+      expect(drag("dragover", root.querySelector(".head"), 2)).toBe(false);
     });
 
     it("says which cell focus reached", async () => {

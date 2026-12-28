@@ -9,6 +9,13 @@ function dragData(event) {
   return event.dataTransfer ? event.dataTransfer.getData("text/plain") : "";
 }
 const CLEAR_KEYS = new Set(["Delete", "Backspace"]);
+/** A letter or number typed on a cell: not a shortcut, nor part of an input method's word. */
+const startsTyping = (event) =>
+  /^[\p{L}\p{N}]$/u.test(event.key) &&
+  !event.ctrlKey &&
+  !event.metaKey &&
+  !event.altKey &&
+  !event.isComposing;
 // What may cut a name shown whole again ("blur": a press in another frame).
 const CUT_AGAIN = ["pointerdown", "keydown", "blur"];
 
@@ -26,11 +33,12 @@ const CUT_AGAIN = ["pointerdown", "keydown", "blur"];
  *
  * Editable, it is a grid with one cell in the tab order: arrow keys move between cells; Enter, F2,
  * or a double-click asks to change the cell ("editcell", with the cell's key and where it is on
- * screen); Delete or Backspace asks to clear it ("clearcell"); Space picks it up or puts down
+ * screen), and so does typing a letter or number, which goes along ("typed", LOCK-4.16);
+ * Delete or Backspace asks to clear it ("clearcell"); Space picks it up or puts down
  * what was picked ("cellspace"); Escape lets go ("cellescape"); Shift with Up or Down makes it a
  * block shorter or longer ("cellresize"). A click is "cellclick" ("handleclick" on a cell's bottom
  * handle). Cells marked draggable can be dragged ("celldragstart"), and anything dropped on a cell
- * is "celldrop". The page decides what may change.
+ * is "celldrop"; one between two cells is on the nearer (LOCK-4.14). The page decides what may change.
  *
  * The bottom handle stretches a placement with the pointer (desktop useSpanExtendDrag.js): pressed
  * anywhere in its area and moved, the cell itself grows or shrinks block by block under the
@@ -94,6 +102,8 @@ export default class ScheduleGrid extends LightningElement {
   // The cell pressed (a finger has no hover) or with keyboard focus: its name shows whole, until
   // focus leaves it, Escape, or a press anywhere.
   wholeKey = null;
+  // The last thing pressed anywhere was the mouse or a finger, not a key.
+  byPointer = false;
   // A stretch by the handle: where it began ({ key, pointerId, x, y, row, column, length, name,
   // moved }), and what it shows now ({ key, name, length, blocked, stopped, above }).
   pressed = null;
@@ -107,9 +117,12 @@ export default class ScheduleGrid extends LightningElement {
   // The cell focus is being moved to while cells are chosen (its cellfocus says extend), or null.
   extendFocusKey = null;
 
-  /** Moves keyboard focus to a cell (after an editor closes, say). */
+  /**
+   * Moves keyboard focus to a cell (after an editor closes, say). still: after a press of the mouse
+   * or a finger nothing scrolls to it, so what was pressed stays under the pointer (LOCK-4.15).
+   */
   @api
-  focusCell(key) {
+  focusCell(key, { still = false } = {}) {
     if (key) {
       this.activeKey = key;
     }
@@ -117,7 +130,7 @@ export default class ScheduleGrid extends LightningElement {
     Promise.resolve().then(() => {
       const cell = this.cellElement(this.currentKey);
       if (cell) {
-        cell.focus();
+        cell.focus({ preventScroll: still && this.byPointer });
       }
     });
   }
@@ -358,6 +371,9 @@ export default class ScheduleGrid extends LightningElement {
   }
   /** A press in the grid clears it here first; its click then shows the cell pressed. */
   cutAgain = (event) => {
+    if (event.type !== "blur") {
+      this.byPointer = event.type === "pointerdown";
+    }
     if (event.type !== "keydown" || event.key === "Escape") {
       this.wholeKey = null;
     }
@@ -528,10 +544,15 @@ export default class ScheduleGrid extends LightningElement {
     return `grid-template-columns: var(--scheduler-head-w) repeat(${this.columns.length}, minmax(0, 1fr));`;
   }
 
-  /** Activity rows at least a tile tall, slim rows the short height (spacing-spec-continuous). */
+  /**
+   * Activity rows at least a tile tall, slim rows the short height (spacing-spec-continuous). On a
+   * narrow window a tile is a little less than two lines need, so a row has those from the start:
+   * a two-line name placed in it makes nothing under it move (LOCK-4.15).
+   */
   get bodyStyle() {
     const rows = this.bodyRows;
-    const tall = "minmax(var(--scheduler-tile-h), auto)";
+    const tall =
+      "minmax(max(var(--scheduler-tile-h), 2.5em + 2 * var(--scheduler-s2)), auto)";
     const heights = rows.length
       ? rows
           .map((row) => (row.slim ? "var(--scheduler-short-h)" : tall))
@@ -650,6 +671,9 @@ export default class ScheduleGrid extends LightningElement {
       } else if (CLEAR_KEYS.has(event.key)) {
         event.preventDefault();
         this.ask("clearcell", key, event.target);
+      } else if (startsTyping(event)) {
+        event.preventDefault();
+        this.ask("editcell", key, event.target, { typed: event.key });
       }
       return;
     }
@@ -682,7 +706,7 @@ export default class ScheduleGrid extends LightningElement {
     if (key !== focused) {
       this.extendFocusKey = key;
     }
-    this.focusCell(key);
+    this.focusCell(key, { still: true });
   }
 
   handleDoubleClick(event) {
@@ -986,8 +1010,42 @@ export default class ScheduleGrid extends LightningElement {
     );
   }
 
+  /**
+   * The cell a drag is over, or in the gap between cells the nearest one: a hand can't see that it
+   * let go a few pixels beside a cell (LOCK-4.14). None over the names, the times or the legend.
+   */
+  dropKeyOf(event) {
+    const key = this.cellKeyOf(event);
+    if (
+      key ||
+      !this.editable ||
+      !event.target.classList.contains("grid_body")
+    ) {
+      return key;
+    }
+    let nearest = null;
+    let least = parseFloat(getComputedStyle(event.target).columnGap) || 0;
+    this.template.querySelectorAll("[data-cell]").forEach((cell) => {
+      const { left, right, top, bottom } = cell.getBoundingClientRect();
+      const away = Math.hypot(
+        Math.max(left - event.clientX, 0, event.clientX - right),
+        Math.max(top - event.clientY, 0, event.clientY - bottom)
+      );
+      if (away <= least) {
+        least = away;
+        nearest = cell.dataset.cell;
+      }
+    });
+    return nearest;
+  }
+
+  /**
+   * Entering is answered as well as moving over: the browser asks only "dragenter" as the pointer
+   * comes onto a cell, or onto the name in it, and let go before the next move an unanswered one
+   * loses the drop.
+   */
   handleDragOver(event) {
-    if (this.cellKeyOf(event)) {
+    if (this.dropKeyOf(event)) {
       event.preventDefault();
     }
   }
@@ -997,7 +1055,7 @@ export default class ScheduleGrid extends LightningElement {
    * how far down the cell it landed (0 top to 1 bottom).
    */
   handleDrop(event) {
-    const key = this.cellKeyOf(event);
+    const key = this.dropKeyOf(event);
     if (!key) {
       return;
     }
@@ -1010,12 +1068,13 @@ export default class ScheduleGrid extends LightningElement {
     this.send("celldrop", { key, data: dragData(event), at });
   }
 
-  ask(name, key, element) {
+  ask(name, key, element, more = {}) {
     const rect = element.getBoundingClientRect();
     this.dispatchEvent(
       new CustomEvent(name, {
         detail: {
           key,
+          ...more,
           rect: {
             top: rect.top,
             left: rect.left,
