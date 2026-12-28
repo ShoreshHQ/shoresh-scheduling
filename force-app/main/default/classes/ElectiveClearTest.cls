@@ -532,6 +532,45 @@ private class ElectiveClearTest {
     }
   }
 
+  // ---------------------------------------------------------------- a Clear left stopped in another week
+
+  /** A Clear of the week's runs that stopped at 4,500 of 9,000 and was left (ElectiveBigSave marks). */
+  private static void stopWeekOne(ClearCamp camp) {
+    Database.update(
+      new ElectiveRun__c(
+        Id = camp.week1Run,
+        SaveDone__c = 4500,
+        SaveTotal__c = 9000,
+        SaveProblem__c = 'A part of it couldn\'t be saved, so the rest wasn\'t.'
+      ),
+      AccessLevel.USER_MODE
+    );
+  }
+
+  // ELECT-5.17: a Clear reports its own progress, never another week's left stopped.
+  @IsTest
+  static void aBigClearOfWeekTwoReportsItsOwnCountWhileWeekOneStaysStopped() {
+    System.runAs(TestData.scheduler()) {
+      ClearCamp camp = new ClearCamp();
+      stopWeekOne(camp);
+      ElectiveSeatSaves.rowBound = 5;
+      ElectiveBigSave.part = 10;
+      ElectiveBigSave.holdInTest = true;
+
+      Test.startTest();
+      ElectiveClear.Result result = camp.clear(
+        camp.ids.get('Week 2'),
+        camp.stamp()
+      );
+      Test.stopTest();
+
+      Assert.isNotNull(result.picture.save, 'Week 2 is clearing');
+      Assert.isTrue(result.picture.save.isSaving(), 'Its own, still going');
+      Assert.areEqual(0, result.picture.save.done.intValue());
+      Assert.areEqual(280, result.picture.save.total.intValue(), 'Week 2');
+    }
+  }
+
   // ---------------------------------------------------------------- the downloads' read
 
   @IsTest
