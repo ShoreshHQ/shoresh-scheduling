@@ -687,15 +687,15 @@ cmd_report() {
     bad=1
     ;;
   esac
-  # The seats visits, whose own four jobs say what they ran.
-  local boards=${SEAT_BOARDS:-0}
-  if [ "$boards" != 0 ]; then
-    if [ "${RESULT_BOARDS:-}" = success ]; then
-      say "**Elective seats: $((4 * boards)) made-up runs and as many visits, the screen before and now the same.**"
-    else
-      say "**The elective seats visits did not succeed (${RESULT_BOARDS:-no result}).**"
-      bad=1
-    fi
+  # The seats visits, whose own four jobs say what they ran. What came of them is the jobs' word, never
+  # the number asked: that can be empty when they ran.
+  local boards=${SEAT_BOARDS:-0} came=${RESULT_BOARDS:-skipped}
+  if [ "$came" != success ] && { [ "$came" != skipped ] || [ "$boards" != 0 ]; }; then
+    say "**The elective seats visits did not succeed ($came).**"
+    say ""
+    bad=1
+  elif [ "$boards" != 0 ]; then
+    say "**Elective seats: $((4 * boards)) made-up runs and as many visits, the screen before and now the same.**"
     say ""
   elif [ "$shards" -eq 0 ] && [ ! -f "$mfile" ]; then
     say "**Nothing ran.**"

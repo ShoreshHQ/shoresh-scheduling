@@ -8,6 +8,8 @@ const os = require("os");
 const path = require("path");
 const { createSeal } = require("./data/sealed-run");
 
+const { load } = require("js-yaml");
+
 const SCRIPT = path.join(__dirname, "..", "engine-proof.sh");
 const SHA = "a".repeat(40);
 let at;
@@ -96,9 +98,59 @@ describe("engine-proof.sh report", () => {
     }
   );
 
+  it.each([undefined, "", "0"])(
+    "fails when visits failed though the number asked reads %j",
+    (SEAT_BOARDS) => {
+      for (const RESULT_BOARDS of ["failure", "cancelled"]) {
+        const { status, said } = report({
+          ...(SEAT_BOARDS !== undefined && { SEAT_BOARDS }),
+          RESULT_BOARDS,
+          // Camps were asked for as well: a mistakes run stands in for them.
+          RESULT_MUTANTS: "success"
+        });
+        expect(said).toContain("visits did not succeed");
+        expect(status).not.toBe(0);
+      }
+    }
+  );
+
   it("fails when nothing ran", () => {
     const { status, said } = report({});
     expect(status).not.toBe(0);
     expect(said).toContain("Nothing ran");
+  });
+});
+
+describe("engine-proof.yml", () => {
+  const { jobs } = load(
+    fs.readFileSync(
+      path.join(__dirname, "../../.github/workflows/engine-proof.yml"),
+      "utf8"
+    )
+  );
+  const stepOf = (job, name) => job.steps.find((one) => one.name === name);
+
+  it("gives the totals what the elective seats visits came to", () => {
+    expect(jobs.report.needs).toContain("boards");
+    const { env } = stepOf(
+      jobs.report,
+      "Totals, and every shard accounted for"
+    );
+    expect(env.RESULT_BOARDS).toBe("${{ needs.boards.result }}");
+    expect(env.SEAT_BOARDS).toBe("${{ inputs.seat_boards }}");
+  });
+
+  it("lets no failed visit pass", () => {
+    const visits = stepOf(jobs.boards, "The boards");
+    for (const one of [jobs.boards, ...jobs.boards.steps]) {
+      expect(one).not.toHaveProperty("continue-on-error");
+    }
+    // Named, bash stops at the first failure in a pipe; unnamed, it takes tee's word.
+    expect(visits.shell).toBe("bash");
+    const [, ran] = visits.run.split(/(?=^node --test )/m);
+    expect(ran.trim()).toBe(
+      'node --test test/seat-boards.test.ts test/seats-open-as-today.test.ts | tee -a "$GITHUB_STEP_SUMMARY"'
+    );
+    expect(visits.run).not.toMatch(/set \+/);
   });
 });

@@ -452,6 +452,53 @@ it("the camp changes its words while the screen is open", async () => {
   assert.equal(title, "Chug Seats");
 });
 
+it("keeps each picker the same element, so the cursor stays on it", async () => {
+  const both = await opened(CAMP, { weekId: "w1", setId: "e1" });
+  const [, now] = both.visits;
+  const pickers = () =>
+    (["week", "set", "schedule"] as const).map((of) => now.picker(of));
+  const [week, set, schedule] = pickers();
+  assert.ok(week && set && schedule);
+  await both.picks("schedule", "s1b");
+  assert.deepEqual(pickers(), [week, set, schedule]);
+  assert.ok(pickers().every((one, i) => one === [week, set, schedule][i]));
+  await both.picks("week", "w2");
+  await both.settles();
+  assert.ok(now.picker("week") === week && now.picker("set") === set);
+  await both.picks("week", "w1");
+  await both.settles();
+  assert.ok(now.picker("schedule") === schedule);
+});
+
+it("draws the pickers in another place at once, and they still choose", async () => {
+  const both = await opened(CAMP, { weekId: "w1", setId: "e1" });
+  const before = both.shows("heading");
+  both.visits[1].another();
+  assert.deepEqual(both.shows("heading"), before);
+  await both.picks("week", "w2");
+});
+
+it("shows a name or a word with marks in it as it was typed", async () => {
+  const typed = "<b>x</b> & <i>y</i>";
+  const visit = openers[1].visit([
+    { term: "Elective", singular: typed, plural: typed, isCustom: true }
+  ]);
+  const { screen } = visit;
+  const setup = setupOf({ ...CAMP, sets: ["e1"] });
+  const named = JSON.parse(
+    JSON.stringify(setup).replaceAll('"Set 1"', JSON.stringify(typed))
+  ) as object;
+  screen.setup = named;
+  screen.opening = { weekId: "w1", setId: "e1" };
+  visit.requests[0]?.resolve({
+    runs: CAMP.runs.filter(({ setId }) => setId === "e1")
+  });
+  await heard();
+  const { title, parts } = visit.drawn()["heading"] as HeadingDrawn;
+  assert.equal(title, `${typed} Seats`);
+  assert.equal(parts?.[1]?.[1], typed);
+});
+
 it("measures the bar again for what its pickers now say, and once they say it", async () => {
   const visit = openers[1].visit();
   const { screen } = visit;

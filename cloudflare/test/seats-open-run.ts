@@ -81,6 +81,9 @@ export interface Visit {
   readonly drawn: () => Readonly<Record<string, unknown>>;
   /** Another chosen in one of its pickers. */
   readonly picks: (picker: PickerId, value: string) => void;
+  readonly picker: (of: PickerId) => HTMLElement | null;
+  /** Its pickers' place is another now. */
+  readonly another: () => HTMLElement;
 }
 export interface Opener {
   readonly visit: (words?: readonly object[]) => Visit;
@@ -182,6 +185,11 @@ class Rooms {
   picker(of: PickerId): HTMLElement | null {
     return this.#where?.querySelector<HTMLElement>(`[data-id="${of}"]`) ?? null;
   }
+  /** Another place for the pickers, as when the bar itself is drawn anew. */
+  another(): HTMLElement {
+    this.#where = document.createElement("div");
+    return this.#where;
+  }
   /** Draws it as Lightning does: the rest of the html, then the screen is told. */
   heading(screen: Screen): object | null {
     const isThere = this.#read("clearing") !== true;
@@ -197,8 +205,14 @@ class Rooms {
     if (this.#heading === null) {
       return null;
     }
+    const name = this.#heading.querySelector("h2[data-heading]");
+    // Read out, and somewhere for the cursor to land, but never seen or stopped at.
+    assert.equal(name?.className, "slds-assistive-text");
+    assert.equal(name.getAttribute("tabindex"), "-1");
+    // Its parts are the bar's own.
+    assert.equal(this.#where?.style.display ?? "contents", "contents");
     return {
-      title: this.#heading.querySelector("h2[data-heading]")?.textContent,
+      title: name.textContent,
       parts:
         this.#where === null
           ? null
@@ -210,9 +224,10 @@ class Rooms {
               }
               const [line, shown] =
                 i === 0 ? [null, part.children[0]] : part.children;
-              assert.ok(
-                line === null || line?.className === "scheduler-rail-line"
-              );
+              if (line !== null) {
+                assert.equal(line?.className, "scheduler-rail-line");
+                assert.equal(line.getAttribute("role"), "presentation");
+              }
               const [is, how] = part.className.split(" ");
               assert.equal(is, "bar-part");
               return [[how, this.#drawn(shown as Drawn | undefined)]];
@@ -302,6 +317,8 @@ export { runViewOfSeed } from "${REPO}/rulebook/differential/boardCamps.js";
         screen,
         requests,
         events,
+        picker: (of) => rooms.picker(of),
+        another: () => rooms.another(),
         picks(picker, value) {
           const chosen = { detail: { value } };
           if (drawsItself) {
