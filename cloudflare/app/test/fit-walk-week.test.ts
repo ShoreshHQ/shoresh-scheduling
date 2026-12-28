@@ -131,7 +131,7 @@ fitWalk("week", ({ w, at, walk }) => {
       const built = await week.all();
       const { one } = twoOf(built);
       await week.type(one, "Swim");
-      await week.shows(built, { [one]: "Swim*" });
+      await week.shows(built, { [one]: "Swim" });
       await to(page, "activities");
       await page
         .locator('[data-screen="activities"] lightning-input input')

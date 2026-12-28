@@ -319,7 +319,7 @@ describe("c-week-editor: Copy and Paste", () => {
     expect(q(element, '[data-id="paste"]').disabled).toBe(true);
   });
 
-  it("on Generated, pasted cells lock, as a hand edit does there", async () => {
+  it("on Generated, pasted cells are changed by hand, not locked: their Undo names that mark", async () => {
     const { element, saveRuns } = await render(["1,2,", "1,,"], {
       locks: []
     });
@@ -327,8 +327,14 @@ describe("c-week-editor: Copy and Paste", () => {
     await pasteAt(element, "1-1");
     expect(sentRuns(saveRuns, 0)[0].locksBefore).toEqual([""]);
     expect(
-      cell(element, "1-1").querySelector('[data-id="lock-words"]').textContent
-    ).toBe("Locked");
+      cell(element, "1-1").querySelector('[data-id="lock-words"]')
+    ).toBeNull();
+    q(element, '[data-id="undo"]').click();
+    await flush();
+    expect(sentRuns(saveRuns, 1)[0]).toMatchObject({
+      locksBefore: ["2"],
+      locksAfter: [""]
+    });
   });
 
   it("on Generated, a locked cell is left as it is and said; the rest is pasted", async () => {

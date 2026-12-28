@@ -62,6 +62,7 @@ export function runsSaved(result) {
   return {
     status: "saved",
     conflicts: result.conflicts,
+    marksFound: result.marksFound || [],
     schedule: result.schedule
   };
 }

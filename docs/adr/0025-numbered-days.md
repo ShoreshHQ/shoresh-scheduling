@@ -56,8 +56,10 @@ had this, so there is no desktop spec. Builds on ADR [0022](0022-any-day-of-the-
      it: "Day 3: Color War stays"), a day switched to its rain plan in either week, a group away
      in either week (its row, said once), a group or a time block the source week's day lacks
      (`WeekApplyKeep`).
-   - **What Apply fills is locked on Generated Schedule,** as a hand edit's cells are (LOCK-1.1,
-     WEEK-6.2), so a Rebuild keeps it; Manual Build has no locks.
+   - **What Apply fills is marked changed by hand on Generated Schedule,** as a hand edit's cells are
+     (LOCK-1.1, WEEK-6.2; until 2026-12-27, locked), so a Rebuild keeps it; Manual Build has no marks.
+     Cells changed by hand it replaces are counted and named before the yes, and the week is kept in
+     its Versions first.
    - **One week per call.** Each week reads its setup and both weeks' days, and writes a version
      and a draft: reasoned at 12 to 25 queries for the preview and up to 45 for the apply (bounds
      in `WeekApplyTest`, not yet measured), so 8 weeks can't fit the limit of 100 queries in one

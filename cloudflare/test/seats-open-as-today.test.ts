@@ -1,5 +1,5 @@
 /**
- * Which run Elective Seats opens, before `open-run.ts` and now: the same steps on the whole screen, and
+ * Elective Seats as today's own files open its runs and draw it, and as the online page does: the same steps on the whole screen, and
  * after each, at once and when its answers are heard, the same requests in the same order, everything
  * drawn, every sentence and everything told to the page. Chosen steps first, then made-up ones: `SEAT_OPENS`
  * visits of 40 steps (default 300; more on GitHub, skills/engine-proof), from `SEAT_OPENS_FROM`.
@@ -7,17 +7,21 @@
 import assert from "node:assert/strict";
 import { before, it } from "node:test";
 import {
+  firstDifference,
   heard,
   IN_HEADING,
+  MAY_FAIL,
   opensAsItDid,
   opensNow,
   pageOf,
   type HeadingDrawn,
   type Opener,
+  type Press,
   type PickerId,
   type Screen,
   type Visit
 } from "./seats-open-run.ts";
+import type { Drawn } from "./todays-html.ts";
 
 const VISITS = Number(process.env["SEAT_OPENS"] ?? 300);
 const FROM = Number(process.env["SEAT_OPENS_FROM"] ?? 1);
@@ -47,6 +51,72 @@ interface Camp {
   readonly weeks: readonly string[];
   readonly schedules: readonly (readonly [id: string, week: string])[];
   readonly runs: readonly Run[];
+  /** Campers no longer in any run (API-4.3). */
+  readonly withdrawn?: readonly string[];
+  /** The electives closed since, and those setup no longer offers. */
+  readonly closed?: readonly string[];
+  readonly gone?: readonly string[];
+  /** Those setup has only one seat in since. */
+  readonly full?: readonly string[];
+}
+interface Seat {
+  readonly id: string;
+  readonly camperId: string;
+  readonly day: string;
+  readonly blockId: string;
+  readonly offeringId: string | null;
+  readonly locked: boolean;
+  readonly byHand: boolean;
+  readonly linkedChoiceId: string | null;
+}
+/** A seat changed by hand, as it is sent. */
+interface Change extends Partial<Omit<Seat, "id">> {
+  readonly putBack?: Omit<Seat, "id" | "camperId" | "day" | "blockId">;
+}
+/** As the door makes it (app/door/seat-change.ts); null: it is refused. */
+function changed(
+  seats: readonly Seat[],
+  {
+    camperId = "",
+    day = "",
+    blockId = "",
+    offeringId,
+    locked,
+    putBack
+  }: Change,
+  camp: Camp
+): readonly Seat[] | null {
+  const isIt = (seat: Seat): boolean =>
+    seat.camperId === camperId && seat.day === day && seat.blockId === blockId;
+  const now = seats.find(isIt);
+  const others = seats.filter((seat) => !isIt(seat));
+  const seat = now ?? {
+    id: `n${camperId}${day}${blockId}`,
+    camperId,
+    day,
+    blockId
+  };
+  const to = putBack ? putBack.offeringId : offeringId;
+  if (
+    camp.withdrawn?.includes(camperId) === true ||
+    (typeof to === "string" &&
+      to !== now?.offeringId &&
+      [...(camp.closed ?? []), ...(camp.gone ?? [])].includes(to))
+  ) {
+    return null;
+  }
+  if (putBack) {
+    return to === null ? others : [...others, { ...seat, ...putBack }];
+  }
+  if (typeof to === "string") {
+    const moved = { offeringId: to, locked: true, byHand: true };
+    return now?.locked === true
+      ? null
+      : [...others, { ...seat, ...moved, linkedChoiceId: null }];
+  }
+  return now && locked !== undefined
+    ? [...others, { ...now, locked, byHand: now.byHand && locked }]
+    : null;
 }
 const run = (
   id: string,
@@ -95,8 +165,32 @@ const setupOf = ({ sets, weeks, schedules }: Camp): object => ({
     sets: sets.map((id) => ({ Id: id, Name: `Set ${id.slice(1)}` }))
   }
 });
+/** The camp says no. */
+class Refused {
+  readonly why: string;
+  constructor(why: string) {
+    this.why = why;
+  }
+}
+const TOO_MANY =
+  '"Archery" has more campers than seats on Tuesday, Period 1. Assign Again.';
+const OVER =
+  "Archery is over its seats on Tue Period 1: 2 of 1. Move a camper, then finalize.";
+/** Whether an elective has more in it, at one time, than it has seats since (ELECT-4.1). */
+const isOver = (
+  seats: readonly Pick<Seat, "day" | "blockId" | "offeringId">[],
+  { full = [] }: Camp
+): boolean => {
+  const taken = seats
+    .filter(({ offeringId }) => full.includes(offeringId ?? ""))
+    .map(({ day, blockId, offeringId }) =>
+      [day, blockId, offeringId].join(" ")
+    );
+  return new Set(taken).size < taken.length;
+};
 const NO = { body: { message: "That isn't there any more." } };
 const LOST = { message: "the network went" };
+const AGAIN = { body: { message: "Schedule changed. Assign Again first." } };
 
 /** One screen before, one now, and the camp they both read. */
 class Both {
@@ -110,6 +204,10 @@ class Both {
   readonly waiting = new Set<number>();
   readonly met = new Set<string>();
   readonly #did: string[] = [];
+  /** What was drawn when the two were last compared. */
+  #last: Readonly<Record<string, unknown>> = {};
+  /** By run, its seats as its last save left them. */
+  readonly #seated = new Map<string, readonly Seat[]>();
 
   constructor(camp = CAMP, words: readonly object[] = []) {
     this.camp = camp;
@@ -147,15 +245,33 @@ class Both {
     }
     assert.deepEqual(is.events, was.events, `told: ${steps}`);
     const [before, now] = [was.drawn(), is.drawn()];
-    assert.deepEqual(seen(now), seen(before), `drawn: ${steps}`);
+    assert.equal(
+      firstDifference(seen(before), seen(now), "drawn"),
+      null,
+      steps
+    );
     this.#note(before);
+    this.#last = now;
   }
   #note(drawn: Readonly<Record<string, unknown>>): void {
-    const { error } = drawn;
+    const { error, status } = drawn;
     const pickers = pickersOf(drawn);
+    const lists = (drawn["placedLists"] ?? []) as readonly { key: string }[];
     [
-      drawn["hasNoSets"] === true && "no sets",
-      drawn["hasNoRun"] === true && "no run",
+      typeof status === "string" &&
+        /^(Assigning|Finalized|A new draft)|placed\.$/.exec(status)?.[0],
+      typeof status === "string" &&
+        /^(Moved|Locked|Unlocked|Undone|Redone)/.exec(status)?.[0],
+      typeof error === "string" &&
+        /isn't offered then any more|can't be (undone|made again)/.exec(
+          error
+        )?.[0],
+      drawn["errorAction"] === "assign" && "Assign Again offered",
+      typeof error === "string" &&
+        /^e\d \w+: /.test(error) &&
+        "said by its seats' name",
+      lists.some(({ key }) => key === "moved") && "campers moved",
+      insteadOfBoard(drawn)?.why.replaceAll("-", " "),
       pickers.length > 0 && !pickers.includes("set") && "one set",
       drawn["showsPickers"] === true && drawn["weekId"] === null && "no week",
       pickers.includes("schedule") && "two schedules",
@@ -180,7 +296,11 @@ class Both {
     const sent = request?.sent ?? {};
     const change = JSON.parse(
       typeof sent["request"] === "string" ? sent["request"] : "{}"
-    ) as { readonly runId?: string };
+    ) as Change & {
+      readonly runId?: string;
+      readonly revision?: number;
+      readonly seats?: readonly Seat[];
+    };
     const id = change.runId ?? sent["runId"];
     const its = camp.runs.find((one) => one.id === id);
     switch (request?.name ?? "") {
@@ -212,6 +332,8 @@ class Both {
         return { campers: 2, picture: null };
       case "openRun":
         return its && this.#view(its);
+      case "placeSeats":
+        return this.#openers[0].placed(sent["input"] as object);
       case "startNewVersion": {
         const draft = {
           ...run(`d${String(n)}`, "e1", "s1a"),
@@ -227,6 +349,40 @@ class Both {
       default: {
         if (its === undefined) {
           return undefined;
+        }
+        if (request?.name === "assignSeats") {
+          const { seats, closedOfferingIds } = this.#view(its);
+          if (isOver(change.seats ?? [], camp)) {
+            return new Refused(TOO_MANY);
+          }
+          this.#seated.set(its.id, [
+            ...seats.filter(
+              ({ locked, offeringId }) =>
+                locked && !closedOfferingIds.includes(offeringId ?? "")
+            ),
+            ...(change.seats ?? []).map((seat, i) => ({
+              ...seat,
+              id: `a${String(i)}`,
+              locked: false,
+              byHand: false
+            }))
+          ]);
+        }
+        if (request?.name === "changeSeat") {
+          const seats =
+            change.revision === its.revision
+              ? changed(this.#view(its).seats, change, camp)
+              : null;
+          if (seats === null) {
+            return undefined;
+          }
+          this.#seated.set(its.id, seats);
+        }
+        if (
+          request?.name === "finalizeRun" &&
+          isOver(this.#view(its).seats, camp)
+        ) {
+          return new Refused(OVER);
         }
         const saved: Run = {
           ...its,
@@ -244,15 +400,27 @@ class Both {
       }
     }
   }
-  #view(its: Run): object {
+  #view(its: Run) {
     const seed = Array.from(its.id).reduce(
       (sum, c) => sum + c.charCodeAt(0),
       0
     );
     const { view } = this.#openers[0].runViewOfSeed(seed);
+    const { closed = [], gone = [], full = [], withdrawn = [] } = this.camp;
     return {
       ...view,
-      offerings: view.offerings.map((one) => ({ ...one, limit: one.seats })),
+      campers: view.campers.filter(({ id }) => !withdrawn.includes(id)),
+      seats: this.#seated.get(its.id) ?? (view.seats as readonly Seat[]),
+      closedOfferingIds: [...view.closedOfferingIds, ...closed],
+      times: view.times.map((time) => ({
+        ...time,
+        offeringIds: time.offeringIds.filter((id) => !gone.includes(id))
+      })),
+      offerings: view.offerings.map((one) =>
+        full.includes(one.id)
+          ? { ...one, noLimit: false, seats: 1, limit: 1 }
+          : { ...one, limit: one.noLimit || one.seats === 0 ? null : one.seats }
+      ),
       run: its,
       revision: its.revision,
       assigned: true,
@@ -269,6 +437,8 @@ class Both {
     for (const { requests } of this.visits) {
       if (error !== undefined || answer === undefined) {
         requests[n]?.reject(error ?? NO);
+      } else if (answer instanceof Refused) {
+        requests[n]?.reject({ body: { message: answer.why } });
       } else {
         requests[n]?.resolve(answer);
       }
@@ -313,13 +483,45 @@ class Both {
       screen.handleRunMenu({ detail: { value } })
     );
   }
-  firstCell(): string | undefined {
-    const rows = this.shows("offeringRows") as
-      readonly { readonly cells: readonly { readonly key: string }[] }[] | null;
-    return rows?.[0]?.cells[0]?.key;
+  /** What there is to press on the board, of each kind. */
+  pressable(of: "cell" | "camper" | "seat"): readonly string[] {
+    const ids = (held: Drawn): readonly string[] => {
+      if (typeof held === "string") {
+        return [];
+      }
+      const { [`data-${of}`]: id, disabled } = held.attributes;
+      const isIt =
+        held.tag === "button" && id !== undefined && disabled === undefined;
+      return [...(isIt ? [id] : []), ...held.holds.flatMap(ids)];
+    };
+    return ((this.#last["board"] ?? []) as readonly Drawn[]).flatMap(ids);
+  }
+  instead(): ReturnType<typeof insteadOfBoard> {
+    return insteadOfBoard(this.visits[1].drawn());
+  }
+  /** Whether its place is said to be busy. */
+  busyWork(): string | undefined {
+    const [work] = this.shows("board") as readonly Drawn[];
+    return typeof work === "object" ? work.attributes["aria-busy"] : undefined;
+  }
+  presses(press: Press): Promise<this> {
+    return this.does(`presses ${press.join(" ")}`, (screen) => {
+      this.visits.find((one) => one.screen === screen)?.presses(press);
+    });
   }
   shows(name: string): unknown {
     return this.visits[1].drawn()[name];
+  }
+  /** The elective open over the board. */
+  opened() {
+    return this.#last["opened"] as {
+      readonly offeringId: string;
+      readonly people: readonly {
+        readonly camperId: string;
+        readonly locked: boolean;
+      }[];
+      readonly tiles: readonly { readonly id: string }[];
+    } | null;
   }
 }
 /** Those that say what they hold: the only set there is is just named. */
@@ -331,38 +533,40 @@ function pickersOf(
     typeof shown === "string" ? [] : [shown.id]
   );
 }
+/** What the board's place says when there is no board. */
+function insteadOfBoard(
+  drawn: Readonly<Record<string, unknown>>
+): { readonly why: string; readonly words: unknown } | null {
+  const [work] = (drawn["board"] ?? []) as readonly Drawn[];
+  const [first] = typeof work === "object" ? work.holds : [];
+  return typeof first === "object" && first.tag === "c-empty-state"
+    ? { why: first.attributes["data-id"] ?? "", words: first.has["title"] }
+    : null;
+}
 /** What a person can see of it: the template draws these only under what is asked here. */
 function seen(
   all: Readonly<Record<string, unknown>>
 ): Readonly<Record<string, unknown>> {
-  const { hasNoSets, hasNoRun, hasNoTimes, showsPickers } = all;
+  const hasPickers =
+    all["showsPickers"] === true || insteadOfBoard(all)?.why === "no-sets";
   return Object.fromEntries(
     Object.entries(all)
-      .filter(
-        ([name]) =>
-          (name !== "noSetsText" || hasNoSets === true) &&
-          (name !== "noRunText" || hasNoRun === true) &&
-          (name !== "noTimesText" || hasNoTimes === true) &&
-          (!IN_PICKERS.has(name) || showsPickers === true || hasNoSets === true)
-      )
+      .filter(([name]) => hasPickers || !IN_PICKERS.has(name))
       .map(([name, value]) => [
         name,
-        // A picker takes a choice's label and value; its program is today's own.
-        name === "scheduleOptions" && Array.isArray(value)
-          ? (value as readonly { label: string; value: string }[]).map(
-              (one) => [one.label, one.value]
-            )
+        // Today's keeps the lock itself on a counter's row, which nothing draws or reads.
+        name === "problemList"
+          ? (value as { rows: object[] }[]).map((section) => ({
+              ...section,
+              rows: section.rows.map((row) => ({ ...row, stray: null }))
+            }))
           : value
       ])
   );
 }
 /** What only the pickers draw, or what is under them. */
 const IN_PICKERS = new Set([
-  "loadTicket",
-  "noRunText",
-  "noSetsText",
   "scheduleId",
-  "scheduleOptions",
   "setId",
   "weekId",
   "clearScopes",
@@ -412,7 +616,7 @@ it("a set, week and schedule picked fast, answered in every order", async () => 
     await both.picks("week", "w2");
     await both.picks("week", "w1");
     await both.picks("schedule", "s1b");
-    assert.equal(both.shows("hasNoRun"), true);
+    assert.equal(both.instead()?.why, "no-run");
     await both.picks("set", "e2");
     const waiting = [...both.waiting];
     assert.equal(waiting.length, 3);
@@ -428,9 +632,9 @@ it("a set, week and schedule picked fast, answered in every order", async () => 
 it("ELECT-5.12: the work area is busy while another week is read, and not once it can't be", async () => {
   const both = await opened(CAMP, { weekId: "w1", setId: "e1" });
   await both.picks("week", "w2");
-  assert.equal(both.shows("isReading"), "true");
+  assert.equal(both.busyWork(), "true");
   await both.answers([...both.waiting][0] ?? -1, NO);
-  assert.equal(both.shows("isReading"), "false");
+  assert.equal(both.busyWork(), "false");
 });
 
 it("the camp changes its words while the screen is open", async () => {
@@ -526,7 +730,7 @@ it("measures the bar again for what its pickers now say, and once they say it", 
 
 it("a season with no sets, one set, no weeks, and a week with no run", async () => {
   const none = await opened({ ...CAMP, sets: [], runs: [] });
-  assert.equal(none.shows("hasNoSets"), true);
+  assert.equal(none.instead()?.why, "no-sets");
   const one = await opened({
     ...CAMP,
     sets: ["e1"],
@@ -535,7 +739,7 @@ it("a season with no sets, one set, no weeks, and a week with no run", async () 
   assert.deepEqual(one.pickers(), ["week"]);
   await one.picks("week", "w3");
   assert.equal(
-    one.shows("noRunText"),
+    one.instead()?.words,
     "No choices imported for Set 1 in Week 3 yet."
   );
   const noWeeks = await opened({ ...CAMP, weeks: [], schedules: [], runs: [] });
@@ -618,6 +822,78 @@ it("a new version, seats made final and changed by hand while the season is read
   assert.equal(both.shows("isFinal"), false);
 });
 
+it("Assign Again beside a Finalize refused: seated, and the cursor back on the main button", async () => {
+  const both = await opened(CAMP, { weekId: "w1", setId: "e1" });
+  await both.does("finalize", (screen) => screen.finalize());
+  await both.answers([...both.waiting][0] ?? -1, AGAIN);
+  await both.does("Assign Again", (screen) => screen.handleErrorAction());
+  assert.deepEqual(
+    [both.shows("status"), both.shows("error"), both.shows("busy")],
+    ["Assigning seats…", null, true]
+  );
+  await both.settles();
+  assert.match(String(both.shows("status")), /^\d+ of \d+ placed\.$/);
+  assert.equal(both.shows("focusAfter"), '[data-id="primary"]');
+});
+
+it("ELECT-4.13: the campers Assign moved out of something closed, that run's alone", async () => {
+  // Its board has seats in something closed, and somewhere to move them to.
+  const both = await opened(
+    { ...CAMP, runs: [...CAMP.runs, run("e", "e1", "s1b")] },
+    { weekId: "w1", setId: "e1", scheduleId: "s1b" }
+  );
+  await both.does("assigns", (screen) => screen.assign());
+  await both.settles();
+  assert.ok(both.met.has("campers moved"));
+  const listsMoved = (): boolean =>
+    (both.shows("placedLists") as readonly { key: string }[]).some(
+      ({ key }) => key === "moved"
+    );
+  await both.picks("week", "w2");
+  await both.settles();
+  assert.equal(listsMoved(), false);
+  // Another run assigned meanwhile takes nothing from it.
+  await both.does("assigns", (screen) => screen.assign());
+  await both.settles();
+  await both.picks("week", "w1");
+  await both.picks("schedule", "s1b");
+  await both.settles();
+  assert.equal(listsMoved(), true);
+});
+
+it("ELECT-5.16: a seat an Undo passed over changed later is refused each time; undone where setup allows it", async () => {
+  const both = await opened(CAMP, { weekId: "w2", setId: "e1" });
+  const [cell = ""] = both.pressable("cell");
+  await both.presses(["cell", cell]);
+  const { offeringId = "", people = [], tiles = [] } = both.opened() ?? {};
+  const camperId = people.find(({ locked }) => !locked)?.camperId ?? "";
+  const [to] = tiles;
+  assert.ok(camperId !== "" && to);
+  const hand = async (what: string, detail: object): Promise<void> => {
+    await both.does(what, (screen) =>
+      what === "moves"
+        ? screen.handleMove({ detail })
+        : screen.handleLock({ detail })
+    );
+    await both.settles();
+  };
+  const undo = async (): Promise<unknown> => {
+    await both.does("undo", (screen) => {
+      screen.handleUndo();
+    });
+    await both.settles();
+    return both.shows("error");
+  };
+  // To where it can go back from; then two locks and a move, the last back to what is gone.
+  await hand("moves", { camperId, offeringId });
+  await hand("unlocks", { camperId, locked: false });
+  await hand("moves", { camperId, offeringId: to.id });
+  both.camp = { ...both.camp, gone: [offeringId] };
+  assert.match(String(await undo()), /isn't offered then any more\.$/);
+  assert.match(String(await undo()), /that change can't be undone\.$/);
+  assert.match(String(await undo()), /that change can't be undone\.$/);
+});
+
 it("Clear, beside a refusal that offers Assign Again", async () => {
   const both = await opened(CAMP, { weekId: "w1", setId: "e1" });
   await both.does("finalize", (screen) => screen.finalize());
@@ -632,6 +908,177 @@ it("Clear, beside a refusal that offers Assign Again", async () => {
   await both.settles();
   assert.ok(both.visits[0].requests.some((r) => r.name === "clearElectives"));
   assert.equal(both.shows("clearing"), false);
+});
+
+/** A run whose draft (`#view`) has fewer campers: c3's panel is open when that draft is started. */
+async function losesCamper(): Promise<Both> {
+  const both = await opened(CAMP, {
+    weekId: "w1",
+    setId: "e1",
+    scheduleId: "s1a",
+    runId: "r1"
+  });
+  // Two more requests, so that the draft is one with fewer campers.
+  await (await both.setupChanges()).settles();
+  await both.does("by camper", (screen) => {
+    screen.showView("camper");
+  });
+  await both.presses(["camper", "c3"]);
+  assert.equal(both.shows("openAsked"), "c3");
+  await both.chooses("new");
+  return both.settles();
+}
+
+it("a camper whose panel is open, gone from the run a save gives back: their panel goes, the board stays", async () => {
+  const both = await losesCamper();
+  assert.equal(both.shows("isFinal"), false);
+  const left = both.pressable("camper");
+  assert.ok(left.length > 0 && !left.includes("c3"));
+});
+
+it("each value that may fail still does, on both screens, over each thing it is listed for", async () => {
+  const both = await opened();
+  const listed = Object.entries(MAY_FAIL).flatMap(([name, { over }]) =>
+    over.map((what) => `${name} over ${what}`)
+  );
+  for (const { failed } of both.visits) {
+    assert.deepEqual([...failed].sort(), listed.sort());
+  }
+});
+
+it("a camper withdrawn with their panel open: the panel goes, the elective stays, and they come back with it closed", async () => {
+  const both = await opened(CAMP, { weekId: "w2", setId: "e1" });
+  let ids: readonly string[] = [];
+  for (const cell of both.pressable("cell")) {
+    if (ids.length < 2) {
+      await both.presses(["cell", cell]);
+      const { people } = both.shows("opened") as {
+        readonly people: readonly { readonly camperId: string }[];
+      };
+      ids = people.map(({ camperId }) => camperId);
+    }
+  }
+  const [gone, stays] = ids;
+  assert.ok(gone !== undefined && stays !== undefined);
+  // Asked for while a save goes on: any other press closes it first.
+  const asksWhileSaving = async (locked: boolean): Promise<void> => {
+    await both.does("locks", (screen) =>
+      screen.handleLock({ detail: { camperId: stays, locked } })
+    );
+    await both.does("asks", (screen) => {
+      screen.handleAsk({ detail: { camperId: gone } });
+    });
+    assert.notEqual(both.shows("askedHere"), null);
+  };
+  await asksWhileSaving(true);
+  await both.settles();
+  // Still in the run: still open.
+  assert.equal(both.shows("openAsked"), gone);
+  await asksWhileSaving(false);
+  both.camp = { ...both.camp, withdrawn: [gone] };
+  await both.settles();
+  assert.deepEqual(
+    [both.shows("openAsked"), both.shows("askedHere")],
+    [null, null]
+  );
+  assert.notEqual(both.shows("opened"), null);
+  both.camp = { ...both.camp, withdrawn: [] };
+  await both.does("locks again", (screen) =>
+    screen.handleLock({ detail: { camperId: stays, locked: true } })
+  );
+  await both.settles();
+  assert.equal(both.shows("openAsked"), null);
+});
+
+it("ELECT-4.1: an elective full since it was read: Assign is refused, and Finalize while it is over", async () => {
+  // Its board has electives with more than one camper in them.
+  const both = await opened(
+    { ...CAMP, runs: [run("a", "e1", "s1a")] },
+    { weekId: "w1", setId: "e1" }
+  );
+  const full = ["o1", "o2", "o3", "o4"];
+  both.camp = { ...both.camp, full };
+  for (const [what, act, said] of [
+    [
+      "assigns",
+      (screen: Screen) => screen.assign(),
+      `Seats weren't assigned. ${TOO_MANY}`
+    ],
+    [
+      "finalize",
+      (screen: Screen) => screen.finalize(),
+      `Not finalized. ${OVER}`
+    ]
+  ] as const) {
+    await both.does(what, act);
+    await both.settles();
+    assert.equal(both.shows("error"), said);
+    assert.equal(both.shows("isFinal"), false);
+  }
+});
+
+it("ELECT-5.12: Week 1's save, failed on Week 2, leaves what is said there of a read", async () => {
+  const both = await opened(CAMP, { weekId: "w1", setId: "e1" });
+  await both.does("finalize", (screen) => screen.finalize());
+  const [finalize = -1] = both.waiting;
+  await both.does("Roots", (screen) => screen.openWeek("w2", "e1"));
+  await both.answers([...both.waiting].at(-1) ?? -1, LOST);
+  const said = both.shows("error");
+  assert.match(String(said), /^Couldn't open these/);
+  await both.answers(finalize, NO);
+  assert.equal(both.shows("error"), said);
+});
+
+it("Assign Again from the Build menu gives the cursor back to it", async () => {
+  const both = await opened(CAMP, { weekId: "w1", setId: "e1" });
+  await both.does("Assign Again", (screen) => screen.handleAssignAgain());
+  await both.settles();
+  assert.deepEqual(both.shows("focusAfter"), [
+    '[data-id="build-menu"]',
+    '[data-id="primary"]'
+  ]);
+});
+
+it("ELECT-5.12: seats deleted in another tab take Assign Again with them, and the cursor there goes to Close", async () => {
+  const both = await opened(CAMP, { weekId: "w2", setId: "e1" });
+  await both.does("finalize", (screen) => screen.finalize());
+  await both.answers([...both.waiting][0] ?? -1, {
+    body: { message: "Schedule changed. Assign Again first." }
+  });
+  assert.equal(both.shows("errorAction"), "assign");
+  for (const { screen } of both.visits) {
+    screen["focusAfter"] = null;
+    const rooms = screen["template"] as ParentNode;
+    screen["template"] = {
+      activeElement: { dataset: { id: "error-action" } },
+      querySelector: (of: string) => rooms.querySelector(of)
+    };
+  }
+  both.camp = {
+    ...CAMP,
+    weeks: ["w1"],
+    runs: CAMP.runs.filter(({ weekId }) => weekId === "w1")
+  };
+  await both.setupChanges();
+  await both.settles();
+  assert.equal(both.shows("errorAction"), null);
+  assert.equal(both.shows("focusAfter"), '[data-id="error-close"]');
+});
+
+it("while Clear is open, nothing on the board is there to press", async () => {
+  const both = await opened();
+  await both.does("by camper", (screen) => {
+    screen.showView("camper");
+  });
+  const [camper = ""] = both.pressable("camper");
+  await both.presses(["camper", camper]);
+  assert.equal(both.shows("openAsked"), camper);
+  await both.does("opens Clear", (screen) => screen.openClear(""));
+  await both.settles();
+  assert.deepEqual(
+    both.visits.map((one) => one.presses(["close", camper, false])),
+    [false, false]
+  );
 });
 
 it("left while a run is read, and opened again", async () => {
@@ -662,6 +1109,64 @@ const WORDS = [
   { term: "Seats", singular: "Makom", plural: "Mekomot", isCustom: true }
 ];
 
+/** One visit each to what the made-up ones meet by luck: too few of them to count on (`REACHED`). */
+const ON_PURPOSE: Readonly<Record<string, () => Promise<Both>>> = {
+  async "no week"() {
+    return opened({ ...CAMP, weeks: [], schedules: [], runs: [] });
+  },
+  async "Assign Again offered"() {
+    const both = await opened(CAMP, { weekId: "w1", setId: "e1" });
+    await both.does("finalize", (screen) => screen.finalize());
+    await both.answers([...both.waiting][0] ?? -1, AGAIN);
+    await both.does("Assign Again", (screen) => screen.handleErrorAction());
+    return both.settles();
+  },
+  async "said by its seats' name"() {
+    const both = await opened(CAMP, { weekId: "w1", setId: "e1" });
+    await both.does("finalize", (screen) => screen.finalize());
+    const [finalize = -1] = both.waiting;
+    await both.does("Roots", (screen) => screen.openWeek("w2", "e1"));
+    await both.answers(finalize, NO);
+    return both.settles();
+  },
+  async "A new draft"() {
+    const both = await opened(CAMP, {
+      ...{ weekId: "w1", setId: "e1", scheduleId: "s1a", runId: "r1" }
+    });
+    await both.chooses("new");
+    return both.settles();
+  },
+  async cleared() {
+    const both = await opened(CAMP, { weekId: "w2", setId: "e1" });
+    await both.does("Clear", (screen) => screen.openClear(""));
+    await both.settles();
+    await both.does("clears", (screen) => screen.handleClearGo());
+    return both.settles();
+  }
+};
+/** The same for those that work by hand. */
+const BY_HAND_ON_PURPOSE: typeof ON_PURPOSE = {
+  async Redone() {
+    const both = await opened(CAMP, { weekId: "w2", setId: "e1" });
+    await both.presses(["cell", both.pressable("cell")[0] ?? ""]);
+    const [person] = both.opened()?.people ?? [];
+    assert.ok(person);
+    const { camperId, locked } = person;
+    await both.does("locks", (screen) =>
+      screen.handleLock({ detail: { camperId, locked: !locked } })
+    );
+    await both.settles();
+    await both.does("undo", (screen) => {
+      screen.handleUndo();
+    });
+    await both.settles();
+    await both.does("redo", (screen) => {
+      screen.handleRedo();
+    });
+    return both.settles();
+  }
+};
+
 /** What enough made-up visits must have met. */
 const REACHED = [
   "no sets",
@@ -676,8 +1181,127 @@ const REACHED = [
   "cleared",
   "Couldn't open Elective Seats.",
   "Couldn't open these elective seats.",
-  "Couldn't open these Chug Mekomot."
+  "Couldn't open these Chug Mekomot.",
+  ...["Assigning", "placed.", "Assign Again offered"],
+  ...["Finalized", "A new draft", "said by its seats' name"]
 ];
+
+/** One thing done by hand, taken back or made again; or setup changed under it. */
+async function worksByHand(
+  both: Both,
+  below: (n: number) => number
+): Promise<void> {
+  const pick = <T>(rows: readonly T[]): T | undefined =>
+    rows[below(rows.length)];
+  const what = below(11);
+  if (what < 5) {
+    // The pop-out, in the order its people and electives are drawn.
+    const cell = pick(both.pressable("cell"));
+    if (cell !== undefined && (both.opened() === null || below(3) === 0)) {
+      await both.presses(["cell", cell]);
+    }
+    const { people = [], tiles = [] } = both.opened() ?? {};
+    const person = pick(people);
+    if (person !== undefined) {
+      const { camperId, locked } = person;
+      const to = below(2) === 0 ? pick(tiles)?.id : undefined;
+      await both.does(
+        to === undefined ? "locks" : `moves to ${to}`,
+        (screen) =>
+          to === undefined
+            ? screen.handleLock({ detail: { camperId, locked: !locked } })
+            : screen.handleMove({ detail: { camperId, offeringId: to } })
+      );
+    }
+  } else if (what < 7) {
+    await both.does("undo", (screen) => {
+      screen.handleUndo();
+    });
+  } else if (what === 7) {
+    await both.does("redo", (screen) => {
+      screen.handleRedo();
+    });
+  } else if (what === 8) {
+    const shiftKey = below(3) === 0;
+    await both.does(shiftKey ? "redo key" : "undo key", (screen) => {
+      screen.handleUndoKey({
+        ...{ key: "z", metaKey: true, ctrlKey: false, altKey: false },
+        shiftKey,
+        composedPath: () => [],
+        preventDefault: () => undefined
+      });
+    });
+  } else {
+    const { people = [] } = both.opened() ?? {};
+    if (below(4) === 0) {
+      const camperId = pick(people)?.camperId;
+      both.camp = {
+        ...both.camp,
+        withdrawn: camperId === undefined ? [] : [camperId]
+      };
+      return;
+    }
+    // Setup only: no seat of a run is another for it. Often of what is open, where a move began.
+    const elective =
+      (below(3) > 0 ? both.opened()?.offeringId : undefined) ??
+      pick(["o1", "o2", "o3", "o4"]) ??
+      "";
+    both.camp = {
+      ...both.camp,
+      [["closed", "gone", "full"][below(3)] ?? ""]:
+        below(4) === 0 ? [] : [elective]
+    };
+  }
+}
+/** A visit to one week's draft, mostly to work on it by hand. */
+async function byHand(seed: number, met: Map<string, number>): Promise<void> {
+  const below = draws(seed);
+  const both = new Both(CAMP, below(3) === 0 ? WORDS : []);
+  // Of those there are, the drafts.
+  await both.opens({
+    weekId: below(2) === 0 ? "w1" : "w2",
+    setId: "e1",
+    scheduleId: null,
+    runId: null
+  });
+  await both.settles();
+  for (let step = 0; step < 25; step += 1) {
+    const what = below(24);
+    const [oldest] = both.waiting;
+    if (what < 14) {
+      await worksByHand(both, below);
+      if (below(6) > 0) {
+        await both.settles();
+      }
+    } else if (what < 19) {
+      if (oldest !== undefined) {
+        const error = [undefined, undefined, NO, LOST][below(4)];
+        await both.answers(oldest, error);
+      }
+    } else if (what === 19) {
+      await both.does("assigns", (screen) => screen.assign());
+    } else if (what === 20) {
+      await both.does("finalize", (screen) => screen.finalize());
+      await both.answers([...both.waiting].at(-1) ?? 0, AGAIN);
+    } else if (what === 21) {
+      // Someone else's change, seen here only once the seats are read again.
+      both.camp = {
+        ...both.camp,
+        runs: both.camp.runs.map((one) => ({
+          ...one,
+          revision: one.revision + 1
+        }))
+      };
+    } else if (what === 22) {
+      await both.setupChanges();
+    } else {
+      const week = below(2) === 0 ? "w1" : "w2";
+      await both.does(`Roots ${week}`, (screen) => screen.openWeek(week, "e1"));
+    }
+  }
+  await both.settles();
+  both.met.forEach((what) => met.set(what, (met.get(what) ?? 0) + 1));
+}
 
 async function madeUp(seed: number, met: Map<string, number>): Promise<void> {
   const below = draws(seed);
@@ -744,7 +1368,7 @@ async function madeUp(seed: number, met: Map<string, number>): Promise<void> {
     const waiting = [...both.waiting];
     const can = both.shows("busy") !== true;
     const runs = [...both.camp.runs.map(({ id }) => id), "new"];
-    switch (below(18)) {
+    switch (below(27)) {
       case 0:
       case 1:
       case 2:
@@ -754,7 +1378,7 @@ async function madeUp(seed: number, met: Map<string, number>): Promise<void> {
         if (waiting.length > 0) {
           await both.answers(
             pick(waiting),
-            pick([null, null, null, NO, LOST]) ?? undefined
+            pick([null, null, null, null, NO, LOST, AGAIN]) ?? undefined
           );
         }
         break;
@@ -792,6 +1416,17 @@ async function madeUp(seed: number, met: Map<string, number>): Promise<void> {
         );
         break;
       }
+      case 23:
+      case 24: {
+        const offers = both.shows("errorAction") === "assign";
+        await both.does(
+          offers ? "Assign Again beside what is said" : "assigns",
+          save((screen) =>
+            offers ? screen.handleErrorAction() : screen.assign()
+          )
+        );
+        break;
+      }
       case 12:
         await both.does(
           "finalize",
@@ -799,16 +1434,9 @@ async function madeUp(seed: number, met: Map<string, number>): Promise<void> {
         );
         break;
       case 13:
-        await both.does(
-          "seat",
-          save((screen) =>
-            screen.change(
-              { camperId: "c1", day: "d", blockId: "b", locked: true },
-              "Locked.",
-              "Locked"
-            )
-          )
-        );
+      case 25:
+      case 26:
+        await worksByHand(both, below);
         break;
       case 14: {
         if (both.shows("clearing") !== true) {
@@ -827,12 +1455,43 @@ async function madeUp(seed: number, met: Map<string, number>): Promise<void> {
       }
       case 15:
       case 16: {
-        const cell = both.firstCell();
-        if (cell !== undefined && both.shows("showsBoard") === true) {
-          await both.does("opens a time", (screen) => {
-            screen.openTime(cell);
-            screen.handleAsk({ detail: { camperId: "c1" } });
-          });
+        const [cell] = both.pressable("cell");
+        if (cell !== undefined) {
+          await both.presses(["cell", cell]);
+          // Only whom the pop-out shows can be pressed.
+          const { people = [] } = both.opened() ?? {};
+          if (people.length > 0) {
+            const { camperId } = pick(people);
+            await both.does("asks", (screen) => {
+              screen.handleAsk({ detail: { camperId } });
+            });
+          }
+        }
+        break;
+      }
+      case 17:
+      case 18: {
+        const view = pick(["offering", "camper"]);
+        await both.does(`by ${view}`, (screen) => {
+          screen.showView(view);
+        });
+        break;
+      }
+      case 19:
+      case 20: {
+        const names = both.pressable("camper");
+        const open = both.shows("openAsked");
+        if (typeof open === "string" && below(2) === 0) {
+          await both.presses(["close", open, below(2) === 0]);
+        } else if (names.length > 0) {
+          await both.presses(["camper", pick(names)]);
+        }
+        break;
+      }
+      case 21: {
+        const locks = both.pressable("seat");
+        if (locks.length > 0) {
+          await both.presses(["seat", pick(locks)]);
         }
         break;
       }
@@ -848,21 +1507,48 @@ async function madeUp(seed: number, met: Map<string, number>): Promise<void> {
   both.met.forEach((what) => met.set(what, (met.get(what) ?? 0) + 1));
 }
 
-it(`the same in ${String(VISITS)} made-up visits, from ${String(FROM)}`, async (t) => {
-  t.mock.method(console, "error", () => undefined);
-  t.mock.method(console, "warn", () => undefined);
-  const met = new Map<string, number>();
-  for (let seed = FROM; seed < FROM + VISITS; seed += 1) {
-    try {
-      await madeUp(seed, met);
-    } catch (error) {
-      throw new Error(`visit ${String(seed)}`, { cause: error });
+const MADE_UP = [
+  {
+    kind: "made-up visits",
+    visit: madeUp,
+    visits: VISITS,
+    reached: REACHED,
+    onPurpose: ON_PURPOSE
+  },
+  {
+    kind: "made-up visits to work by hand",
+    // Each draws the elective open over a whole board, many times over.
+    visits: Math.ceil(VISITS / 6),
+    visit: byHand,
+    // The rest by the chosen steps above.
+    reached: ["Moved", "Locked", "Unlocked", "Undone", "Redone", "placed."],
+    onPurpose: BY_HAND_ON_PURPOSE
+  }
+];
+for (const { kind, visit, visits, reached, onPurpose = {} } of MADE_UP) {
+  it(`the same in ${String(visits)} ${kind}, from ${String(FROM)}`, async (t) => {
+    t.mock.method(console, "error", () => undefined);
+    t.mock.method(console, "warn", () => undefined);
+    const met = new Map<string, number>();
+    for (const [what, visitIt] of Object.entries(onPurpose)) {
+      const both = await visitIt();
+      assert.ok(both.met.has(what), `the visit on purpose had no: ${what}`);
+      met.set(what, 1);
     }
-  }
-  if (VISITS >= 300) {
-    REACHED.forEach((what) => {
-      assert.ok(met.has(what), `no visit had: ${what}`);
-    });
-  }
-  t.diagnostic([...met].map(([what, n]) => `${what}: ${String(n)}`).join(", "));
-});
+    for (let seed = FROM; seed < FROM + visits; seed += 1) {
+      try {
+        await visit(seed, met);
+      } catch (error) {
+        throw new Error(`visit ${String(seed)}`, { cause: error });
+      }
+    }
+    t.diagnostic(
+      [...met].map(([what, n]) => `${what}: ${String(n)}`).join(", ")
+    );
+    if (VISITS >= 300) {
+      reached.forEach((what) => {
+        assert.ok(met.has(what), `no visit had: ${what}`);
+      });
+    }
+  });
+}

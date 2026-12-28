@@ -46,14 +46,24 @@ private class ScheduleGridLocksTest {
   }
 
   @IsTest
-  static void aCellFilledByHandIsLockedAndOneLeftOpenIsNot() {
+  static void aCellFilledByHandIsMarkedSoAndOneLeftOpenIsNot() {
     ScheduleGrid grid = day(1);
-    GeneratedLockCells.lockIfFilled(grid, at(0, 0));
-    GeneratedLockCells.lockIfFilled(grid, at(0, 1));
-    Assert.isTrue(ScheduleGridLocks.isLocked(grid, 0, 0));
-    Assert.isFalse(ScheduleGridLocks.isLocked(grid, 0, 1));
+    GeneratedLockCells.markIfFilled(grid, at(0, 0), new Set<Integer>{ 0 });
+    GeneratedLockCells.markIfFilled(grid, at(0, 1), new Set<Integer>{ 1 });
+    Assert.areEqual(
+      ScheduleGridLocks.BY_HAND,
+      ScheduleGridLocks.markAt(grid, 0, 0)
+    );
+    Assert.areEqual('', ScheduleGridLocks.markAt(grid, 0, 1));
+    // A cell the edit left as it was keeps the person's lock beside the mark (LOCK-4.1).
+    ScheduleGridLocks.put(grid, at(0, 0), ScheduleGridLocks.LOCKED);
+    GeneratedLockCells.markIfFilled(grid, at(0, 0), new Set<Integer>());
+    Assert.areEqual(
+      ScheduleGridLocks.LOCKED_BY_HAND,
+      ScheduleGridLocks.markAt(grid, 0, 0)
+    );
     grid.rows[0][0] = '';
-    GeneratedLockCells.lockIfFilled(grid, at(0, 0));
+    GeneratedLockCells.markIfFilled(grid, at(0, 0), new Set<Integer>{ 0 });
     Assert.isFalse(ScheduleGridLocks.hasAny(grid));
   }
 

@@ -11,6 +11,8 @@
  *   - "edit": a hand edit; the connector works its runs back out and holds them (runs, and a
  *     rainy day's marks as they were, rain). seen: the revision just after it; version and
  *     version_name: the version the screen's action kept first (a rainy day, a clear);
+ *     marks_found: only when there are any, the cells whose mark wasn't as the connector read it,
+ *     each with the one it had (SlotEdits.Result.marksFound), which its Undo puts back;
  *   - "build": Rebuild or Start over, the screen's Undo with the version its save kept;
  *   - "none": the screen has no Undo for it (version_name: the version it kept, the way back);
  *   - "kept" (Set it up) and "lock" (a Lock or Unlock, with the choice it made): the screen's
@@ -41,6 +43,25 @@ public with sharing class AgentUndoRecord {
     /** The week as the change left it (seen: the revision just after it; null on Manual Build). */
     public Made after(String seen) {
       fields.put(SEEN_KEY, seen);
+      return this;
+    }
+
+    /** The marks the edit found that weren't as read (none: nothing is said of them). */
+    public Made finding(List<GeneratedWeek.Cell> marksFound) {
+      if (!marksFound.isEmpty()) {
+        List<Map<String, Object>> cells = new List<Map<String, Object>>();
+        for (GeneratedWeek.Cell cell : marksFound) {
+          cells.add(
+            new Map<String, Object>{
+              'dateValue' => String.valueOf(cell.dateValue),
+              'groupId' => cell.groupId,
+              'blockId' => cell.blockId,
+              'mark' => cell.mark
+            }
+          );
+        }
+        fields.put('marks_found', cells);
+      }
       return this;
     }
 

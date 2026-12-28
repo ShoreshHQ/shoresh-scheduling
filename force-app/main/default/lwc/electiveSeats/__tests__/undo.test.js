@@ -5,6 +5,7 @@ import ElectiveSeats from "c/electiveSeats";
 import seatsSetup from "@salesforce/apex/ElectiveSeatsController.seatsSetup";
 import openRun from "@salesforce/apex/ElectiveSeatsController.openRun";
 import changeSeat from "@salesforce/apex/ElectiveSeatsController.changeSeat";
+import finalizeRun from "@salesforce/apex/ElectiveSeatsController.finalizeRun";
 import { buildTerms } from "c/terms";
 import { nsRecord } from "test-support/namespace";
 import { MONDAY, TUESDAY, assignedView, seat } from "./data/run";
@@ -375,6 +376,27 @@ it("an earlier change to the same seat is refused, and says why, every time", as
   await refusedAgain();
   expect(changeSeat).toHaveBeenCalledTimes(sent);
   expect(at("c1").offeringId).toBe("o3");
+});
+
+it("changed again later, said over an earlier refusal: its Assign Again goes with it", async () => {
+  const element = await render();
+  await open(element);
+  await lock(element, "c1");
+  await move(element, "c1", "o3");
+  await close(element);
+  archeryIsGoneOnMonday();
+  await press(element, "undo");
+  finalizeRun.mockRejectedValueOnce({
+    body: { message: "Schedule changed. Assign Again first." }
+  });
+  $(element, 'c-rail-pop[data-id="primary"]').dispatchEvent(
+    new CustomEvent("select", { detail: { value: "finalize" } })
+  );
+  await flush();
+  expect($(element, '[data-id="error-action"]')).not.toBeNull();
+  await press(element, "undo");
+  expect(said(element)).toMatch(/It was changed again later/);
+  expect($(element, '[data-id="error-action"]')).toBeNull();
 });
 
 it("no answer, with the elective still offered: the change stays to be tried", async () => {

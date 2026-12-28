@@ -254,6 +254,60 @@ private class AgentRainyDayTest {
     }
   }
 
+  // LOCK-5.2, API-1.176: a cell the person changed by hand since the agent read it: the day is
+  // switched, and what the connector holds for Undo names their mark.
+  @IsTest
+  static void aRainyDaySaysTheHandEditItFoundForItsUndo() {
+    System.runAs(TestData.scheduler()) {
+      ids = GeneratedTestData.camp();
+      Id draftId = GeneratedTestData.generated();
+      AgentUndoTestCalls.changedByHand(draftId);
+      Map<String, Object> body = generatedRain('');
+      body.put(
+        'said',
+        '1 switched to rain plans. Replaced 1 changed by hand: Gym games · Group A · Monday.'
+      );
+      Test.startTest();
+      List<Object> answer = send(new AgentRainyDay(), body);
+      Test.stopTest();
+      Assert.areEqual(200, answer[0], String.valueOf(answer[1]));
+      Assert.areEqual(
+        'Rainy Monday: 1 switched to rain plans. Replaced 1 changed by hand: Gym games · Group A · Monday. The week as it was is kept in Versions as "Before rainy Monday".',
+        answer[1]
+      );
+      Assert.areEqual(a('Soccer'), monday(draftId)[0]);
+      Assert.areEqual(
+        AgentUndoTestCalls.changedByHandFound(),
+        undo.get('marks_found')
+      );
+    }
+  }
+
+  /** Group A's Gym games switched to Soccer on Generated Schedule, its cell seen with this mark. */
+  private static Map<String, Object> generatedRain(String saw) {
+    Map<String, Object> body = rainy(a('Gym games'), new List<Object>());
+    body.put('schedule', 'Generated Schedule');
+    Map<String, Object> run = (Map<String, Object>) ((List<Object>) body.get(
+      'runs'
+    ))[0];
+    run.put('after', new List<Object>{ a('Soccer') });
+    run.put('locksBefore', new List<Object>{ saw });
+    body.put(
+      'rain',
+      new List<Object>{
+        new Map<String, Object>{
+          'day' => String.valueOf(MONDAY),
+          'cells' => new List<Object>{
+            mark('Group A', 'Soccer') +
+            '|' +
+            RainMarks.SWITCHED
+          }
+        }
+      }
+    );
+    return body;
+  }
+
   // LOCK-4.13: a rainy day an AI sends over a cell locked on Generated Schedule, even one it saw
   // locked, is refused by the server, nothing changed and no version kept (the connector's own
   // rainy day leaves locked cells as they are, LOCK-4.5).
@@ -272,26 +326,7 @@ private class AgentRainyDayTest {
         new List<GeneratedWeek.LockChange>{ lock },
         GeneratedTestData.weekNow()
       );
-      Map<String, Object> body = rainy(a('Gym games'), new List<Object>());
-      body.put('schedule', 'Generated Schedule');
-      Map<String, Object> run = (Map<String, Object>) ((List<Object>) body.get(
-        'runs'
-      ))[0];
-      run.put('after', new List<Object>{ a('Soccer') });
-      run.put('locksBefore', new List<Object>{ ScheduleGridLocks.LOCKED });
-      body.put(
-        'rain',
-        new List<Object>{
-          new Map<String, Object>{
-            'day' => String.valueOf(MONDAY),
-            'cells' => new List<Object>{
-              mark('Group A', 'Soccer') +
-              '|' +
-              RainMarks.SWITCHED
-            }
-          }
-        }
-      );
+      Map<String, Object> body = generatedRain(ScheduleGridLocks.LOCKED);
       Test.startTest();
       List<Object> answer = send(new AgentRainyDay(), body);
       Test.stopTest();

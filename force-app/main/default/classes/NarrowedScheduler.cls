@@ -25,6 +25,28 @@ public class NarrowedScheduler {
     return copyOfScheduler('nothing', new List<SObjectType>(), true);
   }
 
+  /** A scheduler who may change a saved week's days but add none: a version's row saves, its days don't. */
+  public static User schedulerWhoCantAddDays() {
+    User user = copyOfScheduler('added_days', new List<SObjectType>(), false);
+    String days = ScheduleDay__c.SObjectType.getDescribe(
+        SObjectDescribeOptions.DEFERRED
+      )
+      .getName();
+    System.runAs(new User(Id = UserInfo.getUserId())) {
+      ObjectPermissions narrowed = [
+        SELECT Id
+        FROM ObjectPermissions
+        WHERE
+          Parent.Name = 'Scheduler_without_added_days'
+          AND SobjectType = :days
+        WITH SYSTEM_MODE
+      ];
+      narrowed.PermissionsCreate = false;
+      Database.update(narrowed, AccessLevel.SYSTEM_MODE);
+    }
+    return user;
+  }
+
   /** A scheduler who can't see elective runs, or the choices and seats in them. */
   public static User schedulerWithoutElectiveRuns() {
     return copyOfScheduler(

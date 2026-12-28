@@ -109,7 +109,7 @@ function byHandAndBack(opened: OpenedWeek): Change[] {
     ...run,
     before: run.after,
     after: run.before,
-    locked: ["1" as const],
+    locked: ["2" as const],
     leaves: ["" as const]
   }));
   return [there, back].map((runs) => ({

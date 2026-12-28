@@ -76,7 +76,7 @@ describe("a week with a special day", () => {
     await place("putOnDay", zoo, "Tuesday");
     const tuesday = await weeks.days("Generated", ONE);
     await weeks.put("Generated", ONE, [0, "g00", 1], [SWIM]);
-    assert.equal((await weeks.row("Generated", ONE, 0, "g00"))[1], `${SWIM}*`);
+    assert.equal((await weeks.row("Generated", ONE, 0, "g00"))[1], `${SWIM}+`);
     assert.deepEqual(await dates(), [[ONE, "Tuesday", zoo]]);
     assert.deepEqual(
       (await weeks.days("Generated", ONE))?.[1],
@@ -84,7 +84,7 @@ describe("a week with a special day", () => {
       "the replaced day is not touched by an edit of another"
     );
     weeks.reload();
-    assert.equal((await weeks.row("Generated", ONE, 0, "g00"))[1], `${SWIM}*`);
+    assert.equal((await weeks.row("Generated", ONE, 0, "g00"))[1], `${SWIM}+`);
     assert.deepEqual(await dates(), [[ONE, "Tuesday", zoo]]);
   });
 
@@ -311,7 +311,7 @@ describe("a week with a special day", () => {
     });
     assert.equal(
       (await weeks.row("Generated", TWO, 0, "g00"))[0],
-      `${ARCHERY}*`
+      `${ARCHERY}+`
     );
     assert.deepEqual(
       (await weeks.days("Generated", TWO))?.[1],
@@ -388,7 +388,7 @@ describe("a week applied from one with a special day", () => {
     assert.deepEqual((await weeks.days("Generated", TWO))?.[1], before?.[1]);
     assert.equal(
       (await weeks.row("Generated", TWO, 2, "g00"))[0],
-      `${ARCHERY}*`
+      `${ARCHERY}+`
     );
   });
 });
@@ -439,7 +439,7 @@ describe("a special event put in a cell by hand", () => {
       );
       assert.equal(
         (await weeks.row(screen, ONE, 0, "g00"))[1],
-        screen === "Generated" ? `S:${fair}*` : `S:${fair}`
+        screen === "Generated" ? `S:${fair}+` : `S:${fair}`
       );
       await assert.rejects(
         weeks.put(screen, ONE, [0, "g00", 2], ["S:not-an-event"]),

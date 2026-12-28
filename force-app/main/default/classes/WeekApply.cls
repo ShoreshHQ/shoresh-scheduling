@@ -5,7 +5,8 @@
  * weekday, which in a numbered-days season is by Day number: Start from another week's matching
  * and its "can't go" listing (ManualWeekCopy), after WeekApplyClear has taken off what the other
  * week doesn't have, through the same slot saves as any edit. A locked cell is never overwritten
- * and each is listed. The target's draft goes to its Versions first; a week with none gets one; a
+ * and each is listed. A cell changed by hand and not locked is replaced as any other, and each is
+ * listed before the yes (Greg, 2026-12-27: only what they lock themself refuses). The target's draft goes to its Versions first; a week with none gets one; a
  * published copy is another record, untouched until the week is published again (PUB-4.2).
  *
  * It works in every season, on Generated Schedule (WEEK-6.19, Greg 2026-12-05) and Manual Build
@@ -13,10 +14,10 @@
  * round: the week on screen is the target, and the source may also be another week's published
  * schedule or a version of the program, copied onto Generated Schedule.
  *
- * It is the director's own action, so on Generated Schedule what it fills is locked, as a hand
- * edit locks its cell (LOCK-1.1): the next Rebuild keeps it (GEN-10.13). Open cells and fixed or
- * recurring activities are not locked. Applying again keeps those cells too, each listed, until
- * the director unlocks them.
+ * It is the director's own action, so on Generated Schedule what it fills is marked changed by
+ * hand, as a hand edit marks its cell (LOCK-1.1): the next Rebuild keeps it (GEN-10.13). Open cells
+ * and fixed or recurring activities are not marked. Applying again replaces those cells, each
+ * listed as any hand edit is.
  *
  * The preview changes nothing; what it hands back (seen) is both weeks as they are, and the apply
  * is refused with nothing changed if either was saved since. Runs in user mode.
@@ -41,6 +42,10 @@ public with sharing class WeekApply {
     // A locked cell kept ("Swim · Bunk 3 · Day 3 · Period 2").
     @AuraEnabled
     public List<String> keptLocked = new List<String>();
+    // A cell changed by hand it replaces ("Swim · Bunk 3 · Day 3 · Period 2"), or one cleared by
+    // hand it fills ("Cleared by hand · Bunk 3 · Day 3 · Period 2").
+    @AuraEnabled
+    public List<String> handEditsReplaced = new List<String>();
     // What can't go, and why ("Swim · Bunk 3 · Day 3: not at camp then").
     @AuraEnabled
     public List<String> leftOut = new List<String>();

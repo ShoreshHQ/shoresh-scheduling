@@ -482,13 +482,14 @@ describe("the lock gate", () => {
     expect(editor.saveRuns).toHaveBeenCalledTimes(1);
   });
 
-  it("lets an Undo take back the director's own step over the lock it made", async () => {
+  it("lets an Undo take back the director's own step over a Lock they put on it since", async () => {
+    const HAND = `${P2}|hand`;
     const editor = new Queue();
     editor.lockBase = new Set();
     editor.saveRuns
       .mockResolvedValueOnce({
         ...saved(WITH_SOCCER, ["1,2,", "1,,"]),
-        locks: [P2]
+        locks: [HAND]
       })
       .mockResolvedValueOnce({
         ...saved(undefined, ["1,,", "1,,"]),
@@ -496,7 +497,8 @@ describe("the lock gate", () => {
       });
     editor.commit([SOCCER_AT_P2], "Soccer", null);
     await flush();
-    expect(editor.liveLocks).toEqual(new Set([P2]));
+    expect(editor.liveLocks).toEqual(new Set([HAND]));
+    editor.lockBase = new Set([P2, HAND]);
 
     const { step, runs } = editor.history.undo();
     editor.send(
@@ -513,8 +515,8 @@ describe("the lock gate", () => {
     expect(editor.saveRuns).toHaveBeenCalledTimes(2);
     expect(editor.saveRuns.mock.calls[1][0][0].runs[0]).toMatchObject({
       after: [""],
-      locksBefore: ["1"],
-      locksAfter: [""]
+      locksBefore: ["3"],
+      locksAfter: ["1"]
     });
     expect(editor.refuseLocked).not.toHaveBeenCalled();
   });

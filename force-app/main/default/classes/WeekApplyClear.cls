@@ -5,7 +5,9 @@
  * a locked placement or locked empty cell (each listed), fixed and recurring activities (this week
  * has its own, ManualWeekPlacements) and a special event (put on each day by hand, listed); and,
  * each said by WeekApplyKeep, a group away in either week, a group the other week's day has no row
- * for, and a placement on a time block that day doesn't have.
+ * for, and a placement on a time block that day doesn't have. What a person changed by hand and
+ * didn't lock comes off as anything else does, and is named (WeekApplyHandEdits), so nobody's work
+ * goes unsaid.
  */
 public with sharing class WeekApplyClear {
   private ManualWeekStart rules;
@@ -21,9 +23,11 @@ public with sharing class WeekApplyClear {
   public List<String> kept = new List<String>();
   public List<String> leftOut = new List<String>();
   // Generated Schedule (WEEK-6.20): a placement already the same as the source's, not locked, is
-  // taken off here and put back by the copy, so it is locked as what the copy fills is, and a
-  // Rebuild keeps the whole repeated week; taken off and put back counts as no change.
-  public Boolean relock = false;
+  // taken off here and put back by the copy, so it is marked changed by hand as what the copy fills
+  // is, and a Rebuild keeps the whole repeated week; taken off and put back counts as no change.
+  public Boolean marksSame = false;
+  // What comes off, or is filled, that a person did by hand.
+  public WeekApplyHandEdits handEdits = new WeekApplyHandEdits();
   private Map<Date, SlotEdits.Edit> editByDay = new Map<Date, SlotEdits.Edit>();
 
   public WeekApplyClear(ManualWeekStart rules, WeekApplyKeep keep) {
@@ -62,7 +66,7 @@ public with sharing class WeekApplyClear {
 
   private void clearGroup(ScheduleGrid source, Integer sg, Integer g) {
     String said = target.grid.groups[g].name + ' · ' + dayName;
-    listLockedEmpty(target.grid, g, said);
+    noteEmpty(g, said);
     sourceGrid = source;
     sourceRow = SlotIds.ofRow(source, sg);
     for (
@@ -84,7 +88,7 @@ public with sharing class WeekApplyClear {
       return;
     }
     if (ManualWeekPlacements.holds(p, sourceGrid, sourceRow)) {
-      if (relock && canGoBack(p, g)) {
+      if (marksSame && canGoBack(p, g)) {
         clear(p, g);
       }
       return;
@@ -95,15 +99,28 @@ public with sharing class WeekApplyClear {
     } else if (p.slot.startsWith('S:')) {
       leftOut.add(name + ' · ' + said + ': ' + rules.whyNotItem(p.slot));
     } else {
+      handEdits.takenOff(
+        p,
+        g,
+        name + ' · ' + said + ' · ' + target.grid.blocks[p.first].name
+      );
       clear(p, g);
     }
   }
 
-  private void listLockedEmpty(ScheduleGrid grid, Integer g, String said) {
+  /** The row's Open cells that are a person's own: locked ones are kept, cleared ones can be filled. */
+  private void noteEmpty(Integer g, String said) {
+    ScheduleGrid grid = target.grid;
     List<String> row = SlotIds.ofRow(grid, g);
     for (Integer b = 0; b < row.size(); b++) {
-      if (row[b] == SlotIds.OPEN && ScheduleGridLocks.isLocked(grid, g, b)) {
-        kept.add('Locked empty · ' + said + ' · ' + grid.blocks[b].name);
+      if (row[b] != SlotIds.OPEN) {
+        continue;
+      }
+      String place = said + ' · ' + grid.blocks[b].name;
+      if (ScheduleGridLocks.isLocked(grid, g, b)) {
+        kept.add('Locked empty · ' + place);
+      } else {
+        handEdits.leftOpen(target, new List<Integer>{ g, b }, place);
       }
     }
   }

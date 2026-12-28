@@ -1463,10 +1463,13 @@ describe("c/buildWeek: a hand edit's save, one rule for both build screens", () 
   });
 
   it("the editor's answer to a save: what the server sent, or a refusal saying why with nothing saved", async () => {
-    const sent = { conflicts: [{ key: "c1" }], schedule: { days: [] }, x: 1 };
+    const marksFound = [{ dateValue: "2026-06-29", mark: "2" }];
+    const conflicts = [{ key: "c1" }];
+    const sent = { conflicts, marksFound, schedule: { days: [] }, x: 1 };
     await expect(savedRuns(async () => sent)).resolves.toEqual({
       status: "saved",
-      conflicts: sent.conflicts,
+      conflicts,
+      marksFound,
       schedule: sent.schedule
     });
     const error = { body: { message: "Swim is closed this week." } };

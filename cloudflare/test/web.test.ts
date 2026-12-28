@@ -58,7 +58,7 @@ describe("a reply that isn't the camp's own", () => {
     ],
     [
       "an answer in a shape this page doesn't know",
-      () => Response.json({ answer: { seen: "1.2" } }),
+      () => Response.json({ answer: { seen: "1.2", marksFound: [] } }),
       { kind: "unexplained" }
     ],
     [

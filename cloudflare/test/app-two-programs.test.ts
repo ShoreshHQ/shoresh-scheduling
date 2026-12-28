@@ -8,6 +8,7 @@ import { beforeEach, describe, it } from "node:test";
 import { TEEN_ROWS, TEENS } from "../app/camps/two-programs.ts";
 import { ask, OPEN_SEASON } from "./app-doors.ts";
 import {
+  bare,
   CANOE,
   DAYS,
   NOTES,
@@ -327,14 +328,14 @@ describe("a published week of the other program", () => {
 
 for (const screen of ["Generated", "Manual"] as const) {
   describe(`${screen}: beside the other program`, () => {
-    const LOCKED = screen === "Generated" ? "*" : "";
+    const BY_HAND = screen === "Generated" ? "+" : "";
     beforeEach(async () => {
       await main.start(screen, ONE);
       await main.put(screen, ONE, [0, "g00", 1], [SWIM]);
     });
 
     it("an edit by hand is kept where the other already is", async () => {
-      assert.equal((await main.row(screen, ONE, 0, "g00"))[1], SWIM + LOCKED);
+      assert.equal((await main.row(screen, ONE, 0, "g00"))[1], SWIM + BY_HAND);
       assert.deepEqual(await othersOf(PROGRAM), [TEEN_SWIM]);
     });
 
@@ -353,7 +354,7 @@ for (const screen of ["Generated", "Manual"] as const) {
         seen
       })) as { applied: boolean };
       assert.equal(done.applied, true);
-      assert.equal((await main.row(screen, TWO, 0, "g00"))[1], SWIM + LOCKED);
+      assert.equal((await main.row(screen, TWO, 0, "g00"))[1], SWIM + BY_HAND);
       assert.deepEqual(await teens.days(screen, TWO), before);
     });
 
@@ -390,10 +391,7 @@ for (const screen of ["Generated", "Manual"] as const) {
         });
       await assert.rejects(restore(teens));
       await restore(main);
-      assert.equal(
-        (await main.row(screen, ONE, 0, "g00"))[1]?.replace("*", ""),
-        SWIM
-      );
+      assert.equal(bare((await main.row(screen, ONE, 0, "g00"))[1]), SWIM);
       await publish(main, screen);
       assert.deepEqual(await teens.days(screen, ONE), theirs);
       const swims = (await othersOf(TEENS)).filter(

@@ -7,8 +7,9 @@
  * needs (AgentUndoHeld: the schedule (a week's draft, or a special day's or event's plan), the
  * change's label, when it was made, the revision just after it, and its kind). A week's hand
  * edit is held as the editor's own hand-edit module leaves it (handEditSave.js heldEdit), and its
- * runs back are worked out there when Undo is asked (undoOf): the runs reversed, each cell's lock
- * taken back to what it was before the edit unless a Lock or Unlock chose that cell since
+ * runs back are worked out there when Undo is asked (undoOf): the runs reversed, each cell's mark
+ * (locked, changed by hand) taken back to what it was before the edit, one the read hadn't shown
+ * included (the answer's marks_found), unless a Lock or Unlock chose that cell since
  * (lockChosen).
  * A special plan's cell edit is held the same way, without locks (its page has none).
  *

@@ -165,6 +165,30 @@ describe("camper schedules: each camper's week", () => {
 });
 
 describe("the full report", () => {
+  it("says what an elective had and what it needed, dropped or kept below its minimum", () => {
+    const view = finalView();
+    const [time] = view.times;
+    view.offerings = view.offerings.map((o) => ({
+      ...o,
+      minimum: o.id === "o1" ? 5 : 3
+    }));
+    view.seats = view.seats.filter(({ offeringId }) => offeringId === "o1");
+    view.dropped = JSON.stringify(
+      view.offerings
+        .filter(({ id }) => id === "o2")
+        .map(({ activityId }) => ({ t: time.key, a: activityId, h: 2, m: 3 }))
+    );
+    const rows = fullReportSheets(reading(finalDownload({ view })))[2].rows;
+    const about = (problem) => rows.filter(([one]) => one === problem);
+    expect(about("Dropped below minimum")).toEqual([
+      ["Dropped below minimum", "", "Monday 12:30", "Drama: had 2 of 3"]
+    ]);
+    expect(about("Kept below minimum")).toEqual([
+      ["Kept below minimum", "", "Monday 12:30", "Archery: 2 of 5"],
+      ["Kept below minimum", "", "Tuesday 12:30", "Archery: 2 of 5"]
+    ]);
+  });
+
   it("has the desktop's four sheets, the problems sheet named Problems", () => {
     const sheets = fullReportSheets(reading());
     expect(sheets.map((s) => s.name)).toEqual([

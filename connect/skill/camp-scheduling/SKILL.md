@@ -7,7 +7,7 @@ description: >-
   and reading what a week's checks say. Use whenever the person mentions their camp's
   schedule, bunks or groups, activities, periods, electives or chugim, a special day, a
   trip, publishing a week, or any Shoresh screen (Roots, Camp Setup, Generated Schedule,
-  Manual Build, Elective seats). Teaches the camp's own words, the order of work, which
+  Manual Build, Elective Seats). Teaches the camp's own words, the order of work, which
   tool fits a request, and what must be shown to the person rather than fixed silently.
 license: Apache-2.0
 compatibility: Needs the Shoresh connector. It ships inside the connector (Shoresh.mcpb, or the Connect Your AI prompt); the connector serving it to the AI over MCP comes in a later version.

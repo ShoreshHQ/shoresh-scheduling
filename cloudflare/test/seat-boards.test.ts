@@ -1,14 +1,31 @@
 /**
  * The seats screen on the online page before its board was typed and now (`screens/seats/`), on made-up
  * runs of every kind (`rulebook/differential/boardCamps.js`): every field its drawing reads, every
- * sentence, every camper's panel, every elective opened and every file, the same. `SEAT_BOARDS` runs
+ * sentence, every camper's panel, every elective opened and every file, the same; and what today's html draws of
+ * it, in both views, is what the page draws. `SEAT_BOARDS` runs
  * (default 300; more on GitHub, skills/engine-proof), from `SEAT_BOARDS_FROM`; one run in five is read with no answer from the core.
  */
 import assert from "node:assert/strict";
 import { it } from "node:test";
+import {
+  linkedQuestion,
+  seating,
+  strayLocks,
+  type AskedView
+} from "../../screens/seats/asking.ts";
+import { readRun, type RunView } from "../../screens/seats/reading.ts";
 import type { Door } from "../app/door/calls.ts";
 import { limitOf } from "../app/door/elective-core.ts";
 import { answerTo, replyTo } from "./engine.ts";
+import {
+  asToday,
+  firstDifference,
+  heard,
+  opensAsItDid,
+  opensNow,
+  pageOf,
+  type Opener
+} from "./seats-open-run.ts";
 import {
   seatsBeforeTyped,
   seatsOnThePage,
@@ -65,52 +82,32 @@ async function answered(
   return { ...run, view: view as typeof run.view };
 }
 
-/** The same as today's board takes it: what was dropped is text there, as Salesforce keeps it. */
-const asToday = (view: DrawnRun["view"]): object => ({
-  ...view,
-  dropped: view.dropped.length === 0 ? null : JSON.stringify(view.dropped)
-});
-
-/** Where two answers first part, by the way to it. */
-function firstDifference(a: unknown, b: unknown, at = "shown"): string | null {
-  if (Object.is(a, b)) {
-    return null;
-  }
-  if (
-    typeof a !== "object" ||
-    typeof b !== "object" ||
-    a === null ||
-    b === null
-  ) {
-    return `${at}: ${JSON.stringify(a)} was, ${JSON.stringify(b)} is`;
-  }
-  const [was, is] = [a, b].map((one) => new Map(Object.entries(one)));
-  for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) {
-    const found = firstDifference(was?.get(key), is?.get(key), `${at}.${key}`);
-    if (found !== null) {
-      return found;
-    }
-  }
-  return null;
-}
-
 /** What the runs came to, so that none of it passes by never being there. */
-function reached({ problems, counter, offerings, campers, panels }: Shown) {
+function reached({
+  problems,
+  counter,
+  offerings,
+  campers,
+  panels,
+  back
+}: Shown) {
   const cells = offerings.flatMap((row) => row.cells);
   return [
     ...Object.entries(problems).flatMap(([kind, rows]) =>
       Array.isArray(rows) && rows.length > 0 ? [kind] : []
     ),
     ...counter.map(({ key }) => `counter ${key}`),
+    ...back.map((why) =>
+      why === null ? "goes back" : (why as string).replace(/^.* isn't/, "isn't")
+    ),
     ...counter.flatMap(({ key, rows }) =>
       key === "others" || key === "ranks"
         ? rows.map(({ text }) => text.replace(/^(No session|Day or).*/, "$1"))
         : []
     ),
-    ...cells.flatMap(({ dots, offered, count }) => [
-      ...(offered ? [] : [count > 0 ? "seats not offered" : "not offered"]),
-      ...(offered && dots.length === 0 ? ["no dots"] : [])
-    ]),
+    ...cells.flatMap(({ offered, count }) =>
+      offered ? [] : [count > 0 ? "seats not offered" : "not offered"]
+    ),
     ...campers.map(({ noBunk, name }) =>
       noBunk ? "no bunk" : name.endsWith(")") ? "a bunk told apart" : "a bunk"
     ),
@@ -120,11 +117,132 @@ function reached({ problems, counter, offerings, campers, panels }: Shown) {
   ];
 }
 
+/** What Assign Seats asks, sends and says it moved: as today's files have it, and as they are typed. */
+function asksTheSame(before: SeatsOnThePage, view: RunView, seed: number) {
+  const run: AskedView = {
+    ...view,
+    run: { id: "r1" },
+    revision: seed,
+    seats: view.seats.map((seat, i) => ({
+      ...seat,
+      linkedChoiceId: i % 3 === 0 ? "k1" : null
+    }))
+  };
+  const was = before.asks(asToday(run), (input) =>
+    answerTo(JSON.stringify({ call: "assignSeats", input }))
+  );
+  const { saved } = was.input;
+  const matched = readRun(run);
+  const asked = seating(matched, { saved });
+  assert.deepEqual(asked.question, was.input, `asked ${String(seed)}`);
+  assert.deepEqual(linkedQuestion(matched, { saved }), was.linked);
+  assert.deepEqual(strayLocks(matched), was.stray);
+  const { request, moved } = asked.answered(was.placed);
+  assert.deepEqual(request, was.request, `sent ${String(seed)}`);
+  assert.deepEqual(moved, was.moved, `moved ${String(seed)}`);
+  return [
+    ...(was.stray.length > 0 ? ["asked over a stray lock"] : []),
+    ...moved.map(({ to }) => (to ? "moved" : "moved nowhere")),
+    ...(request.dropped.length > 0 ? ["sent as dropped"] : [])
+  ];
+}
+
+const pair = <T>([a, b]: readonly T[]): readonly [
+  T | undefined,
+  T | undefined
+] => [a, b];
+/** What a run is drawn as in both views, with a camper's panel open, and what a press on a cell opens. */
+async function drawnBy(
+  by: Opener,
+  { view, words, naming }: DrawnRun,
+  seed: number
+): Promise<readonly unknown[]> {
+  by.names(naming);
+  try {
+    const visit = by.visit(words);
+    const { screen, requests } = visit;
+    const run = {
+      id: "r1",
+      setId: "e1",
+      weekId: "w1",
+      scheduleId: "s1",
+      name: "Seats",
+      revision: 1,
+      createdAt: "2027-07-01T12:00:00.000Z",
+      status: seed % 4 === 1 ? "Final" : "Committed",
+      finalizedAt: "2027-07-02T12:00:00.000Z",
+      finalizedBy: null
+    };
+    screen["readOnly"] = seed % 7 === 1;
+    screen.setup = {
+      season: { Id: "se1", Name: "Summer" },
+      weeks: [{ Id: "w1", Name: "Week 1" }],
+      programs: [],
+      schedules: [{ Id: "s1", Week__c: "w1", Status__c: "Published" }],
+      electives: { sets: [{ Id: "e1", Name: "Chugim" }] }
+    };
+    requests[0]?.resolve({ runs: [run] });
+    await heard();
+    requests[1]?.resolve({
+      ...view,
+      // The set is on no schedule of the week's.
+      ...(seed % 11 === 2 && { times: [], seats: [], linkedGiven: null }),
+      run,
+      assigned: true,
+      scheduleChanged: false,
+      save: null
+    });
+    await heard();
+    const offering = visit.drawn()["board"];
+    screen.showView("camper");
+    const camper = visit.drawn()["board"];
+    const panels = view.campers.slice(0, 3).map(({ id }) => {
+      visit.presses(["camper", id]);
+      const open = visit.drawn()["board"];
+      visit.presses(["close", id, true]);
+      const { openAsked, focusAfter } = visit.drawn();
+      return [open, openAsked, focusAfter];
+    });
+    screen.showView("offering");
+    visit.drawn();
+    const opened = view.times.flatMap(({ key }) =>
+      view.offerings.slice(0, 2).map(({ id }) => {
+        const isOpened = visit.presses(["cell", `${key}|${id}`]);
+        return [isOpened, visit.drawn()["openCell"]];
+      })
+    );
+    return [offering, camper, panels, opened];
+  } finally {
+    by.names(null);
+  }
+}
+/** What there is to look at, in the drawings themselves. */
+const LOOKS = [
+  "Dropped",
+  "Not offered",
+  "dot dot_on",
+  "Below its minimum",
+  "Over its ",
+  "time-groups",
+  "no-times",
+  "c-lock",
+  "c-asked-for",
+  "Unlock",
+  '"dots","aria-hidden":"true"},"has":{},"holds":[]'
+];
+const looksOf = (drawn: unknown): readonly string[] => {
+  const all = JSON.stringify(drawn);
+  return LOOKS.filter((look) => all.includes(look));
+};
+
 it(`draws and says ${String(RUNS)} made-up runs as it did before, from ${String(FROM)}`, async (t) => {
-  const [before, now, today] = await Promise.all([
+  Object.assign(globalThis, { document: pageOf() });
+  const [before, now, today, asItDid, asNow] = await Promise.all([
     seatsBeforeTyped(),
     seatsOnThePage(),
-    todaysSeats()
+    todaysSeats(),
+    opensAsItDid(),
+    opensNow()
   ]);
   // The page notes each run the core gave no answer about.
   t.mock.method(console, "warn", () => undefined);
@@ -174,7 +292,20 @@ it(`draws and says ${String(RUNS)} made-up runs as it did before, from ${String(
     )) {
       assert.equal(offered ? count : 0, counts.get(key) ?? 0, `${key} counted`);
     }
-    for (const what of new Set(reached(is))) {
+    const drawn = await Promise.all(
+      [asItDid, asNow].map((by) => drawnBy(by, { view, words, naming }, seed))
+    );
+    assert.equal(
+      firstDifference(...pair(drawn)),
+      null,
+      `drawn ${String(seed)}`
+    );
+    const asks = asksTheSame(before, view, seed);
+    for (const what of new Set([
+      ...reached(is),
+      ...looksOf(drawn[1]),
+      ...asks
+    ])) {
       got.set(what, (got.get(what) ?? 0) + 1);
     }
   }
@@ -209,7 +340,16 @@ it(`draws and says ${String(RUNS)} made-up runs as it did before, from ${String(
       "No session",
       "Day or",
       "seats not offered",
-      "no dots",
+      ...LOOKS,
+      ...[
+        "asked over a stray lock",
+        "moved",
+        "moved nowhere",
+        "sent as dropped"
+      ],
+      "goes back",
+      "isn't offered then any more.",
+      "isn't linked the same way any more.",
       "a bunk told apart",
       "no bunk",
       "no choices",

@@ -3,7 +3,7 @@
  * copies of its days, what comes off (WeekApplyClear), what goes in and what can't
  * (ManualWeekCopy), and how many cells end up holding something else; then saved, through the same
  * slot saves as any edit, on the draft locked by the caller (on a Generated draft, what it fills
- * locked, as a hand edit's is).
+ * marked changed by hand, as a hand edit's is).
  */
 public with sharing class WeekApplyPlan {
   private GeneratedSetup setup;
@@ -50,7 +50,7 @@ public with sharing class WeekApplyPlan {
       prepared.days = days;
     }
     prepared.rules = rules.rulesFor(edits);
-    // On Generated Schedule what it fills is locked, as a hand edit's is (WEEK-6.2).
+    // On Generated Schedule what it fills is changed by hand, as a hand edit's is (WEEK-6.2).
     prepared.locks = manual ? null : new GeneratedEdits();
     if (!SlotSaves.makeWith(prepared, edits).conflicts.isEmpty()) {
       throw new SchedulingException(
@@ -96,8 +96,8 @@ public with sharing class WeekApplyPlan {
     );
     keep.lines.clear();
     WeekApplyClear clear = new WeekApplyClear(rules, keep);
-    // On Generated Schedule what is already the same is locked too (WEEK-6.20).
-    clear.relock = !manual;
+    // On Generated Schedule what is already the same is marked too (WEEK-6.20).
+    clear.marksSame = !manual;
     ManualWeekCopy copy = new ManualWeekCopy(rules);
     copy.noSuchDay = 'that week has no such day';
     copy.skipGroups = clear.away();
@@ -121,6 +121,7 @@ public with sharing class WeekApplyPlan {
     outcome.leftOut.addAll(copy.leftOut);
     List<SlotEdits.Edit> edits = clear.thenFill(copy.edits);
     outcome.cellsChanging = cellsChangedBy(edits);
+    outcome.handEditsReplaced.addAll(clear.handEdits.replacedBy(edits));
     return edits;
   }
 

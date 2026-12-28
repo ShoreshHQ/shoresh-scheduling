@@ -213,19 +213,21 @@ export function comparedDay(
           (before.at(cell) === OPEN) === isOpen
         );
       });
+    // A line's cells can be more than one choice of theirs: each kind it takes is said.
     if (words === "Open") {
-      if (has(true, true)) {
-        return "Locked empty";
-      }
-      if (has(false, true)) {
-        return "Cleared by hand";
+      const kinds = [
+        ...(has(true, true) ? ["Locked empty"] : []),
+        ...(has(false, true) ? ["Cleared by hand"] : [])
+      ];
+      if (kinds.length > 0) {
+        return kinds.join(" + ");
       }
     }
-    return has(true, false)
-      ? `${words} (Locked)`
-      : has(false, false)
-        ? `${words} (changed by hand)`
-        : words;
+    const kinds = [
+      ...(has(true, false) ? ["Locked"] : []),
+      ...(has(false, false) ? ["changed by hand"] : [])
+    ];
+    return kinds.length === 0 ? words : `${words} (${kinds.join(", ")})`;
   };
   const lineOf = (cells: readonly string[]): Line => {
     const [first = ""] = cells;

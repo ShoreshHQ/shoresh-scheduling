@@ -70,8 +70,8 @@ private class AgentChangesTest {
     RestContext.response = new RestResponse();
     if (address == 'schedule_cell') {
       AgentCell.post();
-    } else if (address == 'unlock_cells') {
-      AgentUnlock.post();
+    } else if (address == 'lock_cells') {
+      AgentLock.post();
     } else {
       AgentAskFirstTestCalls.answer(new AgentUndo());
     }
@@ -116,9 +116,10 @@ private class AgentChangesTest {
       Assert.areEqual(200, answer[0], String.valueOf(answer[1]));
       Assert.areEqual('Placed Soccer · ' + WHERE_A + '.', answer[1]);
       Assert.areEqual(GeneratedTestData.a('Soccer'), periodTwo(draftId));
-      // The screen's hand edit locks what it fills (LOCK-1.1): so does this.
-      Assert.isTrue(
-        ScheduleGridLocks.isLocked(
+      // The screen's hand edit marks what it fills (LOCK-1.1): so does this.
+      Assert.areEqual(
+        ScheduleGridLocks.BY_HAND,
+        ScheduleGridLocks.markAt(
           ScheduleDays.read(draftId)[0].grid,
           GeneratedTestData.GROUP_A,
           GeneratedTestData.PERIOD_2
@@ -346,6 +347,26 @@ private class AgentChangesTest {
     }
   }
 
+  // LOCK-5.2, API-1.176: a cell the person changed by hand since the agent read it, holding the
+  // same: the change is made, and what the connector holds for Undo names their mark.
+  @IsTest
+  static void aCellChangeSaysTheHandEditItFoundForItsUndo() {
+    System.runAs(TestData.scheduler()) {
+      GeneratedTestData.camp();
+      Id draftId = GeneratedTestData.generated();
+      AgentUndoTestCalls.changedByHand(draftId);
+      Test.startTest();
+      List<Object> answer = send('schedule_cell', cell('Gym games', 'Soccer'));
+      Test.stopTest();
+      Assert.areEqual(200, answer[0], String.valueOf(answer[1]));
+      Assert.areEqual(GeneratedTestData.a('Soccer'), periodTwo(draftId));
+      Assert.areEqual(
+        AgentUndoTestCalls.changedByHandFound(),
+        undo.get('marks_found')
+      );
+    }
+  }
+
   // LOCK-4.13: the lock gate is the server's too. A change an AI sends over a lock it saw, or
   // naming the locks to leave as only an Undo does, is refused, nothing changed: the person unlocks
   // first (unlock_cells), as on the screen.
@@ -437,9 +458,9 @@ private class AgentChangesTest {
     }
   }
 
-  // An Undo the connector made up can't mark a cell changed by hand: refused, nothing undone.
+  // An Undo that names a mark there is none of was made up: refused, nothing undone.
   @IsTest
-  static void anUndoCantMarkACellChangedByHand() {
+  static void anUndoThatNamesNoMarkIsRefused() {
     System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
@@ -451,7 +472,7 @@ private class AgentChangesTest {
         (List<Object>) sent.get('runs')
       );
       ((Map<String, Object>) ((List<Object>) entry.get('runs'))[0])
-        .put('locksAfter', new List<Object>{ '2' });
+        .put('locksAfter', new List<Object>{ '4' });
       List<Object> answer = send(
         'undo_last_change',
         week(
@@ -466,7 +487,7 @@ private class AgentChangesTest {
       );
       Assert.areEqual(GeneratedTestData.a('Soccer'), periodTwo(draftId));
       Assert.areEqual(
-        '1',
+        ScheduleGridLocks.BY_HAND,
         ScheduleGridLocks.markAt(ScheduleDays.read(draftId)[0].grid, 0, 1)
       );
     }
@@ -484,7 +505,7 @@ private class AgentChangesTest {
       Map<String, Object> asked = undoOf(sent);
       List<Object> undone = send('undo_last_change', asked);
       Map<String, Object> left = undo;
-      Boolean locked = ScheduleGridLocks.isLocked(
+      String mark = ScheduleGridLocks.markAt(
         ScheduleDays.read(draftId)[0].grid,
         GeneratedTestData.GROUP_A,
         GeneratedTestData.PERIOD_2
@@ -498,7 +519,7 @@ private class AgentChangesTest {
       Assert.areEqual(200, undone[0], String.valueOf(undone[1]));
       Assert.areEqual('Undone: Placed Soccer · ' + WHERE_A + '.', undone[1]);
       Assert.areEqual(GeneratedTestData.a('Gym games'), periodTwo(draftId));
-      Assert.isFalse(locked, 'The lock the edit made is taken back with it');
+      Assert.areEqual('', mark, 'The mark the edit made is taken back with it');
       Assert.areEqual(0, GeneratedTestData.versions());
       Assert.areEqual('undone', left.get('kind'));
       Assert.areEqual(400, again[0]);
@@ -512,9 +533,9 @@ private class AgentChangesTest {
     }
   }
 
-  // API-1.14: an Unlock between a change and its Undo, as on the screen: its answer says the week
+  // API-1.14: a Lock between a change and its Undo, as on the screen: its answer says the week
   // as it left it and what it chose, and the Undo the connector then sends (the runs back, from
-  // the week the Unlock left) is made.
+  // the week the Lock left, its lock kept) is made.
   @IsTest
   static void undoGoesOnPastALockAsOnTheScreen() {
     System.runAs(TestData.scheduler()) {
@@ -524,9 +545,9 @@ private class AgentChangesTest {
       Map<String, Object> sent = cell('Gym games', 'Soccer');
       send('schedule_cell', sent);
       Map<String, Object> edit = undo;
-      // The edit locked the cell (a hand edit is a lock); the person then unlocks it.
+      // The edit left the cell theirs to change; the person then locks it.
       List<Object> locked = send(
-        'unlock_cells',
+        'lock_cells',
         week(
           new Map<String, Object>{
             'day' => 'Monday',
@@ -537,22 +558,24 @@ private class AgentChangesTest {
         )
       );
       Map<String, Object> lock = undo;
-      // The connector's Undo: the edit, from the week as the Unlock left it (its locks now, and
-      // the cell the Unlock chose left unlocked).
+      // The connector's Undo: the edit, from the week as the Lock left it (its marks now, and the
+      // cell the Lock chose left locked).
       Map<String, Object> held = AgentUndoTestCalls.editHeld(
         edit,
         (List<Object>) sent.get('runs')
       );
       held.put('seen', lock.get('seen'));
+      ((Map<String, Object>) ((List<Object>) held.get('runs'))[0])
+        .put('locksAfter', new List<Object>{ ScheduleGridLocks.LOCKED });
       List<Object> undone = send(
         'undo_last_change',
         week(new Map<String, Object>{ 'held' => AgentUndoTestCalls.held(held) })
       );
       Test.stopTest();
       Assert.areEqual(200, locked[0], String.valueOf(locked[1]));
-      Assert.areEqual('Unlocked Group A · Monday · Period 2.', locked[1]);
+      Assert.areEqual('Locked Group A · Monday · Period 2.', locked[1]);
       Assert.areEqual('lock', lock.get('kind'));
-      Assert.areEqual(GeneratedWeek.UNLOCK, lock.get('action'));
+      Assert.areEqual(GeneratedWeek.LOCK, lock.get('action'));
       Assert.areEqual(
         String.valueOf(GeneratedTestData.ids.get('Period 2')),
         lock.get('blockId')
@@ -564,13 +587,14 @@ private class AgentChangesTest {
       );
       Assert.areEqual(200, undone[0], String.valueOf(undone[1]));
       Assert.areEqual(GeneratedTestData.a('Gym games'), periodTwo(draftId));
-      Assert.isFalse(
-        ScheduleGridLocks.isLocked(
+      Assert.areEqual(
+        ScheduleGridLocks.LOCKED,
+        ScheduleGridLocks.markAt(
           ScheduleDays.read(draftId)[0].grid,
           GeneratedTestData.GROUP_A,
           GeneratedTestData.PERIOD_2
         ),
-        'The cell the Unlock chose stays unlocked'
+        'The cell the Lock chose stays locked'
       );
       Assert.areEqual(0, GeneratedTestData.versions());
     }

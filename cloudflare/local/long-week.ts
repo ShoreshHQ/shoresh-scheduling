@@ -160,14 +160,14 @@ export function everyCellChanged(opened: OpenedWeek): HandEdit {
   };
 }
 
-/** Its Undo: what it placed was locked, and isn't after. */
+/** Its Undo: what it placed is marked changed by hand, and isn't after. */
 export const undone = (edit: HandEdit): HandEdit => ({
   ...edit,
   runs: edit.runs.map((run) => ({
     ...run,
     before: run.after,
     after: run.before,
-    locked: run.locked.map(() => "1"),
+    locked: run.locked.map(() => "2"),
     leaves: run.locked
   }))
 });
