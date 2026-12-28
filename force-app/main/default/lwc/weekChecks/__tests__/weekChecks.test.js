@@ -210,14 +210,15 @@ describe("c-week-checks: the counter", () => {
         measure: { ...NOTHING, placed: 0, total: 34, open }
       });
       await flush();
-      const said = [rowSays(element)];
-      for (let n = open.length; n > 0; n -= 1) {
-        q(element, ".accept").click();
-        // eslint-disable-next-line no-await-in-loop
-        await flush();
-        said.push(rowSays(element));
-      }
-      return said;
+      return open.reduce(
+        async (before) => {
+          const said = await before;
+          q(element, ".accept").click();
+          await flush();
+          return [...said, rowSays(element)];
+        },
+        [rowSays(element)]
+      );
     };
     expect(await saysThenAccepted([line(1)])).toEqual(["34 Open", "33 Open"]);
     expect(await saysThenAccepted([line(1, { kept: true })])).toEqual([

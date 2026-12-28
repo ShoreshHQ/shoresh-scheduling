@@ -255,14 +255,10 @@ describe("Publish on the Generated Schedule screen", () => {
       publish.mockClear();
       publish.mockResolvedValue({ published: PUBLISHED });
       previewPublish.mockResolvedValue(preview());
-      inputs.days[0].locks = inputs.days[0].rows.map((_, g) =>
-        g === 0
-          ? inputs.days[0].blocks
-              .map(() => "")
-              .with(1, mark)
-              .join(",")
-          : ""
-      );
+      const [bunk1, ...others] = inputs.days[0].rows;
+      // Period 1, after Flag.
+      const marks = bunk1.split(",").fill("").with(1, mark).join(",");
+      inputs.days[0].locks = [marks, ...others.map(() => "")];
       const element = await render(inputs);
       await clickPublish(element);
       return {
