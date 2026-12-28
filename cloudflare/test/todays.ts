@@ -213,14 +213,25 @@ export async function todays(): Promise<Todays> {
 }
 
 const SEATS = path.join(LWC, "electiveSeats");
+/** What the seats screen says of choices is the core's, but its board is today's. */
+export const CORES_CHOICES: Readonly<Record<string, string>> = {
+  chosen: "cloudflare/app/core/chosen.ts",
+  given: "cloudflare/app/core/given.ts"
+};
+/** The seats screen's files that give way on the page, as app/build.ts has it. */
+export const ON_THE_PAGE: Readonly<Record<string, string>> = {
+  ...CORES_CHOICES,
+  reading: "screens/seats/reading.ts",
+  board: "cloudflare/app/seats/board.ts"
+};
 
 /**
- * Whatever `contents` takes from today's screens, which it imports as they do ("c/terms"). `asOnThePage`:
- * what the seats screen says of choices is the core's (app/core/chosen.ts, given.ts), as app/build.ts puts it.
+ * Whatever `contents` takes from today's screens, which it imports as they do ("c/terms"). `instead`: which
+ * of the seats screen's own files give way, and to what.
  */
 export async function todaysCode(
   contents: string,
-  asOnThePage = false
+  instead: Readonly<Record<string, string>> = {}
 ): Promise<unknown> {
   const { outputFiles } = await build({
     stdin: { contents, resolveDir: LWC },
@@ -239,24 +250,17 @@ export async function todaysCode(
             return { path: path.join(LWC, module, `${module}.js`) };
           });
           at.onResolve(
-            { filter: /^todays\/electiveSeats\/(asking|reading)$/ },
+            { filter: /^todays\/electiveSeats\// },
             ({ path: name }) => ({
               path: path.join(SEATS, `${path.basename(name)}.js`)
             })
           );
-          at.onResolve(
-            { filter: /^\.\/(chosen|given)$/ },
-            ({ importer, path: name }) =>
-              asOnThePage && path.dirname(importer) === SEATS
-                ? {
-                    path: path.join(
-                      REPO,
-                      "cloudflare/app/core",
-                      `${path.basename(name)}.ts`
-                    )
-                  }
-                : undefined
-          );
+          at.onResolve({ filter: /^\.\/\w+$/ }, ({ importer, path: name }) => {
+            const ours = instead[path.basename(name)];
+            return ours !== undefined && path.dirname(importer) === SEATS
+              ? { path: path.join(REPO, ours) }
+              : undefined;
+          });
           at.onResolve({ filter: /^test-support\// }, ({ path: name }) => ({
             path: path.join(REPO, "jest", `${path.basename(name)}.js`)
           }));

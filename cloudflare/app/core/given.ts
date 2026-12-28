@@ -11,13 +11,17 @@ export interface LinkedGiven {
     readonly keptId: string;
     readonly timeId: string;
   }[];
-  readonly split: readonly {
+  readonly split: readonly ({
     readonly camperId: string;
     readonly id: string;
-    readonly reason: "shared" | "absent" | "locked";
-    readonly keptId?: string;
-    readonly timeId?: string;
-  }[];
+  } & (
+    | { readonly reason: "absent" | "locked" }
+    | {
+        readonly reason: "shared";
+        readonly keptId: string;
+        readonly timeId: string;
+      }
+  ))[];
 }
 /** A run as the door here answers it, in as much as is read here. */
 export interface RunGiven {

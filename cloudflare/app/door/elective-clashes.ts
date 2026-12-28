@@ -2,13 +2,9 @@
  * The places an elective set's times double-book (Apex ElectivePlaceClashes, ELECT-5.15), which Finalize
  * refuses. What each group does then is gathered here; the core says which place holds too many.
  */
+import type { ElectiveTime } from "../../../screens/seats/reading.ts";
 import type { CampInTab } from "./camp.ts";
-import {
-  answerOf,
-  closedIn,
-  electiveTimes,
-  type ElectiveTime
-} from "./elective-core.ts";
+import { answerOf, closedIn, electiveTimes } from "./elective-core.ts";
 import type { RunNow } from "./elective-run.ts";
 import type { Built } from "./here.ts";
 import { heldBy, othersAt, otherProgramsUse } from "./other-programs.ts";

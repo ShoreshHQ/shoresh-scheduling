@@ -9,7 +9,7 @@ import {
 } from "../../../screens/setup/season.ts";
 import { sayDay } from "../../../screens/setup/day-words.ts";
 import type { CampInTab, KeptRow } from "./camp.ts";
-import type { ElectiveTime } from "./elective-core.ts";
+import type { ElectiveTime } from "../../../screens/seats/reading.ts";
 import type { ElectiveRun, Seat } from "./elective-rows.ts";
 import { FINAL, runNow, type RunNow } from "./elective-run.ts";
 import {

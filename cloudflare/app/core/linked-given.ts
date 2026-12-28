@@ -3,10 +3,10 @@
  * it (`chosen.ts`), and whom it couldn't give a linked choice whole, and why (ELECT-6.9).
  * The seats screen draws at once and the core answers later, so its answer comes with every run the door
  * gives, and `given.ts` and `chosen.ts` read it there. Apart from those files, which today's screen
- * reads, because this one reads `reading.js` and `asking.js`.
+ * reads, because this one reads `asking.js`, which reads them.
  */
 import { linkedQuestion } from "todays/electiveSeats/asking";
-import { readRun } from "todays/electiveSeats/reading";
+import { readRun, type RunView } from "../../../screens/seats/reading.ts";
 import type { Door } from "../door/calls.ts";
 import { answerOf } from "../door/elective-core.ts";
 import type { RunGiven } from "./given.ts";
@@ -32,7 +32,7 @@ export function withLinkedGiven(
   door: Door,
   askCoreRaw: (request: string) => Promise<string>
 ): Door {
-  const answered = (run: object): Promise<Given | null> =>
+  const answered = (run: RunView): Promise<Given | null> =>
     answerOf<Given>(
       { askCoreRaw },
       { call: "linkedGiven", input: linkedQuestion(readRun(run)) }
@@ -40,7 +40,7 @@ export function withLinkedGiven(
       console.warn("What the campers chose isn't known.", error);
       return null;
     });
-  const given = async (run: object): Promise<RunGiven> => ({
+  const given = async (run: RunView): Promise<RunGiven> => ({
     ...run,
     linkedGiven: await answered(run)
   });
@@ -56,9 +56,9 @@ export function withLinkedGiven(
   };
   return Object.assign(
     { ...door },
-    ...RUNS.map((name) => over(name, (run) => given(run as object))),
+    ...RUNS.map((name) => over(name, (run) => given(run as RunView))),
     over(DOWNLOAD, async (download) => {
-      const { view, ...rest } = download as { readonly view: object };
+      const { view, ...rest } = download as { readonly view: RunView };
       return { ...rest, view: await given(view) };
     })
   ) as Door;
