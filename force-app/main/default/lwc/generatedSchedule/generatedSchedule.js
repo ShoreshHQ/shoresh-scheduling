@@ -156,6 +156,9 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
   groupKey;
   // A hand edit is saving or waiting to (the editor's editstate): builds and Lock wait.
   editBusy = false;
+  // Work on this week is on its way or asked about in the editor (the editor's held).
+  editorHeld = false;
+  editorAsks = false;
   // What the editor is to be told once it is drawn: "fresh", "rebuilt" or "again" (show).
   editorNews = null;
   // Said on the editor's line once it is first drawn (a Restore on a week not generated yet).
@@ -732,11 +735,12 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
     return !!this.busy;
   }
   /**
-   * The program and week pickers wait for a build, a Lock, a hand edit, a publish or a versions
-   * action under way.
+   * The program and week pickers wait for a build, a Lock, a hand edit (and whatever else the
+   * editor has on its way: pickerWaits), a publish or a versions action.
    */
   get pickerDisabled() {
     return (
+      this.editorHeld ||
       this.isBusy ||
       this.locking ||
       this.editBusy ||
@@ -1598,7 +1602,9 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
 
   /** What the editor shows (view, day, bunk): Lock offers what is on screen. */
   handleEditorState(event) {
-    const { view, dayIndex, groupKey } = event.detail;
+    const { view, dayIndex, groupKey, held, asks } = event.detail;
+    this.editorHeld = held;
+    this.editorAsks = asks;
     if (
       view !== this.view ||
       dayIndex !== this.dayIndex ||
@@ -1647,6 +1653,7 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
       this.error = message;
       this.errorFromRead = false;
     }
+    this.tellIfGone(message);
   }
 
   // ---------- setup changed since the week was built (as Manual Build: ADR 0008 part 6) ----------

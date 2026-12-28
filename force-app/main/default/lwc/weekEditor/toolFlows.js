@@ -10,7 +10,7 @@
  * focusEditMenuAfterRender, focusToolUndoAfterRender, pulseKeys, toolNotice, conflict, queue,
  * historyVersion. Called: refuseWhileRestoring, say, reportError, trying, commit, runTool, isAwayOn, toolLabel,
  * toolWords, lockedText, rainFor, slotName, dayGroupName, slotKeyOf, toServerRuns,
- * refreshLocks, showServerAndWaiting, saveNext.
+ * refreshLocks, showServerAndWaiting, saveNext; and during (./stayPut), for a wait on the server.
  */
 import { failed } from "c/errors";
 import { dayLabel } from "c/scheduleViews";
@@ -20,6 +20,7 @@ import { marksAfter, rainReceipt } from "./rain";
 import { clearCommand, rainMarksOf, rainyTool } from "./commands";
 import { intentOf } from "./conflicts";
 import { lockedSince } from "./locks";
+import { during } from "./stayPut";
 
 /**
  * Clear day and Clear week: with nothing to clear, only that is said. Otherwise its preview is
@@ -59,20 +60,26 @@ export async function handleClearAnswer(page, event) {
     page.focusEditMenuAfterRender = true;
     return;
   }
-  page.keepingVersion = true;
-  try {
-    await page.rainyWith(`Before Clear ${asked.name}`);
-  } catch (e) {
-    page.reportError(failed(`${asked.name} could not be cleared.`, e), "clear");
-    page.focusEditMenuAfterRender = true;
-    return;
-  } finally {
-    page.keepingVersion = false;
-  }
-  if (!page.schedule) {
-    return;
-  }
-  page.runTool(asked);
+  await during(page, async (place) => {
+    page.keepingVersion = true;
+    try {
+      await page.rainyWith(`Before Clear ${asked.name}`);
+    } catch (e) {
+      page.reportError(
+        place.named(failed(`${asked.name} could not be cleared.`, e)),
+        "clear"
+      );
+      page.focusEditMenuAfterRender = !place.left();
+      return;
+    } finally {
+      page.keepingVersion = false;
+    }
+    if (place.left()) {
+      place.notDone(`${asked.name} wasn't cleared`);
+      return;
+    }
+    page.runTool(asked);
+  });
 }
 
 /**
@@ -172,19 +179,25 @@ export async function runRainyDay(page, date) {
     page.say(rainReceipt(first.label, planned.rain));
     return;
   }
-  page.keepingVersion = true;
-  try {
-    await page.rainyWith(`Before rainy ${first.name}`);
-  } catch (e) {
-    page.reportError(failed("The rainy day could not be applied.", e), "rain");
-    return;
-  } finally {
-    page.keepingVersion = false;
-  }
-  if (!page.schedule) {
-    return;
-  }
-  page.runTool(rainyTool(page.editCtx, page.draft, date));
+  await during(page, async (place) => {
+    page.keepingVersion = true;
+    try {
+      await page.rainyWith(`Before rainy ${first.name}`);
+    } catch (e) {
+      page.reportError(
+        place.named(failed("The rainy day could not be applied.", e)),
+        "rain"
+      );
+      return;
+    } finally {
+      page.keepingVersion = false;
+    }
+    if (place.left()) {
+      place.notDone(`The rainy ${first.name} wasn't applied`);
+      return;
+    }
+    page.runTool(rainyTool(page.editCtx, page.draft, date));
+  });
 }
 
 /**

@@ -1957,7 +1957,17 @@ export default class CampSetup extends LightningElement {
   }
 
   handleSpecialScheduleChanged() {
+    if (!this.specialScheduleFor) {
+      // Saved after its schedule was closed: the list is on screen, read again now.
+      this.readSeasonAgain();
+      return;
+    }
     this.specialScheduleChanged = true;
+  }
+
+  /** A change still saving when its schedule left the page failed: told here (CORE-6.40). */
+  handleLeftProblem(event) {
+    this.error = event.detail.message;
   }
 
   /** The list stays drawn under an open schedule, hidden, so going back finds it as it was. */

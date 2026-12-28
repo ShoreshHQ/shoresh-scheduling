@@ -5478,6 +5478,35 @@ describe("c-camp-setup", () => {
       expect(getSeasonSetup.mock.calls.length).toBe(reads + 1);
     });
 
+    it("CORE-6.40: a change still saving when its schedule was closed is told if it fails, and reads the season again if it saves", async () => {
+      const element = await renderSpecial();
+      openPlan.mockReturnValue(new Promise(() => {}));
+      list(element, "events")
+        .shadowRoot.querySelector('[data-id="details"][data-row-key="row-se1"]')
+        .click();
+      await flush();
+      q(element, "c-special-details")
+        .shadowRoot.querySelector('[data-id="open-schedule"]')
+        .click();
+      await flush();
+      const schedule = q(element, "c-special-schedule");
+      schedule.dispatchEvent(
+        new CustomEvent("close", { detail: { itemId: "se1" } })
+      );
+      await flush();
+      expect(schedule.isConnected).toBe(false);
+      const reads = getSeasonSetup.mock.calls.length;
+      schedule.dispatchEvent(new CustomEvent("changed"));
+      await flush();
+      expect(getSeasonSetup.mock.calls.length).toBe(reads + 1);
+      const message = "In Carnival: Your change wasn't saved: Swim.";
+      schedule.dispatchEvent(
+        new CustomEvent("leftproblem", { detail: { message } })
+      );
+      await flush();
+      expect(q(element, '[data-id="error"]').textContent.trim()).toBe(message);
+    });
+
     it("WEEK-6.11: back from a saved schedule, a read of the season that fails is said", async () => {
       const element = await renderSpecial();
       openPlan.mockResolvedValue({

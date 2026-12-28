@@ -808,6 +808,59 @@ describe("hand editing on the Generated Schedule screen", () => {
     );
   });
 
+  it.each([
+    ["added", (adding) => adding.answer(null)],
+    ["refused", (adding) => adding.fail({ body: { message: "Taken." } })]
+  ])(
+    "CORE-6.40: the week waits while an activity is being added (%s), keeping the focus and saying why",
+    async (how, end) => {
+      const element = await render(savedWeek({ rows: ["1,,,", "1,,,"] }));
+      saveSlots.mockResolvedValue(
+        slotAnswer(["1,2,2,", "1,,,"], [",,,", ",,,"])
+      );
+      const adding = {};
+      addOnGenerated.mockReturnValueOnce(
+        new Promise((resolve, reject) => {
+          adding.answer = () =>
+            resolve({
+              id: "a0A000000000009AAA",
+              name: "Archery",
+              length: 1,
+              notFor: []
+            });
+          adding.fail = reject;
+        })
+      );
+      await press(cellAt(element, "0-2"), "Enter");
+      const input = q(element, '[data-id="slot-input"]');
+      input.value = "Archery";
+      input.dispatchEvent(new CustomEvent("input"));
+      await flush();
+      await press(input, "Enter");
+      expect(addOnGenerated).toHaveBeenCalledTimes(1);
+      const week = q(element, '[data-id="week"]');
+      expect(week.disabled).toBe(true);
+      const pop =
+        week.shadowRoot.querySelector('[data-id="choose"]').shadowRoot;
+      expect(
+        pop.querySelector('[data-id="button"]').getAttribute("aria-disabled")
+      ).toBe("true");
+      expect(pop.querySelector('[data-id="held"]').textContent).toBe(
+        "One moment: a change is still being saved."
+      );
+      const reads = getInputs.mock.calls.length;
+      week.dispatchEvent(
+        new CustomEvent("change", { detail: { value: "w2" } })
+      );
+      await flush();
+      expect(getInputs).toHaveBeenCalledTimes(reads);
+      end(adding);
+      await flush();
+      await flush();
+      expect(week.disabled).toBe(false);
+    }
+  );
+
   it("Add <name> to activities adds on the Generated draft, not Manual Build's, and places it", async () => {
     const element = await render(savedWeek({ rows: ["1,,,", "1,,,"] }));
     saveSlots.mockReturnValue(new Promise(() => {}));

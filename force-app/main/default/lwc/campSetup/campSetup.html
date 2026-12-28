@@ -1376,6 +1376,7 @@
                     setup={setup}
                     onclose={handleCloseSpecialSchedule}
                     onchanged={handleSpecialScheduleChanged}
+                    onleftproblem={handleLeftProblem}
                     data-id="special-schedule"
                   ></c-special-schedule>
                 </template>
@@ -1617,6 +1618,7 @@
                   onsetupstate={handleSetupState}
                   onweekstate={handleWeekState}
                   onsetupfocus={handleSetupFocus}
+                  onleftproblem={handleLeftProblem}
                   data-setup-state="generatedSchedule"
                 ></c-generated-schedule>
               </div>
@@ -1639,6 +1641,7 @@
                   onsetupstate={handleSetupState}
                   onweekstate={handleWeekState}
                   onsetupfocus={handleSetupFocus}
+                  onleftproblem={handleLeftProblem}
                   data-setup-state="manualBuild"
                 ></c-manual-build>
               </div>

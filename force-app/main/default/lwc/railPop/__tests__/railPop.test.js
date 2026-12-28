@@ -268,4 +268,34 @@ describe("c-rail-pop", () => {
     await flush();
     expect(button.getAttribute("aria-expanded")).toBe("false");
   });
+
+  it("CORE-6.40: held for a moment, it keeps the focus and says why, and opens nothing", async () => {
+    const element = createElement("c-rail-pop", {
+      is: RailPop
+    });
+    Object.assign(element, { label: "Week 1", menu: true });
+    document.body.appendChild(element);
+    await flush();
+    const button = element.shadowRoot.querySelector('[data-id="button"]');
+    button.focus();
+    Object.assign(element, { disabled: true, heldFor: "One moment." });
+    await flush();
+    expect(element.shadowRoot.activeElement).toBe(button);
+    expect(button.disabled).toBe(false);
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    const why = element.shadowRoot.querySelector('[data-id="held"]');
+    expect(why.textContent).toBe("One moment.");
+    expect(button.getAttribute("aria-describedby")).toBe(why.id);
+    button.click();
+    key(button, "ArrowDown");
+    await flush();
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    await expect(element).toBeAccessible();
+    element.disabled = false;
+    await flush();
+    expect(button.hasAttribute("aria-disabled")).toBe(false);
+    button.click();
+    await flush();
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+  });
 });

@@ -332,7 +332,8 @@
   box-shadow: var(--scheduler-focus-ring);
 }
 
-.scheduler-item:disabled {
+.scheduler-item:disabled,
+.scheduler-item[aria-disabled="true"] {
   cursor: default;
   opacity: 0.55;
 }

@@ -26,6 +26,8 @@ export default class RailPicker extends LightningElement {
   @api value;
   @api options = [];
   @api disabled = false;
+  /** While disabled: why, said by a screen reader; focus on it stays (c-rail-pop). */
+  @api heldFor;
   @api arrows = false;
   /** Keeps the room its longest choice needs, so choosing another moves nothing after it. */
   @api steady = false;

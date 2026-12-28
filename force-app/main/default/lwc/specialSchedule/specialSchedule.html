@@ -21,6 +21,7 @@
       onsaved={handleSaved}
       onerrorchange={handleEditorError}
       onreload={handleEditorReload}
+      onedited={forgetReads}
       oneditselect={handleEditSelect}
     >
       <div slot="pickers" class="where">
@@ -66,14 +67,14 @@
         />
       </div>
       <!-- On the message row (word walk W4): a refusal never moves the grid. -->
-      <template lwc:if={error}>
+      <template lwc:if={errorSaid}>
         <c-bar-note
           slot="status"
           class="scheduler-refusal"
           role="alert"
           data-id="error"
         >
-          {error}
+          {errorSaid}
         </c-bar-note>
       </template>
       <template lwc:if={problem}>

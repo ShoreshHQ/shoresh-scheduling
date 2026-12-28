@@ -295,6 +295,7 @@
           value={programId}
           options={programOptions}
           disabled={pickerDisabled}
+          held-for={pickerWaits}
           onchange={handleProgram}
           data-id="program"
         ></c-rail-picker>
@@ -307,6 +308,7 @@
           options={weekOptions}
           steady
           disabled={pickerDisabled}
+          held-for={pickerWaits}
           onchange={handleWeek}
           data-id="week"
         ></c-rail-picker>
