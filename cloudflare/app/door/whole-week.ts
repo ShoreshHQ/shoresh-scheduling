@@ -7,7 +7,7 @@ import type { BuiltWeekSave, Day } from "../../../screens/records/records.ts";
 import {
   placementAt,
   isSetTime,
-  locksIn,
+  marksIn,
   OPEN,
   slotsIn
 } from "../../../screens/records/slots.ts";
@@ -25,12 +25,11 @@ export const lockPlaced = (days: readonly Day[]): Day[] =>
     ...day,
     locks: day.groups.map((_, g) => {
       const slots = slotsIn(day, g);
-      return locksIn(day, g)
-        .map((isLocked, b) => {
+      return marksIn(day, g)
+        .map((mark, b) => {
           const { slot } = placementAt(slots, b);
-          return isSetTime(slot) ? false : slot === OPEN ? isLocked : true;
+          return isSetTime(slot) ? "" : slot === OPEN ? mark : "1";
         })
-        .map((isLocked) => (isLocked ? "1" : ""))
         .join(",");
     })
   }));

@@ -840,4 +840,20 @@ describe("a save that isn't done", () => {
       `Week 1 isn't saved. Locked: ${day?.groups[1]?.name ?? ""} · Monday · Period 1`
     );
   });
+
+  it("a cell changed by hand that the build would change: names it, and says what to do", async () => {
+    const records = small();
+    const week = await opened(records);
+    const [day] = records.week.schedule.days;
+    records.next = refused("cellByHand", {
+      day: day?.date ?? "",
+      group: day?.groups[1]?.id ?? "",
+      timeBlock: day?.blocks[0]?.id ?? ""
+    });
+    await week.do("generate");
+    assert.equal(
+      shown(week.state).said?.words,
+      `Week 1 isn't saved. Changed by hand: ${day?.groups[1]?.name ?? ""} · Monday · Period 1. Reload the page and try again.`
+    );
+  });
 });

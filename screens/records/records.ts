@@ -35,6 +35,7 @@ import {
   type Of,
   type Shape
 } from "./shape.ts";
+import { MARKS } from "./slots.ts";
 
 export interface CampRecords {
   read(what: WhatToRead): Promise<Answer<OpenedWeek>>;
@@ -218,8 +219,8 @@ export const day = record({
   groups: list(record({ id, name }), MANY),
   items: list(item, MANY),
   rows: list(row, MANY),
-  /** Like `rows`: `1` is locked. An empty list: nothing in the day is. */
-  locks: list(matching(/^1?(?:,1?)*$/), MANY)
+  /** Like `rows`: each cell's mark (slots.ts). An empty list: nothing in the day has one. */
+  locks: list(matching(/^[123]?(?:,[123]?)*$/), MANY)
 });
 export type Day = Of<typeof day>;
 
@@ -387,6 +388,7 @@ export type WholeWeekSave = BuiltWeekSave | RestoredWeekSave;
  * Cells a person changed: some of one group's time blocks next to each other on one day, each by its
  * id. A list has one entry for each. It covers whole placements, never part of one.
  */
+const mark = oneOf(...MARKS);
 const run = record({
   date,
   group: id,
@@ -394,10 +396,10 @@ const run = record({
   /** What each cell held when the person saw it, and holds after (slots.ts). */
   before: list(slot, 1000),
   after: list(slot, 1000),
-  /** Whether each was locked when the person saw it. */
-  locked: list(yes, 1000),
-  /** For Undo and Redo: which it leaves locked. Otherwise null: what is placed is locked (LOCK-1.1). */
-  leaves: orNull(list(yes, 1000))
+  /** Each one's mark when the person saw it. */
+  locked: list(mark, 1000),
+  /** For Undo and Redo: the marks it leaves. Otherwise null: what is placed is locked (LOCK-1.1). */
+  leaves: orNull(list(mark, 1000))
 });
 export type Run = Of<typeof run>;
 

@@ -53,6 +53,12 @@ const LONG = { records: 200, bytes: 4_000_000 };
 /** Folded only when nothing was saved for this long. */
 const QUIET = 1_000;
 
+/**
+ * The way a camp is kept, said in its head. Raised when a page made before couldn't read what is kept: that
+ * page then says so and leaves it (`NewerCamp`), where it would take it for damage and start again.
+ */
+const FORMAT = 1;
+
 const [HEADS, RECORDS] = ["heads", "records"];
 
 interface Sealed {
@@ -69,6 +75,8 @@ interface Which {
   readonly next: number;
   readonly camp: number;
   readonly file: string | null;
+  /** How it is kept (FORMAT); a camp kept before there was a number has none, and is of the first. */
+  readonly format?: number;
 }
 interface Mine {
   readonly id: string;
@@ -89,6 +97,11 @@ const done = <T>(asked: IDBRequest<T>): Promise<T> =>
 
 /** The browser took too long: what is there may be whole. */
 export class TooSlow extends Error {}
+/** A newer Shoresh kept it, in a way this page can't read: whole, so it is left as it is. */
+export class NewerCamp extends Error {}
+/** Whether it may all be there, so that nothing is written over it. */
+const mayBeWhole = (error: unknown): boolean =>
+  error instanceof TooSlow || error instanceof NewerCamp;
 
 function inTime<T>(work: Promise<T>, most: number): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -268,6 +281,9 @@ export async function readAll(db: IDBDatabase, mine: Mine): Promise<Read> {
     throw new Error("nothing is there");
   }
   const which = (await unsealed(mine, headOf(mine), head)) as Which;
+  if ((which.format ?? FORMAT) > FORMAT) {
+    throw new NewerCamp("kept by a newer version");
+  }
   const there = new Map(
     keys.map((key, at) => [String((key as unknown[])[1]), records[at]])
   );
@@ -307,7 +323,7 @@ async function readTwice(db: IDBDatabase, mine: Mine): Promise<Read> {
   try {
     return await readAll(db, mine);
   } catch (error) {
-    if (error instanceof TooSlow) {
+    if (mayBeWhole(error)) {
       throw error;
     }
     return await readAll(db, mine);
@@ -486,7 +502,7 @@ class InDatabase implements Shelf {
     const mine = this.#mine;
     const place = which.next - 1;
     const [head, record, campRecord] = await Promise.all([
-      sealed(mine, headOf(mine), JSON.stringify(which)),
+      sealed(mine, headOf(mine), JSON.stringify({ ...which, format: FORMAT })),
       sealed(mine, String(place), rows),
       camp === null ? null : sealed(mine, `camp ${String(place)}`, camp)
     ]);
@@ -544,7 +560,8 @@ class InDatabase implements Shelf {
 
 /**
  * `where`: the camp's own name in this tab (tab.ts, `nameOf`), once `endDay` left it there. Throws `TooSlow`
- * when the browser took too long to read it: it stays there, to be asked for again.
+ * when the browser took too long to read it, and `NewerCamp` when a newer Shoresh kept it: it stays there, to be
+ * asked for again.
  */
 export async function openShelf(where: string): Promise<Shelf> {
   let read = EMPTY;
@@ -576,7 +593,7 @@ export async function openShelf(where: string): Promise<Shelf> {
         }
         ({ started } = before);
       } catch (error) {
-        if (error instanceof TooSlow) {
+        if (mayBeWhole(error)) {
           throw error;
         }
         read = EMPTY;
@@ -605,7 +622,7 @@ export async function openShelf(where: string): Promise<Shelf> {
     tab.setItem(where, JSON.stringify({ id: mine.id, key, started }));
     return shelf;
   } catch (error) {
-    if (error instanceof TooSlow) {
+    if (mayBeWhole(error)) {
       throw error;
     }
     return forgetful(isLost, read, started);

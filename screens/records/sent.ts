@@ -4,7 +4,7 @@
  * number, from 1, so a save grows with what it changes and not with how many days say the same
  * activities. Only these two know the form; everything else has the `Change` itself.
  */
-import { carriesOn, OPEN, ownerOf } from "./slots.ts";
+import { carriesOn, MARKS, OPEN, ownerOf, type Mark } from "./slots.ts";
 import {
   builtWeek,
   dayCells,
@@ -108,7 +108,9 @@ const wholeWeek: Shape<WholeWeekSave> = (value, at) => {
 
 /** A cell of a run: 0 is Open, 3 has the third slot said, -3 carries on from it. */
 const cells = list(whole(-MANY, MANY), 1000);
-const bits = list(whole(0, 1), 1000);
+/** A cell's mark (slots.ts), as a number: 0 is none. */
+const marks = list(whole(0, MARKS.length - 1), 1000);
+const markAt = (number: number): Mark => MARKS[number] ?? "";
 const handEditSent = recordAnd(handEdit, {
   /** What the cells hold, said as slots.ts does, none of them carrying on. */
   slots: list(startingSlot, MANY),
@@ -120,8 +122,8 @@ const handEditSent = recordAnd(handEdit, {
       timeBlocks: list(whole(1, MANY), 1000),
       before: cells,
       after: cells,
-      locked: bits,
-      leaves: orNull(bits)
+      locked: marks,
+      leaves: orNull(marks)
     }),
     MANY
   )
@@ -151,8 +153,8 @@ const edit: Shape<HandEdit> = (value, at) => {
         ),
         before: held(before, "before"),
         after: held(after, "after"),
-        locked: locked.map(Boolean),
-        leaves: leaves?.map(Boolean) ?? null
+        locked: locked.map(markAt),
+        leaves: leaves?.map(markAt) ?? null
       };
     })
   };
