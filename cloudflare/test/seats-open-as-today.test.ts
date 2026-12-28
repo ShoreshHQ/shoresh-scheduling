@@ -323,7 +323,8 @@ class Both {
       drawn["readOnly"] === true && "read only",
       drawn["offersNewVersion"] === true && "Change seats offered",
       drawn["showsAssignAgain"] === true && "Assign Again on the bar",
-      drawn["buildNeedsLook"] === true && "Build needs a look",
+      /, needs a look$/.test(String(drawn["buildName"])) &&
+        "Build needs a look",
       insteadOfBoard(drawn)?.why.replaceAll("-", " "),
       pickers.length > 0 && !pickers.includes("set") && "one set",
       drawn["showsPickers"] === true && drawn["weekId"] === null && "no week",
