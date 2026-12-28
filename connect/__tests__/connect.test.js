@@ -2168,6 +2168,7 @@ describe("Shoresh for AI tools and the command line", () => {
       "Placed Color War · Bunk 1 to Bunk 2 · Tuesday · Period 2 to Period 3"
     );
     expect(placed.sent).not.toHaveProperty("event");
+    expect(placed.sent.said).toBe("");
     expect(placed.sent.runs).toHaveLength(2);
     expect(placed.sent.runs[0]).toEqual(
       expect.objectContaining({
@@ -2183,6 +2184,21 @@ describe("Shoresh for AI tools and the command line", () => {
       season: "Summer 2026",
       text: "Done."
     });
+
+    // One of the cells it covers was changed by hand: the change names what it replaced.
+    const built = inputs.days[1].locks;
+    inputs.days[1].locks = [",,2,", ""];
+    const over = await send({
+      event: "Color War",
+      day: "Tuesday",
+      groups: ["Bunk 1", "Bunk 2"],
+      time: "Period 2",
+      through_time: "Period 3"
+    });
+    expect(over.sent.said).toBe(
+      "Replaced 1 changed by hand: Art · Bunk 1 · Tuesday."
+    );
+    inputs.days[1].locks = built;
 
     // A locked cell refuses it, in the screen's words; nothing is sent.
     const locked = await send({

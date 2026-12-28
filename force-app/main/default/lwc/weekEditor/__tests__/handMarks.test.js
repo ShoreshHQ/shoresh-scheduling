@@ -320,24 +320,35 @@ describe("on the grid", () => {
   // Someone else's mark came to a cell that holds the same as this screen shows, so the edit is saved
   // with no question asked: the answer says which marks it found (marksFound), and Undo puts them back.
   it.each([
-    ["the same activity, changed by hand", "1,2,"],
-    ["a cell cleared by hand, Open here too", "1,,"]
-  ])("over %s: Undo leaves the mark they put there", async (_, row) => {
+    ["the same activity, changed by hand", "1,2,", false],
+    ["a cell cleared by hand, Open here too", "1,,", false],
+    ["the same activity, Undo pressed while it saves", "1,2,", true],
+    ["a cell cleared by hand, Undo pressed while it saves", "1,,", true]
+  ])("over %s: Undo leaves the mark they put there", async (_, row, waits) => {
     const mark = "2";
     const items = [
       ...WITH_SWIM,
       { kind: "A", id: "a3", name: "Soccer", gone: false }
     ];
+    let release = () => {};
+    const released = new Promise((resolve) => {
+      release = resolve;
+    });
+    if (!waits) {
+      release();
+    }
     const saveRuns = jest
       .fn()
-      .mockResolvedValueOnce({
-        status: "saved",
-        conflicts: [],
-        schedule: marked(",2,", items, ["1,3,", "1,,"]),
-        marksFound: [
-          { dateValue: "2026-06-29", groupId: "g1", blockId: "t2", mark }
-        ]
-      })
+      .mockReturnValueOnce(
+        released.then(() => ({
+          status: "saved",
+          conflicts: [],
+          schedule: marked(",2,", items, ["1,3,", "1,,"]),
+          marksFound: [
+            { dateValue: "2026-06-29", groupId: "g1", blockId: "t2", mark }
+          ]
+        }))
+      )
       .mockResolvedValue({
         status: "saved",
         conflicts: [],
@@ -353,6 +364,8 @@ describe("on the grid", () => {
     await flush();
     await press(input, "Enter");
     q(element, '[data-id="undo"]').click();
+    await flush();
+    release();
     await flush();
     expect(saveRuns).toHaveBeenCalledTimes(2);
     expect(saveRuns.mock.calls[1][0][0].runs[0]).toMatchObject({

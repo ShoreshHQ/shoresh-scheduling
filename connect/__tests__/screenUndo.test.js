@@ -448,6 +448,46 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
     });
   });
 
+  // LOCK-5.2
+  it("aMarkTheSaveFoundIsPutBack: someone changed the cell by hand since the read, to what it held, and Undo leaves their mark", async () => {
+    const label = "Placed Soccer · Bunk 1 · Monday · Period 2";
+    const marks_found = [
+      {
+        dateValue: "2026-06-29",
+        groupId: inputs.groups[0].Id,
+        blockId: inputs.timeBlocks[2].Id,
+        mark: "2"
+      }
+    ];
+    const sf = sfAnswering([
+      READ,
+      answer({
+        message: `${label}.`,
+        undo: undoAnswer("edit", label, { marks_found })
+      }),
+      answer(ASKS)
+    ]);
+    await call(
+      "change_schedule_cell",
+      {
+        ...WEEK,
+        day: "Monday",
+        group: "Bunk 1",
+        time: "Period 2",
+        was: "Art",
+        activity: "Soccer",
+        seen: "before"
+      },
+      sf
+    );
+    await call("undo_last_change", WEEK, sf);
+    expect(sf.seen[2].body.held[SCHEDULE].runs[0]).toMatchObject({
+      after: [`A:${art}`, ""],
+      locksBefore: ["2", "2"],
+      locksAfter: ["2", ""]
+    });
+  });
+
   it("eachUndoTakesBackTheOneBefore: two edits are undone newest first, the second from the week the first Undo left", async () => {
     const first = "Placed Soccer · Bunk 1 · Monday · Period 2";
     const second = "Cleared Swim · Bunk 1 · Monday · Period 1";

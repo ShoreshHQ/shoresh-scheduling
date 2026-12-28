@@ -339,6 +339,25 @@ describe("replacing cells changed by hand", () => {
     expect(placed(ctxOf()).said).toBeNull();
   });
 
+  it("one between two that change, already holding the same, isn't named", () => {
+    const by = new Set([`${MON}|g1|t2|hand`]);
+    const draft = draftOf(["2,4,2", ",,", ",,"]);
+    const event = { kind: "S", id: "ev1", name: "Color War" };
+    draft.schedule.days[0].items = [...ITEMS, event];
+    const range = { day: 0, groups: [0], top: 0, bottom: 2 };
+    const step = placeOverRange(
+      ctxOf(draft, by),
+      range,
+      "S:ev1",
+      "Color War",
+      true
+    );
+    expect(step.runs.map((r) => r.before)).toEqual([
+      ["A:gym", "S:ev1", "A:gym"]
+    ]);
+    expect(step.said).toBeNull();
+  });
+
   it("a paste names them, but not one that already holds the same", () => {
     const ctx = ctxOf(draftOf(), BY_HAND);
     const copied = copyRange(ctx, {

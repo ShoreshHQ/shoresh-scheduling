@@ -14,7 +14,8 @@ import {
   newlyLocked,
   noteRows,
   unlockedSince,
-  withLocks
+  withLocks,
+  withMarksFound
 } from "../locks";
 import { day } from "./data/draftFixture";
 
@@ -115,6 +116,23 @@ describe("foldRun: a hand edit", () => {
   it("a fixed or recurring activity is never marked", () => {
     const run = runTo(",,", ["F:f2", "", ""]);
     expect(foldRun(new Set(), run)).toEqual(new Set());
+  });
+
+  // LOCK-5.2
+  it("a mark a save found takes the place of the one the screen had, whichever either was", () => {
+    const cell = { dateValue: DAY, groupId: "g1", blockId: "t2" };
+    const all = {
+      "": new Set(),
+      1: locked(2),
+      2: byHand(2),
+      3: new Set([...locked(2), ...byHand(2)])
+    };
+    const had = Object.values(all);
+    const now = Object.entries(all).map(([mark, is]) => [
+      had.map((one) => withMarksFound(one, [{ ...cell, mark }])),
+      had.map(() => is)
+    ]);
+    now.forEach(([found, is]) => expect(found).toEqual(is));
   });
 
   it("leaves other bunks, days, and cells alone", () => {

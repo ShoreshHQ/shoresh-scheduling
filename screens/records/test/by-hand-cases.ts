@@ -521,6 +521,23 @@ export const byHandCases: Readonly<
       assert.deepEqual(await found(editOf(now, runOf(now, [one, other]))), []);
     },
 
+  "marks: a cell an edit changes twice is told as it was before the edit, not between (LOCK-5.2)":
+    async (camp) => {
+      const { opened, one, other } = await marked(camp, (a) => [a], [""]);
+      const whole = runOf(opened, [other]);
+      const again = { ...whole, before: whole.after, after: whole.before };
+      const third = { ...whole, after: whole.after.with(0, "") };
+      const reply = await camp.records.save(
+        editOf(opened, whole, again, third)
+      );
+      assert.ok("answer" in reply, JSON.stringify(reply));
+      assert.deepEqual(
+        new Set(reply.answer.marksFound.map(({ mark }) => mark)),
+        new Set([""]),
+        `${one} was there, with no mark`
+      );
+    },
+
   "marks: an Undo that didn't see a cell's mark is a change since, one that did leaves its own (LOCK-5.2)":
     async (camp) => {
       const { opened, other } = await marked(camp, (a) => [a], ["2"]);
