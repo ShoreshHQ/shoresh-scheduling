@@ -278,6 +278,17 @@ private class WeekApplyTest {
           }
         );
       }
+      // Cleared by hand too, but Open in the week applied: nothing goes in it, so it isn't named.
+      WeekApplyTestData.put(
+        target,
+        WeekApplyTestData.W2,
+        new List<String>{
+          null,
+          'Group C',
+          'Period 2',
+          ScheduleGridLocks.BY_HAND
+        }
+      );
       List<String> named = new List<String>{
         'Soccer · Group A · Day 1 · Period 2',
         'Cleared by hand · Group B · Day 1 · Period 2'
