@@ -334,6 +334,97 @@ describe("a Clear that is being sent", () => {
     );
   });
 
+  /** Week 1's large Clear, read again while it goes on, and that read not answered yet. */
+  async function stillClearing() {
+    const { element, answer } = await clearing();
+    answer.resolve({
+      campers: 0,
+      picture: { stamp: "s", weeks: [], save: { done: 0, total: 9000 } }
+    });
+    await flush();
+    const read = held(clearPicture);
+    jest.advanceTimersByTime(3000);
+    await flush();
+    return { element, read };
+  }
+  const STOPPED = {
+    ...{ stamp: "t", campers: 3, weeks: [week("w1", "Week 1")] },
+    save: { done: 4500, total: 9000, problem: "Try again in a moment." }
+  };
+  const WHY = "Clearing stopped after 4,500 of 9,000. Try again in a moment.";
+
+  it("a large Clear seen to have stopped only after Cancel says so on the seats screen, and what is left is read", async () => {
+    jest.useFakeTimers();
+    try {
+      const { element, read } = await stillClearing();
+      $(element, '[data-id="clear-cancel"]').click();
+      await flush();
+      $(element, "button[data-cell]").focus();
+      seatsSetup.mockResolvedValue({ runs: [TWO] });
+      read.resolve(STOPPED);
+      await flush();
+      await flush();
+      expect(clearHeading(element)).toBeNull();
+      expect(look(element)).toMatchObject({ cells: 0, error: WHY });
+      expect(isOnHeading(element)).toBe(true);
+      // Clear, opened again, starts anew.
+      const { shadowRoot } = element;
+      held(clearPicture);
+      await choose(element, "build-menu", "clear");
+      expect(shadowRoot.querySelector('[data-id="clear-table"]')).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("ELECT-5.12: and once Week 2 is open, by Week 1's name, Week 2's seats staying", async () => {
+    jest.useFakeTimers();
+    try {
+      const { element, read } = await stillClearing();
+      openRun.mockResolvedValue(WEEK_TWO_ASSIGNED);
+      element.openWeek("w2", "e1");
+      await flush();
+      seatsSetup.mockResolvedValue({ runs: [TWO] });
+      read.resolve(STOPPED);
+      await flush();
+      await flush();
+      expect(look(element)).toMatchObject({
+        ...{ week: "w2", cells: 6, error: `Week 1: ${WHY}` }
+      });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it.each([
+    ["refused", "reject", { body: { message: "Something changed." } }],
+    ["done", "resolve", { campers: 3 }]
+  ])(
+    "setup taken away meanwhile: %s, it still says how it ended, and nothing stays held",
+    async (_, how, what) => {
+      const { element, answer } = await clearing();
+      $(element, '[data-id="clear-cancel"]').click();
+      await flush();
+      element.setup = null;
+      await flush();
+      answer[how](what);
+      await flush();
+      await flush();
+      const { textContent: status } = $(element, '[data-id="status"]');
+      expect([look(element).error, status]).toEqual(
+        how === "reject"
+          ? ["Week 1: Nothing was cleared. Something changed.", ""]
+          : [null, "Week 1: Cleared these seats and 3 campers."]
+      );
+      element.setup = nsRecord(SETUP);
+      await flush();
+      await flush();
+      clearPicture.mockResolvedValue({ stamp: "u", weeks: [] });
+      await choose(element, "build-menu", "clear");
+      expect(clearHeading(element)).not.toBeNull();
+    }
+  );
+
   it("another season's picture, asked for by a Clear since closed, never takes this one's place", async () => {
     const element = await start();
     const first = held(clearPicture);

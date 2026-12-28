@@ -269,7 +269,7 @@ export function clearShown(
         : []),
       ...(campers > 0 ? [counted(campers, words, "Camper")] : [])
     ].join(" · ");
-    const name = of?.name ?? "Whole season";
+    const name = of?.name ?? "Whole Season";
     return {
       key: of?.id ?? SEASON,
       name,

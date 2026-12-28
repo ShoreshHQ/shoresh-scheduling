@@ -65,7 +65,7 @@ export const Clearing = (Base) =>
     /**
      * A large season's Clear goes on in the background (repo ADR 0018 choice 59): the season is read
      * again until it is done or stopped, the Clear button saying how far it got. Returns the picture
-     * as it ended (stopped: shown with why), or null when Clear was left.
+     * as it ended, or null when Clear was left before it was seen to end.
      */
     async followClear(picture) {
       const now = await this.follow(
@@ -74,11 +74,6 @@ export const Clearing = (Base) =>
         () => clearPicture({ seasonId: this.clearSeason.Id })
       );
       this.saveProgress = null;
-      if (!now) return null;
-      if (now.save && now.save.problem) {
-        this.clearData = now;
-        this.clearError = this.clearStopped(now);
-      }
       return now;
     }
 
@@ -101,7 +96,7 @@ export const Clearing = (Base) =>
       return `Clear ${this.clearSeason.Name}`;
     }
     /**
-     * "Whole season · 7 weeks · 52 campers", or the week on screen: every camper it deletes, counted
+     * "Whole Season · 7 weeks · 52 campers", or the week on screen: every camper it deletes, counted
      * once, those with no seats in any week too.
      */
     get clearScopes() {
@@ -110,7 +105,7 @@ export const Clearing = (Base) =>
       const scopes = [
         [
           "season",
-          "Whole season",
+          "Whole Season",
           `${weeks} ${weeks === 1 ? this.t.sIn("Week") : this.t.pIn("Week")}`
         ]
       ];
@@ -248,10 +243,15 @@ export const Clearing = (Base) =>
       if (this.clearDisabled) return;
       const { clearSeason: season, clearWeekId: weekId } = this;
       const { Name: name } = weekId ? this.clearWeek : season;
+      // Setup may be taken away meanwhile.
       const isOpen = () =>
-        this._setup.season.Id === season.Id &&
+        this._setup?.season?.Id === season.Id &&
         (!weekId || weekId === this.weekId);
       const named = (said) => (isOpen() ? said : `${name}: ${said}`);
+      // On the seats screen, never over what another week's says.
+      const sayLeft = (said) => {
+        if (isOpen() || !this.error) this.error = named(said);
+      };
       this.busy = true;
       this.clearError = null;
       const cleared = `these ${this.t.pIn("Seats")} were cleared`;
@@ -267,7 +267,7 @@ export const Clearing = (Base) =>
         this.clearData = null;
         if (isOpen()) this.closeRun();
         this.downloadHeld = null;
-        await this.loadSituation();
+        if (this._setup) await this.loadSituation();
         const isLost = cursor && !this.template.activeElement;
         focusAfter = wasClearing || isLost ? "[data-heading]" : this.focusAfter;
       };
@@ -297,7 +297,16 @@ export const Clearing = (Base) =>
             return;
           }
           if (ended.save && ended.save.problem) {
-            focusAfter = again;
+            const stopped = this.clearStopped(ended);
+            if (this.clearing) {
+              this.clearData = ended;
+              this.clearError = stopped;
+              focusAfter = again;
+            } else {
+              // Part of it may be gone: what is left is read.
+              await readLeft();
+              sayLeft(stopped);
+            }
             return;
           }
           done = true;
@@ -321,8 +330,7 @@ export const Clearing = (Base) =>
           await this.readClear();
         } else {
           focusAfter = this.focusAfter;
-          // Never over what another week's screen says.
-          if (isOpen() || !this.error) this.error = named(said);
+          sayLeft(said);
         }
       } finally {
         // Set once the buttons are free again, so the cursor can land on them.

@@ -157,11 +157,14 @@ export default class ElectiveSeats extends Clearing(
   printout = null;
   printPending = false;
   printStyleLoaded = false;
-  // End-of-season Clear: open, its picture, which week (null: the whole season), why refused,
-  // and where the cursor goes back to.
+  // End-of-season Clear: open, its season and week as they were then, its picture and the latest
+  // asked for, which week (null: the whole season), why refused, and where the cursor goes back to.
   clearing = false;
   // The camper whose panel is open: what they asked for.
   openAsked = null;
+  clearSeason = null;
+  clearWeek = null;
+  clearAsked = null;
   clearData = null;
   clearWeekId = null;
   clearError = null;

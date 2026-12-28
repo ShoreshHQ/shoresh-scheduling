@@ -103,7 +103,7 @@ describe("what Clear draws", () => {
     assert.deepEqual(
       now.scopes.map(({ key, label, isOn }) => [key, label, isOn]),
       [
-        [SEASON, "Whole season · 3 week · 1050 camper", true],
+        [SEASON, "Whole Season · 3 week · 1050 camper", true],
         ["w1", "Week 1 · 4 camper", false]
       ]
     );
@@ -393,6 +393,24 @@ describe("a Clear", () => {
     ]);
     assert.deepEqual(at.shown(), ["one", 4]);
   });
+});
+
+it("setup taken away while a Clear is sent: how it ended is said by the season's name", async () => {
+  for (const isDone of [true, false]) {
+    const at = await clearing();
+    void at.clear.clear();
+    at.clear.leave();
+    at.goesToSeason(null);
+    at.told();
+    const sent = at.next("clear");
+    await (isDone ? sent.answer({ campers: 0 }) : sent.fail("No."));
+    assert.deepEqual(
+      at.told()[0],
+      isDone
+        ? "Summer 2027: Cleared these spots."
+        : { words: `Summer 2027: ${FAILED}`, yields: true }
+    );
+  }
 });
 
 describe("the season's picture", () => {
