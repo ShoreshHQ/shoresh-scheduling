@@ -93,7 +93,9 @@ describe("the seats bar, on its first opening and after what it starts", () => {
               .filter((one) => seen(one) && one.children.length === 0)
               .map((one) => rectOf(one)?.right ?? 0)
               .filter((right) => right > card.right + 1);
-            const set = bar.querySelector('[data-id="set"]');
+            const set = bar.querySelector(
+              '[data-id="set"], [data-id="set-name"]'
+            );
             return {
               overBy: Math.max(0, ...over.map((right) => right - card.right)),
               setWidth: rectOf(set)?.width ?? 0,

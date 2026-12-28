@@ -170,7 +170,10 @@ describe("Elective Seats' dots, walked", () => {
           await only();
           await page.locator('[data-view="offering"]:visible').click();
         }
-        await page.locator("button[data-cell]:visible").first().click();
+        await page
+          .locator("button.seat-cell:not(.seat-cell_off):visible")
+          .first()
+          .click();
         await page.locator("c-elective-time").waitFor();
         await page.waitForTimeout(400);
         await only();

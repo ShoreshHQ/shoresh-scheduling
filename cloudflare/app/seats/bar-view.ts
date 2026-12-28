@@ -48,6 +48,7 @@ interface Screen extends LightningElement {
 export const BarView = (Base: new () => Screen) =>
   class extends Base {
     declare readonly t: Terms;
+    declare focusAfter: string | readonly string[] | null;
     declare readonly barFit: { readonly fit: () => void };
     declare readonly view: Opened | null;
     declare readonly run: Run<AnsweredView> | null;
@@ -87,6 +88,11 @@ export const BarView = (Base: new () => Screen) =>
     #bar: Bar | null = null;
     /** Whether the bar was drawn anew since the cursor was last placed. */
     #redrew = false;
+    /** Where the cursor was last sent from here. */
+    #cursor: {
+      readonly selectors: readonly string[];
+      readonly at: number;
+    } | null = null;
     /** What was last drawn, and where. */
     #drawn: { readonly at: readonly unknown[]; readonly is: string } | null =
       null;
@@ -163,17 +169,49 @@ export const BarView = (Base: new () => Screen) =>
     }
     /**
      * The cursor goes to what was drawn here only once its parts have drawn themselves (a menu's own
-     * button is off until then, and takes no cursor).
+     * button is off until then, and takes no cursor), and again if the bar is drawn anew a moment after it
+     * went there, when it was the bar's own button that went (Assign's, which the menu takes the place of).
      */
     placeCursor(): void {
+      const wanted = this.focusAfter;
+      if (wanted === null || wanted === "") {
+        super.placeCursor();
+        return;
+      }
+      this.#cursor = { selectors: [wanted].flat(), at: Date.now() };
       if (this.#redrew) {
         this.#redrew = false;
-        void Promise.resolve().then(() => {
-          super.placeCursor();
-        });
+        this.focusAfter = null;
+        this.#putCursor(this.#cursor.selectors, true);
         return;
       }
       super.placeCursor();
+    }
+    /** After a moment, on the first of `selectors` that is there and takes it; again while nothing has it. */
+    #putCursor(selectors: readonly string[], first: boolean, left = 10): void {
+      void Promise.resolve().then(() => {
+        const room = this.template as unknown as Room & {
+          activeElement: Element | null;
+        };
+        // Someone has put it somewhere else since: it stays there.
+        if (!first && room.activeElement !== null) {
+          return;
+        }
+        const target = selectors
+          .map((selector) => room.querySelector(selector))
+          .find(
+            (one) =>
+              one !== null &&
+              !(one as { disabled?: boolean }).disabled &&
+              typeof one.focus === "function"
+          );
+        target?.focus();
+        if (room.activeElement === null && left > 0) {
+          setTimeout(() => {
+            this.#putCursor(selectors, false, left - 1);
+          }, 30);
+        }
+      });
     }
     /** Drawn with the pickers, before the cursor goes to anything on it. */
     override whereShown(): string {
@@ -190,6 +228,10 @@ export const BarView = (Base: new () => Screen) =>
           redraw(middle, middleParts(bar, this.#presses));
           redraw(main, mainParts(bar.main, this.#presses));
           this.#redrew = true;
+          // The button it was on may be the one just replaced.
+          if (this.#cursor !== null && Date.now() - this.#cursor.at < 3000) {
+            this.#putCursor(this.#cursor.selectors, false);
+          }
           // What is new there has its looks a moment later, still before anything is seen.
           void Promise.resolve().then(() => {
             this.barFit.fit();

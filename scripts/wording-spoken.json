@@ -46,5 +46,11 @@
     "source": "guessed from the file name",
     "why": "Said aloud for a control with no words of its own on screen (or beside the words shown); a spoken line about it, not its name.",
     "pattern": "^[A-Z][^,:]* guessed from the file name$"
+  },
+  {
+    "part": "over its seats",
+    "source": "over its ${t.pIn(\"Seats\")}",
+    "why": "Said after an elective tile's name in the pop-out when it is over its seats (no dot shows it, CORE-6.14); a spoken line about the tile, not its name.",
+    "pattern": "^over its [A-Za-z]+( [A-Za-z]+)?$"
   }
 ]
