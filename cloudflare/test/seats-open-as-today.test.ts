@@ -1284,7 +1284,7 @@ it("ELECT-5.12: Week 1's Clear, failed on Week 2, is said after what is said the
   const also = "Week 1: Nothing was cleared.";
   assert.ok(String(both.shows("error")).startsWith(`${String(said)} ${also}`));
   await both.does("read again", (screen) => {
-    screen.setup = { ...screen.setup! };
+    screen.setup = Object.assign({}, screen.setup);
   });
   await both.settles();
   assert.ok(String(both.shows("error")).startsWith(also));
