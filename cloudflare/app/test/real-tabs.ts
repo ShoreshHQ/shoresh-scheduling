@@ -50,7 +50,8 @@ declare const chrome: {
 };
 export const MEDIUM = /\/try\/medium\/$/;
 export const FIRST = /\/try\/$/;
-export const SENTENCE = "The preview starts over after a day.";
+export const SENTENCE =
+  "Use fictional data only. The preview starts over after a day.";
 
 /** Sent to a page: its clock is this many hours on. */
 export const turn = (hours: number): void => {

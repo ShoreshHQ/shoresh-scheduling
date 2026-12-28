@@ -1,6 +1,6 @@
 /**
  * The first page, /try/, in a real Chrome: a choice of Small Camp, Medium Camp and Start From Blank
- * in the app's own look, with nothing else on it but "This is a preview". Each is chosen by mouse,
+ * in the app's own look, with a sample-data reminder and a preview label. Each is chosen by mouse,
  * by finger on a phone and by keyboard alone, and opens its own camp.
  */
 import assert from "node:assert/strict";
@@ -71,7 +71,7 @@ describe("the first page", () => {
             [
               "Choose a Camp",
               ...CHOICES.map(([name]) => name),
-              "The preview starts over after a day.",
+              "Use fictional data only. The preview starts over after a day.",
               "This is a preview"
             ]
           );
