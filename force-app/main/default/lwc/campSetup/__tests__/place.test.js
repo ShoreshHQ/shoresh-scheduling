@@ -631,6 +631,7 @@ it("CORE-6.39: words and seasons read for the last camp never land while a link'
   const seasons = slow(getSeasons);
   await tell(q(page, "c-roots"), "imported");
   slow(getCamps);
+  slow(getSeasonSetup);
   await toOak();
   await words.answer(nsRecord(SESSIONS));
   await seasons.answer(nsRecord([S1, S2]));
