@@ -64,3 +64,35 @@ describe("shared Undo record examples", () => {
     expect(JSON.parse(response.body)).toEqual({ said: "Locked." });
   });
 });
+
+// LOCK-5.2: Unlock takes off the lock alone, so an Undo after it names the cell as it now is.
+it.each([
+  ["Unlock", false, "2"],
+  ["Lock", true, "3"]
+])(
+  "an AI's %s keeps that a cell was changed by hand",
+  async (_, locks, mark) => {
+    undoHeld.forgetAll();
+    const { undoOf } =
+      await import("../../force-app/main/default/lwc/weekEditor/handEditSave");
+    const CELL = "2026-06-29|g1|t2";
+    const run = {
+      day: "2026-06-29",
+      groupId: "g1",
+      firstBlockId: "t2",
+      blockIds: ["t2"],
+      before: ["A:a1"],
+      after: ["A:a3"]
+    };
+    const undo = { schedule: "week", label: "Placed Soccer", made: MADE };
+    const both = new Set([CELL, `${CELL}|hand`]);
+    undoHeld.hold(
+      ORG,
+      { ...undo, kind: "edit" },
+      { sent: [run], before: new Set(), after: both, rain: null, limit: 5 }
+    );
+    undoHeld.hold(ORG, { ...undo, kind: "lock" }, { keys: [CELL], locks });
+    const { runs } = undoHeld.heldNow(ORG, { undoOf }).week;
+    expect(runs[0].locksBefore).toEqual([mark]);
+  }
+);

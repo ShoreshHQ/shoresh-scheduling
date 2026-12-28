@@ -6,7 +6,8 @@ import addActivityOnServer from "@salesforce/apex/GeneratedScheduleController.ad
 import removeAddedOnServer from "@salesforce/apex/AddedActivityController.removeFromGenerated";
 import { reasonOf } from "c/errors";
 import { notesText, readNotes } from "c/engine";
-import { loadedOf, locksOf, saveRequestOf } from "./build";
+import { LOCKED } from "c/scheduleViews";
+import { loadedOf, lockFor, locksOf, saveRequestOf } from "./build";
 
 export {
   ACTION,
@@ -17,6 +18,7 @@ export {
   engineInputOf,
   inputFor,
   loadedOf,
+  lockFor,
   locksOf,
   saveRequestOf
 } from "./build";
@@ -106,11 +108,16 @@ export async function saveWeek(
       input: {
         ...loaded.input,
         days: days || [],
-        locks: (result.locks || []).map((cell) => ({
-          date: cell.dateValue,
-          groupId: cell.groupId,
-          blockId: cell.blockId
-        }))
+        locks: (result.locks || []).map((cell) =>
+          lockFor(
+            {
+              date: cell.dateValue,
+              groupId: cell.groupId,
+              blockId: cell.blockId
+            },
+            cell.mark
+          )
+        )
       }
     }
   };
@@ -129,14 +136,15 @@ function withWeek(loaded, schedule, revision) {
   };
 }
 
-/** Whether a cell was locked in the week as loaded (the screen's view of it). */
-function lockedIn(loaded, run, blockId) {
-  return loaded.input.locks.some(
+/** A cell's mark in the week as loaded (the screen's view of it). */
+function markIn(loaded, run, blockId) {
+  const kept = loaded.input.locks.find(
     (lock) =>
       lock.date === run.day &&
       lock.groupId === run.groupId &&
       lock.blockId === blockId
   );
+  return kept ? kept.mark || LOCKED : "";
 }
 
 /**
@@ -152,9 +160,7 @@ function withLocksSeen(loaded, edits) {
       ...run,
       locksBefore:
         run.locksBefore ||
-        (run.blockIds || []).map((blockId) => {
-          return lockedIn(loaded, run, blockId) ? "1" : "";
-        })
+        (run.blockIds || []).map((blockId) => markIn(loaded, run, blockId))
     }))
   }));
 }

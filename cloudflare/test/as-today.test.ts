@@ -184,12 +184,17 @@ function changedSince(week: CampWeek): CampWeek {
     ],
     schedule: {
       ...week.schedule,
-      days: week.schedule.days.map((day) => ({
+      days: week.schedule.days.map((day, d) => ({
         ...day,
-        // Every other group's every other cell: what is placed, Open, and where a group is away.
+        // Every other group's every other cell, each mark in turn: what is placed, Open, and where
+        // a group is away.
         locks: day.groups.map((_, g) =>
           day.blocks
-            .map((_block, b) => (g % 2 === 0 && b % 2 === 1 ? "1" : ""))
+            .map((_block, b) =>
+              g % 2 === 0 && b % 2 === 1
+                ? String((((g + b - 1) / 2 + d) % 3) + 1)
+                : ""
+            )
             .join(",")
         )
       }))
@@ -286,7 +291,13 @@ function asCounterWords(checks: Checks): object {
   const { placed, stillNeeded, total } = checks.filled;
   return {
     placed: `${String(placed)} of ${String(total)} placed`,
-    needs_a_look: checks.sections.length > 0,
+    // The cells a person cleared are explained in the list, never a thing to look at; any other cell
+    // not filled is one, listed with a reason or not.
+    needs_a_look:
+      placed < total ||
+      checks.sections.some((one) =>
+        one.lines.some(({ words }) => !words.endsWith(": Cleared by hand"))
+      ),
     still_needed: stillNeeded,
     counts: checks.counts.map(lineWords),
     open: lines("open"),
@@ -561,6 +572,47 @@ it("an elective set deleted since is marked, and one still set up says how many 
       ["Clubs", true]
     ]
   );
+});
+
+it("a cell cleared by hand says so with the Open cells, and is no room for an activity beside it (LOCK-4.6)", () => {
+  const camp = benchCamp("small");
+  const [day] = camp.schedule.days;
+  const [activity] = camp.activities;
+  assert.ok(day && activity);
+  // Only an activity of two time blocks; the first group's first two cells are the only empty ones.
+  const linesWith = (mark: string): string[] => {
+    const full = day.blocks.map(() => "1").join(",");
+    const one = opened({
+      ...camp,
+      activities: [{ ...activity, length: 2 }],
+      schedule: {
+        option: 1,
+        notes: null,
+        days: [
+          {
+            ...day,
+            items: [{ kind: "A", id: activity.id, name: activity.name }],
+            rows: day.groups.map((_, g) =>
+              g === 0 ? full.replace("1,1", ",") : full
+            ),
+            locks: day.groups.map((_, g) =>
+              day.blocks.map((_b, b) => (g + b === 0 ? mark : "")).join(",")
+            )
+          }
+        ]
+      }
+    });
+    compareChecks(one);
+    return (
+      checksIn(one).sections.find(({ kind }) => kind === "open")?.lines ?? []
+    ).map(({ words }) => words.replace(/^.*: /, ""));
+  };
+  assert.deepEqual(linesWith(""), []);
+  assert.deepEqual(linesWith("1"), ["No activity fits here"]);
+  assert.deepEqual(linesWith("2"), [
+    "Cleared by hand",
+    "No activity fits here"
+  ]);
 });
 
 it("an event of several groups is joined only where it is as long", () => {

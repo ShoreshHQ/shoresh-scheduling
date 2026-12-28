@@ -67,6 +67,8 @@ export function lockTargetOf(record, stepId, kind, seen, chosenAt) {
   }
   const target = new Set(seen);
   const stepLeft = kind === "undo" ? record.before : record.after;
+  // Whether a cell was changed by hand always goes back with its step: a Lock choice names locks
+  // only, so chosenAt never holds a hand key.
   const chosenSince = (key) => chosenAt.get(key) >= stepId;
   [...record.before, ...record.after]
     .filter((key) => record.before.has(key) !== record.after.has(key))

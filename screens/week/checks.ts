@@ -6,8 +6,9 @@
  */
 import { groupsHere } from "../records/generate.ts";
 import type { CampWeek, Item } from "../records/records.ts";
+import { marksIn, saysLocked } from "../records/slots.ts";
 import type { CampWords } from "./camp-words.ts";
-import { awayIn, cellKey, isLocked, placedIn, type AtCamp } from "./cells.ts";
+import { awayIn, cellKey, placedIn, type AtCamp } from "./cells.ts";
 import type { DayName } from "./days.ts";
 import { twinName, twinsIn } from "./names.ts";
 
@@ -95,9 +96,11 @@ function filledIn(
   let [filled, toFill] = [placed, total];
   for (const day of week.schedule.days) {
     for (const [g, { id }] of day.groups.entries()) {
+      const marks = marksIn(day, g);
       for (const at of here.has(id) ? [] : placedIn(day, g)) {
         if (at.item === null) {
-          toFill -= isLocked(day, g, at) ? 0 : 1;
+          // One kept empty was never counted.
+          toFill -= marks[at.row] === "" ? 1 : 0;
         } else if (isToFill(at.item)) {
           filled -= at.rows;
           toFill -= at.rows;
@@ -114,7 +117,8 @@ function filledIn(
 
 /**
  * Each Open cell with a reason (generatedSchedule/week.js openCells): the one the core kept, or what
- * the week as it stands shows.
+ * the week as it stands shows. One the person cleared says so: every build leaves it empty
+ * (LOCK-4.6), so it is no room for an activity either. One locked empty isn't listed.
  */
 function openLines(
   week: CampWeek,
@@ -136,14 +140,13 @@ function openLines(
       const taken = all
         .filter(({ item }) => item !== null)
         .flatMap(({ row, rows }) => day.blocks.slice(row, row + rows));
-      const open = all.filter(
+      const marks = marksIn(day, g);
+      const empty = all.filter(
         (at) =>
-          at.item === null &&
-          !isLocked(day, g, at) &&
-          !isAway(group.id, day.blocks[at.row]?.id ?? "")
+          at.item === null && !isAway(group.id, day.blocks[at.row]?.id ?? "")
       );
       const isOpen = (row: number): boolean =>
-        open.some((one) => one.row === row);
+        marks[row] === "" && empty.some((one) => one.row === row);
       const room = (row: number): number => {
         let [first, last] = [row, row];
         while (isOpen(first - 1)) {
@@ -154,7 +157,10 @@ function openLines(
         }
         return last - first + 1;
       };
-      return open.flatMap(({ row }) => {
+      return empty.flatMap(({ row }) => {
+        if (saysLocked(marks[row] ?? "")) {
+          return [];
+        }
         const cell = cellKey(day, g, row);
         const block = day.blocks[row];
         const isBusy =
@@ -164,7 +170,7 @@ function openLines(
               block.startTime < other.endTime && other.startTime < block.endTime
           );
         const reason =
-          kept.get(cell) ??
+          (marks[row] === "2" ? "Cleared by hand" : kept.get(cell)) ??
           (isBusy
             ? "Already busy then"
             : room(row) < shortest && shortest !== Infinity

@@ -249,6 +249,45 @@ describe("Publish on the Generated Schedule screen", () => {
     expect(publishButton(element).disabled).toBe(false);
   });
 
+  // LOCK-4.6: a cell cleared by hand is the person's choice, as one locked empty is.
+  it("a cell cleared by hand is asked about exactly as one locked empty: not at all in a full week, and not named beside Open ones", async () => {
+    const askedWith = async (inputs, mark) => {
+      publish.mockClear();
+      publish.mockResolvedValue({ published: PUBLISHED });
+      previewPublish.mockResolvedValue(preview());
+      const [bunk1, ...others] = inputs.days[0].rows;
+      // Period 1, after Flag.
+      const marks = bunk1.split(",").fill("").with(1, mark).join(",");
+      inputs.days[0].locks = [marks, ...others.map(() => "")];
+      const element = await render(inputs);
+      await clickPublish(element);
+      return {
+        lines: ask(element)?.lines ?? null,
+        published: publish.mock.calls.length
+      };
+    };
+    // Flag, then Period 1 left empty: nothing else is to fill.
+    const full = () => {
+      const inputs = cleanWeek();
+      inputs.days = inputs.days.map((day) => ({ ...day, rows: ["1,"] }));
+      return inputs;
+    };
+    const locked = await askedWith(full(), "1");
+    expect(locked).toEqual({ lines: null, published: 1 });
+    expect(await askedWith(full(), "2")).toEqual(locked);
+    const some = () => {
+      const inputs = openWeek();
+      inputs.days = inputs.days.map((day) => ({
+        ...day,
+        rows: ["1,,,", "1,,,"]
+      }));
+      return inputs;
+    };
+    const beside = await askedWith(some(), "1");
+    expect(beside.lines).not.toBeNull();
+    expect(await askedWith(some(), "2")).toEqual(beside);
+  });
+
   // PUB-6.4
   it("what the Why list shows is still to do: the box counts its rows and names each", async () => {
     const element = await render(cleanWeek({ maxSwim: 0 }));

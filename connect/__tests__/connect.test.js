@@ -963,6 +963,14 @@ describe("Shoresh for AI tools and the command line", () => {
           readKept: (text) => JSON.parse(text),
           counterWords: () => ({
             placed: "174 of 174 placed",
+            // Explained in read_week_checks, but nothing to look at (LOCK-4.6).
+            open: [
+              {
+                line: "Bunk 1 · Monday · Lunch: Cleared by hand",
+                can_accept: true,
+                cleared_by_hand: true
+              }
+            ],
             over: { count: 1, lines: [{ line: "Art: 1 group over" }] },
             to_look_at: [
               { line: "Bunk 6 · Wednesday · Period 5: Over its weekly limit." }
@@ -7470,6 +7478,27 @@ describe("Shoresh for AI tools and the command line", () => {
     );
     expect(quiet.movement).toEqual(["Bunk 1: 2 changes of area. Monday: 2."]);
     expect(quiet.needs_a_look).toBe(false);
+    // One cell left Open: a generated week needs a look, one built by hand is only unfinished.
+    const oneOpen = (areas) => {
+      const draft = nothingElse(areas);
+      draft.schedule.days[0].rows = ["1,2,"];
+      return draft;
+    };
+    for (const [schedule, needsALook] of [
+      ["Manual Build", false],
+      ["Generated Schedule", true]
+    ]) {
+      const { placed, needs_a_look } = await saidOf(
+        schedule,
+        ["Lakefront", "Fields"],
+        oneOpen
+      );
+      expect([schedule, placed, needs_a_look]).toEqual([
+        schedule,
+        "2 of 3 placed",
+        needsALook
+      ]);
+    }
     for (const schedule of ["Manual Build", "Generated Schedule"]) {
       const { movement, ...rest } = await saidOf(schedule, [
         "Lakefront",
@@ -7519,9 +7548,18 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(JSON.parse(got.text)).toEqual(
       m.counterWords(
         m.manualMeasure(draft, { t, setup: {}, setupDots: new Map() }),
-        m.readKept("[]")
+        m.readKept("[]"),
+        undefined,
+        undefined,
+        false,
+        true
       )
     );
+    // Open and short until it is done, as on its screen: no needs-a-look mark for that alone.
+    expect(JSON.parse(got.text)).toMatchObject({
+      placed: "1 of 6 placed",
+      needs_a_look: false
+    });
 
     const sent = [];
     const moved = await call(

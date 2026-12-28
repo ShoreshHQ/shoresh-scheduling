@@ -174,6 +174,8 @@ function whyRows(checked, weekDays, { setupDots, dayName, activityName }) {
       key: `open|${c.dateValue}|${c.groupId}|${c.blockId}|${c.reason || ""}`,
       kind: "open",
       text: c.text,
+      // The person's own choice, which no build fills: explained, never counted as Open.
+      kept: !!c.kept,
       groupId: c.groupId,
       dateValue: c.dateValue,
       blockId: c.blockId
