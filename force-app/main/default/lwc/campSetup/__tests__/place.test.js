@@ -878,6 +878,19 @@ describe("CORE-6.39: a screen's save whose screen has gone is told by the page",
     return { save, heard };
   };
 
+  // Week Checks is in the week editor, Import a list in Roots, Apply to Other Weeks in a schedule.
+  it("a screen inside another component is heard too", async () => {
+    const page = await open();
+    const inside = q(page, "c-roots").shadowRoot.firstElementChild;
+    const save = slow(saveRecords);
+    savingNow(inside, saveRecords(), words).catch(() => {});
+    await pick(page, "season", "s2");
+    expect(seasonShown(page)).toBe("s1");
+    await save.fail();
+    await pick(page, "season", "s2");
+    expect(seasonShown(page)).toBe("s2");
+  });
+
   it("done: said once, and the screen gone hears nothing", async () => {
     const page = await open();
     const { save, heard } = await importing(page);
