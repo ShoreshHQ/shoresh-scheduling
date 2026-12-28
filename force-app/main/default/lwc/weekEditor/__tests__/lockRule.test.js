@@ -1,9 +1,10 @@
 // The editor's lock rule (locks.js foldRun) against the server's (GeneratedEdits.lock): the
 // cases are read from the Apex test that runs them on the server (GeneratedEditLocksTest
-// LOCK_CASES), and each must give the same cells locked here. A change to either rule, or to the
+// LOCK_CASES), and each must leave the same marks here. A change to either rule, or to the
 // cases, fails one side or the other.
 import { readFileSync } from "fs";
 import { join } from "path";
+import { keysOfMark, markAt } from "c/scheduleViews";
 import { slots } from "../slotEdits";
 import { foldRun, lockKey, lockedChange, noteRows } from "../locks";
 import { day } from "./data/draftFixture";
@@ -32,11 +33,15 @@ function cases(name = "LOCK_CASES") {
 function words(text) {
   return text ? text.split(" ") : [];
 }
-function keyOf(cell) {
-  return cell.startsWith("g2:")
-    ? lockKey(DAY, "g2", `t${cell.slice(3)}`)
-    : lockKey(DAY, "g1", `t${cell}`);
+// How a cell's mark is written after its number: "2" locked, "2h" changed by hand, "2b" both.
+const SAID = { "": "", 1: "", 2: "h", 3: "b" };
+/** The keys of a cell as the cases write it, in a set of locks. */
+function keysOf(cell) {
+  const [, group, block, said] = cell.match(/^(?:(g2):)?(\d)([hb]?)$/);
+  const key = lockKey(DAY, group || "g1", `t${block}`);
+  return keysOfMark(key, { "": "1", h: "2", b: "3" }[said]);
 }
+const setOf = (cells) => new Set(words(cells).flatMap(keysOf));
 
 /** The runs as the editor sends them, on Bunk 1's row, each from what the one before left. */
 function runsOf(week, runTexts) {
@@ -67,35 +72,32 @@ function gateAnswer(row, locked, runTexts, target) {
   const week = [day(DAY, ITEMS, [row, ",,"])];
   const runs = runsOf(week, runTexts);
   // An Undo or Redo is not asked (the save queue leaves it out).
-  const kept =
-    target === "-"
-      ? lockedChange(new Set(words(locked).map(keyOf)), runs, week)
-      : null;
+  const kept = target === "-" ? lockedChange(setOf(locked), runs, week) : null;
   return kept ? kept.blockId.slice(1) : "-";
 }
 
-/** The cells locked after the runs, by the editor's rule, written as the Apex test writes them. */
+/** The cells with a mark after the runs, by the editor's rule, written as the Apex test writes them. */
 function editorAnswer(row, locked, runTexts, target) {
   const week = [day(DAY, ITEMS, [row, ",,"])];
   const runs = runsOf(week, runTexts);
-  const restore =
-    target === "-" ? undefined : new Set(words(target).map(keyOf));
+  const restore = target === "-" ? undefined : setOf(target);
   const after = runs.reduce(
     (state, run) => foldRun(state, run, restore),
-    new Set(words(locked).map(keyOf))
+    setOf(locked)
   );
   return ["g1", "g2"]
     .flatMap((g) =>
       [1, 2, 3]
-        .filter((b) => after.has(lockKey(DAY, g, `t${b}`)))
-        .map((b) => (g === "g1" ? String(b) : `g2:${b}`))
+        .map((b) => [b, markAt(after, lockKey(DAY, g, `t${b}`))])
+        .filter(([, mark]) => mark !== "")
+        .map(([b, mark]) => `${g === "g1" ? "" : "g2:"}${b}${SAID[mark]}`)
     )
     .join(" ");
 }
 
 describe("the editor's lock rule is the server's (GeneratedEditLocksTest)", () => {
   it("reads the server's cases", () => {
-    expect(cases().length).toBeGreaterThanOrEqual(14);
+    expect(cases().length).toBeGreaterThanOrEqual(25);
   });
 
   it.each(cases().map((line) => [line.split(";")[0], line]))(

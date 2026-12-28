@@ -32,6 +32,7 @@ interface Outcome {
   readonly seen: string | null;
   readonly cellsChanging: number;
   readonly keptLocked: readonly string[];
+  readonly handEditsReplaced: readonly string[];
   readonly leftOut: readonly string[];
   readonly notPlaced: readonly string[];
   readonly startsDraft: boolean;
@@ -91,8 +92,8 @@ beforeEach(async () => {
 });
 
 for (const screen of ["Generated", "Manual"] as const) {
-  const [locked, id] = [
-    screen === "Generated" ? "*" : "",
+  const [byHand, id] = [
+    screen === "Generated" ? "+" : "",
     screen.toLowerCase()
   ];
   const source = `${id}-${PROGRAM}-${ONE}`;
@@ -123,12 +124,12 @@ for (const screen of ["Generated", "Manual"] as const) {
       const done = await apply(source, preview.seen);
       assert.equal(done.applied, true);
       weeks.reload();
-      assert.equal((await row(TWO, 0, "g00"))[0], ARCHERY + locked);
+      assert.equal((await row(TWO, 0, "g00"))[0], ARCHERY + byHand);
       assert.deepEqual((await row(TWO, 2, "g01")).slice(2, 4), [
-        CANOE + locked,
-        `^${CANOE}${locked}`
+        CANOE + byHand,
+        `^${CANOE}${byHand}`
       ]);
-      // Set times are never locked, and a new draft replaced nothing, so nothing was kept first.
+      // Set times are never marked, and a new draft replaced nothing, so nothing was kept first.
       assert.equal((await row(TWO, 0, "g00"))[4], LUNCH);
       assert.deepEqual(await weeks.versions(screen, TWO), []);
       // The other screen's week is still not started.
@@ -145,14 +146,13 @@ for (const screen of ["Generated", "Manual"] as const) {
       await weeks.start(screen, TWO);
       await put(TWO, [0, "g00", 0], [ARCHERY]);
       await put(TWO, [0, "g01", 0], [CRAFTS]);
-      await weeksUnlocked();
       const before = await weeks.days(screen, TWO);
       const done = await applied(source);
       assert.equal(done.startsDraft, false);
       assert.equal(done.cellsChanging, 1, "only Arts & Crafts comes off");
       assert.equal((await row(TWO, 0, "g01"))[0], "");
       // The same already, and now this week's own choice too: a Rebuild keeps it (WEEK-6.20).
-      assert.equal((await row(TWO, 0, "g00"))[0], ARCHERY + locked);
+      assert.equal((await row(TWO, 0, "g00"))[0], ARCHERY + byHand);
       const [kept, ...more] = await weeks.versions(screen, TWO);
       assert.deepEqual([kept?.name, more], ["Before applying Week 1", []]);
       const version = (await ask("SchedulesController.openSchedule", {
@@ -163,18 +163,10 @@ for (const screen of ["Generated", "Manual"] as const) {
         before?.map(({ rows }) => rows)
       );
     });
-    const weeksUnlocked = async (): Promise<void> => {
-      if (screen === "Generated") {
-        for (const groupId of ["g00", "g01"]) {
-          await weeks.lock(TWO, { action: "Unlock", groupId });
-        }
-      }
-    };
 
     it("changes nothing, and keeps no version, when nothing would be different", async () => {
       await weeks.start(screen, TWO);
       await put(TWO, [0, "g00", 0], [ARCHERY]);
-      await weeksUnlocked();
       const before = await weeks.days(screen, TWO);
       const done = await applied(source);
       assert.deepEqual([done.applied, done.cellsChanging], [false, 0]);
@@ -197,8 +189,8 @@ for (const screen of ["Generated", "Manual"] as const) {
         // As the camp's own file has it.
         "Geckos: away in Week 1, stays as it is"
       ]);
-      assert.equal((await row(TWO, 0, "g02"))[0], CRAFTS + locked);
-      assert.equal((await row(TWO, 0, "g00"))[0], ARCHERY + locked);
+      assert.equal((await row(TWO, 0, "g02"))[0], CRAFTS + byHand);
+      assert.equal((await row(TWO, 0, "g00"))[0], ARCHERY + byHand);
     });
 
     it("lists what can't go, and why, in the camp's words", async () => {
@@ -249,7 +241,7 @@ for (const screen of ["Generated", "Manual"] as const) {
       const { seen, ...after } = await previewOf(source);
       assert.deepEqual({ seen, ...after }, before);
       assert.equal((await apply(source, seen)).applied, true);
-      assert.equal((await row(TWO, 1, "g00"))[1], CRAFTS + locked);
+      assert.equal((await row(TWO, 1, "g00"))[1], CRAFTS + byHand);
     });
 
     it("is refused when either week was saved since it was looked at", async () => {
@@ -282,7 +274,7 @@ for (const screen of ["Generated", "Manual"] as const) {
         () => put(TWO, [1, "g00", 0], [CRAFTS]),
         async (late) => {
           assert.deepEqual([late.changedSince, late.applied], [true, false]);
-          assert.equal((await row(TWO, 1, "g00"))[0], CRAFTS + locked);
+          assert.equal((await row(TWO, 1, "g00"))[0], CRAFTS + byHand);
           assert.deepEqual(await weeks.versions(screen, TWO), []);
         }
       );
@@ -337,21 +329,27 @@ for (const screen of ["Generated", "Manual"] as const) {
       await weeks.start(screen, TWO);
       await put(TWO, [0, "g01", 1], [CANOE]);
       await put(TWO, [0, "g02", 1], [CANOE, `^${CANOE}`]);
-      if (screen === "Generated") {
-        for (const groupId of ["g01", "g02"]) {
-          await weeks.lock(TWO, { action: "Unlock", groupId });
-        }
-      }
-      const { cellsChanging, leftOut } = await applied(source);
+      const { cellsChanging, leftOut, handEditsReplaced } =
+        await applied(source);
+      // Their own Canoe is there, but not as they left it: that is said too.
+      assert.deepEqual(
+        handEditsReplaced,
+        screen === "Manual"
+          ? []
+          : [
+              "Canoeing · Badgers · Day 1 · Period 2",
+              "Canoeing · Cardinals · Day 1 · Period 2"
+            ]
+      );
       // Archery's cell, and one of each of these.
       assert.equal(cellsChanging, 3);
       assert.ok(!leftOut.some((line) => line.startsWith("Canoe")));
       assert.deepEqual((await row(TWO, 0, "g01")).slice(1, 3), [
-        CANOE + locked,
-        `^${CANOE}${locked}`
+        CANOE + byHand,
+        `^${CANOE}${byHand}`
       ]);
       assert.deepEqual((await row(TWO, 0, "g02")).slice(1, 3), [
-        CANOE + locked,
+        CANOE + byHand,
         ""
       ]);
     });
@@ -410,15 +408,18 @@ describe("a week applied onto Generated Schedule", () => {
   it("never touches a locked cell, listed in full, and says what it was in the way of", async () => {
     await weeks.put("Generated", TWO, [0, "g00", 0], [CRAFTS]);
     await weeks.put("Generated", ONE, [0, "g01", 0], [CRAFTS]);
-    await weeks.lock(TWO, {
-      action: "Lock",
-      dateValue: "2026-07-13",
-      groupId: "g01",
-      blockId: "b0"
-    });
+    for (const groupId of ["g00", "g01"]) {
+      await weeks.lock(TWO, {
+        action: "Lock",
+        dateValue: "2026-07-13",
+        groupId,
+        blockId: "b0"
+      });
+    }
     const before = await weeks.days("Generated", TWO);
     const done = await applied(source);
     assert.equal(done.applied, false);
+    assert.deepEqual(done.handEditsReplaced, []);
     assert.deepEqual(done.keptLocked, [
       "Arts & Crafts · Acorns · Day 1 · Period 1",
       "Locked empty · Badgers · Day 1 · Period 1"
@@ -443,13 +444,63 @@ describe("a week applied onto Generated Schedule", () => {
     assert.equal((await generatedNow())?.notes, null);
   });
 
-  it("applied again keeps the cells it filled, for they are locked", async () => {
+  it("applied again replaces the cells it filled, each named as changed by hand", async () => {
     assert.equal((await applied(source)).applied, true);
-    await weeks.lock(ONE, { action: "Unlock", groupId: "g00" });
     await weeks.put("Generated", ONE, [0, "g00", 0], [CRAFTS]);
     const again = await applied(source);
-    assert.equal(again.applied, false);
-    assert.deepEqual(again.keptLocked, ["Archery · Acorns · Day 1 · Period 1"]);
+    assert.equal(again.applied, true);
+    assert.deepEqual(again.keptLocked, []);
+    assert.deepEqual(again.handEditsReplaced, [
+      "Archery · Acorns · Day 1 · Period 1"
+    ]);
+    assert.equal(
+      (await weeks.row("Generated", TWO, 0, "g00"))[0],
+      CRAFTS + "+"
+    );
+  });
+
+  it("names the hand edits it replaces, and the version kept first has every one, its mark too (WEEK-6.2)", async () => {
+    // Theirs: one replaced, one cleared and filled, one the week doesn't have, one the same, one kept.
+    await weeks.put("Generated", ONE, [0, "g01", 0], [SWIM]);
+    await weeks.put("Generated", ONE, [0, "g03", 0], [SWIM]);
+    await weeks.put("Generated", TWO, [0, "g00", 0], [CRAFTS]);
+    await weeks.put("Generated", TWO, [0, "g01", 0], [""], ["2"]);
+    await weeks.put("Generated", TWO, [0, "g02", 1], [CANOE, `^${CANOE}`]);
+    await weeks.put("Generated", TWO, [0, "g03", 0], [SWIM]);
+    await weeks.put("Generated", TWO, [0, "g03", 2], [MUSIC]);
+    await weeks.put("Generated", TWO, [0, "g04", 1], [""], ["2"]);
+    await weeks.lock(TWO, {
+      action: "Lock",
+      dateValue: "2026-07-13",
+      groupId: "g03",
+      blockId: "b2"
+    });
+    const before = await weeks.days("Generated", TWO);
+    const done = await applied(source);
+    assert.deepEqual(done.handEditsReplaced, [
+      "Arts & Crafts · Acorns · Day 1 · Period 1",
+      "Cleared by hand · Badgers · Day 1 · Period 1",
+      "Canoeing · Cardinals · Day 1 · Period 2"
+    ]);
+    assert.deepEqual(done.keptLocked, [
+      "Music · Dragonflies · Day 1 · Period 3"
+    ]);
+    const now = (group: string): Promise<string[]> =>
+      weeks.row("Generated", TWO, 0, group);
+    assert.equal((await now("g01"))[0], `${SWIM}+`);
+    assert.deepEqual((await now("g02")).slice(1, 3), ["", ""]);
+    assert.equal((await now("g04"))[1], "+", "cleared, and Open there too");
+    const [kept] = await weeks.versions("Generated", TWO);
+    await ask("GeneratedScheduleController.restoreVersion", {
+      scheduleId: weeks.draft("Generated", TWO),
+      versionId: kept?.id,
+      seenRevisions: await weeks.seen("Generated", TWO)
+    });
+    const back = await weeks.days("Generated", TWO);
+    assert.deepEqual(
+      back?.map(({ rows, locks }) => [rows, locks]),
+      before?.map(({ rows, locks }) => [rows, locks])
+    );
   });
 
   it("can be a version or a published schedule, a person's own week too (WEEK-6.20)", async () => {
@@ -459,9 +510,13 @@ describe("a week applied onto Generated Schedule", () => {
       scheduleId: `manual-${PROGRAM}-${ONE}`,
       name: "Mine"
     })) as string;
+    await weeks.put("Generated", TWO, [0, "g01", 0], [CRAFTS]);
     const done = await applied(version);
     assert.equal(done.applied, true);
-    assert.equal((await weeks.row("Generated", TWO, 0, "g01"))[0], `${MUSIC}*`);
+    assert.deepEqual(done.handEditsReplaced, [
+      "Arts & Crafts · Badgers · Day 1 · Period 1"
+    ]);
+    assert.equal((await weeks.row("Generated", TWO, 0, "g01"))[0], `${MUSIC}+`);
     assert.equal(await weeks.days("Manual", TWO), null);
   });
 
@@ -471,7 +526,7 @@ describe("a week applied onto Generated Schedule", () => {
     await weeks.change("activities", "a2", { name: "Craft" });
     await weeks.off(TWO, { group: "g09" });
     const done = await applied(source);
-    assert.deepEqual(done.keptLocked, [
+    assert.deepEqual(done.handEditsReplaced, [
       "Craft · Acorns (Lower Camp) · Day 1 · Period 1"
     ]);
     assert.ok(

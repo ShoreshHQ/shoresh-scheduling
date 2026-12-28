@@ -60,7 +60,7 @@ public with sharing class ManualVersions {
    * version's days come as they are, locks included (ADR 0010 §32, §43); a Generated draft also
    * takes the version's option when it has one. A version Generated Schedule didn't build (Manual
    * Build's or an imported one) restored into a Generated draft comes in with its placed cells
-   * locked: each was a hand choice, and a hand choice is a lock (Greg, 2026-10-19; ADR 0010 §50).
+   * marked changed by hand, as each was a hand choice (LOCK-5.4; Greg, 2026-12-27).
    */
   public static List<String> restoreInto(
     Schedule__c draft,
@@ -107,7 +107,7 @@ public with sharing class ManualVersions {
       List<ScheduleDays.DayGrid> restored = ManualVersions.readable(
         ScheduleDays.read(version.Id)
       );
-      ManualVersions.lockHandChoices(draft, version, restored);
+      ManualVersions.markHandChoices(draft, version, restored);
       Savepoint beforeRestore = Database.setSavepoint();
       try {
         if (!current.isEmpty()) {
@@ -291,16 +291,16 @@ public with sharing class ManualVersions {
 
   /**
    * A version not built by Generated Schedule (Manual Build's, an imported one, or one from before
-   * Origin) restored on Generated Schedule: its placed cells come in locked, since none was
-   * generated and a hand choice is a lock (Greg, 2026-10-19; ADR 0010 §32, §50).
+   * Origin) restored on Generated Schedule: its placed cells come in changed by hand, since
+   * none was generated, so every build keeps them (Greg, 2026-10-19; ADR 0010 §32, §50).
    */
-  private static void lockHandChoices(
+  private static void markHandChoices(
     Schedule__c draft,
     Schedule__c version,
     List<ScheduleDays.DayGrid> days
   ) {
     if (isGenerated(draft) && version.Origin__c != GeneratedDrafts.GENERATED) {
-      GeneratedLockCells.lockPlaced(days);
+      GeneratedLockCells.markPlaced(days);
     }
   }
 

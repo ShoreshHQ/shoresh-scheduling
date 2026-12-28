@@ -4,13 +4,17 @@ import applyToWeek from "@salesforce/apex/WeekApplyController.applyToWeek";
 import { failed, saveRefusedBecause } from "c/errors";
 import { savingNow } from "c/savingNow";
 
-/** "1 cell changes", "12 cells change"; once done, "changed". */
-function cellWords(count, done) {
+/**
+ * "1 cell changes", "12 cells change, 2 changed by hand" (each named under it); once done, "12 cells
+ * changed, 2 had been changed by hand".
+ */
+function cellWords({ cellsChanging: count, handEditsReplaced }, done) {
   const cells = count === 1 ? "1 cell" : `${count} cells`;
+  const byHand = (handEditsReplaced || []).length;
   if (done) {
-    return `${cells} changed`;
+    return `${cells} changed${byHand ? `, ${byHand} had been changed by hand` : ""}`;
   }
-  return `${cells} ${count === 1 ? "changes" : "change"}`;
+  return `${cells} ${count === 1 ? "changes" : "change"}${byHand ? `, ${byHand} changed by hand` : ""}`;
 }
 
 /**
@@ -321,6 +325,7 @@ export default class ApplyWeeks extends LightningElement {
     const finished = this.phase === "finished";
     return this.states.map((state) => {
       const outcome = state.outcome || {};
+      const byHand = listed(outcome.handEditsReplaced || [], "h");
       const kept = listed(outcome.keptLocked || [], "k");
       const cantGo = listed(
         [...(outcome.leftOut || []), ...(outcome.notPlaced || [])],
@@ -339,9 +344,10 @@ export default class ApplyWeeks extends LightningElement {
         // One week only when copying onto the week on screen: nothing to tick.
         showCheck: !this.pulling,
         said: this.saidOf(state, outcome, finished),
+        byHand,
         kept,
         cantGo,
-        hasLines: kept.length + cantGo.length > 0
+        hasLines: byHand.length + kept.length + cantGo.length > 0
       };
     });
   }
@@ -367,9 +373,9 @@ export default class ApplyWeeks extends LightningElement {
       return "No change";
     }
     if (state.applied) {
-      return cellWords(outcome.cellsChanging, true);
+      return cellWords(outcome, true);
     }
-    return finished ? "Not changed" : cellWords(outcome.cellsChanging, false);
+    return finished ? "Not changed" : cellWords(outcome, false);
   }
 
   get applyingNow() {

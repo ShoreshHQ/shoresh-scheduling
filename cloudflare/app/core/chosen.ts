@@ -10,6 +10,7 @@ import type {
   Run,
   RunView
 } from "../../../screens/seats/reading.ts";
+import type { IsStillLinked } from "../../../screens/seats/by-hand.ts";
 import type { Ranked } from "../../../screens/seats/words.ts";
 import type { RunGiven } from "./given.ts";
 
@@ -177,3 +178,15 @@ export const chosenOf = (run: AnsweredRun) => ({
     return { saved: savedIn(run) };
   }
 });
+
+/** Whether a seat can still be this linked choice's then. Not known here, it may: the save checks it, and says so. */
+export function isStillLinked(
+  run: AnsweredRun,
+  { linkedChoiceId, offeringId, timeKey }: Parameters<IsStillLinked>[0]
+): boolean {
+  const { known, linked } = chosenOf(run);
+  const use = linked.get(linkedChoiceId);
+  return (
+    !known || (use?.offering.id === offeringId && use.timeKeys.has(timeKey))
+  );
+}

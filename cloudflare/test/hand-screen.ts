@@ -99,9 +99,16 @@ export class Screen {
     return cells.join(", ");
   }
 
-  /** Once all is saved: the bunk's day is this, on the screen and in the records alike. */
+  /**
+   * Once all is saved: the bunk's day is this, on the screen and in the records alike, but that a cell
+   * changed by hand (`+`) shows nothing of it (LOCK-1.1).
+   */
   is(g: number, expected: string, d = 0): void {
-    assert.equal(this.shows(g, d), expected, "on the screen");
+    assert.equal(
+      this.shows(g, d),
+      expected.replaceAll("+", ""),
+      "on the screen"
+    );
     const kept = rowsOf(this.records.week.schedule.days[d])[g];
     assert.equal(kept?.replaceAll("Chugim", "Chugim (2)"), expected, "saved");
     assert.equal(this.now.byHand?.unsaved, 0);

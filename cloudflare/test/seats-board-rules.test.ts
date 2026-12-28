@@ -21,6 +21,7 @@ import {
 } from "../../screens/seats/words.ts";
 
 const TERMS: Readonly<Record<SeatTerm, readonly [string, string]>> = {
+  Camper: ["kid", "kids"],
   Division: ["unit", "units"],
   Elective: ["chug", "chugim"],
   ElectiveSet: ["chug set", "chug sets"],

@@ -50,7 +50,7 @@ public with sharing class SlotEdits {
     public String previousLock { get; set; }
     // Generated Schedule only, for an Undo or Redo: each cell's mark to leave (the step's own
     // marks taken back or made again, a Lock set or removed since kept). Left out, what the run
-    // changes is locked when filled.
+    // changes is marked changed by hand when filled.
     @AuraEnabled
     public List<String> locksAfter { get; set; }
 
@@ -84,6 +84,11 @@ public with sharing class SlotEdits {
     // The schedule as it is now, everyone's changes included.
     @AuraEnabled
     public ScheduleViews.ScheduleView schedule;
+    // Generated Schedule only: the cells of the edits made whose mark wasn't as the screen saw it
+    // (someone changed one by hand since, to what it held), each with the mark it had, so the
+    // edit's Undo puts it back (LOCK-5.2).
+    @AuraEnabled
+    public List<GeneratedWeek.Cell> marksFound = new List<GeneratedWeek.Cell>();
     // Generated Schedule only: what the days are saved at now, for its next whole-week save; none
     // when someone else saved the week since the screen read it (it reads the week again).
     @AuraEnabled

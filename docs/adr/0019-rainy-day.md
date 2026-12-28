@@ -76,8 +76,8 @@ step, sees what changed and what couldn't, and can undo it.
 6. **One Undo step.** The switch is one edit through the screen's slot saves, like Clear day: the
    same "keep theirs or use yours" check, and a cell someone else changed since is left as theirs
    and the rest switched as the same step (ADR 0008 §24: _Rainy Monday, except 1 activity that
-   changed_). On Generated, the switched cells lock as every hand edit does (ADR 0010 §33), and
-   Undo leaves the locks as ADR 0008 §17 says. Undo, from the line, Edit or Ctrl+Z, puts every
+   changed_). On Generated, builds keep the switched cells as every hand edit (ADR 0010 §33), those
+   that were changed by hand before are named on the line (LOCK-4.5), and Undo leaves the marks as ADR 0008 §17 says. Undo, from the line, Edit or Ctrl+Z, puts every
    switched cell back and takes the marks away; Redo makes both again.
 7. **What it says: the desktop's receipt, on the tool line with its Undo.** _Rainy Monday: 3
    switched to rain plans, 1 full, 2 without a rain plan, 1 longer than one block, left as is ·

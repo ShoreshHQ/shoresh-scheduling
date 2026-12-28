@@ -38,9 +38,9 @@ describe("a week changed by hand, walked", () => {
           const [first = "", second = ""] = [built[one], built[other]];
 
           await week.drag(week.at(one), week.at(other));
-          const swapped = { [one]: `${second}*`, [other]: `${first}*` };
+          const swapped = { [one]: second, [other]: first };
           await week.shows(built, swapped);
-          await picture(page, `20-${key}-swapped-and-locked`);
+          await picture(page, `20-${key}-swapped`);
 
           await week.choose("edit-menu", '[data-id="undo"]');
           await week.shows(built, {});
@@ -49,20 +49,29 @@ describe("a week changed by hand, walked", () => {
           await page.keyboard.press("ControlOrMeta+z");
           await week.shows(built, {});
 
-          const name = (
+          const [name, again] = (
             await week.within
               .locator("c-build-palette [draggable=true]")
               .allInnerTexts()
           )
             .map((text) => text.split("\n")[0] ?? "")
-            .find(
+            .filter(
               (text) => /^(Dance|Swim|Music)$/.test(text) && text !== first
             );
-          assert.ok(name);
+          assert.ok(name && again);
           await week.drag(week.tile(name), week.at(one));
-          await week.shows(built, { [one]: `${name}*` });
+          await week.shows(built, { [one]: name });
 
-          // A locked cell is refused in words, and stays.
+          // LOCK-1.1: it shows no padlock, and is changed again by hand as any other cell.
+          await week.drag(week.tile(again), week.at(one));
+          await week.shows(built, { [one]: again });
+          await page.keyboard.press("ControlOrMeta+z");
+          await week.shows(built, { [one]: name });
+
+          // Locked by the menu, it has one. A locked cell is refused in words, and stays.
+          await week.at(one).focus();
+          await week.choose("edit-menu", '[data-id^="lock-"] >> nth=0');
+          await week.shows(built, { [one]: `${name}*` });
           await week.at(one).focus();
           await page.keyboard.press("Enter");
           const notice = week.within.locator('[data-id="notice"]');
@@ -210,9 +219,7 @@ describe("a week changed by hand, walked", () => {
             Object.keys(before).find((key) => before[key] === "Open") ??
             twoOf(before).one;
           await week.drag(week.tile("Carnival"), week.at(one));
-          await week.shows(before, {
-            [one]: screen === "manual-build" ? "Carnival" : "Carnival*"
-          });
+          await week.shows(before, { [one]: "Carnival" });
           await picture(page, `26-carnival-${screen}`);
         },
         {
@@ -247,19 +254,19 @@ describe("a week changed by hand, walked", () => {
       ));
   }
 
-  it("by keyboard alone: placed, copied, locked, undone and redone", () =>
+  it("by keyboard alone: placed, copied, undone and redone", () =>
     chrome.walked(DESK, async (page) => {
       await opened(page);
       const week = await generated(page);
       const built = await week.all();
       const { one, other } = twoOf(built);
       await week.type(one, "Archery");
-      await week.shows(built, { [one]: "Archery*" });
+      await week.shows(built, { [one]: "Archery" });
       assert.ok(await focused(page));
       await page.keyboard.press("ControlOrMeta+c");
       await week.at(other).focus();
       await page.keyboard.press("ControlOrMeta+v");
-      const both = { [one]: "Archery*", [other]: "Archery*" };
+      const both = { [one]: "Archery", [other]: "Archery" };
       await week.shows(built, both);
       await page.keyboard.press("ControlOrMeta+z");
       await page.keyboard.press("ControlOrMeta+z");
@@ -277,31 +284,29 @@ describe("a week changed by hand, walked", () => {
       const { one, other } = twoOf(built);
       await week.drag(week.at(one), week.at(other), true);
       await week.shows(built, {
-        [one]: `${built[other] ?? ""}*`,
-        [other]: `${built[one] ?? ""}*`
+        [one]: built[other] ?? "",
+        [other]: built[one] ?? ""
       });
       await picture(page, "25-swapped-by-finger");
     }));
 
-  it("fills what is open around what is locked", () =>
+  it("fills what is open around what is changed by hand", () =>
     chrome.walked(DESK, async (page) => {
       await opened(page);
       const week = await generated(page);
       const built = await week.all();
       const { one, other } = twoOf(built);
       await week.type(one, "Archery");
-      await week.shows(built, { [one]: "Archery*" });
+      await week.shows(built, { [one]: "Archery" });
       await week.at(other).focus();
       await page.keyboard.press("Delete");
-      await week.shows(built, { [one]: "Archery*", [other]: "Open" });
+      await week.shows(built, { [one]: "Archery", [other]: "Open" });
       await week.choose("build-menu", '[data-id="build-FillOpen"]');
       for (let n = 0; (await week.all())[other] === "Open"; n++) {
         assert.ok(n < 100, "nothing filled it");
         await page.waitForTimeout(100);
       }
-      const filled = await week.all();
-      assert.equal(filled[one], "Archery*");
-      await week.shows(filled, { [one]: "Archery*" });
+      assert.equal((await week.all())[one], "Archery");
       await picture(page, "26-filled");
     }));
 });

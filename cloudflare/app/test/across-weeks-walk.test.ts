@@ -60,7 +60,7 @@ describe("a week, another week and setup, walked", () => {
         const week = await generated(page);
         const { one } = twoOf(await week.all());
         await week.type(one, gone);
-        await week.shows(await week.all(), { [one]: `${gone}*` });
+        await week.shows(await week.all(), { [one]: gone });
         await week.out.versions();
         await week.within.locator('[data-id="apply-weeks"]').click();
         const box = page.locator('[data-id="apply"]:visible');
@@ -79,17 +79,22 @@ describe("a week, another week and setup, walked", () => {
         const first = await week.all();
         await week.week(1);
         await page.waitForTimeout(1500);
-        // All that could go there is there, and locked: only a set time stands in its way.
+        // All that could go there is there, with no padlock: only a set time stands in its way.
         const second = await week.all();
         const column = Object.keys(first).filter((at) => at.startsWith("0-"));
         for (const at of column) {
-          const name = (first[at] ?? "").replace("*", "");
           assert.match(
             second[at] ?? "",
-            new RegExp(`^(${name}\\*|Lunch|Flag Raising)$`)
+            new RegExp(`^(${first[at] ?? ""}|Lunch|Flag Raising)$`)
           );
         }
-        assert.ok(column.some((at) => second[at]?.endsWith("*")));
+        assert.ok(
+          column.some(
+            (at) =>
+              second[at] === first[at] &&
+              !/^(Open|Lunch|Flag Raising)$/.test(first[at] ?? "")
+          )
+        );
         await picture(page, `39-${key}-next-week`);
 
         await go(page, "manualBuild");
@@ -124,7 +129,7 @@ describe("a week, another week and setup, walked", () => {
         const built = await week.all();
         const { one } = twoOf(built);
         await week.type(one, gone);
-        await week.shows(built, { [one]: `${gone}*` });
+        await week.shows(built, { [one]: gone });
         await go(page, "activities");
         await page
           .locator('[data-screen="activities"] lightning-input input')
@@ -152,7 +157,9 @@ describe("a week, another week and setup, walked", () => {
         assert.ok(count > 2);
         assert.match(
           await box.first().innerText(),
-          new RegExp(`${gone} \\(Locked\\) → Open\\s+Deleted from setup`)
+          new RegExp(
+            `${gone} \\(changed by hand\\) → Open\\s+Deleted from setup`
+          )
         );
         await box.first().locator('[data-id="update-one"]').click();
         for (let n = 0; (await box.count()) !== count - 1; n++) {

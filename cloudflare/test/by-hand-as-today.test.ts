@@ -18,7 +18,12 @@ import type {
   LockChange
 } from "../../screens/records/records.ts";
 import type { CellAt } from "../../screens/records/edited.ts";
-import { markOf } from "../../screens/records/slots.ts";
+import {
+  marksIn,
+  saysByHand,
+  saysLocked,
+  type Mark
+} from "../../screens/records/slots.ts";
 import { keyOf } from "../../screens/week/conflict.ts";
 import type { HandAction } from "../../screens/week/open-week.ts";
 import {
@@ -46,8 +51,8 @@ interface TodaysRun {
   readonly blockIds: string[];
   readonly before: string[];
   readonly after: string[];
-  readonly locksBefore: string[];
-  readonly locksAfter?: string[];
+  readonly locksBefore: Mark[];
+  readonly locksAfter?: Mark[];
   readonly items?: Item[];
 }
 interface GridCell {
@@ -151,21 +156,19 @@ before(async () => {
   code = (await todaysCode(EDITOR)) as EditorCode;
 });
 
+/** The marks as today's screens hold them (c/scheduleViews): a lock's key, and beside it "|hand". */
 function locksOf(days: readonly Day[]): Set<string> {
   return new Set(
     days.flatMap((day) =>
-      day.locks.flatMap((row, g) =>
-        row.split(",").flatMap((lock, b) =>
-          lock === "1"
-            ? [
-                keyOf({
-                  date: day.date,
-                  group: day.groups[g]?.id ?? "",
-                  timeBlock: day.blocks[b]?.id ?? ""
-                })
-              ]
-            : []
-        )
+      day.groups.flatMap(({ id: group }, g) =>
+        marksIn(day, g).flatMap((mark, b) => {
+          const timeBlock = day.blocks[b]?.id ?? "";
+          const key = keyOf({ date: day.date, group, timeBlock });
+          return [
+            ...(saysLocked(mark) ? [key] : []),
+            ...(saysByHand(mark) ? [`${key}|hand`] : [])
+          ];
+        })
       )
     )
   );
@@ -254,9 +257,8 @@ class TodaysScreen {
         timeBlocks: run.blockIds,
         before: run.before.map(asNoted),
         after: run.after.map(asNoted),
-        locked: run.locksBefore.map((lock) => markOf(lock !== "", false)),
-        leaves:
-          run.locksAfter?.map((lock) => markOf(lock !== "", false)) ?? null
+        locked: run.locksBefore,
+        leaves: run.locksAfter ?? null
       })),
       items: []
     };
@@ -281,6 +283,15 @@ class TodaysScreen {
     return {
       status: "saved",
       conflicts: "failure" in reply ? [{}] : [],
+      marksFound:
+        "failure" in reply
+          ? []
+          : reply.answer.marksFound.map(({ date, group, timeBlock, mark }) => ({
+              dateValue: date,
+              groupId: group,
+              blockId: timeBlock,
+              mark
+            })),
       schedule: { days: daysForToday(this.records.week) },
       locks: [...locksOf(days)]
     };
@@ -396,7 +407,8 @@ function madeUpRow(next: (below: number) => number): string {
   const cells: string[] = [];
   while (cells.length < 5) {
     const name = NAMES[next(NAMES.length)] ?? "";
-    const lock = !["Lunch", "Flag"].includes(name) && next(6) === 0 ? "*" : "";
+    const marked = ["Lunch", "Flag"].includes(name) ? 0 : next(12);
+    const lock = ["", "*", "*", "+", "+", "*+"][marked] ?? "";
     cells.push(`${name}${lock}`);
     if (name === "Hike" && cells.length < 5) {
       cells.push(`^${lock}`);
@@ -739,12 +751,8 @@ function sent({ sent: changes }: HandRecords): object[] {
               [
                 keyOf({ date: run.date, group: run.group, timeBlock }),
                 `${run.before[i] ?? ""} > ${run.after[i] ?? ""}`,
-                run.locked[i] === "1" ? "locked" : "",
-                run.leaves === null
-                  ? ""
-                  : run.leaves[i] === "1"
-                    ? "leaves locked"
-                    : "leaves open"
+                `saw "${run.locked[i] ?? ""}"`,
+                run.leaves === null ? "" : `leaves "${run.leaves[i] ?? ""}"`
               ].join(" ")
             )
           )
@@ -773,11 +781,18 @@ function asToday(words: string | null): string | null {
  * a change did to them does too; today "Update to match setup" says it, apart from the change's line
  * (register row 167). Where the new line is about that, what the change did to the checks is left out
  * of both; elsewhere only how many more there are. by-hand.test.ts has the new lines word for word.
+ * So too where the new line is that a cell was cleared by hand: today the page around the editor works
+ * that out (generatedSchedule/week.js), and it isn't here to.
  */
-function newsApart(ours: string): (words: string) => string {
-  const isAboutDeleted = /Deleted from setup|fine now/.test(ours);
+function newsApart(
+  ours: string,
+  isDeleted: boolean
+): (words: string) => string {
+  const isApart = isDeleted
+    ? /Deleted from setup|fine now|Cleared by hand/.test(ours)
+    : ours.includes("Cleared by hand");
   return (words) =>
-    (isAboutDeleted
+    (isApart
       ? words.replace(
           /\. Bunk \d · \w+ · Period \d(?: · [\w ()]+)?: [^.]*/g,
           ""
@@ -838,7 +853,9 @@ function compare(
     told
   );
   const apart =
-    deleted === null ? (words: string) => words : newsApart(ours.said ?? "");
+    deleted === null && ours.said?.includes("Cleared by hand") !== true
+      ? (words: string) => words
+      : newsApart(ours.said ?? "", deleted !== null);
   const plain = (words: string): string =>
     // Of two set times in the way, today names one the person saw; the new week, the one put there
     // since (register row 162).

@@ -194,10 +194,10 @@ private class WeekApplyTest {
     }
   }
 
-  // WEEK-6.2, LOCK-1.1: on Generated what it fills is locked, as a hand edit's is (the source's
-  // own lock doesn't come along); an Open cell isn't; applying again keeps it and lists it.
+  // WEEK-6.2, LOCK-1.1: on Generated what it fills is changed by hand, as a hand edit's is (the
+  // source's own mark doesn't come along); an Open cell isn't; applying again replaces and names it.
   @IsTest
-  static void whatItFillsOnGeneratedIsLockedSoApplyingAgainKeepsIt() {
+  static void whatItFillsOnGeneratedIsChangedByHandSoApplyingAgainReplacesAndNamesIt() {
     System.runAs(TestData.scheduler()) {
       WeekApplyTestData.camp();
       Id source = WeekApplyTestData.generatedDraft('Week 1');
@@ -209,21 +209,23 @@ private class WeekApplyTest {
       Test.startTest();
       Assert.isTrue(WeekApplyTestData.applied(source, 'Week 2').applied);
       Id target = WeekApplyTestData.drafts('Week 2', 'Generated')[0].Id;
-      Assert.isTrue(
-        WeekApplyTestData.isLocked(
+      Assert.areEqual(
+        ScheduleGridLocks.BY_HAND,
+        WeekApplyTestData.markAt(
           target,
           WeekApplyTestData.W2,
           new List<String>{ 'Group A', 'Period 2' }
         ),
-        'What Apply filled is locked'
+        'What Apply filled is changed by hand, not locked'
       );
-      Assert.isFalse(
-        WeekApplyTestData.isLocked(
+      Assert.areEqual(
+        '',
+        WeekApplyTestData.markAt(
           target,
           WeekApplyTestData.W2,
           new List<String>{ 'Group B', 'Period 2' }
         ),
-        'An Open cell is not'
+        'An Open cell has no mark'
       );
       WeekApplyTestData.put(
         source,
@@ -232,13 +234,14 @@ private class WeekApplyTest {
       );
       WeekApply.Outcome again = WeekApplyTestData.applied(source, 'Week 2');
       Test.stopTest();
-      Assert.isFalse(again.applied, 'The only cell that differs is locked');
-      Assert.isTrue(
-        again.keptLocked.contains('Swim · Group A · Day 1 · Period 2'),
-        String.join(again.keptLocked, '; ')
+      Assert.isTrue(again.applied);
+      Assert.isTrue(again.keptLocked.isEmpty());
+      Assert.areEqual(
+        new List<String>{ 'Swim · Group A · Day 1 · Period 2' },
+        again.handEditsReplaced
       );
       Assert.areEqual(
-        WeekApplyTestData.a('Swim'),
+        WeekApplyTestData.a('Soccer'),
         WeekApplyTestData.slot(
           target,
           WeekApplyTestData.W2,
@@ -248,7 +251,8 @@ private class WeekApplyTest {
     }
   }
 
-  // Only a lock keeps a cell from Apply: one changed or cleared by hand is replaced as any other.
+  // Only a lock keeps a cell from Apply: one changed or cleared by hand is replaced, named before
+  // the yes and kept in the version, which brings each back with its mark (WEEK-6.2).
   @IsTest
   static void aCellChangedByHandInTheOtherWeekIsReplaced() {
     System.runAs(TestData.scheduler()) {
@@ -274,10 +278,31 @@ private class WeekApplyTest {
           }
         );
       }
+      // Cleared by hand too, but Open in the week applied: nothing goes in it, so it isn't named.
+      WeekApplyTestData.put(
+        target,
+        WeekApplyTestData.W2,
+        new List<String>{
+          null,
+          'Group C',
+          'Period 2',
+          ScheduleGridLocks.BY_HAND
+        }
+      );
+      List<String> named = new List<String>{
+        'Soccer · Group A · Day 1 · Period 2',
+        'Cleared by hand · Group B · Day 1 · Period 2'
+      };
       Test.startTest();
+      WeekApply.Outcome preview = WeekApplyController.previewApply(
+        source,
+        WeekApplyTestData.ids.get('Week 2'),
+        WeekTickets.stamp(ScheduleDays.read(source))
+      );
+      Assert.areEqual(named, preview.handEditsReplaced);
       WeekApply.Outcome done = WeekApplyTestData.applied(source, 'Week 2');
-      Test.stopTest();
       Assert.isTrue(done.applied);
+      Assert.areEqual(named, done.handEditsReplaced);
       Assert.isTrue(
         done.keptLocked.isEmpty(),
         String.join(done.keptLocked, '; ')
@@ -289,11 +314,38 @@ private class WeekApplyTest {
           cell[0] + ': ' + String.join(done.leftOut, '; ')
         );
       }
+      Schedule__c kept = [
+        SELECT Id
+        FROM Schedule__c
+        WHERE Status__c = 'Version'
+        WITH SYSTEM_MODE
+      ];
+      GeneratedScheduleController.restoreVersion(
+        target,
+        kept.Id,
+        WeekTickets.stamp(ScheduleDays.read(target))
+      );
+      Test.stopTest();
+      Assert.areEqual(
+        WeekApplyTestData.a('Soccer'),
+        WeekApplyTestData.slot(target, WeekApplyTestData.W2, changed)
+      );
+      Assert.areEqual(
+        '',
+        WeekApplyTestData.slot(target, WeekApplyTestData.W2, cleared)
+      );
+      for (List<String> cell : new List<List<String>>{ changed, cleared }) {
+        Assert.areEqual(
+          ScheduleGridLocks.BY_HAND,
+          WeekApplyTestData.markAt(target, WeekApplyTestData.W2, cell),
+          cell[0]
+        );
+      }
     }
   }
 
   // WEEK-6.2, GEN-10.13: Rebuild keeps what Apply filled, as it keeps a hand edit: a build that
-  // changes it is refused, and one around it is saved with the cell and its lock kept.
+  // changes it is refused, and one around it is saved with the cell and its mark kept.
   @IsTest
   static void aRebuildAfterApplyKeepsTheCellsItFilled() {
     System.runAs(TestData.scheduler()) {
@@ -319,7 +371,7 @@ private class WeekApplyTest {
         'Soccer'
       );
       String refused = GeneratedTestData.refusal(over);
-      Assert.isTrue(refused.startsWith('Locked: '), refused);
+      Assert.isTrue(refused.startsWith('Changed by hand: '), refused);
       // A Rebuild around it.
       GeneratedWeekSave around = rebuildOfWeek2();
       GeneratedTestData.put(
@@ -340,8 +392,9 @@ private class WeekApplyTest {
           new List<String>{ 'Group A', 'Period 2' }
         )
       );
-      Assert.isTrue(
-        WeekApplyTestData.isLocked(
+      Assert.areEqual(
+        ScheduleGridLocks.BY_HAND,
+        WeekApplyTestData.markAt(
           target,
           WeekApplyTestData.W2,
           new List<String>{ 'Group A', 'Period 2' }
@@ -362,6 +415,68 @@ private class WeekApplyTest {
     );
     save.weekId = WeekApplyTestData.ids.get('Week 2');
     return save;
+  }
+
+  // WEEK-6.2: a week that can't be kept in Versions first is left as it is, hand edits and all.
+  @IsTest
+  static void aWeekThatCantBeKeptFirstIsNotChanged() {
+    System.runAs(TestData.scheduler()) {
+      WeekApplyTestData.camp();
+      Id source = WeekApplyTestData.generatedDraft('Week 1');
+      Id target = WeekApplyTestData.generatedDraft('Week 2');
+      List<String> cell = new List<String>{ 'Group A', 'Period 2' };
+      WeekApplyTestData.put(
+        source,
+        WeekApplyTestData.W1,
+        new List<String>{ 'Swim', 'Group A', 'Period 2' }
+      );
+      WeekApplyTestData.put(
+        target,
+        WeekApplyTestData.W2,
+        new List<String>{
+          'Soccer',
+          'Group A',
+          'Period 2',
+          ScheduleGridLocks.BY_HAND
+        }
+      );
+      ScheduleDay__c other = [
+        SELECT Id
+        FROM ScheduleDay__c
+        WHERE Schedule__c = :target AND Date__c != :WeekApplyTestData.W2
+        WITH SYSTEM_MODE
+        LIMIT 1
+      ];
+      Database.update(
+        new ScheduleDay__c(Id = other.Id, Grid__c = 'not a grid'),
+        AccessLevel.SYSTEM_MODE
+      );
+      Test.startTest();
+      WeekApply.Outcome done = WeekApplyTestData.applied(source, 'Week 2');
+      Test.stopTest();
+      Assert.isFalse(done.applied);
+      Assert.isTrue(
+        done.problem.endsWith('so nothing was changed.'),
+        done.problem
+      );
+      Assert.areEqual(
+        WeekApplyTestData.a('Soccer'),
+        WeekApplyTestData.slot(target, WeekApplyTestData.W2, cell)
+      );
+      Assert.areEqual(
+        ScheduleGridLocks.BY_HAND,
+        WeekApplyTestData.markAt(target, WeekApplyTestData.W2, cell)
+      );
+      Assert.areEqual(
+        0,
+        [
+          SELECT COUNT()
+          FROM Schedule__c
+          WHERE Status__c = 'Version'
+          WITH SYSTEM_MODE
+        ]
+      );
+    }
   }
 
   // WEEK-6.2: the target's draft goes to its Versions first, and Restore brings it back.

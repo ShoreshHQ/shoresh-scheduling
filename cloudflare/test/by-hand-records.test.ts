@@ -11,7 +11,10 @@ import type {
   Run
 } from "../../screens/records/records.ts";
 import { marksIn, slotsIn } from "../../screens/records/slots.ts";
-import { byHandCases } from "../../screens/records/test/by-hand-cases.ts";
+import {
+  byHandCases,
+  shorterBuildCases
+} from "../../screens/records/test/by-hand-cases.ts";
 import { recordsOnTheWeb } from "../../screens/records/web.ts";
 import { OWNER, SCHEDULER } from "../local/server.ts";
 import { handCamp, TUESDAY } from "./by-hand.ts";
@@ -24,7 +27,10 @@ describe("changes made by hand, in the camp's own store", () => {
     place = await startPlace();
   });
   after(() => place.stop());
-  for (const [name, run] of Object.entries(byHandCases)) {
+  for (const [name, run] of Object.entries({
+    ...byHandCases,
+    ...shorterBuildCases
+  })) {
     it(name, async () => {
       await run(await campUnderTest(place));
     });
@@ -75,16 +81,16 @@ describe("changes made by hand, in the camp's own store", () => {
     });
     assert.ok("answer" in placed, JSON.stringify(placed));
     assert.deepEqual(await kept(), [SCHEDULER]);
-    const unlocked = {
+    const locked = {
       ...weekOf(camp),
       what: "locks",
       seen: placed.answer.seen,
-      lock: false,
+      lock: true,
       date: null,
       group: "g00",
       timeBlock: null
     } as const;
-    assert.ok("answer" in (await local.records.save(unlocked)));
+    assert.ok("answer" in (await local.records.save(locked)));
     assert.deepEqual(await kept(), [OWNER]);
   });
 
