@@ -311,7 +311,7 @@ export default class ElectiveSeats extends BoardView(
    */
   takeOff() {
     this.view = null;
-    this.errorAction = null;
+    this.dropErrorAction();
     if (this.clearing && !this.busy) this.handleClearCancel();
   }
 
@@ -325,13 +325,17 @@ export default class ElectiveSeats extends BoardView(
       this.runId
     );
   }
-  /** A read that failed: of a run, or (null) of the season's runs. */
-  sayNotOpened(message, runId) {
-    // The message before goes with its button; the cursor there goes to this one's Close.
+  /** Assign Again goes from beside what is said; the cursor on it goes to the Close there. */
+  dropErrorAction() {
     if (this.cursorIn("error-action")) {
       this.focusAfter = '[data-id="error-close"]';
     }
     this.errorAction = null;
+  }
+  /** A read that failed: of a run, or (null) of the season's runs. */
+  sayNotOpened(message, runId) {
+    // The message before goes with its button.
+    this.dropErrorAction();
     this.error = message;
     this.notOpened = { message, runId };
   }
@@ -1050,10 +1054,14 @@ export default class ElectiveSeats extends BoardView(
     this.openAsked = event.detail.camperId;
     if (this.openAsked) this.focusAfter = TIME;
   }
-  /** The open camper's panel in the pop-out, with where they are at its time. */
+  /**
+   * The open camper's panel in the pop-out, with where they are at its time. None once a save's
+   * answer no longer holds them: withdrawn in the camp's other system meanwhile (API-4.3).
+   */
   get askedHere() {
-    return this.openAsked
-      ? askedAt(this.run, this.board, this.openAsked, this.opened, this.t)
+    const { opened, openAsked } = this;
+    return opened && this.run.camperById.has(openAsked)
+      ? askedAt(this.run, this.board, openAsked, opened, this.t)
       : null;
   }
   handleCloseTime() {

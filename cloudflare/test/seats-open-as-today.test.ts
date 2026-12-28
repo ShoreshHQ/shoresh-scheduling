@@ -695,27 +695,58 @@ it("a camper whose panel is open, gone from the run a save gives back: their pan
 });
 
 it("each value that may fail still does, on both screens, over each thing it is listed for", async () => {
-  const lost = await losesCamper();
-  // A camper's panel open as their week's seats are cleared: no board is left.
-  const cleared = await opened(CAMP, { weekId: "w2", setId: "e1" });
-  await cleared.does("by camper", (screen) => {
-    screen.showView("camper");
-  });
-  const [camper = ""] = cleared.pressable("camper");
-  await cleared.presses(["camper", camper]);
-  await cleared.does("opens Clear", (screen) => screen.openClear(""));
-  await cleared.settles();
-  await cleared.does("clears", (screen) => screen.handleClearGo());
-  await cleared.settles();
+  const both = await opened();
   const listed = Object.entries(MAY_FAIL).flatMap(([name, { over }]) =>
     over.map((what) => `${name} over ${what}`)
   );
-  for (const side of [0, 1] as const) {
-    const failed = new Set(
-      [lost, cleared].flatMap((both) => [...both.visits[side].failed])
-    );
+  for (const { failed } of both.visits) {
     assert.deepEqual([...failed].sort(), listed.sort());
   }
+});
+
+it("a camper's panel open in an elective's time, as a save gives back a run without them: only the panel goes", async () => {
+  const both = await opened(CAMP, {
+    weekId: "w1",
+    setId: "e1",
+    scheduleId: "s1a",
+    runId: "r1"
+  });
+  const [cell = ""] = both.pressable("cell");
+  await both.presses(["cell", cell]);
+  const asks = (camperId: string) => (screen: Screen) => {
+    screen.handleAsk({ detail: { camperId } });
+  };
+  await both.does("asks", asks("c1"));
+  assert.notEqual(both.shows("askedHere"), null);
+  await both.does("asks for one the run doesn't hold", asks("gone"));
+  assert.equal(both.shows("askedHere"), null);
+  assert.notEqual(both.shows("opened"), null);
+});
+
+it("ELECT-5.12: seats deleted in another tab take Assign Again with them, and the cursor there goes to Close", async () => {
+  const both = await opened(CAMP, { weekId: "w2", setId: "e1" });
+  await both.does("finalize", (screen) => screen.finalize());
+  await both.answers([...both.waiting][0] ?? -1, {
+    body: { message: "Schedule changed. Assign Again first." }
+  });
+  assert.equal(both.shows("errorAction"), "assign");
+  for (const { screen } of both.visits) {
+    screen["focusAfter"] = null;
+    const rooms = screen["template"] as ParentNode;
+    screen["template"] = {
+      activeElement: { dataset: { id: "error-action" } },
+      querySelector: (of: string) => rooms.querySelector(of)
+    };
+  }
+  both.camp = {
+    ...CAMP,
+    weeks: ["w1"],
+    runs: CAMP.runs.filter(({ weekId }) => weekId === "w1")
+  };
+  await both.setupChanges();
+  await both.settles();
+  assert.equal(both.shows("errorAction"), null);
+  assert.equal(both.shows("focusAfter"), '[data-id="error-close"]');
 });
 
 it("while Clear is open, nothing on the board is there to press", async () => {

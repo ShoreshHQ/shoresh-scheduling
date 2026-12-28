@@ -201,13 +201,7 @@ export const MAY_FAIL: Readonly<
     over: ["columns"],
     why: "Read only while Clear is open; closed, it has nothing to show."
   },
-  clearGridStyle: { over: ["columns"], why: "As clearWeeks, which it reads." },
-  askedHere: {
-    over: ["timeKey", "seatAt", "group"],
-    why:
-      "Read only while a time is open: there is none (timeKey), or no board (seatAt). A camper the run " +
-      "no longer holds (group) is a fault of today's page, a time open too: slice 9 mends it."
-  }
+  clearGridStyle: { over: ["columns"], why: "As clearWeeks, which it reads." }
 };
 /** The property a failure names, however the line that failed was written. */
 const failedOver = (error: unknown): string | null =>
