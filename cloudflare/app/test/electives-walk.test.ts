@@ -397,7 +397,8 @@ describe("electives, walked", () => {
             const { display, justifyContent } = getComputedStyle(part);
             return [
               display,
-              justifyContent,
+              // Chrome 159 says flow-start of a plain flex-start.
+              justifyContent.replace("flow-", "flex-"),
               part.querySelectorAll(".scheduler-rail-line").length
             ];
           })
