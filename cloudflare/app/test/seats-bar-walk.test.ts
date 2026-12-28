@@ -1,7 +1,7 @@
 /**
  * The seats screen's bar in a real Chrome, in the medium made-up camp: its menus by key (arrows, Escape, the
- * cursor back on the word), closed by a press elsewhere or by another opening, and that one line it is
- * stays one line, from a computer to a phone, with a menu open.
+ * cursor back on the word), closed by a press elsewhere or by another opening, and kept inside the window,
+ * from a computer to a phone, with a menu open. (That the bar is one line is electives-walk's.)
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
@@ -9,13 +9,20 @@ import type { Locator, Page } from "playwright-core";
 import { focused, picture, useChrome } from "./chrome.ts";
 
 const DESK = { width: 1440, height: 900 };
-const PHONE = { width: 390, height: 844 };
+const PHONE = { width: 390, height: 844, touch: true };
 const id = (name: string): string => `[data-id="${name}"]:visible`;
 
 async function assigned(page: Page): Promise<void> {
-  const go = (screen: string): Promise<void> =>
-    page.locator(`c-menu [data-screen="${screen}"]`).click();
+  const go = async (screen: string): Promise<void> => {
+    // A phone's menu is one row until it is opened.
+    const row = page.getByRole("button", { name: /^Menu/ });
+    if (await row.isVisible()) {
+      await row.tap();
+    }
+    await page.locator(`c-menu [data-screen="${screen}"]`).click();
+  };
   await page.locator('c-roots [data-card="weeks"]').waitFor();
+  await page.waitForTimeout(900);
   await go("generatedSchedule");
   await page.locator('[data-id="generate"]').click();
   await page.locator('[data-id="publish-menu"]:visible').waitFor();
@@ -38,27 +45,18 @@ const hasCursor = (at: Locator): Promise<boolean> =>
     const root = element.getRootNode() as Document | ShadowRoot;
     return element === root.activeElement;
   });
-/** Whether the bar is one line, whole and inside the window. */
-async function oneLine(page: Page, width: number): Promise<void> {
-  const { height, past, lines } = await page
-    .locator(id("rail"))
-    .evaluate((bar) => {
-      const box = bar.getBoundingClientRect();
-      const tops = new Set(
-        [...bar.querySelectorAll(".bar-part, .bar-messages")]
-          .filter((part) => part.getClientRects().length > 0)
-          .map((part) => Math.round(part.getBoundingClientRect().top))
-      );
-      const last = bar.lastElementChild?.getBoundingClientRect();
-      return {
-        height: box.height,
-        past: (last?.right ?? 0) - box.right,
-        lines: tops.size
-      };
-    });
-  assert.ok(height < 60, `${String(width)}: ${String(height)} tall`);
-  assert.ok(past <= 1, `${String(width)}: ${String(past)} past its edge`);
-  assert.equal(lines, 1, `${String(width)}: on ${String(lines)} lines`);
+/** Whether the menu that is open is in the window, to its left and right edges. */
+async function openInside(page: Page, menu: string, width: number) {
+  const box = await page.locator(id(menu)).evaluate((host) => {
+    const inner = host.shadowRoot?.querySelector('[data-id="pop"]');
+    const { left, right } = (inner ?? host).getBoundingClientRect();
+    return { left, right };
+  });
+  assert.ok(box.left >= -1, `${String(width)}: ${String(box.left)} left`);
+  assert.ok(
+    box.right <= width + 1,
+    `${String(width)}: ${String(box.right)} right`
+  );
 }
 
 describe("the seats bar, walked", () => {
@@ -71,28 +69,18 @@ describe("the seats bar, walked", () => {
       await build.focus();
       await page.keyboard.press("Enter");
       assert.ok(await isOpen(page, "build-menu"));
-      const rows = page.locator(
-        `${id("build-menu")} [role="menuitem"]:visible`
-      );
-      assert.ok((await rows.count()) >= 2);
-      assert.equal(
-        await rows.first().evaluate((row) => row === document.activeElement),
-        true,
-        await focused(page)
-      );
+      await page.waitForTimeout(300);
+      // The rows of Build, in the order it was drawn: placed and Why open rows beside it, then its own.
+      const on = async (name: RegExp): Promise<void> => {
+        const said = (await focused(page)).replace(/\s+/g, " ");
+        assert.match(said, name);
+      };
+      await on(/^BUTTON .*placed/);
       await page.keyboard.press("ArrowDown");
-      assert.equal(
-        await rows.nth(1).evaluate((row) => row === document.activeElement),
-        true,
-        await focused(page)
-      );
+      await on(/^BUTTON Why/);
       await page.keyboard.press("ArrowUp");
       await page.keyboard.press("End");
-      assert.equal(
-        await rows.last().evaluate((row) => row === document.activeElement),
-        true,
-        await focused(page)
-      );
+      await on(/^BUTTON Clear/);
       await picture(page, "build-open-1440");
       await page.keyboard.press("Escape");
       assert.equal(await isOpen(page, "build-menu"), false);
@@ -100,10 +88,7 @@ describe("the seats bar, walked", () => {
       // Arrow Up on the word opens it on the last row.
       await page.keyboard.press("ArrowUp");
       assert.ok(await isOpen(page, "build-menu"));
-      assert.equal(
-        await rows.last().evaluate((row) => row === document.activeElement),
-        true
-      );
+      await on(/^BUTTON Clear/);
       await page.keyboard.press("Tab");
       assert.equal(await isOpen(page, "build-menu"), false);
     }));
@@ -127,6 +112,8 @@ describe("the seats bar, walked", () => {
       await word(page, "primary").click();
       assert.equal(await rows.count(), was);
       assert.equal(await page.locator(id("primary")).count(), 1);
+      // Nothing is left open: a menu's words are checked as the page's.
+      await page.keyboard.press("Escape");
     }));
 
   it("Versions and Download, rows inside a row of the menu: Right opens one on its first row, Escape closes it back on its row", () =>
@@ -160,25 +147,16 @@ describe("the seats bar, walked", () => {
     }));
 
   for (const size of [DESK, PHONE]) {
-    it(`stays one line at ${String(size.width)}, with Build open and with the main button's menu open`, () =>
+    it(`keeps Build and the main button's menus inside the window at ${String(size.width)}`, () =>
       chrome.walked(size, async (page) => {
         await assigned(page);
-        await oneLine(page, size.width);
-        await word(page, "build-menu").click();
-        await oneLine(page, size.width);
-        await picture(page, `build-menu-${String(size.width)}`);
-        await word(page, "primary").click();
-        await oneLine(page, size.width);
-        await picture(page, `primary-menu-${String(size.width)}`);
-        // By camper: the view buttons are the bar's, and fold to a picker on a phone.
-        await page.keyboard.press("Escape");
-        await page
-          .locator('[data-view="camper"], [data-id="view-picker"]')
-          .locator("visible=true")
-          .first()
-          .click()
-          .catch(() => undefined);
-        await oneLine(page, size.width);
+        for (const menu of ["build-menu", "primary"]) {
+          await word(page, menu).click();
+          await page.waitForTimeout(300);
+          await openInside(page, menu, size.width);
+          await picture(page, `${menu}-${String(size.width)}`);
+          await page.keyboard.press("Escape");
+        }
       }));
   }
 });

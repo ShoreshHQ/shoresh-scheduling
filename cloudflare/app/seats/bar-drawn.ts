@@ -18,6 +18,17 @@ import type {
   WhySection
 } from "../../../screens/seats/bar.ts";
 import type { Held, Part } from "../../page/redraw.ts";
+
+/**
+ * A menu's rows are put in by code, which a page's shadow of its own making (synthetic) never slots: they stay
+ * beside the menu, open or not. In the browser's own shadow they go in its slot, as the page's template does.
+ */
+class NativePop extends RailPop {
+  static shadowSupportMode = "native";
+}
+class NativeSub extends RailSub {
+  static shadowSupportMode = "native";
+}
 import { keyed, part, UNSEEN } from "./part.ts";
 
 /** What a press does: today's page. */
@@ -47,7 +58,7 @@ const pop = (
   holds: readonly Held[],
   select: ((value: string) => void) | null
 ): Part => ({
-  is: () => createElement("c-rail-pop", { is: RailPop }),
+  is: () => createElement("c-rail-pop", { is: NativePop }),
   attributes,
   has,
   holds,
@@ -67,7 +78,7 @@ const sub = (
   id: string,
   holds: readonly Held[]
 ): Part => ({
-  is: () => createElement("c-rail-sub", { is: RailSub }),
+  is: () => createElement("c-rail-sub", { is: NativeSub }),
   attributes: { "data-pop-rows": "", "data-rail-sub": "", "data-id": id },
   has,
   holds
