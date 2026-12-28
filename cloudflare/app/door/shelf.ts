@@ -282,7 +282,7 @@ export async function readAll(db: IDBDatabase, mine: Mine): Promise<Read> {
   }
   const which = (await unsealed(mine, headOf(mine), head)) as Which;
   if ((which.format ?? FORMAT) > FORMAT) {
-    throw new NewerCamp("kept by a newer Shoresh");
+    throw new NewerCamp("kept by a newer version");
   }
   const there = new Map(
     keys.map((key, at) => [String((key as unknown[])[1]), records[at]])

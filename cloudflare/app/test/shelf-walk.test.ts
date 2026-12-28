@@ -406,7 +406,7 @@ describe("where a camp is kept", () => {
       const kept = await places(page);
       await keptAsFormat(page, 2);
       await page.reload();
-      await assert.rejects(open(page), /kept by a newer Shoresh/);
+      await assert.rejects(open(page), /kept by a newer version/);
       assert.deepEqual(await places(page), kept);
       await keptAsFormat(page, null);
       await page.reload();
