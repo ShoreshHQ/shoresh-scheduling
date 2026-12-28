@@ -133,7 +133,8 @@ and what may be done now.
    slice 6 and the runs of slice 5, in both views; to the rules (`seats-shown-rules.test.ts`); and in a browser
    (`app/test/seats-board-walk.test.ts`).
    Gone from the page: its html, `boardView.js` whole, and `sets`, `scheduleOptions` and `hasNoSets` to `noRunText`.
-   The css stays while Salesforce's screen is drawn with it: the online page uses the same sheet, so there is one copy.
+   The board's css doesn't leave with this slice: both screens are drawn with the one sheet, `electiveSeats.css`. It leaves
+   when Salesforce's screen moves and today's files are deleted.
    A camper's panel, the padlock and the empty state are today's components still.
 9. **Assign, Finalize, New version,** with `asking.ts`. Goes: `followSave` to `newVersion`, `engineInput`,
    `locksOf`, `heldOf`, `assignRequest`, `movedOf`.
