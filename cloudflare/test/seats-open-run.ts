@@ -17,6 +17,7 @@ export type Screen = Record<string, unknown> & {
   terms: object;
   readonly openWeek: (...ids: (string | undefined)[]) => boolean;
   readonly leave: () => void;
+  readonly renderedCallback: () => void;
   readonly handleWeek: (event: object) => Promise<void>;
   readonly handleSet: (event: object) => Promise<void>;
   readonly handleSchedule: (event: object) => Promise<void>;

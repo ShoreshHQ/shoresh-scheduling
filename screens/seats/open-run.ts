@@ -46,6 +46,8 @@ export interface PageNow {
 /** A read that failed. Each failure is another one, though it says the same. */
 export interface Problem {
   readonly words: string;
+  /** The run it is about; null: the season's runs. */
+  readonly run: string | null;
 }
 export type RunState<View> =
   /** Nothing to open there: whose choices aren't imported. */
@@ -69,7 +71,10 @@ export type SeatsState<Info, View> =
       /** The set's runs on that schedule, the newest first. */
       readonly versions: readonly Info[];
       readonly run: RunState<View>;
-      /** The last read that failed, until a run is opened or read again. */
+      /**
+       * The last read that failed. A run's, until its seats are read or another run is opened; the
+       * season's runs', until they are read or the person goes somewhere.
+       */
       readonly problem: Problem | null;
     };
 export type Picked =
@@ -124,8 +129,8 @@ export function openRun<
       listener();
     });
   };
-  const failed = (what: string, error: unknown): void => {
-    problem = { words: `${what} ${place.why(error)}` };
+  const failed = (of: string | null, what: string, error: unknown): void => {
+    problem = { words: `${what} ${place.why(error)}`, run: of };
     changed();
   };
   const season = (): Season => ({
@@ -133,10 +138,18 @@ export function openRun<
     runs: runs ?? []
   });
 
-  /** Goes there, and reads its run. What was said of a read before goes. */
+  function seatsIn(view: View): void {
+    run = { is: "open", id: view.run.id, view };
+    // The season's stays: its runs are no more read than before.
+    if (problem !== null && problem.run !== null) {
+      problem = null;
+    }
+    changed();
+  }
+
+  /** Goes there, and reads its run. */
   async function open(to: Spot): Promise<void> {
     spot = to;
-    problem = null;
     const id = to.runId;
     visit += 1;
     const [mine, before] = [visit, saves];
@@ -153,8 +166,7 @@ export function openRun<
     try {
       const view = await place.run(id);
       if (!isLate()) {
-        run = { is: "open", id, view };
-        changed();
+        seatsIn(view);
       }
     } catch (error) {
       if (!isLate()) {
@@ -163,6 +175,7 @@ export function openRun<
         }
         const words = page.words();
         failed(
+          id,
           `Couldn't open these ${words.sIn("Elective")} ${words.pIn("Seats")}.`,
           error
         );
@@ -184,6 +197,7 @@ export function openRun<
       if (mine === asked) {
         const words = page.words();
         failed(
+          null,
           `Couldn't open ${words.s("Elective")} ${words.p("Seats")}.`,
           error
         );
@@ -205,14 +219,25 @@ export function openRun<
     const start = setAndWeek(spot, sent, now);
     // Only at first: later, the person stays where they have gone since.
     const named = isFirst ? onRun(start, early ?? sent, now) : null;
-    await open(settled(named ?? start, now));
+    const to = settled(named ?? start, now);
+    // The same run's stays until its seats are read, so a second failure isn't read aloud twice.
+    if (problem?.run !== to.runId || to.runId === null) {
+      problem = null;
+    }
+    await open(to);
+  }
+
+  /** The person goes somewhere: what was said of the place before goes with it. */
+  function go(to: Spot): Promise<void> {
+    problem = null;
+    return open(to);
   }
 
   function pick(picked: Picked): Promise<void> {
     if ("version" in picked) {
       return picked.version === run?.id && run.is === "open"
         ? Promise.resolve()
-        : open({ ...spot, runId: picked.version });
+        : go({ ...spot, runId: picked.version });
     }
     const to =
       "set" in picked
@@ -220,7 +245,7 @@ export function openRun<
         : "week" in picked
           ? { weekId: picked.week, scheduleId: null }
           : { scheduleId: picked.schedule };
-    return open(settled({ ...spot, ...to, runId: null }, season()));
+    return go(settled({ ...spot, ...to, runId: null }, season()));
   }
 
   async function goTo(sent: SentTo): Promise<void> {
@@ -242,7 +267,7 @@ export function openRun<
       there.weekId !== spot.weekId ||
       (named !== null && named.runId !== spot.runId)
     ) {
-      await open(settled(named ?? there, now));
+      await go(settled(named ?? there, now));
     }
   }
 
@@ -302,8 +327,7 @@ export function openRun<
       const { id } = view.run;
       saves += 1;
       spot = { ...spot, runId: id };
-      run = { is: "open", id, view };
-      changed();
+      seatsIn(view);
     },
     async readRuns() {
       const setup = page.setup();

@@ -42,12 +42,15 @@ export const WhichRun = (Base) =>
         }
         const isFirst = !this.situation;
         this.situation = situation;
-        this.forgetNotOpened();
         this.pickStart(isFirst);
+        this.runOpened(this.runId);
         await this.loadRun();
       } catch (e) {
         if (ticket !== this.situationTicket) return;
-        this.sayNotOpened(failed(`Couldn't open ${this.screenTitle}.`, e));
+        this.sayNotOpened(
+          failed(`Couldn't open ${this.screenTitle}.`, e),
+          null
+        );
       }
     }
 
@@ -173,6 +176,7 @@ export const WhichRun = (Base) =>
         if (this.answered !== answered) return;
         this.view = view;
         this.reading = false;
+        this.seatsRead();
         if (view.save && view.save.problem) {
           this.sayStopped(view);
         } else if (view.save && this.busy) {
@@ -194,6 +198,7 @@ export const WhichRun = (Base) =>
       this.view = view;
       this.reading = false;
       this.answered++;
+      this.seatsRead();
     }
 
     /** The season's runs as they are after a save. */

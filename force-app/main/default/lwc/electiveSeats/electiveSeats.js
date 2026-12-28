@@ -177,8 +177,10 @@ export default class ElectiveSeats extends WhichRun(LightningElement) {
     // The refusal's button goes with it, however it is put away (ELECT-5.12).
     if (!message) this.errorAction = null;
   }
-  // The last thing said of a read that failed: it goes once seats are opened (forgetNotOpened).
+  // The last thing said of a read that failed, and of which run ({ message, runId }: sayNotOpened).
   notOpened = null;
+  // That message went by itself with the cursor on its Close: once drawn, it goes where Close sends it.
+  cursorLeft = false;
   // The refusal's action in place ("Schedule changed. Assign Again first." offers Assign again).
   errorAction = null;
   status = "";
@@ -274,6 +276,11 @@ export default class ElectiveSeats extends WhichRun(LightningElement) {
     ) {
       this.startPrint();
     }
+    if (this.cursorLeft) {
+      this.cursorLeft = false;
+      // Now, not before: the seats it came from may have gone with the message.
+      if (!this.error) this.handleCloseError();
+    }
     if (!this.focusAfter) return;
     const selectors = [].concat(this.focusAfter);
     this.focusAfter = null;
@@ -312,24 +319,45 @@ export default class ElectiveSeats extends WhichRun(LightningElement) {
       failed(
         `Couldn't open these ${this.t.sIn("Elective")} ${this.t.pIn("Seats")}.`,
         e
-      )
+      ),
+      this.runId
     );
   }
-  sayNotOpened(message) {
+  /** A read that failed: of a run, or (null) of the season's runs. */
+  sayNotOpened(message, runId) {
+    // The message before goes with its button; the cursor there goes to this one's Close.
+    if (this.cursorIn("error-action")) {
+      this.focusAfter = '[data-id="error-close"]';
+    }
+    this.errorAction = null;
     this.error = message;
-    this.notOpened = message;
+    this.notOpened = { message, runId };
   }
   /**
-   * ELECT-5.11: seats are opened, so what was said of a read before them goes, never what was said
-   * of something the person did (a save that failed). The cursor on its Close goes back as Close does.
+   * ELECT-5.11: the season is read, and this run is opened. What was said of a read before goes, but
+   * for the same run's: that stays until its seats are in, so a second failure isn't read aloud twice.
    */
+  runOpened(runId) {
+    const { notOpened } = this;
+    if (notOpened && (!notOpened.runId || notOpened.runId !== runId)) {
+      this.forgetNotOpened();
+    }
+  }
+  /** The run's seats are in: read, or a save's answer. That the season's runs couldn't be read since is still so. */
+  seatsRead() {
+    if (this.notOpened && this.notOpened.runId) this.forgetNotOpened();
+  }
+  /** Never what was said since of something the person did (a save that failed). */
   forgetNotOpened() {
-    if (this.error && this.error === this.notOpened) {
-      const on = this.template.activeElement;
-      if (on && on.dataset.id === "error-close") this.handleCloseError();
-      else this.error = null;
+    if (this.error === this.notOpened.message) {
+      this.cursorLeft = this.cursorIn("error-close");
+      this.error = null;
     }
     this.notOpened = null;
+  }
+  cursorIn(id) {
+    const on = this.template.activeElement;
+    return Boolean(on && on.dataset.id === id);
   }
 
   /**

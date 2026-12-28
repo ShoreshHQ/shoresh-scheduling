@@ -295,7 +295,7 @@ it("ELECT-5.11: the season's runs that can't be read are said, until the next tr
   await at.lists[0]?.fail("Try again.");
   assert.deepEqual(at.open.state, {
     is: "notRead",
-    problem: { words: "Couldn't open Chug seatss. Try again." }
+    problem: { words: "Couldn't open Chug seatss. Try again.", run: null }
   });
   void at.open.read();
   await at.lists[1]?.answer(RUNS);
@@ -310,10 +310,39 @@ it("ELECT-5.11: seats that couldn't be read again and were deleted since: nothin
   await at.lists[1]?.answer(RUNS);
   await at.reads[1]?.fail("Try again.");
   assert.notEqual(opened(at).problem, null);
+  at.setup = { ...SETUP, weeks: SETUP.weeks.slice(0, 1) };
   void at.open.read();
   await at.lists[2]?.answer(RUNS.slice(0, 3));
+  assert.deepEqual(opened(at).run, { is: "reading", id: "draft" });
+  assert.equal(opened(at).problem, null);
   await at.reads[2]?.answer(view("draft"));
   assert.equal(opened(at).problem, null);
+});
+
+it("ELECT-5.11: a save's answer is its seats too: that they couldn't be read again goes", async () => {
+  const at = await started();
+  await at.reads[0]?.fail("Try again.");
+  at.open.took(view("two", "just saved"));
+  assert.equal(opened(at).problem, null);
+});
+
+it("ELECT-5.11: the same seats read again keep what is said of them until they are read", async () => {
+  const at = await started();
+  await at.reads[0]?.fail("Try again.");
+  const { problem } = opened(at);
+  assert.equal(problem?.run, "two");
+  void at.open.read();
+  await at.lists[1]?.answer(RUNS);
+  assert.equal(opened(at).problem, problem);
+  await at.reads[1]?.answer(view("two"));
+  assert.equal(opened(at).problem, null);
+  // The season not read again is still so when its seats, asked for before, come.
+  void at.open.read();
+  await at.lists[2]?.answer(RUNS);
+  void at.open.read();
+  await at.lists[3]?.fail("Try again.");
+  await at.reads[2]?.answer(view("two", "newest"));
+  assert.equal(opened(at).problem?.run, null);
 });
 
 it("a run made here while the season is read: it is read again, with that run in it", async () => {

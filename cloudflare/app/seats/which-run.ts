@@ -85,8 +85,9 @@ export const WhichRun = (Base: new () => object) =>
     declare openAsked: string | null;
     declare error: string | null;
     declare takeOff: () => void;
-    declare sayNotOpened: (message: string) => void;
-    declare forgetNotOpened: () => void;
+    declare sayNotOpened: (message: string, runId: string | null) => void;
+    declare runOpened: (runId: string | null) => void;
+    declare seatsRead: () => void;
 
     #setup: { of: Season | null | undefined; is: SeatsSetup | null } = {
       of: null,
@@ -124,11 +125,11 @@ export const WhichRun = (Base: new () => object) =>
     /** What changed, in the component's own fields. */
     #show(): void {
       const { state, visit } = this.#open;
-      if (visit !== this.loadTicket) {
+      const isOpened = visit !== this.loadTicket;
+      if (isOpened) {
         this.loadTicket = visit;
         this.openCell = null;
         this.openAsked = null;
-        this.forgetNotOpened();
       }
       if (state.is === "open") {
         const { at, run } = state;
@@ -141,13 +142,20 @@ export const WhichRun = (Base: new () => object) =>
         if (this.view && !view) {
           this.takeOff();
         }
+        const isRead = view !== null && view !== this.view;
         this.view = view;
+        if (isOpened) {
+          this.runOpened(this.runId);
+        }
+        if (isRead) {
+          this.seatsRead();
+        }
         // Another object each time, so what is read from the state below is drawn again.
         this.situation = {};
       }
       const problem = state.is === "reading" ? null : state.problem;
       if (problem !== null && problem !== this.#said) {
-        this.sayNotOpened(problem.words);
+        this.sayNotOpened(problem.words, problem.run);
       }
       this.#said = problem;
     }

@@ -446,6 +446,52 @@ it("a read refused, and one not answered, and the version tried again", async ()
   assert.equal(both.shows("isFinal"), true);
 });
 
+it("a message that goes with the cursor on its Close: back to where it was, or to the heading when that went too", async () => {
+  const part = (id: string) => ({
+    dataset: { id },
+    isConnected: true,
+    focus() {
+      Object.assign(document, { activeElement: this });
+    }
+  });
+  for (const isDeleted of [false, true]) {
+    const both = await opened(CAMP, { weekId: "w2", setId: "e1" });
+    const cell = part("cell");
+    const close = part("error-close");
+    const heading = part("heading");
+    cell.focus();
+    await both.setupChanges();
+    await both.answers([...both.waiting][0] ?? -1);
+    await both.answers([...both.waiting][0] ?? -1, LOST);
+    assert.match(String(both.shows("error")), /^Couldn't open these/);
+    for (const { screen } of both.visits) {
+      screen["template"] = {
+        activeElement: close,
+        querySelector: (of: string) =>
+          of === "[data-heading]" ? heading : null
+      };
+    }
+    if (isDeleted) {
+      both.camp = {
+        ...CAMP,
+        weeks: ["w1"],
+        runs: CAMP.runs.filter(({ weekId }) => weekId === "w1")
+      };
+    }
+    await both.setupChanges();
+    await both.settles();
+    assert.equal(both.shows("error"), null);
+    // Drawn: the old seats' cell is off the page, when they are.
+    cell.isConnected = !isDeleted;
+    for (const { screen } of both.visits) {
+      close.focus();
+      screen.renderedCallback();
+      assert.equal(document.activeElement, isDeleted ? heading : cell);
+    }
+  }
+  Object.assign(document, { activeElement: null });
+});
+
 it("a new version, seats made final and changed by hand while the season is read again", async () => {
   const both = await opened(CAMP, { weekId: "w1", setId: "e1" });
   await both.does("finalize", (screen) => screen.finalize());
