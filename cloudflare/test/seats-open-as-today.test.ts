@@ -1335,9 +1335,14 @@ async function madeUp(seed: number, met: Map<string, number>): Promise<void> {
         const [cell] = both.pressable("cell");
         if (cell !== undefined) {
           await both.presses(["cell", cell]);
-          await both.does("asks", (screen) => {
-            screen.handleAsk({ detail: { camperId: "c1" } });
-          });
+          // Only whom the pop-out shows can be pressed.
+          const { people = [] } = both.opened() ?? {};
+          if (people.length > 0) {
+            const { camperId } = pick(people);
+            await both.does("asks", (screen) => {
+              screen.handleAsk({ detail: { camperId } });
+            });
+          }
         }
         break;
       }
