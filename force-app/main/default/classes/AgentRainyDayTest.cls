@@ -263,10 +263,18 @@ private class AgentRainyDayTest {
       Id draftId = GeneratedTestData.generated();
       AgentUndoTestCalls.changedByHand(draftId);
       Map<String, Object> body = generatedRain('');
+      body.put(
+        'said',
+        '1 switched to rain plans. Replaced 1 changed by hand: Gym games · Group A · Monday.'
+      );
       Test.startTest();
       List<Object> answer = send(new AgentRainyDay(), body);
       Test.stopTest();
       Assert.areEqual(200, answer[0], String.valueOf(answer[1]));
+      Assert.areEqual(
+        'Rainy Monday: 1 switched to rain plans. Replaced 1 changed by hand: Gym games · Group A · Monday. The week as it was is kept in Versions as "Before rainy Monday".',
+        answer[1]
+      );
       Assert.areEqual(a('Soccer'), monday(draftId)[0]);
       Assert.areEqual(
         AgentUndoTestCalls.changedByHandFound(),

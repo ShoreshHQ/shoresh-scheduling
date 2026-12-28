@@ -62,7 +62,7 @@ global with sharing class AgentRainyDay implements AgentRequest.Change {
     );
     String said = AgentFields.text(body, 'said');
     return change +
-      (String.isBlank(said) ? '.' : ': ' + said + '.') +
+      (String.isBlank(said) ? '.' : ': ' + said.removeEnd('.') + '.') +
       ' The week as it was is kept in Versions as "' +
       kept +
       '".';

@@ -82,7 +82,7 @@ export function deleteVersion(
 
 /**
  * Into the built week, whole, with everything else kept beside it; false: someone saved the week since.
- * What Generated Schedule didn't build was placed by a person: it comes back locked.
+ * What Generated Schedule didn't build was placed by a person: it comes back changed by hand.
  */
 async function intoGenerated(
   { camp }: Here,

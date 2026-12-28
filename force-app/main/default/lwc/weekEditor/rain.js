@@ -304,15 +304,11 @@ export function rainReceipt(label, plan) {
   return `${label}: ${rainCounts(plan)}`;
 }
 
-/**
- * The receipt's counts alone ("3 switched to rain plans, 1 full"). byHand: how many of those switched
- * had been changed by hand ("3 switched to rain plans (1 changed by hand)").
- */
-export function rainCounts(plan, byHand = 0) {
+/** The receipt's counts alone ("3 switched to rain plans, 1 full"). */
+export function rainCounts(plan) {
   const parts = [];
   if (plan.switches.length) {
-    const those = byHand ? ` (${byHand} changed by hand)` : "";
-    parts.push(`${plan.switches.length} switched to rain plans${those}`);
+    parts.push(`${plan.switches.length} switched to rain plans`);
   }
   if (plan.full.length) {
     parts.push(`${plan.full.length} full`);

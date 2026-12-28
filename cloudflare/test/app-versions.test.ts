@@ -878,10 +878,10 @@ describe("versions of the generated week", () => {
         id: "hand",
         name: "By hand",
         status: "Version",
-        // Its second was changed by hand, and its third cleared.
+        // Its first was locked, its second changed by hand, its third cleared, its fourth locked empty.
         days: placed(days, "3,2,,,1,").map((day) => ({
           ...day,
-          locks: day.groups.map((_, g) => (g === 0 ? ",2,2,,," : ",,,,,"))
+          locks: day.groups.map((_, g) => (g === 0 ? "1,2,2,1,," : ",,,,,"))
         }))
       })
     );
@@ -903,7 +903,7 @@ describe("versions of the generated week", () => {
     const [monday] = (await inputs()).days;
     assert.equal(monday?.rows[0], "3,2,,,1,");
     // Its fixed activity, the last filled, never is (LOCK-1.3).
-    assert.equal(monday.locks[0], "2,2,2,,,");
+    assert.equal(monday.locks[0], "3,2,2,1,,");
     assert.deepEqual(
       await generated.restore("short", (await inputs()).revision),
       []

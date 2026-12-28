@@ -373,10 +373,10 @@ describe("replacing cells changed by hand", () => {
     );
   });
 
-  it("a rainy day counts those it switched", () => {
+  it("a rainy day names those it switched, in the same words", () => {
     const draft = draftOf();
     expect(rainyDay(ctxOf(draft, BY_HAND), draft, MON).said).toBe(
-      "1 switched to rain plans (1 changed by hand), 1 full"
+      "1 switched to rain plans, 1 full. Replaced 1 changed by hand: Soccer · Bunk 1 · Monday."
     );
     expect(rainyDay(ctxOf(draft, new Set()), draft, MON).said).toBe(
       "1 switched to rain plans, 1 full"

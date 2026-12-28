@@ -708,10 +708,9 @@ function replacedText(ctx, week, runs) {
 /** A tool's words for what stayed, was left out or replaced, from its result (tools.js toolRuns). */
 export function toolWords(ctx, tool, result) {
   if (tool.kind === "rain") {
-    return rainCounts(
-      result.rain,
-      replacedByHand(ctx, result.week, result.runs).length
-    );
+    const replaced = replacedText(ctx, result.week, result.runs);
+    const counts = rainCounts(result.rain);
+    return replaced ? `${counts}. ${replaced}` : counts;
   }
   if (tool.kind === "clear") {
     return stayedText(ctx, result.week, result.stayed);
