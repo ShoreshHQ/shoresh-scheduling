@@ -65,6 +65,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
+      # GitHub stops a job at its limit and throws its summary away, so it stops itself first.
+      - run: echo "MISTAKES_STOP_AT=$(( $(date +%s) + 112 * 60 ))" >> "$GITHUB_ENV"
       - uses: actions/checkout@v7
         with:
           ref: ${{ needs.plan.outputs.ref }}
@@ -102,13 +104,20 @@ jobs:
           if [ "$shards" -lt 4 ]; then shards=4; fi
           node ../own/scripts/machine-mistakes.mjs --rust-tried "$total" "$shards"
           code=0
-          cargo mutants --in-place --in-diff "$RUNNER_TEMP/changed.diff" \
+          # At least a second: timeout takes 0 as no limit.
+          left=$(( MISTAKES_STOP_AT - $(date +%s) ))
+          if [ "$left" -lt 1 ]; then left=1; fi
+          timeout --signal=INT --kill-after=60 "$left" \
+            cargo mutants --in-place --in-diff "$RUNNER_TEMP/changed.diff" \
             --shard "${{ matrix.shard }}/$shards" --sharding round-robin --output "$RUNNER_TEMP/out" || code=$?
+          mkdir -p "$RUNNER_TEMP/out/mutants.out"
+          for f in missed caught timeout unviable; do touch "$RUNNER_TEMP/out/mutants.out/$f.txt"; done
+          tried=$(cat "$RUNNER_TEMP"/out/mutants.out/{missed,caught,timeout,unviable}.txt | wc -l)
           for f in missed caught timeout unviable; do
             { echo; echo "**$f: $(wc -l < "$RUNNER_TEMP/out/mutants.out/$f.txt")**"; echo '```'; cat "$RUNNER_TEMP/out/mutants.out/$f.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           done
-          # 2: some survived. 3: some ran out of time. Both are results to read, not failures.
-          case "$code" in 0|2|3) ;; *) exit "$code" ;; esac
+          # Last, as it fails the job when some of its mistakes weren't tried, and says why.
+          node ../own/scripts/machine-mistakes.mjs --rust-ended "$total" "$shards" "${{ matrix.shard }}" "$tried" "$code"
       - uses: actions/upload-artifact@v7
         if: ${{ always() }}
         with:
@@ -130,6 +139,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
+      # GitHub stops a job at its limit and throws its summary away, so it stops itself first.
+      - run: echo "MISTAKES_STOP_AT=$(( $(date +%s) + 112 * 60 ))" >> "$GITHUB_ENV"
       - uses: actions/checkout@v7
         with:
           persist-credentials: false

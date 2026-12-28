@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { before, beforeEach, describe, it } from "node:test";
 import { campWithTimes, type Camp } from "../app/camps.ts";
 import type { CampInTab } from "../app/door/camp.ts";
+import { limitOf } from "../app/door/elective-core.ts";
 import {
   ask,
   doorOver,
@@ -631,6 +632,19 @@ const onThePage = async (
   };
 };
 
+describe("an elective's limit, asked of the core", () => {
+  it("ELECT-4.1: leaves every seat free where no locked ones are named, and those beside them otherwise", async () => {
+    const ropes = { seats: 6, noSeatLimit: false };
+    assert.deepEqual(
+      [await limitOf(camp, ropes), await limitOf(camp, ropes, 2)],
+      [
+        { limit: 6, free: 6 },
+        { limit: 6, free: 4 }
+      ]
+    );
+  });
+});
+
 describe("the board of a run opened over the door", () => {
   it("ELECT-4.1: takes 0 seats as not chosen yet, and No limit over a number typed before", async () => {
     const setTo: Readonly<Record<string, object>> = {
@@ -680,6 +694,32 @@ describe("the board of a run opened over the door", () => {
     assert.deepEqual(
       problems.noSeats.map(({ id }) => id),
       [ARCHERY]
+    );
+  });
+
+  it("draws a dot for each of up to 40 seats, and none beyond", async () => {
+    storage = tab();
+    open(undefined, {
+      ...CAMP,
+      offerings: CAMP.offerings.map((one) => ({
+        ...one,
+        seats: one.id === ROPES ? 40 : 41,
+        noSeatLimit: false,
+        proposed: false
+      }))
+    });
+    await build();
+    const page = await onThePage();
+    const { offerings } = page.shown(await page.openRun());
+    const drawn = (id: string): Set<number> =>
+      new Set(
+        offerings
+          .find(({ key }) => key === id)
+          ?.cells.flatMap(({ offered, dots }) => (offered ? [dots.length] : []))
+      );
+    assert.deepEqual(
+      [drawn(ROPES), drawn(NATURE)],
+      [new Set([40]), new Set([0])]
     );
   });
 

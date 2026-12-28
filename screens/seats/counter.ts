@@ -66,7 +66,7 @@ const RANKS: Readonly<Record<number, string>> = {
 };
 
 /** How many have a choice that wasn't their first, each rank by itself. */
-function ranksOf(ranked: Also["ranked"]): Section[] {
+function ranksOf(ranked: Also["ranked"]): Section {
   const inOrder = ranked.flatMap((one) =>
     one !== null && isInOrder(one) && one.rank !== 1 ? [one.rank] : []
   );
@@ -90,20 +90,16 @@ function ranksOf(ranked: Also["ranked"]): Section[] {
     }
   ].filter(({ count }) => count > 0);
   const total = lines.reduce((sum, { count }) => sum + count, 0);
-  return total === 0
-    ? []
-    : [
-        {
-          key: "ranks",
-          head: `${String(total)} not their first choice`,
-          rows: lines.map(({ key, text, count }) => ({
-            key: `r|${key}`,
-            text,
-            aside: String(count),
-            target: null
-          }))
-        }
-      ];
+  return {
+    key: "ranks",
+    head: `${String(total)} not their first choice`,
+    rows: lines.map(({ key, text, count }) => ({
+      key: `r|${key}`,
+      text,
+      aside: String(count),
+      target: null
+    }))
+  };
 }
 
 /** Whole-run lines, each with how many campers where that is counted: none, no line. */
@@ -268,7 +264,7 @@ export function listOf(
         target: null
       }))
     ),
-    ...ranksOf(also.ranked),
+    ranksOf(also.ranked),
     { key: "others", head: "Also", rows: alsoOf(p, words, also) }
   ].filter(({ rows }) => rows.length > 0);
 }
