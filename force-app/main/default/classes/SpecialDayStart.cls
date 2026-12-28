@@ -57,6 +57,9 @@ public with sharing class SpecialDayStart {
         ? new List<Integer>()
         : item.span();
       if (span.isEmpty()) {
+        // SPECIAL-2.10: a time block that is another program's, or none, is one this day
+        // doesn't have: said, never skipped.
+        addOnce(seed.otherTimes, item.name);
         continue;
       }
       List<String> leftOut = whyLeftOut(item);

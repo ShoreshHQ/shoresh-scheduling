@@ -645,11 +645,11 @@ function weekCases() {
 function specialDayCases() {
   const cases = [];
   const named = (kind, id) => ({ kind, id });
-  const add = (id, name, from, setup, plan) =>
+  const add = (id, name, from, setup, plan, protocol = "SPECIAL-2.1") =>
     cases.push({
       id,
       name,
-      protocol: ["SPECIAL-2.1"],
+      protocol: [protocol],
       from,
       ask: { call: "startSpecialDay", setup },
       reply: {
@@ -821,6 +821,34 @@ function specialDayCases() {
         }))
       }
     }
+  );
+  add(
+    "special-006",
+    "An activity in another program's time block, or in none, is named as left out, never skipped without a word",
+    "Read from SpecialDayStart.bringIn (SpecialDaySeedTest.anActivityInAnotherProgramsOrNoTimeBlockIsNamedAsLeftOut)",
+    camp({
+      programs: [...camp().programs, teens],
+      timeBlocks: [
+        ...camp().timeBlocks,
+        block("late", "Late", "14:00", "14:45", "Afternoon", {
+          program: "teens"
+        })
+      ],
+      fixedActivities: [
+        fixed("lunchBreak", "Lunch break", "lunch"),
+        fixed("lineup", "Lineup", "late"),
+        fixed("flag", "Flag", null)
+      ]
+    }),
+    {
+      items: [F("lunchBreak", "Lunch break")],
+      rows: [",,1", ",,1", ",,1"],
+      said: {
+        broughtIn: [named("F", "lunchBreak")],
+        otherTimes: [named("F", "flag"), named("F", "lineup")]
+      }
+    },
+    "SPECIAL-2.10"
   );
   return cases;
 }

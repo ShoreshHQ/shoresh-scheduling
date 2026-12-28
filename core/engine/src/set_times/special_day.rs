@@ -22,7 +22,7 @@ type Places<'a> = HashMap<(&'a str, Clock, Clock), usize>;
 ///   a row for every group of the camp, and each fixed or recurring activity that happens the same
 ///   way every day of every week;
 /// - `broughtIn`, and what was left out and why: `notEveryDay`, `notEveryWeek`, `otherTimes` (in
-///   blocks this day doesn't have), each `{ kind, id }`; and `slotTaken`, `{ kind, id, group }`.
+///   blocks this day doesn't have, another program's or none: SPECIAL-2.10), each `{ kind, id }`; and `slotTaken`, `{ kind, id, group }`.
 pub fn start_special_day(request: &Value) -> Result<Value, Failure> {
     let season = read_season(request)?;
     let Some(program) = season.programs.iter().find(|p| !p.blocks.is_empty()) else {
@@ -51,7 +51,10 @@ pub fn start_special_day(request: &Value) -> Result<Value, Failure> {
         };
         // An early day (CORE-3.7) is not every day: it comes in where it always is.
         let span = set_time.span(theirs);
+        // SPECIAL-2.10: a time block that is another program's, or none, is one this day doesn't
+        // have: said, never skipped.
         if span.is_empty() {
+            other_times.push(&set_time.item);
             continue;
         }
         let item = &set_time.item;

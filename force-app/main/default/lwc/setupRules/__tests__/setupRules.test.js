@@ -889,3 +889,63 @@ describe("elective offerings", () => {
     );
   });
 });
+
+describe("CORE-3.10: a fixed or recurring activity whose time block isn't its program's is shown", () => {
+  const entry = (fixedActivities, recurringActivities = []) => ({
+    program: { Id: "p1", Name: "Main" },
+    timeBlocks: [{ Id: "t1", Name: "Period 1" }],
+    divisions: [{ division: { Id: "d1", Name: "Juniors" }, groups: [] }],
+    fixedActivities,
+    recurringActivities
+  });
+  const setup = (fixedActivities, recurringActivities) => ({
+    season,
+    weeks: [week("Session 1", "2026-06-29", "2026-07-03")],
+    activities: [swim],
+    programs: [entry(fixedActivities, recurringActivities)]
+  });
+  const noBlock = (list) =>
+    setupProblems(list, terms)
+      .filter(({ kind }) => kind === "noTimeBlock")
+      .map(({ screen, name, why }) => [screen, name, why]);
+
+  it("CORE-3.10: another program's time block is named on the row, with where it leads", () => {
+    expect(
+      noBlock(setup([{ Id: "f1", Name: "Lineup", TimeBlock__c: "other" }]))
+    ).toEqual([
+      [
+        "fixedActivities",
+        "Lineup",
+        "Its time block isn't one of Main's, so a new Session or special day leaves it out."
+      ]
+    ]);
+  });
+
+  it("CORE-3.10: a blank time block is named on the row, a recurring activity's too", () => {
+    expect(
+      noBlock(setup([], [{ Id: "r1", Name: "Swim team", TimeBlock__c: null }]))
+    ).toEqual([
+      [
+        "recurringActivities",
+        "Swim team",
+        "It has no time block, so a new Session or special day leaves it out."
+      ]
+    ]);
+  });
+
+  it("CORE-3.10: one in a time block of its program says nothing", () => {
+    expect(
+      noBlock(
+        setup([
+          {
+            Id: "f1",
+            Name: "Lineup",
+            TimeBlock__c: "t1",
+            Length__c: 1,
+            LastTimeBlock__c: "t1"
+          }
+        ])
+      )
+    ).toEqual([]);
+  });
+});

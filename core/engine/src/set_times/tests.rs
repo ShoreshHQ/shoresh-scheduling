@@ -734,6 +734,29 @@ fn special_2_1_two_blocks_alike_are_the_first_of_them() {
     );
 }
 
+/// SPECIAL-2.10: a set time whose time block is another program's, or blank, is named among what a
+/// new special day left out, with the ones in other time blocks, never skipped without a word.
+#[test]
+fn special_2_10_a_block_of_another_program_or_none_is_named_as_left_out() {
+    let setup = with_teens(
+        &[block("t1", "teens", ("09:00", "10:00"), "Morning")],
+        &[(
+            "fixedActivities",
+            json!([
+                item("lineup", "t1"),
+                more(item("flag", "p1"), &[("timeBlock", Value::Null)]),
+                item("swim", "p1")
+            ]),
+        )],
+    );
+    let said = ask("startSpecialDay", &setup)["answer"].clone();
+    assert_eq!(
+        said["otherTimes"],
+        json!([{ "kind": "F", "id": "flag" }, { "kind": "F", "id": "lineup" }])
+    );
+    assert_eq!(said["broughtIn"], json!([{ "kind": "F", "id": "swim" }]));
+}
+
 /// A set time whose block is another program's is never placed, and is a clash (register 177).
 #[test]
 fn a_block_of_another_program_is_never_placed() {

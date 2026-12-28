@@ -462,6 +462,7 @@ describe("c/rootsLooks: what needs a look", () => {
       ["activities", "noRainPlan"],
       ["activities", "tooManyAtOnce"],
       ["fixedActivities", "spanChanged"],
+      ["fixedActivities", "noTimeBlock"],
       ["fixedActivities", "runsNoWeek"],
       ["recurringActivities", "allLeftOut"],
       ["recurringActivities", "placeClosed"],
