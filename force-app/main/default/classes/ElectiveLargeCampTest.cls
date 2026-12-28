@@ -684,7 +684,7 @@ private class ElectiveLargeCampTest {
       for (Id camperId : camp.campers) {
         campers.add(new Camper__c(Id = camperId));
       }
-      ElectiveClear.ClearRows rows = new ElectiveClear.ClearRows(
+      ElectiveClearRows rows = new ElectiveClearRows(
         new List<ElectiveRun__c>{ new ElectiveRun__c(Id = camp.runId) },
         campers,
         2101

@@ -67,7 +67,7 @@ const choose = async (element, id, value) => {
   await flush();
 };
 
-async function render(view, situation = { runs: [view.run] }) {
+async function render(view, situation = { runs: [view.run] }, props = {}) {
   seatsSetup.mockResolvedValue(situation);
   openRun.mockResolvedValue(view);
   const element = createElement("c-elective-seats", {
@@ -83,6 +83,7 @@ async function render(view, situation = { runs: [view.run] }) {
       isCustom: false
     }
   ]);
+  Object.assign(element, props);
   element.setup = nsRecord(SETUP);
   document.body.appendChild(element);
   await flush();
@@ -604,12 +605,40 @@ describe("end-of-season Clear", () => {
       });
       await flush();
       await flush();
-      expect(text($(element, '[data-id="status"]'))).toBe(
+      // Seen, not only heard: the visible message says it.
+      expect(text($(element, '[data-id="error"]'))).toBe(
         "Cleared 3,000 of 4,500 campers. Press Clear again for the rest."
       );
       // No run is open, and campers are left: Clear is still offered.
       expect($(element, '[data-id="no-run"]')).not.toBeNull();
       expect($(element, '[data-id="clear-open"]')).not.toBeNull();
+    });
+
+    it("ELECT-5.17: a Clear that ends while campers remain and no run is open still offers Clear", async () => {
+      const element = await open();
+      $(element, 'button[data-scope="w1"]').click();
+      await flush();
+      clearElectives.mockResolvedValue({
+        runs: 2,
+        campers: 4,
+        picture: PICTURE
+      });
+      seatsSetup.mockResolvedValue({ runs: [], hasCampers: true });
+      go(element).click();
+      await flush();
+      await flush();
+      expect($(element, '[data-id="no-run"]')).not.toBeNull();
+      expect($(element, '[data-id="clear-open"]')).not.toBeNull();
+    });
+
+    it("ELECT-5.17: an archived season with campers and no runs is never offered Clear", async () => {
+      const element = await render(
+        finalView(),
+        { runs: [], hasCampers: true },
+        { readOnly: true }
+      );
+      expect($(element, '[data-id="no-run"]')).not.toBeNull();
+      expect($(element, '[data-id="clear-open"]')).toBeNull();
     });
 
     it("ELECT-5.17: opened again with campers and no runs, Clear is still offered", async () => {

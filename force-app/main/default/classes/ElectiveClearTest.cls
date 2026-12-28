@@ -573,13 +573,13 @@ private class ElectiveClearTest {
       Assert.isTrue(own.isSaving(), 'Its own, still going');
       Assert.areEqual(0, own.done.intValue());
       Assert.areEqual(
-        280,
+        290,
         own.total.intValue(),
-        'Week 2: 140 choices, 140 seats'
+        'Week 2: 140 choices, 140 seats, 10 campers'
       );
-      Assert.areEqual(280, weekNamed(picture, 'Week 2').save.total.intValue());
+      Assert.areEqual(290, weekNamed(picture, 'Week 2').save.total.intValue());
       Assert.areEqual(
-        280,
+        290,
         picture.save.total.intValue(),
         'Going, before a stopped one'
       );
@@ -630,6 +630,64 @@ private class ElectiveClearTest {
         'Only Week 1\'s stopped one is left'
       );
       Assert.isFalse(picture.save.isSaving());
+    }
+  }
+
+  // ELECT-5.17: a week's big Clear that stops partway never leaves that week's own campers behind:
+  // each goes with their own choices. Pressing again clears the rest, and no other week's camper goes.
+  @IsTest
+  static void aBigClearOfAWeekThatStoppedPartwayLeavesNoOfItsCampersBehind() {
+    System.runAs(TestData.scheduler()) {
+      ClearCamp camp = new ClearCamp();
+      Id week2 = camp.ids.get('Week 2');
+      holdBigClears();
+      ElectiveBigSave.part = 40;
+      Integer own = weekNamed(
+          ElectiveSeatsController.clearPicture(camp.ids.get('Season')),
+          'Week 2'
+        )
+        .campersOnlyHere;
+      camp.clear(week2, camp.stamp());
+
+      Test.startTest();
+      ElectiveBigSave first = ElectiveBigSave.held;
+      for (Integer i = 0; i < 14; i++) {
+        first.execute(null, new List<Object>{ i });
+      }
+      // It stops here: a part is lost, and the Clear is left.
+      Database.update(
+        new ElectiveRun__c(
+          Id = camp.week2Run,
+          SaveProblem__c = 'A part of it couldn\'t be saved, so the rest wasn\'t.'
+        ),
+        AccessLevel.USER_MODE
+      );
+      Assert.areEqual(10, own, 'Week 2 has 10 campers of its own');
+      ElectiveClear.Result again = camp.clear(week2, camp.stamp());
+      ElectiveBigSave second = ElectiveBigSave.held;
+      Integer parts = (Integer) Math.ceil(
+        again.picture.save.total.intValue() / 20.0
+      );
+      for (Integer i = 0; i < parts; i++) {
+        second.execute(null, new List<Object>{ i });
+      }
+      second.finish(null);
+      Test.stopTest();
+
+      Assert.areEqual(
+        0,
+        [SELECT COUNT() FROM ElectiveRun__c WHERE Id = :camp.week2Run]
+      );
+      Assert.areEqual(
+        270 - own,
+        [SELECT COUNT() FROM Camper__c WHERE Id IN :camp.campers],
+        'Only Week 2\'s own campers went, and every one of them'
+      );
+      Assert.areEqual(
+        1,
+        [SELECT COUNT() FROM ElectiveRun__c WHERE Id = :camp.week1Run],
+        'Week 1 is untouched'
+      );
     }
   }
 

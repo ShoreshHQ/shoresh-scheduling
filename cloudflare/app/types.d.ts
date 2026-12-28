@@ -156,6 +156,8 @@ declare module "@salesforce/apex/ElectiveSeatsController.seatsSetup" {
       readonly finalizedAt: string | null;
       readonly finalizedBy: string | null;
     })[];
+    /** The season still has campers (ELECT-5.17). */
+    readonly hasCampers: boolean;
   }>;
 }
 declare module "@salesforce/apex/ElectiveSeatsController.openRun" {

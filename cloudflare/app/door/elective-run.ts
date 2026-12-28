@@ -60,7 +60,11 @@ export async function situation(here: Here, seasonId: unknown): Promise<Row> {
   const { season } = await here.setup(seasonId);
   const runs = runsOn(here.camp, await here.schedules());
   return {
-    runs: runs.filter((run) => run.season === season.id).map(runInfo)
+    runs: runs.filter((run) => run.season === season.id).map(runInfo),
+    // Whether the season still has campers, so Clear is offered for them with no run (ELECT-5.17).
+    hasCampers: here.camp
+      .kept("campers")
+      .some((camper) => camper.season === season.id)
   };
 }
 

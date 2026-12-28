@@ -159,8 +159,8 @@ public with sharing class ElectiveClear {
       )
     ) {
       if (!going.isEmpty()) {
-        // ADR 0018 choice 59: the choices and seats go in the background, then the runs and campers.
-        ElectiveBigSave.begin(new ClearRows(going, campers, under));
+        // ADR 0018 choice 59: the seats, then the campers with their choices, go in the background, then the runs.
+        ElectiveBigSave.begin(new ElectiveClearRows(going, campers, under));
         Result started = new Result();
         started.picture = picture(request.seasonId);
         return started;
@@ -192,85 +192,6 @@ public with sharing class ElectiveClear {
       throw new ChangedSinceException(
         'Something changed since this was drawn. Look again, then clear.'
       );
-    }
-  }
-
-  /**
-   * A large season's Clear in the background: each part deletes the next choices or seats of the
-   * runs going and empties them from the Recycle Bin at once, so none are left there; the last
-   * part removes the runs and campers as a small Clear does.
-   */
-  public with sharing class ClearRows extends ElectiveBigSave.Work {
-    private List<Id> camperIds = new List<Id>();
-
-    public ClearRows(
-      List<ElectiveRun__c> going,
-      List<Camper__c> campers,
-      Integer under
-    ) {
-      for (ElectiveRun__c run : going) {
-        runIds.add(run.Id);
-      }
-      for (Camper__c camper : campers) {
-        camperIds.add(camper.Id);
-      }
-      // The campers are rows of the save too, a part at a time after the seats and choices they
-      // point from: a season of thousands of campers is never deleted all at once.
-      total = under + camperIds.size();
-      emptiesRecycleBin = true;
-    }
-
-    public override Integer write(Integer most) {
-      List<Assignment__c> seats = [
-        SELECT Id
-        FROM Assignment__c
-        WHERE ElectiveRun__c IN :runIds
-        WITH USER_MODE
-        ORDER BY Id
-        LIMIT :most
-      ];
-      ElectiveSeatSaves.deleteForGood(seats);
-      Integer left = most - seats.size();
-      List<Preference__c> choices = new List<Preference__c>();
-      if (left > 0) {
-        choices = [
-          SELECT Id
-          FROM Preference__c
-          WHERE ElectiveRun__c IN :runIds
-          WITH USER_MODE
-          ORDER BY Id
-          LIMIT :left
-        ];
-      }
-      ElectiveSeatSaves.deleteForGood(choices);
-      left -= choices.size();
-      List<Camper__c> campers = new List<Camper__c>();
-      if (left > 0) {
-        campers = [
-          SELECT Id
-          FROM Camper__c
-          WHERE Id IN :camperIds
-          WITH USER_MODE
-          ORDER BY Id
-          LIMIT :left
-        ];
-      }
-      ElectiveSeatSaves.deleteForGood(campers);
-      return seats.size() + choices.size() + campers.size();
-    }
-
-    public override void finish() {
-      // A run deleted since the Clear began is gone already: the rest of them go.
-      List<ElectiveRun__c> runs = new List<ElectiveRun__c>();
-      for (ElectiveRun__c still : [
-        SELECT Id
-        FROM ElectiveRun__c
-        WHERE Id IN :runIds
-        WITH USER_MODE
-      ]) {
-        runs.add(new ElectiveRun__c(Id = still.Id));
-      }
-      deleteForGood(runs, new List<Camper__c>());
     }
   }
 

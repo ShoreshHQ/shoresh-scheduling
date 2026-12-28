@@ -168,8 +168,6 @@ export default class ElectiveSeats extends Clearing(
   clearData = null;
   clearWeekId = null;
   clearError = null;
-  // Campers the season still has as the last Clear read it: Clear is offered for them with no run open.
-  clearCampers = 0;
   clearFrom = null;
   // A save going on in the background: { done, total }, shown on the button that started it.
   saveProgress = null;
@@ -625,8 +623,12 @@ export default class ElectiveSeats extends Clearing(
   get canFinalize() {
     return this.changeable && this.isAssigned && !this.hasNoTimes;
   }
+  // The season still has campers (the setup read): Clear is offered for them with no run open.
+  get hasCampers() {
+    return Boolean(this.situation && this.situation.hasCampers);
+  }
   get showsClear() {
-    return this.editable && (this.showsBoard || this.clearCampers > 0);
+    return this.editable && (this.showsBoard || this.hasCampers);
   }
   async handleFinalizeMenu(event) {
     const { value } = event.detail;

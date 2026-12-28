@@ -95,12 +95,18 @@ export const WhichRun = (Base: new () => LightningElement) =>
       is: null
     };
     #said: Problem | null = null;
+    /** The season still has campers, so Clear is offered for them with no run open (ELECT-5.17). */
+    #hasCampers = false;
     /** The visit on screen: another closes what was open in it. */
     #visit = 0;
     /** For what saves it (saves.ts). */
     readonly open = openRun(
       {
-        runs: async (seasonId) => (await seatsSetup({ seasonId })).runs,
+        runs: async (seasonId) => {
+          const read = await seatsSetup({ seasonId });
+          this.#hasCampers = read.hasCampers;
+          return read.runs;
+        },
         run: (runId) => openRunAt({ runId }),
         why: reasonOf
       },
@@ -181,7 +187,7 @@ export const WhichRun = (Base: new () => LightningElement) =>
           this.seatsRead();
         }
         // Another object each time, so what is read from the state below is drawn again.
-        this.situation = {};
+        this.situation = { hasCampers: this.#hasCampers };
       }
       const problem = state.is === "reading" ? null : state.problem;
       if (problem !== null && problem !== this.#said) {

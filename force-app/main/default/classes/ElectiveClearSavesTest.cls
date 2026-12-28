@@ -431,9 +431,7 @@ private class ElectiveClearSavesTest {
     for (Id camperId : camp.campers) {
       campers.add(new Camper__c(Id = camperId));
     }
-    ElectiveBigSave.begin(
-      new ElectiveClear.ClearRows(runs(runIds), campers, 0)
-    );
+    ElectiveBigSave.begin(new ElectiveClearRows(runs(runIds), campers, 0));
     return ElectiveBigSave.held;
   }
 

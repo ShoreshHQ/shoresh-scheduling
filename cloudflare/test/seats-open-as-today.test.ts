@@ -347,7 +347,7 @@ class Both {
     const its = camp.runs.find((one) => one.id === id);
     switch (request?.name ?? "") {
       case "seatsSetup":
-        return { runs: camp.runs };
+        return { runs: camp.runs, hasCampers: camp.runs.length > 0 };
       case "clearPicture":
         return pictureOf(camp);
       case "clearElectives": {
