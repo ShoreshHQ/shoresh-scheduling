@@ -303,6 +303,8 @@ describe("Versions on the Generated Schedule screen", () => {
       expect(copy.textContent.trim()).toBe("Copy From Another Week");
       copy.click();
       await flush();
+      // The page hears its save through this screen (CORE-6.39).
+      expect(passesOn(element, dialog(element))).toBe(true);
       expect(getWeekSources).toHaveBeenCalledWith({
         programId: PROGRAM,
         weekId: WEEK

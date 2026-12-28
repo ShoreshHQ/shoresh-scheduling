@@ -74,6 +74,24 @@ module.exports = defineConfig([
     }
   },
 
+  // Salesforce's Code Analyzer refuses an event that is both bubbles and composed, and it runs only
+  // in CI: caught here before a push instead (PR 920 lost a round to it, 2026-12-27).
+  {
+    files: ["**/lwc/**/*.js"],
+    ignores: ["**/__tests__/**"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "ObjectExpression:has(> Property[key.name='bubbles'][value.value=true]) > Property[key.name='composed'][value.value=true]",
+          message:
+            "Not both bubbles and composed: the component around it passes the event on (as c/savingNow's passOnSaving)."
+        }
+      ]
+    }
+  },
+
   // LWC configuration with override for LWC test files
   {
     files: ["**/lwc/**/*.test.js"],
