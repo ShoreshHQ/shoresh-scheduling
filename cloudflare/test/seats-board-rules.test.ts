@@ -553,17 +553,21 @@ describe("the seats board's words", () => {
       ],
       ["Not chosen", "", "2nd", "One of their choices"]
     );
-    assert.deepEqual([1, 3, 4, 11, 12, 13, 21, 111, 122, 1211].map(ordinal), [
-      "1st",
-      "3rd",
-      "4th",
-      "11th",
-      "12th",
-      "13th",
-      "21st",
-      "111th",
-      "122nd",
-      "1211th"
-    ]);
+    assert.deepEqual(
+      [1, 3, 4, 11, 12, 13, 21, 101, 111, 122, 1211].map(ordinal),
+      [
+        "1st",
+        "3rd",
+        "4th",
+        "11th",
+        "12th",
+        "13th",
+        "21st",
+        "101st",
+        "111th",
+        "122nd",
+        "1211th"
+      ]
+    );
   });
 });

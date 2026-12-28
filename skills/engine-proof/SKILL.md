@@ -112,8 +112,9 @@ for 2 hours 45 minutes of machine time).
 1. Push the branch, then start it and watch it as above (`--ref` your own branch when it changes the script). `most` is how many each of the 4 Rust and 4
    TypeScript jobs tries, spread evenly over the change; raise it for a small, risky one.
    A job stops itself at 112 minutes, before GitHub does at 120 and throws its summary away. What it had no
-   time for is listed as NOT TRIED under OUT OF TIME, and the job is red: never read it as passed; run it again
-   with a smaller `most`. All the tests take about 13 minutes, once before the first mistake and once for
+   time for is NOT TRIED, under OUT OF TIME (TypeScript lists each by name, Rust says how many), and the job is
+   red: never read it as passed; run it again with a smaller `most`. A Rust job that says FAILED instead broke,
+   as in a build error; read its log. All the tests take about 13 minutes, once before the first mistake and once for
    each that survives; the summary says how many of those fit. One that is caught takes far less: the tests that load the
    changed file are asked first, the quickest first, and the others only if it survives those.
    (2026-12-27, 242 mistakes in the seats board, 60 or 61 a part: three parts took 24 to 51 minutes, the fourth

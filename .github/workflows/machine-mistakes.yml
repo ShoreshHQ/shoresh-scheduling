@@ -104,24 +104,20 @@ jobs:
           if [ "$shards" -lt 4 ]; then shards=4; fi
           node ../own/scripts/machine-mistakes.mjs --rust-tried "$total" "$shards"
           code=0
-          timeout --signal=INT --kill-after=60 "$(( MISTAKES_STOP_AT - $(date +%s) ))" \
+          # At least a second: timeout takes 0 as no limit.
+          left=$(( MISTAKES_STOP_AT - $(date +%s) ))
+          if [ "$left" -lt 1 ]; then left=1; fi
+          timeout --signal=INT --kill-after=60 "$left" \
             cargo mutants --in-place --in-diff "$RUNNER_TEMP/changed.diff" \
             --shard "${{ matrix.shard }}/$shards" --sharding round-robin --output "$RUNNER_TEMP/out" || code=$?
           mkdir -p "$RUNNER_TEMP/out/mutants.out"
           for f in missed caught timeout unviable; do touch "$RUNNER_TEMP/out/mutants.out/$f.txt"; done
-          mine=$(( (total - ${{ matrix.shard }} + shards - 1) / shards ))
           tried=$(cat "$RUNNER_TEMP"/out/mutants.out/{missed,caught,timeout,unviable}.txt | wc -l)
-          if [ "$tried" -lt "$mine" ]; then
-            said="OUT OF TIME: this job tried $tried of its $mine mistakes. The other $(( mine - tried )) are NOT TRIED, and this run says nothing about them."
-            printf '\n**%s**\n' "$said" >> "$GITHUB_STEP_SUMMARY"
-            echo "::error title=Rust::$said"
-          fi
           for f in missed caught timeout unviable; do
             { echo; echo "**$f: $(wc -l < "$RUNNER_TEMP/out/mutants.out/$f.txt")**"; echo '```'; cat "$RUNNER_TEMP/out/mutants.out/$f.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           done
-          # 2: some survived. 3: some ran out of time. Both are results to read, not failures.
-          case "$code" in 0|2|3) ;; *) exit "$code" ;; esac
-          if [ "$tried" -lt "$mine" ]; then exit 1; fi
+          # Last, as it fails the job when some of its mistakes weren't tried, and says why.
+          node ../own/scripts/machine-mistakes.mjs --rust-ended "$total" "$shards" "${{ matrix.shard }}" "$tried" "$code"
       - uses: actions/upload-artifact@v7
         if: ${{ always() }}
         with:

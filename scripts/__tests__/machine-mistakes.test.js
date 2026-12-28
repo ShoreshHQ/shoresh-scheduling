@@ -159,6 +159,39 @@ describe("how much of the change a run tries", () => {
     expect(whole).not.toContain("::warning");
   });
 
+  it("is said by a Rust job that ended early, and only called out of time when it was", () => {
+    // 10 mistakes over 4 parts: 3, 3, 2 and 2.
+    const ended = (...args) => {
+      const did = spawnSync("node", [SCRIPT, "--rust-ended", ...args], {
+        encoding: "utf8",
+        env: { ...process.env, GITHUB_STEP_SUMMARY: "" }
+      });
+      return [did.status, did.stdout.trim().split("\n")[0]];
+    };
+    for (const code of ["0", "2", "3"]) {
+      expect(ended("10", "4", "1", "3", code)).toEqual([0, ""]);
+      expect(ended("10", "4", "2", "2", code)).toEqual([0, ""]);
+    }
+    const rest =
+      "this job tried 1 of its 3 mistakes. The other 2 are NOT TRIED, and this run says nothing about them.**";
+    for (const code of ["124", "137"]) {
+      expect(ended("10", "4", "1", "1", code)).toEqual([
+        1,
+        `**OUT OF TIME: ${rest}`
+      ]);
+    }
+    for (const code of ["0", "1", "4"]) {
+      expect(ended("10", "4", "1", "1", code)).toEqual([
+        1,
+        `**FAILED (cargo-mutants ended with ${code}; its own message is in the job's log): ${rest}`
+      ]);
+    }
+    // Broken or stopped at the very end is red too.
+    expect(ended("10", "4", "3", "2", "4")[0]).toBe(1);
+    expect(ended("10", "4", "3", "2", "124")[0]).toBe(1);
+    expect(ended("10", "4", "3")[0]).toBe(1);
+  });
+
   it("is asked by the Rust jobs, of the workflow's own copy of the script", () => {
     const flow = fs.readFileSync(
       path.join(__dirname, "../../.github/workflows/machine-mistakes.yml"),
@@ -167,6 +200,11 @@ describe("how much of the change a run tries", () => {
     expect(flow).toContain(
       'node ../own/scripts/machine-mistakes.mjs --rust-tried "$total" "$shards"'
     );
+    expect(flow).toContain(
+      'node ../own/scripts/machine-mistakes.mjs --rust-ended "$total" "$shards" "${{ matrix.shard }}" "$tried" "$code"'
+    );
+    // timeout takes 0 as no limit.
+    expect(flow).toContain('if [ "$left" -lt 1 ]; then left=1; fi');
     // Every job stops itself, with time left for its summary, before GitHub stops it.
     const stops = [...flow.matchAll(/date \+%s\) \+ (\d+) \* 60/g)];
     const ends = [...flow.matchAll(/timeout-minutes: 120$/gm)];

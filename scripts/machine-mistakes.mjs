@@ -20,6 +20,7 @@
  *
  * Usage: node scripts/machine-mistakes.mjs <root> <base> <shard> <shards> <most per shard>
  *        node scripts/machine-mistakes.mjs --rust-tried <possible> <parts>
+ *        node scripts/machine-mistakes.mjs --rust-ended <possible> <parts> <part> <tried> <exit code>
  *   says how many of the changed Rust's mistakes the workflow's 4 Rust jobs try.
  *   <shards> 0 only lists the mistakes. Needs `npm ci` in <root> and <root>/cloudflare, and the
  *   built core. Changed TypeScript that no mistake was tried in is always named, with why (a deleted file aside).
@@ -342,6 +343,21 @@ export const rustTried = (possible, parts) =>
   Array.from({ length: possible }, (_, i) => i % parts).filter((p) => p < 4)
     .length;
 
+/**
+ * What a Rust job says when it didn't try all of its own, or null when it did: `code` is how
+ * cargo-mutants ended under `timeout`. 124 and 137 are timeout's own, for a job out of time; 2 (some
+ * survived) and 3 (a test ran out of its time) are results to read, like 0.
+ */
+export function rustEnded(possible, parts, part, tried, code) {
+  const mine = Math.ceil((possible - part) / parts);
+  const isOutOfTime = code === 124 || code === 137;
+  if (!isOutOfTime && [0, 2, 3].includes(code) && tried >= mine) return null;
+  const why = isOutOfTime
+    ? "OUT OF TIME"
+    : `FAILED (cargo-mutants ended with ${code}; its own message is in the job's log)`;
+  return `${why}: this job tried ${tried} of its ${mine} mistakes. The other ${mine - tried} are NOT TRIED, and this run says nothing about them.`;
+}
+
 const say = (text) => {
   console.log(text);
   if (process.env.GITHUB_STEP_SUMMARY) {
@@ -374,6 +390,20 @@ function sayNotTried(mine, done) {
 }
 
 async function main([root, base, ...numbers]) {
+  if (root === "--rust-ended") {
+    const given = [base, ...numbers].map(Number);
+    if (given.length !== 5 || !given.every((n) => n >= 0)) {
+      throw new Error(
+        "Usage: --rust-ended <possible> <parts> <part> <tried> <exit code>"
+      );
+    }
+    const said = rustEnded(...given);
+    if (said === null) return;
+    say(`\n**${said}**\n`);
+    console.log(`::error title=Rust::${said}`);
+    process.exitCode = 1;
+    return;
+  }
   if (root === "--rust-tried") {
     const [possible, parts] = [base, ...numbers].map(Number);
     if (!(possible >= 0 && parts >= 4)) {
