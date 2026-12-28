@@ -7,8 +7,10 @@ import type { BuiltWeekSave, Day } from "../../../screens/records/records.ts";
 import {
   placementAt,
   isSetTime,
+  markOf,
   marksIn,
   OPEN,
+  saysLocked,
   slotsIn
 } from "../../../screens/records/slots.ts";
 import { builtRows, staysIn } from "../../../screens/records/week-checks.ts";
@@ -19,8 +21,8 @@ import { refusalFromServer, UNREADABLE } from "./errors.ts";
 export const isWeekOf = (seen: string, { rev }: KeptWeek): boolean =>
   seen.split(".").at(-1) === String(rev);
 
-/** Every placement but a set time locked, as a person's own choice (GeneratedLockCells.lockPlaced). */
-export const lockPlaced = (days: readonly Day[]): Day[] =>
+/** Every placement but a set time changed by hand: a person put it there (GeneratedLockCells.markPlaced). */
+export const markPlaced = (days: readonly Day[]): Day[] =>
   days.map((day) => ({
     ...day,
     locks: day.groups.map((_, g) => {
@@ -28,7 +30,10 @@ export const lockPlaced = (days: readonly Day[]): Day[] =>
       return marksIn(day, g)
         .map((mark, b) => {
           const { slot } = placementAt(slots, b);
-          return isSetTime(slot) ? "" : slot === OPEN ? mark : "1";
+          if (isSetTime(slot)) {
+            return "";
+          }
+          return slot === OPEN ? mark : markOf(saysLocked(mark), true);
         })
         .join(",");
     })

@@ -34,7 +34,12 @@ import {
   seenAgain,
   withLocks
 } from "./locks";
-import { handEdit, locksAround, lockTargetOf } from "./handEditSave";
+import {
+  handEdit,
+  locksAround,
+  locksFound,
+  lockTargetOf
+} from "./handEditSave";
 import {
   answerQuestion,
   heldThrough,
@@ -125,6 +130,26 @@ export const SaveQueue = (Base) =>
         const before = this.lockBase || record.before;
         this.stepLocks.set(stepId, locksAround(before, runs));
       }
+    }
+
+    /**
+     * The marks a saved edit found that weren't as seen (locksFound) go with its step, and into an
+     * Undo or Redo of it already waiting.
+     */
+    noteMarksFound({ stepId, edit }, found) {
+      const record = this.stepLocks.get(stepId);
+      if (!record || !found || !found.length) {
+        return;
+      }
+      this.stepLocks.set(stepId, locksFound(record, edit.runs, found));
+      this.queue = this.queue.map((waiting) =>
+        waiting.stepId === stepId && waiting.locksTarget
+          ? {
+              ...waiting,
+              locksTarget: this.lockTarget(stepId, waiting.kind, waiting.seen)
+            }
+          : waiting
+      );
     }
 
     /** The locks an Undo or Redo of a step leaves (lockTargetOf); null for an edit. */
@@ -360,6 +385,7 @@ export const SaveQueue = (Base) =>
     /** An answer for the week still open: shown, and its question asked if someone changed it. */
     takeAnswer(entry, sent, result) {
       this.queue = this.queue.slice(1);
+      this.noteMarksFound(entry, result.marksFound);
       this.server = result.schedule;
       this.lockBase = locksAfterSave(this.lockBase, entry, result);
       this.showServerAndWaiting();

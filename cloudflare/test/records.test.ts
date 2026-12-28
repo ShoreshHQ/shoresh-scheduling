@@ -530,7 +530,7 @@ describe("the same save twice", () => {
     });
     assert.deepEqual(
       await local.records.save({ ...built, seen: first.seen, notes: null }),
-      { answer: { seen: first.seen } }
+      { answer: { seen: first.seen, marksFound: [] } }
     );
   });
 
@@ -540,7 +540,7 @@ describe("the same save twice", () => {
     const saved = await under.records.save(under.built(old, 1));
     await under.changeSetup();
     assert.deepEqual(await under.records.save(under.built(old, 1)), {
-      answer: { seen: old.seen }
+      answer: { seen: old.seen, marksFound: [] }
     });
     const next = await under.records.save({
       ...under.built(old, 2),

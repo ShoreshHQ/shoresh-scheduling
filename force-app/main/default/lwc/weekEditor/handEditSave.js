@@ -18,7 +18,12 @@
  */
 import { LIMIT, inverse } from "c/undo";
 import { serverRunsOf } from "./handEdits";
-import { foldRun, lockedChange, runsAsSent } from "./locks";
+import {
+  foldRun,
+  lockedChange,
+  runsAsSent,
+  withMarksFound
+} from "./locks";
 
 /**
  * A new hand edit. runs: the edit's runs ({ day, group, first, before, after }, indexes into
@@ -54,6 +59,17 @@ export function locksAround(before, runs) {
 }
 
 /**
+ * A saved edit's marks either side ({ before, after }, or null), with those the save found that
+ * weren't as seen (its answer's marksFound): someone changed a cell by hand to what it held, so
+ * nobody was asked, and the edit's Undo puts their mark back (LOCK-5.2).
+ */
+export function locksFound(record, runs, found) {
+  return record && found && found.length
+    ? locksAround(withMarksFound(record.before, found), runs)
+    : record;
+}
+
+/**
  * The locks an Undo or Redo of a step leaves (Greg, 2026-10-18: Undo keeps a Lock the director
  * chose). A cell's lock changes only if the step itself changed it and no Lock-menu choice
  * covered the cell since the step: then it is the step's, from before it (Undo) or after it
@@ -86,13 +102,15 @@ export function lockTargetOf(record, stepId, kind, seen, chosenAt) {
 /**
  * What Undo keeps of a saved hand edit (handEdit's answer): its runs, its locks either side (or
  * null), a rainy day's marks as they were before it (rain: the day's marks it sent; rainSeen: the
- * marks as read), and how many steps Undo keeps (LIMIT, the screen's history).
+ * marks as read), and how many steps Undo keeps (LIMIT, the screen's history). found: the marks
+ * the save found that weren't as read (locksFound).
  */
-export function heldEdit(edit, rain = null, rainSeen = null) {
+export function heldEdit(edit, rain = null, rainSeen = null, found = null) {
+  const locks = locksFound(edit.locks, edit.runs, found);
   return {
     sent: edit.runs,
-    before: edit.locks ? edit.locks.before : null,
-    after: edit.locks ? edit.locks.after : null,
+    before: locks ? locks.before : null,
+    after: locks ? locks.after : null,
     rain: rain
       ? rain.map((day) => ({ day: day.day, cells: rainSeen || [] }))
       : null,

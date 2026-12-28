@@ -107,7 +107,7 @@ public with sharing class ManualVersions {
       List<ScheduleDays.DayGrid> restored = ManualVersions.readable(
         ScheduleDays.read(version.Id)
       );
-      ManualVersions.lockHandChoices(draft, version, restored);
+      ManualVersions.markHandChoices(draft, version, restored);
       Savepoint beforeRestore = Database.setSavepoint();
       try {
         if (!current.isEmpty()) {
@@ -291,16 +291,16 @@ public with sharing class ManualVersions {
 
   /**
    * A version not built by Generated Schedule (Manual Build's, an imported one, or one from before
-   * Origin) restored on Generated Schedule: its placed cells come in locked, since none was
-   * generated and a hand choice is a lock (Greg, 2026-10-19; ADR 0010 §32, §50).
+   * Origin) restored on Generated Schedule: its placed cells come in changed by hand, since
+   * none was generated, so every build keeps them (Greg, 2026-10-19; ADR 0010 §32, §50).
    */
-  private static void lockHandChoices(
+  private static void markHandChoices(
     Schedule__c draft,
     Schedule__c version,
     List<ScheduleDays.DayGrid> days
   ) {
     if (isGenerated(draft) && version.Origin__c != GeneratedDrafts.GENERATED) {
-      GeneratedLockCells.lockPlaced(days);
+      GeneratedLockCells.markPlaced(days);
     }
   }
 

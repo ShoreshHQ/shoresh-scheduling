@@ -6,8 +6,8 @@
  * comes back as a conflict, for the screen to ask "keep theirs or use yours" (Greg, 2026-10-17).
  *
  * Generated Schedule's hand edits are saved the same way (GeneratedHandEdit, through saveLocked):
- * there each run also goes by the draft's locks (RunLocks: GeneratedEdits), so building the week
- * again keeps what the director did (Greg, 2026-10-17: hand edits are locks).
+ * there each run also goes by the draft's marks (RunLocks: GeneratedEdits), so building the week
+ * again keeps what the director did (Greg, 2026-10-17).
  *
  * A hand edit is never refused for what the director knows better than setup (Greg, 2026-10-26,
  * engine care Q4): a closed activity or place, a group away or not at camp then, or a fixed or
@@ -35,6 +35,8 @@ public with sharing class SlotSaves {
   private Map<Date, List<String>> rain = new Map<Date, List<String>>();
   // Generated Schedule: each run goes by the draft's locks (null on Manual Build).
   private RunLocks locks;
+  // The cells the edit being made found marked otherwise than its screen saw (RunLocks.notSeen).
+  private List<GeneratedWeek.Cell> notSeen = new List<GeneratedWeek.Cell>();
   // Each working grid's group and time block Ids, read once for all its edit's runs (they never
   // change): a large week's edit has hundreds of runs a day (CORE-6.22).
   private List<String> groupIdsOf;
@@ -47,7 +49,9 @@ public with sharing class SlotSaves {
      * A run that would change what a lock keeps is refused (LockGate, LOCK-4.13).
      */
     Boolean asSeen(RunAt made, ScheduleGrid grid);
-    /** The locks after the run's slots are written. */
+    /** The run's cells whose mark the screen didn't see, each with the one it had (no conflict). */
+    List<GeneratedWeek.Cell> notSeen(RunAt made, ScheduleGrid grid);
+    /** The marks after the run's slots are written. */
     void lock(RunAt made, ScheduleGrid grid);
   }
 
@@ -101,7 +105,7 @@ public with sharing class SlotSaves {
    * days as the start read them (Prepared), and without reading the schedule back (the start reads the
    * whole draft once afterwards anyway). The draft must be one this request inserted or has locked
    * (Apply to other weeks, WeekApply), so nobody else can save it meanwhile. What it fills is
-   * locked only when the draft says so (locks), as a hand edit's is.
+   * marked changed by hand only when the draft says so (locks), as a hand edit's is.
    */
   public static SlotEdits.Result makeWith(
     Prepared draft,
@@ -118,7 +122,7 @@ public with sharing class SlotSaves {
     public Id scheduleId;
     public List<ScheduleDays.DayGrid> days;
     public SlotRules rules;
-    // A Generated draft Apply to other weeks fills: what it fills is locked, as a hand edit's
+    // A Generated draft Apply to other weeks fills: what it fills is changed by hand, as a hand edit's
     // (GeneratedEdits), so the next build keeps the director's own action (WEEK-6.2).
     public RunLocks locks;
   }
@@ -193,7 +197,10 @@ public with sharing class SlotSaves {
     }
     SlotEdits.Result result = new SlotEdits.Result();
     for (Integer i = 0; i < edits.size(); i++) {
-      if (!apply(edits[i])) {
+      notSeen.clear();
+      if (apply(edits[i])) {
+        result.marksFound.addAll(notSeen);
+      } else {
         result.conflicts.add(i);
       }
     }
@@ -299,6 +306,9 @@ public with sharing class SlotSaves {
     made.week = days.values();
     if (!locksAsSeen(made, grid)) {
       return false;
+    }
+    if (locks != null) {
+      notSeen.addAll(locks.notSeen(made, grid));
     }
     // A run starts where a placement starts: starting inside one would cut off its first part.
     SlotRunChecks.checkStartsClean(was[first]);

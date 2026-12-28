@@ -6,6 +6,7 @@
 import { sayDay } from "../../../screens/setup/day-words.ts";
 import { savedByHand, setupNameIn } from "../../../screens/records/edited.ts";
 import type { Failure } from "../../../screens/records/failure.ts";
+import type { MarkFound } from "../../../screens/records/records.ts";
 import { namedApart } from "../../../screens/week/names.ts";
 import { addActivity, removeAdded, type Added } from "./added-activities.ts";
 import type { Sent } from "./calls.ts";
@@ -97,9 +98,23 @@ async function refusal(
 const answered = async (
   here: Here,
   scheduleId: string,
-  { isMade, revision }: { readonly isMade: boolean; readonly revision?: string }
+  {
+    isMade,
+    revision,
+    marksFound = []
+  }: {
+    readonly isMade: boolean;
+    readonly revision?: string;
+    readonly marksFound?: readonly MarkFound[];
+  }
 ): Promise<Row> => ({
   conflicts: isMade ? [] : [0],
+  marksFound: marksFound.map(({ date, group, timeBlock, mark }) => ({
+    dateValue: date,
+    groupId: group,
+    blockId: timeBlock,
+    mark
+  })),
   schedule: await openSchedule(here, scheduleId),
   revision: revision ?? null
 });
@@ -148,7 +163,8 @@ async function saveGenerated(here: Here, sent: Sent): Promise<Row> {
       ? edit
       : await here.camp.records.save(edit.answer, beside);
   if (!("failure" in answer)) {
-    return answered(here, id, { isMade: true, revision: answer.answer.seen });
+    const { seen: next, marksFound } = answer.answer;
+    return answered(here, id, { isMade: true, revision: next, marksFound });
   }
   const { failure } = answer;
   if (failure.kind === "changedSince") {

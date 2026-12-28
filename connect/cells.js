@@ -628,7 +628,10 @@ async function editCells(
   });
   if (saved.undo && saved.undo.kind === "edit") {
     // Its Undo, as the editor's history holds it: the runs back, while the connector runs.
-    hold(saved.undo, m.heldEdit(edit, step.rain, step.seen));
+    hold(
+      saved.undo,
+      m.heldEdit(edit, step.rain, step.seen, saved.undo.marks_found)
+    );
   }
   return answer(saved);
 }

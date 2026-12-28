@@ -12,7 +12,7 @@ import {
   withoutSchedule,
   type Listed
 } from "./version-rows.ts";
-import { isWeekOf, lockPlaced } from "./whole-week.ts";
+import { isWeekOf, markPlaced } from "./whole-week.ts";
 import { inSentence } from "./words.ts";
 
 /**
@@ -103,7 +103,7 @@ async function intoGenerated(
               days:
                 version.origin === "Generated"
                   ? version.days
-                  : lockPlaced(version.days),
+                  : markPlaced(version.days),
               // The engine's notes were about the week it replaces.
               notes: null
             },
