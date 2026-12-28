@@ -124,6 +124,8 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Fixed
 
+- Dragging a camper onto an elective, or files onto an import, works every time, also let go quickly or
+  between two electives (2026-12-27).
 - Elective Seats: "Couldn't open…" goes once seats do open, instead of staying over seats it isn't
   about (2026-12-27, #927).
 - Dragging an activity, event or elective set from the bar under a week lands every time, also let go

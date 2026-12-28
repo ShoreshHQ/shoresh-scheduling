@@ -549,3 +549,8 @@ These never bend for Shoresh.
   says so. Leaving the screen altogether sends what is queued; what then fails is told by the page.
   Tests: Jest "CORE-6.40" (`manualBuild`, `specialSchedule` and `weekEditor` `stayPut.test.js`;
   `generatedSchedule` `handEditing.test.js`; `railPop`, `campSetup`).
+- **CORE-6.41** Whatever is dragged (an activity, a camper, a file) and let go on a place that takes
+  it MUST be taken, however quickly it is let go; between two places side by side the nearer MUST
+  take it. A place that takes nothing (Elective Seats' Not Placed and Placed Elsewhere) MUST change
+  nothing. Tests: Jest "CORE-6.41" (`scripts` `drop-answers.test.js`, `nearest`, `electiveTime`); the
+  walk `cloudflare/app/test/drops-walk.test.ts`. A week's grid: LOCK-4.14 (Greg, 2026-12-27).

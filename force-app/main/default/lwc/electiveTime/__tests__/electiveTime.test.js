@@ -87,9 +87,10 @@ const press = async (on, key, more) => {
   await flush();
   return event;
 };
-const drag = async (on, type, relatedTarget = null) => {
+const drag = async (on, type, relatedTarget = null, point = {}) => {
   const event = new CustomEvent(type, { bubbles: true, cancelable: true });
   event.relatedTarget = relatedTarget;
+  Object.assign(event, point);
   event.dataTransfer = { setData: jest.fn() };
   on.dispatchEvent(event);
   await flush();
@@ -334,6 +335,51 @@ describe("moving a camper", () => {
       ["move", { camperId: "c5", offeringId: "o2" }],
       ["move", { camperId: "c5", offeringId: "o1" }]
     ]);
+  });
+
+  // CORE-6.41
+  it("answers as a camper comes onto a place that takes them, before it moves there", async () => {
+    const view = await open();
+    await drag(view.row("c5"), "dragstart");
+    const [none, here, elsewhere] = view.all("[data-group]");
+    const answered = async (on) =>
+      (await drag(on, "dragenter")).defaultPrevented;
+    expect(await answered(view.tile("o2"))).toBe(true);
+    expect(await answered(view.tile("o2").querySelector(".tile-name"))).toBe(
+      true
+    );
+    expect(await answered(here)).toBe(true);
+    expect(await answered(none)).toBe(false);
+    expect(await answered(elsewhere)).toBe(false);
+  });
+
+  // CORE-6.41
+  it("let go between two electives, the nearer takes them", async () => {
+    const view = await open();
+    const [tiles] = view.all('[data-id="tiles"]');
+    tiles.style.columnGap = "8px";
+    ["o2", "o3", "o4"].forEach((id, n) => {
+      const [left, right] = [n * 108, n * 108 + 100];
+      view.tile(id).getBoundingClientRect = () => ({
+        left,
+        right,
+        top: 0,
+        bottom: 40
+      });
+    });
+    await drag(view.row("c5"), "dragstart");
+    const lit = () => view.all(".tile_target").map(({ dataset }) => dataset.to);
+    const between = (type, clientX) =>
+      drag(tiles, type, null, { clientX, clientY: 20 });
+    expect((await between("dragenter", 102)).defaultPrevented).toBe(true);
+    expect(lit()).toEqual(["o2"]);
+    expect((await between("dragover", 106)).defaultPrevented).toBe(true);
+    expect(lit()).toEqual(["o3"]);
+    await drag(tiles, "dragleave", view.row("c1"));
+    expect(lit()).toEqual([]);
+    expect((await between("dragover", 400)).defaultPrevented).toBe(false);
+    await between("drop", 106);
+    expect(view.sent).toEqual([["move", { camperId: "c5", offeringId: "o3" }]]);
   });
 
   it("shows which elective it is over, until it leaves it", async () => {

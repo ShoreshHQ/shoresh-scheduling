@@ -1537,7 +1537,7 @@ describe("c-manual-build: the drawer, holding and the outlines (ADR 0008 part 8)
     expect(bring.mock.calls[0][0]).toBe("0-1");
     // Nothing else tells a screen reader why the key did nothing.
     expect(q(element, '[data-id="announce"]').textContent.trim()).toBe(
-      "Bunk 1 · Monday · Period 2: Swim"
+      "Bunk 1 · Monday · Period 2: Swim. Press again."
     );
     expect(saveSlots).not.toHaveBeenCalled();
     bring.mockReturnValue(false);
@@ -1552,6 +1552,10 @@ describe("c-manual-build: the drawer, holding and the outlines (ADR 0008 part 8)
     await press(cell(element, "0-2"), "S");
     expect(bring).toHaveBeenCalledTimes(1);
     expect(q(element, '[data-id="slot-input"]').value).toBe("S");
+    // The box has opened: nothing to press again.
+    expect(q(element, '[data-id="announce"]').textContent).not.toContain(
+      "again"
+    );
     expect(saveSlots).not.toHaveBeenCalled();
   });
 

@@ -425,10 +425,15 @@ describe("c-schedule-grid", () => {
       keys.forEach(press);
       expect(said).toEqual([]);
       expect(asked).toEqual(
-        keys.map(({ repeat = false }) => ({ key: "1-0", repeat }))
+        keys.map(({ repeat = false }) => ({
+          key: "1-0",
+          repeat,
+          typed: false
+        }))
       );
       press({ key: "k" });
       expect(said).toEqual(["editcellk"]);
+      expect(asked.at(-1).typed).toBe(true);
       expect(asked).toHaveLength(7);
       // Letting go changes nothing.
       press({ key: "Escape" });
