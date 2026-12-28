@@ -163,7 +163,6 @@
             <span class="scheduler-rail-line" role="presentation"></span>
             <c-rail-pop
               label={buildMenu}
-              mark={buildMark}
               alternative-text={buildName}
               menu
               disabled={busy}
@@ -173,7 +172,6 @@
               <template lwc:if={hasPlacedLists}>
                 <c-rail-sub
                   label={placedWords}
-                  mark={hasNotPlaced}
                   data-pop-rows
                   data-rail-sub
                   data-id="placed"
@@ -225,7 +223,6 @@
               <template lwc:if={hasProblems}>
                 <c-rail-sub
                   label="Why"
-                  mark={buildMark}
                   data-pop-rows
                   data-rail-sub
                   data-id="why"
@@ -644,7 +641,6 @@
             <!-- Locks that no longer fit: shown, never dropped (desktop R6/R7). -->
             <template for:each={strayRows} for:item="stray">
               <p key={stray.key} class="notice" data-id="stray">
-                <span class="scheduler-look-mark" aria-hidden="true"></span>
                 <span>{stray.text}</span>
                 <template lwc:if={editable}>
                   <button
@@ -700,13 +696,6 @@
                             disabled={cell.offeredNot}
                             onclick={handleCell}
                           >
-                            <template lwc:if={cell.look}>
-                              <span
-                                class="scheduler-look-mark corner-mark"
-                                title={cell.lookWords}
-                                aria-hidden="true"
-                              ></span>
-                            </template>
                             <template lwc:if={cell.offered}>
                               <span>
                                 <b class="scheduler-num">{cell.countText}</b>
@@ -771,13 +760,6 @@
                           aria-hidden="true"
                           >{section.count}</span
                         >
-                        <template lwc:if={section.noBunk}>
-                          <span
-                            class="scheduler-look-mark"
-                            title="Needs a look"
-                            aria-hidden="true"
-                          ></span>
-                        </template>
                       </th>
                     </tr>
                     <template for:each={section.rows} for:item="row">
@@ -817,11 +799,6 @@
                                   >{cell.unplacedName}</span
                                 >
                               </span>
-                              <span
-                                class="scheduler-look-mark corner-mark"
-                                title={cell.unplacedWords}
-                                aria-hidden="true"
-                              ></span>
                             </template>
                             <template lwc:else>
                               <span>{cell.text}</span

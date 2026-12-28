@@ -285,6 +285,11 @@ class Both {
       null,
       steps
     );
+    // CORE-6.14: no dot but the main button's, on either screen, whatever is the matter.
+    for (const drawn of [before, now]) {
+      const text = JSON.stringify({ ...drawn, main: null });
+      assert.equal(/look-mark|"mark":true/.test(text), false, steps);
+    }
     this.#note(before);
     this.#last = now;
   }
@@ -318,7 +323,7 @@ class Both {
       drawn["readOnly"] === true && "read only",
       drawn["offersNewVersion"] === true && "Change seats offered",
       drawn["showsAssignAgain"] === true && "Assign Again on the bar",
-      drawn["buildMark"] === true && "Build needs a look",
+      drawn["buildNeedsLook"] === true && "Build needs a look",
       insteadOfBoard(drawn)?.why.replaceAll("-", " "),
       pickers.length > 0 && !pickers.includes("set") && "one set",
       drawn["showsPickers"] === true && drawn["weekId"] === null && "no week",
@@ -786,6 +791,16 @@ function offered(both: Both): Offered {
   };
 }
 const DRAFT_AT = { weekId: "w1", setId: "e1", scheduleId: "s1a", runId: "r2" };
+
+it("CORE-6.14: no dot but Finalize's, with seats over, campers not placed and the schedule changed", async () => {
+  const both = await opened({ ...CAMP, changed: ["r2"] }, DRAFT_AT);
+  assert.equal(both.shows("stateNote") !== null, true);
+  await both.presses(["bar", "view", "camper"]);
+  await both.presses(["bar", "view", "offering"]);
+  // The one dot there is, is the main button's, and it says it in its name too.
+  const [main] = both.shows("main") as readonly Drawn[];
+  assert.match(JSON.stringify(main), /"mark":true/);
+});
 
 it("measures the bar again when a part of it comes or goes", async () => {
   const both = await opened(CAMP, DRAFT_AT);

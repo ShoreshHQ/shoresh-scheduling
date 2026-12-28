@@ -235,7 +235,6 @@ const build = (menu: BuildMenu, presses: Presses): Part =>
       pop(
         {
           label: menu.label,
-          mark: menu.needsLook,
           alternativeText: menu.name,
           menu: true,
           disabled: menu.isHeld
@@ -248,10 +247,7 @@ const build = (menu: BuildMenu, presses: Presses): Part =>
               ? keyed(
                   "placed",
                   sub(
-                    {
-                      label: menu.placed.words,
-                      mark: menu.placed.hasNotPlaced
-                    },
+                    { label: menu.placed.words },
                     "placed",
                     menu.placed.lists.map((list) => placedList(list, presses))
                   )
@@ -268,7 +264,7 @@ const build = (menu: BuildMenu, presses: Presses): Part =>
             : keyed(
                 "why",
                 sub(
-                  { label: "Why", mark: menu.needsLook },
+                  { label: "Why" },
                   "why",
                   menu.why.map((section) => whySection(section, presses))
                 )

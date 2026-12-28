@@ -213,8 +213,15 @@ These never bend for Shoresh.
   this picture - it goes. the only dot I want to see is the one on publish"). A problem is still
   always shown (CORE-6.1): the Build list names each one and takes you to its cell, and where a dot
   carried words they are in the cell's or tile's spoken name, or plain text beside the list. Setup
-  changed since the week started has no mark: the menu's foot says it in words. Tests: Jest
-  manualBuild and generatedSchedule "CORE-6.14: no dot but Publish's"; menu "CORE-6.14".
+  changed since the week started has no mark: the menu's foot says it in words. **Elective Seats
+  draws no dot but the green button's "Changed since it was final"** (its Publish; Greg,
+  2026-12-28, asked whether its brown dots should go too: "Yes, remove them"): not Build's, its
+  "placed" and Why rows', a seat cell's or a camper's no-seat corner, a bunk heading's, a notice's,
+  nor the pop-out's. Every problem is still shown (CORE-6.1): Build's lists and Why name each one
+  and take you to it, and a cell's or camper's spoken name says "over its seats", "below its
+  minimum", "no seat" or "needs a look"; nothing takes a dot's place. Tests: Jest manualBuild and
+  generatedSchedule "CORE-6.14: no dot but Publish's"; electiveSeats "CORE-6.14: no dot but
+  Finalize's"; menu "CORE-6.14"; cloudflare seats-open-as-today "CORE-6.14: no dot but Finalize's".
 - **CORE-6.15** A problem Shoresh can't explain in its own words (and Salesforce's limit
   stopping a request) MUST end with a support code, "For support: K7Q-4MX.", six characters that
   can't be read or heard as another; the same code MUST find its detail, who and when in an Error

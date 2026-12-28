@@ -1197,61 +1197,6 @@ describe("electives, walked", () => {
         }
       ));
   }
-  // A mark in a tile's corner is never written over by a long name (the mark is drawn by the
-  // screen only when an elective is over its seats, so this puts one where it would sit).
-  it("keeps a long name off the mark in a tile's corner, on a desktop", () =>
-    chrome.walked(
-      DESK,
-      async (page) => {
-        await openedWithTiles(page);
-        const overlaps = await page.evaluate(() => {
-          const found: Element[] = [];
-          const look = (root: ParentNode): void => {
-            found.push(...root.querySelectorAll('[data-id="tile"]'));
-            for (const one of root.querySelectorAll("*")) {
-              if (one.shadowRoot) look(one.shadowRoot);
-            }
-          };
-          look(document);
-          return [...new Set(found)]
-            .filter((one) => one.getClientRects().length > 0)
-            .map((tile) => {
-              const name = tile.querySelector(".tile-name");
-              const mark = document.createElement("span");
-              mark.className = "scheduler-look-mark tile-mark";
-              // Scoped as the screen's own, so its styles reach it.
-              for (const key of name?.getAttributeNames() ?? []) {
-                if (key.startsWith("lwc-")) mark.setAttribute(key, "");
-              }
-              if (name === null) {
-                return true;
-              }
-              // One long word fills the first line to its edge, the worst case beside the mark.
-              name.textContent =
-                "Wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww";
-              name.classList.add("tile-name_marked");
-              tile.append(mark);
-              const text = document.createRange();
-              text.selectNodeContents(name);
-              if (getComputedStyle(mark).position !== "absolute") {
-                return true;
-              }
-              const m = mark.getBoundingClientRect();
-              return [...text.getClientRects()].some(
-                (r) =>
-                  r.left < m.right &&
-                  r.right > m.left &&
-                  r.top < m.bottom &&
-                  r.bottom > m.top
-              );
-            });
-        });
-        assert.ok(overlaps.length >= 2);
-        assert.deepEqual(overlaps.filter(Boolean), []);
-      },
-      { start: (page) => page.route("**/camps/medium.json", renameNature) }
-    ));
-
   // A short phone with many long-named tiles: the row scrolls, its last tile is reached by key, and
   // the campers are still there above it.
   it("keeps campers in view above a scrolling row of long-named tiles, on a short phone", () =>

@@ -373,8 +373,7 @@ it("ELECT-6.2: Build counts who is placed in words, opens to who isn't, and has 
   );
   assert.deepEqual(built(bar).placed, {
     words: "8 of 10 placed",
-    lists: [],
-    hasNotPlaced: false
+    lists: []
   });
   // Not placed is the list, so Why has the others.
   assert.deepEqual(built(bar).why, [
@@ -450,7 +449,10 @@ it("ELECT-6.6: whoever has no seat is listed once, by name, opening where they a
       ["Cy", "t2|o1"]
     ]
   );
-  assert.equal(built(bar).placed?.hasNotPlaced, true);
+  assert.deepEqual(
+    built(bar).placed?.lists.map(({ key }) => key),
+    ["not-placed"]
+  );
 });
 
 it("campers who share a name are told apart by their bunk, and no one else is", () => {
@@ -558,7 +560,10 @@ it("ELECT-4.13: whom Assign moved out of something closed is listed, once, openi
     ]),
     [["moved", ["t1|o2"]]]
   );
-  assert.equal(built(bar).placed?.hasNotPlaced, false);
+  assert.equal(
+    built(bar).placed?.lists.some(({ key }) => key === "not-placed"),
+    false
+  );
   // The same camper is in the week after's seats too: what was said of this run is for this run alone.
   const other = barOf(
     facts({

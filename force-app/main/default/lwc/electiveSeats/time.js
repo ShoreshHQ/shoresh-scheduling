@@ -9,8 +9,7 @@ function wordsOf({ count, seats }) {
 const tileOf = (cell) => ({
   id: cell.offering.id,
   name: cell.offering.name,
-  words: wordsOf(cell),
-  over: !!cell.over
+  words: wordsOf(cell)
 });
 
 /**

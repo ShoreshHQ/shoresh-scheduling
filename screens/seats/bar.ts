@@ -119,14 +119,13 @@ export interface WhySection {
 export interface BuildMenu {
   readonly label: string;
   readonly name: string;
-  /** Something in it needs a look. */
+  /** Something in it needs a look: said in its name and its Why list, by no dot (CORE-6.14). */
   readonly needsLook: boolean;
   readonly isHeld: boolean;
   /** "212 of 214 placed", opening to who isn't; or, with nobody to list, only the words. */
   readonly placed: {
     readonly words: string | null;
     readonly lists: readonly PlacedList[];
-    readonly hasNotPlaced: boolean;
   } | null;
   readonly why: readonly WhySection[];
   readonly bringIn: string | null;
@@ -391,8 +390,7 @@ export function barOf(facts: BarFacts): Bar {
               ? null
               : {
                   words: placedWords,
-                  lists,
-                  hasNotPlaced: lists.some(({ key }) => key === "not-placed")
+                  lists
                 },
           why,
           bringIn: bringIn ? IMPORT_CHOICES : null,

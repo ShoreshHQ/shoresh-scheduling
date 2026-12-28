@@ -13,8 +13,8 @@ const person = (camperId, name, at, more) => ({
   locked: false,
   ...more
 });
-const tile = (id, name, words, over = false) => ({ id, name, words, over });
-const DRAMA = tile("o2", "Drama", "5 of 4", true);
+const tile = (id, name, words) => ({ id, name, words });
+const DRAMA = tile("o2", "Drama", "5 of 4");
 const ART = tile("o3", "Art", "0 of 9");
 const CHESS = tile("o4", "Chess", "3");
 const at = (more) => ({
@@ -217,16 +217,6 @@ describe("its lists", () => {
     expect(view.lock("c2").getAttribute("aria-label")).toBe(
       "Lock Ada Pinecone, Birch"
     );
-  });
-
-  it("marks the elective when it holds more than it has seats", async () => {
-    const marks = ({ all }) =>
-      all("[data-group] .scheduler-look-mark").map(
-        (mark) => mark.closest("[data-group]").dataset.group
-      );
-    expect(marks(await open())).toEqual([]);
-    const own = tile("o1", "Archery", "13 of 12", true);
-    expect(marks(await open({ at: at({ own }) }))).toEqual(["here"]);
   });
 });
 
@@ -521,18 +511,6 @@ describe("a tile's spoken name", () => {
           .startsWith(seen(view.tile(id)))
       ).toBe(true);
     }
-  });
-});
-
-// A name leaves room for the mark in its tile's corner, only where there is a mark.
-describe("a tile's name beside its mark", () => {
-  it("is set short of the mark on an elective over its seats, and only there", async () => {
-    const view = await open();
-    const marked = ["o2", "o3", "o4"].filter((id) =>
-      view.tile(id).querySelector(".tile-name_marked")
-    );
-    expect(marked).toEqual(["o2"]);
-    expect(view.tile("o2").querySelector(".tile-mark")).not.toBeNull();
   });
 });
 

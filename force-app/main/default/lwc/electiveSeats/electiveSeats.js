@@ -418,8 +418,8 @@ export default class ElectiveSeats extends Filing(
   get showsPrimary() {
     return this.editable && !this.hasNoTimes;
   }
-  /** Something in Build needs a look: someone not placed, or what its Why says. */
-  get buildMark() {
+  /** Something in Build needs a look: someone not placed, or what its Why says (said in its name, no dot). */
+  get buildNeedsLook() {
     return (
       !this.hasNoTimes &&
       (this.isAssigned || this.isFinal) &&
@@ -437,7 +437,7 @@ export default class ElectiveSeats extends Filing(
     return FINALIZE_LABEL;
   }
   get buildName() {
-    return this.buildMark
+    return this.buildNeedsLook
       ? `${BUILD_MENU_LABEL}, needs a look`
       : BUILD_MENU_LABEL;
   }
@@ -833,9 +833,6 @@ export default class ElectiveSeats extends Filing(
       offering.activityId
     );
     return ranked ? ranked.rank || 1 : Infinity;
-  }
-  get hasNotPlaced() {
-    return this.notPlaced.length > 0;
   }
   /** At their time, where they are or on what they asked for first, the cursor on them. */
   handlePlacedRow(event) {

@@ -535,7 +535,8 @@ promises a dot on a schedule screen; the text is kept as it was decided.
   station's row says _Overlaps another Period_ or _Same name as another_ beside its name, and a
   tile says it over its limit in its spoken name. No badge, icon, colour or border takes a dot's
   place.
-- **Other screens' dots stay** (setup, Elective Seats, imports, versions) until Greg decides, with one
+- **Other screens' dots stay** (setup, imports, versions) until Greg decides (Elective Seats' went on
+  2026-12-28, below), with one
   exception that is shared. The chosen row of a pop-up menu had a green dot; the same day (Greg: "the
   only dot I want to see is the one on publish") it became the check mark the left menu draws for
   Done (same path, 12 px, highlight colour, `--scheduler-check` in `c/tokens`), still said as
@@ -546,5 +547,24 @@ promises a dot on a schedule screen; the text is kept as it was decided.
   Their dots other than that one are unchanged.
   "Changed since: setup" is a first line in the Build list (the menu's foot keeps it too), opening
   Update to match setup; `read_week_checks` lists it first too, on the same condition.
+
+Rule: CORE-6.14 in `docs/protocol/core.md`.
+
+## Amendment (2026-12-28, Elective Seats' dots)
+
+Greg, asked whether Elective Seats' brown dots should go too, 2026-12-28: "Yes, remove them". As on
+the schedule screens (2026-12-26 above), **Elective Seats draws no dot except the green button's
+"Changed since it was final"**, which is its Publish. Gone, on both screens (Salesforce's and the
+online page): Build's dot, the dots on its "placed" and Why rows, the seat cells' corner dot (over its
+seats, below its minimum, dropped), a camper's no-seat corner dot, the No Bunk heading's dot, the
+notice's dot for a lock that no longer applies, and the pop-out's dots on an elective over its
+seats (its heading and its tile). The green seat squares are not dots of this kind and stay.
+
+- **The words stay (CORE-6.1).** Build's lists and its Why name every problem and take you to it; a
+  cell's or a camper's spoken name says _over its seats_, _below its minimum_, _no seat_ or _needs a
+  look_; a lock that no longer applies is a sentence with its Unlock. No badge, icon, colour or
+  border takes a dot's place, and the space closes up as if the dot was never there.
+- Dot pieces only these used are gone (`.corner-mark`, `.tile-mark`, `.tile-name_marked`, the
+  heading's mark rule).
 
 Rule: CORE-6.14 in `docs/protocol/core.md`.

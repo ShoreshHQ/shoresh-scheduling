@@ -30,6 +30,9 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Changed
 
+- Elective Seats draws no brown dot any more, only the one on the green button when the schedule changed
+  since the seats were finalized: Build, its lists, a seat cell, a camper with no seat and the
+  elective opened over the board say what is the matter in words, as before (2026-12-28).
 - Generated Schedule: a cell you change by hand is no longer locked. Rebuild still keeps it, you can
   change it again without unlocking it, and it shows no padlock; only a cell you lock yourself does.
   Weeks saved before keep the locks they have (2026-12-28).
