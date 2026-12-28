@@ -71,7 +71,7 @@ import { drawerTiles, shortCount } from "./counts";
 import { dayNameOf, weekMeasure, withPriority } from "./measure";
 import { checkManualDays, electivePlacesOf } from "./manualChecks";
 import { closeActivities, loose } from "./nearNames";
-import { byHandWords, isByHandAt, isLockedAt } from "./locks";
+import { isLockedAt } from "./locks";
 import { RULE, measureWeek, reasonFor } from "c/engine";
 import {
   History,
@@ -1686,9 +1686,6 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
           result.title = "Locked empty";
           result.lockLabel = "Locked empty";
         }
-      } else if (isByHandAt(this.schedule.days, locks, cell.slot)) {
-        // Free to change, and no mark of its own: only the words say why Rebuild left it.
-        Object.assign(result, byHandWords(result));
       }
       if (this.picked && this.picked.key === cell.key) {
         result.className = `${result.className} cell_picked`;

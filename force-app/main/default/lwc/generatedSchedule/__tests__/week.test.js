@@ -1,5 +1,11 @@
 import { buildTerms } from "c/terms";
-import { activityCells, clearedDays, editedKeys, openCells } from "../week";
+import {
+  activityCells,
+  clearedDays,
+  editedKeys,
+  hasCellsToFill,
+  openCells
+} from "../week";
 
 const terms = buildTerms([
   { term: "Group", singular: "Bunk", plural: "Bunks", isCustom: true }
@@ -71,6 +77,7 @@ describe("openCells", () => {
         groupId: "g2",
         blockId: "b4",
         reason: null,
+        kept: false,
         text: "Bunk 2 · Monday · Period 3"
       }
     ]);
@@ -113,10 +120,21 @@ describe("openCells", () => {
     // gap, so a two-block activity can't fit it.
     const day = { ...DAY, rows: ["1,2,^,4", "1,3,,"] };
     const locked = (dateValue, groupId, blockId) =>
-      groupId === "g2" && blockId === "b3";
+      groupId === "g2" && blockId === "b3" ? "1" : "";
     const open = openCells([day], atCamp, terms, 2, locked);
     expect(open.map((c) => c.blockId)).toEqual(["b4"]);
     expect(open[0].reason).toBe("No activity fits here");
+    // Cleared by hand it is listed, with why, whatever the engine once said; still no room.
+    const byHand = (...cell) => (locked(...cell) ? "2" : "");
+    const why = new Map([["2026-06-29|g2|b3", "Already busy then"]]);
+    const said = openCells([day], atCamp, terms, 2, byHand, why);
+    expect(said.map((c) => c.text)).toEqual([
+      "Bunk 2 · Monday · Period 2: Cleared by hand",
+      "Bunk 2 · Monday · Period 3: No activity fits here"
+    ]);
+    expect(hasCellsToFill(said)).toBe(true);
+    expect(hasCellsToFill(said.slice(0, 1))).toBe(false);
+    expect(openCells([day], () => true, terms, 2, byHand)).toEqual([]);
     // Without the lock, Periods 2 and 3 make room for it.
     expect(openCells([day], atCamp, terms, 2).every((c) => !c.reason)).toBe(
       true

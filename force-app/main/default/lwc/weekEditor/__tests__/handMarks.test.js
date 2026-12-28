@@ -9,7 +9,6 @@ import { inverse } from "c/undo";
 import { handEdit, lockTargetOf, undoOf } from "../handEditSave";
 import {
   foldRun,
-  isByHandAt,
   isLockedAt,
   lockedOnly,
   lockedSince,
@@ -53,7 +52,7 @@ describe("the four marks, read and sent", () => {
     expect(marks(locksOf(",,"), RUN)).toEqual(["", "", ""]);
   });
 
-  it("only 1 and 3 are locked; 2 is changed by hand, and 3 shows as locked alone", () => {
+  it("only 1 and 3 are locked; 2 is changed by hand, and 3 is both", () => {
     const week = marked("1,2,3").days;
     const locks = locksOfWeek(week);
     expect([0, 1, 2].map((b) => isLockedAt(week, locks, at(b)))).toEqual([
@@ -61,26 +60,10 @@ describe("the four marks, read and sent", () => {
       false,
       true
     ]);
-    expect([0, 1, 2].map((b) => isByHandAt(week, locks, at(b)))).toEqual([
-      false,
-      true,
-      false
-    ]);
-    expect(isByHandAt(week, null, at(1))).toBe(false);
     expect([...lockedOnly(locks)].sort()).toEqual(
       ["2026-06-29|g1|t1", LUNCH].sort()
     );
     expect(lockedOnly(null)).toEqual(new Set());
-  });
-
-  // LOCK-4.1
-  it("one marked time block says it for the whole of a longer activity", () => {
-    const week = marked(",,2", WITH_SWIM, ["1,2,^", "1,,"]).days;
-    const locks = locksOfWeek(week);
-    expect(isByHandAt(week, locks, at(1))).toBe(true);
-    expect(isByHandAt(week, locks, at(0))).toBe(false);
-    const both = marked(",1,2", WITH_SWIM, ["1,2,^", "1,,"]).days;
-    expect(isByHandAt(both, locksOfWeek(both), at(1))).toBe(false);
   });
 });
 
@@ -269,9 +252,6 @@ describe("on the grid", () => {
     q(element, '[data-id="edit-grid"]').shadowRoot.querySelector(
       `[data-cell="${key}"]`
     );
-  // What a screen reader reads on the cell, however it is drawn.
-  const heard = (element, key) =>
-    cell(element, key).textContent.replace(/\s+/g, " ").trim();
   async function press(target, key) {
     target.dispatchEvent(
       new KeyboardEvent("keydown", { key, bubbles: true, composed: true })
@@ -279,28 +259,15 @@ describe("on the grid", () => {
     await flush();
   }
 
-  it("a cell changed by hand says why Rebuild leaves it, on hover and to a screen reader, with no padlock", async () => {
-    const element = await render(",2,");
-    const swim = cell(element, "0-1");
-    expect(swim.title).toBe("Swim: changed by hand, Rebuild keeps it");
-    expect(heard(element, "0-1")).toBe(
-      "Swim changed by hand, Rebuild keeps it"
-    );
-    expect(swim.querySelector(".cell-lock")).toBeNull();
-    expect(swim.className).not.toContain("lock");
-    expect(swim.getAttribute("draggable")).toBe("true");
-    // The cell itself takes the keyboard's focus, so its words are heard there.
-    expect(swim.hasAttribute("tabindex")).toBe(true);
-  });
-
-  it("one cleared by hand says so, and doesn't say it is locked", async () => {
-    const element = await render(",,2");
-    const lunch = cell(element, "0-2");
-    expect(lunch.title).toBe("Cleared by hand, Rebuild leaves it empty");
-    expect(heard(element, "0-2")).toBe(
-      "Cleared by hand, Rebuild leaves it empty"
-    );
-    expect(lunch.querySelector(".cell-lock")).toBeNull();
+  // GEN-9.7: nothing about a hand edit is on the grid, not even on hover (Greg, 2026-10-25).
+  it("a cell changed by hand, or cleared by hand, is drawn exactly as any other", async () => {
+    const drawn = async (row) => {
+      const element = await render(row);
+      return ["0-1", "0-2"].map((key) => cell(element, key).outerHTML);
+    };
+    const plain = await drawn(",,");
+    expect(await drawn(",2,2")).toEqual(plain);
+    expect(await drawn(",1,1")).not.toEqual(plain);
   });
 
   it("one also locked has its padlock and Locked, as any locked cell", async () => {
@@ -337,9 +304,7 @@ describe("on the grid", () => {
       locksBefore: [""],
       locksAfter: ["2"]
     });
-    expect(cell(element, "0-1").title).toBe(
-      "Swim: changed by hand, Rebuild keeps it"
-    );
+    expect(cell(element, "0-1").title).toBe("Swim");
   });
 
   it("an Undo refused because someone else put the same there by hand is sent again, their mark named", async () => {

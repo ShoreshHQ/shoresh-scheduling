@@ -27,15 +27,15 @@ export function checkDays(loaded, { terms, setup, engineWhy }, days, locks) {
     locks
   });
   const locked = lockedKeys(locks);
-  // A cell the director locked empty, or cleared by hand, is kept empty: not Open, not to fill
-  // (G4 §31).
+  // A cell the director locked empty is kept empty: not Open, not to fill (G4 §31). One cleared by
+  // hand isn't to fill either, and says why.
   const open = openCells(
     week.checkedDays,
     week.isAway,
     terms,
     week.shortest,
     (dateValue, groupId, blockId) =>
-      markAt(locked, `${dateValue}|${groupId}|${blockId}`) !== "",
+      markAt(locked, `${dateValue}|${groupId}|${blockId}`),
     engineWhy ? engineWhy.open : undefined
   );
   return {

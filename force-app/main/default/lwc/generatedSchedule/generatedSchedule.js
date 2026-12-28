@@ -33,7 +33,7 @@ import {
   locksFrom,
   weekCells
 } from "./locks";
-import { clearedDays, editedKeys } from "./week";
+import { clearedDays, editedKeys, hasCellsToFill } from "./week";
 import { checkDays, editorDraftOf } from "./counter";
 import { generatedWeekAdapter } from "./weekAdapter";
 
@@ -789,7 +789,7 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
     return (
       this.actionsDisabled ||
       !this.checked ||
-      this.checked.openCells.length === 0
+      !hasCellsToFill(this.checked.openCells)
     );
   }
   get optionValue() {

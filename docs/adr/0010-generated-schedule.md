@@ -710,7 +710,9 @@ taken out; the Apex tests run only in CI.
     version 3 day as saved by a newer one rather than read its marks wrongly. Builds keep a cell
     with any mark; only `1` and `3` are locked. Every reader knows version 3, and nothing writes
     it yet: until hand edits do, an Undo that names a `2` or `3` is taken only where the cell
-    already has one (`GeneratedEdits.restore`). A
+    already has one (`GeneratedEdits.restore`). On the grid a `2` looks and reads as any other cell,
+    not even on hover (Greg, 2026-10-25, care plan Q18); an empty one is in the Why list with the
+    Open cells, "Cleared by hand", and isn't one to fill. A
     day split into parts (ADR 0005 §8) keeps each group's lock row with it; a part with no lock
     has no `"l"`, and joining gives every group a lock row or none. Versions copy a day as it is,
     locks included, with one exception (**Greg's decision, 2026-10-19**): a Manual Build version

@@ -104,38 +104,6 @@ export function isLockedAt(week, locks, slot) {
     .some((block) => locks.has(lockKey(day.dateValue, groupId, block.id)));
 }
 
-/** Whether a cell was changed by hand and isn't locked: any time block of its placement, as isLockedAt. */
-export function isByHandAt(week, locks, slot) {
-  if (!locks || !locks.size || isLockedAt(week, locks, slot)) {
-    return false;
-  }
-  const day = week[slot.day];
-  const groupId = day.groups[slot.group].id;
-  const at = placement(day, slot.group, slot.block);
-  return day.blocks
-    .slice(at.first, at.first + at.length)
-    .some((block) =>
-      locks.has(handKey(lockKey(day.dateValue, groupId, block.id)))
-    );
-}
-
-/**
- * What a cell changed by hand says of itself, over what it says already: on hover (title), and to a
- * screen reader on the cell (its quiet text when empty, else a note after its name). "Rebuild" is
- * the Build menu's own word.
- */
-export function byHandWords({ open, title, note }) {
-  if (open) {
-    const words = "Cleared by hand, Rebuild leaves it empty";
-    return { title: words, text: words };
-  }
-  const words = "changed by hand, Rebuild keeps it";
-  return {
-    title: `${title}: ${words}`,
-    note: [note, words].filter(Boolean).join(", ")
-  };
-}
-
 /** Only the locked cells of a set of locks: what a person or a tool may not change. */
 export function lockedOnly(locks) {
   return new Set([...(locks || [])].filter((key) => !isHandKey(key)));
