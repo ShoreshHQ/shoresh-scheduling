@@ -394,7 +394,7 @@ describe("CORE-6.40: another special schedule opens once this one is settled", (
     expect(importPlan).not.toHaveBeenCalled();
     expectGala(element);
     expect(error(element)).toBe(
-      "In Color War: Teams.csv wasn't imported: another schedule was opened first."
+      "In Color War: Teams.csv wasn't imported: its schedule was left first."
     );
   });
 
@@ -405,7 +405,7 @@ describe("CORE-6.40: another special schedule opens once this one is settled", (
       frame: frameOf({ removed: ["Lunch"] })
     });
     const said =
-      "In Color War: Teams.csv wasn't imported: another schedule was opened first.";
+      "In Color War: Teams.csv wasn't imported: its schedule was left first.";
 
     it("open already", async () => {
       const { element } = await render();
@@ -511,6 +511,19 @@ describe("CORE-6.40: another special schedule opens once this one is settled", (
       /^In Color War: Your change wasn't saved: .*Locked\./
     );
     expect(openPlan).not.toHaveBeenCalled();
+  });
+
+  it("off the page, a file that needed an answer is told to the page as not imported", async () => {
+    const { element, heard } = await render();
+    const sending = later();
+    importPlan.mockReturnValueOnce(sending.promise);
+    await chooseFile(element, () => Promise.resolve(CSV));
+    document.body.removeChild(element);
+    sending.answer(imported({ asks: true, placed: 0 }));
+    await flush();
+    expect(heard.left).toEqual([
+      "In Color War: Teams.csv wasn't imported: its schedule was left first."
+    ]);
   });
 
   it("off the page, a period change that fails is told to the page", async () => {

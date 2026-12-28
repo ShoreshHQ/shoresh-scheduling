@@ -861,6 +861,24 @@ describe("hand editing on the Generated Schedule screen", () => {
     }
   );
 
+  it("CORE-6.40: a hand edit that fails after the screen has gone is told to the page", async () => {
+    const element = await render();
+    const told = [];
+    element.addEventListener("leftproblem", (e) => told.push(e.detail.message));
+    let fail;
+    saveSlots.mockReturnValue(
+      new Promise((resolve, reject) => {
+        fail = reject;
+      })
+    );
+    await clearSwim(element);
+    document.body.removeChild(element);
+    fail({ body: { message: "Locked." } });
+    await flush();
+    expect(told).toHaveLength(1);
+    expect(told[0]).toMatch(/^In Week 1: Your change wasn't saved: .*Locked\./);
+  });
+
   it("Add <name> to activities adds on the Generated draft, not Manual Build's, and places it", async () => {
     const element = await render(savedWeek({ rows: ["1,,,", "1,,,"] }));
     saveSlots.mockReturnValue(new Promise(() => {}));

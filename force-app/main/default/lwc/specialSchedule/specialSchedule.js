@@ -27,7 +27,7 @@ const EDIT_MENU = "edit menu";
 const NO_CHECKS = Object.freeze({ flags: new Map(), placements: [] });
 
 function notImported(fileName) {
-  return `${fileName} wasn't imported: another schedule was opened first.`;
+  return `${fileName} wasn't imported: its schedule was left first.`;
 }
 
 function listed(names) {
