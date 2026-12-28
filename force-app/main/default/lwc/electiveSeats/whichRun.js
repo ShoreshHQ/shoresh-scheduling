@@ -43,6 +43,8 @@ export const WhichRun = (Base) =>
         }
         const isFirst = !this.situation;
         this.situation = situation;
+        // Campers with no runs (a Clear left partway) still offer Clear after a reload (ELECT-5.17).
+        this.clearCampers = situation.hasCampers ? 1 : 0;
         this.pickStart(isFirst);
         this.runOpened(this.runId);
         await this.loadRun();

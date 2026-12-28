@@ -140,7 +140,7 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 - Elective Seats: a Clear of a very large season (thousands of campers) now finishes, takes the
   campers a part at a time, and a save whose background job has vanished no longer blocks every
   Clear. When there are too many campers with no seats for one go, it says "Cleared 3,000 of 4,500
-  campers. Press Clear again for the rest." and Clear stays on the menu until they are gone
+  campers. Press Clear again for the rest." and Clear stays on the menu until they are gone, also after the screen is opened again
   (2026-12-28).
 - Generated Schedule: when you choose Use Yours over a cell someone else locked, then Undo, their lock
   comes back with their activity, so Rebuild keeps it (2026-12-28, #934).

@@ -10,6 +10,10 @@ public with sharing class ElectiveSeats {
     @AuraEnabled
     public List<RunInfo> runs = new List<RunInfo>();
 
+    /** Whether the season still has campers: a Clear that stopped partway can be finished (ELECT-5.17). */
+    @AuraEnabled
+    public Boolean hasCampers = false;
+
     /**
      * A set's runs in a week, oldest first: those on the week's current schedules, or with none
      * there, those left on a saved version, which is never the week's schedule (ELECT-2.5).
@@ -215,6 +219,14 @@ public with sharing class ElectiveSeats {
       item.onVersion = run.Schedule__r?.Status__c == ManualVersions.VERSION;
       result.runs.add(item);
     }
+    result.hasCampers = ![
+        SELECT Id
+        FROM Camper__c
+        WHERE Season__c = :seasonId
+        WITH USER_MODE
+        LIMIT 1
+      ]
+      .isEmpty();
     return result;
   }
 

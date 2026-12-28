@@ -67,8 +67,8 @@ const choose = async (element, id, value) => {
   await flush();
 };
 
-async function render(view) {
-  seatsSetup.mockResolvedValue({ runs: [view.run] });
+async function render(view, situation = { runs: [view.run] }) {
+  seatsSetup.mockResolvedValue(situation);
   openRun.mockResolvedValue(view);
   const element = createElement("c-elective-seats", {
     is: ElectiveSeats
@@ -595,7 +595,7 @@ describe("end-of-season Clear", () => {
       await flush();
       $(element, '[data-id="clear-cancel"]').click();
       await flush();
-      seatsSetup.mockResolvedValue({ runs: [] });
+      seatsSetup.mockResolvedValue({ runs: [], hasCampers: true });
       answer({
         runs: 0,
         campers: 3000,
@@ -610,6 +610,18 @@ describe("end-of-season Clear", () => {
       // No run is open, and campers are left: Clear is still offered.
       expect($(element, '[data-id="no-run"]')).not.toBeNull();
       expect($(element, '[data-id="clear-open"]')).not.toBeNull();
+    });
+
+    it("ELECT-5.17: opened again with campers and no runs, Clear is still offered", async () => {
+      const element = await render(finalView(), {
+        runs: [],
+        hasCampers: true
+      });
+      expect($(element, '[data-id="no-run"]')).not.toBeNull();
+      expect($(element, '[data-id="clear-open"]')).not.toBeNull();
+      // A season with no campers and no runs offers none.
+      const empty = await render(finalView(), { runs: [], hasCampers: false });
+      expect($(empty, '[data-id="clear-open"]')).toBeNull();
     });
 
     it("ELECT-5.17: a Clear that stopped says so once, however the screen is looked at again", async () => {

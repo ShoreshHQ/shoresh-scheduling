@@ -490,4 +490,26 @@ private class ElectiveClearSavesTest {
       Assert.areEqual(0, picture.weeks[0].runs);
     }
   }
+
+  @IsTest
+  static void theSetupSaysWhetherTheSeasonStillHasCampers() {
+    System.runAs(TestData.scheduler()) {
+      ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2);
+
+      Test.startTest();
+      ElectiveSeats.Situation withCampers = ElectiveSeats.situation(
+        camp.ids.get('Season')
+      );
+      delete [SELECT Id FROM Assignment__c WHERE Camper__c IN :camp.campers];
+      delete [SELECT Id FROM Preference__c WHERE Camper__c IN :camp.campers];
+      delete [SELECT Id FROM Camper__c WHERE Id IN :camp.campers];
+      ElectiveSeats.Situation without = ElectiveSeats.situation(
+        camp.ids.get('Season')
+      );
+      Test.stopTest();
+
+      Assert.isTrue(withCampers.hasCampers);
+      Assert.isFalse(without.hasCampers);
+    }
+  }
 }
