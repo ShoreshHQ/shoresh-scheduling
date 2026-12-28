@@ -129,6 +129,13 @@ export async function startChrome(
             }),
           `the browser complained: ${JSON.stringify(complaints)}`
         );
+      } catch (error) {
+        // What the screen showed when it stopped, which its error alone doesn't say.
+        for (const [n, page] of context.pages().entries()) {
+          const name = `stopped-${String(width)}-${String(Date.now())}-${String(n)}`;
+          await picture(page, name).catch(() => undefined);
+        }
+        throw error;
       } finally {
         await context.close();
       }
