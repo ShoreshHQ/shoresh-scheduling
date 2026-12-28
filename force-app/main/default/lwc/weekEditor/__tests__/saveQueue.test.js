@@ -292,6 +292,35 @@ describe("someone else changed it", () => {
     expect(editor.history.canUndo).toBe(false);
   });
 
+  it(`gives up after ${MAX_RESENDS} resends when the cell's mark for changed by hand keeps coming and going`, async () => {
+    const editor = new Queue();
+    editor.lockBase = new Set();
+    let times = 0;
+    editor.saveRuns.mockImplementation(() => {
+      times += 1;
+      if (times > 50) {
+        throw new Error("Sent again without end");
+      }
+      return Promise.resolve({
+        ...saved(undefined, ["1,,", "1,,"], [{ day: "2026-06-29" }]),
+        locks: times % 2 ? [`${P2}|hand`] : []
+      });
+    });
+    editor.commit([SOCCER_AT_P2], "Soccer", null);
+    await flush();
+    await flush();
+    expect(times).toBe(MAX_RESENDS + 1);
+    expect(
+      editor.saveRuns.mock.calls
+        .slice(0, 3)
+        .map(([[edit]]) => edit.runs[0].locksBefore)
+    ).toEqual([[""], ["2"], [""]]);
+    expect(editor.queue).toEqual([]);
+    expect(editor.said).toContain(
+      "Your change wasn't saved: Soccer. The week kept changing while it was saved. Try again."
+    );
+  });
+
   it("drops an edit over a cell someone locked meanwhile, and names the lock", async () => {
     const editor = new Queue();
     editor.lockBase = new Set();

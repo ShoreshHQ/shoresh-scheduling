@@ -273,6 +273,18 @@ describe("locks on the Generated Schedule screen", () => {
     expect(cellAt(element, "0-1").querySelector(".cell-lock")).toBeNull();
   });
 
+  it("a cell cleared by hand is kept empty by Fill Open Cells, as one locked empty is, with no padlock", async () => {
+    const element = await render(savedWeek([[",,2,", ",,,"]]));
+    const cell = cellAt(element, "0-2");
+    expect(cell.title).toBe("Cleared by hand, Rebuild leaves it empty");
+    expect(cell.querySelector(".cell-lock")).toBeNull();
+    q(element, '[data-id="build-FillOpen"]').click();
+    await until(() => saveWeekOnServer.mock.calls.length > 0);
+    const [bunk1] = saveWeekOnServer.mock.calls[0][0].request.days[0].rows;
+    expect(bunk1.split(",")[2]).toBe("");
+    expect(bunk1.split(",")[3]).not.toBe("");
+  });
+
   it("lock a cell, Start over, then fill: the cleared lock no longer keeps the cell empty", async () => {
     // Monday, Bunk 1, Period 3 is Open and locked: a build would leave it empty.
     const element = await render(savedWeek([[",,1,", ",,,"]]));

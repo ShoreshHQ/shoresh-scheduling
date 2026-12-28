@@ -197,6 +197,26 @@ describe("someone else changed a mark since", () => {
     );
   });
 
+  it("a cell seen locked and changed by hand is not one locked since, nor is the one before it", () => {
+    const { days } = marked(",3,3");
+    const run = {
+      ...RUN,
+      firstBlockId: "t3",
+      blockIds: ["t3"],
+      before: [""],
+      after: [""]
+    };
+    const seen = { ...run, locksBefore: ["3"] };
+    expect(newlyLocked(locksOfWeek(days), [seen], days)).toBeNull();
+    const longer = { ...seen, after: ["^A:a1"], previousLock: "3" };
+    expect(newlyLocked(locksOfWeek(days), [longer], days)).toBeNull();
+    const changed = { ...longer, previousLock: "2" };
+    expect(newlyLocked(locksOfWeek(days), [changed], days)).toMatchObject({
+      block: -1,
+      blockId: "t2"
+    });
+  });
+
   it("what was seen follows a mark that came or went, and a lock taken off, on this edit's cells alone", () => {
     expect(seenAgain(locksOf(",2,2"), entry(new Set()))).toEqual({
       seen: new Set([BY_HAND(P2)]),
