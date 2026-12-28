@@ -113,6 +113,8 @@ export interface Visit {
   readonly requests: Request[];
   /** Everything it told the page. */
   readonly events: unknown[];
+  /** Each value that couldn't be read, and over what: `MAY_FAIL`'s only. */
+  readonly failed: ReadonlySet<string>;
   /** Everything it draws, and what its buttons act on. */
   readonly drawn: () => Readonly<Record<string, unknown>>;
   /** Another chosen in one of its pickers. */
@@ -187,6 +189,30 @@ const HELD = [
   "focusAfter",
   "clearing"
 ];
+/**
+ * The values that fail when they are read here, before and now: the test reads every one each time, the
+ * html only some. `over`: the property it couldn't read. Any other failure fails the test, and so does
+ * one here that no longer happens (seats-open-as-today.test.ts), so this can only get shorter.
+ */
+export const MAY_FAIL: Readonly<
+  Record<string, { readonly over: readonly string[]; readonly why: string }>
+> = {
+  clearWeeks: {
+    over: ["columns"],
+    why: "Read only while Clear is open; closed, it has nothing to show."
+  },
+  clearGridStyle: { over: ["columns"], why: "As clearWeeks, which it reads." },
+  askedHere: {
+    over: ["timeKey", "seatAt", "group"],
+    why:
+      "Read only while a time is open: there is none (timeKey), or no board (seatAt). A camper the run " +
+      "no longer holds (group) is a fault of today's page, a time open too: slice 9 mends it."
+  }
+};
+/** The property a failure names, however the line that failed was written. */
+const failedOver = (error: unknown): string | null =>
+  /(?:\(reading |destructure property )'(\w+)'/.exec(String(error))?.[1] ??
+  null;
 /** A support code is another one each time. */
 const uncoded = (text: string): string =>
   text.replace(/For support: \w{3}-\w{3}\./g, "For support.");
@@ -448,12 +474,17 @@ export { runViewOfSeed } from "${REPO}/rulebook/differential/boardCamps.js";
           ]);
         }
       });
+      const failed = new Set<string>();
       const read = (name: string): unknown => {
         try {
           return screen[name];
         } catch (error) {
-          // Its kind: the words are JavaScript's, and follow how the line was written.
-          return `threw ${error instanceof Error ? error.name : String(error)}`;
+          const over = failedOver(error);
+          if (over === null || !MAY_FAIL[name]?.over.includes(over)) {
+            throw new Error(`${name} failed`, { cause: error });
+          }
+          failed.add(`${name} over ${over}`);
+          return `failed over ${over}`;
         }
       };
       const rooms = new Rooms(read);
@@ -493,6 +524,7 @@ export { runViewOfSeed } from "${REPO}/rulebook/differential/boardCamps.js";
         screen,
         requests,
         events,
+        failed,
         picker: (of) => rooms.picker(of),
         another: () => rooms.another(),
         onBoard: (selector) => rooms.onBoard(selector),

@@ -10,6 +10,7 @@ import {
   firstDifference,
   heard,
   IN_HEADING,
+  MAY_FAIL,
   opensAsItDid,
   opensNow,
   pageOf,
@@ -667,26 +668,54 @@ it("Clear, beside a refusal that offers Assign Again", async () => {
   assert.equal(both.shows("clearing"), false);
 });
 
-it("a camper whose panel is open, gone from the run a save gives back: their panel goes, the board stays", async () => {
+/** A run whose draft (`#view`) has fewer campers: c3's panel is open when that draft is started. */
+async function losesCamper(): Promise<Both> {
   const both = await opened(CAMP, {
     weekId: "w1",
     setId: "e1",
     scheduleId: "s1a",
     runId: "r1"
   });
-  // Two more requests, so that the draft is one with fewer campers (`#view`).
+  // Two more requests, so that the draft is one with fewer campers.
   await (await both.setupChanges()).settles();
   await both.does("by camper", (screen) => {
     screen.showView("camper");
   });
-  const camper = "c3";
-  await both.presses(["camper", camper]);
-  assert.equal(both.shows("openAsked"), camper);
+  await both.presses(["camper", "c3"]);
+  assert.equal(both.shows("openAsked"), "c3");
   await both.chooses("new");
-  await both.settles();
+  return both.settles();
+}
+
+it("a camper whose panel is open, gone from the run a save gives back: their panel goes, the board stays", async () => {
+  const both = await losesCamper();
   assert.equal(both.shows("isFinal"), false);
   const left = both.pressable("camper");
-  assert.ok(left.length > 0 && !left.includes(camper));
+  assert.ok(left.length > 0 && !left.includes("c3"));
+});
+
+it("each value that may fail still does, on both screens, over each thing it is listed for", async () => {
+  const lost = await losesCamper();
+  // A camper's panel open as their week's seats are cleared: no board is left.
+  const cleared = await opened(CAMP, { weekId: "w2", setId: "e1" });
+  await cleared.does("by camper", (screen) => {
+    screen.showView("camper");
+  });
+  const [camper = ""] = cleared.pressable("camper");
+  await cleared.presses(["camper", camper]);
+  await cleared.does("opens Clear", (screen) => screen.openClear(""));
+  await cleared.settles();
+  await cleared.does("clears", (screen) => screen.handleClearGo());
+  await cleared.settles();
+  const listed = Object.entries(MAY_FAIL).flatMap(([name, { over }]) =>
+    over.map((what) => `${name} over ${what}`)
+  );
+  for (const side of [0, 1] as const) {
+    const failed = new Set(
+      [lost, cleared].flatMap((both) => [...both.visits[side].failed])
+    );
+    assert.deepEqual([...failed].sort(), listed.sort());
+  }
 });
 
 it("while Clear is open, nothing on the board is there to press", async () => {
