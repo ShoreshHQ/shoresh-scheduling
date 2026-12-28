@@ -808,6 +808,151 @@ describe("hand editing on the Generated Schedule screen", () => {
     );
   });
 
+  it.each([
+    ["added", (adding) => adding.answer(null)],
+    ["refused", (adding) => adding.fail({ body: { message: "Taken." } })]
+  ])(
+    "CORE-6.40: the week waits while an activity is being added (%s), keeping the focus and saying why",
+    async (how, end) => {
+      const element = await render(savedWeek({ rows: ["1,,,", "1,,,"] }));
+      saveSlots.mockResolvedValue(
+        slotAnswer(["1,2,2,", "1,,,"], [",,,", ",,,"])
+      );
+      const adding = {};
+      addOnGenerated.mockReturnValueOnce(
+        new Promise((resolve, reject) => {
+          adding.answer = () =>
+            resolve({
+              id: "a0A000000000009AAA",
+              name: "Archery",
+              length: 1,
+              notFor: []
+            });
+          adding.fail = reject;
+        })
+      );
+      await press(cellAt(element, "0-2"), "Enter");
+      const input = q(element, '[data-id="slot-input"]');
+      input.value = "Archery";
+      input.dispatchEvent(new CustomEvent("input"));
+      await flush();
+      await press(input, "Enter");
+      expect(addOnGenerated).toHaveBeenCalledTimes(1);
+      const week = q(element, '[data-id="week"]');
+      expect(week.disabled).toBe(true);
+      const pop =
+        week.shadowRoot.querySelector('[data-id="choose"]').shadowRoot;
+      expect(
+        pop.querySelector('[data-id="button"]').getAttribute("aria-disabled")
+      ).toBe("true");
+      expect(pop.querySelector('[data-id="held"]').textContent).toBe(
+        "One moment: a change is still being saved."
+      );
+      const reads = getInputs.mock.calls.length;
+      week.dispatchEvent(
+        new CustomEvent("change", { detail: { value: "w2" } })
+      );
+      await flush();
+      expect(getInputs).toHaveBeenCalledTimes(reads);
+      end(adding);
+      await flush();
+      await flush();
+      expect(week.disabled).toBe(false);
+    }
+  );
+
+  it.each([["Rebuild"], ["StartOver"]])(
+    "CORE-6.40: %s waits while an activity is being added, which then lands on the week it was typed in",
+    async (what) => {
+      const element = await render(savedWeek({ rows: ["1,,,", "1,,,"] }));
+      const adding = slow();
+      addOnGenerated.mockReturnValueOnce(adding.promise);
+      saveSlots.mockReturnValue(new Promise(() => {}));
+      await press(cellAt(element, "0-2"), "Enter");
+      const input = q(element, '[data-id="slot-input"]');
+      input.value = "Archery";
+      input.dispatchEvent(new CustomEvent("input"));
+      await flush();
+      await press(input, "Enter");
+      expect(action(element, what).disabled).toBe(true);
+      action(element, what).click();
+      // The season read again meanwhile waits too: the week is not read under the add.
+      const reads = getInputs.mock.calls.length;
+      element.setup = { ...SETUP };
+      await flush();
+      expect(getInputs).toHaveBeenCalledTimes(reads);
+      expect(saveWeekOnServer).not.toHaveBeenCalled();
+      adding.answer({
+        id: "a0A000000000009AAA",
+        name: "Archery",
+        length: 1,
+        notFor: []
+      });
+      await flush();
+      expect(textAt(element, "0-2")).toBe("Archery");
+      expect(textAt(element, "0-1")).toBe("Open");
+      expect(saveSlots).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  it("CORE-6.40: the season read again while the question is open waits for Use Yours to be saved, so that edit stays shown", async () => {
+    const element = await render();
+    const chess = {
+      kind: "A",
+      id: "a0A000000000077AAA",
+      name: "Chess",
+      gone: false
+    };
+    const theirs = (rows, conflicts, monday) => {
+      const answer = slotAnswer(rows, [], `2026-06-29:${monday}|2026-06-30:1`);
+      answer.schedule.days.forEach((day) => day.items.push(chess));
+      return { ...answer, conflicts };
+    };
+    // Someone else put Chess where Swim is cleared.
+    saveSlots.mockResolvedValueOnce(theirs(["1,3,,", "1,,,"], [0], 2));
+    await clearSwim(element);
+    await flush();
+    expect(q(element, '[data-id="conflict"]')).not.toBeNull();
+    const reads = getInputs.mock.calls.length;
+    element.setup = { ...SETUP };
+    await flush();
+    const save = slow();
+    saveSlots.mockReturnValueOnce(save.promise);
+    q(element, '[data-id="use-yours"]').click();
+    await flush();
+    expect(saveSlots).toHaveBeenCalledTimes(2);
+    expect(getInputs).toHaveBeenCalledTimes(reads);
+    getInputs.mockResolvedValue(
+      savedWeek({
+        rows: ["1,,,", "1,,,"],
+        revision: "2026-06-29:3|2026-06-30:1"
+      })
+    );
+    save.answer(theirs(["1,,,", "1,,,"], [], 3));
+    await flush();
+    // Read once, after the save.
+    expect(getInputs).toHaveBeenCalledTimes(reads + 1);
+    expect(textAt(element, "0-1")).toBe("Open");
+  });
+
+  it("CORE-6.40: a hand edit that fails after the screen has gone is told to the page", async () => {
+    const element = await render();
+    const told = [];
+    element.addEventListener("leftproblem", (e) => told.push(e.detail.message));
+    let fail;
+    saveSlots.mockReturnValue(
+      new Promise((resolve, reject) => {
+        fail = reject;
+      })
+    );
+    await clearSwim(element);
+    document.body.removeChild(element);
+    fail({ body: { message: "Locked." } });
+    await flush();
+    expect(told).toHaveLength(1);
+    expect(told[0]).toMatch(/^In Week 1: Your change wasn't saved: .*Locked\./);
+  });
+
   it("Add <name> to activities adds on the Generated draft, not Manual Build's, and places it", async () => {
     const element = await render(savedWeek({ rows: ["1,,,", "1,,,"] }));
     saveSlots.mockReturnValue(new Promise(() => {}));

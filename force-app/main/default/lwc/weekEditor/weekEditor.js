@@ -66,6 +66,7 @@ import {
   handlePaste
 } from "./clipboard";
 import { SaveQueue } from "./saveQueue";
+import { dropWaiting, leavePlace, wrongWhileLeaving } from "./stayPut";
 import { drawerTiles, shortCount } from "./counts";
 import { dayNameOf, weekMeasure, withPriority } from "./measure";
 import { checkManualDays, electivePlacesOf } from "./manualChecks";
@@ -99,9 +100,10 @@ const SET_UP_HERE = new Set(["S", "D", "T", "E"]);
  *
  * The host (Manual Build) chooses the week, loads and starts it, and keeps its versions: it hands
  * the week over with show(), and the editor tells it what changed (statechange, edited,
- * errorchange, reload). Saving goes through the host's saveRuns(edits), which answers
- * { status: "saved" | "refused", conflicts, schedule, message }. The host's own controls go in
- * the slots: pickers, end, status and outcome (the rail's, below).
+ * errorchange, reload); it shows another only once held is over (./stayPut). Saving goes through
+ * the host's saveRuns(edits), which answers { status: "saved" | "refused", conflicts, schedule,
+ * message }. The host's own controls go in the slots: pickers, end, status and outcome (the rail's,
+ * below).
  *
  * terms: the camp's words. setup: the season (SeasonSetupController.getSeasonSetup).
  *
@@ -248,8 +250,11 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   activityId;
   // The slot being typed into: { key, slot, top, left, text, highlight }.
   editor;
-  // An edit someone else's change got in the way of: { edit, where, theirs, yours }.
-  conflict;
+  // An edit someone else's change got in the way of: { entry, rows, made } (conflict, below).
+  _conflict = null;
+  // Work under way that waits on the server, and the schedule being left (./stayPut).
+  waits = 0;
+  leaving = null;
   announcement = "";
   // A short line under the rail when something the director chose couldn't be made.
   notice;
@@ -287,6 +292,8 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   measureMemo = { checked: null, activities: null, result: null };
   // The drawer's measure in Group View (one bunk's), and the Open cells a held activity fits.
   bunkMeasureMemo = { key: null, checked: null, result: null };
+  // Where the drawer's tiles sit (tileOrder), until another week, day, view or bunk is opened.
+  tileOrderMemo = { key: null, ids: [] };
   fitsMemo = { key: null, checked: null, result: [] };
   barFit = new BarFit();
   // The week's replaced days, worked out once per draft's specials.
@@ -297,6 +304,8 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   electivesMemo = { of: null, list: [], places: new Map() };
   // The drawer tile under the pointer or with keyboard focus (its activity is outlined).
   hoverActivityId = null;
+  // The key held now only showed its cell (onlyShows).
+  onlyShowed = false;
   // Picked up from the keyboard, or being dragged: { kind: "activity", id } or
   // { kind: "cell" | "resize", slot, key }.
   picked;
@@ -318,6 +327,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   lockChosenAt = new Map();
 
   connectedCallback() {
+    this.leaving = null;
     // The slot box sits where the slot was on screen; scrolling would leave it behind.
     this.onScroll = () => this.followEditor();
     window.addEventListener("scroll", this.onScroll, true);
@@ -330,6 +340,8 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     window.removeEventListener("scroll", this.onScroll, true);
     window.removeEventListener("keydown", this.onPageKeyDown);
     this.barFit.stop();
+    // Off the page: edits waiting are still sent, and what fails is told to the host.
+    leavePlace(this);
   }
 
   get t() {
@@ -572,6 +584,38 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     this.tell();
   }
 
+  get conflict() {
+    return this._conflict;
+  }
+  set conflict(value) {
+    this._conflict = value;
+    this.tell();
+  }
+
+  /**
+   * Work on this schedule is still on its way or asked about, so the host shows no other yet
+   * (statechange says it too): an edit saving, "keep theirs or use yours", an activity being added
+   * or taken off, a tool keeping its safety copy, "Set it up" or "Take off" (CORE-6.40).
+   */
+  @api
+  get held() {
+    return this.busy || !!this._conflict || this.waits > 0;
+  }
+
+  /**
+   * Another schedule was asked for from outside: what is on its way goes on, and a question open
+   * keeps theirs, said with its cell. The host shows the other once held is over.
+   */
+  @api
+  leave() {
+    leavePlace(this);
+  }
+  /** Asked back before it was left. */
+  @api
+  stay() {
+    this.leaving = null;
+  }
+
   /** An edit is saving or waiting to. */
   @api
   get busy() {
@@ -590,7 +634,9 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
       view: this._view,
       dayIndex: this._dayIndex,
       groupKey: this._groupKey,
-      busy: this.busy
+      busy: this.busy,
+      held: this.held,
+      asks: !!this._conflict
     };
     const queueEmpty = this._queue.length === 0;
     const state = this.toldEditState;
@@ -615,6 +661,10 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
 
   /** Said to the host: the line for an error to show (null clears it); tried: what failed (trying). */
   reportError(message, tried = null) {
+    if (this.leaving) {
+      wrongWhileLeaving(this, message);
+      return;
+    }
     this.problem = tried ? { tried, message } : null;
     this.dispatchEvent(new CustomEvent("errorchange", { detail: { message } }));
   }
@@ -648,6 +698,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     // The week as the server last sent it, without edits still waiting to save.
     this.server = draft ? draft.schedule : null;
     if (fresh && draft) {
+      this.tileOrderMemo.key = null;
       this.toolNotice = null;
       this.pulseKeys = [];
       this.chosen = null;
@@ -662,6 +713,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   /** Another week is about to be shown: nothing of this visit to the last one is kept. */
   @api
   clear() {
+    dropWaiting(this);
     this.focusCellWhenDrawn = null;
     // A Clear asked about another week is never made on this one.
     this.clearAsk = null;
@@ -683,6 +735,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   @api
   restored(draft) {
     this.startHistoryOver();
+    this.tileOrderMemo.key = null;
     this.toolNotice = null;
     this.show(draft, false);
   }
@@ -1382,15 +1435,13 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     }
     this.picked = { kind: "event", id };
     this.announce(`${found ? found.name : ""} picked up.`);
-    const grid = this.template.querySelector('[data-id="edit-grid"]');
-    if (grid) {
-      grid.focusCell();
-    }
+    this.goToWeek(event);
   }
 
   handleEventDragStart(event) {
     const { id } = event.detail;
     const found = this.events.find((e) => e.id === id);
+    this.picked = null;
     this.dragging = { kind: "event", id, name: found ? found.name : "" };
   }
 
@@ -1496,15 +1547,13 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     }
     this.picked = { kind: "elective", id };
     this.announce(`${found ? found.name : ""} picked up.`);
-    const grid = this.template.querySelector('[data-id="edit-grid"]');
-    if (grid) {
-      grid.focusCell();
-    }
+    this.goToWeek(event);
   }
 
   handleElectiveDragStart(event) {
     const { id } = event.detail;
     const found = this.electives.find((e) => e.id === id);
+    this.picked = null;
     this.dragging = { kind: "elective", id, name: found ? found.name : "" };
   }
 
@@ -1784,7 +1833,11 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     if (!cell || !cell.slot) {
       return;
     }
-    if (this.picked) {
+    const { rect, typed = "" } = event.detail;
+    if (this.picked && typed) {
+      // Typing a name isn't putting down what is held.
+      this.letGo();
+    } else if (this.picked) {
       this.handleCellSpace(event);
       return;
     }
@@ -1792,13 +1845,12 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
       this.requestUnlock(cell);
       return;
     }
-    const { rect } = event.detail;
     this.editor = {
       key: cell.key,
       slot: cell.slot,
       top: rect.bottom + 4,
       left: rect.left,
-      text: "",
+      text: typed,
       highlight: 0
     };
 
@@ -1831,7 +1883,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     if (last && last.key === cell.key && now - last.at < UNLOCK_ASK_MS) {
       // A double-click (click, click, double-click) or Enter after a click is one request.
       if (grid) {
-        grid.focusCell(cell.key);
+        grid.focusCell(cell.key, { still: true });
       }
       return;
     }
@@ -1841,7 +1893,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
       })
     );
     if (grid) {
-      grid.focusCell(cell.key);
+      grid.focusCell(cell.key, { still: true });
     }
   }
 
@@ -2056,7 +2108,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     if (refocus && key) {
       const grid = this.template.querySelector('[data-id="edit-grid"]');
       if (grid) {
-        grid.focusCell(key);
+        grid.focusCell(key, { still: true });
       }
     }
   }
@@ -2416,6 +2468,11 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     if (inGrid && clipboardShortcut(this, event)) {
       return;
     }
+    // Escape on a tile picked with the mouse: the grid hears its own.
+    if (this.picked && event.key === "Escape" && !event.defaultPrevented) {
+      this.letGo();
+      return;
+    }
     this.undoShortcut(event);
   }
 
@@ -2440,6 +2497,10 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     // Copy only takes cells chosen together here: with nothing chosen, Ctrl+C is the page's.
     const key = String(event.key).toLowerCase();
     if ((key === "c" && !this.chosen) || clipboardShortcut(this, event)) {
+      return;
+    }
+    if (this.picked && event.key === "Escape") {
+      this.letGo();
       return;
     }
     this.undoShortcut(event);
@@ -2621,8 +2682,26 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
       this.drawerMeasure,
       (this.draft && this.draft.activities) || [],
       this.filter,
-      this.isShortOnly
+      this.isShortOnly,
+      this.tileOrder
     );
+  }
+  /**
+   * The tiles' places, worked out when a week, day, view or bunk is opened and kept while things are
+   * placed on it, so the next tile is where it was (LOCK-4.17).
+   */
+  get tileOrder() {
+    const memo = this.tileOrderMemo;
+    const key = `${this.view}|${this.dayIndex}|${this.groupKey}`;
+    if (memo.key !== key && this.draft) {
+      memo.key = key;
+      memo.ids = drawerTiles(
+        this.drawerMeasure,
+        this.draft.activities || [],
+        ""
+      ).map((tile) => tile.id);
+    }
+    return memo.ids;
   }
   get shortActivities() {
     return shortCount(
@@ -2769,14 +2848,23 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     }
     this.picked = { kind: "activity", id };
     this.announce(`${this.activityName(id)} picked up.`);
+    this.goToWeek(event);
+  }
+
+  /**
+   * Picked from the keyboard, the keys go on to the week, to put it down. Picked by the mouse or a
+   * finger, they stay on the tile: on a cell out of sight, the next key would change it unseen.
+   */
+  goToWeek(event) {
     const grid = this.template.querySelector('[data-id="edit-grid"]');
-    if (grid) {
+    if (grid && !event.detail.byPointer) {
       grid.focusCell();
     }
   }
 
   handleActivityDragStart(event) {
     const { id } = event.detail;
+    this.picked = null;
     this.dragging = { kind: "activity", id, name: this.activityName(id) };
   }
 
@@ -2820,6 +2908,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   // ---------- dragging, picking up, putting down ----------
 
   handleCellDragStart(event) {
+    this.picked = null;
     const cell = this.cellByKey(event.detail.key);
     if (cell && cell.movable) {
       this.dragging = {
@@ -2893,6 +2982,32 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     }
     this.picked = { kind: "resize", slot: cell.slot, key: cell.key };
     this.announce(`${cell.text}: choose where it ends.`);
+  }
+
+  handleCellKey(event) {
+    if (this.onlyShows(event.detail)) {
+      event.preventDefault();
+    }
+  }
+
+  /**
+   * A key is about to change a cell: it is brought wholly into view. True when none of it could be
+   * seen (someone scrolled away), so this press only shows it, held down or not, and the next one
+   * changes it (LOCK-4.15).
+   */
+  onlyShows({ key, repeat }) {
+    if (!repeat || !this.onlyShowed) {
+      const grid = this.template.querySelector('[data-id="edit-grid"]');
+      const zone = this.template.querySelector(".below");
+      this.onlyShowed = !!grid && grid.bring(key, zone.getBoundingClientRect());
+      if (this.onlyShowed) {
+        // "Bunk 1 · Monday · Period 2: Swim".
+        const { slot, title, text } = this.cellByKey(key);
+        const name = title || text;
+        this.announce(slot ? `${this.slotName(slot)}: ${name}` : name);
+      }
+    }
+    return this.onlyShowed;
   }
 
   handleCellEscape() {
@@ -3083,6 +3198,10 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     this.fitBar();
     this.tellOut();
     this.endShortOnly();
+    if (!this.template.querySelector('[data-id="bar-tiles"]')) {
+      // The bar has gone (Activity View, a day a special day replaces): opened again, it is sorted.
+      this.tileOrderMemo.key = null;
+    }
     // A list whose counter went to zero is closed, so it doesn't open again by itself later.
     if (this.focusUndoAfterRender) {
       // The line's Undo is gone with the line: focus goes to the Edit menu, where Undo and Redo
@@ -3160,6 +3279,11 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
    */
   @api
   say(text) {
+    if (this.leaving) {
+      // The quiet line goes with the schedule: told where it can still be read.
+      this.reportError(text);
+      return;
+    }
     this.sayOnce(text);
     this.unrepeated = text;
   }

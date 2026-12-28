@@ -72,7 +72,7 @@ on:
         description: "1 lets the mistakes job pass when a patch did not apply, did not compile or got no verdict; 0 fails it"
         default: "0"
       seat_boards:
-        description: "Made-up elective runs in each of 4 jobs, the online seats board now against before (0 for none)"
+        description: "Made-up elective runs, and as many visits opening them, in each of 4 jobs, the online seats screen now against before (0 for none)"
         default: "0"
 
 permissions:
@@ -261,7 +261,8 @@ jobs:
             exit 1
           fi
           export SEAT_BOARDS_FROM=$((1000 + PART * SEAT_BOARDS))
-          node --test test/seat-boards.test.ts | tee -a "$GITHUB_STEP_SUMMARY"
+          export SEAT_OPENS=$SEAT_BOARDS SEAT_OPENS_FROM=$SEAT_BOARDS_FROM
+          node --test test/seat-boards.test.ts test/seats-open-as-today.test.ts | tee -a "$GITHUB_STEP_SUMMARY"
 
   report:
     name: Engine proof, totals

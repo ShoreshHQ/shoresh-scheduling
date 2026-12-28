@@ -22,6 +22,7 @@ import {
 
 const TERMS: Readonly<Record<SeatTerm, readonly [string, string]>> = {
   Division: ["unit", "units"],
+  Elective: ["chug", "chugim"],
   ElectiveSet: ["chug set", "chug sets"],
   Group: ["cabin", "cabins"],
   LinkedChoice: ["linked choice", "linked choices"],
@@ -32,6 +33,8 @@ const TERMS: Readonly<Record<SeatTerm, readonly [string, string]>> = {
 const first = (word: string): string =>
   word.charAt(0).toUpperCase() + word.slice(1);
 const words: SeatWords = {
+  s: (term) => first(TERMS[term][0]),
+  p: (term) => first(TERMS[term][1]),
   sIn: (term) => TERMS[term][0],
   pIn: (term) => TERMS[term][1],
   aIn: (term) => `a ${TERMS[term][0]}`,

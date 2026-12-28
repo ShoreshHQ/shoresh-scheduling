@@ -21,6 +21,7 @@
       onedited={handleEdited}
       onoutchange={handleOutChange}
       onerrorchange={handleEditorError}
+      onleftproblem={passOnLeftProblem}
       onreload={handleEditorReload}
       edit-items={editItems}
       checks-schedule-id={checksScheduleId}
@@ -41,6 +42,8 @@
           value={programId}
           options={programOptions}
           disabled={pickersLocked}
+          held-for={pickerWaits}
+          onheldpress={sayWhyHeld}
           onchange={handleProgram}
           data-id="program"
         ></c-rail-picker>
@@ -53,6 +56,8 @@
           options={weekOptions}
           steady
           disabled={pickersLocked}
+          held-for={pickerWaits}
+          onheldpress={sayWhyHeld}
           onchange={handleWeek}
           data-id="week"
         ></c-rail-picker>

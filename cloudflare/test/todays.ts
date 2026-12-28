@@ -222,7 +222,8 @@ export const CORES_CHOICES: Readonly<Record<string, string>> = {
 export const ON_THE_PAGE: Readonly<Record<string, string>> = {
   ...CORES_CHOICES,
   reading: "screens/seats/reading.ts",
-  board: "cloudflare/app/seats/board.ts"
+  board: "cloudflare/app/seats/board.ts",
+  whichRun: "cloudflare/app/seats/which-run.ts"
 };
 
 /**
@@ -275,7 +276,15 @@ export async function todaysCode(
             if (asked.path === "lwc") {
               return { contents: LWC_ITSELF };
             }
-            if (/^(lightning|@salesforce\/apex)\//.test(asked.path)) {
+            const apex = /^@salesforce\/apex\/(.+)$/.exec(asked.path)?.[1];
+            if (apex !== undefined) {
+              // As on the page (app/build.ts): refused, unless the test answers it (answerWith).
+              return {
+                contents: `import { apexCall } from "${REPO}/cloudflare/app/door/calls.ts"; export default apexCall(${JSON.stringify(apex)});`,
+                resolveDir: REPO
+              };
+            }
+            if (asked.path.startsWith("lightning/")) {
               // Whatever is taken from it isn't there, and would fail if it were used.
               return { contents: "module.exports = {}" };
             }
