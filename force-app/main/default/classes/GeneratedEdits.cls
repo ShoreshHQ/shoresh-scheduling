@@ -122,28 +122,24 @@ public with sharing class GeneratedEdits implements SlotSaves.RunLocks {
       return;
     }
     List<Integer> at = made.at;
-    Set<Integer> changed = new Set<Integer>();
     for (Integer b = at[1]; b < at[1] + made.run.after.size(); b++) {
       if (!SlotCells.ofCell(grid, at[0], b).equals(made.was[b])) {
-        changed.add(b);
+        made.changed.add(b);
       }
     }
-    for (Integer b : changed) {
-      markChanged(made.was, grid, new List<Integer>{ at[0], b }, changed);
+    for (Integer b : made.changed) {
+      markChanged(made, grid, b);
     }
   }
 
-  /**
-   * One changed cell's marks (cell: group, block), as lock() says; was: the row before the run;
-   * changed: the blocks the run changed.
-   */
+  /** The marks of one cell the run changed (b: its time block), as lock() says. */
   private static void markChanged(
-    List<String> was,
+    SlotSaves.RunAt made,
     ScheduleGrid grid,
-    List<Integer> cell,
-    Set<Integer> changed
+    Integer b
   ) {
-    Integer b = cell[1];
+    List<String> was = made.was;
+    List<Integer> cell = new List<Integer>{ made.at[0], b };
     // Marks never change what a row holds, so the row after the run is read as it is.
     if (
       SlotCells.ofCell(grid, cell[0], b) == SlotIds.OPEN &&
@@ -155,13 +151,13 @@ public with sharing class GeneratedEdits implements SlotSaves.RunLocks {
       ScheduleGridLocks.put(grid, cell, ScheduleGridLocks.BY_HAND);
       return;
     }
-    GeneratedLockCells.markIfFilled(grid, cell, changed);
+    GeneratedLockCells.markIfFilled(grid, cell, made.changed);
     if (SlotIds.isCarryOn(was[b])) {
       // What is left of the placement this cell carried on from (made shorter by hand).
       GeneratedLockCells.markIfFilled(
         grid,
         new List<Integer>{ cell[0], b - 1 },
-        changed
+        made.changed
       );
     }
   }

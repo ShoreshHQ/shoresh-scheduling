@@ -104,12 +104,13 @@ public with sharing class GeneratedLockCells {
     }
     for (Integer b : placementOf(grid, cell)) {
       List<Integer> each = new List<Integer>{ cell[0], b };
-      Boolean staysLocked =
-        ScheduleGridLocks.isLocked(grid, cell[0], b) && !changed.contains(b);
-      String filled = staysLocked
-        ? ScheduleGridLocks.LOCKED_BY_HAND
-        : ScheduleGridLocks.BY_HAND;
-      ScheduleGridLocks.put(grid, each, slot == SlotIds.OPEN ? '' : filled);
+      if (slot == SlotIds.OPEN) {
+        ScheduleGridLocks.put(grid, each, '');
+      } else if (changed.contains(b)) {
+        ScheduleGridLocks.put(grid, each, ScheduleGridLocks.BY_HAND);
+      } else {
+        ScheduleGridLocks.addByHand(grid, each);
+      }
     }
   }
 

@@ -121,7 +121,7 @@ public with sharing class WeekApplyPlan {
     outcome.leftOut.addAll(copy.leftOut);
     List<SlotEdits.Edit> edits = clear.thenFill(copy.edits);
     outcome.cellsChanging = cellsChangedBy(edits);
-    outcome.handEditsReplaced.addAll(clear.handEditsReplaced(edits));
+    outcome.handEditsReplaced.addAll(clear.handEdits.replacedBy(edits));
     return edits;
   }
 

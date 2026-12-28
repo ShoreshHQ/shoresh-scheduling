@@ -6,7 +6,7 @@
  * has its own, ManualWeekPlacements) and a special event (put on each day by hand, listed); and,
  * each said by WeekApplyKeep, a group away in either week, a group the other week's day has no row
  * for, and a placement on a time block that day doesn't have. What a person changed by hand and
- * didn't lock comes off as anything else does, and is named (handEditsReplaced), so nobody's work
+ * didn't lock comes off as anything else does, and is named (WeekApplyHandEdits), so nobody's work
  * goes unsaid.
  */
 public with sharing class WeekApplyClear {
@@ -26,15 +26,9 @@ public with sharing class WeekApplyClear {
   // taken off here and put back by the copy, so it is marked changed by hand as what the copy fills
   // is, and a Rebuild keeps the whole repeated week; taken off and put back counts as no change.
   public Boolean marksSame = false;
-  private List<HandEdit> handEdits = new List<HandEdit>();
+  // What comes off, or is filled, that a person did by hand.
+  public WeekApplyHandEdits handEdits = new WeekApplyHandEdits();
   private Map<Date, SlotEdits.Edit> editByDay = new Map<Date, SlotEdits.Edit>();
-
-  /** What a person changed by hand on the target: a placement taken off, or a cell left Open. */
-  private class HandEdit {
-    private String line;
-    // The Open cell (cellOf), replaced only if the copy fills it; null for a placement taken off.
-    private String cell;
-  }
 
   public WeekApplyClear(ManualWeekStart rules, WeekApplyKeep keep) {
     this.rules = rules;
@@ -105,12 +99,11 @@ public with sharing class WeekApplyClear {
     } else if (p.slot.startsWith('S:')) {
       leftOut.add(name + ' · ' + said + ': ' + rules.whyNotItem(p.slot));
     } else {
-      if (isByHand(p, g)) {
-        note(
-          name + ' · ' + said + ' · ' + target.grid.blocks[p.first].name,
-          null
-        );
-      }
+      handEdits.takenOff(
+        p,
+        g,
+        name + ' · ' + said + ' · ' + target.grid.blocks[p.first].name
+      );
       clear(p, g);
     }
   }
@@ -126,46 +119,10 @@ public with sharing class WeekApplyClear {
       String place = said + ' · ' + grid.blocks[b].name;
       if (ScheduleGridLocks.isLocked(grid, g, b)) {
         kept.add('Locked empty · ' + place);
-      } else if (ScheduleGridLocks.isByHand(grid, g, b)) {
-        note(
-          'Cleared by hand · ' + place,
-          cellOf(target.day, grid.groups[g].id, grid.blocks[b].id)
-        );
+      } else {
+        handEdits.leftOpen(target, new List<Integer>{ g, b }, place);
       }
     }
-  }
-
-  private void note(String line, String cell) {
-    HandEdit edit = new HandEdit();
-    edit.line = line;
-    edit.cell = cell;
-    handEdits.add(edit);
-  }
-
-  /** One cell, for telling which of the edits' runs reach it. */
-  private static String cellOf(Date day, String groupId, String blockId) {
-    return String.valueOf(day) + '|' + groupId + '|' + blockId;
-  }
-
-  /** The hand edits these edits (thenFill) replace, named as the locked cells kept are. */
-  public List<String> handEditsReplaced(List<SlotEdits.Edit> edits) {
-    Set<String> filled = new Set<String>();
-    for (SlotEdits.Edit edit : edits) {
-      for (SlotEdits.Run run : edit.runs) {
-        for (Integer i = 0; i < run.blockIds.size(); i++) {
-          if (run.after[i] != SlotIds.OPEN) {
-            filled.add(cellOf(run.day, run.groupId, run.blockIds[i]));
-          }
-        }
-      }
-    }
-    List<String> lines = new List<String>();
-    for (HandEdit edit : handEdits) {
-      if (edit.cell == null || filled.contains(edit.cell)) {
-        lines.add(edit.line);
-      }
-    }
-    return lines;
   }
 
   /** The first of a placement's time blocks the source day doesn't have, or null. */
@@ -204,16 +161,6 @@ public with sharing class WeekApplyClear {
   private static Boolean isLocked(ManualWeekPlacements.Placement p, Integer g) {
     for (Integer i = 0; i < p.length; i++) {
       if (ScheduleGridLocks.isLocked(p.grid, g, p.first + i)) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  /** Whether any cell of a placement was changed by hand: all of it is the person's (LOCK-4.1). */
-  private static Boolean isByHand(ManualWeekPlacements.Placement p, Integer g) {
-    for (Integer i = 0; i < p.length; i++) {
-      if (ScheduleGridLocks.isByHand(p.grid, g, p.first + i)) {
         return true;
       }
     }

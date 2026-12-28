@@ -15,6 +15,37 @@ public class AgentUndoTestCalls {
     return (Map<String, Object>) answer.get('undo');
   }
 
+  /** Marks Group A's Monday Period 2 changed by hand, written straight into the saved week. */
+  public static void changedByHand(Id draftId) {
+    ScheduleDays.DayGrid monday = ScheduleDays.read(draftId)[0];
+    ScheduleGridLocks.put(
+      monday.grid,
+      new List<Integer>{
+        GeneratedTestData.GROUP_A,
+        GeneratedTestData.PERIOD_2
+      },
+      ScheduleGridLocks.BY_HAND
+    );
+    ScheduleDaySaves.write(
+      draftId,
+      new List<ScheduleDaySaves.DaySave>{
+        new ScheduleDaySaves.DaySave(monday.day, monday.grid, monday.revision)
+      }
+    );
+  }
+
+  /** That cell as an agent's answer names it for Undo (AgentUndoRecord's marks_found). */
+  public static List<Object> changedByHandFound() {
+    return new List<Object>{
+      new Map<String, Object>{
+        'dateValue' => String.valueOf(GeneratedTestData.MONDAY),
+        'groupId' => GeneratedTestData.ids.get('Group A'),
+        'blockId' => GeneratedTestData.ids.get('Period 2'),
+        'mark' => ScheduleGridLocks.BY_HAND
+      }
+    };
+  }
+
   /** held as the connector sends it: by the schedule. */
   public static Map<String, Object> held(Map<String, Object> entry) {
     return new Map<String, Object>{ (String) entry.get('schedule') => entry };

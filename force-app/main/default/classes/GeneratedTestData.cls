@@ -62,34 +62,6 @@ public class GeneratedTestData {
       .scheduleId;
   }
 
-  /** Marks Group A's Monday Period 2 changed by hand, written straight into the saved week. */
-  public static void changedByHand(Id draftId) {
-    ScheduleDays.DayGrid monday = ScheduleDays.read(draftId)[0];
-    ScheduleGridLocks.put(
-      monday.grid,
-      new List<Integer>{ GROUP_A, PERIOD_2 },
-      ScheduleGridLocks.BY_HAND
-    );
-    ScheduleDaySaves.write(
-      draftId,
-      new List<ScheduleDaySaves.DaySave>{
-        new ScheduleDaySaves.DaySave(monday.day, monday.grid, monday.revision)
-      }
-    );
-  }
-
-  /** That cell as an agent's answer names it for Undo (AgentUndoRecord's marks_found). */
-  public static List<Object> changedByHandFound() {
-    return new List<Object>{
-      new Map<String, Object>{
-        'dateValue' => String.valueOf(MONDAY),
-        'groupId' => ids.get('Group A'),
-        'blockId' => ids.get('Period 2'),
-        'mark' => ScheduleGridLocks.BY_HAND
-      }
-    };
-  }
-
   /** Week 1 of Main, as the screen reads it. */
   public static GeneratedInputs.Inputs inputs() {
     return GeneratedScheduleController.getInputs(

@@ -354,14 +354,14 @@ private class AgentChangesTest {
     System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
-      GeneratedTestData.changedByHand(draftId);
+      AgentUndoTestCalls.changedByHand(draftId);
       Test.startTest();
       List<Object> answer = send('schedule_cell', cell('Gym games', 'Soccer'));
       Test.stopTest();
       Assert.areEqual(200, answer[0], String.valueOf(answer[1]));
       Assert.areEqual(GeneratedTestData.a('Soccer'), periodTwo(draftId));
       Assert.areEqual(
-        GeneratedTestData.changedByHandFound(),
+        AgentUndoTestCalls.changedByHandFound(),
         undo.get('marks_found')
       );
     }

@@ -261,7 +261,7 @@ private class AgentRainyDayTest {
     System.runAs(TestData.scheduler()) {
       ids = GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
-      GeneratedTestData.changedByHand(draftId);
+      AgentUndoTestCalls.changedByHand(draftId);
       Map<String, Object> body = generatedRain('');
       Test.startTest();
       List<Object> answer = send(new AgentRainyDay(), body);
@@ -269,7 +269,7 @@ private class AgentRainyDayTest {
       Assert.areEqual(200, answer[0], String.valueOf(answer[1]));
       Assert.areEqual(a('Soccer'), monday(draftId)[0]);
       Assert.areEqual(
-        GeneratedTestData.changedByHandFound(),
+        AgentUndoTestCalls.changedByHandFound(),
         undo.get('marks_found')
       );
     }
