@@ -232,6 +232,81 @@ describe("c-week-checks: the counter", () => {
     ]);
   });
 
+  // API-1.30: the AI's needs_a_look is the screen's own mark, whatever is or isn't listed.
+  const REASON = { ...LINE, kind: "open" };
+  it.each([
+    ["nothing", {}, [], false, false],
+    ["Open cells with no reason listed", { placed: 1 }, [], true, false],
+    ["an Open cell listed", { placed: 1, open: [REASON] }, [], true, false],
+    [
+      "the only Open cell accepted",
+      { placed: 1, open: [REASON] },
+      [REASON],
+      false,
+      false
+    ],
+    [
+      "one of two Open cells accepted",
+      { placed: 0, open: [REASON] },
+      [REASON],
+      true,
+      false
+    ],
+    [
+      "a cell cleared by hand",
+      { open: [{ ...REASON, kept: true }] },
+      [],
+      false,
+      false
+    ],
+    ["an activity short", { under: MEASURE.under }, [], true, false],
+    ["an activity over", { over: MEASURE.over }, [], true, true],
+    ["a line to look at", { look: MEASURE.look }, [], true, true],
+    ["a note", { notes: [{ ...LINE, kind: "note" }] }, [], true, true],
+    ["setup changed", { setupChanged: true }, [], true, true]
+  ])(
+    "%s: the screen's mark and the AI's needs_a_look agree, on a generated week and one built by hand",
+    async (
+      _,
+      { setupChanged = false, ...some },
+      accepted,
+      generated,
+      manual
+    ) => {
+      const measure = { ...NOTHING, ...some };
+      readAccepted.mockResolvedValue(
+        JSON.stringify(
+          accepted.map((line) => ({ k: line.key, s: null, n: null }))
+        )
+      );
+      const both = async (byHand) => {
+        const element = createElement("c-week-checks", { is: WeekChecks });
+        const told = [];
+        element.addEventListener("lookchange", (e) => told.push(e.detail));
+        Object.assign(element, {
+          measure,
+          resetKey: 1,
+          scheduleId: "s1",
+          byHand,
+          setupChanged
+        });
+        document.body.appendChild(element);
+        await flush();
+        const words = counterWords(
+          measure,
+          accepted,
+          undefined,
+          undefined,
+          setupChanged,
+          byHand
+        );
+        return [told.at(-1).marked, words.needs_a_look];
+      };
+      expect(await both(false)).toEqual([generated, generated]);
+      expect(await both(true)).toEqual([manual, manual]);
+    }
+  );
+
   it("only cells cleared by hand: listed to be explained, with no needs-a-look mark", async () => {
     const element = createElement("c-week-checks", { is: WeekChecks });
     const told = [];
@@ -241,10 +316,12 @@ describe("c-week-checks: the counter", () => {
     document.body.appendChild(element);
     await flush();
     expect(told).toEqual([{ words: "1 cleared by hand", marked: false }]);
-    expect(counterWords({ ...NOTHING, open }, []).needs_a_look).toBe(false);
-    expect(counterWords({ ...NOTHING, open: [LINE] }, []).needs_a_look).toBe(
-      true
-    );
+    // An AI is told which they are, so it never lists them as something to look at.
+    const both = [...open, { ...LINE, key: "k2", kind: "open" }];
+    expect(counterWords({ ...NOTHING, open: both }, []).open).toEqual([
+      { line: LINE.text, can_accept: true, cleared_by_hand: true },
+      { line: LINE.text, can_accept: true }
+    ]);
   });
 
   it("every cell filled and nothing to look at: no list at all", async () => {

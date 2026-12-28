@@ -3,7 +3,10 @@ import readAccepted from "@salesforce/apex/WeekAccepts.accepted";
 import keepAccepted from "@salesforce/apex/WeekAccepts.accept";
 import {
   checkLines,
+  clearedCountOf,
   keptLine,
+  needsALook,
+  openCountOf,
   priorityRowsOf,
   readKept,
   saidOf,
@@ -14,8 +17,6 @@ import { reasonOf, saveFailed } from "c/errors";
 import { moveWithin } from "c/railPop";
 
 /** The Build list's line for a changed setup: not a line of the week's checks. */
-/** How many of these Open lines are cells to fill, not ones the person cleared. */
-const toFill = (lines) => lines.filter((line) => !line.kept).length;
 const SETUP_ROW = {
   key: "setup-changed",
   text: SETUP_CHANGED_WORDS,
@@ -178,16 +179,11 @@ export default class WeekChecks extends LightningElement {
   get offTarget() {
     return this.m.offTarget;
   }
-  /**
-   * How many cells are Open: every one not placed, listed with a reason or not, but for those
-   * accepted. One cleared by hand is not to fill, so it is counted apart.
-   */
   get openCount() {
-    const accepted = toFill(this.m.open || []) - toFill(this.openRows);
-    return this.m.total - this.m.placed - accepted;
+    return openCountOf(this.m, this.openRows);
   }
   get clearedCount() {
-    return this.openRows.length - toFill(this.openRows);
+    return clearedCountOf(this.openRows);
   }
   /** What there is to look at, in the list's own words: "3 Open · 2 short"; empty for nothing. */
   get rowWords() {
@@ -208,18 +204,10 @@ export default class WeekChecks extends LightningElement {
   get hasRows() {
     return this.rowWords !== "";
   }
-  /**
-   * Whether it brings the needs-a-look mark: anything does but cells the person cleared, and by hand
-   * only a real problem.
-   */
+  /** Whether it brings the needs-a-look mark: the AI's rule too, or an Accept that wasn't kept. */
   get marked() {
-    if (!this.byHand && (this.openCount > 0 || this.underRows.length > 0)) {
-      return true;
-    }
-    return (
-      this.overRows.length + this.lookRows.length + this.noteRows.length > 0 ||
-      !!this.acceptProblem
-    );
+    const lines = { ...this.lines, look: this.lookRows };
+    return needsALook(this.m, lines, this.byHand) || !!this.acceptProblem;
   }
   handleKeydown(event) {
     moveWithin(event, this.rows());
