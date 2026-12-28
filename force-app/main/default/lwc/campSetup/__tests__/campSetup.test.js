@@ -1367,6 +1367,98 @@ describe("c-camp-setup", () => {
         expect(seasonValue(element)).toBe("s2");
       });
 
+      // Each of these opens a season when it is done: never over the one picked while it saved.
+      describe("CORE-6.39: a season picked while another is saved stays open", () => {
+        const second = { ...SEASON, Id: "s2", Name: "Summer 2027" };
+        const old = {
+          ...SEASON,
+          Id: "s0",
+          Name: "Summer 2025",
+          Archived__c: true
+        };
+        const ready = async (seasons = [SEASON, second]) => {
+          const element = await renderWith({}, twoCamps);
+          getSeasons.mockReset();
+          getSeasons.mockResolvedValue(nsRecord(seasons));
+          await pickCamp(element, "c1");
+          return element;
+        };
+        const pickSeason = async (element, value) => {
+          q(element, '[data-id="season-picker"]').dispatchEvent(
+            new CustomEvent("change", { detail: { value } })
+          );
+          await flush();
+        };
+        const chooseInMenu = async (element, value) => {
+          q(element, `[data-id="season-menu"] [data-value="${value}"]`).click();
+          await flush();
+        };
+        const deleteAskedAndYes = async (element) => {
+          q(element, '[data-id="edit-season"]').click();
+          await flush();
+          button(element, "Delete Season").click();
+          await flush();
+          openQuestion(element).dispatchEvent(
+            new CustomEvent("answer", { detail: { yes: true } })
+          );
+          await flush();
+        };
+        const afterwards = async (element, saveMock, answer, value) => {
+          expect(saveMock).toHaveBeenCalledTimes(1);
+          await pickSeason(element, "s2");
+          answer(value);
+          await flush();
+          await flush();
+          expect(seasonValue(element)).toBe("s2");
+          expect(q(element, '[data-id="error"]')).toBeNull();
+        };
+
+        it("creating one", async () => {
+          const element = await ready([
+            SEASON,
+            second,
+            { ...SEASON, Id: "s3", Name: "New" }
+          ]);
+          saveRecords.mockClear();
+          const answer = slowOnce(saveRecords);
+          await chooseInMenu(element, "new");
+          validAll(element);
+          button(element, "Create Season").click();
+          await flush();
+          await afterwards(element, saveRecords, answer, nsRecord(["s3"]));
+        });
+
+        it("deleting one", async () => {
+          const element = await ready();
+          deletePreview.mockResolvedValueOnce({ label: "Delete?", lines: [] });
+          deleteRecord.mockClear();
+          const answer = slowOnce(deleteRecord);
+          await deleteAskedAndYes(element);
+          await afterwards(element, deleteRecord, answer);
+        });
+
+        it("archiving one", async () => {
+          const element = await ready();
+          deletePreview.mockResolvedValueOnce({
+            refusal: "Kept as history.",
+            archivable: true
+          });
+          archiveSeason.mockClear();
+          const answer = slowOnce(archiveSeason);
+          await deleteAskedAndYes(element);
+          await afterwards(element, archiveSeason, answer);
+        });
+
+        it("bringing one back", async () => {
+          const element = await ready([SEASON, second, old]);
+          await chooseInMenu(element, "open:s0");
+          bringBackSeason.mockClear();
+          const answer = slowOnce(bringBackSeason);
+          await chooseInMenu(element, "bringBack");
+          await afterwards(element, bringBackSeason, answer);
+        });
+      });
+
       it("New season and Copy this season are a small menu, named, held while the page is busy", async () => {
         const element = await renderWith();
         const menu = q(element, '[data-id="season-menu"]');
