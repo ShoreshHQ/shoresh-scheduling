@@ -559,14 +559,6 @@ describe("locked cells", () => {
 const theirs = (g: number, row: string) => (days: readonly Day[]) =>
   days.map((day, d) => (d === 0 ? dayOf(day, rowsOf(day).with(g, row)) : day));
 
-/** The first group's Monday as it is saved, its marks too: the screen draws only a lock. */
-const isKept = (
-  { records }: Awaited<ReturnType<typeof opened>>,
-  expected: string
-): void => {
-  assert.equal(rowsOf(records.week.schedule.days[0])[0], expected);
-};
-
 describe("Undo and Redo", () => {
   const bare = Array<string>(3).fill(", , , , ");
   it("take back and make again the change and its marks (LOCK-5.2)", async () => {

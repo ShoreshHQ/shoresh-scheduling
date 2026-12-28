@@ -145,6 +145,8 @@ function bySlot(items: readonly Item[]): BySlot {
 class OpenDay {
   readonly #day: Day;
   readonly #rows: Row[];
+  /** Each group's marks before any run. */
+  readonly #marks: readonly (readonly Mark[])[];
   /** How many cells each item is in, by the slot it is said as. */
   readonly #uses = new Map<string, number>();
   /** The day's items by the order they came in, and where each slot's are: a day may say one twice. */
@@ -156,6 +158,7 @@ class OpenDay {
   constructor(day: Day) {
     this.#day = day;
     this.#rows = day.groups.map((_, g) => rowIn(day, g));
+    this.#marks = this.#rows.map(({ locks }) => locks);
     for (const one of day.items) {
       this.#add(slotOf(one), one);
     }
@@ -195,6 +198,10 @@ class OpenDay {
       throw new Error("the day has no such group");
     }
     return row;
+  }
+
+  marksBefore(g: number): readonly Mark[] {
+    return this.#marks[g] ?? [];
   }
 
   /** One group's row as given. The day keeps the items some cell uses; `items` names new ones. */
@@ -520,7 +527,12 @@ function handEdited(
       };
     }
     marksFound.push(
-      ...notSeen(run, its.now.row(at.g).locks, marksIn(its.day, at.g), at.first)
+      ...notSeen(
+        run,
+        its.now.row(at.g).locks,
+        its.now.marksBefore(at.g),
+        at.first
+      )
     );
     its.now.put(
       at.g,

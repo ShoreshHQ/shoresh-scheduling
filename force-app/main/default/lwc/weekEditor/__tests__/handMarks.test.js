@@ -400,6 +400,53 @@ describe("on the grid", () => {
     });
   });
 
+  it("an event put over cells changed by hand names them, and one Undo puts each back with its mark", async () => {
+    const saveRuns = jest.fn().mockResolvedValue({
+      status: "saved",
+      conflicts: [],
+      schedule: marked(
+        ",2,2",
+        [...WITH_SWIM, { kind: "S", id: "ev1", name: "Color War" }],
+        ["1,3,^", "1,,"]
+      )
+    });
+    const element = await render(",2,2", saveRuns, ["1,2,", "1,,"]);
+    element.setup = nsRecord({
+      activities: [],
+      locations: [],
+      special: { specialEvents: [{ Id: "ev1", Name: "Color War" }] }
+    });
+    await flush();
+    const grid = q(element, '[data-id="edit-grid"]');
+    grid.dispatchEvent(
+      new CustomEvent("cellfocus", { detail: { key: "0-1" } })
+    );
+    await flush();
+    grid.dispatchEvent(
+      new CustomEvent("cellselect", { detail: { key: "0-2", extend: true } })
+    );
+    await flush();
+    q(element, "c-build-palette").dispatchEvent(
+      new CustomEvent("pickevent", { detail: { id: "ev1" } })
+    );
+    await flush();
+    const line = q(element, '[data-id="tool-notice"]');
+    expect(line.textContent).toContain(
+      "Replaced 2 changed by hand: Swim · Bunk 1 · Monday; Cleared by hand · Bunk 1 · Monday."
+    );
+    line.querySelector("button").click();
+    await flush();
+    expect(saveRuns).toHaveBeenCalledTimes(2);
+    expect(saveRuns.mock.calls[1][0][0].runs).toEqual([
+      expect.objectContaining({
+        after: ["A:a1", ""],
+        locksBefore: ["2", "2"],
+        locksAfter: ["2", "2"]
+      })
+    ]);
+    expect(q(element, '[data-id="tool-notice"]')).toBeNull();
+  });
+
   // Soccer placed in Period 2 and Swim at Lunch, both undone. Someone else then puts Soccer at
   // Lunch, which comes with the first Redo's save, so the second Redo is asked about.
   it.each(["1", "2", "3"])(

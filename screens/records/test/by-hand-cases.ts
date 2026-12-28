@@ -651,21 +651,21 @@ export const byHandCases: Readonly<
       const second = {
         ...runOf(opened, ["", one]),
         before: after,
-        locked: after.map((slot) => markOf(slot !== "", false))
+        locked: after.map((slot) => markOf(false, slot !== ""))
       };
       const late = await camp.records.save(
         editOf(opened, first, { ...second, before: first.before })
       );
       assert.ok("failure" in late && late.failure.kind === "changedSince");
       await saved(camp, editOf(opened, first, second));
-      const { slots, locks } = rowOf(await open(camp));
+      const { slots, marks } = rowOf(await open(camp));
       assert.deepEqual(
         slots,
         after.map((_, b) => (b === 1 ? one : ""))
       );
       assert.deepEqual(
-        locks,
-        after.map((_, b) => b === 1)
+        marks,
+        after.map((_, b) => (b === 1 ? "2" : ""))
       );
     },
 

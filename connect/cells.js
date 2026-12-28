@@ -356,7 +356,7 @@ function eventEdit(capability, ctx, m, input, weekName) {
       nothing: `Nothing to place: ${m.rangeName(ctx, result.rows)} already holds ${event.Name}.`
     };
   }
-  return { runs: result.runs, label: result.label };
+  return { runs: result.runs, label: result.label, said: result.said };
 }
 
 /**
@@ -459,7 +459,7 @@ function typedIn(ctx, m, input, slot) {
           nothing: `Nothing to change: ${m.rangeName(ctx, result.rows)} already holds ${now}.`
         };
       }
-      return { runs: result.runs, label: result.label };
+      return { runs: result.runs, label: result.label, said: result.said };
     }
     return placed(
       m.placeStep(ctx, slot, `A:${typed.activity.id}`, typed.activity.length),

@@ -100,8 +100,8 @@ private class AgentCellsTest {
       List<Object> answer = send('move_cell', sent);
       Integer used = Limits.getQueries() - before;
       List<String> afterMove = mondayA(draftId);
-      // The screen's hand edit locks what it fills (LOCK-1.1): so does this.
-      Boolean lockedLunch = ScheduleGridLocks.isLocked(
+      // The screen's hand edit marks what it fills (LOCK-1.1): so does this.
+      String lunchMark = ScheduleGridLocks.markAt(
         ScheduleDays.read(draftId)[0].grid,
         GeneratedTestData.GROUP_A,
         GeneratedTestData.LUNCH
@@ -122,7 +122,11 @@ private class AgentCellsTest {
       Assert.areEqual(MOVED + '.', answer[1]);
       Assert.areEqual('', afterMove[GeneratedTestData.PERIOD_2]);
       Assert.areEqual(gym, afterMove[GeneratedTestData.LUNCH]);
-      Assert.isTrue(lockedLunch, 'The moved cell is locked');
+      Assert.areEqual(
+        ScheduleGridLocks.BY_HAND,
+        lunchMark,
+        'The moved cell is marked'
+      );
       Assert.areEqual(0, kept);
       Assert.isTrue(used < 32, 'A move used ' + used + ' queries');
       Assert.areEqual(200, undone[0], String.valueOf(undone[1]));

@@ -318,3 +318,49 @@ describe("copy and paste", () => {
     });
   });
 });
+
+// Greg, 2026-12-27: a hand edit isn't locked, so what the person puts over it goes in, and says so.
+describe("replacing cells changed by hand", () => {
+  const MON = "2026-06-29";
+  // Bunk 1: Soccer changed by hand, Boating with only its second block marked. Bunk 2: Soccer as
+  // built, Gym games changed by hand. Bunk 3: Period 1 cleared by hand.
+  const BY_HAND = new Set(
+    ["g1|t1", "g1|t3", "g2|t2", "g3|t1"].map((at) => `${MON}|${at}|hand`)
+  );
+
+  it("an event names each one once, a longer one whole, and the cell cleared by hand", () => {
+    const range = { day: 0, groups: [0, 1, 2], top: 0, bottom: 1 };
+    const placed = (ctx) => placeOverRange(ctx, range, "S:ev1", "Color War");
+    expect(placed(ctxOf(draftOf(), BY_HAND)).said).toBe(
+      "Replaced 4 changed by hand: Soccer · Bunk 1 · Monday; Boating · Bunk 1 · Monday; Gym games · Bunk 2 · Monday; Cleared by hand · Bunk 3 · Monday."
+    );
+    // As built, and on Manual Build (no marks): nothing to say.
+    expect(placed(ctxOf(draftOf(), new Set())).said).toBeNull();
+    expect(placed(ctxOf()).said).toBeNull();
+  });
+
+  it("a paste names them, but not one that already holds the same", () => {
+    const ctx = ctxOf(draftOf(), BY_HAND);
+    const copied = copyRange(ctx, {
+      day: 0,
+      groups: [1],
+      top: 0,
+      bottom: 1
+    });
+    const step = pasteOnDay(ctx, copied.clip, { day: 0, group: 0, block: 0 });
+    // Bunk 1 has Soccer in Period 1 already; Gym games takes the place of Boating.
+    expect(step.said).toBe(
+      "Replaced 1 changed by hand: Boating · Bunk 1 · Monday."
+    );
+  });
+
+  it("a rainy day counts those it switched", () => {
+    const draft = draftOf();
+    expect(rainyDay(ctxOf(draft, BY_HAND), draft, MON).said).toBe(
+      "1 switched to rain plans (1 changed by hand), 1 full"
+    );
+    expect(rainyDay(ctxOf(draft, new Set()), draft, MON).said).toBe(
+      "1 switched to rain plans, 1 full"
+    );
+  });
+});

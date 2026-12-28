@@ -14,7 +14,7 @@
  * GATE_CASES do the same for the one lock gate (LockGate.firstKept against locks.js
  * lockedChange, LOCK-4.13): the same row, locks, runs and Undo column ("-": every case is an
  * edit; an Undo or Redo is left out by its caller, pinned through the real saves instead:
- * GeneratedLocksTest undoAndRedoRestoreTheLocksFromBeforeTheirStep, saveQueue.test.js); then the
+ * GeneratedLocksTest undoAndRedoRestoreTheMarksFromBeforeTheirStep, saveQueue.test.js); then the
  * first locked cell the runs would alter (judged on the locks before the edit), or "-" for none.
  */
 @IsTest

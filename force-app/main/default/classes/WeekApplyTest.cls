@@ -194,8 +194,8 @@ private class WeekApplyTest {
     }
   }
 
-  // WEEK-6.2, LOCK-1.1: on Generated what it fills is locked, as a hand edit's is (the source's
-  // own lock doesn't come along); an Open cell isn't; applying again keeps it and lists it.
+  // WEEK-6.2, LOCK-1.1: on Generated what it fills is changed by hand, as a hand edit's is (the
+  // source's own mark doesn't come along); an Open cell isn't; applying again replaces and names it.
   @IsTest
   static void whatItFillsOnGeneratedIsChangedByHandSoApplyingAgainReplacesAndNamesIt() {
     System.runAs(TestData.scheduler()) {
@@ -334,7 +334,7 @@ private class WeekApplyTest {
   }
 
   // WEEK-6.2, GEN-10.13: Rebuild keeps what Apply filled, as it keeps a hand edit: a build that
-  // changes it is refused, and one around it is saved with the cell and its lock kept.
+  // changes it is refused, and one around it is saved with the cell and its mark kept.
   @IsTest
   static void aRebuildAfterApplyKeepsTheCellsItFilled() {
     System.runAs(TestData.scheduler()) {
@@ -381,8 +381,9 @@ private class WeekApplyTest {
           new List<String>{ 'Group A', 'Period 2' }
         )
       );
-      Assert.isTrue(
-        WeekApplyTestData.isLocked(
+      Assert.areEqual(
+        ScheduleGridLocks.BY_HAND,
+        WeekApplyTestData.markAt(
           target,
           WeekApplyTestData.W2,
           new List<String>{ 'Group A', 'Period 2' }

@@ -1,13 +1,16 @@
 /**
  * What Apply to other weeks makes of one week's days (WeekApplyPlan, WeekApplyClear, WeekApplyKeep):
  * what the other week doesn't have comes off, then its cells go in as a week started from another's do
- * (copy-week.ts). What is locked, away or missing stays, and is said. Nothing is saved here.
+ * (copy-week.ts). What is locked, away or missing stays, and is said. What a person changed by hand and
+ * didn't lock is replaced as anything else is, and is said too. Nothing is saved here.
  */
 import type { Day, Run } from "../../../screens/records/records.ts";
 import {
-  locksIn,
+  marksIn,
   OPEN,
   ownerOf,
+  saysByHand,
+  saysLocked,
   slotsIn
 } from "../../../screens/records/slots.ts";
 import {
@@ -28,6 +31,8 @@ export interface ApplyPlan {
   readonly runs: readonly Run[];
   readonly cellsChanging: number;
   readonly keptLocked: string[];
+  /** What a person changed by hand that it takes off, or a cell they cleared that it fills. */
+  readonly handEditsReplaced: string[];
   readonly leftOut: string[];
 }
 
@@ -66,8 +71,8 @@ function cellsChangedBy(runs: readonly Run[]): number {
 
 /**
  * `target` and `from` say names as lines should. `groups`: the program's, in order, as lines name them.
- * `relocks`: on Generated Schedule what is already the same is taken off and put back, so that it is
- * locked as all that is copied is, and a Rebuild keeps the whole repeated week (WEEK-6.20).
+ * `marksSame`: on Generated Schedule what is already the same is taken off and put back, so that it is
+ * marked changed by hand as all that is copied is, and a Rebuild keeps the whole repeated week (WEEK-6.20).
  */
 export function applyPlan(
   target: readonly Day[],
@@ -75,17 +80,19 @@ export function applyPlan(
   rules: WeekRules,
   {
     groups,
-    relocks,
+    marksSame,
     daysThatStay
   }: {
     readonly groups: readonly { readonly id: string; readonly name: string }[];
-    readonly relocks: boolean;
+    readonly marksSame: boolean;
     readonly daysThatStay: DaysThatStay;
   }
 ): ApplyPlan {
   const working = target.map(filling);
   const runs: Run[] = [];
   const keptLocked: string[] = [];
+  /** Each with, for a cell they cleared, whether something is in it by now. */
+  const handEdits: { line: string; isReplaced: () => boolean }[] = [];
   const noDay: string[] = [];
   const stays = new Set<string>();
   const cantGo: string[] = [];
@@ -128,16 +135,14 @@ export function applyPlan(
       runs.push(runOf(day, g, placement, "clear"));
       slots[g]?.fill(OPEN, first, first + length);
     };
-    if (
-      locksIn(day, g)
-        .slice(first, first + length)
-        .includes(true)
-    ) {
-      keptLocked.push(`${line} · ${day.blocks[first]?.name ?? ""}`);
+    const marks = marksIn(day, g).slice(first, first + length);
+    const placed = `${line} · ${day.blocks[first]?.name ?? ""}`;
+    if (marks.some(saysLocked)) {
+      keptLocked.push(placed);
       return;
     }
     if (holds(day, placement, other, other.row)) {
-      if (relocks && canGoBack(to, g, placement)) {
+      if (marksSame && canGoBack(to, g, placement)) {
         clear();
       }
       return;
@@ -148,6 +153,9 @@ export function applyPlan(
     } else if (ownerOf(slot).startsWith("S:")) {
       cantGo.push(`${line}: ${rules.whyNotItem(slot) ?? ""}`);
     } else {
+      if (marks.some(saysByHand)) {
+        handEdits.push({ line: placed, isReplaced: () => true });
+      }
       clear();
     }
   };
@@ -165,10 +173,16 @@ export function applyPlan(
         continue;
       }
       const row = slots[g] ?? [];
-      const locks = locksIn(day, g);
+      const marks = marksIn(day, g);
       for (const [b, { name }] of day.blocks.entries()) {
-        if (row[b] === OPEN && locks[b] === true) {
+        const mark = marks[b] ?? "";
+        if (row[b] === OPEN && saysLocked(mark)) {
           keptLocked.push(`Locked empty · ${said} · ${name}`);
+        } else if (row[b] === OPEN && saysByHand(mark)) {
+          handEdits.push({
+            line: `Cleared by hand · ${said} · ${name}`,
+            isReplaced: () => slots[g]?.[b] !== OPEN
+          });
         }
       }
       const otherRow = { day: other, row: slotsIn(other, og) };
@@ -208,6 +222,9 @@ export function applyPlan(
     runs: all,
     cellsChanging: cellsChangedBy(all),
     keptLocked,
+    handEditsReplaced: handEdits
+      .filter(({ isReplaced }) => isReplaced())
+      .map(({ line }) => line),
     leftOut: [...noDay, ...stays, ...cantGo, ...copied.leftOut]
   };
 }

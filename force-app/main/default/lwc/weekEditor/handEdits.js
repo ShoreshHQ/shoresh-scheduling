@@ -12,7 +12,7 @@
  * electivePlaces (each elective set's places) }.
  * A position is { day, group, block }: indexes into the week, that day's groups and its time blocks.
  */
-import { dayLabel, groupNamesShown } from "c/scheduleViews";
+import { dayLabel, groupNamesShown, handKey } from "c/scheduleViews";
 import {
   OPEN,
   editRun,
@@ -368,8 +368,8 @@ export function rangeName(ctx, rows) {
 
 /**
  * A special event or elective set (its identity, called name) put over rows (rowsCovered):
- * { runs, label } (no runs when nothing changes) or { refused, locked }. Only a Lock stops a hand
- * edit. eachBlock: as eventRuns.
+ * { runs, label, said } (no runs when nothing changes; said: the hand edits it replaces, replacedText)
+ * or { refused, locked }. Only a Lock stops a hand edit. eachBlock: as eventRuns.
  */
 export function placeOverStep(ctx, rows, item, name, eachBlock = false) {
   const result = eventRuns(
@@ -385,7 +385,11 @@ export function placeOverStep(ctx, rows, item, name, eachBlock = false) {
   );
   return result.refused
     ? { refused: lockedWords(ctx, result.at), locked: result.at }
-    : { runs: result.runs, label: `Placed ${name} · ${rangeName(ctx, rows)}` };
+    : {
+        runs: result.runs,
+        label: `Placed ${name} · ${rangeName(ctx, rows)}`,
+        said: replacedText(ctx, ctx.week, result.runs)
+      };
 }
 
 /**
@@ -662,16 +666,69 @@ function pasteLeftOutText(ctx, week, leftOut) {
   });
 }
 
-/** A tool's words for what stayed or was left out, from its result (tools.js toolRuns). */
+/**
+ * The placements changed by hand that runs take the place of, each once: { day, group, slot }. A
+ * cell cleared by hand counts only when something goes in it. None on Manual Build (no marks).
+ */
+function replacedByHand(ctx, week, runs) {
+  const locks = ctx.liveLocks;
+  const found = new Map();
+  if (!locks || !locks.size) {
+    return [];
+  }
+  runs.forEach((run) => {
+    const day = week[run.day];
+    const groupId = day.groups[run.group].id;
+    run.after.forEach((after, i) => {
+      const at = placement(day, run.group, run.first + i);
+      const key = `${run.day}|${run.group}|${at.first}`;
+      if (after === run.before[i] || found.has(key)) {
+        return;
+      }
+      const byHand = day.blocks
+        .slice(at.first, at.first + at.length)
+        .some((b) => locks.has(handKey(lockKey(day.dateValue, groupId, b.id))));
+      if (byHand) {
+        found.set(key, { day: run.day, group: run.group, slot: at.slot });
+      }
+    });
+  });
+  return [...found.values()];
+}
+
+/** "Replaced 2 changed by hand: Swim · Bunk 1 · Monday; Cleared by hand · Bunk 2 · Monday." or null. */
+function replacedText(ctx, week, runs) {
+  const said = listText(
+    replacedByHand(ctx, week, runs),
+    "changed by hand",
+    (o) =>
+      o.slot === OPEN
+        ? `Cleared by hand · ${ctx.groupNameOf(week[o.day].groups[o.group])} · ${ctx.dayNameOf(week[o.day].dateValue)}`
+        : placementName(ctx, week, o.day, o.group, o.slot)
+  );
+  return said && `Replaced ${said}`;
+}
+
+/** A tool's words for what stayed, was left out or replaced, from its result (tools.js toolRuns). */
 export function toolWords(ctx, tool, result) {
   if (tool.kind === "rain") {
-    return rainCounts(result.rain);
+    return rainCounts(
+      result.rain,
+      replacedByHand(ctx, result.week, result.runs).length
+    );
   }
   if (tool.kind === "clear") {
     return stayedText(ctx, result.week, result.stayed);
   }
   if (tool.kind === "paste") {
-    return pasteLeftOutText(ctx, result.week, result.leftOut);
+    return (
+      [
+        replacedText(ctx, result.week, result.runs),
+        pasteLeftOutText(ctx, result.week, result.leftOut)
+      ]
+        .filter(Boolean)
+        .join(" ") || null
+    );
   }
   const from = result.week.findIndex((d) => d.dateValue === tool.from);
   return from < 0 ? null : leftOutText(ctx, result.week, from, result.leftOut);

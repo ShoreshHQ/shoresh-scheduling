@@ -868,7 +868,7 @@ describe("versions of the generated week", () => {
     assert.equal((await inputs()).option, 1);
   });
 
-  it("come back with their own locks and time blocks, and what a person placed is locked", async () => {
+  it("come back with their own locks and time blocks, and what a person placed is changed by hand", async () => {
     const camp = open();
     await build([0]);
     const days = await blankDays(camp);
@@ -903,7 +903,7 @@ describe("versions of the generated week", () => {
     const [monday] = (await inputs()).days;
     assert.equal(monday?.rows[0], "3,2,,,1,");
     // Its fixed activity, the last filled, never is (LOCK-1.3).
-    assert.equal(monday.locks[0], "1,1,2,,,");
+    assert.equal(monday.locks[0], "2,2,2,,,");
     assert.deepEqual(
       await generated.restore("short", (await inputs()).revision),
       []

@@ -13,6 +13,7 @@ import { saveFailed } from "c/errors";
 import { mergedWith } from "./specials";
 import { placeOver } from "./commands";
 import { during } from "./stayPut";
+import { sayReplaced } from "./toolFlows";
 
 /**
  * "Take off <day>" (ADR 0014 slice 6; desktop "Remove from this day"): the host takes the
@@ -101,8 +102,8 @@ export function placeEvent(page, eventId, cell) {
 }
 
 /**
- * An event's or elective set's runs (placeOverStep) made as one Undo step, or why not, said. The
- * cell keeps focus, or the cell it is now drawn as one with.
+ * An event's or elective set's runs (placeOverStep) made as one Undo step, the hand edits it
+ * replaced named, or why not, said. The cell keeps focus, or the cell it is now drawn as one with.
  */
 function commitPlaced(page, result, cell) {
   if (result.refused) {
@@ -114,6 +115,7 @@ function commitPlaced(page, result, cell) {
     return;
   }
   if (page.commit(result.runs, result.label, cell.key)) {
+    sayReplaced(page, result.label, result.said);
     // The cell keeps focus, or the cell it is now drawn as one with (its own may be gone).
     const grid = page.template.querySelector('[data-id="edit-grid"]');
     if (grid) {

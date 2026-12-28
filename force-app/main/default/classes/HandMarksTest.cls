@@ -502,7 +502,7 @@ private class HandMarksTest {
     }
   }
 
-  // LOCK-5.6: what a line says of each kind of mark.
+  // LOCK-5.6: what a line says of each kind of mark its cells hold.
   @IsTest
   static void aLineSaysWhatAMarkMeans() {
     SetupMatchLines lines = new SetupMatchLines(null, null, null);
@@ -511,7 +511,22 @@ private class HandMarksTest {
       lines.withLock('Open', new Set<String>{ SetupMatchChoices.CLEARED })
     );
     Assert.areEqual(
-      'Swim (Locked)',
+      'Locked empty + Cleared by hand',
+      lines.withLock(
+        'Open',
+        new Set<String>{
+          SetupMatchChoices.CLEARED,
+          SetupMatchChoices.LOCKED_EMPTY
+        }
+      )
+    );
+    Assert.areEqual(
+      'Open (changed by hand)',
+      lines.withLock('Open', new Set<String>{ SetupMatchChoices.BY_HAND }),
+      'An activity called Open'
+    );
+    Assert.areEqual(
+      'Swim (Locked, changed by hand)',
       lines.withLock(
         'Swim',
         new Set<String>{ SetupMatchChoices.LOCKED, SetupMatchChoices.BY_HAND }

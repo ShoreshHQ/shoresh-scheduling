@@ -18,12 +18,7 @@
  */
 import { LIMIT, inverse } from "c/undo";
 import { serverRunsOf } from "./handEdits";
-import {
-  foldRun,
-  lockedChange,
-  runsAsSent,
-  withMarksFound
-} from "./locks";
+import { foldRun, lockedChange, runsAsSent, withMarksFound } from "./locks";
 
 /**
  * A new hand edit. runs: the edit's runs ({ day, group, first, before, after }, indexes into

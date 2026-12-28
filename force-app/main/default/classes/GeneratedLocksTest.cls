@@ -1,6 +1,6 @@
 /**
  * Locks on Generated Schedule (ADR 0010 G4), as a scheduler with the Shoresh Scheduler
- * permission set: a hand edit locks what it fills; Lock and Unlock a cell (its whole placement),
+ * permission set: a hand edit marks what it fills as changed by hand; Lock and Unlock a cell (its whole placement),
  * a day or a group, never a fixed or recurring activity; Rebuild, Try another and Fill the open
  * cells keep every locked cell, and the server refuses a build that changes one; Start over
  * clears the locks after keeping a version that has them. Camp and helpers: GeneratedTestData
@@ -18,6 +18,11 @@ private class GeneratedLocksTest {
     ScheduleGridLocks.LOCKED
   };
   private static final List<String> PERIOD_2 = new List<String>{ '', '1', '' };
+  private static final List<String> PERIOD_2_BY_HAND = new List<String>{
+    '',
+    '2',
+    ''
+  };
 
   private static GeneratedWeek.LockChange change(
     String action,
@@ -73,23 +78,19 @@ private class GeneratedLocksTest {
     );
   }
 
-  /** Locked cells of one day and group, as stored ('1' or ''). */
+  /** The marks of one day and group's cells, as stored ('1' locked, '2' changed by hand). */
   private static List<String> locks(Id draftId, List<Integer> dayAndGroup) {
     ScheduleGrid grid = ScheduleDays.read(draftId)[dayAndGroup[0]].grid;
     List<String> result = new List<String>();
     for (Integer b = 0; b < grid.blocks.size(); b++) {
-      result.add(
-        ScheduleGridLocks.isLocked(grid, dayAndGroup[1], b)
-          ? ScheduleGridLocks.LOCKED
-          : ''
-      );
+      result.add(ScheduleGridLocks.markAt(grid, dayAndGroup[1], b));
     }
     return result;
   }
 
   // LOCK-1.1
   @IsTest
-  static void aHandEditLocksWhatItFillsAndUnlocksWhatItLeavesOpen() {
+  static void aHandEditMarksWhatItFillsAndNotWhatItLeavesOpen() {
     System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
@@ -122,7 +123,7 @@ private class GeneratedLocksTest {
       );
       Assert.isTrue(placed.conflicts.isEmpty());
       Assert.areEqual(
-        new List<String>{ '', '', '1' },
+        new List<String>{ '', '', '2' },
         locks(draftId, GeneratedTestData.at(0, GeneratedTestData.GROUP_A))
       );
       Assert.areEqual(
@@ -131,9 +132,9 @@ private class GeneratedLocksTest {
       );
       // The answer names what the days are saved at now, for the next whole-week save.
       Assert.areEqual(GeneratedTestData.inputs().revision, placed.revision);
-      // The locks reach the screen with the days.
+      // The marks reach the screen with the days.
       Assert.areEqual(
-        new List<String>{ ',,1', ',,', ',,' },
+        new List<String>{ ',,2', ',,', ',,' },
         placed.schedule.days[0].locks
       );
       Assert.isTrue(placed.schedule.days[1].locks.isEmpty());
@@ -412,7 +413,7 @@ private class GeneratedLocksTest {
           GeneratedTestData.PERIOD_2
         ]
       );
-      // Unlocked first, as the screen asks, it is made, and the cell is locked again.
+      // Unlocked first, as the screen asks, it is made, and the cell is changed by hand.
       GeneratedWeek.LockChange unlock = cell(
         GeneratedTestData.MONDAY,
         ids.get('Group A'),
@@ -429,7 +430,7 @@ private class GeneratedLocksTest {
         ]
       );
       Assert.areEqual(
-        PERIOD_2,
+        PERIOD_2_BY_HAND,
         locks(draftId, GeneratedTestData.at(0, GeneratedTestData.GROUP_A))
       );
     }
@@ -437,7 +438,7 @@ private class GeneratedLocksTest {
 
   // LOCK-1.3
   @IsTest
-  static void aHandEditLocksWholePlacementsButNeverAFixedActivity() {
+  static void aHandEditMarksWholePlacementsButNeverAFixedActivity() {
     System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
@@ -463,18 +464,10 @@ private class GeneratedLocksTest {
         )
       );
       Assert.areEqual(
-        PERIOD_2,
+        PERIOD_2_BY_HAND,
         locks(draftId, GeneratedTestData.at(0, GeneratedTestData.GROUP_A))
       );
-      // Unlocked, then made two blocks long by hand: both are locked (a locked placement is
-      // never made longer, LOCK-4.13).
-      GeneratedWeek.LockChange unlock = cell(
-        GeneratedTestData.MONDAY,
-        ids.get('Group A'),
-        ids.get('Period 2')
-      );
-      unlock.action = GeneratedWeek.UNLOCK;
-      setLocks(draftId, new List<GeneratedWeek.LockChange>{ unlock });
+      // Then made two blocks long by hand, with nothing to unlock first: both are marked.
       SlotEdits.Edit longer = SlotRunsTestData.edit(
         SlotRunsTestData.at(
           GeneratedTestData.MONDAY,
@@ -489,7 +482,7 @@ private class GeneratedLocksTest {
       );
       Assert.isTrue(handEdit(draftId, longer).conflicts.isEmpty());
       Assert.areEqual(
-        new List<String>{ '', '1', '1' },
+        new List<String>{ '', '2', '2' },
         locks(draftId, GeneratedTestData.at(0, GeneratedTestData.GROUP_A))
       );
     }
@@ -818,7 +811,7 @@ private class GeneratedLocksTest {
 
   // LOCK-5.2
   @IsTest
-  static void undoAndRedoRestoreTheLocksFromBeforeTheirStep() {
+  static void undoAndRedoRestoreTheMarksFromBeforeTheirStep() {
     System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
@@ -829,7 +822,7 @@ private class GeneratedLocksTest {
         ids.get('Group A'),
         ids.get('Period 2')
       );
-      // Swim over Gym games by hand: locked.
+      // Swim over Gym games by hand: marked.
       handEdit(
         draftId,
         SlotRunsTestData.edit(
@@ -839,10 +832,10 @@ private class GeneratedLocksTest {
         )
       );
       Assert.areEqual(
-        PERIOD_2,
+        PERIOD_2_BY_HAND,
         locks(draftId, GeneratedTestData.at(0, GeneratedTestData.GROUP_A))
       );
-      // Undo: Gym games back, and unlocked as it was before the step.
+      // Undo: Gym games back, and unmarked as it was before the step.
       SlotEdits.Edit undo = SlotRunsTestData.edit(
         SlotRunsTestData.at(
           GeneratedTestData.MONDAY,
@@ -852,7 +845,7 @@ private class GeneratedLocksTest {
         new List<String>{ GeneratedTestData.a('Swim') },
         new List<String>{ GeneratedTestData.a('Gym games') }
       );
-      undo.runs[0].locksBefore = new List<String>{ ScheduleGridLocks.LOCKED };
+      undo.runs[0].locksBefore = new List<String>{ ScheduleGridLocks.BY_HAND };
       undo.runs[0].locksAfter = new List<String>{ '' };
       Assert.isTrue(handEdit(draftId, undo).conflicts.isEmpty());
       Assert.areEqual(
@@ -865,7 +858,7 @@ private class GeneratedLocksTest {
         NONE,
         locks(draftId, GeneratedTestData.at(0, GeneratedTestData.GROUP_A))
       );
-      // Redo: Swim again, locked as the step left it.
+      // Redo: Swim again, marked as the step left it.
       SlotEdits.Edit redo = SlotRunsTestData.edit(
         SlotRunsTestData.at(
           GeneratedTestData.MONDAY,
@@ -875,10 +868,10 @@ private class GeneratedLocksTest {
         new List<String>{ GeneratedTestData.a('Gym games') },
         new List<String>{ GeneratedTestData.a('Swim') }
       );
-      redo.runs[0].locksAfter = new List<String>{ ScheduleGridLocks.LOCKED };
+      redo.runs[0].locksAfter = new List<String>{ ScheduleGridLocks.BY_HAND };
       handEdit(draftId, redo);
       Assert.areEqual(
-        PERIOD_2,
+        PERIOD_2_BY_HAND,
         locks(draftId, GeneratedTestData.at(0, GeneratedTestData.GROUP_A))
       );
     }
@@ -886,7 +879,7 @@ private class GeneratedLocksTest {
 
   // LOCK-1.1
   @IsTest
-  static void onlyTheCellsAHandEditChangesAreLocked() {
+  static void onlyTheCellsAHandEditChangesAreMarked() {
     System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
@@ -909,7 +902,7 @@ private class GeneratedLocksTest {
         )
       );
       Assert.areEqual(
-        new List<String>{ '', '', '1' },
+        new List<String>{ '', '', '2' },
         locks(draftId, GeneratedTestData.at(0, GeneratedTestData.GROUP_A))
       );
     }
@@ -917,7 +910,7 @@ private class GeneratedLocksTest {
 
   // LOCK-4.1
   @IsTest
-  static void anActivityMadeShorterByHandIsLockedAsItIsLeft() {
+  static void anActivityMadeShorterByHandIsMarkedAsItIsLeft() {
     System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       // Generated with Swim two blocks long in Group A's Monday Period 2 and Lunch, unlocked.
@@ -954,9 +947,9 @@ private class GeneratedLocksTest {
           new List<String>{ GeneratedTestData.a('Swim'), '' }
         )
       );
-      // What is left is locked, so a build keeps it short; the cell it gave up is free.
+      // What is left is marked, so a build keeps it short; the cell it gave up is free.
       Assert.areEqual(
-        PERIOD_2,
+        PERIOD_2_BY_HAND,
         locks(draftId, GeneratedTestData.at(0, GeneratedTestData.GROUP_A))
       );
     }

@@ -75,6 +75,11 @@
                 </label>
                 <template lwc:if={row.hasLines}>
                   <ul class="lines">
+                    <template for:each={row.byHand} for:item="line">
+                      <li key={line.key} class="line" data-id="by-hand">
+                        <span>{line.text}</span>
+                      </li>
+                    </template>
                     <template for:each={row.kept} for:item="line">
                       <li key={line.key} class="line" data-id="kept">
                         <c-lock label="Locked"></c-lock>
