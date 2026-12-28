@@ -34,16 +34,20 @@ public class AgentUndoTestCalls {
     );
   }
 
-  /** That cell as an agent's answer names it for Undo (AgentUndoRecord's marks_found). */
+  /** That cell as an agent's answer names it for Undo (AgentUndoRecord's marks_found), as read from JSON. */
   public static List<Object> changedByHandFound() {
-    return new List<Object>{
-      new Map<String, Object>{
-        'dateValue' => String.valueOf(GeneratedTestData.MONDAY),
-        'groupId' => GeneratedTestData.ids.get('Group A'),
-        'blockId' => GeneratedTestData.ids.get('Period 2'),
-        'mark' => ScheduleGridLocks.BY_HAND
-      }
-    };
+    return (List<Object>) JSON.deserializeUntyped(
+      JSON.serialize(
+        new List<Object>{
+          new Map<String, Object>{
+            'dateValue' => String.valueOf(GeneratedTestData.MONDAY),
+            'groupId' => GeneratedTestData.ids.get('Group A'),
+            'blockId' => GeneratedTestData.ids.get('Period 2'),
+            'mark' => ScheduleGridLocks.BY_HAND
+          }
+        }
+      )
+    );
   }
 
   /** held as the connector sends it: by the schedule. */
