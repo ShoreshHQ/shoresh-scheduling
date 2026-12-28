@@ -331,12 +331,7 @@ describe("on the grid", () => {
         [...WITH_SWIM, { kind: "A", id: "a3", name: "Soccer", gone: false }],
         ["1,2,3", "1,,"]
       );
-      const cleared = {
-        ...theirs,
-        days: theirs.days.map((day, d) =>
-          d === 0 ? { ...day, rows: ["1,,3", "1,,"], locks: [",,", ",,"] } : day
-        )
-      };
+      const cleared = marked(",,", theirs.days[0].items, ["1,,3", "1,,"]);
       const saveRuns = jest
         .fn()
         .mockResolvedValueOnce({
