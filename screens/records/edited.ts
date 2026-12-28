@@ -304,9 +304,21 @@ export interface ChangedRow {
   readonly byBuild: boolean;
 }
 
+/** The marks a cell answers to: its own, and for a build all of its placement's (LOCK-4.1). */
+function marksOver({ was, marks, byBuild }: ChangedRow, b: number): Mark[] {
+  const { first, length } = byBuild
+    ? placementAt(was, b)
+    : { first: b, length: 1 };
+  return marks.slice(first, first + length);
+}
+
 /** Which of a row's cells the change may not alter. */
-export const keptCells = ({ marks, byBuild }: ChangedRow): boolean[] =>
-  marks.map((mark) => (byBuild ? mark !== "" : saysLocked(mark)));
+export const keptCells = (row: ChangedRow): boolean[] =>
+  row.marks.map((_, b) =>
+    marksOver(row, b).some((mark) =>
+      row.byBuild ? mark !== "" : saysLocked(mark)
+    )
+  );
 
 type Edited =
   | {
@@ -674,13 +686,14 @@ export function lockGateRequest(row: ChangedRow): string {
 
 /** The refusal of a change to a cell the gate says stays. */
 export function lockedAt(
-  { date, group, timeBlocks, marks }: ChangedRow,
+  row: ChangedRow,
   cell: number
 ): { readonly failure: Failure } {
-  return refused(saysLocked(marks[cell] ?? "") ? "cellLocked" : "cellByHand", {
-    day: date,
-    group,
-    timeBlock: timeBlocks[cell] ?? ""
+  const isLocked = marksOver(row, cell).some(saysLocked);
+  return refused(isLocked ? "cellLocked" : "cellByHand", {
+    day: row.date,
+    group: row.group,
+    timeBlock: row.timeBlocks[cell] ?? ""
   });
 }
 

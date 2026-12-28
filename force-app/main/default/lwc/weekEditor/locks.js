@@ -94,6 +94,16 @@ export function lockKey(dateValue, groupId, blockId) {
  * (connect/cells.js) both ask this, so a person's lock holds for both (LOCK-4.1).
  */
 export function isLockedAt(week, locks, slot) {
+  return anyOf(week, locks, slot, (key) => key);
+}
+
+/** Whether a cell was changed by hand, on any time block of its placement (as isLockedAt). */
+export function isByHandAt(week, locks, slot) {
+  return anyOf(week, locks, slot, handKey);
+}
+
+/** Whether any time block of a cell's placement has a mark (keyOf: that mark's key, from the cell's). */
+function anyOf(week, locks, slot, keyOf) {
   if (!locks || !locks.size) {
     return false;
   }
@@ -102,7 +112,9 @@ export function isLockedAt(week, locks, slot) {
   const at = placement(day, slot.group, slot.block);
   return day.blocks
     .slice(at.first, at.first + at.length)
-    .some((block) => locks.has(lockKey(day.dateValue, groupId, block.id)));
+    .some((block) =>
+      locks.has(keyOf(lockKey(day.dateValue, groupId, block.id)))
+    );
 }
 
 /** The marks with those a save found that weren't as seen ({ dateValue, groupId, blockId, mark }). */

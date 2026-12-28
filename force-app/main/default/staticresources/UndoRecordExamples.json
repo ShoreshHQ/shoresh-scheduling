@@ -1,5 +1,5 @@
 {
-  "about": "What a change through an agent or the command line leaves for undo_last_change (API-1.14, API-1.148, API-1.176): the record Salesforce makes (AgentUndoRecord, one maker per kind, checked by AgentUndoRecordTest) and the connector holds and sends back (connect/undo.js, checked by connect/__tests__/undoRecord.test.js). make: the kind's maker, given schedule and label (and a lock the Lock menu's choice); steps: what the change adds after, in order (after: the revision just after it; keeping: the version kept first and its name; naming: only the name); SCHEDULE and VERSION stand for a schedule's and a version's record ids. record: what the answer carries, every key (null ones too), without made (when it was made, a time each side checks on its own). connector: what the connector then holds for the schedule as Undo would send it (holds; null: nothing), after the examples named in after were held first (back: what the connector worked out for it, as cells.js and week.js give it).",
+  "about": "What a change through an agent or the command line leaves for undo_last_change (API-1.14, API-1.148, API-1.176): the record Salesforce makes (AgentUndoRecord, one maker per kind, checked by AgentUndoRecordTest) and the connector holds and sends back (connect/undo.js, checked by connect/__tests__/undoRecord.test.js). make: the kind's maker, given schedule and label (and a lock the Lock menu's choice); steps: what the change adds after, in order (after: the revision just after it; keeping: the version kept first and its name; naming: only the name; finding: the cells whose mark was not as read, each with the one it had); SCHEDULE and VERSION stand for a schedule's and a version's record ids. record: what the answer carries, every key (null ones too), without made (when it was made, a time each side checks on its own). connector: what the connector then holds for the schedule as Undo would send it (holds; null: nothing), after the examples named in after were held first (back: what the connector worked out for it, as cells.js and week.js give it).",
   "records": [
     {
       "name": "a cell changed on a week",
@@ -29,6 +29,60 @@
           "schedule": "SCHEDULE",
           "kind": "edit",
           "label": "Changed Swim on Monday",
+          "made": "2026-12-01T15:42:00.000Z",
+          "seen": "rev-2",
+          "version": null,
+          "version_name": null
+        }
+      }
+    },
+    {
+      "name": "a cell changed whose mark wasn't as read",
+      "make": "edit",
+      "schedule": "SCHEDULE",
+      "label": "Changed Archery on Monday",
+      "steps": [
+        [
+          "after",
+          "rev-2"
+        ],
+        [
+          "finding",
+          [
+            {
+              "dateValue": "2026-06-29",
+              "groupId": "g1",
+              "blockId": "t2",
+              "mark": "2"
+            }
+          ]
+        ]
+      ],
+      "record": {
+        "schedule": "SCHEDULE",
+        "kind": "edit",
+        "label": "Changed Archery on Monday",
+        "seen": "rev-2",
+        "marks_found": [
+          {
+            "dateValue": "2026-06-29",
+            "groupId": "g1",
+            "blockId": "t2",
+            "mark": "2"
+          }
+        ]
+      },
+      "connector": {
+        "after": [],
+        "back": {
+          "sent": [],
+          "before": null,
+          "after": null
+        },
+        "holds": {
+          "schedule": "SCHEDULE",
+          "kind": "edit",
+          "label": "Changed Archery on Monday",
           "made": "2026-12-01T15:42:00.000Z",
           "seen": "rev-2",
           "version": null,

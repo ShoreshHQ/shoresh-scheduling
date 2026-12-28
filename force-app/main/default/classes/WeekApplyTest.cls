@@ -309,7 +309,7 @@ private class WeekApplyTest {
         WHERE Status__c = 'Version'
         WITH SYSTEM_MODE
       ];
-      ManualVersions.restore(
+      GeneratedScheduleController.restoreVersion(
         target,
         kept.Id,
         WeekTickets.stamp(ScheduleDays.read(target))
@@ -404,6 +404,68 @@ private class WeekApplyTest {
     );
     save.weekId = WeekApplyTestData.ids.get('Week 2');
     return save;
+  }
+
+  // WEEK-6.2: a week that can't be kept in Versions first is left as it is, hand edits and all.
+  @IsTest
+  static void aWeekThatCantBeKeptFirstIsNotChanged() {
+    System.runAs(TestData.scheduler()) {
+      WeekApplyTestData.camp();
+      Id source = WeekApplyTestData.generatedDraft('Week 1');
+      Id target = WeekApplyTestData.generatedDraft('Week 2');
+      List<String> cell = new List<String>{ 'Group A', 'Period 2' };
+      WeekApplyTestData.put(
+        source,
+        WeekApplyTestData.W1,
+        new List<String>{ 'Swim', 'Group A', 'Period 2' }
+      );
+      WeekApplyTestData.put(
+        target,
+        WeekApplyTestData.W2,
+        new List<String>{
+          'Soccer',
+          'Group A',
+          'Period 2',
+          ScheduleGridLocks.BY_HAND
+        }
+      );
+      ScheduleDay__c other = [
+        SELECT Id
+        FROM ScheduleDay__c
+        WHERE Schedule__c = :target AND Date__c != :WeekApplyTestData.W2
+        WITH SYSTEM_MODE
+        LIMIT 1
+      ];
+      Database.update(
+        new ScheduleDay__c(Id = other.Id, Grid__c = 'not a grid'),
+        AccessLevel.SYSTEM_MODE
+      );
+      Test.startTest();
+      WeekApply.Outcome done = WeekApplyTestData.applied(source, 'Week 2');
+      Test.stopTest();
+      Assert.isFalse(done.applied);
+      Assert.isTrue(
+        done.problem.endsWith('so nothing was changed.'),
+        done.problem
+      );
+      Assert.areEqual(
+        WeekApplyTestData.a('Soccer'),
+        WeekApplyTestData.slot(target, WeekApplyTestData.W2, cell)
+      );
+      Assert.areEqual(
+        ScheduleGridLocks.BY_HAND,
+        WeekApplyTestData.markAt(target, WeekApplyTestData.W2, cell)
+      );
+      Assert.areEqual(
+        0,
+        [
+          SELECT COUNT()
+          FROM Schedule__c
+          WHERE Status__c = 'Version'
+          WITH SYSTEM_MODE
+        ]
+      );
+    }
   }
 
   // WEEK-6.2: the target's draft goes to its Versions first, and Restore brings it back.

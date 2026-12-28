@@ -4,8 +4,10 @@ import applyToWeek from "@salesforce/apex/WeekApplyController.applyToWeek";
 import { failed, saveRefusedBecause } from "c/errors";
 import { savingNow } from "c/savingNow";
 
-/** "1 cell changes", "12 cells change"; once done, "changed". */
-/** "12 cells change, 2 changed by hand", the second named under it; and once they have. */
+/**
+ * "1 cell changes", "12 cells change, 2 changed by hand" (each named under it); once done, "12 cells
+ * changed, 2 had been changed by hand".
+ */
 function cellWords({ cellsChanging: count, handEditsReplaced }, done) {
   const cells = count === 1 ? "1 cell" : `${count} cells`;
   const byHand = (handEditsReplaced || []).length;

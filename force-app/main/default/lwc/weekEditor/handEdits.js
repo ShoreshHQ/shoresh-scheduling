@@ -6,13 +6,13 @@
  * edit, refuse or say anything differently.
  *
  * ctx (editContextOf): { week (the days shown), t (the camp's words), nameOf(slot, day),
- * dayNameOf(dateValue), isAwayOn(week, d, g, b), isLocked({ day, group, block }), liveLocks (the
- * locked cells' keys, or null where nothing is locked, Manual Build), replaced (the days a special
+ * dayNameOf(dateValue), isAwayOn(week, d, g, b), isLocked({ day, group, block }), isByHand (the
+ * same, for a cell changed by hand), liveLocks (the locked cells' keys, or null where nothing is locked, Manual Build), replaced (the days a special
  * day replaces, by date), setUp (where setup puts each fixed and recurring activity, or null),
  * electivePlaces (each elective set's places) }.
  * A position is { day, group, block }: indexes into the week, that day's groups and its time blocks.
  */
-import { dayLabel, groupNamesShown, handKey } from "c/scheduleViews";
+import { dayLabel, groupNamesShown } from "c/scheduleViews";
 import {
   OPEN,
   editRun,
@@ -27,7 +27,7 @@ import { REFUSED, moveEdit, removeEdit, resizeEdit } from "./moves";
 import { eventRuns, replacedDays, rowsCovered } from "./specials";
 import { LEFT_OUT, replan, toolRuns } from "./tools";
 import { rainCounts } from "./rain";
-import { isLockedAt, lockKey, lockedOnly, noteRows } from "./locks";
+import { isByHandAt, isLockedAt, lockKey, lockedOnly, noteRows } from "./locks";
 import { dayNameOf } from "./measure";
 import { electivePlacesOf, setUpOf } from "./manualChecks";
 
@@ -114,6 +114,7 @@ export function editContextOf({
     isAwayOn: (w, d, g, b) => isAwayIn(draft, w, d, g, b),
     // Any block of the placement locked locks the cell (LOCK-4.1).
     isLocked: (slot) => isLockedAt(week, locks, slot),
+    isByHand: (slot) => isByHandAt(week, locks, slot),
     liveLocks: locks,
     replaced: replaced || replacedDays(draft),
     setUp: setUpOf(draft),
@@ -671,25 +672,17 @@ function pasteLeftOutText(ctx, week, leftOut) {
  * cell cleared by hand counts only when something goes in it. None on Manual Build (no marks).
  */
 function replacedByHand(ctx, week, runs) {
-  const locks = ctx.liveLocks;
   const found = new Map();
-  if (!locks || !locks.size) {
-    return [];
-  }
   runs.forEach((run) => {
     const day = week[run.day];
-    const groupId = day.groups[run.group].id;
     run.after.forEach((after, i) => {
-      const at = placement(day, run.group, run.first + i);
-      const key = `${run.day}|${run.group}|${at.first}`;
-      if (after === run.before[i] || found.has(key)) {
-        return;
-      }
-      const byHand = day.blocks
-        .slice(at.first, at.first + at.length)
-        .some((b) => locks.has(handKey(lockKey(day.dateValue, groupId, b.id))));
-      if (byHand) {
-        found.set(key, { day: run.day, group: run.group, slot: at.slot });
+      const cell = { day: run.day, group: run.group, block: run.first + i };
+      if (after !== run.before[i] && isByHandAt(week, ctx.liveLocks, cell)) {
+        const at = placement(day, cell.group, cell.block);
+        found.set(`${cell.day}|${cell.group}|${at.first}`, {
+          ...cell,
+          slot: at.slot
+        });
       }
     });
   });

@@ -157,8 +157,9 @@ module.exports = [
       );
       rec.check(
         "LOCK-1.1",
-        "the hand edit locked the cell it changed",
-        /locked/.test(edited.notes ?? ""),
+        "the cell it changed is changed by hand, not locked",
+        /changed by hand/.test(edited.notes ?? "") &&
+          !/locked/.test(edited.notes ?? ""),
         JSON.stringify(edited)
       );
       rec.check(

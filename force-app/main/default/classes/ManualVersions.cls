@@ -60,7 +60,7 @@ public with sharing class ManualVersions {
    * version's days come as they are, locks included (ADR 0010 §32, §43); a Generated draft also
    * takes the version's option when it has one. A version Generated Schedule didn't build (Manual
    * Build's or an imported one) restored into a Generated draft comes in with its placed cells
-   * locked: each was a hand choice, and a hand choice is a lock (Greg, 2026-10-19; ADR 0010 §50).
+   * marked changed by hand, as each was a hand choice (LOCK-5.4; Greg, 2026-12-27).
    */
   public static List<String> restoreInto(
     Schedule__c draft,

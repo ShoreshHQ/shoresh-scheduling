@@ -224,6 +224,21 @@ private class HandMarksTest {
     }
   }
 
+  // The same over three blocks, only the first of them marked: a build can't take the last one off.
+  @IsTest
+  static void aMarkOnTheFirstBlockKeepsALongerPlacementWholeFromABuild() {
+    for (String mark : new List<String>{ '2,,', '1,,' }) {
+      ScheduleGrid grid = new ScheduleGrid();
+      grid.locks.add(mark.split(',', -1));
+      LockGate.RowChange change = new LockGate.RowChange(grid, null, 0);
+      change.was = new List<String>{ 'A:a', '^A:a', '^A:a' };
+      change.now = new List<String>{ 'A:a', '^A:a', '' };
+      change.byBuild = true;
+      Assert.areEqual(2, LockGate.firstKept(change), mark);
+      Assert.areEqual(mark == '1,,', change.isLockedAt(2), mark);
+    }
+  }
+
   // The person changes a cell changed by hand as any other, seen so or not.
   @IsTest
   static void aCellChangedByHandCanBeChangedAgain() {

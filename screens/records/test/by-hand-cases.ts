@@ -913,3 +913,38 @@ export const byHandCases: Readonly<
       assert.equal((await open(camp)).schedule.notes?.floor, null);
     }
 };
+
+/** A build that takes the last block off a longer activity marked on its first block alone. */
+const shortened =
+  (mark: Mark, says: "cellByHand" | "cellLocked") =>
+  async (camp: CampUnderTest): Promise<void> => {
+    const { opened } = await marked(camp, (a) => [a, `^${a}`, `^${a}`], [
+      mark,
+      "",
+      ""
+    ]);
+    const { day, group } = rowOf(opened);
+    const days = opened.schedule.days.map(({ date, items, rows }, d) => ({
+      date,
+      items,
+      rows: rows.map((row, g) =>
+        d === 0 && g === 0 ? row.split(",").with(2, "").join(",") : row
+      )
+    }));
+    await refuses(
+      camp,
+      { ...camp.built(opened, 2), days },
+      {
+        kind: "refused",
+        problem: { says, day: day.date, group, timeBlock: day.blocks[2]?.id }
+      }
+    );
+  };
+
+/** Builds no Shoresh as it is now sends, for the places that check one (the stand-in doesn't). */
+export const shorterBuildCases: typeof byHandCases = {
+  "refused: a build that shortens an activity changed by hand on its first block alone (LOCK-4.1)":
+    shortened("2", "cellByHand"),
+  "refused: a build that shortens an activity locked on its first block alone (LOCK-4.1)":
+    shortened("1", "cellLocked")
+};

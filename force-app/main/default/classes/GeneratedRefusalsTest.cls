@@ -1,7 +1,7 @@
 /**
  * What the server refuses when a generated week is saved (ADR 0010, G2): the engine moving,
  * covering or placing a fixed or recurring activity; anything new where a group isn't at camp (a
- * leftover there may be cleared); a hand edit's locked cell is kept unchecked (Greg, 2026-10-26),
+ * leftover there may be cleared); a cell changed by hand is kept unchecked (Greg, 2026-10-26),
  * and Start over may leave no activity; another season's activity; something not set up yet newly placed;
  * days that aren't the draft's own; a version, Manual Build's draft or another week's; a save
  * the screen could not have sent; an option that can't be built; a day that can't be read; and
@@ -846,7 +846,7 @@ private class GeneratedRefusalsTest {
         'Soccer is closed in Week 1.',
         GeneratedTestData.refusal(engineBuilt)
       );
-      // The same Rebuild keeping the hand edits as they are (locked): saved.
+      // The same Rebuild keeping the hand edits as they are: saved.
       GeneratedWeek.Result kept = GeneratedTestData.save(
         request(read, GeneratedSaves.REBUILD)
       );
@@ -934,7 +934,7 @@ private class GeneratedRefusalsTest {
         GeneratedTestData.PERIOD_1
       );
       Test.startTest();
-      // Group A's Flagpole cleared by hand (Greg, 2026-10-26): saved, and locked empty.
+      // Group A's Flagpole cleared by hand (Greg, 2026-10-26): saved, and kept empty.
       SlotEdits.Result saved = GeneratedTestData.handEdits(
         read.scheduleId,
         new List<SlotEdits.Edit>{
@@ -961,7 +961,7 @@ private class GeneratedRefusalsTest {
       GeneratedWeekSave filled = request(read, GeneratedSaves.FILL_OPEN);
       GeneratedTestData.put(filled.days[0], period1A, 'Soccer');
       Assert.areEqual(
-        'Locked: Group A · Monday · Period 1',
+        'Changed by hand: Group A · Monday · Period 1. Reload the page and try again.',
         GeneratedTestData.refusal(filled)
       );
       // A Rebuild leaving it Open: saved.

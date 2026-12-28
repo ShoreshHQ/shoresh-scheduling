@@ -439,7 +439,7 @@ private class ElectivesOnGridTest {
         GeneratedTestData.refusal(placedByBuild)
       );
       // Placed by hand, it is kept: a build that changes it is refused, by the set's name (Start
-      // over, which lets go of the hand edit's lock, still keeps it).
+      // over, which lets go of hand edits, still keeps it).
       SlotEdits.Run run = new SlotEdits.Run();
       run.day = MONDAY;
       run.groupId = ids.get('Group A');

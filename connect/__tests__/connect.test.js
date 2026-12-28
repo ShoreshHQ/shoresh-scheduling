@@ -6770,7 +6770,7 @@ describe("Shoresh for AI tools and the command line", () => {
         { id: art, name: "Art", kind: "A", gone: false }
       ],
       rows: ["1,2,3,", "1,3,2,"],
-      locks: day.dateValue === "2026-06-29" ? ["", ",,1,"] : ["", ""]
+      locks: day.dateValue === "2026-06-29" ? [",2,,2", ",,3,"] : ["", ""]
     }));
     const read = { inputs, setup: {}, labels: [], accepted: "[]" };
     const asked = { season: "Summer 2026", week: "Week 1", program: "Main" };
@@ -6814,7 +6814,7 @@ describe("Shoresh for AI tools and the command line", () => {
       expect.objectContaining({
         time_block: "Period 2",
         activity: "Swim",
-        notes: "locked"
+        notes: "locked, changed by hand"
       }),
       expect.objectContaining({
         time_block: "Period 3",
@@ -6822,6 +6822,12 @@ describe("Shoresh for AI tools and the command line", () => {
         notes: "away"
       })
     ]);
+    // LOCK-1.1: a build keeps these too, and nobody locked them.
+    expect(rows(answer)[1].notes).toBe("changed by hand");
+    expect(rows(answer)[3]).toMatchObject({
+      activity: "Open",
+      notes: "cleared by hand"
+    });
     // Monday and Tuesday's four Flagpoles, and the one cell the director locked.
     expect(
       rows(answer).filter((r) => r.notes?.includes("locked"))

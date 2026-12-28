@@ -391,8 +391,8 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
       expect.objectContaining({
         before: [`A:${soccer}`, `^A:${soccer}`],
         after: [`A:${art}`, ""],
-        // Locked by the edit (a hand edit is a lock), unlocked again by its Undo, as on screen.
-        locksBefore: ["1", "1"],
+        // Changed by hand by the edit, and as it was built again by its Undo, as on screen.
+        locksBefore: ["2", "2"],
         locksAfter: ["", ""]
       })
     ]);
@@ -431,7 +431,7 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
     expect(sf.seen[2].body.held[SCHEDULE].runs).toEqual([
       expect.objectContaining({
         after: [`A:${art}`, ""],
-        locksBefore: ["1", "1"],
+        locksBefore: ["2", "2"],
         locksAfter: ["2", ""]
       })
     ]);

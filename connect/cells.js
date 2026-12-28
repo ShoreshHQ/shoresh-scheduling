@@ -773,7 +773,7 @@ const DRAFT_COLUMNS = [
  * thing a group does (the published read's rows, day by day, each group in the day's order,
  * consecutive time blocks of one placement as one row), with Open cells said, each cell named as
  * the grid names it (nameOfSlot), and notes for what only the draft has: locked wherever the grid
- * shows a padlock, away, and what the cell holds if not a plain activity. A day a special day
+ * shows a padlock, changed by hand (cleared by hand on an Open cell), which a build keeps, away, and what the cell holds if not a plain activity. A day a special day
  * takes over is said as that day, not its cells (its own schedule has them); a day that can't be
  * read is said, never left out. Groups with one name are named with their division, as the screen
  * shows them (DIV-1.4); any still alike stay apart: said, and each row notes which it is. input.day and input.group narrow the rows, never the checks; one the week doesn't
@@ -879,6 +879,9 @@ function draftOf(m, body, input) {
         const marks = [
           ...(m.isSetTime(p.slot) || cells.some((slot) => ctx.isLocked(slot))
             ? ["locked"]
+            : []),
+          ...(cells.some((slot) => ctx.isByHand(slot))
+            ? [p.slot === m.OPEN ? "cleared by hand" : "changed by hand"]
             : []),
           ...(cells.some((slot) => ctx.isAwayOn(ctx.week, d, g, slot.block))
             ? ["away"]

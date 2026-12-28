@@ -482,7 +482,9 @@ describe("a week applied onto Generated Schedule", () => {
       "Cleared by hand · Badgers · Day 1 · Period 1",
       "Canoeing · Cardinals · Day 1 · Period 2"
     ]);
-    assert.deepEqual(done.keptLocked, ["Music · Dragonflies · Day 1 · Period 3"]);
+    assert.deepEqual(done.keptLocked, [
+      "Music · Dragonflies · Day 1 · Period 3"
+    ]);
     const now = (group: string): Promise<string[]> =>
       weeks.row("Generated", TWO, 0, group);
     assert.equal((await now("g01"))[0], `${SWIM}+`);
@@ -490,6 +492,7 @@ describe("a week applied onto Generated Schedule", () => {
     assert.equal((await now("g04"))[1], "+", "cleared, and Open there too");
     const [kept] = await weeks.versions("Generated", TWO);
     await ask("GeneratedScheduleController.restoreVersion", {
+      scheduleId: weeks.draft("Generated", TWO),
       versionId: kept?.id,
       seenRevisions: await weeks.seen("Generated", TWO)
     });
@@ -507,8 +510,12 @@ describe("a week applied onto Generated Schedule", () => {
       scheduleId: `manual-${PROGRAM}-${ONE}`,
       name: "Mine"
     })) as string;
+    await weeks.put("Generated", TWO, [0, "g01", 0], [CRAFTS]);
     const done = await applied(version);
     assert.equal(done.applied, true);
+    assert.deepEqual(done.handEditsReplaced, [
+      "Arts & Crafts · Badgers · Day 1 · Period 1"
+    ]);
     assert.equal((await weeks.row("Generated", TWO, 0, "g01"))[0], `${MUSIC}+`);
     assert.equal(await weeks.days("Manual", TWO), null);
   });

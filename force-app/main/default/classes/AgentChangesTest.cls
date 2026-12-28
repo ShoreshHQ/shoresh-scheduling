@@ -70,8 +70,8 @@ private class AgentChangesTest {
     RestContext.response = new RestResponse();
     if (address == 'schedule_cell') {
       AgentCell.post();
-    } else if (address == 'unlock_cells') {
-      AgentUnlock.post();
+    } else if (address == 'lock_cells') {
+      AgentLock.post();
     } else {
       AgentAskFirstTestCalls.answer(new AgentUndo());
     }
