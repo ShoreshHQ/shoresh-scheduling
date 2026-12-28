@@ -145,6 +145,44 @@ declare module "c/scheduleViews" {
   };
   /** How wide a schedule grid must be for that many columns, as CSS says it. */
   export function gridMinWidth(columns: number): string;
+  /** "09:00" as "9:00". */
+  export function shortClock(hhmm: string): string;
+}
+declare module "c/lists" {
+  /** A text cell made safe to open in a spreadsheet program. */
+  export function sanitizeCell<Cell extends string | number>(value: Cell): Cell;
+}
+declare module "c/choicesReader" {
+  /** How Bring in choices uses a column heading, or null when it doesn't. */
+  export function headingMeaning(
+    heading: string
+  ): { readonly use: string } | null;
+}
+declare module "c/download" {
+  /** A file name from a title: no characters a computer's file names refuse. */
+  export function fileNameOf(title: string): string;
+  export function downloadWorkbook(
+    component: object,
+    sheets: readonly import("../../screens/seats/files.ts").Sheet[],
+    fileName: string
+  ): Promise<void>;
+}
+declare module "lightning/platformResourceLoader" {
+  export function loadStyle(component: object, address: string): Promise<void>;
+}
+declare module "@salesforce/resourceUrl/Print" {
+  const address: string;
+  export default address;
+}
+declare module "@salesforce/apex/ElectiveSeatsController.runDownload" {
+  export default function runDownload(sent: {
+    readonly runId: string;
+  }): Promise<
+    import("../../screens/seats/files.ts").Download<
+      import("./core/chosen.ts").AnsweredView &
+        import("../../screens/seats/files.ts").FilesView
+    >
+  >;
 }
 /** The seats screen's reads and saves, as the door here answers them (door/electives.ts). */
 declare module "@salesforce/apex/ElectiveSeatsController.seatsSetup" {
@@ -242,6 +280,8 @@ declare module "c/errors" {
   export function nowhere(el: Element | null): boolean;
   /** What didn't happen, and why. */
   export function failed(what: string, error: unknown): string;
+  /** An error that is shown in the words it was made with. */
+  export function refusal(message: string): Error;
   /** Why it failed, in Shoresh's words: "Try again." */
   export function reasonOf(error: unknown): string;
   /** What wasn't done and why, or that it can't be told (CORE-6.25). */

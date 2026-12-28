@@ -168,7 +168,18 @@ and what may be done now.
     changed, its answer lost once it was done, and left while it is sent; to the rules (`seats-clear-rules.test.ts`); and in
     a browser (`app/test/electives-walk.test.ts`, `clear-season-walk.test.ts`).
     Gone from the page: its html, `clearing.js` and `clear.js`, whole.
-12. **Files and rosters.** Goes: `downloads.js`, and the rosters on paper.
+12. **Files and rosters. Done 2026-12-28.** `screens/seats/files.ts` reads a final run for its files (`readFiles`: the heading, offering and
+    bunk names, the order), `file-kinds.ts` names the four files and the Download menu, and `rosters.ts`, `camper-schedules.ts`,
+    `full-report.ts` and `campers-file.ts` make each file's sheets; `filing.ts` offers nothing for a draft, reads the run once
+    for its files, makes the one asked for, and says how it ended (ELECT-5.12). `cloudflare/app/seats/paper-drawn.ts` draws the
+    rosters on paper where the build cuts today's out (`CUT`, mark `paper`), looks in `seats/paper.css`; the page prints once
+    it is drawn, as today's does. Today's part of it is behind one file, `electiveSeats/filing.js`; the online page puts
+    `cloudflare/app/seats/filing.ts` in its place. `downloads.js` and `rosterPrint` stay for Salesforce and the connector
+    (API-1.88). Held to today's files over made-up final runs (`seats-files-as-today.test.ts`: cell for cell, file names
+    and paper), to the rules (`seats-files-rules.test.ts`), and in a browser (`app/test/electives-walk.test.ts`, which prints).
+    A fault found on the way: a file answered after another week was opened was said unnamed and moved the cursor; fixed on
+    both screens (`downloadsMeanwhile.test.js`).
+    Gone from the page: `downloads.js`, and `c-roster-print`.
 13. **The bar, the placed lists, the pop-out and a camper's panel.** Everything else today's page still draws online: the
     bar and its menus, who is and isn't placed, the elective opened over the board with its moves and locks, and what a
     camper asked for. Goes: `time.js`, `asked.js`, `electiveSeats.js` and its html, and with them what only joins the typed

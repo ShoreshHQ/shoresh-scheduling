@@ -4,6 +4,8 @@
  * again, cleared, and when the core never answers.
  */
 import assert from "node:assert/strict";
+import { mkdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import { describe, it } from "node:test";
 import type { Locator, Page, Route } from "playwright-core";
 import { focused, picture, useChrome } from "./chrome.ts";
@@ -12,6 +14,7 @@ import { measures } from "./measures.ts";
 import { weekOn } from "./week-screens.ts";
 import { downloaded } from "./workbook.ts";
 
+const PICTURE_FOLDER = process.env["PICTURES"];
 const DESK = { width: 1440, height: 900 };
 const PHONE = { width: 390, height: 844, touch: true };
 
@@ -616,221 +619,277 @@ describe("electives, walked", () => {
     }));
 
   it("finalizes, downloads every list, starts a new version, and clears the season", () =>
-    chrome.walked(DESK, async (page) => {
-      await page.locator('c-roots [data-card="weeks"]').waitFor();
-      await buildTheWeek(page);
-      // Generated Schedule, to lay Clear beside.
-      const beside: Record<number, Record<string, string>> = {};
-      for (const width of [1440, 390]) {
-        await page.setViewportSize({ width, height: 844 });
-        await page.waitForTimeout(500);
-        beside[width] = await measures(page, ".bar", {
-          week: ".grid_header .head:not(.corner)",
-          label: ".row-head",
-          cell: ".cell_activity .cell-inner",
-          name: ".cell_activity .cell-name"
-        });
-        await picture(page, `14-beside-${String(width)}`);
-      }
-      await page.setViewportSize(DESK);
-      await go(page, "electiveSeats");
-      const says = page.locator(id("status"));
-      const primary = page.locator(id("primary"));
-      await primary.click();
-      await says.getByText(/^\d+ of 37 placed\.$/).waitFor();
-      // Every cell of both views is Generated Schedule's: its corners, its surface, its lift.
-      const cellThere = (beside[1440]?.["cell"] ?? "").split(" | ").slice(0, 3);
-      for (const [view, cells] of [
-        ["offering", ["button.seat-cell:not(.seat-cell_off)"]],
-        ["camper", [".camper-row th", ".camper-row td"]]
-      ] as const) {
-        await page.locator(`[data-view="${view}"]:visible`).click();
-        for (const cell of cells) {
-          const drawnAs = await page
-            .locator(`${cell}:visible`)
-            .first()
-            .evaluate((one) => {
-              const look = getComputedStyle(one);
-              return [look.borderRadius, look.backgroundColor, look.boxShadow];
-            });
-          assert.deepEqual(drawnAs, cellThere, cell);
-        }
-        await page.mouse.move(0, 0);
-        await picture(page, `12-by-${view}`);
-      }
-      await page.locator('[data-view="offering"]:visible').click();
-      await choose(page, "primary", "finalize");
-      await says.getByText(/^Finalized: Final/).waitFor();
-      await picture(page, "12-final");
-
-      const book = async (which: string) => {
-        const file = await downloaded(page, () =>
-          choose(page, "primary", "download", `download-${which}`)
-        );
-        assert.match(file.name, /^Chugim.*\.xlsx$/);
-        return file;
-      };
-      const rosters = await book("rosters");
-      assert.ok(rosters.sheets.length >= 3);
-      for (const one of ["Archery", "Nature Walk", "Ropes Course"]) {
-        assert.ok(rosters.words.includes(one), one);
-      }
-      const { words: schedules } = await book("schedules");
-      // Their group's whole week, with their elective in its place.
-      for (const one of ["Pickle Moonbeam", "Lunch", "Archery"]) {
-        assert.ok(schedules.includes(one), one);
-      }
-      for (const list of ["report", "campers"]) {
-        assert.ok((await book(list)).words.includes("Pickle Moonbeam"), list);
-      }
-
-      await choose(page, "primary", "new-version");
-      await says.getByText(/^A new draft of these seats/).waitFor();
-      await choose(page, "build-menu", "clear-open");
-      const why = page.locator(id("clear-why"));
-      await why.waitFor();
-      assert.match(await why.innerText(), /still being worked on/);
-      await picture(page, "13-clear-waits");
-      await page.locator(id("clear-cancel")).click();
-      await primary.click();
-      await says.getByText(/^\d+ of 37 placed\.$/).waitFor();
-      await choose(page, "primary", "finalize");
-      await says.getByText(/^Finalized: Final/).waitFor();
-
-      // One more camper, who chose nothing: in no week's seats, and deleted with the season.
-      await changeKept(page, ({ camp, rows }) => {
-        const run = rows.find(({ kind }) => kind === "electiveRuns");
-        const nowhere = {
-          id: "nowhere",
-          season: (run?.row as { season: string }).season,
-          name: "Fern Puddlewick",
-          camperNumber: null,
-          comment: null,
-          withdrawn: false
-        };
-        return {
-          camp,
-          rows: [...rows, { kind: "campers", id: "nowhere", row: nowhere }]
-        };
-      });
-      await page.locator(id("build-menu")).waitFor();
-      await choose(page, "build-menu", "clear-open");
-      await page.locator(id("clear-table")).waitFor();
-      const campersRow = page.locator('[data-row="campers"] .clear-count');
-      assert.equal(await campersRow.first().innerText(), "37");
-      const season = page.locator('[data-scope="season"]');
-      assert.match(await season.innerText(), / · 38 campers$/);
-      // On the shared bar: one line, nothing cut or past its edge, whatever the width.
-      const laid: [string, object, object][] = [];
-      for (const [name, width] of [
-        ["14-clear", 1440],
-        ["14-clear-768", 768],
-        ["14-clear-phone", 390],
-        ["14-clear-320", 320]
-      ] as const) {
-        await page.setViewportSize({ width, height: 844 });
-        await page.waitForTimeout(300);
-        const bar = page.locator(id("clear-rail"));
-        const { height, over } = await bar.evaluate((one) => ({
-          height: one.getBoundingClientRect().height,
-          over:
-            (one.lastElementChild?.getBoundingClientRect().right ?? 0) -
-            one.getBoundingClientRect().right
-        }));
-        assert.ok(height < 60, `${name}: ${String(height)} tall`);
-        assert.ok(over <= 0, `${name}: ${String(over)} over`);
-        // Which camp and season, what goes, and that it can't be undone: always in sight, whole.
-        const isNarrow = Number(await bar.getAttribute("data-fold")) >= 2;
-        const said = isNarrow
-          ? page.locator(`${id("clear-below")} span`)
-          : bar.locator(
-              '[data-id="clear-heading"], [data-scope="season"], .no-undo'
-            );
-        assert.equal(await said.count(), 3, name);
-        assert.match(await said.nth(1).innerText(), /38 campers$/, name);
-        for (const one of await said.all()) {
-          const box = await one.boundingBox();
-          assert.ok(box !== null && box.width > 60, name);
-          assert.ok(box.x >= 0 && box.x + box.width <= width, name);
-        }
-        const cut = await bar
-          .locator("c-rail-pop:visible .label")
-          .evaluateAll((words) =>
-            words
-              .filter((word) => word.scrollWidth > word.clientWidth)
-              .map((word) => word.textContent)
-          );
-        assert.deepEqual(cut, [], name);
-        await picture(page, name);
-        const labels = await page
-          .locator(`${id("clear-table")} [role=rowheader] .clear-word`)
-          .evaluateAll((words) =>
-            words
-              .filter((word) => word.scrollWidth > word.clientWidth)
-              .map((word) => word.textContent)
-          );
-        assert.deepEqual(labels, [], name);
-        const wanted = beside[width];
-        if (wanted !== undefined) {
-          // One of what stays: a plain cell. Its rows are all of one height.
-          const now = await measures(page, ".bar", {
-            week: ".clear-week",
-            label: ".clear-label",
-            cell: ".clear-cell_across",
-            name: ".clear-cell_across .clear-count"
+    chrome.walked(
+      DESK,
+      async (page) => {
+        await page.locator('c-roots [data-card="weeks"]').waitFor();
+        await buildTheWeek(page);
+        // Generated Schedule, to lay Clear beside.
+        const beside: Record<number, Record<string, string>> = {};
+        for (const width of [1440, 390]) {
+          await page.setViewportSize({ width, height: 844 });
+          await page.waitForTimeout(500);
+          beside[width] = await measures(page, ".bar", {
+            week: ".grid_header .head:not(.corner)",
+            label: ".row-head",
+            cell: ".cell_activity .cell-inner",
+            name: ".cell_activity .cell-name"
           });
-          const going = await measures(page, ".bar", {
-            week: ".clear-week",
-            label: ".clear-label",
-            cell: ".clear-cell_going",
-            name: ".clear-cell_going .clear-count"
-          });
-          const drawn: Record<string, string | undefined> = {
-            ...going,
-            cell: now["cell"],
-            "cell's words": now["cell's words"]
-          };
-          const { "labels' width": labelled, ...drawnAs } = drawn;
-          const { "labels' width": least, ...asThere } = wanted;
-          if (width === PHONE.width) {
-            // The line under the bar comes first, the schedule's cells go on past the edge, and
-            // its names take two lines.
-            for (const one of [
-              "bar to weeks",
-              "cells to the edge",
-              "row's height"
-            ]) {
-              Reflect.deleteProperty(drawnAs, one);
-              Reflect.deleteProperty(asThere, one);
-            }
+          await picture(page, `14-beside-${String(width)}`);
+        }
+        await page.setViewportSize(DESK);
+        await go(page, "electiveSeats");
+        const says = page.locator(id("status"));
+        const primary = page.locator(id("primary"));
+        await primary.click();
+        await says.getByText(/^\d+ of 37 placed\.$/).waitFor();
+        // Every cell of both views is Generated Schedule's: its corners, its surface, its lift.
+        const cellThere = (beside[1440]?.["cell"] ?? "")
+          .split(" | ")
+          .slice(0, 3);
+        for (const [view, cells] of [
+          ["offering", ["button.seat-cell:not(.seat-cell_off)"]],
+          ["camper", [".camper-row th", ".camper-row td"]]
+        ] as const) {
+          await page.locator(`[data-view="${view}"]:visible`).click();
+          for (const cell of cells) {
+            const drawnAs = await page
+              .locator(`${cell}:visible`)
+              .first()
+              .evaluate((one) => {
+                const look = getComputedStyle(one);
+                return [
+                  look.borderRadius,
+                  look.backgroundColor,
+                  look.boxShadow
+                ];
+              });
+            assert.deepEqual(drawnAs, cellThere, cell);
           }
-          laid.push([name, drawnAs, asThere]);
-          // Its labels' column is as wide as there, or as its longest label needs.
-          assert.ok(
-            Number(labelled) - Number(least) >= 0 &&
-              Number(labelled) - Number(least) <= 12,
-            `${name}: labels ${String(labelled)}, ${String(least)} there`
-          );
+          await page.mouse.move(0, 0);
+          await picture(page, `12-by-${view}`);
         }
+        await page.locator('[data-view="offering"]:visible').click();
+        await choose(page, "primary", "finalize");
+        await says.getByText(/^Finalized: Final/).waitFor();
+        await picture(page, "12-final");
+
+        const book = async (which: string) => {
+          const file = await downloaded(page, () =>
+            choose(page, "primary", "download", `download-${which}`)
+          );
+          assert.match(file.name, /^Chugim.*\.xlsx$/);
+          return file;
+        };
+        const rosters = await book("rosters");
+        assert.ok(rosters.sheets.length >= 3);
+        for (const one of ["Archery", "Nature Walk", "Ropes Course"]) {
+          assert.ok(rosters.words.includes(one), one);
+        }
+        const { words: schedules } = await book("schedules");
+        // Their group's whole week, with their elective in its place.
+        for (const one of ["Pickle Moonbeam", "Lunch", "Archery"]) {
+          assert.ok(schedules.includes(one), one);
+        }
+        for (const list of ["report", "campers"]) {
+          assert.ok((await book(list)).words.includes("Pickle Moonbeam"), list);
+        }
+
+        // Print Rosters: the paper waits until it is drawn, is the only thing on it, and goes after.
+        const prints = (): Promise<number> =>
+          page.evaluate(() => (window as unknown as { prints: number }).prints);
+        await choose(page, "primary", "download", "download-print");
+        for (let n = 0; (await prints()) === 0; n++) {
+          assert.ok(n < 100, "nothing was sent to print");
+          await page.waitForTimeout(50);
+        }
+        await page.emulateMedia({ media: "print" });
+        const paper = page.locator('[data-id="roster-print"]');
+        const pages = await paper.locator(".roster-page").count();
+        assert.ok(pages >= 3, `${String(pages)} pages`);
+        const onPaper = await paper.innerText();
+        for (const one of ["Archery", "Nature Walk", "Ropes Course"]) {
+          assert.ok(onPaper.includes(one), one);
+        }
+        assert.match(onPaper, /page 1 of \d+/);
+        assert.equal(await page.locator("c-menu").isVisible(), false);
+        const pdf = await page.pdf({ preferCSSPageSize: true });
+        assert.ok(
+          (pdf.toString("latin1").match(/\/Type \/Page\b/g) ?? []).length >=
+            pages
+        );
+        if (PICTURE_FOLDER !== undefined) {
+          mkdirSync(PICTURE_FOLDER, { recursive: true });
+          writeFileSync(path.join(PICTURE_FOLDER, "rosters-on-paper.pdf"), pdf);
+        }
+        await page.emulateMedia({ media: null });
+        await page.evaluate(() =>
+          window.dispatchEvent(new Event("afterprint"))
+        );
+        await paper.waitFor({ state: "detached" });
+        assert.equal(await page.locator("c-menu").isVisible(), true);
+
+        await choose(page, "primary", "new-version");
+        await says.getByText(/^A new draft of these seats/).waitFor();
+        await choose(page, "build-menu", "clear-open");
+        const why = page.locator(id("clear-why"));
+        await why.waitFor();
+        assert.match(await why.innerText(), /still being worked on/);
+        await picture(page, "13-clear-waits");
+        await page.locator(id("clear-cancel")).click();
+        await primary.click();
+        await says.getByText(/^\d+ of 37 placed\.$/).waitFor();
+        await choose(page, "primary", "finalize");
+        await says.getByText(/^Finalized: Final/).waitFor();
+
+        // One more camper, who chose nothing: in no week's seats, and deleted with the season.
+        await changeKept(page, ({ camp, rows }) => {
+          const run = rows.find(({ kind }) => kind === "electiveRuns");
+          const nowhere = {
+            id: "nowhere",
+            season: (run?.row as { season: string }).season,
+            name: "Fern Puddlewick",
+            camperNumber: null,
+            comment: null,
+            withdrawn: false
+          };
+          return {
+            camp,
+            rows: [...rows, { kind: "campers", id: "nowhere", row: nowhere }]
+          };
+        });
+        await page.locator(id("build-menu")).waitFor();
+        await choose(page, "build-menu", "clear-open");
+        await page.locator(id("clear-table")).waitFor();
+        const campersRow = page.locator('[data-row="campers"] .clear-count');
+        assert.equal(await campersRow.first().innerText(), "37");
+        const season = page.locator('[data-scope="season"]');
+        assert.match(await season.innerText(), / · 38 campers$/);
+        // On the shared bar: one line, nothing cut or past its edge, whatever the width.
+        const laid: [string, object, object][] = [];
+        for (const [name, width] of [
+          ["14-clear", 1440],
+          ["14-clear-768", 768],
+          ["14-clear-phone", 390],
+          ["14-clear-320", 320]
+        ] as const) {
+          await page.setViewportSize({ width, height: 844 });
+          await page.waitForTimeout(300);
+          const bar = page.locator(id("clear-rail"));
+          const { height, over } = await bar.evaluate((one) => ({
+            height: one.getBoundingClientRect().height,
+            over:
+              (one.lastElementChild?.getBoundingClientRect().right ?? 0) -
+              one.getBoundingClientRect().right
+          }));
+          assert.ok(height < 60, `${name}: ${String(height)} tall`);
+          assert.ok(over <= 0, `${name}: ${String(over)} over`);
+          // Which camp and season, what goes, and that it can't be undone: always in sight, whole.
+          const isNarrow = Number(await bar.getAttribute("data-fold")) >= 2;
+          const said = isNarrow
+            ? page.locator(`${id("clear-below")} span`)
+            : bar.locator(
+                '[data-id="clear-heading"], [data-scope="season"], .no-undo'
+              );
+          assert.equal(await said.count(), 3, name);
+          assert.match(await said.nth(1).innerText(), /38 campers$/, name);
+          for (const one of await said.all()) {
+            const box = await one.boundingBox();
+            assert.ok(box !== null && box.width > 60, name);
+            assert.ok(box.x >= 0 && box.x + box.width <= width, name);
+          }
+          const cut = await bar
+            .locator("c-rail-pop:visible .label")
+            .evaluateAll((words) =>
+              words
+                .filter((word) => word.scrollWidth > word.clientWidth)
+                .map((word) => word.textContent)
+            );
+          assert.deepEqual(cut, [], name);
+          await picture(page, name);
+          const labels = await page
+            .locator(`${id("clear-table")} [role=rowheader] .clear-word`)
+            .evaluateAll((words) =>
+              words
+                .filter((word) => word.scrollWidth > word.clientWidth)
+                .map((word) => word.textContent)
+            );
+          assert.deepEqual(labels, [], name);
+          const wanted = beside[width];
+          if (wanted !== undefined) {
+            // One of what stays: a plain cell. Its rows are all of one height.
+            const now = await measures(page, ".bar", {
+              week: ".clear-week",
+              label: ".clear-label",
+              cell: ".clear-cell_across",
+              name: ".clear-cell_across .clear-count"
+            });
+            const going = await measures(page, ".bar", {
+              week: ".clear-week",
+              label: ".clear-label",
+              cell: ".clear-cell_going",
+              name: ".clear-cell_going .clear-count"
+            });
+            const drawn: Record<string, string | undefined> = {
+              ...going,
+              cell: now["cell"],
+              "cell's words": now["cell's words"]
+            };
+            const { "labels' width": labelled, ...drawnAs } = drawn;
+            const { "labels' width": least, ...asThere } = wanted;
+            if (width === PHONE.width) {
+              // The line under the bar comes first, the schedule's cells go on past the edge, and
+              // its names take two lines.
+              for (const one of [
+                "bar to weeks",
+                "cells to the edge",
+                "row's height"
+              ]) {
+                Reflect.deleteProperty(drawnAs, one);
+                Reflect.deleteProperty(asThere, one);
+              }
+            }
+            laid.push([name, drawnAs, asThere]);
+            // Its labels' column is as wide as there, or as its longest label needs.
+            assert.ok(
+              Number(labelled) - Number(least) >= 0 &&
+                Number(labelled) - Number(least) <= 12,
+              `${name}: labels ${String(labelled)}, ${String(least)} there`
+            );
+          }
+        }
+        assert.deepEqual(
+          laid.map(([name, drawnAs]) => [name, drawnAs]),
+          laid.map(([name, , asThere]) => [name, asThere])
+        );
+        // Picked from the narrow bar's menu, then the whole season again.
+        const scope = page.locator(id("clear-scope"));
+        for (const row of [/^Week 1$/, /^Whole season/]) {
+          await scope.locator('[data-id="button"]').click();
+          await scope
+            .locator('[role="menuitemradio"]', { hasText: row })
+            .click();
+          await scope.locator(".label", { hasText: row }).first().waitFor();
+        }
+        await page.setViewportSize(DESK);
+        await page.locator(id("clear-go")).click();
+        await says
+          .getByText(/^Cleared these seats and 38 campers\.$/)
+          .waitFor();
+        await picture(page, "15-cleared");
+        await page.reload();
+        await page.locator(id("no-run")).waitFor();
+      },
+      {
+        start: (page) =>
+          page.addInitScript(() => {
+            Object.assign(window, { prints: 0 });
+            window.print = () => {
+              (window as unknown as { prints: number }).prints += 1;
+            };
+          })
       }
-      assert.deepEqual(
-        laid.map(([name, drawnAs]) => [name, drawnAs]),
-        laid.map(([name, , asThere]) => [name, asThere])
-      );
-      // Picked from the narrow bar's menu, then the whole season again.
-      const scope = page.locator(id("clear-scope"));
-      for (const row of [/^Week 1$/, /^Whole season/]) {
-        await scope.locator('[data-id="button"]').click();
-        await scope.locator('[role="menuitemradio"]', { hasText: row }).click();
-        await scope.locator(".label", { hasText: row }).first().waitFor();
-      }
-      await page.setViewportSize(DESK);
-      await page.locator(id("clear-go")).click();
-      await says.getByText(/^Cleared these seats and 38 campers\.$/).waitFor();
-      await picture(page, "15-cleared");
-      await page.reload();
-      await page.locator(id("no-run")).waitFor();
-    }));
+    ));
 
   /** A core that hears nothing while `deaf`, whatever it is asked, and a minute that is then three seconds. */
   const mayBeDeaf = (page: Page): Promise<unknown> =>

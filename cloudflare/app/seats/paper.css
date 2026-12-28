@@ -1,0 +1,101 @@
+/*
+ * The rosters on paper (seats/paper-drawn.ts): black words on white, one fine rule under the heading, the
+ * elective times side by side, one page per offering; on screen it takes no room. The same rules as
+ * lwc/rosterPrint/rosterPrint.css, which the page doesn't have, said once for the class the paper has.
+ */
+.seats-paper {
+  display: none;
+}
+
+@media print {
+  .seats-paper {
+    display: block;
+    color: #000;
+    background: #fff;
+    font-family: var(--scheduler-font-sans, sans-serif);
+    font-size: 10pt;
+  }
+
+  .seats-paper .roster-page {
+    position: relative;
+    min-height: 100%;
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .seats-paper .roster-page:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+
+  .seats-paper .head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12pt;
+    margin: 0 0 12pt;
+    padding-bottom: 6pt;
+    border-bottom: 0.75pt solid #000;
+  }
+
+  .seats-paper .title {
+    margin: 0;
+    font-size: 16pt;
+    font-weight: 600;
+  }
+
+  .seats-paper .sub {
+    margin: 0;
+    font-size: 9pt;
+  }
+
+  .seats-paper .times {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14pt 12pt;
+  }
+
+  .seats-paper .time {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .seats-paper .time-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 6pt;
+    margin: 0 0 4pt;
+    padding-bottom: 3pt;
+    border-bottom: 0.5pt solid #000;
+    font-size: 10pt;
+    font-weight: 600;
+  }
+
+  .seats-paper .time-count {
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .seats-paper .names {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .seats-paper .name {
+    display: flex;
+    justify-content: space-between;
+    gap: 6pt;
+    padding: 1.5pt 0;
+  }
+
+  .seats-paper .bunk {
+    flex: none;
+  }
+
+  .seats-paper .foot {
+    margin: 18pt 0 0;
+    font-family: var(--scheduler-font-mono, monospace);
+    font-size: 8pt;
+  }
+}
