@@ -117,21 +117,25 @@ public with sharing class ElectiveClearSaves {
   }
 
   /**
-   * A Clear in the background is followed on its runs, so one with campers to remove and no runs
-   * can't be: told, never said to be cleared while its campers stay.
+   * The campers one request removes when there are no runs to carry a Clear in the background: the
+   * first that fit, in Id order, so the same camp loses the same ones and pressing Clear again
+   * carries on. Nothing with seats is among them: seats are under runs, and there are none.
    */
-  public static void refuseWithoutRuns(
-    List<ElectiveRun__c> going,
-    List<Camper__c> campers
-  ) {
-    if (going.isEmpty()) {
-      throw new SchedulingException(
-        AgentRefusal.withFix(
-          campers.size().format() +
-          ' campers have no seats left and are too many to remove in one go.',
-          'Ask for support.'
-        )
-      );
+  public static List<Camper__c> thatFit(List<Camper__c> campers) {
+    List<Id> ids = new List<Id>();
+    for (Camper__c camper : campers) {
+      ids.add(camper.Id);
     }
+    ids.sort();
+    List<Camper__c> chosen = new List<Camper__c>();
+    for (
+      Integer i = 0;
+      i < ids.size() &&
+      i < ElectiveSeatSaves.campersAtOnce();
+      i++
+    ) {
+      chosen.add(new Camper__c(Id = ids[i]));
+    }
+    return chosen;
   }
 }

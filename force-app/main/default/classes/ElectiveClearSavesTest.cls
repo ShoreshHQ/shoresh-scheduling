@@ -288,29 +288,78 @@ private class ElectiveClearSavesTest {
     }
   }
 
-  // ELECT-5.17: a Clear of campers with no runs can't be followed; it is refused, never said to be
-  // cleared while the campers stay.
+  // ELECT-5.17: campers with no runs, too many for one request, go as many as fit at a time, the
+  // lowest Ids first; Clear is pressed again for the rest, and the last press says it is done.
   @IsTest
-  static void campersWithNoRunsTooManyForOneRequestAreRefusedNotLeft() {
+  static void campersWithNoRunsGoAsManyAsFitAndClearIsPressedAgainForTheRest() {
     System.runAs(TestData.scheduler()) {
       Camp camp = new Camp(1, 1);
       camp.addCampers(12);
       Database.delete(runs(camp.runsOfWeek[0]), AccessLevel.USER_MODE);
       ElectiveSeatSaves.rowBound = 5;
-      ElectiveBigSave.holdInTest = true;
+      List<Id> inOrder = camp.campers.clone();
+      inOrder.sort();
 
       Test.startTest();
-      String refusal = camp.refusal(null);
+      ElectiveClear.Result first = camp.clear(null);
       Test.stopTest();
 
-      Assert.isTrue(
-        refusal.startsWith('12 campers have no seats left'),
-        refusal
+      Assert.areEqual(2, first.campers, 'As many as fit: 5 rows is 2 campers');
+      Assert.areEqual(10, first.campersLeft);
+      Assert.areEqual(10, first.picture.campers);
+      Assert.areEqual(
+        0,
+        [
+          SELECT COUNT()
+          FROM Camper__c
+          WHERE Id IN :new List<Id>{ inOrder[0], inOrder[1] }
+        ],
+        'The lowest Ids go first'
       );
       Assert.areEqual(
-        12,
-        [SELECT COUNT() FROM Camper__c WHERE Id IN :camp.campers],
-        'Nothing was cleared'
+        10,
+        [SELECT COUNT() FROM Camper__c WHERE Id IN :camp.campers]
+      );
+      Assert.isNull(first.picture.save, 'Nothing is going in the background');
+
+      Integer presses = 1;
+      ElectiveClear.Result last = first;
+      while (last.campersLeft > 0 && presses < 20) {
+        last = camp.clear(null);
+        presses++;
+      }
+      Assert.areEqual(6, presses, 'Twelve campers, two at a time');
+      Assert.areEqual(2, last.campers, 'The last press clears the last two');
+      Assert.areEqual(0, last.campersLeft, 'And says nothing is left');
+      Assert.areEqual(
+        0,
+        [SELECT COUNT() FROM Camper__c WHERE Id IN :camp.campers]
+      );
+    }
+  }
+
+  // ELECT-5.17: a week with no runs removes nobody, whatever the other weeks have.
+  @IsTest
+  static void aWeekWithNoRunsRemovesNobodyEvenWhenOthersHaveCampers() {
+    System.runAs(TestData.scheduler()) {
+      Camp camp = new Camp(2, 1);
+      camp.addCampers(4);
+      Database.delete(runs(camp.runsOfWeek[1]), AccessLevel.USER_MODE);
+      ElectiveSeatSaves.rowBound = 5;
+
+      Test.startTest();
+      String refusal = camp.refusal(camp.weekIds[1]);
+      Test.stopTest();
+
+      Assert.areEqual('Nothing to clear.', refusal);
+      Assert.areEqual(
+        4,
+        [SELECT COUNT() FROM Camper__c WHERE Id IN :camp.campers]
+      );
+      Assert.areEqual(
+        1,
+        [SELECT COUNT() FROM ElectiveRun__c WHERE Id IN :camp.runsOfWeek[0]],
+        'Week 1\'s run, with its seats, is untouched'
       );
     }
   }

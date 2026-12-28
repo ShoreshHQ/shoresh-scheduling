@@ -402,6 +402,21 @@ export const Clearing = (Base) =>
           }
           return;
         }
+        if (result.campersLeft) {
+          // Too many campers for one request, and no run to carry a Clear in the background: these
+          // went, and Clear is pressed again for the rest.
+          const gone = result.campers;
+          const more = `Cleared ${count(gone)} of ${count(gone + result.campersLeft)} ${this.t.pIn("Camper")}. Press Clear again for the rest.`;
+          if (isLeft) {
+            sayLeft(more);
+            focusAfter = await readLeft();
+          } else {
+            this.clearData = result.picture;
+            this.clearError = more;
+            focusAfter = again;
+          }
+          return;
+        }
         sayDone(result.campers);
         focusAfter = await readLeft();
       } catch (e) {

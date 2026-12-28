@@ -547,6 +547,40 @@ describe("end-of-season Clear", () => {
       expect(text(left(element))).toMatch(/^Week 2: Clearing stopped after/);
     });
 
+    it("ELECT-5.17: too many campers for one go: those cleared are said, and Clear is pressed again for the rest, the last press saying it is done", async () => {
+      const element = await open();
+      $(element, 'button[data-scope="w1"]').click();
+      await flush();
+      clearElectives.mockResolvedValueOnce({
+        runs: 0,
+        campers: 3000,
+        campersLeft: 1500,
+        picture: { ...PICTURE, campers: 1500, stamp: "next" }
+      });
+      go(element).click();
+      await flush();
+      expect(error(element)).toBe(
+        "Cleared 3,000 of 4,500 campers. Press Clear again for the rest."
+      );
+      expect($(element, '[data-id="clear-heading"]')).not.toBeNull();
+      expect(go(element).disabled).toBe(false);
+      clearElectives.mockResolvedValueOnce({
+        runs: 0,
+        campers: 1500,
+        campersLeft: 0,
+        picture: { ...PICTURE, campers: 0, weeks: [] }
+      });
+      seatsSetup.mockResolvedValue({ runs: [] });
+      go(element).click();
+      await flush();
+      expect(JSON.parse(clearElectives.mock.calls[1][0].request).stamp).toBe(
+        "next"
+      );
+      expect(text($(element, '[data-id="status"]'))).toBe(
+        "Cleared these seats and 1500 campers."
+      );
+    });
+
     it("ELECT-5.17: a small Clear of Week 1 that finished says so, not Week 2's message", async () => {
       const element = await open();
       $(element, 'button[data-scope="w1"]').click();

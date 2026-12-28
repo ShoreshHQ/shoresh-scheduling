@@ -401,6 +401,53 @@ private class AgentElectivesRestTest {
     }
   }
 
+  // API-1.71, ELECT-5.17: an AI's Clear of campers with no runs, too many for one request, clears
+  // as many as fit and says what is left, in the camp's words.
+  @IsTest
+  static void anAIsClearOfCampersWithNoRunsSaysHowManyAreLeft() {
+    System.runAs(TestData.scheduler()) {
+      AgentElectivesTestData.camp();
+      Database.delete(
+        new ElectiveRun__c(Id = AgentElectivesTestData.runId),
+        AccessLevel.USER_MODE
+      );
+      ElectiveSeatSaves.rowBound = 2;
+      String season = (String) AgentElectivesTestData.asked(
+          new Map<String, Object>()
+        )
+        .get('season');
+      String stamp = ElectiveSeatsController.clearPicture(
+          AgentElectivesTestData.ids.get('Season')
+        )
+        .stamp;
+
+      Test.startTest();
+      List<Object> first = AgentElectivesTestData.send(
+        'clear_electives',
+        'POST',
+        new Map<String, Object>{ 'season' => season, 'seen' => stamp }
+      );
+      String again = ElectiveSeatsController.clearPicture(
+          AgentElectivesTestData.ids.get('Season')
+        )
+        .stamp;
+      List<Object> second = AgentElectivesTestData.send(
+        'clear_electives',
+        'POST',
+        new Map<String, Object>{ 'season' => season, 'seen' => again }
+      );
+      Test.stopTest();
+
+      Assert.areEqual(200, first[0], String.valueOf(first[1]));
+      Assert.isTrue(
+        ((String) first[1]).startsWith('Cleared 1 of 2 '),
+        String.valueOf(first[1])
+      );
+      Assert.areEqual(200, second[0], String.valueOf(second[1]));
+      Assert.areEqual('Cleared these seats and 1 camper.', second[1]);
+    }
+  }
+
   // API-1.72, API-1.105: seats still being worked on are refused naming them, with nothing
   // cleared; the AI hears what is wrong, never the screen's "Finalize first, then clear".
   @IsTest

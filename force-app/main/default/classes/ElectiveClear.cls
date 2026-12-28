@@ -109,6 +109,10 @@ public with sharing class ElectiveClear {
     public Integer runs = 0;
     @AuraEnabled
     public Integer campers = 0;
+    // Campers still to go when there were too many for one request and no run to carry a Clear in
+    // the background: Clear is pressed again for them.
+    @AuraEnabled
+    public Integer campersLeft = 0;
     @AuraEnabled
     public Picture picture;
   }
@@ -147,20 +151,25 @@ public with sharing class ElectiveClear {
     refuseWorking(now.picture, request.weekId);
     ElectiveClearSaves.refuseWhileGoing(now.picture);
     Integer under = now.rowsUnder(going);
+    Integer left = 0;
     // Every row counts twice: deleted, then emptied from the Recycle Bin.
     if (
       !ElectiveSeatSaves.fitsOneSave(
         2 * (under + going.size() + campers.size())
       )
     ) {
-      // A Clear in the background is followed on its runs, so one with none can't be: told, never
-      // said to be cleared while its campers stay.
-      ElectiveClearSaves.refuseWithoutRuns(going, campers);
-      // ADR 0018 choice 59: the choices and seats go in the background, then the runs and campers.
-      ElectiveBigSave.begin(new ClearRows(going, campers, under));
-      Result started = new Result();
-      started.picture = picture(request.seasonId);
-      return started;
+      if (!going.isEmpty()) {
+        // ADR 0018 choice 59: the choices and seats go in the background, then the runs and campers.
+        ElectiveBigSave.begin(new ClearRows(going, campers, under));
+        Result started = new Result();
+        started.picture = picture(request.seasonId);
+        return started;
+      }
+      // No run to carry a Clear in the background: as many campers as one request removes go now,
+      // and the rest wait for Clear to be pressed again.
+      left = campers.size();
+      campers = ElectiveClearSaves.thatFit(campers);
+      left -= campers.size();
     }
     deleteForGood(going, campers);
     // What was cleared in the request, as read to clear it.
@@ -168,6 +177,7 @@ public with sharing class ElectiveClear {
     Result result = new Result();
     result.runs = going.size();
     result.campers = campers.size();
+    result.campersLeft = left;
     result.picture = picture(request.seasonId);
     return result;
   }
