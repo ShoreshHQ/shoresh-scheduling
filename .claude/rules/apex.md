@@ -16,10 +16,10 @@ Lessons from real failures in this repo. They load when Apex files are touched.
   its test must assert the bound with `Limits.getQueries()` for a realistic camp.
 - **Read camp words, labels and describe data once per request**, never per row or in a loop (#60).
 - **Run Code Analyzer on the classes you changed before you push** (#923: four findings cost a round),
-  exactly as CI does, or its limits don't match: `sf code-analyzer run --workspace force-app --target <each
-  changed .cls> --rule-selector Recommended --rule-selector AppExchange --rule-selector Recommended:Security
-  --severity-threshold 3`. A test needs an assertion of its own (one inside a helper doesn't count), and a
-  class near the complexity limit is split, never excused.
+  with CI's own rules and `--workspace force-app`, and a `--target` for each changed class:
+  `sf code-analyzer run --workspace force-app --target CLASS --rule-selector Recommended --rule-selector AppExchange --rule-selector Recommended:Security --severity-threshold 3`.
+  A test needs an assertion of its own (one inside a helper doesn't count), and a class near the
+  complexity limit is split, never excused.
 - **Every new Apex class or trigger ships with its `-meta.xml`** (#55). `npm run check:meta` fails
   without one, `npm run check:name-clash` fails on a variable named like a class or static under
   another spelling (Apex ignores case; #46, #48), and `npm run check:reserved-words` on a name that
