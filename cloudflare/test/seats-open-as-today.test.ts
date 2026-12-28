@@ -529,7 +529,6 @@ function seen(
 }
 /** What only the pickers draw, or what is under them. */
 const IN_PICKERS = new Set([
-  "loadTicket",
   "scheduleId",
   "setId",
   "weekId",
@@ -925,13 +924,20 @@ it("a camper withdrawn with their panel open: the panel goes, the elective stays
   const [gone, stays] = ids;
   assert.ok(gone !== undefined && stays !== undefined);
   // Asked for while a save goes on: any other press closes it first.
-  await both.does("locks", (screen) =>
-    screen.handleLock({ detail: { camperId: stays, locked: true } })
-  );
-  await both.does("asks", (screen) => {
-    screen.handleAsk({ detail: { camperId: gone } });
-  });
-  assert.notEqual(both.shows("askedHere"), null);
+  const asksWhileSaving = async (locked: boolean): Promise<void> => {
+    await both.does("locks", (screen) =>
+      screen.handleLock({ detail: { camperId: stays, locked } })
+    );
+    await both.does("asks", (screen) => {
+      screen.handleAsk({ detail: { camperId: gone } });
+    });
+    assert.notEqual(both.shows("askedHere"), null);
+  };
+  await asksWhileSaving(true);
+  await both.settles();
+  // Still in the run: still open.
+  assert.equal(both.shows("openAsked"), gone);
+  await asksWhileSaving(false);
   both.camp = { ...both.camp, withdrawn: [gone] };
   await both.settles();
   assert.deepEqual(
@@ -941,7 +947,7 @@ it("a camper withdrawn with their panel open: the panel goes, the elective stays
   assert.notEqual(both.shows("opened"), null);
   both.camp = { ...both.camp, withdrawn: [] };
   await both.does("locks again", (screen) =>
-    screen.handleLock({ detail: { camperId: stays, locked: false } })
+    screen.handleLock({ detail: { camperId: stays, locked: true } })
   );
   await both.settles();
   assert.equal(both.shows("openAsked"), null);

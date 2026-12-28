@@ -186,7 +186,6 @@ const HELD = [
   "scheduleId",
   "runId",
   "viewMode",
-  "loadTicket",
   "openCell",
   "openAsked",
   "error",

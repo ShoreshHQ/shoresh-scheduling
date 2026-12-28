@@ -54,7 +54,7 @@ Planned 2026-12-27, from today's screen (`lwc/electiveSeats`: `electiveSeats.js`
 `onChange` and `visit`; `read`, `pick` and `goTo` for where the person is; and `took`, `readRuns` and `closed`, by which today's page
 tells it what a save or Clear did. Slice 9 put the saves beside it, in `saves.ts`, which uses those and `visit`. It hides
 which run is open for a week, set and schedule, and an answer that comes after the person has gone elsewhere. The saves
-hide the revision and what the core is asked, and will hide "changed since", undo and redo. No save takes several parts here. A drawing layer will see rows, sentences
+hide the revision, what the core is asked, "changed since", undo and redo. No save takes several parts here. A drawing layer will see rows, sentences
 and what may be done now.
 
 **Where the two files really split, by what the code does**
@@ -63,7 +63,7 @@ and what may be done now.
 | ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------- | ------------------------------------- |
 | `electiveSeats.js`: `loadSituation` to `afterPick`                                                           | Which week, set, schedule and run is open                   | `open-run.ts`                         |
 | `followSave`, `follow`, `assign`, `finalize`, `newVersion`, `isHere`                                         | Saves, late answers                                         | `saves.ts`                            |
-| `change`, `save`, `takeBack`, `goneSince`, the undo keys                                                     | A seat by hand, undo                                        | `open-run.ts`, over `week/history.ts` |
+| `change`, `save`, `takeBack`, `goneSince`                                                                    | A seat by hand, undo                                        | `saves.ts`, over `week/history.ts`    |
 | Its getters (about half the file)                                                                            | What shows, what is allowed, in which words                 | `state`; the rest is drawing          |
 | `download*`, `print*`; `*Clear*`                                                                             | Files and prints; the Clear panel                           | A file each                           |
 | `focus*`, `fitBar`, `renderedCallback`                                                                       | Focus and fitting                                           | Stays in the drawing layer            |
@@ -107,7 +107,7 @@ and what may be done now.
    be read, open. Today's part of it is behind one file, `electiveSeats/whichRun.js`; the online page puts
    `cloudflare/app/seats/which-run.ts` in its place, which gives today's page the state under the names it
    draws. The pickers' members there went with slice 7, and reading the runs after a save with slice 9. `showAnswer` and
-   `loadTicket` go with slice 10, `closeRun` and `weeks` with slice 11, and `view` with the files (slice 12), which
+   `loadTicket` went with slice 10; `closeRun` and `weeks` go with slice 11, and `view` with the files (slice 12), which
    read it last; the file goes then. Held to the screen
    before it, whole, over chosen and made-up visits (`cloudflare/test/seats-open-as-today.test.ts`, long on
    GitHub by `skills/engine-proof`) and to the rules (`seats-open-run-rules.test.ts`).
@@ -149,7 +149,16 @@ and what may be done now.
    (`seats-asking-rules.test.ts`, `seats-saves-rules.test.ts`).
    Gone from the page: `followOpened`, `followSave`, `sayStopped` and `assign` to `refreshRuns` (`saves.js`, whole),
    `asking.js` and `place.js`, whole. `follow` stays in `electiveSeats.js` until Clear, which uses it (slice 11).
-10. **A seat by hand, locks, undo.** Goes: `change` to `undoByKey`, `takeBack.js`.
+10. **A seat by hand, locks, undo. Done 2026-12-28.** `screens/seats/by-hand.ts` says what Undo knows of a seat, and what
+    in setup keeps it from going back. `saves.ts` there sends the change, and Undo or Redo of it, and says which change
+    each would take. The list of changes is the week's own (`screens/week/history.ts`), which takes any step now.
+    Today's part of it moved into `electiveSeats/saves.js`, so the online page's one `saves.ts` stands in for it too.
+    Held to the screen before it by the visits, which now lock, move, undo and redo while setup changes under them
+    (an elective closed or no longer offered, a camper withdrawn); to today's `takeBack.js` over the made-up runs, for
+    every elective with and without each linked choice; and to the rules (`seats-by-hand-rules.test.ts`).
+    Gone from the page: `change`, `save` and `historyStands` to `goneSince`, and `takeBack.js`, whole. The keys
+    (`handleUndoKey` to `undoByKey`), `handleLock`, `handleMove` and `unlockStray` stay in `electiveSeats.js`: they are what is
+    pressed, and go when the typed page draws the bar and the pop-out.
 11. **Clear.** Goes: `clear.js` and its panel.
 12. **Downloads and prints.** Goes: `downloads.js`, and with it the last of the old screen online.
 

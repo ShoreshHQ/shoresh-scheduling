@@ -1,24 +1,51 @@
 /**
- * Assign Seats, Finalize and starting a new version, and following one that goes on in the background. In
- * a file of its own, as which run is open is (whichRun.js), so that a page that saves another way can put
+ * Assign Seats, Finalize and starting a new version, following one that goes on in the background, and a
+ * seat changed by hand with its Undo and Redo. In a file of its own, as which run is open is (whichRun.js), so that a page that saves another way can put
  * its own here (cloudflare/app/seats/saves.ts).
  */
 import assignSeats from "@salesforce/apex/ElectiveSeatsController.assignSeats";
+import changeSeat from "@salesforce/apex/ElectiveSeatsController.changeSeat";
 import finalizeRun from "@salesforce/apex/ElectiveSeatsController.finalizeRun";
 import openRun from "@salesforce/apex/ElectiveSeatsController.openRun";
 import startNewVersion from "@salesforce/apex/ElectiveSeatsController.startNewVersion";
 import { doneButUnshown, saveFailed } from "c/errors";
+import { History } from "c/undo";
 import { assignRequest, engineInput, movedOf } from "./asking";
 import { buildBoard } from "./board";
 import { placeSeats } from "./place";
 import { readRun } from "./reading";
+import { NO_SEAT, seatIn, standOf, standsAsLeft, whyNotBack } from "./takeBack";
 import { COMMITTED } from "./whichRun";
 
 /** The bar's main button. */
 export const PRIMARY = '[data-id="primary"]';
+/** The open elective's time. */
+export const TIME = '[data-id="time"]';
+const EDIT_MENU = '[data-id="edit-menu"]';
 
 export const Saves = (Base) =>
   class extends Base {
+    history = new History();
+
+    /**
+     * ELECT-5.12: an answer for runId is still this screen's: no run or week was opened since
+     * (ticket), or its run is back on screen.
+     */
+    isHere(ticket, runId) {
+      return ticket === this.loadTicket || this.runId === runId;
+    }
+
+    /**
+     * ELECT-5.12: a save that failed after the screen moved on is said naming its seats ("Chugim ·
+     * Week 1"), never over what the screen now says, and with no button: Assign again would act on
+     * the run now shown.
+     */
+    sayElsewhere(seatsName, message) {
+      if (this.error) return;
+      this.error = `${seatsName}: ${message}`;
+      this.errorAction = null;
+    }
+
     /**
      * Opened while a large save goes on (by this person or another): its buttons wait for it. A
      * Finalize that ends there tells every screen's Versions (WEEK-6.7; ELECT-5.9: not before).
@@ -254,5 +281,148 @@ export const Saves = (Base) =>
         if (ticket !== this.loadTicket || this.error) return;
         this.error = doneButUnshown(e);
       }
+    }
+
+    /** One seat by hand, which Undo can then take back: label says it there. */
+    async change(fields, said, label, focusAfter = TIME, from = null) {
+      if (!this.canChange) return;
+      if (!this.historyStands) this.history.clear();
+      const before = seatIn(this.view, fields);
+      const view = await this.save(fields, said, focusAfter, from);
+      if (!view) return;
+      const { camperId, day, blockId } = fields;
+      const after = seatIn(view, fields);
+      this.history.record({
+        id: standOf(view),
+        label,
+        runs: [{ camperId, day, blockId, before, after }]
+      });
+      this.historyAt = standOf(view);
+    }
+
+    // ---------- Undo and Redo ----------
+
+    get historyStands() {
+      return !!this.view && this.historyAt === standOf(this.view);
+    }
+    get cannotUndo() {
+      return !(this.canWork && this.historyStands && this.history.canUndo);
+    }
+    get cannotRedo() {
+      return !(this.canWork && this.historyStands && this.history.canRedo);
+    }
+    get undoTitle() {
+      return this.cannotUndo ? "Undo" : `Undo: ${this.history.undoLabel}`;
+    }
+    get redoTitle() {
+      return this.cannotRedo ? "Redo" : `Redo: ${this.history.redoLabel}`;
+    }
+    handleUndo() {
+      if (!this.cannotUndo) this.takeBack("undo", EDIT_MENU);
+    }
+    handleRedo() {
+      if (!this.cannotRedo) this.takeBack("redo", EDIT_MENU);
+    }
+    /**
+     * Undo (or Redo): the camper's seat as it was before (or after) the change, its lock with it, in
+     * one save. Refused, the change stays where it was in the list, but for one setup no longer
+     * allows (its elective isn't offered then): that is said, and the next press reaches the one before it. A seat
+     * changed again since by one passed over like that is left as it is. from: where the cursor was.
+     */
+    async takeBack(which, from) {
+      const { step, runs } = this.history.next(which);
+      const [change] = runs;
+      const changed = this.view;
+      const { camperId, day, blockId, after } = change;
+      const notChanged = `That ${this.t.sIn("Seats")} wasn't changed.`;
+      if (!standsAsLeft(this.view, change)) {
+        this.error = `${notChanged} It was changed again later, and that change can't be ${which === "undo" ? "undone" : "made again"}.`;
+        this.errorAction = null;
+        this.focusAfter = [from, TIME, PRIMARY].filter(Boolean);
+        return;
+      }
+      const view = await this.save(
+        { camperId, day, blockId, putBack: after || NO_SEAT },
+        `${which === "undo" ? "Undone" : "Redone"}: ${step.label}`,
+        this.openCell ? TIME : from,
+        from,
+        async () => {
+          const why = await this.goneSince(changed, change);
+          if (!why) return null;
+          this.history.forget(step.id);
+          return `${notChanged} ${why}`;
+        }
+      );
+      if (!view) return;
+      this.history[which]();
+      this.historyAt = standOf(view);
+    }
+    /**
+     * After a refusal, the seats read again: what in setup keeps this one from going back; null for
+     * any other reason (someone else's change, no answer). view: the seats it was made on, as another
+     * week may be on screen by now.
+     */
+    async goneSince(view, change) {
+      try {
+        const now = await openRun({ runId: view.run.id });
+        return standOf(now) === standOf(view) ? whyNotBack(now, change) : null;
+      } catch {
+        return null;
+      }
+    }
+
+    /**
+     * One seat saved; the run comes back as it now is, and what changed is said. The cursor then
+     * goes to the roster, or to focusAfter when the change came from elsewhere. Refused, it goes
+     * back to the control that asked (from), or the roster heading when that is gone, never to the
+     * page (the controls were off while it was sent; WCAG 2.4.3). Returns the run saved, or null.
+     */
+    async save(fields, said, focusAfter, from, whyRefused = () => null) {
+      // The run this change is for: a run or week opened meanwhile keeps its own (ELECT-5.12).
+      const ticket = this.loadTicket;
+      const runId = this.view.run.id;
+      const seatsName = this.view.run.name;
+      this.busy = true;
+      this.error = null;
+      let done = null;
+      const notChanged = `That ${this.t.sIn("Seats")} wasn't changed.`;
+      const options = { whether: `the change to ${seatsName} was saved` };
+      try {
+        const { camperId, day, blockId } = fields;
+        const view = await this.telling(
+          changeSeat({
+            request: JSON.stringify({
+              runId,
+              revision: this.view.revision,
+              ...fields
+            })
+          }),
+          {
+            work: `seat ${runId} ${camperId} ${day} ${blockId}`,
+            seatsName,
+            done: said,
+            notDone: notChanged,
+            options
+          }
+        );
+        if (this.isHere(ticket, runId)) {
+          this.showAnswer(view);
+          this.status = said;
+        }
+        done = view;
+      } catch (e) {
+        const refused =
+          (await whyRefused()) || saveFailed(notChanged, e, options);
+        if (this.isHere(ticket, runId)) this.error = refused;
+        else this.sayElsewhere(seatsName, refused);
+      } finally {
+        if (this.isHere(ticket, runId)) {
+          this.focusAfter = done
+            ? focusAfter
+            : [from, TIME, PRIMARY].filter(Boolean);
+        }
+        this.busy = false;
+      }
+      return done;
     }
   };

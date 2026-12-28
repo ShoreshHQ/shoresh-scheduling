@@ -139,6 +139,8 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
   open in an elective: their panel closes and the rest stays. Before, the whole screen stopped (2026-12-28).
 - Elective Seats: when the seats you were told to Assign Again are deleted in another tab, a keyboard user
   stays on the message instead of losing their place (2026-12-28).
+- Elective Seats: Assign Again is offered only beside the message it answers, no longer beside an Undo
+  that couldn't be done (2026-12-28).
 - Dragging an activity, event or elective set from the bar under a week lands every time, also let go
   between two cells or by finger. Nothing on the screen jumps: a click on the bar no longer scrolls
   the week, a lock no longer makes its row taller, and the bar's activities keep their places while

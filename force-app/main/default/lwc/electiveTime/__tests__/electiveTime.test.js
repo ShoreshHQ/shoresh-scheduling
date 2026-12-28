@@ -619,6 +619,22 @@ describe("the keyboard", () => {
     expect(view.isOn(view.name("c1"))).toBe(true);
   });
 
+  it("goes to the heading once whom it was on is withdrawn from the camp, or had been when it opened", async () => {
+    const isOnHeading = (view) => view.isOn(view.all('[data-id="heading"]')[0]);
+    const withdrawn = at({
+      people: at().people.filter(({ camperId }) => camperId !== "c1")
+    });
+    const view = await open();
+    view.lock("c1").click();
+    view.screen.at = withdrawn;
+    await flush();
+    view.screen.focus();
+    expect(isOnHeading(view)).toBe(true);
+    const forAda = await open({ at: withdrawn, startAt: "c1" });
+    forAda.screen.focus();
+    expect(isOnHeading(forAda)).toBe(true);
+  });
+
   it("Escape puts down who was picked, the cursor back on them, and then closes", async () => {
     const view = await open();
     await pick(view, "c1");

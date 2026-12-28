@@ -62,14 +62,14 @@ const GIVE_WAY = (
     // Which time each camper's choice is for, and how they ranked it, as the core answered with the run.
     {
       screen: "electiveSeats",
-      by: ["asked", "takeBack"],
+      by: ["asked"],
       file: "chosen",
       here: "core/chosen.ts"
     },
     // Its run matched up, and its board with every sentence of the counter.
     {
       screen: "electiveSeats",
-      by: ["asked", "downloads", "electiveSeats", "takeBack", "time"],
+      by: ["asked", "downloads", "electiveSeats", "time"],
       file: "reading",
       here: "../../screens/seats/reading.ts"
     },
@@ -81,7 +81,7 @@ const GIVE_WAY = (
     },
     // The board as drawn: each elective at each time, or each camper.
     { screen: "electiveSeats", file: "boardView", here: "seats/board-view.ts" },
-    // Assign Seats, Finalize and a new version, seated by the core (core/place.ts).
+    // Assign Seats (seated by the core, core/place.ts), Finalize, a new version, and a seat by hand with Undo.
     { screen: "electiveSeats", file: "saves", here: "seats/saves.ts" },
     // Which week, set, schedule and version is open, and reading it.
     {
@@ -99,9 +99,14 @@ const GIVE_WAY = (
   here: path.join(HERE, here)
 }));
 /** Read only by a file that gives way, so out of the page with it. */
-const GONE = ["asking", "choiceTimes", "given", "linked", "place"].map((file) =>
-  path.join(LWC, "electiveSeats", `${file}.js`)
-);
+const GONE = [
+  "asking",
+  "choiceTimes",
+  "given",
+  "linked",
+  "place",
+  "takeBack"
+].map((file) => path.join(LWC, "electiveSeats", `${file}.js`));
 export const SEATS_HTML = path.join(LWC, "electiveSeats/electiveSeats.html");
 /** Parts of a screen's own html this page draws itself: what stands between the marks gives way to an empty place. */
 const CUT: readonly {
