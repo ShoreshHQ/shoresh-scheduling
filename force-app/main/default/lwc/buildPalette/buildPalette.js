@@ -33,13 +33,19 @@ import { LightningElement, api } from "lwc";
  * mark before the name and "4 offerings" at its foot, picked or dragged as an event's is.
  * electives: [{ id, name, words, said }]; pickedElectiveId: the set held.
  *
- * Events: filter { value }, shortonly { on }, pickactivity { id }, activitydragstart { id }, pickevent { id },
- * eventdragstart { id }, pickelective { id }, electivedragstart { id }, tilehover { id } (null
+ * Events: filter { value }, shortonly { on }, pickactivity { id, byPointer }, activitydragstart { id },
+ * pickevent { id, byPointer }, eventdragstart { id }, pickelective { id, byPointer }, electivedragstart { id }, tilehover { id } (null
  * when the pointer or focus leaves the tile), removedrop { data }.
  */
 // The choice's words: read out and on hover, and as the box shows them, which is narrower.
 const SHORT_WORDS = "Short of Goal";
 const SHORT_IN_BOX = "Short";
+
+/** The tile clicked, and how: Enter, Space or a screen reader's click counts no presses. */
+const picked = (event) => ({
+  id: event.currentTarget.dataset.id,
+  byPointer: event.detail > 0
+});
 
 export default class BuildPalette extends LightningElement {
   /**
@@ -227,7 +233,7 @@ export default class BuildPalette extends LightningElement {
   handlePickElective(event) {
     this.dispatchEvent(
       new CustomEvent("pickelective", {
-        detail: { id: event.currentTarget.dataset.id }
+        detail: picked(event)
       })
     );
   }
@@ -251,7 +257,7 @@ export default class BuildPalette extends LightningElement {
   handlePickEvent(event) {
     this.dispatchEvent(
       new CustomEvent("pickevent", {
-        detail: { id: event.currentTarget.dataset.id }
+        detail: picked(event)
       })
     );
   }
@@ -332,7 +338,7 @@ export default class BuildPalette extends LightningElement {
   handlePick(event) {
     this.dispatchEvent(
       new CustomEvent("pickactivity", {
-        detail: { id: event.currentTarget.dataset.id }
+        detail: picked(event)
       })
     );
   }

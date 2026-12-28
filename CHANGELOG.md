@@ -126,6 +126,11 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 - Elective Seats: "Couldn't open…" goes once seats do open, instead of staying over seats it isn't
   about (2026-12-27, #927).
+- Dragging an activity, event or elective set from the bar under a week lands every time, also let go
+  between two cells or by finger. Nothing on the screen jumps: a click on the bar no longer scrolls
+  the week, a lock no longer makes its row taller, and the bar's activities keep their places while
+  you work. A drag lets go of anything picked up before it. With a cell chosen, just start typing an
+  activity's name to put it there (2026-12-27).
 - Elective Seats no longer says a camper in no bunk can't have a linked choice whole when they were
   given it (2026-12-27).
 - Roots: Undo Last Import stays whole in the window on a small laptop while an import question is

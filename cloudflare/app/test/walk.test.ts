@@ -435,11 +435,7 @@ describe("the app, walked", () => {
       await touch.down(from);
       await page.waitForTimeout(400);
       await touch.up();
-      assert.deepEqual(await heard("dragstart", "dragend", "click"), [
-        "dragstart",
-        "dragend",
-        "click"
-      ]);
+      assert.deepEqual(await heard("click"), ["click"]);
     }));
 
   it("lets go of a finger's drag, dropping nothing, when what it carries is drawn away", () =>

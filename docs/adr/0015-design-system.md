@@ -72,8 +72,10 @@ than cut off, and a solid dot field for Roots' table._
    needs-a-look mark's (_on the schedule grids it is no longer used: nothing from the checks sits
    on a cell, Greg, engine care plan Q18, 2026-10-25; every explanation is a row in the counter's
    dropdown_), and the special event flag (decision 47.3) sits before the event's name
-   on the left, so all three show at once without touching: the words keep 18 px clear above and
-   below on a locked cell. A placement locked over several blocks shows it once, on its last
+   on the left, so all three show at once without touching: _since 2026-12-27
+   (LOCK-6.4)_ a lock never makes its row taller, so the room a cell keeps above and below its words
+   is all below them, for the padlock, which sits lower than 6 px where a two-line name needs that
+   room. A placement locked over several blocks shows it once, on its last
    block (the one cell spanning them); a cell locked empty shows only the padlock. Screen readers
    still hear "Locked" (or "Locked empty") before the name. In high contrast (forced colours) the
    padlock and the mark are drawn in the system's text colour. A fixed or recurring activity

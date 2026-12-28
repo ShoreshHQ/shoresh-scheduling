@@ -271,10 +271,8 @@ describe("c-schedule-grid", () => {
           .map((r) => r.body)
           .join(";");
       const lock = body(".cell-lock");
-      expect(lock).toMatch(/position:\s*absolute/);
-      expect(lock).toMatch(/right:\s*6px/);
-      expect(lock).toMatch(/bottom:\s*6px/);
-      expect(lock).not.toMatch(/top:/);
+      expect(lock).toMatch(/align-self:\s*flex-end/);
+      expect(lock).toMatch(/justify-content:\s*flex-end/);
       // No border, outline or edge for a lock: the padlock is the whole mark. (Locked empty
       // keeps the recessed look every empty cell has.)
       rules
@@ -282,10 +280,247 @@ describe("c-schedule-grid", () => {
         .forEach((r) =>
           expect(r.body).not.toMatch(/border|outline|box-shadow/)
         );
-      // The name keeps clear of the padlock (6 + 12).
-      const locked = body(".cell_locked .cell-inner");
-      expect(locked).toMatch(/padding-top:\s*18px/);
-      expect(locked).toMatch(/padding-bottom:\s*18px/);
+    });
+
+    // LOCK-6.4: measured in a real browser by cloudflare/app/test/bar-drag-walk.test.ts.
+    it("a lock asks for no more height than the cell had", () => {
+      const css = require("fs").readFileSync(
+        require("path").join(__dirname, "../scheduleGrid.css"),
+        "utf8"
+      );
+      const rule = (selector) =>
+        css.split(`\n${selector} {`)[1].split("}")[0].replace(/\s+/g, " ");
+      // Unlocked: one step above the words and one below. Locked: both of them below, no more.
+      expect(rule(".cell-inner")).toContain("padding: var(--scheduler-s2) ");
+      const locked = rule(".cell_locked .cell-inner");
+      expect(locked).toContain("--lock-room: calc(2 * var(--scheduler-s2))");
+      expect(locked).toContain("padding-top: 0; padding-bottom: 0;");
+      expect(rule(".cell-lock")).toContain("min-height: var(--lock-room)");
+    });
+
+    // LOCK-4.16
+    it("typing a letter or number on a cell asks to change it with that letter, and no shortcut does", async () => {
+      const element = editable([GRID.cells[0], GRID.cells[1]]);
+      const asked = jest.fn();
+      element.addEventListener("editcell", (e) => asked(e.detail.typed));
+      await flush();
+      const key = (init) => {
+        const event = new KeyboardEvent("keydown", {
+          bubbles: true,
+          cancelable: true,
+          ...init
+        });
+        element.shadowRoot
+          .querySelector('[data-cell="1-0"]')
+          .dispatchEvent(event);
+        return event.defaultPrevented;
+      };
+      // The letter goes in the box once: not typed there by the browser as well.
+      ["k", "K", "4", "\u05d0", "\u00e9"].forEach((one) =>
+        expect(key({ key: one })).toBe(true)
+      );
+      expect(asked.mock.calls.flat()).toEqual([
+        "k",
+        "K",
+        "4",
+        "\u05d0",
+        "\u00e9"
+      ]);
+      asked.mockClear();
+      // AltGr types letters; Windows calls it Ctrl with Alt.
+      const altGr = { modifierAltGraph: true };
+      key({ key: "\u0142", ...altGr });
+      key({ key: "\u0105", ctrlKey: true, altKey: true, ...altGr });
+      expect(asked.mock.calls.flat()).toEqual(["\u0142", "\u0105"]);
+      asked.mockClear();
+      [
+        { key: "c", ctrlKey: true },
+        { key: "c", ctrlKey: true, altKey: true },
+        { key: "v", metaKey: true },
+        { key: "f", altKey: true },
+        { key: "k", isComposing: true },
+        { key: "Process" },
+        { key: "Dead" },
+        { key: "Tab" },
+        { key: "?" },
+        { key: " " },
+        { key: "Delete" },
+        { key: "ArrowDown" }
+      ].forEach((init) => key(init));
+      expect(asked).not.toHaveBeenCalled();
+    });
+
+    // LOCK-4.15
+    it("a press of the mouse never scrolls to the cell focus goes to, a key does", async () => {
+      const element = editable([GRID.cells[0], GRID.cells[1]]);
+      await flush();
+      const focus = jest.spyOn(
+        element.shadowRoot.querySelector('[data-cell="1-0"]'),
+        "focus"
+      );
+      const after = async (event, how) => {
+        window.dispatchEvent(event);
+        element.focusCell("1-0", how);
+        await flush();
+        return focus.mock.lastCall[0].preventScroll;
+      };
+      const press = () => new CustomEvent("pointerdown");
+      const enter = () => new KeyboardEvent("keydown", { key: "Enter" });
+      expect(await after(press(), { still: true })).toBe(true);
+      expect(await after(enter(), { still: true })).toBe(false);
+      // Asked to show a cell (from the Why list), it is brought into view all the same.
+      expect(await after(press())).toBe(false);
+      // Shift held to choose cells with the mouse, and repeating, is still the mouse.
+      window.dispatchEvent(press());
+      const shift = new KeyboardEvent("keydown", {
+        key: "Shift",
+        repeat: true
+      });
+      expect(await after(shift, { still: true })).toBe(true);
+      // A screen reader's click presses nothing: it is the keyboard's.
+      window.dispatchEvent(press());
+      const click = (detail) => new MouseEvent("click", { detail });
+      expect(await after(click(1), { still: true })).toBe(true);
+      expect(await after(click(0), { still: true })).toBe(false);
+    });
+
+    // LOCK-4.15
+    it("a key that would change a cell asks the page first; refused it goes no further, but a letter still opens the box", async () => {
+      const element = editable([GRID.cells[0], GRID.cells[1]]);
+      const said = [];
+      [
+        "editcell",
+        "clearcell",
+        "cellspace",
+        "cellresize",
+        "cellescape"
+      ].forEach((name) =>
+        element.addEventListener(name, (e) =>
+          said.push(name + (e.detail.typed || ""))
+        )
+      );
+      const asked = [];
+      let refuse = true;
+      element.addEventListener("cellkey", (e) => {
+        asked.push(e.detail);
+        if (refuse) {
+          e.preventDefault();
+        }
+      });
+      await flush();
+      const press = (init) =>
+        element.shadowRoot
+          .querySelector('[data-cell="1-0"]')
+          .dispatchEvent(
+            new KeyboardEvent("keydown", { bubbles: true, ...init })
+          );
+      const keys = [
+        { key: "Delete" },
+        { key: "Backspace" },
+        { key: "Enter" },
+        { key: "F2" },
+        { key: " ", repeat: true },
+        { key: "ArrowDown", shiftKey: true }
+      ];
+      keys.forEach(press);
+      expect(said).toEqual([]);
+      expect(asked).toEqual(
+        keys.map(({ repeat = false }) => ({ key: "1-0", repeat }))
+      );
+      press({ key: "k" });
+      expect(said).toEqual(["editcellk"]);
+      expect(asked).toHaveLength(7);
+      // Letting go changes nothing.
+      press({ key: "Escape" });
+      expect(asked).toHaveLength(7);
+      said.length = 0;
+      refuse = false;
+      keys.forEach(press);
+      expect(said).toEqual([
+        "clearcell",
+        "clearcell",
+        "editcell",
+        "editcell",
+        "cellspace",
+        "cellresize"
+      ]);
+    });
+
+    // LOCK-4.15
+    it.each([
+      // The zone is 0 to 400 each way; the names end at 40, the times at 60, their shadow at 64.
+      ["wholly in view", [64, 164, 40, 90], false, false],
+      ["a sliver under the names", [64, 164, -8, 42], false, true],
+      ["behind the names", [64, 164, -10, 40], true, true],
+      ["a sliver above the foot", [64, 164, 398, 448], false, true],
+      ["below the foot", [64, 164, 400, 450], true, true],
+      ["a sliver beside the times", [-34, 66, 100, 150], false, true],
+      ["behind the times and their shadow", [-36, 64, 100, 150], true, true],
+      ["off to the right", [400, 500, 100, 150], true, true]
+    ])(
+      "bringing a cell that is %s",
+      async (_, [left, right, top, bottom], hidden, moved) => {
+        const element = editable([GRID.cells[0], GRID.cells[1]]);
+        await flush();
+        const root = element.shadowRoot;
+        root.querySelector(".grid_body").style.columnGap = "8px";
+        const at = (selector, rect) => {
+          root.querySelector(selector).getBoundingClientRect = () => rect;
+        };
+        at(".grid_header", { bottom: 40 });
+        at(".corner", { right: 60 });
+        const cell = root.querySelector('[data-cell="1-0"]');
+        at('[data-cell="1-0"]', {
+          left,
+          right,
+          top,
+          bottom,
+          width: right - left,
+          height: bottom - top
+        });
+        cell.scrollIntoView = jest.fn();
+        expect(element.bring("1-0", { right: 400, bottom: 400 })).toBe(hidden);
+        expect(cell.scrollIntoView).toHaveBeenCalledTimes(moved ? 1 : 0);
+      }
+    );
+
+    // LOCK-4.14
+    it("a drag is answered as it comes onto a cell, and between two cells the nearer takes the drop", async () => {
+      const element = editable([GRID.cells[0], GRID.cells[1]]);
+      const dropped = jest.fn();
+      element.addEventListener("celldrop", (e) => dropped(e.detail.key));
+      await flush();
+      const root = element.shadowRoot;
+      const body = root.querySelector(".grid_body");
+      body.style.columnGap = "8px";
+      const place = (key, left, right) => {
+        root.querySelector(`[data-cell="${key}"]`).getBoundingClientRect =
+          () => ({ left, right, top: 0, bottom: 50, height: 50 });
+      };
+      place("0-0", 0, 100);
+      place("1-0", 108, 208);
+      const drag = (type, on, clientX = 0) => {
+        const event = new MouseEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          clientX,
+          clientY: 20
+        });
+        on.dispatchEvent(event);
+        return event.defaultPrevented;
+      };
+      const name = root.querySelector('[data-cell="1-0"] .cell-name');
+      expect(drag("dragenter", name)).toBe(true);
+      expect(drag("dragover", name)).toBe(true);
+      ["dragenter", "dragover", "drop"].forEach((type) => {
+        expect(drag(type, body, 102)).toBe(true);
+        expect(drag(type, body, 106)).toBe(true);
+      });
+      expect(dropped.mock.calls.flat()).toEqual(["0-0", "1-0"]);
+      // Farther than the gap from any cell, or on a time or a name over the columns: nothing.
+      expect(drag("dragover", body, 300)).toBe(false);
+      expect(drag("dragover", root.querySelector(".row-head"), 2)).toBe(false);
+      expect(drag("dragover", root.querySelector(".head"), 2)).toBe(false);
     });
 
     it("says which cell focus reached", async () => {
@@ -535,12 +770,15 @@ describe("c-schedule-grid, the round 13 look (ADR 0008 part 8)", () => {
     expect(cells[0].querySelector(".set-lock svg")).not.toBeNull();
     // Not a director's Lock: no "Locked" words.
     expect(cells[0].querySelector(".cell-lock")).toBeNull();
+    // A tile tall, or two lines of a name where that is more.
+    const tall =
+      "minmax(max(var(--scheduler-tile-h), 2.5em + 2 * var(--scheduler-s2)), auto)";
     expect(
       element.shadowRoot
         .querySelector('[data-id="schedule-grid"] .grid_body')
         .getAttribute("style")
     ).toContain(
-      "grid-template-rows: minmax(var(--scheduler-tile-h), auto) minmax(var(--scheduler-tile-h), auto) var(--scheduler-short-h) minmax(var(--scheduler-tile-h), auto)"
+      `grid-template-rows: ${tall} ${tall} var(--scheduler-short-h) ${tall}`
     );
   });
 
