@@ -787,6 +787,25 @@ function offered(both: Both): Offered {
 }
 const DRAFT_AT = { weekId: "w1", setId: "e1", scheduleId: "s1a", runId: "r2" };
 
+it("measures the bar again when a part of it comes or goes", async () => {
+  const both = await opened(CAMP, DRAFT_AT);
+  const [, now] = both.visits;
+  const draft = now.screen.whereShown();
+  assert.equal(now.screen.whereShown(), draft);
+  // Final seats have no Edit.
+  await both.chooses("r1");
+  await both.settles();
+  assert.notEqual(now.screen.whereShown(), draft);
+});
+
+it("draws the bar in other places at once, with everything on it", async () => {
+  const both = await opened(CAMP, DRAFT_AT);
+  const before = both.shows("bar");
+  both.visits[1].another();
+  assert.deepEqual(both.shows("bar"), before);
+  await both.presses(["bar", "view", "camper"]);
+});
+
 it("ELECT-4.9, 5.16: what the bar offers a draft, by what has been done to it", async () => {
   const fresh = await opened({ ...CAMP, unassigned: ["r2"] }, DRAFT_AT);
   assert.deepEqual(offered(fresh), {

@@ -86,7 +86,6 @@ it("takes today's own name and pickers off the page, and stops the build when it
     assert.ok(today.includes(`{${gone}}`), gone);
     assert.ok(!page.includes(`{${gone}}`), gone);
   }
-  assert.ok(page.includes('data-id="view-picker"'));
   for (const mark of ["heading", "where"]) {
     assert.equal(page.split(`data-id="${mark}"`).length, 2, mark);
     const unmarked = today.replace(`<!-- /${mark} -->`, "");

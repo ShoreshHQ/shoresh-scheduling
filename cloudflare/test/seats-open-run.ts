@@ -346,7 +346,9 @@ class Rooms {
   }
   /** Another place for each, as when all of it is drawn anew. */
   another(): HTMLElement {
-    this.#panels.set("board", document.createElement("div"));
+    for (const panel of ["board", ...BAR] as const) {
+      this.#panels.set(panel, document.createElement("div"));
+    }
     this.#where = document.createElement("div");
     return this.#where;
   }
