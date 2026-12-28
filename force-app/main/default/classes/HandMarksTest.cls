@@ -382,6 +382,35 @@ private class HandMarksTest {
     }
   }
 
+  // LOCK-5.2: an edit that isn't made says nothing of the marks it found, and one that changes a
+  // cell twice says the mark from before it, not the one its first run left.
+  @IsTest
+  static void theMarksToldAreOfEditsMadeAsTheyWereBefore() {
+    System.runAs(TestData.scheduler()) {
+      Map<String, Id> ids = GeneratedTestData.camp();
+      Id draftId = weekWith(MIXED);
+      useBlocks(ids);
+      Test.startTest();
+      SlotEdits.Edit stale = change('Gym games', 'Swim', '');
+      stale.runs.addAll(change('Soccer', 'Swim', '').runs);
+      SlotEdits.Result mixed = GeneratedTestData.handEdits(
+        draftId,
+        new List<SlotEdits.Edit>{ stale, change('Gym games', 'Swim', BY_HAND) },
+        WeekTickets.stamp(ScheduleDays.read(draftId))
+      );
+      Assert.areEqual(new List<Integer>{ 0 }, mixed.conflicts);
+      Assert.isTrue(mixed.marksFound.isEmpty(), 'The first was not made');
+      weekMarked(draftId, new List<String>{ ',,', ',,', ',,' });
+      SlotEdits.Edit twice = change('Swim', 'Soccer', '');
+      twice.runs.addAll(change('Soccer', 'Swim', '').runs);
+      SlotEdits.Result again = made(draftId, twice);
+      Test.stopTest();
+      Assert.isTrue(again.conflicts.isEmpty());
+      Assert.areEqual(1, again.marksFound.size());
+      Assert.areEqual('', again.marksFound[0].mark);
+    }
+  }
+
   // LOCK-4.13: a placement locked and changed by hand, made longer from the block after it by a
   // screen that saw its lock: refused as locked, never a conflict trying again can't clear.
   @IsTest
