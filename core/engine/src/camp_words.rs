@@ -370,7 +370,7 @@ impl Listed {
 }
 
 /// The door's `campWords`: `{ words, terms, all }` answers what each term in `terms` reads as,
-/// the Elective seats screen's name, and with `all: true` the whole Camp words list.
+/// the Elective Seats screen's name, and with `all: true` the whole Camp words list.
 pub fn read(request: &Value) -> Result<Value, Failure> {
     let camp = CampWords::read(request)?;
     let said = rows(request, "terms")?
@@ -384,7 +384,7 @@ pub fn read(request: &Value) -> Result<Value, Failure> {
     out.insert("said".into(), Value::Array(said));
     out.insert(
         "electiveSeatsTitle".into(),
-        Value::from(format!("{elective} {}", lower(&seats))),
+        Value::from(format!("{elective} {seats}")),
     );
     if request.get("all") == Some(&Value::Bool(true)) {
         out.insert(
