@@ -316,6 +316,91 @@ private class AgentElectivesRestTest {
     }
   }
 
+  // API-1.71, API-1.72, ELECT-5.17: an AI's Clear of Week 2 goes through while Week 1's was left
+  // stopped, says only its own, and leaves Week 1 half cleared, as read.
+  @IsTest
+  static void anAIsSmallClearOfWeekTwoWhileWeekOneStandsStopped() {
+    System.runAs(TestData.scheduler()) {
+      AgentElectivesTestData.camp();
+      AgentElectivesTestData.finalized();
+      Map<String, Id> ids = AgentElectivesTestData.ids;
+      Schedule__c schedule = new Schedule__c(
+        Program__c = ids.get('Main'),
+        Week__c = ids.get('Week 2'),
+        Name = 'Week 2',
+        Status__c = 'Draft',
+        Origin__c = 'Manual'
+      );
+      Database.insert(schedule, AccessLevel.USER_MODE);
+      ElectiveRun__c two = new ElectiveRun__c(
+        Season__c = ids.get('Season'),
+        Name = 'Chugim · Week 2',
+        ElectiveSet__c = ids.get('Chugim'),
+        Week__c = ids.get('Week 2'),
+        Schedule__c = schedule.Id,
+        Status__c = 'Final',
+        FinalizedAt__c = Datetime.now(),
+        Revision__c = 3
+      );
+      Database.insert(two, AccessLevel.USER_MODE);
+      Database.update(
+        new ElectiveRun__c(
+          Id = AgentElectivesTestData.runId,
+          SaveDone__c = 4500,
+          SaveTotal__c = 9000,
+          SaveProblem__c = 'A part of it couldn\'t be saved, so the rest wasn\'t.'
+        ),
+        AccessLevel.USER_MODE
+      );
+      String season = (String) AgentElectivesTestData.asked(
+          new Map<String, Object>()
+        )
+        .get('season');
+      String stamp = ElectiveSeatsController.clearPicture(ids.get('Season'))
+        .stamp;
+
+      Test.startTest();
+      List<Object> read = AgentElectivesTestData.send(
+        'electives_to_clear',
+        'GET',
+        new Map<String, Object>{ 'season' => season }
+      );
+      List<Object> cleared = AgentElectivesTestData.send(
+        'clear_electives',
+        'POST',
+        new Map<String, Object>{
+          'season' => season,
+          'week' => 'Week 2',
+          'seen' => stamp
+        }
+      );
+      Test.stopTest();
+
+      Assert.isTrue(
+        ((String) read[1])
+          .contains('Week 1: The last clear stopped after 4,500 of 9,000'),
+        String.valueOf(read[1])
+      );
+      Assert.areEqual(200, cleared[0], String.valueOf(cleared[1]));
+      Assert.areEqual('Cleared these seats.', cleared[1]);
+      Assert.areEqual(
+        0,
+        [SELECT COUNT() FROM ElectiveRun__c WHERE Id = :two.Id WITH SYSTEM_MODE]
+      );
+      ElectiveRun__c one = [
+        SELECT SaveDone__c
+        FROM ElectiveRun__c
+        WHERE Id = :AgentElectivesTestData.runId
+        WITH SYSTEM_MODE
+      ];
+      Assert.areEqual(
+        4500,
+        one.SaveDone__c.intValue(),
+        'Week 1 stays half cleared'
+      );
+    }
+  }
+
   // API-1.72, API-1.105: seats still being worked on are refused naming them, with nothing
   // cleared; the AI hears what is wrong, never the screen's "Finalize first, then clear".
   @IsTest

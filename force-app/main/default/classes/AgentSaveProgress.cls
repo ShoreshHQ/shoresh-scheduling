@@ -21,25 +21,24 @@ public with sharing class AgentSaveProgress {
   }
 
   /**
-   * Each week's Clear, named by its week: "Week 1: Still clearing: 9,000 of 12,000 gone.", or why it
-   * stopped; no line for a week with none. A stopped one is its own week's, never another's.
+   * Each Clear once: "Week 1: Still clearing: 9,000 of 12,000 gone.", or why it stopped. A Clear of
+   * several weeks (a season's) is one line with no week named; one week's is named by it. No line
+   * for a week with none.
    */
   public static List<String> clearing(List<ElectiveClear.WeekCounts> weeks) {
     List<String> lines = new List<String>();
-    for (ElectiveClear.WeekCounts week : weeks) {
-      ElectiveBigSave.Progress save = week.save;
-      if (save != null) {
-        lines.add(
-          week.name +
+    for (
+      ElectiveClearSaves.Clearing each : ElectiveClearSaves.clearings(weeks)
+    ) {
+      lines.add(
+        each.named() +
+        (each.save.isSaving()
+          ? 'Still clearing: ' + each.save.count() + ' gone.'
+          : 'The last clear stopped after ' +
+            each.save.count() +
             ': ' +
-            (save.isSaving()
-              ? 'Still clearing: ' + save.count() + ' gone.'
-              : 'The last clear stopped after ' +
-                save.count() +
-                ': ' +
-                save.problem)
-        );
-      }
+            each.save.problem)
+      );
     }
     return lines;
   }

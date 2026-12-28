@@ -641,7 +641,7 @@ private class ElectiveLargeCampTest {
         Assert.fail('A second Clear waits');
       } catch (AuraHandledException e) {
         Assert.areEqual(
-          'Clearing is still going (5 of 18). Look again when it\'s done.',
+          'Week 1: Clearing is still going (5 of 18). Look again when it\'s done.',
           e.getMessage()
         );
       }

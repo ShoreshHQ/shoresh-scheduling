@@ -58,17 +58,80 @@ public with sharing class ElectiveClearSaves {
     return stopped;
   }
 
-  /** Refused while any week's Clear is still going; one that stopped doesn't refuse. */
+  /** One Clear, and the weeks it is on. */
+  public class Clearing {
+    public ElectiveBigSave.Progress save;
+    public List<String> weeks = new List<String>();
+
+    /** "Week 1: " when exactly one week has it; none when several do (a season's Clear is one). */
+    public String named() {
+      return weeks.size() == 1 ? weeks[0] + ': ' : '';
+    }
+  }
+
+  /**
+   * The Clears the weeks have, each once: weeks that carry one job are one Clear (else the same
+   * count, total and reason), so a season's Clear is not told week by week.
+   */
+  public static List<Clearing> clearings(List<ElectiveClear.WeekCounts> weeks) {
+    Map<String, Clearing> byKey = new Map<String, Clearing>();
+    List<Clearing> inOrder = new List<Clearing>();
+    for (ElectiveClear.WeekCounts week : weeks) {
+      ElectiveBigSave.Progress save = week.save;
+      if (save == null) {
+        continue;
+      }
+      String key = save.job != null
+        ? String.valueOf(save.job)
+        : save.done + '|' + save.total + '|' + save.problem;
+      if (!byKey.containsKey(key)) {
+        Clearing made = new Clearing();
+        made.save = save;
+        byKey.put(key, made);
+        inOrder.add(made);
+      }
+      byKey.get(key).weeks.add(week.name);
+    }
+    return inOrder;
+  }
+
+  /**
+   * Refused while any week's Clear is still going; one that stopped doesn't refuse. Names its week
+   * only when one week has it ("Week 1: Clearing is still going (4,500 of 9,000)."). Weeks are read
+   * under the season's runs held for this Clear, so two can't start at once (ElectiveClear.clear).
+   */
   public static void refuseWhileGoing(ElectiveClear.Picture picture) {
-    for (ElectiveClear.WeekCounts week : picture.weeks) {
-      if (week.save != null && week.save.isSaving()) {
+    for (Clearing each : clearings(picture.weeks)) {
+      if (each.save.isSaving()) {
         throw new SchedulingException(
           AgentRefusal.withFix(
-            'Clearing is still going (' + week.save.count() + ').',
+            each.named() +
+              'Clearing is still going (' +
+              each.save.count() +
+              ').',
             'Look again when it\'s done.'
           )
         );
       }
+    }
+  }
+
+  /**
+   * A Clear in the background is followed on its runs, so one with campers to remove and no runs
+   * can't be: told, never said to be cleared while its campers stay.
+   */
+  public static void refuseWithoutRuns(
+    List<ElectiveRun__c> going,
+    List<Camper__c> campers
+  ) {
+    if (going.isEmpty()) {
+      throw new SchedulingException(
+        AgentRefusal.withFix(
+          campers.size().format() +
+          ' campers have no seats left and are too many to remove in one go.',
+          'Ask for support.'
+        )
+      );
     }
   }
 }

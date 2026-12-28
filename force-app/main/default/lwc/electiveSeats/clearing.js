@@ -48,8 +48,6 @@ export const Clearing = (Base) =>
         });
         if (this.clearAsked !== asked) return;
         this.clearData = picture;
-        const stopped = this.clearStopped(picture, this.clearWeekId);
-        if (stopped) this.clearError = stopped;
       } catch (e) {
         if (this.clearAsked !== asked) return;
         // What a Clear that failed said stays: drawing the season again can't take its place.
@@ -58,12 +56,21 @@ export const Clearing = (Base) =>
       }
     }
 
-    /** What a Clear left stopped in this scope says: the whole season's names the week (ELECT-5.17). */
+    /** What a Clear left stopped in this scope says; it names its week only when one week has it. */
     clearStopped(picture, weekId) {
       const own = clearSave(picture, weekId);
       if (!own || !own.save.problem) return null;
       const said = this.stoppedWords("Clearing", own.save);
-      return weekId ? said : `${own.name}: ${said}`;
+      return own.name && !weekId ? `${own.name}: ${said}` : said;
+    }
+
+    /**
+     * What a Clear left stopped says beside what else is said, never in its place: a read of the
+     * season draws it, so a newer answer (a refusal, a Clear that can't be told) is not covered by it.
+     */
+    get clearLeft() {
+      const left = this.clearStopped(this.clearData, this.clearWeekId);
+      return left && left !== this.clearError ? left : null;
     }
 
     /**
@@ -216,7 +223,7 @@ export const Clearing = (Base) =>
     }
     pickClearScope(key) {
       this.clearWeekId = key === "season" ? null : key;
-      this.clearError = this.clearStopped(this.clearData, this.clearWeekId);
+      this.clearError = null;
     }
 
     handleClearKey(event) {

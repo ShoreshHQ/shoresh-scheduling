@@ -153,6 +153,9 @@ public with sharing class ElectiveClear {
         2 * (under + going.size() + campers.size())
       )
     ) {
+      // A Clear in the background is followed on its runs, so one with none can't be: told, never
+      // said to be cleared while its campers stay.
+      ElectiveClearSaves.refuseWithoutRuns(going, campers);
       // ADR 0018 choice 59: the choices and seats go in the background, then the runs and campers.
       ElectiveBigSave.begin(new ClearRows(going, campers, under));
       Result started = new Result();
@@ -232,9 +235,15 @@ public with sharing class ElectiveClear {
     }
 
     public override void finish() {
+      // A run deleted since the Clear began is gone already: the rest of them go.
       List<ElectiveRun__c> runs = new List<ElectiveRun__c>();
-      for (Id runId : runIds) {
-        runs.add(new ElectiveRun__c(Id = runId));
+      for (ElectiveRun__c still : [
+        SELECT Id
+        FROM ElectiveRun__c
+        WHERE Id IN :runIds
+        WITH USER_MODE
+      ]) {
+        runs.add(new ElectiveRun__c(Id = still.Id));
       }
       List<Camper__c> campers = new List<Camper__c>();
       for (Id camperId : camperIds) {

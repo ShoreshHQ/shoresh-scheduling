@@ -236,6 +236,14 @@ private class AgentFinalizeTest {
     }
   }
 
+  /** A job that only waits to be run: a save going on has one (ElectiveBigSave.progressOf). */
+  private class Idle implements Queueable {
+    public void execute(QueueableContext context) {
+      // Nothing to do: its status is all a save reads.
+      Assert.isNotNull(context.getJobId());
+    }
+  }
+
   /** The run's big save as Salesforce has it part way: done of total, and why it stopped. */
   private static void bigSave(Integer done, Integer total, String problem) {
     Database.update(
@@ -243,7 +251,8 @@ private class AgentFinalizeTest {
         Id = AgentElectivesTestData.runId,
         SaveDone__c = done,
         SaveTotal__c = total,
-        SaveProblem__c = problem
+        SaveProblem__c = problem,
+        SaveJob__c = problem == null ? System.enqueueJob(new Idle()) : null
       ),
       AccessLevel.SYSTEM_MODE
     );

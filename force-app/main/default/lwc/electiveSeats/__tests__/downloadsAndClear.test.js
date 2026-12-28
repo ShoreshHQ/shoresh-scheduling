@@ -468,34 +468,83 @@ describe("end-of-season Clear", () => {
           : week;
       })
     };
-    const left = () => pictureWith(STOPPED, "w2", BOTH_FINAL);
+    const left2 = () => pictureWith(STOPPED, "w2", BOTH_FINAL);
     const go = (element) => $(element, '[data-id="clear-go"]');
     const error = (element) => text($(element, '[data-id="clear-error"]'));
     async function open() {
       const element = await render(finalView());
-      clearPicture.mockResolvedValue(left());
+      clearPicture.mockResolvedValue(left2());
       await choose(element, "build-menu", "clear");
       return element;
     }
     /** Week 1's own progress, over what Week 2 holds. */
-    const withWeekOne = (save, base = left()) => ({
+    const withWeekOne = (save, base = left2()) => ({
       ...base,
       weeks: base.weeks.map((week) => {
         return week.weekId === "w1" ? { ...week, save } : week;
       })
     });
 
+    const left = (element) => $(element, '[data-id="clear-left"]');
+
     it("ELECT-5.17: the whole season says it by the week's name, and Week 1 says nothing", async () => {
       const element = await open();
-      expect(error(element)).toBe(
+      expect(text(left(element))).toBe(
         "Week 2: Clearing stopped after 4,500 of 9,000. A part of it couldn't be saved, so the rest wasn't."
       );
+      expect($(element, '[data-id="clear-error"]')).toBeNull();
       $(element, 'button[data-scope="w1"]').click();
       await flush();
-      expect($(element, '[data-id="clear-error"]')).toBeNull();
+      expect(left(element)).toBeNull();
       $(element, 'button[data-scope="season"]').click();
       await flush();
-      expect(error(element)).toMatch(/^Week 2: Clearing stopped after/);
+      expect(text(left(element))).toMatch(/^Week 2: Clearing stopped after/);
+    });
+
+    it("ELECT-5.17: a whole season's Clear, stopped on every week, names no week", async () => {
+      const element = await render(finalView());
+      const job = { ...STOPPED, total: 91200, job: "j1" };
+      clearPicture.mockResolvedValue({
+        ...BOTH_FINAL,
+        weeks: BOTH_FINAL.weeks.map((week) => {
+          return week.finals ? { ...week, save: job } : week;
+        })
+      });
+      await choose(element, "build-menu", "clear");
+      expect(text(left(element))).toBe(
+        "Clearing stopped after 4,500 of 91,200. A part of it couldn't be saved, so the rest wasn't."
+      );
+    });
+
+    it("API-1.181, ELECT-5.17: a Clear left stopped is said beside why the whole season can't be cleared, not instead", async () => {
+      const element = await render(finalView());
+      clearPicture.mockResolvedValue({
+        ...left2(),
+        weeks: left2().weeks.map((week) => {
+          return week.weekId === "w1"
+            ? { ...week, working: ["Chugim · Week 1"], finals: 0 }
+            : week;
+        })
+      });
+      await choose(element, "build-menu", "clear");
+      expect(text($(element, '[data-id="clear-why"]'))).toMatch(
+        /still being worked on/
+      );
+      expect(text(left(element))).toMatch(/^Week 2: Clearing stopped after/);
+      expect(go(element).disabled).toBe(true);
+    });
+
+    it("ELECT-5.17: a stopped Clear never covers what a newer answer says", async () => {
+      const element = await open();
+      clearElectives.mockRejectedValue({
+        body: { message: "Something changed since this was drawn." }
+      });
+      go(element).click();
+      await flush();
+      expect(error(element)).toBe(
+        "Nothing was cleared. Something changed since this was drawn."
+      );
+      expect(text(left(element))).toMatch(/^Week 2: Clearing stopped after/);
     });
 
     it("ELECT-5.17: a small Clear of Week 1 that finished says so, not Week 2's message", async () => {
@@ -505,7 +554,7 @@ describe("end-of-season Clear", () => {
       clearElectives.mockResolvedValue({
         runs: 1,
         campers: 6,
-        picture: left()
+        picture: left2()
       });
       seatsSetup.mockResolvedValue({ runs: [] });
       go(element).click();

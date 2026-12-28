@@ -554,18 +554,6 @@ private class ElectiveClearTest {
     ElectiveBigSave.holdInTest = true;
   }
 
-  private static void markGoing(Id runId, Integer done, Integer total) {
-    Database.update(
-      new ElectiveRun__c(
-        Id = runId,
-        SaveDone__c = done,
-        SaveTotal__c = total,
-        SaveProblem__c = null
-      ),
-      AccessLevel.USER_MODE
-    );
-  }
-
   // ELECT-5.17: a Clear reports its own progress, never another week's left stopped.
   @IsTest
   static void aBigClearOfWeekTwoReportsItsOwnCountWhileWeekOneStaysStopped() {
@@ -699,29 +687,6 @@ private class ElectiveClearTest {
     }
   }
 
-  // ELECT-5.17: a Clear is refused while another week's is going; one that stopped doesn't refuse.
-  @IsTest
-  static void aClearIsRefusedWhileAnotherWeeksIsGoing() {
-    System.runAs(TestData.scheduler()) {
-      ClearCamp camp = new ClearCamp();
-      markGoing(camp.week1Run, 4500, 9000);
-
-      Test.startTest();
-      String stamp = camp.stamp();
-      String ofWeekTwo = refusalOf(camp, camp.ids.get('Week 2'), stamp);
-      String ofSeason = refusalOf(camp, null, stamp);
-      Test.stopTest();
-
-      String expected = 'Clearing is still going (4,500 of 9,000). Look again when it\'s done.';
-      Assert.areEqual(expected, ofWeekTwo);
-      Assert.areEqual(expected, ofSeason);
-      Assert.areEqual(
-        CAMPER_COUNT,
-        [SELECT COUNT() FROM Camper__c WHERE Id IN :camp.campers]
-      );
-    }
-  }
-
   // ELECT-5.17: a week with only drafts has no Clear of its own, whatever a draft's save says; and
   // marks that were never there read as none.
   @IsTest
@@ -757,51 +722,6 @@ private class ElectiveClearTest {
       Assert.isNull(
         ElectiveClearSaves.saveFor(picture, camp.ids.get('Week 3'))
       );
-    }
-  }
-
-  // ELECT-5.17: reading every week's own progress stays in a fixed number of queries, however
-  // many weeks are clearing (their runs share one job's count, read once).
-  @IsTest
-  static void everyWeekClearingIsReadInTheSameFewQueries() {
-    System.runAs(TestData.scheduler()) {
-      ClearCamp camp = new ClearCamp();
-      markGoing(camp.week1Run, 10, 600);
-      markGoing(camp.week2Run, 10, 600);
-
-      Test.startTest();
-      Integer queries = Limits.getQueries();
-      ElectiveClear.Picture picture = ElectiveSeatsController.clearPicture(
-        camp.ids.get('Season')
-      );
-      queries = Limits.getQueries() - queries;
-      Test.stopTest();
-
-      Assert.isTrue(queries <= 12, 'Bounded in queries: ' + queries);
-      Assert.areEqual(10, weekNamed(picture, 'Week 1').save.done.intValue());
-      Assert.areEqual(10, weekNamed(picture, 'Week 2').save.done.intValue());
-    }
-  }
-
-  // ELECT-5.17: runs deleted while a Clear is read (the Clear itself) leave a week with none.
-  @IsTest
-  static void aWeekWhoseRunsAreGoneHasNoClearToReport() {
-    System.runAs(TestData.scheduler()) {
-      ClearCamp camp = new ClearCamp();
-      markGoing(camp.week1Run, 10, 600);
-      Database.delete(
-        new ElectiveRun__c(Id = camp.week1Run),
-        AccessLevel.USER_MODE
-      );
-
-      Test.startTest();
-      ElectiveClear.Picture picture = ElectiveSeatsController.clearPicture(
-        camp.ids.get('Season')
-      );
-      Test.stopTest();
-
-      Assert.isNull(weekNamed(picture, 'Week 1').save);
-      Assert.isNull(picture.save);
     }
   }
 

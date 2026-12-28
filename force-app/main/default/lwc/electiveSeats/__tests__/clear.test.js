@@ -196,6 +196,19 @@ describe("the Clear a scope has (ELECT-5.17)", () => {
     });
   });
 
+  it("ELECT-5.17: weeks of one job are one Clear, named only when one week has it", () => {
+    const job = { ...stopped, job: "j1" };
+    // A season's Clear is on every week, with one job: no week is named.
+    expect(clearSave(weeks(job, job, job), null).name).toBeNull();
+    // Without a job id, the same count, total and reason are one Clear.
+    expect(clearSave(weeks(stopped, { ...stopped }), null).name).toBeNull();
+    // One week's own is named, and another week's different Clear doesn't make it several.
+    expect(clearSave(weeks(job, { ...job, job: "j2" }), null).name).toBe(
+      "Week 1"
+    );
+    expect(clearSave(weeks(job, undefined, job), "w3").name).toBe("Week 3");
+  });
+
   it("ELECT-5.17: is none for a picture with no marks, or no picture", () => {
     expect(clearSave(weeks(undefined, null), null)).toBeNull();
     expect(clearSave({ weeks: [] }, null)).toBeNull();
