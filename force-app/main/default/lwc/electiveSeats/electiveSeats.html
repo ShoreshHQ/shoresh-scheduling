@@ -497,6 +497,11 @@
             <span>{clearWorking}</span>
           </div>
         </template>
+        <template lwc:if={clearLeft}>
+          <div class="message" data-id="clear-left">
+            <span>{clearLeft}</span>
+          </div>
+        </template>
         <template lwc:if={clearView}>
           <!-- Laid out as the schedule grid is (c/scheduleGrid): labels, then a column a week. -->
           <div

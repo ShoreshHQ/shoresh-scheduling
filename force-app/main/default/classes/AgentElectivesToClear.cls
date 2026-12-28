@@ -82,7 +82,7 @@ global with sharing class AgentElectivesToClear implements AgentRequest.Sentence
               String.join(week.unfinished(), ', '))
       );
     }
-    lines.addAll(AgentSaveProgress.clearing(picture.save));
+    lines.addAll(AgentSaveProgress.clearing(picture.weeks));
     lines.add(
       'Stays for next summer: ' +
         setsBesideElectives(words) +

@@ -77,6 +77,14 @@
  * - that a locked cell on Generated Schedule shows the padlock in its bottom-right corner, with
  *   no edge drawn for the lock, clear of its name and of the needs-a-look corner, both visible
  *   (Greg, 2026-10-22; ADR 0015 choice 6);
+ * - LOCK-1.1 (docs/protocol; Greg, 2026-12-27) on Generated Schedule, after the lock's look: a free
+ *   cell changed by keyboard to another activity shows its new name and no padlock; the same cell
+ *   changed again (by a real mouse drag of a tile from the bar below the grid, the second of the
+ *   places the check uses the mouse) is allowed and still shows none; Rebuild from the Build menu
+ *   keeps the hand's choice, still with no padlock; the cell a person locked still shows its
+ *   padlock and refuses a change in words ("Locked: ..."), and stays. The cell is put back to
+ *   its first activity after. With --shots the hand-edited cell is saved as hand-edited-cell.png;
+ *   `--only locks` runs just this step and the lock's look beside it;
  * - the Saved versions page with special days and events (ADR 0014 slice 5): on a version made for the
  *   check (by Apex) with a special day on Tuesday and an event on Monday, the Tuesday pill names
  *   the special day and its line shows under the grid; an event's "View <name>" reached by Tab
@@ -162,7 +170,7 @@
  * download).
  *
  * Usage: node scripts/a11y-browser-check.mjs [--report <path>] [--headed] [--shots <dir>]
- *   [--only electives|lists|seats|settings|roots|publish]
+ *   [--only electives|lists|seats|settings|roots|publish|locks]
  * How to run, and the org rules it follows: docs/ci-setup.md.
  */
 import { execFileSync } from "node:child_process";
@@ -186,6 +194,8 @@ const {
   isSalesforceDateButton,
   matchDateButtons,
   missingAxeScreens,
+  handEditProblems,
+  lockRefusalProblems,
   describeDateButtons,
   describeRootsCards,
   isRootsPictureMismatch,
@@ -266,18 +276,25 @@ const handShotsDir = argValue("--hand-shots", null);
 // Some steps on their own (the camp is still seeded first): "electives", "lists" (Import a
 // list on Groups and on Electives, ADR 0007 choice 33), "seats" (Elective Seats), "settings"
 // (Settings with About and Legal), "roots" (Roots' axe check and the season form with its date
-// pickers), or "publish"
+// pickers), "publish"
 // (Manual Build opened, its week started, then Publish and Unpublish: for a change to the menu or
-// the question).
+// the question), or "locks" (Generated Schedule opened and generated, the lock's look, and the
+// hand-edit rule beside it).
 const only = argValue("--only", null);
 if (
   only &&
-  !["electives", "lists", "seats", "settings", "roots", "publish"].includes(
-    only
-  )
+  ![
+    "electives",
+    "lists",
+    "seats",
+    "settings",
+    "roots",
+    "publish",
+    "locks"
+  ].includes(only)
 ) {
   console.log(
-    `--only knows "electives", "lists", "seats", "settings", "roots" and "publish"; not "${only}".`
+    `--only knows "electives", "lists", "seats", "settings", "roots", "publish" and "locks"; not "${only}".`
   );
   process.exit(1);
 }
@@ -5597,41 +5614,43 @@ async function generated(openGenerated) {
     await expectFocusKept(S, "Generate: focus not lost when the button goes");
   });
   // The bar (and its week drop-down) is drawn once the week has a schedule: after Generate, not before.
-  await step(S, "The week's drop-down", () => weekPicker(S));
-  await step(S, "axe", () => axe(S));
-  await step(S, "Rail", () => toolbarReach(S));
-  await step(S, "The counter: open, Escape", () => counterMenu(S));
-  await step(S, "The counter: Accept a line with the keyboard", () =>
-    acceptLine(S)
-  );
-  await step(S, "Same-activity outlines: point at a cell", () =>
-    hoverOutlines(S)
-  );
-  // Greg 2026-11-12: Rebuild keeps the week as a version first and asks nothing; Undo is next.
-  await step(
-    S,
-    "Rebuild: at once, said when it ends, focus on its Undo",
-    async () => {
-      if (!(await openRailMenu(BUILD))) throw new Error("Build not reached.");
-      await expectFocus(S, "Build opens: focus on its first row", {
-        role: "menuitem"
-      });
-      await axe("Generated Schedule: Build open");
-      if (!(await arrowTo(/^Rebuild$/))) {
-        throw new Error("Rebuild not reached with the arrows in Build.");
+  if (only !== "locks") {
+    await step(S, "The week's drop-down", () => weekPicker(S));
+    await step(S, "axe", () => axe(S));
+    await step(S, "Rail", () => toolbarReach(S));
+    await step(S, "The counter: open, Escape", () => counterMenu(S));
+    await step(S, "The counter: Accept a line with the keyboard", () =>
+      acceptLine(S)
+    );
+    await step(S, "Same-activity outlines: point at a cell", () =>
+      hoverOutlines(S)
+    );
+    // Greg 2026-11-12: Rebuild keeps the week as a version first and asks nothing; Undo is next.
+    await step(
+      S,
+      "Rebuild: at once, said when it ends, focus on its Undo",
+      async () => {
+        if (!(await openRailMenu(BUILD))) throw new Error("Build not reached.");
+        await expectFocus(S, "Build opens: focus on its first row", {
+          role: "menuitem"
+        });
+        await axe("Generated Schedule: Build open");
+        if (!(await arrowTo(/^Rebuild$/))) {
+          throw new Error("Rebuild not reached with the arrows in Build.");
+        }
+        await expectLive(
+          S,
+          "Rebuild: it is said when it ends",
+          BUILD_SAID,
+          () => press("Enter"),
+          90000
+        );
+        await expectFocus(S, "After Rebuild: focus on its Undo", {
+          name: /^Undo Rebuilt /
+        });
       }
-      await expectLive(
-        S,
-        "Rebuild: it is said when it ends",
-        BUILD_SAID,
-        () => press("Enter"),
-        90000
-      );
-      await expectFocus(S, "After Rebuild: focus on its Undo", {
-        name: /^Undo Rebuilt /
-      });
-    }
-  );
+    );
+  }
   await step(S, "Lock, in Edit: open, Escape, lock a cell", async () => {
     if (!(await tabTo(grid))) throw new Error("No grid cell reached with Tab.");
     await press("ArrowDown", 200);
@@ -5654,6 +5673,12 @@ async function generated(openGenerated) {
     await expectFocusKept(S, "After locking: focus not lost");
   });
   await step(S, "The lock's look", () => lockLook(S));
+  await step(
+    S,
+    "A hand edit: no padlock, free to change, kept by Rebuild",
+    () => handEditRule(S)
+  );
+  if (only === "locks") return;
   await step(S, "Start over, then its Undo", async () => {
     if (!(await openRailMenu(BUILD))) {
       throw new Error("Build not reached.");
@@ -5749,6 +5774,208 @@ async function rainyDay(S) {
     "Rainy day: a day switched",
     `No day had anything outdoors to switch (tried ${tried.join(", ") || "none"}); the camp's Soccer is outdoors.`
   );
+}
+
+/**
+ * LOCK-1.1 (docs/protocol, Greg 2026-12-27: "Yes, no padlock"): a cell changed by hand on
+ * Generated Schedule shows no padlock and stays free to change; a Rebuild keeps it; only a cell
+ * a person locks shows a padlock and refuses a change. On the check's own camp, after the lock's
+ * look (so a locked cell is there): a free placed cell is typed over with another activity, then
+ * changed again by dragging a tile from the bar below the grid with a real mouse, Rebuild is
+ * chosen from the Build menu, and the locked cell is tried. The judging is
+ * handEditProblems / lockRefusalProblems (a11y-browser-check-lib.js). The cell is put back to its
+ * first activity after.
+ */
+async function handEditRule(S) {
+  const before = await gridCells();
+  const cell = before.find(isPlaced);
+  const lockedCell = before.find((c) => /\bcell_locked\b/.test(c.classes));
+  const used = new Set([cell && cell.name]);
+  const [one, two] = before
+    .filter((c) => /\bcell_activity\b/.test(c.classes) && c.name)
+    .map((c) => c.name)
+    .filter((n) => !used.has(n) && used.add(n));
+  if (!cell || !one || !two) {
+    throw new Error(
+      "The grid has no free placed cell with two other activities to change it to."
+    );
+  }
+  const key = cell.key;
+  const first = cell.name;
+  const facts = async (k) => {
+    const c = (await gridCells()).find((x) => x.key === k);
+    if (!c) return undefined;
+    const padlock = await shown('c-schedule-grid[data-id="edit-grid"]')
+      .first()
+      .evaluate((g, at) => {
+        const cellEl = (g.shadowRoot || g).querySelector(`[data-cell="${at}"]`);
+        const lock =
+          cellEl && cellEl.querySelector(window.__own(".cell-lock c-lock"));
+        const svg = lock && (lock.shadowRoot || lock).querySelector("svg");
+        if (!svg) return false;
+        const r = svg.getBoundingClientRect();
+        return r.width > 0 && r.height > 0;
+      }, k);
+    return {
+      name: c.name,
+      locked: /\bcell_locked\b/.test(c.classes),
+      padlock
+    };
+  };
+  const judge = async (row, k, want, detail) => {
+    const problems = handEditProblems(await facts(k), want);
+    if (problems.length) {
+      await shot(S, row);
+      results.fail(S, row, `${k} ${problems.join("; ")}.`);
+    } else {
+      results.pass(S, row, detail);
+    }
+  };
+  const settle = async () => {
+    await page.mouse.move(2, 2);
+    await pause(1500);
+  };
+  try {
+    // 1. By keyboard (Enter, the name, Enter): the new name, no padlock.
+    await placeAt(key, one);
+    await settle();
+    await judge(
+      "A cell changed by hand: its new name, no padlock",
+      key,
+      { name: one, padlock: false },
+      `${key}: ${first} changed to ${one} by keyboard.`
+    );
+    if (args.includes("--shots")) {
+      await shown('c-schedule-grid[data-id="edit-grid"]')
+        .first()
+        .locator(`[data-cell="${key}"]`)
+        .scrollIntoViewIfNeeded();
+      await page.screenshot({ path: join(shotsDir, "hand-edited-cell.png") });
+    }
+    // 2. Again, free to change: a real mouse drag of a tile from the bar below the grid.
+    const tile = shown("c-build-palette")
+      .first()
+      .locator("[draggable=true]")
+      .filter({
+        hasText: new RegExp(
+          `^\\s*${two.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`
+        )
+      })
+      .first();
+    const target = shown('c-schedule-grid[data-id="edit-grid"]')
+      .first()
+      .locator(`[data-cell="${key}"]`);
+    // Both must be on screen at once, as a person's drag needs: the cell is scrolled to first.
+    await target.scrollIntoViewIfNeeded();
+    const from = await tile.boundingBox();
+    const to = await target.boundingBox();
+    const view = page.viewportSize();
+    const inView = (b) =>
+      b && b.y >= 0 && b.y + b.height <= view.height && b.x >= 0;
+    if (!inView(from) || !inView(to)) {
+      throw new Error(
+        `The ${two} tile and the cell ${key} are not on screen together.`
+      );
+    }
+    const middle = (b) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
+    const [a, z] = [middle(from), middle(to)];
+    await page.mouse.move(a.x, a.y);
+    await pause(200);
+    await page.mouse.down();
+    for (let i = 1; i <= 15; i++) {
+      await page.mouse.move(
+        a.x + ((z.x - a.x) * i) / 15,
+        a.y + ((z.y - a.y) * i) / 15
+      );
+      await pause(40);
+    }
+    await page.mouse.up();
+    const end = Date.now() + 15000;
+    while (Date.now() < end) {
+      const c = (await gridCells()).find((x) => x.key === key);
+      if (c && c.name === two) break;
+      await pause(200);
+    }
+    await settle();
+    await judge(
+      "The same cell changed again by a mouse drag: allowed, no padlock",
+      key,
+      { name: two, padlock: false },
+      `${key}: ${one} changed to ${two} by dragging its tile.`
+    );
+    // 3. Rebuild keeps the hand's choice.
+    if (!(await openRailMenu(BUILD))) throw new Error("Build not reached.");
+    if (!(await arrowTo(/^Rebuild$/))) {
+      throw new Error("Rebuild not reached with the arrows in Build.");
+    }
+    await expectLive(
+      S,
+      "Rebuild after a hand edit: it is said when it ends",
+      BUILD_SAID,
+      () => press("Enter"),
+      90000
+    );
+    await settle();
+    await judge(
+      "Rebuild keeps a cell changed by hand, with no padlock",
+      key,
+      { name: two, padlock: false },
+      `${key}: still ${two} after Rebuild.`
+    );
+    // 4. A cell a person locked keeps its padlock and refuses a change.
+    if (!lockedCell) {
+      results.notRun(
+        S,
+        "A locked cell: its padlock stays and a change is refused",
+        "No locked cell on the day shown."
+      );
+      return;
+    }
+    const lockedName = (await facts(lockedCell.key)) || {};
+    await judge(
+      "A cell a person locked still shows its padlock after Rebuild",
+      lockedCell.key,
+      { name: lockedName.name, padlock: true },
+      `${lockedCell.key}: padlock shown.`
+    );
+    await focusCell(lockedCell.key);
+    await press("Enter", 600);
+    const notice = shown('[data-id="notice"]').first();
+    await notice.waitFor({ timeout: 5000 }).catch(() => {});
+    const said = ((await notice.count()) && (await notice.innerText())) || "";
+    await press("Escape", 200);
+    await focusCell(lockedCell.key);
+    await press("Delete", 800);
+    const after = await facts(lockedCell.key);
+    const problems = lockRefusalProblems({
+      said,
+      before: lockedName.name,
+      after: after && after.name
+    });
+    if (problems.length) {
+      await shot(S, "A locked cell refuses a change");
+      results.fail(
+        S,
+        "A locked cell refuses a change, saying why",
+        `${lockedCell.key} ${problems.join("; ")}.`
+      );
+    } else {
+      results.pass(
+        S,
+        "A locked cell refuses a change, saying why",
+        `${lockedCell.key}: "${said.trim()}", unchanged.`
+      );
+    }
+  } finally {
+    // Put the camp back for the steps after: the cell holds its first activity again.
+    try {
+      await page.mouse.up();
+      const now = (await gridCells()).find((x) => x.key === key);
+      if (now && now.name !== first) await placeAt(key, first);
+    } catch (e) {
+      say(`Putting the hand-edited cell back: ${e.message}`);
+    }
+  }
 }
 
 /**
@@ -8020,6 +8247,8 @@ async function main() {
         startBlankWeek("Manual Build")
       );
       await publish("Manual Build", openManual);
+    } else if (only === "locks") {
+      await generated(openGenerated);
     } else if (only === "lists") {
       await step(
         "Camp setup",
@@ -8081,7 +8310,8 @@ async function main() {
       only !== "seats" &&
       only !== "settings" &&
       only !== "roots" &&
-      only !== "publish"
+      only !== "publish" &&
+      only !== "locks"
     ) {
       await electives();
       await electivesOnGrid(openManual);

@@ -18,6 +18,30 @@ export function campersGoing(picture, weekId) {
   return week ? week.campersOnlyHere : 0;
 }
 
+/**
+ * The Clear in the background that a scope has, from each week's own (ELECT-5.17): the week asked
+ * for (weekId), or for the whole season one still going in any week, else one that stopped. Weeks
+ * that carry one job (else the same count, total and reason) are one Clear, so `name` is the week's
+ * only when exactly one week has it: a season's Clear, on every week, names none. Null-safe: a week
+ * with no marks, or a picture without them, has none.
+ */
+export function clearSave(picture, weekId) {
+  const weeks = ((picture && picture.weeks) || []).filter(
+    (week) => week.save && (!weekId || week.weekId === weekId)
+  );
+  const going = weeks.find((week) => !week.save.problem);
+  const first = going || weeks[0];
+  if (!first) return null;
+  const same = weeks.filter((week) => oneClear(week.save, first.save));
+  return { save: first.save, name: same.length === 1 ? first.name : null };
+}
+
+/** Whether two weeks' progress is one Clear: one job, else the same count, total and reason. */
+function oneClear(a, b) {
+  if (a.job || b.job) return a.job === b.job;
+  return a.done === b.done && a.total === b.total && a.problem === b.problem;
+}
+
 /** "Oct 14", never on two lines in a narrow week. */
 const wholeDate = (date) => shortDate(date).replace(" ", "\u00a0");
 

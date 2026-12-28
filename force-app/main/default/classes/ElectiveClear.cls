@@ -36,8 +36,9 @@ public with sharing class ElectiveClear {
     // Every run's revision and the season's camper count: Clear checks nothing moved since.
     @AuraEnabled
     public String stamp;
-    // A Clear too big for one request, going on in the background or stopped (ElectiveBigSave).
-    // Blank when there is none.
+    // A Clear too big for one request, going on in the background or stopped (ElectiveBigSave), of
+    // any week: one still going, else one that stopped. Blank when there is none. What a screen or
+    // an AI says of one week's Clear is that week's own (WeekCounts.save, ElectiveClearSaves.saveFor), never this.
     @AuraEnabled
     public ElectiveBigSave.Progress save;
   }
@@ -66,6 +67,9 @@ public with sharing class ElectiveClear {
     public Integer finals = 0;
     @AuraEnabled
     public Datetime lastFinalized;
+    // This week's Clear in parts, under way or stopped, from its own final runs; blank when none.
+    @AuraEnabled
+    public ElectiveBigSave.Progress save;
     // Runs still Committed (being worked on): Clear refuses while one is in what it removes.
     @AuraEnabled
     public List<String> working = new List<String>();
@@ -105,14 +109,18 @@ public with sharing class ElectiveClear {
     public Integer runs = 0;
     @AuraEnabled
     public Integer campers = 0;
+    // Campers still to go when there were too many for one request and no run to carry a Clear in
+    // the background: Clear is pressed again for them.
+    @AuraEnabled
+    public Integer campersLeft = 0;
     @AuraEnabled
     public Picture picture;
   }
 
   /**
    * What the season holds now, week by week, and what stays. Eight queries, any size; two more with
-   * seats left on an earlier published schedule (ElectiveClearEarlier), and one or two with a Clear
-   * still going on (ElectiveBigSave.progressOf).
+   * seats left on an earlier published schedule (ElectiveClearEarlier), and one or two for each
+   * background Clear still going on (ElectiveBigSave.progressOf), however many weeks it clears.
    */
   public static Picture picture(Id seasonId) {
     Picture result = new ElectiveClearReading(seasonId).picture;
@@ -141,19 +149,27 @@ public with sharing class ElectiveClear {
       throw new SchedulingException('Nothing to clear.');
     }
     refuseWorking(now.picture, request.weekId);
-    refuseClearing(now.picture);
+    ElectiveClearSaves.refuseWhileGoing(now.picture);
     Integer under = now.rowsUnder(going);
+    Integer left = 0;
     // Every row counts twice: deleted, then emptied from the Recycle Bin.
     if (
       !ElectiveSeatSaves.fitsOneSave(
         2 * (under + going.size() + campers.size())
       )
     ) {
-      // ADR 0018 choice 59: the choices and seats go in the background, then the runs and campers.
-      ElectiveBigSave.begin(new ClearRows(going, campers, under));
-      Result started = new Result();
-      started.picture = picture(request.seasonId);
-      return started;
+      if (!going.isEmpty()) {
+        // ADR 0018 choice 59: the choices and seats go in the background, then the runs and campers.
+        ElectiveBigSave.begin(new ClearRows(going, campers, under));
+        Result started = new Result();
+        started.picture = picture(request.seasonId);
+        return started;
+      }
+      // No run to carry a Clear in the background: as many campers as one request removes go now,
+      // and the rest wait for Clear to be pressed again.
+      left = campers.size();
+      campers = ElectiveClearSaves.thatFit(campers);
+      left -= campers.size();
     }
     deleteForGood(going, campers);
     // What was cleared in the request, as read to clear it.
@@ -161,6 +177,7 @@ public with sharing class ElectiveClear {
     Result result = new Result();
     result.runs = going.size();
     result.campers = campers.size();
+    result.campersLeft = left;
     result.picture = picture(request.seasonId);
     return result;
   }
@@ -174,17 +191,6 @@ public with sharing class ElectiveClear {
     if (now.picture.stamp != stamp || now.runs.size() != held) {
       throw new ChangedSinceException(
         'Something changed since this was drawn. Look again, then clear.'
-      );
-    }
-  }
-
-  private static void refuseClearing(Picture picture) {
-    if (picture.save != null && picture.save.isSaving()) {
-      throw new SchedulingException(
-        AgentRefusal.withFix(
-          'Clearing is still going (' + picture.save.count() + ').',
-          'Look again when it\'s done.'
-        )
       );
     }
   }
@@ -239,9 +245,15 @@ public with sharing class ElectiveClear {
     }
 
     public override void finish() {
+      // A run deleted since the Clear began is gone already: the rest of them go.
       List<ElectiveRun__c> runs = new List<ElectiveRun__c>();
-      for (Id runId : runIds) {
-        runs.add(new ElectiveRun__c(Id = runId));
+      for (ElectiveRun__c still : [
+        SELECT Id
+        FROM ElectiveRun__c
+        WHERE Id IN :runIds
+        WITH USER_MODE
+      ]) {
+        runs.add(new ElectiveRun__c(Id = still.Id));
       }
       List<Camper__c> campers = new List<Camper__c>();
       for (Id camperId : camperIds) {

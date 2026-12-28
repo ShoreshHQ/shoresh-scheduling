@@ -15,7 +15,7 @@ const {
   missingTests
 } = require("../protocol-index.js");
 
-const ENCODED_FLOOR = 779;
+const ENCODED_FLOOR = 780;
 
 // Built, not written, so this file names no ID itself.
 const ID = ["LOCK", "4.3"].join("-");
@@ -255,5 +255,64 @@ describe("a Test column's names", () => {
       "GoneTest",
       "never repeats a group"
     ]);
+  });
+});
+
+// docs/engine/protocol.md names its tests as `suite: "title"`; a test renamed since (GEN-1.11's
+// "Try another" became "Try Another") left a rule's case untagged and nothing noticed.
+describe("the week engine's rules name tests that exist", () => {
+  const dir = path.join(
+    __dirname,
+    "../../force-app/main/default/lwc/engine/__tests__"
+  );
+  const words = (text) =>
+    text.replace(/['"`]/g, "").replace(/\s*\([^)]*\)/g, "");
+  // The oddCamps suite's test names are its camp library's `name:` entries (data/oddCamps.js).
+  const LIBRARY = { oddCamps: path.join(dir, "data/oddCamps.js") };
+
+  it('every `suite: "title"` of its Test column is in that suite, its … gaps allowed', () => {
+    const named = {};
+    for (const file of fs
+      .readdirSync(dir)
+      .filter((f) => f.endsWith(".test.js"))) {
+      const source = fs.readFileSync(path.join(dir, file), "utf8");
+      named[file.replace(/\.test\.js$/, "")] = [
+        // Any written-out text: an `it.each` title is not the first argument of `it`.
+        ...source.matchAll(/(["'`])((?:\\.|(?!\1).){8,})\1/g)
+      ].map((m) => words(m[2]));
+    }
+    for (const [suite, file] of Object.entries(LIBRARY)) {
+      named[suite].push(
+        ...[
+          ...fs.readFileSync(file, "utf8").matchAll(/\bname: "([^"]+)"/g)
+        ].map((m) => m[1])
+      );
+    }
+    const rows = fs
+      .readFileSync(
+        path.join(__dirname, "../../docs/engine/protocol.md"),
+        "utf8"
+      )
+      .split("\n")
+      .filter((line) => /^\| \d+\.\d+ /.test(line));
+    const missing = [];
+    for (const row of rows) {
+      const cell = row.split("|")[4] || "";
+      for (const [, suite, list] of cell.matchAll(
+        /(\w+): ((?:"[^"]+"(?:, )?)+)/g
+      )) {
+        if (!named[suite]) continue;
+        for (const [, title] of list.matchAll(/"([^"]+)"/g)) {
+          const pieces = words(title)
+            .split("…")
+            .map((p) => p.trim())
+            .filter(Boolean);
+          if (!named[suite].some((n) => pieces.every((p) => n.includes(p)))) {
+            missing.push(`${row.split("|")[1].trim()} ${suite}: ${title}`);
+          }
+        }
+      }
+    }
+    expect(missing).toEqual([]);
   });
 });

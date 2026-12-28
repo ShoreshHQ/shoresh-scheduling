@@ -9,6 +9,9 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Added
 
+- Setup's Needs a Look names a fixed or recurring activity whose time block belongs to another program or is
+  blank, and a new special day lists it among what it did not copy, instead of leaving it out
+  without a word (2026-12-28).
 - Filter under a week can show only the activities short of their goal, each with how far; the
   "3 short" beside it is gone (2026-12-25).
 - Your AI can look up a support code and explain it, and problems only the AI met get a code too
@@ -136,6 +139,11 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Fixed
 
+- Elective Seats: Clear says how far its own week got and how it ended. A big Clear of Week 1 left
+  stopped no longer shows as the "stopped after 4,500 of 9,000" of a later Clear of Week 2, whether
+  that one finished or is still going; each week keeps its own count, Week 1 stays shown as half
+  cleared, and pressing Clear is refused while any week's is still going. The whole season names the
+  week, and your AI is told each week's by name (2026-12-28).
 - Generated Schedule: when you choose Use Yours over a cell someone else locked, then Undo, their lock
   comes back with their activity, so Rebuild keeps it (2026-12-28, #934).
 - Build's list counts every Open cell. It counted only those with a reason to show, so it could say

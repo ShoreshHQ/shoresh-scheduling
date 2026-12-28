@@ -350,8 +350,12 @@ describe("a Clear that is being sent", () => {
     beforeEach(() => jest.useFakeTimers());
     afterEach(() => jest.useRealTimers());
     const GOING = { done: 0, total: 9000 };
+    // The progress is the week's own (ELECT-5.17), as the season's summary too.
     const picture = (save, weeks = [week("w1", "Week 1")]) => ({
-      ...{ stamp: "t", campers: 3, weeks, ...(save && { save }) }
+      ...{ stamp: "t", campers: 3, ...(save && { save }) },
+      weeks: weeks.map((one) => {
+        return save && one.weekId === "w1" ? { ...one, save } : one;
+      })
     });
     const STOPPED = picture({
       ...{ ...GOING, done: 4500, problem: "Try again in a moment." }

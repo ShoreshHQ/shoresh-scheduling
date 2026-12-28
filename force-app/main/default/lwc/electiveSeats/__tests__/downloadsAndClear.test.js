@@ -223,6 +223,14 @@ describe("downloads come once seats are final", () => {
   });
 });
 
+/** The season with a Clear's progress on one week (ELECT-5.17), as the server draws it. */
+function pictureWith(save, weekId = "w1", base = PICTURE) {
+  const weeks = base.weeks.map((week) => {
+    return week.weekId === weekId ? { ...week, save } : week;
+  });
+  return { ...base, weeks, save: weeks.find((week) => week.save).save };
+}
+
 describe("end-of-season Clear", () => {
   async function openClear(view = finalView()) {
     const element = await render(view);
@@ -386,13 +394,10 @@ describe("end-of-season Clear", () => {
       clearElectives.mockResolvedValue({
         runs: 0,
         campers: 0,
-        picture: { ...PICTURE, save: { done: 0, total: 91200 } }
+        picture: pictureWith({ done: 0, total: 91200 })
       });
       clearPicture
-        .mockResolvedValueOnce({
-          ...PICTURE,
-          save: { done: 45000, total: 91200 }
-        })
+        .mockResolvedValueOnce(pictureWith({ done: 45000, total: 91200 }))
         .mockResolvedValueOnce({ ...PICTURE, weeks: [] });
       seatsSetup.mockResolvedValue({ runs: [] });
       const go = () => $(element, '[data-id="clear-go"]');
@@ -422,17 +427,16 @@ describe("end-of-season Clear", () => {
       clearElectives.mockResolvedValue({
         runs: 0,
         campers: 0,
-        picture: { ...PICTURE, save: { done: 0, total: 91200 } }
+        picture: pictureWith({ done: 0, total: 91200 })
       });
-      clearPicture.mockResolvedValueOnce({
-        ...PICTURE,
-        save: {
+      clearPicture.mockResolvedValueOnce(
+        pictureWith({
           done: 4500,
           total: 91200,
           problem:
             "Another save in this season is still going. Try again in a moment."
-        }
-      });
+        })
+      );
       $(element, '[data-id="clear-go"]').click();
       await flush();
       jest.advanceTimersByTime(3000);
@@ -445,6 +449,219 @@ describe("end-of-season Clear", () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+
+  // ELECT-5.17: a Clear left stopped in one week is that week's, never another's. Week 1 is on
+  // screen; Week 2's Clear was left stopped.
+  describe("a Clear left stopped in Week 2", () => {
+    const STOPPED = {
+      done: 4500,
+      total: 9000,
+      problem: "A part of it couldn't be saved, so the rest wasn't."
+    };
+    // Both weeks final, so Clear can go in either.
+    const BOTH_FINAL = {
+      ...PICTURE,
+      weeks: PICTURE.weeks.map((week) => {
+        return week.weekId === "w2"
+          ? { ...week, working: [], finals: 1 }
+          : week;
+      })
+    };
+    const left2 = () => pictureWith(STOPPED, "w2", BOTH_FINAL);
+    const go = (element) => $(element, '[data-id="clear-go"]');
+    const error = (element) => text($(element, '[data-id="clear-error"]'));
+    async function open() {
+      const element = await render(finalView());
+      clearPicture.mockResolvedValue(left2());
+      await choose(element, "build-menu", "clear");
+      return element;
+    }
+    /** Week 1's own progress, over what Week 2 holds. */
+    const withWeekOne = (save, base = left2()) => ({
+      ...base,
+      weeks: base.weeks.map((week) => {
+        return week.weekId === "w1" ? { ...week, save } : week;
+      })
+    });
+
+    const left = (element) => $(element, '[data-id="clear-left"]');
+
+    it("ELECT-5.17: the whole season says it by the week's name, and Week 1 says nothing", async () => {
+      const element = await open();
+      expect(text(left(element))).toBe(
+        "Week 2: Clearing stopped after 4,500 of 9,000. A part of it couldn't be saved, so the rest wasn't."
+      );
+      expect($(element, '[data-id="clear-error"]')).toBeNull();
+      $(element, 'button[data-scope="w1"]').click();
+      await flush();
+      expect(left(element)).toBeNull();
+      $(element, 'button[data-scope="season"]').click();
+      await flush();
+      expect(text(left(element))).toMatch(/^Week 2: Clearing stopped after/);
+    });
+
+    it("ELECT-5.17: a whole season's Clear, stopped on every week, names no week", async () => {
+      const element = await render(finalView());
+      const job = { ...STOPPED, total: 91200, job: "j1" };
+      clearPicture.mockResolvedValue({
+        ...BOTH_FINAL,
+        weeks: BOTH_FINAL.weeks.map((week) => {
+          return week.finals ? { ...week, save: job } : week;
+        })
+      });
+      await choose(element, "build-menu", "clear");
+      expect(text(left(element))).toBe(
+        "Clearing stopped after 4,500 of 91,200. A part of it couldn't be saved, so the rest wasn't."
+      );
+    });
+
+    it("API-1.181, ELECT-5.17: a Clear left stopped is said beside why the whole season can't be cleared, not instead", async () => {
+      const element = await render(finalView());
+      clearPicture.mockResolvedValue({
+        ...left2(),
+        weeks: left2().weeks.map((week) => {
+          return week.weekId === "w1"
+            ? { ...week, working: ["Chugim · Week 1"], finals: 0 }
+            : week;
+        })
+      });
+      await choose(element, "build-menu", "clear");
+      expect(text($(element, '[data-id="clear-why"]'))).toMatch(
+        /still being worked on/
+      );
+      expect(text(left(element))).toMatch(/^Week 2: Clearing stopped after/);
+      expect(go(element).disabled).toBe(true);
+    });
+
+    it("ELECT-5.17: a stopped Clear never covers what a newer answer says", async () => {
+      const element = await open();
+      clearElectives.mockRejectedValue({
+        body: { message: "Something changed since this was drawn." }
+      });
+      go(element).click();
+      await flush();
+      expect(error(element)).toBe(
+        "Nothing was cleared. Something changed since this was drawn."
+      );
+      expect(text(left(element))).toMatch(/^Week 2: Clearing stopped after/);
+    });
+
+    it("ELECT-5.17: too many campers for one go: those cleared are said, and Clear is pressed again for the rest, the last press saying it is done", async () => {
+      const element = await open();
+      $(element, 'button[data-scope="w1"]').click();
+      await flush();
+      clearElectives.mockResolvedValueOnce({
+        runs: 0,
+        campers: 3000,
+        campersLeft: 1500,
+        picture: { ...PICTURE, campers: 1500, stamp: "next" }
+      });
+      go(element).click();
+      await flush();
+      expect(error(element)).toBe(
+        "Cleared 3,000 of 4,500 campers. Press Clear again for the rest."
+      );
+      expect($(element, '[data-id="clear-heading"]')).not.toBeNull();
+      expect(go(element).disabled).toBe(false);
+      clearElectives.mockResolvedValueOnce({
+        runs: 0,
+        campers: 1500,
+        campersLeft: 0,
+        picture: { ...PICTURE, campers: 0, weeks: [] }
+      });
+      seatsSetup.mockResolvedValue({ runs: [] });
+      go(element).click();
+      await flush();
+      expect(JSON.parse(clearElectives.mock.calls[1][0].request).stamp).toBe(
+        "next"
+      );
+      expect(text($(element, '[data-id="status"]'))).toBe(
+        "Cleared these seats and 1500 campers."
+      );
+    });
+
+    it("ELECT-5.17: a small Clear of Week 1 that finished says so, not Week 2's message", async () => {
+      const element = await open();
+      $(element, 'button[data-scope="w1"]').click();
+      await flush();
+      clearElectives.mockResolvedValue({
+        runs: 1,
+        campers: 6,
+        picture: left2()
+      });
+      seatsSetup.mockResolvedValue({ runs: [] });
+      go(element).click();
+      await flush();
+      expect(text($(element, '[data-id="status"]'))).toBe(
+        "Cleared these seats and 6 campers."
+      );
+      expect($(element, '[data-id="clear-error"]')).toBeNull();
+    });
+
+    it("ELECT-5.17: a big Clear of Week 1 counts its own, then says it went, however Week 2 stands", async () => {
+      const element = await open();
+      $(element, 'button[data-scope="w1"]').click();
+      await flush();
+      jest.useFakeTimers();
+      try {
+        clearElectives.mockResolvedValue({
+          runs: 0,
+          campers: 0,
+          picture: withWeekOne({ done: 0, total: 280 })
+        });
+        clearPicture
+          .mockResolvedValueOnce(withWeekOne({ done: 140, total: 280 }))
+          .mockResolvedValueOnce(withWeekOne(undefined));
+        seatsSetup.mockResolvedValue({ runs: [] });
+        go(element).click();
+        await flush();
+        expect(text(go(element))).toBe("Clearing 0 of 280");
+        jest.advanceTimersByTime(3000);
+        await flush();
+        expect(text(go(element))).toBe("Clearing 140 of 280");
+        jest.advanceTimersByTime(3000);
+        await flush();
+        expect($(element, '[data-id="clear-heading"]')).toBeNull();
+        expect(text($(element, '[data-id="status"]'))).toBe(
+          "Cleared these seats."
+        );
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it("ELECT-5.17: Week 1's Clear that ends as Week 2's starts is not shown Week 2's count", async () => {
+      const element = await open();
+      $(element, 'button[data-scope="w1"]').click();
+      await flush();
+      jest.useFakeTimers();
+      try {
+        // Week 1 is gone within the three seconds; Week 2's Clear has begun.
+        const week2Going = pictureWith({ done: 10, total: 280 }, "w2", {
+          ...BOTH_FINAL,
+          weeks: BOTH_FINAL.weeks.filter((week) => week.weekId !== "w1")
+        });
+        clearElectives.mockResolvedValue({
+          runs: 0,
+          campers: 0,
+          picture: withWeekOne({ done: 0, total: 9000 })
+        });
+        clearPicture.mockResolvedValueOnce(week2Going);
+        seatsSetup.mockResolvedValue({ runs: [] });
+        go(element).click();
+        await flush();
+        expect(text(go(element))).toBe("Clearing 0 of 9,000");
+        jest.advanceTimersByTime(3000);
+        await flush();
+        expect($(element, '[data-id="clear-heading"]')).toBeNull();
+        expect(text($(element, '[data-id="status"]'))).toBe(
+          "Cleared these seats."
+        );
+      } finally {
+        jest.useRealTimers();
+      }
+    });
   });
 
   it("refused, it says why and draws the season again as it now is", async () => {
@@ -478,7 +695,7 @@ describe("end-of-season Clear", () => {
       clearElectives.mockResolvedValue({
         runs: 0,
         campers: 0,
-        picture: { ...PICTURE, save: { done: 0, total: 91200 } }
+        picture: pictureWith({ done: 0, total: 91200 })
       });
       clearPicture.mockRejectedValue({
         body: { message: "Disconnected or Canceled" }

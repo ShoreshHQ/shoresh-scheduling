@@ -12,6 +12,7 @@ import {
   campersGoing,
   clearBoard,
   clearCell,
+  clearSave,
   saysAnything,
   workingWords
 } from "./clear";
@@ -47,9 +48,6 @@ export const Clearing = (Base) =>
         });
         if (this.clearAsked !== asked) return;
         this.clearData = picture;
-        if (picture.save && picture.save.problem) {
-          this.clearError = this.clearStopped(picture);
-        }
       } catch (e) {
         if (this.clearAsked !== asked) return;
         // What a Clear that failed said stays: drawing the season again can't take its place.
@@ -58,8 +56,21 @@ export const Clearing = (Base) =>
       }
     }
 
-    clearStopped(picture) {
-      return this.stoppedWords("Clearing", picture.save);
+    /** What a Clear left stopped in this scope says; it names its week only when one week has it. */
+    clearStopped(picture, weekId) {
+      const own = clearSave(picture, weekId);
+      if (!own || !own.save.problem) return null;
+      const said = this.stoppedWords("Clearing", own.save);
+      return own.name && !weekId ? `${own.name}: ${said}` : said;
+    }
+
+    /**
+     * What a Clear left stopped says beside what else is said, never in its place: a read of the
+     * season draws it, so a newer answer (a refusal, a Clear that can't be told) is not covered by it.
+     */
+    get clearLeft() {
+      const left = this.clearStopped(this.clearData, this.clearWeekId);
+      return left && left !== this.clearError ? left : null;
     }
 
     /**
@@ -311,6 +322,13 @@ export const Clearing = (Base) =>
         this.status = named(`Cleared these ${this.t.pIn("Seats")}${campers}.`);
       };
 
+      // The picture as this Clear sees it: its scope's own progress, never another week's left
+      // stopped (ELECT-5.17).
+      const own = (picture) => {
+        const mine = clearSave(picture, weekId);
+        return picture && { ...picture, save: mine && mine.save };
+      };
+
       /** In the background: followed until it ends, which is said once, or the screen is closed. */
       const followed = async (picture, campers) => {
         let going = null;
@@ -322,7 +340,7 @@ export const Clearing = (Base) =>
           const ended = await this.follow(
             picture,
             () => true,
-            () => clearPicture({ seasonId: season.Id }),
+            async () => own(await clearPicture({ seasonId: season.Id })),
             shows
           );
           if (!ended || !this.connected) return null;
@@ -330,14 +348,14 @@ export const Clearing = (Base) =>
           if (!save) sayDone(campers);
           else if (!isLeft) {
             this.clearData = ended;
-            this.clearError = this.clearStopped(ended);
+            this.clearError = this.clearStopped(ended, weekId);
             return again;
           }
           // Stopped, part of it may be gone. Another week's seats, worked on meanwhile, stay as they are.
           let goes = this.focusAfter;
           if (!isLeft || isOpen()) goes = await readLeft();
           else if (!save && this._setup) await this.readRunsAgain();
-          if (save) sayLeft(this.clearStopped(ended));
+          if (save) sayLeft(this.clearStopped(ended, weekId));
           return goes;
         } catch (e) {
           return await failedAs(e);
@@ -373,13 +391,29 @@ export const Clearing = (Base) =>
           }
         );
         accepted = true;
-        if (result.picture && result.picture.save) {
-          const ending = followed(result.picture, result.campers);
+        const mine = own(result.picture);
+        if (mine && mine.save) {
+          const ending = followed(mine, result.campers);
           focusAfter = await Promise.race([ending, left]);
           if (isLeft) {
             goesOn(ending);
             // The seats on screen are going: they are read again, and wait for it.
             focusAfter = isOpen() ? await readLeft() : this.focusAfter;
+          }
+          return;
+        }
+        if (result.campersLeft) {
+          // Too many campers for one request, and no run to carry a Clear in the background: these
+          // went, and Clear is pressed again for the rest.
+          const gone = result.campers;
+          const more = `Cleared ${count(gone)} of ${count(gone + result.campersLeft)} ${this.t.pIn("Camper")}. Press Clear again for the rest.`;
+          if (isLeft) {
+            sayLeft(more);
+            focusAfter = await readLeft();
+          } else {
+            this.clearData = result.picture;
+            this.clearError = more;
+            focusAfter = again;
           }
           return;
         }

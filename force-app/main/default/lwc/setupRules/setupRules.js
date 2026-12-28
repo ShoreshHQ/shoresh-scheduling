@@ -619,7 +619,7 @@ function extend(keep, last) {
 
 /**
  * Fixed and recurring activity nudges (clashes are refused, never shown here): one whose time
- * blocks changed under it, one that runs in no weeks, one that every group it covers is left out
+ * blocks changed under it, one in no time block of its program (CORE-3.10), one that runs in no weeks, one that every group it covers is left out
  * of, and one whose location is not open in a week it runs.
  */
 function setTimeProblems(setup, terms) {
@@ -650,6 +650,21 @@ function setTimeProblems(setup, terms) {
       (items || []).forEach((item) => {
         const add = (kind, why) =>
           problems.push({ screen, kind, name: item.Name, why, of: item.Id });
+        // CORE-3.10: data loaded around Shoresh can hold one; setup's own save refuses it.
+        if (
+          !(entry.timeBlocks || []).some(
+            (b) => b.Id === item[itemFields.TimeBlock]
+          )
+        ) {
+          add(
+            "timeBlockNotTheirs",
+            `${
+              item[itemFields.TimeBlock]
+                ? `Its ${terms.sIn("TimeBlock")} isn't one of ${(entry.program || {}).Name}'s`
+                : `It has no ${terms.sIn("TimeBlock")}`
+            }, so a new ${terms.sIn("Week")} or special day leaves it out.`
+          );
+        }
         const moved = spanChange(entry, item, terms, itemFields);
         if (moved) {
           // Each fix is offered right on the attention item, as a save of this row.

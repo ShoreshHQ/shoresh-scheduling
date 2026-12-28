@@ -31,12 +31,6 @@ public with sharing class ElectiveBigSave implements Database.Batchable<Object>,
 
   private static final String PART_LOST = 'A part of it couldn\'t be saved, so the rest wasn\'t.';
   private static final String ENDED = 'Salesforce stopped it before the end.';
-  // Salesforce's own word for a background job that is over, however it ended.
-  private static final Set<String> JOB_OVER = new Set<String>{
-    'Completed',
-    'Failed',
-    'Aborted'
-  };
 
   private Work work;
   private Integer most;
@@ -73,11 +67,15 @@ public with sharing class ElectiveBigSave implements Database.Batchable<Object>,
     public Decimal total;
     @AuraEnabled
     public String problem;
+    // The background job that writes it: runs that carry one job are one save (a season's Clear).
+    @AuraEnabled
+    public Id job;
 
     private Progress(ElectiveRun__c run) {
       done = run.SaveDone__c;
       total = run.SaveTotal__c;
       problem = run.SaveProblem__c;
+      job = run.SaveJob__c;
     }
 
     /** Still being written in the background: it has not stopped. */
@@ -104,7 +102,7 @@ public with sharing class ElectiveBigSave implements Database.Batchable<Object>,
   public static void begin(Work work) {
     ElectiveBigSave save = new ElectiveBigSave(work);
     Id jobId;
-    if (Test.isRunningTest() && holdInTest) {
+    if (heldInTest()) {
       held = save;
     } else {
       // It starts once this request is saved, so it sees the marks below; tried before asking
@@ -276,39 +274,14 @@ public with sharing class ElectiveBigSave implements Database.Batchable<Object>,
       return null;
     }
     Progress result = new Progress(run);
-    if (result.isSaving() && ended(run)) {
+    if (result.isSaving() && ElectiveSaveEnded.lost(run)) {
       result.problem = ENDED;
     }
     return result;
   }
 
-  /**
-   * A run read as saving whose background job Salesforce has already ended (cancelled in Setup, or
-   * stopped by a limit before it could say so): shown as stopped, so the run is never "still
-   * saving" for ever and the next save goes ahead and clears it. The run is read again first, so a
-   * save that just finished (its job cleared) is never taken for one that stopped.
-   */
-  private static Boolean ended(ElectiveRun__c run) {
-    // System mode: a job's status only, by the Id this save kept; AsyncApexJob has no user-mode
-    // access a scheduler is granted.
-    if (
-      run.SaveJob__c == null ||
-      [
-        SELECT Id
-        FROM AsyncApexJob
-        WHERE Id = :run.SaveJob__c AND Status IN :JOB_OVER
-        WITH SYSTEM_MODE
-      ]
-      .isEmpty()
-    ) {
-      return false;
-    }
-    List<ElectiveRun__c> now = [
-      SELECT SaveDone__c, SaveTotal__c, SaveProblem__c
-      FROM ElectiveRun__c
-      WHERE Id = :run.Id AND SaveJob__c = :run.SaveJob__c
-      WITH USER_MODE
-    ];
-    return !now.isEmpty() && new Progress(now[0]).isSaving();
+  /** Whether the test holds the background job back instead of starting it. */
+  public static Boolean heldInTest() {
+    return Test.isRunningTest() && holdInTest;
   }
 }

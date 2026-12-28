@@ -532,6 +532,199 @@ private class ElectiveClearTest {
     }
   }
 
+  // ---------------------------------------------------------------- a Clear left stopped in another week
+
+  /** A Clear of the week's runs that stopped at 4,500 of 9,000 and was left (ElectiveBigSave marks). */
+  private static void stopWeekOne(ClearCamp camp) {
+    Database.update(
+      new ElectiveRun__c(
+        Id = camp.week1Run,
+        SaveDone__c = 4500,
+        SaveTotal__c = 9000,
+        SaveProblem__c = 'A part of it couldn\'t be saved, so the rest wasn\'t.'
+      ),
+      AccessLevel.USER_MODE
+    );
+  }
+
+  /** A big Clear: every part is held, for the test to run (ElectiveBigSave). */
+  private static void holdBigClears() {
+    ElectiveSeatSaves.rowBound = 5;
+    ElectiveBigSave.part = 100;
+    ElectiveBigSave.holdInTest = true;
+  }
+
+  // ELECT-5.17: a Clear reports its own progress, never another week's left stopped.
+  @IsTest
+  static void aBigClearOfWeekTwoReportsItsOwnCountWhileWeekOneStaysStopped() {
+    System.runAs(TestData.scheduler()) {
+      ClearCamp camp = new ClearCamp();
+      Id week1 = camp.ids.get('Week 1');
+      Id week2 = camp.ids.get('Week 2');
+      stopWeekOne(camp);
+      holdBigClears();
+
+      Test.startTest();
+      ElectiveClear.Result result = camp.clear(week2, camp.stamp());
+      Test.stopTest();
+
+      ElectiveClear.Picture picture = result.picture;
+      ElectiveBigSave.Progress own = ElectiveClearSaves.saveFor(picture, week2);
+      Assert.isTrue(own.isSaving(), 'Its own, still going');
+      Assert.areEqual(0, own.done.intValue());
+      Assert.areEqual(
+        280,
+        own.total.intValue(),
+        'Week 2: 140 choices, 140 seats'
+      );
+      Assert.areEqual(280, weekNamed(picture, 'Week 2').save.total.intValue());
+      Assert.areEqual(
+        280,
+        picture.save.total.intValue(),
+        'Going, before a stopped one'
+      );
+      ElectiveBigSave.Progress left = ElectiveClearSaves.saveFor(
+        picture,
+        week1
+      );
+      Assert.areEqual(4500, left.done.intValue(), 'Week 1 stays as it stopped');
+      Assert.isFalse(left.isSaving());
+    }
+  }
+
+  // ELECT-5.17: it goes on past the first part, still its own, then its week is gone.
+  @IsTest
+  static void aBigClearOfWeekTwoKeepsItsOwnCountToTheEndAndWeekOneStaysStopped() {
+    System.runAs(TestData.scheduler()) {
+      ClearCamp camp = new ClearCamp();
+      Id week2 = camp.ids.get('Week 2');
+      stopWeekOne(camp);
+      holdBigClears();
+      camp.clear(week2, camp.stamp());
+
+      Test.startTest();
+      ElectiveBigSave save = ElectiveBigSave.held;
+      save.execute(null, new List<Object>{ 0 });
+      ElectiveClear.Picture picture = ElectiveSeatsController.clearPicture(
+        camp.ids.get('Season')
+      );
+      Assert.areEqual(
+        50,
+        ElectiveClearSaves.saveFor(picture, week2).done.intValue(),
+        'Fifty gone, its own'
+      );
+      for (Integer i = 1; i < 6; i++) {
+        save.execute(null, new List<Object>{ i });
+      }
+      save.finish(null);
+      Test.stopTest();
+
+      picture = ElectiveSeatsController.clearPicture(camp.ids.get('Season'));
+      Assert.areEqual(
+        0,
+        [SELECT COUNT() FROM ElectiveRun__c WHERE Id = :camp.week2Run]
+      );
+      Assert.areEqual(
+        4500,
+        picture.save.done.intValue(),
+        'Only Week 1\'s stopped one is left'
+      );
+      Assert.isFalse(picture.save.isSaving());
+    }
+  }
+
+  // ELECT-5.17: a small Clear of Week 2 goes through while Week 1's stands stopped, and leaves it.
+  @IsTest
+  static void aSmallClearOfWeekTwoGoesThroughWhileWeekOneStandsStopped() {
+    System.runAs(TestData.scheduler()) {
+      ClearCamp camp = new ClearCamp();
+      stopWeekOne(camp);
+
+      Test.startTest();
+      ElectiveClear.Result result = camp.clear(
+        camp.ids.get('Week 2'),
+        camp.stamp()
+      );
+      Test.stopTest();
+
+      Assert.areEqual(1, result.runs);
+      Assert.isNull(
+        ElectiveClearSaves.saveFor(result.picture, camp.ids.get('Week 2')),
+        'Week 2 was cleared at once: nothing of its own to follow'
+      );
+      Assert.areEqual(
+        4500,
+        weekNamed(result.picture, 'Week 1').save.done.intValue(),
+        'Week 1 is still half cleared, and says so'
+      );
+    }
+  }
+
+  // ELECT-5.17: a Clear of the whole season starts every week afresh, over the old stopped marks.
+  @IsTest
+  static void aBigClearOfTheWholeSeasonCountsEveryWeekFromItsOwnStart() {
+    System.runAs(TestData.scheduler()) {
+      ClearCamp camp = new ClearCamp();
+      stopWeekOne(camp);
+      holdBigClears();
+
+      Test.startTest();
+      ElectiveClear.Result result = camp.clear(null, camp.stamp());
+      Test.stopTest();
+
+      Assert.isTrue(result.picture.save.isSaving());
+      Assert.areEqual(0, result.picture.save.done.intValue());
+      Assert.areEqual(
+        result.picture.save.total,
+        weekNamed(result.picture, 'Week 1').save.total,
+        'Week 1 carries the season\'s count, not 9,000'
+      );
+      Assert.areNotEqual(9000, result.picture.save.total.intValue());
+      Assert.areEqual(
+        result.picture.save.total,
+        weekNamed(result.picture, 'Week 2').save.total
+      );
+    }
+  }
+
+  // ELECT-5.17: a week with only drafts has no Clear of its own, whatever a draft's save says; and
+  // marks that were never there read as none.
+  @IsTest
+  static void aWeekWithDraftsOnlyOrNoMarksHasNoClearOfItsOwn() {
+    System.runAs(TestData.scheduler()) {
+      ClearCamp camp = new ClearCamp();
+      // Week 2's only run is a draft with an Assign or Finalize in parts going on.
+      Database.update(
+        new ElectiveRun__c(
+          Id = camp.week2Run,
+          Status__c = 'Committed',
+          SaveDone__c = 1,
+          SaveTotal__c = 9,
+          Revision__c = 4
+        ),
+        AccessLevel.USER_MODE
+      );
+
+      Test.startTest();
+      ElectiveClear.Picture picture = ElectiveSeatsController.clearPicture(
+        camp.ids.get('Season')
+      );
+      Test.stopTest();
+
+      Assert.isNull(
+        weekNamed(picture, 'Week 2').save,
+        'A draft\'s save is not Clear\'s'
+      );
+      Assert.isNull(weekNamed(picture, 'Week 1').save, 'No marks, no Clear');
+      Assert.isNull(weekNamed(picture, 'Week 3').save, 'No run at all');
+      Assert.isNull(picture.save);
+      Assert.isNull(ElectiveClearSaves.saveFor(picture, null));
+      Assert.isNull(
+        ElectiveClearSaves.saveFor(picture, camp.ids.get('Week 3'))
+      );
+    }
+  }
+
   // ---------------------------------------------------------------- the downloads' read
 
   @IsTest

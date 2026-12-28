@@ -425,6 +425,8 @@ pub(super) fn start_special_day(request: &Value) -> Value {
     let weeks = weeks_of(setup);
     for item in items_of(setup) {
         if item.start.is_none() {
+            // SPECIAL-2.10: another program's time block, or none, is said.
+            add_once(&mut lists[3], &item);
             continue;
         }
         let span = item.span();
