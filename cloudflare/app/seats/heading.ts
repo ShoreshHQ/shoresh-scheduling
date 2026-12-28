@@ -45,7 +45,6 @@ class Picker {
 
 /** The pickers in one place on the page, until the page is drawn anew without it. */
 class Pickers {
-  readonly at: Element;
   readonly #week: Picker;
   readonly #set: Picker;
   readonly #schedule: Picker;
@@ -57,7 +56,6 @@ class Pickers {
   readonly #schedulePart = make("div", { class: "bar-part bar-week" }, line());
 
   constructor(at: HTMLElement, pick: (picked: Picked) => void) {
-    this.at = at;
     this.#week = new Picker(
       "week",
       (week) => {
@@ -141,12 +139,10 @@ export class HeadingDrawn {
       return false;
     }
     const shown = JSON.stringify([where, isHeld]);
-    if (this.#pickers?.at === inBar && this.#shown === shown) {
+    if (this.#pickers !== null && this.#shown === shown) {
       return false;
     }
-    if (this.#pickers?.at !== inBar) {
-      this.#pickers = new Pickers(inBar, this.#pick);
-    }
+    this.#pickers ??= new Pickers(inBar, this.#pick);
     this.#shown = shown;
     this.#pickers.show(where, isHeld);
     return true;

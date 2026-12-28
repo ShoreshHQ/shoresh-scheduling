@@ -84,6 +84,8 @@ export interface Visit {
 }
 export interface Opener {
   readonly visit: (words?: readonly object[]) => Visit;
+  /** The camp's words as a screen is given them. */
+  readonly termsOf: (words: readonly object[]) => object;
   readonly runViewOfSeed: Module["runViewOfSeed"];
 }
 
@@ -263,6 +265,7 @@ export { runViewOfSeed } from "${REPO}/rulebook/differential/boardCamps.js";
     )) as Module;
   return {
     runViewOfSeed,
+    termsOf: buildTerms,
     visit(words = []) {
       const requests: Request[] = [];
       const events: unknown[] = [];

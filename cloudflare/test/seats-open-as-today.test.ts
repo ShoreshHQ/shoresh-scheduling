@@ -433,6 +433,50 @@ it("ELECT-5.12: the work area is busy while another week is read, and not once i
   assert.equal(both.shows("isReading"), "false");
 });
 
+it("the camp changes its words while the screen is open", async () => {
+  const both = await opened(CAMP, { weekId: "w1", setId: "e1" });
+  const said = (term: string, one: string): object => ({
+    term,
+    singular: one,
+    plural: `${one}s`,
+    isCustom: true
+  });
+  await both.does("words", (screen) => {
+    screen.terms = openers[0].termsOf([
+      said("Week", "Session"),
+      said("ElectiveSet", "Chug Set"),
+      said("Elective", "Chug")
+    ]);
+  });
+  const { title } = both.shows("heading") as HeadingDrawn;
+  assert.equal(title, "Chug Seats");
+});
+
+it("measures the bar again for what its pickers now say, and once they say it", async () => {
+  const visit = openers[1].visit();
+  const { screen } = visit;
+  let fits = 0;
+  Object.assign(screen, { barFit: { fit: () => (fits += 1) } });
+  screen.setup = setupOf(CAMP);
+  screen.opening = { weekId: "w1", setId: "e1" };
+  visit.requests[0]?.resolve({ runs: CAMP.runs });
+  await heard();
+  visit.drawn();
+  await heard();
+  const before = [screen.whereShown(), fits];
+  visit.drawn();
+  await heard();
+  assert.deepEqual([screen.whereShown(), fits], before);
+  visit.picks("week", "w2");
+  await heard();
+  visit.drawn();
+  const [where, already] = before;
+  assert.notEqual(screen.whereShown(), where);
+  assert.equal(fits, already);
+  await heard();
+  assert.equal(fits, Number(already) + 1);
+});
+
 it("a season with no sets, one set, no weeks, and a week with no run", async () => {
   const none = await opened({ ...CAMP, sets: [], runs: [] });
   assert.equal(none.shows("hasNoSets"), true);
