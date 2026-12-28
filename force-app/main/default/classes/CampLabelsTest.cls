@@ -124,9 +124,9 @@ private class CampLabelsTest {
     Assert.areEqual('a Unit', CampWordRules.withArticle('Unit'));
     Assert.areEqual('an Umbrella', CampWordRules.withArticle('Umbrella'));
     Assert.areEqual('a Yom', CampWordRules.withArticle('Yom'));
-    Assert.areEqual('Elective spots', labels.electiveSeatsTitle());
+    Assert.areEqual('Elective Spots', labels.electiveSeatsTitle());
     Assert.areEqual(
-      'Elective seats',
+      'Elective Seats',
       CampLabels.modelTermsOnly().electiveSeatsTitle()
     );
   }

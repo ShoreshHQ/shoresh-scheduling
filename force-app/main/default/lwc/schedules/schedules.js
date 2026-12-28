@@ -5,6 +5,7 @@ import getVersions from "@salesforce/apex/SchedulesController.getSavedSchedules"
 import openSchedule from "@salesforce/apex/SchedulesController.openSchedule";
 import renameSchedule from "@salesforce/apex/SchedulesController.renameSchedule";
 import { closeRefusal, failed, floatRefusal, saveFailed } from "c/errors";
+import { savingNow } from "c/savingNow";
 import { notRenamed } from "c/versions";
 import { FIELD } from "c/schema";
 import {
@@ -59,6 +60,7 @@ const sameVersion = (a, b) =>
  * published; any other, the week's as they are now (SchedulesController.openSchedule).
  *
  * setup: the season (SeasonSetupController.getSeasonSetup). terms: the camp's words.
+ * Fires saving (c/savingNow) while a rename is on its way.
  */
 export default class Schedules extends LightningElement {
   barFit = new BarFit();
@@ -207,6 +209,9 @@ export default class Schedules extends LightningElement {
   async loadVersions() {
     const key = `${this.programId}|${this.weekId}`;
     if (!this.canChoose) {
+      // Any list or version read still on its way is out of date.
+      this.listTicket += 1;
+      this.openTicket += 1;
       this.versions = [];
       this.opened = null;
       this.loadedFor = null;
@@ -219,32 +224,43 @@ export default class Schedules extends LightningElement {
     this.loadedFor = key;
     this.opened = null;
     this.openTicket += 1;
+    // Each read of the list is its own: only the latest one's answer or failure is shown, even
+    // when the same week is chosen again after another (Week 1, 2, 1).
+    const ticket = ++this.listTicket;
+    const current = () => ticket === this.listTicket;
     this.versions = [];
     this.loading = true;
-    const loaded = await this.run(async () => {
-      const versions = await getVersions({
-        programId: this.programId,
-        weekId: this.weekId
-      });
-      // Another program or week chosen meanwhile: its own load wins.
-      if (key === this.loadedFor) {
-        this.versions = versions || [];
-      }
-    }, "Couldn't open the saved schedules.");
-    if (!loaded && key === this.loadedFor) {
+    const loaded = await this.run(
+      async () => {
+        const versions = await getVersions({
+          programId: this.programId,
+          weekId: this.weekId
+        });
+        // Another program or week chosen meanwhile: its own load wins.
+        if (current()) {
+          this.versions = versions || [];
+        }
+      },
+      "Couldn't open the saved schedules.",
+      false,
+      current
+    );
+    if (!loaded && current()) {
       // Choosing the same week again tries again.
       this.loadedFor = null;
-    } else if (loaded && key === this.loadedFor && this.versions.length) {
+    } else if (loaded && current() && this.versions.length) {
       // The newest version opens by itself (Greg, 2026-10-16); Versions switches to another.
       // The address's version, when it is one of this week's (API-1.28), opens instead.
       const asked = this.versions.find((v) => v.id === this.versionToOpen);
       this.versionToOpen = null;
       await this.open(asked ? asked.id : this.versions[0].id);
     }
-    if (key === this.loadedFor || this.loadedFor === null) {
+    if (current()) {
       this.loading = false;
     }
   }
+  listTicket = 0;
+  rereadTicket = 0;
 
   // ---------- versions ----------
 
@@ -258,28 +274,40 @@ export default class Schedules extends LightningElement {
   async open(scheduleId) {
     this.openTicket += 1;
     const ticket = this.openTicket;
-    await this.run(async () => {
-      const opened = await openSchedule({ scheduleId });
-      if (ticket !== this.openTicket) {
-        // Another version opened, or another week chosen, while this one loaded.
-        return;
-      }
-      this.opened = opened;
-      this.dayIndex = 0;
-      const all = groups(opened);
-      this.groupKey = all.length ? all[0].key : null;
-      this.activityId = null;
-      this.eventId = null;
-    }, "Couldn't open that schedule.");
+    await this.run(
+      async () => {
+        const opened = await openSchedule({ scheduleId });
+        if (ticket !== this.openTicket) {
+          // Another version opened, or another week chosen, while this one loaded.
+          return;
+        }
+        this.opened = opened;
+        this.dayIndex = 0;
+        const all = groups(opened);
+        this.groupKey = all.length ? all[0].key : null;
+        this.activityId = null;
+        this.eventId = null;
+      },
+      "Couldn't open that schedule.",
+      false,
+      () => ticket === this.openTicket
+    );
   }
 
   async handleRename(event) {
     const { id, name, onDone } = event.detail;
     const was = this.versions.find((v) => v.id === id);
+    // The week it was for, whichever is shown when the save answers (CORE-6.39).
+    const { weekId, programId } = this;
     let saved = false;
+    const what = notRenamed(was && was.name);
     await this.run(
       async () => {
-        await renameSchedule({ scheduleId: id, name });
+        await savingNow(this, renameSchedule({ scheduleId: id, name }), {
+          work: `rename ${id}`,
+          done: () => "Renamed.",
+          failed: (e) => saveFailed(what, e)
+        });
         saved = true;
         this.versions = this.versions.map((v) => {
           return v.id === id ? { ...v, name } : v;
@@ -296,15 +324,11 @@ export default class Schedules extends LightningElement {
         // Manual Build's and Generated Schedule's Versions lists say the new name (WEEK-6.7).
         this.dispatchEvent(
           new CustomEvent("scheduleschanged", {
-            detail: {
-              weekId: this.weekId,
-              programId: this.programId,
-              season: false
-            }
+            detail: { weekId, programId, season: false }
           })
         );
       },
-      notRenamed(was && was.name),
+      what,
       true
     );
     onDone(saved);
@@ -769,17 +793,25 @@ export default class Schedules extends LightningElement {
    * read again, and one gone gives way to the newest. A version opened meanwhile is left open.
    */
   async readListAgain() {
-    const key = this.loadedFor;
+    const list = this.listTicket;
+    const reread = ++this.rereadTicket;
+    const current = () =>
+      list === this.listTicket && reread === this.rereadTicket;
     const ticket = this.openTicket;
     let versions = null;
-    await this.run(async () => {
-      versions =
-        (await getVersions({
-          programId: this.programId,
-          weekId: this.weekId
-        })) || [];
-    }, "Couldn't open the saved schedules.");
-    if (!versions || key !== this.loadedFor) {
+    await this.run(
+      async () => {
+        versions =
+          (await getVersions({
+            programId: this.programId,
+            weekId: this.weekId
+          })) || [];
+      },
+      "Couldn't open the saved schedules.",
+      false,
+      current
+    );
+    if (!versions || !current()) {
       return;
     }
     this.versions = versions;
@@ -814,16 +846,24 @@ export default class Schedules extends LightningElement {
   /**
    * Runs a server call; if it fails, says what didn't happen (what), then why; for a save (save),
    * only when that is known, otherwise that Shoresh can't tell (CORE-6.25). Returns whether it
-   * worked.
+   * worked. A failure of a read that a later one has replaced (current() says no) is not shown
+   * over the later one's screen (CORE-6.39).
    */
-  async run(work, what = "That didn't go through.", save = false) {
+  async run(
+    work,
+    what = "That didn't go through.",
+    save = false,
+    current = () => true
+  ) {
     this.pending += 1;
     this.error = null;
     try {
       await work();
       return true;
     } catch (e) {
-      this.error = save ? saveFailed(what, e) : failed(what, e);
+      if (current()) {
+        this.error = save ? saveFailed(what, e) : failed(what, e);
+      }
       return false;
     } finally {
       this.pending -= 1;

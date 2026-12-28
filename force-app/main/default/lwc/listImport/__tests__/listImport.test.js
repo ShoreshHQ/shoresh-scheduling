@@ -8,6 +8,7 @@ import undoImport from "@salesforce/apex/ImportController.undoImport";
 import { answerAsk } from "test-support/ask";
 import { buildTerms } from "c/terms";
 import { bareRecord, nsRecord } from "test-support/namespace";
+import { savesTold } from "test-support/saves-told";
 import { flush } from "test-support/flush";
 
 /** What a plan writes, without what its review showed (each record's seen, CORE-6.29). */
@@ -471,8 +472,10 @@ describe("c-list-import", () => {
     expect(save.disabled).toBe(false);
     // Each count names its kind (word walk W1).
     expect(textOf(save)).toBe("Add 1 Activity and 1 Location");
+    const told = savesTold(element);
     save.click();
     await flush();
+    expect(told[0].work).toContain("activities.csv");
     const plan = bareRecord(JSON.parse(saveList.mock.calls[0][0].plan));
     expect(plan.files).toBe("activities.csv (Activities)");
     expect(plan.records.map((r) => r.key || r.id)).toEqual([
@@ -502,6 +505,14 @@ describe("c-list-import", () => {
     await flush();
     expect(undoImport).toHaveBeenCalledWith({ importId: "imp1" });
     expect($(element, '[data-id="undone"]')).not.toBeNull();
+    // CORE-6.39: the page holds its pickers for both, and says how they went if this screen goes.
+    expect(
+      told.map(({ failed }) => failed({ body: { message: "Offline." } }))
+    ).toEqual([
+      "Nothing was saved. Offline.",
+      "That import could not be undone. Offline."
+    ]);
+    expect(told[0].done()).toBe("Imported.");
     // Word walk W4: the old "Saved · Added …" line goes with what it said.
     expect($(element, '[data-id="summary"]')).toBeNull();
     // Undo is gone from the rail: the cursor is on Close beside it, never lost (WCAG 2.4.3).
@@ -1866,6 +1877,20 @@ describe("cells pasted from a spreadsheet (INGEST-1.6)", () => {
       "Canoeing",
       "Hiking"
     ]);
+  });
+
+  it("CORE-6.39: two pastes are two works, though both read Pasted cells", async () => {
+    const send = async (name) => {
+      const element = await opened();
+      const told = savesTold(element);
+      await paste(element, ["Activity\tLength", `${name}\t1`].join("\n"));
+      saveOf(element).click();
+      await flush();
+      return told[0].work;
+    };
+    const canoeing = await send("Canoeing");
+    expect(await send("Hiking")).not.toBe(canoeing);
+    expect(await send("Canoeing")).toBe(canoeing);
   });
 
   it("INGEST-1.6: Paste cells reads what was copied, as ⌘V does", async () => {

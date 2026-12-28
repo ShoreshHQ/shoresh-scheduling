@@ -4,6 +4,7 @@ import saveCells from "@salesforce/apex/SpecialScheduleController.saveCells";
 import changeFrame from "@salesforce/apex/SpecialScheduleController.changeFrame";
 import addActivity from "@salesforce/apex/SpecialScheduleController.addActivity";
 import importPlan from "@salesforce/apex/SpecialScheduleController.importPlan";
+import { STILL_SAVING } from "c/savingNow";
 import { doneButUnshown, failed, saveFailed } from "c/errors";
 import { savedRuns } from "c/buildWeek";
 import { article } from "c/terms";
@@ -1226,7 +1227,7 @@ export default class SpecialSchedule extends LightningElement {
       return false;
     }
     if (this.editorBusy) {
-      this.error = "One moment: a change is still being saved. Try again.";
+      this.error = `${STILL_SAVING} Try again.`;
       return false;
     }
     this.busy = true;

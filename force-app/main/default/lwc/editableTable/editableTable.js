@@ -2158,11 +2158,14 @@ export default class EditableTable extends LightningElement {
       new CustomEvent("save", {
         detail: {
           record,
+          name: this.nameOf(draft.values),
+          // What the page called the blank row's last send, if that was refused.
+          sentBefore: draft.sentBefore || null,
           seen,
           extras,
           seenWho,
           onSaved: (result) => this.saved(draft.key, sent, result),
-          onFailure: () => this.failed(draft.key),
+          onFailure: (work) => this.failed(draft.key, work),
           onDone: () => this.done()
         }
       })
@@ -2235,11 +2238,16 @@ export default class EditableTable extends LightningElement {
     this.announcement = this.announced ? text : `${text}\u00a0`;
   }
 
-  failed(key) {
+  failed(key, work) {
     if (key === ADD) {
       // Refused: open again, with the cursor back where it was (the field, or the Add button).
       this.focusAfterRefusal = this.addRow.from;
-      this.addRow = { ...this.addRow, adding: false };
+      this.addRow = {
+        ...this.addRow,
+        adding: false,
+        // Not sent after all (a question answered no): the refusal before still stands.
+        sentBefore: work || this.addRow.sentBefore
+      };
       return;
     }
     // Refused: marked as not saved until it is saved or put back.

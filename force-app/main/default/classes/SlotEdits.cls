@@ -38,8 +38,9 @@ public with sharing class SlotEdits {
     // Required.
     @AuraEnabled
     public List<String> blockIds { get; set; }
-    // Generated Schedule only: each cell's lock as the screen saw it ('1' locked, '' not). A run
-    // whose cells are locked otherwise now is a conflict, so no one's Lock goes unseen.
+    // Generated Schedule only: each cell's mark as the screen saw it (ScheduleGridLocks). A run
+    // whose cells are locked otherwise now is a conflict, so no one's Lock goes unseen; an Undo or
+    // Redo is one where the mark differs at all.
     @AuraEnabled
     public List<String> locksBefore { get; set; }
     // Generated Schedule only, for a run that makes the placement in the block just before it
@@ -47,8 +48,8 @@ public with sharing class SlotEdits {
     // and seen, the run is refused (LockGate, LOCK-4.13); locked there and not seen, a conflict.
     @AuraEnabled
     public String previousLock { get; set; }
-    // Generated Schedule only, for an Undo or Redo: each cell's lock to leave (the step's own
-    // locks taken back or made again, a Lock set or removed since kept). Left out, what the run
+    // Generated Schedule only, for an Undo or Redo: each cell's mark to leave (the step's own
+    // marks taken back or made again, a Lock set or removed since kept). Left out, what the run
     // changes is locked when filled.
     @AuraEnabled
     public List<String> locksAfter { get; set; }

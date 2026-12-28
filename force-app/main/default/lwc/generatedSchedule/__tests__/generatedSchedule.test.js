@@ -33,6 +33,7 @@ import {
   camp,
   keeping
 } from "./data/camp";
+import { passesOn, savesTold } from "test-support/saves-told";
 import { flush, until } from "test-support/flush";
 
 const SETUP = nsRecord({
@@ -786,6 +787,50 @@ describe("c-generated-schedule", () => {
     const away = cells(element).find((c) => c.className.includes("cell_away"));
     expect(away).toBeTruthy();
     await expect(element).toBeAccessible();
+  });
+
+  it("CORE-6.39: a week being saved is told to the page, with what to say if this screen goes", async () => {
+    const element = await render(camp(SMALL));
+    const told = savesTold(element);
+    saveWeekOnServer.mockReturnValueOnce(new Promise(() => {}));
+    q(element, '[data-id="generate"]').click();
+    await until(() => saveWeekOnServer.mock.calls.length > 0);
+    const [save] = told;
+    expect(save.done({ status: "saved" })).toBe("Week 1 generated.");
+    expect(save.refused({ status: "saved" })).toBeNull();
+    expect(
+      save.refused({
+        status: "conflict",
+        message: "Someone else changed this week. Open it again to see it."
+      })
+    ).toBe("Week 1 wasn't generated. Someone else changed this week.");
+    expect(
+      save.refused({
+        status: "refused",
+        error: { body: { message: "Offline." } }
+      })
+    ).toBe("Week 1 wasn't generated. Offline.");
+  });
+
+  it("CORE-6.39: an Accept being kept in Week Checks is heard through the week editor and this screen", async () => {
+    const element = await render(camp(SMALL));
+    await generate(element);
+    await openCounter(element);
+    expect(passesOn(element, checks(element))).toBe(true);
+  });
+
+  it("CORE-6.39: a week still being built as its screen goes isn't saved, and the page is told", async () => {
+    const element = await render(camp(BIG));
+    const told = savesTold(element);
+    q(element, '[data-id="generate"]').click();
+    await flush();
+    expect(told).toEqual([]);
+    element.remove();
+    expect(told.map((save) => save.refused())).toEqual([
+      "Week 1 wasn't generated. You left this week before it was done."
+    ]);
+    await flush();
+    expect(saveWeekOnServer).not.toHaveBeenCalled();
   });
 
   it("builds a big week in pieces, showing its progress, with the actions held until it is saved", async () => {

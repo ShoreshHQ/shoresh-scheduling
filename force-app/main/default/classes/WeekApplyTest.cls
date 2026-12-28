@@ -138,12 +138,22 @@ private class WeekApplyTest {
       WeekApplyTestData.put(
         target,
         WeekApplyTestData.W2,
-        new List<String>{ 'Soccer', 'Group A', 'Period 2', 'lock' }
+        new List<String>{
+          'Soccer',
+          'Group A',
+          'Period 2',
+          ScheduleGridLocks.LOCKED
+        }
       );
       WeekApplyTestData.put(
         target,
         WeekApplyTestData.W2,
-        new List<String>{ null, 'Group B', 'Period 2', 'lock' }
+        new List<String>{
+          null,
+          'Group B',
+          'Period 2',
+          ScheduleGridLocks.LOCKED
+        }
       );
       Test.startTest();
       WeekApply.Outcome done = WeekApplyTestData.applied(source, 'Week 2');
@@ -235,6 +245,50 @@ private class WeekApplyTest {
           new List<String>{ 'Group A', 'Period 2' }
         )
       );
+    }
+  }
+
+  // Only a lock keeps a cell from Apply: one changed or cleared by hand is replaced as any other.
+  @IsTest
+  static void aCellChangedByHandInTheOtherWeekIsReplaced() {
+    System.runAs(TestData.scheduler()) {
+      WeekApplyTestData.camp();
+      Id source = WeekApplyTestData.generatedDraft('Week 1');
+      Id target = WeekApplyTestData.generatedDraft('Week 2');
+      List<String> changed = new List<String>{ 'Group A', 'Period 2' };
+      List<String> cleared = new List<String>{ 'Group B', 'Period 2' };
+      for (List<String> cell : new List<List<String>>{ changed, cleared }) {
+        WeekApplyTestData.put(
+          source,
+          WeekApplyTestData.W1,
+          new List<String>{ 'Swim', cell[0], cell[1] }
+        );
+        WeekApplyTestData.put(
+          target,
+          WeekApplyTestData.W2,
+          new List<String>{
+            cell == changed ? 'Soccer' : null,
+            cell[0],
+            cell[1],
+            ScheduleGridLocks.BY_HAND
+          }
+        );
+      }
+      Test.startTest();
+      WeekApply.Outcome done = WeekApplyTestData.applied(source, 'Week 2');
+      Test.stopTest();
+      Assert.isTrue(done.applied);
+      Assert.isTrue(
+        done.keptLocked.isEmpty(),
+        String.join(done.keptLocked, '; ')
+      );
+      for (List<String> cell : new List<List<String>>{ changed, cleared }) {
+        Assert.areEqual(
+          WeekApplyTestData.a('Swim'),
+          WeekApplyTestData.slot(target, WeekApplyTestData.W2, cell),
+          cell[0] + ': ' + String.join(done.leftOut, '; ')
+        );
+      }
     }
   }
 

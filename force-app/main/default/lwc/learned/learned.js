@@ -9,6 +9,7 @@ import undoChangeLearned from "@salesforce/apex/LearnedController.undoChangeLear
 import forgetLearnedPattern from "@salesforce/apex/LearnedController.forgetLearnedPattern";
 import installedVersion from "@salesforce/apex/AppVersion.installedVersion";
 import { failed, outcomeKnown, saveFailed, SUPPORT_EMAIL } from "c/errors";
+import { savingNow } from "c/savingNow";
 import { buildTerms } from "c/terms";
 import { builtInRows } from "./builtIn";
 import { historyLines } from "./history";
@@ -548,8 +549,15 @@ export default class Learned extends LightningElement {
   async write(line, pending, call) {
     const before = this.stateOf(line.key);
     this.setState(line.key, { ...before, pending, error: "", retry: null });
+    const maySaid = { whether: "your change was saved" };
     try {
-      const found = await call();
+      const found = await savingNow(this, call(), {
+        work: `learned ${pending} ${line.key}`,
+        done: () => (pending === "forget" ? "Forgotten." : "Updated."),
+        failed: (e) => saveFailed(NOT_SAVED, e, maySaid),
+        refused: (answer) =>
+          !answer && `${NOT_SAVED} Someone else changed it just now.`
+      });
       this.setState(line.key, { ...before, pending: null });
       if (!found) {
         this.notice = STALE;
@@ -563,7 +571,7 @@ export default class Learned extends LightningElement {
       if (!outcomeKnown(error)) {
         this.setState(line.key, { ...before, pending: null });
         const said = saveFailed(NOT_SAVED, error, {
-          whether: "your change was saved",
+          ...maySaid,
           look: LOOK_AT_LIST
         });
         this.notice = said;

@@ -57,12 +57,38 @@ private class ScheduleGridLocksTest {
     Assert.isFalse(ScheduleGridLocks.hasAny(grid));
   }
 
+  // A mark says two things, and Lock and Unlock change only one of them.
+  @IsTest
+  static void aCellChangedByHandIsKeptNotLockedAndLockAndUnlockLeaveItSo() {
+    ScheduleGrid grid = day(2);
+    ScheduleGridLocks.put(grid, at(0, 0), ScheduleGridLocks.BY_HAND);
+    Assert.areEqual(3, ScheduleGridLocks.formatOf(grid));
+    Assert.isTrue(grid.toText().endsWith(',"l":["2,",","]}'), grid.toText());
+    ScheduleGrid read = ScheduleGrid.fromText(grid.toText());
+    Assert.areEqual(grid.toText(), read.toText());
+    Assert.isTrue(ScheduleGridLocks.isKept(read, 0, 0));
+    Assert.isFalse(ScheduleGridLocks.isLocked(read, 0, 0));
+    ScheduleGridLocks.lock(read, at(0, 0));
+    Assert.areEqual('3', ScheduleGridLocks.markAt(read, 0, 0));
+    Assert.isTrue(ScheduleGridLocks.isLocked(read, 0, 0));
+    // Its only mark is both, and that alone makes the day version 3.
+    Assert.isTrue(read.toText().endsWith(',"l":["3,",","]}'), read.toText());
+    Assert.areEqual(3, ScheduleGridLocks.formatOf(read));
+    ScheduleGridLocks.unlock(read, at(0, 0));
+    Assert.areEqual(grid.toText(), read.toText());
+    // One only locked is a generated cell again.
+    ScheduleGridLocks.lock(read, at(1, 0));
+    ScheduleGridLocks.unlock(read, at(1, 0));
+    Assert.isFalse(ScheduleGridLocks.isKept(read, 1, 0));
+  }
+
   @IsTest
   static void unclearLocksAreRefused() {
     String unlocked = day(2).toText().removeEnd('}');
     for (
       String locks : new List<String>{
         '"l":["x,","1,"]',
+        '"l":["4,","1,"]',
         '"l":["1"]',
         '"l":["1,","1,","1,"]',
         '"l":"1,"'
@@ -92,5 +118,20 @@ private class ScheduleGridLocksTest {
     Assert.areEqual(grid.toText(), joined.toText());
     Assert.isTrue(ScheduleGridLocks.isLocked(joined, 29, 1));
     Assert.isFalse(ScheduleGridLocks.isLocked(joined, 15, 0));
+  }
+
+  // One mark, in the last part only: the parts before it have no rows of marks, and the day still
+  // has one for every group, the mark where it was.
+  @IsTest
+  static void aMarkInOnePartOfASplitDayStaysWithItsGroup() {
+    ScheduleGrid grid = day(30);
+    ScheduleGridLocks.put(grid, at(29, 1), ScheduleGridLocks.BY_HAND);
+    ScheduleGridParts.partLimit = day(0).toText().length() + 200;
+    List<String> parts = ScheduleGridParts.split(grid);
+    Assert.isFalse(parts[0].contains('"l"'), parts[0]);
+    ScheduleGrid joined = ScheduleGridParts.join(parts);
+    Assert.areEqual(30, joined.locks.size());
+    Assert.areEqual('2', joined.locks[29][1]);
+    Assert.areEqual(grid.toText(), joined.toText());
   }
 }

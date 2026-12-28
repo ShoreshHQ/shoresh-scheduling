@@ -2,6 +2,7 @@ import { LightningElement, api } from "lwc";
 import { BuildScreen } from "c/buildScreen";
 import { BuildWeek, runsRefused, runsSaved } from "c/buildWeek";
 import { doneButUnshown, failed, saveFailed } from "c/errors";
+import { savingNow } from "c/savingNow";
 import { notesWithout, whyOf } from "c/engine";
 import {
   ACTION,
@@ -51,6 +52,16 @@ function statementOf(message) {
   return String(message || "")
     .replace(/\s*Open it again\b[^.]*\.\s*$/, "")
     .trim();
+}
+
+/** Why a save the server answered (c/generatedWeek) made nothing; null when it was made. */
+function notSavedText(notDone, { status, message, error }) {
+  if (status === SAVED) {
+    return null;
+  }
+  return status === CONFLICT
+    ? `${notDone} ${statementOf(message)}`
+    : saveFailed(notDone, error);
 }
 
 // The rail's Build menu, which is the week editor's: focus goes back to it once a build is done.
@@ -143,6 +154,7 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
   busy;
   // Cancel was chosen: the build stops before its next piece (buildInPieces' stillWanted).
   stopAsked = false;
+  notRun = "";
   // A Lock or Unlock being saved; the cell keyboard focus last reached in the editor's grid (its
   // grid key, and the slot: day, group and block positions in the week shown).
   locking = false;
@@ -291,7 +303,14 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
 
   disconnectedCallback() {
     super.disconnectedCallback();
-    // A build under way stops: nobody is looking.
+    // A build under way stops: nobody is looking. The page says so (CORE-6.39).
+    if (this.busy && this.busy.building) {
+      const why = `${this.notRun} You left this ${this.t.sIn("Week")} before it was done.`;
+      savingNow(this, Promise.resolve(), {
+        work: `${this.busy.action} ${this.loadedFor}`,
+        refused: () => why
+      });
+    }
     this.loadTicket += 1;
     this.weekTicket += 1;
     this.busy = null;
@@ -882,6 +901,9 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
     // No number until a long build first says how far it has got (a short one never does).
     const building = action !== ACTION.START_OVER;
     this.busy = { action, progress: null, line: null, building };
+    // What is said if it isn't done, wherever that is said.
+    const notRun = this.runFailedText(action, option);
+    this.notRun = notRun;
     this.stopAsked = false;
     this.announce(this.busyText);
     let days;
@@ -964,12 +986,22 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
       }
       // What the engine said about the week it built, kept with it for the Why list.
       sent = true;
-      const saved = await saveWeek(loaded, {
-        action,
-        option,
-        days,
-        engineNotes: built ? built.notes : null
-      });
+      const saved = await savingNow(
+        this,
+        saveWeek(loaded, {
+          action,
+          option,
+          days,
+          engineNotes: built ? built.notes : null
+        }),
+        {
+          work: `${action} ${week}`,
+          done: () =>
+            this.runDoneText(action, option) || "The open cells were filled.",
+          failed: (e) => saveFailed(notRun, e),
+          refused: (answer) => notSavedText(notRun, answer)
+        }
+      );
       if (ticket !== this.loadTicket) {
         // Saved, though the screen has moved on: the other screens still show it (WEEK-6.7).
         if (saved.status === SAVED) {
@@ -1349,7 +1381,13 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
     this.error = null;
     this.errorFromRead = false;
     try {
-      const result = await setLocks(loaded, [choice.change]);
+      const notLocked = this.lockFailedText(choice);
+      const result = await savingNow(this, setLocks(loaded, [choice.change]), {
+        work: choice.keys.map((key) => `lock ${this.weekKey} ${key}`),
+        done: () => lockedText(choice),
+        failed: (e) => saveFailed(notLocked, e),
+        refused: (answer) => notSavedText(notLocked, answer)
+      });
       if (ticket !== this.loadTicket) {
         return;
       }
@@ -1380,7 +1418,7 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
         this.conflict = { message: statementOf(result.message) };
         this.focusAfterRender = { selector: '[data-id="reload"]' };
       } else {
-        this.error = saveFailed(this.lockFailedText(choice), result.error);
+        this.error = saveFailed(notLocked, result.error);
         this.focusAfterRender = { editMenu: true };
       }
     } finally {

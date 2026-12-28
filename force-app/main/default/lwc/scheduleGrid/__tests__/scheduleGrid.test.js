@@ -425,10 +425,15 @@ describe("c-schedule-grid", () => {
       keys.forEach(press);
       expect(said).toEqual([]);
       expect(asked).toEqual(
-        keys.map(({ repeat = false }) => ({ key: "1-0", repeat }))
+        keys.map(({ repeat = false }) => ({
+          key: "1-0",
+          repeat,
+          typed: false
+        }))
       );
       press({ key: "k" });
       expect(said).toEqual(["editcellk"]);
+      expect(asked.at(-1).typed).toBe(true);
       expect(asked).toHaveLength(7);
       // Letting go changes nothing.
       press({ key: "Escape" });
@@ -499,6 +504,14 @@ describe("c-schedule-grid", () => {
       };
       place("0-0", 0, 100);
       place("1-0", 108, 208);
+      // What is drawn at a point; jsdom draws nothing.
+      let hidden = false;
+      root.elementFromPoint = (x) => {
+        const key = x < 104 ? "0-0" : "1-0";
+        return hidden
+          ? root.querySelector(".head")
+          : root.querySelector(`[data-cell="${key}"] .cell-name`);
+      };
       const drag = (type, on, clientX = 0) => {
         const event = new MouseEvent(type, {
           bubbles: true,
@@ -517,6 +530,12 @@ describe("c-schedule-grid", () => {
         expect(drag(type, body, 106)).toBe(true);
       });
       expect(dropped.mock.calls.flat()).toEqual(["0-0", "1-0"]);
+      // Past the zone's edge, or under the names, a cell takes nothing.
+      hidden = true;
+      expect(drag("dragover", body, 101)).toBe(false);
+      expect(drag("drop", body, 101)).toBe(false);
+      expect(dropped).toHaveBeenCalledTimes(2);
+      hidden = false;
       // Farther than the gap from any cell, or on a time or a name over the columns: nothing.
       expect(drag("dragover", body, 300)).toBe(false);
       expect(drag("dragover", root.querySelector(".row-head"), 2)).toBe(false);

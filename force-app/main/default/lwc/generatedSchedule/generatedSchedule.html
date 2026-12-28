@@ -3,6 +3,7 @@
     <!-- One editor shell from the start, as in Manual Build: the week and program pickers sit in
          its rail before the week is generated too, so they never move when it is drawn. -->
     <c-week-editor
+      onsaving={passOnSaving}
       print-name="Generated Schedule"
       data-id="week-editor"
       read-only={readOnly}
@@ -368,6 +369,7 @@
     </template>
     <template lwc:if={applying}>
       <c-apply-weeks
+        onsaving={passOnSaving}
         source-id={applySourceId}
         source-name={weekName}
         seen-revisions={applySeen}
@@ -379,6 +381,7 @@
     </template>
     <template lwc:if={copying}>
       <c-apply-weeks
+        onsaving={passOnSaving}
         source-id={copying.sourceId}
         heading={copying.heading}
         sources={weekSourceItems}

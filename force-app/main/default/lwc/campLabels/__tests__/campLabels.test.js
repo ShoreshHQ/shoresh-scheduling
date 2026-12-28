@@ -690,6 +690,8 @@ describe("c-camp-labels", () => {
     leave(element, "Group", "singular");
     await flush();
     await flush();
+    const waits = [];
+    element.addEventListener("saved", (e) => waits.push(e.detail.waits));
     await type(element, "Division", "singular", "Unit");
     leave(element, "Division", "singular");
     await flush();
@@ -704,6 +706,8 @@ describe("c-camp-labels", () => {
     );
     expect(savedMark(element).textContent).toBe("");
     expect(input(element, "Group", "singular").value).toBe("Tent");
+    // The page is told one still waits, so it keeps what it says of it (CORE-6.39).
+    expect(waits).toEqual([true]);
     expect(server.find((r) => r.term === "Group").singular).toBe("Cabin");
   });
 

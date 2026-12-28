@@ -2,6 +2,7 @@ import { LightningElement, api } from "lwc";
 import { BuildScreen } from "c/buildScreen";
 import { BuildWeek, savedRuns } from "c/buildWeek";
 import { failed, saveFailed } from "c/errors";
+import { savingNow } from "c/savingNow";
 import { dayLabel, days, divisionsOfGroups, groups } from "c/scheduleViews";
 import { manualWeekAdapter } from "./weekAdapter";
 
@@ -467,10 +468,25 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
     this.loadTicket += 1;
     const ticket = this.loadTicket;
     const week = this.weekKey;
+    const name = this.weekName;
+    const notStarted = (e) =>
+      saveFailed(`${name} not started.`, e, { whether: `${name} was started` });
     this.starting = true;
     this.error = null;
     try {
-      const draft = await work();
+      const draft = await savingNow(this, work(), {
+        work: `start ${week}`,
+        done: () => `Started ${name}.`,
+        failed: notStarted,
+        refused: (made) => {
+          if (!made) {
+            return `${name} not started.`;
+          }
+          return made.startedBySomeoneElse
+            ? `${name} not started. Someone else started it.`
+            : null;
+        }
+      });
       if (ticket !== this.loadTicket) {
         // Started, though the screen has moved on: the other screens still show it (WEEK-6.7).
         if (draft) {
@@ -488,9 +504,7 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
       return draft;
     } catch (e) {
       if (ticket === this.loadTicket) {
-        this.error = saveFailed(`${this.weekName} not started.`, e, {
-          whether: `${this.weekName} was started`
-        });
+        this.error = notStarted(e);
       }
       return null;
     } finally {
@@ -505,7 +519,11 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
         weekId: this.weekId
       })
     );
-    if (draft) {
+    if (draft && draft.startedBySomeoneElse) {
+      this.weekEditor.setNotice(
+        `Someone else started this ${this.t.sIn("Week")}.`
+      );
+    } else if (draft) {
       this.announce(`Started ${this.weekName}.`);
     }
   }

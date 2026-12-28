@@ -127,13 +127,14 @@ public with sharing class GeneratedChecks {
 
   /**
    * Every cell of a group's row that changed must be one the rules allow, and none a lock keeps
-   * (LockGate: a locked cell, or a locked placement made longer or shorter).
+   * (LockGate: a cell locked or changed by hand, or such a placement made longer or shorter).
    */
   private void checkRow(List<String> was, ScheduleGrid now, Integer g) {
     List<String> slots = SlotIds.ofRow(now, g);
     if (keepLocks) {
       LockGate.RowChange change = new LockGate.RowChange(day.grid, day.day, g);
       change.was = was;
+      change.byBuild = true;
       change.week = week;
       change.now = slots;
       LockGate.refuseKept(change);

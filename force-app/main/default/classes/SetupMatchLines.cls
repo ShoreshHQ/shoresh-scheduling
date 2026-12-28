@@ -45,16 +45,23 @@ public with sharing class SetupMatchLines {
   }
 
   /**
-   * What the draft's side of a line says (before) with the locks its cells hold (kinds:
-   * SetupMatchChoices.LOCKED, LOCKED_EMPTY), in the grid's words (LOCK-6.1): "Locked empty" for Open
-   * cells kept empty, "Swim (Locked)" for a locked placement.
+   * What the draft's side of a line says (before) with the marks its cells hold (kinds:
+   * SetupMatchChoices.locksIn), in the grid's words (LOCK-6.1): "Locked empty" for Open cells kept
+   * empty, "Swim (Locked)" for a locked placement; "Cleared by hand" and "Swim (changed by hand)"
+   * for those only changed by hand.
    */
   public String withLock(String before, Set<String> kinds) {
     if (before == 'Open' && kinds.contains(SetupMatchChoices.LOCKED_EMPTY)) {
       return 'Locked empty';
     }
-    return kinds.contains(SetupMatchChoices.LOCKED)
-      ? before + ' (Locked)'
+    if (before == 'Open' && kinds.contains(SetupMatchChoices.CLEARED)) {
+      return 'Cleared by hand';
+    }
+    if (kinds.contains(SetupMatchChoices.LOCKED)) {
+      return before + ' (Locked)';
+    }
+    return kinds.contains(SetupMatchChoices.BY_HAND)
+      ? before + ' (changed by hand)'
       : before;
   }
 

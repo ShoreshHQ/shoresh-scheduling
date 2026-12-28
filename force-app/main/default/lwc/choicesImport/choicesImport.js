@@ -42,6 +42,7 @@ import {
   whichRows
 } from "./review";
 import { loadSheetJs } from "c/download";
+import { savingNow, wholeRequest } from "c/savingNow";
 
 const STEPS = 3;
 
@@ -101,6 +102,9 @@ export default class ChoicesImport extends LightningElement {
     const season = value && value.season && value.season.Id;
     if (season && season !== seasonBefore) {
       this.startOver();
+      // The last season's sets, weeks and schedules go until this one's are read: nothing can
+      // be chosen or dropped on them (CORE-6.39).
+      this.situation = null;
       this.loadSituation();
     } else if (season && this.phase === "pick" && this.isLoaded) {
       // The season read again after a schedule was started or published on another screen
@@ -190,8 +194,11 @@ export default class ChoicesImport extends LightningElement {
   async loadSituation(notRead = "Couldn't open Import choices.") {
     const seasonId = this._setup && this._setup.season && this._setup.season.Id;
     if (!seasonId) return;
+    // Only the latest read is shown, its answer or its failure (CORE-6.39).
+    const ticket = ++this.situationTicket;
     try {
       const situation = await choicesSetup({ seasonId });
+      if (ticket !== this.situationTicket) return;
       if (!this._setup || this._setup.season.Id !== seasonId) return;
       this.situation = situation;
       const sets = situation.sets || [];
@@ -204,9 +211,10 @@ export default class ChoicesImport extends LightningElement {
       }
       this.pickSchedule();
     } catch (e) {
-      this.error = failed(notRead, e);
+      if (ticket === this.situationTicket) this.error = failed(notRead, e);
     }
   }
+  situationTicket = 0;
 
   get isLoaded() {
     return !!this.situation;
@@ -323,8 +331,11 @@ export default class ChoicesImport extends LightningElement {
     this.error = null;
     this.phase = "reading";
     this.status = "Reading the file";
+    // A file read for a season since left goes nowhere (startOver moves this on).
+    const mine = ++this.flowTicket;
     try {
       const file = await readImportFile(chosen, () => loadSheetJs(this));
+      if (mine !== this.flowTicket) return;
       const activities = this.activities;
       // A linked choice's name is what a sheet says to choose it (desktop ADR 2026-09-29 D6),
       // so it is a name Shoresh knows, never one to settle.
@@ -347,9 +358,11 @@ export default class ChoicesImport extends LightningElement {
         );
         return;
       }
-      this.fingerprint = await this.fingerprintOf(
+      const fingerprint = await this.fingerprintOf(
         new Uint8Array(await chosen.arrayBuffer())
       );
+      if (mine !== this.flowTicket) return;
+      this.fingerprint = fingerprint;
       this.linked = linked;
       this.file = file;
       this.fileName = chosen.name;
@@ -367,6 +380,7 @@ export default class ChoicesImport extends LightningElement {
       this.done = null;
       this.goTo(1);
     } catch (e) {
+      if (mine !== this.flowTicket) return;
       this.phase = "pick";
       this.status = "";
       this.focusAfter = '[data-id="choose"]';
@@ -563,6 +577,7 @@ export default class ChoicesImport extends LightningElement {
 
   answer(key, value) {
     this.answers = { ...this.answers, [key]: value };
+    this.dropCounts();
     this.check = null;
   }
   handleProposal(event) {
@@ -670,6 +685,16 @@ export default class ChoicesImport extends LightningElement {
     return left ? String(left) : "";
   }
   /**
+   * What is being counted again is out of date: another answer, another count or another file
+   * replaces it, and it never shows (CORE-6.39). Gives the next count's number.
+   */
+  dropCounts() {
+    this.recounting = false;
+    this.recounts += 1;
+    return this.recounts;
+  }
+
+  /**
    * An answer counts again with it (hand changes kept, who is on the sheet), in place. Only the
    * latest count is kept, and Import waits for it. A count that fails takes the old count and
    * Import away (the questions stay, so changing an answer counts again), so Import never brings
@@ -678,7 +703,7 @@ export default class ChoicesImport extends LightningElement {
   async handleWhich(event) {
     const key = event.currentTarget.dataset.key;
     this.which = { ...this.which, [key]: event.detail.value };
-    const mine = ++this.recounts;
+    const mine = this.dropCounts();
     this.recounting = true;
     try {
       const check = await checkChoices({
@@ -705,6 +730,7 @@ export default class ChoicesImport extends LightningElement {
   handleDifferent(event) {
     const key = event.currentTarget.dataset.key;
     this.apart = { ...this.apart, [key]: !this.apart[key] };
+    this.dropCounts();
     this.check = null;
   }
 
@@ -760,7 +786,10 @@ export default class ChoicesImport extends LightningElement {
     this.focusAfter = '[data-id="choose"]';
   }
 
+  flowTicket = 0;
   startOver() {
+    this.flowTicket += 1;
+    this.dropCounts();
     this.phase = "pick";
     this.step = 1;
     this.file = null;
@@ -793,13 +822,18 @@ export default class ChoicesImport extends LightningElement {
     if (!request) return;
     this.phase = "checking";
     this.countFailed = false;
+    this.dropCounts();
+    const mine = this.flowTicket;
     try {
-      this.check = await checkChoices({ request: JSON.stringify(request) });
+      const check = await checkChoices({ request: JSON.stringify(request) });
+      if (mine !== this.flowTicket) return;
+      this.check = check;
       this.phase = "card";
       this.status = this.check.isFinal
         ? `These ${this.t.pIn("Seats")} are final.`
         : "Ready to import.";
     } catch (e) {
+      if (mine !== this.flowTicket) return;
       this.phase = "card";
       // Never a count from before: what is shown is what Import would do, or nothing.
       this.check = null;
@@ -823,9 +857,32 @@ export default class ChoicesImport extends LightningElement {
     this.phase = "saving";
     this.status = "Importing";
     let sent = false;
+    const { t } = this;
+    const notImported = (e) =>
+      saveFailed("Nothing was imported.", e, {
+        sent,
+        whether: "the choices were imported",
+        look: `Look at ${electiveSeatsTitle(t)} before importing them again.`
+      });
+    // Another season opened here meanwhile (startOver moves this on) has its own file and
+    // summary: this one's are not put over them.
+    const mine = this.flowTicket;
     try {
       sent = true;
-      this.done = await bringInChoices({ request: JSON.stringify(request) });
+      const done = await savingNow(
+        this,
+        bringInChoices({ request: JSON.stringify(request) }),
+        {
+          work: wholeRequest("import choices", request, this.setup.season.Id),
+          done: (result) => importedSaid(result, t).text,
+          failed: notImported
+        }
+      );
+      if (mine !== this.flowTicket) {
+        this.dispatchEvent(new CustomEvent("seasonchanged"));
+        return;
+      }
+      this.done = done;
       this.phase = "done";
       this.status = this.doneText;
       this.focusAfter = '[data-id="done"]';
@@ -836,15 +893,13 @@ export default class ChoicesImport extends LightningElement {
         "Done, but the screen couldn't show it yet. Reload the page."
       );
     } catch (e) {
-      this.phase = "card";
-      this.status = "";
-      // Import couldn't be pressed while it saved, so the cursor had left it (WCAG 2.4.3).
-      this.focusAfter = '[data-id="primary"]';
-      this.error = saveFailed("Nothing was imported.", e, {
-        sent,
-        whether: "the choices were imported",
-        look: `Look at ${electiveSeatsTitle(this.t)} before importing them again.`
-      });
+      if (mine === this.flowTicket) {
+        this.phase = "card";
+        this.status = "";
+        // Import couldn't be pressed while it saved, so the cursor had left it (WCAG 2.4.3).
+        this.focusAfter = '[data-id="primary"]';
+      }
+      this.error = notImported(e);
     }
   }
 

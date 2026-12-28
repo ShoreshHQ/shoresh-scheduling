@@ -10,6 +10,7 @@ import seatsSetup from "@salesforce/apex/ElectiveSeatsController.seatsSetup";
 import openRun from "@salesforce/apex/ElectiveSeatsController.openRun";
 import { scheduleOptions } from "c/electiveEngine";
 import { failed } from "c/errors";
+import { electiveSeatsTitle } from "c/terms";
 
 export const COMMITTED = "Committed";
 
@@ -226,6 +227,23 @@ export const WhichRun = (Base) =>
     }
     get weeks() {
       return (this._setup && this._setup.weeks) || [];
+    }
+    /** "Elective Seats", or the camp's "Chug Spots" (wiki decision 66, word walk W1). */
+    get screenTitle() {
+      return electiveSeatsTitle(this.t);
+    }
+    get setWord() {
+      return this.t.s("ElectiveSet");
+    }
+    get weekWord() {
+      return this.t.s("Week");
+    }
+    /**
+     * What the pickers show, for how much room the bar needs; asked each time the screen is drawn,
+     * so a page that draws the pickers itself does it here.
+     */
+    whereShown() {
+      return [this.setName, this.weekId, this.scheduleId].join();
     }
     get setOptions() {
       return this.sets.map((s) => ({ label: s.Name, value: s.Id }));

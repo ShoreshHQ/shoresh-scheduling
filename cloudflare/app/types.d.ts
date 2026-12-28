@@ -32,7 +32,39 @@ declare module "c/termsText" {
   export const AI_POLICY: string;
 }
 declare module "lwc" {
+  export class LightningElement {
+    /** What it draws: its own html. */
+    render(): unknown;
+  }
+  export function createElement<Made extends Element = Element>(
+    tag: string,
+    what: { is: new () => Made }
+  ): Made;
   export function createElement(tag: string, what: { is: unknown }): Element;
+}
+declare module "c/railPicker" {
+  interface Row {
+    readonly label: string;
+    readonly value: string;
+  }
+  /** A choice on a screen's bar (lwc/railPicker): what it is given, and "change" when another is chosen. */
+  export default class RailPicker extends HTMLElement {
+    label: string;
+    value: string | null;
+    options: readonly Row[];
+    steady: boolean;
+    disabled: boolean;
+    /** The choice in full, on hover: the bar may cut it. */
+    hoverText: string | null;
+    addEventListener(
+      type: "change",
+      listener: (event: CustomEvent<{ readonly value: string }>) => void
+    ): void;
+    addEventListener(
+      type: string,
+      listener: EventListenerOrEventListenerObject
+    ): void;
+  }
 }
 declare module "c/schema" {
   type Names = Readonly<Record<string, string>>;

@@ -18,6 +18,7 @@ import takeOffDay from "@salesforce/apex/SpecialPlacingController.takeOffDay";
 import { campZone } from "c/campClock";
 import { failed } from "c/errors";
 import { publishedWord } from "c/publish";
+import { STILL_SAVING, passOnSaving } from "c/savingNow";
 import { stillNeeded, stillNeededSentence } from "c/setupRules";
 
 /**
@@ -348,15 +349,17 @@ export const BuildScreen = (Base) =>
       if (this.editorAsks) {
         return "First choose Keep Theirs or Use Yours.";
       }
-      return this.editorHeld
-        ? "One moment: a change is still being saved."
-        : null;
+      return this.editorHeld ? STILL_SAVING : null;
     }
     /** The editor's leftproblem, passed on to the page; heard also once this screen is off it. */
     passOnLeftProblem(event) {
       this.dispatchEvent(
         new CustomEvent("leftproblem", { detail: event.detail })
       );
+    }
+    /** A screen in here is saving: the page hears it (c/savingNow, CORE-6.39). */
+    passOnSaving(event) {
+      passOnSaving(this, event);
     }
     /** A picker pressed while it waits: why, said by a screen reader. */
     sayWhyHeld() {

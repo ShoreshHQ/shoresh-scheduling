@@ -287,7 +287,12 @@ private class WeekApplyWeeklyTest {
       WeekApplyTestData.put(
         target,
         WeekApplyTestData.W2,
-        new List<String>{ 'Soccer', 'Group A', 'Period 2', 'lock' }
+        new List<String>{
+          'Soccer',
+          'Group A',
+          'Period 2',
+          ScheduleGridLocks.LOCKED
+        }
       );
       Test.startTest();
       WeekApply.Outcome done = copied(version, 'Week 2');

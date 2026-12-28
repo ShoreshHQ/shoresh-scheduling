@@ -10,6 +10,7 @@ import startFromWeek from "@salesforce/apex/ManualBuildController.startFromWeek"
 import getVersions from "@salesforce/apex/SchedulesController.getVersions";
 import startBlankWeek from "@salesforce/apex/ManualBuildController.startBlankWeek";
 import { buildTerms } from "c/terms";
+import { passesOn } from "test-support/saves-told";
 import { nsRecord } from "test-support/namespace";
 import { FIELD } from "c/schema";
 import { find, openVersions, versionsOf } from "test-support/week-editor";
@@ -144,6 +145,8 @@ describe("c-manual-build: versions and Start from another week", () => {
       expect(question.sourceId).toBe(
         draft(WITH_SWIM, ["1,2,", "1,,"]).schedule.schedule.id
       );
+      // The page hears its save through this screen (CORE-6.39).
+      expect(passesOn(element, question)).toBe(true);
       expect(question.sourceName).toBe("Week 1");
       expect(question.weeks).toEqual([{ label: "Week 2", value: "w2" }]);
       // WEEK-6.1: nothing is asked of another week until the person has opened it, and edits wait.
@@ -624,6 +627,22 @@ describe("c-manual-build: versions and Start from another week", () => {
       )
     ].map((i) => i.label);
     expect(labels).toEqual(["Week 1 · Published Oct 18, 2:40 PM (version)"]);
+  });
+
+  it("a blank week someone else had started: theirs is shown, and never said as started here", async () => {
+    const element = await render(null);
+    startBlankWeek.mockResolvedValue({
+      ...draft(WITH_SWIM, ["1,2,", "1,,"]),
+      startedBySomeoneElse: true
+    });
+    q(element, '[data-id="start-week"]').click();
+    await flush();
+    expect(q(element, '[data-id="notice"]').textContent).toBe(
+      "Someone else started this week."
+    );
+    expect(q(element, '[data-id="announce"]').textContent).not.toContain(
+      "Started"
+    );
   });
 
   it("says so when someone else had started the week (nothing copied)", async () => {

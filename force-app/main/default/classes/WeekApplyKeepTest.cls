@@ -339,7 +339,12 @@ private class WeekApplyKeepTest {
       WeekApplyTestData.put(
         target,
         WeekApplyTestData.W2,
-        new List<String>{ 'Soccer', 'Group A', 'Period 2', 'lock' }
+        new List<String>{
+          'Soccer',
+          'Group A',
+          'Period 2',
+          ScheduleGridLocks.LOCKED
+        }
       );
       Map<String, Id> ids = WeekApplyTestData.ids;
       Database.insert(

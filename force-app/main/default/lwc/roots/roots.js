@@ -3,6 +3,7 @@ import { campWorkbookSheets } from "c/lists";
 import { downloadWorkbook, fileNameOf } from "c/download";
 import { ShowToastEvent } from "lightning/platformShowToastEvent";
 import { reasonOf } from "c/errors";
+import { passOnSaving } from "c/savingNow";
 import { menuSections, screenLabels } from "c/screens";
 import { FIELD } from "c/schema";
 import { campTimeZoneOf, realDivisionsOf } from "c/importEngine";
@@ -593,6 +594,11 @@ export default class Roots extends LightningElement {
         detail: { importId: this.lastImport.id, files: this.lastImport.files }
       })
     );
+  }
+
+  /** A screen in here is saving: the page hears it (c/savingNow, CORE-6.39). */
+  passOnSaving(event) {
+    passOnSaving(this, event);
   }
 
   /** A camp workbook was imported or undone: the page reloads the season. */

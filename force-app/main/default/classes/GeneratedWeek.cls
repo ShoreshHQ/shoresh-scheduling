@@ -95,7 +95,7 @@ public with sharing class GeneratedWeek {
     public String revision;
   }
 
-  /** A cell of the week: a day, a group and a time block. */
+  /** A cell of the week: a day, a group and a time block, with its mark (ScheduleGridLocks). */
   public class Cell {
     @AuraEnabled
     public Date dateValue;
@@ -103,5 +103,7 @@ public with sharing class GeneratedWeek {
     public String groupId;
     @AuraEnabled
     public String blockId;
+    @AuraEnabled
+    public String mark;
   }
 }

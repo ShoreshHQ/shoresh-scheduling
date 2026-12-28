@@ -102,6 +102,7 @@
         <template lwc:if={editable}>
           <c-list-import
             data-id="workbook-import"
+            onsaving={passOnSaving}
             workbook
             setup={setup}
             terms={terms}
