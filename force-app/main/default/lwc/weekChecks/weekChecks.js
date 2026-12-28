@@ -3,7 +3,10 @@ import readAccepted from "@salesforce/apex/WeekAccepts.accepted";
 import keepAccepted from "@salesforce/apex/WeekAccepts.accept";
 import {
   checkLines,
+  clearedCountOf,
   keptLine,
+  needsALook,
+  openCountOf,
   priorityRowsOf,
   readKept,
   saidOf,
@@ -177,14 +180,11 @@ export default class WeekChecks extends LightningElement {
   get offTarget() {
     return this.m.offTarget;
   }
-  /**
-   * How many cells are Open: those listed with their reasons and not accepted, or, where the page
-   * has no reasons to list (Manual Build), every one not placed.
-   */
   get openCount() {
-    return (this.m.open || []).length
-      ? this.openRows.length
-      : this.m.total - this.m.placed;
+    return openCountOf(this.m, this.openRows);
+  }
+  get clearedCount() {
+    return clearedCountOf(this.openRows);
   }
   /** What there is to look at, in the list's own words: "3 Open · 2 short"; empty for nothing. */
   get rowWords() {
@@ -193,7 +193,8 @@ export default class WeekChecks extends LightningElement {
       this.underRows.length && `${this.underCount} short`,
       this.overRows.length && `${this.overCount} over`,
       this.lookRows.length && `${this.lookRows.length} to look at`,
-      this.noteRows.length && "Notes"
+      this.noteRows.length && "Notes",
+      this.clearedCount && `${this.clearedCount} cleared by hand`
     ].filter(Boolean);
     // An Accept that wasn't kept is said in the list, even when nothing else is left there.
     if (!words.length && this.acceptProblem) {
@@ -204,15 +205,10 @@ export default class WeekChecks extends LightningElement {
   get hasRows() {
     return this.rowWords !== "";
   }
-  /** Whether it brings the needs-a-look mark: anything does, but by hand only a real problem. */
+  /** Whether it brings the needs-a-look mark: the AI's rule too, or an Accept that wasn't kept. */
   get marked() {
-    if (!this.byHand) {
-      return this.hasRows;
-    }
-    return (
-      this.overRows.length + this.lookRows.length + this.noteRows.length > 0 ||
-      !!this.acceptProblem
-    );
+    const lines = { ...this.lines, look: this.lookRows };
+    return needsALook(this.m, lines, this.byHand) || !!this.acceptProblem;
   }
   handleKeydown(event) {
     moveWithin(event, this.rows());
@@ -357,11 +353,15 @@ export default class WeekChecks extends LightningElement {
         look: "Open this week again to see whether it stayed."
       });
     try {
-      await savingNow(this, keepAccepted({ scheduleId, line: keptLine(line) }), {
-        work: `accept ${scheduleId} ${said}`,
-        done: () => `Accepted: ${said}.`,
-        failed: notKept
-      });
+      await savingNow(
+        this,
+        keepAccepted({ scheduleId, line: keptLine(line) }),
+        {
+          work: `accept ${scheduleId} ${said}`,
+          done: () => `Accepted: ${said}.`,
+          failed: notKept
+        }
+      );
     } catch (e) {
       // Shown in the dropdown and said once through the editor.
       // CORE-6.25: with no answer it may have been kept.

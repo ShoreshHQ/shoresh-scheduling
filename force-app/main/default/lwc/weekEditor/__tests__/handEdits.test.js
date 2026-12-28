@@ -11,7 +11,8 @@ import {
   editContextOf,
   placeOverStep,
   placeStep,
-  resizeStep
+  resizeStep,
+  toolStep
 } from "../handEdits";
 import { owner } from "../slotEdits";
 import { day } from "./data/draftFixture";
@@ -251,6 +252,25 @@ describe("a draft's edit context", () => {
     const none = editContextOf({ draft: draftOf(), t, setup });
     expect(none.isLocked(at(1, 2))).toBe(false);
     expect(none.liveLocks).toBeNull();
+  });
+
+  // LOCK-4.5
+  it("a clear takes a cell changed by hand, and leaves only a locked one", () => {
+    const clear = { kind: "clear", dates: ["2026-06-29"], name: "Monday" };
+    const cleared = (locks) =>
+      toolStep(editContextOf({ draft: draftOf(), t, setup, locks }), clear);
+    const byHand = "2026-06-29|g1|t2|hand";
+    const none = cleared(new Set());
+    const free = cleared(new Set([byHand]));
+    expect(free.result.runs).toEqual(none.result.runs);
+    expect(free.locked).toBeNull();
+    expect(free.said).toBe(none.said);
+    const lock = "2026-06-29|g2|t3";
+    const one = cleared(new Set([byHand, lock]));
+    expect(one.locked).toEqual(new Set([lock]));
+    expect(one.result.lockedCells).toEqual(
+      cleared(new Set([lock])).result.lockedCells
+    );
   });
 
   it("a day is its weekday, or a special day's or event's own schedule's name", () => {

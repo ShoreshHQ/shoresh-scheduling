@@ -83,10 +83,12 @@ export function editOf(
     hasLocks
   }: { readonly days: readonly Day[]; readonly hasLocks: boolean }
 ): { readonly answer: HandEdit } | { readonly failure: Failure } {
+  // Marks sent are taken as they are: not one for each cell is refused by the records, never filled in
+  // or cut (GeneratedEdits). None sent, or a draft that keeps none: none seen.
   const marksIn = (run: Row, sent: unknown): unknown[] =>
-    listIn(run["after"]).map((_, i) =>
-      hasLocks ? (listIn(sent)[i] ?? "") : ""
-    );
+    hasLocks && Array.isArray(sent)
+      ? listIn(sent).map((mark) => mark ?? "")
+      : listIn(run["after"]).map(() => "");
   return readAs(handEdit, {
     what: "handEdit",
     season: week.season.id,
@@ -101,12 +103,9 @@ export function editOf(
       after: listIn(run["after"]).map((slot) => slotSent(slot, days)),
       locked: marksIn(run, run["locksBefore"]),
       leaves:
-        // Not one for each cell is refused, never filled in (GeneratedEdits.restore).
-        !hasLocks
-          ? marksIn(run, null)
-          : Array.isArray(run["locksAfter"])
-            ? listIn(run["locksAfter"]).map((mark) => mark ?? "")
-            : null
+        !hasLocks || Array.isArray(run["locksAfter"])
+          ? marksIn(run, run["locksAfter"])
+          : null
     })),
     items: days
       .flatMap(({ items }) => items)

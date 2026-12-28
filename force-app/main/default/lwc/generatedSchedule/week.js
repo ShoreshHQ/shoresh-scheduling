@@ -4,7 +4,10 @@
  * cells left Open, and the cells a counter lights up. Pure: no server, no screen.
  */
 import { BUSY, NO_FIT, readRow, reasonFor, writeRow } from "c/engine";
-import { dayLabel, groupCells } from "c/scheduleViews";
+import { BY_HAND, dayLabel, groupCells } from "c/scheduleViews";
+
+/** Why a cell the person emptied, a fixed activity's for one, is left empty by every build (LOCK-4.6). */
+const CLEARED_BY_HAND = "Cleared by hand";
 
 function minutes(hhmm) {
   if (!hhmm) {
@@ -86,8 +89,10 @@ export function activityCells(days, isAway = () => false) {
  * the grid shows it (the same words, reasonFor): "Already busy then" when the group holds
  * something at an overlapping time; "No activity fits here" when the run of Open cells it is
  * in is shorter than the shortest activity (shortest, in blocks). A cell Start over just cleared
- * has neither: something fits, it just isn't built yet. lockedOpen(dateValue, groupId, blockId)
- * says a cell is locked empty: it isn't listed and isn't room for an activity. Worked out from the
+ * has neither: something fits, it just isn't built yet. markOf(dateValue, groupId, blockId)
+ * gives an empty cell's mark (c/scheduleViews markAt). One with a mark isn't room for an activity: no
+ * build fills it (`kept`). Locked empty, it isn't listed; changed by hand, it says "Cleared by hand".
+ * Worked out from the
  * week as it stands, so a saved week reads the same as one just built. engineWhy: the engine's
  * own reasons for the cells its build left Open ("date|groupId|blockId" to words; wiki engine
  * care plan Q18): when it names a cell, its words are used instead of these.
@@ -97,7 +102,7 @@ export function openCells(
   isAway,
   terms,
   shortest = null,
-  lockedOpen = () => false,
+  markOf = () => "",
   engineWhy = new Map()
 ) {
   const busy = reasonFor(BUSY, { terms });
@@ -117,16 +122,21 @@ export function openCells(
           }
         }
       });
-      // A cell locked empty is kept empty: it is neither Open nor room for an activity.
-      const open = (b) =>
+      const empty = (b) =>
         b >= 0 &&
         b < day.blocks.length &&
         !filled.has(b) &&
-        !isAway(grp.id, day.blocks[b].id) &&
-        !lockedOpen(day.dateValue, grp.id, day.blocks[b].id);
+        !isAway(grp.id, day.blocks[b].id);
+      const mark = (b) => markOf(day.dateValue, grp.id, day.blocks[b].id);
+      // A cell kept empty is no room for an activity.
+      const open = (b) => empty(b) && mark(b) === "";
       cells.forEach((c) => {
         const block = day.blocks[c.blockIndex];
-        if (c.item || !block || !open(c.blockIndex)) {
+        if (c.item || !block || !empty(c.blockIndex)) {
+          return;
+        }
+        const kept = mark(c.blockIndex);
+        if (kept !== "" && kept !== BY_HAND) {
           return;
         }
         const taken = day.blocks.some(
@@ -141,10 +151,11 @@ export function openCells(
         while (open(last + 1)) {
           last += 1;
         }
-        let reason =
-          engineWhy.get(`${day.dateValue}|${grp.id}|${block.id}`) || null;
+        let reason = kept
+          ? CLEARED_BY_HAND
+          : engineWhy.get(`${day.dateValue}|${grp.id}|${block.id}`) || null;
         if (reason) {
-          // The engine's own words for a cell its build left Open.
+          // The person's own doing, or the engine's words for a cell its build left Open.
         } else if (taken) {
           reason = busy;
         } else if (shortest !== null && last - first + 1 < shortest) {
@@ -160,12 +171,18 @@ export function openCells(
           groupId: grp.id,
           blockId: block.id,
           reason,
+          kept: kept !== "",
           text: reason ? `${where}: ${reason}` : where
         });
       });
     });
   });
   return out;
+}
+
+/** Whether a build would find any of these (openCells) to fill. */
+export function hasCellsToFill(open) {
+  return open.some(({ kept }) => !kept);
 }
 
 /**

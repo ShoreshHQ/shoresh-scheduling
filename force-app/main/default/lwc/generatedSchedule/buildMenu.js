@@ -2,7 +2,7 @@ import { ACTION, buildWeek, loadedOf, saveRequestOf } from "c/generatedWeek";
 import { nameDaysFor } from "c/importEngine";
 import { buildTerms } from "c/terms";
 import { counterWeek } from "./counter";
-import { clearedDays } from "./week";
+import { clearedDays, hasCellsToFill } from "./week";
 
 /**
  * Generated Schedule's Build menu for an agent (API-1.127 to API-1.130): Try another, an option
@@ -50,7 +50,7 @@ function refusal(loaded, { action, option, week }, terms, setup) {
     return optionRefusal(option, loaded, week);
   }
   return action === ACTION.FILL_OPEN &&
-    counterWeek(loaded, { terms, setup }).checked.openCells.length === 0
+    !hasCellsToFill(counterWeek(loaded, { terms, setup }).checked.openCells)
     ? `${week} has no open cells to fill.`
     : null;
 }

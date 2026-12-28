@@ -27,7 +27,7 @@ import { REFUSED, moveEdit, removeEdit, resizeEdit } from "./moves";
 import { eventRuns, replacedDays, rowsCovered } from "./specials";
 import { LEFT_OUT, replan, toolRuns } from "./tools";
 import { rainCounts } from "./rain";
-import { isLockedAt, lockKey, noteRows } from "./locks";
+import { isLockedAt, lockKey, lockedOnly, noteRows } from "./locks";
 import { dayNameOf } from "./measure";
 import { electivePlacesOf, setUpOf } from "./manualChecks";
 
@@ -837,8 +837,8 @@ export function toolStep(ctx, asked) {
   }
   const seen = ctx.week;
   const isAway = ctx.isAwayOn;
-  const locks = tool.kind === "rain" ? null : ctx.liveLocks;
-  const locked = locks && locks.size ? new Set(locks) : null;
+  const locks = lockedOnly(tool.kind === "rain" ? null : ctx.liveLocks);
+  const locked = locks.size ? locks : null;
   const result = locked
     ? replan(tool, seen, seen, new Set(), isAway, locked)
     : toolRuns(tool, seen, { isAway });

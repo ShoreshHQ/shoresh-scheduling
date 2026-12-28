@@ -182,6 +182,12 @@ private class HandMarksTest {
         'Changed by hand: Group A · Monday · Lunch. Reload the page and try again.',
         GeneratedTestData.refusal(filled)
       );
+      // An AI has no page to reload: it is told what helps there.
+      AgentRefusal.forAgent = true;
+      Assert.areEqual(
+        'Changed by hand: Group A · Monday · Lunch. Update the Shoresh connector and try again.',
+        GeneratedTestData.refusal(filled)
+      );
       Test.stopTest();
       Assert.areEqual(
         read.revision,

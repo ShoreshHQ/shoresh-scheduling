@@ -50,8 +50,8 @@ Lessons from real failures in this repo. They load when Apex files are touched.
      `git diff --diff-filter=A --no-renames --name-only origin/main...HEAD -- force-app`. Then, in a fresh
      checkout of the latest `main` (`git fetch`, `git worktree add --detach <folder> origin/main`), never in
      your own worktree, build and deploy with the command from step 1 (link `node_modules` there as your worktree does), then delete the whole list in one command
-     (`sf project delete source --target-org shoresh-test --no-prompt`, with a `--metadata
-<Type>:<Name>` for each: Salesforce refuses to delete one that another still uses). Check that
+     (`sf project delete source --target-org shoresh-test --no-prompt`, adding `--metadata <Type>:<Name>`
+     for each: Salesforce refuses to delete one that another still uses). Check that
      it says it succeeded, and remove the checkout (`git worktree remove <folder>`).
   4. If a CI run starts before the org is back, wait for it, finish step 3, and tell the
      coordinator: that run may have failed because of your leftovers.
