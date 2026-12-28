@@ -69,13 +69,13 @@ const GIVE_WAY = (
     // Its run matched up, and its board with every sentence of the counter.
     {
       screen: "electiveSeats",
-      by: ["asked", "downloads", "electiveSeats", "time"],
+      by: ["asked", "electiveSeats", "time"],
       file: "reading",
       here: "../../screens/seats/reading.ts"
     },
     {
       screen: "electiveSeats",
-      by: ["asked", "downloads", "electiveSeats"],
+      by: ["asked", "electiveSeats"],
       file: "board",
       here: "seats/board.ts"
     },
@@ -90,6 +90,8 @@ const GIVE_WAY = (
     },
     // End-of-season Clear.
     { screen: "electiveSeats", file: "clearing", here: "seats/clear.ts" },
+    // The elective files, and the rosters on paper.
+    { screen: "electiveSeats", file: "filing", here: "seats/filing.ts" },
     // Which week, set, schedule and version is open, and reading it.
     {
       screen: "electiveSeats",
@@ -110,6 +112,7 @@ const GONE = [
   "asking",
   "choiceTimes",
   "clear",
+  "downloads",
   "given",
   "linked",
   "place",
@@ -145,7 +148,13 @@ const CUT: readonly {
     html: SEATS_HTML,
     mark,
     by: `<div class="${looks}" lwc:dom="manual" data-id="${mark}" onkeydown={handleClearKey}></div>`
-  }))
+  })),
+  // The rosters on paper (seats/paper-drawn.ts), in the place of the component that draws them.
+  {
+    html: SEATS_HTML,
+    mark: "paper",
+    by: '<div lwc:dom="manual" data-id="roster-print"></div>'
+  }
 ];
 export const BUILT = path.join(HERE, "built");
 /** The same app with the test camps in place of a visitor's, for the walks that know them cell by cell. */
@@ -555,7 +564,11 @@ export async function everythingButCamps(): Promise<{
     write: false
   });
   put("opening.js", new TextDecoder().decode(outputFiles[0]?.contents));
-  put("app.css", text(path.join(HERE, "page/page.css")));
+  put(
+    "app.css",
+    text(path.join(HERE, "page/page.css")) +
+      text(path.join(HERE, "seats/paper.css"))
+  );
   // The choice of camp is the trial's own page, with its own files.
   put("choice.js", await pageScript(CHOICE, WITH_KEPT));
   put(

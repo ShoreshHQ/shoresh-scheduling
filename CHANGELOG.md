@@ -38,6 +38,10 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
   Weeks saved before keep the locks they have (2026-12-28).
 - Generated Schedule: a paste, a special event, an elective set or a rainy day put over cells you had
   changed by hand says so, and Apply to other weeks names them before you say yes (2026-12-28).
+- Elective downloads and Print Rosters now tell a screen reader that the file is being made, and the
+  Campers file says, after it downloads, how many campers it left out because their choices couldn't be
+  read (the Full Report names them). The files' headings and the schedules sheet use your own word for
+  a camper, where Import choices can still read the Campers file back (2026-12-28).
 - Elective Seats: picking another week, schedule or version takes the seats on screen away at once, so
   Finalize, Assign and Clear can only act on the week you see named, even when the one you picked is
   slow to open or can't be opened (2026-12-27, #918).
@@ -138,6 +142,10 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
   "1 Open" for a week with 34 (2026-12-28, #934).
 - Your AI says a week needs a look exactly when the screen marks it: also for Open cells with no reason
   listed, and no longer for a Manual Build week that is only unfinished (2026-12-28, #934).
+- Rosters downloads no longer fail with "Nothing was downloaded." when two electives' names differ only
+  by a character Excel won't take in a sheet name, like "Arts/Crafts" and "Arts Crafts" (2026-12-28).
+- A download or Print Rosters that finishes after you have opened another week now says which week it was
+  for, and no longer moves your place on the screen you are on (2026-12-28).
 - Dragging a camper onto an elective, or files onto an import, works every time, also let go quickly or
   between two electives (2026-12-27).
 - When you switch quickly between camps, seasons, weeks or saved versions, the one you chose is the

@@ -846,12 +846,14 @@
 
     <!-- On paper only, while it prints (c-roster-print, Print). -->
     <template lwc:if={printout}>
+      <!-- paper: the rosters, put on the page to print -->
       <c-roster-print
         data-id="roster-print"
         pages={printout.pages}
         header={printout.header}
         file={printout.file}
       ></c-roster-print>
+      <!-- /paper -->
     </template>
   </div>
 </template>

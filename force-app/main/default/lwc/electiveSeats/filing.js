@@ -13,6 +13,7 @@ import { failed } from "c/errors";
 import {
   camperScheduleSheets,
   campersSheets,
+  leftOut,
   downloadTitle,
   fullReportSheets,
   readDownload,
@@ -22,29 +23,20 @@ import {
 import { PRIMARY } from "./saves";
 
 const DOWNLOAD_MENU = PRIMARY;
-
-// The menu's glyphs (the mock-ups' icons), one path each.
-const ICONS = {
-  rosters: "M5.5 4h8M5.5 8h8M5.5 12h8M2.5 4h.01M2.5 8h.01M2.5 12h.01",
-  person:
-    "M5.5 5.5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0M3 13.5c.6-2.6 2.6-4 5-4s4.4 1.4 5 4",
-  sheet: "M2.5 2.5h11v11h-11ZM2.5 6.5h11M6.5 6.5v7",
-  edit: "M10.5 3 13 5.5 6 12.5H3.5V10Z"
-};
+const UNDER_WAY = new Set(["Making the file…", "Preparing the rosters…"]);
 
 export const Filing = (Base) =>
   class extends Base {
     /** The mock-up's menu (downloads.png), and the rosters on paper (decision 53.4). */
     get downloadRows() {
       return [
-        ["rosters", "Rosters", ICONS.rosters, ""],
-        ["schedules", `${this.t.s("Camper")} Schedules`, ICONS.person, ""],
-        ["report", "Full Report", ICONS.sheet, ""],
-        ["campers", this.t.p("Camper"), ICONS.edit, "to edit and import again"]
-      ].map(([value, label, icon, aside]) => ({
+        ["rosters", "Rosters", ""],
+        ["schedules", `${this.t.s("Camper")} Schedules`, ""],
+        ["report", "Full Report", ""],
+        ["campers", this.t.p("Camper"), "to edit and import again"]
+      ].map(([value, label, aside]) => ({
         value,
         label,
-        icon,
         aside,
         dataId: `download-${value}`,
         name: aside ? `${label}, ${aside}` : label
@@ -83,10 +75,17 @@ export const Filing = (Base) =>
       return new Map(list.map((a) => [a.Id, a.Name]));
     }
 
+    /**
+     * ELECT-5.12: asked of a run that has gone from the screen by the time it is answered, a file is
+     * still made, and said naming its seats, over nothing that is said already; no cursor moves there.
+     */
     async download(kind) {
       if (this.busy || !this.isFinal) return;
+      const [ticket, run] = [this.loadTicket, this.view.run];
       this.busy = true;
       this.error = null;
+      // A screen reader hears the file is being made.
+      this.status = "Making the file…";
       try {
         const d = await this.downloadData();
         const made = {
@@ -102,20 +101,33 @@ export const Filing = (Base) =>
         const [sheets, what] = made();
         const file = fileNameOf(downloadTitle(d, what));
         await downloadWorkbook(this, sheets, file);
-        this.status = `Downloaded ${file}.`;
+        const note = kind === "campers" ? leftOut(d) : "";
+        const said = `Downloaded ${file}.${note ? ` ${note}` : ""}`;
+        this.status = this.isHere(ticket, run.id)
+          ? said
+          : `${run.name}: ${said}`;
       } catch (e) {
-        this.error = failed("Nothing was downloaded.", e);
+        this.saidOfFile(ticket, run, failed("Nothing was downloaded.", e));
       } finally {
-        this.focusAfter = DOWNLOAD_MENU;
+        if (this.isHere(ticket, run.id)) this.focusAfter = DOWNLOAD_MENU;
+        // What says it is under way doesn't stay once it is over (it is nowhere else said).
+        if (UNDER_WAY.has(this.status)) this.status = "";
         this.busy = false;
       }
+    }
+
+    saidOfFile(ticket, run, message) {
+      if (this.isHere(ticket, run.id)) this.error = message;
+      else this.sayElsewhere(run.name, message);
     }
 
     /** The rosters on paper: a page per offering, put on the page, printed, then taken off. */
     async printRosters() {
       if (this.busy || !this.isFinal) return;
+      const [ticket, run] = [this.loadTicket, this.view.run];
       this.busy = true;
       this.error = null;
+      this.status = "Preparing the rosters…";
       try {
         const d = await this.downloadData();
         if (!this.printStyleLoaded) {
@@ -133,9 +145,11 @@ export const Filing = (Base) =>
         };
         this.printPending = true;
       } catch (e) {
-        this.error = failed("The rosters weren't printed.", e);
+        this.saidOfFile(ticket, run, failed("The rosters weren't printed.", e));
       } finally {
-        this.focusAfter = DOWNLOAD_MENU;
+        if (this.isHere(ticket, run.id)) this.focusAfter = DOWNLOAD_MENU;
+        // What says it is under way doesn't stay once it is over (it is nowhere else said).
+        if (UNDER_WAY.has(this.status)) this.status = "";
         this.busy = false;
       }
     }
