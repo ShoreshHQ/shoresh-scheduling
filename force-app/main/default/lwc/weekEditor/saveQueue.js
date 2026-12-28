@@ -142,14 +142,13 @@ export const SaveQueue = (Base) =>
         return;
       }
       this.stepLocks.set(stepId, locksFound(record, edit.runs, found));
-      this.queue = this.queue.map((waiting) =>
-        waiting.stepId === stepId && waiting.locksTarget
-          ? {
-              ...waiting,
-              locksTarget: this.lockTarget(stepId, waiting.kind, waiting.seen)
-            }
-          : waiting
-      );
+      this.queue = this.queue.map((waiting) => {
+        if (waiting.stepId !== stepId || !waiting.locksTarget) {
+          return waiting;
+        }
+        const { kind, seen } = waiting;
+        return { ...waiting, locksTarget: this.lockTarget(stepId, kind, seen) };
+      });
     }
 
     /** The locks an Undo or Redo of a step leaves (lockTargetOf); null for an edit. */

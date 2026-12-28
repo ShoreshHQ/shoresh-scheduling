@@ -67,7 +67,7 @@ Each term has one meaning. The words in "Avoid" do not appear on screens.
 | CORE-1.20 | Maximum                | Most placements a group should get in a week. A preference: the only limit that may be exceeded, and it is shown when it is (Greg 2026-10-17, 2026-10-25).                                                      | cap, limit (for max)           |
 | CORE-1.21 | Priority               | High or Low. Blank counts as Low. Never guessed at import.                                                                                                                                                      | Medium, importance             |
 | CORE-1.22 | Lock                   | A person's mark that a placement (or an open cell) stays when the week is built again.                                                                                                                          | pin, hold, keep                |
-| CORE-1.23 | Hand edit              | A placement a person made. Always allowed; becomes a lock on a generated week (Greg 2026-10-26).                                                                                                                | override, manual change        |
+| CORE-1.23 | Hand edit              | A placement a person made. Always allowed; on a generated week every build keeps it, and it stays free to change by hand (Greg 2026-10-26, 2026-12-27).                                                         | override, manual change        |
 | CORE-1.24 | Closure                | An activity, location, fixed or recurring activity that does not run in a given week. Screens say it positively: "Runs in", "Open in".                                                                          | outage                         |
 | CORE-1.25 | Away                   | A group not at camp in a given week (or part of a day). Its cells do not exist for building.                                                                                                                    | absent, off-site               |
 | CORE-1.26 | Imported week          | Last year's week from the camp's file, kept unedited and labelled "Imported from <file>". The least a build must fill (Greg 2026-10-25).                                                                        | baseline                       |
@@ -569,6 +569,7 @@ These never bend for Shoresh.
     which scrolls and has one Close. What is said of a read goes with its place.
 
   Tests: Jest "CORE-6.39" (campSetup and its place, and each of the screens above).
+
 - **CORE-6.40** A schedule MUST NOT be left while anything a person made on it is still on its way
   or asked about: an edit saving or queued, an activity being added or taken off, a tool keeping its
   safety copy, "Set it up", "Take off", or "Keep Theirs / Use Yours". Restore, Rebuild, Start Over

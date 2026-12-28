@@ -134,7 +134,7 @@ describe("a season with two programs, walked", () => {
         await picture(page, `two-1-built-${name}`);
         // What a person chose is kept, shown to them, and why it stands out.
         await week.type(DUCKLINGS, SWIM);
-        await week.shows(cells, { [DUCKLINGS]: `${SWIM}*` });
+        await week.shows(cells, { [DUCKLINGS]: SWIM });
         const now = await besideTeens(page, week, `two-2-said-${name}`);
         assert.ok(
           now.some((line) => line.includes("Ducklings")),
@@ -168,7 +168,7 @@ describe("a season with two programs, walked", () => {
         await week.week(1);
         await page.waitForTimeout(1500);
         const next = await week.all();
-        assert.equal(next[DUCKLINGS], `${SWIM}*`);
+        assert.equal(next[DUCKLINGS], SWIM);
         assert.equal(inPlace(next, 1), 9);
         await picture(page, `two-4-next-week-${name}`);
 

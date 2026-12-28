@@ -463,17 +463,11 @@ describe("hand editing on the Generated Schedule screen", () => {
       await flush();
     };
     // The director locks it from the Lock menu, unlocks it, then locks it again.
-    for (const [label, mark, n] of [
-      ["Lock", "3", 3],
-      ["Unlock", "2", 4],
-      ["Lock", "3", 5]
-    ]) {
-      await choose(
-        `${label} Bunk 1 · Monday · Period 2`,
-        [`,,${mark},`, ",,,"],
-        `2026-06-29:${n}|2026-06-30:1`
-      );
-    }
+    const cell = "Bunk 1 · Monday · Period 2";
+    const revisionOf = (n) => `2026-06-29:${n}|2026-06-30:1`;
+    await choose(`Lock ${cell}`, [",,3,", ",,,"], revisionOf(3));
+    await choose(`Unlock ${cell}`, [",,2,", ",,,"], revisionOf(4));
+    await choose(`Lock ${cell}`, [",,3,", ",,,"], revisionOf(5));
     saveSlots.mockReturnValueOnce(new Promise(() => {}));
     q(element, '[data-id="undo"]').click();
     await flush();

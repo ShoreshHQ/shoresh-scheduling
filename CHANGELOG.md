@@ -30,6 +30,11 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Changed
 
+- Generated Schedule: a cell you change by hand is no longer locked. Rebuild still keeps it, you can
+  change it again without unlocking it, and it shows no padlock; only a cell you lock yourself does.
+  Weeks saved before keep the locks they have (2026-12-28).
+- Generated Schedule: a paste, a special event, an elective set or a rainy day put over cells you had
+  changed by hand says so, and Apply to other weeks names them before you say yes (2026-12-28).
 - Elective Seats: picking another week, schedule or version takes the seats on screen away at once, so
   Finalize, Assign and Clear can only act on the week you see named, even when the one you picked is
   slow to open or can't be opened (2026-12-27, #918).

@@ -694,10 +694,13 @@ function replacedText(ctx, week, runs) {
   const said = listText(
     replacedByHand(ctx, week, runs),
     "changed by hand",
-    (o) =>
-      o.slot === OPEN
-        ? `Cleared by hand · ${ctx.groupNameOf(week[o.day].groups[o.group])} · ${ctx.dayNameOf(week[o.day].dateValue)}`
-        : placementName(ctx, week, o.day, o.group, o.slot)
+    ({ day, group, slot }) => {
+      if (slot !== OPEN) {
+        return placementName(ctx, week, day, group, slot);
+      }
+      const { groups, dateValue } = week[day];
+      return `Cleared by hand · ${ctx.groupNameOf(groups[group])} · ${ctx.dayNameOf(dateValue)}`;
+    }
   );
   return said && `Replaced ${said}`;
 }
