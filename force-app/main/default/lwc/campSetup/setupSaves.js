@@ -7,7 +7,7 @@
  *
  * Each function takes the page (c/campSetup) first. Read: screen, mode, setup, seasonId,
  * campId, terms, template, weeksFollowed, deleting, merging, sameLocation, rowSaves.
- * Set: error, rowSaves, seededNote, weeksFollowed, activityDetailsFor, busy,
+ * Set: error, rowSaves, seededNote, weeksFollowed, activityDetailsFor, runs,
  * changedOnServer, deleting, merging, sameLocation, sameLocationError. Called: loadSeason(),
  * readSeasonsAgain(), run(work, what), askFirst(question), notSaved(records), showError(e, what),
  * showSaveError(e, notDone, whether), showDoneButUnshown(e), toast(text).
@@ -387,14 +387,14 @@ export async function turnOffAnyway(
     return true;
   }
   let placed = [];
-  page.busy = true;
+  page.runs += 1;
   try {
     placed = await placedInWeeks({ weeksOff: asks });
   } catch (e) {
     page.showError(e, failedWhat);
     return false;
   } finally {
-    page.busy = false;
+    page.runs -= 1;
   }
   if (!placed.length) {
     return true;

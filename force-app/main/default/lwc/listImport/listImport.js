@@ -47,6 +47,7 @@ import {
 } from "c/errors";
 import { ANSWERS_UNREAD, rememberedFor } from "c/remembered";
 import { downloadWorkbook, fileNameOf, loadSheetJs } from "c/download";
+import { savingNow } from "c/savingNow";
 import { ShowToastEvent } from "lightning/platformShowToastEvent";
 import { importTable } from "./table";
 import { listReview, listSaveLabel, listSavePlan, listSaved } from "./flow";
@@ -68,7 +69,8 @@ import { listReview, listSaveLabel, listSavePlan, listSaved } from "./flow";
  * screenKey: which list (activities, locations, electives, ...); setup: the season setup;
  * terms: the camp's words. Fires: imported (after a save or an Undo, so the page reloads the
  * season); bringinchoices (on the Electives list, after a file of camper choices: the director
- * chose to go to Bring in choices, where the set, week and schedule are chosen before the file).
+ * chose to go to Bring in choices, where the set, week and schedule are chosen before the file);
+ * saving (c/savingNow).
  */
 /**
  * Whether a file is camper choices (one or more campers with choices read from it), which the
@@ -1082,9 +1084,10 @@ export default class ListImport extends LightningElement {
         seen: this.reviewSeen
       });
       sent = true;
-      this.result = this.workbook
-        ? await saveWorkbook({ plan })
-        : await saveList({ plan });
+      this.result = await savingNow(
+        this,
+        this.workbook ? saveWorkbook({ plan }) : saveList({ plan })
+      );
       this.stage = "done";
       this.focusNext = { selector: '[data-id="saved"]' };
       this.dispatchEvent(new CustomEvent("imported"));
@@ -1125,7 +1128,7 @@ export default class ListImport extends LightningElement {
     try {
       const added = (this.result && this.result.added) || {};
       this.undone = undoMessage(
-        await undoImport({ importId: this.result.importId }),
+        await savingNow(this, undoImport({ importId: this.result.importId })),
         countedKinds(added, this.terms)
       );
       // Undo is gone from the rail: the cursor goes to Close, beside where it was.

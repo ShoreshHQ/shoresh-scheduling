@@ -91,6 +91,8 @@ import {
 
 // Names as the package has them (c/schema).
 const SEASON = FIELD.Season;
+// Why the camp and season pickers wait (CORE-6.39).
+const HELD = "One moment: a change is still being saved.";
 const LOCATION = FIELD.Location;
 const ACTIVITY = FIELD.Activity;
 const OFFER = FIELD.Offering;
@@ -250,7 +252,6 @@ export default class CampSetup extends LightningElement {
   termLabels = [];
   mode = "loading"; // loading | noCamp | screens | newSeason | copy
   screen = "roots";
-  busy = false;
   // The floating refusal at the window's foot: one at a time on the page, and Close puts the
   // cursor back where it was (errors floatRefusal).
   floatingError = null;
@@ -536,9 +537,8 @@ export default class CampSetup extends LightningElement {
     const labels = await getLabels({ campId: this.campId });
     if (ticket !== this.campTicket) return;
     this.termLabels = labels;
-    const seasons = await getSeasons({ campId: this.campId });
+    await this.readSeasons(ticket);
     if (ticket !== this.campTicket) return;
-    this.seasons = seasons;
     const keep = selectSeasonId || this.seasonId;
     // WEEK-1.11: the season shown stays, archived or not; the one chosen for you never is archived.
     const live = this.seasons.find((s) => !s[SEASON.Archived]);
@@ -559,22 +559,34 @@ export default class CampSetup extends LightningElement {
 
   /**
    * The camp and season open now, as a question to ask later: are they still? A save that would
-   * open another season asks it first: the pickers stay open while it saves, and a camp or
-   * season picked meanwhile stays (CORE-6.39).
+   * open another season asks it first: the pickers are held while it saves (holdPickers), but the
+   * page's address can still open another, and that one stays (CORE-6.39).
    */
   whereNow() {
     const { campId, seasonId } = this;
     return () => campId === this.campId && seasonId === this.seasonId;
   }
 
-  /** The camp's seasons for its picker, never put under a camp picked since (CORE-6.39). */
-  async readSeasonsAgain() {
-    const ticket = this.campTicket;
+  /** The camp's seasons for its picker, read again after a save. */
+  readSeasonsAgain() {
+    return this.readSeasons(this.campTicket);
+  }
+
+  /**
+   * The camp's seasons, for the read of the camp given (campTicket): never put under a camp
+   * picked since, nor over a list asked for later than this one (CORE-6.39).
+   */
+  async readSeasons(ticket) {
+    this.seasonsAsked += 1;
+    const asked = this.seasonsAsked;
     const seasons = await getSeasons({ campId: this.campId });
-    if (ticket === this.campTicket) {
+    if (ticket === this.campTicket && asked > this.seasonsShown) {
+      this.seasonsShown = asked;
       this.seasons = seasons;
     }
   }
+  seasonsAsked = 0;
+  seasonsShown = 0;
 
   /**
    * After a reload, the screen this tab was on, and on a schedule screen its program, week and
@@ -2367,6 +2379,9 @@ export default class CampSetup extends LightningElement {
   }
 
   async handleCampChange(event) {
+    if (this.heldForSave(event.target, this.campId)) {
+      return;
+    }
     this.forgetSetup();
     this.campId = event.detail.value;
     this.seasonId = null;
@@ -2395,6 +2410,72 @@ export default class CampSetup extends LightningElement {
     this.answerAsk = null;
     this.focusBack = null;
     resolve(false);
+    // The cursor was in the question, which is gone: on the season's picker, else the heading.
+    Promise.resolve().then(() => {
+      if (focusedElement() !== document.body) {
+        return;
+      }
+      const picker = this.template.querySelector('[data-id="season-picker"]');
+      if (picker) {
+        picker.focus();
+      } else {
+        this.focusHeading();
+      }
+    });
+  }
+
+  // ---------- the pickers held while a save is running (CORE-6.39) ----------
+
+  // The person's own saves on their way (their answer, not the reads after them).
+  saves = 0;
+  // A camp or season was asked for meanwhile: why not yet, said until the save is answered.
+  heldAsked = false;
+
+  get pickersHeld() {
+    return this.saves > 0;
+  }
+  get heldSaid() {
+    return this.pickersHeld && this.heldAsked ? HELD : null;
+  }
+  get campPickTitle() {
+    return this.pickersHeld ? HELD : this.campName;
+  }
+  get seasonPickTitle() {
+    return this.pickersHeld ? HELD : this.seasonName;
+  }
+  get pickClass() {
+    return `head-pick herecomesthe-row herecomesthe-row_name${this.pickersHeld ? " head-pick_held" : ""}`;
+  }
+
+  /** A save begins: the pickers wait. Gives back what lets them go, once. */
+  holdPickers() {
+    this.saves += 1;
+    let held = true;
+    return () => {
+      if (held) {
+        held = false;
+        this.saves -= 1;
+        this.heldAsked = this.heldAsked && this.saves > 0;
+      }
+    };
+  }
+
+  /** A save on a screen inside the page (c/savingNow): held until it is answered, or fails. */
+  handleSaving(event) {
+    const release = this.holdPickers();
+    event.detail.saving.then(release, release);
+  }
+
+  /** Whether a pick has to wait: the picker keeps the cursor and what it showed, and it is said. */
+  heldForSave(picker, shown) {
+    if (!this.pickersHeld) {
+      return false;
+    }
+    this.heldAsked = true;
+    if (picker) {
+      picker.value = shown;
+    }
+    return true;
   }
 
   /** Camp words saved (the editor shows "Saved"): every screen reads them again. */
@@ -2418,6 +2499,9 @@ export default class CampSetup extends LightningElement {
   // ---------- season ----------
 
   async handleSeasonChange(event) {
+    if (this.heldForSave(event.target, this.seasonId)) {
+      return;
+    }
     this.seasonId = event.detail.value;
     this.mode = "screens";
     await this.run(() => this.loadSeason());
@@ -2489,7 +2573,7 @@ export default class CampSetup extends LightningElement {
    * season shown, or open an archived season (WEEK-1.11).
    */
   handleSeasonMenu(event) {
-    if (this.busy) {
+    if (this.busy || this.heldForSave()) {
       return;
     }
     const value = event.detail.value;
@@ -2572,6 +2656,12 @@ export default class CampSetup extends LightningElement {
   }
 
   async handleCopied(event) {
+    const from = event.target.season;
+    if (!this.setup || (from && from.Id !== this.seasonId)) {
+      // The page's address opened another season while it was copied: that one stays.
+      await this.run(() => this.readSeasonsAgain());
+      return;
+    }
     this.toast(
       `Copied. You are now looking at the new ${this.terms.sIn("Season")}.`
     );
@@ -2766,12 +2856,15 @@ export default class CampSetup extends LightningElement {
    * done: kept for this call only, so two runs at once never clear each other's.
    */
   async run(work, notDone, whether) {
-    this.busy = true;
+    this.runs += 1;
     this.error = null;
     let changed = false;
+    // A save holds the pickers until it is answered; a read, or the read after a save, never does.
+    const release = notDone ? this.holdPickers() : () => {};
     try {
       await work(() => {
         changed = true;
+        release();
       });
     } catch (e) {
       if (changed) {
@@ -2782,8 +2875,15 @@ export default class CampSetup extends LightningElement {
         this.showError(e);
       }
     } finally {
-      this.busy = false;
+      release();
+      this.runs -= 1;
     }
+  }
+
+  // Runs on their way: busy until the last of them ends.
+  runs = 0;
+  get busy() {
+    return this.runs > 0;
   }
 
   validInputs(selector) {

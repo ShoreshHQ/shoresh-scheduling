@@ -53,6 +53,7 @@ import {
 } from "./flow";
 import { loadSheetJs } from "c/download";
 import { FIELD } from "c/schema";
+import { savingNow } from "c/savingNow";
 
 /**
  * Import last year (slice 4b; ADR 0006), drawn as Greg's approved mock-ups
@@ -63,7 +64,8 @@ import { FIELD } from "c/schema";
  * here, in the browser; nothing is saved until Add.
  *
  * setup: the season setup (SeasonSetupController.getSeasonSetup); terms: the camp's words.
- * Fires: imported (after a save, so the page reloads the season), close.
+ * Fires: imported (after a save, so the page reloads the season), close,
+ * saving (c/savingNow).
  */
 export default class ImportScreen extends LightningElement {
   /**
@@ -1179,12 +1181,15 @@ export default class ImportScreen extends LightningElement {
         throw new Error("The plan could not be made.");
       }
       sent = true;
-      this.result = await saveSetup({
-        plan: JSON.stringify({
-          ...plan,
-          seen: (this.reviewSetup && this.reviewSetup.seen) || null
+      this.result = await savingNow(
+        this,
+        saveSetup({
+          plan: JSON.stringify({
+            ...plan,
+            seen: (this.reviewSetup && this.reviewSetup.seen) || null
+          })
         })
-      });
+      );
       this.savedPlan = plan;
       this.savedOpen = plan.open;
       this.stage = "done";
@@ -1386,7 +1391,10 @@ export default class ImportScreen extends LightningElement {
     }
     this.undoing = true;
     try {
-      const result = await undoImport({ importId: this.result.importId });
+      const result = await savingNow(
+        this,
+        undoImport({ importId: this.result.importId })
+      );
       this.undone = undoMessage(
         result,
         this.addedTiles.map((tile) => tile.spoken)

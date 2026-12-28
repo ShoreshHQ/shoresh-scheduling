@@ -116,6 +116,11 @@
   min-width: 0;
 }
 
+/* Held while a save is running: dim, as every item that waits. */
+.head-pick_held {
+  opacity: 0.55;
+}
+
 .season-pick {
   --slds-c-input-text-color: var(--scheduler-text-2);
 }

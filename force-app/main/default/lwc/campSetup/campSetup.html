@@ -22,6 +22,15 @@
       </div>
     </template>
 
+    <!-- Another camp or season asked for while a save is running: why it waits (CORE-6.39). -->
+    <div role="status" data-id="held">
+      <template lwc:if={heldSaid}>
+        <div class="scheduler-refusal_float">
+          <p data-id="held-said">{heldSaid}</p>
+        </div>
+      </template>
+    </div>
+
     <!-- First visit: no camp yet -->
     <template lwc:if={isNoCamp}>
       <div class="piece welcome">
@@ -74,7 +83,7 @@
               <div class="camp-line">
                 <template lwc:if={hasSeveralCamps}>
                   <!-- Its whole name on hover: the menu's width can cut it short (word walk W6). -->
-                  <div class="head-pick herecomesthe-row herecomesthe-row_name" title={campName}>
+                  <div class={pickClass} title={campPickTitle}>
                     <lightning-combobox
                       class="herecomesthe-cell herecomesthe-name camp-pick"
                       data-id="camp-picker"
@@ -96,7 +105,7 @@
                    with New season and Copy this season. -->
               <div class="camp-line camp-line_season">
                 <template lwc:if={hasSeasons}>
-                  <div class="head-pick herecomesthe-row herecomesthe-row_name" title={seasonName}>
+                  <div class={pickClass} title={seasonPickTitle}>
                     <lightning-combobox
                       class="herecomesthe-cell season-pick"
                       data-id="season-picker"

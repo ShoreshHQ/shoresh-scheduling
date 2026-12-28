@@ -42,6 +42,7 @@ import {
   whichRows
 } from "./review";
 import { loadSheetJs } from "c/download";
+import { savingNow } from "c/savingNow";
 
 const STEPS = 3;
 
@@ -842,9 +843,20 @@ export default class ChoicesImport extends LightningElement {
     this.phase = "saving";
     this.status = "Importing";
     let sent = false;
+    // The pickers are held while it saves, but the page's address can still open another season
+    // (startOver moves this on): what it did is then said nowhere here, and a failure still is.
+    const mine = this.flowTicket;
     try {
       sent = true;
-      this.done = await bringInChoices({ request: JSON.stringify(request) });
+      const done = await savingNow(
+        this,
+        bringInChoices({ request: JSON.stringify(request) })
+      );
+      if (mine !== this.flowTicket) {
+        this.dispatchEvent(new CustomEvent("seasonchanged"));
+        return;
+      }
+      this.done = done;
       this.phase = "done";
       this.status = this.doneText;
       this.focusAfter = '[data-id="done"]';
@@ -855,8 +867,10 @@ export default class ChoicesImport extends LightningElement {
         "Done, but the screen couldn't show it yet. Reload the page."
       );
     } catch (e) {
-      this.phase = "card";
-      this.status = "";
+      if (mine === this.flowTicket) {
+        this.phase = "card";
+        this.status = "";
+      }
       // Import couldn't be pressed while it saved, so the cursor had left it (WCAG 2.4.3).
       this.focusAfter = '[data-id="primary"]';
       this.error = saveFailed("Nothing was imported.", e, {
