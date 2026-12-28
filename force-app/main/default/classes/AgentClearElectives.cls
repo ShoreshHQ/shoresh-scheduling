@@ -72,11 +72,20 @@ global with sharing class AgentClearElectives implements AgentRequest.Change, Ag
     } catch (Exception e) {
       throw AgentRefusal.wrapped('Nothing was cleared. ', e);
     }
-    if (result.picture.save != null) {
+    if (ElectiveClearSaves.saveFor(result.picture, weekId) != null) {
       return 'Clearing these: ' + AgentSaveProgress.stillSaving();
     }
     // The screen's own words for it, in the camp's.
     CampLabels words = IncomingSeason.labelsOf(season.Id);
+    if (result.campersLeft > 0) {
+      return 'Cleared ' +
+        result.campers.format() +
+        ' of ' +
+        (result.campers + result.campersLeft).format() +
+        ' ' +
+        words.pluralInSentence('Camper') +
+        '. Read the season again, then clear again for the rest.';
+    }
     return 'Cleared these ' +
       words.pluralInSentence('Seats') +
       (result.campers == 0

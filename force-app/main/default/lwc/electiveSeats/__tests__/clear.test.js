@@ -5,6 +5,7 @@ import {
   campersGoing,
   clearBoard,
   clearCell,
+  clearSave,
   saysAnything,
   workingWords
 } from "../clear";
@@ -164,5 +165,56 @@ describe("the picture", () => {
       ["clear-cell clear-cell_empty", "0", null, null]
     ]);
     expect(clearCell("runs", columns[1]).count).toBe("Draft");
+  });
+});
+
+describe("the Clear a scope has (ELECT-5.17)", () => {
+  const stopped = { done: 4500, total: 9000, problem: "Stopped." };
+  const going = { done: 10, total: 280 };
+  const weeks = (...saves) => ({
+    weeks: saves.map((save, i) => ({
+      weekId: `w${i + 1}`,
+      name: `Week ${i + 1}`,
+      save
+    }))
+  });
+
+  it("ELECT-5.17: is the week's own, and none for a week with none", () => {
+    const picture = weeks(stopped, going, undefined);
+    expect(clearSave(picture, "w1")).toEqual({ save: stopped, name: "Week 1" });
+    expect(clearSave(picture, "w2")).toEqual({ save: going, name: "Week 2" });
+    expect(clearSave(picture, "w3")).toBeNull();
+    expect(clearSave(picture, "gone")).toBeNull();
+  });
+
+  it("ELECT-5.17: for the whole season is one still going, else one that stopped, by its week", () => {
+    expect(clearSave(weeks(stopped, going), null).name).toBe("Week 2");
+    expect(clearSave(weeks(going, stopped), null).name).toBe("Week 1");
+    expect(clearSave(weeks(undefined, stopped), null)).toEqual({
+      save: stopped,
+      name: "Week 2"
+    });
+  });
+
+  it("ELECT-5.17: weeks of one job are one Clear, named only when one week has it", () => {
+    const job = { ...stopped, job: "j1" };
+    // A season's Clear is on every week, with one job: no week is named.
+    expect(clearSave(weeks(job, job, job), null).name).toBeNull();
+    // Without a job id, the same count, total and reason are one Clear.
+    expect(clearSave(weeks(stopped, { ...stopped }), null).name).toBeNull();
+    // One week's own is named, and another week's different Clear doesn't make it several.
+    expect(clearSave(weeks(job, { ...job, job: "j2" }), null).name).toBe(
+      "Week 1"
+    );
+    expect(clearSave(weeks(job, undefined, job), "w3").name).toBe("Week 3");
+  });
+
+  it("ELECT-5.17: is none for a picture with no marks, or no picture", () => {
+    expect(clearSave(weeks(undefined, null), null)).toBeNull();
+    expect(clearSave({ weeks: [] }, null)).toBeNull();
+    expect(clearSave({}, null)).toBeNull();
+    expect(clearSave(null, "w1")).toBeNull();
+    // An old picture that carries only the season's summary says nothing of a week.
+    expect(clearSave({ ...weeks(undefined), save: stopped }, null)).toBeNull();
   });
 });
