@@ -88,24 +88,50 @@ export async function during(page, work) {
   }
 }
 
+/**
+ * Steps made at once, with nothing let go between them: the host is told that the schedule is free
+ * only after the last, so it reads nothing before what they queue is on its way.
+ */
+export function heldThrough(page, steps) {
+  page.waits += 1;
+  try {
+    return steps();
+  } finally {
+    page.waits -= 1;
+    page.tell();
+  }
+}
+
+/**
+ * The one way an open question ends with an answer, whoever gives it: act does what the answer
+ * asks (it is given the question: entry, rows, made), and what is queued then is sent, all held
+ * through. Nothing else clears a question, but a week taken off the editor (dropWaiting).
+ */
+export function answerQuestion(page, act) {
+  heldThrough(page, () => {
+    const question = page.conflict;
+    page.conflict = null;
+    act(question);
+    page.saveNext();
+  });
+}
+
 /** The schedule is being left: see leave() above. */
 export function leavePlace(page) {
   if (!page.leaving) {
     page.leaving = { where: nameOfPlace(page) };
   }
   // Held until this is done, so what is said here is said before the next one opens.
-  page.waits += 1;
-  page.closeEditor();
-  // A Clear only asked about was never said yes to.
-  page.clearAsk = null;
-  if (page.conflict) {
-    const { entry, rows } = page.conflict;
-    page.conflict = null;
-    keepTheirsUnasked(page, entry, rows);
-    page.saveNext();
-  }
-  page.waits -= 1;
-  page.tell();
+  heldThrough(page, () => {
+    page.closeEditor();
+    // A Clear only asked about was never said yes to.
+    page.clearAsk = null;
+    if (page.conflict) {
+      answerQuestion(page, ({ entry, rows }) =>
+        keepTheirsUnasked(page, entry, rows)
+      );
+    }
+  });
 }
 
 function theirsKept(rows) {

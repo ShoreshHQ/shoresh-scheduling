@@ -429,4 +429,54 @@ describe("CORE-6.40: leaving when asked", () => {
     expect(element.held).toBe(false);
     expect(heard.held[heard.held.length - 1]).toBe(false);
   });
+
+  it.each([
+    ["Use Yours", "use-yours", false],
+    ["Use Yours on a Clear", "use-yours", true],
+    ["Keep Theirs on a Clear, its rest still made", "keep-theirs", true]
+  ])(
+    "%s is held from the question to the end of its save",
+    async (what, answer, tool) => {
+      // 2 is Swim and 3 Soccer: someone else changes one cell of the Monday that is cleared.
+      const both = [...WITH_SWIM, WITH_SOCCER[1]];
+      const second = later();
+      const saveRuns = jest
+        .fn()
+        .mockResolvedValueOnce(
+          tool
+            ? saved(both, ["1,2,", "1,3,"], [0])
+            : saved(WITH_SOCCER, SWIM_ROWS, [0])
+        )
+        .mockReturnValueOnce(second.promise);
+      const { element, heard } = await render(
+        { saveRuns, rainyWith: () => Promise.resolve("v1") },
+        tool ? draft(both, ["1,2,", "1,2,"]) : draft()
+      );
+      if (tool) {
+        element.runClear({
+          kind: "clear",
+          dates: ["2026-06-29"],
+          name: "Monday",
+          inWeek: true
+        });
+        await flush();
+        q(element, "c-ask").dispatchEvent(
+          new CustomEvent("answer", { detail: { yes: true } })
+        );
+        await flush();
+      } else {
+        await typeIn(element, "0-1", "swim");
+      }
+      expect(q(element, '[data-id="conflict"]')).not.toBeNull();
+      heard.held.length = 0;
+      q(element, `[data-id="${answer}"]`).click();
+      await flush();
+      expect(saveRuns).toHaveBeenCalledTimes(2);
+      expect(heard.held.length).toBeGreaterThan(0);
+      expect(heard.held).not.toContain(false);
+      second.answer(saved(WITH_SOCCER, ["1,,", "1,,"]));
+      await flush();
+      expect(heard.held[heard.held.length - 1]).toBe(false);
+    }
+  );
 });

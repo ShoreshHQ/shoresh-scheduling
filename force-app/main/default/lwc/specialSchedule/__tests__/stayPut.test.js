@@ -365,6 +365,36 @@ describe("CORE-6.40: another special schedule opens once this one is settled", (
     expect(error(element)).toContain('"Archery" not added. Taken.');
   });
 
+  it("asked back after a save failed, a question answered Use Yours is saved before the schedule is read again", async () => {
+    const { element } = await render();
+    const save = later();
+    const adding = later();
+    const mine = later();
+    saveCells
+      .mockReturnValueOnce(save.promise)
+      .mockResolvedValueOnce(savedWar([",", "3,"], [0]))
+      .mockReturnValueOnce(mine.promise);
+    addActivity.mockReturnValueOnce(adding.promise);
+    await typeIn(element, "0-0");
+    await typeIn(element, "1-0", "Archery");
+    await askForGala(element);
+    save.fail({ body: { message: "Locked." } });
+    await flush();
+    openPlan.mockResolvedValue(war([",", "2,"], 3));
+    element.itemId = "sd1";
+    await flush();
+    adding.answer({ ...RELAY, id: "a9", name: "Archery" });
+    await flush();
+    expect(inEditor(element, '[data-id="conflict"]')).not.toBeNull();
+    inEditor(element, '[data-id="use-yours"]').click();
+    await flush();
+    expect(saveCells).toHaveBeenCalledTimes(3);
+    expect(openPlan).not.toHaveBeenCalled();
+    mine.answer(savedWar([",", "2,"]));
+    await flush();
+    expect(openPlan).toHaveBeenCalledTimes(1);
+  });
+
   it.each([["the add"], ["the period"]])(
     "an add and a period change that both fail are both said (%s first)",
     async (first) => {

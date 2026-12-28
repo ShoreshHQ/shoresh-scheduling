@@ -211,7 +211,6 @@ export async function runRainyDay(page, date) {
  */
 export function replanTool(page, entry) {
   const { tool, stepId } = entry;
-  page.conflict = null;
   page.queue = page.queue.filter((w) => w.stepId !== stepId);
   const saved = page.server.days;
   // Cells someone locked since the director looked are never covered: left out, and said.

@@ -35,7 +35,12 @@ import {
   withLocks
 } from "./locks";
 import { handEdit, locksAround, lockTargetOf } from "./handEditSave";
-import { keepTheirsUnasked, placeOf } from "./stayPut";
+import {
+  answerQuestion,
+  heldThrough,
+  keepTheirsUnasked,
+  placeOf
+} from "./stayPut";
 
 // How often an edit is sent again, with nothing new to ask, before it is given up.
 export const MAX_RESENDS = 2;
@@ -292,11 +297,13 @@ export const SaveQueue = (Base) =>
           : null;
       if (kept) {
         // Never sent over a lock the director saw (LOCK-4.13): dropped, and the lock named.
-        this.refuseNewlyLocked(entry, {
-          run: entry.edit.runs[kept.index],
-          blockId: kept.blockId
+        heldThrough(this, () => {
+          this.refuseNewlyLocked(entry, {
+            run: entry.edit.runs[kept.index],
+            blockId: kept.blockId
+          });
+          this.saveNext();
         });
-        this.saveNext();
         return;
       }
       this.saving = true;
@@ -551,36 +558,26 @@ export const SaveQueue = (Base) =>
     }
 
     handleKeepTheirs() {
-      if (this.conflict.entry.tool) {
-        // Their cells stay; the rest of the tool is made (coordinator, 2026-10-17).
-        const entry = this.conflict.entry;
-        this.notice = null;
-        this.unrepeated = null;
-        this.replanTool(entry);
-        return;
-      }
-      const { key, stepId } = this.conflict.entry;
       this.notice = null;
       this.unrepeated = null;
-      const firstRun = this.conflict.made.runs[0];
-      this.conflict = null;
-      // Their change stands, so this step never happened: nothing to undo or redo, and an Undo or
-      // Redo of it still waiting is dropped too.
-      this.history.forget(stepId);
-      this.historyVersion += 1;
-      this.queue = this.queue.filter((waiting) => waiting.stepId !== stepId);
-      this.showServerAndWaiting();
-      this.focusAfterQuestion({ key }, firstRun);
-      this.saveNext();
+      answerQuestion(this, ({ entry, made }) => {
+        if (entry.tool) {
+          // Their cells stay; the rest of the tool is made (coordinator, 2026-10-17).
+          this.replanTool(entry);
+          return;
+        }
+        // Their change stands, so this step never happened: nothing to undo or redo, and an Undo
+        // or Redo of it still waiting is dropped too.
+        this.abandon(entry);
+        this.focusAfterQuestion({ key: entry.key }, made.runs[0]);
+      });
     }
 
     /** Use yours: exactly the plan the question showed (conflicts.js), nothing else. */
     handleUseYours() {
-      const { entry, made } = this.conflict;
       this.notice = null;
       this.unrepeated = null;
-      this.conflict = null;
-      this.useYours(entry, made);
+      answerQuestion(this, ({ entry, made }) => this.useYours(entry, made));
     }
 
     /**

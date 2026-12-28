@@ -895,6 +895,46 @@ describe("hand editing on the Generated Schedule screen", () => {
     }
   );
 
+  it("CORE-6.40: the season read again while the question is open waits for Use Yours to be saved, so that edit stays shown", async () => {
+    const element = await render();
+    const chess = {
+      kind: "A",
+      id: "a0A000000000077AAA",
+      name: "Chess",
+      gone: false
+    };
+    const theirs = (rows, conflicts, monday) => {
+      const answer = slotAnswer(rows, [], `2026-06-29:${monday}|2026-06-30:1`);
+      answer.schedule.days.forEach((day) => day.items.push(chess));
+      return { ...answer, conflicts };
+    };
+    // Someone else put Chess where Swim is cleared.
+    saveSlots.mockResolvedValueOnce(theirs(["1,3,,", "1,,,"], [0], 2));
+    await clearSwim(element);
+    await flush();
+    expect(q(element, '[data-id="conflict"]')).not.toBeNull();
+    const reads = getInputs.mock.calls.length;
+    element.setup = { ...SETUP };
+    await flush();
+    const save = slow();
+    saveSlots.mockReturnValueOnce(save.promise);
+    q(element, '[data-id="use-yours"]').click();
+    await flush();
+    expect(saveSlots).toHaveBeenCalledTimes(2);
+    expect(getInputs).toHaveBeenCalledTimes(reads);
+    getInputs.mockResolvedValue(
+      savedWeek({
+        rows: ["1,,,", "1,,,"],
+        revision: "2026-06-29:3|2026-06-30:1"
+      })
+    );
+    save.answer(theirs(["1,,,", "1,,,"], [], 3));
+    await flush();
+    // Read once, after the save.
+    expect(getInputs).toHaveBeenCalledTimes(reads + 1);
+    expect(textAt(element, "0-1")).toBe("Open");
+  });
+
   it("CORE-6.40: a hand edit that fails after the screen has gone is told to the page", async () => {
     const element = await render();
     const told = [];
