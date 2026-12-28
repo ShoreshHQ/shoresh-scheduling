@@ -60,6 +60,9 @@ Lessons from real failures in this repo. They load when Apex files are touched.
      coordinator: that run may have failed because of your leftovers.
 
   If the org is busy, or no turn comes, push without it and say in the PR that the class hasn't run.
+  **While anyone is mid-turn there, nobody pushes to a pull request**, the one with the turn included:
+  each push queues an org check that does nothing on an ordinary PR, yet the guard rightly takes it for
+  CI using the org and stops the turn (2026-12-28, with a planted mistake left in the org meanwhile).
   The coordinator then runs that class in the org before the batch's full run starts (2026-12-26: a
   test added while the org was busy first ran in #886's full run, failed on its own made-up data, and
   cost the hour again).
