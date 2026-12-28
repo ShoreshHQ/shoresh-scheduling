@@ -3,7 +3,7 @@
  * `lwc/electiveSeats/whichRun.js` (app/build.ts): the same members, for today's screen to draw and save
  * through. A field is drawn again only when the component itself declares it, so each change is put in
  * those. The screen's name and its pickers are drawn from here (heading.ts), saves.ts saves what is open, and
- * clear.ts clears it; the rest goes with the bar (docs/conversion/screens-shape.md, slice 13).
+ * clear.ts clears it; the rest goes with the pop-out and the camper's panel (docs/conversion/screens-shape.md, slice 14).
  */
 import openRunAt from "@salesforce/apex/ElectiveSeatsController.openRun";
 import type { LightningElement } from "lwc";
