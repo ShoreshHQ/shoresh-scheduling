@@ -120,7 +120,7 @@ describe("openCells", () => {
     // gap, so a two-block activity can't fit it.
     const day = { ...DAY, rows: ["1,2,^,4", "1,3,,"] };
     const locked = (dateValue, groupId, blockId) =>
-      groupId === "g2" && blockId === "b3" ? "1" : "";
+      ({ "g2|b3": "1" })[`${groupId}|${blockId}`] || "";
     const open = openCells([day], atCamp, terms, 2, locked);
     expect(open.map((c) => c.blockId)).toEqual(["b4"]);
     expect(open[0].reason).toBe("No activity fits here");
