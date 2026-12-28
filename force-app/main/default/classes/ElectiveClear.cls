@@ -36,8 +36,9 @@ public with sharing class ElectiveClear {
     // Every run's revision and the season's camper count: Clear checks nothing moved since.
     @AuraEnabled
     public String stamp;
-    // A Clear too big for one request, going on in the background or stopped (ElectiveBigSave).
-    // Blank when there is none.
+    // A Clear too big for one request, going on in the background or stopped (ElectiveBigSave), of
+    // any week: one still going, else one that stopped. Blank when there is none. What a screen or
+    // an AI says of one week's Clear is that week's own (WeekCounts.save, ElectiveClearSaves.saveFor), never this.
     @AuraEnabled
     public ElectiveBigSave.Progress save;
   }
@@ -66,6 +67,9 @@ public with sharing class ElectiveClear {
     public Integer finals = 0;
     @AuraEnabled
     public Datetime lastFinalized;
+    // This week's Clear in parts, under way or stopped, from its own final runs; blank when none.
+    @AuraEnabled
+    public ElectiveBigSave.Progress save;
     // Runs still Committed (being worked on): Clear refuses while one is in what it removes.
     @AuraEnabled
     public List<String> working = new List<String>();
@@ -111,8 +115,8 @@ public with sharing class ElectiveClear {
 
   /**
    * What the season holds now, week by week, and what stays. Eight queries, any size; two more with
-   * seats left on an earlier published schedule (ElectiveClearEarlier), and one or two with a Clear
-   * still going on (ElectiveBigSave.progressOf).
+   * seats left on an earlier published schedule (ElectiveClearEarlier), and one or two for each
+   * background Clear still going on (ElectiveBigSave.progressOf), however many weeks it clears.
    */
   public static Picture picture(Id seasonId) {
     Picture result = new ElectiveClearReading(seasonId).picture;
@@ -141,7 +145,7 @@ public with sharing class ElectiveClear {
       throw new SchedulingException('Nothing to clear.');
     }
     refuseWorking(now.picture, request.weekId);
-    refuseClearing(now.picture);
+    ElectiveClearSaves.refuseWhileGoing(now.picture);
     Integer under = now.rowsUnder(going);
     // Every row counts twice: deleted, then emptied from the Recycle Bin.
     if (
@@ -174,17 +178,6 @@ public with sharing class ElectiveClear {
     if (now.picture.stamp != stamp || now.runs.size() != held) {
       throw new ChangedSinceException(
         'Something changed since this was drawn. Look again, then clear.'
-      );
-    }
-  }
-
-  private static void refuseClearing(Picture picture) {
-    if (picture.save != null && picture.save.isSaving()) {
-      throw new SchedulingException(
-        AgentRefusal.withFix(
-          'Clearing is still going (' + picture.save.count() + ').',
-          'Look again when it\'s done.'
-        )
       );
     }
   }

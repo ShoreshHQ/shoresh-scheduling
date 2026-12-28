@@ -12,6 +12,7 @@ import {
   campersGoing,
   clearBoard,
   clearCell,
+  clearSave,
   saysAnything,
   workingWords
 } from "./clear";
@@ -47,9 +48,8 @@ export const Clearing = (Base) =>
         });
         if (this.clearAsked !== asked) return;
         this.clearData = picture;
-        if (picture.save && picture.save.problem) {
-          this.clearError = this.clearStopped(picture);
-        }
+        const stopped = this.clearStopped(picture, this.clearWeekId);
+        if (stopped) this.clearError = stopped;
       } catch (e) {
         if (this.clearAsked !== asked) return;
         // What a Clear that failed said stays: drawing the season again can't take its place.
@@ -58,8 +58,12 @@ export const Clearing = (Base) =>
       }
     }
 
-    clearStopped(picture) {
-      return this.stoppedWords("Clearing", picture.save);
+    /** What a Clear left stopped in this scope says: the whole season's names the week (ELECT-5.17). */
+    clearStopped(picture, weekId) {
+      const own = clearSave(picture, weekId);
+      if (!own || !own.save.problem) return null;
+      const said = this.stoppedWords("Clearing", own.save);
+      return weekId ? said : `${own.name}: ${said}`;
     }
 
     /**
@@ -212,7 +216,7 @@ export const Clearing = (Base) =>
     }
     pickClearScope(key) {
       this.clearWeekId = key === "season" ? null : key;
-      this.clearError = null;
+      this.clearError = this.clearStopped(this.clearData, this.clearWeekId);
     }
 
     handleClearKey(event) {
@@ -311,6 +315,13 @@ export const Clearing = (Base) =>
         this.status = named(`Cleared these ${this.t.pIn("Seats")}${campers}.`);
       };
 
+      // The picture as this Clear sees it: its scope's own progress, never another week's left
+      // stopped (ELECT-5.17).
+      const own = (picture) => {
+        const mine = clearSave(picture, weekId);
+        return picture && { ...picture, save: mine && mine.save };
+      };
+
       /** In the background: followed until it ends, which is said once, or the screen is closed. */
       const followed = async (picture, campers) => {
         let going = null;
@@ -322,7 +333,7 @@ export const Clearing = (Base) =>
           const ended = await this.follow(
             picture,
             () => true,
-            () => clearPicture({ seasonId: season.Id }),
+            async () => own(await clearPicture({ seasonId: season.Id })),
             shows
           );
           if (!ended || !this.connected) return null;
@@ -330,14 +341,14 @@ export const Clearing = (Base) =>
           if (!save) sayDone(campers);
           else if (!isLeft) {
             this.clearData = ended;
-            this.clearError = this.clearStopped(ended);
+            this.clearError = this.clearStopped(ended, weekId);
             return again;
           }
           // Stopped, part of it may be gone. Another week's seats, worked on meanwhile, stay as they are.
           let goes = this.focusAfter;
           if (!isLeft || isOpen()) goes = await readLeft();
           else if (!save && this._setup) await this.readRunsAgain();
-          if (save) sayLeft(this.clearStopped(ended));
+          if (save) sayLeft(this.clearStopped(ended, weekId));
           return goes;
         } catch (e) {
           return await failedAs(e);
@@ -373,8 +384,9 @@ export const Clearing = (Base) =>
           }
         );
         accepted = true;
-        if (result.picture && result.picture.save) {
-          const ending = followed(result.picture, result.campers);
+        const mine = own(result.picture);
+        if (mine && mine.save) {
+          const ending = followed(mine, result.campers);
           focusAfter = await Promise.race([ending, left]);
           if (isLeft) {
             goesOn(ending);

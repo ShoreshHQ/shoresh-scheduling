@@ -315,7 +315,7 @@ private class AgentFinalizeTest {
     System.runAs(TestData.scheduler()) {
       String read = clearNow(null);
       Assert.isTrue(
-        read.contains('Still clearing: 9,000 of 12,000 gone.'),
+        read.contains('Week 1: Still clearing: 9,000 of 12,000 gone.'),
         read
       );
     }
@@ -328,7 +328,7 @@ private class AgentFinalizeTest {
       String read = clearNow('Salesforce stopped it before the end.');
       Assert.isTrue(
         read.contains(
-          'The last clear stopped after 9,000 of 12,000: Salesforce stopped it before the end.'
+          'Week 1: The last clear stopped after 9,000 of 12,000: Salesforce stopped it before the end.'
         ),
         read
       );

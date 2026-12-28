@@ -72,7 +72,7 @@ global with sharing class AgentClearElectives implements AgentRequest.Change, Ag
     } catch (Exception e) {
       throw AgentRefusal.wrapped('Nothing was cleared. ', e);
     }
-    if (result.picture.save != null) {
+    if (ElectiveClearSaves.saveFor(result.picture, weekId) != null) {
       return 'Clearing these: ' + AgentSaveProgress.stillSaving();
     }
     // The screen's own words for it, in the camp's.

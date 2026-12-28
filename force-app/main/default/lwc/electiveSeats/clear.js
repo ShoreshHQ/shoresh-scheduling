@@ -18,6 +18,21 @@ export function campersGoing(picture, weekId) {
   return week ? week.campersOnlyHere : 0;
 }
 
+/**
+ * The Clear in the background that a scope has, from each week's own (ELECT-5.17): the week asked
+ * for (weekId), or for the whole season one still going in any week, else one that stopped, with
+ * that week's name. Never the picture's own summary, and never another week's. Null-safe: a week
+ * with no marks, or a picture without them, has none.
+ */
+export function clearSave(picture, weekId) {
+  const weeks = ((picture && picture.weeks) || []).filter(
+    (week) => week.save && (!weekId || week.weekId === weekId)
+  );
+  const going = weeks.find((week) => !week.save.problem);
+  const week = going || weeks[0];
+  return week ? { save: week.save, name: week.name } : null;
+}
+
 /** "Oct 14", never on two lines in a narrow week. */
 const wholeDate = (date) => shortDate(date).replace(" ", "\u00a0");
 

@@ -20,15 +20,27 @@ public with sharing class AgentSaveProgress {
     };
   }
 
-  /** "Still clearing: 9,000 of 12,000 gone.", or why it stopped; no line when there is none. */
-  public static List<String> clearing(ElectiveBigSave.Progress save) {
-    if (save == null) {
-      return new List<String>();
+  /**
+   * Each week's Clear, named by its week: "Week 1: Still clearing: 9,000 of 12,000 gone.", or why it
+   * stopped; no line for a week with none. A stopped one is its own week's, never another's.
+   */
+  public static List<String> clearing(List<ElectiveClear.WeekCounts> weeks) {
+    List<String> lines = new List<String>();
+    for (ElectiveClear.WeekCounts week : weeks) {
+      ElectiveBigSave.Progress save = week.save;
+      if (save != null) {
+        lines.add(
+          week.name +
+            ': ' +
+            (save.isSaving()
+              ? 'Still clearing: ' + save.count() + ' gone.'
+              : 'The last clear stopped after ' +
+                save.count() +
+                ': ' +
+                save.problem)
+        );
+      }
     }
-    return new List<String>{
-      save.isSaving()
-        ? 'Still clearing: ' + save.count() + ' gone.'
-        : 'The last clear stopped after ' + save.count() + ': ' + save.problem
-    };
+    return lines;
   }
 }
