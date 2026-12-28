@@ -19,13 +19,7 @@ import { headingMeaning } from "c/choicesReader";
 import { sanitizeCell } from "c/lists";
 import { shortDate } from "c/terms";
 import { dayLabel, shortClock } from "c/scheduleViews";
-import {
-  buildBoard,
-  ordinal,
-  splitWords,
-  timeWords,
-  uncoveredWords
-} from "./board";
+import { buildBoard, ordinal, timeWords } from "./board";
 import { refusal } from "c/errors";
 import { CHOICES_READ, UNREAD } from "./chosenWords";
 import { bunkName, readRun } from "./reading";
@@ -143,8 +137,8 @@ export function rosterPages(d) {
       .flatMap((cell) => cell.roster)
       .find((placed) => placed.seat.activityName);
     pages.push({
-      key: row.key,
-      title: named ? named.seat.activityName : row.name,
+      key: row.offering.id,
+      title: named ? named.seat.activityName : row.offering.name,
       columns
     });
   });
@@ -353,7 +347,7 @@ function exceptionRows(d) {
       "Dropped below minimum",
       "",
       x.column.words,
-      `${x.offering.name}: had ${x.had} of ${x.needed}`
+      `${x.offering.name}: had ${x.dropped.had} of ${x.dropped.needed}`
     ])
   );
   p.belowMinimum.forEach((x) =>
@@ -361,7 +355,7 @@ function exceptionRows(d) {
       "Kept below minimum",
       "",
       x.column.words,
-      `${x.offering.name}: ${x.count} of ${x.minimum}`
+      `${x.offering.name}: ${x.count} of ${Number(x.offering.minimum)}`
     ])
   );
   p.overSeats.forEach((x) =>
@@ -397,7 +391,7 @@ function exceptionRows(d) {
       s.camper.name,
       // The period it shares with a linked choice kept as a set; none when absent or locked.
       (board.columnByKey.get(s.timeKey) || {}).words || "",
-      splitWords(s, board)
+      s.text
     ])
   );
   p.uncovered.forEach((u) =>
@@ -405,7 +399,7 @@ function exceptionRows(d) {
       `${t.sFirst("LinkedChoice")} not for their ${t.sIn("Division")}`,
       u.camper.name,
       "",
-      uncoveredWords(u)
+      u.text
     ])
   );
   p.stray.forEach((s) =>

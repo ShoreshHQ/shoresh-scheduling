@@ -6,7 +6,7 @@
  * Pure: no server calls, no clock, no chance.
  */
 import { UNORDERED_SET } from "c/electiveEngine";
-import { article, buildTerms } from "c/terms";
+import { article } from "c/terms";
 import { dayLabel, shortClock } from "c/scheduleViews";
 import { inputOf, locksOf } from "./asking";
 import { chosenOf } from "./chosen";
@@ -204,14 +204,13 @@ export function buildBoard(run, t) {
       return {
         camper,
         linkedChoiceId: u.linkedChoiceId,
-        name: use.choice.name,
-        activity: use.offering.name,
-        division: camper.group ? camper.group.divisionName : null
+        text: uncoveredWords(use, camper)
       };
     }),
     split: given.split.map((s) => ({
       ...s,
-      camper: run.camperById.get(s.camperId)
+      camper: run.camperById.get(s.camperId),
+      text: splitWords(s, columnByKey, t)
     }))
   };
 
@@ -290,7 +289,6 @@ export function buildBoard(run, t) {
   });
 
   return {
-    t,
     columns,
     camperTimes,
     columnByKey,
@@ -327,7 +325,7 @@ function offeringCell(column, offering, byCell, dropped, problems) {
     return { ...cell, text: "Not offered", dots: [] };
   }
   if (count === 0 && gone) {
-    problems.dropped.push({ offering, column, ...gone });
+    problems.dropped.push({ offering, column, dropped: gone });
     return { ...cell, dropped: gone, look: true, dots: [] };
   }
   const over = limited && count > seats;
@@ -335,12 +333,7 @@ function offeringCell(column, offering, byCell, dropped, problems) {
     offering.minimum != null && count > 0 && count < Number(offering.minimum);
   if (over) problems.overSeats.push({ offering, column, count, seats });
   if (below) {
-    problems.belowMinimum.push({
-      offering,
-      column,
-      count,
-      minimum: Number(offering.minimum)
-    });
+    problems.belowMinimum.push({ offering, column, count });
   }
   return {
     ...cell,
@@ -421,7 +414,7 @@ export function problemSections(board, t) {
     p.dropped.map((d) => ({
       key: `d|${d.offering.id}|${d.column.key}`,
       text: d.offering.name,
-      aside: `${d.column.label} · ${d.had} of ${d.needed}`,
+      aside: `${d.column.label} · ${d.dropped.had} of ${d.dropped.needed}`,
       target: { view: "offering", cell: `${d.column.key}|${d.offering.id}` }
     }))
   );
@@ -431,7 +424,7 @@ export function problemSections(board, t) {
     p.belowMinimum.map((d) => ({
       key: `b|${d.offering.id}|${d.column.key}`,
       text: d.offering.name,
-      aside: `${d.column.label} · ${d.count} of ${d.minimum}`,
+      aside: `${d.column.label} · ${d.count} of ${Number(d.offering.minimum)}`,
       target: { view: "offering", cell: `${d.column.key}|${d.offering.id}` }
     }))
   );
@@ -489,7 +482,7 @@ export function problemSections(board, t) {
     p.split.map((s) => ({
       key: `p|${s.camperId}|${s.linkedChoiceId}|${s.reason}`,
       text: s.camper.name,
-      aside: splitWords(s, board),
+      aside: s.text,
       target: { view: "camper", camperId: s.camperId }
     }))
   );
@@ -501,7 +494,7 @@ export function problemSections(board, t) {
     p.uncovered.map((u) => ({
       key: `c|${u.camper.id}|${u.linkedChoiceId}`,
       text: u.camper.name,
-      aside: uncoveredWords(u),
+      aside: u.text,
       target: { view: "camper", camperId: u.camper.id }
     }))
   );
@@ -593,20 +586,19 @@ export function problemSections(board, t) {
 }
 
 /** Why a linked choice a camper asked for counts as its activity for them. */
-export function uncoveredWords(u) {
-  return `"${u.name}" doesn't cover ${u.division || "them"}, so it counts as ${u.activity}`;
+function uncoveredWords({ choice, offering }, { group }) {
+  return `"${choice.name}" doesn't cover ${(group && group.divisionName) || "them"}, so it counts as ${offering.name}`;
 }
 
 /** Why a camper was given their linked choice one period at a time. */
-export function splitWords(s, board) {
-  const t = board.t || buildTerms([]);
+function splitWords(s, columnByKey, t) {
   if (s.reason === "absent") {
     return `Asked for "${s.name}" but doesn't attend every ${t.sIn("TimeBlock")} it covers`;
   }
   if (s.reason === "locked") {
     return `Asked for "${s.name}" but has a locked ${t.sIn("Seats")} in one of its ${t.pIn("TimeBlock")}`;
   }
-  const column = board.columnByKey.get(s.timeKey);
+  const column = columnByKey.get(s.timeKey);
   return `Asked for "${s.name}", which shares ${column ? column.label : article(t.sIn("TimeBlock"))} with "${s.keptName}", kept as a set`;
 }
 

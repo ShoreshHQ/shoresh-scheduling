@@ -66,6 +66,19 @@ declare module "c/railPicker" {
     ): void;
   }
 }
+declare module "c/askedFor" {
+  /** What a camper asked for, in a panel over their name (lwc/askedFor): fires "close" with { back }. */
+  const AskedFor: new () => HTMLElement;
+  export default AskedFor;
+}
+declare module "c/emptyState" {
+  const EmptyState: new () => HTMLElement;
+  export default EmptyState;
+}
+declare module "c/lock" {
+  const Lock: new () => HTMLElement;
+  export default Lock;
+}
 declare module "c/schema" {
   type Names = Readonly<Record<string, string>>;
   /** An object's fields and child lists as the server names them; a name it lacks is undefined. */
@@ -163,6 +176,16 @@ declare module "c/electiveEngine" {
     setup: object,
     weekId: string
   ): readonly { readonly label: string; readonly value: string }[];
+}
+/** What a camper asked for, with a tick on what they got (lwc/electiveSeats/asked.js). */
+declare module "todays/electiveSeats/asked" {
+  type View = import("./core/chosen.ts").AnsweredView;
+  export function askedFor(
+    run: import("../../screens/seats/reading.ts").Run<View>,
+    seatAt: import("../../screens/seats/board.ts").Board["seatAt"],
+    camperId: string,
+    t: import("c/terms").Terms
+  ): object;
 }
 declare module "todays/guideSteps" {
   export interface Step {

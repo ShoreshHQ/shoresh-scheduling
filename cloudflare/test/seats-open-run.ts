@@ -1,14 +1,20 @@
 /**
- * Today's seats screen, whole, on the online page's board, twice: opening its runs as it did
- * (`lwc/electiveSeats/whichRun.js`) and as it does now (`screens/seats/open-run.ts`). Both are taken
- * through the same steps by hand, their reads and saves answered when the test says.
+ * The seats screen, whole, twice: as today's own files open its runs and draw it, and as the online page
+ * does (`screens/seats/`). Both are taken through the same steps by hand, their reads and saves answered when
+ * the test says.
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
-import type { DrawnRun } from "./todays-seats.ts";
-import { LWC, ON_THE_PAGE, todaysCode } from "./todays.ts";
+import {
+  drawnFrom,
+  drawnOn,
+  type Drawn as Part,
+  type Heard
+} from "./todays-html.ts";
+import type { DayNaming, DrawnRun } from "./todays-seats.ts";
+import { CORES_CHOICES, LWC, ON_THE_PAGE, todaysCode } from "./todays.ts";
 
 const REPO = path.resolve(import.meta.dirname, "../..");
 /** The page Jest gives the repo's own component tests. */
@@ -20,8 +26,36 @@ const { window } = new JSDOM();
 export const pageOf = (): object => ({
   activeElement: null,
   body: null,
-  createElement: (tag: string) => window.document.createElement(tag)
+  createElement: (tag: string) => window.document.createElement(tag),
+  createTextNode: (text: string) => window.document.createTextNode(text)
 });
+/** Where two answers first part, by the way to it. */
+export function firstDifference(
+  a: unknown,
+  b: unknown,
+  at = "shown"
+): string | null {
+  if (Object.is(a, b)) {
+    return null;
+  }
+  if (
+    typeof a !== "object" ||
+    typeof b !== "object" ||
+    a === null ||
+    b === null
+  ) {
+    return `${at}: ${JSON.stringify(a)} was, ${JSON.stringify(b)} is`;
+  }
+  const [was, is] = [a, b].map((one) => new Map(Object.entries(one)));
+  for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) {
+    const found = firstDifference(was?.get(key), is?.get(key), `${at}.${key}`);
+    if (found !== null) {
+      return found;
+    }
+  }
+  return null;
+}
+
 export interface HeadingDrawn {
   readonly title: unknown;
   readonly parts:
@@ -45,6 +79,7 @@ export type Screen = Record<string, unknown> & {
   readonly handleRunMenu: (event: object) => Promise<void>;
   readonly finalize: () => Promise<void>;
   readonly openTime: (cell: string) => void;
+  readonly showView: (view: string) => void;
   readonly handleAsk: (event: object) => void;
   readonly openClear: (from: string) => Promise<void>;
   readonly handleClearGo: () => Promise<void>;
@@ -63,6 +98,7 @@ interface Module {
   ) => void;
   readonly buildTerms: (words: readonly object[]) => object;
   readonly runViewOfSeed: (seed: number) => DrawnRun;
+  readonly setDayNaming: (naming: DayNaming | null) => void;
 }
 export type PickerId = "week" | "set" | "schedule";
 export interface Request {
@@ -77,38 +113,74 @@ export interface Visit {
   readonly requests: Request[];
   /** Everything it told the page. */
   readonly events: unknown[];
+  /** Each value that couldn't be read, and over what: `MAY_FAIL`'s only. */
+  readonly failed: ReadonlySet<string>;
   /** Everything it draws, and what its buttons act on. */
   readonly drawn: () => Readonly<Record<string, unknown>>;
   /** Another chosen in one of its pickers. */
   readonly picks: (picker: PickerId, value: string) => void;
   readonly picker: (of: PickerId) => HTMLElement | null;
-  /** Its pickers' place is another now. */
+  /** Its pickers' place is another now, and its board's. */
   readonly another: () => HTMLElement;
+  /** One of its board's buttons pressed, or a camper's panel closed. False: it has none such. */
+  readonly presses: (press: Press) => boolean;
+  /** An element on its board. */
+  readonly onBoard: (selector: string) => HTMLElement | null;
 }
+/** By what a button is of: its `data-` name and value. */
+export type Press =
+  | readonly ["cell" | "camper" | "seat", id: string]
+  | readonly ["close", id: string, isBack: boolean];
 export interface Opener {
   readonly visit: (words?: readonly object[]) => Visit;
   /** The camp's words as a screen is given them. */
   readonly termsOf: (words: readonly object[]) => object;
   readonly runViewOfSeed: Module["runViewOfSeed"];
+  /** How its season names its days, from now on. */
+  readonly names: Module["setDayNaming"];
 }
 
 const HTML = readFileSync(`${LWC}/electiveSeats/electiveSeats.html`, "utf8");
 const namesIn = (html: string): string[] =>
   [...html.matchAll(/\{([a-z]\w*)[.}]/gi)].map((found) => found[1] ?? "");
-/** The part the page draws itself (app/build.ts, CUT); compared as `heading`. */
-const CUT = /<!-- (heading|where):[^>]*-->[^]*?<!-- \/\1 -->/g;
+/** The parts the page draws itself (app/build.ts, CUT); compared as `heading` and `board`. */
+const CUT = /<!-- (heading|where|board):[^>]*-->[^]*?<!-- \/\1 -->/g;
 /** Each name the rest of the template takes from the screen itself. */
 const TEMPLATE = [...new Set(namesIn(HTML.replace(CUT, "")))];
-/** What the part cut takes; a name new to it has to be compared below. */
+const PARTS = [...HTML.matchAll(CUT)];
+/** What the heading takes; a name new to it has to be compared below. */
 export const IN_HEADING = [
-  ...new Set(namesIn((HTML.match(CUT) ?? []).join()))
+  ...new Set(
+    PARTS.filter(([, mark]) => mark !== "board").flatMap(([html]) =>
+      namesIn(html)
+    )
+  )
 ].sort();
+/** The board's html, as today's screen has it. */
+const BOARD = window.document.createElement("template");
+BOARD.innerHTML = PARTS.find(([, mark]) => mark === "board")?.[0] ?? "";
+/** What each component on the board is given. */
+const GIVEN = {
+  "c-asked-for": ["name", "asked"],
+  "c-empty-state": ["title"],
+  "c-lock": ["label"]
+};
+/** The run as today's own board reads it: what was dropped is text there, as Salesforce keeps it. */
+export const asToday = <View extends object>(view: View): View => {
+  const { dropped } = view as { readonly dropped?: unknown };
+  return Array.isArray(dropped)
+    ? {
+        ...view,
+        dropped: dropped.length === 0 ? null : JSON.stringify(dropped)
+      }
+    : view;
+};
 const HELD = [
   "setId",
   "weekId",
   "scheduleId",
   "runId",
-  "view",
+  "viewMode",
   "loadTicket",
   "openCell",
   "openAsked",
@@ -117,6 +189,30 @@ const HELD = [
   "focusAfter",
   "clearing"
 ];
+/**
+ * The values that fail when they are read here, before and now: the test reads every one each time, the
+ * html only some. `over`: the property it couldn't read. Any other failure fails the test, and so does
+ * one here that no longer happens (seats-open-as-today.test.ts), so this can only get shorter.
+ */
+export const MAY_FAIL: Readonly<
+  Record<string, { readonly over: readonly string[]; readonly why: string }>
+> = {
+  clearWeeks: {
+    over: ["columns"],
+    why: "Read only while Clear is open; closed, it has nothing to show."
+  },
+  clearGridStyle: { over: ["columns"], why: "As clearWeeks, which it reads." },
+  askedHere: {
+    over: ["timeKey", "seatAt", "group"],
+    why:
+      "Read only while a time is open: there is none (timeKey), or no board (seatAt). A camper the run " +
+      "no longer holds (group) is a fault of today's page, a time open too: slice 9 mends it."
+  }
+};
+/** The property a failure names, however the line that failed was written. */
+const failedOver = (error: unknown): string | null =>
+  /(?:\(reading |destructure property )'(\w+)'/.exec(String(error))?.[1] ??
+  null;
 /** A support code is another one each time. */
 const uncoded = (text: string): string =>
   text.replace(/For support: \w{3}-\w{3}\./g, "For support.");
@@ -170,6 +266,7 @@ type Drawn = HTMLElement & Readonly<Record<string, unknown>>;
 class Rooms {
   #heading: HTMLElement | null = null;
   #where: HTMLElement | null = null;
+  #board: HTMLElement | null = null;
   readonly #read: (name: string) => unknown;
 
   constructor(read: (name: string) => unknown) {
@@ -180,13 +277,19 @@ class Rooms {
       ? this.#heading
       : of === '[data-id="where"]'
         ? this.#where
-        : null;
+        : of === '[data-id="board"]'
+          ? this.#board
+          : null;
+  }
+  onBoard(selector: string): HTMLElement | null {
+    return this.#board?.querySelector<HTMLElement>(selector) ?? null;
   }
   picker(of: PickerId): HTMLElement | null {
     return this.#where?.querySelector<HTMLElement>(`[data-id="${of}"]`) ?? null;
   }
-  /** Another place for the pickers, as when the bar itself is drawn anew. */
+  /** Another place for each, as when all of it is drawn anew. */
   another(): HTMLElement {
+    this.#board = document.createElement("div");
     this.#where = document.createElement("div");
     return this.#where;
   }
@@ -200,6 +303,7 @@ class Rooms {
       this.#where,
       isThere && this.#read("showsPickers") === true
     );
+    this.#board = place(this.#board, isThere);
     screen.render();
     screen.whereShown();
     if (this.#heading === null) {
@@ -233,6 +337,11 @@ class Rooms {
               return [[how, this.#drawn(shown as Drawn | undefined)]];
             })
     };
+  }
+  /** What is drawn of the board; `heading` draws it. */
+  board(): readonly Part[] | null {
+    assert.equal(this.#board?.style.display ?? "contents", "contents");
+    return this.#board && drawnOn(this.#board, GIVEN);
   }
   #drawn(shown: Drawn | undefined): unknown {
     if (shown?.localName !== "c-rail-picker") {
@@ -279,9 +388,15 @@ function toldOf({
   work,
   done,
   failed,
-  refused
+  refused,
+  ...others
 }: Saving): object {
-  const told = { work, shown: isShown(), said: ["not answered"] as unknown[] };
+  const told = {
+    ...others,
+    work,
+    shown: isShown(),
+    said: ["not answered"] as unknown[]
+  };
   const say = (sentence: () => unknown): unknown => {
     try {
       return uncoded(String(sentence()));
@@ -304,13 +419,14 @@ async function opener(
   instead: Readonly<Record<string, string>>
 ): Promise<Opener> {
   const drawsItself = "whichRun" in instead;
-  const { makeScreen, answerWith, buildTerms, runViewOfSeed } =
+  const { makeScreen, answerWith, buildTerms, runViewOfSeed, setDayNaming } =
     (await todaysCode(
       `
 import Screen from "${LWC}/electiveSeats/electiveSeats.js";
 export const makeScreen = () => new Screen();
 export { answerWith } from "${REPO}/cloudflare/app/door/calls.ts";
 export { buildTerms } from "c/terms";
+export { setDayNaming } from "c/dayNames";
 export { runViewOfSeed } from "${REPO}/rulebook/differential/boardCamps.js";
 `,
       instead
@@ -318,6 +434,7 @@ export { runViewOfSeed } from "${REPO}/rulebook/differential/boardCamps.js";
   return {
     runViewOfSeed,
     termsOf: buildTerms,
+    names: setDayNaming,
     visit(words = []) {
       const requests: Request[] = [];
       const events: unknown[] = [];
@@ -328,7 +445,18 @@ export { runViewOfSeed } from "${REPO}/rulebook/differential/boardCamps.js";
             `ElectiveSeatsController.${name}`,
             (sent: object) =>
               new Promise((resolve, reject) => {
-                requests.push({ name, sent: { ...sent }, resolve, reject });
+                requests.push({
+                  name,
+                  sent: { ...sent },
+                  resolve: (answer) => {
+                    resolve(
+                      drawsItself || answer === undefined
+                        ? answer
+                        : asToday(answer as object)
+                    );
+                  },
+                  reject
+                });
               })
           ])
         )
@@ -346,21 +474,81 @@ export { runViewOfSeed } from "${REPO}/rulebook/differential/boardCamps.js";
           ]);
         }
       });
+      const failed = new Set<string>();
       const read = (name: string): unknown => {
         try {
           return screen[name];
         } catch (error) {
-          return `threw ${String(error)}`;
+          const over = failedOver(error);
+          if (over === null || !MAY_FAIL[name]?.over.includes(over)) {
+            throw new Error(`${name} failed`, { cause: error });
+          }
+          failed.add(`${name} over ${over}`);
+          return `failed over ${over}`;
         }
       };
       const rooms = new Rooms(read);
       screen["template"] = rooms;
+      let heard: readonly Heard[] = [];
+      const boardOfTodays = (): unknown => {
+        if (read("clearing") === true) {
+          // Not drawn: nothing on it can be pressed.
+          heard = [];
+          return null;
+        }
+        const from = drawnFrom(BOARD.content as unknown as Element, read);
+        ({ heard } = from);
+        return from.drawn;
+      };
+      /** Today's: the function its html names, given what a browser gives it. */
+      const tells = (
+        type: string,
+        [name, id]: readonly [string, string],
+        detail?: object
+      ): boolean => {
+        const its = heard.find(
+          ({ element, handlers }) =>
+            type in handlers && element.attributes[`data-${name}`] === id
+        );
+        if (!its || "disabled" in its.element.attributes) {
+          return false;
+        }
+        const handler = its.handlers[type] ?? "";
+        void (screen[handler] as (event: object) => unknown)({
+          currentTarget: { dataset: { [name]: id } },
+          detail
+        });
+        return true;
+      };
       return {
         screen,
         requests,
         events,
+        failed,
         picker: (of) => rooms.picker(of),
         another: () => rooms.another(),
+        onBoard: (selector) => rooms.onBoard(selector),
+        presses([what, id, isBack]) {
+          const isClose = what === "close";
+          const name = isClose ? "camper" : what;
+          const detail = { back: isBack === true };
+          if (!drawsItself) {
+            return isClose
+              ? tells("close", [name, id], detail)
+              : tells("click", [name, id]);
+          }
+          const kind = isClose ? "c-asked-for" : "button";
+          const at = rooms.onBoard(`${kind}[data-${name}="${id}"]`);
+          if (at === null || at.hasAttribute("disabled")) {
+            return false;
+          }
+          if (isClose) {
+            at.dispatchEvent(new window.CustomEvent("close", { detail }));
+          } else {
+            at.click();
+          }
+          return true;
+        },
         picks(picker, value) {
           const chosen = { detail: { value } };
           if (drawsItself) {
@@ -385,6 +573,12 @@ export { runViewOfSeed } from "${REPO}/rulebook/differential/boardCamps.js";
                         ? null
                         : headingOfTodays(read)
                   ],
+                  ["board", drawsItself ? rooms.board() : boardOfTodays()],
+                  // Whether there is one, and which: what it says, the board shows.
+                  [
+                    "view",
+                    (read("view") as { run: object } | null)?.run ?? null
+                  ],
                   ...[...new Set([...TEMPLATE, ...HELD])]
                     .map((name) => [name, read(name)] as const)
                     .filter(([, value]) => typeof value !== "function")
@@ -398,10 +592,7 @@ export { runViewOfSeed } from "${REPO}/rulebook/differential/boardCamps.js";
   };
 }
 
-const AS_IT_DID = Object.fromEntries(
-  Object.entries(ON_THE_PAGE).filter(([file]) => file !== "whichRun")
-);
-export const opensAsItDid = (): Promise<Opener> => opener(AS_IT_DID);
+export const opensAsItDid = (): Promise<Opener> => opener(CORES_CHOICES);
 export const opensNow = (): Promise<Opener> => opener(ON_THE_PAGE);
 /** Lets every answer given so far be heard. */
 export const heard = (): Promise<void> =>

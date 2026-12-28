@@ -33,7 +33,7 @@ import { placeSeats } from "./place";
 import { assignRequest, engineInput, movedOf } from "./asking";
 import { buildBoard, needsLook, problemSections } from "./board";
 import { readRun, toldApart } from "./reading";
-import { askedFor } from "./asked";
+import { BoardView } from "./boardView";
 import { askedAt, electiveAt } from "./time";
 import { COMMITTED, WhichRun } from "./whichRun";
 import { NO_SEAT, seatIn, standOf, standsAsLeft, whyNotBack } from "./takeBack";
@@ -115,7 +115,9 @@ const ICONS = {
  * Download (slice E10). Seats are worked out in the browser (c/electiveEngine) and checked
  * by the server as it saves them; locks and hand moves always beat the engine.
  */
-export default class ElectiveSeats extends WhichRun(LightningElement) {
+export default class ElectiveSeats extends BoardView(
+  WhichRun(LightningElement)
+) {
   @api terms;
   // Where the screen starts when Roots' hand opened it ({ weekId, setId, scheduleId, runId }),
   // before the latest run.
@@ -499,14 +501,6 @@ export default class ElectiveSeats extends WhichRun(LightningElement) {
       !(this.view.seats || []).length
     );
   }
-  get noTimesText() {
-    const set = this.sets.find((s) => s.Id === this.setId);
-    const week = this.weeks.find((w) => w.Id === this.weekId);
-    const schedule = this.scheduleOptions.find(
-      (o) => o.value === this.scheduleId
-    );
-    return `${set ? set.Name : ""} isn't on ${week ? week.Name : ""}'s ${schedule ? schedule.label : "schedule"} yet.`;
-  }
   get showsPrimary() {
     return this.editable && !this.hasNoTimes;
   }
@@ -557,20 +551,7 @@ export default class ElectiveSeats extends WhichRun(LightningElement) {
       pressed: String(key === this.viewMode)
     }));
   }
-  get isByOffering() {
-    return this.viewMode === "offering";
-  }
-  /** Said to a screen reader: the seats of the week just picked are on their way. */
-  get isReading() {
-    return String(this.reading);
-  }
-  get workClass() {
-    return this.isByCamper ? "work work_campers" : "work";
-  }
 
-  get isByCamper() {
-    return this.viewMode === "camper";
-  }
   /** The View menu on a phone, which leaves "By" out so the week beside it is said whole. */
   get viewOptions() {
     return this.viewButtons.map(({ key, label }) => ({
@@ -1024,45 +1005,8 @@ export default class ElectiveSeats extends WhichRun(LightningElement) {
     );
   }
 
-  // ---------- By offering: the counts, and the roster beside ----------
+  // ---------- An elective at a time ----------
 
-  get offeringRows() {
-    const board = this.board;
-    if (!board) return [];
-    return board.offeringRows.map((row) => ({
-      ...row,
-      cells: row.cells.map((cell) => ({
-        ...cell,
-        className: cellClass(cell),
-        name: cellName(row, cell, this.lookWords(cell)),
-        lookWords: this.lookWords(cell),
-        countText: cell.dropped ? "Dropped" : String(cell.count),
-        droppedText: cell.dropped
-          ? `had ${cell.dropped.had} of ${cell.dropped.needed}`
-          : "",
-        offeredNot: !cell.offered
-      }))
-    }));
-  }
-  /** What a seat cell's needs-a-look dot is about, on hover and read out (word walk W3). */
-  lookWords(cell) {
-    if (cell.dropped) return "";
-    if (cell.over) return `Over its ${this.t.pIn("Seats")}`;
-    return cell.below ? "Below its minimum" : "";
-  }
-  get columns() {
-    const board = this.board;
-    return board ? board.columns : [];
-  }
-  /** By camper: the week's times once each, whoever they are for. */
-  get camperTimes() {
-    const board = this.board;
-    return board ? board.camperTimes : [];
-  }
-  /** A bunk's heading row spans the whole table. */
-  get columnSpan() {
-    return String(this.camperTimes.length + 1);
-  }
   /** The elective and time being worked in (c/electiveTime), or null. */
   get opened() {
     return this.board && this.openCell
@@ -1083,9 +1027,6 @@ export default class ElectiveSeats extends WhichRun(LightningElement) {
     return this.isCommitted && !this.busy;
   }
 
-  handleCell(event) {
-    this.openTime(event.currentTarget.dataset.cell);
-  }
   /** camperId: whom the cursor starts on, when it was opened for them. */
   openTime(key, camperId = null) {
     this.openCell = key;
@@ -1421,8 +1362,8 @@ export default class ElectiveSeats extends WhichRun(LightningElement) {
     }
   }
 
-  async handleUnlockStray(event) {
-    const seatId = event.currentTarget.dataset.seat;
+  /** A lock that no longer applies is let go. */
+  async unlockStray(seatId) {
     const seat = (this.view.seats || []).find((s) => s.id === seatId);
     const camper = seat && this.run.camperById.get(seat.camperId);
     if (!seat) return;
@@ -1440,75 +1381,20 @@ export default class ElectiveSeats extends WhichRun(LightningElement) {
       `[data-id="stray"] button[data-seat="${cssEscape(seatId)}"]`
     );
   }
-  get strayRows() {
-    const board = this.board;
-    if (!board || !this.isCommitted) return [];
-    return board.problems.stray.map((s) => ({
-      key: s.seat.id,
-      seatId: s.seat.id,
-      text: `${s.camper.name}'s lock no longer applies.`,
-      label: `Unlock ${s.camper.name}`
-    }));
-  }
 
-  // ---------- By camper ----------
+  // ---------- What a camper asked for ----------
 
-  get camperSections() {
-    const board = this.board;
-    if (!board) return [];
-    return board.camperSections.map((section) => ({
-      ...section,
-      // Said as one name: "Bunk 1, 2 campers", never "Bunk 12" (word walk 2026-11-12).
-      spoken: `${section.name}, ${countOf(this.t, section.count, "Camper")}${
-        section.noBunk ? ", needs a look" : ""
-      }`,
-      dataId: section.noBunk ? "no-bunk" : `group-${section.key}`,
-      rows: section.rows.map((row) => ({
-        key: row.key,
-        camperId: row.camper.id,
-        name: row.camper.name,
-        ...this.askedOf(row.camper.id),
-        cells: row.cells.map((cell) => ({
-          ...cell,
-          className: cell.unplaced
-            ? "camper-cell camper-cell_empty"
-            : "camper-cell",
-          text: cell.attends && !cell.unplaced ? cell.name : "",
-          words: cell.words ? ` · ${cell.words}` : "",
-          unplacedName: `${row.camper.name}: no ${this.t.sIn("Seats")}`,
-          unplacedWords: `No ${this.t.sIn("Seats")} yet`
-        }))
-      }))
-    }));
-  }
-
-  // ---------- What a camper asked for (their name, in both views) ----------
-
-  /** The panel's words, for the one camper whose panel is open. */
-  askedOf(camperId) {
-    const isOpen = this.openAsked === camperId;
-    return {
-      askedExpanded: String(isOpen),
-      asked: isOpen
-        ? askedFor(this.run, this.board.seatAt, camperId, this.t)
-        : null
-    };
-  }
-
-  handleName(event) {
-    const id = event.currentTarget.dataset.camper;
-    this.openAsked = this.openAsked === id ? null : id;
+  /** A camper's name opens their panel, and closes it. */
+  toggleAsked(camperId) {
+    this.openAsked = this.openAsked === camperId ? null : camperId;
     if (this.openAsked) this.focusAfter = '[data-id="asked"]';
   }
   /** Closed by a key, the cursor goes back to the name; by a press elsewhere, it stays there. */
-  handleAskedClose(event) {
-    const id = event.currentTarget.dataset.camper;
+  closeAsked(camperId, isBack) {
     // The press that closes one camper's panel may just have opened another's.
-    if (this.openAsked !== id) return;
+    if (this.openAsked !== camperId) return;
     this.openAsked = null;
-    if (event.detail.back) {
-      this.focusAfter = `[data-asks="${cssEscape(id)}"]`;
-    }
+    if (isBack) this.focusAfter = `[data-asks="${cssEscape(camperId)}"]`;
   }
 
   /** Said here, but for a time that is open, which says it itself (c/electiveTime). */
@@ -1917,23 +1803,6 @@ export default class ElectiveSeats extends WhichRun(LightningElement) {
       this.focusAfter = focusAfter;
     }
   }
-}
-
-function cellClass(cell) {
-  const classes = ["seat-cell"];
-  if (!cell.offered) classes.push("seat-cell_off");
-  if (cell.dropped) classes.push("seat-cell_dropped");
-  return classes.join(" ");
-}
-
-function cellName(row, cell, lookWords) {
-  if (!cell.offered) return `${row.name}, ${cell.column.words}: not offered`;
-  if (cell.dropped) {
-    return `${row.name}, ${cell.column.words}: dropped, had ${cell.dropped.had} of ${cell.dropped.needed}`;
-  }
-  const of = cell.seats == null ? "" : ` of ${cell.seats}`;
-  const look = lookWords ? `, ${lookWords.toLowerCase()}` : "";
-  return `${row.name}, ${cell.column.words}: ${cell.count}${of}${look}`;
 }
 
 function firstName(name) {

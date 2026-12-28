@@ -122,9 +122,10 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
   `elective-core.ts`. Seats are placed by the core in the background worker (`core/place.ts`, put in the place of
   `lwc/electiveSeats/place.js`), and which time each choice is for, how it was ranked and what became of a linked choice come from it with
   every run, in one answer (`core/linked-given.ts`, over the door; read by `core/chosen.ts` in the place of `chosen.js`,
-  and by `core/given.ts`). The board and its sentences are `../../screens/seats/`, in today's shape by `seats/board.ts`;
+  and by `core/given.ts`). The board and its sentences are `../../screens/seats/`, given what they need by `seats/board.ts`;
   which run is open is `open-run.ts` there, under today's names by `seats/which-run.ts`;
   the screen's name and pickers are `heading.ts` there, drawn by `seats/heading.ts` where the build cuts today's out (`CUT`);
+  the board is `shown.ts` there, drawn by `seats/board-drawn.ts` the same way, and `seats/board-view.ts` joins it to today's page;
   how many may sit in an elective comes with the run (`limit`, the core's). Every save of a run goes
   through `saveRun` (`door/seat-checks.ts`), which checks its revision and moves it on. A made-up camp's seats
   wait for its week to be built: until its schedule is there, a run isn't shown and keeps nothing from being

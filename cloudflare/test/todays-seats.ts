@@ -67,14 +67,13 @@ export interface Shown {
   };
   readonly needsLook: boolean;
   readonly offerings: readonly {
-    readonly key: string;
-    readonly subs: readonly { readonly text: string }[];
+    readonly offering: { readonly id: string };
+    readonly subs: readonly string[];
     readonly cells: readonly {
       readonly seats: number | null;
       readonly key: string;
       readonly offered: boolean;
       readonly count: number;
-      readonly dots: readonly object[];
     }[];
   }[];
   readonly campers: readonly {
@@ -136,7 +135,7 @@ import { setDayNaming } from "c/dayNames";
 import { buildTerms } from "c/terms";
 import * as asking from ${at("asking")};
 import { askedFor } from ${at("asked")};
-import { buildBoard, needsLook, problemSections, splitWords, uncoveredWords } from ${at("board")};
+import { buildBoard, needsLook, problemSections } from ${at("board")};
 import { campersSheets, fullReportSheets, readDownload, rosterPages } from ${at("downloads")};
 import * as reading from ${at("reading")};
 import { whyNotBack } from ${at("takeBack")};
@@ -162,10 +161,9 @@ export const said = (view, section, terms = []) => {
     .flatMap(({ rows }) => rows.map(({ text, aside }) => [text, aside]));
 };
 /** What a cell of the board gives the screen; what isn't so may be false or left out. */
-const cellShown = ({ key, column, offering, offered, count, seats, text, of, dots, dropped, look, over, below, roster }) => ({
-  key, column, offering, count, seats, dots, roster,
-  offered: !!offered, look: !!look, over: !!over, below: !!below,
-  text: text || "", of: of || "", dropped: dropped || null
+const cellShown = ({ key, column, offering, offered, count, seats, dropped, over, below, roster }) => ({
+  key, column, offering, count, seats, roster,
+  offered: !!offered, over: !!over, below: !!below, dropped: dropped || null
 });
 const camperCellShown = ({ key, attends, unplaced, name, words, locked }) => ({
   key, attends: !!attends, unplaced: !!unplaced, name: name || "", words: words || "", locked: !!locked
@@ -174,8 +172,8 @@ const problemsShown = (board) => {
   const p = board.problems;
   return {
     unplaced: p.unplaced,
-    dropped: p.dropped.map(({ offering, column, had, needed }) => ({ offering, column, had, needed })),
-    belowMinimum: p.belowMinimum.map(({ offering, column, count, minimum }) => ({ offering, column, count, minimum })),
+    dropped: p.dropped.map(({ offering, column, dropped }) => ({ offering, column, ...dropped })),
+    belowMinimum: p.belowMinimum.map(({ offering, column, count }) => ({ offering, column, count })),
     overSeats: p.overSeats.map(({ offering, column, count, seats }) => ({ offering, column, count, seats })),
     stray: p.stray,
     noSeats: p.noSeats,
@@ -183,10 +181,10 @@ const problemsShown = (board) => {
     linked: p.linked.map(({ key, ids, name, text }) => ({ key, ids, name, text })),
     split: p.split.map((one) => ({
       camper: one.camper, linkedChoiceId: one.linkedChoiceId, name: one.name, reason: one.reason,
-      words: splitWords(one, board), when: (board.columnByKey.get(one.timeKey) || {}).words || ""
+      words: one.text, when: (board.columnByKey.get(one.timeKey) || {}).words || ""
     })),
     uncovered: p.uncovered.map((one) => ({
-      camper: one.camper, linkedChoiceId: one.linkedChoiceId, words: uncoveredWords(one)
+      camper: one.camper, linkedChoiceId: one.linkedChoiceId, words: one.text
     })),
     unreadable: p.unreadable,
     unmatched: p.unmatched
@@ -219,7 +217,10 @@ export const shown = (view, terms = [], naming = null) => {
       camperTimes: board.camperTimes,
       placed: board.counter,
       seatAt: [...board.seatAt],
-      offerings: board.offeringRows.map((row) => ({ ...row, cells: row.cells.map(cellShown) })),
+      offerings: board.offeringRows.map(({ offering, subs, cells }) => ({
+        // Today's keeps each with a key, for its html.
+        offering, subs: subs.map((sub) => sub.text ?? sub), cells: cells.map(cellShown)
+      })),
       campers: board.camperSections.map((section) => ({
         ...section,
         rows: section.rows.map((row) => ({ ...row, cells: row.cells.map(camperCellShown) }))

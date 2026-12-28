@@ -42,12 +42,7 @@ export interface Season {
   readonly schedules?: readonly { readonly Week__c: string }[];
   readonly electives?: { readonly sets?: readonly Row[] };
 }
-interface Choice {
-  readonly label: string;
-  readonly value: string;
-}
 const named = ({ Id, Name }: Row): Named => ({ id: Id, name: Name });
-const choice = ({ id, name }: Named): Choice => ({ label: name, value: id });
 
 function setupOf(from: Season | null | undefined): SeatsSetup | null {
   if (!from?.season) {
@@ -134,7 +129,7 @@ export const WhichRun = (Base: new () => LightningElement) =>
     }
     /** Read as the screen is drawn, so that it is drawn again when any of this changes. */
     override render(): unknown {
-      this.#heading = headingOf(this.#now ?? { is: "reading" }, this.#words);
+      this.#heading = headingOf(this.openNow, this.#words);
       this.#isHeld = this.busy;
       return super.render();
     }
@@ -233,34 +228,19 @@ export const WhichRun = (Base: new () => LightningElement) =>
       this.#open.closed();
     }
 
-    /** As the page names them, for what today's screen still says itself. */
-    get sets(): readonly Row[] {
-      return this._setup?.electives?.sets ?? [];
-    }
+    /** As the page names them, for Clear. */
     get weeks(): readonly Row[] {
       return this._setup?.weeks ?? [];
-    }
-    get scheduleOptions(): readonly Choice[] {
-      return (this.#now?.schedules ?? []).map(choice);
     }
     get runsHere() {
       return this.#now?.versions ?? [];
     }
-    get hasNoSets(): boolean {
-      return typeof this.#now?.noSets === "string";
-    }
     get showsPickers(): boolean {
       return this.#now?.noSets === null;
     }
-    get hasNoRun(): boolean {
-      return this.showsPickers && this.#now?.run.is === "none";
-    }
-    get noSetsText(): string {
-      return this.#now?.noSets ?? "";
-    }
-    get noRunText(): string {
-      const run = this.#now?.run;
-      return run?.is === "none" ? run.words : "";
+    /** What is open, for what draws the board (board-view.ts). */
+    get openNow() {
+      return this.#now ?? { is: "reading" as const };
     }
 
     async openVersion(version: string | null): Promise<void> {
