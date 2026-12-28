@@ -252,8 +252,8 @@ target/live`, so a stale core can't be shipped), then `npm run app:online` in `c
         changed by hand that is pull request 925: online alone, before anything that writes the new marks.
      2. `check-live.sh` says "Settled" with every page naming that build.
      3. Only then the version that _writes_ it (for cells changed by hand, the one that stops locking them).
-     4. From then on never roll back, or deploy an earlier commit, past the build of point 1. `wrangler
-rollback` goes back one upload; look at which build that holds first.
+     4. From then on never roll back, or deploy an earlier commit, past the build of point 1.
+        `wrangler rollback` goes back one upload; look at which build that holds first.
 
      Where an earlier build can't be made to read it, raise `FORMAT` in `cloudflare/app/door/shelf.ts` as well: from
      pull request 925 on, a page that meets a higher number says "Your camp didn't open. It was saved by a newer

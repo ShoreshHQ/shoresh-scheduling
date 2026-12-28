@@ -81,6 +81,15 @@ public with sharing class ScheduleGridLocks {
     put(grid, cell, isByHand(grid, cell[0], cell[1]) ? BY_HAND : '');
   }
 
+  /** Marks one cell changed by hand; one locked stays so. */
+  public static void addByHand(ScheduleGrid grid, List<Integer> cell) {
+    put(
+      grid,
+      cell,
+      isLocked(grid, cell[0], cell[1]) ? LOCKED_BY_HAND : BY_HAND
+    );
+  }
+
   /** Gives a grid with no lock rows an empty one per group (nothing marked). */
   public static void withRows(ScheduleGrid grid) {
     if (!grid.locks.isEmpty()) {

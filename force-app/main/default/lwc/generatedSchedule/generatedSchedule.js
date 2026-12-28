@@ -27,9 +27,14 @@ import {
 } from "c/scheduleViews";
 import { buildInPieces } from "./pieces";
 import { namesOf, progressLine } from "./progressWords";
-import { lockChoices, lockedKeys, lockedText, weekCells } from "./locks";
-import { clearedDays, editedKeys } from "./week";
-import { lockOf } from "./editing";
+import {
+  lockChoices,
+  lockedKeys,
+  lockedText,
+  locksFrom,
+  weekCells
+} from "./locks";
+import { clearedDays, editedKeys, hasCellsToFill } from "./week";
 import { checkDays, editorDraftOf } from "./counter";
 import { generatedWeekAdapter } from "./weekAdapter";
 
@@ -97,8 +102,8 @@ const SAY_MS = 5000;
  * week on screen with the engine's own rules, whether it was just built or saved before.
  *
  * The week is drawn and edited by hand in the shared week editor (c-week-editor, ADR
- * 0010 §38), the same as Manual Build's, with this screen's saver: every hand edit locks what it
- * changes (Greg's decision 2), so Rebuild keeps it. Builds and Lock wait while an edit saves.
+ * 0010 §38), the same as Manual Build's, with this screen's saver: every hand edit marks what it
+ * changes as changed by hand (LOCK-1.1), so Rebuild keeps it. Builds and Lock wait while an edit saves.
  *
  * Publish and Unpublish work as on Manual Build (ADR 0008 part 5, ADR 0010 "Publish"): what would
  * change and what is still to do are shown first (a clean first publish goes at once); Unpublish
@@ -803,7 +808,7 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
     return (
       this.actionsDisabled ||
       !this.checked ||
-      this.checked.openCells.length === 0
+      !hasCellsToFill(this.checked.openCells)
     );
   }
   get optionValue() {
@@ -1546,10 +1551,8 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
 
   weekCheck() {
     return (days, locks) =>
-      this.checkDays(
-        days,
-        locks ? [...locks].map(lockOf) : this.loaded.input.locks
-      ).checked;
+      this.checkDays(days, locks ? locksFrom(locks) : this.loaded.input.locks)
+        .checked;
   }
 
   /**

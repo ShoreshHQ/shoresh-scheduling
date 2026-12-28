@@ -963,6 +963,14 @@ describe("Shoresh for AI tools and the command line", () => {
           readKept: (text) => JSON.parse(text),
           counterWords: () => ({
             placed: "174 of 174 placed",
+            // Explained in read_week_checks, but nothing to look at (LOCK-4.6).
+            open: [
+              {
+                line: "Bunk 1 · Monday · Lunch: Cleared by hand",
+                can_accept: true,
+                cleared_by_hand: true
+              }
+            ],
             over: { count: 1, lines: [{ line: "Art: 1 group over" }] },
             to_look_at: [
               { line: "Bunk 6 · Wednesday · Period 5: Over its weekly limit." }
@@ -2160,6 +2168,7 @@ describe("Shoresh for AI tools and the command line", () => {
       "Placed Color War · Bunk 1 to Bunk 2 · Tuesday · Period 2 to Period 3"
     );
     expect(placed.sent).not.toHaveProperty("event");
+    expect(placed.sent.said).toBe("");
     expect(placed.sent.runs).toHaveLength(2);
     expect(placed.sent.runs[0]).toEqual(
       expect.objectContaining({
@@ -2175,6 +2184,21 @@ describe("Shoresh for AI tools and the command line", () => {
       season: "Summer 2026",
       text: "Done."
     });
+
+    // One of the cells it covers was changed by hand: the change names what it replaced.
+    const built = inputs.days[1].locks;
+    inputs.days[1].locks = [",,2,", ""];
+    const over = await send({
+      event: "Color War",
+      day: "Tuesday",
+      groups: ["Bunk 1", "Bunk 2"],
+      time: "Period 2",
+      through_time: "Period 3"
+    });
+    expect(over.sent.said).toBe(
+      "Replaced 1 changed by hand: Art · Bunk 1 · Tuesday."
+    );
+    inputs.days[1].locks = built;
 
     // A locked cell refuses it, in the screen's words; nothing is sent.
     const locked = await send({
@@ -6762,7 +6786,7 @@ describe("Shoresh for AI tools and the command line", () => {
         { id: art, name: "Art", kind: "A", gone: false }
       ],
       rows: ["1,2,3,", "1,3,2,"],
-      locks: day.dateValue === "2026-06-29" ? ["", ",,1,"] : ["", ""]
+      locks: day.dateValue === "2026-06-29" ? [",2,,2", ",,3,"] : ["", ""]
     }));
     const read = { inputs, setup: {}, labels: [], accepted: "[]" };
     const asked = { season: "Summer 2026", week: "Week 1", program: "Main" };
@@ -6806,7 +6830,7 @@ describe("Shoresh for AI tools and the command line", () => {
       expect.objectContaining({
         time_block: "Period 2",
         activity: "Swim",
-        notes: "locked"
+        notes: "locked, changed by hand"
       }),
       expect.objectContaining({
         time_block: "Period 3",
@@ -6814,6 +6838,12 @@ describe("Shoresh for AI tools and the command line", () => {
         notes: "away"
       })
     ]);
+    // LOCK-1.1: a build keeps these too, and nobody locked them.
+    expect(rows(answer)[1].notes).toBe("changed by hand");
+    expect(rows(answer)[3]).toMatchObject({
+      activity: "Open",
+      notes: "cleared by hand"
+    });
     // Monday and Tuesday's four Flagpoles, and the one cell the director locked.
     expect(
       rows(answer).filter((r) => r.notes?.includes("locked"))
@@ -6920,7 +6950,8 @@ describe("Shoresh for AI tools and the command line", () => {
                 rows: [
                   `1,${day.items.length + 1},${day.items.length + 2},${day.items.length + 3}`,
                   day.rows[1]
-                ]
+                ],
+                locks: [",2,,", ",,,"]
               }
             : { ...day, problem: "It can't be opened." }
         )
@@ -6938,7 +6969,7 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(rows(kinds).slice(1, 4)).toEqual([
       expect.objectContaining({
         activity: "Color War",
-        notes: "special event"
+        notes: "changed by hand, special event"
       }),
       expect.objectContaining({ activity: "Chug A", notes: "elective set" }),
       expect.objectContaining({
@@ -6977,7 +7008,10 @@ describe("Shoresh for AI tools and the command line", () => {
     );
     expect(rows(inCampWords).slice(0, 4)).toEqual([
       expect.objectContaining({ notes: "locked, Flag time" }),
-      expect.objectContaining({ activity: "Color War", notes: "Maccabiah" }),
+      expect.objectContaining({
+        activity: "Color War",
+        notes: "changed by hand, Maccabiah"
+      }),
       expect.objectContaining({ activity: "Chug A", notes: "Chug" }),
       expect.objectContaining({ activity: "Rest", notes: "locked, Rest time" })
     ]);
@@ -7470,6 +7504,27 @@ describe("Shoresh for AI tools and the command line", () => {
     );
     expect(quiet.movement).toEqual(["Bunk 1: 2 changes of area. Monday: 2."]);
     expect(quiet.needs_a_look).toBe(false);
+    // One cell left Open: a generated week needs a look, one built by hand is only unfinished.
+    const oneOpen = (areas) => {
+      const draft = nothingElse(areas);
+      draft.schedule.days[0].rows = ["1,2,"];
+      return draft;
+    };
+    for (const [schedule, needsALook] of [
+      ["Manual Build", false],
+      ["Generated Schedule", true]
+    ]) {
+      const { placed, needs_a_look } = await saidOf(
+        schedule,
+        ["Lakefront", "Fields"],
+        oneOpen
+      );
+      expect([schedule, placed, needs_a_look]).toEqual([
+        schedule,
+        "2 of 3 placed",
+        needsALook
+      ]);
+    }
     for (const schedule of ["Manual Build", "Generated Schedule"]) {
       const { movement, ...rest } = await saidOf(schedule, [
         "Lakefront",
@@ -7519,9 +7574,18 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(JSON.parse(got.text)).toEqual(
       m.counterWords(
         m.manualMeasure(draft, { t, setup: {}, setupDots: new Map() }),
-        m.readKept("[]")
+        m.readKept("[]"),
+        undefined,
+        undefined,
+        false,
+        true
       )
     );
+    // Open and short until it is done, as on its screen: no needs-a-look mark for that alone.
+    expect(JSON.parse(got.text)).toMatchObject({
+      placed: "1 of 6 placed",
+      needs_a_look: false
+    });
 
     const sent = [];
     const moved = await call(

@@ -1,16 +1,29 @@
 /**
- * Generated Schedule's locks as the week editor tracks them (ADR 0010 decision 3). A lock is a
+ * Generated Schedule's marks as the week editor tracks them (ADR 0010 decision 3). A lock is a
  * cell ("date|groupId|blockId", the key the Lock menu uses). The server decides what a hand edit
- * does to locks (GeneratedEdits): every cell an edit changes is locked when it holds something
- * and unlocked when it is left Open. The editor works the same out beforehand, so the grid shows
- * the lock at once, and so each run it sends names the locks the screen saw (locksBefore) and, for
- * an Undo or Redo, the locks to leave (locksAfter): one entry per time block, "1" or "".
- * Pure: no screen.
+ * does to marks (GeneratedEdits): every cell an edit changes is marked changed by hand when it
+ * holds something, and has no mark when it is left Open. The editor works the same out beforehand,
+ * so each run it sends names the marks the screen saw (locksBefore) and, for an Undo or Redo, the
+ * marks to leave (locksAfter): one mark per time block (c/scheduleViews).
+ * A set of locks holds each locked cell's key, and beside it the hand key of a cell changed by hand:
+ * has(key) is always "is it locked". Pure: no screen.
  */
 
+import {
+  BY_HAND,
+  LOCKED,
+  LOCKED_BY_HAND,
+  handKey,
+  isHandKey,
+  keysOfMark,
+  markAt
+} from "c/scheduleViews";
 import { isSetTime, placement, slots } from "./slotEdits";
 
-export const LOCKED = "1";
+export { LOCKED };
+
+/** Whether a mark says locked. */
+const saysLocked = (mark) => mark === LOCKED || mark === LOCKED_BY_HAND;
 
 // The whole group's row (its time block Ids and what each holds) after a run, kept beside the run
 // (never inside it, so it is never sent): a lock covers a whole placement, and a placement can
@@ -46,8 +59,8 @@ export function noteRows(week, runs) {
 }
 
 /**
- * The locked cells of a saved week (its days' locks: one row per group, a "1" or nothing per
- * time block), or null when the week doesn't say.
+ * The locks of a saved week (its days' locks: one row per group, a mark or nothing per time
+ * block), or null when the week doesn't say.
  */
 export function locksOfWeek(week) {
   if (!week || !week.every((day) => day.problem || Array.isArray(day.locks))) {
@@ -57,10 +70,13 @@ export function locksOfWeek(week) {
   week.forEach((day) => {
     (day.locks || []).forEach((row, g) => {
       row.split(",").forEach((mark, b) => {
-        if (mark === LOCKED && day.groups[g] && day.blocks[b]) {
-          locked.add(
-            lockKey(day.dateValue, day.groups[g].id, day.blocks[b].id)
+        if (day.groups[g] && day.blocks[b]) {
+          const key = lockKey(
+            day.dateValue,
+            day.groups[g].id,
+            day.blocks[b].id
           );
+          keysOfMark(key, mark).forEach((each) => locked.add(each));
         }
       });
     });
@@ -78,6 +94,16 @@ export function lockKey(dateValue, groupId, blockId) {
  * (connect/cells.js) both ask this, so a person's lock holds for both (LOCK-4.1).
  */
 export function isLockedAt(week, locks, slot) {
+  return anyOf(week, locks, slot, (key) => key);
+}
+
+/** Whether a cell was changed by hand, on any time block of its placement (as isLockedAt). */
+export function isByHandAt(week, locks, slot) {
+  return anyOf(week, locks, slot, handKey);
+}
+
+/** Whether any time block of a cell's placement has a mark (keyOf: that mark's key, from the cell's). */
+function anyOf(week, locks, slot, keyOf) {
   if (!locks || !locks.size) {
     return false;
   }
@@ -86,14 +112,33 @@ export function isLockedAt(week, locks, slot) {
   const at = placement(day, slot.group, slot.block);
   return day.blocks
     .slice(at.first, at.first + at.length)
-    .some((block) => locks.has(lockKey(day.dateValue, groupId, block.id)));
+    .some((block) =>
+      locks.has(keyOf(lockKey(day.dateValue, groupId, block.id)))
+    );
 }
 
-/** A run's locks in a set of locks: one entry per time block of the run, "1" or "". */
-export function marks(locks, run) {
-  return run.blockIds.map((id) => {
-    return locks.has(lockKey(run.day, run.groupId, id)) ? LOCKED : "";
+/** The marks with those a save found that weren't as seen ({ dateValue, groupId, blockId, mark }). */
+export function withMarksFound(locks, found) {
+  const next = new Set(locks);
+  found.forEach((cell) => {
+    const key = lockKey(cell.dateValue, cell.groupId, cell.blockId);
+    next.delete(key);
+    next.delete(handKey(key));
+    keysOfMark(key, cell.mark).forEach((each) => next.add(each));
   });
+  return next;
+}
+
+/** Only the locked cells of a set of locks: what a person or a tool may not change. */
+export function lockedOnly(locks) {
+  return new Set([...(locks || [])].filter((key) => !isHandKey(key)));
+}
+
+/** A run's marks in a set of locks: one per time block of the run. */
+export function marks(locks, run) {
+  return run.blockIds.map((id) =>
+    markAt(locks, lockKey(run.day, run.groupId, id))
+  );
 }
 
 /** The blocks of the placement a block is part of (the server's placementOf): what it carries on from and into. */
@@ -110,38 +155,41 @@ function placementOf(row, b) {
 }
 
 /**
- * The locks after a run (a new set). With `target` (an Undo or Redo), its cells take exactly the
- * locks the target holds. Otherwise, as a hand edit (GeneratedEdits.lock): the whole placement of
- * each changed cell is locked when the cell holds something and unlocked when Open (a fixed or
- * recurring activity is never locked), and what is left of a placement made shorter is locked.
- * A cell a fixed or recurring activity is cleared from by hand is locked empty.
+ * The marks after a run (a new set). With `target` (an Undo or Redo), its cells take exactly the
+ * marks the target holds. Otherwise, as a hand edit (GeneratedEdits.lock): the whole placement of
+ * each changed cell is changed by hand when the cell holds something and unmarked when Open (a
+ * fixed or recurring activity is never marked), and so is what is left of a placement made shorter.
+ * A cell a fixed or recurring activity is cleared from is changed by hand too, and stays empty. A
+ * hand edit locks nothing; a block it leaves as it was keeps the lock a person put there.
  */
 export function foldRun(locks, run, target) {
   const next = new Set(locks);
+  const put = (key, mark) => {
+    next.delete(key);
+    next.delete(handKey(key));
+    keysOfMark(key, mark).forEach((each) => next.add(each));
+  };
   if (target) {
     run.blockIds.forEach((id) => {
       const key = lockKey(run.day, run.groupId, id);
-      if (target.has(key)) {
-        next.add(key);
-      } else {
-        next.delete(key);
-      }
+      put(key, markAt(target, key));
     });
     return next;
   }
   const row = rowAfter.get(run) || { ids: run.blockIds, slots: run.after };
-  const lockIfFilled = (b) => {
+  const changed = new Set(
+    run.blockIds.filter((_, i) => run.before[i] !== run.after[i])
+  );
+  const markIfFilled = (b) => {
     const slot = row.slots[b];
     if (isSetTime(slot)) {
       return;
     }
     placementOf(row.slots, b).forEach((at) => {
       const key = lockKey(run.day, run.groupId, row.ids[at]);
-      if (slot === "") {
-        next.delete(key);
-      } else {
-        next.add(key);
-      }
+      const filled =
+        next.has(key) && !changed.has(row.ids[at]) ? LOCKED_BY_HAND : BY_HAND;
+      put(key, slot === "" ? "" : filled);
     });
   };
   run.blockIds.forEach((id, i) => {
@@ -150,15 +198,15 @@ export function foldRun(locks, run, target) {
     }
     const b = row.ids.indexOf(id);
     if (run.after[i] === "" && isSetTime(run.before[i])) {
-      // A fixed or recurring activity cleared or moved away by hand: locked empty, so no build
-      // fills it (Greg, 2026-10-26: the director's choice beats anything generated).
-      next.add(lockKey(run.day, run.groupId, id));
+      // A fixed or recurring activity cleared or moved away by hand: the empty cell is marked, so
+      // no build fills it (Greg, 2026-10-26: the director's choice beats anything generated).
+      put(lockKey(run.day, run.groupId, id), BY_HAND);
       return;
     }
-    lockIfFilled(b);
+    markIfFilled(b);
     if (b > 0 && run.before[i].startsWith("^")) {
       // What is left of the placement this cell carried on from (made shorter).
-      lockIfFilled(b - 1);
+      markIfFilled(b - 1);
     }
   });
   return next;
@@ -246,9 +294,10 @@ export function stampLocks(runs, seen, target) {
     // seen too, so the server tells a lock the director saw (refused) from one since (a conflict).
     const previous = reachesBack(run) ? blockBefore(run) : null;
     if (previous) {
-      stamped.previousLock = state.has(lockKey(run.day, run.groupId, previous))
-        ? LOCKED
-        : "";
+      stamped.previousLock = markAt(
+        state,
+        lockKey(run.day, run.groupId, previous)
+      );
     }
     if (target) {
       stamped.locksAfter = marks(target, run);
@@ -298,14 +347,14 @@ export function newlyLocked(locks, runs, week) {
     if (
       previous &&
       locks.has(lockKey(run.day, run.groupId, previous)) &&
-      run.previousLock !== LOCKED
+      !saysLocked(run.previousLock)
     ) {
       return { run, block: -1, blockId: previous };
     }
     for (let block = 0; block < run.blockIds.length; block++) {
       if (
         locks.has(lockKey(run.day, run.groupId, run.blockIds[block])) &&
-        run.locksBefore[block] !== LOCKED
+        !saysLocked(run.locksBefore[block])
       ) {
         return { run, block };
       }
@@ -327,8 +376,7 @@ export function alreadySkipped(
 
 /** The cells locked on the server that the director had not seen locked when they made the edit. */
 export function lockedSince(locks, entry) {
-  const lockedNow = locks || new Set();
-  return new Set([...lockedNow].filter((key) => !entry.seen.has(key)));
+  return new Set([...lockedOnly(locks)].filter((key) => !entry.seen.has(key)));
 }
 
 /** The cells this edit touches that the director saw locked and the server no longer holds locked. */
@@ -342,6 +390,34 @@ export function unlockedSince(locks, entry) {
   return new Set(
     touched.filter((key) => entry.seen.has(key) && !locks.has(key))
   );
+}
+
+/**
+ * What the director saw, with what has changed on the cells this edit touches that takes nothing of
+ * anyone's away: a lock taken off, or whether a cell was changed by hand (an Undo names it, so the
+ * server asks for it as it is now). Null when nothing of that kind changed.
+ */
+export function seenAgain(locks, entry) {
+  if (!entry.seen || !locks) {
+    return null;
+  }
+  const unlocked = unlockedSince(locks, entry);
+  const seen = new Set([...entry.seen].filter((key) => !unlocked.has(key)));
+  let turned = 0;
+  entry.edit.runs.forEach((run) =>
+    run.blockIds.forEach((blockId) => {
+      const key = handKey(lockKey(run.day, run.groupId, blockId));
+      if (locks.has(key) !== seen.has(key)) {
+        turned += 1;
+        if (locks.has(key)) {
+          seen.add(key);
+        } else {
+          seen.delete(key);
+        }
+      }
+    })
+  );
+  return unlocked.size || turned ? { seen, unlocked: unlocked.size > 0 } : null;
 }
 
 /** The locks once a save is answered: the saver's own, else the week it sent, else what the edit left (nothing if it wasn't made). */

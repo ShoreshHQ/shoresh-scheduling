@@ -224,7 +224,7 @@ describe("hand editing on the Generated Schedule screen", () => {
     ).toBe(true);
   });
 
-  it("a hand edit is saved through Generated's slot save, naming the locks seen, and locks what it changes at once", async () => {
+  it("a hand edit is saved through Generated's slot save, naming the marks seen, and shows no padlock", async () => {
     const element = await render(savedWeek({ rows: ["1,,,", "1,,,"] }));
     saveSlots.mockReturnValue(new Promise(() => {}));
     // Bunk 1's Monday Period 2: Swim typed in.
@@ -241,9 +241,9 @@ describe("hand editing on the Generated Schedule screen", () => {
     const [run] = request.edits[0].runs;
     expect(run.after).toEqual([`A:${savedWeek().activities[0].Id}`]);
     expect(run.locksBefore).toEqual([""]);
-    // Shown at once, with its lock.
+    // Shown at once, and nobody locked it (LOCK-1.1).
     expect(textAt(element, "0-2")).toBe("Swim");
-    expect(lockAt(element, "0-2")).toBe("Locked");
+    expect(lockAt(element, "0-2")).toBeNull();
     expect(saveWeekOnServer).not.toHaveBeenCalled();
   });
 
@@ -365,6 +365,38 @@ describe("hand editing on the Generated Schedule screen", () => {
     expect(legend ? legend.textContent : "").not.toContain("Locked");
   });
 
+  it("a cell changed by hand has no padlock, takes typing, and is offered a Lock, never an Unlock", async () => {
+    const element = await render(savedWeek({ locks: [[",2,,", ",,,"]] }));
+    const cell = cellAt(element, "0-1");
+    expect(lockAt(element, "0-1")).toBeNull();
+    cell.dispatchEvent(
+      new CustomEvent("focusin", { bubbles: true, composed: true })
+    );
+    await flush();
+    const offered = menuLabels(element);
+    expect(offered).toContain("Lock Bunk 1 · Monday · Period 1");
+    expect(offered).not.toContain("Unlock Bunk 1 · Monday · Period 1");
+    await press(cell, "Enter");
+    expect(q(element, '[data-id="slot-editor"]')).not.toBeNull();
+  });
+
+  it("after another cell is changed, one cleared by hand is still said in the Why list and not counted as to fill", async () => {
+    const element = await render(savedWeek({ locks: [[",,2,", ",,,"]] }));
+    const measured = () => q(element, "c-week-checks").measure;
+    const said = () =>
+      measured()
+        .open.map((line) => line.text)
+        .filter((text) => text.includes("by hand"));
+    const { total } = measured();
+    expect(said()).toEqual(["Bunk 1 · Monday · Period 2: Cleared by hand"]);
+    saveSlots.mockReturnValue(new Promise(() => {}));
+    await clearSwim(element);
+    await flush();
+    expect(saveSlots).toHaveBeenCalledTimes(1);
+    expect(said()).toEqual(["Bunk 1 · Monday · Period 2: Cleared by hand"]);
+    expect(measured().total).toBe(total);
+  });
+
   it("Enter on a locked cell doesn't unlock it: the Lock menu offers its Unlock, the line says it is locked, and focus stays on the cell", async () => {
     const element = await render(savedWeek({ locks: [[",1,,", ",,,"]] }));
     const cell = cellAt(element, "0-1");
@@ -410,15 +442,15 @@ describe("hand editing on the Generated Schedule screen", () => {
   it("a Lock chosen from the menu after a hand edit stays when the edit is undone", async () => {
     const element = await render(savedWeek({ rows: ["1,,,", "1,,,"] }));
     const swimAt = ["1,,2,", "1,,,"];
-    saveSlots.mockResolvedValueOnce(slotAnswer(swimAt, [",,1,", ",,,"]));
-    // Swim typed into Bunk 1's Monday Period 2: saved and locked.
+    saveSlots.mockResolvedValueOnce(slotAnswer(swimAt, [",,2,", ",,,"]));
+    // Swim typed into Bunk 1's Monday Period 2: saved, and nobody locked it.
     await press(cellAt(element, "0-2"), "Enter");
     const input = q(element, '[data-id="slot-input"]');
     input.value = "swim";
     input.dispatchEvent(new CustomEvent("input"));
     await flush();
     await press(input, "Enter");
-    expect(lockAt(element, "0-2")).toBe("Locked");
+    expect(lockAt(element, "0-2")).toBe(null);
     const choose = async (label, mondayLocks, revision) => {
       setLocksOnServer.mockResolvedValueOnce(
         slotAnswer(swimAt, mondayLocks, revision)
@@ -430,17 +462,12 @@ describe("hand editing on the Generated Schedule screen", () => {
       chooseLock(element, label);
       await flush();
     };
-    // The director unlocks it, then locks it again from the Lock menu.
-    await choose(
-      "Unlock Bunk 1 · Monday · Period 2",
-      [",,,", ",,,"],
-      "2026-06-29:3|2026-06-30:1"
-    );
-    await choose(
-      "Lock Bunk 1 · Monday · Period 2",
-      [",,1,", ",,,"],
-      "2026-06-29:4|2026-06-30:1"
-    );
+    // The director locks it from the Lock menu, unlocks it, then locks it again.
+    const cell = "Bunk 1 · Monday · Period 2";
+    const revisionOf = (n) => `2026-06-29:${n}|2026-06-30:1`;
+    await choose(`Lock ${cell}`, [",,3,", ",,,"], revisionOf(3));
+    await choose(`Unlock ${cell}`, [",,2,", ",,,"], revisionOf(4));
+    await choose(`Lock ${cell}`, [",,3,", ",,,"], revisionOf(5));
     saveSlots.mockReturnValueOnce(new Promise(() => {}));
     q(element, '[data-id="undo"]').click();
     await flush();
@@ -455,7 +482,7 @@ describe("hand editing on the Generated Schedule screen", () => {
     jest.spyOn(HTMLElement.prototype, "getClientRects").mockReturnValue([{}]);
     const element = await render(savedWeek({ rows: ["1,,,", "1,,,"] }));
     saveSlots.mockResolvedValueOnce(
-      slotAnswer(["1,,2,", "1,,,"], [",,1,", ",,,"])
+      slotAnswer(["1,,2,", "1,,,"], [",,2,", ",,,"])
     );
     await press(cellAt(element, "0-2"), "Enter");
     const input = q(element, '[data-id="slot-input"]');
@@ -477,21 +504,21 @@ describe("hand editing on the Generated Schedule screen", () => {
     );
   });
 
-  it("a bunk's day Locked from the menu keeps the cell a hand edit had already locked when the edit is undone", async () => {
+  it("a bunk's day Locked from the menu locks a cell changed by hand too, and that stays when the edit is undone", async () => {
     const element = await render();
     const swimAt = ["1,2,2,", "1,,,"];
-    saveSlots.mockResolvedValueOnce(slotAnswer(swimAt, [",,1,", ",,,"]));
-    // Swim typed into Bunk 1's Monday Period 2: saved and locked.
+    saveSlots.mockResolvedValueOnce(slotAnswer(swimAt, [",,2,", ",,,"]));
+    // Swim typed into Bunk 1's Monday Period 2: saved, and nobody locked it.
     await press(cellAt(element, "0-2"), "Enter");
     const input = q(element, '[data-id="slot-input"]');
     input.value = "swim";
     input.dispatchEvent(new CustomEvent("input"));
     await flush();
     await press(input, "Enter");
-    expect(lockAt(element, "0-2")).toBe("Locked");
-    // Lock Bunk 1 · Monday: it locks Period 1's Swim; Period 2 was locked already.
+    expect(lockAt(element, "0-2")).toBe(null);
+    // Lock Bunk 1 · Monday: it locks both Swims.
     setLocksOnServer.mockResolvedValueOnce(
-      slotAnswer(swimAt, [",1,1,", ",,,"], "2026-06-29:3|2026-06-30:1")
+      slotAnswer(swimAt, [",1,3,", ",,,"], "2026-06-29:3|2026-06-30:1")
     );
     cellAt(element, "0-2").dispatchEvent(
       new CustomEvent("focusin", { bubbles: true, composed: true })
@@ -508,19 +535,19 @@ describe("hand editing on the Generated Schedule screen", () => {
     expect(lockAt(element, "0-2")).toBe("Locked empty");
   });
 
-  it("a bunk's day Locked from the menu passes over an Open cell: Redo of a hand edit into it locks it again", async () => {
+  it("a bunk's day Locked from the menu passes over an Open cell: Redo of a hand edit into it marks it changed by hand again", async () => {
     const element = await render();
     const swimAt = ["1,2,2,", "1,,,"];
-    saveSlots.mockResolvedValueOnce(slotAnswer(swimAt, [",,1,", ",,,"]));
-    // Swim typed into Bunk 1's Monday Period 2: saved and locked.
+    saveSlots.mockResolvedValueOnce(slotAnswer(swimAt, [",,2,", ",,,"]));
+    // Swim typed into Bunk 1's Monday Period 2: saved, and nobody locked it.
     await press(cellAt(element, "0-2"), "Enter");
     const input = q(element, '[data-id="slot-input"]');
     input.value = "swim";
     input.dispatchEvent(new CustomEvent("input"));
     await flush();
     await press(input, "Enter");
-    expect(lockAt(element, "0-2")).toBe("Locked");
-    // Undone: Period 2 is Open and unlocked again.
+    expect(lockAt(element, "0-2")).toBe(null);
+    // Undone: Period 2 is Open again.
     saveSlots.mockResolvedValueOnce(
       slotAnswer(["1,2,,", "1,,,"], [",,,", ",,,"], "2026-06-29:3|2026-06-30:1")
     );
@@ -541,20 +568,20 @@ describe("hand editing on the Generated Schedule screen", () => {
     await flush();
     chooseLock(element, "Lock Bunk 1 · Monday");
     await flush();
-    // Redo brings the hand edit back with its own lock.
+    // Redo brings the hand edit back with its own mark.
     saveSlots.mockReturnValueOnce(new Promise(() => {}));
     q(element, '[data-id="redo"]').click();
     await flush();
     const [run] = saveSlots.mock.calls[2][0].request.edits[0].runs;
     expect(run.after).toEqual([`A:${savedWeek().activities[0].Id}`]);
-    expect(run.locksAfter).toEqual(["1"]);
-    expect(lockAt(element, "0-2")).toBe("Locked");
+    expect(run.locksAfter).toEqual(["2"]);
+    expect(lockAt(element, "0-2")).toBe(null);
   });
 
-  it("the Why list follows the locks on screen while an edit saves: over the limit skips the session just locked", async () => {
+  it("the Why list follows the marks on screen while an edit saves: over the limit skips the session just placed by hand", async () => {
     // Swim (at most 2 a week) in Bunk 1's Period 1 on Monday and Tuesday; a third on Tuesday's
-    // Period 2 is typed in and still saving. It is locked on screen, so the line names the
-    // latest unlocked session, Tuesday's Period 1, as the engine places it.
+    // Period 2 is typed in and still saving. It is the person's own, so the line names the
+    // latest built session, Tuesday's Period 1, as the engine places it.
     const element = await render();
     saveSlots.mockReturnValue(new Promise(() => {}));
     q(element, '[data-id="day-pills"] button:nth-child(2)').click();

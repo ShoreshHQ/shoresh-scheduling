@@ -610,9 +610,9 @@ Manual Build passes none of these and behaves as before.
   empty" for a cell kept empty on purpose), can't be dragged, dropped on, picked up or typed
   into, and Enter or a click raises `unlockrequest` {slot, key} and keeps focus on the cell. The
   editor works out beforehand what a hand edit does to locks, as the server does (the whole
-  placement of a changed cell is locked when it holds something, unlocked when left Open; what is
-  left of a placement made shorter stays locked; a fixed or recurring activity is never locked),
-  so the lock shows at once. Every
+  placement of a changed cell is marked changed by hand when it holds something, not when left Open;
+  what is left of a placement made shorter is marked; a fixed or recurring activity never is; until
+  2026-12-27 the mark was a lock, ADR 0010's last amendment). Every
   run it saves names the locks the screen saw (`locksBefore`); an Undo or Redo also names the
   locks to restore (`locksAfter`, one "1" or "" per time block), the ones from before or after
   the step. No locks passed, no lock fields on the runs.
@@ -654,6 +654,8 @@ Manual Build passes none of these and behaves as before.
   question or a tool worked out again, and for an Undo or Redo (the locks on screen when it was
   pressed). Never the newest locks the server has since sent, which would cover a lock that
   arrived while the edit waited. The server then refuses and the editor says "Locked: <cell>"
+- _Since 2026-12-27 a hand edit no longer locks (ADR 0010's last amendment), so two directors' hand
+  edits of one cell ask keep theirs or use yours again; what follows holds for a Lock._
 - **A clash with another director's hand edit ends in "Locked: <cell>"** (coordinator call). A
   hand edit locks the cell it changes, so when two directors change one cell the second one's edit
   is refused with the same words, with no keep-theirs / use-yours question. Reason: the question
@@ -1317,7 +1319,7 @@ and Generated Schedule both have it.
    says _Pasted Swim · Bunk 2 · Monday · Period 2_ (or _Pasted 3 activities · …_) with its Undo
    and what was left out; with nothing to change, _Nothing pasted._ and why. From the menu focus
    goes to the line's Undo, as for the other tools; with the shortcut it stays on the grid.
-5. **Generated Schedule:** pasted cells lock, as every hand edit there does (`locks.js`
+5. **Generated Schedule:** pasted cells are kept by builds, as every hand edit there is (`locks.js`
    `foldRun`). A cell the director locked is **left out** and listed (_Swim · Bunk 1 · Tuesday:
    locked._): a Lock beats what is pasted, as it beats a build. (Clear day and Copy day to…,
    which Generated doesn't offer, still treat a lock the director saw as part of their change.)
@@ -1439,8 +1441,8 @@ physical world. Flag it as a reminder but allow it."_
    activities and not-at-camp times as they are, since they are not cells the director chose one
    by one.
 5. **The engine never places them** (closed, away, not at camp, set time): generated builds are
-   unchanged. A hand edit on Generated is a lock, so later builds keep it; a cell a fixed or
-   recurring activity is cleared or moved away from by hand is locked empty, so no build fills it
+   unchanged. Later builds keep a hand edit on Generated; a cell a fixed or
+   recurring activity is cleared or moved away from by hand is kept empty, so no build fills it
    (ADR 0010).
 
 Checked by `ManualBuildTest` (`fixedRecurringAndNotAtCampSlotsAreHandEditsWithReminders`,

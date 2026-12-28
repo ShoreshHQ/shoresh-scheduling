@@ -4,7 +4,7 @@
  * (ManualVersions) with Generated's draft. Save version keeps the week's cells, locks and option;
  * Restore brings them back after keeping the week as "Before Restore", and is refused when the
  * week was saved since; the restored locks hold through a Rebuild; a Manual Build version can be
- * restored here, its placed cells locked (Greg, 2026-10-19); a week not generated yet can start
+ * restored here, its placed cells changed by hand (Greg, 2026-12-27); a week not generated yet can start
  * from a version; a version that was ever published is never deleted. Camp and helpers:
  * GeneratedTestData (Group A, Group B, Group C; Period 1 with Flagpole, Period 2 with Gym games
  * once generated, Lunch with Rest for Group C on Mondays).
@@ -308,17 +308,18 @@ private class GeneratedVersionsTest {
     }
   }
 
-  private static Boolean lockedAt(Id scheduleId, Integer g, Integer b) {
-    return ScheduleGridLocks.isLocked(
-      ScheduleDays.read(scheduleId)[0].grid,
-      g,
-      b
-    );
+  /** Monday's marks, a row per group. */
+  private static List<String> mondayMarks(Id scheduleId) {
+    List<String> rows = new List<String>();
+    for (List<String> row : ScheduleDays.read(scheduleId)[0].grid.locks) {
+      rows.add(String.join(row, ','));
+    }
+    return rows;
   }
 
   // LOCK-5.4
   @IsTest
-  static void aManualBuildVersionComesInWithItsPlacedCellsLocked() {
+  static void aManualBuildVersionComesInWithItsPlacedCellsChangedByHand() {
     System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
@@ -348,17 +349,11 @@ private class GeneratedVersionsTest {
           GeneratedTestData.PERIOD_2
         ]
       );
-      // A hand choice is a lock (Greg, 2026-10-19): the placed cell comes in locked, so a
-      // Rebuild fills around it; an Open cell and a fixed or recurring activity do not.
-      Assert.isTrue(period2Locked(draftId));
-      Assert.isFalse(
-        lockedAt(draftId, GeneratedTestData.GROUP_B, GeneratedTestData.PERIOD_2)
-      );
-      Assert.isFalse(
-        lockedAt(draftId, GeneratedTestData.GROUP_A, GeneratedTestData.PERIOD_1)
-      );
-      Assert.isFalse(
-        lockedAt(draftId, GeneratedTestData.GROUP_C, GeneratedTestData.LUNCH)
+      // A hand choice (Greg, 2026-12-27): the placed cell comes in changed by hand, not locked, so a
+      // Rebuild fills around it; an Open cell and a fixed or recurring activity have no mark.
+      Assert.areEqual(
+        new List<String>{ ',2,', ',,', ',,' },
+        mondayMarks(draftId)
       );
       // The version itself is unchanged: Manual Build never locks.
       Assert.isFalse(period2Locked(manualVersion));
@@ -401,13 +396,13 @@ private class GeneratedVersionsTest {
 
   // LOCK-5.4
   @IsTest
-  static void anImportedVersionComesInWithItsPlacedCellsLocked() {
+  static void anImportedVersionComesInWithItsPlacedCellsChangedByHand() {
     System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       Test.startTest();
       // An imported week (Origin Imported): made by hand somewhere else, so not generated here.
-      // Restoring it locks its placed cells (Greg, 2026-11-04); importing it does not.
+      // Restoring it marks its placed cells changed by hand; importing it does not.
       Id imported = manualVersionWithSwim(ids);
       update new Schedule__c(Id = imported, Origin__c = 'Imported');
       Boolean restored =
@@ -418,10 +413,10 @@ private class GeneratedVersionsTest {
         ) != null;
       Test.stopTest();
       Assert.isTrue(restored);
-      // Its placed cell is a hand choice, so it comes in locked; its Open cell does not.
-      Assert.isTrue(period2Locked(draftId));
-      Assert.isFalse(
-        lockedAt(draftId, GeneratedTestData.GROUP_B, GeneratedTestData.PERIOD_2)
+      // Its placed cell is a hand choice, so it comes in changed by hand; its Open cell does not.
+      Assert.areEqual(
+        new List<String>{ ',2,', ',,', ',,' },
+        mondayMarks(draftId)
       );
     }
   }
@@ -517,10 +512,11 @@ private class GeneratedVersionsTest {
         ) != null;
       Test.stopTest();
       Assert.isTrue(restored);
-      // The placed cell comes in locked; the Open cell keeps its lock, so a Rebuild leaves it empty.
-      Assert.isTrue(period2Locked(draftId));
-      Assert.isTrue(
-        lockedAt(draftId, GeneratedTestData.GROUP_B, GeneratedTestData.PERIOD_2)
+      // The placed cell comes in changed by hand; the Open cell keeps its lock, so a Rebuild leaves
+      // it empty.
+      Assert.areEqual(
+        new List<String>{ ',2,', ',1,', ',,' },
+        mondayMarks(draftId)
       );
     }
   }
@@ -559,10 +555,10 @@ private class GeneratedVersionsTest {
         GeneratedTestData.slots(manualVersion, GeneratedTestData.at(0, 0)),
         GeneratedTestData.slots(draftId, GeneratedTestData.at(0, 0))
       );
-      // The hand-placed Swim is locked; the Open cell next to it is not. Nothing was kept first.
-      Assert.isTrue(period2Locked(draftId));
-      Assert.isFalse(
-        lockedAt(draftId, GeneratedTestData.GROUP_B, GeneratedTestData.PERIOD_2)
+      // The hand-placed Swim is marked; the Open cell next to it is not. Nothing was kept first.
+      Assert.areEqual(
+        new List<String>{ ',2,', ',,', ',,' },
+        mondayMarks(draftId)
       );
       Assert.areEqual(1, after.option);
       Assert.isTrue(beforeRestore().isEmpty());

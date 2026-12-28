@@ -60,7 +60,7 @@ private class HandMarksTest {
     );
   }
 
-  /** Group A's Monday Period 2 changed, from a screen that saw this mark there. */
+  /** Group A's Monday Period 2 changed (null: Open), from a screen that saw this mark there. */
   private static SlotEdits.Edit change(
     String before,
     String after,
@@ -72,8 +72,8 @@ private class HandMarksTest {
         GeneratedTestData.ids.get('Group A'),
         GeneratedTestData.ids.get('Period 2')
       ),
-      new List<String>{ GeneratedTestData.a(before) },
-      new List<String>{ GeneratedTestData.a(after) }
+      new List<String>{ before == null ? '' : GeneratedTestData.a(before) },
+      new List<String>{ after == null ? '' : GeneratedTestData.a(after) }
     );
     edit.runs[0].locksBefore = new List<String>{ saw };
     return edit;
@@ -182,6 +182,12 @@ private class HandMarksTest {
         'Changed by hand: Group A · Monday · Lunch. Reload the page and try again.',
         GeneratedTestData.refusal(filled)
       );
+      // An AI has no page to reload: it is told what helps there.
+      AgentRefusal.forAgent = true;
+      Assert.areEqual(
+        'Changed by hand: Group A · Monday · Lunch. Update the Shoresh connector and try again.',
+        GeneratedTestData.refusal(filled)
+      );
       Test.stopTest();
       Assert.areEqual(
         read.revision,
@@ -218,6 +224,21 @@ private class HandMarksTest {
     }
   }
 
+  // The same over three blocks, only the first of them marked: a build can't take the last one off.
+  @IsTest
+  static void aMarkOnTheFirstBlockKeepsALongerPlacementWholeFromABuild() {
+    for (String mark : new List<String>{ '2,,', '1,,' }) {
+      ScheduleGrid grid = new ScheduleGrid();
+      grid.locks.add(mark.split(',', -1));
+      LockGate.RowChange change = new LockGate.RowChange(grid, null, 0);
+      change.was = new List<String>{ 'A:a', '^A:a', '^A:a' };
+      change.now = new List<String>{ 'A:a', '^A:a', '' };
+      change.byBuild = true;
+      Assert.areEqual(2, LockGate.firstKept(change), mark);
+      Assert.areEqual(mark == '1,,', change.isLockedAt(2), mark);
+    }
+  }
+
   // The person changes a cell changed by hand as any other, seen so or not.
   @IsTest
   static void aCellChangedByHandCanBeChangedAgain() {
@@ -236,14 +257,13 @@ private class HandMarksTest {
           GeneratedTestData.PERIOD_2
         ]
       );
-      // Until the switch a hand edit locks (LOCK-1.1), and only that.
-      Assert.areEqual(',1,2', marksOf(draftId)[0]);
+      Assert.areEqual(',2,2', marksOf(draftId)[0]);
       Test.stopTest();
       weekMarked(draftId, MIXED);
       Assert.isTrue(
         made(draftId, change('Swim', 'Gym games', BY_HAND)).conflicts.isEmpty()
       );
-      Assert.areEqual(',1,2', marksOf(draftId)[0]);
+      Assert.areEqual(',2,2', marksOf(draftId)[0]);
     }
   }
 
@@ -274,10 +294,10 @@ private class HandMarksTest {
     }
   }
 
-  // An Undo that names a mark no screen could have sent is refused, and the week stays as it was: one
-  // changed by hand where nothing is yet, one that is no mark, or not one for each cell.
+  // An Undo that names something that is no mark, or not one for each cell, is refused, and the week
+  // stays as it was.
   @IsTest
-  static void anUndoCantMakeUpAMark() {
+  static void anUndoThatNamesNoMarkIsRefused() {
     System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
@@ -286,8 +306,6 @@ private class HandMarksTest {
       Test.startTest();
       for (
         List<String> marks : new List<List<String>>{
-          new List<String>{ '2' },
-          new List<String>{ '3' },
           new List<String>{ '4' },
           new List<String>{ '2 ' },
           new List<String>(),
@@ -309,6 +327,87 @@ private class HandMarksTest {
       Test.stopTest();
       Assert.areEqual(revision, WeekTickets.stamp(ScheduleDays.read(draftId)));
       Assert.isTrue(marksOf(draftId).isEmpty());
+    }
+  }
+
+  // LOCK-5.2: clearing a cell changed by hand leaves no mark, so its Undo puts the mark back where
+  // the cell has none, and a Redo of the clearing takes it off again.
+  @IsTest
+  static void anUndoPutsBackThatACellWasChangedByHand() {
+    System.runAs(TestData.scheduler()) {
+      Map<String, Id> ids = GeneratedTestData.camp();
+      Id draftId = weekWith(MIXED);
+      useBlocks(ids);
+      Test.startTest();
+      Assert.isTrue(
+        made(draftId, change('Gym games', null, BY_HAND)).conflicts.isEmpty()
+      );
+      Assert.areEqual(',,2', marksOf(draftId)[0], 'Clearing frees the cell');
+      for (String mark : new List<String>{ BY_HAND, '3' }) {
+        SlotEdits.Edit undo = change(null, 'Gym games', '');
+        undo.runs[0].locksAfter = new List<String>{ mark };
+        Assert.isTrue(made(draftId, undo).conflicts.isEmpty(), mark);
+        Assert.areEqual(',' + mark + ',2', marksOf(draftId)[0]);
+        SlotEdits.Edit redo = change('Gym games', null, mark);
+        redo.runs[0].locksAfter = new List<String>{ '' };
+        Assert.isTrue(made(draftId, redo).conflicts.isEmpty(), mark);
+        Assert.areEqual(',,2', marksOf(draftId)[0]);
+      }
+      Test.stopTest();
+    }
+  }
+
+  // LOCK-5.2: someone else's mark on a cell that holds what the screen shows is no conflict, so the
+  // answer says which marks it found: the screen's Undo then puts them back.
+  @IsTest
+  static void anEditIsToldTheMarksItDidNotSee() {
+    System.runAs(TestData.scheduler()) {
+      Map<String, Id> ids = GeneratedTestData.camp();
+      Id draftId = weekWith(MIXED);
+      useBlocks(ids);
+      Test.startTest();
+      SlotEdits.Result unseen = made(draftId, change('Gym games', 'Swim', ''));
+      Assert.isTrue(unseen.conflicts.isEmpty());
+      Assert.areEqual(1, unseen.marksFound.size());
+      GeneratedWeek.Cell found = unseen.marksFound[0];
+      Assert.areEqual(GeneratedTestData.MONDAY, found.dateValue);
+      Assert.areEqual(ids.get('Group A'), found.groupId);
+      Assert.areEqual(ids.get('Period 2'), found.blockId);
+      Assert.areEqual(BY_HAND, found.mark);
+      Assert.isTrue(
+        made(draftId, change('Swim', 'Soccer', BY_HAND)).marksFound.isEmpty(),
+        'Nothing to say of a mark the screen saw'
+      );
+      Test.stopTest();
+    }
+  }
+
+  // LOCK-5.2: an edit that isn't made says nothing of the marks it found, and one that changes a
+  // cell twice says the mark from before it, not the one its first run left.
+  @IsTest
+  static void theMarksToldAreOfEditsMadeAsTheyWereBefore() {
+    System.runAs(TestData.scheduler()) {
+      Map<String, Id> ids = GeneratedTestData.camp();
+      Id draftId = weekWith(MIXED);
+      useBlocks(ids);
+      Test.startTest();
+      SlotEdits.Edit stale = change('Gym games', 'Swim', '');
+      stale.runs.addAll(change('Soccer', 'Swim', '').runs);
+      SlotEdits.Result mixed = GeneratedTestData.handEdits(
+        draftId,
+        new List<SlotEdits.Edit>{ stale, change('Gym games', 'Swim', BY_HAND) },
+        WeekTickets.stamp(ScheduleDays.read(draftId))
+      );
+      Assert.areEqual(new List<Integer>{ 0 }, mixed.conflicts);
+      Assert.isTrue(mixed.marksFound.isEmpty(), 'The first was not made');
+      weekMarked(draftId, new List<String>{ ',,', ',,', ',,' });
+      SlotEdits.Edit twice = change('Swim', 'Soccer', '');
+      twice.runs.addAll(change('Soccer', 'Swim', '').runs);
+      SlotEdits.Result again = made(draftId, twice);
+      Test.stopTest();
+      Assert.isTrue(again.conflicts.isEmpty());
+      Assert.areEqual(1, again.marksFound.size());
+      Assert.areEqual('', again.marksFound[0].mark);
     }
   }
 
@@ -447,7 +546,7 @@ private class HandMarksTest {
     }
   }
 
-  // LOCK-5.6: what a line says of each kind of mark.
+  // LOCK-5.6: what a line says of each kind of mark its cells hold.
   @IsTest
   static void aLineSaysWhatAMarkMeans() {
     SetupMatchLines lines = new SetupMatchLines(null, null, null);
@@ -456,7 +555,22 @@ private class HandMarksTest {
       lines.withLock('Open', new Set<String>{ SetupMatchChoices.CLEARED })
     );
     Assert.areEqual(
-      'Swim (Locked)',
+      'Locked empty + Cleared by hand',
+      lines.withLock(
+        'Open',
+        new Set<String>{
+          SetupMatchChoices.CLEARED,
+          SetupMatchChoices.LOCKED_EMPTY
+        }
+      )
+    );
+    Assert.areEqual(
+      'Open (changed by hand)',
+      lines.withLock('Open', new Set<String>{ SetupMatchChoices.BY_HAND }),
+      'An activity called Open'
+    );
+    Assert.areEqual(
+      'Swim (Locked, changed by hand)',
       lines.withLock(
         'Swim',
         new Set<String>{ SetupMatchChoices.LOCKED, SetupMatchChoices.BY_HAND }

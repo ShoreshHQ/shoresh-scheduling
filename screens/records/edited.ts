@@ -2,9 +2,9 @@
  * What a change made by hand makes of a week: the one place it is worked out, for the camp's own
  * store, which keeps it, and for a screen, which shows it before it is kept.
  *
- * - What is placed is locked and what is left Open is unlocked (LOCK-1.1), whole placements at a time
- *   (LOCK-4.1). A set time is never locked (LOCK-1.3); one taken away leaves its cell locked empty,
- *   so no build fills it (LOCK-4.6).
+ * - What is placed is marked changed by hand and what is left Open has no mark (LOCK-1.1), whole
+ *   placements at a time (LOCK-4.1). A block it leaves as it was keeps its lock. A set time has no mark
+ *   (LOCK-1.3); one taken away leaves its empty cell marked, so no build fills it (LOCK-4.6).
  * - An Undo or Redo leaves exactly the marks it names (LOCK-5.2).
  *
  * Today's: SlotSaves, GeneratedEdits and GeneratedLockCells in Apex, weekEditor/locks.js on screen.
@@ -16,6 +16,7 @@ import type {
   HandEdit,
   Item,
   LockChange,
+  MarkFound,
   Notes,
   Run
 } from "./records.ts";
@@ -68,7 +69,7 @@ export function placeOf(
     : null;
 }
 
-/** The locks once a run is made, `slots` being the row as it leaves it. */
+/** The marks once a run is made, `slots` being the row as it leaves it. */
 function locksAfter(
   slots: readonly string[],
   before: readonly Mark[],
@@ -80,10 +81,16 @@ function locksAfter(
     locks.splice(first, run.leaves.length, ...run.leaves);
     return locks;
   }
-  const lockAsLeft = (b: number): void => {
+  const isUntouched = (b: number): boolean =>
+    run.before[b - first] === run.after[b - first];
+  const markAsLeft = (b: number): void => {
     const at = placementAt(slots, b);
-    if (!isSetTime(at.slot)) {
-      locks.fill(at.slot === OPEN ? "" : "1", at.first, at.first + at.length);
+    if (isSetTime(at.slot)) {
+      return;
+    }
+    for (let each = at.first; each < at.first + at.length; each += 1) {
+      const isLocked = saysLocked(locks[each] ?? "") && isUntouched(each);
+      locks[each] = at.slot === OPEN ? "" : markOf(isLocked, true);
     }
   };
   run.after.forEach((after, i) => {
@@ -93,13 +100,13 @@ function locksAfter(
     }
     const b = first + i;
     if (after === OPEN && isSetTime(was)) {
-      locks[b] = "1";
+      locks[b] = markOf(false, true);
       return;
     }
-    lockAsLeft(b);
+    markAsLeft(b);
     if (carriesOn(was) && b > 0) {
       // What is left of the placement it carried on from, now shorter.
-      lockAsLeft(b - 1);
+      markAsLeft(b - 1);
     }
   });
   return locks;
@@ -138,6 +145,8 @@ function bySlot(items: readonly Item[]): BySlot {
 class OpenDay {
   readonly #day: Day;
   readonly #rows: Row[];
+  /** Each group's marks before any run. */
+  readonly #marks: readonly (readonly Mark[])[];
   /** How many cells each item is in, by the slot it is said as. */
   readonly #uses = new Map<string, number>();
   /** The day's items by the order they came in, and where each slot's are: a day may say one twice. */
@@ -149,6 +158,7 @@ class OpenDay {
   constructor(day: Day) {
     this.#day = day;
     this.#rows = day.groups.map((_, g) => rowIn(day, g));
+    this.#marks = this.#rows.map(({ locks }) => locks);
     for (const one of day.items) {
       this.#add(slotOf(one), one);
     }
@@ -188,6 +198,10 @@ class OpenDay {
       throw new Error("the day has no such group");
     }
     return row;
+  }
+
+  marksBefore(g: number): readonly Mark[] {
+    return this.#marks[g] ?? [];
   }
 
   /** One group's row as given. The day keeps the items some cell uses; `items` names new ones. */
@@ -234,6 +248,30 @@ class OpenDay {
   }
 }
 
+/** The days with these cells' marks as given, and nothing else changed. */
+export function withMarks(
+  days: readonly Day[],
+  cells: readonly MarkFound[]
+): readonly Day[] {
+  const marks = new Map(
+    cells.map(({ date, group, timeBlock, mark }) => [
+      [date, group, timeBlock].join("|"),
+      mark
+    ])
+  );
+  return days.map((day) => ({
+    ...day,
+    locks: marksKept(
+      day.groups.map(({ id }, g) =>
+        marksIn(day, g).map(
+          (mark, b) =>
+            marks.get([day.date, id, day.blocks[b]?.id ?? ""].join("|")) ?? mark
+        )
+      )
+    )
+  }));
+}
+
 /** The days with runs made, whatever is there now. One whose cells are gone changes nothing. */
 export function withRuns(
   days: readonly Day[],
@@ -266,15 +304,28 @@ export interface ChangedRow {
   readonly byBuild: boolean;
 }
 
+/** The marks a cell answers to: its own, and for a build all of its placement's (LOCK-4.1). */
+function marksOver({ was, marks, byBuild }: ChangedRow, b: number): Mark[] {
+  const { first, length } = byBuild
+    ? placementAt(was, b)
+    : { first: b, length: 1 };
+  return marks.slice(first, first + length);
+}
+
 /** Which of a row's cells the change may not alter. */
-export const keptCells = ({ marks, byBuild }: ChangedRow): boolean[] =>
-  marks.map((mark) => (byBuild ? mark !== "" : saysLocked(mark)));
+export const keptCells = (row: ChangedRow): boolean[] =>
+  row.marks.map((_, b) =>
+    marksOver(row, b).some((mark) =>
+      row.byBuild ? mark !== "" : saysLocked(mark)
+    )
+  );
 
 type Edited =
   | {
       readonly is: "made";
       readonly days: readonly Day[];
       readonly rows: readonly ChangedRow[];
+      readonly marksFound: readonly MarkFound[];
     }
   /** The week is already as it leaves it: the same change sent again (CORE-6.26). */
   | { readonly is: "already" }
@@ -359,6 +410,21 @@ function wrongIn(
  */
 const isAsSeen = (now: Mark, saw: Mark, { leaves }: Run): boolean =>
   leaves === null ? saysLocked(now) === saysLocked(saw) : now === saw;
+
+/** The cells of an edit's run whose mark now isn't the one its person saw, each with the one it `had`. */
+const notSeen = (
+  { date, group, timeBlocks, locked, leaves }: Run,
+  now: readonly Mark[],
+  had: readonly Mark[],
+  first: number
+): MarkFound[] =>
+  leaves === null
+    ? timeBlocks.flatMap((timeBlock, i) =>
+        (now[first + i] ?? "") === (locked[i] ?? "")
+          ? []
+          : [{ date, group, timeBlock, mark: had[first + i] ?? "" }]
+      )
+    : [];
 
 /** The first cell of a run that isn't as its person saw it, or null. `row`: its group's, as it is now. */
 function changedCell(
@@ -458,7 +524,8 @@ function handEdited(
   }
   const items = itemsFor(days, edit, setupName);
   const open = days.map((day) => ({ day, now: new OpenDay(day) }));
-  for (const [r, run] of edit.runs.entries()) {
+  const marksFound: MarkFound[] = [];
+  for (const run of edit.runs) {
     const its = open.find(({ day }) => day.date === run.date);
     const at = its === undefined ? null : placeOf(its.day, run);
     const timeBlock =
@@ -471,16 +538,14 @@ function handEdited(
         at: { date: run.date, group: run.group, timeBlock: timeBlock ?? "" }
       };
     }
-    const { locks } = its.now.row(at.g);
-    if (
-      run.leaves?.some(
-        (mark, i) => saysByHand(mark) && !saysByHand(locks[at.first + i] ?? "")
-      ) === true
-    ) {
-      // Nothing marks a cell changed by hand yet, so an Undo has none to put back: one that names it
-      // where the cell doesn't have it was made up, not sent by a screen (Apex GeneratedEdits.restore).
-      return { is: "wrong", field: `runs[${String(r)}].leaves` };
-    }
+    marksFound.push(
+      ...notSeen(
+        run,
+        its.now.row(at.g).locks,
+        its.now.marksBefore(at.g),
+        at.first
+      )
+    );
     its.now.put(
       at.g,
       rowAfter(its.now.row(at.g), at.first, run),
@@ -497,6 +562,7 @@ function handEdited(
   return {
     is: "made",
     days: now,
+    marksFound,
     rows: [...rows.values()].map(({ date, group }) => {
       const d = days.findIndex((day) => day.date === date);
       const [before, after] = [days[d], now[d]];
@@ -620,13 +686,14 @@ export function lockGateRequest(row: ChangedRow): string {
 
 /** The refusal of a change to a cell the gate says stays. */
 export function lockedAt(
-  { date, group, timeBlocks, marks }: ChangedRow,
+  row: ChangedRow,
   cell: number
 ): { readonly failure: Failure } {
-  return refused(saysLocked(marks[cell] ?? "") ? "cellLocked" : "cellByHand", {
-    day: date,
-    group,
-    timeBlock: timeBlocks[cell] ?? ""
+  const isLocked = marksOver(row, cell).some(saysLocked);
+  return refused(isLocked ? "cellLocked" : "cellByHand", {
+    day: row.date,
+    group: row.group,
+    timeBlock: row.timeBlocks[cell] ?? ""
   });
 }
 
@@ -644,6 +711,8 @@ export function savedByHand(
       readonly days: readonly Day[];
       readonly notes: Notes | null;
       readonly gate: readonly ChangedRow[];
+      /** For the answer: the marks the edit's sender didn't see (Saved). */
+      readonly marksFound: readonly MarkFound[];
     } {
   const { days, notes, option, revision, setupName } = kept;
   const about = { program: change.program, week: change.week };
@@ -656,16 +725,16 @@ export function savedByHand(
       return refused("notThisWeek", { field: "timeBlock" });
     }
     if (after.every((day, d) => day === days[d])) {
-      return { days, notes, gate: [] };
+      return { days, notes, gate: [], marksFound: [] };
     }
     return change.seen.split(".")[1] === revision
-      ? { days: after, notes, gate: [] }
+      ? { days: after, notes, gate: [], marksFound: [] }
       : changedSince("weekChangedSince", about);
   }
   const made = handEdited(days, change, setupName);
   switch (made.is) {
     case "already":
-      return { days, notes, gate: [] };
+      return { days, notes, gate: [], marksFound: [] };
     case "changed": {
       const { date, group, timeBlock } = made.at;
       return changedSince("cellChangedSince", { day: date, group, timeBlock });
@@ -680,6 +749,7 @@ export function savedByHand(
     case "made":
       return {
         days: made.days,
+        marksFound: made.marksFound,
         notes: notesAfter(notes, change.runs),
         // An Undo or Redo is the person's own step again: only it passes a lock (LOCK-5.2).
         gate: change.runs.some(({ leaves }) => leaves === null)

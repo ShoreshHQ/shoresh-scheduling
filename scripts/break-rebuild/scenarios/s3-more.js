@@ -238,16 +238,16 @@ module.exports = [
       const genRead = await draft(season);
       rec.check(
         "API-1.124",
-        "read back on Generated: it's there and locked",
+        "read back on Generated: it's there, changed by hand",
         /Chugim/.test(
           genRead.cell(cell.day, cell.group, cell.time_block).activity
         ) &&
-          /locked/.test(
+          /changed by hand/.test(
             genRead.cell(cell.day, cell.group, cell.time_block).notes ?? ""
           ),
         JSON.stringify(genRead.cell(cell.day, cell.group, cell.time_block))
       );
-      // A cell an AI hasn't touched (the one it placed is locked now, and a lock is said first).
+      // A cell an AI hasn't touched.
       const other = genRead.rows.find(
         (r) => !r.notes && r.activity !== "Open" && r.activity !== "Chugim"
       );
@@ -1302,7 +1302,7 @@ update new Group__c(Id = g.Id, Division__c = d.Id);`);
         longer.kind === "done" &&
           /runs \d+ /.test(longer.text) &&
           stretched.end_time === next.end_time &&
-          /locked/.test(stretched.notes ?? "") &&
+          /changed by hand/.test(stretched.notes ?? "") &&
           !d.cell(next.day, next.group, next.time_block),
         `${longer.text} ${JSON.stringify(stretched)}`
       );
@@ -1320,16 +1320,7 @@ update new Group__c(Id = g.Id, Division__c = d.Id);`);
         ...at,
         ends_at: next.time_block
       });
-      // A hand edit locks what it changed, as on the screen: unlocked, the rest can go on.
-      d = await draft(season);
-      const free = await call("unlock_cells", {
-        ...week,
-        day: cell.day,
-        group: cell.group,
-        time: cell.time_block,
-        seen: d.seen
-      });
-      rec.check("LOCK", "it unlocks", free.kind === "done", free.text);
+      // A hand edit locks nothing, as on the screen: the rest can go on.
       d = await draft(season);
       const part = await call("change_schedule_cell", {
         ...week,
@@ -1419,8 +1410,9 @@ update new Group__c(Id = g.Id, Division__c = d.Id);`);
       );
       rec.check(
         "API-1.138",
-        "it wasn't locked, so it changes again; the cell it frees is locked empty",
-        setBack.kind === "done" && /locked/.test(freedCell?.notes ?? ""),
+        "it wasn't locked, so it changes again; the cell it frees is cleared by hand",
+        setBack.kind === "done" &&
+          /cleared by hand/.test(freedCell?.notes ?? ""),
         `${setBack.text} ${JSON.stringify(freedCell)}`
       );
       // Manual Build: the same tool on that screen's draft.

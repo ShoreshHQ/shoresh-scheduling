@@ -5,7 +5,8 @@
 - Publishing marks one version of a program's week final; each program publishes on its own
   (PUB-1.1). It changes nothing in the schedule (PUB-4.1).
 - Before publishing, read the checks (`read_week_checks`) and tell the person what is still Open,
-  short or over, in the checks' words. Publish (`publish_week`) only when they ask.
+  short or over, in the checks' words. Publish (`publish_week`) only when they ask. An Open cell
+  marked `cleared_by_hand` was emptied on purpose: it is no reason to wait. Never offer to fill it.
 - A published week changes only through Publish again, Unpublish (`unpublish_week`) or rename
   (PUB-4.3).
 - Reading what campers and staff see: `read_group_schedule`, `read_activity_schedule`, the

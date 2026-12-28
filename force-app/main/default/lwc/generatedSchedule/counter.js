@@ -9,9 +9,10 @@
 import { checkGeneratedWeek, whyOf } from "c/engine";
 import { FIELD } from "c/schema";
 import { engineInputOf } from "c/generatedWeek";
-import { lockedKeys } from "./locks";
+import { markAt } from "c/scheduleViews";
+import { lockedKeys, locksFrom } from "./locks";
 import { openCells } from "./week";
-import { activityOptions, awayRows, lockOf } from "./editing";
+import { activityOptions, awayRows } from "./editing";
 
 /**
  * Days checked by the engine's rules with these locks ({ date, groupId, blockId }): { days,
@@ -26,14 +27,15 @@ export function checkDays(loaded, { terms, setup, engineWhy }, days, locks) {
     locks
   });
   const locked = lockedKeys(locks);
-  // A cell the director locked empty is kept empty: not Open, not to fill (G4 §31).
+  // A cell the director locked empty is kept empty: not Open, not to fill (G4 §31). One cleared by
+  // hand isn't to fill either, and says why.
   const open = openCells(
     week.checkedDays,
     week.isAway,
     terms,
     week.shortest,
     (dateValue, groupId, blockId) =>
-      locked.has(`${dateValue}|${groupId}|${blockId}`),
+      markAt(locked, `${dateValue}|${groupId}|${blockId}`),
     engineWhy ? engineWhy.open : undefined
   );
   return {
@@ -95,7 +97,7 @@ export function counterWeek(loaded, { terms, setup }) {
   const how = { terms, setup, engineWhy };
   const week = checkDays(loaded, how, loaded.input.days, loaded.input.locks);
   const draft = editorDraftOf(loaded, week);
-  const locks = [...lockedKeys(loaded.input.locks)].map(lockOf);
+  const locks = locksFrom(lockedKeys(loaded.input.locks));
   return {
     week,
     draft,

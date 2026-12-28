@@ -122,8 +122,9 @@ for (const screen of ["Generated", "Manual"] as const) {
   ): Promise<void> => weeks.put(screen, ONE, [day, group, block], after);
   const row = (day: number, group: string): Promise<string[]> =>
     weeks.row(screen, ONE, day, group);
-  /** As a hand edit leaves it here: Generated Schedule locks it. */
-  const [mark, said] = screen === "Generated" ? ["*", " (Locked)"] : ["", ""];
+  /** As a hand edit leaves it here: Generated Schedule marks it. */
+  const [mark, said] =
+    screen === "Generated" ? ["+", " (changed by hand)"] : ["", ""];
 
   describe(`setup's changes to a week of ${screen}`, () => {
     beforeEach(() => weeks.start(screen, ONE));
@@ -879,7 +880,44 @@ describe("locks and Update to match setup", () => {
     assert.equal(badgers, ",,,3,,");
   });
 
-  it("name a locked activity called Open as an activity", async () => {
+  it("say each kind of choice a line takes: what they locked, and what they only changed by hand", async () => {
+    await weeks.put("Generated", ONE, [0, "g00", 1], [SWIM]);
+    await weeks.put("Generated", ONE, [0, "g00", 2], [ARCHERY]);
+    await weeks.put("Generated", ONE, [0, "g01", 1], [SWIM]);
+    await weeks.put("Generated", ONE, [0, "g01", 1], [""], ["2"]);
+    for (const [groupId, blockId] of [
+      ["g00", "b2"],
+      ["g01", "b2"]
+    ] as const) {
+      await weeks.lock(ONE, {
+        action: "Lock",
+        dateValue: MONDAY,
+        groupId,
+        blockId
+      });
+    }
+    await weeks.setup({
+      do: "add",
+      kind: "recurringActivities",
+      row: {
+        id: "rec9",
+        name: "Assembly",
+        location: null,
+        sortOrder: 9,
+        program: "p2",
+        timeBlock: "b1",
+        lastTimeBlock: "b2",
+        length: 2,
+        days: ["Monday"]
+      }
+    });
+    assert.deepEqual(linesOf(await previewOf("Generated")).slice(0, 2), [
+      "Acorns · Day 1 · Period 2 – Period 3: Swim + Archery (Locked, changed by hand) -> Assembly (Assembly goes here)",
+      "Badgers · Day 1 · Period 2 – Period 3: Locked empty + Cleared by hand -> Assembly (Assembly goes here)"
+    ]);
+  });
+
+  it("name an activity called Open as an activity", async () => {
     await weeks.change("activities", "a0", { name: "Open" });
     await weeks.put("Generated", ONE, [4, "g00", 1], [SWIM]);
     await weeks.change("recurringActivities", "rec1", {
@@ -890,7 +928,7 @@ describe("locks and Update to match setup", () => {
     const line = changes
       .flatMap(({ lines }) => lines)
       .find(({ place }) => place === "Acorns · Day 5 · Period 2");
-    assert.equal(line?.before, "Open (Locked)");
+    assert.equal(line?.before, "Open (changed by hand)");
   });
 
   it("leave the engine's notes and option with the week", async () => {
@@ -920,7 +958,7 @@ describe("locks and Update to match setup", () => {
     assert.deepEqual(change.lines, [
       {
         place: "Badgers · Day 1 · Period 6",
-        before: "Canoeing (Locked)",
+        before: "Canoeing (changed by hand)",
         after: "Open",
         reason: "Period 6 is no longer set up"
       }
@@ -928,7 +966,7 @@ describe("locks and Update to match setup", () => {
     await update("Generated", [change.key], preview.revisions);
     assert.deepEqual(await weeks.row("Generated", ONE, 0, "g00"), [
       "",
-      `${MUSIC}*`,
+      `${MUSIC}+`,
       "",
       "",
       LUNCH

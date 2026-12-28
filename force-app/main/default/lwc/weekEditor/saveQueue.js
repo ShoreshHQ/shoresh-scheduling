@@ -31,10 +31,15 @@ import {
   locksAfterSave,
   newlyLocked,
   noteRows,
-  unlockedSince,
+  seenAgain,
   withLocks
 } from "./locks";
-import { handEdit, locksAround, lockTargetOf } from "./handEditSave";
+import {
+  handEdit,
+  locksAround,
+  locksFound,
+  lockTargetOf
+} from "./handEditSave";
 import {
   answerQuestion,
   heldThrough,
@@ -114,12 +119,36 @@ export const SaveQueue = (Base) =>
         .forEach((id) => this.stepLocks.delete(id));
     }
 
-    /** A step made differently (Use yours, a tool worked out again): its locks after follow. */
-    refreshLocks(stepId, serverRuns) {
+    /**
+     * A step made differently (Use yours, a tool worked out again), on the week as the server has it:
+     * the marks before it are the server's too, so its Undo gives back someone else's lock, or that
+     * they changed a cell by hand (LOCK-5.2).
+     */
+    refreshLocks(stepId, runs) {
       const record = this.stepLocks.get(stepId);
       if (record) {
-        this.stepLocks.set(stepId, locksAround(record.before, serverRuns));
+        const before = this.lockBase || record.before;
+        this.stepLocks.set(stepId, locksAround(before, runs));
       }
+    }
+
+    /**
+     * The marks a saved edit found that weren't as seen (locksFound) go with its step, and into an
+     * Undo or Redo of it already waiting.
+     */
+    noteMarksFound({ stepId, edit }, found) {
+      const record = this.stepLocks.get(stepId);
+      if (!record || !found || !found.length) {
+        return;
+      }
+      this.stepLocks.set(stepId, locksFound(record, edit.runs, found));
+      this.queue = this.queue.map((waiting) => {
+        if (waiting.stepId !== stepId || !waiting.locksTarget) {
+          return waiting;
+        }
+        const { kind, seen } = waiting;
+        return { ...waiting, locksTarget: this.lockTarget(stepId, kind, seen) };
+      });
     }
 
     /** The locks an Undo or Redo of a step leaves (lockTargetOf); null for an edit. */
@@ -355,6 +384,7 @@ export const SaveQueue = (Base) =>
     /** An answer for the week still open: shown, and its question asked if someone changed it. */
     takeAnswer(entry, sent, result) {
       this.queue = this.queue.slice(1);
+      this.noteMarksFound(entry, result.marksFound);
       this.server = result.schedule;
       this.lockBase = locksAfterSave(this.lockBase, entry, result);
       this.showServerAndWaiting();
@@ -497,24 +527,32 @@ export const SaveQueue = (Base) =>
         return;
       }
       if (!made.rows.length) {
-        const unlocked = unlockedSince(this.lockBase, entry);
-        if (unlocked.size) {
-          // Someone only took a lock off a cell this edit touches: nothing of theirs is covered,
-          // so it is sent again, as it was, naming those cells unlocked as they are now. Each time
-          // takes at least one lock out of what it names, so this ends.
-          const seen = new Set(
-            [...entry.seen].filter((key) => !unlocked.has(key))
-          );
+        const again = seenAgain(this.lockBase, entry);
+        const resent = entry.resent || 0;
+        if (again && (again.unlocked || resent < MAX_RESENDS)) {
+          // Someone only took a lock off a cell this edit touches, or changed it by hand to what it
+          // held: nothing of theirs is covered, so it is sent again, as it was, naming those cells
+          // as they are now. Each time takes at least one lock out of what it names, or counts, so
+          // this ends.
+          const { seen } = again;
           // An Undo or Redo works out the locks it leaves again, by the same rule.
           const locksTarget =
             this.lockTarget(entry.stepId, entry.kind, seen) ||
             entry.locksTarget;
-          this.queue = [{ ...entry, seen, locksTarget }, ...this.queue];
+          this.queue = [
+            {
+              ...entry,
+              seen,
+              locksTarget,
+              resent: again.unlocked ? resent : resent + 1
+            },
+            ...this.queue
+          ];
           this.showServerAndWaiting();
           this.saveNext();
           return;
         }
-        if ((entry.resent || 0) >= MAX_RESENDS) {
+        if (resent >= MAX_RESENDS) {
           // Sent again and refused again with nothing new to ask: not a loop without end.
           this.abandon(entry);
           this.say(

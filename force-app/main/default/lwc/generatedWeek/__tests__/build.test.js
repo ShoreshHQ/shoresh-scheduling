@@ -15,6 +15,7 @@ import {
   builtWeekOf,
   loadedOf
 } from "../build";
+import { locksOf } from "../generatedWeek";
 
 const terms = buildTerms([]);
 
@@ -27,6 +28,21 @@ function savedOf(loaded, built, notes) {
     engineNotes: notes,
     input: { ...loaded.input, days: built.days }
   };
+}
+
+/** A saved week's input with Bunk 1's Monday made this row, with these marks. */
+function inputWith(saved, row, marks) {
+  const [monday, ...rest] = saved.input.days;
+  const others = monday.rows.slice(1);
+  const days = [
+    {
+      ...monday,
+      rows: [row, ...others],
+      locks: [marks, ...others.map(() => "")]
+    },
+    ...rest
+  ];
+  return { ...saved.input, days, locks: locksOf(days) };
 }
 
 /** What Generated Schedule builds: the same input, run through its pieces runner. */
@@ -63,9 +79,43 @@ describe("c/generatedWeek build.js", () => {
     });
   });
 
+  // LOCK-4.1, LOCK-4.3: Bunk 1's Monday: two time blocks with only the first marked, two with only the
+  // second, one locked, one cleared by hand, one locked empty and one built.
+  it("every build keeps each kind of mark, one on a single block of a longer activity too", () => {
+    const fresh = loadedOf(camp(BIG), PROGRAM, WEEK);
+    const first = buildWeek(fresh, {
+      action: ACTION.GENERATE,
+      option: 1,
+      terms
+    });
+    const saved = savedOf(fresh, first, first.notes);
+    const { items } = saved.input.days[0];
+    const kept = "1,^,2,^,3,,";
+    const marks = "2,,,3,1,2,1";
+    const names = (row, list) =>
+      row
+        .split(",")
+        .slice(0, 7)
+        .map((cell) => (/^\d+$/.test(cell) ? list[cell - 1].id : cell));
+    const placed = names(kept, items);
+    const builtWith = (locks, action, option) => {
+      const input = inputWith(saved, `${kept},4`, `${locks},`);
+      const how = { action, option, terms };
+      const { ok, days } = buildWeek({ ...saved, input }, how);
+      expect(ok).toBe(true);
+      return names(days[0].rows[0], days[0].items);
+    };
+    expect(builtWith(marks, ACTION.REBUILD, 1)).toEqual(placed);
+    expect(builtWith(marks, ACTION.TRY_ANOTHER, 2)).toEqual(placed);
+    expect(builtWith(marks, ACTION.TRY_ANOTHER, 3)).toEqual(placed);
+    expect(builtWith(marks, ACTION.FILL_OPEN, 1)).toEqual(placed);
+    // The marks are what kept it.
+    expect(builtWith(",,,,,,", ACTION.REBUILD, 1)).not.toEqual(placed);
+  });
+
   // GEN-10.13, GEN-10.14 (Greg 2026-11-12): Rebuild generates fresh, the same as Generate on that
-  // week and option; only the director's locks and hand-placed cells (a hand edit locks its
-  // cell) carry over, never a generated cell just because setup still allows it.
+  // week and option; only the director's locks and cells changed by hand
+  // carry over, never a generated cell just because setup still allows it.
   describe("10.13: Rebuild builds the week fresh, keeping only locks and hand-placed cells", () => {
     const fresh = loadedOf(camp(BIG), PROGRAM, WEEK);
     const build = (loaded, action, option) =>

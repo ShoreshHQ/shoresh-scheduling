@@ -14,9 +14,11 @@ cells) and 0009 (names through `c/shoreshSchema`).
 
 1. **Two schedules, like the desktop.** Manual Build and Generated are separate; each week can
    have one of each, and either can be saved as a version or published.
-2. **Hand edits are locks.** A cell placed or moved by hand in the Generated schedule is locked
-   automatically and shows a small lock. Rebuild fills around locks. **Start over** clears
-   everything, locks included, after saving a version.
+2. **Builds keep hand edits.** A cell placed or moved by hand in the Generated schedule is kept by
+   every build, as a lock is. Until 2026-12-27 it was also locked and showed a padlock; now it stays
+   free to change by hand and shows nothing (the amendment at the end, "Hand edits are kept, not
+   locked"). Rebuild fills around both. **Start over** clears everything, locks included, after
+   saving a version.
 3. **Lock** a cell, with shortcuts to lock a whole day or a whole group. One word and one action
    for keeping a cell from changing: **Lock**, with a lock icon (never "pin", "hold" or "keep";
    the desktop's "Held in place" is not carried over). Code, flags and copy say lock/locked.
@@ -568,9 +570,9 @@ limits.
       shows every line; clicking a line opens that group's week at that cell. Manual Build's
       route is unchanged;
     - after a save, a screen reader hears _Filled 34 of 36._
-25. **No hand edits on this screen yet.** A hand edit is a lock (decision 2), so an edit without
-    one would be undone by the next Rebuild. Changing cells (drag, type, Delete, undo) comes with
-    locks in G4, reusing Manual Build's editing then.
+25. **No hand edits on this screen yet.** A hand edit is kept by every build, which
+    needs its cell marked (the amendment "hand edits are kept, not locked", 2026-12-27). Changing cells (drag, type, Delete, undo) comes with
+    those marks in G4, reusing Manual Build's editing then.
 26. **Shared layout CSS** `c/shoreshScheduleScreen` (CSS only, like `c/shoreshTokens`): the
     toolbar, view toggle, pills, Activity View cards and legend. Manual Build imports it too
     (wave 4 review, 2026-11-25), so the rules both build screens share are written once.
@@ -708,25 +710,26 @@ taken out; the Apex tests run only in CI.
     hand, and `3`, one they also locked. A day is version 3 only when it has a `2` or a `3`; with
     locks alone it stays version 2, the same text as before, and an older Shoresh refuses a
     version 3 day as saved by a newer one rather than read its marks wrongly. Builds keep a cell
-    with any mark; only `1` and `3` are locked. Every reader knows version 3, and nothing writes
-    it yet: until hand edits do, an Undo that names a `2` or `3` is taken only where the cell
-    already has one (`GeneratedEdits.restore`). A
+    with any mark; only `1` and `3` are locked. On the grid a `2` looks and reads as any other cell,
+    not even on hover (Greg, 2026-10-25, care plan Q18); an empty one is in the Why list with the
+    Open cells, "Cleared by hand", and isn't one to fill. A
     day split into parts (ADR 0005 §8) keeps each group's lock row with it; a part with no lock
     has no `"l"`, and joining gives every group a lock row or none. Versions copy a day as it is,
     locks included, with one exception (**Greg's decision, 2026-10-19**): a Manual Build version
-    restored on Generated Schedule brings its placed (filled) cells in **locked**, since each was
-    a hand choice and a hand choice is a lock (decision 2), so a Rebuild fills only around them.
+    restored on Generated Schedule brings its placed (filled) cells in marked **changed by hand**,
+    since each was a hand choice (decision 2), so a Rebuild fills only around them.
     Its Open cells are left as they are (an Open cell locked to keep it empty, which a Generated
     version taken through Manual Build can carry, stays locked), and fixed and recurring
     activities are never locked (§34).
     Restoring a Generated version keeps that version's own locks, as before (§50).
-33. **Hand edits are locks** (decision 2). A hand edit on the Generated draft is Manual Build's
+33. **Builds keep hand edits** (decision 2). A hand edit on the Generated draft is Manual Build's
     slot save (`GeneratedScheduleController.saveSlots` → `GeneratedHandEdit` → `SlotSaves`: the same
     runs, the same compare-and-set and _keep theirs or use yours_ conflicts, the same rules),
     with `GeneratedEdits` (`SlotSaves.RunLocks`):
-    - every cell an edit **changes** is locked when it holds something (its whole placement),
-      unlocked when left Open, so the next build fills it. An activity made **shorter** by hand
-      is locked as it is left (otherwise a build would put it back at full length). Cells a run
+    - every cell an edit **changes** is marked `2` when it holds something (its whole placement; a
+      block of it the edit didn't touch keeps a lock it had, `3`), and has no mark when left Open, so
+      the next build fills it. An activity made **shorter** by hand
+      is marked as it is left (otherwise a build would put it back at full length). Cells a run
       covers but doesn't change, and fixed and recurring activities, are left as they are. Greg confirmed, 2026-10-18
       (decisions 20 and 23, confirmed in 24): clearing a cell by hand reads as "not this" rather than "keep this
       empty"; **Lock** an Open cell to keep it empty;
@@ -752,11 +755,11 @@ taken out; the Apex tests run only in CI.
       only if the step itself locked or unlocked that cell, and no Lock-menu choice covered the
       cell after the step. Then it goes back to what it was before the step (Undo) or after it
       (Redo). Every other cell keeps the lock it has now, whoever set it: someone else, another
-      tab, or the director. So undoing a hand edit unlocks the cell again; undoing a clear
+      tab, or the director. So undoing a hand edit takes its mark off again; undoing a clear
       brings no lock back that wasn't there; a Lock chosen after the step stays through the
       Undo and a Redo after it. A choice covers every cell whose lock it sets, locked already or
-      not: _Lock Monday_ also holds a cell a hand edit had locked before, but not an Open cell it
-      passes over, so a Redo of a hand edit into that cell locks it again. The screen keeps each
+      not: _Lock Monday_ also holds a cell a hand edit had marked before, but not an Open cell it
+      passes over, so a Redo of a hand edit into that cell marks it again. The screen keeps each
       step's locks with it in its Undo history, and for each cell the point in that history of
       the latest Lock-menu choice covering it (the host passes each choice's cells,
       `lockChosen`). The same rule on every send, first or again (`shoreshWeekEditor`
@@ -857,9 +860,9 @@ edits)` adds each run's `locksBefore` and resolves to `saved` with the week to g
 
 `ScheduleGridLocksTest`: a lock stored as version 2 and read back, the same text again once
 unlocked (version 1), a changed cell locked and an Open one not, unclear lock rows refused, locks
-split and joined with their groups. `GeneratedLocksTest` (as a scheduler): a hand edit locks
-what it changes and unlocks what it leaves Open, with the locks and revision in the answer; only
-the cells it changes; whole placements but never Flagpole; an activity made shorter is locked as
+split and joined with their groups. `GeneratedLocksTest` (as a scheduler): a hand edit marks
+what it changes and not what it leaves Open, with the locks and revision in the answer; only
+the cells it changes; whole placements but never Flagpole; an activity made shorter is marked as
 left; Undo and Redo leave the locks their runs name (`GeneratedEditLocksTest` shares the cases,
 including a Lock set after the step, with the screen's `lockRule.test.js`); a hand edit over a lock it didn't
 see is a conflict, and is made when it names it; a stale screen's lock is a conflict and its
@@ -891,7 +894,7 @@ refused; `saveWeek`'s locks after a save (none after Start over); `inputFor`.
     toolbar as in Manual Build (before the week is drawn, under the pickers). The screen keeps its
     counters below the grid, its confirms and its conflict box. What it hands the editor:
     - **its saver**: each hand edit goes through `saveEdits` (`GeneratedScheduleController.
-saveSlots`, §33), so every cell it changes is locked (decision 2). A run keeps the locks the
+saveSlots`, §33), so every cell it changes is marked changed by hand. A run keeps the locks the
       editor names as seen when the director made it (`locksBefore`; the data module fills them
       in only for a run that names none). After each save the screen goes on with the week the
       server sent (`saved`; days, locks and revision replaced together, never patched), so a
@@ -1045,13 +1048,13 @@ copy that was ever published is never deleted (decision 0002, `PublishedGuard`).
     week takes the version's option when it has one (a Manual Build version has none: the week
     keeps its own; a _Published …_ copy of a Generated week keeps the option it was published
     with, `SchedulePublish`). A Manual Build version has no locks (Manual Build never locks, §33), but every
-    cell placed in it was placed by hand, so it comes in with its placed cells locked (Greg's
-    decision, 2026-10-19, §32; `GeneratedLockCells.lockPlaced`, as a hand edit locks:
-    `GeneratedLockCells.lockIfFilled`); its unlocked Open cells stay unlocked, so the next Rebuild
+    cell placed in it was placed by hand, so it comes in with its placed cells marked changed by hand
+    (Greg's decision, 2026-10-19, §32; `GeneratedLockCells.markPlaced`, as a hand edit marks:
+    `GeneratedLockCells.markIfFilled`); its unlocked Open cells stay unlocked, so the next Rebuild
     fills only those, and an Open cell locked to keep it empty stays locked (a Generated version
     restored on Manual Build and saved there again keeps that lock, §32). The same holds for any version Generated Schedule didn't build (Origin not
     Generated: an imported week, one copied, or one from before Origin), for the same reason: none of
-    its cells was generated. (Applied by the review of #74; Greg confirmed it for imported weeks, 2026-11-04: an imported week is still kept unedited as its own version and is not locked when imported; only restoring it locks its placed cells. LOCK-5.4.) As on Manual Build, the screen
+    its cells was generated. (Applied by the review of #74; Greg confirmed it for imported weeks, 2026-11-04: an imported week is still kept unedited as its own version and is not locked when imported; only restoring it marks its placed cells. LOCK-5.4.) As on Manual Build, the screen
     sends back the revision it read the week at; a week saved since is refused with nothing
     changed (`restoreVersion` answers false) and the screen shows its conflict box: _Someone else
     changed this week since you opened it, so nothing was restored._ · **Reload**. Otherwise the
@@ -1195,16 +1198,16 @@ neither (it freezes the week at Start; ADR 0008 part 6 has the detail).
       **Cancel**. Nothing changes until one is chosen. While it is read, open or updating, builds,
       Lock, hand edits, Publish, Versions, the pickers, coming back to the window and the season
       read again all wait (the season's read is done once the list closes).
-    - **Locks and hand edits win** (`SetupMatchLocks`): a lock is the director's own choice (a
-      hand edit is a lock, §33), so every lock stays on each cell an update leaves holding what it
+    - **Locks and hand edits win** (`SetupMatchLocks`): a lock or a hand edit is the director's
+      own choice (§33), so every mark stays on each cell an update leaves holding what it
       held: a placement carried over, at the same or (when the day's time blocks changed) a new
       position, and an Open cell kept empty. A lock goes only with the placement it kept, when the
       director chose to take that placement out; fixed and recurring activities are never locked
       (§34). Manual Build's draft has no locks, so nothing changes there.
-    - **Whose choice it takes (2026-12-11, LOCK-5.6):** a hand edit locks its cell, so nothing
-      shows an unlocked placement was chosen by hand: an AI is no longer told it was. One
-      unlocked after a hand edit can't be told from one built, so the AI still asks first for
-      either, and the version below keeps both.
+    - **Whose choice it takes (2026-12-11, LOCK-5.6):** a hand edit marks its cell, so a
+      placement with no mark wasn't shown to be chosen by hand, and an AI isn't told it was. One
+      unlocked before 2026-12-27 after a hand edit can't be told from one built, so the AI still
+      asks first for either, and the version below keeps both.
     - **The way back:** a change that takes away or replaces a placement keeps the week as it was
       first, _Before Update to match setup_ (Auto-saved, Origin Generated, its option and locks),
       **once per opening of the list**, as on Manual Build. Versions lists it at once.
@@ -1360,9 +1363,9 @@ and accepts a counter line from the keyboard on Generated Schedule.
 ## Choices (copy and paste cells, 2026-10-21)
 
 Copy and Paste come with the week editor (Greg's decision 45; ADR 0008 part 9), the same here
-as on Manual Build. A paste is a hand edit, so **the pasted cells lock** (decision 2). A cell
+as on Manual Build. A paste is a hand edit, so builds keep the pasted cells (decision 2). A cell
 already locked is **left out** of a paste and listed (_Swim · Bunk 1 · Tuesday: locked._): a
-Lock beats what is pasted. Checked by `copyPaste.test.js` (Generated: the pasted cell locks; a
+Lock beats what is pasted. Checked by `copyPaste.test.js` (Generated: the pasted cell is marked; a
 locked cell is left out and the rest pasted).
 
 ## Choices (special days and events, 2026-10-22)
@@ -1374,7 +1377,7 @@ ADR 0014 choices 19 to 25 (Special Events slice 4; desktop ADRs
    anything not an activity, §3), never fills over it and never counts it: it is no cell to fill
    (`checks.js filledCount`), so Filled, the counter and Still to place leave it out. The server's
    re-check refuses a build that changes it ("… stays where it is"). Hand edits place and clear
-   it as on Manual Build, locked like any hand edit (decision 2).
+   it as on Manual Build, kept like any hand edit (decision 2).
 2. **A day a special day replaces is not built.** The screen passes the week's replaced dates to
    the engine (`replacedDates`, from `GeneratedInputs.specials`): `generateWeek` builds only the
    other days and sends the replaced ones back exactly as they were (the week's own cells for
@@ -1464,20 +1467,20 @@ reload…"; `GeneratedEngineNotesTest`; a hand edit's notes (5): `GeneratedHandE
 
 1. **A hand edit is never refused for setup** (Greg, engine care Q4; ADR 0008 part 12): a closed
    activity or place, a group away this week, a time a group isn't at camp, a fixed or recurring
-   activity moved, covered or cleared. It is saved locked (§G4: hand edits are locks), and
+   activity moved, covered or cleared. It is saved marked changed by hand (§33), and
    reminded of in the Why list's setup rows. A cell a fixed or recurring activity is cleared or
-   moved away from by hand is locked **empty** (`GeneratedEdits.lock`, and the editor's
+   moved away from by hand keeps the mark though **empty** (`GeneratedEdits.lock`, and the editor's
    `foldRun`, cases shared in `GeneratedEditLocksTest`), so Rebuild and Fill the open cells keep it
-   Open; a build filling it is refused (_Locked: …_). Checked by `GeneratedRefusalsTest`
+   Open; a build filling it is refused (_Changed by hand: …_). Checked by `GeneratedRefusalsTest`
    `aFixedActivityClearedByHandStaysOpenThroughABuild`.
 2. **Whole-week saves still hold the engine to every rule** (§18, `GeneratedChecks`,
    `GeneratedClosures`), on the cells that changed. A locked cell is never a changed cell
    (`checkNotLocked`), so a Rebuild, Try another or Fill the open cells that keeps a hand edit
    keeps it unchecked, whatever closure, away group or set time it goes against, while a cell the
    engine changed to a closed activity, an away group's row, a time a group isn't at camp or a
-   set-time cell is refused as before. A hand edit the director unlocks is the engine's again: a
-   full build clears it (`weekFixed.js`), and anything the engine puts there is checked. A fixed
-   or recurring activity moved by hand is never locked (`GeneratedLockCells`), but the engine
+   set-time cell is refused as before. A hand edit is the engine's again only once it is
+   cleared or undone. A fixed
+   or recurring activity moved by hand is never marked (`GeneratedLockCells`), but the engine
    keeps every fixed or recurring activity where the grid has it (protocol 2.1), so no build
    moves it back and no save sees it change. Checked by `GeneratedRefusalsTest`
    `aRebuildKeepsHandEditsAgainstSetupButRefusesTheEngineBreakingIt`.
@@ -1542,7 +1545,8 @@ The grid and the drawer (§59 to §61): none (look and screen behaviour only).
 G4:
 
 - Grid format version 2: the `"l"` list and `GridFormatVersion__c` 2 (every reader must keep
-  reading versions 1 and 2).
+  reading versions 1 and 2). Version 3 (§32) adds the marks for a cell changed by hand: every
+  reader reads 1, 2 and 3.
 - `GeneratedWeek.LockChange` actions `Lock` and `Unlock` (sent by the screen, not stored).
 
 ## Amendment: Rebuild asks nothing (Greg, 2026-11-12)
@@ -1565,7 +1569,7 @@ decision.
 
 Greg's answer (wiki design guide §3): Rebuild "generates a new one per se", the same as Generate
 on that week. The new schedule is built in full on the week's option, keeping only the
-director's own locks and hand-placed cells (a hand edit locks its cell); a generated cell is
+director's own locks and hand-placed cells; a generated cell is
 never carried over just because setup still allows it. The current schedule stays as a saved
 version first, with Undo (the amendment above). The screen's Rebuild and an agent's
 `build_week` share c/shoreshGeneratedWeek build.js, so both build this way (engine protocol
@@ -1576,3 +1580,26 @@ This supersedes engine protocol rules 10.1–10.10 (Greg 2026-10-27, "Rebuild ke
 kept, emptied or moved ("Kept everything else as it was.") and the notes behind them
 (`notes.keep`, `notes.mins`). Update to match setup (SetupMatch) never used them and is
 unchanged.
+
+## Amendment: hand edits are kept, not locked (Greg, 2026-12-27)
+
+Greg: "why are we locking hand edits to a generated schedule?", then "Yes, no padlock". Changing a
+cell twice took an Unlock in between, for a padlock the director never asked for.
+
+1. **What a hand edit leaves is the mark `2`** (§32), no longer `1`. Every build keeps it as it keeps
+   a lock (`LockGate` `byBuild`, `ScheduleGridLocks.isKept`), whichever block of a longer placement
+   carries it. By hand, or through the person's AI, the cell changes as any other.
+2. **Nothing shows it on the grid,** not even on hover (Q18). A set-time activity cleared by hand
+   stays empty through builds (LOCK-4.6) and is said in the Why list, "Cleared by hand".
+3. **Lock on such a cell makes `3`; Unlock goes back to `2`,** so a build still keeps what the person
+   made.
+4. **What replaces hand edits names them:** Apply to other weeks and Copy from another week before
+   the yes, the week kept in Versions first or nothing changed; paste, a special event, an elective
+   set and a rainy day after it, in one Undo step.
+5. **Undo puts the mark back with the activity.** The save's answer gives each mark its sender hadn't
+   seen (`SlotEdits.Result.marksFound`), so an Undo of an edit made over someone's newer hand edit
+   puts that one back marked.
+6. **Weeks saved before stay as they are:** their `1`s stay locks, unlocked as ever. A page left open
+   from before writes a `2` with its next edit, since the server marks; its Undo, which would name a
+   `1` or a blank it never saw, is refused as changed by someone else, and reloading ends it. A
+   connector of another version sends nothing (API-1.156).

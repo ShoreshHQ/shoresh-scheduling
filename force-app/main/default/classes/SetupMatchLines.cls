@@ -48,21 +48,31 @@ public with sharing class SetupMatchLines {
    * What the draft's side of a line says (before) with the marks its cells hold (kinds:
    * SetupMatchChoices.locksIn), in the grid's words (LOCK-6.1): "Locked empty" for Open cells kept
    * empty, "Swim (Locked)" for a locked placement; "Cleared by hand" and "Swim (changed by hand)"
-   * for those only changed by hand.
+   * for those only changed by hand. A line's cells can be more than one choice of theirs: each
+   * kind it takes is said ("Swim + Art (Locked, changed by hand)").
    */
   public String withLock(String before, Set<String> kinds) {
-    if (before == 'Open' && kinds.contains(SetupMatchChoices.LOCKED_EMPTY)) {
-      return 'Locked empty';
-    }
-    if (before == 'Open' && kinds.contains(SetupMatchChoices.CLEARED)) {
-      return 'Cleared by hand';
+    List<String> said = new List<String>();
+    if (before == 'Open') {
+      if (kinds.contains(SetupMatchChoices.LOCKED_EMPTY)) {
+        said.add('Locked empty');
+      }
+      if (kinds.contains(SetupMatchChoices.CLEARED)) {
+        said.add('Cleared by hand');
+      }
+      if (!said.isEmpty()) {
+        return String.join(said, ' + ');
+      }
     }
     if (kinds.contains(SetupMatchChoices.LOCKED)) {
-      return before + ' (Locked)';
+      said.add('Locked');
     }
-    return kinds.contains(SetupMatchChoices.BY_HAND)
-      ? before + ' (changed by hand)'
-      : before;
+    if (kinds.contains(SetupMatchChoices.BY_HAND)) {
+      said.add('changed by hand');
+    }
+    return said.isEmpty()
+      ? before
+      : before + ' (' + String.join(said, ', ') + ')';
   }
 
   /** What a side holds in the cells, by name ("Swim + Art"), or "Open". */

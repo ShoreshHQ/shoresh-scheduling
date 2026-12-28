@@ -5,7 +5,7 @@
  * (SetupMatchController.updateToMatchSetup) of the changes named by key, done only while the week
  * is still as read_setup_changes read it (seen), with the week locked as its screen's save locks
  * it; otherwise refused (409), nothing changed. A change that replaces a placement (locked or
- * not) or a cell locked empty (LOCK-5.6) asks first (API-1.106), naming each cell it replaces and
+ * not) or a cell locked empty or cleared by hand (LOCK-5.6) asks first (API-1.106), naming each cell it replaces and
  * which of them were chosen by hand; as on the screen, only such a change keeps a version ("Before
  * Update to match setup", Auto-saved), and the screen has no Undo for it: that version is the way
  * back (API-1.14).
@@ -34,7 +34,7 @@ global with sharing class AgentUpdateToMatch implements AgentRequest.Change, Age
   }
 
   /**
-   * Asked only when a change named replaces a placement or a cell locked empty, on the week as
+   * Asked only when a change named replaces a placement or a cell locked empty or cleared by hand, on the week as
    * read (seen): each cell of it, before and after. A week changed since (or no seen) asks nothing
    * here: the update refuses it.
    */
@@ -118,7 +118,7 @@ global with sharing class AgentUpdateToMatch implements AgentRequest.Change, Age
 
   /**
    * The screens' own update of the changes named, on the week as read (stamp): whether it kept
-   * the week first, as it does when a change replaces a placement or a cell locked empty.
+   * the week first, as it does when a change replaces a placement or a cell locked empty or cleared by hand.
    */
   private static Boolean makeChanges(
     AgentWeeks.Week week,

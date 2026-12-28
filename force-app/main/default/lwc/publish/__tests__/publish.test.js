@@ -359,6 +359,12 @@ describe("c/publish", () => {
           groupId: "g1",
           dateValue: "2026-06-29",
           blockId: "t2"
+        },
+        // The person's own choice: not counted above, so not named.
+        {
+          key: "open|g2",
+          text: "Bunk 2 · Monday · Period 2: Cleared by hand",
+          kept: true
         }
       ],
       under: {

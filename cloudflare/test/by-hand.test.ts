@@ -102,11 +102,11 @@ function withoutSwim({ records }: Screen): void {
 }
 
 describe("one change by hand", () => {
-  it("a cell given an activity is shown at once, then saved and locked (LOCK-1.1)", async () => {
+  it("a cell given an activity is shown at once, then saved as changed by hand (LOCK-1.1)", async () => {
     const screen = await opened();
     screen.records.hold();
     const done = screen.do(place(cell(0, 1), "Art"));
-    assert.equal(screen.shows(0), "Swim, Art*, Lunch, Hike, ^");
+    assert.equal(screen.shows(0), "Swim, Art, Lunch, Hike, ^");
     assert.equal(screen.now.byHand?.unsaved, 1);
     assert.equal(
       rowsOf(screen.records.week.schedule.days[0])[0],
@@ -114,7 +114,7 @@ describe("one change by hand", () => {
     );
     screen.records.letGo(true);
     await done;
-    screen.is(0, "Swim, Art*, Lunch, Hike, ^");
+    screen.is(0, "Swim, Art+, Lunch, Hike, ^");
     assert.match(screen.said ?? "", /^Placed Art · Bunk 1 · Monday · Period 2/);
     assert.deepEqual(screen.now.byHand, {
       undo: "Placed Art · Bunk 1 · Monday · Period 2",
@@ -124,7 +124,7 @@ describe("one change by hand", () => {
     });
   });
 
-  it("a longer activity takes its length, or as much as fits, and is locked whole (LOCK-4.1, LOCK-4.3)", async () => {
+  it("a longer activity takes its length, or as much as fits, and is marked whole (LOCK-4.1, LOCK-4.3)", async () => {
     const screen = await opened([
       "Swim, , Lunch, , ",
       "Art, , , , Swim*",
@@ -132,15 +132,15 @@ describe("one change by hand", () => {
       ", , , , "
     ]);
     await screen.do(place(cell(0, 3), "Hike"));
-    screen.is(0, "Swim, , Lunch, Hike*, ^*");
+    screen.is(0, "Swim, , Lunch, Hike+, ^+");
     await screen.do(place(cell(1, 3), "Hike"));
-    screen.is(1, "Art, , , Hike*, Swim*");
+    screen.is(1, "Art, , , Hike+, Swim*");
     assert.match(
       screen.said ?? "",
       /^Placed Hike · Bunk 2 · Monday · Period 4 \(1 of 2\)/
     );
     await screen.do(place(cell(0, 1), "Hike"));
-    screen.is(0, "Swim, Hike*, Lunch, Hike*, ^*");
+    screen.is(0, "Swim, Hike+, Lunch, Hike+, ^+");
   });
 
   it("a damaged row, short or starting by carrying on, is Open there and can be filled", async () => {
@@ -153,20 +153,20 @@ describe("one change by hand", () => {
     assert.equal(screen.shows(0), ", , Lunch, , ");
     await screen.do(place(cell(0, 0), "Art"));
     await screen.do(place(cell(0, 4), "Swim"));
-    screen.is(0, "Art*, , Lunch, , Swim*");
+    screen.is(0, "Art+, , Lunch, , Swim+");
   });
 
   it("over a longer activity, the whole of it goes", async () => {
     const screen = await opened();
     await screen.do(place(cell(0, 4), "Art"));
-    screen.is(0, "Swim, , Lunch, Art*, ");
+    screen.is(0, "Swim, , Lunch, Art+, ");
   });
 
-  it("moved to an Open cell: locked where it lands, its old cell Open and unlocked (LOCK-1.1)", async () => {
+  it("moved to an Open cell: changed by hand where it lands, its old cell Open and unmarked (LOCK-1.1)", async () => {
     const screen = await opened();
     await screen.do(move(cell(0, 3), cell(1, 3)));
     screen.is(0, "Swim, , Lunch, , ");
-    screen.is(1, "Art, , Lunch, Hike*, ^*");
+    screen.is(1, "Art, , Lunch, Hike+, ^+");
     assert.match(
       screen.said ?? "",
       /^Moved Hike to Bunk 2 · Monday · Period 4/
@@ -178,14 +178,14 @@ describe("one change by hand", () => {
     const screen = await opened();
     await screen.do(move(cell(0, 0), cell(3, 2, TUESDAY)));
     screen.is(0, ", , Lunch, Hike, ^");
-    screen.is(3, ", , Swim*, , ", 1);
+    screen.is(3, ", , Swim+, , ", 1);
   });
 
-  it("moved to a filled cell: swapped, both locked (LOCK-1.1)", async () => {
+  it("moved to a filled cell: swapped, both changed by hand (LOCK-1.1)", async () => {
     const screen = await opened();
     await screen.do(move(cell(0, 0), cell(1, 0)));
-    screen.is(0, "Art*, , Lunch, Hike, ^");
-    screen.is(1, "Swim*, , Lunch, , ");
+    screen.is(0, "Art+, , Lunch, Hike, ^");
+    screen.is(1, "Swim+, , Lunch, , ");
     assert.match(screen.said ?? "", /^Swapped Swim and Art/);
   });
 
@@ -236,17 +236,17 @@ describe("one change by hand", () => {
     assert.equal(screen.now.byHand?.undo, null);
   });
 
-  it("made longer, then shorter: locked just where it is (LOCK-4.1)", async () => {
+  it("made longer, then shorter: marked just where it is (LOCK-4.1)", async () => {
     const screen = await opened();
     await screen.do({ do: "resize", at: cell(0, 0), to: cell(0, 1) });
-    screen.is(0, "Swim*, ^*, Lunch, Hike, ^");
+    screen.is(0, "Swim+, ^+, Lunch, Hike, ^");
     assert.match(
       screen.said ?? "",
       /^Swim runs 2 time blocks · Bunk 1 · Monday · Period 1/
     );
     const other = await opened();
     await other.do({ do: "resize", at: cell(0, 4), to: cell(0, 3) });
-    other.is(0, "Swim, , Lunch, Hike*, ");
+    other.is(0, "Swim, , Lunch, Hike+, ");
     assert.match(
       other.said ?? "",
       /^Hike runs 1 time block · Bunk 1 · Monday · Period 4/
@@ -269,15 +269,15 @@ describe("one change by hand", () => {
   it("a set time moves, its old cell kept empty, and it is never locked (LOCK-1.3, LOCK-4.6, GEN-9.9)", async () => {
     const screen = await opened();
     await screen.do(move(cell(0, 2), cell(0, 1)));
-    screen.is(0, "Swim, Lunch, *, Hike, ^");
+    screen.is(0, "Swim, Lunch, +, Hike, ^");
     await screen.do({ do: "takeOut", at: cell(1, 2) });
-    screen.is(1, "Art, , *, , ");
+    screen.is(1, "Art, , +, , ");
   });
 
   it("a set time covered by hand is said (LOCK-4.9, GEN-9.9)", async () => {
     const screen = await opened();
     await screen.do(place(cell(0, 2), "Art"));
-    screen.is(0, "Swim, , Art*, Hike, ^");
+    screen.is(0, "Swim, , Art+, Hike, ^");
     assert.match(
       screen.said ?? "",
       /^Placed Art · Bunk 1 · Monday · Period 3 in place of Lunch/
@@ -292,7 +292,7 @@ describe("one change by hand", () => {
   it("an activity goes to a group it isn't set up for (LOCK-4.11, GEN-9.9)", async () => {
     const screen = await opened();
     await screen.do(place(cell(1, 1), "Archery"));
-    screen.is(1, "Art, Archery*, Lunch, , ");
+    screen.is(1, "Art, Archery+, Lunch, , ");
     const words = JSON.stringify(screen.now.checks);
     assert.match(
       words,
@@ -398,7 +398,7 @@ describe("cells joined across groups", () => {
   it("an elective set is changed in all the groups it is drawn over", async () => {
     const screen = await opened();
     await screen.do(place(cell(3, 0), "Art"));
-    screen.is(3, "Art*, , Lunch, , ");
+    screen.is(3, "Art+, , Lunch, , ");
     screen.is(2, "Chugim (2), , Lunch, , ");
     const other = await opened();
     await other.do(place(cell(2, 0), null));
@@ -473,7 +473,7 @@ describe("locked cells", () => {
     await screen.lock(cell(0, 4), "Unlock Bunk 1 · Monday · Period 5");
     screen.is(0, "Swim*, , Lunch, Hike, ^");
     await screen.do(place(cell(0, 4), "Art"));
-    screen.is(0, "Swim*, , Lunch, Art*, ");
+    screen.is(0, "Swim*, , Lunch, Art+, ");
   });
 
   it("a lock on any of its time blocks keeps the whole of a longer one (LOCK-4.1)", async () => {
@@ -559,17 +559,9 @@ describe("locked cells", () => {
 const theirs = (g: number, row: string) => (days: readonly Day[]) =>
   days.map((day, d) => (d === 0 ? dayOf(day, rowsOf(day).with(g, row)) : day));
 
-/** The first group's Monday as it is saved, its marks too: the screen draws only a lock. */
-const isKept = (
-  { records }: Awaited<ReturnType<typeof opened>>,
-  expected: string
-): void => {
-  assert.equal(rowsOf(records.week.schedule.days[0])[0], expected);
-};
-
 describe("Undo and Redo", () => {
   const bare = Array<string>(3).fill(", , , , ");
-  it("take back and make again the change and its locks (LOCK-5.2)", async () => {
+  it("take back and make again the change and its marks (LOCK-5.2)", async () => {
     const screen = await opened();
     await screen.do(move(cell(0, 3), cell(1, 3)));
     await screen.do(undo);
@@ -586,7 +578,7 @@ describe("Undo and Redo", () => {
     );
     await screen.do(redo);
     screen.is(0, "Swim, , Lunch, , ");
-    screen.is(1, "Art, , Lunch, Hike*, ^*");
+    screen.is(1, "Art, , Lunch, Hike+, ^+");
     assert.match(screen.said ?? "", /^Redone: /);
     await screen.do(undo);
     await screen.do(place(cell(2, 1), "Art"));
@@ -600,15 +592,17 @@ describe("Undo and Redo", () => {
   it("a lock the person chose since is left as they chose it (LOCK-5.2)", async () => {
     const screen = await opened();
     await screen.do(place(cell(0, 1), "Art"));
-    await screen.lock(cell(0, 1), "Unlock Bunk 1 · Monday · Period 2");
     await screen.lock(cell(0, 1), "Lock Bunk 1 · Monday · Period 2");
+    await screen.lock(cell(0, 1), "Unlock Bunk 1 · Monday · Period 2");
+    screen.is(0, "Swim, Art+, Lunch, Hike, ^");
+    await screen.lock(cell(0, 1), "Lock Bunk 1 · Monday · Period 2");
+    screen.is(0, "Swim, Art*+, Lunch, Hike, ^");
     await screen.do(undo);
     screen.is(0, "Swim, *, Lunch, Hike, ^");
     // The same while the locks are still on their way.
     const quick = await opened();
     await quick.do(place(cell(0, 1), "Art"));
     quick.records.hold();
-    void quick.lock(cell(0, 1), "Unlock Bunk 1 · Monday · Period 2");
     void quick.lock(cell(0, 1), "Lock Bunk 1 · Monday · Period 2");
     const last = quick.do(undo);
     quick.records.letGo(true);
@@ -616,37 +610,51 @@ describe("Undo and Redo", () => {
     quick.is(0, "Swim, *, Lunch, Hike, ^");
   });
 
-  it("ask that a cell be changed by hand again as it was, whatever lock the person chose since (LOCK-5.2)", async () => {
-    // Nothing marks a cell changed by hand yet, so no place takes one back (edited.ts): what is sent
-    // is all there is to see until hand edits do.
+  it("leave a cell changed by hand as it was, whatever lock the person chose since (LOCK-5.2)", async () => {
     const screen = await opened(["Swim+, , , , ", ...bare]);
-    const asked = (): unknown => {
-      const last = screen.records.sent.at(-1);
-      assert.ok(last?.what === "handEdit");
-      const [run] = last.runs;
-      return [run?.after, run?.locked, run?.leaves];
-    };
     await screen.do(place(cell(0, 0), "Art"));
-    assert.equal(screen.shows(0), "Art*, , , , ");
+    assert.equal(screen.shows(0), "Art, , , , ", "no padlock");
     await screen.do(undo);
-    assert.deepEqual(asked(), [["A:swim"], ["1"], ["2"]]);
-    const locked = await opened(["Swim+, , , , ", ...bare]);
-    assert.equal(locked.shows(0), "Swim, , , , ", "no padlock");
-    await locked.do(place(cell(0, 0), null));
-    isKept(locked, ", , , , ");
-    await locked.lock(cell(0, 0), "Lock Bunk 1 · Monday · Period 1");
-    await locked.do(undo);
-    const last = locked.records.sent.at(-1);
-    assert.ok(last?.what === "handEdit");
-    assert.deepEqual(last.runs[0]?.leaves, ["3"]);
+    screen.is(0, "Swim+, , , , ");
+    await screen.do(place(cell(0, 0), null));
+    screen.is(0, ", , , , ");
+    await screen.lock(cell(0, 0), "Lock Bunk 1 · Monday · Period 1");
+    await screen.do(undo);
+    screen.is(0, "Swim*+, , , , ");
   });
 
-  it("an Undo is made over the same put there by hand by someone else, whose mark stays", async () => {
+  it("an Undo puts back a mark someone else's change by hand left under the change, seen or not (LOCK-5.2)", async () => {
+    // The same activity, then a cell they emptied by hand: nothing to ask, so the save tells of it.
+    for (const [was, now] of [
+      ["Swim, , , , ", "Swim+, , , , "],
+      [", , , , ", "+, , , , "]
+    ] as const) {
+      for (const isWaiting of [false, true]) {
+        const screen = await opened([was, ...bare]);
+        screen.records.byAnother(theirs(0, now));
+        screen.records.hold();
+        const placed = screen.do(place(cell(0, 0), "Art"));
+        const undone = isWaiting ? screen.do(undo) : null;
+        screen.records.letGo(true);
+        await placed;
+        await (undone ?? screen.do(undo));
+        screen.is(0, now);
+        assert.equal(screen.now.byHand?.question, null);
+        await screen.do(redo);
+        screen.is(0, "Art+, , , , ");
+      }
+    }
+  });
+
+  it("is made at once over the same cell someone else only changed by hand: nothing locked, nothing asked", async () => {
     const screen = await opened(["Swim, , , , ", ...bare]);
-    await screen.do(place(cell(0, 0), "Art"));
-    screen.records.byAnother(theirs(0, "Art+, , , , "));
+    await screen.do(place(cell(0, 0), null));
+    screen.records.byAnother(theirs(0, "+, , , , "));
+    const before = screen.records.sent.length;
     await screen.do(undo);
-    isKept(screen, "Swim+, , , , ");
+    screen.is(0, "Swim+, , , , ");
+    assert.equal(screen.records.sent.length - before, 2, "sent once more");
+    assert.equal(screen.now.byHand?.question, null);
   });
 
   it("a cell someone else changed by hand is asked about, not called locked (LOCK-4.4)", async () => {
@@ -671,7 +679,6 @@ describe("Undo and Redo", () => {
     const screen = await opened();
     for (let i = 0; i < 26; i += 1) {
       await screen.do(place(cell(0, 1), "Art"));
-      await screen.lock(cell(0, 1), "Unlock Bunk 1 · Monday · Period 2");
       await screen.do(place(cell(0, 1), null));
     }
     let taken = 0;
@@ -713,7 +720,7 @@ describe("Undo and Redo", () => {
       ]);
       await screen.do(place(cell(0, 0), "Art"));
       await screen.do(place(cell(0, 0, TUESDAY), "Swim"));
-      screen.is(0, "Swim*, , , , ", 1);
+      screen.is(0, "Swim+, , , , ", 1);
       await screen.do(undo);
       screen.is(0, "Color War, , , , ", 1);
       await screen.do(undo);
@@ -727,23 +734,16 @@ describe("changes made faster than they save", () => {
     const screen = await opened();
     screen.records.hold();
     void screen.do(place(cell(0, 0), "Art"));
-    void screen.do(place(cell(0, 0), "Hike"));
-    assert.equal(
-      screen.said,
-      "Locked: Bunk 1 · Monday · Period 1",
-      "locked by the first"
-    );
-    void screen.do(undo);
     const last = screen.do(place(cell(0, 0), "Hike"));
-    assert.equal(screen.shows(0), "Hike*, ^*, Lunch, Hike, ^");
-    assert.equal(screen.now.byHand?.unsaved, 3);
+    assert.equal(screen.said, null, "the first locked nothing");
+    assert.equal(screen.shows(0), "Hike, ^, Lunch, Hike, ^");
+    assert.equal(screen.now.byHand?.unsaved, 2);
     screen.records.letGo(true);
     await last;
-    screen.is(0, "Hike*, ^*, Lunch, Hike, ^");
+    screen.is(0, "Hike+, ^+, Lunch, Hike, ^");
     assert.deepEqual(sentCells(screen.records), [
       "A:swim>A:art",
-      "A:art>A:swim",
-      "A:swim,>A:hike,^A:hike"
+      "A:art,>A:hike,^A:hike"
     ]);
   });
 
@@ -759,8 +759,8 @@ describe("changes made faster than they save", () => {
     assert.equal(screen.records.sent[1]?.seen, screen.records.seen);
     screen.records.letGo(true);
     await last;
-    screen.is(0, "Swim, Art*, Lunch, Hike, ^");
-    screen.is(1, "Art, Swim*, Lunch, , ");
+    screen.is(0, "Swim, Art+, Lunch, Hike, ^");
+    screen.is(1, "Art, Swim+, Lunch, , ");
   });
 
   it("Undo while the change is on its way, then Redo (LOCK-5.2)", async () => {
@@ -770,10 +770,10 @@ describe("changes made faster than they save", () => {
     void screen.do(undo);
     assert.equal(screen.shows(0), "Swim, , Lunch, Hike, ^");
     const last = screen.do(redo);
-    assert.equal(screen.shows(0), "Art*, , Lunch, Hike, ^");
+    assert.equal(screen.shows(0), "Art, , Lunch, Hike, ^");
     screen.records.letGo(true);
     await last;
-    screen.is(0, "Art*, , Lunch, Hike, ^");
+    screen.is(0, "Art+, , Lunch, Hike, ^");
     assert.equal(screen.records.sent.length, 3);
   });
 
@@ -781,11 +781,12 @@ describe("changes made faster than they save", () => {
     const screen = await opened();
     screen.records.hold();
     void screen.do(place(cell(0, 1), "Art"));
-    const last = screen.lock(cell(0, 1), "Unlock Bunk 1 · Monday · Period 2");
+    const last = screen.lock(cell(0, 1), "Lock Bunk 1 · Monday · Period 2");
     void screen.do(place(cell(0, 1), "Swim"));
+    assert.equal(screen.said, "Locked: Bunk 1 · Monday · Period 2");
     screen.records.letGo(true);
     await last;
-    screen.is(0, "Swim, Swim*, Lunch, Hike, ^");
+    screen.is(0, "Swim, Art*+, Lunch, Hike, ^");
   });
 
   it("one refused in the middle: the rest are not sent, all of it is said, and the week is as saved (CORE-6.25)", async () => {
@@ -798,7 +799,7 @@ describe("changes made faster than they save", () => {
     const last = screen.do(place(cell(3, 1), "Art"));
     screen.records.letGo(true);
     await last;
-    screen.is(0, "Swim, Art*, Lunch, Hike, ^");
+    screen.is(0, "Swim, Art+, Lunch, Hike, ^");
     screen.is(1, "Art, , Lunch, , ");
     screen.is(2, "Chugim (2), , Lunch, , ");
     assert.equal(screen.records.sent.length, 2);
@@ -812,12 +813,12 @@ describe("changes made faster than they save", () => {
       "what is saved isn't known well enough to undo"
     );
     await screen.do(place(cell(2, 1), "Art"));
-    screen.is(2, "Chugim (2), Art*, Lunch, , ");
+    screen.is(2, "Chugim (2), Art+, Lunch, , ");
   });
 
   it("no answer: can't tell, and the week is read again (CORE-6.26)", async () => {
     for (const [wrong, after] of [
-      ["reply lost", "Swim, Art*, Lunch, Hike, ^"],
+      ["reply lost", "Swim, Art+, Lunch, Hike, ^"],
       [{ failure: { kind: "noAnswer" } }, "Swim, , Lunch, Hike, ^"]
     ] as const) {
       const screen = await opened();
@@ -866,7 +867,7 @@ describe("changes made faster than they save", () => {
     await screen.do(place(cell(0, 1), "Art"));
     await second;
     screen.is(0, "Swim, , Lunch, Hike, ^");
-    screen.is(1, "Art, Swim*, Lunch, , ");
+    screen.is(1, "Art, Swim+, Lunch, , ");
     assert.match(screen.said ?? "", /^Your change wasn't saved: Placed Art/);
   });
 
@@ -906,7 +907,7 @@ describe("changes made faster than they save", () => {
     slow.resolve(undefined);
     await reloaded;
     assert.equal(reads, 1);
-    screen.is(1, "Art, Swim*, Lunch, , ");
+    screen.is(1, "Art, Swim+, Lunch, , ");
   });
 });
 
@@ -915,14 +916,14 @@ describe("someone else changed the week since", () => {
     const screen = await opened();
     screen.records.byAnother(theirs(1, "Swim, , Lunch, , "));
     await screen.do(place(cell(0, 1), "Art"));
-    screen.is(0, "Swim, Art*, Lunch, Hike, ^");
+    screen.is(0, "Swim, Art+, Lunch, Hike, ^");
     screen.is(1, "Swim, , Lunch, , ");
   });
 
   it("in its cell: keep theirs, or use yours (LOCK-4.4)", async () => {
     for (const [answer, row, sent] of [
       ["keepTheirs", "Swim, Swim, Lunch, Hike, ^", 1],
-      ["useYours", "Swim, Art*, Lunch, Hike, ^", 2]
+      ["useYours", "Swim, Art+, Lunch, Hike, ^", 2]
     ] as const) {
       const screen = await opened();
       screen.records.byAnother(theirs(0, "Swim, Swim, Lunch, Hike, ^"));
@@ -961,9 +962,9 @@ describe("someone else changed the week since", () => {
     await screen.do(place(cell(1, 1), "Swim"));
     assert.equal(screen.records.sent.length, 1);
     assert.equal(screen.now.byHand?.unsaved, 2);
-    assert.equal(screen.shows(1), "Art, Swim*, Lunch, , ");
+    assert.equal(screen.shows(1), "Art, Swim, Lunch, , ");
     await screen.do({ do: "keepTheirs" });
-    screen.is(1, "Art, Swim*, Lunch, , ");
+    screen.is(1, "Art, Swim+, Lunch, , ");
   });
 
   it("a longer change asks about every cell of theirs it would cover, whole", async () => {
@@ -991,7 +992,7 @@ describe("someone else changed the week since", () => {
       "2 cells changed since you opened it."
     );
     await screen.do({ do: "useYours" });
-    screen.is(0, "Swim, Hike*, ^*, , ");
+    screen.is(0, "Swim, Hike+, ^+, , ");
   });
 
   it("while a change waits over one they made longer, what is left of theirs shows Open", async () => {
@@ -1005,7 +1006,7 @@ describe("someone else changed the week since", () => {
     screen.records.byAnother(theirs(0, "Hike, ^, , , "));
     screen.records.letGo();
     await until(() => screen.now.byHand?.unsaved === 1);
-    assert.equal(screen.shows(0), "Art*, , , , ");
+    assert.equal(screen.shows(0), "Art, , , , ");
     screen.records.letGo(true);
     await done;
     assert.equal(
@@ -1013,7 +1014,7 @@ describe("someone else changed the week since", () => {
       "Bunk 1 · Monday · Period 2"
     );
     await screen.do({ do: "useYours" });
-    screen.is(0, "Art*, , , , ");
+    screen.is(0, "Art+, , , , ");
   });
 
   it("asked again only about what they haven't answered for (LOCK-4.4)", async () => {
@@ -1027,7 +1028,7 @@ describe("someone else changed the week since", () => {
     await screen.do({ do: "useYours" });
     assert.deepEqual(asked(), ["Bunk 1 · Monday · Period 2"]);
     await screen.do({ do: "useYours" });
-    screen.is(0, "Hike*, ^*, , , ");
+    screen.is(0, "Hike+, ^+, , , ");
   });
 
   it("they locked its cell: it stays theirs, and that is said (LOCK-4.13)", async () => {
@@ -1142,7 +1143,10 @@ describe("someone else changed the week since", () => {
     `${name} wasn't unlocked. Someone else changed this schedule since you opened it.`;
 
   it("an Unlock waiting behind a change isn't made once theirs is read: they never saw it (LOCK-4.4)", async () => {
-    const screen = await opened();
+    const screen = await opened([
+      "Swim*, , Lunch, Hike, ^",
+      "Art, , Lunch, , "
+    ]);
     screen.records.hold();
     const placed = screen.do(place(cell(0, 1), "Art"));
     const unlocked = screen.lock(cell(0, 1), "Unlock Monday");
@@ -1150,7 +1154,7 @@ describe("someone else changed the week since", () => {
     screen.records.byAnother(theirs(1, "Art*, , Lunch, , "));
     screen.records.letGo(true);
     await Promise.all([placed, unlocked]);
-    screen.is(0, "Swim, Art*, Lunch, Hike, ^");
+    screen.is(0, "Swim*, Art+, Lunch, Hike, ^");
     screen.is(1, "Art*, , Lunch, , ");
     assert.equal(screen.said, wasnt("Monday"));
     assert.equal(screen.records.sent.length, 1);
@@ -1190,16 +1194,16 @@ describe("someone else changed the week since", () => {
     const screen = await opened();
     screen.records.hold();
     void screen.do(place(cell(0, 1), "Art"));
-    void screen.lock(cell(0, 1), "Unlock Monday");
+    void screen.lock(cell(0, 1), "Lock Bunk 1");
     void screen.lock(cell(1, 0), "Lock Bunk 2");
     void screen.do(place(cell(3, 1), "Swim"));
-    const last = screen.lock(cell(3, 1), "Unlock Bunk 4");
+    const last = screen.lock(cell(3, 1), "Lock Bunk 4");
     screen.records.letGo(true);
     await last;
-    screen.is(0, "Swim, Art, Lunch, Hike, ^");
+    screen.is(0, "Swim*, Art*+, Lunch, Hike*, ^*");
     screen.is(1, "Art*, , Lunch, , ");
-    screen.is(3, "Chugim (2), Swim, Lunch, , ");
-    assert.equal(screen.said, "Unlocked Bunk 4.");
+    screen.is(3, "Chugim (2)*, Swim*+, Lunch, , ");
+    assert.equal(screen.said, "Locked Bunk 4.");
   });
 
   it("setup alone changed: a waiting Lock is still made, as nobody touched a cell", async () => {
@@ -1221,7 +1225,7 @@ describe("someone else changed the week since", () => {
     const locked = screen.lock(cell(1, 0), "Lock Bunk 2");
     await screen.do({ do: "useYours" });
     await locked;
-    screen.is(0, "Swim, Art*, Lunch, Hike, ^");
+    screen.is(0, "Swim, Art+, Lunch, Hike, ^");
     screen.is(1, "Art*, , Lunch, , ");
   });
 
@@ -1248,7 +1252,7 @@ describe("someone else changed the week since", () => {
       }
       await screen.do(place(cell(0, 1), "Art"));
       await second;
-      screen.is(0, "Swim, Art*, Lunch, Hike, ^");
+      screen.is(0, "Swim, Art+, Lunch, Hike, ^");
       screen.is(1, row);
       assert.equal(
         screen.said,
@@ -1257,13 +1261,37 @@ describe("someone else changed the week since", () => {
     }
   });
 
-  it("a Lock that wasn't made chose nothing: Undo still puts back its step's own locks (LOCK-5.2)", async () => {
+  it("a waiting Lock isn't made on a week where someone else only changed a cell by hand to what it held (LOCK-4.4)", async () => {
+    const screen = await opened();
+    const { records } = screen;
+    const read = records.read.bind(records);
+    let second: Promise<void> | undefined;
+    records.next.push("reply lost");
+    records.read = () => {
+      second ??= screen.lock(cell(1, 0), "Lock Bunk 2");
+      return read();
+    };
+    records.byAnother(theirs(1, "Art+, , Lunch, , "));
+    await screen.do(place(cell(0, 1), "Art"));
+    await second;
+    assert.equal(
+      rowsOf(records.week.schedule.days[0])[1],
+      "Art+, , Lunch, , ",
+      "no lock"
+    );
+    assert.match(screen.said ?? "", /Bunk 2 wasn't locked\./);
+  });
+
+  it("a Lock that wasn't made chose nothing: Undo still puts back its step's own marks (LOCK-5.2)", async () => {
     const screen = await opened();
     await screen.do(place(cell(0, 1), "Art"));
     screen.records.byAnother(theirs(1, "Swim, , Lunch, , "));
-    await screen.lock(cell(0, 1), "Unlock Bunk 1 · Monday · Period 2");
-    assert.equal(screen.said, wasnt("Bunk 1 · Monday · Period 2"));
-    screen.is(0, "Swim, Art*, Lunch, Hike, ^");
+    await screen.lock(cell(0, 1), "Lock Bunk 1 · Monday · Period 2");
+    assert.equal(
+      screen.said,
+      wasnt("Bunk 1 · Monday · Period 2").replace("unlocked", "locked")
+    );
+    screen.is(0, "Swim, Art+, Lunch, Hike, ^");
     await screen.do(undo);
     screen.is(0, "Swim, , Lunch, Hike, ^");
   });
@@ -1352,7 +1380,7 @@ describe("someone else changed the week since", () => {
     });
     await screen.do(place(cell(0, 1), "Swim"));
     assert.equal(screen.shows(1), "Pottery, , Lunch, , ");
-    assert.equal(screen.shows(0), "Swim, Swim*, Lunch, Hike, ^");
+    assert.equal(screen.shows(0), "Swim, Swim, Lunch, Hike, ^");
   });
 });
 

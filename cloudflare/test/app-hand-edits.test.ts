@@ -5,6 +5,7 @@
  */
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
+import { day } from "../../screens/records/records.ts";
 import type { RowChange } from "../../screens/records/setup.ts";
 import { campWithTimes } from "../app/camps.ts";
 import type { CampInTab } from "../app/door/camp.ts";
@@ -93,13 +94,14 @@ const cell = (day: DayView, g: number, b: number): string => {
     ? ""
     : `${at === b ? "" : "^"}${item.kind}:${item.id ?? item.name}`;
 };
-/** One group's day, a cell and its lock each: "A:a1*" is locked. */
+/** One group's day, a cell and its marks each: "A:a1*" is locked, "A:a1+" changed by hand, "A:a1*+" both. */
 const row = ({ days }: Pick<View, "days">, d: number, g: number): string[] => {
   const day = days[d];
   assert.ok(day);
   const locks = (day.locks[g] ?? "").split(",");
   return day.blocks.map(
-    (_, b) => `${cell(day, g, b)}${locks[b] === "1" ? "*" : ""}`
+    (_, b) =>
+      `${cell(day, g, b)}${{ "1": "*", "2": "+", "3": "*+" }[locks[b] ?? ""] ?? ""}`
   );
 };
 
@@ -276,7 +278,7 @@ describe("a cell changed by hand, told apart from a locked one", () => {
       assert.deepEqual(
         row(shown, 0, 0)
           .slice(1, 3)
-          .map((one) => one.replace("*", "")),
+          .map((one) => one.replace(/[*+]+$/, "")),
         [SWIM, `^${SWIM}`]
       );
       assert.equal(shown.days[0]?.locks[0], kept, marks);
@@ -295,7 +297,7 @@ describe("a cell changed by hand, told apart from a locked one", () => {
         )
       );
     }
-    assert.deepEqual(row(await inputs(), 0, 0)[1], SWIM);
+    assert.deepEqual(row(await inputs(), 0, 0)[1], `${SWIM}+`);
   });
 
   it("is what an Undo leaves when it says so, where it was", async () => {
@@ -310,22 +312,59 @@ describe("a cell changed by hand, told apart from a locked one", () => {
       ]);
       assert.deepEqual(conflicts, []);
       assert.equal(schedule.days[0]?.locks[0], `,${mark},,,,`);
-      assert.equal(row(schedule, 0, 0)[1]?.replace("*", ""), ARCHERY);
+      assert.equal(row(schedule, 0, 0)[1]?.replace(/[*+]+$/, ""), ARCHERY);
     }
   });
 
-  it("is never made up by an Undo, nor any mark there is none of", async () => {
+  it("is one of three marks in a kept day: any other isn't read as one", () => {
+    const kept = (locks: string): unknown =>
+      day(
+        {
+          date: MONDAY,
+          blocks: [],
+          groups: [],
+          items: [],
+          rows: [],
+          locks: [locks]
+        },
+        "day"
+      );
+    for (const locks of ["", "1,2,3", ",,3", "2,"]) {
+      assert.doesNotThrow(() => kept(locks), locks);
+    }
+    for (const locks of ["4", "0", ",9", "12", "2,x", "1 "]) {
+      assert.throws(() => kept(locks), locks);
+    }
+  });
+
+  it("comes back with an Undo that names it, and no mark there is none of does", async () => {
     camp = openCamp(CAMP, tab());
     await buildNothing();
     const before = await inputs();
-    for (const leaves of [["2"], ["3"], ["4"], ["2 "], [], ["", ""]]) {
+    for (const leaves of [["4"], ["2 "], [], ["", ""]]) {
       await assert.rejects(
         edit([{ before: [""], after: [ARCHERY], leaves }]),
         refusedWith(UNREADABLE),
         JSON.stringify(leaves)
       );
     }
+    // Nor is a list of what was seen filled in or cut to fit.
+    for (const seen of [["4"], ["2 "], [], ["", ""]]) {
+      await assert.rejects(
+        edit([{ before: [""], after: [ARCHERY], seen }]),
+        refusedWith(UNREADABLE),
+        JSON.stringify(seen)
+      );
+    }
     assert.deepEqual(await inputs(), before);
+    for (const mark of ["2", "3"]) {
+      open();
+      await buildNothing();
+      const back = await edit([
+        { before: [""], after: [ARCHERY], leaves: [mark] }
+      ]);
+      assert.equal(back.schedule.days[0]?.locks[0], `${mark},1,,,,`);
+    }
   });
 });
 
@@ -335,13 +374,13 @@ describe("a hand edit on Generated Schedule", () => {
     await buildNothing();
   });
 
-  it("is made, locked, answered with the week and its revision, and there after a reload (LOCK-1.1)", async () => {
+  it("is made, marked changed by hand, answered with the week and its revision, and there after a reload (LOCK-1.1)", async () => {
     const before = await inputs();
     assert.deepEqual(row(before, 0, 0), ["", "A:a0*", "", "", LUNCH, ""]);
     const saved = await edit([{ before: [""], after: [ARCHERY] }]);
     assert.deepEqual(saved.conflicts, []);
     assert.deepEqual(row(saved.schedule, 0, 0), [
-      "A:a1*",
+      "A:a1+",
       "A:a0*",
       "",
       "",
@@ -358,31 +397,29 @@ describe("a hand edit on Generated Schedule", () => {
     assert.deepEqual(row(now, 0, 0), row(saved.schedule, 0, 0));
     assert.equal(now.revision, saved.revision);
     assert.notEqual(saved.revision, before.revision);
-    // Left Open again, it is unlocked.
+    // Left Open again, it has no mark.
     const cleared = await edit([
-      { before: [ARCHERY], after: [""], seen: ["1"], leaves: [""] }
+      { before: [ARCHERY], after: [""], seen: ["2"] }
     ]);
     assert.equal(row(cleared.schedule, 0, 0)[0], "");
   });
 
-  it("locks a whole placement as it is left, and never a fixed activity (LOCK-1.3, LOCK-4.1)", async () => {
+  it("marks a whole placement as it is left, and never a fixed activity (LOCK-1.3, LOCK-4.1)", async () => {
     const long = await edit([
       { first: 2, before: ["", ""], after: [CANOE, `^${CANOE}`] }
     ]);
-    assert.deepEqual(row(long.schedule, 0, 0).slice(2, 4), ["A:a4*", "^A:a4*"]);
-    // Moved by hand, a fixed activity isn't locked where it lands; its own cell is kept empty.
+    assert.deepEqual(row(long.schedule, 0, 0).slice(2, 4), ["A:a4+", "^A:a4+"]);
+    // Moved by hand, a fixed activity isn't marked where it lands; its own cell stays empty through builds.
     const moved = await edit([
       { first: 4, before: [LUNCH, ""], after: ["", LUNCH] }
     ]);
-    assert.deepEqual(row(moved.schedule, 0, 0).slice(4), ["*", LUNCH]);
+    assert.deepEqual(row(moved.schedule, 0, 0).slice(4), ["+", LUNCH]);
   });
 
   it("swaps two groups' cells in one step, or neither", async () => {
     await edit([{ before: [""], after: [ARCHERY] }]);
     await edit([{ group: "g01", before: [""], after: [CANOE] }]);
-    const seen = ["1"];
-    const unlock = { action: "Unlock", dateValue: MONDAY };
-    await lock(unlock);
+    const seen = ["2"];
     const swap = [
       { before: [ARCHERY], after: [CANOE] },
       { group: "g01", before: [CANOE], after: [ARCHERY] }
@@ -392,11 +429,11 @@ describe("a hand edit on Generated Schedule", () => {
       { group: "g01", before: [SWIM], after: [ARCHERY] }
     ]);
     assert.deepEqual(beaten.conflicts, [0]);
-    assert.equal(row(beaten.schedule, 0, 0)[0], ARCHERY);
+    assert.equal(row(beaten.schedule, 0, 0)[0], "A:a1+");
     const made = await edit(swap);
-    assert.equal(row(made.schedule, 0, 0)[0], "A:a4*");
-    assert.equal(row(made.schedule, 0, 1)[0], "A:a1*");
-    // Undo leaves the locks from before (LOCK-5.2), though the cells are locked now.
+    assert.equal(row(made.schedule, 0, 0)[0], "A:a4+");
+    assert.equal(row(made.schedule, 0, 1)[0], "A:a1+");
+    // Undo leaves the marks from before (LOCK-5.2), though the cells are changed by hand now.
     const undone = await edit([
       { before: [CANOE], after: [ARCHERY], seen, leaves: [""] },
       { group: "g01", before: [ARCHERY], after: [CANOE], seen, leaves: [""] }
@@ -423,7 +460,7 @@ describe("a hand edit on Generated Schedule", () => {
     });
     const made = await edit([over]);
     assert.deepEqual(made.conflicts, []);
-    assert.equal(row(made.schedule, 0, 0)[1], "A:a1*");
+    assert.equal(row(made.schedule, 0, 0)[1], "A:a1+");
   });
 
   it("names a group with its division when another has its name (DIV-1.4)", async () => {
@@ -445,6 +482,7 @@ describe("a hand edit on Generated Schedule", () => {
     // As the editor sends it, the whole placement is in the run; a lone end is unreadable.
     await assert.rejects(edit([longer]), refusedWith(UNREADABLE));
     await edit([{ first: 2, before: ["", ""], after: [CANOE, `^${CANOE}`] }]);
+    await lock({ dateValue: MONDAY, groupId: "g00", blockId: "b2" });
     const shorter = {
       first: 2,
       before: [CANOE, `^${CANOE}`],
@@ -462,7 +500,7 @@ describe("a hand edit on Generated Schedule", () => {
     const before = await inputs();
     const beaten = await edit([{ before: [""], after: [CANOE] }]);
     assert.deepEqual(beaten.conflicts, [0]);
-    assert.equal(row(beaten.schedule, 0, 0)[0], "A:a1*");
+    assert.equal(row(beaten.schedule, 0, 0)[0], "A:a1+");
     assert.deepEqual(await inputs(), before);
   });
 
@@ -632,7 +670,7 @@ describe("a hand edit on Generated Schedule", () => {
     })) as { conflict: boolean };
     assert.equal(result.conflict, false);
     const now = await inputs();
-    assert.equal(row(now, 0, 0)[0], "A:a1*");
+    assert.equal(row(now, 0, 0)[0], "A:a1+");
     assert.ok(row(now, 0, 1).some((one) => one.startsWith("A:")));
   });
 });
@@ -649,21 +687,26 @@ describe("Lock and Unlock", () => {
     const all = { action: "Unlock", dateValue: MONDAY };
     const none = await lock(all);
     assert.equal(none.conflict, false);
-    assert.deepEqual(none.schedule.days[0]?.locks, []);
+    // What was changed by hand still says so: Unlock takes off a lock alone (LOCK-1.2).
+    assert.deepEqual(none.schedule.days[0]?.locks.slice(0, 3), [
+      "2,,,,,",
+      "2,,,,,",
+      ",,,,,"
+    ]);
     assert.equal(none.revision, (await inputs()).revision);
 
     const groupsDay = await lock({ dateValue: MONDAY, groupId: "g00" });
     assert.deepEqual(row(groupsDay.schedule, 0, 0), [
-      "A:a1*",
+      "A:a1*+",
       "A:a0*",
       "",
       "",
       LUNCH,
       ""
     ]);
-    assert.equal(row(groupsDay.schedule, 0, 1)[0], ARCHERY);
+    assert.equal(row(groupsDay.schedule, 0, 1)[0], "A:a1+");
     const day = await lock({ dateValue: MONDAY });
-    assert.equal(row(day.schedule, 0, 1)[0], "A:a1*");
+    assert.equal(row(day.schedule, 0, 1)[0], "A:a1*+");
     // One Open cell by itself is kept empty; Unlock on its group reaches it.
     const empty = await lock({
       dateValue: MONDAY,
@@ -672,8 +715,8 @@ describe("Lock and Unlock", () => {
     });
     assert.equal(row(empty.schedule, 0, 0)[2], "*");
     const group = await lock({ action: "Unlock", groupId: "g00" });
-    assert.ok(row(group.schedule, 0, 0).every((one) => !one.endsWith("*")));
-    assert.equal(row(group.schedule, 0, 1)[0], "A:a1*");
+    assert.ok(row(group.schedule, 0, 0).every((one) => !one.includes("*")));
+    assert.equal(row(group.schedule, 0, 1)[0], "A:a1*+");
   });
 
   it("change nothing on a week someone saved since, nor when they name nothing", async (t) => {

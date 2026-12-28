@@ -12,7 +12,7 @@ import {
   withoutSchedule,
   type Listed
 } from "./version-rows.ts";
-import { isWeekOf, lockPlaced } from "./whole-week.ts";
+import { isWeekOf, markPlaced } from "./whole-week.ts";
 import { inSentence } from "./words.ts";
 
 /**
@@ -82,7 +82,7 @@ export function deleteVersion(
 
 /**
  * Into the built week, whole, with everything else kept beside it; false: someone saved the week since.
- * What Generated Schedule didn't build was placed by a person: it comes back locked.
+ * What Generated Schedule didn't build was placed by a person: it comes back changed by hand.
  */
 async function intoGenerated(
   { camp }: Here,
@@ -103,7 +103,7 @@ async function intoGenerated(
               days:
                 version.origin === "Generated"
                   ? version.days
-                  : lockPlaced(version.days),
+                  : markPlaced(version.days),
               // The engine's notes were about the week it replaces.
               notes: null
             },

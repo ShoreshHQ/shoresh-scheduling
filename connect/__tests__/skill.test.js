@@ -22,7 +22,7 @@ function skillTexts(dir = SKILL, out = {}) {
 const TOOLS = new Set(CAPABILITIES.map((c) => c.name));
 // The few input and answer field names the skill names that aren't tools, each checked to be one
 // a tool really takes or says. Anything else snake_case must be a tool, so a misspelt tool fails.
-const FIELDS = new Set(["open_questions"]);
+const FIELDS = new Set(["open_questions", "cleared_by_hand", "needs_a_look"]);
 const INPUTS = new Set(
   CAPABILITIES.flatMap((c) => Object.keys(c.inputSchema.properties || {}))
 );
@@ -97,9 +97,20 @@ describe("the Shoresh skill", () => {
     ]);
   });
 
-  it("listsOnlyRealFields: every field name the skill may name is one a tool really takes", () => {
+  it("listsOnlyRealFields: every field name the skill may name is one a tool really takes or answers", () => {
+    // What read_week_checks answers is written by the screen's own counter (lines.js).
+    const counter = fs.readFileSync(
+      path.join(
+        __dirname,
+        "../../force-app/main/default/lwc/weekChecks/lines.js"
+      ),
+      "utf8"
+    );
     for (const field of FIELDS)
-      expect([field, INPUTS.has(field)]).toEqual([field, true]);
+      expect([
+        field,
+        INPUTS.has(field) || counter.includes(`${field}: `)
+      ]).toEqual([field, true]);
   });
 
   it("isAnAgentSkill: SKILL.md's header has the open format's fields only, its name the folder's", () => {
@@ -169,5 +180,48 @@ describe("rainy day's plain words", () => {
         path.join("camp-scheduling", "reference", "special-days.md")
       ];
     expect(flat(note)).toContain(RAINY_DAY_RULE);
+  });
+});
+
+// LOCK-4.6, API-1.30: a cell the person emptied on purpose is never offered to be filled, wherever
+// an AI reads about Open cells.
+describe("what an AI is told of cells cleared or changed by hand", () => {
+  const texts = skillTexts();
+  const guide = (name) =>
+    texts[path.join("camp-scheduling", "reference", name)].replace(/\s+/g, " ");
+  const told = (name) => CAPABILITIES.find((c) => c.name === name).description;
+
+  it("read_week_checks, its guide and the publishing guide say what cleared_by_hand means", () => {
+    for (const text of [
+      told("read_week_checks"),
+      guide("reading-checks.md"),
+      guide("publishing-and-versions.md")
+    ]) {
+      expect(text).toMatch(/cleared_by_hand/);
+      expect(text).toMatch(/emptied on purpose/);
+      expect(text).toMatch(/[Nn]ever offer to fill it/);
+    }
+  });
+
+  it("read_week_checks and its guide say what needs_a_look counts", () => {
+    for (const text of [told("read_week_checks"), guide("reading-checks.md")]) {
+      expect(text).toMatch(/needs_a_look/);
+      expect(text).toMatch(/Manual Build week that is only Open or short/);
+    }
+  });
+
+  it("every build says it keeps hand edits, and none calls a hand edit a lock", () => {
+    for (const name of [
+      "build_week",
+      "try_another_option",
+      "bring_back_option"
+    ]) {
+      expect(told(name)).toMatch(/[Ll]ocked cells and hand edits are kept/);
+      expect(told(name)).not.toMatch(/hand edits that aren't locked/);
+    }
+    expect(told("fill_open_cells")).toMatch(
+      /a cell locked empty or cleared by hand stays empty/
+    );
+    expect(guide("building-a-week.md")).not.toMatch(/becomes a lock/);
   });
 });

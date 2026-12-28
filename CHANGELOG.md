@@ -30,6 +30,11 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Changed
 
+- Generated Schedule: a cell you change by hand is no longer locked. Rebuild still keeps it, you can
+  change it again without unlocking it, and it shows no padlock; only a cell you lock yourself does.
+  Weeks saved before keep the locks they have (2026-12-28).
+- Generated Schedule: a paste, a special event, an elective set or a rainy day put over cells you had
+  changed by hand says so, and Apply to other weeks names them before you say yes (2026-12-28).
 - Elective Seats: picking another week, schedule or version takes the seats on screen away at once, so
   Finalize, Assign and Clear can only act on the week you see named, even when the one you picked is
   slow to open or can't be opened (2026-12-27, #918).
@@ -124,6 +129,12 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Fixed
 
+- Generated Schedule: when you choose Use Yours over a cell someone else locked, then Undo, their lock
+  comes back with their activity, so Rebuild keeps it (2026-12-28, #934).
+- Build's list counts every Open cell. It counted only those with a reason to show, so it could say
+  "1 Open" for a week with 34 (2026-12-28, #934).
+- Your AI says a week needs a look exactly when the screen marks it: also for Open cells with no reason
+  listed, and no longer for a Manual Build week that is only unfinished (2026-12-28, #934).
 - Dragging a camper onto an elective, or files onto an import, works every time, also let go quickly or
   between two electives (2026-12-27).
 - When you switch quickly between camps, seasons, weeks or saved versions, the one you chose is the

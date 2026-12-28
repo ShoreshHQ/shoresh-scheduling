@@ -7,6 +7,7 @@ import {
   readOtherPrograms
 } from "c/engine";
 import { campFirstDay, campShortWeek, nameDaysFor } from "c/importEngine";
+import { BY_HAND, LOCKED, LOCKED_BY_HAND } from "c/scheduleViews";
 import { buildTerms } from "c/terms";
 
 /**
@@ -128,9 +129,17 @@ function dayToSave(day) {
   };
 }
 
+const MARKS = new Set([LOCKED, BY_HAND, LOCKED_BY_HAND]);
+
+/** A kept cell ({ date, groupId, blockId }), with its mark when it says more than "locked". */
+export function lockFor(cell, mark) {
+  return mark === BY_HAND || mark === LOCKED_BY_HAND ? { ...cell, mark } : cell;
+}
+
 /**
  * The engine's locks ({ date, groupId, blockId }) from the days as the server sends them: each
- * day's lock rows, one per group like its rows, each cell "1" (locked) or empty.
+ * day's lock rows, one per group like its rows, each cell its mark or empty. A build keeps every
+ * marked cell. The mark comes along on a cell changed by hand (lockFor).
  */
 export function locksOf(days) {
   const locks = [];
@@ -139,12 +148,17 @@ export function locksOf(days) {
       String(row)
         .split(",")
         .forEach((cell, b) => {
-          if (cell === "1" && day.groups[g] && day.blocks[b]) {
-            locks.push({
-              date: day.dateValue,
-              groupId: day.groups[g].id,
-              blockId: day.blocks[b].id
-            });
+          if (MARKS.has(cell) && day.groups[g] && day.blocks[b]) {
+            locks.push(
+              lockFor(
+                {
+                  date: day.dateValue,
+                  groupId: day.groups[g].id,
+                  blockId: day.blocks[b].id
+                },
+                cell
+              )
+            );
           }
         });
     });
@@ -155,7 +169,7 @@ export function locksOf(days) {
 /**
  * How the engine builds for each action: Fill the open cells keeps every filled cell; Generate,
  * Try another and Rebuild build the week fresh, keeping only the director's locks and hand-placed
- * cells (a hand edit locks its cell), so Rebuild is Generate on the same option (protocol 10.13,
+ * cells (a cell changed by hand), so Rebuild is Generate on the same option (protocol 10.13,
  * Greg 2026-11-12).
  */
 function modeOf(action) {

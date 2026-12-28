@@ -65,7 +65,7 @@ describe("closures and groups away", () => {
         activity("arts")
       ],
       // Rainy day switched both bunks' b0 Swim to Arts. On Generated Schedule it is saved as a
-      // hand edit, which locks what it changes; g2's lock has since been taken off.
+      // hand edit, which a build keeps; g2's has since been freed.
       cells: [
         { day: 0, group: "g1", block: "b0", act: "arts" },
         { day: 0, group: "g2", block: "b0", act: "arts" }

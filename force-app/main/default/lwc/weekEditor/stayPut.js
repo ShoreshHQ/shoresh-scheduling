@@ -108,8 +108,12 @@ export function heldThrough(page, steps) {
  * through. Nothing else clears a question, but a week taken off the editor (dropWaiting).
  */
 export function answerQuestion(page, act) {
+  const question = page.conflict;
+  if (!question) {
+    // Answered already (a second press before the question went): nothing is asked of it again.
+    return;
+  }
   heldThrough(page, () => {
-    const question = page.conflict;
     page.conflict = null;
     act(question);
     page.saveNext();

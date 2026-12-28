@@ -107,13 +107,18 @@ public class WeekApplyTestData {
   }
 
   public static Boolean isLocked(Id draftId, Date day, List<String> cell) {
+    return ScheduleGridLocks.saysLocked(markAt(draftId, day, cell));
+  }
+
+  /** The cell's mark (ScheduleGridLocks), '' for none. */
+  public static String markAt(Id draftId, Date day, List<String> cell) {
     for (ScheduleDays.DayGrid read : ScheduleDays.read(draftId)) {
       if (read.day == day) {
         List<Integer> at = positions(read.grid, cell[0], cell[1]);
-        return ScheduleGridLocks.isLocked(read.grid, at[0], at[1]);
+        return ScheduleGridLocks.markAt(read.grid, at[0], at[1]);
       }
     }
-    return false;
+    return '';
   }
 
   /** Marks a cell switched to its rain plan, as a rainy day leaves it (RainMarks). */

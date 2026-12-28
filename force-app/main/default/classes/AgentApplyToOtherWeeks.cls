@@ -185,7 +185,8 @@ global with sharing class AgentApplyToOtherWeeks implements AgentRequest.Change,
   }
 
   private static String lists(WeekApply.Outcome outcome) {
-    return listed('Locked, kept', outcome.keptLocked) +
+    return listed('Changed by hand, replaced', outcome.handEditsReplaced) +
+      listed('Locked, kept', outcome.keptLocked) +
       listed('Can\'t go', outcome.leftOut) +
       listed('Not placed', outcome.notPlaced);
   }

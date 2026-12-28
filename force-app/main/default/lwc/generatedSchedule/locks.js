@@ -4,8 +4,15 @@
  * setLocks); this only says what is worth offering, so the menu never offers a change that would
  * do nothing. Pure: no server, no screen.
  */
-import { LOCK, UNLOCK } from "c/generatedWeek";
-import { dayLabel, groupCells } from "c/scheduleViews";
+import { LOCK, UNLOCK, lockFor } from "c/generatedWeek";
+import {
+  LOCKED,
+  dayLabel,
+  groupCells,
+  keysOfMark,
+  markAt
+} from "c/scheduleViews";
+import { lockOf } from "./editing";
 
 const SET_TIME = new Set(["F", "R"]);
 
@@ -13,11 +20,25 @@ function cellKey(dateValue, groupId, blockId) {
   return `${dateValue}|${groupId}|${blockId}`;
 }
 
-/** The locked cells ("date|groupId|blockId"), from the data module's locks. */
+/**
+ * The locks as the editor takes them, from the data module's: each locked cell's key
+ * ("date|groupId|blockId"), and the hand key of one changed by hand (c/scheduleViews keysOfMark).
+ */
 export function lockedKeys(locks) {
   return new Set(
-    (locks || []).map((l) => cellKey(l.date, l.groupId, l.blockId))
+    (locks || []).flatMap((l) =>
+      keysOfMark(cellKey(l.date, l.groupId, l.blockId), l.mark || LOCKED)
+    )
   );
+}
+
+/** The data module's locks from the editor's keys: lockedKeys the other way. */
+export function locksFrom(keys) {
+  const marks = new Set(keys);
+  const cells = new Set(
+    [...marks].map((key) => key.split("|").slice(0, 3).join("|"))
+  );
+  return [...cells].map((key) => lockFor(lockOf(key), markAt(marks, key)));
 }
 
 /**
