@@ -13,14 +13,14 @@ recognised by its English sentence. Moving the screens file by file would carry 
 **The shape.** A few deep modules in strict TypeScript, with no framework and no platform. Each
 place a camp can keep its records brings its own adapter; each drawing layer only asks and draws.
 
-| Module         | Doorway                                                                  | What it hides                                                                                                                                        |
-| -------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Camp records   | `read(what)`, `save(change)`: an answer or a `Failure` (`core-shape.md`) | Where records live, field names, error shapes                                                                                                        |
-| Open season    | `openSeason(id)`: `state`, `change(edit)`, `onChange`                    | Row order, what was seen, refreshing, late answers                                                                                                   |
-| Open week      | `openWeek(program, week, mode)`: `state`, `do(action)`, `onChange`       | Generate, edits, locks, undo, the save queue, conflicts, checks, versions, publishing. Manual and Generated are two modes of one thing (register 72) |
-| Import         | `startImport(kind, files)`: `review`, `answer(...)`, `save()`            | Reading files, questions, the plan (register 83)                                                                                                     |
-| Elective seats | `openRun(...)`: `state`, `do(action)`                                    | Runs, seats, long saves, late answers                                                                                                                |
-| Camp words     | `say(thing, words)`                                                      | Camp terms, days, lists, failure sentences (register 84)                                                                                             |
+| Module         | Doorway                                                                                                             | What it hides                                                                                                                                        |
+| -------------- | ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Camp records   | `read(what)`, `save(change)`: an answer or a `Failure` (`core-shape.md`)                                            | Where records live, field names, error shapes                                                                                                        |
+| Open season    | `openSeason(id)`: `state`, `change(edit)`, `onChange`                                                               | Row order, what was seen, refreshing, late answers                                                                                                   |
+| Open week      | `openWeek(program, week, mode)`: `state`, `do(action)`, `onChange`                                                  | Generate, edits, locks, undo, the save queue, conflicts, checks, versions, publishing. Manual and Generated are two modes of one thing (register 72) |
+| Import         | `startImport(kind, files)`: `review`, `answer(...)`, `save()`                                                       | Reading files, questions, the plan (register 83)                                                                                                     |
+| Elective seats | `openRun(...)`: `state`, `onChange`, `read`, `pick`, `goTo`; `took`, `readRuns`, `closed` until the saves are in it | Runs, seats, long saves, late answers                                                                                                                |
+| Camp words     | `say(thing, words)`                                                                                                 | Camp terms, days, lists, failure sentences (register 84)                                                                                             |
 
 The Rust core sits beneath them and stays the one home of the engine's rules. Focus, dragging,
 animation and the Roots pictures stay in each drawing layer. Kept as they are, but typed: the build
@@ -50,10 +50,11 @@ one edit cost up to 8 calls.
 ## Elective Seats, slice by slice
 
 Planned 2026-12-27, from today's screen (`lwc/electiveSeats`: `electiveSeats.js` 2,087 lines,
-`seats.js` 1,145, cut in slice 2 into `reading.js`, `choiceTimes.js`, `asking.js` and `board.js`). A new file, `screens/seats/open-run.ts`, will open a run: `openRun(...)` will give `state`, `do(action)`
-and `onChange`, as the open week does. It will hide which run is open for a week, set and schedule, the
-revision, a save that takes several parts, an answer that comes after the person has gone elsewhere,
-"changed since", undo and redo, and what the core is asked. A drawing layer will see rows, sentences
+`seats.js` 1,145, cut in slice 2 into `reading.js`, `choiceTimes.js`, `asking.js` and `board.js`). A new file, `screens/seats/open-run.ts`, opens a run. Built in slice 6: `openRun(...)` gives `state`,
+`onChange` and `visit`; `read`, `pick` and `goTo` for where the person is; and `took`, `readRuns` and `closed`, by which today's page
+tells it what a save or Clear did. Those three and `visit` go as slices 9 to 11 bring the saves in here. It hides
+which run is open for a week, set and schedule, and an answer that comes after the person has gone elsewhere. With the
+saves it will hide the revision, a save that takes several parts, "changed since", undo and redo, and what the core is asked. A drawing layer will see rows, sentences
 and what may be done now.
 
 **Where the two files really split, by what the code does**
@@ -110,6 +111,8 @@ and what may be done now.
    before it, whole, over chosen and made-up visits (`cloudflare/test/seats-open-as-today.test.ts`, long on
    GitHub by `skills/engine-proof`) and to the rules (`seats-open-run-rules.test.ts`).
    Gone from the page: `whichRun.js` (`loadSituation` to `afterPick`), whole.
+   **For slices 7 to 10:** a message now has two owners. A read that failed is `state`'s `problem`; a save that failed is
+   the page's `error`, where today's page shows both. The typed page needs one way to put either away.
 7. **The heading and the pickers** drawn by the typed page. Register 207 ("Elective seats" in the core, the
    rulebook and Apex) is mended here. Goes: their part of the html, the css and the getters.
 8. **The board, to look at,** drawn by the typed page. Goes: its part of the html, the css and the getters.

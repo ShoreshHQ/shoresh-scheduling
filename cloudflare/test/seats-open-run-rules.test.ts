@@ -37,7 +37,7 @@ const info = (
   id: string,
   setId: string,
   scheduleId: string,
-  status = "Committed"
+  status: RunInfo["status"] = "Committed"
 ): RunInfo => ({
   id,
   setId,

@@ -17,7 +17,7 @@ export interface RunInfo {
   readonly setId: string;
   readonly weekId: string;
   readonly scheduleId: string;
-  readonly status: string;
+  readonly status: "Committed" | "Final";
 }
 /** What of a season's setup says where a run can be. */
 export interface SeatsSetup {

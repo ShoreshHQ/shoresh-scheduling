@@ -228,9 +228,6 @@ export const WhichRun = (Base: new () => object) =>
     get runsHere() {
       return this.#now?.versions ?? [];
     }
-    get isLoaded(): boolean {
-      return this.#now !== null;
-    }
     get hasNoSets(): boolean {
       return typeof this.#now?.noSets === "string";
     }

@@ -431,6 +431,40 @@ it("ELECT-5.12: what is said about Week 1 while Week 2 is read is outside the bu
   expect($(element, '[aria-busy="true"] [role="alert"]')).toBeNull();
 });
 
+it("the cursor stays on the board's cell as a message comes and goes, and on the week's picker while that week is read", async () => {
+  const element = await start();
+  const cell = $(element, "button[data-cell]");
+  const picker = $(element, 'c-rail-picker[data-id="week"]');
+  const focused = () => element.shadowRoot.activeElement;
+  cell.focus();
+  expect(focused()).toBe(cell);
+
+  // The same seats read again: they stay, with what is said of the read that failed.
+  const again = held(openRun);
+  await readAgain(element);
+  expect(focused()).toBe(cell);
+  again.reject({ body: { message: "No." } });
+  await flush();
+  expect($(element, '[role="alert"]')).not.toBeNull();
+  expect(focused()).toBe(cell);
+  $(element, '[data-id="error-close"]').click();
+  await flush();
+  expect($(element, '[role="alert"]')).toBeNull();
+  expect(focused()).toBe(cell);
+
+  // Another week takes the board away; the picker it was chosen from stays, and keeps the cursor.
+  picker.tabIndex = 0;
+  picker.focus();
+  const weekTwo = held(openRun);
+  await pickWeekTwo(element);
+  expect($(element, "button[data-cell]")).toBeNull();
+  expect(focused()).toBe(picker);
+  weekTwo.reject({ body: { message: "No." } });
+  await flush();
+  expect($(element, '[role="alert"]')).not.toBeNull();
+  expect(focused()).toBe(picker);
+});
+
 it("ELECT-5.12: the work area says it is busy only while another week is read", async () => {
   const element = await start();
   const busy = () => $(element, '[data-id="work"]').getAttribute("aria-busy");
