@@ -53,6 +53,70 @@ interface Camp {
   readonly runs: readonly Run[];
   /** Campers no longer in any run (API-4.3). */
   readonly withdrawn?: readonly string[];
+  /** The electives closed since, and those setup no longer offers. */
+  readonly closed?: readonly string[];
+  readonly gone?: readonly string[];
+  /** Those setup has only one seat in since. */
+  readonly full?: readonly string[];
+}
+interface Seat {
+  readonly id: string;
+  readonly camperId: string;
+  readonly day: string;
+  readonly blockId: string;
+  readonly offeringId: string | null;
+  readonly locked: boolean;
+  readonly byHand: boolean;
+  readonly linkedChoiceId: string | null;
+}
+/** A seat changed by hand, as it is sent. */
+interface Change extends Partial<Omit<Seat, "id">> {
+  readonly putBack?: Omit<Seat, "id" | "camperId" | "day" | "blockId">;
+}
+/** As the door makes it (app/door/seat-change.ts); null: it is refused. */
+function changed(
+  seats: readonly Seat[],
+  {
+    camperId = "",
+    day = "",
+    blockId = "",
+    offeringId,
+    locked,
+    putBack
+  }: Change,
+  camp: Camp
+): readonly Seat[] | null {
+  const isIt = (seat: Seat): boolean =>
+    seat.camperId === camperId && seat.day === day && seat.blockId === blockId;
+  const now = seats.find(isIt);
+  const others = seats.filter((seat) => !isIt(seat));
+  const seat = now ?? {
+    id: `n${camperId}${day}${blockId}`,
+    camperId,
+    day,
+    blockId
+  };
+  const to = putBack ? putBack.offeringId : offeringId;
+  if (
+    camp.withdrawn?.includes(camperId) === true ||
+    (typeof to === "string" &&
+      to !== now?.offeringId &&
+      [...(camp.closed ?? []), ...(camp.gone ?? [])].includes(to))
+  ) {
+    return null;
+  }
+  if (putBack) {
+    return to === null ? others : [...others, { ...seat, ...putBack }];
+  }
+  if (typeof to === "string") {
+    const moved = { offeringId: to, locked: true, byHand: true };
+    return now?.locked === true
+      ? null
+      : [...others, { ...seat, ...moved, linkedChoiceId: null }];
+  }
+  return now && locked !== undefined
+    ? [...others, { ...now, locked, byHand: now.byHand && locked }]
+    : null;
 }
 const run = (
   id: string,
@@ -101,6 +165,29 @@ const setupOf = ({ sets, weeks, schedules }: Camp): object => ({
     sets: sets.map((id) => ({ Id: id, Name: `Set ${id.slice(1)}` }))
   }
 });
+/** The camp says no. */
+class Refused {
+  readonly why: string;
+  constructor(why: string) {
+    this.why = why;
+  }
+}
+const TOO_MANY =
+  '"Archery" has more campers than seats on Tuesday, Period 1. Assign Again.';
+const OVER =
+  "Archery is over its seats on Tue Period 1: 2 of 1. Move a camper, then finalize.";
+/** Whether an elective has more in it, at one time, than it has seats since (ELECT-4.1). */
+const isOver = (
+  seats: readonly Pick<Seat, "day" | "blockId" | "offeringId">[],
+  { full = [] }: Camp
+): boolean => {
+  const taken = seats
+    .filter(({ offeringId }) => full.includes(offeringId ?? ""))
+    .map(({ day, blockId, offeringId }) =>
+      [day, blockId, offeringId].join(" ")
+    );
+  return new Set(taken).size < taken.length;
+};
 const NO = { body: { message: "That isn't there any more." } };
 const LOST = { message: "the network went" };
 const AGAIN = { body: { message: "Schedule changed. Assign Again first." } };
@@ -117,8 +204,10 @@ class Both {
   readonly waiting = new Set<number>();
   readonly met = new Set<string>();
   readonly #did: string[] = [];
-  /** By run, the seats its last Assign saved. */
-  readonly #seated = new Map<string, readonly object[]>();
+  /** What was drawn when the two were last compared. */
+  #last: Readonly<Record<string, unknown>> = {};
+  /** By run, its seats as its last save left them. */
+  readonly #seated = new Map<string, readonly Seat[]>();
 
   constructor(camp = CAMP, words: readonly object[] = []) {
     this.camp = camp;
@@ -162,6 +251,7 @@ class Both {
       steps
     );
     this.#note(before);
+    this.#last = now;
   }
   #note(drawn: Readonly<Record<string, unknown>>): void {
     const { error, status } = drawn;
@@ -170,6 +260,12 @@ class Both {
     [
       typeof status === "string" &&
         /^(Assigning|Finalized|A new draft)|placed\.$/.exec(status)?.[0],
+      typeof status === "string" &&
+        /^(Moved|Locked|Unlocked|Undone|Redone)/.exec(status)?.[0],
+      typeof error === "string" &&
+        /isn't offered then any more|can't be (undone|made again)/.exec(
+          error
+        )?.[0],
       drawn["errorAction"] === "assign" && "Assign Again offered",
       typeof error === "string" &&
         /^e\d \w+: /.test(error) &&
@@ -200,7 +296,11 @@ class Both {
     const sent = request?.sent ?? {};
     const change = JSON.parse(
       typeof sent["request"] === "string" ? sent["request"] : "{}"
-    ) as { readonly runId?: string; readonly seats?: readonly object[] };
+    ) as Change & {
+      readonly runId?: string;
+      readonly revision?: number;
+      readonly seats?: readonly Seat[];
+    };
     const id = change.runId ?? sent["runId"];
     const its = camp.runs.find((one) => one.id === id);
     switch (request?.name ?? "") {
@@ -251,14 +351,38 @@ class Both {
           return undefined;
         }
         if (request?.name === "assignSeats") {
-          this.#seated.set(
-            its.id,
-            (change.seats ?? []).map((seat, i) => ({
+          const { seats, closedOfferingIds } = this.#view(its);
+          if (isOver(change.seats ?? [], camp)) {
+            return new Refused(TOO_MANY);
+          }
+          this.#seated.set(its.id, [
+            ...seats.filter(
+              ({ locked, offeringId }) =>
+                locked && !closedOfferingIds.includes(offeringId ?? "")
+            ),
+            ...(change.seats ?? []).map((seat, i) => ({
               ...seat,
-              id: `s${String(i)}`,
-              locked: false
+              id: `a${String(i)}`,
+              locked: false,
+              byHand: false
             }))
-          );
+          ]);
+        }
+        if (request?.name === "changeSeat") {
+          const seats =
+            change.revision === its.revision
+              ? changed(this.#view(its).seats, change, camp)
+              : null;
+          if (seats === null) {
+            return undefined;
+          }
+          this.#seated.set(its.id, seats);
+        }
+        if (
+          request?.name === "finalizeRun" &&
+          isOver(this.#view(its).seats, camp)
+        ) {
+          return new Refused(OVER);
         }
         const saved: Run = {
           ...its,
@@ -276,30 +400,27 @@ class Both {
       }
     }
   }
-  #view(its: Run): object {
+  #view(its: Run) {
     const seed = Array.from(its.id).reduce(
       (sum, c) => sum + c.charCodeAt(0),
       0
     );
     const { view } = this.#openers[0].runViewOfSeed(seed);
-    const seated = this.#seated.get(its.id);
-    const { withdrawn = [] } = this.camp;
+    const { closed = [], gone = [], full = [], withdrawn = [] } = this.camp;
     return {
       ...view,
       campers: view.campers.filter(({ id }) => !withdrawn.includes(id)),
-      ...(seated && {
-        seats: [
-          ...view.seats.filter(
-            ({ locked, offeringId }) =>
-              locked && !view.closedOfferingIds.includes(offeringId)
-          ),
-          ...seated
-        ]
-      }),
-      offerings: view.offerings.map((one) => ({
-        ...one,
-        limit: one.noLimit || one.seats === 0 ? null : one.seats
+      seats: this.#seated.get(its.id) ?? (view.seats as readonly Seat[]),
+      closedOfferingIds: [...view.closedOfferingIds, ...closed],
+      times: view.times.map((time) => ({
+        ...time,
+        offeringIds: time.offeringIds.filter((id) => !gone.includes(id))
       })),
+      offerings: view.offerings.map((one) =>
+        full.includes(one.id)
+          ? { ...one, noLimit: false, seats: 1, limit: 1 }
+          : { ...one, limit: one.noLimit || one.seats === 0 ? null : one.seats }
+      ),
       run: its,
       revision: its.revision,
       assigned: true,
@@ -316,6 +437,8 @@ class Both {
     for (const { requests } of this.visits) {
       if (error !== undefined || answer === undefined) {
         requests[n]?.reject(error ?? NO);
+      } else if (answer instanceof Refused) {
+        requests[n]?.reject({ body: { message: answer.why } });
       } else {
         requests[n]?.resolve(answer);
       }
@@ -371,7 +494,7 @@ class Both {
         held.tag === "button" && id !== undefined && disabled === undefined;
       return [...(isIt ? [id] : []), ...held.holds.flatMap(ids)];
     };
-    return ((this.shows("board") ?? []) as readonly Drawn[]).flatMap(ids);
+    return ((this.#last["board"] ?? []) as readonly Drawn[]).flatMap(ids);
   }
   instead(): ReturnType<typeof insteadOfBoard> {
     return insteadOfBoard(this.visits[1].drawn());
@@ -388,6 +511,17 @@ class Both {
   }
   shows(name: string): unknown {
     return this.visits[1].drawn()[name];
+  }
+  /** The elective open over the board. */
+  opened() {
+    return this.#last["opened"] as {
+      readonly offeringId: string;
+      readonly people: readonly {
+        readonly camperId: string;
+        readonly locked: boolean;
+      }[];
+      readonly tiles: readonly { readonly id: string }[];
+    } | null;
   }
 }
 /** Those that say what they hold: the only set there is is just named. */
@@ -432,7 +566,6 @@ function seen(
 }
 /** What only the pickers draw, or what is under them. */
 const IN_PICKERS = new Set([
-  "loadTicket",
   "scheduleId",
   "setId",
   "weekId",
@@ -728,6 +861,39 @@ it("ELECT-4.13: the campers Assign moved out of something closed, that run's alo
   assert.equal(listsMoved(), true);
 });
 
+it("ELECT-5.16: a seat an Undo passed over changed later is refused each time; undone where setup allows it", async () => {
+  const both = await opened(CAMP, { weekId: "w2", setId: "e1" });
+  const [cell = ""] = both.pressable("cell");
+  await both.presses(["cell", cell]);
+  const { offeringId = "", people = [], tiles = [] } = both.opened() ?? {};
+  const camperId = people.find(({ locked }) => !locked)?.camperId ?? "";
+  const [to] = tiles;
+  assert.ok(camperId !== "" && to);
+  const hand = async (what: string, detail: object): Promise<void> => {
+    await both.does(what, (screen) =>
+      what === "moves"
+        ? screen.handleMove({ detail })
+        : screen.handleLock({ detail })
+    );
+    await both.settles();
+  };
+  const undo = async (): Promise<unknown> => {
+    await both.does("undo", (screen) => {
+      screen.handleUndo();
+    });
+    await both.settles();
+    return both.shows("error");
+  };
+  // To where it can go back from; then two locks and a move, the last back to what is gone.
+  await hand("moves", { camperId, offeringId });
+  await hand("unlocks", { camperId, locked: false });
+  await hand("moves", { camperId, offeringId: to.id });
+  both.camp = { ...both.camp, gone: [offeringId] };
+  assert.match(String(await undo()), /isn't offered then any more\.$/);
+  assert.match(String(await undo()), /that change can't be undone\.$/);
+  assert.match(String(await undo()), /that change can't be undone\.$/);
+});
+
 it("Clear, beside a refusal that offers Assign Again", async () => {
   const both = await opened(CAMP, { weekId: "w1", setId: "e1" });
   await both.does("finalize", (screen) => screen.finalize());
@@ -795,13 +961,20 @@ it("a camper withdrawn with their panel open: the panel goes, the elective stays
   const [gone, stays] = ids;
   assert.ok(gone !== undefined && stays !== undefined);
   // Asked for while a save goes on: any other press closes it first.
-  await both.does("locks", (screen) =>
-    screen.handleLock({ detail: { camperId: stays, locked: true } })
-  );
-  await both.does("asks", (screen) => {
-    screen.handleAsk({ detail: { camperId: gone } });
-  });
-  assert.notEqual(both.shows("askedHere"), null);
+  const asksWhileSaving = async (locked: boolean): Promise<void> => {
+    await both.does("locks", (screen) =>
+      screen.handleLock({ detail: { camperId: stays, locked } })
+    );
+    await both.does("asks", (screen) => {
+      screen.handleAsk({ detail: { camperId: gone } });
+    });
+    assert.notEqual(both.shows("askedHere"), null);
+  };
+  await asksWhileSaving(true);
+  await both.settles();
+  // Still in the run: still open.
+  assert.equal(both.shows("openAsked"), gone);
+  await asksWhileSaving(false);
   both.camp = { ...both.camp, withdrawn: [gone] };
   await both.settles();
   assert.deepEqual(
@@ -811,10 +984,37 @@ it("a camper withdrawn with their panel open: the panel goes, the elective stays
   assert.notEqual(both.shows("opened"), null);
   both.camp = { ...both.camp, withdrawn: [] };
   await both.does("locks again", (screen) =>
-    screen.handleLock({ detail: { camperId: stays, locked: false } })
+    screen.handleLock({ detail: { camperId: stays, locked: true } })
   );
   await both.settles();
   assert.equal(both.shows("openAsked"), null);
+});
+
+it("ELECT-4.1: an elective full since it was read: Assign is refused, and Finalize while it is over", async () => {
+  // Its board has electives with more than one camper in them.
+  const both = await opened(
+    { ...CAMP, runs: [run("a", "e1", "s1a")] },
+    { weekId: "w1", setId: "e1" }
+  );
+  const full = ["o1", "o2", "o3", "o4"];
+  both.camp = { ...both.camp, full };
+  for (const [what, act, said] of [
+    [
+      "assigns",
+      (screen: Screen) => screen.assign(),
+      `Seats weren't assigned. ${TOO_MANY}`
+    ],
+    [
+      "finalize",
+      (screen: Screen) => screen.finalize(),
+      `Not finalized. ${OVER}`
+    ]
+  ] as const) {
+    await both.does(what, act);
+    await both.settles();
+    assert.equal(both.shows("error"), said);
+    assert.equal(both.shows("isFinal"), false);
+  }
 });
 
 it("ELECT-5.12: Week 1's save, failed on Week 2, leaves what is said there of a read", async () => {
@@ -909,6 +1109,64 @@ const WORDS = [
   { term: "Seats", singular: "Makom", plural: "Mekomot", isCustom: true }
 ];
 
+/** One visit each to what the made-up ones meet by luck: too few of them to count on (`REACHED`). */
+const ON_PURPOSE: Readonly<Record<string, () => Promise<Both>>> = {
+  async "no week"() {
+    return opened({ ...CAMP, weeks: [], schedules: [], runs: [] });
+  },
+  async "Assign Again offered"() {
+    const both = await opened(CAMP, { weekId: "w1", setId: "e1" });
+    await both.does("finalize", (screen) => screen.finalize());
+    await both.answers([...both.waiting][0] ?? -1, AGAIN);
+    await both.does("Assign Again", (screen) => screen.handleErrorAction());
+    return both.settles();
+  },
+  async "said by its seats' name"() {
+    const both = await opened(CAMP, { weekId: "w1", setId: "e1" });
+    await both.does("finalize", (screen) => screen.finalize());
+    const [finalize = -1] = both.waiting;
+    await both.does("Roots", (screen) => screen.openWeek("w2", "e1"));
+    await both.answers(finalize, NO);
+    return both.settles();
+  },
+  async "A new draft"() {
+    const both = await opened(CAMP, {
+      ...{ weekId: "w1", setId: "e1", scheduleId: "s1a", runId: "r1" }
+    });
+    await both.chooses("new");
+    return both.settles();
+  },
+  async cleared() {
+    const both = await opened(CAMP, { weekId: "w2", setId: "e1" });
+    await both.does("Clear", (screen) => screen.openClear(""));
+    await both.settles();
+    await both.does("clears", (screen) => screen.handleClearGo());
+    return both.settles();
+  }
+};
+/** The same for those that work by hand. */
+const BY_HAND_ON_PURPOSE: typeof ON_PURPOSE = {
+  async Redone() {
+    const both = await opened(CAMP, { weekId: "w2", setId: "e1" });
+    await both.presses(["cell", both.pressable("cell")[0] ?? ""]);
+    const [person] = both.opened()?.people ?? [];
+    assert.ok(person);
+    const { camperId, locked } = person;
+    await both.does("locks", (screen) =>
+      screen.handleLock({ detail: { camperId, locked: !locked } })
+    );
+    await both.settles();
+    await both.does("undo", (screen) => {
+      screen.handleUndo();
+    });
+    await both.settles();
+    await both.does("redo", (screen) => {
+      screen.handleRedo();
+    });
+    return both.settles();
+  }
+};
+
 /** What enough made-up visits must have met. */
 const REACHED = [
   "no sets",
@@ -927,6 +1185,123 @@ const REACHED = [
   ...["Assigning", "placed.", "Assign Again offered"],
   ...["Finalized", "A new draft", "said by its seats' name"]
 ];
+
+/** One thing done by hand, taken back or made again; or setup changed under it. */
+async function worksByHand(
+  both: Both,
+  below: (n: number) => number
+): Promise<void> {
+  const pick = <T>(rows: readonly T[]): T | undefined =>
+    rows[below(rows.length)];
+  const what = below(11);
+  if (what < 5) {
+    // The pop-out, in the order its people and electives are drawn.
+    const cell = pick(both.pressable("cell"));
+    if (cell !== undefined && (both.opened() === null || below(3) === 0)) {
+      await both.presses(["cell", cell]);
+    }
+    const { people = [], tiles = [] } = both.opened() ?? {};
+    const person = pick(people);
+    if (person !== undefined) {
+      const { camperId, locked } = person;
+      const to = below(2) === 0 ? pick(tiles)?.id : undefined;
+      await both.does(
+        to === undefined ? "locks" : `moves to ${to}`,
+        (screen) =>
+          to === undefined
+            ? screen.handleLock({ detail: { camperId, locked: !locked } })
+            : screen.handleMove({ detail: { camperId, offeringId: to } })
+      );
+    }
+  } else if (what < 7) {
+    await both.does("undo", (screen) => {
+      screen.handleUndo();
+    });
+  } else if (what === 7) {
+    await both.does("redo", (screen) => {
+      screen.handleRedo();
+    });
+  } else if (what === 8) {
+    const shiftKey = below(3) === 0;
+    await both.does(shiftKey ? "redo key" : "undo key", (screen) => {
+      screen.handleUndoKey({
+        ...{ key: "z", metaKey: true, ctrlKey: false, altKey: false },
+        shiftKey,
+        composedPath: () => [],
+        preventDefault: () => undefined
+      });
+    });
+  } else {
+    const { people = [] } = both.opened() ?? {};
+    if (below(4) === 0) {
+      const camperId = pick(people)?.camperId;
+      both.camp = {
+        ...both.camp,
+        withdrawn: camperId === undefined ? [] : [camperId]
+      };
+      return;
+    }
+    // Setup only: no seat of a run is another for it. Often of what is open, where a move began.
+    const elective =
+      (below(3) > 0 ? both.opened()?.offeringId : undefined) ??
+      pick(["o1", "o2", "o3", "o4"]) ??
+      "";
+    both.camp = {
+      ...both.camp,
+      [["closed", "gone", "full"][below(3)] ?? ""]:
+        below(4) === 0 ? [] : [elective]
+    };
+  }
+}
+/** A visit to one week's draft, mostly to work on it by hand. */
+async function byHand(seed: number, met: Map<string, number>): Promise<void> {
+  const below = draws(seed);
+  const both = new Both(CAMP, below(3) === 0 ? WORDS : []);
+  // Of those there are, the drafts.
+  await both.opens({
+    weekId: below(2) === 0 ? "w1" : "w2",
+    setId: "e1",
+    scheduleId: null,
+    runId: null
+  });
+  await both.settles();
+  for (let step = 0; step < 25; step += 1) {
+    const what = below(24);
+    const [oldest] = both.waiting;
+    if (what < 14) {
+      await worksByHand(both, below);
+      if (below(6) > 0) {
+        await both.settles();
+      }
+    } else if (what < 19) {
+      if (oldest !== undefined) {
+        const error = [undefined, undefined, NO, LOST][below(4)];
+        await both.answers(oldest, error);
+      }
+    } else if (what === 19) {
+      await both.does("assigns", (screen) => screen.assign());
+    } else if (what === 20) {
+      await both.does("finalize", (screen) => screen.finalize());
+      await both.answers([...both.waiting].at(-1) ?? 0, AGAIN);
+    } else if (what === 21) {
+      // Someone else's change, seen here only once the seats are read again.
+      both.camp = {
+        ...both.camp,
+        runs: both.camp.runs.map((one) => ({
+          ...one,
+          revision: one.revision + 1
+        }))
+      };
+    } else if (what === 22) {
+      await both.setupChanges();
+    } else {
+      const week = below(2) === 0 ? "w1" : "w2";
+      await both.does(`Roots ${week}`, (screen) => screen.openWeek(week, "e1"));
+    }
+  }
+  await both.settles();
+  both.met.forEach((what) => met.set(what, (met.get(what) ?? 0) + 1));
+}
 
 async function madeUp(seed: number, met: Map<string, number>): Promise<void> {
   const below = draws(seed);
@@ -993,7 +1368,7 @@ async function madeUp(seed: number, met: Map<string, number>): Promise<void> {
     const waiting = [...both.waiting];
     const can = both.shows("busy") !== true;
     const runs = [...both.camp.runs.map(({ id }) => id), "new"];
-    switch (below(25)) {
+    switch (below(27)) {
       case 0:
       case 1:
       case 2:
@@ -1059,16 +1434,9 @@ async function madeUp(seed: number, met: Map<string, number>): Promise<void> {
         );
         break;
       case 13:
-        await both.does(
-          "seat",
-          save((screen) =>
-            screen.change(
-              { camperId: "c1", day: "d", blockId: "b", locked: true },
-              "Locked.",
-              "Locked"
-            )
-          )
-        );
+      case 25:
+      case 26:
+        await worksByHand(both, below);
         break;
       case 14: {
         if (both.shows("clearing") !== true) {
@@ -1090,9 +1458,14 @@ async function madeUp(seed: number, met: Map<string, number>): Promise<void> {
         const [cell] = both.pressable("cell");
         if (cell !== undefined) {
           await both.presses(["cell", cell]);
-          await both.does("asks", (screen) => {
-            screen.handleAsk({ detail: { camperId: "c1" } });
-          });
+          // Only whom the pop-out shows can be pressed.
+          const { people = [] } = both.opened() ?? {};
+          if (people.length > 0) {
+            const { camperId } = pick(people);
+            await both.does("asks", (screen) => {
+              screen.handleAsk({ detail: { camperId } });
+            });
+          }
         }
         break;
       }
@@ -1134,21 +1507,48 @@ async function madeUp(seed: number, met: Map<string, number>): Promise<void> {
   both.met.forEach((what) => met.set(what, (met.get(what) ?? 0) + 1));
 }
 
-it(`the same in ${String(VISITS)} made-up visits, from ${String(FROM)}`, async (t) => {
-  t.mock.method(console, "error", () => undefined);
-  t.mock.method(console, "warn", () => undefined);
-  const met = new Map<string, number>();
-  for (let seed = FROM; seed < FROM + VISITS; seed += 1) {
-    try {
-      await madeUp(seed, met);
-    } catch (error) {
-      throw new Error(`visit ${String(seed)}`, { cause: error });
+const MADE_UP = [
+  {
+    kind: "made-up visits",
+    visit: madeUp,
+    visits: VISITS,
+    reached: REACHED,
+    onPurpose: ON_PURPOSE
+  },
+  {
+    kind: "made-up visits to work by hand",
+    // Each draws the elective open over a whole board, many times over.
+    visits: Math.ceil(VISITS / 6),
+    visit: byHand,
+    // The rest by the chosen steps above.
+    reached: ["Moved", "Locked", "Unlocked", "Undone", "Redone", "placed."],
+    onPurpose: BY_HAND_ON_PURPOSE
+  }
+];
+for (const { kind, visit, visits, reached, onPurpose = {} } of MADE_UP) {
+  it(`the same in ${String(visits)} ${kind}, from ${String(FROM)}`, async (t) => {
+    t.mock.method(console, "error", () => undefined);
+    t.mock.method(console, "warn", () => undefined);
+    const met = new Map<string, number>();
+    for (const [what, visitIt] of Object.entries(onPurpose)) {
+      const both = await visitIt();
+      assert.ok(both.met.has(what), `the visit on purpose had no: ${what}`);
+      met.set(what, 1);
     }
-  }
-  if (VISITS >= 300) {
-    REACHED.forEach((what) => {
-      assert.ok(met.has(what), `no visit had: ${what}`);
-    });
-  }
-  t.diagnostic([...met].map(([what, n]) => `${what}: ${String(n)}`).join(", "));
-});
+    for (let seed = FROM; seed < FROM + visits; seed += 1) {
+      try {
+        await visit(seed, met);
+      } catch (error) {
+        throw new Error(`visit ${String(seed)}`, { cause: error });
+      }
+    }
+    t.diagnostic(
+      [...met].map(([what, n]) => `${what}: ${String(n)}`).join(", ")
+    );
+    if (VISITS >= 300) {
+      reached.forEach((what) => {
+        assert.ok(met.has(what), `no visit had: ${what}`);
+      });
+    }
+  });
+}

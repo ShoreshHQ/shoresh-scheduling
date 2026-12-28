@@ -123,8 +123,8 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
   every run, in one answer (`core/linked-given.ts`, over the door; read by `core/chosen.ts` in the place of `chosen.js`,
   and by `core/given.ts`). The board and its sentences are `../../screens/seats/`, given what they need by `seats/board.ts`;
   which run is open is `open-run.ts` there, under today's names by `seats/which-run.ts`;
-  Assign Seats, Finalize and a new version are `asking.ts` (what is asked, what is saved) and `saves.ts` there, joined
-  to today's page by `seats/saves.ts`;
+  Assign Seats, Finalize, a new version and a seat by hand with its Undo are `asking.ts` (what is asked, what is saved),
+  `by-hand.ts` (what Undo knows of a seat) and `saves.ts` there, joined to today's page by `seats/saves.ts`;
   the screen's name and pickers are `heading.ts` there, drawn by `seats/heading.ts` where the build cuts today's out (`CUT`);
   the board is `shown.ts` there, drawn by `seats/board-drawn.ts` the same way, and `seats/board-view.ts` joins it to today's page;
   how many may sit in an elective comes with the run (`limit`, the core's). Every save of a run goes

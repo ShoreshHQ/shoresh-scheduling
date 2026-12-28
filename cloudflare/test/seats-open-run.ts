@@ -79,7 +79,6 @@ export type Screen = Record<string, unknown> & {
   readonly handleRunMenu: (event: object) => Promise<void>;
   readonly assign: () => Promise<void>;
   readonly handleAssignAgain: () => Promise<void>;
-  readonly handleLock: (event: object) => Promise<void>;
   readonly handleErrorAction: () => Promise<void>;
   readonly finalize: () => Promise<void>;
   readonly openTime: (cell: string) => void;
@@ -88,12 +87,11 @@ export type Screen = Record<string, unknown> & {
   readonly openClear: (from: string) => Promise<void>;
   readonly handleClearGo: () => Promise<void>;
   readonly handleClearCancel: () => void;
-  readonly change: (
-    fields: object,
-    said: string,
-    label: string
-  ) => Promise<void>;
-  readonly takeBack: (which: string, from: null) => Promise<void>;
+  readonly handleLock: (event: object) => Promise<void>;
+  readonly handleMove: (event: object) => Promise<void>;
+  readonly handleUndo: () => void;
+  readonly handleRedo: () => void;
+  readonly handleUndoKey: (event: object) => void;
 };
 interface Module {
   readonly makeScreen: () => Screen;
@@ -188,7 +186,6 @@ const HELD = [
   "scheduleId",
   "runId",
   "viewMode",
-  "loadTicket",
   "openCell",
   "openAsked",
   "error",

@@ -151,7 +151,17 @@ import { askedFor } from ${at("asked")};
 import { buildBoard, needsLook, problemSections } from ${at("board")};
 import { campersSheets, fullReportSheets, readDownload, rosterPages } from ${at("downloads")};
 import * as reading from ${at("reading")};
-import { whyNotBack } from ${at("takeBack")};
+${
+  instead["reading"] === undefined
+    ? `import { whyNotBack } from ${at("takeBack")};`
+    : `import * as byHand from "${REPO}/screens/seats/by-hand.ts";
+import { isStillLinked } from "${REPO}/cloudflare/app/core/chosen.ts";
+const whyNotBack = (view, { before, after, ...at }) => {
+  const run = reading.readRun(view);
+  const seat = (one) => ({ offeringId: null, linkedChoiceId: null, locked: false, byHand: false, ...one });
+  return byHand.whyNotBack(run, at, { from: seat(before), to: seat(after) }, (one) => isStillLinked(run, one));
+};`
+}
 import { askedAt, electiveAt } from ${at("time")};
 export { runViewOfSeed } from "${REPO}/rulebook/differential/boardCamps.js";
 export { assignSeats, linkedGiven } from "c/electiveEngine";
@@ -256,16 +266,18 @@ export const shown = (view, terms = [], naming = null) => {
       rosters: rosterPages(download),
       report: fullReportSheets(download),
       campersFile,
-      back: (view.linkedChoices ?? []).flatMap((linked) =>
-        run.campers.flatMap((camper) =>
-          run.timesOf(camper).map((time) =>
-            whyNotBack(view, {
-              camperId: camper.id,
-              day: time.day,
-              blockId: time.blockId,
-              before: null,
-              after: { offeringId: linked.offeringId, linkedChoiceId: linked.id }
-            })
+      back: [{ id: null }, ...(view.linkedChoices ?? [])].flatMap((linked) =>
+        view.offerings.flatMap((offering) =>
+          run.campers.slice(0, 3).flatMap((camper) =>
+            run.timesOf(camper).map((time) =>
+              whyNotBack(view, {
+                camperId: camper.id,
+                day: time.day,
+                blockId: time.blockId,
+                before: null,
+                after: { offeringId: offering.id, linkedChoiceId: linked.id }
+              })
+            )
           )
         )
       )

@@ -607,6 +607,24 @@ describe("By offering", () => {
     ).toBe(true);
   });
 
+  it("a camper's panel opened while a save goes on stays open when it is done", async () => {
+    const element = await render({ view: assignedView() });
+    await openCell(element);
+    let answer;
+    changeSeat.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      })
+    );
+    lockOf(element, "c2").click();
+    await flush();
+    nameOf(element, "c1").click();
+    await flush();
+    answer(assignedView({ revision: 3 }));
+    await flush();
+    expect(within(element, "c-asked-for")).toHaveLength(1);
+  });
+
   // API-4.3: a camper withdrawn in the camp's other system is not in the run's next answer.
   it("a camper withdrawn, their panel opened there while a save goes on: the panel goes, and the time stays to work in", async () => {
     const element = await render({ view: assignedView() });

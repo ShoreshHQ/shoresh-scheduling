@@ -165,6 +165,12 @@ declare module "@salesforce/apex/ElectiveSeatsController.assignSeats" {
     readonly request: string;
   }): Promise<import("./seats/which-run.ts").OpenedView>;
 }
+declare module "@salesforce/apex/ElectiveSeatsController.changeSeat" {
+  /** `request`: `ChangeRequest`, as JSON. */
+  export default function changeSeat(sent: {
+    readonly request: string;
+  }): Promise<import("./seats/which-run.ts").OpenedView>;
+}
 declare module "@salesforce/apex/ElectiveSeatsController.finalizeRun" {
   export default function finalizeRun(sent: {
     readonly runId: string;

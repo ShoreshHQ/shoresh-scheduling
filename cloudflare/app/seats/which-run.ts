@@ -3,7 +3,7 @@
  * `lwc/electiveSeats/whichRun.js` (app/build.ts): the same members, for today's screen to draw and save
  * through. A field is drawn again only when the component itself declares it, so each change is put in
  * those. The screen's name and its pickers are drawn from here (heading.ts), and saves.ts saves what is open;
- * the rest goes with the seats changed by hand, Clear and the files.
+ * the rest goes with Clear and the files.
  */
 import openRunAt from "@salesforce/apex/ElectiveSeatsController.openRun";
 import type { LightningElement } from "lwc";
@@ -78,7 +78,6 @@ export const WhichRun = (Base: new () => LightningElement) =>
     declare scheduleId: string | null;
     declare runId: string | null;
     declare view: OpenedView | null;
-    declare loadTicket: number;
     declare reading: boolean;
     declare openCell: string | null;
     declare openAsked: string | null;
@@ -96,6 +95,8 @@ export const WhichRun = (Base: new () => LightningElement) =>
       is: null
     };
     #said: Problem | null = null;
+    /** The visit on screen: another closes what was open in it. */
+    #visit = 0;
     /** For what saves it (saves.ts). */
     readonly open = openRun(
       {
@@ -154,9 +155,9 @@ export const WhichRun = (Base: new () => LightningElement) =>
     /** What changed, in the component's own fields. */
     #show(): void {
       const { state, visit } = this.open;
-      const isOpened = visit !== this.loadTicket;
+      const isOpened = visit !== this.#visit;
       if (isOpened) {
-        this.loadTicket = visit;
+        this.#visit = visit;
         this.openCell = null;
         this.openAsked = null;
       }
@@ -217,9 +218,6 @@ export const WhichRun = (Base: new () => LightningElement) =>
     ): boolean {
       void this.#go(() => this.open.goTo({ weekId, setId, scheduleId, runId }));
       return true;
-    }
-    showAnswer(view: OpenedView): void {
-      this.open.took(view);
     }
     closeRun(): void {
       // Not taken off: Clear, which asks, closes itself.

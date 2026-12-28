@@ -1,19 +1,11 @@
 import { LightningElement, api } from "lwc";
-import openRun from "@salesforce/apex/ElectiveSeatsController.openRun";
-import changeSeat from "@salesforce/apex/ElectiveSeatsController.changeSeat";
 import runDownload from "@salesforce/apex/ElectiveSeatsController.runDownload";
 import clearPicture from "@salesforce/apex/ElectiveSeatsController.clearPicture";
 import clearElectives from "@salesforce/apex/ElectiveSeatsController.clearElectives";
 import { loadStyle } from "lightning/platformResourceLoader";
 import PRINT_STYLE from "@salesforce/resourceUrl/Print";
 import { BarFit } from "c/barFit";
-import {
-  History,
-  isUndoKey,
-  keysOf,
-  nothingFocused,
-  takesTyping
-} from "c/undo";
+import { isUndoKey, keysOf, nothingFocused, takesTyping } from "c/undo";
 import { gridMinWidth } from "c/scheduleViews";
 import { downloadWorkbook, fileNameOf } from "c/download";
 import {
@@ -30,9 +22,8 @@ import { buildBoard, needsLook, problemSections } from "./board";
 import { readRun, toldApart } from "./reading";
 import { BoardView } from "./boardView";
 import { askedAt, electiveAt } from "./time";
-import { PRIMARY, Saves } from "./saves";
+import { PRIMARY, Saves, TIME } from "./saves";
 import { COMMITTED, WhichRun } from "./whichRun";
-import { NO_SEAT, seatIn, standOf, standsAsLeft, whyNotBack } from "./takeBack";
 import {
   camperScheduleSheets,
   campersSheets,
@@ -64,10 +55,8 @@ export function assignLabel(t) {
 }
 
 const FINAL = "Final";
-const TIME = '[data-id="time"]';
 // Import choices and Assign again: one rail menu, where the cursor goes back after Assign again.
 const BUILD_MENU_SELECTOR = '[data-id="build-menu"]';
-const EDIT_MENU = '[data-id="edit-menu"]';
 // The run's menu: where the cursor goes after Finalize (the main button is then held for good)
 // and after Start a new version (the menu it was chosen from).
 const STATE_MENU = PRIMARY;
@@ -181,8 +170,7 @@ export default class ElectiveSeats extends Saves(
   status = "";
   focusAfter = null;
   // Undo and Redo (ELECT-5.16): moves and locks made by hand here, and the seats the last of them
-  // left. Once anything else has changed those, there is nothing to take back.
-  history = new History();
+  // left (saves.js). Once anything else has changed those, there is nothing to take back.
   historyAt = null;
   // By run, whom its last Assign here moved out of something closed: for this visit (ELECT-4.13).
   moved = {};
@@ -358,25 +346,6 @@ export default class ElectiveSeats extends Saves(
   cursorIn(id) {
     const on = this.template.activeElement;
     return Boolean(on && on.dataset.id === id);
-  }
-
-  /**
-   * ELECT-5.12: an answer for runId is still this screen's: no run or week was opened since
-   * (ticket), or its run is back on screen.
-   */
-  isHere(ticket, runId) {
-    return ticket === this.loadTicket || this.runId === runId;
-  }
-
-  /**
-   * ELECT-5.12: a save that failed after the screen moved on is said naming its seats ("Chugim ·
-   * Week 1"), never over what the screen now says, and with no button: Assign again would act on
-   * the run now shown.
-   */
-  sayElsewhere(seatsName, message) {
-    if (this.error) return;
-    this.error = `${seatsName}: ${message}`;
-    this.errorAction = null;
   }
 
   /**
@@ -941,97 +910,13 @@ export default class ElectiveSeats extends Saves(
     if (opens) this.openTime(opens, camper);
   }
 
-  /** One seat by hand, which Undo can then take back: label says it there. */
-  async change(fields, said, label, focusAfter = TIME, from = null) {
-    if (!this.canChange) return;
-    if (!this.historyStands) this.history.clear();
-    const before = seatIn(this.view, fields);
-    const view = await this.save(fields, said, focusAfter, from);
-    if (!view) return;
-    const { camperId, day, blockId } = fields;
-    const after = seatIn(view, fields);
-    this.history.record({
-      id: standOf(view),
-      label,
-      runs: [{ camperId, day, blockId, before, after }]
-    });
-    this.historyAt = standOf(view);
-  }
-
   // ---------- Undo and Redo ----------
 
-  get historyStands() {
-    return !!this.view && this.historyAt === standOf(this.view);
-  }
-  get cannotUndo() {
-    return !(this.canWork && this.historyStands && this.history.canUndo);
-  }
-  get cannotRedo() {
-    return !(this.canWork && this.historyStands && this.history.canRedo);
-  }
-  get undoTitle() {
-    return this.cannotUndo ? "Undo" : `Undo: ${this.history.undoLabel}`;
-  }
-  get redoTitle() {
-    return this.cannotRedo ? "Redo" : `Redo: ${this.history.redoLabel}`;
-  }
   get undoKeys() {
     return keysOf("undo");
   }
   get redoKeys() {
     return keysOf("redo");
-  }
-  handleUndo() {
-    if (!this.cannotUndo) this.takeBack("undo", EDIT_MENU);
-  }
-  handleRedo() {
-    if (!this.cannotRedo) this.takeBack("redo", EDIT_MENU);
-  }
-  /**
-   * Undo (or Redo): the camper's seat as it was before (or after) the change, its lock with it, in
-   * one save. Refused, the change stays where it was in the list, but for one setup no longer
-   * allows (its elective isn't offered then): that is said, and the next press reaches the one before it. A seat
-   * changed again since by one passed over like that is left as it is. from: where the cursor was.
-   */
-  async takeBack(which, from) {
-    const { step, runs } = this.history.next(which);
-    const [change] = runs;
-    const changed = this.view;
-    const { camperId, day, blockId, after } = change;
-    const notChanged = `That ${this.t.sIn("Seats")} wasn't changed.`;
-    if (!standsAsLeft(this.view, change)) {
-      this.error = `${notChanged} It was changed again later, and that change can't be ${which === "undo" ? "undone" : "made again"}.`;
-      this.focusAfter = [from, TIME, PRIMARY].filter(Boolean);
-      return;
-    }
-    const view = await this.save(
-      { camperId, day, blockId, putBack: after || NO_SEAT },
-      `${which === "undo" ? "Undone" : "Redone"}: ${step.label}`,
-      this.openCell ? TIME : from,
-      from,
-      async () => {
-        const why = await this.goneSince(changed, change);
-        if (!why) return null;
-        this.history.forget(step.id);
-        return `${notChanged} ${why}`;
-      }
-    );
-    if (!view) return;
-    this.history[which]();
-    this.historyAt = standOf(view);
-  }
-  /**
-   * After a refusal, the seats read again: what in setup keeps this one from going back; null for
-   * any other reason (someone else's change, no answer). view: the seats it was made on, as another
-   * week may be on screen by now.
-   */
-  async goneSince(view, change) {
-    try {
-      const now = await openRun({ runId: view.run.id });
-      return standOf(now) === standOf(view) ? whyNotBack(now, change) : null;
-    } catch {
-      return null;
-    }
   }
   /** A typing box keeps its own Undo. */
   handleUndoKey(event) {
@@ -1053,61 +938,6 @@ export default class ElectiveSeats extends Saves(
     event.preventDefault();
     const nothing = which === "undo" ? this.cannotUndo : this.cannotRedo;
     if (!nothing) this.takeBack(which, null);
-  }
-
-  /**
-   * One seat saved; the run comes back as it now is, and what changed is said. The cursor then
-   * goes to the roster, or to focusAfter when the change came from elsewhere. Refused, it goes
-   * back to the control that asked (from), or the roster heading when that is gone, never to the
-   * page (the controls were off while it was sent; WCAG 2.4.3). Returns the run saved, or null.
-   */
-  async save(fields, said, focusAfter, from, whyRefused = () => null) {
-    // The run this change is for: a run or week opened meanwhile keeps its own (ELECT-5.12).
-    const ticket = this.loadTicket;
-    const runId = this.view.run.id;
-    const seatsName = this.view.run.name;
-    this.busy = true;
-    this.error = null;
-    let done = null;
-    const notChanged = `That ${this.t.sIn("Seats")} wasn't changed.`;
-    const options = { whether: `the change to ${seatsName} was saved` };
-    try {
-      const { camperId, day, blockId } = fields;
-      const view = await this.telling(
-        changeSeat({
-          request: JSON.stringify({
-            runId,
-            revision: this.view.revision,
-            ...fields
-          })
-        }),
-        {
-          work: `seat ${runId} ${camperId} ${day} ${blockId}`,
-          seatsName,
-          done: said,
-          notDone: notChanged,
-          options
-        }
-      );
-      if (this.isHere(ticket, runId)) {
-        this.showAnswer(view);
-        this.status = said;
-      }
-      done = view;
-    } catch (e) {
-      const refused =
-        (await whyRefused()) || saveFailed(notChanged, e, options);
-      if (this.isHere(ticket, runId)) this.error = refused;
-      else this.sayElsewhere(seatsName, refused);
-    } finally {
-      if (this.isHere(ticket, runId)) {
-        this.focusAfter = done
-          ? focusAfter
-          : [from, TIME, PRIMARY].filter(Boolean);
-      }
-      this.busy = false;
-    }
-    return done;
   }
 
   // ---------- the counter's problems ----------

@@ -83,13 +83,23 @@ async function answered(
 }
 
 /** What the runs came to, so that none of it passes by never being there. */
-function reached({ problems, counter, offerings, campers, panels }: Shown) {
+function reached({
+  problems,
+  counter,
+  offerings,
+  campers,
+  panels,
+  back
+}: Shown) {
   const cells = offerings.flatMap((row) => row.cells);
   return [
     ...Object.entries(problems).flatMap(([kind, rows]) =>
       Array.isArray(rows) && rows.length > 0 ? [kind] : []
     ),
     ...counter.map(({ key }) => `counter ${key}`),
+    ...back.map((why) =>
+      why === null ? "goes back" : (why as string).replace(/^.* isn't/, "isn't")
+    ),
     ...counter.flatMap(({ key, rows }) =>
       key === "others" || key === "ranks"
         ? rows.map(({ text }) => text.replace(/^(No session|Day or).*/, "$1"))
@@ -337,6 +347,9 @@ it(`draws and says ${String(RUNS)} made-up runs as it did before, from ${String(
         "moved nowhere",
         "sent as dropped"
       ],
+      "goes back",
+      "isn't offered then any more.",
+      "isn't linked the same way any more.",
       "a bunk told apart",
       "no bunk",
       "no choices",

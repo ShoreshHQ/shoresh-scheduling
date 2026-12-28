@@ -22,30 +22,31 @@ export interface KeptStep {
 
 const MOST = 50;
 
-export class History {
-  #undos: readonly KeptStep[] = [];
-  #redos: readonly KeptStep[] = [];
+/** `Step`: the week's, or another screen's of its own. */
+export class History<Step extends { readonly id: number } = KeptStep> {
+  #undos: readonly Step[] = [];
+  #redos: readonly Step[] = [];
 
-  get undoes(): KeptStep | undefined {
+  get undoes(): Step | undefined {
     return this.#undos.at(-1);
   }
 
-  get redoes(): KeptStep | undefined {
+  get redoes(): Step | undefined {
     return this.#redos.at(-1);
   }
 
   /** A new change can be undone, and what was undone before it can't be redone. */
-  add(step: KeptStep): void {
+  add(step: Step): void {
     this.keep(step);
     this.#redos = [];
   }
 
   /** On top of Undo; what can be redone stays so. */
-  keep(step: KeptStep): void {
+  keep(step: Step): void {
     this.#undos = [...this.#undos, step].slice(-MOST);
   }
 
-  undo(): KeptStep | undefined {
+  undo(): Step | undefined {
     const step = this.undoes;
     if (step !== undefined) {
       this.#undos = this.#undos.slice(0, -1);
@@ -54,7 +55,7 @@ export class History {
     return step;
   }
 
-  redo(): KeptStep | undefined {
+  redo(): Step | undefined {
     const step = this.redoes;
     if (step !== undefined) {
       this.#redos = this.#redos.slice(0, -1);
@@ -79,15 +80,15 @@ export class History {
   }
 
   /** What a change turned out to be, where it still is. */
-  note(step: KeptStep): void {
-    const swap = (one: KeptStep): KeptStep => (one.id === step.id ? step : one);
+  note(step: Step): void {
+    const swap = (one: Step): Step => (one.id === step.id ? step : one);
     this.#undos = this.#undos.map(swap);
     this.#redos = this.#redos.map(swap);
   }
 
   /** A change made differently: in the same place, or on top of Undo when it had none left. */
-  replace(step: KeptStep): void {
-    const isIt = ({ id }: KeptStep): boolean => id === step.id;
+  replace(step: Step): void {
+    const isIt = ({ id }: Step): boolean => id === step.id;
     if (!this.#undos.some(isIt) && !this.#redos.some(isIt)) {
       this.keep(step);
       return;
