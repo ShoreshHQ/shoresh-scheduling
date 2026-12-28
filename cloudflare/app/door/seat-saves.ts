@@ -15,7 +15,7 @@ import {
 } from "../../../screens/records/shape.ts";
 import { sayDay } from "../../../screens/setup/day-words.ts";
 import type { CampInTab } from "./camp.ts";
-import { answerOf, asked } from "./elective-core.ts";
+import { answerOf, asked, limitOf } from "./elective-core.ts";
 import { fingerprint, heldAsLock, type RunNow } from "./elective-run.ts";
 import { refusalFromServer, thrown } from "./errors.ts";
 import type { Here } from "./here.ts";
@@ -32,7 +32,7 @@ import {
   type CheckedSeat,
   type RunEdit
 } from "./seat-checks.ts";
-import { countsOf, limitOf, seatedBy } from "./seat-counts.ts";
+import { countsOf, seatedBy } from "./seat-counts.ts";
 import { newId } from "./setup-edit.ts";
 import type { Words } from "./words.ts";
 

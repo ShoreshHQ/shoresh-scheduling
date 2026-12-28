@@ -93,13 +93,20 @@ and what may be done now.
    Today's reading is behind one file, `electiveSeats/chosen.js`; the online page puts
    `cloudflare/app/core/chosen.ts` in its place, and the sentences are in `chosenWords.js`, which both read.
    Gone from the page: `choiceTimes.js` and `linked.js`, whole (the build fails if either comes back).
-5. **The board and its sentences** in `reading.ts` and `board.ts`. Goes: `readRun`, the bunk names,
-   `buildBoard`, `problemSections`, `splitWords`, `needsLook`.
+5. **The board and its sentences** in `reading.ts` and `board.ts`. **Done 2026-12-27.** `screens/seats/` holds
+   `reading.ts` (a run matched up, the bunk names), `words.ts` (times and ranks), `board.ts` and `counter.ts` (its list).
+   They are given what the core said, and still hold three small seat rules of today's (register 213): how many may sit in an elective comes with the run as its
+   `limit`, the core's `seatLimit`, asked by the door. `cloudflare/app/seats/board.ts` puts the board in the shape today's
+   page draws, and goes with slice 8. Held to the board before it over made-up runs (`cloudflare/test/seat-boards.test.ts`,
+   long on GitHub by `skills/engine-proof`) and to the rules (`seats-board-rules.test.ts`).
+   Gone from the page: `reading.js`, `board.js` and `given.js`, whole.
 6. **Which run is open:** `open-run.ts` with `state` only, today's page still drawing it. Goes:
    `loadSituation` to `afterPick`.
 7. **The heading and the pickers** drawn by the typed page. Register 207 ("Elective seats" in the core, the
    rulebook and Apex) is mended here. Goes: their part of the html, the css and the getters.
 8. **The board, to look at,** drawn by the typed page. Goes: its part of the html, the css and the getters.
+   `downloads.js`, `asked.js`, `time.js` and `electiveSeats.js` still read `buildBoard`'s old shape online, through
+   `cloudflare/app/seats/board.ts`: that adapter can go only when each of the four is moved or reads `boardOf`'s own.
 9. **Assign, Finalize, New version,** with `asking.ts`. Goes: `followSave` to `newVersion`, `engineInput`,
    `locksOf`, `heldOf`, `assignRequest`, `movedOf`.
 10. **A seat by hand, locks, undo.** Goes: `change` to `undoByKey`, `takeBack.js`.
@@ -110,7 +117,8 @@ and what may be done now.
 the same cases, until they move; then the files are deleted.
 
 **How sameness is proven.** Slices 1, 3 and 4: the shared cases (`rulebook/cases/seats`, `seatChoices`) and thousands of
-random camps through today's JavaScript and the core, byte for byte. The others: recorded runs through
+random camps through today's JavaScript and the core, byte for byte. Slice 5: made-up runs through the old board and
+the new, every field and sentence. The others: recorded runs through
 old and new, comparing the requests, the state and every sentence; and the walk of the online app's
 screens (`skills/walk-the-screens`), with pictures, for each slice that draws.
 
@@ -118,4 +126,5 @@ screens (`skills/walk-the-screens`), with pictures, for each slice that draws.
 limits, the elective times, linked seats, what changed since, a change by hand, clashes with other
 places, what Clear takes, and the camp's words (the door's `assignSeats`, `linkedGiven`, `seatLimit`,
 `electiveTimes`, `seatCounts`, `linkedSeats`, `seatsSeen`, `seatDifference`, `seatChange`, `othersAt`,
-`placeClashes`, `clearEarlier`, `linkedChoiceEdit`, `campWords`). `screens/seats` holds no seat rule.
+`placeClashes`, `clearEarlier`, `linkedChoiceEdit`, `campWords`). `screens/seats` holds only the three of register 213,
+until the core answers them.

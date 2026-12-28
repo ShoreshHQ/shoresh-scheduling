@@ -71,6 +71,9 @@ on:
       allow_untried:
         description: "1 lets the mistakes job pass when a patch did not apply, did not compile or got no verdict; 0 fails it"
         default: "0"
+      seat_boards:
+        description: "Made-up elective runs in each of 4 jobs, the online seats board now against before (0 for none)"
+        default: "0"
 
 permissions:
   contents: read
@@ -217,6 +220,48 @@ jobs:
             ${{ runner.temp }}/engine-proof/out/mutants.tsv
             ${{ runner.temp }}/engine-proof/out/mutants-info.txt
           if-no-files-found: warn
+
+  boards:
+    # Apart from the totals below, which are the Rust core's: green here is every run of its part the same.
+    name: Seats boards, part ${{ matrix.part }}
+    needs: plan
+    if: ${{ inputs.seat_boards != '0' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: The core, as CI builds it
+        working-directory: core
+        run: |
+          rustup toolchain install
+          ./build-wasm.sh
+      - run: npm ci
+      - run: npm ci
+        working-directory: cloudflare
+      - name: The boards
+        working-directory: cloudflare
+        # Named, so a failure isn't hidden by the pipe (pipefail).
+        shell: bash
+        env:
+          SEAT_BOARDS: ${{ inputs.seat_boards }}
+          PART: ${{ matrix.part }}
+        run: |
+          if ! [[ "$SEAT_BOARDS" =~ ^[1-9][0-9]{2,5}$ ]] || [ "$SEAT_BOARDS" -lt 300 ]; then
+            echo "::error::seat_boards must be a whole number from 300 to 999999"
+            exit 1
+          fi
+          export SEAT_BOARDS_FROM=$((1000 + PART * SEAT_BOARDS))
+          node --test test/seat-boards.test.ts | tee -a "$GITHUB_STEP_SUMMARY"
 
   report:
     name: Engine proof, totals

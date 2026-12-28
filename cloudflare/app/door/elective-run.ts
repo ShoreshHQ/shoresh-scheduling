@@ -1,10 +1,12 @@
 /** Elective seats as their screen reads them: the season's runs, and one run whole (Apex ElectiveSeats, ElectiveRunState). */
 import type { Day } from "../../../screens/records/records.ts";
 import type { SeasonSetup } from "../../../screens/records/setup.ts";
+import type { RunView } from "../../../screens/seats/reading.ts";
 import type { CampInTab } from "./camp.ts";
 import {
   closedIn,
   electiveTimes,
+  limitOf,
   type ElectiveTimes
 } from "./elective-core.ts";
 import type {
@@ -245,10 +247,12 @@ const written = (choices: CamperChoices["choices"]): string =>
   JSON.stringify(choices, (_key, value: unknown) => value ?? undefined);
 
 /** One run as the seats screen shows it (ElectiveSeats.RunView). */
-export const runView = async (here: Here, runId: unknown): Promise<Row> =>
-  viewOf(here, await runNow(here, runId));
+export const runView = async (
+  here: Here,
+  runId: unknown
+): Promise<Row & RunView> => viewOf(here, await runNow(here, runId));
 
-export async function viewOf(here: Here, now: RunNow): Promise<Row> {
+export async function viewOf(here: Here, now: RunNow): Promise<Row & RunView> {
   const { run, setup } = now;
   const isAssigned = run.timesFingerprint !== null;
   const nameOf = new Map(
@@ -271,15 +275,19 @@ export async function viewOf(here: Here, now: RunNow): Promise<Row> {
         now.closedSinceFinal),
     times: now.shown.times,
     closedOfferingIds: [...now.closedOfferings].sort(),
-    offerings: now.offerings.map((one) => ({
-      id: one.id,
-      activityId: one.activity,
-      name: nameOf.get(one.activity),
-      seats: one.seats,
-      noLimit: one.noSeatLimit,
-      minimum: one.minimumToRun,
-      proposed: one.proposed
-    })),
+    offerings: await Promise.all(
+      now.offerings.map(async (one) => ({
+        id: one.id,
+        activityId: one.activity,
+        name: nameOf.get(one.activity) ?? "",
+        seats: one.seats,
+        noLimit: one.noSeatLimit,
+        // What the board counts by: how many may sit there is the core's to say (ELECT-4.1).
+        limit: (await limitOf(here.camp, one)).limit,
+        minimum: one.minimumToRun,
+        proposed: one.proposed
+      }))
+    ),
     linkedChoices: now.linkedChoices.map((one) => ({
       id: one.id,
       name: one.name,
@@ -299,13 +307,13 @@ export async function viewOf(here: Here, now: RunNow): Promise<Row> {
         (one) => one.id === division && one.noDivision
       )
         ? null
-        : nameOf.get(division)
+        : (nameOf.get(division) ?? null)
     })),
     campers: now.choices.map(({ camper, group, choices }) => {
       const one = camperOf.get(camper);
       return {
         id: camper,
-        name: one?.name,
+        name: one?.name ?? "",
         camperNumber: one?.camperNumber,
         comment: one?.comment,
         groupId: group,
@@ -325,7 +333,8 @@ export async function viewOf(here: Here, now: RunNow): Promise<Row> {
       locationName: one.locationName,
       groupName: one.groupName
     })),
-    dropped: run.dropped.length === 0 ? null : JSON.stringify(run.dropped),
+    // Each held to its shape as the camp was opened (elective-rows.ts), so the board has nothing to read.
+    dropped: run.dropped,
     unreadable: [],
     // Every save here is whole at once.
     save: null
