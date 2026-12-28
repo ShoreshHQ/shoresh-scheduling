@@ -68,7 +68,7 @@ export const viewOf = (run: RunInfo, more: Partial<View> = {}): View => ({
 });
 const say = (term: SeatTerm): string => (term === "Seats" ? "Spots" : term);
 const sayIn = (term: SeatTerm): string => say(term).toLowerCase();
-const words: SeatWords = {
+export const words: SeatWords = {
   s: say,
   p: say,
   sIn: sayIn,
@@ -212,6 +212,7 @@ export async function onWeekOne(
     open,
     saves,
     calls,
+    asks,
     next,
     problems,
     moved,

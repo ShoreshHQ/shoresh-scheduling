@@ -1241,6 +1241,10 @@ function draws(seed: number): (below: number) => number {
     return ((t ^ (t >>> 14)) >>> 0) % below;
   };
 }
+/** A camp that calls a set and an elective the same. */
+const ONE_WORD = ["Elective", "ElectiveSet"].map((term) => ({
+  ...{ term, singular: "Chug", plural: "Chugim", isCustom: true }
+}));
 const WORDS = [
   { term: "Elective", singular: "Chug", plural: "Chugim", isCustom: true },
   { term: "Seats", singular: "Makom", plural: "Mekomot", isCustom: true }
@@ -1263,7 +1267,7 @@ async function clears(seed: number, met: Map<string, number>): Promise<void> {
           run(id, setId, scheduleId, pick(statuses))
         )
     },
-    below(3) === 0 ? WORDS : []
+    pick([[], WORDS, ONE_WORD])
   );
   await both.opens({ weekId: pick(["w1", "w2"]), setId: "e1" });
   for (let step = 0; step < 30; step += 1) {
