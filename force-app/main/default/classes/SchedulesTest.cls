@@ -252,8 +252,8 @@ private class SchedulesTest {
             Schedule__c = version.Id,
             Date__c = monday.addDays(1),
             Grid__c = grid(c).toText(),
-            // Version 2 (locks) is read; a format past it is from a newer Shoresh.
-            GridFormatVersion__c = 3,
+            // Versions 1 to 3 are read (ScheduleGridLocks); a format past them is from a newer Shoresh.
+            GridFormatVersion__c = 99,
             Revision__c = 1,
             Part__c = 1
           ),

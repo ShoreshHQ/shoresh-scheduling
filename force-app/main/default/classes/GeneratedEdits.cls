@@ -139,7 +139,13 @@ public with sharing class GeneratedEdits implements SlotSaves.RunLocks {
     for (Integer i = 0; i < run.locksAfter.size(); i++) {
       List<Integer> cell = new List<Integer>{ at[0], at[1] + i };
       String lock = run.locksAfter[i] ?? '';
-      if (!ScheduleGridLocks.isMark(lock)) {
+      if (
+        !ScheduleGridLocks.isMark(lock) ||
+        (ScheduleGridLocks.saysByHand(lock) &&
+        !ScheduleGridLocks.isByHand(grid, cell[0], cell[1]))
+      ) {
+        // Nothing marks a cell changed by hand yet, so an Undo has none to put back: one that
+        // names it where the cell doesn't have it was made up, not sent by a screen.
         throw GeneratedFrames.unreadable();
       }
       ScheduleGridLocks.put(

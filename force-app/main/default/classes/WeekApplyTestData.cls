@@ -43,7 +43,7 @@ public class WeekApplyTestData {
     return new GeneratedSetup(ids.get('Main'), ids.get(week));
   }
 
-  /** cell: the activity (or null to leave it), group, time block and 'lock' to lock it: written directly. */
+  /** cell: the activity (or null to leave it), group, time block and 'lock' to lock it or a mark to give it: written directly. */
   public static void put(Id draftId, Date day, List<String> cell) {
     for (ScheduleDays.DayGrid read : ScheduleDays.read(draftId)) {
       if (read.day == day) {
@@ -52,7 +52,11 @@ public class WeekApplyTestData {
           read.grid.rows[at[0]][at[1]] = tokenFor(read.grid, cell[0]);
         }
         if (cell.size() > 3) {
-          ScheduleGridLocks.lock(read.grid, at);
+          if (cell[3] == 'lock') {
+            ScheduleGridLocks.lock(read.grid, at);
+          } else {
+            ScheduleGridLocks.put(read.grid, at, cell[3]);
+          }
         }
         ScheduleDaySaves.write(
           draftId,

@@ -1,6 +1,6 @@
 /**
  * One day of a schedule (or one part of a day), in Shoresh's compact grid format (repo
- * docs/adr/0005; version 2 adds locks, docs/adr/0010 §32). Stored in ScheduleDay__c.Grid__c as
+ * docs/adr/0005; versions 2 and 3 add a person's marks, docs/adr/0010 §32). Stored in ScheduleDay__c.Grid__c as
  * JSON with four lists, and a fifth for locks:
  *
  *   "b": time blocks, in the order of the day: [id, name, start "HH:mm", end "HH:mm"]
@@ -13,8 +13,9 @@
  *   "r": one row per group (same order as "g"), its cells separated by commas, one per time
  *        block (same order as "b"). A cell is empty (nothing placed), a number (an item in
  *        "i", counting from 1), or ^ (the item in the cell above carries on into this block).
- *   "l": version 2 only, when a cell is locked (ScheduleGridLocks): one row per group, like "r",
- *        each cell '1' (locked) or empty.
+ *   "l": only when a cell has a person's mark (ScheduleGridLocks): one row per group, like "r",
+ *        each cell '1' (locked), '2' (changed by hand), '3' (both) or empty. Version 2 when the
+ *        only marks are locks, version 3 when any cell was changed by hand.
  *
  * Names are copied as they were when the day was saved, so a saved version keeps saying what it
  * said after the setup changes. Written with a fixed key order, so the same day always gives the

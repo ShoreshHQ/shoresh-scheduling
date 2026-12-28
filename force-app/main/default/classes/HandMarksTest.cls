@@ -20,6 +20,11 @@ private class HandMarksTest {
   /** The generated week, Monday saved with these marks. */
   private static Id weekWith(List<String> marks) {
     Id draftId = GeneratedTestData.generated();
+    weekMarked(draftId, marks);
+    return draftId;
+  }
+
+  private static void weekMarked(Id draftId, List<String> marks) {
     ScheduleDays.DayGrid monday = ScheduleDays.read(draftId)[0];
     monday.grid.locks.clear();
     for (String row : marks) {
@@ -31,7 +36,6 @@ private class HandMarksTest {
         new ScheduleDaySaves.DaySave(monday.day, monday.grid, monday.revision)
       }
     );
-    return draftId;
   }
 
   private static List<String> marksOf(Id scheduleId) {
@@ -214,8 +218,9 @@ private class HandMarksTest {
       Id draftId = weekWith(MIXED);
       useBlocks(ids);
       Test.startTest();
+      // Today's pages read "changed by hand" as nothing, so they say they saw nothing.
       Assert.isTrue(
-        made(draftId, change('Gym games', 'Swim', BY_HAND)).conflicts.isEmpty()
+        made(draftId, change('Gym games', 'Swim', '')).conflicts.isEmpty()
       );
       Assert.areEqual(
         GeneratedTestData.a('Swim'),
@@ -223,7 +228,14 @@ private class HandMarksTest {
           GeneratedTestData.PERIOD_2
         ]
       );
+      // Until the switch a hand edit locks (LOCK-1.1), and only that.
+      Assert.areEqual(',1,2', marksOf(draftId)[0]);
       Test.stopTest();
+      weekMarked(draftId, MIXED);
+      Assert.isTrue(
+        made(draftId, change('Swim', 'Gym games', BY_HAND)).conflicts.isEmpty()
+      );
+      Assert.areEqual(',1,2', marksOf(draftId)[0]);
     }
   }
 
@@ -252,6 +264,111 @@ private class HandMarksTest {
       Assert.areEqual(MIXED, marksOf(draftId));
       Test.stopTest();
     }
+  }
+
+  // An Undo that names a mark no screen could have sent is refused, and the week stays as it was: one
+  // changed by hand where nothing is yet, one that is no mark, or not one for each cell.
+  @IsTest
+  static void anUndoCantMakeUpAMark() {
+    System.runAs(TestData.scheduler()) {
+      Map<String, Id> ids = GeneratedTestData.camp();
+      Id draftId = GeneratedTestData.generated();
+      useBlocks(ids);
+      String revision = WeekTickets.stamp(ScheduleDays.read(draftId));
+      Test.startTest();
+      for (
+        List<String> marks : new List<List<String>>{
+          new List<String>{ '2' },
+          new List<String>{ '3' },
+          new List<String>{ '4' },
+          new List<String>{ '2 ' },
+          new List<String>(),
+          new List<String>{ '', '' }
+        }
+      ) {
+        SlotEdits.Edit undo = change('Gym games', 'Swim', '');
+        undo.runs[0].locksAfter = marks;
+        Assert.areEqual(
+          'That change could not be read. Reload the page and try again.',
+          GeneratedTestData.handEditRefusal(
+            draftId,
+            new List<SlotEdits.Edit>{ undo },
+            revision
+          ),
+          String.join(marks, ',')
+        );
+      }
+      Test.stopTest();
+      Assert.areEqual(revision, WeekTickets.stamp(ScheduleDays.read(draftId)));
+      Assert.isTrue(marksOf(draftId).isEmpty());
+    }
+  }
+
+  // LOCK-4.13: a placement locked and changed by hand, made longer from the block after it by a
+  // screen that saw its lock: refused as locked, never a conflict trying again can't clear.
+  @IsTest
+  static void makingLongerAPlacementSeenLockedAndChangedByHandIsRefused() {
+    System.runAs(TestData.scheduler()) {
+      Map<String, Id> ids = GeneratedTestData.camp();
+      Id draftId = weekWith(new List<String>{ ',3,', ',,', ',,' });
+      useBlocks(ids);
+      SlotEdits.Edit longer = SlotRunsTestData.edit(
+        SlotRunsTestData.at(
+          GeneratedTestData.MONDAY,
+          ids.get('Group A'),
+          ids.get('Lunch')
+        ),
+        new List<String>{ '' },
+        new List<String>{ '^' + GeneratedTestData.a('Gym games') }
+      );
+      longer.runs[0].locksBefore = new List<String>{ '' };
+      longer.runs[0].previousLock = '3';
+      Test.startTest();
+      Assert.areEqual(
+        'Locked: Group A · Monday · Period 2',
+        GeneratedTestData.handEditRefusal(
+          draftId,
+          new List<SlotEdits.Edit>{ longer },
+          WeekTickets.stamp(ScheduleDays.read(draftId))
+        )
+      );
+      Test.stopTest();
+    }
+  }
+
+  // LOCK-5.6: what Update to match setup takes each cell for, an Open one cleared by hand too.
+  @IsTest
+  static void eachMarkIsAChoiceUpdateToMatchAsksAbout() {
+    ScheduleGrid grid = new ScheduleGrid();
+    grid.items.add(new ScheduleGrid.Item('A', 'swim', 'Swim'));
+    grid.groups.add(new ScheduleGrid.GroupRef('g', 'Group A'));
+    for (Integer b = 0; b < 8; b++) {
+      grid.blocks.add(new ScheduleGrid.Block('b' + b, 'Period ' + b));
+    }
+    grid.rows.add('1,1,1,1,,,,'.split(',', -1));
+    grid.locks.add(',1,2,3,,1,2,3'.split(',', -1));
+    SetupMatchChoices choices = new SetupMatchChoices(
+      new SetupMatchCells(grid),
+      new SetupMatchLocks(grid),
+      null
+    );
+    List<String> kinds = new List<String>();
+    for (Integer b = 0; b < 8; b++) {
+      kinds.add(choices.at('g|b' + b));
+    }
+    Assert.areEqual(
+      new List<String>{
+        'placed',
+        'locked',
+        'by hand',
+        'locked',
+        null,
+        'locked empty',
+        'cleared',
+        'locked empty'
+      },
+      kinds
+    );
   }
 
   // LOCK-5.1, LOCK-5.4: a version has the marks, and Restore brings each back.

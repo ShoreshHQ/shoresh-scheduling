@@ -437,6 +437,41 @@ private class AgentChangesTest {
     }
   }
 
+  // An Undo the connector made up can't mark a cell changed by hand: refused, nothing undone.
+  @IsTest
+  static void anUndoCantMarkACellChangedByHand() {
+    System.runAs(TestData.scheduler()) {
+      GeneratedTestData.camp();
+      Id draftId = GeneratedTestData.generated();
+      Test.startTest();
+      Map<String, Object> sent = cell('Gym games', 'Soccer');
+      send('schedule_cell', sent);
+      Map<String, Object> entry = AgentUndoTestCalls.editHeld(
+        undo,
+        (List<Object>) sent.get('runs')
+      );
+      ((Map<String, Object>) ((List<Object>) entry.get('runs'))[0])
+        .put('locksAfter', new List<Object>{ '2' });
+      List<Object> answer = send(
+        'undo_last_change',
+        week(
+          new Map<String, Object>{ 'held' => AgentUndoTestCalls.held(entry) }
+        )
+      );
+      Test.stopTest();
+      Assert.areEqual(400, answer[0], String.valueOf(answer[1]));
+      Assert.isTrue(
+        String.valueOf(answer[1]).startsWith('That change could not be read.'),
+        String.valueOf(answer[1])
+      );
+      Assert.areEqual(GeneratedTestData.a('Soccer'), periodTwo(draftId));
+      Assert.areEqual(
+        '1',
+        ScheduleGridLocks.markAt(ScheduleDays.read(draftId)[0].grid, 0, 1)
+      );
+    }
+  }
+
   // API-1.14: Undo is the screen's: the runs back through the same save, no version kept, once.
   @IsTest
   static void undoSendsTheRunsBackAndKeepsNoVersion() {

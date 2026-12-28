@@ -51,7 +51,8 @@ public with sharing class ScheduleGridLocks {
     return mark == LOCKED || mark == LOCKED_BY_HAND;
   }
 
-  private static Boolean saysByHand(String mark) {
+  /** Whether a mark says changed by hand. */
+  public static Boolean saysByHand(String mark) {
     return mark == BY_HAND || mark == LOCKED_BY_HAND;
   }
 
