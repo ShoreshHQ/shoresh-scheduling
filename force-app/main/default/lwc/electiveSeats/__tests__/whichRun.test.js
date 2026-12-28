@@ -1,0 +1,428 @@
+// The seats on screen, and every button that acts on them, are the week's that is named there: while
+// another week, schedule or version is read, and when it can't be (ELECT-5.11, ELECT-5.12).
+import { createElement } from "lwc";
+import ElectiveSeats from "c/electiveSeats";
+import seatsSetup from "@salesforce/apex/ElectiveSeatsController.seatsSetup";
+import openRun from "@salesforce/apex/ElectiveSeatsController.openRun";
+import changeSeat from "@salesforce/apex/ElectiveSeatsController.changeSeat";
+import assignSeats from "@salesforce/apex/ElectiveSeatsController.assignSeats";
+import finalizeRun from "@salesforce/apex/ElectiveSeatsController.finalizeRun";
+import startNewVersion from "@salesforce/apex/ElectiveSeatsController.startNewVersion";
+import clearPicture from "@salesforce/apex/ElectiveSeatsController.clearPicture";
+import clearElectives from "@salesforce/apex/ElectiveSeatsController.clearElectives";
+import { buildTerms } from "c/terms";
+import { nsRecord } from "test-support/namespace";
+import { flush } from "test-support/flush";
+import { assignedView, runView } from "./data/run";
+
+const schedule = (Id, Week__c) => ({
+  Id,
+  Week__c,
+  Program__c: "p1",
+  Status__c: "Draft",
+  Origin__c: "Manual"
+});
+const SETUP = {
+  season: { Id: "se1", Name: "Summer 2027", Camp__c: "ca1" },
+  weeks: [
+    { Id: "w1", Name: "Week 1" },
+    { Id: "w2", Name: "Week 2" }
+  ],
+  programs: [{ program: { Id: "p1", Name: "Main" }, divisions: [] }],
+  schedules: [schedule("s1", "w1"), schedule("s2", "w2")],
+  electives: {
+    sets: [{ Id: "e1", Name: "Chugim" }],
+    offerings: [],
+    linkedChoices: []
+  },
+  labels: []
+};
+const ONE = runView().run;
+const TWO = {
+  ...ONE,
+  id: "r2",
+  name: "Chugim · Week 2",
+  weekId: "w2",
+  scheduleId: "s2"
+};
+const WEEK_TWO = runView({ run: TWO });
+/** Week 1's draft, made from its final seats. */
+const FINAL_ONE = { ...ONE, id: "r0", status: "Final" };
+
+const $ = (element, selector) => element.shadowRoot.querySelector(selector);
+/** The week named, its seats, the green button's word, what can be done, and what is said. */
+const look = (element) => ({
+  week: $(element, 'c-rail-picker[data-id="week"]')?.value,
+  cells: element.shadowRoot.querySelectorAll("button[data-cell]").length,
+  green: $(element, '[data-id="primary"]')?.label ?? null,
+  acts: [
+    "finalize",
+    "assign-again",
+    "clear-open",
+    "edit-menu",
+    "new-version",
+    "download",
+    "download-print"
+  ].filter((id) => $(element, `[data-id="${id}"]`)),
+  error: $(element, '[data-id="error"]')?.textContent ?? null
+});
+const WEEK_ONE_SHOWN = {
+  week: "w1",
+  cells: 6,
+  green: "Finalize",
+  acts: ["finalize", "assign-again", "clear-open", "edit-menu"],
+  error: null
+};
+const NOTHING_SHOWN = {
+  week: "w2",
+  cells: 0,
+  green: null,
+  acts: [],
+  error: null
+};
+const held = (mock) => {
+  const answer = {};
+  mock.mockReturnValueOnce(
+    new Promise((resolve, reject) => Object.assign(answer, { resolve, reject }))
+  );
+  return answer;
+};
+async function start({
+  runs = [ONE, TWO],
+  opening = { weekId: "w1", setId: "e1" }
+} = {}) {
+  if (!seatsSetup.getMockImplementation()) {
+    seatsSetup.mockResolvedValue({ runs });
+  }
+  openRun.mockResolvedValue(assignedView());
+  const element = createElement("c-elective-seats", { is: ElectiveSeats });
+  element.terms = buildTerms([]);
+  element.opening = opening;
+  element.setup = nsRecord(SETUP);
+  document.body.appendChild(element);
+  await flush();
+  return element;
+}
+/** The season read again, as coming to the screen does. */
+async function readAgain(element, setup = SETUP) {
+  element.setup = nsRecord({ ...setup });
+  await flush();
+}
+const opened = () => openRun.mock.calls.map(([{ runId }]) => runId);
+async function pickWeekTwo(element) {
+  $(element, 'c-rail-picker[data-id="week"]').dispatchEvent(
+    new CustomEvent("change", { detail: { value: "w2" } })
+  );
+  await flush();
+}
+async function choose(element, id, value) {
+  $(element, `c-rail-pop[data-id="${id}"]`).dispatchEvent(
+    new CustomEvent("select", { detail: { value } })
+  );
+  await flush();
+}
+
+/** The next look at a save that goes on in the background. */
+async function nextLook() {
+  jest.advanceTimersByTime(3000);
+  await flush();
+}
+const FINAL = { ...ONE, status: "Final" };
+const IN_PARTS = { save: { done: 1, total: 9 } };
+
+afterEach(() => {
+  jest.useRealTimers();
+  while (document.body.firstChild)
+    document.body.removeChild(document.body.firstChild);
+  jest.resetAllMocks();
+});
+
+it("ELECT-5.12: Week 1's seats, and every button for them, go as Week 2 is picked, before it is read", async () => {
+  const element = await start();
+  expect(look(element)).toEqual(WEEK_ONE_SHOWN);
+  const weekTwo = held(openRun);
+  const picker = $(element, 'c-rail-picker[data-id="week"]');
+  await pickWeekTwo(element);
+  expect(look(element)).toEqual(NOTHING_SHOWN);
+  // The picker they chose from stays, and nothing moves the cursor off it.
+  expect($(element, 'c-rail-picker[data-id="week"]')).toBe(picker);
+  weekTwo.resolve(assignedView({ run: TWO }));
+  await flush();
+  expect(look(element)).toEqual({ ...WEEK_ONE_SHOWN, week: "w2" });
+  finalizeRun.mockRejectedValue({ body: { message: "No." } });
+  await choose(element, "primary", "finalize");
+  expect(finalizeRun).toHaveBeenCalledWith({ runId: "r2", revision: 2 });
+});
+
+it("ELECT-5.11, ELECT-5.12: they stay off when Week 2 can't be read, which is said", async () => {
+  const element = await start();
+  openRun.mockRejectedValue({ body: { message: "No." } });
+  await pickWeekTwo(element);
+  expect(look(element)).toEqual({
+    ...NOTHING_SHOWN,
+    error: "Couldn't open these elective seats. No."
+  });
+});
+
+it("ELECT-5.12: Undo's keys change nothing of Week 1 while Week 2 is read", async () => {
+  const element = await start();
+  changeSeat.mockResolvedValue(assignedView({ revision: 3 }));
+  $(element, "button[data-cell]").click();
+  await flush();
+  $(element, "c-elective-time").dispatchEvent(
+    new CustomEvent("lock", { detail: { camperId: "c1", locked: true } })
+  );
+  await flush();
+  expect(changeSeat).toHaveBeenCalledTimes(1);
+  held(openRun);
+  await pickWeekTwo(element);
+  $(element, '[data-id="seats"]').dispatchEvent(
+    new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true })
+  );
+  await flush();
+  expect(changeSeat).toHaveBeenCalledTimes(1);
+});
+
+it("ELECT-5.12: Clear, open on Week 1, closes when Week 2 is opened, so it never clears a week not named", async () => {
+  const element = await start();
+  clearPicture.mockResolvedValue({ stamp: "s", weeks: [] });
+  await choose(element, "build-menu", "clear");
+  expect($(element, '[data-id="clear-go"]')).not.toBeNull();
+  held(openRun);
+  element.openWeek("w2", "e1");
+  await flush();
+  expect($(element, '[data-id="clear-go"]')).toBeNull();
+  expect(look(element)).toEqual(NOTHING_SHOWN);
+});
+
+it("ELECT-5.12: seats just cleared stay gone when a read of them sent before is answered after", async () => {
+  const element = await start({ runs: [ONE] });
+  const week = {
+    weekId: "w1",
+    name: "Week 1",
+    runs: 1,
+    campers: 3,
+    campersOnlyHere: 3,
+    choices: 3,
+    seats: 3
+  };
+  clearPicture.mockResolvedValue({ stamp: "s", campers: 3, weeks: [week] });
+  await choose(element, "build-menu", "clear");
+  const older = held(openRun);
+  await readAgain(element);
+  clearElectives.mockResolvedValue({ campers: 3 });
+  held(seatsSetup);
+  $(element, '[data-id="clear-go"]').click();
+  await flush();
+  expect(clearElectives).toHaveBeenCalledTimes(1);
+  older.resolve(assignedView());
+  await flush();
+  expect(look(element)).toMatchObject({ cells: 0, acts: [], error: null });
+});
+
+it("ELECT-5.12: the same seats read again stay on screen meanwhile, and when they can't be", async () => {
+  const element = await start();
+  const again = held(openRun);
+  await readAgain(element);
+  expect(look(element)).toEqual(WEEK_ONE_SHOWN);
+  again.reject({ body: { message: "No." } });
+  await flush();
+  expect(look(element)).toEqual({
+    ...WEEK_ONE_SHOWN,
+    error: "Couldn't open these elective seats. No."
+  });
+});
+
+it("ELECT-5.11: another version that can't be read leaves the Versions menu, to go back or try again", async () => {
+  const element = await start({ runs: [FINAL_ONE, ONE] });
+  const menu = $(element, '[data-id="primary"]');
+  openRun.mockRejectedValue({ body: { message: "No." } });
+  await choose(element, "primary", "r0");
+  expect(look(element)).toEqual({
+    week: "w1",
+    cells: 0,
+    green: "Versions",
+    acts: [],
+    error: "Couldn't open these elective seats. No."
+  });
+  // The same button, so the cursor on it stays, named for what it holds.
+  expect($(element, '[data-id="primary"]')).toBe(menu);
+  expect(menu.alternativeText).toBe("Versions");
+  openRun.mockClear();
+  await choose(element, "primary", "r0");
+  openRun.mockResolvedValue(assignedView());
+  await choose(element, "primary", "r1");
+  expect(opened()).toEqual(["r0", "r1"]);
+  expect(look(element)).toEqual(WEEK_ONE_SHOWN);
+});
+
+it("ELECT-5.11: an older read of the season's runs that fails late says nothing", async () => {
+  const element = await start();
+  const older = held(seatsSetup);
+  await readAgain(element);
+  await readAgain(element);
+  older.reject({ body: { message: "No." } });
+  await flush();
+  expect(look(element)).toEqual(WEEK_ONE_SHOWN);
+});
+
+it("ELECT-5.11: a week picked while the season's runs are read again still gets its new seats", async () => {
+  const element = await start({ runs: [ONE] });
+  const runs = held(seatsSetup);
+  await readAgain(element);
+  await pickWeekTwo(element);
+  openRun.mockClear();
+  openRun.mockResolvedValue(WEEK_TWO);
+  runs.resolve({ runs: [ONE, TWO] });
+  await flush();
+  expect(opened()).toEqual(["r2"]);
+  expect(look(element)).toMatchObject({ week: "w2", cells: 6 });
+});
+
+it("ELECT-5.11: a run opened from Roots before the season's runs are read is the one shown", async () => {
+  const runs = held(seatsSetup);
+  const element = await start({ opening: null });
+  element.openWeek("w1", "e1", "s1", "r0");
+  await flush();
+  runs.resolve({ runs: [FINAL_ONE, ONE, TWO] });
+  await flush();
+  expect(opened()).toEqual(["r0"]);
+  expect(look(element)).toMatchObject({ week: "w1", cells: 6 });
+});
+
+it("ELECT-5.12: the season read again leaves the person on the schedule they picked, not the one they came for", async () => {
+  const setup = {
+    ...SETUP,
+    schedules: [...SETUP.schedules, schedule("s3", "w1")]
+  };
+  const element = await start({
+    runs: [ONE],
+    opening: { weekId: "w1", setId: "e1", scheduleId: "s1", runId: "r1" }
+  });
+  await readAgain(element, setup);
+  const picker = () => $(element, 'c-rail-picker[data-id="schedule"]');
+  picker().dispatchEvent(
+    new CustomEvent("change", { detail: { value: "s3" } })
+  );
+  await flush();
+  await readAgain(element, setup);
+  expect(picker().value).toBe("s3");
+  expect(look(element).cells).toBe(0);
+});
+
+it("ELECT-5.12: Change Seats while the season's runs are read again stays on its new draft", async () => {
+  const final = { ...ONE, status: "Final" };
+  const draft = { ...ONE, id: "r3", newVersionOf: "r1" };
+  const element = await start({ runs: [final] });
+  const older = held(seatsSetup);
+  await readAgain(element);
+  startNewVersion.mockResolvedValue(assignedView({ run: draft }));
+  openRun.mockResolvedValue(assignedView({ run: draft }));
+  seatsSetup.mockResolvedValue({ runs: [final, draft] });
+  openRun.mockClear();
+  await choose(element, "primary", "new");
+  older.resolve({ runs: [final] });
+  await flush();
+  expect(opened()).toEqual(["r3"]);
+  expect(look(element)).toEqual(WEEK_ONE_SHOWN);
+});
+
+it.each([
+  ["answers", "resolve", assignedView({ run: { ...ONE, status: "Final" } })],
+  ["fails", "reject", { body: { message: "No." } }]
+])(
+  "ELECT-5.12: the new draft stays when an earlier read of the final seats %s after it",
+  async (_, how, answer) => {
+    const final = { ...ONE, status: "Final" };
+    const draft = { ...ONE, id: "r3", newVersionOf: "r1" };
+    const element = await start({ runs: [final] });
+    const older = held(openRun);
+    await readAgain(element);
+    startNewVersion.mockResolvedValue(assignedView({ run: draft }));
+    seatsSetup.mockResolvedValue({ runs: [final, draft] });
+    await choose(element, "primary", "new");
+    older[how](answer);
+    await flush();
+    expect(look(element)).toEqual(WEEK_ONE_SHOWN);
+  }
+);
+
+it.each([
+  [
+    "Assign",
+    assignSeats,
+    ["build-menu", "assign-again"],
+    assignedView(IN_PARTS),
+    assignedView({ revision: 7 })
+  ],
+  [
+    "Finalize",
+    finalizeRun,
+    ["primary", "finalize"],
+    assignedView({ run: FINAL, ...IN_PARTS }),
+    assignedView({ run: FINAL })
+  ]
+])(
+  "ELECT-5.12: the end of a large %s, seen once Week 2 is open, never puts Week 1's seats there",
+  async (_, saves, button, started, ended) => {
+    const element = await start();
+    jest.useFakeTimers();
+    saves.mockResolvedValue(started);
+    await choose(element, ...button);
+    const last = held(openRun);
+    await nextLook();
+    openRun.mockResolvedValue(assignedView({ run: TWO, revision: 5 }));
+    element.openWeek("w2", "e1");
+    await flush();
+    last.resolve(ended);
+    await flush();
+    expect(look(element)).toEqual({ ...WEEK_ONE_SHOWN, week: "w2" });
+    finalizeRun.mockReset().mockRejectedValue({ body: { message: "No." } });
+    await choose(element, "primary", "finalize");
+    expect(finalizeRun.mock.calls).toEqual([[{ runId: "r2", revision: 5 }]]);
+  }
+);
+
+it("ELECT-5.12: the end of a save found under way never puts Week 1's seats on a Week 2 that can't be read", async () => {
+  const element = await start();
+  jest.useFakeTimers();
+  openRun.mockResolvedValueOnce(assignedView(IN_PARTS));
+  await readAgain(element);
+  const last = held(openRun);
+  await nextLook();
+  openRun.mockRejectedValue({ body: { message: "No." } });
+  element.openWeek("w2", "e1");
+  await flush();
+  last.resolve(assignedView({ revision: 7 }));
+  await flush();
+  expect(look(element)).toEqual({
+    ...NOTHING_SHOWN,
+    error: "Couldn't open these elective seats. No."
+  });
+});
+
+it("ELECT-5.11: a read sent during a large Finalize that fails after its end says nothing over its seats", async () => {
+  const element = await start();
+  jest.useFakeTimers();
+  finalizeRun.mockResolvedValue(assignedView({ run: FINAL, ...IN_PARTS }));
+  await choose(element, "primary", "finalize");
+  const older = held(openRun);
+  await readAgain(element);
+  openRun.mockResolvedValue(assignedView({ run: FINAL }));
+  await nextLook();
+  older.reject({ body: { message: "No." } });
+  await flush();
+  expect(look(element)).toMatchObject({ cells: 6, error: null });
+});
+
+it("ELECT-5.12: the work area says it is busy only while another week is read", async () => {
+  const element = await start();
+  const busy = () => $(element, '[data-id="work"]').getAttribute("aria-busy");
+  expect(busy()).toBe("false");
+  const weekTwo = held(openRun);
+  await pickWeekTwo(element);
+  expect(busy()).toBe("true");
+  weekTwo.reject({ body: { message: "No." } });
+  await flush();
+  expect(busy()).toBe("false");
+});
