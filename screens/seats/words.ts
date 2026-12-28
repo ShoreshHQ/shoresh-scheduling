@@ -4,6 +4,7 @@ import { clock } from "../week/grid.ts";
 import type { ElectiveTime } from "./reading.ts";
 
 export type SeatTerm =
+  | "Activity"
   | "Camper"
   | "Division"
   | "Elective"

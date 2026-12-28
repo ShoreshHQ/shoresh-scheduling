@@ -66,6 +66,25 @@ declare module "c/railPicker" {
     ): void;
   }
 }
+declare module "c/railPop" {
+  /** A menu on a screen's bar (lwc/railPop); its rows are the page's own, put inside it. Fires "select" { value }. */
+  export default class RailPop extends HTMLElement {
+    label: string;
+    mark: boolean;
+    alternativeText: string;
+    menu: boolean;
+    align: string;
+    disabled: boolean;
+    primary: boolean;
+  }
+}
+declare module "c/railSub" {
+  /** A row of such a menu that opens more rows beside it (lwc/railSub). */
+  export default class RailSub extends HTMLElement {
+    label: string;
+    mark: boolean;
+  }
+}
 declare module "c/askedFor" {
   /** What a camper asked for, in a panel over their name (lwc/askedFor): fires "close" with { back }. */
   const AskedFor: new () => HTMLElement;

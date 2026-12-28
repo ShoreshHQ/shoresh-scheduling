@@ -128,6 +128,7 @@
           </template>
           <!-- /where -->
         </template>
+        <!-- bar: its views, Build and Edit; a page of its own draws this (cloudflare/app/build.ts, CUT) -->
         <template lwc:if={showsBoard}>
           <div class="bar-part bar-views">
             <span class="scheduler-rail-line" role="presentation"></span>
@@ -331,7 +332,9 @@
             </c-rail-pop>
           </div>
         </template>
+        <!-- /bar -->
         <div class="bar-messages"></div>
+        <!-- main: its one main button; a page of its own draws this (cloudflare/app/build.ts, CUT) -->
         <div class="bar-part">
           <!-- The room its widest word needs, so nothing before it moves as it changes. -->
           <span class="primary-room">
@@ -466,6 +469,7 @@
             </template>
           </span>
         </div>
+        <!-- /main -->
       </div>
     </template>
     <div class="scheduler-hairline" role="presentation"></div>

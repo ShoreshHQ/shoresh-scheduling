@@ -136,7 +136,12 @@ export type Press =
   | readonly ["cell" | "camper" | "seat", id: string]
   /** On Clear: how much of the season, and its two buttons. */
   | readonly ["scope" | "id", id: string]
-  | readonly ["close", id: string, isBack: boolean];
+  | readonly ["close", id: string, isBack: boolean]
+  /**
+   * On the bar: what has `data-<name>="<id>"`, pressed; or, with a value, that row chosen in the menu it is
+   * (`name` and `id` are the menu's).
+   */
+  | readonly ["bar", name: string, id: string, value?: string];
 export interface Opener {
   readonly visit: (words?: readonly object[]) => Visit;
   /** The camp's words as a screen is given them. */
@@ -151,11 +156,20 @@ export interface Opener {
 const HTML = readFileSync(`${LWC}/electiveSeats/electiveSeats.html`, "utf8");
 const namesIn = (html: string): string[] =>
   [...html.matchAll(/\{([a-z]\w*)[.}]/gi)].map((found) => found[1] ?? "");
-/** The parts the page draws itself (app/build.ts, CUT); compared as `heading`, `board` and Clear's own. */
+/** The parts the page draws itself (app/build.ts, CUT); compared as `heading`, `board`, the bar and Clear's own. */
 const CUT =
-  /<!-- (heading|where|board|clear-rail|clear):[^>]*-->[^]*?<!-- \/\1 -->/g;
+  /<!-- (heading|where|board|bar|main|clear-rail|clear):[^>]*-->[^]*?<!-- \/\1 -->/g;
 /** Each name the rest of the template takes from the screen itself. */
-const TEMPLATE = [...new Set(namesIn(HTML.replace(CUT, "")))];
+const TEMPLATE = [
+  ...new Set(
+    namesIn(
+      // The bar's names are still read, from the screen's own members, which the page keeps for Salesforce's.
+      HTML.replace(CUT, (whole, mark: string) =>
+        mark === "bar" || mark === "main" ? whole : ""
+      )
+    )
+  )
+];
 const PARTS = [...HTML.matchAll(CUT)];
 /** What the heading takes; a name new to it has to be compared below. */
 export const IN_HEADING = [
@@ -166,7 +180,7 @@ export const IN_HEADING = [
   )
 ].sort();
 /** The html of the board and of Clear, as today's screen has it. */
-type Panel = "board" | "clear-rail" | "clear";
+type Panel = "board" | "bar" | "main" | "clear-rail" | "clear";
 const htmlOf = (of: Panel): Element => {
   const template = window.document.createElement("template");
   template.innerHTML = PARTS.find(([, mark]) => mark === of)?.[0] ?? "";
@@ -174,17 +188,36 @@ const htmlOf = (of: Panel): Element => {
 };
 const TODAYS_HTML: Readonly<Record<Panel, Element>> = {
   board: htmlOf("board"),
+  bar: htmlOf("bar"),
+  main: htmlOf("main"),
   "clear-rail": htmlOf("clear-rail"),
   clear: htmlOf("clear")
 };
 const PANELS = Object.keys(TODAYS_HTML) as readonly Panel[];
-const isOnClear = (panel: Panel): boolean => panel !== "board";
+const BAR: readonly Panel[] = ["bar", "main"];
+const isOnClear = (panel: Panel): boolean => panel.startsWith("clear");
+/** Where its place is that element itself, and not only a place for what it holds. */
+const isItself = (panel: Panel): boolean =>
+  panel !== "board" && panel !== "bar";
+/** What the bar takes from the screen, which the page draws itself. */
+export const IN_BAR = [
+  ...new Set(
+    PARTS.filter(([, mark]) => mark === "bar" || mark === "main").flatMap(
+      ([html]) => namesIn(html)
+    )
+  )
+].sort();
 /** What each component on the board is given. */
 const GIVEN = {
   "c-asked-for": ["name", "asked"],
   "c-empty-state": ["title"],
   "c-lock": ["label"],
-  "c-rail-picker": ["label", "value", "options", "disabled"]
+  "c-rail-picker": ["label", "value", "options", "disabled", "steady"],
+  "c-rail-pop": [
+    ...["label", "mark", "alternativeText", "menu", "align", "disabled"],
+    "primary"
+  ],
+  "c-rail-sub": ["label", "mark"]
 };
 /** The run as today's own board reads it: what was dropped is text there, as Salesforce keeps it. */
 export const asToday = <View extends object>(view: View): View => {
@@ -197,6 +230,7 @@ export const asToday = <View extends object>(view: View): View => {
     : view;
 };
 const HELD = [
+  "readOnly",
   "setId",
   "weekId",
   "scheduleId",
@@ -300,6 +334,13 @@ class Rooms {
         .find((found) => found !== null) ?? null
     );
   }
+  inBar(selector: string): HTMLElement | null {
+    return (
+      BAR.map((panel) =>
+        this.#panels.get(panel)?.querySelector<HTMLElement>(selector)
+      ).find((found) => found !== undefined && found !== null) ?? null
+    );
+  }
   picker(of: PickerId): HTMLElement | null {
     return this.#where?.querySelector<HTMLElement>(`[data-id="${of}"]`) ?? null;
   }
@@ -370,9 +411,16 @@ class Rooms {
     if (at === undefined) {
       return null;
     }
-    // Clear's are its bar and its body themselves; the board's is only a place.
-    assert.equal(at.style.display, isOnClear(of) ? "" : "contents");
-    return drawnOn(at, GIVEN);
+    // Clear's are its bar and its body themselves, and the main button's its part; the board's and the bar's
+    // are only a place.
+    assert.equal(at.style.display, isItself(of) ? "" : "contents");
+    // The bar's first and last parts are never a part of the bar (a part's looks come of its place).
+    const unseen = (held: Part): boolean =>
+      typeof held === "object" &&
+      held.tag === "span" &&
+      held.attributes["hidden"] === "" &&
+      held.holds.length === 0;
+    return drawnOn(at, GIVEN).filter((held) => of !== "bar" || !unseen(held));
   }
   #drawn(shown: Drawn | undefined): unknown {
     if (shown?.localName !== "c-rail-picker") {
@@ -542,7 +590,7 @@ export { runViewOfSeed } from "${REPO}/rulebook/differential/boardCamps.js";
         }
         const from = drawnFrom(TODAYS_HTML[of], read);
         heardOn.set(of, from.heard);
-        if (!isOnClear(of)) {
+        if (!isItself(of)) {
           return from.drawn;
         }
         // The place left for it is that element itself.
@@ -553,10 +601,11 @@ export { runViewOfSeed } from "${REPO}/rulebook/differential/boardCamps.js";
       const tells = (
         type: string,
         [name, id]: readonly [string, string],
-        detail?: object
+        detail?: object,
+        among: readonly Panel[] = PANELS
       ): boolean => {
-        const its = [...heardOn.values()]
-          .flat()
+        const its = among
+          .flatMap((panel) => heardOn.get(panel) ?? [])
           .find(
             ({ element, handlers }) =>
               type in handlers && element.attributes[`data-${name}`] === id
@@ -565,8 +614,18 @@ export { runViewOfSeed } from "${REPO}/rulebook/differential/boardCamps.js";
           return false;
         }
         const handler = its.handlers[type] ?? "";
+        const dataset = Object.fromEntries(
+          Object.entries(its.element.attributes)
+            .filter(([attribute]) => attribute.startsWith("data-"))
+            .map(([attribute, value]) => [
+              attribute
+                .slice("data-".length)
+                .replace(/-(\w)/g, (_, c: string) => c.toUpperCase()),
+              value
+            ])
+        );
         void (screen[handler] as (event: object) => unknown)({
-          currentTarget: { dataset: { [name]: id } },
+          currentTarget: { dataset },
           detail
         });
         return true;
@@ -579,7 +638,29 @@ export { runViewOfSeed } from "${REPO}/rulebook/differential/boardCamps.js";
         picker: (of) => rooms.picker(of),
         another: () => rooms.another(),
         onBoard: (selector) => rooms.onBoard(selector),
-        presses([what, id, isBack]) {
+        presses(press) {
+          const [what, id, isBack] = press;
+          if (what === "bar") {
+            const [, , menu, value] = press;
+            const chosen = value === undefined ? undefined : { value };
+            if (!drawsItself) {
+              return chosen === undefined
+                ? tells("click", [id, menu], undefined, BAR)
+                : tells("select", [id, menu], chosen, BAR);
+            }
+            const at = rooms.inBar(`[data-${id}="${menu}"]`);
+            if (at === null || at.hasAttribute("disabled")) {
+              return false;
+            }
+            if (chosen === undefined) {
+              at.click();
+            } else {
+              at.dispatchEvent(
+                new window.CustomEvent("select", { detail: chosen })
+              );
+            }
+            return true;
+          }
           const isClose = what === "close";
           const name = isClose ? "camper" : what;
           const detail = { back: isBack === true };

@@ -128,6 +128,15 @@ const CUT: readonly {
     mark,
     by: `<div lwc:dom="manual" data-id="${mark}"></div>`
   })),
+  // The bar's views, menus and main button (seats/bar-view.ts): the places between and after where it is.
+  ...[
+    ["bar", ""],
+    ["main", "bar-part"]
+  ].map(([mark = "", looks = ""]) => ({
+    html: SEATS_HTML,
+    mark,
+    by: `<div ${looks === "" ? "" : `class="${looks}" `}lwc:dom="manual" data-id="${mark}"></div>`
+  })),
   // Clear's bar and body (seats/clear-drawn.ts), which are those places themselves: the page's styles go by them.
   ...[
     ["clear-rail", "bar"],
