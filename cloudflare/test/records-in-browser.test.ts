@@ -335,7 +335,7 @@ function runOn(
     before: cells(slotsIn(day, g)),
     after,
     locked: cells(marksIn(day, g)),
-    leaves: leaves && leaves.map((one) => markOf(one, false))
+    leaves: leaves?.map((one) => markOf(one, false)) ?? null
   };
 }
 
