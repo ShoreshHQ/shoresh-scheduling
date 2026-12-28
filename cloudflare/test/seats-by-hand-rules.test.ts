@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { readRun, type Seat } from "../../screens/seats/reading.ts";
-import { seatIn, whyNotBack } from "../../screens/seats/by-hand.ts";
+import { isSameSeat, seatIn, whyNotBack } from "../../screens/seats/by-hand.ts";
 import { ONE, onWeekOne, TWO, viewOf } from "./seats-saves-page.ts";
 
 const IVY = { camperId: "ivy", day: "2027-07-06", blockId: "b1" };
@@ -51,6 +51,19 @@ describe("ELECT-5.16: a seat as Undo knows it", () => {
       held("drama", { ...LOCKED, linkedChoiceId: "k1" })
     );
     assert.deepEqual(seatIn(view, { ...IVY, day: "2027-07-07" }), NONE);
+  });
+
+  it("is another once its elective, lock, by-hand mark or linked choice is", () => {
+    const seatNow = held("drama", { ...LOCKED, linkedChoiceId: "k1" });
+    assert.ok(isSameSeat(seatNow, { ...seatNow }));
+    for (const other of [
+      { offeringId: "archery" },
+      { locked: false },
+      { byHand: false },
+      { linkedChoiceId: null }
+    ]) {
+      assert.ok(!isSameSeat(seatNow, { ...seatNow, ...other }));
+    }
   });
 
   it("is by hand only while it is locked", () => {
