@@ -708,12 +708,20 @@ it("ELECT-4.13: the campers Assign moved out of something closed, that run's alo
   await both.does("assigns", (screen) => screen.assign());
   await both.settles();
   assert.ok(both.met.has("campers moved"));
+  const listsMoved = (): boolean =>
+    (both.shows("placedLists") as readonly { key: string }[]).some(
+      ({ key }) => key === "moved"
+    );
   await both.picks("week", "w2");
   await both.settles();
-  const lists = both.shows("placedLists") as readonly { key: string }[];
-  assert.ok(lists.every(({ key }) => key !== "moved"));
-  await both.picks("week", "w1");
+  assert.equal(listsMoved(), false);
+  // Another run assigned meanwhile takes nothing from it.
+  await both.does("assigns", (screen) => screen.assign());
   await both.settles();
+  await both.picks("week", "w1");
+  await both.picks("schedule", "s1b");
+  await both.settles();
+  assert.equal(listsMoved(), true);
 });
 
 it("Clear, beside a refusal that offers Assign Again", async () => {

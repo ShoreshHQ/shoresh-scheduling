@@ -261,7 +261,7 @@ describe("what is sent to be saved", () => {
   it("ELECT-4.13: the seats that stay beside a closed one are sent as they were, and what was closed with them", () => {
     const { request, moved } = asked({
       ...ARCHERY_CLOSED,
-      closedOfferingIds: ["pottery", "archery"],
+      closedOfferingIds: ["pottery", "archery", "swim"],
       seats: [
         seat("ivy", "archery"),
         seat("maya", "drama", { linkedChoiceId: "k1" })
@@ -284,7 +284,7 @@ describe("what is sent to be saved", () => {
         ["maya", "drama", "k1"]
       ]
     );
-    assert.deepEqual(request.closedOfferingIds, ["archery", "pottery"]);
+    assert.deepEqual(request.closedOfferingIds, ["archery", "pottery", "swim"]);
     assert.deepEqual(
       moved.map(({ camperId }) => camperId),
       ["ivy"]
