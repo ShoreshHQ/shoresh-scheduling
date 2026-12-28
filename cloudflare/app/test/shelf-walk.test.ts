@@ -11,6 +11,7 @@ import type { Shelf } from "../door/shelf.ts";
 import { useChrome } from "./chrome.ts";
 import {
   EMPTY_PAGE,
+  keptAsFormat,
   keptIn,
   room,
   withShelves,
@@ -396,6 +397,25 @@ describe("where a camp is kept", () => {
         [LOST]
       ));
   }
+
+  it("doesn't open or write over what a newer Shoresh kept, and opens what was kept before there was a number", () =>
+    alone(async (page) => {
+      await open(page);
+      await save(page, ["a", "Pool"]);
+      await save(page, ["b", "Field"]);
+      const kept = await places(page);
+      await keptAsFormat(page, 2);
+      await page.reload();
+      await assert.rejects(open(page), /kept by a newer Shoresh/);
+      assert.deepEqual(await places(page), kept);
+      await keptAsFormat(page, null);
+      await page.reload();
+      const found = await open(page);
+      assert.deepEqual(
+        [found.names, found.isLost],
+        [{ a: "Pool", b: "Field" }, false]
+      );
+    }));
 
   it("writes a save whole or not at all when there is no room, and all of it once there is", () =>
     alone(async (page) => {

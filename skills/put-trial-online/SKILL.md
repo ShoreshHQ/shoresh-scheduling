@@ -245,6 +245,19 @@ target/live`, so a stale core can't be shipped), then `npm run app:online` in `c
      first page says so once. The camp is sealed and kept on the visitor's disk, and it is erased only when the
      preview is next opened in that browser: a camp whose tab was closed and whose preview is not opened again stays on
      the disk, unreadable without its key (which went with the tab), until then.
+   - **A version that keeps something new in a camp** (a mark, a kind of row an earlier build can't read). An
+     earlier build takes such a camp for a damaged one and starts it again, and the visitor's changes are lost.
+     So it goes online in two updates, in this order, never in one:
+     1. The version that only _reads_ the new thing, in an update of its own, both steps of F5. For cells
+        changed by hand that is pull request 925: online alone, before anything that writes the new marks.
+     2. `check-live.sh` says "Settled" with every page naming that build.
+     3. Only then the version that _writes_ it (for cells changed by hand, the one that stops locking them).
+     4. From then on never roll back, or deploy an earlier commit, past the build of point 1. `wrangler
+rollback` goes back one upload; look at which build that holds first.
+
+     Where an earlier build can't be made to read it, raise `FORMAT` in `cloudflare/app/door/shelf.ts` as well: from
+     pull request 925 on, a page that meets a higher number says "Your camp didn't open. It was saved by a newer
+     Shoresh. Reload to open it." and leaves the camp whole. Builds from before it don't look at the number.
 10. When Greg decides to retire the present trial, take `open-trial`'s two routes away (part E) after the
     redirect has been seen working. That is a separate decision.
 

@@ -6,6 +6,11 @@
  */
 import { generateRequest } from "../../../screens/records/generate.ts";
 import type { CampWeek, Day } from "../../../screens/records/records.ts";
+import {
+  marksIn,
+  saysByHand,
+  type Mark
+} from "../../../screens/records/slots.ts";
 
 type Fields = Readonly<Record<string, unknown>>;
 type Opened = (program: unknown, week: unknown) => Promise<CampWeek>;
@@ -59,7 +64,28 @@ interface Lock {
   readonly blockId: string;
 }
 
-function dayOf(day: ShownDay, locks: readonly Lock[]): Day {
+/**
+ * The mark a cell of the camp's own week has when it was changed by hand, else none. The screen's
+ * locks don't name those cells, and a build without them would fill them and be refused.
+ */
+function byHandIn(
+  week: CampWeek,
+  date: string
+): (group: string, block: string) => Mark {
+  const day = week.schedule.days.find((one) => one.date === date);
+  return (group, block) => {
+    const g = day?.groups.findIndex(({ id }) => id === group) ?? -1;
+    const b = day?.blocks.findIndex(({ id }) => id === block) ?? -1;
+    const mark = day === undefined ? undefined : marksIn(day, g)[b];
+    return mark !== undefined && saysByHand(mark) ? mark : "";
+  };
+}
+
+function dayOf(
+  day: ShownDay,
+  locks: readonly Lock[],
+  byHand: (group: string, block: string) => Mark = () => ""
+): Day {
   const isLocked = (group: string, block: string): boolean =>
     locks.some(
       (one) =>
@@ -73,7 +99,9 @@ function dayOf(day: ShownDay, locks: readonly Lock[]): Day {
     date: day.dateValue,
     locks: day.groups.map((group) =>
       day.blocks
-        .map((block) => (isLocked(group.id, block.id) ? "1" : ""))
+        .map((block) =>
+          isLocked(group.id, block.id) ? "1" : byHand(group.id, block.id)
+        )
         .join(",")
     )
   };
@@ -90,7 +118,7 @@ export async function requestFor(input: Fields): Promise<string> {
   const week = await opened(input["programId"], input["weekId"]);
   const locks = input["locks"] as readonly Lock[];
   const days = (input["days"] as readonly ShownDay[]).map((day) =>
-    dayOf(day, locks)
+    dayOf(day, locks, byHandIn(week, day.dateValue))
   );
   return generateRequest(
     {

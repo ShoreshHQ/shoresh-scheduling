@@ -59,7 +59,7 @@ interface Updated {
 const [MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY] = DAYS[ONE];
 const BEFORE = "Before Update to match setup";
 /** Day 5's marks, the first two groups': Swim by hand, a cell cleared by hand, then two more. */
-const MARKS = [",2,2,,,", ",,2,3,,"];
+const MARKS = [",2,2,,,", ",3,2,3,,"];
 
 let weeks: Weeks;
 let isFull = false;
@@ -834,6 +834,7 @@ describe("locks and Update to match setup", () => {
 
   it("say what was changed or cleared by hand, and keep the marks of the rest", async () => {
     await weeks.put("Generated", ONE, [4, "g00", 1], [SWIM]);
+    await weeks.put("Generated", ONE, [4, "g01", 1], [SWIM]);
     await weeks.put("Generated", ONE, [4, "g01", 2], [CANOE]);
     await weeks.put("Generated", ONE, [4, "g01", 3], [MUSIC]);
     const made = (await weeks.camp.weeks()).find(({ week }) => week === ONE);
@@ -865,10 +866,31 @@ describe("locks and Update to match setup", () => {
       ["Acorns · Day 5 · Period 2", "Swim (changed by hand)"],
       ["Acorns · Day 5 · Period 3", "Cleared by hand"]
     ]);
+    // Locked as well as changed by hand: it is the lock that is named.
+    assert.equal(
+      preview.changes
+        .flatMap(({ lines }) => lines)
+        .find(({ place }) => place === "Badgers · Day 5 · Period 2")?.before,
+      "Swim (Locked)"
+    );
     await updateAll("Generated");
     const kept = (await weeks.camp.weeks()).find(({ week }) => week === ONE);
     const [, badgers] = kept?.days[4]?.locks ?? [];
     assert.equal(badgers, ",,,3,,");
+  });
+
+  it("name a locked activity called Open as an activity", async () => {
+    await weeks.change("activities", "a0", { name: "Open" });
+    await weeks.put("Generated", ONE, [4, "g00", 1], [SWIM]);
+    await weeks.change("recurringActivities", "rec1", {
+      timeBlock: "b1",
+      lastTimeBlock: "b1"
+    });
+    const { changes } = await previewOf("Generated");
+    const line = changes
+      .flatMap(({ lines }) => lines)
+      .find(({ place }) => place === "Acorns · Day 5 · Period 2");
+    assert.equal(line?.before, "Open (Locked)");
   });
 
   it("leave the engine's notes and option with the week", async () => {

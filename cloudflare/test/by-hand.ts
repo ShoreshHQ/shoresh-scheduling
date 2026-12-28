@@ -358,7 +358,25 @@ export function standInUnderTest(records: HandRecords): CampUnderTest {
       save: () => Promise.resolve(NO_ANSWER)
     },
     built: generated,
-    lock: () => Promise.reject(new Error("not used by the cases by hand")),
+    mark: (d, group, marks) => {
+      records.byAnother((days) =>
+        days.map((day, at) =>
+          at === d
+            ? {
+                ...day,
+                locks: marksKept(
+                  day.groups.map((_, g) =>
+                    day.blocks.map((_b, b) =>
+                      g === group ? (marks[b] ?? "") : ""
+                    )
+                  )
+                )
+              }
+            : day
+        )
+      );
+      return Promise.resolve();
+    },
     setLunch: () => {
       records.byAnother((days) =>
         days.map((day, d) =>

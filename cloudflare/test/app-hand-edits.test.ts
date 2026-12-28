@@ -250,6 +250,39 @@ describe("a cell changed by hand, told apart from a locked one", () => {
     }
   });
 
+  it("is the whole placement's, whichever of its time blocks has the mark (LOCK-4.1)", async () => {
+    for (const [marks, kept] of [
+      [",2,,,,", ",2,2,,,"],
+      [",,2,,,", ",2,2,,,"],
+      [",1,2,,,", ",3,3,,,"]
+    ] as const) {
+      const sent = campWithTimes("medium");
+      const [monday, ...rest] = sent.schedule.days;
+      assert.ok(monday);
+      const [first = "", ...rows] = monday.rows;
+      const days = [
+        {
+          ...monday,
+          rows: [first.replace(/^([^,]*,[^,]*),[^,]*/, "$1,^"), ...rows],
+          locks: monday.locks.map((_, g) => (g === 0 ? marks : ",,,,,"))
+        },
+        ...rest
+      ];
+      camp = openCamp(
+        fileOf({ ...sent, schedule: { ...sent.schedule, days } }),
+        tab()
+      );
+      const shown = await inputs();
+      assert.deepEqual(
+        row(shown, 0, 0)
+          .slice(1, 3)
+          .map((one) => one.replace("*", "")),
+        [SWIM, `^${SWIM}`]
+      );
+      assert.equal(shown.days[0]?.locks[0], kept, marks);
+    }
+  });
+
   it("is never a build's to change, and that is said in its own words", async () => {
     camp = openCamp(markedFile("2"), tab());
     await buildNothing();
@@ -265,20 +298,34 @@ describe("a cell changed by hand, told apart from a locked one", () => {
     assert.deepEqual(row(await inputs(), 0, 0)[1], SWIM);
   });
 
-  it("is what an Undo leaves when it says so", async () => {
+  it("is what an Undo leaves when it says so, where it was", async () => {
+    for (const mark of ["2", "3"] as const) {
+      camp = openCamp(markedFile(mark), tab());
+      await buildNothing();
+      const undo = { first: 1, before: [SWIM], after: [ARCHERY] };
+      const unseen = await edit([{ ...undo, seen: [""], leaves: [""] }]);
+      assert.deepEqual(unseen.conflicts, [0]);
+      const { conflicts, schedule } = await edit([
+        { ...undo, seen: [mark], leaves: [mark] }
+      ]);
+      assert.deepEqual(conflicts, []);
+      assert.equal(schedule.days[0]?.locks[0], `,${mark},,,,`);
+      assert.equal(row(schedule, 0, 0)[1]?.replace("*", ""), ARCHERY);
+    }
+  });
+
+  it("is never made up by an Undo, nor any mark there is none of", async () => {
     camp = openCamp(CAMP, tab());
     await buildNothing();
-    for (const mark of ["2", "3"]) {
-      const { schedule } = await edit([
-        { before: [""], after: [ARCHERY], leaves: [mark] }
-      ]);
-      assert.equal(schedule.days[0]?.locks[0], `${mark},1,,,,`);
-      const back = await edit([
-        { before: [ARCHERY], after: [""], seen: [mark], leaves: [""] }
-      ]);
-      assert.deepEqual(back.conflicts, []);
-      assert.equal(back.schedule.days[0]?.locks[0], ",1,,,,");
+    const before = await inputs();
+    for (const leaves of [["2"], ["3"], ["4"], ["2 "], [], ["", ""]]) {
+      await assert.rejects(
+        edit([{ before: [""], after: [ARCHERY], leaves }]),
+        refusedWith(UNREADABLE),
+        JSON.stringify(leaves)
+      );
     }
+    assert.deepEqual(await inputs(), before);
   });
 });
 

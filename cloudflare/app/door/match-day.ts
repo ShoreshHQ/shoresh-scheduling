@@ -214,11 +214,12 @@ export function comparedDay(
         );
       });
     if (words === "Open") {
-      return has(true, true)
-        ? "Locked empty"
-        : has(false, true)
-          ? "Cleared by hand"
-          : words;
+      if (has(true, true)) {
+        return "Locked empty";
+      }
+      if (has(false, true)) {
+        return "Cleared by hand";
+      }
     }
     return has(true, false)
       ? `${words} (Locked)`

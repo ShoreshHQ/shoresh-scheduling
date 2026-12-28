@@ -11,7 +11,14 @@ import type {
   OpenedWeek,
   Run
 } from "../records.ts";
-import { locksIn, markOf, marksIn, slotsIn, type Mark } from "../slots.ts";
+import {
+  locksIn,
+  markOf,
+  marksIn,
+  saysLocked,
+  slotsIn,
+  type Mark
+} from "../slots.ts";
 import { open, type CampUnderTest } from "./cases.ts";
 
 type Cells = readonly string[];
@@ -111,18 +118,23 @@ async function begun(
   return { opened: await open(camp), one, other };
 }
 
-/** The first group's first day holding this, with these marks: an Undo leaves the marks it names. */
+/**
+ * A week not built yet, its first group's first day given these marks, then built and made to hold
+ * this: an Undo leaves the marks it names, where the cells have them.
+ */
 async function marked(
   camp: CampUnderTest,
   cells: (one: string, other: string) => Cells,
   marks: readonly Mark[]
 ): Promise<{ opened: OpenedWeek; one: string; other: string }> {
-  const { opened, one, other } = await begun(camp, cells);
-  const run = runOf(opened, cells(one, other));
-  await saved(
-    camp,
-    editOf(opened, { ...run, leaves: run.after.map((_, b) => marks[b] ?? "") })
-  );
+  await camp.mark(0, 0, marks);
+  await saved(camp, camp.built(await open(camp), 1));
+  const now = await open(camp);
+  const [first, second] = now.activities;
+  assert.ok(first && second);
+  const [one, other] = [`A:${first.id}`, `A:${second.id}`];
+  const run = runOf(now, cells(one, other));
+  await saved(camp, editOf(now, { ...run, leaves: run.locked }));
   return { opened: await open(camp), one, other };
 }
 
@@ -400,25 +412,46 @@ export const byHandCases: Readonly<
 
   "marks: a cell changed by hand is anyone's to change, one locked too isn't (LOCK-4.13)":
     async (camp) => {
-      const { opened, one, other } = await marked(camp, (a) => [a], ["2"]);
-      // Seen as nothing, as a page that can't read the mark sees it.
-      const run = {
-        ...runOf(opened, [other]),
-        locked: MIXED.map((): Mark => "")
-      };
-      await saved(camp, editOf(opened, run));
-      assert.equal(rowOf(await open(camp)).slots[0], other);
-      const { opened: both } = await marked(camp, () => [one], ["3"]);
-      await refuses(camp, editOf(both, runOf(both, [other])), {
+      const { opened, one, other } = await marked(camp, (a, b) => [a, b], [
+        "2",
+        "3"
+      ]);
+      // Seen as only what a page that can't read "changed by hand" sees.
+      const run = runOf(opened, [other, other]);
+      const locked = run.locked.map((mark) => markOf(saysLocked(mark), false));
+      assert.deepEqual(locked.slice(0, 2), ["", "1"]);
+      await saved(camp, editOf(opened, { ...run, locked }));
+      const after = await open(camp);
+      assert.equal(rowOf(after).slots[0], other);
+      // Until the switch a hand edit locks, and only that.
+      assert.deepEqual(marksNow(after).slice(0, 2), ["1", "3"]);
+      await refuses(camp, editOf(after, runOf(after, [other, one])), {
         kind: "refused",
         problem: {
           says: "cellLocked",
           day: run.date,
           group: run.group,
-          timeBlock: run.timeBlocks[0]
+          timeBlock: run.timeBlocks[1]
         }
       });
     },
+
+  "marks: an Undo can't make up that a cell was changed by hand": async (
+    camp
+  ) => {
+    const { opened, other } = await begun(camp, (a) => [a]);
+    const run = runOf(opened, [other]);
+    for (const mark of ["2", "3"] as const) {
+      await refuses(
+        camp,
+        editOf(opened, { ...run, leaves: run.locked.with(0, mark) }),
+        {
+          kind: "refused",
+          problem: { says: "notThisWeek", field: "runs[0].leaves" }
+        }
+      );
+    }
+  },
 
   "marks: an Undo that didn't see a cell's mark is a change since, one that did leaves its own (LOCK-5.2)":
     async (camp) => {

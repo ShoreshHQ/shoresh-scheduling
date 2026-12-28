@@ -878,10 +878,10 @@ describe("versions of the generated week", () => {
         id: "hand",
         name: "By hand",
         status: "Version",
-        // Its third time block was cleared by hand.
+        // Its second was changed by hand, and its third cleared.
         days: placed(days, "3,2,,,1,").map((day) => ({
           ...day,
-          locks: day.groups.map((_, g) => (g === 0 ? ",,2,,," : ",,,,,"))
+          locks: day.groups.map((_, g) => (g === 0 ? ",2,2,,," : ",,,,,"))
         }))
       })
     );

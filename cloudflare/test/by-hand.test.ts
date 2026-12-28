@@ -616,20 +616,29 @@ describe("Undo and Redo", () => {
     quick.is(0, "Swim, *, Lunch, Hike, ^");
   });
 
-  it("put back that a cell was changed by hand, whatever lock the person chose since (LOCK-5.2)", async () => {
+  it("ask that a cell be changed by hand again as it was, whatever lock the person chose since (LOCK-5.2)", async () => {
+    // Nothing marks a cell changed by hand yet, so no place takes one back (edited.ts): what is sent
+    // is all there is to see until hand edits do.
     const screen = await opened(["Swim+, , , , ", ...bare]);
+    const asked = (): unknown => {
+      const last = screen.records.sent.at(-1);
+      assert.ok(last?.what === "handEdit");
+      const [run] = last.runs;
+      return [run?.after, run?.locked, run?.leaves];
+    };
     await screen.do(place(cell(0, 0), "Art"));
+    assert.equal(screen.shows(0), "Art*, , , , ");
     await screen.do(undo);
-    isKept(screen, "Swim+, , , , ");
-    assert.equal(screen.shows(0), "Swim, , , , ", "no padlock");
-    await screen.do(redo);
-    await screen.do(undo);
-    isKept(screen, "Swim+, , , , ");
-    await screen.do(place(cell(0, 0), null));
-    isKept(screen, ", , , , ");
-    await screen.lock(cell(0, 0), "Lock Bunk 1 · Monday · Period 1");
-    await screen.do(undo);
-    isKept(screen, "Swim*+, , , , ");
+    assert.deepEqual(asked(), [["A:swim"], ["1"], ["2"]]);
+    const locked = await opened(["Swim+, , , , ", ...bare]);
+    assert.equal(locked.shows(0), "Swim, , , , ", "no padlock");
+    await locked.do(place(cell(0, 0), null));
+    isKept(locked, ", , , , ");
+    await locked.lock(cell(0, 0), "Lock Bunk 1 · Monday · Period 1");
+    await locked.do(undo);
+    const last = locked.records.sent.at(-1);
+    assert.ok(last?.what === "handEdit");
+    assert.deepEqual(last.runs[0]?.leaves, ["3"]);
   });
 
   it("an Undo is made over the same put there by hand by someone else, whose mark stays", async () => {

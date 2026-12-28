@@ -139,6 +139,13 @@ describe("changes made by hand, in the camp's own store", () => {
     const [, tuesday] = await after(await edit("A:art"));
     const [locked] = await after(await edit("A:art", ["1"]));
     assert.equal((locked as unknown[])[0], 1);
+    await local.run({
+      query: `UPDATE "scheduleDay" SET "format" = 2, "locks" = ? WHERE "date" = ?`,
+      values: [
+        JSON.stringify([",2,,,", ",,,,", ",,,,", ",,,,"]),
+        (await read()).schedule.days[0]?.date ?? ""
+      ]
+    });
     const byHand = await after(await edit("", ["2"]));
     assert.equal((byHand[0] as unknown[])[0], 2);
     assert.match(String((byHand[0] as unknown[])[1]), /^,2,/);

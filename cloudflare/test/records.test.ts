@@ -841,7 +841,7 @@ describe("a request that can't be read", () => {
     }
   });
 
-  it("a change by hand that points to a cell's activity or time block that isn't there: refused", async () => {
+  it("a change by hand that points to a cell's activity, time block or mark that isn't there: refused", async () => {
     const { local, opened: first } = await put(benchCamp("small"));
     const good = asSent({
       ...everyCellChanged(first),
@@ -850,7 +850,10 @@ describe("a request that can't be read", () => {
     for (const [field, number] of [
       ["timeBlocks", 6],
       ["before", good.slots.length + 1],
-      ["after", -good.slots.length - 1]
+      ["after", -good.slots.length - 1],
+      // A mark there is none of: 3 is the last (slots.ts MARKS).
+      ["locked", 4],
+      ["leaves", 4]
     ] as const) {
       const [run, ...rest] = good.runs;
       const got = await sent(

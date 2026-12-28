@@ -101,9 +101,12 @@ export function editOf(
       after: listIn(run["after"]).map((slot) => slotSent(slot, days)),
       locked: marksIn(run, run["locksBefore"]),
       leaves:
-        hasLocks && !Array.isArray(run["locksAfter"])
-          ? null
-          : marksIn(run, run["locksAfter"])
+        // Not one for each cell is refused, never filled in (GeneratedEdits.restore).
+        !hasLocks
+          ? marksIn(run, null)
+          : Array.isArray(run["locksAfter"])
+            ? listIn(run["locksAfter"]).map((mark) => mark ?? "")
+            : null
     })),
     items: days
       .flatMap(({ items }) => items)

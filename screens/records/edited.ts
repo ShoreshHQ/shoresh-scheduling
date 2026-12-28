@@ -458,7 +458,7 @@ function handEdited(
   }
   const items = itemsFor(days, edit, setupName);
   const open = days.map((day) => ({ day, now: new OpenDay(day) }));
-  for (const run of edit.runs) {
+  for (const [r, run] of edit.runs.entries()) {
     const its = open.find(({ day }) => day.date === run.date);
     const at = its === undefined ? null : placeOf(its.day, run);
     const timeBlock =
@@ -470,6 +470,16 @@ function handEdited(
         is: "changed",
         at: { date: run.date, group: run.group, timeBlock: timeBlock ?? "" }
       };
+    }
+    const { locks } = its.now.row(at.g);
+    if (
+      run.leaves?.some(
+        (mark, i) => saysByHand(mark) && !saysByHand(locks[at.first + i] ?? "")
+      ) === true
+    ) {
+      // Nothing marks a cell changed by hand yet, so an Undo has none to put back: one that names it
+      // where the cell doesn't have it was made up, not sent by a screen (Apex GeneratedEdits.restore).
+      return { is: "wrong", field: `runs[${String(r)}].leaves` };
     }
     its.now.put(
       at.g,
