@@ -30,6 +30,9 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Changed
 
+- Elective Seats: picking another week, schedule or version takes the seats on screen away at once, so
+  Finalize, Assign and Clear can only act on the week you see named, even when the one you picked is
+  slow to open or can't be opened (2026-12-27, #918).
 - Elective Seats' downloaded Summary says "6th choice" for a sixth choice or later, as the screen does,
   not "Choice 6 choice" (2026-12-27, #916 in #917).
 - A change is finished on the week or special schedule it was made on before another one opens, so it
