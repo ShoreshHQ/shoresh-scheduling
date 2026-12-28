@@ -52,8 +52,7 @@ const ICONS = {
   person:
     "M5.5 5.5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0M3 13.5c.6-2.6 2.6-4 5-4s4.4 1.4 5 4",
   sheet: "M2.5 2.5h11v11h-11ZM2.5 6.5h11M6.5 6.5v7",
-  edit: "M10.5 3 13 5.5 6 12.5H3.5V10Z",
-  trash: "M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 8.5h5.6l.7-8.5"
+  edit: "M10.5 3 13 5.5 6 12.5H3.5V10Z"
 };
 
 /**
@@ -217,8 +216,7 @@ export default class ElectiveSeats extends Clearing(
         where,
         this.primaryLabel,
         this.showsAssign,
-        this.clearLabel,
-        ...this.clearScopes.map(({ label }) => label)
+        ...this.clearWords
       ].join()
     );
   }
@@ -937,9 +935,6 @@ export default class ElectiveSeats extends Clearing(
 
   // ---------- Download (a final run's main button) ----------
 
-  get trashIcon() {
-    return ICONS.trash;
-  }
   /** The mock-up's menu (downloads.png), and the rosters on paper (decision 53.4). */
   get downloadRows() {
     return [

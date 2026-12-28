@@ -132,6 +132,8 @@ declare module "c/terms" {
     import("../../screens/seats/words.ts").SeatWords,
     "aIn"
   >;
+  /** A day, or a moment as the day it was here: "Jul 2". */
+  export function shortDate(value: string): string;
   /** "a time block", "an Edah" */
   export function article(word: string): string;
 }
@@ -141,6 +143,8 @@ declare module "c/scheduleViews" {
     readonly label: string;
     readonly short: string;
   };
+  /** How wide a schedule grid must be for that many columns, as CSS says it. */
+  export function gridMinWidth(columns: number): string;
 }
 /** The seats screen's reads and saves, as the door here answers them (door/electives.ts). */
 declare module "@salesforce/apex/ElectiveSeatsController.seatsSetup" {
@@ -164,6 +168,17 @@ declare module "@salesforce/apex/ElectiveSeatsController.assignSeats" {
   export default function assignSeats(sent: {
     readonly request: string;
   }): Promise<import("./seats/which-run.ts").OpenedView>;
+}
+declare module "@salesforce/apex/ElectiveSeatsController.clearPicture" {
+  export default function clearPicture(sent: {
+    readonly seasonId: string;
+  }): Promise<import("../../screens/seats/clear.ts").SeasonPicture>;
+}
+declare module "@salesforce/apex/ElectiveSeatsController.clearElectives" {
+  /** `request`: which season, which week (null: all of it), and the picture's stamp, as JSON. */
+  export default function clearElectives(sent: {
+    readonly request: string;
+  }): Promise<{ readonly campers: number }>;
 }
 declare module "@salesforce/apex/ElectiveSeatsController.changeSeat" {
   /** `request`: `ChangeRequest`, as JSON. */
@@ -225,6 +240,8 @@ declare module "c/errors" {
   /** What the cursor is on, looking inside components. */
   export function focusedNow(): HTMLElement | null;
   export function nowhere(el: Element | null): boolean;
+  /** What didn't happen, and why. */
+  export function failed(what: string, error: unknown): string;
   /** Why it failed, in Shoresh's words: "Try again." */
   export function reasonOf(error: unknown): string;
   /** What wasn't done and why, or that it can't be told (CORE-6.25). */

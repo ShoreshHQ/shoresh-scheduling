@@ -318,6 +318,22 @@ describe("a Clear that is being sent", () => {
     );
   });
 
+  it("Week 1, deleted in another tab while its Clear is open, stops nothing", async () => {
+    const { element, answer } = await clearing();
+    held(seatsSetup);
+    element.setup = nsRecord({
+      ...{ ...SETUP, weeks: SETUP.weeks.slice(1) },
+      schedules: SETUP.schedules.slice(1)
+    });
+    await flush();
+    expect(clearHeading(element)).not.toBeNull();
+    answer.reject({ body: { message: "Something changed." } });
+    await flush();
+    expect($(element, '[data-id="clear-error"]').textContent).toBe(
+      "Nothing was cleared. Something changed."
+    );
+  });
+
   it("another season's picture, asked for by a Clear since closed, never takes this one's place", async () => {
     const element = await start();
     const first = held(clearPicture);

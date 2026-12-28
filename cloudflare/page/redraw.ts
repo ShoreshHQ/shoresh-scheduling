@@ -5,7 +5,7 @@
  */
 export interface Part {
   /** An html tag, or what makes a component. */
-  readonly is: keyof HTMLElementTagNameMap | (() => HTMLElement);
+  readonly is: keyof HTMLElementTagNameMap | (() => HTMLElement | SVGElement);
   readonly key?: string;
   /** Null leaves one out. */
   readonly attributes?: Readonly<Record<string, string | null>>;

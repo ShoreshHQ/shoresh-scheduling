@@ -163,6 +163,44 @@ const setupOf = ({ sets, weeks, schedules }: Camp): object => ({
     sets: sets.map((id) => ({ Id: id, Name: `Set ${id.slice(1)}` }))
   }
 });
+/** The camp says no. */
+class Refused {
+  readonly why: string;
+  constructor(why: string) {
+    this.why = why;
+  }
+}
+/** The season as Clear draws it (app/door/elective-clear.ts); Week 3 has campers and no seats, unless it has nothing. */
+const pictureOf = ({ weeks, runs, sets }: Camp) => ({
+  stamp: runs
+    .map(({ id, revision, status }) => [id, revision, status].join(":"))
+    .join(),
+  campers: 1200 * runs.length,
+  weeks: weeks.map((weekId, i) => {
+    const its = runs.filter((one) => one.weekId === weekId);
+    const working = its.filter(({ status }) => status !== "Final");
+    return {
+      ...{ weekId, name: `Week ${weekId.slice(1)}`, runs: its.length },
+      ...{ campers: 1100 * its.length, campersOnlyHere: 7 * its.length * i },
+      ...{ choices: its.length * 3, seats: its.length * 2 },
+      lastFinalized:
+        its.find(({ finalizedAt }) => finalizedAt)?.finalizedAt ?? null,
+      working: working
+        .filter(({ setId }) => setId === "e1")
+        .map(({ name }) => name),
+      workingEarlier: working
+        .filter(({ setId }) => setId !== "e1")
+        .map(({ name }) => name),
+      workingEarlierWhy: working
+        .filter(({ setId }) => setId !== "e1")
+        .map(({ name }) => `"${name}" is on an earlier schedule.`)
+    };
+  }),
+  sets,
+  offerings: sets.length === 2 ? ["Archery", "Drama"] : [],
+  linked: sets.length === 1 ? ["Pottery double"] : [],
+  save: null
+});
 const NO = { body: { message: "That isn't there any more." } };
 const LOST = { message: "the network went" };
 const AGAIN = { body: { message: "Schedule changed. Assign Again first." } };
@@ -257,7 +295,18 @@ class Both {
       typeof drawn["status"] === "string" &&
         drawn["status"].startsWith("Cleared") &&
         "cleared",
-      typeof error === "string" && error.replace(/ (That|Try).*/, "")
+      typeof error === "string" && error.replace(/ (That|Try).*/, ""),
+      ...(drawn["clearing"] === true
+        ? [
+            "Nothing was cleared.",
+            "Couldn't draw the season.",
+            "Something changed since",
+            "still being worked on",
+            "can't tell"
+          ].filter((said) =>
+            JSON.stringify(drawn["clear"] ?? "").includes(said)
+          )
+        : [])
     ].forEach((found) => {
       if (typeof found === "string") {
         this.met.add(found);
@@ -282,29 +331,36 @@ class Both {
       case "seatsSetup":
         return { runs: camp.runs };
       case "clearPicture":
-        return {
-          stamp: "s",
-          campers: 3,
-          weeks: camp.weeks.map((weekId) => ({
-            weekId,
-            name: weekId,
-            runs: camp.runs.filter((one) => one.weekId === weekId).length,
-            campers: 3,
-            campersOnlyHere: 1,
-            choices: 4,
-            seats: 2,
-            working: [],
-            workingEarlierWhy: []
-          })),
-          save: null
+        return pictureOf(camp);
+      case "clearElectives": {
+        const { weekId, stamp } = change as {
+          readonly weekId?: string | null;
+          readonly stamp?: string;
         };
-      case "clearElectives":
-        // One week's, so what is open may be there still.
+        const now = pictureOf(this.camp);
+        const isGoing = (one: { readonly weekId: string }): boolean =>
+          weekId === null || one.weekId === weekId;
+        const going = now.weeks.filter(isGoing);
+        if (stamp !== now.stamp) {
+          return new Refused(
+            "Something changed since this was drawn. Look again, then clear."
+          );
+        }
+        if (going.some(({ working }) => working.length > 0)) {
+          return new Refused("Still being worked on.");
+        }
         this.camp = {
           ...this.camp,
-          runs: this.camp.runs.filter(({ weekId }) => weekId !== "w2")
+          runs: this.camp.runs.filter((one) => !isGoing(one))
         };
-        return { campers: 2, picture: null };
+        return {
+          campers:
+            weekId === null
+              ? now.campers
+              : going.reduce((sum, one) => sum + one.campersOnlyHere, 0),
+          picture: pictureOf(this.camp)
+        };
+      }
       case "openRun":
         return its && this.#view(its);
       case "placeSeats":
@@ -394,14 +450,17 @@ class Both {
       save: null
     };
   }
-  answers(n: number, error?: object): Promise<this> {
+  /** `isDone`: the camp did it all the same, and only its answer is lost. */
+  answers(n: number, error?: object, isDone = false): Promise<this> {
     this.waiting.delete(n);
-    const answer = error ? undefined : this.#answer(n);
+    const answer = error && !isDone ? undefined : this.#answer(n);
     const name = this.visits[0].requests[n]?.name ?? "";
     this.#did.push(`${name} ${String(n)} ${error ? "fails" : "answers"}`);
     for (const { requests } of this.visits) {
       if (error !== undefined || answer === undefined) {
         requests[n]?.reject(error ?? NO);
+      } else if (answer instanceof Refused) {
+        requests[n]?.reject({ body: { message: answer.why } });
       } else {
         requests[n]?.resolve(answer);
       }
@@ -447,7 +506,9 @@ class Both {
     );
   }
   /** What there is to press on the board, of each kind. */
-  pressable(of: "cell" | "camper" | "seat"): readonly string[] {
+  pressable(
+    of: "cell" | "camper" | "seat" | "scope" | "id"
+  ): readonly string[] {
     const ids = (held: Drawn): readonly string[] => {
       if (typeof held === "string") {
         return [];
@@ -457,7 +518,9 @@ class Both {
         held.tag === "button" && id !== undefined && disabled === undefined;
       return [...(isIt ? [id] : []), ...held.holds.flatMap(ids)];
     };
-    return ((this.#last["board"] ?? []) as readonly Drawn[]).flatMap(ids);
+    return ["board", "clear-rail"].flatMap((panel) =>
+      ((this.#last[panel] ?? []) as readonly Drawn[]).flatMap(ids)
+    );
   }
   instead(): ReturnType<typeof insteadOfBoard> {
     return insteadOfBoard(this.visits[1].drawn());
@@ -528,13 +591,7 @@ function seen(
   );
 }
 /** What only the pickers draw, or what is under them. */
-const IN_PICKERS = new Set([
-  "scheduleId",
-  "setId",
-  "weekId",
-  "clearScopes",
-  "clearScopeOptions"
-]);
+const IN_PICKERS = new Set(["scheduleId", "setId", "weekId"]);
 
 const opened = async (camp?: Camp, opening?: object): Promise<Both> =>
   (await new Both(camp).opens(opening)).settles();
@@ -865,12 +922,15 @@ it("Clear, beside a refusal that offers Assign Again", async () => {
     body: { message: "Schedule changed. Assign Again first." }
   });
   assert.equal(both.shows("errorAction"), "assign");
+  // Another tab finalized them all since: a draft can't be cleared.
+  both.camp = FINALS;
   await both.does("Clear", (screen) => screen.openClear(""));
   await both.settles();
-  await both.does("clears", (screen) => screen.handleClearGo());
+  await goes(both);
   await both.settles();
   assert.ok(both.visits[0].requests.some((r) => r.name === "clearElectives"));
   assert.equal(both.shows("clearing"), false);
+  assert.deepEqual(runsIn(both), []);
 });
 
 /** A run whose draft (`#view`) has fewer campers: c3's panel is open when that draft is started. */
@@ -1001,6 +1061,147 @@ it("ELECT-5.12: seats deleted in another tab take Assign Again with them, and th
   assert.equal(both.shows("focusAfter"), '[data-id="error-close"]');
 });
 
+/** A camp whose seats are all final, as Clear needs them. */
+const FINALS: Camp = {
+  ...CAMP,
+  runs: [
+    run("r1", "e1", "s1a", "Final"),
+    run("r3", "e1", "s2a", "Final"),
+    run("r4", "e2", "s1b", "Final")
+  ]
+};
+const runsIn = ({ camp }: Both): readonly string[] =>
+  camp.runs.map(({ id }) => id);
+/** Clear open on Week 1, drawn, its own week picked. */
+async function clearsWeekOne(camp = FINALS): Promise<Both> {
+  const both = await opened(camp, { weekId: "w1", setId: "e1" });
+  await both.does("opens Clear", (screen) => screen.openClear(""));
+  await both.settles();
+  return both.presses(["scope", "w1"]);
+}
+const goes = (both: Both): Promise<Both> => both.presses(["id", "clear-go"]);
+const lastAsked = ({ waiting }: Both): number => [...waiting].at(-1) ?? -1;
+
+it("Clear takes one week's seats, and leaves the other's", async () => {
+  const both = await clearsWeekOne();
+  await goes(both);
+  await both.settles();
+  assert.deepEqual(runsIn(both), ["r3"]);
+  assert.match(String(both.shows("status")), /^Cleared these seats/);
+});
+
+it("Clear pressed twice asks once", async () => {
+  const both = await clearsWeekOne();
+  // The second before the button is drawn as held, and a third after.
+  await both.does("presses twice", (screen) => {
+    const visit = both.visits.find((one) => one.screen === screen);
+    visit?.presses(["id", "clear-go"]);
+    visit?.presses(["id", "clear-go"]);
+  });
+  await goes(both);
+  const asked = both.visits[1].requests.filter(
+    ({ name }) => name === "clearElectives"
+  );
+  assert.equal(asked.length, 1);
+});
+
+it("Clear of a season changed since it was drawn: nothing goes, and it is drawn again to look at", async () => {
+  const both = await clearsWeekOne();
+  both.camp = {
+    ...both.camp,
+    runs: [...both.camp.runs, run("r9", "e2", "s1a", "Final")]
+  };
+  await goes(both);
+  await both.settles();
+  assert.equal(runsIn(both).length, 4);
+  assert.match(
+    JSON.stringify(both.shows("clear")),
+    /Nothing was cleared\. Something changed/
+  );
+  await goes(both);
+  await both.settles();
+  assert.deepEqual(runsIn(both), ["r3"]);
+});
+
+it("CORE-6.25: cleared, and its answer lost: it says it can't tell, and shows the season as it now is", async () => {
+  const both = await clearsWeekOne();
+  await goes(both);
+  await both.answers(lastAsked(both), LOST, true);
+  await both.settles();
+  assert.deepEqual(runsIn(both), ["r3"]);
+  assert.match(
+    JSON.stringify(both.shows("clear")),
+    /can't tell whether these seats were cleared/
+  );
+  // Nothing left there: it can't be pressed.
+  assert.ok(!both.pressable("id").includes("clear-go"));
+});
+
+for (const how of ["Cancel", "Escape", "another week"] as const) {
+  for (const error of [undefined, NO, LOST]) {
+    it(`Clear left by ${how} while it is sent, then ${error === undefined ? "done" : error === NO ? "refused" : "never answered"}: said on the seats screen`, async () => {
+      const both = await clearsWeekOne();
+      await goes(both);
+      const sent = lastAsked(both);
+      await (how === "Cancel"
+        ? both.presses(["id", "clear-cancel"])
+        : both.does(how, (screen) => {
+            if (how === "Escape") {
+              screen.handleClearKey({
+                key: "Escape",
+                preventDefault: () => undefined
+              });
+            } else {
+              screen.openWeek("w2", "e1");
+            }
+          }));
+      assert.equal(both.shows("clearing"), false);
+      await both.answers(sent, error);
+      await both.settles();
+      const name = how === "another week" ? "Week 1: " : "";
+      if (error === undefined) {
+        assert.ok(
+          String(both.shows("status")).startsWith(`${name}Cleared these`)
+        );
+        assert.deepEqual(runsIn(both), ["r3"]);
+      } else {
+        const said =
+          error === NO ? "Nothing was cleared." : "Shoresh can't tell";
+        assert.ok(String(both.shows("error")).startsWith(`${name}${said}`));
+      }
+      assert.equal(both.shows("busy"), false);
+      if (how === "another week") {
+        assert.equal(both.shows("runId"), "r3");
+        assert.notEqual(both.shows("view"), null);
+      }
+    });
+  }
+}
+
+for (const [what, isLost] of [
+  ["went with the seats: it goes to the screen's name", true],
+  ["is still there: it stays", false]
+] as const) {
+  it(`the cursor, once a Clear that was left is done, ${what}`, async () => {
+    const both = await clearsWeekOne();
+    await goes(both);
+    const sent = lastAsked(both);
+    await both.presses(["id", "clear-cancel"]);
+    const cursor = (on: object | null) =>
+      both.does("cursor", (screen) => {
+        Object.assign(screen["template"] as object, { activeElement: on });
+        screen["focusAfter"] = null;
+      });
+    await cursor({ dataset: { id: "time" } });
+    await both.answers(sent);
+    if (isLost) {
+      await cursor(null);
+    }
+    await both.settles();
+    assert.equal(both.shows("focusAfter"), isLost ? "[data-heading]" : null);
+  });
+}
+
 it("while Clear is open, nothing on the board is there to press", async () => {
   const both = await opened();
   await both.does("by camper", (screen) => {
@@ -1045,6 +1246,112 @@ const WORDS = [
   { term: "Seats", singular: "Makom", plural: "Mekomot", isCustom: true }
 ];
 
+/** A visit that is mostly Clear: what goes, what is refused, and leaving it while it is sent. */
+async function clears(seed: number, met: Map<string, number>): Promise<void> {
+  const below = draws(seed);
+  const pick = <T>(rows: readonly T[]): T | undefined =>
+    rows[below(rows.length)];
+  // One draft and the whole season can't be cleared.
+  const statuses = below(3) === 0 ? ["Final", "Committed"] : ["Final"];
+  const both = new Both(
+    {
+      ...CAMP,
+      sets: pick([CAMP.sets, ["e1"], ["e2"]]) ?? [],
+      runs: CAMP.runs
+        .filter(() => below(4) > 0)
+        .map(({ id, setId, scheduleId }) =>
+          run(id, setId, scheduleId, pick(statuses))
+        )
+    },
+    below(3) === 0 ? WORDS : []
+  );
+  await both.opens({ weekId: pick(["w1", "w2"]), setId: "e1" });
+  for (let step = 0; step < 30; step += 1) {
+    const [oldest] = both.waiting;
+    // Mostly left while it is being sent.
+    const isSent = both.shows("clearing") === true && both.shows("busy");
+    const what = isSent === true && below(3) === 0 ? 13 + below(2) : below(20);
+    if (what < 7) {
+      const n = below(3) === 0 ? lastAsked(both) : oldest;
+      if (n !== undefined && both.waiting.has(n)) {
+        const isClear = both.visits[0].requests[n]?.name === "clearElectives";
+        const error = pick(
+          isClear
+            ? [undefined, NO, LOST, LOST]
+            : [undefined, undefined, undefined, undefined, NO, LOST]
+        );
+        await both.answers(n, error, below(2) === 0);
+      }
+    } else if (what < 13) {
+      if (both.shows("clearing") !== true) {
+        if (both.shows("showsClear") === true) {
+          await both.does("opens Clear", (screen) => screen.openClear("from"));
+        }
+      } else if (what < 10) {
+        const { isSent, runs } = {
+          isSent: both.pressable("id").includes("clear-go"),
+          runs: runsIn(both).length
+        };
+        await goes(both);
+        if (isSent && below(3) > 0) {
+          await both.settles();
+          if (runsIn(both).length < runs) {
+            both.met.add("seats gone");
+          }
+          if (runsIn(both).length > 0) {
+            both.met.add("some left");
+          }
+        }
+      } else {
+        const scope = pick(both.pressable("scope"));
+        if (scope !== undefined) {
+          await both.presses(["scope", scope]);
+        }
+      }
+    } else if (what === 13) {
+      if (both.shows("clearing") === true) {
+        if (both.shows("busy") === true) {
+          both.met.add("left while it is sent");
+        }
+        await both.presses(["id", "clear-cancel"]);
+      }
+    } else if (what === 14) {
+      const week = pick(["w1", "w2"]);
+      await both.does(`Roots ${String(week)}`, (screen) =>
+        screen.openWeek(week, "e1")
+      );
+    } else if (what === 15) {
+      // Another tab: seats changed, made or gone.
+      const { camp } = both;
+      both.camp =
+        pick<Camp>([
+          { ...camp, runs: camp.runs.slice(1) },
+          {
+            ...camp,
+            runs: [
+              ...camp.runs,
+              run(`n${String(step)}`, "e1", "s2a", pick(statuses))
+            ]
+          },
+          {
+            ...camp,
+            runs: camp.runs.map((one) => ({
+              ...one,
+              revision: one.revision + 1
+            }))
+          },
+          { ...camp, weeks: pick([["w2"], ["w1"], CAMP.weeks]) ?? [] }
+        ]) ?? camp;
+    } else if (what === 16) {
+      await both.setupChanges();
+    } else {
+      await both.settles();
+    }
+  }
+  await both.settles();
+  both.met.forEach((what) => met.set(what, (met.get(what) ?? 0) + 1));
+}
+
 /** What enough made-up visits must have met. */
 const REACHED = [
   "no sets",
@@ -1056,7 +1363,6 @@ const REACHED = [
   "final seats",
   "Clear open",
   "a time open",
-  "cleared",
   "Couldn't open Elective Seats.",
   "Couldn't open these elective seats.",
   "Couldn't open these Chug Mekomot.",
@@ -1253,9 +1559,15 @@ async function madeUp(seed: number, met: Map<string, number>): Promise<void> {
       case 4:
       case 5:
         if (waiting.length > 0) {
+          const n = pick(waiting);
+          const isFinalize = both.visits[0].requests[n]?.name === "finalizeRun";
           await both.answers(
-            pick(waiting),
-            pick([null, null, null, null, NO, LOST, AGAIN]) ?? undefined
+            n,
+            pick(
+              isFinalize
+                ? [null, LOST, AGAIN, AGAIN]
+                : [null, null, null, null, NO, LOST, AGAIN]
+            ) ?? undefined
           );
         }
         break;
@@ -1326,7 +1638,9 @@ async function madeUp(seed: number, met: Map<string, number>): Promise<void> {
           }
         }
         if (below(2) === 0) {
-          await both.does("clears", (screen) => screen.handleClearGo());
+          await goes(both);
+        } else {
+          await both.presses(["id", "clear-cancel"]);
         }
         break;
       }
@@ -1393,6 +1707,22 @@ const MADE_UP = [
     visit: byHand,
     // The rest by the chosen steps above.
     reached: ["Moved", "Locked", "Unlocked", "Undone", "Redone", "placed."]
+  },
+  {
+    kind: "made-up visits to Clear",
+    visit: clears,
+    visits: Math.ceil(VISITS / 2),
+    reached: [
+      ...[
+        "Clear open",
+        "cleared",
+        "seats gone",
+        "some left",
+        "left while it is sent"
+      ],
+      ...["Nothing was cleared.", "Couldn't draw the season."],
+      ...["Something changed since", "still being worked on", "can't tell"]
+    ]
   }
 ];
 for (const { kind, visit, visits, reached } of MADE_UP) {

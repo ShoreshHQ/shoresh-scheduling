@@ -14,6 +14,7 @@ import type {
   Shown
 } from "../../../screens/seats/shown.ts";
 import type { Held, Part } from "../../page/redraw.ts";
+import { keyed, part, UNSEEN } from "./part.ts";
 
 /** What a press on the board does. */
 export interface Presses {
@@ -30,21 +31,6 @@ export interface Now {
   readonly isBusy: boolean;
   readonly asked: { readonly camperId: string; readonly is: object } | null;
 }
-
-type Kind = keyof HTMLElementTagNameMap;
-/** `looks`: its class. */
-const part = (
-  is: Kind,
-  looks: string,
-  holds: readonly Held[] = [],
-  attributes: Readonly<Record<string, string | null>> = {}
-): Part => ({
-  is,
-  attributes: looks === "" ? attributes : { class: looks, ...attributes },
-  holds
-});
-const keyed = (key: string, one: Part): Part => ({ ...one, key });
-const UNSEEN = { "aria-hidden": "true" };
 
 const lookMark = (title: string | null, more = ""): Part =>
   part("span", `scheduler-look-mark${more}`, [], { title, ...UNSEEN });

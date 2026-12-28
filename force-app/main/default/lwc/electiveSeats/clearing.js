@@ -26,6 +26,9 @@ export const Clearing = (Base) =>
     async openClear(from) {
       if (this.busy) return;
       this.clearFrom = from;
+      // What it is about, until it closes: setup may change meanwhile.
+      this.clearSeason = this._setup.season;
+      this.clearWeek = this.weeks.find((w) => w.Id === this.weekId);
       this.clearWeekId = null;
       this.clearError = null;
       this.clearData = null;
@@ -40,7 +43,7 @@ export const Clearing = (Base) =>
       this.clearAsked = asked;
       try {
         const picture = await clearPicture({
-          seasonId: this._setup.season.Id
+          seasonId: this.clearSeason.Id
         });
         if (this.clearAsked !== asked) return;
         this.clearData = picture;
@@ -68,7 +71,7 @@ export const Clearing = (Base) =>
       const now = await this.follow(
         picture,
         () => this.clearing,
-        () => clearPicture({ seasonId: this._setup.season.Id })
+        () => clearPicture({ seasonId: this.clearSeason.Id })
       );
       this.saveProgress = null;
       if (!now) return null;
@@ -85,9 +88,17 @@ export const Clearing = (Base) =>
         : "Clear";
     }
 
+    /** What of it the bar shows, for how much room it needs. */
+    get clearWords() {
+      return this.clearing
+        ? [this.clearLabel, ...this.clearScopes.map(({ label }) => label)]
+        : [];
+    }
+    get trashIcon() {
+      return "M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 8.5h5.6l.7-8.5";
+    }
     get clearTitle() {
-      const season = this._setup && this._setup.season;
-      return `Clear ${season ? season.Name : ""}`.trim();
+      return `Clear ${this.clearSeason.Name}`;
     }
     /**
      * "Whole season · 7 weeks · 52 campers", or the week on screen: every camper it deletes, counted
@@ -95,7 +106,7 @@ export const Clearing = (Base) =>
      */
     get clearScopes() {
       const weeks = this.clearData ? this.clearData.weeks.length : 0;
-      const week = this.weeks.find((w) => w.Id === this.weekId);
+      const week = this.clearWeek;
       const scopes = [
         [
           "season",
@@ -235,11 +246,8 @@ export const Clearing = (Base) =>
      */
     async handleClearGo() {
       if (this.clearDisabled) return;
-      const { season } = this._setup;
-      const weekId = this.clearWeekId;
-      const { name } = this.clearScopes.find(({ key }) => key === weekId) || {
-        name: season.Name
-      };
+      const { clearSeason: season, clearWeekId: weekId } = this;
+      const { Name: name } = weekId ? this.clearWeek : season;
       const isOpen = () =>
         this._setup.season.Id === season.Id &&
         (!weekId || weekId === this.weekId);
