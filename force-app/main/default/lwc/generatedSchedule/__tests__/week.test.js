@@ -125,7 +125,7 @@ describe("openCells", () => {
     expect(open.map((c) => c.blockId)).toEqual(["b4"]);
     expect(open[0].reason).toBe("No activity fits here");
     // Cleared by hand it is listed, with why, whatever the engine once said; still no room.
-    const byHand = (...cell) => (locked(...cell) ? "2" : "");
+    const byHand = (...cell) => locked(...cell).replace("1", "2");
     const why = new Map([["2026-06-29|g2|b3", "Already busy then"]]);
     const said = openCells([day], atCamp, terms, 2, byHand, why);
     expect(said.map((c) => c.text)).toEqual([

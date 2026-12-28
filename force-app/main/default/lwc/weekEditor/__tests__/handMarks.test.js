@@ -263,11 +263,12 @@ describe("on the grid", () => {
   it("a cell changed by hand, or cleared by hand, is drawn exactly as any other", async () => {
     const drawn = async (row) => {
       const element = await render(row);
-      return ["0-1", "0-2"].map((key) => cell(element, key).outerHTML);
+      return ["0-1", "0-2"].map((key) => cell(element, key));
     };
     const plain = await drawn(",,");
-    expect(await drawn(",2,2")).toEqual(plain);
-    expect(await drawn(",1,1")).not.toEqual(plain);
+    const alike = (cells) => cells.map((one, i) => one.isEqualNode(plain[i]));
+    expect(alike(await drawn(",2,2"))).toEqual([true, true]);
+    expect(alike(await drawn(",1,1"))).toEqual([false, false]);
   });
 
   it("one also locked has its padlock and Locked, as any locked cell", async () => {
