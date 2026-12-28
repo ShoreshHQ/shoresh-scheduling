@@ -141,6 +141,9 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
   stays on the message instead of losing their place (2026-12-28).
 - Elective Seats: Assign Again is offered only beside the message it answers, no longer beside an Undo
   that couldn't be done (2026-12-28).
+- Clear on Elective Seats: when you press Cancel while it is clearing, or open another week from Roots, the
+  screen says how the Clear ended. Before, a Clear that failed then said nothing, and opening another
+  week stopped the whole screen (2026-12-28).
 - Dragging an activity, event or elective set from the bar under a week lands every time, also let go
   between two cells or by finger. Nothing on the screen jumps: a click on the bar no longer scrolls
   the week, a lock no longer makes its row taller, and the bar's activities keep their places while

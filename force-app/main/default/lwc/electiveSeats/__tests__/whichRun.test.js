@@ -47,6 +47,7 @@ const TWO = {
   scheduleId: "s2"
 };
 const WEEK_TWO = runView({ run: TWO });
+const WEEK_TWO_ASSIGNED = assignedView({ run: TWO });
 /** Week 1's draft, made from its final seats. */
 const FINAL_ONE = { ...ONE, id: "r0", status: "Final" };
 
@@ -194,6 +195,147 @@ it("ELECT-5.12: Clear, open on Week 1, closes when Week 2 is opened, so it never
   await flush();
   expect($(element, '[data-id="clear-go"]')).toBeNull();
   expect(look(element)).toEqual(NOTHING_SHOWN);
+});
+
+describe("a Clear that is being sent", () => {
+  const week = (weekId, name) => ({
+    ...{ weekId, name, runs: 1, campers: 3, campersOnlyHere: 3 },
+    ...{ choices: 3, seats: 3, lastFinalized: "2027-07-09", working: [] }
+  });
+  const clearHeading = (element) => $(element, '[data-id="clear-heading"]');
+  /** Week 1's Clear, pressed and not answered yet. */
+  async function clearing(before = () => {}) {
+    const element = await start();
+    await before(element);
+    clearPicture.mockResolvedValue({
+      ...{ stamp: "s", campers: 6 },
+      weeks: [week("w1", "Week 1"), week("w2", "Week 2")]
+    });
+    await choose(element, "build-menu", "clear");
+    $(element, 'button[data-scope="w1"]').click();
+    await flush();
+    const answer = held(clearElectives);
+    $(element, '[data-id="clear-go"]').click();
+    await flush();
+    expect(clearElectives).toHaveBeenCalledTimes(1);
+    return { element, answer };
+  }
+
+  it("CORE-6.25: refused after Cancel, it is said on the seats screen", async () => {
+    const { element, answer } = await clearing();
+    $(element, '[data-id="clear-cancel"]').click();
+    await flush();
+    expect(clearHeading(element)).toBeNull();
+    answer.reject({ body: { message: "Something changed." } });
+    await flush();
+    expect(clearHeading(element)).toBeNull();
+    expect(look(element).error).toBe("Nothing was cleared. Something changed.");
+    // Clear, opened again, starts anew.
+    await choose(element, "build-menu", "clear");
+    expect($(element, '[data-id="clear-error"]')).toBeNull();
+  });
+
+  it("CORE-6.25: with no answer after Cancel, it says it can't tell whether they were cleared", async () => {
+    const { element, answer } = await clearing();
+    $(element, '[data-id="clear-cancel"]').click();
+    await flush();
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    answer.reject({ body: { message: "Disconnected or Canceled" } });
+    await flush();
+    console.error.mockRestore();
+    expect(look(element).error).toMatch(
+      /^Shoresh can't tell whether these seats were cleared\./
+    );
+  });
+
+  it("a message in another's place takes that one's Assign Again with it", async () => {
+    finalizeRun.mockRejectedValueOnce({
+      body: { message: "Schedule changed. Assign Again first." }
+    });
+    const { element, answer } = await clearing((screen) =>
+      choose(screen, "primary", "finalize")
+    );
+    $(element, '[data-id="clear-cancel"]').click();
+    await flush();
+    expect($(element, '[data-id="error-action"]')).not.toBeNull();
+    answer.reject({ body: { message: "Something changed." } });
+    await flush();
+    expect(look(element).error).toBe("Nothing was cleared. Something changed.");
+    expect($(element, '[data-id="error-action"]')).toBeNull();
+  });
+
+  const isOnHeading = ({ shadowRoot }) =>
+    !!shadowRoot.activeElement?.hasAttribute("data-heading");
+
+  it("Cancel takes the cursor to the heading, as the menus are held; done, one on a seat that went goes there too", async () => {
+    const { element, answer } = await clearing();
+    $(element, '[data-id="clear-cancel"]').click();
+    await flush();
+    expect(isOnHeading(element)).toBe(true);
+    $(element, "button[data-cell]").focus();
+    expect(isOnHeading(element)).toBe(false);
+    seatsSetup.mockResolvedValue({ runs: [TWO] });
+    answer.resolve({ campers: 3 });
+    await flush();
+    await flush();
+    expect(look(element).cells).toBe(0);
+    expect(isOnHeading(element)).toBe(true);
+  });
+
+  it("ELECT-5.12: Roots opens Week 2 meanwhile: the screen shows it, and says there how Week 1's Clear ended", async () => {
+    const { element, answer } = await clearing();
+    openRun.mockResolvedValue(WEEK_TWO_ASSIGNED);
+    element.openWeek("w2", "e1");
+    await flush();
+    expect(look(element).week).toBe("w2");
+    expect(clearHeading(element)).toBeNull();
+    answer.reject({ body: { message: "Something changed." } });
+    await flush();
+    expect(look(element)).toMatchObject({
+      week: "w2",
+      cells: 6,
+      error: "Week 1: Nothing was cleared. Something changed."
+    });
+  });
+
+  it("ELECT-5.12: done while Week 2 is open, Week 2's seats stay, and it is said by Week 1's name", async () => {
+    const { element, answer } = await clearing();
+    openRun.mockResolvedValue(WEEK_TWO_ASSIGNED);
+    element.openWeek("w2", "e1");
+    await flush();
+    const shown = look(element);
+    expect(shown).toMatchObject({ week: "w2", cells: 6 });
+    const cell = $(element, "button[data-cell]");
+    cell.focus();
+    seatsSetup.mockResolvedValue({ runs: [TWO] });
+    answer.resolve({ campers: 3 });
+    await flush();
+    await flush();
+    expect(look(element)).toEqual(shown);
+    expect(element.shadowRoot.activeElement === cell).toBe(true);
+    expect($(element, '[data-id="status"]').textContent).toBe(
+      "Week 1: Cleared these seats and 3 campers."
+    );
+  });
+
+  it("another season's picture, asked for by a Clear since closed, never takes this one's place", async () => {
+    const element = await start();
+    const first = held(clearPicture);
+    await choose(element, "build-menu", "clear");
+    $(element, '[data-id="clear-cancel"]').click();
+    await flush();
+    clearPicture.mockResolvedValue({
+      ...{ stamp: "new", campers: 3, weeks: [week("w1", "Week 1")] }
+    });
+    await choose(element, "build-menu", "clear");
+    first.resolve({ stamp: "old", campers: 0, weeks: [] });
+    await flush();
+    clearElectives.mockResolvedValue({ campers: 3 });
+    $(element, '[data-id="clear-go"]').click();
+    await flush();
+    const [[{ request }]] = clearElectives.mock.calls;
+    expect(JSON.parse(request).stamp).toBe("new");
+  });
 });
 
 it("ELECT-5.12: seats just cleared stay gone when a read of them sent before is answered after", async () => {
