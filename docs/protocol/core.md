@@ -548,13 +548,13 @@ These never bend for Shoresh.
     A question still being worked out for it MUST NOT be asked. A link to a season that is gone
     still opens the screen it named, on the camp's own season.
   - While the person's own save runs (creating, copying, deleting, archiving or bringing back a
-    season, an import or its Undo, a merge, a rename, a week started, built, locked, published, updated or
-    applied to other weeks, a version, a special day put on or taken off, elective seats, an Accept
-    or a learned answer) the camp and season pickers MUST be held: they keep the cursor and what
-    they show, are described by why they wait, and say it each time they are used. They MUST be let
-    go when the save is answered, refused or gets no answer. A read MUST NOT hold them. Edits in
-    the week editor and in a special schedule, and the week and program pickers, are CORE-6.40's:
-    they wait in the same words.
+    season, an import or its Undo, a merge, a rename, a week started, built, locked, published,
+    updated or applied to other weeks, a version, a special day put on or taken off, elective seats,
+    an Accept or a learned answer) the camp and season pickers MUST be held: they keep the cursor
+    and what they show, are described by why they wait, and say it each time they are used. They
+    MUST be let go when the save is answered, refused or gets no answer. A read MUST NOT hold them.
+    Edits in the week editor and in a special schedule, and the week and program pickers, are
+    CORE-6.40's: they wait in the same words.
   - A link can still open another season meanwhile: that one MUST stay open, and how the save went,
     done or refused, MUST be said there. A row or a week turned off that wasn't saved because its
     season was left MUST be said too. So MUST a week still being built when its screen was left: it
@@ -564,4 +564,4 @@ These never bend for Shoresh.
   - A change of the person's own that wasn't made MUST stay said until they close it or do that work
     again. What is said of a read goes with its place.
 
-  Tests: Jest schedules, choicesImport, campSetup and its place "CORE-6.39".
+  Tests: Jest "CORE-6.39" (campSetup and its place, and each of the screens above).
