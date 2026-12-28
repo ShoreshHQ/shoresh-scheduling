@@ -318,6 +318,41 @@ it("back to an elective closed that week since (ELECT-4.13): said as not offered
   expect(at("c1").offeringId).toBe("o3");
 });
 
+it("ELECT-5.12: refused once Week 2 is opened, it still says why, naming Week 1's seats", async () => {
+  const element = await render();
+  await open(element);
+  await move(element, "c1", "o3");
+  await close(element);
+  element.setup = nsRecord({
+    ...SETUP,
+    weeks: [...SETUP.weeks, { Id: "w2", Name: "Week 2" }],
+    schedules: [
+      ...SETUP.schedules,
+      { ...SETUP.schedules[0], Id: "s2", Week__c: "w2" }
+    ]
+  });
+  const two = { ...view().run, id: "r2", weekId: "w2", scheduleId: "s2" };
+  seatsSetup.mockResolvedValue({ runs: [view().run, two] });
+  await flush();
+  const readAfter = { ...view(), closedOfferingIds: ["o1"] };
+  openRun.mockImplementation(({ runId }) => {
+    const isWeekTwo = runId === "r2";
+    return isWeekTwo ? new Promise(() => {}) : Promise.resolve(readAfter);
+  });
+  let refuse;
+  changeSeat.mockReturnValueOnce(
+    new Promise((resolve, reject) => {
+      refuse = reject;
+    })
+  );
+  await press(element, "undo");
+  element.openWeek("w2", "e1");
+  await flush();
+  refuse({ body: { message: "A seat is in something closed." } });
+  await flush();
+  expect(said(element)).toBe(`${view().run.name}: ${GONE}`);
+});
+
 it("an earlier change to the same seat is refused, and says why, every time", async () => {
   const element = await render();
   await open(element);
