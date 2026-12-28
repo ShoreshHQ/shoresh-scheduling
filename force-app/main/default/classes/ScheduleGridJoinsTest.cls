@@ -186,8 +186,10 @@ private class ScheduleGridJoinsTest {
       Assert.areEqual(3, read.days[0].blocks.size());
       Assert.isFalse(rebuilt.conflict);
       ScheduleGrid monday = ScheduleDays.read(read.scheduleId)[0].grid;
-      Assert.isTrue(
-        ScheduleGridLocks.isLocked(
+      // A week no build made comes back changed by hand: kept, and not locked (LOCK-1.1).
+      Assert.areEqual(
+        ScheduleGridLocks.BY_HAND,
+        ScheduleGridLocks.markAt(
           monday,
           GeneratedTestData.GROUP_A,
           GeneratedTestData.PERIOD_2

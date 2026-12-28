@@ -56,6 +56,10 @@ export interface Seat {
   readonly blockId: string;
   readonly offeringId: string;
   readonly locked: boolean;
+  /** Put there by a person. */
+  readonly byHand?: boolean;
+  /** The linked choice it came from. */
+  readonly linkedChoiceId?: string | null;
 }
 export interface LinkedChoice {
   readonly id: string;

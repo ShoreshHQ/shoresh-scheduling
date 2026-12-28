@@ -7,6 +7,13 @@
  */
 import assert from "node:assert/strict";
 import { it } from "node:test";
+import {
+  linkedQuestion,
+  seating,
+  strayLocks,
+  type AskedView
+} from "../../screens/seats/asking.ts";
+import { readRun, type RunView } from "../../screens/seats/reading.ts";
 import type { Door } from "../app/door/calls.ts";
 import { limitOf } from "../app/door/elective-core.ts";
 import { answerTo, replyTo } from "./engine.ts";
@@ -76,13 +83,23 @@ async function answered(
 }
 
 /** What the runs came to, so that none of it passes by never being there. */
-function reached({ problems, counter, offerings, campers, panels }: Shown) {
+function reached({
+  problems,
+  counter,
+  offerings,
+  campers,
+  panels,
+  back
+}: Shown) {
   const cells = offerings.flatMap((row) => row.cells);
   return [
     ...Object.entries(problems).flatMap(([kind, rows]) =>
       Array.isArray(rows) && rows.length > 0 ? [kind] : []
     ),
     ...counter.map(({ key }) => `counter ${key}`),
+    ...back.map((why) =>
+      why === null ? "goes back" : (why as string).replace(/^.* isn't/, "isn't")
+    ),
     ...counter.flatMap(({ key, rows }) =>
       key === "others" || key === "ranks"
         ? rows.map(({ text }) => text.replace(/^(No session|Day or).*/, "$1"))
@@ -97,6 +114,36 @@ function reached({ problems, counter, offerings, campers, panels }: Shown) {
     ...panels.map(({ none, unreadable }) =>
       unreadable ? "unreadable" : none ? "no choices" : "choices"
     )
+  ];
+}
+
+/** What Assign Seats asks, sends and says it moved: as today's files have it, and as they are typed. */
+function asksTheSame(before: SeatsOnThePage, view: RunView, seed: number) {
+  const run: AskedView = {
+    ...view,
+    run: { id: "r1" },
+    revision: seed,
+    seats: view.seats.map((seat, i) => ({
+      ...seat,
+      linkedChoiceId: i % 3 === 0 ? "k1" : null
+    }))
+  };
+  const was = before.asks(asToday(run), (input) =>
+    answerTo(JSON.stringify({ call: "assignSeats", input }))
+  );
+  const { saved } = was.input;
+  const matched = readRun(run);
+  const asked = seating(matched, { saved });
+  assert.deepEqual(asked.question, was.input, `asked ${String(seed)}`);
+  assert.deepEqual(linkedQuestion(matched, { saved }), was.linked);
+  assert.deepEqual(strayLocks(matched), was.stray);
+  const { request, moved } = asked.answered(was.placed);
+  assert.deepEqual(request, was.request, `sent ${String(seed)}`);
+  assert.deepEqual(moved, was.moved, `moved ${String(seed)}`);
+  return [
+    ...(was.stray.length > 0 ? ["asked over a stray lock"] : []),
+    ...moved.map(({ to }) => (to ? "moved" : "moved nowhere")),
+    ...(request.dropped.length > 0 ? ["sent as dropped"] : [])
   ];
 }
 
@@ -253,7 +300,12 @@ it(`draws and says ${String(RUNS)} made-up runs as it did before, from ${String(
       null,
       `drawn ${String(seed)}`
     );
-    for (const what of new Set([...reached(is), ...looksOf(drawn[1])])) {
+    const asks = asksTheSame(before, view, seed);
+    for (const what of new Set([
+      ...reached(is),
+      ...looksOf(drawn[1]),
+      ...asks
+    ])) {
       got.set(what, (got.get(what) ?? 0) + 1);
     }
   }
@@ -289,6 +341,15 @@ it(`draws and says ${String(RUNS)} made-up runs as it did before, from ${String(
       "Day or",
       "seats not offered",
       ...LOOKS,
+      ...[
+        "asked over a stray lock",
+        "moved",
+        "moved nowhere",
+        "sent as dropped"
+      ],
+      "goes back",
+      "isn't offered then any more.",
+      "isn't linked the same way any more.",
       "a bunk told apart",
       "no bunk",
       "no choices",

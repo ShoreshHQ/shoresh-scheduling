@@ -149,6 +149,12 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
   yours that wasn't saved stays said until you close it or do it again (2026-12-27, #920).
 - Elective Seats: "Couldn't open…" goes once seats do open, instead of staying over seats it isn't
   about (2026-12-27, #927).
+- Elective Seats keeps working when a camper is withdrawn in your other system while you have their name
+  open in an elective: their panel closes and the rest stays. Before, the whole screen stopped (2026-12-28).
+- Elective Seats: when the seats you were told to Assign Again are deleted in another tab, a keyboard user
+  stays on the message instead of losing their place (2026-12-28).
+- Elective Seats: Assign Again is offered only beside the message it answers, no longer beside an Undo
+  that couldn't be done (2026-12-28).
 - Dragging an activity, event or elective set from the bar under a week lands every time, also let go
   between two cells or by finger. Nothing on the screen jumps: a click on the bar no longer scrolls
   the week, a lock no longer makes its row taller, and the bar's activities keep their places while

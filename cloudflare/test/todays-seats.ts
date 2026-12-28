@@ -1,6 +1,7 @@
 /** Today's own seat code, as its screen and its engine have it (lwc/electiveSeats, lwc/electiveEngine): for tests. */
 import path from "node:path";
 import type { LinkedGiven } from "../app/core/given.ts";
+import type { Placed as CoresPlaced } from "../../screens/seats/asking.ts";
 import type { RunView } from "../../screens/seats/reading.ts";
 import type { withLinkedGiven } from "../app/core/linked-given.ts";
 import { CORES_CHOICES, LWC, ON_THE_PAGE, todaysCode } from "./todays.ts";
@@ -113,6 +114,18 @@ export interface SeatsOnThePage extends Pick<
   TodaysSeats,
   "said" | "shown" | "inputOf"
 > {
+  /** All of Assign Seats, as today's files ask and send it, the seats placed by `answerTo`. */
+  readonly asks: (
+    view: object,
+    answerTo: (input: object) => unknown
+  ) => {
+    readonly input: { readonly saved: object };
+    readonly stray: readonly object[];
+    readonly linked: object;
+    readonly placed: CoresPlaced;
+    readonly request: object;
+    readonly moved: readonly object[];
+  };
   readonly withLinkedGiven: typeof withLinkedGiven;
   readonly runViewOfSeed: (seed: number) => DrawnRun;
   /** Does it in a season that says its days so. */
@@ -138,7 +151,17 @@ import { askedFor } from ${at("asked")};
 import { buildBoard, needsLook, problemSections } from ${at("board")};
 import { campersSheets, fullReportSheets, readDownload, rosterPages } from ${at("downloads")};
 import * as reading from ${at("reading")};
-import { whyNotBack } from ${at("takeBack")};
+${
+  instead["reading"] === undefined
+    ? `import { whyNotBack } from ${at("takeBack")};`
+    : `import * as byHand from "${REPO}/screens/seats/by-hand.ts";
+import { isStillLinked } from "${REPO}/cloudflare/app/core/chosen.ts";
+const whyNotBack = (view, { before, after, ...at }) => {
+  const run = reading.readRun(view);
+  const seat = (one) => ({ offeringId: null, linkedChoiceId: null, locked: false, byHand: false, ...one });
+  return byHand.whyNotBack(run, at, { from: seat(before), to: seat(after) }, (one) => isStillLinked(run, one));
+};`
+}
 import { askedAt, electiveAt } from ${at("time")};
 export { runViewOfSeed } from "${REPO}/rulebook/differential/boardCamps.js";
 export { assignSeats, linkedGiven } from "c/electiveEngine";
@@ -153,6 +176,13 @@ export const naming = async (days, does) => {
 };
 export const requestOf = (view, placed) => asking.assignRequest(reading.readRun(view), placed);
 export const planSeats = (view) => asking.planSeats(view);
+export const asks = (view, answerTo) => {
+  const run = reading.readRun(view);
+  const { input, stray } = asking.engineInput(run);
+  const placed = answerTo(input);
+  const request = asking.assignRequest(run, placed);
+  return { input, stray, linked: asking.linkedQuestion(run), placed, request, moved: asking.movedOf(run, request) };
+};
 export const inputOf = (view) => asking.engineInput(reading.readRun(view)).input;
 export const said = (view, section, terms = []) => {
   const words = buildTerms(terms);
@@ -236,16 +266,18 @@ export const shown = (view, terms = [], naming = null) => {
       rosters: rosterPages(download),
       report: fullReportSheets(download),
       campersFile,
-      back: (view.linkedChoices ?? []).flatMap((linked) =>
-        run.campers.flatMap((camper) =>
-          run.timesOf(camper).map((time) =>
-            whyNotBack(view, {
-              camperId: camper.id,
-              day: time.day,
-              blockId: time.blockId,
-              before: null,
-              after: { offeringId: linked.offeringId, linkedChoiceId: linked.id }
-            })
+      back: [{ id: null }, ...(view.linkedChoices ?? [])].flatMap((linked) =>
+        view.offerings.flatMap((offering) =>
+          run.campers.slice(0, 3).flatMap((camper) =>
+            run.timesOf(camper).map((time) =>
+              whyNotBack(view, {
+                camperId: camper.id,
+                day: time.day,
+                blockId: time.blockId,
+                before: null,
+                after: { offeringId: offering.id, linkedChoiceId: linked.id }
+              })
+            )
           )
         )
       )

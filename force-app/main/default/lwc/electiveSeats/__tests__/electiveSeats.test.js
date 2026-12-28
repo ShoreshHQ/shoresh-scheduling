@@ -607,6 +607,59 @@ describe("By offering", () => {
     ).toBe(true);
   });
 
+  it("a camper's panel opened while a save goes on stays open when it is done", async () => {
+    const element = await render({ view: assignedView() });
+    await openCell(element);
+    let answer;
+    changeSeat.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      })
+    );
+    lockOf(element, "c2").click();
+    await flush();
+    nameOf(element, "c1").click();
+    await flush();
+    answer(assignedView({ revision: 3 }));
+    await flush();
+    expect(within(element, "c-asked-for")).toHaveLength(1);
+  });
+
+  // API-4.3: a camper withdrawn in the camp's other system is not in the run's next answer.
+  it("a camper withdrawn, their panel opened there while a save goes on: the panel goes, and the time stays to work in", async () => {
+    const element = await render({ view: assignedView() });
+    await openCell(element);
+    let answer;
+    changeSeat.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      })
+    );
+    lockOf(element, "c2").click();
+    await flush();
+    nameOf(element, "c1").click();
+    await flush();
+    expect(within(element, "c-asked-for")).toHaveLength(1);
+    const { campers, seats } = assignedView();
+    answer(
+      assignedView({
+        revision: 3,
+        campers: campers.filter(({ id }) => id !== "c1"),
+        seats: seats.filter(({ camperId }) => camperId !== "c1")
+      })
+    );
+    await flush();
+    expect(within(element, "c-asked-for")).toEqual([]);
+    expect(nameOf(element, "c1")).toBeUndefined();
+    expect(nameOf(element, "c2")).toBeDefined();
+    // Back in the camp's other system: there again, their panel closed until it is asked for.
+    changeSeat.mockResolvedValue(assignedView({ revision: 4 }));
+    lockOf(element, "c2").click();
+    await flush();
+    expect(nameOf(element, "c1")).toBeDefined();
+    expect(within(element, "c-asked-for")).toEqual([]);
+  });
+
   it("an elective along the bottom opens at Tuesday's time from Tuesday's cell", async () => {
     const element = await render({ view: assignedView() });
     await openCell(element, "2027-07-06|b1|d1|o1");

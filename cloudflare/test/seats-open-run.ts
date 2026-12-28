@@ -77,6 +77,9 @@ export type Screen = Record<string, unknown> & {
   readonly render: () => unknown;
   readonly whereShown: () => string;
   readonly handleRunMenu: (event: object) => Promise<void>;
+  readonly assign: () => Promise<void>;
+  readonly handleAssignAgain: () => Promise<void>;
+  readonly handleErrorAction: () => Promise<void>;
   readonly finalize: () => Promise<void>;
   readonly openTime: (cell: string) => void;
   readonly showView: (view: string) => void;
@@ -84,12 +87,11 @@ export type Screen = Record<string, unknown> & {
   readonly openClear: (from: string) => Promise<void>;
   readonly handleClearGo: () => Promise<void>;
   readonly handleClearCancel: () => void;
-  readonly change: (
-    fields: object,
-    said: string,
-    label: string
-  ) => Promise<void>;
-  readonly takeBack: (which: string, from: null) => Promise<void>;
+  readonly handleLock: (event: object) => Promise<void>;
+  readonly handleMove: (event: object) => Promise<void>;
+  readonly handleUndo: () => void;
+  readonly handleRedo: () => void;
+  readonly handleUndoKey: (event: object) => void;
 };
 interface Module {
   readonly makeScreen: () => Screen;
@@ -99,6 +101,7 @@ interface Module {
   readonly buildTerms: (words: readonly object[]) => object;
   readonly runViewOfSeed: (seed: number) => DrawnRun;
   readonly setDayNaming: (naming: DayNaming | null) => void;
+  readonly placed: (input: object) => object;
 }
 export type PickerId = "week" | "set" | "schedule";
 export interface Request {
@@ -138,6 +141,8 @@ export interface Opener {
   readonly runViewOfSeed: Module["runViewOfSeed"];
   /** How its season names its days, from now on. */
   readonly names: Module["setDayNaming"];
+  /** Who sits where, for what the engine is asked. */
+  readonly placed: Module["placed"];
 }
 
 const HTML = readFileSync(`${LWC}/electiveSeats/electiveSeats.html`, "utf8");
@@ -181,7 +186,6 @@ const HELD = [
   "scheduleId",
   "runId",
   "viewMode",
-  "loadTicket",
   "openCell",
   "openAsked",
   "error",
@@ -201,13 +205,7 @@ export const MAY_FAIL: Readonly<
     over: ["columns"],
     why: "Read only while Clear is open; closed, it has nothing to show."
   },
-  clearGridStyle: { over: ["columns"], why: "As clearWeeks, which it reads." },
-  askedHere: {
-    over: ["timeKey", "seatAt", "group"],
-    why:
-      "Read only while a time is open: there is none (timeKey), or no board (seatAt). A camper the run " +
-      "no longer holds (group) is a fault of today's page, a time open too: slice 9 mends it."
-  }
+  clearGridStyle: { over: ["columns"], why: "As clearWeeks, which it reads." }
 };
 /** The property a failure names, however the line that failed was written. */
 const failedOver = (error: unknown): string | null =>
@@ -364,6 +362,7 @@ class Rooms {
 const CALLS = [
   "seatsSetup",
   "openRun",
+  "placeSeats",
   "assignSeats",
   "changeSeat",
   "finalizeRun",
@@ -419,22 +418,30 @@ async function opener(
   instead: Readonly<Record<string, string>>
 ): Promise<Opener> {
   const drawsItself = "whichRun" in instead;
-  const { makeScreen, answerWith, buildTerms, runViewOfSeed, setDayNaming } =
-    (await todaysCode(
-      `
+  const {
+    makeScreen,
+    answerWith,
+    buildTerms,
+    runViewOfSeed,
+    setDayNaming,
+    placed
+  } = (await todaysCode(
+    `
 import Screen from "${LWC}/electiveSeats/electiveSeats.js";
 export const makeScreen = () => new Screen();
 export { answerWith } from "${REPO}/cloudflare/app/door/calls.ts";
 export { buildTerms } from "c/terms";
 export { setDayNaming } from "c/dayNames";
+export { assignSeats as placed } from "c/electiveEngine";
 export { runViewOfSeed } from "${REPO}/rulebook/differential/boardCamps.js";
 `,
-      instead
-    )) as Module;
+    instead
+  )) as Module;
   return {
     runViewOfSeed,
     termsOf: buildTerms,
     names: setDayNaming,
+    placed,
     visit(words = []) {
       const requests: Request[] = [];
       const events: unknown[] = [];
@@ -442,7 +449,9 @@ export { runViewOfSeed } from "${REPO}/rulebook/differential/boardCamps.js";
         "ErrorCodes.keepFromScreen": () => Promise.resolve(true),
         ...Object.fromEntries(
           CALLS.map((name) => [
-            `ElectiveSeatsController.${name}`,
+            name === "placeSeats"
+              ? `Engine.${name}`
+              : `ElectiveSeatsController.${name}`,
             (sent: object) =>
               new Promise((resolve, reject) => {
                 requests.push({
@@ -450,7 +459,9 @@ export { runViewOfSeed } from "${REPO}/rulebook/differential/boardCamps.js";
                   sent: { ...sent },
                   resolve: (answer) => {
                     resolve(
-                      drawsItself || answer === undefined
+                      drawsItself ||
+                        answer === undefined ||
+                        name === "placeSeats"
                         ? answer
                         : asToday(answer as object)
                     );
@@ -592,8 +603,11 @@ export { runViewOfSeed } from "${REPO}/rulebook/differential/boardCamps.js";
   };
 }
 
-export const opensAsItDid = (): Promise<Opener> => opener(CORES_CHOICES);
-export const opensNow = (): Promise<Opener> => opener(ON_THE_PAGE);
+const PLACED = "cloudflare/test/placed-when-told.ts";
+export const opensAsItDid = (): Promise<Opener> =>
+  opener({ ...CORES_CHOICES, place: PLACED });
+export const opensNow = (): Promise<Opener> =>
+  opener({ ...ON_THE_PAGE, "../core/place.ts": PLACED });
 /** Lets every answer given so far be heard. */
 export const heard = (): Promise<void> =>
   new Promise((resolve) => setImmediate(resolve));

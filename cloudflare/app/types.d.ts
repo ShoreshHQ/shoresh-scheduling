@@ -102,17 +102,6 @@ declare module "c/setupKinds" {
 declare module "todays/aboutText" {
   export const LEGAL: Readonly<Record<string, unknown>>;
 }
-/** What the seats screen asks of its engine (lwc/electiveSeats/asking.js). */
-declare module "todays/electiveSeats/asking" {
-  type Run = import("../../screens/seats/reading.ts").Run;
-  /** What the engine is asked of its linked choices: assignSeats' own input. */
-  export function linkedQuestion(run: Run): object;
-  /** The locked seats at a time their camper still takes, in something offered then; and the rest. */
-  export function locksOf(run: Run): {
-    readonly locks: readonly object[];
-    readonly stray: readonly import("../../screens/seats/reading.ts").Seat[];
-  };
-}
 /** The seats screen's sentences about choices and linked choices (lwc/electiveSeats/chosenWords.js). */
 declare module "todays/electiveSeats/chosenWords" {
   type Run = import("../../screens/seats/reading.ts").Run;
@@ -153,7 +142,7 @@ declare module "c/scheduleViews" {
     readonly short: string;
   };
 }
-/** The seats screen's reads, as the door here answers them (door/elective-run.ts). */
+/** The seats screen's reads and saves, as the door here answers them (door/electives.ts). */
 declare module "@salesforce/apex/ElectiveSeatsController.seatsSetup" {
   export default function seatsSetup(sent: {
     readonly seasonId: string;
@@ -169,6 +158,41 @@ declare module "@salesforce/apex/ElectiveSeatsController.openRun" {
   export default function openRun(sent: {
     readonly runId: string;
   }): Promise<import("./seats/which-run.ts").OpenedView>;
+}
+declare module "@salesforce/apex/ElectiveSeatsController.assignSeats" {
+  /** `request`: `AssignRequest`, as JSON. */
+  export default function assignSeats(sent: {
+    readonly request: string;
+  }): Promise<import("./seats/which-run.ts").OpenedView>;
+}
+declare module "@salesforce/apex/ElectiveSeatsController.changeSeat" {
+  /** `request`: `ChangeRequest`, as JSON. */
+  export default function changeSeat(sent: {
+    readonly request: string;
+  }): Promise<import("./seats/which-run.ts").OpenedView>;
+}
+declare module "@salesforce/apex/ElectiveSeatsController.finalizeRun" {
+  export default function finalizeRun(sent: {
+    readonly runId: string;
+    readonly revision: number;
+  }): Promise<import("./seats/which-run.ts").OpenedView>;
+}
+declare module "@salesforce/apex/ElectiveSeatsController.startNewVersion" {
+  export default function startNewVersion(sent: {
+    readonly runId: string;
+  }): Promise<import("./seats/which-run.ts").OpenedView>;
+}
+declare module "c/savingNow" {
+  /** Tells the page of a save under way; never settles once `host` has gone (CORE-6.39). */
+  export function savingNow<Result>(
+    host: object,
+    save: Promise<Result>,
+    told: {
+      readonly work: string;
+      readonly done: (result: Result) => string;
+      readonly failed: (error: unknown) => string;
+    }
+  ): Promise<Result>;
 }
 declare module "c/electiveEngine" {
   /** A week's working schedules, named so a person can tell them apart. */
@@ -203,4 +227,12 @@ declare module "c/errors" {
   export function nowhere(el: Element | null): boolean;
   /** Why it failed, in Shoresh's words: "Try again." */
   export function reasonOf(error: unknown): string;
+  /** What wasn't done and why, or that it can't be told (CORE-6.25). */
+  export function saveFailed(
+    notDone: string,
+    error: unknown,
+    of: { readonly sent: boolean; readonly whether: string }
+  ): string;
+  /** That it was done, and the screen couldn't show it. */
+  export function doneButUnshown(error: unknown): string;
 }
