@@ -705,7 +705,7 @@ describe("electives, walked", () => {
         }
         await page.emulateMedia({ media: "print" });
         const paper = page.locator('[data-id="roster-print"]');
-        const pages = await paper.locator(".roster-page").count();
+        const pages = await paper.locator(".paper-roster-page").count();
         assert.ok(pages >= 3, `${String(pages)} pages`);
         const onPaper = await paper.innerText();
         for (const one of ["Archery", "Nature Walk", "Ropes Course"]) {
@@ -737,7 +737,7 @@ describe("electives, walked", () => {
             await page.waitForTimeout(50);
           }
           await page.emulateMedia({ media: "print" });
-          assert.equal(await paper.locator(".roster-page").count(), pages);
+          assert.equal(await paper.locator(".paper-roster-page").count(), pages);
           assert.equal(await paper.innerText(), onPaper);
           await page.emulateMedia({ media: null });
           await page.evaluate(() =>

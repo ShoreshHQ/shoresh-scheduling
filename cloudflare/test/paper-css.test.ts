@@ -13,7 +13,7 @@ const rules = (file: string): string =>
 
 it("paper.css says what rosterPrint.css says, but for the class that holds the paper", () => {
   const online = rules("../app/seats/paper.css")
-    .replaceAll(".seats-paper .", ".")
+    .replaceAll(".seats-paper .paper-", ".")
     .replaceAll(".seats-paper", ".herecomesthe-print");
   const today = rules(
     "../../force-app/main/default/lwc/rosterPrint/rosterPrint.css"

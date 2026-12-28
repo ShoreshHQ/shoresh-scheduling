@@ -16,32 +16,32 @@ export const paperParts = ({ header, pages }: Paper): readonly Part[] => [
         page.key,
         part(
           "section",
-          "roster-page",
+          "paper-roster-page",
           [
-            part("header", "head", [
-              part("h2", "title", [page.title]),
-              part("p", "sub", [header])
+            part("header", "paper-head", [
+              part("h2", "paper-title", [page.title]),
+              part("p", "paper-sub", [header])
             ]),
             part(
               "div",
-              "times",
+              "paper-times",
               page.columns.map((column) =>
                 keyed(
                   column.key,
-                  part("div", "time", [
-                    part("h3", "time-head", [
-                      part("span", "time-name", [column.label]),
-                      part("span", "time-count", [column.count])
+                  part("div", "paper-time", [
+                    part("h3", "paper-time-head", [
+                      part("span", "paper-time-name", [column.label]),
+                      part("span", "paper-time-count", [column.count])
                     ]),
                     part(
                       "ul",
-                      "names",
+                      "paper-names",
                       column.people.map((person) =>
                         keyed(
                           person.key,
-                          part("li", "name", [
+                          part("li", "paper-name", [
                             part("span", "", [person.name]),
-                            part("span", "bunk", [person.bunk])
+                            part("span", "paper-bunk", [person.bunk])
                           ])
                         )
                       )
@@ -50,7 +50,7 @@ export const paperParts = ({ header, pages }: Paper): readonly Part[] => [
                 )
               )
             ),
-            part("p", "foot", [page.foot])
+            part("p", "paper-foot", [page.foot])
           ],
           { "data-page": page.key }
         )
