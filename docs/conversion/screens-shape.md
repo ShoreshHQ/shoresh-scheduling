@@ -179,6 +179,10 @@ and what may be done now.
     and paper), to the rules (`seats-files-rules.test.ts`), and in a browser (`app/test/electives-walk.test.ts`, which prints).
     A fault found on the way: a file answered after another week was opened was said unnamed and moved the cursor; fixed on
     both screens (`downloadsMeanwhile.test.js`).
+    Sheet names are told apart after Excel's refused characters are gone ("Arts/Crafts", "Arts Crafts"), a file being made is
+    said for a screen reader, the camp's own word for a camper heads the Campers file where Import choices reads it back (else
+    the plain one) and names the schedules sheet, and the Campers file's message says how many it left out for unreadable
+    choices; each fixed on both screens, failing test first. `paper.css` is held to `rosterPrint.css` by `paper-css.test.ts`.
     Gone from the page: `downloads.js`, and `c-roster-print`.
 13. **The bar, the placed lists, the pop-out and a camper's panel.** Everything else today's page still draws online: the
     bar and its menus, who is and isn't placed, the elective opened over the board with its moves and locks, and what a

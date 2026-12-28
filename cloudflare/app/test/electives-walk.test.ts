@@ -728,6 +728,45 @@ describe("electives, walked", () => {
         );
         await paper.waitFor({ state: "detached" });
         assert.equal(await page.locator("c-menu").isVisible(), true);
+        // Again, straight after: the paper is drawn and printed afresh, with the same pages, and goes again.
+        const printAgain = async (): Promise<void> => {
+          const before = await prints();
+          await choose(page, "primary", "download", "download-print");
+          for (let n = 0; (await prints()) === before; n++) {
+            assert.ok(n < 100, "nothing was sent to print");
+            await page.waitForTimeout(50);
+          }
+          await page.emulateMedia({ media: "print" });
+          assert.equal(await paper.locator(".roster-page").count(), pages);
+          assert.equal(await paper.innerText(), onPaper);
+          await page.emulateMedia({ media: null });
+          await page.evaluate(() =>
+            window.dispatchEvent(new Event("afterprint"))
+          );
+          await paper.waitFor({ state: "detached" });
+        };
+        await printAgain();
+        await printAgain();
+        // And with another week opened right after Print Rosters is chosen: it prints what was asked for,
+        // and the screen is the other week's, whole, when it is done.
+        const printsBefore = await prints();
+        await choose(page, "primary", "download", "download-print");
+        const week = page.locator(id("week"));
+        await week.locator('[data-id="button"]').click();
+        await week.locator('[role="menuitemradio"]').nth(1).click();
+        for (let n = 0; (await prints()) === printsBefore; n++) {
+          assert.ok(n < 100, "nothing was sent to print");
+          await page.waitForTimeout(50);
+        }
+        await page.evaluate(() =>
+          window.dispatchEvent(new Event("afterprint"))
+        );
+        await paper.waitFor({ state: "detached" });
+        assert.equal(await page.locator("c-menu").isVisible(), true);
+        await page.locator(id("no-run")).waitFor();
+        await week.locator('[data-id="button"]').click();
+        await week.locator('[role="menuitemradio"]').nth(0).click();
+        await says.waitFor();
 
         await choose(page, "primary", "new-version");
         await says.getByText(/^A new draft of these seats/).waitFor();
