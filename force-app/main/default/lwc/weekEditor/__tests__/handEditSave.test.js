@@ -18,6 +18,8 @@ import { WITH_SOCCER, schedule } from "./data/draftFixture";
 // Bunk 1 on Monday: Period 2 is "date|groupId|blockId" P2, Lunch LUNCH.
 const P2 = "2026-06-29|g1|t2";
 const LUNCH = "2026-06-29|g1|t3";
+// The mark of a cell changed by hand, beside its lock.
+const P2_BY_HAND = `${P2}|hand`;
 const week = () => schedule(WITH_SOCCER).days;
 // Bunk 1, Monday: Soccer in Period 2, made from an Open cell.
 const SOCCER_AT_P2 = {
@@ -41,7 +43,7 @@ describe("handEdit: the runs sent, the lock gate and the locks either side", () 
     expect(edit.locks).toBeNull();
   });
 
-  it("stamps the locks the director saw, and locks what it places", () => {
+  it("stamps the locks the director saw, and marks what it places changed by hand", () => {
     const seen = new Set([LUNCH]);
     const edit = handEdit([SOCCER_AT_P2], week(), seen);
     expect(edit.runs[0]).toMatchObject({
@@ -55,18 +57,18 @@ describe("handEdit: the runs sent, the lock gate and the locks either side", () 
     expect(sent.locksBefore).toEqual([""]);
     expect(sent.locksAfter).toBeUndefined();
     expect(edit.locks.before).toBe(seen);
-    expect([...edit.locks.after].sort()).toEqual([P2, LUNCH].sort());
+    expect([...edit.locks.after].sort()).toEqual([P2_BY_HAND, LUNCH].sort());
   });
 
   it("locksAround is null with no locks, and folds the runs otherwise", () => {
     const { runs } = handEdit([SOCCER_AT_P2], week(), null);
     expect(locksAround(null, runs)).toBeNull();
-    expect([...locksAround(new Set(), runs).after]).toEqual([P2]);
+    expect([...locksAround(new Set(), runs).after]).toEqual([P2_BY_HAND]);
   });
 });
 
 describe("the locks an Undo or Redo leaves", () => {
-  // The step locked Period 2 (a hand edit locks what it places); Lunch stayed unlocked.
+  // The step changed whether Period 2 is locked; Lunch stayed unlocked.
   const record = { before: new Set(), after: new Set([P2]) };
 
   it("takes off the lock the step brought, on Undo", () => {
@@ -139,13 +141,13 @@ describe("heldEdit and undoOf: a saved hand edit, held and taken back", () => {
     });
   });
 
-  it("undoes an edit with its runs back, the lock it brought taken off", () => {
+  it("undoes an edit with its runs back, the mark it brought taken off", () => {
     const held = heldEdit(handEdit([SOCCER_AT_P2], week(), new Set()));
     const undo = undoOf({ id: 1, ...held }, held.after, new Map());
     expect(undo.runs[0]).toMatchObject({
       before: ["A:a3"],
       after: [""],
-      locksBefore: ["1"],
+      locksBefore: ["2"],
       locksAfter: [""]
     });
     expect([...undo.locks]).toEqual([]);
@@ -154,8 +156,24 @@ describe("heldEdit and undoOf: a saved hand edit, held and taken back", () => {
   it("keeps a lock a Lock or Unlock chose since the edit", () => {
     const held = heldEdit(handEdit([SOCCER_AT_P2], week(), new Set()));
     const chosen = new Map([[lockKey("2026-06-29", "g1", "t2"), 1]]);
-    const undo = undoOf({ id: 1, ...held }, held.after, chosen);
+    const locked = new Set([...held.after, P2]);
+    const undo = undoOf({ id: 1, ...held }, locked, chosen);
     expect(undo.runs[0].locksAfter).toEqual(["1"]);
     expect([...undo.locks]).toEqual([P2]);
+  });
+
+  // LOCK-5.2: someone changed Period 2 by hand since it was read, to what it held.
+  it("puts back the mark the save found that wasn't as read", () => {
+    const edit = handEdit([SOCCER_AT_P2], week(), new Set());
+    const found = [
+      { dateValue: "2026-06-29", groupId: "g1", blockId: "t2", mark: "2" }
+    ];
+    const held = heldEdit(edit, null, null, found);
+    const undo = undoOf({ id: 1, ...held }, held.after, new Map());
+    expect(undo.runs[0]).toMatchObject({
+      locksBefore: ["2"],
+      locksAfter: ["2"]
+    });
+    expect([...undo.locks]).toEqual([P2_BY_HAND]);
   });
 });

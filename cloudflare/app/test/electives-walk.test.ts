@@ -737,7 +737,10 @@ describe("electives, walked", () => {
             await page.waitForTimeout(50);
           }
           await page.emulateMedia({ media: "print" });
-          assert.equal(await paper.locator(".paper-roster-page").count(), pages);
+          assert.equal(
+            await paper.locator(".paper-roster-page").count(),
+            pages
+          );
           assert.equal(await paper.innerText(), onPaper);
           await page.emulateMedia({ media: null });
           await page.evaluate(() =>
@@ -767,7 +770,6 @@ describe("electives, walked", () => {
         await week.locator('[data-id="button"]').click();
         await week.locator('[role="menuitemradio"]').nth(0).click();
         await says.waitFor();
-
         await choose(page, "primary", "new-version");
         await says.getByText(/^A new draft of these seats/).waitFor();
         await choose(page, "build-menu", "clear-open");
@@ -903,7 +905,7 @@ describe("electives, walked", () => {
         );
         // Picked from the narrow bar's menu, then the whole season again.
         const scope = page.locator(id("clear-scope"));
-        for (const row of [/^Week 1$/, /^Whole season/]) {
+        for (const row of [/^Week 1$/, /^Whole Season/]) {
           await scope.locator('[data-id="button"]').click();
           await scope
             .locator('[role="menuitemradio"]', { hasText: row })

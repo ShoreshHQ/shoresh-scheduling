@@ -14,7 +14,12 @@
  *
  * Today's: weekEditor/saveQueue.js.
  */
-import { withLockChange, withRuns, notesAfter } from "../records/edited.ts";
+import {
+  withLockChange,
+  withMarks,
+  withRuns,
+  notesAfter
+} from "../records/edited.ts";
 import type { Answer, Failure } from "../records/failure.ts";
 import type {
   Change,
@@ -22,6 +27,7 @@ import type {
   HandEdit,
   Item,
   LockChange,
+  MarkFound,
   OpenedWeek,
   Run,
   Saved
@@ -444,6 +450,27 @@ export class SaveQueue {
     };
   }
 
+  /**
+   * The marks an edit found that weren't as its person saw them go with its step, and into an Undo or
+   * Redo of it already waiting, so that Undo puts them back (LOCK-5.2).
+   */
+  #noteMarks(entry: HandChange, found: readonly MarkFound[]): void {
+    const locksSeen = new Map(entry.locksSeen);
+    found.forEach((at) => locksSeen.set(keyOf(at), at.mark));
+    const { days } = this.#saved.opened.schedule;
+    const asFound: Week = withDays(this.#saved, withMarks(days, found));
+    const step = this.#stepOf({ ...entry, locksSeen }, asFound);
+    this.#history.note(step);
+    this.#waiting = this.#waiting.map((one) =>
+      one.kind === "lock" || one.stepId !== entry.stepId || one.turns === null
+        ? one
+        : this.#leaving({
+            ...one,
+            turns: one.kind === "undo" ? undone(step.changes) : step.changes
+          })
+    );
+  }
+
   #add(entry: Waiting): void {
     const before = this.#shown;
     this.#shown = made(before, entry);
@@ -527,8 +554,11 @@ export class SaveQueue {
   async #wasSaved(
     entry: Waiting,
     change: Change,
-    { seen }: Saved
+    { seen, marksFound }: Saved
   ): Promise<void> {
+    if (entry.kind === "edit" && marksFound.length > 0) {
+      this.#noteMarks(entry, marksFound);
+    }
     const week = made(this.#saved, entry);
     const opened: OpenedWeek = { ...week.opened, seen };
     this.#saved = { ...week, opened };

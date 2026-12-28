@@ -81,7 +81,10 @@ export const Saves = (Base) =>
       const now = await this.follow(
         view,
         () => this.runId === runId,
-        () => openRun({ runId })
+        () => openRun({ runId }),
+        (save) => {
+          this.saveProgress = save;
+        }
       );
       this.saveProgress = null;
       // Another run may have been opened while it was read this last time.
@@ -96,15 +99,16 @@ export const Saves = (Base) =>
     }
 
     /**
-     * Reads a save in the background again after a pause, its progress on the button, until it is
+     * Reads a save in the background again after a pause, showing its progress, until it is
      * done or stopped (returned as it ended), or the screen moved on (null).
      */
-    async follow(now, stillHere, read) {
+    async follow(now, stillHere, read, shows, failedReads = 0) {
       if (!now || !now.save || now.save.problem) return now;
-      this.saveProgress = now.save;
+      shows(now.save);
       await pause(FOLLOW_MS);
       if (!this.connected || !stillHere()) return null;
-      return this.follow(await this.readAgain(read, now), stillHere, read);
+      const { fresh, failed } = await this.readAgain(read, now, failedReads);
+      return this.follow(fresh, stillHere, read, shows, failed);
     }
 
     /**
@@ -112,18 +116,13 @@ export const Saves = (Base) =>
      * keeps what was last read and tries again on the next turn; it says nothing about the save,
      * which goes on. Only several in a row are said, as a read that failed.
      */
-    async readAgain(read, last) {
+    async readAgain(read, last, failedReads) {
       try {
-        const fresh = await read();
-        this.failedReads = 0;
-        return fresh;
+        return { fresh: await read(), failed: 0 };
       } catch (e) {
-        this.failedReads = (this.failedReads || 0) + 1;
-        if (this.failedReads >= FAILED_READS) {
-          this.failedReads = 0;
-          throw e;
-        }
-        return last;
+        const failed = failedReads + 1;
+        if (failed >= FAILED_READS) throw e;
+        return { fresh: last, failed };
       }
     }
 

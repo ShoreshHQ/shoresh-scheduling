@@ -20,6 +20,7 @@ const outcome = (weekId, more = {}) => ({
   seen: `seen-${weekId}`,
   cellsChanging: 12,
   keptLocked: [],
+  handEditsReplaced: [],
   leftOut: [],
   notPlaced: [],
   published: false,
@@ -98,6 +99,28 @@ describe("c-apply-weeks (WEEK-6.2)", () => {
     answer(outcome("w2"));
     await flush();
     expect(q(element, '[data-id="yes"]').disabled).toBe(false);
+  });
+
+  it("WEEK-6.2: the cells changed by hand it would replace are counted and named before the yes", async () => {
+    previewApply.mockImplementationOnce(({ weekId }) =>
+      Promise.resolve(
+        outcome(weekId, {
+          handEditsReplaced: [
+            "Swim · Bunk 3 · Day 3 · Period 2",
+            "Cleared by hand · Bunk 4 · Day 1 · Lunch"
+          ]
+        })
+      )
+    );
+    const element = await render();
+    expect(said(element, "w2")).toBe("12 cells change, 2 changed by hand");
+    expect(lines(element, "w2", "by-hand")).toEqual([
+      "Swim · Bunk 3 · Day 3 · Period 2",
+      "Cleared by hand · Bunk 4 · Day 1 · Lunch"
+    ]);
+    expect(said(element, "w3")).toBe("12 cells change");
+    expect(lines(element, "w3", "by-hand")).toEqual([]);
+    expect(applyToWeek).not.toHaveBeenCalled();
   });
 
   it("WEEK-6.2: each locked cell kept and each thing that can't go is listed under its week", async () => {

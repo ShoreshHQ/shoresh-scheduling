@@ -121,7 +121,7 @@ async function planned(here: Here, applying: Applying): Promise<ApplyPlan> {
           .filter((group) => group.division === division.id)
           .map(({ id, name }) => ({ id, name: shown.get(id) ?? name }))
       ),
-      relocks: !isManual,
+      marksSame: !isManual,
       daysThatStay: new Map([
         ...rainy(sourceWeek),
         ...rainy(week),
@@ -205,6 +205,7 @@ async function outcomeOf(here: Here, { week }: Applying): Promise<Row> {
     seen: null,
     cellsChanging: 0,
     keptLocked: [],
+    handEditsReplaced: [],
     leftOut: [],
     notPlaced: [],
     startsDraft: false,
@@ -222,10 +223,11 @@ async function outcomeOf(here: Here, { week }: Applying): Promise<Row> {
 
 const said = (
   { draftId, notPlaced }: Applying,
-  { cellsChanging, keptLocked, leftOut }: ApplyPlan
+  { cellsChanging, keptLocked, handEditsReplaced, leftOut }: ApplyPlan
 ): Row => ({
   cellsChanging,
   keptLocked,
+  handEditsReplaced,
   leftOut,
   startsDraft: draftId === null,
   notPlaced: draftId === null ? notPlaced : []

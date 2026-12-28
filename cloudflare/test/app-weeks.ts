@@ -195,8 +195,13 @@ const cellsOf = (day: DayView, g: number): string[] => {
     return held;
   });
 };
-export const locksOf = (day: DayView, g: number): boolean[] =>
-  day.blocks.map((_, b) => day.locks[g]?.split(",")[b] === "1");
+/** Each cell's mark, as it is kept. */
+const marksOf = (day: DayView, g: number): string[] =>
+  day.blocks.map((_, b) => day.locks[g]?.split(",")[b] ?? "");
+/** How a test writes one: locked `*`, changed by hand `+`, both `*+`. */
+const MARKS: Readonly<Record<string, string>> = { 1: "*", 2: "+", 3: "*+" };
+/** What a cell holds, whatever its mark. */
+export const bare = (cell = ""): string => cell.replace(/[*+]+$/, "");
 
 export async function openWeeks(storage: Storage = tab()): Promise<Weeks> {
   const opened = { camp: campInThisTab(CAMP, storage) };
@@ -337,8 +342,10 @@ function weeksOf(
     },
     async row(screen, week, d, group) {
       const { day, g } = await at(screen, week, d, group);
-      const locks = locksOf(day, g);
-      return cellsOf(day, g).map((slot, b) => slot + (locks[b] ? "*" : ""));
+      const marks = marksOf(day, g);
+      return cellsOf(day, g).map(
+        (slot, b) => slot + (MARKS[marks[b] ?? ""] ?? "")
+      );
     },
     async put(screen, week, [d, group, block], after, locksAfter) {
       const { day, g } = await at(screen, week, d, group);
@@ -354,7 +361,7 @@ function weeksOf(
               before: cells.map((b) => cellsOf(day, g)[b]),
               after,
               ...(screen === "Generated" && {
-                locksBefore: cells.map((b) => (locksOf(day, g)[b] ? "1" : ""))
+                locksBefore: cells.map((b) => marksOf(day, g)[b])
               }),
               ...(locksAfter !== undefined && { locksAfter })
             }
