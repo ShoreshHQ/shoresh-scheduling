@@ -580,13 +580,10 @@ describe("two bunks of one name: each named with its division", () => {
 describe("sheet names Excel will take", () => {
   it("are told apart after the characters Excel refuses are gone: Arts/Crafts and Arts Crafts", () => {
     const view = finalView();
-    view.offerings = view.offerings.map((o) =>
-      o.id === "o1"
-        ? { ...o, name: "Arts/Crafts" }
-        : o.id === "o2"
-          ? { ...o, name: "Arts Crafts" }
-          : o
-    );
+    const renamed = { o1: "Arts/Crafts", o2: "Arts Crafts" };
+    view.offerings = view.offerings.map((o) => {
+      return renamed[o.id] ? { ...o, name: renamed[o.id] } : o;
+    });
     view.seats = view.seats.map((s) => ({ ...s, activityName: undefined }));
     const names = rosterSheets(reading(finalDownload({ view }))).map(
       (s) => s.name
