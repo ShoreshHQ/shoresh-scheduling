@@ -54,7 +54,7 @@ async function openImport(page: Page): Promise<void> {
   const seats = page.locator("c-elective-seats");
   await seats.locator(id("rail")).waitFor();
   await seats
-    .locator(`${id("build-menu")} button, ${id("primary")}`)
+    .locator(`${id("build-menu")} > [data-id="button"], ${id("primary")}`)
     .first()
     .click();
   const row = seats.locator(id("bring-in"));

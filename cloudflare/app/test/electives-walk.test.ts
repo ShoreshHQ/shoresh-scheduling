@@ -49,7 +49,7 @@ async function choose(
   const row = rows.pop() ?? "";
   for (const over of [menu, ...rows]) {
     await page
-      .locator(`${id(over)} button`)
+      .locator(`${id(over)} > [data-id="button"]`)
       .first()
       .click();
   }
@@ -216,7 +216,7 @@ describe("electives, walked", () => {
       assert.equal(await placed(page, "name").count(), 10);
       await page.locator(id("close")).click();
       const buttonOf = (name: string): Locator =>
-        page.locator(`${id(name)} button`).first();
+        page.locator(`${id(name)} > [data-id="button"]`);
       await buttonOf("build-menu").click();
       await buttonOf("placed").click();
       const left = page.locator('[data-list="not-placed"] button:visible');
@@ -959,11 +959,11 @@ describe("electives, walked", () => {
           await page.setViewportSize({ width, height: 844 });
           await page.waitForTimeout(400);
           await page
-            .locator(`${id("build-menu")} button`)
+            .locator(`${id("build-menu")} > [data-id="button"]`)
             .first()
             .click();
           await page
-            .locator(`${id("why")} button`)
+            .locator(`${id("why")} > [data-id="button"]`)
             .first()
             .click();
           const said = page
