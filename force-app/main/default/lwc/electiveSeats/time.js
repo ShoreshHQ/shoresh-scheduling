@@ -6,10 +6,13 @@ const byName = (a, b) => (a.name || "").localeCompare(b.name || "", "en");
 function wordsOf({ count, seats }) {
   return seats === null ? String(count) : `${count} of ${seats}`;
 }
-const tileOf = (cell) => ({
+/** A tile over its seats says so to a reader, in the words its seat cell uses (no dot draws it). */
+const tileOf = (t) => (cell) => ({
   id: cell.offering.id,
   name: cell.offering.name,
-  words: wordsOf(cell)
+  words: wordsOf(cell),
+  over: !!cell.over,
+  overWords: cell.over ? `over its ${t.pIn("Seats")}` : ""
 });
 
 /**
@@ -57,7 +60,7 @@ export function electiveAt(run, board, cellKey, t) {
     timeKey: time.key,
     day: time.day,
     blockId: time.blockId,
-    own: tileOf(cell),
+    own: tileOf(t)(cell),
     people: run.campers
       .filter((camper) =>
         run.timesOf(camper).some(({ key }) => key === time.key)
@@ -72,7 +75,7 @@ export function electiveAt(run, board, cellKey, t) {
           one.column.key === column.key &&
           one.offering.id !== offering.id
       )
-      .map(tileOf)
+      .map(tileOf(t))
   };
 }
 

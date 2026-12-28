@@ -649,7 +649,12 @@ class Both {
         readonly camperId: string;
         readonly locked: boolean;
       }[];
-      readonly tiles: readonly { readonly id: string }[];
+      readonly own: { readonly over: boolean; readonly overWords: string };
+      readonly tiles: readonly {
+        readonly id: string;
+        readonly over: boolean;
+        readonly overWords: string;
+      }[];
     } | null;
   }
 }
@@ -800,6 +805,29 @@ it("CORE-6.14: no dot but Finalize's, with seats over, campers not placed and th
   // The one dot there is, is the main button's, and it says it in its name too.
   const [main] = both.shows("main") as readonly Drawn[];
   assert.match(JSON.stringify(main), /"mark":true/);
+});
+
+it("CORE-6.14: the pop-out says a tile over its seats in words, on either screen, with nothing drawn for it", async () => {
+  const both = await opened(
+    {
+      ...CAMP,
+      runs: [run("a", "e1", "s1a")],
+      full: ["o1", "o2", "o3", "o4"]
+    },
+    { weekId: "w1", setId: "e1" }
+  );
+  const said: string[] = [];
+  for (const cell of both.pressable("cell")) {
+    await both.presses(["cell", cell]);
+    const at = both.opened();
+    for (const one of [at?.own, ...(at?.tiles ?? [])]) {
+      if (one === undefined) continue;
+      assert.equal(one.overWords === "", !one.over);
+      if (one.over) said.push(one.overWords);
+    }
+  }
+  assert.ok(said.length > 0, "something is over its seats");
+  assert.ok(said.every((words) => /^over its \S+/.test(words)));
 });
 
 it("measures the bar again when a part of it comes or goes", async () => {

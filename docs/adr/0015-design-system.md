@@ -562,7 +562,10 @@ seats (its heading and its tile). The green seat squares are not dots of this ki
 
 - **The words stay (CORE-6.1).** Build's lists and its Why name every problem and take you to it; a
   cell's or a camper's spoken name says _over its seats_, _below its minimum_, _no seat_ or _needs a
-  look_; a lock that no longer applies is a sentence with its Unlock. No badge, icon, colour or
+  look_; a lock that no longer applies is a sentence with its Unlock. The pop-out's tiles and its
+  "Placed Here" heading say it too, only heard: a tile over its seats is named "..., over its Seats"
+  (the camp's word for seats, as the seat cell says it), and the heading's name ends the same way
+  (`electiveTime.test.js`, and through the online page in `seats-open-as-today.test.ts`). No badge, icon, colour or
   border takes a dot's place, and the space closes up as if the dot was never there.
 - Dot pieces only these used are gone (`.corner-mark`, `.tile-mark`, `.tile-name_marked`, the
   heading's mark rule).

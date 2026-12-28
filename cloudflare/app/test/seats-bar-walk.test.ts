@@ -93,6 +93,49 @@ describe("the seats bar, walked", () => {
       assert.equal(await isOpen(page, "build-menu"), false);
     }));
 
+  it("a menu's own shadow holds what its word points at: aria-controls finds the box, the box holds role menu, and the rows are slotted into it", () =>
+    chrome.walked(DESK, async (page) => {
+      await assigned(page);
+      for (const menu of ["build-menu", "primary"]) {
+        const host = page.locator(id(menu));
+        await word(page, menu).click();
+        assert.ok(await isOpen(page, menu), menu);
+        const found = await host.evaluate((element) => {
+          const root = element.shadowRoot;
+          const button = root?.querySelector('[data-id="button"]');
+          const controls = button?.getAttribute("aria-controls") ?? "";
+          const box = root?.getElementById(controls) ?? null;
+          const menuBox = box?.querySelector('[role="menu"]') ?? null;
+          const slot = menuBox?.querySelector("slot");
+          return {
+            expanded: button?.getAttribute("aria-expanded"),
+            controls,
+            box: box !== null,
+            shown: box !== null && !box.hasAttribute("hidden"),
+            menu: menuBox !== null,
+            rows: slot?.assignedElements({ flatten: true }).length ?? 0,
+            // Not found from the page's own tree: the id is the menu's, not the page's.
+            outside: element.ownerDocument.getElementById(controls) === null
+          };
+        });
+        assert.deepEqual(
+          { ...found, rows: found.rows > 0 },
+          {
+            expanded: "true",
+            controls: "pop",
+            box: true,
+            shown: true,
+            menu: true,
+            rows: true,
+            outside: true
+          },
+          menu
+        );
+        await page.keyboard.press("Escape");
+        assert.equal(await isOpen(page, menu), false, menu);
+      }
+    }));
+
   it("a press anywhere else closes a menu, and so does another opening; its rows are the ones it was drawn with", () =>
     chrome.walked(DESK, async (page) => {
       await assigned(page);

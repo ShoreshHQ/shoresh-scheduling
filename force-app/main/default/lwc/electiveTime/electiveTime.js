@@ -98,6 +98,7 @@ export default class ElectiveTime extends LightningElement {
         key: "here",
         heading: "Placed Here",
         words: own.words,
+        overWords: own.overWords,
         people: people.filter(isHere)
       },
       {
@@ -177,7 +178,7 @@ export default class ElectiveTime extends LightningElement {
       return {
         ...tile,
         // What is seen first, in its order, then what pressing it does (WCAG 2.5.3).
-        said: `${tile.name} ${tile.words}${person ? `, move ${person.name} to it` : ""}`,
+        said: `${tile.name} ${tile.words}${tile.overWords ? `, ${tile.overWords}` : ""}${person ? `, move ${person.name} to it` : ""}`,
         disabled: String(!!person && !takes),
         className: [
           "tile",

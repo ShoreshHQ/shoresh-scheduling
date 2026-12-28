@@ -64,6 +64,11 @@
                 >{group.words}</span
               >
             </template>
+            <template lwc:if={group.overWords}>
+              <span class="slds-assistive-text" data-id="over"
+                >, {group.overWords}</span
+              >
+            </template>
           </h3>
           <template lwc:if={group.unread}>
             <p class="unread" data-id="unread">{group.unread}</p>
