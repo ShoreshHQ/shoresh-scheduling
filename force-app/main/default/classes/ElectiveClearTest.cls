@@ -112,6 +112,13 @@ private class ElectiveClearTest {
 
     /** A final run of the week with campers [0, last), and its schedule. */
     Id makeRun(String week, Date monday, Integer last) {
+      Id runId = makeBareRun(week, monday);
+      addToRun(runId, monday, new List<Integer>{ 0, last });
+      return runId;
+    }
+
+    /** A final run of the week with its schedule, and nobody in it. */
+    Id makeBareRun(String week, Date monday) {
       Schedule__c schedule = new Schedule__c(
         Program__c = ids.get('Main'),
         Week__c = ids.get(week),
@@ -134,7 +141,6 @@ private class ElectiveClearTest {
         Revision__c = 3
       );
       Database.insert(run, AccessLevel.USER_MODE);
-      addToRun(run.Id, monday, new List<Integer>{ 0, last });
       return run.Id;
     }
 
@@ -682,6 +688,73 @@ private class ElectiveClearTest {
         270 - own,
         [SELECT COUNT() FROM Camper__c WHERE Id IN :camp.campers],
         'Only Week 2\'s own campers went, and every one of them'
+      );
+      Assert.areEqual(
+        1,
+        [SELECT COUNT() FROM ElectiveRun__c WHERE Id = :camp.week1Run],
+        'Week 1 is untouched'
+      );
+    }
+  }
+
+  // ELECT-5.17: a week's big Clear stopped in the middle of its campers, who each have choices in
+  // several runs so a part goes over its share: pressing again leaves nobody of that week, and
+  // nobody of another week goes. The first parts run before startTest, so each half has its own queries.
+  @IsTest
+  static void aBigClearStoppedInTheMiddleOfItsCampersLeavesNoneOfThatWeek() {
+    System.runAs(TestData.scheduler()) {
+      ClearCamp camp = new ClearCamp();
+      Id week2 = camp.ids.get('Week 2');
+      List<ElectiveRun__c> stopped = new List<ElectiveRun__c>{
+        new ElectiveRun__c(Id = camp.week2Run)
+      };
+      for (Integer i = 0; i < 2; i++) {
+        Id more = camp.makeBareRun('Week 2', WEEK_2_MONDAY);
+        camp.addToRun(
+          more,
+          WEEK_2_MONDAY,
+          new List<Integer>{ WEEK_1, CAMPER_COUNT }
+        );
+        stopped.add(new ElectiveRun__c(Id = more));
+      }
+      for (ElectiveRun__c run : stopped) {
+        run.SaveProblem__c = 'A part of it couldn\'t be saved, so the rest wasn\'t.';
+      }
+      holdBigClears();
+      // 55 rows a part: the seats end in the third, which takes two campers (four rows each) for its last 5.
+      ElectiveBigSave.part = 110;
+      camp.clear(week2, camp.stamp());
+      ElectiveBigSave first = ElectiveBigSave.held;
+      for (Integer i = 0; i < 3; i++) {
+        first.execute(null, new List<Object>{ i });
+      }
+      Assert.areEqual(
+        CAMPER_COUNT - 2,
+        [SELECT COUNT() FROM Camper__c WHERE Id IN :camp.campers],
+        'Two campers went, each with their three choices'
+      );
+      Database.update(stopped, AccessLevel.USER_MODE);
+
+      Test.startTest();
+      ElectiveClear.Result again = camp.clear(week2, camp.stamp());
+      ElectiveBigSave second = ElectiveBigSave.held;
+      Integer parts = (Integer) Math.ceil(
+        again.picture.save.total.intValue() / 55.0
+      );
+      for (Integer i = 0; i < parts; i++) {
+        second.execute(null, new List<Object>{ i });
+      }
+      second.finish(null);
+      Test.stopTest();
+
+      Assert.areEqual(
+        0,
+        [SELECT COUNT() FROM ElectiveRun__c WHERE Week__c = :week2]
+      );
+      Assert.areEqual(
+        CAMPER_COUNT - 10,
+        [SELECT COUNT() FROM Camper__c WHERE Id IN :camp.campers],
+        'Week 2\'s ten campers are gone, and nobody else'
       );
       Assert.areEqual(
         1,

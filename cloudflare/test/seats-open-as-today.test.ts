@@ -53,6 +53,8 @@ interface Camp {
   readonly runs: readonly Run[];
   /** Campers no longer in any run (API-4.3). */
   readonly withdrawn?: readonly string[];
+  /** Whether the season has campers: by default it has them when it has runs, but campers may have none (ELECT-5.17). */
+  readonly campers?: boolean;
   /** The electives closed since, and those setup no longer offers. */
   readonly closed?: readonly string[];
   readonly gone?: readonly string[];
@@ -172,37 +174,42 @@ class Refused {
     this.why = why;
   }
 }
+const hasCampers = ({ campers, runs }: Camp): boolean =>
+  campers ?? runs.length > 0;
 /** The season as Clear draws it (app/door/elective-clear.ts); Week 3 has campers and no seats, unless it has nothing. */
-const pictureOf = ({ weeks, runs, sets }: Camp) => ({
-  stamp: runs
-    .map(({ id, revision, status }) => [id, revision, status].join(":"))
-    .join(),
-  campers: 1200 * runs.length,
-  weeks: weeks.map((weekId, i) => {
-    const its = runs.filter((one) => one.weekId === weekId);
-    const working = its.filter(({ status }) => status !== "Final");
-    return {
-      ...{ weekId, name: `Week ${weekId.slice(1)}`, runs: its.length },
-      ...{ campers: 1100 * its.length, campersOnlyHere: 7 * its.length * i },
-      ...{ choices: its.length * 3, seats: its.length * 2 },
-      lastFinalized:
-        its.find(({ finalizedAt }) => finalizedAt)?.finalizedAt ?? null,
-      working: working
-        .filter(({ setId }) => setId === "e1")
-        .map(({ name }) => name),
-      workingEarlier: working
-        .filter(({ setId }) => setId !== "e1")
-        .map(({ name }) => name),
-      workingEarlierWhy: working
-        .filter(({ setId }) => setId !== "e1")
-        .map(({ name }) => `"${name}" is on an earlier schedule.`)
-    };
-  }),
-  sets,
-  offerings: sets.length === 2 ? ["Archery", "Drama"] : [],
-  linked: sets.length === 1 ? ["Pottery double"] : [],
-  save: null
-});
+const pictureOf = (camp: Camp) => {
+  const { weeks, runs, sets } = camp;
+  return {
+    stamp: runs
+      .map(({ id, revision, status }) => [id, revision, status].join(":"))
+      .join(),
+    campers: hasCampers(camp) ? 1200 * Math.max(1, runs.length) : 0,
+    weeks: weeks.map((weekId, i) => {
+      const its = runs.filter((one) => one.weekId === weekId);
+      const working = its.filter(({ status }) => status !== "Final");
+      return {
+        ...{ weekId, name: `Week ${weekId.slice(1)}`, runs: its.length },
+        ...{ campers: 1100 * its.length, campersOnlyHere: 7 * its.length * i },
+        ...{ choices: its.length * 3, seats: its.length * 2 },
+        lastFinalized:
+          its.find(({ finalizedAt }) => finalizedAt)?.finalizedAt ?? null,
+        working: working
+          .filter(({ setId }) => setId === "e1")
+          .map(({ name }) => name),
+        workingEarlier: working
+          .filter(({ setId }) => setId !== "e1")
+          .map(({ name }) => name),
+        workingEarlierWhy: working
+          .filter(({ setId }) => setId !== "e1")
+          .map(({ name }) => `"${name}" is on an earlier schedule.`)
+      };
+    }),
+    sets,
+    offerings: sets.length === 2 ? ["Archery", "Drama"] : [],
+    linked: sets.length === 1 ? ["Pottery double"] : [],
+    save: null
+  };
+};
 const TOO_MANY =
   '"Archery" has more campers than seats on Tuesday, Period 1. Assign Again.';
 const OVER =
@@ -347,7 +354,7 @@ class Both {
     const its = camp.runs.find((one) => one.id === id);
     switch (request?.name ?? "") {
       case "seatsSetup":
-        return { runs: camp.runs, hasCampers: camp.runs.length > 0 };
+        return { runs: camp.runs, hasCampers: hasCampers(camp) };
       case "clearPicture":
         return pictureOf(camp);
       case "clearElectives": {
@@ -774,6 +781,26 @@ it("measures the bar again for what its pickers now say, and once they say it", 
   assert.equal(fits, already);
   await heard();
   assert.equal(fits, Number(already) + 1);
+});
+
+it("ELECT-5.17: a slow answer about the season just left never says the new one has campers", async () => {
+  const visit = openers[1].visit();
+  const { screen } = visit;
+  const setupOne = setupOf(CAMP);
+  const setupTwo = { ...setupOne, season: { Id: "se2", Name: "Summer 2028" } };
+  screen.setup = setupOne;
+  screen.opening = { weekId: "w1", setId: "e1" };
+  screen.setup = setupTwo;
+  await heard();
+  assert.equal(visit.requests.length, 2);
+  visit.requests[1]?.resolve({ runs: [], hasCampers: false });
+  await heard();
+  // The first season's, answered late, with campers.
+  visit.requests[0]?.resolve({ runs: [], hasCampers: true });
+  await heard();
+  screen.openWeek("w2", "e1");
+  await heard();
+  assert.notEqual(visit.drawn()["showsClear"], true);
 });
 
 it("a season with no sets, one set, no weeks, and a week with no run", async () => {
@@ -1661,7 +1688,9 @@ async function madeUp(seed: number, met: Map<string, number>): Promise<void> {
     {
       ...CAMP,
       ...(below(20) === 0 && { weeks: [], schedules: [] }),
-      runs: CAMP.runs.filter(() => below(3) > 0)
+      runs: CAMP.runs.filter(() => below(3) > 0),
+      // Often with campers though no run is left.
+      campers: below(4) > 0
     },
     below(3) === 0 ? WORDS : []
   );
@@ -1681,6 +1710,7 @@ async function madeUp(seed: number, met: Map<string, number>): Promise<void> {
     const { camp } = both;
     both.camp = pick<Camp>([
       { ...camp, runs: camp.runs.slice(1) },
+      { ...camp, campers: !hasCampers(camp) },
       {
         ...camp,
         runs: [

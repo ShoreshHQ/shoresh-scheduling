@@ -26,10 +26,13 @@ import {
 } from "./start-at.ts";
 import type { SeatWords } from "./words.ts";
 
+/** A season's runs as read, with whether it still has campers: both kept or dropped together. */
+export type Read<Info> = readonly Info[] & { readonly hasCampers?: boolean };
+
 /** Where a camp's runs are read. A read that fails rejects. */
 export interface RunsPlace<Info, View> {
   /** The first made first. */
-  readonly runs: (seasonId: string) => Promise<readonly Info[]>;
+  readonly runs: (seasonId: string) => Promise<Read<Info>>;
   readonly run: (runId: string) => Promise<View>;
   /** Why a read failed, for the person: "Try again." */
   readonly why: (error: unknown) => string;
@@ -90,6 +93,8 @@ export interface OpenRun<Info, View> {
   readonly visit: number;
   /** Gives what stops it. */
   readonly onChange: (listener: () => void) => () => void;
+  /** The season still has campers, as the runs last kept say (Clear is offered for them with no run). */
+  readonly hasCampers: boolean;
   /** The season's runs, then the one to show; again whenever setup changed. */
   readonly read: () => Promise<void>;
   readonly pick: (picked: Picked) => Promise<void>;
@@ -111,7 +116,7 @@ export function openRun<
   View extends { readonly run: { readonly id: string } }
 >(place: RunsPlace<Info, View>, page: PageNow): OpenRun<Info, View> {
   const listeners = new Set<() => void>();
-  let runs: readonly Info[] | null = null;
+  let runs: Read<Info> | null = null;
   let spot = NOWHERE;
   /** The run at `spot`; null when there is none. */
   let run: Kept<View> = null;
@@ -190,7 +195,7 @@ export function openRun<
     }
     asked += 1;
     const [mine, before] = [asked, refreshes];
-    let found: readonly Info[];
+    let found: Read<Info>;
     try {
       found = await place.runs(setup.seasonId);
     } catch (error) {
@@ -313,6 +318,9 @@ export function openRun<
     },
     get visit() {
       return visit;
+    },
+    get hasCampers() {
+      return runs?.hasCampers ?? false;
     },
     onChange(listener) {
       listeners.add(listener);
