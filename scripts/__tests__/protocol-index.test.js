@@ -257,3 +257,55 @@ describe("a Test column's names", () => {
     ]);
   });
 });
+
+// docs/engine/protocol.md names its tests as `suite: "title"`; a test renamed since (GEN-1.11's
+// "Try another" became "Try Another") left a rule's case untagged and nothing noticed.
+describe("the week engine's rules name tests that exist", () => {
+  const dir = path.join(
+    __dirname,
+    "../../force-app/main/default/lwc/engine/__tests__"
+  );
+  const words = (text) =>
+    text.replace(/['"`]/g, "").replace(/\s*\([^)]*\)/g, "");
+  // A suite whose test names are made from its camp library, not written out.
+  const MADE_UP = new Set(["oddCamps"]);
+
+  it('every `suite: "title"` of its Test column is in that suite, its … gaps allowed', () => {
+    const named = {};
+    for (const file of fs
+      .readdirSync(dir)
+      .filter((f) => f.endsWith(".test.js"))) {
+      const source = fs.readFileSync(path.join(dir, file), "utf8");
+      named[file.replace(/\.test\.js$/, "")] = [
+        // Any written-out text: an `it.each` title is not the first argument of `it`.
+        ...source.matchAll(/(["'`])((?:\\.|(?!\1).){8,})\1/g)
+      ].map((m) => words(m[2]));
+    }
+    const rows = fs
+      .readFileSync(
+        path.join(__dirname, "../../docs/engine/protocol.md"),
+        "utf8"
+      )
+      .split("\n")
+      .filter((line) => /^\| \d+\.\d+ /.test(line));
+    const missing = [];
+    for (const row of rows) {
+      const cell = row.split("|")[4] || "";
+      for (const [, suite, list] of cell.matchAll(
+        /(\w+): ((?:"[^"]+"(?:, )?)+)/g
+      )) {
+        if (!named[suite] || MADE_UP.has(suite)) continue;
+        for (const [, title] of list.matchAll(/"([^"]+)"/g)) {
+          const pieces = words(title)
+            .split("…")
+            .map((p) => p.trim())
+            .filter(Boolean);
+          if (!named[suite].some((n) => pieces.every((p) => n.includes(p)))) {
+            missing.push(`${row.split("|")[1].trim()} ${suite}: ${title}`);
+          }
+        }
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+});

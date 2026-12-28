@@ -378,6 +378,12 @@ function fromProblems(kind, list, t, labels, days) {
         off: `its ${t.sIn("TimeBlock")} changed`,
         picture: outOfStep()
       };
+    case "timeBlockNotTheirs":
+      return {
+        ...card,
+        off: `no ${t.sIn("TimeBlock")} here`,
+        picture: toMissing(names)
+      };
     case "runsNoWeek":
       return {
         ...card,

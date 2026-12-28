@@ -448,6 +448,25 @@ describe("c/rootsLooks: what needs a look", () => {
     });
   });
 
+  it("CORE-3.10: says on the card that the time block is not its program's", () => {
+    const [card] = looksOf({
+      problems: [
+        {
+          key: "p0",
+          screen: "fixedActivities",
+          kind: "timeBlockNotTheirs",
+          name: "Lineup",
+          why: "Its time block isn't one of Main's, so a new Week or special day leaves it out.",
+          of: "f1"
+        }
+      ],
+      setup: nsRecord({ season: MESSY.season, labels: LABELS }),
+      table: null,
+      terms: t
+    });
+    expect(card.off).toBe("no time block here");
+  });
+
   it("draws every kind the attention list knows, each in a few words of its own", () => {
     const kinds = [
       ["weeks", "weekOutside"],
@@ -462,6 +481,7 @@ describe("c/rootsLooks: what needs a look", () => {
       ["activities", "noRainPlan"],
       ["activities", "tooManyAtOnce"],
       ["fixedActivities", "spanChanged"],
+      ["fixedActivities", "timeBlockNotTheirs"],
       ["fixedActivities", "runsNoWeek"],
       ["recurringActivities", "allLeftOut"],
       ["recurringActivities", "placeClosed"],
