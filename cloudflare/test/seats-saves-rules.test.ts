@@ -93,7 +93,15 @@ interface Call {
   readonly fail: (why: string) => Promise<void>;
 }
 /** The page on Week 1's draft, all it was told since, and its calls not looked at yet. */
-async function onWeekOne(view: View = viewOf(ONE)) {
+async function onWeekOne(
+  view: View = viewOf(ONE),
+  breaks: { counts?: boolean; finalized?: boolean } = {}
+) {
+  const breaksIf = (does: boolean | undefined): void => {
+    if (does === true) {
+      throw new Error("Couldn't draw.");
+    }
+  };
   const calls: Call[] = [];
   const asks =
     (of: string) =>
@@ -162,7 +170,10 @@ async function onWeekOne(view: View = viewOf(ONE)) {
       failed: (what, error, { sent, whether }) =>
         `${what} [${sent ? "sent" : "not sent"}, ${whether}] ${error instanceof Error ? error.message : ""}`,
       unshown: () => "Done, not shown.",
-      counted: () => ({ placed: 1, total: 1 }),
+      counted: () => {
+        breaksIf(breaks.counts);
+        return { placed: 1, total: 1 };
+      },
       stateLabel: () => "Final · Jul 2",
       sends: (save, { work, done, failed }) => {
         elsewhere.push({ work, done, failed: failed(new Error("No.")) });
@@ -174,7 +185,10 @@ async function onWeekOne(view: View = viewOf(ONE)) {
       moved: (runId, campers) => {
         moved[runId] = campers.map(({ camperId }) => camperId);
       },
-      finalized: ({ id }) => told.push(["finalized", id]),
+      finalized: ({ id }) => {
+        breaksIf(breaks.finalized);
+        told.push(["finalized", id]);
+      },
       ended: (isHere) => told.push(["ended", isHere])
     }
   );
@@ -198,6 +212,7 @@ async function onWeekOne(view: View = viewOf(ONE)) {
   /** What was said since it was last asked. */
   const news = (): unknown[] => told.splice(0);
   return {
+    open,
     saves,
     calls,
     next,
@@ -456,6 +471,41 @@ describe("ELECT-5.11: the runs not read again after a save", () => {
     await at.goesToWeekTwo();
     await runs.fail("No.");
     assert.deepEqual(at.problems, []);
+  });
+});
+
+describe("CORE-6.25: done, and the screen fails after", () => {
+  // Said as not done, it would be asked for a second time.
+  const DONE = [
+    { words: "Done, not shown.", yields: false, offersAssign: false }
+  ];
+  it("as the seats are put on screen", async () => {
+    const at = await onWeekOne();
+    void at.saves.finalize();
+    at.open.onChange(() => {
+      throw new Error("Couldn't draw.");
+    });
+    await at.next("finalize").answer(SAVED);
+    assert.deepEqual(at.problems, DONE);
+    assert.deepEqual(at.news().at(-1), ["ended", true]);
+  });
+
+  it("as what was done is said", async () => {
+    const at = await onWeekOne(viewOf(ONE), { counts: true });
+    void at.saves.assign();
+    await at.next("seats").answer(PLACED);
+    await at.next("assign").answer(SAVED);
+    assert.deepEqual(at.problems, DONE);
+    assert.deepEqual(at.news().slice(-2), ["", ["ended", true]]);
+  });
+
+  it("as Versions is told", async () => {
+    const at = await onWeekOne(viewOf(ONE), { finalized: true });
+    void at.saves.finalize();
+    await at.next("finalize").answer(SAVED);
+    await at.next("runs").answer([ONE, TWO]);
+    assert.deepEqual(at.problems, DONE);
+    assert.deepEqual(at.news().at(-1), ["ended", true]);
   });
 });
 

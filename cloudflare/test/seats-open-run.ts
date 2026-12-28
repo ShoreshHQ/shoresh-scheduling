@@ -78,6 +78,7 @@ export type Screen = Record<string, unknown> & {
   readonly whereShown: () => string;
   readonly handleRunMenu: (event: object) => Promise<void>;
   readonly assign: () => Promise<void>;
+  readonly handleAssignAgain: () => Promise<void>;
   readonly handleErrorAction: () => Promise<void>;
   readonly finalize: () => Promise<void>;
   readonly openTime: (cell: string) => void;

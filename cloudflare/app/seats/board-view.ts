@@ -92,10 +92,7 @@ export const BoardView = (Base: new () => Screen) =>
               { ...this.t, aIn: (term) => article(this.t.sIn(term)) }
             ));
         this.#asked =
-          // A save's answer may no longer hold them.
-          openAsked !== null &&
-          board !== null &&
-          run?.camperById.has(openAsked) === true
+          openAsked !== null && board !== null && run !== null
             ? {
                 camperId: openAsked,
                 is: askedFor(run, board.seatAt, openAsked, this.t)
