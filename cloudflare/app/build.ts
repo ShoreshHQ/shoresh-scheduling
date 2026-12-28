@@ -59,19 +59,17 @@ const GIVE_WAY = (
   [
     // The week's builder, in place of c/engine.
     { screen: "generatedSchedule", file: "pieces", here: "core/pieces.ts" },
-    // Its elective seats, in place of c/electiveEngine.
-    { screen: "electiveSeats", file: "place", here: "core/place.ts" },
     // Which time each camper's choice is for, and how they ranked it, as the core answered with the run.
     {
       screen: "electiveSeats",
-      by: ["asked", "asking", "takeBack"],
+      by: ["asked", "takeBack"],
       file: "chosen",
       here: "core/chosen.ts"
     },
     // Its run matched up, and its board with every sentence of the counter.
     {
       screen: "electiveSeats",
-      by: ["asked", "asking", "downloads", "electiveSeats", "takeBack", "time"],
+      by: ["asked", "downloads", "electiveSeats", "takeBack", "time"],
       file: "reading",
       here: "../../screens/seats/reading.ts"
     },
@@ -83,6 +81,8 @@ const GIVE_WAY = (
     },
     // The board as drawn: each elective at each time, or each camper.
     { screen: "electiveSeats", file: "boardView", here: "seats/board-view.ts" },
+    // Assign Seats, Finalize and a new version, seated by the core (core/place.ts).
+    { screen: "electiveSeats", file: "saves", here: "seats/saves.ts" },
     // Which week, set, schedule and version is open, and reading it.
     {
       screen: "electiveSeats",
@@ -99,7 +99,7 @@ const GIVE_WAY = (
   here: path.join(HERE, here)
 }));
 /** Read only by a file that gives way, so out of the page with it. */
-const GONE = ["choiceTimes", "given", "linked"].map((file) =>
+const GONE = ["asking", "choiceTimes", "given", "linked", "place"].map((file) =>
   path.join(LWC, "electiveSeats", `${file}.js`)
 );
 export const SEATS_HTML = path.join(LWC, "electiveSeats/electiveSeats.html");
@@ -249,7 +249,6 @@ export default class extends LightningElement {
 const TODAYS_WORDS: Readonly<Record<string, string>> = {
   "todays/aboutText": path.join(LWC, "about/aboutText.js"),
   "todays/electiveSeats/asked": path.join(LWC, "electiveSeats/asked.js"),
-  "todays/electiveSeats/asking": path.join(LWC, "electiveSeats/asking.js"),
   "todays/electiveSeats/chosenWords": path.join(
     LWC,
     "electiveSeats/chosenWords.js"

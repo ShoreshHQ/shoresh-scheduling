@@ -355,6 +355,26 @@ it("ELECT-5.12: a read that fails takes the message before with its Assign Again
   );
 });
 
+it("ELECT-5.12: seats deleted in another tab take Assign Again with them, and the cursor there goes to Close", async () => {
+  const element = await start({ opening: { weekId: "w2", setId: "e1" } });
+  openRun.mockResolvedValue(assignedView({ run: TWO }));
+  await readAgain(element);
+  finalizeRun.mockRejectedValue({
+    body: { message: "Schedule changed. Assign Again first." }
+  });
+  await choose(element, "primary", "finalize");
+  const { error } = look(element);
+  cursorOn(element, "error-action");
+  $(element, '[data-id="error-close"]').tabIndex = 0;
+  openRun.mockResolvedValue(assignedView());
+  await weekTwoDeleted(element);
+  expect(look(element)).toEqual({ ...WEEK_ONE_SHOWN, error });
+  expect($(element, '[data-id="error-action"]')).toBeNull();
+  expect(element.shadowRoot.activeElement).toBe(
+    $(element, '[data-id="error-close"]')
+  );
+});
+
 it("ELECT-5.11: what is said of a save that failed stays when the season is read again", async () => {
   const element = await start();
   // Said of a read first, then of the save: only the last is on screen.

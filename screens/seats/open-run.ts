@@ -7,7 +7,8 @@
  * shows nothing and says nothing (ELECT-5.11), and as soon as another run is opened the one before is
  * gone, however long the other's read takes and when it fails (ELECT-5.12).
  *
- * Saves are still the page's: it says what they gave (`took`, `readRuns`, `closed`).
+ * Its saves say here what they gave (`took`, `readRuns`): saves.ts, and for a seat changed by hand and
+ * Clear (`closed`) still the page.
  */
 import {
   NOWHERE,

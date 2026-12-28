@@ -225,6 +225,7 @@ export const ON_THE_PAGE: Readonly<Record<string, string>> = {
   reading: "screens/seats/reading.ts",
   board: "cloudflare/app/seats/board.ts",
   boardView: "cloudflare/app/seats/board-view.ts",
+  saves: "cloudflare/app/seats/saves.ts",
   whichRun: "cloudflare/app/seats/which-run.ts"
 };
 
@@ -264,6 +265,16 @@ export async function todaysCode(
               ? { path: path.join(REPO, ours) }
               : undefined;
           });
+          // What a page's own file asks the core through, where a test answers for it.
+          at.onResolve(
+            { filter: /^\.\.\/core\/\w+\.ts$/ },
+            ({ path: name }) => {
+              const ours = instead[name];
+              return ours === undefined
+                ? undefined
+                : { path: path.join(REPO, ours) };
+            }
+          );
           at.onResolve({ filter: /^test-support\// }, ({ path: name }) => ({
             path: path.join(REPO, "jest", `${path.basename(name)}.js`)
           }));

@@ -6,13 +6,13 @@
  */
 import { dayLabel } from "c/scheduleViews";
 import { article, type Terms } from "c/terms";
-import { locksOf } from "todays/electiveSeats/asking";
 import {
   awayWords,
   gapProblems,
   namedGiven,
   UNREAD
 } from "todays/electiveSeats/chosenWords";
+import { strayLocks } from "../../../screens/seats/asking.ts";
 import { boardOf, type Board } from "../../../screens/seats/board.ts";
 import type { ElectiveTime, Run } from "../../../screens/seats/reading.ts";
 import * as words from "../../../screens/seats/words.ts";
@@ -51,7 +51,7 @@ export function buildBoard(run: Run<AnsweredView>, t: Terms): Told {
       linked: [...gapProblems(run, chosen), ...given.problems],
       split: given.split,
       unchecked: given.unchecked,
-      stray: locksOf(run).stray,
+      stray: strayLocks(run),
       unread: UNREAD
     },
     { ...t, aIn: (term) => article(t.sIn(term)) },
