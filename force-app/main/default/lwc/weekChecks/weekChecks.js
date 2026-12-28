@@ -14,6 +14,8 @@ import { reasonOf, saveFailed } from "c/errors";
 import { moveWithin } from "c/railPop";
 
 /** The Build list's line for a changed setup: not a line of the week's checks. */
+/** How many of these Open lines are cells to fill, not ones the person cleared. */
+const toFill = (lines) => lines.filter((line) => !line.kept).length;
 const SETUP_ROW = {
   key: "setup-changed",
   text: SETUP_CHANGED_WORDS,
@@ -177,13 +179,15 @@ export default class WeekChecks extends LightningElement {
     return this.m.offTarget;
   }
   /**
-   * How many cells are Open: those listed with their reasons and not accepted, or, where the page
-   * has no reasons to list (Manual Build), every one not placed.
+   * How many cells are Open: every one not placed, listed with a reason or not, but for those
+   * accepted. One cleared by hand is not to fill, so it is counted apart.
    */
   get openCount() {
-    return (this.m.open || []).length
-      ? this.openRows.length
-      : this.m.total - this.m.placed;
+    const accepted = toFill(this.m.open || []) - toFill(this.openRows);
+    return this.m.total - this.m.placed - accepted;
+  }
+  get clearedCount() {
+    return this.openRows.length - toFill(this.openRows);
   }
   /** What there is to look at, in the list's own words: "3 Open · 2 short"; empty for nothing. */
   get rowWords() {
@@ -192,7 +196,8 @@ export default class WeekChecks extends LightningElement {
       this.underRows.length && `${this.underCount} short`,
       this.overRows.length && `${this.overCount} over`,
       this.lookRows.length && `${this.lookRows.length} to look at`,
-      this.noteRows.length && "Notes"
+      this.noteRows.length && "Notes",
+      this.clearedCount && `${this.clearedCount} cleared by hand`
     ].filter(Boolean);
     // An Accept that wasn't kept is said in the list, even when nothing else is left there.
     if (!words.length && this.acceptProblem) {
@@ -203,10 +208,13 @@ export default class WeekChecks extends LightningElement {
   get hasRows() {
     return this.rowWords !== "";
   }
-  /** Whether it brings the needs-a-look mark: anything does, but by hand only a real problem. */
+  /**
+   * Whether it brings the needs-a-look mark: anything does but cells the person cleared, and by hand
+   * only a real problem.
+   */
   get marked() {
-    if (!this.byHand) {
-      return this.hasRows;
+    if (!this.byHand && (this.openCount > 0 || this.underRows.length > 0)) {
+      return true;
     }
     return (
       this.overRows.length + this.lookRows.length + this.noteRows.length > 0 ||

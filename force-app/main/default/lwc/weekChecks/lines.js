@@ -169,8 +169,9 @@ export function counterWords(
   const look = setupChanged
     ? [{ line: SETUP_CHANGED_WORDS, can_accept: false }, ...listed(lines.look)]
     : listed(lines.look);
+  // A cell the person cleared is explained, not a thing to look at.
   const shown =
-    lines.open.length +
+    lines.open.filter((line) => !line.kept).length +
       lines.under.length +
       lines.over.length +
       look.length +

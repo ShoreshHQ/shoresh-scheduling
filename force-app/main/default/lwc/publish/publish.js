@@ -163,7 +163,8 @@ function located(line) {
 /**
  * PUB-6.4: problemLines' counts with the Why list's own lines under each, in its words: the Open
  * cells, each activity short or over with its bunks, each line to look at and each note. measure:
- * the week's measure as the Why list shows it; accepted lines are named too, as they are counted.
+ * the week's measure as the Why list shows it; accepted lines are named too, as they are counted. A
+ * cell cleared by hand is the person's choice, as one locked empty is: not counted, so not named.
  */
 function namedProblems(checked, measure, t) {
   const lines = checkLines(measure, [], {
@@ -172,7 +173,10 @@ function namedProblems(checked, measure, t) {
   });
   const activity = (row) => ({ text: row.said, go: { activityId: row.id } });
   return problemLines(checked, null, t, measure, {
-    open: underCount(lines.open, located),
+    open: underCount(
+      lines.open.filter((line) => !line.kept),
+      located
+    ),
     short: underCount(lines.under, activity),
     over: underCount(lines.over, activity),
     look: underCount(lines.look, located),

@@ -180,7 +180,12 @@ describe("c-week-checks: the counter", () => {
   };
   const LINE = { key: "k", text: "Bunk 1 · Monday · Period 2: Why" };
   it.each([
-    ["an Open cell", { open: [{ ...LINE, kind: "open" }] }, "1 Open"],
+    ["an Open cell", { total: 3, open: [{ ...LINE, kind: "open" }] }, "1 Open"],
+    [
+      "a cell cleared by hand",
+      { open: [{ ...LINE, kind: "open", kept: true }] },
+      "1 cleared by hand"
+    ],
     ["cells not filled yet", { placed: 1, total: 3 }, "2 Open"],
     ["an activity short", { under: MEASURE.under }, "3 short"],
     ["an activity over", { over: MEASURE.over }, "1 over"],
@@ -190,6 +195,55 @@ describe("c-week-checks: the counter", () => {
     const element = render({ measure: { ...NOTHING, ...some } });
     await flush();
     expect(rowSays(element)).toBe(words);
+  });
+
+  // Listed or not, every cell not filled is Open; one cleared by hand is never one of them.
+  it("counts the cells with no reason beside those listed, and an Accept takes off its own alone", async () => {
+    const line = (n, more) => ({
+      key: `k${n}`,
+      kind: "open",
+      text: `Bunk 1 · Monday · Period ${n}: Why`,
+      ...more
+    });
+    const saysThenAccepted = async (open) => {
+      const element = render({
+        measure: { ...NOTHING, placed: 0, total: 34, open }
+      });
+      await flush();
+      const said = [rowSays(element)];
+      for (let n = open.length; n > 0; n -= 1) {
+        q(element, ".accept").click();
+        // eslint-disable-next-line no-await-in-loop
+        await flush();
+        said.push(rowSays(element));
+      }
+      return said;
+    };
+    expect(await saysThenAccepted([line(1)])).toEqual(["34 Open", "33 Open"]);
+    expect(await saysThenAccepted([line(1, { kept: true })])).toEqual([
+      "34 Open · 1 cleared by hand",
+      "34 Open"
+    ]);
+    expect(await saysThenAccepted([line(1, { kept: true }), line(2)])).toEqual([
+      "34 Open · 1 cleared by hand",
+      "34 Open",
+      "33 Open"
+    ]);
+  });
+
+  it("only cells cleared by hand: listed to be explained, with no needs-a-look mark", async () => {
+    const element = createElement("c-week-checks", { is: WeekChecks });
+    const told = [];
+    element.addEventListener("lookchange", (e) => told.push(e.detail));
+    const open = [{ ...LINE, kind: "open", kept: true }];
+    Object.assign(element, { measure: { ...NOTHING, open }, resetKey: 1 });
+    document.body.appendChild(element);
+    await flush();
+    expect(told).toEqual([{ words: "1 cleared by hand", marked: false }]);
+    expect(counterWords({ ...NOTHING, open }, []).needs_a_look).toBe(false);
+    expect(counterWords({ ...NOTHING, open: [LINE] }, []).needs_a_look).toBe(
+      true
+    );
   });
 
   it("every cell filled and nothing to look at: no list at all", async () => {

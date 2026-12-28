@@ -291,7 +291,10 @@ function asCounterWords(checks: Checks): object {
   const { placed, stillNeeded, total } = checks.filled;
   return {
     placed: `${String(placed)} of ${String(total)} placed`,
-    needs_a_look: checks.sections.length > 0,
+    // The cells a person cleared are explained in the list, never a thing to look at.
+    needs_a_look: checks.sections.some((one) =>
+      one.lines.some(({ words }) => !words.endsWith(": Cleared by hand"))
+    ),
     still_needed: stillNeeded,
     counts: checks.counts.map(lineWords),
     open: lines("open"),
