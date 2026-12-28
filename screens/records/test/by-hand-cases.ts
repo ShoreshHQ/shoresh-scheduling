@@ -30,6 +30,7 @@ interface Row {
   readonly group: string;
   readonly slots: string[];
   readonly locks: boolean[];
+  readonly marks: readonly Mark[];
 }
 
 function rowOf(opened: OpenedWeek, g = 0): Row {
@@ -40,7 +41,8 @@ function rowOf(opened: OpenedWeek, g = 0): Row {
     day,
     group: group.id,
     slots: slotsIn(day, g),
-    locks: locksIn(day, g)
+    locks: locksIn(day, g),
+    marks: marksIn(day, g)
   };
 }
 
@@ -164,14 +166,15 @@ async function refuses(
   assert.deepEqual(await open(camp), before, "nothing is written");
 }
 
-function shown({ slots, locks }: Row): [string[], string] {
-  return [slots, locks.map((one) => (one ? "1" : "-")).join("")];
+/** A row's cells, and its marks in one word: "-" for none. */
+function shown({ slots, marks }: Row): [string[], string] {
+  return [slots, marks.map((one) => one || "-").join("")];
 }
 
 export const byHandCases: Readonly<
   Record<string, (camp: CampUnderTest) => Promise<void>>
 > = {
-  "by hand: what is placed is locked, what is emptied isn't, and nothing else changes (LOCK-1.1)":
+  "by hand: what is placed is marked changed by hand, what is emptied isn't, and nothing else changes (LOCK-1.1)":
     async (camp) => {
       const { opened, one, other } = await begun(camp, (a, b) => [a, b]);
       const seen = await saved(
@@ -183,7 +186,7 @@ export const byHandCases: Readonly<
       assert.notEqual(seen, opened.seen);
       const [slots, locks] = shown(rowOf(after));
       assert.deepEqual(slots.slice(0, 4), ["", other, one, ""]);
-      assert.equal(locks.slice(0, 4), "--1-");
+      assert.equal(locks.slice(0, 4), "--2-");
       const others = ({ schedule }: OpenedWeek): object =>
         schedule.days.map((day) =>
           day.groups.map((_, g) => slotsIn(day, g)).slice(1)
@@ -196,7 +199,7 @@ export const byHandCases: Readonly<
       assert.deepEqual(after.activities, opened.activities);
     },
 
-  "by hand: a placement is locked whole, made longer or shorter (LOCK-4.1)":
+  "by hand: a placement is marked whole, made longer or shorter (LOCK-4.1)":
     async (camp) => {
       const { opened, one } = await begun(camp, (a) => [a]);
       await saved(
@@ -204,18 +207,16 @@ export const byHandCases: Readonly<
         editOf(opened, runOf(opened, [one, `^${one}`, `^${one}`]))
       );
       const longer = await open(camp);
-      assert.equal(shown(rowOf(longer))[1].slice(0, 4), "111-");
-      await saved(
-        camp,
-        editOf(longer, runOf(longer, [one, `^${one}`], 0, [true, true]))
-      );
+      assert.equal(shown(rowOf(longer))[1].slice(0, 4), "222-");
+      await saved(camp, editOf(longer, runOf(longer, [one, `^${one}`])));
+      assert.equal(shown(rowOf(await open(camp)))[1].slice(0, 4), "22--");
       const { opened: unlocked } = await begun(camp, (a) => [
         a,
         `^${a}`,
         `^${a}`
       ]);
       await saved(camp, editOf(unlocked, runOf(unlocked, [one, `^${one}`])));
-      assert.equal(shown(rowOf(await open(camp)))[1].slice(0, 4), "11--");
+      assert.equal(shown(rowOf(await open(camp)))[1].slice(0, 4), "22--");
     },
 
   "by hand: moved from one day to another, then a group unlocked in all its days: every day is kept":
@@ -240,7 +241,7 @@ export const byHandCases: Readonly<
       assert.ok(first && second);
       assert.equal(slotsIn(first, 0)[0], "");
       assert.deepEqual(slotsIn(second, 0), there.after);
-      assert.equal(locksIn(second, 0)[1], true);
+      assert.equal(marksIn(second, 0)[1], "2");
       const isLocked = async (): Promise<boolean[]> =>
         (await open(camp)).schedule.days.map((day) =>
           locksIn(day, 0).includes(true)
@@ -252,7 +253,7 @@ export const byHandCases: Readonly<
       assert.ok((await isLocked()).every((is) => !is));
     },
 
-  "by hand: a set time moves, is never locked, and leaves its cell locked empty (LOCK-1.3, LOCK-4.6, GEN-9.9)":
+  "by hand: a set time moves, is never marked, and leaves its cell kept empty (LOCK-1.3, LOCK-4.6, GEN-9.9)":
     async (camp) => {
       await camp.setLunch();
       await saved(camp, camp.built(await open(camp), 1));
@@ -263,7 +264,7 @@ export const byHandCases: Readonly<
       const after = await open(camp);
       const [slots, locks] = shown(rowOf(after));
       assert.deepEqual(slots.slice(0, 3), ["", "", lunch]);
-      assert.equal(locks.slice(0, 3), "-1-");
+      assert.equal(locks.slice(0, 3), "-2-");
       const item = after.schedule.days[0]?.items.find(
         ({ kind }) => kind === "F"
       );
@@ -275,7 +276,7 @@ export const byHandCases: Readonly<
       const { opened, one, other } = await begun(camp, (a) => [a]);
       await saved(camp, editOf(opened, runOf(opened, [other, one])));
       const made = await open(camp);
-      assert.equal(shown(rowOf(made))[1].slice(0, 3), "11-");
+      assert.equal(shown(rowOf(made))[1].slice(0, 3), "22-");
       await saved(
         camp,
         editOf(made, runOf(made, [one], 0, [false, false, true]))
@@ -288,7 +289,10 @@ export const byHandCases: Readonly<
   "by hand: a locked cell stays, and no placement grows out of one (LOCK-4.3, LOCK-4.13)":
     async (camp) => {
       const { opened, one, other } = await begun(camp, (a) => [a]);
-      await saved(camp, editOf(opened, runOf(opened, ["", "", one])));
+      await saved(
+        camp,
+        editOf(opened, runOf(opened, ["", "", one], 0, [false, false, true]))
+      );
       const now = await open(camp);
       const { day, group } = rowOf(now);
       const locked = (b: number): object => ({
@@ -345,7 +349,7 @@ export const byHandCases: Readonly<
   "by hand: one part that names its locks doesn't take the rest past a lock (LOCK-4.13)":
     async (camp) => {
       const { opened, one, other } = await begun(camp, (a) => [a]);
-      await saved(camp, editOf(opened, runOf(opened, [other])));
+      await saved(camp, editOf(opened, runOf(opened, [other], 0, [true])));
       const now = await open(camp);
       const { day, group } = rowOf(now);
       const others = runOf(now, [], 1, []);
@@ -423,8 +427,7 @@ export const byHandCases: Readonly<
       await saved(camp, editOf(opened, { ...run, locked }));
       const after = await open(camp);
       assert.equal(rowOf(after).slots[0], other);
-      // Until the switch a hand edit locks, and only that.
-      assert.deepEqual(marksNow(after).slice(0, 2), ["1", "3"]);
+      assert.deepEqual(marksNow(after).slice(0, 2), ["2", "3"]);
       await refuses(camp, editOf(after, runOf(after, [other, one])), {
         kind: "refused",
         problem: {
@@ -436,22 +439,87 @@ export const byHandCases: Readonly<
       });
     },
 
-  "marks: an Undo can't make up that a cell was changed by hand": async (
-    camp
-  ) => {
-    const { opened, other } = await begun(camp, (a) => [a]);
-    const run = runOf(opened, [other]);
-    for (const mark of ["2", "3"] as const) {
-      await refuses(
-        camp,
-        editOf(opened, { ...run, leaves: run.locked.with(0, mark) }),
-        {
-          kind: "refused",
-          problem: { says: "notThisWeek", field: "runs[0].leaves" }
-        }
+  "marks: an Undo puts back that a cell was changed by hand, where it isn't now (LOCK-5.2)":
+    async (camp) => {
+      const { opened, one, other } = await begun(camp, (a) => [a]);
+      await saved(camp, editOf(opened, runOf(opened, [other])));
+      for (const mark of ["2", "3"] as const) {
+        // Cleared, which leaves no mark; then the clearing is undone.
+        const now = await open(camp);
+        const cleared = runOf(now, [""]);
+        const leaves = cleared.after.map((): Mark => "");
+        await saved(camp, editOf(now, { ...cleared, leaves }));
+        const empty = await open(camp);
+        assert.deepEqual(marksNow(empty)[0], "");
+        const back = { ...runOf(empty, [one]), leaves: leaves.with(0, mark) };
+        await saved(camp, editOf(empty, back));
+        const after = await open(camp);
+        assert.equal(rowOf(after).slots[0], one);
+        assert.equal(marksNow(after)[0], mark);
+      }
+    },
+
+  "marks: a lock on one block of an activity stays when another block is cleared by hand (LOCK-4.1)":
+    async (camp) => {
+      const { opened, one } = await marked(camp, (a) => [a, `^${a}`, `^${a}`], [
+        "1"
+      ]);
+      await saved(camp, editOf(opened, runOf(opened, [one, `^${one}`])));
+      assert.deepEqual(marksNow(await open(camp)).slice(0, 3), ["3", "2", ""]);
+    },
+
+  "marks: a cell changed by hand and cleared again is any Open cell, which a build fills (LOCK-4.6)":
+    async (camp) => {
+      const { opened, one } = await begun(camp, () => []);
+      await saved(camp, editOf(opened, runOf(opened, [one])));
+      const placed = await open(camp);
+      assert.equal(marksNow(placed)[0], "2");
+      await saved(camp, editOf(placed, runOf(placed, [""])));
+      const cleared = await open(camp);
+      assert.equal(marksNow(cleared)[0], "");
+      const built = camp.built(cleared, 2);
+      await saved(camp, built);
+      assert.notEqual(rowOf(await open(camp)).slots[0], "");
+    },
+
+  "marks: every build keeps what was changed by hand, and that it was (LOCK-4.3)":
+    async (camp) => {
+      const { opened, one, other } = await begun(camp, () => []);
+      await saved(camp, editOf(opened, runOf(opened, [other, one, `^${one}`])));
+      for (const option of [2, 3, 1]) {
+        await saved(camp, camp.built(await open(camp), option));
+        const after = await open(camp);
+        assert.deepEqual(rowOf(after).slots.slice(0, 3), [
+          other,
+          one,
+          `^${one}`
+        ]);
+        assert.deepEqual(marksNow(after).slice(0, 3), ["2", "2", "2"]);
+      }
+    },
+
+  "marks: an edit is told the marks it didn't see, so its Undo can put them back (LOCK-5.2)":
+    async (camp) => {
+      const { opened, one, other } = await marked(camp, (a) => [a], ["2", "2"]);
+      const run = runOf(opened, [other, one]);
+      const found = async (change: Change): Promise<unknown> => {
+        const reply = await camp.records.save(change);
+        assert.ok("answer" in reply, JSON.stringify(reply));
+        return reply.answer.marksFound;
+      };
+      const locked = run.locked.with(0, "").with(1, "");
+      assert.deepEqual(
+        await found(editOf(opened, { ...run, locked })),
+        [0, 1].map((b) => ({
+          date: run.date,
+          group: run.group,
+          timeBlock: run.timeBlocks[b],
+          mark: "2"
+        }))
       );
-    }
-  },
+      const now = await open(camp);
+      assert.deepEqual(await found(editOf(now, runOf(now, [one, other]))), []);
+    },
 
   "marks: an Undo that didn't see a cell's mark is a change since, one that did leaves its own (LOCK-5.2)":
     async (camp) => {

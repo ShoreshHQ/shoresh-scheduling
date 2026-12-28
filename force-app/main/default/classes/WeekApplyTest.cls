@@ -197,7 +197,7 @@ private class WeekApplyTest {
   // WEEK-6.2, LOCK-1.1: on Generated what it fills is locked, as a hand edit's is (the source's
   // own lock doesn't come along); an Open cell isn't; applying again keeps it and lists it.
   @IsTest
-  static void whatItFillsOnGeneratedIsLockedSoApplyingAgainKeepsIt() {
+  static void whatItFillsOnGeneratedIsChangedByHandSoApplyingAgainReplacesAndNamesIt() {
     System.runAs(TestData.scheduler()) {
       WeekApplyTestData.camp();
       Id source = WeekApplyTestData.generatedDraft('Week 1');
@@ -209,21 +209,23 @@ private class WeekApplyTest {
       Test.startTest();
       Assert.isTrue(WeekApplyTestData.applied(source, 'Week 2').applied);
       Id target = WeekApplyTestData.drafts('Week 2', 'Generated')[0].Id;
-      Assert.isTrue(
-        WeekApplyTestData.isLocked(
+      Assert.areEqual(
+        ScheduleGridLocks.BY_HAND,
+        WeekApplyTestData.markAt(
           target,
           WeekApplyTestData.W2,
           new List<String>{ 'Group A', 'Period 2' }
         ),
-        'What Apply filled is locked'
+        'What Apply filled is changed by hand, not locked'
       );
-      Assert.isFalse(
-        WeekApplyTestData.isLocked(
+      Assert.areEqual(
+        '',
+        WeekApplyTestData.markAt(
           target,
           WeekApplyTestData.W2,
           new List<String>{ 'Group B', 'Period 2' }
         ),
-        'An Open cell is not'
+        'An Open cell has no mark'
       );
       WeekApplyTestData.put(
         source,
@@ -232,13 +234,14 @@ private class WeekApplyTest {
       );
       WeekApply.Outcome again = WeekApplyTestData.applied(source, 'Week 2');
       Test.stopTest();
-      Assert.isFalse(again.applied, 'The only cell that differs is locked');
-      Assert.isTrue(
-        again.keptLocked.contains('Swim · Group A · Day 1 · Period 2'),
-        String.join(again.keptLocked, '; ')
+      Assert.isTrue(again.applied);
+      Assert.isTrue(again.keptLocked.isEmpty());
+      Assert.areEqual(
+        new List<String>{ 'Swim · Group A · Day 1 · Period 2' },
+        again.handEditsReplaced
       );
       Assert.areEqual(
-        WeekApplyTestData.a('Swim'),
+        WeekApplyTestData.a('Soccer'),
         WeekApplyTestData.slot(
           target,
           WeekApplyTestData.W2,
@@ -248,7 +251,8 @@ private class WeekApplyTest {
     }
   }
 
-  // Only a lock keeps a cell from Apply: one changed or cleared by hand is replaced as any other.
+  // Only a lock keeps a cell from Apply: one changed or cleared by hand is replaced, named before
+  // the yes and kept in the version, which brings each back with its mark (WEEK-6.2).
   @IsTest
   static void aCellChangedByHandInTheOtherWeekIsReplaced() {
     System.runAs(TestData.scheduler()) {
@@ -274,10 +278,20 @@ private class WeekApplyTest {
           }
         );
       }
+      List<String> named = new List<String>{
+        'Soccer · Group A · Day 1 · Period 2',
+        'Cleared by hand · Group B · Day 1 · Period 2'
+      };
       Test.startTest();
+      WeekApply.Outcome preview = WeekApplyController.previewApply(
+        source,
+        WeekApplyTestData.ids.get('Week 2'),
+        WeekTickets.stamp(ScheduleDays.read(source))
+      );
+      Assert.areEqual(named, preview.handEditsReplaced);
       WeekApply.Outcome done = WeekApplyTestData.applied(source, 'Week 2');
-      Test.stopTest();
       Assert.isTrue(done.applied);
+      Assert.areEqual(named, done.handEditsReplaced);
       Assert.isTrue(
         done.keptLocked.isEmpty(),
         String.join(done.keptLocked, '; ')
@@ -287,6 +301,33 @@ private class WeekApplyTest {
           WeekApplyTestData.a('Swim'),
           WeekApplyTestData.slot(target, WeekApplyTestData.W2, cell),
           cell[0] + ': ' + String.join(done.leftOut, '; ')
+        );
+      }
+      Schedule__c kept = [
+        SELECT Id
+        FROM Schedule__c
+        WHERE Status__c = 'Version'
+        WITH SYSTEM_MODE
+      ];
+      ManualVersions.restore(
+        target,
+        kept.Id,
+        WeekTickets.stamp(ScheduleDays.read(target))
+      );
+      Test.stopTest();
+      Assert.areEqual(
+        WeekApplyTestData.a('Soccer'),
+        WeekApplyTestData.slot(target, WeekApplyTestData.W2, changed)
+      );
+      Assert.areEqual(
+        '',
+        WeekApplyTestData.slot(target, WeekApplyTestData.W2, cleared)
+      );
+      for (List<String> cell : new List<List<String>>{ changed, cleared }) {
+        Assert.areEqual(
+          ScheduleGridLocks.BY_HAND,
+          WeekApplyTestData.markAt(target, WeekApplyTestData.W2, cell),
+          cell[0]
         );
       }
     }
@@ -319,7 +360,7 @@ private class WeekApplyTest {
         'Soccer'
       );
       String refused = GeneratedTestData.refusal(over);
-      Assert.isTrue(refused.startsWith('Locked: '), refused);
+      Assert.isTrue(refused.startsWith('Changed by hand: '), refused);
       // A Rebuild around it.
       GeneratedWeekSave around = rebuildOfWeek2();
       GeneratedTestData.put(
