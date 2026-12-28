@@ -35,7 +35,7 @@ export function dayViews(
   const isGone = goneFrom(setup);
   return days.map((day) => ({
     ...dayView(day, isGone, rain),
-    locks: day.locks.some((row) => row.includes("1")) ? day.locks : []
+    locks: day.locks.some((row) => /[123]/.test(row)) ? day.locks : []
   }));
 }
 

@@ -7,7 +7,7 @@
 import type { DayCells } from "../../../screens/records/records.ts";
 import type { SeasonSetup } from "../../../screens/records/setup.ts";
 import {
-  locksIn,
+  marksIn,
   OPEN,
   ownerOf,
   slotsIn
@@ -81,9 +81,9 @@ export function refuseBySetup(
     const made = { ...day, ...cells };
     for (const [g, group] of day.groups.entries()) {
       const was = slotsIn(day, g);
-      const locked = locksIn(day, g);
+      const marks = marksIn(day, g);
       for (const [b, slot] of slotsIn(made, g).entries()) {
-        if (slot === was[b] || locked[b] === true) {
+        if (slot === was[b] || (marks[b] ?? "") !== "") {
           continue;
         }
         if (sent.onlyOpen && was[b] !== OPEN) {

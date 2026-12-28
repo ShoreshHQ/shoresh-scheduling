@@ -110,6 +110,20 @@ describe("the app's own code", () => {
     }
   });
 
+  it("is known to be loaded by the tests that swap it into today's screen by its path", () => {
+    const by = ask(
+      `[...m.loadedByEach(ts, ${JSON.stringify(ROOT)})].filter(([, files]) => files.has("screens/seats/counter.ts")).map(([test]) => test)`
+    );
+    expect(by).toEqual(
+      expect.arrayContaining([
+        "test/app-seats.test.ts",
+        "test/seat-boards.test.ts",
+        "test/seats-board-rules.test.ts"
+      ])
+    );
+    expect(by).not.toContain("test/open-week.test.ts");
+  });
+
   it("isn't where no Cloudflare test loads it, so a mistake in it would seem to survive", () => {
     expect(loaded.has("cloudflare/app/page/start.ts")).toBe(false);
     expect(fs.existsSync(path.join(ROOT, "cloudflare/app/page/start.ts"))).toBe(
@@ -136,13 +150,46 @@ describe("how much of the change a run tries", () => {
       });
     const part = said("103", "9");
     expect(part).toContain(
-      `**${PART}: this run's jobs together try 48 of the 103`
+      `**${PART}: this run's jobs together are given 48 of the 103`
     );
     expect(part).toContain("The other 55 are NOT tried");
     expect(part).toMatch(/^::warning title=Rust::ONLY PART/m);
     const whole = said("41", "4");
-    expect(whole).toContain("try all 41 mistakes");
+    expect(whole).toContain("are given all 41 mistakes");
     expect(whole).not.toContain("::warning");
+  });
+
+  it("is said by a Rust job that ended early, and only called out of time when it was", () => {
+    // 10 mistakes over 4 parts: 3, 3, 2 and 2.
+    const ended = (...args) => {
+      const did = spawnSync("node", [SCRIPT, "--rust-ended", ...args], {
+        encoding: "utf8",
+        env: { ...process.env, GITHUB_STEP_SUMMARY: "" }
+      });
+      return [did.status, did.stdout.trim().split("\n")[0]];
+    };
+    for (const code of ["0", "2", "3"]) {
+      expect(ended("10", "4", "1", "3", code)).toEqual([0, ""]);
+      expect(ended("10", "4", "2", "2", code)).toEqual([0, ""]);
+    }
+    const rest =
+      "this job tried 1 of its 3 mistakes. The other 2 are NOT TRIED, and this run says nothing about them.**";
+    for (const code of ["124", "137"]) {
+      expect(ended("10", "4", "1", "1", code)).toEqual([
+        1,
+        `**OUT OF TIME: ${rest}`
+      ]);
+    }
+    for (const code of ["0", "1", "4"]) {
+      expect(ended("10", "4", "1", "1", code)).toEqual([
+        1,
+        `**FAILED (cargo-mutants ended with ${code}; its own message is in the job's log): ${rest}`
+      ]);
+    }
+    // Broken or stopped at the very end is red too.
+    expect(ended("10", "4", "3", "2", "4")[0]).toBe(1);
+    expect(ended("10", "4", "3", "2", "124")[0]).toBe(1);
+    expect(ended("10", "4", "3")[0]).toBe(1);
   });
 
   it("is asked by the Rust jobs, of the workflow's own copy of the script", () => {
@@ -153,6 +200,18 @@ describe("how much of the change a run tries", () => {
     expect(flow).toContain(
       'node ../own/scripts/machine-mistakes.mjs --rust-tried "$total" "$shards"'
     );
+    expect(flow).toContain(
+      'node ../own/scripts/machine-mistakes.mjs --rust-ended "$total" "$shards" "${{ matrix.shard }}" "$tried" "$code"'
+    );
+    // timeout takes 0 as no limit.
+    expect(flow).toContain('if [ "$left" -lt 1 ]; then left=1; fi');
+    // Every job stops itself, with time left for its summary, before GitHub stops it.
+    const stops = [...flow.matchAll(/date \+%s\) \+ (\d+) \* 60/g)];
+    const ends = [...flow.matchAll(/timeout-minutes: 120$/gm)];
+    expect([stops.length, ends.length]).toEqual([2, 2]);
+    for (const [, minutes] of stops) {
+      expect(Number(minutes)).toBeLessThanOrEqual(112);
+    }
     // Four jobs, as rustTried counts them.
     expect(flow.match(/shard: \[0, 1, 2, 3\]/g)).toHaveLength(2);
   });
@@ -162,6 +221,8 @@ describe("machine-made mistakes, run on a made-up change", () => {
   const TYPES = path.dirname(require.resolve("typescript/package.json"));
   let dir;
   let seal;
+  /** What a test adds to the script's environment. */
+  let env;
   const put = (file, text) => {
     fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
     fs.writeFileSync(path.join(dir, file), text);
@@ -187,7 +248,8 @@ describe("machine-made mistakes, run on a made-up change", () => {
         encoding: "utf8",
         env: seal.env({
           MISTAKES_TEST_LIMIT_MS: "8000",
-          GITHUB_STEP_SUMMARY: ""
+          GITHUB_STEP_SUMMARY: "",
+          ...env
         })
       }
     );
@@ -205,6 +267,7 @@ describe("machine-made mistakes, run on a made-up change", () => {
   const head = 'import assert from "node:assert/strict";\n';
 
   beforeEach(() => {
+    env = {};
     seal = sealed();
     dir = fs.mkdtempSync(path.join(os.tmpdir(), "machine-mistakes-"));
     put(".gitignore", "node_modules\nran\n");
@@ -236,7 +299,7 @@ describe("machine-made mistakes, run on a made-up change", () => {
       "TYPES ONLY: true  ->  false"
     ]);
     expect(did.stdout).toContain("4 mistakes possible");
-    expect(did.stdout).toContain("try all 4 mistakes");
+    expect(did.stdout).toContain("are given all 4 mistakes");
     expect(did.stdout).not.toContain("::warning");
     expect(did.status).toBe(0);
   });
@@ -248,7 +311,7 @@ describe("machine-made mistakes, run on a made-up change", () => {
       ...["0", "2", "1"]
     );
     expect(verdicts(did)).toHaveLength(1);
-    expect(did.stdout).toContain("try 2 of the 3 possible mistakes");
+    expect(did.stdout).toContain("are given 2 of the 3 possible mistakes");
     expect(did.stdout).toMatch(/^::warning title=TypeScript::ONLY PART/m);
   });
 
@@ -279,7 +342,7 @@ describe("machine-made mistakes, run on a made-up change", () => {
     ]);
     expect(did.stdout).toContain("NO mistake tried in it: 6");
     // The two left out are in start.ts and other.ts, which no test this runs could catch.
-    expect(did.stdout).toContain("try 2 of the 4 possible mistakes");
+    expect(did.stdout).toContain("are given 2 of the 4 possible mistakes");
     expect(did.stdout).toMatch(/^::warning title=TypeScript::ONLY PART/m);
   });
 
@@ -290,8 +353,56 @@ describe("machine-made mistakes, run on a made-up change", () => {
     expect(did.stdout).toContain(
       "- `cloudflare/app/page/start.ts`: no test this runs loads it"
     );
-    expect(did.stdout).toContain("try 0 of the 1 possible mistakes");
-    expect(did.stdout).not.toContain("try all");
+    expect(did.stdout).toContain("are given 0 of the 1 possible mistakes");
+    expect(did.stdout).not.toContain("given all");
+  });
+
+  // 2026-12-27: 4 parts of 20 were stopped by GitHub at 2 hours, and their summaries went with them.
+  it("stops before its job does, names what it didn't try, and fails", () => {
+    // Quick with no mistake in it, and slower than the time that is left with one.
+    env = { MISTAKES_STOP_AT: String(Date.now() / 1000 + 12) };
+    const did = go(
+      "export const [a, b] = [true, true];\n",
+      `import { a, b } from "../src/a.ts";\nif (!a || !b) setInterval(() => {}, 1000);\n`
+    );
+    const { stdout } = did;
+    const tried = verdicts(did).length;
+    expect(tried).toBeLessThan(2);
+    expect(stdout).toContain(
+      `OUT OF TIME: this job tried ${tried} of its 2 mistakes. The other ${2 - tried} are NOT TRIED`
+    );
+    expect(stdout.match(/^- NOT TRIED: /gm)).toHaveLength(2 - tried);
+    expect(stdout).toMatch(/^::error title=TypeScript::OUT OF TIME/m);
+    expect(did.status).toBe(1);
+  });
+
+  it("says none was tried when its time went before the first", () => {
+    env = { MISTAKES_STOP_AT: "1" };
+    const did = go("export const on = true;\n", "");
+    expect(verdicts(did)).toEqual([]);
+    expect(did.stdout).toContain("this job tried 0 of its 1 mistakes");
+    expect(did.status).toBe(1);
+  });
+
+  it("asks the tests that load the file first, and the others before it says one survived", () => {
+    // Each notes that it was asked; b's name comes after a's, and only b loads the file.
+    const note = (name) =>
+      `import { appendFileSync } from "node:fs";\nappendFileSync("ran", "${name}");\n`;
+    put(
+      "cloudflare/test/b.test.ts",
+      `${head}${note("b")}import { on } from "../src/a.ts";\nassert.ok(on);\n`
+    );
+    const did = go(
+      "export const on = true;\nexport const no = false;\n",
+      note("a")
+    );
+    expect(verdicts(did)).toEqual([
+      "CAUGHT: true  ->  false",
+      "SURVIVED: false  ->  true"
+    ]);
+    const asked = fs.readFileSync(path.join(dir, "cloudflare/ran"), "utf8");
+    // Clean: a, b. Caught: b, b again, b without it. Survived: b, then a.
+    expect(["abbbbba", "abbabbb"]).toContain(asked);
   });
 
   it("never calls a test that didn't finish caught", () => {

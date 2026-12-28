@@ -100,7 +100,7 @@ function byHandAndBack(opened: OpenedWeek): Change[] {
             timeBlocks: [block.id],
             before: [was],
             after: [`A:${other.id}`],
-            locked: [false],
+            locked: ["" as const],
             leaves: null
           }
         ];
@@ -109,8 +109,8 @@ function byHandAndBack(opened: OpenedWeek): Change[] {
     ...run,
     before: run.after,
     after: run.before,
-    locked: [true],
-    leaves: [false]
+    locked: ["1" as const],
+    leaves: ["" as const]
   }));
   return [there, back].map((runs) => ({
     what: "handEdit",

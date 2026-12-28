@@ -28,7 +28,12 @@ import type {
   SetupChange,
   SetupSaved
 } from "../../screens/records/setup.ts";
-import { locksIn, slotsIn } from "../../screens/records/slots.ts";
+import {
+  locksIn,
+  markOf,
+  marksIn,
+  slotsIn
+} from "../../screens/records/slots.ts";
 import { clashCases } from "../../screens/records/test/clash-cases.ts";
 import { specialCases } from "../../screens/records/test/special-cases.ts";
 import {
@@ -260,7 +265,7 @@ async function savedWithASecondProgram(camp: {
             after: before.map((_, b) =>
               b === 0 && before[0] !== "A:art" ? "A:art" : ""
             ),
-            locked: locksIn(day, 0),
+            locked: marksIn(day, 0),
             leaves: null
           }
         ],
@@ -535,7 +540,7 @@ async function twoPrograms(camp: {
           timeBlocks: day.blocks.map(({ id }) => id),
           before,
           after: before.map((_slot, b) => (b === 0 ? "F:teen-flag" : "")),
-          locked: locksIn(day, 0),
+          locked: marksIn(day, 0),
           leaves: null
         }
       ],
@@ -706,8 +711,8 @@ async function savedAtOnce(camp: {
         timeBlocks: day.blocks.map(({ id }) => id),
         before: slotsIn(day, g),
         after: day.blocks.map((_, b) => (b === 0 ? after : "")),
-        locked: locksIn(day, g),
-        leaves: lays ? day.blocks.map((_, b) => b === 1) : null
+        locked: marksIn(day, g),
+        leaves: lays ? day.blocks.map((_, b) => markOf(b === 1, false)) : null
       }))
     ),
     items: after === "" ? [] : [{ kind: "A", id: "art", name: "Art" }]

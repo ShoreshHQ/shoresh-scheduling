@@ -8,7 +8,7 @@ import type {
   OpenedWeek,
   WholeWeekSave
 } from "../../screens/records/records.ts";
-import { locksIn, slotsIn } from "../../screens/records/slots.ts";
+import { marksIn, slotsIn } from "../../screens/records/slots.ts";
 import { benchCamp } from "./made-up.ts";
 
 export interface Size {
@@ -151,7 +151,7 @@ export function everyCellChanged(opened: OpenedWeek): HandEdit {
           timeBlocks: day.blocks.map(({ id }) => id),
           before,
           after: before.map((slot) => next.get(slot) ?? slot),
-          locked: locksIn(day, g),
+          locked: marksIn(day, g),
           leaves: null
         };
       })
@@ -167,7 +167,7 @@ export const undone = (edit: HandEdit): HandEdit => ({
     ...run,
     before: run.after,
     after: run.before,
-    locked: run.locked.map(() => true),
+    locked: run.locked.map(() => "1"),
     leaves: run.locked
   }))
 });

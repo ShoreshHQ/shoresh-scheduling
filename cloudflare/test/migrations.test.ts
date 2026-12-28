@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { after, before, describe, it } from "node:test";
+import { CampSetupRows } from "../src/camp-setup.ts";
 import type { LocalCamp } from "../local/camp.ts";
 import { benchCamp } from "../local/made-up.ts";
 import { SCHEDULER } from "../local/server.ts";
@@ -77,6 +78,38 @@ async function says(local: LocalCamp): Promise<unknown> {
     ? read.failure.problem.says
     : read.failure.kind;
 }
+
+describe("a week started", () => {
+  it("is kept as an older Shoresh knows it, unless a cell in it was changed by hand", () => {
+    const written: unknown[] = [];
+    const rows = new CampSetupRows(
+      {
+        sql: {
+          exec: (text: string, ...values: unknown[]) => {
+            if (text.includes(`INTO "scheduleDay"`)) {
+              written.push(values[4]);
+            }
+            return { toArray: () => [] };
+          }
+        }
+      } as unknown as DurableObjectStorage,
+      { email: SCHEDULER, role: "scheduler" }
+    );
+    const [day] = camp.schedule.days;
+    assert.ok(day);
+    const which = {
+      what: "startWeek",
+      season: "s1",
+      program: "p1",
+      week: "w1"
+    } as const;
+    rows.start(
+      which,
+      [[], [",1"], [",2"], [",", "3,"]].map((locks) => ({ ...day, locks }))
+    );
+    assert.deepEqual(written, [1, 1, 2, 2]);
+  });
+});
 
 describe("a camp's tables brought up to date", () => {
   it("each step makes the tables it was released with", async () => {
@@ -441,7 +474,7 @@ describe("a camp's tables brought up to date", () => {
     await local.put(camp);
     const first = await local.records.read(week);
     assert.ok("answer" in first);
-    await local.run(query(`UPDATE "scheduleDay" SET "format" = 2`));
+    await local.run(query(`UPDATE "scheduleDay" SET "format" = 3`));
     assert.equal(await says(local), "savedByNewerVersion");
     const save = await local.records.save(generated(first.answer, 1));
     assert.ok("failure" in save && save.failure.kind === "refused");

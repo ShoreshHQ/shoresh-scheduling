@@ -348,6 +348,7 @@ In the core's shape, as above. Read and save, 400 unless it says otherwise:
 | `notThisWeek`                                      | Its days, groups, time blocks or notes aren't the week's, or an item is in no cell                                                             |
 | `notSetUp`, `cellLocked`, `staysWhereItIs`         | The activity setup no longer has, or the day, group and time block of what was moved, renamed or taken away                                    |
 | `weekChangedSince`, `setupChangedSince` (409)      | Someone changed it since it was opened                                                                                                         |
+| `cellByHand`                                       | A build would change a cell a person changed by hand: only a page from before builds kept those sends one                                      |
 | `notBuiltYet`                                      | A change by hand or a lock on a week nobody has built yet                                                                                      |
 | `cellChangedSince` (409)                           | A cell a change by hand touches, or its lock, isn't as the person saw it                                                                       |
 | `savedByNewerVersion`                              | A newer Shoresh kept it                                                                                                                        |

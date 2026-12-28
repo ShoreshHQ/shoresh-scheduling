@@ -139,7 +139,7 @@ describe("a build is cancelled while a save waits for the core", () => {
               timeBlocks: monday.blocks.map(({ id }) => id),
               before,
               after: before.map((slot, b) => (b === 1 ? "A:art" : slot)),
-              locked: monday.blocks.map((_, b) => b === 0),
+              locked: monday.blocks.map((_, b) => (b === 0 ? "1" : "")),
               leaves: null
             }
           ],

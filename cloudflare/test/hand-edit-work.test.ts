@@ -11,7 +11,7 @@ import type {
   LockChange,
   OpenedWeek
 } from "../../screens/records/records.ts";
-import { locksIn, slotsIn } from "../../screens/records/slots.ts";
+import { locksIn, markOf, slotsIn } from "../../screens/records/slots.ts";
 import {
   campOfSize,
   everyCellChanged,
@@ -271,7 +271,7 @@ const runOn = (
   timeBlocks: ["b"],
   before: [before],
   after: [after],
-  locked: [locked],
+  locked: [markOf(locked, false)],
   leaves: null
 });
 
@@ -293,13 +293,13 @@ it("what a day lists and no cell holds leaves it with its next change", () => {
   const thing = (name: string): Item => ({ kind: "T", id: null, name });
   const made = savedByHand(
     smallWeek({ items: [thing("Unused"), thing("Kites")], row: "2" }),
-    editOf([{ ...runOn("2026-07-06", "T=Kites", ""), leaves: [false] }])
+    editOf([{ ...runOn("2026-07-06", "T=Kites", ""), leaves: [""] }])
   );
   assert.ok("days" in made, JSON.stringify(made));
   assert.deepEqual(made.days[0]?.items, []);
   const kept = savedByHand(
     smallWeek({ items: [thing("Unused"), thing("Kites")], row: "2" }),
-    editOf([{ ...runOn("2026-07-06", "T=Kites", "T=Swim"), leaves: [false] }])
+    editOf([{ ...runOn("2026-07-06", "T=Kites", "T=Swim"), leaves: [""] }])
   );
   assert.ok("days" in kept, JSON.stringify(kept));
   assert.deepEqual(kept.days[0]?.items, [thing("Swim")]);
@@ -319,7 +319,7 @@ it("one cell changed many times over looks up a few things each time, however mu
     ...runOn(day.date, nth(n), nth(n + 1), n > 0 || locksIn(day, 0)[0]),
     group: group.id,
     timeBlocks: [block.id],
-    leaves: [true]
+    leaves: ["1" as const]
   }));
   const kept = {
     ...opened.schedule,

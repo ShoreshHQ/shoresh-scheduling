@@ -10,7 +10,7 @@ import { core } from "../core/core.ts";
 import { withLinkedGiven } from "../core/linked-given.ts";
 import { buildsFrom } from "../core/request.ts";
 import { campInThisTab } from "../door/camp.ts";
-import { openShelf, tidiesUp, TooSlow } from "../door/shelf.ts";
+import { NewerCamp, openShelf, tidiesUp, TooSlow } from "../door/shelf.ts";
 import { endDay, forItsDay, holdAll, nameOf, toFirst } from "../door/tab.ts";
 import { ASSETS } from "./assets.ts";
 import { menuInARow } from "./menu-row.ts";
@@ -103,7 +103,11 @@ opening.then(
     // What the tab keeps is still there, so Reload may well open it.
     sayItDidntOpen(
       "Your camp didn't open",
-      error instanceof TooSlow ? "This browser took too long." : undefined
+      error instanceof NewerCamp
+        ? "It was saved by a newer Shoresh. Reload to open it."
+        : error instanceof TooSlow
+          ? "This browser took too long."
+          : undefined
     );
   }
 );
