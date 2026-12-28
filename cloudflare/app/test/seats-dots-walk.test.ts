@@ -49,23 +49,38 @@ function troubled({ camp, rows }: InTab): InTab {
   };
 }
 
-/** Every mark on the page: in a cell, a heading, a notice, or on a menu's own button, looking inside components. */
+/** Every mark on the page, each by the menu or heading it is drawn in, looking inside components. */
 const marks = (page: Page): Promise<string[]> =>
   page.evaluate(() => {
     const found: string[] = [];
+    const nameOf = (one: Element): string => {
+      const root = one.getRootNode();
+      const host = root instanceof ShadowRoot ? root.host : one;
+      return host.getAttribute("data-id") ?? host.localName;
+    };
     const look = (root: ParentNode): void => {
       for (const one of root.querySelectorAll("*")) {
-        const mark = (one as { mark?: unknown }).mark === true;
-        if (
-          one.classList.contains("scheduler-look-mark") ||
-          (mark && one.getAttribute("data-id") !== "primary")
-        ) {
-          found.push(one.getAttribute("data-id") ?? one.className);
+        // A menu's own dot is drawn in its shadow, and says it in its `mark`.
+        if (one.classList.contains("scheduler-look-mark")) {
+          found.push(nameOf(one));
+        } else if ((one as { mark?: unknown }).mark === true) {
+          found.push(one.getAttribute("data-id") ?? one.localName);
         }
         if (one.shadowRoot) look(one.shadowRoot);
       }
     };
-    look(document);
+    // This screen's only: the page keeps others (a table's own dot, say) behind it.
+    const find = (root: ParentNode): Element | null => {
+      const hit = root.querySelector("c-elective-seats");
+      if (hit) return hit;
+      for (const one of root.querySelectorAll("*")) {
+        const inner = one.shadowRoot ? find(one.shadowRoot) : null;
+        if (inner) return inner;
+      }
+      return null;
+    };
+    const seats = find(document);
+    if (seats?.shadowRoot) look(seats.shadowRoot);
     return found;
   });
 
@@ -108,7 +123,11 @@ describe("Elective Seats' dots, walked", () => {
           names.some((name) => /over its/i.test(name)),
           "a cell over its seats"
         );
-        assert.deepEqual(await marks(page), []);
+        // Nothing changed since the seats were assigned, so not even the green button's dot (Jest holds that one).
+        const only = async (): Promise<void> => {
+          assert.deepEqual(await marks(page), []);
+        };
+        await only();
         await picture(page, `dots-board-${String(size.width)}`);
 
         await page
@@ -121,7 +140,7 @@ describe("Elective Seats' dots, walked", () => {
           .first()
           .click();
         await page.waitForTimeout(400);
-        assert.deepEqual(await marks(page), []);
+        await only();
         await picture(page, `dots-build-placed-${String(size.width)}`);
         await page.keyboard.press("Escape");
         await page.keyboard.press("Escape");
