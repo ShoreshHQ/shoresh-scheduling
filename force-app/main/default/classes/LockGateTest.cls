@@ -218,10 +218,10 @@ private class LockGateTest {
     }
   }
 
-  // LOCK-4.13: the gate judges the locks as they stood before the step, so a step whose first run
-  // places (and so locks) a cell may change that cell again in a later run.
+  // LOCK-4.13: a step whose first run places (and so marks) a cell may change that cell again in a
+  // later run, as the gate judges the locks as they stood before the step.
   @IsTest
-  static void aStepMayChangeAgainACellItsOwnFirstRunLocked() {
+  static void aStepMayChangeAgainACellItsOwnFirstRunMarked() {
     System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       SlotRunsTestData.useBlocks(
@@ -239,13 +239,13 @@ private class LockGateTest {
         new List<String>{ GeneratedTestData.a('Soccer') }
       );
       first.locksBefore = new List<String>{ '' };
-      // The second run names the lock the first made, as the screen stamps it.
+      // The second run names the mark the first made, as the screen stamps it.
       SlotEdits.Run second = runAt(
         ids.get('Lunch'),
         new List<String>{ GeneratedTestData.a('Soccer') },
         new List<String>{ GeneratedTestData.a('Swim') }
       );
-      second.locksBefore = new List<String>{ ScheduleGridLocks.LOCKED };
+      second.locksBefore = new List<String>{ ScheduleGridLocks.BY_HAND };
       twice.runs = new List<SlotEdits.Run>{ first, second };
       Test.startTest();
       SlotEdits.Result result = GeneratedTestData.handEdits(
@@ -262,8 +262,9 @@ private class LockGateTest {
           GeneratedTestData.LUNCH
         ]
       );
-      Assert.isTrue(
-        ScheduleGridLocks.isLocked(
+      Assert.areEqual(
+        ScheduleGridLocks.BY_HAND,
+        ScheduleGridLocks.markAt(
           monday,
           GeneratedTestData.GROUP_A,
           GeneratedTestData.LUNCH

@@ -323,6 +323,78 @@ private class WeekApplyKeepTest {
     }
   }
 
+  // WEEK-6.2: the version kept first fails part way (its row saves, its days don't): nothing is
+  // applied, the hand edit stays, and no half-made version is left behind.
+  @IsTest
+  static void aVersionThatFailsToSaveLeavesNothingBehind() {
+    User scheduler = TestData.scheduler();
+    User narrowed = NarrowedScheduler.schedulerWhoCantAddDays();
+    List<String> cell = new List<String>{ 'Group A', 'Period 2' };
+    Id source;
+    Id target;
+    System.runAs(scheduler) {
+      WeekApplyTestData.camp();
+      source = WeekApplyTestData.generatedDraft('Week 1');
+      target = WeekApplyTestData.generatedDraft('Week 2');
+      WeekApplyTestData.put(
+        source,
+        WeekApplyTestData.W1,
+        new List<String>{ 'Swim', 'Group A', 'Period 2' }
+      );
+      WeekApplyTestData.put(
+        target,
+        WeekApplyTestData.W2,
+        new List<String>{
+          'Soccer',
+          'Group A',
+          'Period 2',
+          ScheduleGridLocks.BY_HAND
+        }
+      );
+    }
+    Test.startTest();
+    System.runAs(narrowed) {
+      WeekApply.Outcome preview = WeekApplyController.previewApply(
+        source,
+        WeekApplyTestData.ids.get('Week 2'),
+        null
+      );
+      Assert.areEqual(1, preview.cellsChanging);
+      Boolean refused = false;
+      try {
+        WeekApplyController.applyToWeek(
+          source,
+          WeekApplyTestData.ids.get('Week 2'),
+          preview.seen
+        );
+      } catch (AuraHandledException e) {
+        refused = true;
+      }
+      Assert.isTrue(refused, 'The version could not be kept');
+    }
+    Test.stopTest();
+    System.runAs(scheduler) {
+      Assert.areEqual(
+        WeekApplyTestData.a('Soccer'),
+        WeekApplyTestData.slot(target, WeekApplyTestData.W2, cell)
+      );
+      Assert.areEqual(
+        ScheduleGridLocks.BY_HAND,
+        WeekApplyTestData.markAt(target, WeekApplyTestData.W2, cell)
+      );
+      Assert.areEqual(
+        0,
+        [
+          SELECT COUNT()
+          FROM Schedule__c
+          WHERE Status__c = 'Version'
+          WITH SYSTEM_MODE
+        ],
+        'No half-made version'
+      );
+    }
+  }
+
   // WEEK-6.21, DIV-1.4: what stays and what can't go is said by setup's names now, two groups of
   // one name with their divisions; what is saved keeps its names.
   @IsTest

@@ -324,8 +324,8 @@ private class SetupMatchGeneratedTest {
     }
   }
 
-  // LOCK-5.6: nothing shows an unlocked placement on Generated Schedule was chosen by hand, so a
-  // change that takes it never says so; it is still asked of, and the week kept, first.
+  // LOCK-5.6: a placement with no mark on Generated Schedule wasn't chosen by hand, so a change
+  // that takes it never says so; it is still asked of, and the week kept, first.
   @IsTest
   static void anUnlockedPlacementIsAskedOfAndKeptButNeverCalledChosenByHand() {
     System.runAs(TestData.scheduler()) {

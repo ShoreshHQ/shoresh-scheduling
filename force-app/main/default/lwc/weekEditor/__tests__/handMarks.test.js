@@ -82,12 +82,15 @@ describe("a hand edit over a cell changed by hand", () => {
     }
   });
 
-  it("locks what it places and frees what it clears, as the server does until hand edits write 2", () => {
+  it("marks what it places as changed by hand, never locked, and frees what it clears", () => {
     const week = marked(",2,");
     const seen = locksOfWeek(week.days);
     expect(handEdit([SOCCER_OVER_SWIM], week.days, seen).locks.after).toEqual(
-      new Set([P2])
+      new Set([BY_HAND(P2)])
     );
+    expect(
+      handEdit([SOCCER_OVER_SWIM], week.days, new Set()).locks.after
+    ).toEqual(new Set([BY_HAND(P2)]));
     const cleared = { ...SOCCER_OVER_SWIM, after: [""] };
     expect(handEdit([cleared], week.days, seen).locks.after).toEqual(new Set());
   });
@@ -125,7 +128,7 @@ describe("Undo and Redo of an edit over a cell changed by hand", () => {
     const { runs, locks } = undoOf(step, edit.locks.after, new Map());
     expect(runs[0]).toMatchObject({
       after: ["A:a1"],
-      locksBefore: ["1"],
+      locksBefore: ["2"],
       locksAfter: ["2"]
     });
     expect(locks).toEqual(new Set([BY_HAND(P2)]));
@@ -142,15 +145,19 @@ describe("Undo and Redo of an edit over a cell changed by hand", () => {
   });
 
   it("a Lock the person chose since stays, and the cell is changed by hand again under it", () => {
-    const { runs } = undoOf(step, new Set([P2]), new Map([[P2, 1]]));
+    const { runs } = undoOf(
+      step,
+      new Set([P2, BY_HAND(P2)]),
+      new Map([[P2, 1]])
+    );
     expect(runs[0].locksAfter).toEqual(["3"]);
   });
 
   it("Redo leaves what the edit left", () => {
     const target = lockTargetOf(step, 1, "redo", seen, new Map());
-    expect(target).toEqual(new Set([P2]));
+    expect(target).toEqual(new Set([BY_HAND(P2)]));
     const [run] = runsAsSent(edit.runs, seen, target);
-    expect(run).toMatchObject({ locksBefore: ["2"], locksAfter: ["1"] });
+    expect(run).toMatchObject({ locksBefore: ["2"], locksAfter: ["2"] });
   });
 
   it("the locks after it are the whole marks it left, both ways", () => {
@@ -310,6 +317,149 @@ describe("on the grid", () => {
     expect(await offered(",,1")).not.toContain("0-1");
   });
 
+  // Someone else's mark came to a cell that holds the same as this screen shows, so the edit is saved
+  // with no question asked: the answer says which marks it found (marksFound), and Undo puts them back.
+  it.each([
+    ["the same activity, changed by hand", "1,2,", false],
+    ["a cell cleared by hand, Open here too", "1,,", false],
+    ["the same activity, Undo pressed while it saves", "1,2,", true],
+    ["a cell cleared by hand, Undo pressed while it saves", "1,,", true]
+  ])("over %s: Undo leaves the mark they put there", async (_, row, waits) => {
+    const mark = "2";
+    const items = [
+      ...WITH_SWIM,
+      { kind: "A", id: "a3", name: "Soccer", gone: false }
+    ];
+    let release = () => {};
+    const released = new Promise((resolve) => {
+      release = resolve;
+    });
+    if (!waits) {
+      release();
+    }
+    const saveRuns = jest
+      .fn()
+      .mockReturnValueOnce(
+        released.then(() => ({
+          status: "saved",
+          conflicts: [],
+          schedule: marked(",2,", items, ["1,3,", "1,,"]),
+          marksFound: [
+            { dateValue: "2026-06-29", groupId: "g1", blockId: "t2", mark }
+          ]
+        }))
+      )
+      .mockResolvedValue({
+        status: "saved",
+        conflicts: [],
+        schedule: marked(`,${mark},`, items, [row, "1,,"])
+      });
+    const element = await render(",,", saveRuns, [row, "1,,"]);
+    element.show(draft(items, [row, "1,,"]), true);
+    await flush();
+    await press(cell(element, "0-1"), "Enter");
+    const input = q(element, '[data-id="slot-input"]');
+    input.value = "soccer";
+    input.dispatchEvent(new CustomEvent("input"));
+    await flush();
+    await press(input, "Enter");
+    q(element, '[data-id="undo"]').click();
+    await flush();
+    release();
+    await flush();
+    expect(saveRuns).toHaveBeenCalledTimes(2);
+    expect(saveRuns.mock.calls[1][0][0].runs[0]).toMatchObject({
+      locksBefore: ["2"],
+      locksAfter: [mark]
+    });
+  });
+
+  // Greg, 2026-12-27: no padlock on a hand edit, and it changes by hand like any other cell.
+  it("a cell placed by hand has no padlock, at once and after the save, and is changed again without Unlock", async () => {
+    const answer = (row, locks) => ({
+      status: "saved",
+      conflicts: [],
+      schedule: marked(locks, WITH_SOCCER, [row, "1,,"])
+    });
+    let release;
+    const saveRuns = jest
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            release = () => resolve(answer("1,2,", ",2,"));
+          })
+      )
+      .mockResolvedValue(answer("1,,", ",,"));
+    const element = await render(",,", saveRuns, ["1,,", "1,,"]);
+    const padlock = () =>
+      cell(element, "0-1").querySelector('[data-id="lock-words"]');
+    await press(cell(element, "0-1"), "Enter");
+    const input = q(element, '[data-id="slot-input"]');
+    input.value = "soccer";
+    input.dispatchEvent(new CustomEvent("input"));
+    await flush();
+    await press(input, "Enter");
+    expect(cell(element, "0-1").textContent).toContain("Soccer");
+    expect(padlock()).toBeNull();
+    release();
+    await flush();
+    expect(padlock()).toBeNull();
+    await press(cell(element, "0-1"), "Delete");
+    expect(saveRuns).toHaveBeenCalledTimes(2);
+    expect(saveRuns.mock.calls[1][0][0].runs[0]).toMatchObject({
+      after: [""],
+      locksBefore: ["2"]
+    });
+  });
+
+  it("an event put over cells changed by hand names them, and one Undo puts each back with its mark", async () => {
+    const saveRuns = jest.fn().mockResolvedValue({
+      status: "saved",
+      conflicts: [],
+      schedule: marked(
+        ",2,2",
+        [...WITH_SWIM, { kind: "S", id: "ev1", name: "Color War" }],
+        ["1,3,^", "1,,"]
+      )
+    });
+    const element = await render(",2,2", saveRuns, ["1,2,", "1,,"]);
+    element.setup = nsRecord({
+      activities: [],
+      locations: [],
+      special: { specialEvents: [{ Id: "ev1", Name: "Color War" }] }
+    });
+    await flush();
+    const grid = q(element, '[data-id="edit-grid"]');
+    grid.dispatchEvent(
+      new CustomEvent("cellfocus", { detail: { key: "0-1" } })
+    );
+    await flush();
+    grid.dispatchEvent(
+      new CustomEvent("cellselect", { detail: { key: "0-2", extend: true } })
+    );
+    await flush();
+    q(element, "c-build-palette").dispatchEvent(
+      new CustomEvent("pickevent", { detail: { id: "ev1" } })
+    );
+    await flush();
+    const line = q(element, '[data-id="tool-notice"]');
+    expect(line.textContent).toContain(
+      "Replaced 2 changed by hand: Swim · Bunk 1 · Monday; Cleared by hand · Bunk 1 · Monday."
+    );
+    line.querySelector("button").click();
+    await flush();
+    expect(saveRuns).toHaveBeenCalledTimes(2);
+    expect(saveRuns.mock.calls[1][0][0].runs).toEqual([
+      expect.objectContaining({
+        after: ["A:a1", ""],
+        locksBefore: ["2", "2"],
+        locksAfter: ["2", "2"]
+      })
+    ]);
+    expect(q(element, '[data-id="tool-notice"]')).toBeNull();
+  });
+
   // Soccer placed in Period 2 and Swim at Lunch, both undone. Someone else then puts Soccer at
   // Lunch, which comes with the first Redo's save, so the second Redo is asked about.
   it.each(["1", "2", "3"])(
@@ -326,14 +476,14 @@ describe("on the grid", () => {
       });
       const saveRuns = jest
         .fn()
-        .mockResolvedValueOnce(answer("1,2,", ",1,"))
-        .mockResolvedValueOnce(answer("1,2,3", ",1,1"))
-        .mockResolvedValueOnce(answer("1,2,", ",1,"))
+        .mockResolvedValueOnce(answer("1,2,", ",2,"))
+        .mockResolvedValueOnce(answer("1,2,3", ",2,2"))
+        .mockResolvedValueOnce(answer("1,2,", ",2,"))
         .mockResolvedValueOnce(answer("1,,", ",,"))
-        .mockResolvedValueOnce(answer("1,2,2", `,1,${mark}`))
-        .mockResolvedValueOnce(answer("1,2,2", `,1,${mark}`, [0]))
-        .mockResolvedValueOnce(answer("1,2,3", ",1,1"))
-        .mockResolvedValue(answer("1,2,2", `,1,${mark}`));
+        .mockResolvedValueOnce(answer("1,2,2", `,2,${mark}`))
+        .mockResolvedValueOnce(answer("1,2,2", `,2,${mark}`, [0]))
+        .mockResolvedValueOnce(answer("1,2,3", ",2,2"))
+        .mockResolvedValue(answer("1,2,2", `,2,${mark}`));
       const element = await render(",,", saveRuns, ["1,,", "1,,"]);
       const place = async (key, name) => {
         await press(cell(element, key), "Enter");
@@ -360,7 +510,7 @@ describe("on the grid", () => {
         expect.objectContaining({
           blockIds: ["t3"],
           after: ["A:a3"],
-          locksBefore: ["1"],
+          locksBefore: ["2"],
           locksAfter: [mark]
         })
       ]);
@@ -369,7 +519,7 @@ describe("on the grid", () => {
 
   it("Use Yours over a cell they changed by hand: Undo leaves it as they had it, marked", async () => {
     const theirs = marked(",2,", WITH_SOCCER);
-    const yours = marked(",1,");
+    const yours = marked(",2,");
     const saveRuns = jest
       .fn()
       .mockResolvedValueOnce({
@@ -392,7 +542,7 @@ describe("on the grid", () => {
     expect(saveRuns).toHaveBeenCalledTimes(3);
     expect(saveRuns.mock.calls[2][0][0].runs[0]).toMatchObject({
       after: ["A:a3"],
-      locksBefore: ["1"],
+      locksBefore: ["2"],
       locksAfter: ["2"]
     });
   });
@@ -476,39 +626,55 @@ describe("on the grid", () => {
     expect(cell(element, "0-1").title).toBe("Swim");
   });
 
-  it("an Undo refused because someone else put the same there by hand is sent again, their mark named", async () => {
-    const saveRuns = jest
-      .fn()
-      .mockResolvedValueOnce({
-        status: "saved",
-        conflicts: [],
-        schedule: marked(",1,", WITH_SOCCER)
-      })
-      // Meanwhile they locked and changed the same cell: 1 is now 3.
-      .mockResolvedValueOnce({
-        status: "saved",
-        conflicts: [0],
-        schedule: marked(",3,", WITH_SOCCER)
-      })
-      .mockResolvedValueOnce({
-        status: "saved",
-        conflicts: [],
-        schedule: marked(",2,")
-      });
-    const element = await render(",,", saveRuns);
-    await press(cell(element, "0-1"), "Enter");
-    const input = q(element, '[data-id="slot-input"]');
-    input.value = "soccer";
-    input.dispatchEvent(new CustomEvent("input"));
-    await flush();
-    await press(input, "Enter");
+  /** The week as saved, its first change made with the keyboard, then undone. */
+  async function madeThenUndone(element, make) {
+    await make();
     q(element, '[data-id="undo"]').click();
     await flush();
     await flush();
+  }
+  const answers = (conflicts, week) => ({
+    status: "saved",
+    conflicts,
+    schedule: week
+  });
+
+  it("an Undo refused because someone else cleared the same cell by hand is sent again, their mark named and kept", async () => {
+    const saveRuns = jest
+      .fn()
+      .mockResolvedValueOnce(answers([], marked(",,", WITH_SWIM, ["1,,"])))
+      // Meanwhile they filled and cleared the same cell: it is Open still, and marked.
+      .mockResolvedValueOnce(answers([0], marked(",2,", WITH_SWIM, ["1,,"])))
+      .mockResolvedValueOnce(answers([], marked(",2,")));
+    const element = await render(",,", saveRuns);
+    await madeThenUndone(element, () => press(cell(element, "0-1"), "Delete"));
     expect(saveRuns).toHaveBeenCalledTimes(3);
     expect(saveRuns.mock.calls[2][0][0].runs[0]).toMatchObject({
-      locksBefore: ["3"],
+      after: ["A:a1"],
+      locksBefore: ["2"],
       locksAfter: ["2"]
     });
+  });
+
+  it("an Undo of a cell someone else locked since isn't sent again: their lock stays, and is said", async () => {
+    const saveRuns = jest
+      .fn()
+      .mockResolvedValueOnce(answers([], marked(",2,", WITH_SOCCER)))
+      .mockResolvedValue(answers([0], marked(",3,", WITH_SOCCER)));
+    const element = await render(",,", saveRuns);
+    await madeThenUndone(element, async () => {
+      await press(cell(element, "0-1"), "Enter");
+      const input = q(element, '[data-id="slot-input"]');
+      input.value = "soccer";
+      input.dispatchEvent(new CustomEvent("input"));
+      await flush();
+      await press(input, "Enter");
+    });
+    expect(saveRuns).toHaveBeenCalledTimes(2);
+    expect(cell(element, "0-1").textContent).toContain("Soccer");
+    expect(
+      cell(element, "0-1").querySelector('[data-id="lock-words"]')
+    ).not.toBeNull();
+    expect(element.shadowRoot.textContent).toContain("Locked");
   });
 });

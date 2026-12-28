@@ -59,9 +59,9 @@ private class WeekApplyWeeklyTest {
   }
 
   // WEEK-6.19 (Greg 2026-12-05): in a season with named days, Generated Schedule's Apply goes by
-  // weekday, Monday onto Monday, and what it fills is locked so a Rebuild keeps it.
+  // weekday, Monday onto Monday, and what it fills is marked so a Rebuild keeps it.
   @IsTest
-  static void aNamedDaysSeasonsGeneratedWeekGoesOnByWeekdayLocked() {
+  static void aNamedDaysSeasonsGeneratedWeekGoesOnByWeekdayMarked() {
     System.runAs(TestData.scheduler()) {
       weeklyCamp();
       Id source = weekOne();
@@ -82,20 +82,22 @@ private class WeekApplyWeeklyTest {
         WeekApplyTestData.a('Soccer'),
         WeekApplyTestData.slot(target, WeekApplyTestData.W2 + 2, wednesday)
       );
-      Assert.isTrue(
-        WeekApplyTestData.isLocked(target, WeekApplyTestData.W2, monday)
+      Assert.areEqual(
+        ScheduleGridLocks.BY_HAND,
+        WeekApplyTestData.markAt(target, WeekApplyTestData.W2, monday)
       );
-      Assert.isTrue(
-        WeekApplyTestData.isLocked(target, WeekApplyTestData.W2 + 2, wednesday)
+      Assert.areEqual(
+        ScheduleGridLocks.BY_HAND,
+        WeekApplyTestData.markAt(target, WeekApplyTestData.W2 + 2, wednesday)
       );
     }
   }
 
   // WEEK-6.19 (Greg 2026-12-10): Manual Build's goes on by weekday too, with every guarantee of
   // WEEK-6.2: the target's draft kept in Versions, its published schedule as published, a group
-  // away that week left as it is and listed, and nothing locked (Manual Build has no locks).
+  // away that week left as it is and listed, and nothing marked (Manual Build has no locks).
   @IsTest
-  static void aNamedDaysSeasonsManualWeekGoesOnByWeekdayUnlocked() {
+  static void aNamedDaysSeasonsManualWeekGoesOnByWeekdayUnmarked() {
     System.runAs(TestData.scheduler()) {
       weeklyCamp();
       List<String> swim = new List<String>{ 'Group A', 'Period 2' };
@@ -149,11 +151,13 @@ private class WeekApplyWeeklyTest {
         WeekApplyTestData.a('Soccer'),
         WeekApplyTestData.slot(target, WeekApplyTestData.W2 + 2, soccer)
       );
-      Assert.isFalse(
-        WeekApplyTestData.isLocked(target, WeekApplyTestData.W2, swim)
+      Assert.areEqual(
+        '',
+        WeekApplyTestData.markAt(target, WeekApplyTestData.W2, swim)
       );
-      Assert.isFalse(
-        WeekApplyTestData.isLocked(target, WeekApplyTestData.W2 + 2, soccer)
+      Assert.areEqual(
+        '',
+        WeekApplyTestData.markAt(target, WeekApplyTestData.W2 + 2, soccer)
       );
       Assert.areEqual(
         '',
@@ -183,7 +187,7 @@ private class WeekApplyWeeklyTest {
   }
 
   // WEEK-6.20 (Greg 2026-12-05): another week's published schedule copied onto the week shown:
-  // nothing changes until the copy, then that week is the same, its cells locked, and the
+  // nothing changes until the copy, then that week is the same, its cells marked, and the
   // published week stays as published.
   @IsTest
   static void aPublishedScheduleIsCopiedOntoTheWeekShownOnlyOnceAsked() {
@@ -256,8 +260,9 @@ private class WeekApplyWeeklyTest {
         ),
         'Only what was published is copied'
       );
-      Assert.isTrue(
-        WeekApplyTestData.isLocked(
+      Assert.areEqual(
+        ScheduleGridLocks.BY_HAND,
+        WeekApplyTestData.markAt(
           target,
           WeekApplyTestData.W2 + 2,
           new List<String>{ 'Group B', 'Period 1' }
@@ -331,10 +336,10 @@ private class WeekApplyWeeklyTest {
     }
   }
 
-  // WEEK-6.20: a cell the week already had the same as the source is locked too, without counting
+  // WEEK-6.20: a cell the week already had the same as the source is marked too, without counting
   // as a change, so a Rebuild keeps the whole repeated week, not only what the copy changed.
   @IsTest
-  static void aCellAlreadyTheSameIsLockedTooWithoutCountingAsAChange() {
+  static void aCellAlreadyTheSameIsMarkedTooWithoutCountingAsAChange() {
     System.runAs(TestData.scheduler()) {
       weeklyCamp();
       Id source = weekOne();
@@ -345,8 +350,9 @@ private class WeekApplyWeeklyTest {
         WeekApplyTestData.W2,
         new List<String>{ 'Swim', 'Group A', 'Period 2' }
       );
-      Assert.isFalse(
-        WeekApplyTestData.isLocked(target, WeekApplyTestData.W2, same)
+      Assert.areEqual(
+        '',
+        WeekApplyTestData.markAt(target, WeekApplyTestData.W2, same)
       );
       Test.startTest();
       WeekApply.Outcome done = copied(source, 'Week 2');
@@ -356,8 +362,9 @@ private class WeekApplyWeeklyTest {
         WeekApplyTestData.a('Swim'),
         WeekApplyTestData.slot(target, WeekApplyTestData.W2, same)
       );
-      Assert.isTrue(
-        WeekApplyTestData.isLocked(target, WeekApplyTestData.W2, same)
+      Assert.areEqual(
+        ScheduleGridLocks.BY_HAND,
+        WeekApplyTestData.markAt(target, WeekApplyTestData.W2, same)
       );
     }
   }

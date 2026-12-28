@@ -7,13 +7,14 @@
  * Each case: name; Bunk 1's row before (tokens: 1 Flagpole, 2 Swim, 3 Chapel, 4 Boating; '^'
  * carries on); the cells locked before; the runs in order ("block|after+after", block 1 to 3,
  * after as slot identities), " / " between runs; an Undo or Redo's locks to restore ("-" for a
- * hand edit); the cells locked after. A cell is its block number, or "g2:" and it for Bunk 2.
+ * hand edit); the cells with a mark after. A cell is its block number, or "g2:" and it for Bunk 2:
+ * alone it is locked, with "h" changed by hand, with "b" both ("2h").
  * Synthetic grids only; no records, no queries.
  *
  * GATE_CASES do the same for the one lock gate (LockGate.firstKept against locks.js
  * lockedChange, LOCK-4.13): the same row, locks, runs and Undo column ("-": every case is an
  * edit; an Undo or Redo is left out by its caller, pinned through the real saves instead:
- * GeneratedLocksTest undoAndRedoRestoreTheLocksFromBeforeTheirStep, saveQueue.test.js); then the
+ * GeneratedLocksTest undoAndRedoRestoreTheMarksFromBeforeTheirStep, saveQueue.test.js); then the
  * first locked cell the runs would alter (judged on the locks before the edit), or "-" for none.
  */
 @IsTest
@@ -35,22 +36,29 @@ private class GeneratedEditLocksTest {
   };
 
   public static final List<String> LOCK_CASES = new List<String>{
-    'places an activity; ,,; ; 2|A:a1; -; 2',
+    'places an activity; ,,; ; 2|A:a1; -; 2h',
+    'changes a cell changed by hand; ,2,; 2h; 2|A:a2; -; 2h',
+    'an edit made over a lock leaves only changed by hand; ,2,; 2; 2|A:a2; -; 2h',
+    'clears a cell changed by hand: free again; ,2,; 2h; 2|; -; ',
+    'fills a cell cleared by hand; ,,; 2h; 2|A:a1; -; 2h',
     'clears a locked cell; ,2,; 2; 2|; -; ',
-    'lengthens an unlocked activity; ,2,; ; 3|^A:a1; -; 2 3',
-    'shortens an activity; ,2,^; ; 3|; -; 2',
-    'shortens an activity of three; 2,^,^; ; 3|; -; 1 2',
-    'clears the end of a locked placement; ,2,^; 2 3; 3|; -; 2',
+    'lengthens an unlocked activity; ,2,; ; 3|^A:a1; -; 2h 3h',
+    'shortens an activity; ,2,^; ; 3|; -; 2h',
+    'shortens an activity of three; 2,^,^; ; 3|; -; 1h 2h',
+    'shortens an activity locked at its start: the lock stays; 2,^,^; 1; 3|; -; 1b 2h',
+    'clears the end of a locked placement; ,2,^; 2 3; 3|; -; 2b',
     'clears a whole two-block placement; ,2,^; 2 3; 2|+; -; ',
     'places a fixed activity; ,,; ; 1|F:f2; -; ',
-    'clears a fixed activity: locked empty; 1,,; ; 1|; -; 1',
-    'covers a fixed activity: locked; 1,,; ; 1|A:a1; -; 1',
-    'moves a fixed activity: where it was locked empty; 1,,; ; 1|+F:f1; -; 1',
-    'leaves another bunk alone; ,,; g2:2; 2|A:a1; -; 2 g2:2',
-    'two runs in a row; ,,; ; 2|A:a1 / 3|^A:a1; -; 2 3',
-    'a second run reaches past its blocks; 2,,; ; 2|^A:a1 / 1|A:a2; -; 1 2',
+    'clears a fixed activity: kept empty; 1,,; ; 1|; -; 1h',
+    'covers a fixed activity: changed by hand; 1,,; ; 1|A:a1; -; 1h',
+    'moves a fixed activity: where it was kept empty; 1,,; ; 1|+F:f1; -; 1h',
+    'leaves another bunk alone; ,,; g2:2; 2|A:a1; -; 2h g2:2',
+    'two runs in a row; ,,; ; 2|A:a1 / 3|^A:a1; -; 2h 3h',
+    'a second run reaches past its blocks; 2,,; ; 2|^A:a1 / 1|A:a2; -; 1h 2h',
     'undo takes the locks to restore; ,2,^; 2; 2|+; 1 3; 3',
     'undo keeps a lock outside the run; ,2,^; 1 2; 2|+; 1 3; 1 3',
+    'undo puts back what was changed by hand; ,2,; ; 2|; 2h; 2h',
+    'undo puts back a lock on a cell changed by hand; ,2,; 2; 2|; 2b; 2b',
     'undo to no locks; ,2,^; 2 3; 2|+; ; ',
     'undo keeps a lock set after its step; ,,; 2; 2|A:a1; 2; 2',
     'redo keeps a lock set after its step; ,2,; 2; 2|; 2; 2'
@@ -65,7 +73,7 @@ private class GeneratedEditLocksTest {
 
   // LOCK-1.1
   @IsTest
-  static void theServerLocksWhatTheEditorWorksOut() {
+  static void theServerMarksWhatTheEditorWorksOut() {
     for (String spec : LOCK_CASES) {
       List<String> parts = spec.split(';', -1);
       ScheduleGrid grid = gridOf(parts[1].trim(), parts[2].trim());
@@ -74,8 +82,8 @@ private class GeneratedEditLocksTest {
       }
       Assert.areEqual(
         parts[5].trim(),
-        lockedIn(grid),
-        parts[0] + ': the cells locked after'
+        markedIn(grid),
+        parts[0] + ': the cells with a mark after'
       );
     }
   }
@@ -123,7 +131,7 @@ private class GeneratedEditLocksTest {
     grid.rows.add(row.split(',', -1));
     grid.rows.add(new List<String>{ '', '', '' });
     for (String cell : words(locked)) {
-      ScheduleGridLocks.lock(grid, cellAt(cell));
+      ScheduleGridLocks.put(grid, cellAt(cell), markOf(cell));
     }
     return grid;
   }
@@ -145,14 +153,15 @@ private class GeneratedEditLocksTest {
     }
     run.after = after;
     if (target != '-') {
-      Set<String> restore = new Set<String>(words(target));
       run.locksAfter = new List<String>();
       for (Integer i = 0; i < after.size(); i++) {
-        run.locksAfter.add(
-          restore.contains(String.valueOf(first + i + 1))
-            ? ScheduleGridLocks.LOCKED
-            : ''
-        );
+        run.locksAfter.add('');
+      }
+      for (String cell : words(target)) {
+        Integer i = cellAt(cell)[1] - first;
+        if (i >= 0 && i < after.size()) {
+          run.locksAfter[i] = markOf(cell);
+        }
       }
     }
     new GeneratedEdits()
@@ -169,19 +178,36 @@ private class GeneratedEditLocksTest {
     return String.valueOf(ITEMS.indexOf(identity) + 1);
   }
 
-  /** "2" is Bunk 1's second block; "g2:2" Bunk 2's. */
+  /** "2" is Bunk 1's second block; "g2:2" Bunk 2's; whatever its mark ("2h"). */
   private static List<Integer> cellAt(String cell) {
-    return cell.startsWith('g2:')
-      ? new List<Integer>{ 1, Integer.valueOf(cell.substringAfter(':')) - 1 }
-      : new List<Integer>{ 0, Integer.valueOf(cell) - 1 };
+    return new List<Integer>{
+      cell.startsWith('g2:') ? 1 : 0,
+      Integer.valueOf(cell.removeStart('g2:').left(1)) - 1
+    };
   }
 
-  private static String lockedIn(ScheduleGrid grid) {
+  /** The mark a cell is written with: "2" locked, "2h" changed by hand, "2b" both. */
+  private static String markOf(String cell) {
+    if (cell.endsWith('h')) {
+      return ScheduleGridLocks.BY_HAND;
+    }
+    return cell.endsWith('b')
+      ? ScheduleGridLocks.LOCKED_BY_HAND
+      : ScheduleGridLocks.LOCKED;
+  }
+
+  private static String markedIn(ScheduleGrid grid) {
+    Map<String, String> said = new Map<String, String>{
+      ScheduleGridLocks.LOCKED => '',
+      ScheduleGridLocks.BY_HAND => 'h',
+      ScheduleGridLocks.LOCKED_BY_HAND => 'b'
+    };
     List<String> cells = new List<String>();
     for (Integer g = 0; g < 2; g++) {
       for (Integer b = 0; b < 3; b++) {
-        if (ScheduleGridLocks.isLocked(grid, g, b)) {
-          cells.add((g == 0 ? '' : 'g2:') + (b + 1));
+        String mark = ScheduleGridLocks.markAt(grid, g, b);
+        if (mark != '') {
+          cells.add((g == 0 ? '' : 'g2:') + (b + 1) + said.get(mark));
         }
       }
     }

@@ -37,9 +37,38 @@ public with sharing class LockGate {
 
     /** Whether the time block's cell may not change. */
     private Boolean keeps(Integer b) {
-      return byBuild
-        ? ScheduleGridLocks.isKept(locked, g, b)
-        : ScheduleGridLocks.isLocked(locked, g, b);
+      for (Integer each : over(b)) {
+        if (byBuild && ScheduleGridLocks.isKept(locked, g, each)) {
+          return true;
+        }
+      }
+      return isLockedAt(b);
+    }
+
+    /** Whether the time block's cell is locked, not only changed by hand. */
+    public Boolean isLockedAt(Integer b) {
+      for (Integer each : over(b)) {
+        if (ScheduleGridLocks.isLocked(locked, g, each)) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    /** The time blocks whose marks a cell answers to: its own, and for a build its whole placement's (LOCK-4.1). */
+    private List<Integer> over(Integer b) {
+      List<Integer> blocks = new List<Integer>{ b };
+      if (byBuild) {
+        for (Integer i = b; i > 0 && SlotIds.isCarryOn(was[i]); i--) {
+          blocks.add(i - 1);
+        }
+        for (
+          Integer i = b + 1; i < was.size() && SlotIds.isCarryOn(was[i]); i++
+        ) {
+          blocks.add(i);
+        }
+      }
+      return blocks;
     }
   }
 

@@ -77,7 +77,7 @@ describe("checks: the bronze dots", () => {
     // Manual Build: every placement is the director's.
     const manual = checkWeek(days, model(zoo, { byHand: true }), words);
     expect(manual.flags.size).toBe(0);
-    // Generated: the director's hand edit is locked; the build's own placement still says it.
+    // Generated: the director's hand edit is kept; the build's own placement still says it.
     const generated = checkWeek(
       days,
       model(zoo, { locked: new Set([`${MON}|g1|t1`]) }),

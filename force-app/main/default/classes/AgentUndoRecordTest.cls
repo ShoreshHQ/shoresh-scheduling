@@ -97,6 +97,9 @@ private class AgentUndoRecordTest {
       when 'keeping' {
         making.keeping(idOf(step[1]), (String) step[2]);
       }
+      when 'finding' {
+        making.finding(cellsOf((List<Object>) step[1]));
+      }
       when 'naming' {
         making.naming((String) step[1]);
       }
@@ -104,6 +107,20 @@ private class AgentUndoRecordTest {
         Assert.fail('No step ' + step[0] + '.');
       }
     }
+  }
+
+  private static List<GeneratedWeek.Cell> cellsOf(List<Object> written) {
+    List<GeneratedWeek.Cell> cells = new List<GeneratedWeek.Cell>();
+    for (Object each : written) {
+      Map<String, Object> at = (Map<String, Object>) each;
+      GeneratedWeek.Cell cell = new GeneratedWeek.Cell();
+      cell.dateValue = Date.valueOf((String) at.get('dateValue'));
+      cell.groupId = (String) at.get('groupId');
+      cell.blockId = (String) at.get('blockId');
+      cell.mark = (String) at.get('mark');
+      cells.add(cell);
+    }
+    return cells;
   }
 
   /** The record as the connector sends it back: through JSON, as the answer carried it. */

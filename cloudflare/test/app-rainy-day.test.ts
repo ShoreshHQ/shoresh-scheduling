@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
 import { ask, tab, refusedWith } from "./app-doors.ts";
 import {
+  bare,
   ARCHERY,
   CRAFTS,
   DAYS,
@@ -67,10 +68,10 @@ for (const screen of ["Generated", "Manual"] as const satisfies Screen[]) {
       isUndo = false,
       seen?: string | null
     ): Promise<Saved> => {
-      const seenLocks = new Map<string, string>();
+      const seenMarks = new Map<string, string>();
       for (const [group] of cells) {
         const [cell = ""] = await weeks.row(screen, ONE, 0, group);
-        seenLocks.set(group, cell.endsWith("*") ? "1" : "");
+        seenMarks.set(group, cell.endsWith("+") ? "2" : "");
       }
       const edit = {
         runs: cells.map(([groupId, was, now]) => ({
@@ -81,8 +82,8 @@ for (const screen of ["Generated", "Manual"] as const satisfies Screen[]) {
           before: [was],
           after: [now],
           ...(screen === "Generated" && {
-            locksBefore: [seenLocks.get(groupId) ?? ""],
-            ...(isUndo && { locksAfter: [""] })
+            locksBefore: [seenMarks.get(groupId) ?? ""],
+            ...(isUndo && { locksAfter: ["2"] })
           })
         })),
         ...(rain !== undefined && { rain })
@@ -200,10 +201,7 @@ for (const screen of ["Generated", "Manual"] as const satisfies Screen[]) {
       assert.deepEqual(await marks(), AFTER);
       weeks.reload();
       assert.deepEqual(await marks(), AFTER);
-      assert.equal(
-        (await weeks.row(screen, ONE, 0, "g00"))[0]?.replace("*", ""),
-        MUSIC
-      );
+      assert.equal(bare((await weeks.row(screen, ONE, 0, "g00"))[0]), MUSIC);
     });
 
     it("neither is kept when the tab is full or the cell was changed since", async () => {
@@ -323,10 +321,7 @@ for (const screen of ["Generated", "Manual"] as const satisfies Screen[]) {
         save(cells, on("2026-07-25", full(ARCHERY))),
         refusedWith("That day is not in this schedule. Reload the page.")
       );
-      assert.equal(
-        (await weeks.row(screen, ONE, 0, "g00"))[0]?.replace("*", ""),
-        ARCHERY
-      );
+      assert.equal(bare((await weeks.row(screen, ONE, 0, "g00"))[0]), ARCHERY);
     });
 
     it("the version from before brings the dry day back, and one from after its marks", async () => {
@@ -393,9 +388,9 @@ for (const screen of ["Generated", "Manual"] as const satisfies Screen[]) {
       const said = "Day 1: rainy day, stays as it is";
       assert.ok((await applying(scheduleId, TWO)).includes(said));
       const there = await weeks.row(screen, TWO, 0, "g00");
-      assert.notEqual(there[0]?.replace("*", ""), MUSIC);
+      assert.notEqual(bare(there[0]), MUSIC);
       const tuesday = await weeks.row(screen, TWO, 1, "g00");
-      assert.equal(tuesday[0]?.replace("*", ""), CRAFTS);
+      assert.equal(bare(tuesday[0]), CRAFTS);
       // And back: nothing comes into it, nothing goes from it.
       const back = await applying(
         `${screen.toLowerCase()}-${PROGRAM}-${TWO}`,

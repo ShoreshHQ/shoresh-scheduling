@@ -63,7 +63,7 @@ export function progressLines(
       case "read":
         return "Reading your setup";
       case "fixed":
-        return `Putting in what's locked, ${words.manyIn("FixedActivity")} and ${words.manyIn("RecurringActivity")}`;
+        return `Putting in what you changed or locked, ${words.manyIn("FixedActivity")} and ${words.manyIn("RecurringActivity")}`;
       case "options":
         return when(
           [block, group, day],

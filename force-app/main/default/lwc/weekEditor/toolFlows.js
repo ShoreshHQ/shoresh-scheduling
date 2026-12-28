@@ -123,6 +123,13 @@ export function runTool(page, asked, { keepFocus = false } = {}) {
   page.focusToolUndoAfterRender = !keepFocus;
 }
 
+/** A step just made on the grid says what it replaced, with its Undo; nothing replaced, no line. */
+export function sayReplaced(page, label, said) {
+  if (said) {
+    showToolNotice(page, label, said, page.stepSeq);
+  }
+}
+
 function showToolNotice(page, label, said, stepId, joiner = ". ") {
   page.toolNotice = {
     label,

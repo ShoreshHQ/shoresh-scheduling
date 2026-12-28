@@ -318,3 +318,68 @@ describe("copy and paste", () => {
     });
   });
 });
+
+// Greg, 2026-12-27: a hand edit isn't locked, so what the person puts over it goes in, and says so.
+describe("replacing cells changed by hand", () => {
+  const MON = "2026-06-29";
+  // Bunk 1: Soccer changed by hand, Boating with only its second block marked. Bunk 2: Soccer as
+  // built, Gym games changed by hand. Bunk 3: Period 1 cleared by hand.
+  const BY_HAND = new Set(
+    ["g1|t1", "g1|t3", "g2|t2", "g3|t1"].map((at) => `${MON}|${at}|hand`)
+  );
+
+  it("an event names each one once, a longer one whole, and the cell cleared by hand", () => {
+    const range = { day: 0, groups: [0, 1, 2], top: 0, bottom: 1 };
+    const placed = (ctx) => placeOverRange(ctx, range, "S:ev1", "Color War");
+    expect(placed(ctxOf(draftOf(), BY_HAND)).said).toBe(
+      "Replaced 4 changed by hand: Soccer · Bunk 1 · Monday; Boating · Bunk 1 · Monday; Gym games · Bunk 2 · Monday; Cleared by hand · Bunk 3 · Monday."
+    );
+    // As built, and on Manual Build (no marks): nothing to say.
+    expect(placed(ctxOf(draftOf(), new Set())).said).toBeNull();
+    expect(placed(ctxOf()).said).toBeNull();
+  });
+
+  it("one between two that change, already holding the same, isn't named", () => {
+    const by = new Set([`${MON}|g1|t2|hand`]);
+    const draft = draftOf(["2,4,2", ",,", ",,"]);
+    const event = { kind: "S", id: "ev1", name: "Color War" };
+    draft.schedule.days[0].items = [...ITEMS, event];
+    const range = { day: 0, groups: [0], top: 0, bottom: 2 };
+    const step = placeOverRange(
+      ctxOf(draft, by),
+      range,
+      "S:ev1",
+      "Color War",
+      true
+    );
+    expect(step.runs.map((r) => r.before)).toEqual([
+      ["A:gym", "S:ev1", "A:gym"]
+    ]);
+    expect(step.said).toBeNull();
+  });
+
+  it("a paste names them, but not one that already holds the same", () => {
+    const ctx = ctxOf(draftOf(), BY_HAND);
+    const copied = copyRange(ctx, {
+      day: 0,
+      groups: [1],
+      top: 0,
+      bottom: 1
+    });
+    const step = pasteOnDay(ctx, copied.clip, { day: 0, group: 0, block: 0 });
+    // Bunk 1 has Soccer in Period 1 already; Gym games takes the place of Boating.
+    expect(step.said).toBe(
+      "Replaced 1 changed by hand: Boating · Bunk 1 · Monday."
+    );
+  });
+
+  it("a rainy day names those it switched, in the same words", () => {
+    const draft = draftOf();
+    expect(rainyDay(ctxOf(draft, BY_HAND), draft, MON).said).toBe(
+      "1 switched to rain plans, 1 full. Replaced 1 changed by hand: Soccer · Bunk 1 · Monday."
+    );
+    expect(rainyDay(ctxOf(draft, new Set()), draft, MON).said).toBe(
+      "1 switched to rain plans, 1 full"
+    );
+  });
+});

@@ -793,7 +793,7 @@ const CAPABILITIES = [
     ...change(
       "change_cell_length",
       "move_cell",
-      "Make a cell's activity longer or shorter. As dragging its bottom handle on Generated Schedule or Manual Build does: it keeps its start and ends at the time named, from any cell of it. Longer needs Open cells: anything already there refuses it, and nothing is moved aside. A cell you locked refuses it, on the placement or in the way; a fixed or recurring activity changes as on the screen; a special event or elective set has no handle. On Generated Schedule what is left of an activity is then locked (unlock_cells to change it again) and cells it frees are Open; a fixed or recurring activity isn't locked, and a cell it frees is locked empty. Manual Build has no locks. As on the screen, undo_last_change takes it back until the AI app is closed.",
+      "Make a cell's activity longer or shorter. As dragging its bottom handle on Generated Schedule or Manual Build does: it keeps its start and ends at the time named, from any cell of it. Longer needs Open cells: anything already there refuses it, and nothing is moved aside. A cell you locked refuses it, on the placement or in the way; a fixed or recurring activity changes as on the screen; a special event or elective set has no handle. On Generated Schedule a build then keeps what is left of an activity, and cells it frees are Open; a cell a fixed or recurring activity frees is kept empty. As on the screen, undo_last_change takes it back until the AI app is closed.",
       {
         day: CELL.day,
         group: CELL.group,
@@ -840,7 +840,7 @@ const CAPABILITIES = [
     ...change(
       "copy_cells",
       "copy_cells",
-      "Copy cells and paste them elsewhere in the week. As the Daily View's Copy and Paste do: one or more groups side by side (in the day's order), from one time through another on one day, pasted with their top left at another day, group and time. What is copied goes in whole, a copied Open cell clears what is there, a locked cell stays, and what can't go is left out and said. As on the screen, undo_last_change takes it back until the AI app is closed.",
+      "Copy cells and paste them elsewhere in the week. As the Daily View's Copy and Paste do: one or more groups side by side (in the day's order), from one time through another on one day, pasted with their top left at another day, group and time. What is copied goes in whole, a copied Open cell clears what is there, a locked cell stays, and what can't go is left out and said, as is a hand edit it replaces. As on the screen, undo_last_change takes it back until the AI app is closed.",
       {
         day: CELL.day,
         groups: {
@@ -980,7 +980,7 @@ const CAPABILITIES = [
     ...buildMenuAction(
       "try_another_option",
       "TryAnother",
-      "Build the next option of a built week. As Generated Schedule's Try Another does: built fresh, so hand edits that aren't locked are replaced; locked cells are kept. The week is kept in Versions first (\"Before Try Another\"); as on the screen there is no Undo: restore that version to go back."
+      'Build the next option of a built week. As Generated Schedule\'s Try Another does: built fresh, around what the person chose: locked cells and hand edits are kept. The week is kept in Versions first ("Before Try Another"); as on the screen there is no Undo: restore that version to go back.'
     )
   },
   {
@@ -989,7 +989,7 @@ const CAPABILITIES = [
     ...buildMenuAction(
       "bring_back_option",
       "BringBack",
-      "Bring back an earlier option of a built week. As the Option rows of Generated Schedule's Build menu do: that option is built again on the week as set up now, so hand edits that aren't locked are replaced; locked cells are kept. The week is kept in Versions first (\"Before Try Another\"); as on the screen there is no Undo: restore that version to go back. An option above the week's current one hasn't been tried: try_another_option builds the next.",
+      "Bring back an earlier option of a built week. As the Option rows of Generated Schedule's Build menu do: that option is built again on the week as set up now, around what the person chose: locked cells and hand edits are kept. The week is kept in Versions first (\"Before Try Another\"); as on the screen there is no Undo: restore that version to go back. An option above the week's current one hasn't been tried: try_another_option builds the next.",
       {
         option: {
           type: "number",
@@ -1006,7 +1006,7 @@ const CAPABILITIES = [
     ...buildMenuAction(
       "fill_open_cells",
       "FillOpen",
-      "Fill a built week's Open cells. As Fill the Open Cells in Generated Schedule's Build menu does: filled cells stay, and a cell locked empty stays empty. As on the screen, no version is kept and there is no Undo."
+      "Fill a built week's Open cells. As Fill the Open Cells in Generated Schedule's Build menu does: filled cells stay, and a cell locked empty or cleared by hand stays empty. As on the screen, no version is kept and there is no Undo."
     )
   },
   {
@@ -1015,7 +1015,7 @@ const CAPABILITIES = [
     ...buildMenuAction(
       "start_over_week",
       "StartOver",
-      'Start a built week over. As Start Over in Generated Schedule\'s Build menu does: every activity is cleared and every lock lifted; the rest of each cell stays (fixed and recurring activities, elective sets, special events, things not set up yet), and so does a day a special day replaces. The week is kept in Versions first ("Before Start Over"), and undo_last_change brings it back until the AI app is closed.'
+      'Start a built week over. As Start Over in Generated Schedule\'s Build menu does: every activity is cleared, and every lock and hand edit with it; the rest of each cell stays (fixed and recurring activities, elective sets, special events, things not set up yet), and so does a day a special day replaces. The week is kept in Versions first ("Before Start Over"), and undo_last_change brings it back until the AI app is closed.'
     )
   },
   {
@@ -1223,7 +1223,7 @@ const CAPABILITIES = [
     family: "checks",
     does: "draft",
     description:
-      "Read a week's draft as its screen shows it now. Generated Schedule or Manual Build; it can differ from the published week. checks comes first: the counter's words, as read_week_checks gives them; on Generated Schedule, seen is for cell changes, lock_cells and unlock_cells. rows: what each group does, day by day and time by time (Open where nothing is), in the order columns names; notes say locked where the screen shows a padlock (a fixed or recurring activity always has one, and unlock_cells doesn't lift it), away, and special event, elective set, fixed or recurring activity, in the camp's words. special_days: the days a special day takes over (their cells are read_special_schedule's); days_not_read: days that couldn't be read; not_placed: what had no room because its cell was taken: say so. Two groups of one name are named with their division (Bunk 1 (Juniors)); groups_with_the_same_name lists any still alike, which the camp needs to fix: say so. A big camp's week is long: ask for one day or one group at a time.",
+      "Read a week's draft as its screen shows it now. Generated Schedule or Manual Build; it can differ from the published week. checks comes first: the counter's words, as read_week_checks gives them; on Generated Schedule, seen is for cell changes, lock_cells and unlock_cells. rows: what each group does, day by day and time by time (Open where nothing is), in the order columns names; notes say locked where the screen shows a padlock (a fixed or recurring activity always has one, and unlock_cells doesn't lift it), changed by hand or cleared by hand (a build keeps it; anyone may still change it), away, and special event, elective set, fixed or recurring activity, in the camp's words. special_days: the days a special day takes over (their cells are read_special_schedule's); days_not_read: days that couldn't be read; not_placed: what had no room because its cell was taken: say so. Two groups of one name are named with their division (Bunk 1 (Juniors)); groups_with_the_same_name lists any still alike, which the camp needs to fix: say so. A big camp's week is long: ask for one day or one group at a time.",
     about:
       "This week's draft on its screen (Generated Schedule or Manual Build), exactly as the screen shows it now, which can differ from the published week. Its checks are the screen's counter: anything not listed, Shoresh didn't find.",
     inputSchema: {
@@ -1252,7 +1252,7 @@ const CAPABILITIES = [
     family: "checks",
     does: "counter",
     description:
-      "Read a week's checks. Exactly as the counter on Generated Schedule or Manual Build shows them, in its words: cells placed, still needed, priorities met, and its lines (Open cells and why, activities short of their weekly goal or over their limit, things to look at, notes), each saying whether it has an Accept. While setup has changed since the week was built and it can be updated to match, things to look at begins with \"Changed since: setup\" (nothing to accept: read_setup_changes lists the changes), as the screen's list does and counts it. movement: groups that often change area of camp in a day, a note and never a problem, with nothing to accept. Lines accepted and no worse since are left out, as on the screen. On Generated Schedule it also lists the locked cells and gives seen, for cell changes, lock_cells and unlock_cells. Worked out on this computer with the screen's own code, from the week as it is now (built, not necessarily published).",
+      "Read a week's checks. Exactly as the counter on Generated Schedule or Manual Build shows them, in its words: cells placed, still needed, priorities met, and its lines (Open cells and why, activities short of their weekly goal or over their limit, things to look at, notes), each saying whether it has an Accept. While setup has changed since the week was built and it can be updated to match, things to look at begins with \"Changed since: setup\" (nothing to accept: read_setup_changes lists the changes), as the screen's list does and counts it. movement: groups that often change area of camp in a day, a note and never a problem, with nothing to accept. Lines accepted and no worse since are left out, as on the screen. An Open line with cleared_by_hand is a cell the person emptied on purpose: say so if it matters, and never offer to fill it. needs_a_look is the screen's own mark: true for any cell not filled (listed with a reason or not) and any line left but those cleared by hand; a Manual Build week that is only Open or short isn't marked. On Generated Schedule it also lists the locked cells and gives seen, for cell changes, lock_cells and unlock_cells. Worked out on this computer with the screen's own code, from the week as it is now (built, not necessarily published).",
     about:
       "The counter for this week on its screen (Generated Schedule or Manual Build), exactly as the screen shows it now. These are all of Shoresh's checks of the week: anything not listed, Shoresh didn't find.",
     inputSchema: {
@@ -1386,7 +1386,7 @@ const CAPABILITIES = [
     ...act(
       "apply_to_other_weeks",
       "apply_to_other_weeks",
-      "Repeat a week on another week. As the Versions panel's Apply to Other Weeks does: each day goes onto the same weekday (in a numbered-days season, the same Day number). It works in every season, on Generated Schedule and on Manual Build. With from, it is Generated Schedule's Copy from another week instead: that one of week's schedules (its Generated Schedule, published schedule or a version) goes onto to_week's Generated Schedule. Only when the person asked; nothing else ever changes another week. One target week per call: call it for each and show the person all the answers together. A locked cell there is kept and listed; a cell that can't go (a day or time that week lacks, a group away or not at camp, an activity not running then, a special event) stays Open and is listed; what that week has now goes to its Versions first; on Generated Schedule the cells it fills are locked so a later build keeps them; its published schedule stays until published again.",
+      "Repeat a week on another week. As the Versions panel's Apply to Other Weeks does: each day goes onto the same weekday (in a numbered-days season, the same Day number). It works in every season, on Generated Schedule and on Manual Build. With from, it is Generated Schedule's Copy from another week instead: that one of week's schedules (its Generated Schedule, published schedule or a version) goes onto to_week's Generated Schedule. Only when the person asked; nothing else ever changes another week. One target week per call: call it for each and show the person all the answers together. A locked cell there is kept and listed; a cell that can't go (a day or time that week lacks, a group away or not at camp, an activity not running then, a special event) stays Open and is listed; what that week has now goes to its Versions first; on Generated Schedule a cell changed by hand there is replaced, named before the person says yes, and a later build keeps the cells it fills; its published schedule stays until published again.",
       {
         ...EITHER_WEEK,
         to_week: {
@@ -1444,7 +1444,7 @@ const CAPABILITIES = [
     ...act(
       "unlock_cells",
       "unlock_cells",
-      'Unlock cells. As Generated Schedule\'s Lock menu Unlock does: one cell (day, group and time), a group\'s day (group and day), a whole day (day, group "all") or a whole group (group, day "all"). Nothing changes until the week is built again. Send the seen from read_week_checks.',
+      'Unlock cells. As Generated Schedule\'s Lock menu Unlock does: one cell (day, group and time), a group\'s day (group and day), a whole day (day, group "all") or a whole group (group, day "all"). Nothing changes until the week is built again, and a cell also changed by hand is still kept then (setting it to Open frees it). Send the seen from read_week_checks.',
       LOCK_FIELDS,
       ["day", "group", "seen"]
     ),
@@ -2093,7 +2093,7 @@ const CAPABILITIES = [
     }
   },
   {
-    // Only when it replaces a placement or a cell locked empty (LOCK-5.6).
+    // Only when it replaces a placement or a cell kept empty (LOCK-5.6).
     asksFirst: true,
     title: "Update a week to match setup",
     hints: REPLACES,
@@ -2101,7 +2101,7 @@ const CAPABILITIES = [
     api: "update_to_match_setup",
     method: "POST",
     description:
-      'Update a week to match setup. As "Update to Match Setup" on Generated Schedule or Manual Build does, for the changes named by key. Send the seen from read_setup_changes. Only a change that replaces a placement (locked or not) or a cell locked empty is asked about first; one marked as replacing what was chosen by hand takes away the person\'s own choice. It keeps the week in Versions ("Before Update to Match Setup") only when it makes such a change; as on the screen there is no Undo: restore that version to go back.',
+      'Update a week to match setup. As "Update to Match Setup" on Generated Schedule or Manual Build does, for the changes named by key. Send the seen from read_setup_changes. Only a change that replaces a placement (locked or not) or a cell locked or cleared by hand to stay empty is asked about first; one marked as replacing what was chosen by hand takes away the person\'s own choice. It keeps the week in Versions ("Before Update to Match Setup") only when it makes such a change; as on the screen there is no Undo: restore that version to go back.',
     inputSchema: {
       type: "object",
       properties: {
@@ -2165,7 +2165,7 @@ const CAPABILITIES = [
     ...change(
       "place_special_event",
       "place_special_event",
-      "Put a special event over cells of a week. As choosing it from the Special Events list on Generated Schedule or Manual Build does: one or more groups side by side (in the day's order) from one time through another on one day. Whatever was there goes, whole (a fixed or recurring activity too, as a hand edit may); a locked cell refuses it. Read the week first and tell the person what will be replaced. As on the screen, undo_last_change takes it back until the AI app is closed.",
+      "Put a special event over cells of a week. As choosing it from the Special Events list on Generated Schedule or Manual Build does: one or more groups side by side (in the day's order) from one time through another on one day. Whatever was there goes, whole (a fixed or recurring activity too, as a hand edit may); a locked cell refuses it, and the answer names each hand edit it replaced. Read the week first and tell the person what will be replaced. As on the screen, undo_last_change takes it back until the AI app is closed.",
       {
         event: {
           type: "string",

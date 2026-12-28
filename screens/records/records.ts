@@ -398,7 +398,7 @@ const run = record({
   after: list(slot, 1000),
   /** Each one's mark when the person saw it. */
   locked: list(mark, 1000),
-  /** For Undo and Redo: the marks it leaves. Otherwise null: what is placed is locked (LOCK-1.1). */
+  /** For Undo and Redo: the marks it leaves. Otherwise null: what is placed is changed by hand (LOCK-1.1). */
   leaves: orNull(list(mark, 1000))
 });
 export type Run = Of<typeof run>;
@@ -436,5 +436,14 @@ export type Change = Of<typeof change>;
  * `seen` is of the week as its sender now holds it. The very one that was sent back: the week or its
  * setup has something else its sender hasn't read, so it is read again.
  */
-export const saved = record({ seen });
+const markFound = record({ date, group: id, timeBlock: id, mark });
+export type MarkFound = Of<typeof markFound>;
+export const saved = record({
+  seen,
+  /**
+   * The cells of an edit made by hand whose mark wasn't the one its sender saw, each with the mark it
+   * had: someone changed it by hand to what it held, so its Undo puts that back (LOCK-5.2).
+   */
+  marksFound: list(markFound, MANY)
+});
 export type Saved = Of<typeof saved>;

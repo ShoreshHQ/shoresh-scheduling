@@ -244,7 +244,7 @@ describe("the app, walked", () => {
     }));
 
   for (const key of ["small", "medium"] as const) {
-    it(`starts a week over that has a cell put by hand, which locks it, and says nothing is wrong: ${key}`, () =>
+    it(`starts a week over that has a cell put by hand and one locked, and says nothing is wrong: ${key}`, () =>
       chrome.walked(
         DESK,
         async (page) => {
@@ -257,13 +257,15 @@ describe("the app, walked", () => {
           const week = weekOn(page, "generated-schedule");
           const now = await week.all();
           const { one, other } = twoOf(now);
+          // The made-up camp comes with one cell locked.
+          const padlock = page.locator("c-schedule-grid .cell-lock");
+          assert.equal(await padlock.count(), 1);
           await week.drag(week.at(one), week.at(other));
           await week.shows(now, {
-            [one]: `${now[other] ?? ""}*`,
-            [other]: `${now[one] ?? ""}*`
+            [one]: now[other] ?? "",
+            [other]: now[one] ?? ""
           });
-          const padlock = page.locator("c-schedule-grid .cell-lock");
-          assert.ok((await padlock.count()) > 0, "the dragged cell is locked");
+          assert.equal(await padlock.count(), 1, "a dragged cell isn't locked");
           await week.choose("build-menu", '[data-id="build-StartOver"]');
           await page.waitForTimeout(1500);
           await picture(page, "19-started-over-with-a-lock");
@@ -275,16 +277,8 @@ describe("the app, walked", () => {
           // The two that were traded are not where they were put, and nothing is locked.
           await padlock.first().waitFor({ state: "detached" });
           const after = await week.all();
-          assert.notEqual(
-            after[one],
-            `${now[other] ?? ""}*`,
-            "the activities went"
-          );
-          assert.notEqual(
-            after[other],
-            `${now[one] ?? ""}*`,
-            "the activities went"
-          );
+          assert.notEqual(after[one], now[other], "the activities went");
+          assert.notEqual(after[other], now[one], "the activities went");
           assert.equal(await padlock.count(), 0, "no cell stays locked");
         },
         { at: `try/${key}/` }

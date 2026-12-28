@@ -391,8 +391,8 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
       expect.objectContaining({
         before: [`A:${soccer}`, `^A:${soccer}`],
         after: [`A:${art}`, ""],
-        // Locked by the edit (a hand edit is a lock), unlocked again by its Undo, as on screen.
-        locksBefore: ["1", "1"],
+        // Changed by hand by the edit, and as it was built again by its Undo, as on screen.
+        locksBefore: ["2", "2"],
         locksAfter: ["", ""]
       })
     ]);
@@ -431,7 +431,7 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
     expect(sf.seen[2].body.held[SCHEDULE].runs).toEqual([
       expect.objectContaining({
         after: [`A:${art}`, ""],
-        locksBefore: ["1", "1"],
+        locksBefore: ["2", "2"],
         locksAfter: ["2", ""]
       })
     ]);
@@ -445,6 +445,46 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
       ok: false,
       status: 400,
       text: "Locked: Bunk 2 · Monday · Period 2"
+    });
+  });
+
+  // LOCK-5.2
+  it("aMarkTheSaveFoundIsPutBack: someone changed the cell by hand since the read, to what it held, and Undo leaves their mark", async () => {
+    const label = "Placed Soccer · Bunk 1 · Monday · Period 2";
+    const marks_found = [
+      {
+        dateValue: "2026-06-29",
+        groupId: inputs.groups[0].Id,
+        blockId: inputs.timeBlocks[2].Id,
+        mark: "2"
+      }
+    ];
+    const sf = sfAnswering([
+      READ,
+      answer({
+        message: `${label}.`,
+        undo: undoAnswer("edit", label, { marks_found })
+      }),
+      answer(ASKS)
+    ]);
+    await call(
+      "change_schedule_cell",
+      {
+        ...WEEK,
+        day: "Monday",
+        group: "Bunk 1",
+        time: "Period 2",
+        was: "Art",
+        activity: "Soccer",
+        seen: "before"
+      },
+      sf
+    );
+    await call("undo_last_change", WEEK, sf);
+    expect(sf.seen[2].body.held[SCHEDULE].runs[0]).toMatchObject({
+      after: [`A:${art}`, ""],
+      locksBefore: ["2", "2"],
+      locksAfter: ["2", ""]
     });
   });
 
@@ -584,7 +624,7 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
   // API-1.14: a Lock between an edit and its Undo, as on the screen (weekEditor lockChosen).
   it("undoGoesOnPastALock: the history is kept, Undo is from the week the Lock left, and a cell the Lock reached keeps its lock", async () => {
     const label = "Placed Soccer · Bunk 1 · Monday · Period 2";
-    // The week as the edit left it: Soccer over Period 2 and 3 for Bunk 1, both locked.
+    // The week as the edit left it: Soccer over Period 2 and 3 for Bunk 1, by hand.
     const edited = JSON.parse(READ.slice(READ.indexOf("{")));
     edited.inputs.days = edited.inputs.days.map((day, d) =>
       d === 0
@@ -595,7 +635,7 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
               { id: soccer, name: "Soccer", kind: "A", gone: false }
             ],
             rows: ["1,2,4,^", "1,3,2,"],
-            locks: [",,1,1", ",,1,"]
+            locks: [",,2,2", ",,1,"]
           }
         : day
     );
@@ -654,7 +694,7 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
       expect.objectContaining({
         before: [`A:${soccer}`, `^A:${soccer}`],
         after: [`A:${art}`, ""],
-        locksBefore: ["1", "1"],
+        locksBefore: ["3", "3"],
         locksAfter: ["1", "1"]
       })
     ]);
