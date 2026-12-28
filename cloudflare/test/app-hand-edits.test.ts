@@ -234,6 +234,8 @@ describe("a cell changed by hand, told apart from a locked one", () => {
       assert.equal(built.conflict, false);
       assert.equal(built.locks?.[0]?.mark, mark);
       assert.equal((await inputs()).days[0]?.locks[0], `,${mark},,,,`);
+      const opened = await edit([{ before: [""], after: [""] }]);
+      assert.equal(opened.schedule.days[0]?.locks[0], `,${mark},,,,`);
       const { generated: shown } = (await ask(
         "RootsController.getTable",
         WEEK
