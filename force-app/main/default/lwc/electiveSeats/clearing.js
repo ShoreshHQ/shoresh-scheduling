@@ -63,28 +63,23 @@ export const Clearing = (Base) =>
     }
 
     /**
-     * A large season's Clear goes on in the background (repo ADR 0018 choice 59): the season is read
-     * again until it is done or stopped, the Clear button saying how far it got. Returns the picture
-     * as it ended (stopped: shown with why), or null when Clear was left.
+     * A Clear left while it goes on in the background, of the seats now on screen: every save of them
+     * would be refused, so they wait for it (electiveSeats.js busy). Another week's don't.
      */
-    async followClear(picture) {
-      const now = await this.follow(
-        picture,
-        () => this.clearing,
-        () => clearPicture({ seasonId: this.clearSeason.Id })
+    get clearsHere() {
+      const { clearGoing: going, view } = this;
+      return Boolean(
+        going &&
+        view &&
+        view.save &&
+        (!going.weekId || going.weekId === view.run.weekId)
       );
-      this.saveProgress = null;
-      if (!now) return null;
-      if (now.save && now.save.problem) {
-        this.clearData = now;
-        this.clearError = this.clearStopped(now);
-      }
-      return now;
     }
 
     get clearLabel() {
-      return this.saveProgress
-        ? `Clearing ${count(this.saveProgress.done)} of ${count(this.saveProgress.total)}`
+      const { clearGoing: going } = this;
+      return going && this.busy
+        ? `Clearing ${count(going.save.done)} of ${count(going.save.total)}`
         : "Clear";
     }
 
@@ -101,7 +96,7 @@ export const Clearing = (Base) =>
       return `Clear ${this.clearSeason.Name}`;
     }
     /**
-     * "Whole season · 7 weeks · 52 campers", or the week on screen: every camper it deletes, counted
+     * "Whole Season · 7 weeks · 52 campers", or the week on screen: every camper it deletes, counted
      * once, those with no seats in any week too.
      */
     get clearScopes() {
@@ -110,7 +105,7 @@ export const Clearing = (Base) =>
       const scopes = [
         [
           "season",
-          "Whole season",
+          "Whole Season",
           `${weeks} ${weeks === 1 ? this.t.sIn("Week") : this.t.pIn("Week")}`
         ]
       ];
@@ -228,6 +223,7 @@ export const Clearing = (Base) =>
     }
 
     handleClearCancel() {
+      if (this.leaveClear) this.leaveClear();
       this.clearAsked = null;
       this.clearing = false;
       this.clearData = null;
@@ -243,34 +239,123 @@ export const Clearing = (Base) =>
      * and the season drawn again as it now is; done, the screen is read again and says what went.
      * Left meanwhile (Cancel, or another week opened: ELECT-5.12), the seats screen says how it
      * ended, and the cursor stays where it is, or goes to the heading when that went with the seats.
+     *
+     * A large season's goes on in the background (repo ADR 0018 choice 59): the season is read again
+     * until it is done or stopped, the Clear button saying how far it got. Left, it is still read, and
+     * holds only the seats it is clearing.
      */
     async handleClearGo() {
       if (this.clearDisabled) return;
       const { clearSeason: season, clearWeekId: weekId } = this;
       const { Name: name } = weekId ? this.clearWeek : season;
+      // Setup may be taken away meanwhile.
       const isOpen = () =>
-        this._setup.season.Id === season.Id &&
+        this._setup?.season?.Id === season.Id &&
         (!weekId || weekId === this.weekId);
       const named = (said) => (isOpen() ? said : `${name}: ${said}`);
+      // This panel was left: one open since is another's.
+      let isLeft = false;
+      const left = new Promise((resolve) => {
+        this.leaveClear = () => {
+          isLeft = true;
+          resolve();
+        };
+      });
+      const sayLeft = (said) => {
+        if (this.clearing) this.clearError = named(said);
+        else if (isOpen()) this.error = said;
+        else this.sayAlso(named(said));
+      };
       this.busy = true;
       this.clearError = null;
       const cleared = `these ${this.t.pIn("Seats")} were cleared`;
       const again = ['[data-id="clear-go"]', '[data-id="clear-cancel"]'];
-      let focusAfter;
       let accepted = false;
       let done = false;
+      // Each of these gives where the cursor goes.
       // The seats cleared go from the screen, and what is left is read; another week's stay on it.
       const readLeft = async () => {
-        const wasClearing = this.clearing;
+        const wasLeft = isLeft;
         const cursor = this.template.activeElement;
-        this.clearing = false;
-        this.clearData = null;
+        if (!wasLeft) {
+          this.clearing = false;
+          this.clearData = null;
+        }
         if (isOpen()) this.closeRun();
         this.downloadHeld = null;
-        await this.loadSituation();
+        if (this._setup) await this.loadSituation();
         const isLost = cursor && !this.template.activeElement;
-        focusAfter = wasClearing || isLost ? "[data-heading]" : this.focusAfter;
+        return !wasLeft || isLost ? "[data-heading]" : this.focusAfter;
       };
+      const failedAs = async (e) => {
+        const said = done
+          ? doneButUnshown(e)
+          : saveFailed("Nothing was cleared.", e, {
+              accepted,
+              whether: cleared
+            });
+        if (isLeft) {
+          sayLeft(said);
+          return this.focusAfter;
+        }
+        this.clearError = said;
+        await this.readClear();
+        return again;
+      };
+      // Named, never "runs" (Greg's pick, 2026-11-12): these seats, and the campers that went.
+      const sayDone = (gone) => {
+        done = true;
+        const campers = gone
+          ? ` and ${gone} ${gone === 1 ? this.t.sIn("Camper") : this.t.pIn("Camper")}`
+          : "";
+        this.status = named(`Cleared these ${this.t.pIn("Seats")}${campers}.`);
+      };
+
+      /** In the background: followed until it ends, which is said once, or the screen is closed. */
+      const followed = async (picture, campers) => {
+        let going = null;
+        const shows = (save) => {
+          going = { weekId, save };
+          this.clearGoing = going;
+        };
+        try {
+          const ended = await this.follow(
+            picture,
+            () => true,
+            () => clearPicture({ seasonId: season.Id }),
+            shows
+          );
+          if (!ended || !this.connected) return null;
+          const { save } = ended;
+          if (!save) sayDone(campers);
+          else if (!isLeft) {
+            this.clearData = ended;
+            this.clearError = this.clearStopped(ended);
+            return again;
+          }
+          // Stopped, part of it may be gone. Another week's seats, worked on meanwhile, stay as they are.
+          let goes = this.focusAfter;
+          if (!isLeft || isOpen()) goes = await readLeft();
+          else if (!save && this._setup) await this.readRunsAgain();
+          if (save) sayLeft(this.clearStopped(ended));
+          return goes;
+        } catch (e) {
+          return await failedAs(e);
+        } finally {
+          if (this.clearGoing === going) this.clearGoing = null;
+        }
+      };
+      const goesOn = async (ending) => {
+        const goes = await ending;
+        if (!this.connected) return;
+        this.focusAfter = goes;
+        // Nothing may be left to draw by now.
+        this.placeCursor();
+        // A Clear opened since drew the season as it was.
+        if (this.clearing) await this.readClear();
+      };
+
+      let focusAfter;
       try {
         const result = await this.telling(
           clearElectives({
@@ -288,42 +373,20 @@ export const Clearing = (Base) =>
           }
         );
         accepted = true;
-        done = !(result.picture && result.picture.save);
         if (result.picture && result.picture.save) {
-          const ended = await this.followClear(result.picture);
-          if (!ended) {
-            // Left while it cleared: the screen is read again (the seats on it are going).
-            await readLeft();
-            return;
+          const ending = followed(result.picture, result.campers);
+          focusAfter = await Promise.race([ending, left]);
+          if (isLeft) {
+            goesOn(ending);
+            // The seats on screen are going: they are read again, and wait for it.
+            focusAfter = isOpen() ? await readLeft() : this.focusAfter;
           }
-          if (ended.save && ended.save.problem) {
-            focusAfter = again;
-            return;
-          }
-          done = true;
+          return;
         }
-        // Named, never "runs" (Greg's pick, 2026-11-12): these seats, and the campers that went.
-        const campers = result.campers
-          ? ` and ${result.campers} ${result.campers === 1 ? this.t.sIn("Camper") : this.t.pIn("Camper")}`
-          : "";
-        this.status = named(`Cleared these ${this.t.pIn("Seats")}${campers}.`);
-        await readLeft();
+        sayDone(result.campers);
+        focusAfter = await readLeft();
       } catch (e) {
-        const said = done
-          ? doneButUnshown(e)
-          : saveFailed("Nothing was cleared.", e, {
-              accepted,
-              whether: cleared
-            });
-        if (this.clearing) {
-          this.clearError = said;
-          focusAfter = again;
-          await this.readClear();
-        } else {
-          focusAfter = this.focusAfter;
-          // Never over what another week's screen says.
-          if (isOpen() || !this.error) this.error = named(said);
-        }
+        focusAfter = await failedAs(e);
       } finally {
         // Set once the buttons are free again, so the cursor can land on them.
         this.busy = false;

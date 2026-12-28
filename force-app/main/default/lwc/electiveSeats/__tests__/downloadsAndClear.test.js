@@ -267,7 +267,7 @@ describe("end-of-season Clear", () => {
       ])
     ).toEqual([
       // Every camper that goes, once: two weeks' share some, and some are in neither.
-      ["Whole season · 3 weeks · 52 campers", "true"],
+      ["Whole Season · 3 weeks · 52 campers", "true"],
       ["Week 1 · 4 campers", "false"]
     ]);
     expect(text($(element, '[data-id="no-undo"]'))).toBe("Can't be undone");
@@ -324,7 +324,7 @@ describe("end-of-season Clear", () => {
     const picker = $(element, '[data-id="clear-scope"]');
     expect(picker.value).toBe("season");
     expect(picker.options).toEqual([
-      { value: "season", label: "Whole season" },
+      { value: "season", label: "Whole Season" },
       { value: "w1", label: "Week 1" }
     ]);
     const pick = async (value) => {

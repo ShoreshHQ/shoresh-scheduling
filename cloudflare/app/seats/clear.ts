@@ -49,6 +49,7 @@ export const Clearing = (Base: new () => Screen) =>
     declare clearData: ClearPanel | null;
     /** What opened it: the cursor goes back there. */
     declare clearFrom: string | null;
+    declare sayAlso: (words: string) => void;
 
     #cursor: Element | null = null;
     #shown: ClearShown | null = null;
@@ -89,8 +90,10 @@ export const Clearing = (Base: new () => Screen) =>
             this.view = null;
           }
         },
-        problem: ({ words, yields }) => {
-          if (!yields || !this.error) {
+        problem: ({ words, isElsewhere }) => {
+          if (isElsewhere) {
+            this.sayAlso(words);
+          } else {
             this.error = words;
           }
         },

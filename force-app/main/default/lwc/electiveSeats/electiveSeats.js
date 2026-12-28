@@ -85,7 +85,7 @@ export default class ElectiveSeats extends Filing(
   workingNow = false;
   followWaiting = null;
   get busy() {
-    return this.workingNow;
+    return this.workingNow || Boolean(this.clearsHere);
   }
   set busy(value) {
     this.workingNow = value;
@@ -134,18 +134,22 @@ export default class ElectiveSeats extends Filing(
   printout = null;
   printPending = false;
   printStyleLoaded = false;
-  // End-of-season Clear: open, its picture, which week (null: the whole season), why refused,
-  // and where the cursor goes back to.
+  // End-of-season Clear: open, its season and week as they were then, its picture and the latest
+  // asked for, which week (null: the whole season), why refused, and where the cursor goes back to.
   clearing = false;
   // The camper whose panel is open: what they asked for.
   openAsked = null;
+  clearSeason = null;
+  clearWeek = null;
+  clearAsked = null;
   clearData = null;
   clearWeekId = null;
   clearError = null;
   clearFrom = null;
   // A save going on in the background: { done, total }, shown on the button that started it.
   saveProgress = null;
-  failedReads = 0;
+  // A Clear going on in the background: its week (null: the whole season), and how far it got.
+  clearGoing = null;
   connected = false;
 
   /** The screen's heading takes the cursor when it opens (the page asks). */
@@ -211,6 +215,9 @@ export default class ElectiveSeats extends Filing(
       // Now, not before: the seats it came from may have gone with the message.
       if (!this.error) this.handleCloseError();
     }
+    this.placeCursor();
+  }
+  placeCursor() {
     if (!this.focusAfter) return;
     const selectors = [].concat(this.focusAfter);
     this.focusAfter = null;
@@ -285,11 +292,21 @@ export default class ElectiveSeats extends Filing(
   }
   /** Never what was said since of something the person did (a save that failed). */
   forgetNotOpened() {
-    if (this.error === this.notOpened.message) {
-      this.cursorLeft = this.cursorIn("error-close");
-      this.error = null;
+    const { message, also = null } = this.notOpened;
+    if (this.error === message) {
+      this.cursorLeft = !also && this.cursorIn("error-close");
+      this.error = also;
     }
     this.notOpened = null;
+  }
+  /** Said after what is said already, whose button stays: a Clear can't be undone (ELECT-5.12). */
+  sayAlso(also) {
+    const { error, errorAction, notOpened } = this;
+    this.error = error ? `${error} ${also}` : also;
+    this.errorAction = errorAction;
+    if (error && notOpened && notOpened.message === error) {
+      this.notOpened = { ...notOpened, message: this.error, also };
+    }
   }
   cursorIn(id) {
     const on = this.template.activeElement;
@@ -533,10 +550,15 @@ export default class ElectiveSeats extends Filing(
 
   // ---------- the main button and Assign again ----------
 
+  /** What goes on in the background with the seats on screen: a save, or a Clear that was left. */
+  get saving() {
+    return this.clearsHere ? this.clearGoing.save : this.saveProgress;
+  }
   /** Before Finalize: Assign seats, then Finalize. A final run's main button is Download. */
   get primaryLabel() {
-    if (this.saveProgress) {
-      return `Saving ${count(this.saveProgress.done)} of ${count(this.saveProgress.total)}`;
+    const { saving } = this;
+    if (saving) {
+      return `Saving ${count(saving.done)} of ${count(saving.total)}`;
     }
     if (this.isFinal) return FINAL;
     // Nothing to finalize (the set isn't on the schedule, or the run isn't read): the menu holds
@@ -546,7 +568,7 @@ export default class ElectiveSeats extends Filing(
   }
   /** What Assign assigns: a phone's bar has room for Assign alone. */
   get assignsWhat() {
-    return this.saveProgress ? null : ` ${this.t.p("Seats")}`;
+    return this.saving ? null : ` ${this.t.p("Seats")}`;
   }
   /** Every word the green button may show, but the counting as seats are saved. */
   get primaryWords() {

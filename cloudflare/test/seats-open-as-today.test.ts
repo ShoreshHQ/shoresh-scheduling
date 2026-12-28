@@ -1450,7 +1450,7 @@ for (const [what, isLost] of [
   });
 }
 
-it("ELECT-5.12: Week 1's Clear, failed on Week 2, leaves what is said there of a read", async () => {
+it("ELECT-5.12: Week 1's Clear, failed on Week 2, is said after what is said there of a read, and stays once that goes", async () => {
   const both = await clearsWeekOne();
   await goes(both);
   const sent = lastAsked(both);
@@ -1459,7 +1459,13 @@ it("ELECT-5.12: Week 1's Clear, failed on Week 2, leaves what is said there of a
   const said = both.shows("error");
   assert.match(String(said), /^Couldn't open these/);
   await both.answers(sent, NO);
-  assert.equal(both.shows("error"), said);
+  const also = "Week 1: Nothing was cleared.";
+  assert.ok(String(both.shows("error")).startsWith(`${String(said)} ${also}`));
+  await both.does("read again", (screen) => {
+    screen.setup = Object.assign({}, screen.setup);
+  });
+  await both.settles();
+  assert.ok(String(both.shows("error")).startsWith(also));
 });
 
 it("while Clear is open, nothing on the board is there to press", async () => {
@@ -1918,7 +1924,7 @@ async function madeUp(seed: number, met: Map<string, number>): Promise<void> {
             n,
             pick(
               isFinalize
-                ? [null, LOST, AGAIN, AGAIN]
+                ? [null, NO, LOST, AGAIN, AGAIN]
                 : [null, null, null, null, NO, LOST, AGAIN]
             ) ?? undefined
           );

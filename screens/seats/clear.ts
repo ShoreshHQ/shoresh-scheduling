@@ -269,7 +269,7 @@ export function clearShown(
         : []),
       ...(campers > 0 ? [counted(campers, words, "Camper")] : [])
     ].join(" · ");
-    const name = of?.name ?? "Whole season";
+    const name = of?.name ?? "Whole Season";
     return {
       key: of?.id ?? SEASON,
       name,
@@ -323,10 +323,10 @@ export interface ClearPage {
   readonly says: (status: string) => void;
   /** Seats have gone, as the panel is about to. `isHere`: those on screen. */
   readonly cleared: (isHere: boolean) => void;
-  /** It failed after the panel was left. `yields`: never said over what is said already. */
+  /** It failed after the panel was left. `isElsewhere`: said after what is said there already. */
   readonly problem: (problem: {
     readonly words: string;
-    readonly yields: boolean;
+    readonly isElsewhere: boolean;
   }) => void;
   /** `isDone`: the seats have gone. `wasOpen`: the panel, until then or still. */
   readonly ended: (how: {
@@ -436,7 +436,7 @@ export function seatClear(
         change({ problem: why });
         await read(season);
       } else {
-        page.problem({ words: named(why), yields: !isHere() });
+        page.problem({ words: named(why), isElsewhere: !isHere() });
       }
     }
 
