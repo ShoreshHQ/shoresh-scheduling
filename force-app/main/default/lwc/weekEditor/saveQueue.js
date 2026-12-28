@@ -114,11 +114,21 @@ export const SaveQueue = (Base) =>
         .forEach((id) => this.stepLocks.delete(id));
     }
 
-    /** A step made differently (Use yours, a tool worked out again): its locks after follow. */
-    refreshLocks(stepId, serverRuns) {
+    /**
+     * A step made differently (Use yours, a tool worked out again): its locks after follow. Before it
+     * the cells are as someone else left them, so an Undo says they were changed by hand (LOCK-5.2).
+     */
+    refreshLocks(stepId, runs) {
       const record = this.stepLocks.get(stepId);
       if (record) {
-        this.stepLocks.set(stepId, locksAround(record.before, serverRuns));
+        const now = seenAgain(this.lockBase, {
+          seen: record.before,
+          edit: { runs }
+        });
+        this.stepLocks.set(
+          stepId,
+          locksAround(now ? now.seen : record.before, runs)
+        );
       }
     }
 

@@ -380,6 +380,23 @@ describe("hand editing on the Generated Schedule screen", () => {
     expect(q(element, '[data-id="slot-editor"]')).not.toBeNull();
   });
 
+  it("after another cell is changed, one cleared by hand is still said in the Why list and not counted as to fill", async () => {
+    const element = await render(savedWeek({ locks: [[",,2,", ",,,"]] }));
+    const measured = () => q(element, "c-week-checks").measure;
+    const said = () =>
+      measured()
+        .open.map((line) => line.text)
+        .filter((text) => text.includes("by hand"));
+    const { total } = measured();
+    expect(said()).toEqual(["Bunk 1 · Monday · Period 2: Cleared by hand"]);
+    saveSlots.mockReturnValue(new Promise(() => {}));
+    await clearSwim(element);
+    await flush();
+    expect(saveSlots).toHaveBeenCalledTimes(1);
+    expect(said()).toEqual(["Bunk 1 · Monday · Period 2: Cleared by hand"]);
+    expect(measured().total).toBe(total);
+  });
+
   it("Enter on a locked cell doesn't unlock it: the Lock menu offers its Unlock, the line says it is locked, and focus stays on the cell", async () => {
     const element = await render(savedWeek({ locks: [[",1,,", ",,,"]] }));
     const cell = cellAt(element, "0-1");

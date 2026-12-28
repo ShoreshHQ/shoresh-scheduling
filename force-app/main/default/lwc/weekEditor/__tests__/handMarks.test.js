@@ -279,6 +279,106 @@ describe("on the grid", () => {
     expect(cell(element, "0-1").title).toBe("Swim");
   });
 
+  it("an activity held over the grid is offered a cell cleared by hand, never one locked empty", async () => {
+    const offered = async (row) => {
+      const element = await render(row);
+      q(element, "c-build-palette").dispatchEvent(
+        new CustomEvent("pickactivity", { detail: { id: "a3" } })
+      );
+      await flush();
+      return q(element, '[data-id="edit-grid"]').held.fits;
+    };
+    const plain = await offered(",,");
+    expect(plain).toContain("0-2");
+    expect(await offered(",,2")).toEqual(plain);
+    expect(await offered(",,1")).toEqual(plain.filter((k) => k !== "0-2"));
+  });
+
+  it("Use Yours over a cell they changed by hand: Undo leaves it as they had it, marked", async () => {
+    const theirs = marked(",2,", WITH_SOCCER);
+    const yours = marked(",1,");
+    const saveRuns = jest
+      .fn()
+      .mockResolvedValueOnce({
+        status: "saved",
+        conflicts: [0],
+        schedule: theirs
+      })
+      .mockResolvedValue({ status: "saved", conflicts: [], schedule: yours });
+    const element = await render(",,", saveRuns, ["1,,", "1,,"]);
+    await press(cell(element, "0-1"), "Enter");
+    const input = q(element, '[data-id="slot-input"]');
+    input.value = "swim";
+    input.dispatchEvent(new CustomEvent("input"));
+    await flush();
+    await press(input, "Enter");
+    q(element, '[data-id="use-yours"]').click();
+    await flush();
+    q(element, '[data-id="undo"]').click();
+    await flush();
+    expect(saveRuns).toHaveBeenCalledTimes(3);
+    expect(saveRuns.mock.calls[2][0][0].runs[0]).toMatchObject({
+      after: ["A:a3"],
+      locksBefore: ["1"],
+      locksAfter: ["2"]
+    });
+  });
+
+  it("a tool worked out again around someone else's change still clears a cell they changed by hand, and leaves one they locked", async () => {
+    const clearedAround = async (mark) => {
+      const theirs = marked(
+        `,${mark},`,
+        [...WITH_SWIM, { kind: "A", id: "a3", name: "Soccer", gone: false }],
+        ["1,2,3", "1,,"]
+      );
+      const cleared = {
+        ...theirs,
+        days: theirs.days.map((day, d) =>
+          d === 0 ? { ...day, rows: ["1,,3", "1,,"], locks: [",,", ",,"] } : day
+        )
+      };
+      const saveRuns = jest
+        .fn()
+        .mockResolvedValueOnce({
+          status: "saved",
+          conflicts: [0],
+          schedule: theirs
+        })
+        .mockResolvedValue({
+          status: "saved",
+          conflicts: [],
+          schedule: cleared
+        });
+      const element = await render(",,", saveRuns, ["1,2,2", "1,,"]);
+      element.runTool({
+        kind: "clear",
+        dates: ["2026-06-29"],
+        name: "Monday"
+      });
+      await flush();
+      const keep = q(element, '[data-id="keep-theirs"]');
+      if (keep) {
+        keep.click();
+        await flush();
+      }
+      const undo = q(element, '[data-id="undo"]');
+      if (!undo.disabled) {
+        undo.click();
+        await flush();
+      }
+      return saveRuns.mock.calls
+        .slice(1)
+        .flatMap(([[{ runs }]]) => runs)
+        .map((run) => [run.blockIds, run.after, run.locksAfter]);
+    };
+    // The clear, then its Undo, which leaves the cell as they had it.
+    expect(await clearedAround("2")).toEqual([
+      [["t2"], [""], undefined],
+      [["t2"], ["A:a1"], ["2"]]
+    ]);
+    expect(await clearedAround("1")).toEqual([]);
+  });
+
   it("is cleared with one key, then Undo asks for it back as it was", async () => {
     const saveRuns = jest
       .fn()

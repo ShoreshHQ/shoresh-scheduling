@@ -3,7 +3,7 @@
 import { buildTerms } from "c/terms";
 import getInputs from "@salesforce/apex/GeneratedScheduleController.getInputs";
 import { loadWeek, locksOf } from "c/generatedWeek";
-import { checkDays } from "../counter";
+import { checkDays, counterWeek } from "../counter";
 import { PROGRAM, SCHEDULE, SMALL, WEEK, camp } from "./data/camp";
 
 it.each([
@@ -33,3 +33,23 @@ it.each([
     );
   }
 );
+
+it("the counter an AI reads says the same: the cleared cell with why, the locked one left out", async () => {
+  const inputs = camp({ ...SMALL, scheduleId: SCHEDULE });
+  inputs.days[0].locks = [",,2,1", ",,,"];
+  getInputs.mockResolvedValue(inputs);
+  const loaded = await loadWeek(PROGRAM, WEEK);
+  const { checked } = counterWeek(loaded, { terms: buildTerms([]) });
+  const [monday] = loaded.input.days;
+  expect(
+    checked.openCells
+      .filter(
+        (c) =>
+          c.dateValue === monday.dateValue && c.groupId === monday.groups[0].id
+      )
+      .map((c) => [c.text, c.kept])
+  ).toEqual([
+    ["Bunk 1 · Monday · Period 1", false],
+    ["Bunk 1 · Monday · Period 2: Cleared by hand", true]
+  ]);
+});
