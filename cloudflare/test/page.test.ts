@@ -658,7 +658,10 @@ describe("when something is in the way", () => {
       /^Week 1 wasn't generated\. Sign in to use Shoresh\./
     );
     await page.click(RELOAD);
-    await page.until("document.querySelector('#week') === null");
+    // The new page is there, not only the old one gone: between the two there is nothing to read.
+    await page.until(
+      "document.querySelector('#week') === null && document.querySelector('main') !== null"
+    );
     assert.match(await page.text(), /Sign in to use Shoresh\./);
   });
 
@@ -720,7 +723,10 @@ describe("when something is in the way", () => {
       /^Week 1 isn't saved\. Sign in to use Shoresh\./
     );
     await page.click(RELOAD);
-    await page.until("document.querySelector('#week') === null");
+    // The new page is there, not only the old one gone: between the two there is nothing to read.
+    await page.until(
+      "document.querySelector('#week') === null && document.querySelector('main') !== null"
+    );
     assert.match(await page.text(), /Sign in to use Shoresh\./);
   });
 
