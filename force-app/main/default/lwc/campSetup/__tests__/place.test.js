@@ -882,10 +882,12 @@ describe("CORE-6.39: a screen's save whose screen has gone is told by the page",
     return { save, heard };
   };
 
-  // Week Checks is in the week editor, Import a list in Roots, Apply to Other Weeks in a schedule.
+  // Import a list in Roots; the week editor's and the schedules' are their own tests.
   it("a screen inside another component is heard too", async () => {
     const page = await open();
-    const inside = q(page, "c-roots").shadowRoot.firstElementChild;
+    const inside = q(page, "c-roots").shadowRoot.querySelector(
+      '[data-id="workbook-import"]'
+    );
     const save = slow(saveRecords);
     savingNow(inside, saveRecords(), words).catch(() => {});
     await pick(page, "season", "s2");

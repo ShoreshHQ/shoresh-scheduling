@@ -33,7 +33,7 @@ import {
   camp,
   keeping
 } from "./data/camp";
-import { savesTold } from "test-support/saves-told";
+import { passesOn, savesTold } from "test-support/saves-told";
 import { flush, until } from "test-support/flush";
 
 const SETUP = nsRecord({
@@ -810,6 +810,13 @@ describe("c-generated-schedule", () => {
         error: { body: { message: "Offline." } }
       })
     ).toBe("Week 1 wasn't generated. Offline.");
+  });
+
+  it("CORE-6.39: an Accept being kept in Week Checks is heard through the week editor and this screen", async () => {
+    const element = await render(camp(SMALL));
+    await generate(element);
+    await openCounter(element);
+    expect(passesOn(element, checks(element))).toBe(true);
   });
 
   it("CORE-6.39: a week still being built as its screen goes isn't saved, and the page is told", async () => {

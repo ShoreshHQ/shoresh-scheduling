@@ -31,6 +31,7 @@ import getVersions from "@salesforce/apex/SchedulesController.getVersions";
 import renameSchedule from "@salesforce/apex/SchedulesController.renameSchedule";
 import getWeekSources from "@salesforce/apex/WeekApplyController.getWeekSources";
 import { buildTerms } from "c/terms";
+import { passesOn } from "test-support/saves-told";
 import { nsRecord } from "test-support/namespace";
 import { FIELD } from "c/schema";
 import { PROGRAM, SCHEDULE, WEEK, camp, keeping } from "./data/camp";
@@ -228,6 +229,8 @@ describe("Versions on the Generated Schedule screen", () => {
     apply.click();
     await flush();
     const question = q(element, "c-apply-weeks");
+    // The page hears its save through this screen (CORE-6.39).
+    expect(passesOn(element, question)).toBe(true);
     expect(question.sourceId).toBe(SCHEDULE);
     expect(question.seenRevisions).toBe(REVISION);
     expect(question.weeks).toEqual([

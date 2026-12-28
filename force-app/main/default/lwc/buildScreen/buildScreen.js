@@ -18,7 +18,7 @@ import takeOffDay from "@salesforce/apex/SpecialPlacingController.takeOffDay";
 import { campZone } from "c/campClock";
 import { failed } from "c/errors";
 import { publishedWord } from "c/publish";
-import { STILL_SAVING } from "c/savingNow";
+import { STILL_SAVING, passOnSaving } from "c/savingNow";
 import { stillNeeded, stillNeededSentence } from "c/setupRules";
 
 /**
@@ -356,6 +356,10 @@ export const BuildScreen = (Base) =>
       this.dispatchEvent(
         new CustomEvent("leftproblem", { detail: event.detail })
       );
+    }
+    /** A screen in here is saving: the page hears it (c/savingNow, CORE-6.39). */
+    passOnSaving(event) {
+      passOnSaving(this, event);
     }
     /** A picker pressed while it waits: why, said by a screen reader. */
     sayWhyHeld() {

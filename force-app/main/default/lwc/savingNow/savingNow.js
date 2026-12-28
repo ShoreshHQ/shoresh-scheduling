@@ -13,9 +13,9 @@ export const STILL_SAVING = "One moment: a change is still being saved.";
  *   list, so what is said of a failure goes once that is done again, and never with other work.
  * - done(result), failed(error), and, for a save the server can answer without making it (someone
  *   else's change came first), refused(result): why not, or nothing when it was made.
- * composed, because three of its screens sit inside another component and Camp Setup must hear them
- * too: Week Checks (in the week editor), Apply to Other Weeks (in both schedule screens) and
- * Import a List (in Roots). Camp Setup stops it there (stopPropagation).
+ * It is heard by the component the screen stands in; one that isn't Camp Setup passes it on
+ * (passOnSaving): the week editor for Week Checks, both schedule screens for the week editor and
+ * Apply to Other Weeks, and Roots for Import a List.
  * Fires saving { save, isShown, work, done, failed, refused }.
  */
 export function savingNow(
@@ -27,7 +27,6 @@ export function savingNow(
   host.dispatchEvent(
     new CustomEvent("saving", {
       bubbles: true,
-      composed: true,
       detail: { save, isShown, work, done, failed, refused }
     })
   );
@@ -37,4 +36,12 @@ export function savingNow(
       (e) => isShown() && reject(e)
     );
   });
+}
+
+/** A screen inside this one is saving: told on to where this one stands, as its own. */
+export function passOnSaving(host, event) {
+  event.stopPropagation();
+  host.dispatchEvent(
+    new CustomEvent("saving", { bubbles: true, detail: event.detail })
+  );
 }
