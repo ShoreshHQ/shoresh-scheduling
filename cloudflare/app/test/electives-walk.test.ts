@@ -750,13 +750,11 @@ describe("electives, walked", () => {
         };
         await printAgain();
         await printAgain();
-        // And with another week opened right after Print Rosters is chosen: it prints what was asked for,
-        // and the screen is the other week's, whole, when it is done.
+        // And with the screen left right after Print Rosters is chosen: it still prints what was asked for,
+        // the page is whole when it is done, and the seats are there on coming back.
         const printsBefore = await prints();
         await choose(page, "primary", "download", "download-print");
-        const week = page.locator(id("week"));
-        await week.locator('[data-id="button"]').click();
-        await week.locator('[role="menuitemradio"]').nth(1).click();
+        await go(page, "generatedSchedule");
         for (let n = 0; (await prints()) === printsBefore; n++) {
           assert.ok(n < 100, "nothing was sent to print");
           await page.waitForTimeout(50);
@@ -766,9 +764,7 @@ describe("electives, walked", () => {
         );
         await paper.waitFor({ state: "detached" });
         assert.equal(await page.locator("c-menu").isVisible(), true);
-        await page.locator(id("no-run")).waitFor();
-        await week.locator('[data-id="button"]').click();
-        await week.locator('[role="menuitemradio"]').nth(0).click();
+        await go(page, "electiveSeats");
         await says.waitFor();
         await choose(page, "primary", "new-version");
         await says.getByText(/^A new draft of these seats/).waitFor();
