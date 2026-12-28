@@ -7,47 +7,12 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Page } from "playwright-core";
 import { picture, useChrome } from "./chrome.ts";
-import { changeKept, type InTab } from "./kept-in-tab.ts";
+import { changeKept } from "./kept-in-tab.ts";
+import { troubled } from "./seats-troubled.ts";
 
 const DESK = { width: 1440, height: 900 };
 const PHONE = { width: 390, height: 844, touch: true };
 const id = (name: string): string => `[data-id="${name}"]:visible`;
-
-interface Offering {
-  readonly id: string;
-  readonly seats: number;
-  readonly minimumToRun: number | null;
-}
-interface Season {
-  readonly setup: { readonly offerings: readonly Offering[] };
-}
-/** The first elective with room for only 2, the second asking at least 99, and three campers with no seat. */
-function troubled({ camp, rows }: InTab): InTab {
-  assert.ok(camp !== null);
-  const [season, ...others] = camp.seasons as Season[];
-  assert.ok(season !== undefined);
-  const offerings = season.setup.offerings.map((one, i) =>
-    i === 0
-      ? { ...one, seats: 2 }
-      : i === 1
-        ? { ...one, minimumToRun: 99 }
-        : one
-  );
-  let taken = 0;
-  return {
-    camp: {
-      ...camp,
-      seasons: [{ ...season, setup: { ...season.setup, offerings } }, ...others]
-    },
-    rows: rows.filter((one) => {
-      if (one.kind === "seats" && taken < 3) {
-        taken += 1;
-        return false;
-      }
-      return true;
-    })
-  };
-}
 
 /** Every mark on the page, each by the menu or heading it is drawn in, looking inside components. */
 const marks = (page: Page): Promise<string[]> =>

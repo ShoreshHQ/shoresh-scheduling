@@ -422,7 +422,17 @@ class Rooms {
       held.tag === "span" &&
       held.attributes["hidden"] === "" &&
       held.holds.length === 0;
-    return drawnOn(at, GIVEN).filter((held) => of !== "bar" || !unseen(held));
+    const drawn = drawnOn(at, GIVEN);
+    if (of !== "bar") {
+      return drawn;
+    }
+    // The bar's first and last parts are the hidden spans, and no others are.
+    const [first, ...rest] = drawn;
+    const last = rest.pop();
+    assert.ok(first !== undefined && unseen(first), "the bar's first part");
+    assert.ok(last !== undefined && unseen(last), "the bar's last part");
+    assert.ok(!rest.some(unseen), "no hidden span between them");
+    return rest;
   }
   #drawn(shown: Drawn | undefined): unknown {
     if (shown?.localName !== "c-rail-picker") {

@@ -176,8 +176,9 @@ export const BarView = (Base: new () => Screen) =>
           redraw(main, mainParts(bar.main, this.#presses));
           // What is new there has its looks a moment later, still before anything is seen.
           // The cursor waits for them too: it is sent to what was drawn here once that has drawn itself.
+          // Today's code puts it first (and keeps the request, which it answers); this puts it again only if
+          // it was lost, never where something else has taken it.
           const wanted = this.focusAfter;
-          this.focusAfter = null;
           void Promise.resolve().then(() => {
             this.barFit.fit();
             if (wanted !== null && wanted !== "") {
