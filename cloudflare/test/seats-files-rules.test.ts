@@ -10,9 +10,9 @@ import { fileOf, FILE_KINDS, menuOf } from "../../screens/seats/file-kinds.ts";
 import {
   readFiles,
   titleOf,
-  wordsOfFiles,
   type Download,
   type FilesBoard,
+  type FileWords,
   type FileSays,
   type FilesView,
   type KeptSeat
@@ -48,6 +48,18 @@ const words: SeatWords = {
   sFirst: (term) => first(word(term, false)),
   pFirst: (term) => first(word(term, true))
 };
+const fileWords: FileWords = {
+  s: (term) => first(word(term, false)),
+  p: (term) => first(word(term, true)),
+  sIn: (term) => word(term, false).toLowerCase(),
+  pIn: (term) => word(term, true).toLowerCase(),
+  sFirst: (term) => first(word(term, false)),
+  pFirst: (term) => first(word(term, true))
+};
+const wordsWith = (over: Partial<FileWords>): FileWords => ({
+  ...fileWords,
+  ...over
+});
 const says: FileSays = {
   guard: (cell) =>
     typeof cell === "string" && /^[=+\-@\t\r\n]/.test(cell.replace(/^'+/, ""))
@@ -181,7 +193,7 @@ function readOf(
     }
   };
   const download: Download = { view, weekName };
-  return readFiles(download, run, board, wordsOfFiles(words), says);
+  return readFiles(download, run, board, fileWords, says);
 }
 const made = (kind: (typeof FILE_KINDS)[number], read = readOf()) => {
   const file = fileOf(kind, read, new Map());
@@ -271,9 +283,8 @@ describe("the elective files", () => {
   it("the camp's word for a camper heads the campers file where Bring in choices reads it back, else the plain one", () => {
     const withWord = (camper: string) => ({
       ...readOf(),
-      words: wordsOfFiles({
-        ...words,
-        sFirst: (term) => (term === "Camper" ? camper : words.sFirst(term))
+      words: wordsWith({
+        sFirst: (term) => (term === "Camper" ? camper : fileWords.sFirst(term))
       })
     });
     const head = (camper: string) =>
@@ -284,9 +295,8 @@ describe("the elective files", () => {
   it("the schedules sheet is named with the camp's word for a camper, in the schedules file and the full report", () => {
     const read = {
       ...readOf(),
-      words: wordsOfFiles({
-        ...words,
-        sFirst: (term) => (term === "Camper" ? "Kid" : words.sFirst(term))
+      words: wordsWith({
+        sFirst: (term) => (term === "Camper" ? "Kid" : fileWords.sFirst(term))
       })
     };
     assert.equal(made("schedules", read).sheets[0]?.name, "Kid schedules");
@@ -295,14 +305,13 @@ describe("the elective files", () => {
   it("a heading made of a camp's word that a spreadsheet would take for a formula is guarded too", () => {
     const read = {
       ...readOf(),
-      words: wordsOfFiles({
-        ...words,
+      words: wordsWith({
         sFirst: (term) =>
           term === "Camper"
             ? "=Kid"
             : term === "Group"
               ? "+Bunk"
-              : words.sFirst(term)
+              : fileWords.sFirst(term)
       })
     };
     assert.deepEqual(rowsOf("schedules", read)?.[0]?.slice(0, 2), [
@@ -549,15 +558,13 @@ describe("the elective files", () => {
   });
   it("the Download menu names the four files, the last with what it is for", () => {
     assert.deepEqual(
-      menuOf(wordsOfFiles(words)).map(
-        ({ value, label, aside, dataId, name }) => [
-          value,
-          label,
-          aside,
-          dataId,
-          name
-        ]
-      ),
+      menuOf(fileWords).map(({ value, label, aside, dataId, name }) => [
+        value,
+        label,
+        aside,
+        dataId,
+        name
+      ]),
       [
         ["rosters", "Rosters", "", "download-rosters", "Rosters"],
         [
@@ -633,7 +640,7 @@ async function filing(
       }
     },
     {
-      words: () => wordsOfFiles(words),
+      words: () => fileWords,
       wordsAre: () => state.wordsAre,
       says,
       activityNames: () => new Map(),

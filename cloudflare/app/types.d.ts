@@ -128,10 +128,15 @@ declare module "todays/electiveSeats/chosenWords" {
 }
 declare module "c/terms" {
   /** The camp's words, as every screen has them (buildTerms). */
-  export type Terms = Omit<
-    import("../../screens/seats/words.ts").SeatWords,
-    "aIn"
-  >;
+  export interface Terms {
+    /** Any term of the camp's: the page's words know every one, not only the seats screens'. */
+    readonly s: (term: string) => string;
+    readonly p: (term: string) => string;
+    readonly sIn: (term: string) => string;
+    readonly pIn: (term: string) => string;
+    readonly sFirst: (term: string) => string;
+    readonly pFirst: (term: string) => string;
+  }
   /** A day, or a moment as the day it was here: "Jul 2". */
   export function shortDate(value: string): string;
   /** "a time block", "an Edah" */

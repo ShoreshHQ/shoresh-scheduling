@@ -10,8 +10,8 @@ import type { LightningElement } from "lwc";
 import { downloadWorkbook, fileNameOf } from "c/download";
 import { failed, refusal } from "c/errors";
 import { loadStyle } from "lightning/platformResourceLoader";
-import { article, type Terms } from "c/terms";
-import { wordsOfFiles, type FilesView } from "../../../screens/seats/files.ts";
+import type { Terms } from "c/terms";
+import type { FilesView } from "../../../screens/seats/files.ts";
 import { seatFiling } from "../../../screens/seats/filing.ts";
 import type { OpenRun } from "../../../screens/seats/open-run.ts";
 import type { FileKind, MenuRow } from "../../../screens/seats/file-kinds.ts";
@@ -64,8 +64,7 @@ export const Filing = (Base: new () => Screen) =>
         }
       },
       {
-        words: () =>
-          wordsOfFiles({ ...this.t, aIn: (t) => article(this.t.sIn(t)) }),
+        words: () => this.t,
         wordsAre: () => this.terms,
         says: SAYS,
         activityNames: () =>

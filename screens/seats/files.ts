@@ -18,7 +18,7 @@ import {
   type RunView,
   type Seat
 } from "./reading.ts";
-import type { SeatTerm, SeatWords } from "./words.ts";
+import type { SeatTerm } from "./words.ts";
 
 /** What the files call, beside what the screens do (the camp's own word for each, as `SeatWords` has it). */
 export type FileTerm = SeatTerm | "Activity" | "Length";
@@ -30,9 +30,6 @@ export interface FileWords {
   readonly sFirst: (term: FileTerm) => string;
   readonly pFirst: (term: FileTerm) => string;
 }
-/** The words a screen has, for the files: it can say every term these ask for. */
-export const wordsOfFiles = (words: SeatWords): FileWords =>
-  words as unknown as FileWords;
 
 /** A cell: text, or a number. */
 export type Cell = string | number;

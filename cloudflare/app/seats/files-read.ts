@@ -6,15 +6,14 @@
 import { headingMeaning } from "c/choicesReader";
 import { sanitizeCell, sheetName } from "c/lists";
 import { dayLabel, shortClock } from "c/scheduleViews";
-import { article, shortDate, type Terms } from "c/terms";
+import { shortDate, type Terms } from "c/terms";
 import { UNREAD } from "todays/electiveSeats/chosenWords";
 import {
   readFiles,
   type Download,
   type FileSays,
   type FilesRead,
-  type FilesView,
-  wordsOfFiles
+  type FilesView
 } from "../../../screens/seats/files.ts";
 import { readRun } from "../../../screens/seats/reading.ts";
 import type { AnsweredView } from "../core/chosen.ts";
@@ -37,11 +36,5 @@ export function filesRead(
   t: Terms
 ): FilesRead {
   const run = readRun(download.view);
-  return readFiles(
-    download,
-    run,
-    buildBoard(run, t),
-    wordsOfFiles({ ...t, aIn: (term) => article(t.sIn(term)) }),
-    SAYS
-  );
+  return readFiles(download, run, buildBoard(run, t), t, SAYS);
 }
