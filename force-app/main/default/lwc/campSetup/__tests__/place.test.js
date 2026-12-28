@@ -1233,6 +1233,10 @@ describe("CORE-6.39: other work never takes away what is said of work that wasn'
     await refused.fail();
     expect(lines(page)).toEqual(['"Gym" not saved. Offline.']);
     const [[sentBefore]] = gym.onFailure.mock.calls;
+    // Its name holds all that was sent, whatever the save sends one day.
+    expect(sentBefore).toEqual([
+      expect.stringContaining(JSON.stringify(saveRow.mock.calls[0][0]))
+    ]);
     const saved = slow(saveRow);
     await tell(rows, "save", newRow("Gym 2", { sentBefore }));
     await saved.answer(nsRecord({ id: "x", changed: [] }));

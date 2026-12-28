@@ -424,7 +424,11 @@ async function saveOneRow(page, detail, from) {
   const markSaved = (saved) => from.isHere() && railSaved(page, screen, saved);
   markSaved(false);
   try {
-    const result = await saveRow(request);
+    const result = await saveRow({
+      record: request.record,
+      seen: request.seen,
+      extras: request.extras
+    });
     // Someone else changed the row: the table asks, and nothing is saved yet.
     const asked = asksFirst(result);
     if (asked && !from.isHere()) {
