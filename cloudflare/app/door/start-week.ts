@@ -9,6 +9,11 @@ import type { WhichWeek } from "../../../screens/records/in-browser.ts";
 import type { Day, Item } from "../../../screens/records/records.ts";
 import type { SeasonSetup } from "../../../screens/records/setup.ts";
 import type { KeptWeek } from "../../../screens/records/setup-in-memory.ts";
+import {
+  bothMarks,
+  marksIn,
+  type Mark
+} from "../../../screens/records/slots.ts";
 import { startWeek } from "../../../screens/records/start.ts";
 import { groupsAway } from "../../../screens/setup/week-exceptions.ts";
 import { sayDay } from "../../../screens/setup/day-words.ts";
@@ -74,14 +79,16 @@ export async function askedOf(
 }
 
 /** One locked placement: the time blocks it is in, and what it is (null: locked Open). */
-interface Locked {
+interface Kept {
+  readonly mark: Mark;
   readonly blocks: readonly string[];
   readonly item: Item | null;
 }
 
-function lockedIn(day: Day, g: number): Locked[] {
+/** The placements and Open cells a person locked or changed by hand, each whole. */
+function keptIn(day: Day, g: number): Kept[] {
   const cells = (day.rows[g] ?? "").split(",");
-  const locks = (day.locks[g] ?? "").split(",");
+  const marks = marksIn(day, g);
   return cells.flatMap((cell, from) => {
     if (cell === "^") {
       return [];
@@ -90,9 +97,11 @@ function lockedIn(day: Day, g: number): Locked[] {
     while (cells[to] === "^") {
       to += 1;
     }
-    return locks.slice(from, to).includes("1")
+    const mark = marks.slice(from, to).reduce(bothMarks, "");
+    return mark !== ""
       ? [
           {
+            mark,
             blocks: day.blocks.slice(from, to).map(({ id }) => id),
             item: day.items[Number(cell) - 1] ?? null
           }
@@ -107,7 +116,7 @@ export interface Started {
   readonly notPlaced: readonly string[];
 }
 
-/** The day with what was locked in the same day before put back where nothing else is now. */
+/** The day, what was locked or changed by hand in it before put back where nothing else is now. */
 function withLocked(
   day: Omit<Day, "locks">,
   before: Day | undefined,
@@ -122,14 +131,14 @@ function withLocked(
   };
   const left: string[] = [];
   const rows: string[] = [];
-  const locks: string[] = [];
+  const locks: Mark[][] = [];
   for (const [g, group] of day.groups.entries()) {
     const cells = (day.rows[g] ?? "").split(",");
-    const locked = day.blocks.map(() => "");
+    const locked = day.blocks.map((): Mark => "");
     const was = before?.groups.findIndex(({ id }) => id === group.id) ?? -1;
-    for (const { blocks, item } of before === undefined || was === -1
+    for (const { mark, blocks, item } of before === undefined || was === -1
       ? []
-      : lockedIn(before, was)) {
+      : keptIn(before, was)) {
       if (item?.kind === "A" && !activities.has(item.id ?? "")) {
         // It was deleted, and is in no week any more.
         continue;
@@ -146,13 +155,16 @@ function withLocked(
       }
       for (const [i, b] of at.entries()) {
         cells[b] = item === null ? "" : i === 0 ? placeOf(item) : "^";
-        locked[b] = "1";
+        locked[b] = mark;
       }
     }
     rows.push(cells.join(","));
-    locks.push(locked.join(","));
+    locks.push(locked);
   }
-  return { day: { ...day, items, rows, locks }, left };
+  return {
+    day: { ...day, items, rows, locks: locks.map((row) => row.join(",")) },
+    left
+  };
 }
 
 interface CoreWeek {

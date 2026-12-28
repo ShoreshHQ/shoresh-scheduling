@@ -987,7 +987,8 @@ describe("today's screens' door, over the camp in this tab", () => {
       assert.deepEqual(saved.locks[0], {
         dateValue: "2026-07-06",
         groupId: "g00",
-        blockId: "b1"
+        blockId: "b1",
+        mark: "1"
       });
       open(storage);
       const { builtWeekIds, generated } = await roots();

@@ -23,7 +23,13 @@ import {
 import type { KeptCamp } from "../../screens/records/setup-in-memory.ts";
 import { oneAtATime } from "../../screens/records/one-at-a-time.ts";
 import { readAs } from "../../screens/records/shape.ts";
-import { locksIn, slotsIn } from "../../screens/records/slots.ts";
+import {
+  locksIn,
+  markOf,
+  type Mark,
+  marksIn,
+  slotsIn
+} from "../../screens/records/slots.ts";
 import {
   cases,
   open,
@@ -55,10 +61,14 @@ function tab(): Keeping & { text: string | null } {
   };
 }
 
-/** A day's locks with only one group's first cell locked. */
-const firstLocked = ({ groups, blocks }: Day, group: number): string[] =>
+/** A day's marks with only one group's first cells marked. */
+const firstMarked = (
+  { groups, blocks }: Day,
+  group: number,
+  marks: readonly Mark[]
+): string[] =>
   groups.map((_, g) =>
-    blocks.map((_b, b) => (g === group && b === 0 ? "1" : "")).join(",")
+    blocks.map((_b, b) => (g === group ? (marks[b] ?? "") : "")).join(",")
   );
 
 /** The camp with one day of its week changed. */
@@ -114,8 +124,10 @@ function made(
     },
     built: generated,
     // A lock on a week nobody has built is no one's to make here: the made-up camp comes with it.
-    lock: (d, group) => {
-      setup = withDay(setup, d, (day) => ({ locks: firstLocked(day, group) }));
+    mark: (d, group, marks) => {
+      setup = withDay(setup, d, (day) => ({
+        locks: firstMarked(day, group, marks)
+      }));
       return Promise.resolve();
     },
     setLunch: (periods = 1) => {
@@ -256,10 +268,10 @@ function madeWhole(askCore: AskCore = inNode): CampUnderTest {
       save: () => Promise.resolve({ failure: { kind: "noAnswer" } })
     },
     built: generated,
-    lock: (d, group) =>
+    mark: (d, group, marks) =>
       change(
         () => ({}),
-        (day, at) => (at === d ? { locks: firstLocked(day, group) } : {})
+        (day, at) => (at === d ? { locks: firstMarked(day, group, marks) } : {})
       ),
     setLunch: (periods = 1) =>
       change(
@@ -329,8 +341,8 @@ function runOn(
     timeBlocks: cells(day.blocks.map(({ id }) => id)),
     before: cells(slotsIn(day, g)),
     after,
-    locked: cells(locksIn(day, g)),
-    leaves
+    locked: cells(marksIn(day, g)),
+    leaves: leaves?.map((one) => markOf(one, false)) ?? null
   };
 }
 
