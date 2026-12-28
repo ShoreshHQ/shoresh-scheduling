@@ -344,6 +344,8 @@ export default class ElectiveSeats extends Saves(
   /** The run's seats are in: read, or a save's answer. That the season's runs couldn't be read since is still so. */
   seatsRead() {
     if (this.notOpened && this.notOpened.runId) this.forgetNotOpened();
+    // The camper whose panel is open may be withdrawn since (API-4.3).
+    if (!this.run.camperById.has(this.openAsked)) this.openAsked = null;
   }
   /** Never what was said since of something the person did (a save that failed). */
   forgetNotOpened() {
@@ -814,13 +816,10 @@ export default class ElectiveSeats extends Saves(
     this.openAsked = event.detail.camperId;
     if (this.openAsked) this.focusAfter = TIME;
   }
-  /**
-   * The open camper's panel in the pop-out, with where they are at its time. None once a save's
-   * answer no longer holds them: withdrawn in the camp's other system meanwhile (API-4.3).
-   */
+  /** The open camper's panel in the pop-out, with where they are at its time. */
   get askedHere() {
     const { opened, openAsked } = this;
-    return opened && this.run.camperById.has(openAsked)
+    return opened && openAsked
       ? askedAt(this.run, this.board, openAsked, opened, this.t)
       : null;
   }

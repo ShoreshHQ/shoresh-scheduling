@@ -634,6 +634,12 @@ describe("By offering", () => {
     expect(within(element, "c-asked-for")).toEqual([]);
     expect(nameOf(element, "c1")).toBeUndefined();
     expect(nameOf(element, "c2")).toBeDefined();
+    // Back in the camp's other system: there again, their panel closed until it is asked for.
+    changeSeat.mockResolvedValue(assignedView({ revision: 4 }));
+    lockOf(element, "c2").click();
+    await flush();
+    expect(nameOf(element, "c1")).toBeDefined();
+    expect(within(element, "c-asked-for")).toEqual([]);
   });
 
   it("an elective along the bottom opens at Tuesday's time from Tuesday's cell", async () => {

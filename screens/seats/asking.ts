@@ -96,6 +96,14 @@ const spotOf = ({ offeringId, day, blockId }: Spot): Spot => ({
 const placeOf = (seat: Pick<Seat, "camperId" | "day" | "blockId">): string =>
   [seat.camperId, seat.day, seat.blockId].join("|");
 
+/** The linked choice a seat came from, by its own id; null when it is of none. */
+const linkedIdOf = ({
+  linkedChoiceId: id
+}: Pick<Seat, "linkedChoiceId">): string | null =>
+  id === undefined || id === null || id === ""
+    ? null
+    : (id.split("|")[0] ?? null);
+
 /** The time a seat is at, while its camper still takes it. */
 function timeOf(run: Run, seat: Seat): ElectiveTime | null {
   const camper = run.camperById.get(seat.camperId);
@@ -198,7 +206,7 @@ export function seating(run: Run<AskedView>, saved: object) {
               day: time.day,
               blockId: time.blockId,
               offeringId: offering.id,
-              linkedChoiceId: seat.linkedChoiceId?.split("|")[0] ?? null
+              linkedChoiceId: linkedIdOf(seat)
             }
           ];
     });
@@ -213,7 +221,7 @@ export function seating(run: Run<AskedView>, saved: object) {
           day: seat.day,
           blockId: seat.blockId,
           offeringId: seat.offeringId,
-          linkedChoiceId: seat.linkedChoiceId ?? null
+          linkedChoiceId: linkedIdOf(seat)
         }))
       ],
       dropped: placed.dropped.map((one) => ({

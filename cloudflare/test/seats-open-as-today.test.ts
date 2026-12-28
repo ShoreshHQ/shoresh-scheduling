@@ -51,6 +51,8 @@ interface Camp {
   readonly weeks: readonly string[];
   readonly schedules: readonly (readonly [id: string, week: string])[];
   readonly runs: readonly Run[];
+  /** Campers no longer in any run (API-4.3). */
+  readonly withdrawn?: readonly string[];
 }
 const run = (
   id: string,
@@ -281,8 +283,10 @@ class Both {
     );
     const { view } = this.#openers[0].runViewOfSeed(seed);
     const seated = this.#seated.get(its.id);
+    const { withdrawn = [] } = this.camp;
     return {
       ...view,
+      campers: view.campers.filter(({ id }) => !withdrawn.includes(id)),
       ...(seated && {
         seats: [
           ...view.seats.filter(
@@ -776,23 +780,63 @@ it("each value that may fail still does, on both screens, over each thing it is 
   }
 });
 
-it("a camper's panel open in an elective's time, as a save gives back a run without them: only the panel goes", async () => {
-  const both = await opened(CAMP, {
-    weekId: "w1",
-    setId: "e1",
-    scheduleId: "s1a",
-    runId: "r1"
+it("a camper withdrawn with their panel open: the panel goes, the elective stays, and they come back with it closed", async () => {
+  const both = await opened(CAMP, { weekId: "w2", setId: "e1" });
+  let ids: readonly string[] = [];
+  for (const cell of both.pressable("cell")) {
+    if (ids.length < 2) {
+      await both.presses(["cell", cell]);
+      const { people } = both.shows("opened") as {
+        readonly people: readonly { readonly camperId: string }[];
+      };
+      ids = people.map(({ camperId }) => camperId);
+    }
+  }
+  const [gone, stays] = ids;
+  assert.ok(gone !== undefined && stays !== undefined);
+  // Asked for while a save goes on: any other press closes it first.
+  await both.does("locks", (screen) =>
+    screen.handleLock({ detail: { camperId: stays, locked: true } })
+  );
+  await both.does("asks", (screen) => {
+    screen.handleAsk({ detail: { camperId: gone } });
   });
-  const [cell = ""] = both.pressable("cell");
-  await both.presses(["cell", cell]);
-  const asks = (camperId: string) => (screen: Screen) => {
-    screen.handleAsk({ detail: { camperId } });
-  };
-  await both.does("asks", asks("c1"));
   assert.notEqual(both.shows("askedHere"), null);
-  await both.does("asks for one the run doesn't hold", asks("gone"));
-  assert.equal(both.shows("askedHere"), null);
+  both.camp = { ...both.camp, withdrawn: [gone] };
+  await both.settles();
+  assert.deepEqual(
+    [both.shows("openAsked"), both.shows("askedHere")],
+    [null, null]
+  );
   assert.notEqual(both.shows("opened"), null);
+  both.camp = { ...both.camp, withdrawn: [] };
+  await both.does("locks again", (screen) =>
+    screen.handleLock({ detail: { camperId: stays, locked: false } })
+  );
+  await both.settles();
+  assert.equal(both.shows("openAsked"), null);
+});
+
+it("ELECT-5.12: Week 1's save, failed on Week 2, leaves what is said there of a read", async () => {
+  const both = await opened(CAMP, { weekId: "w1", setId: "e1" });
+  await both.does("finalize", (screen) => screen.finalize());
+  const [finalize = -1] = both.waiting;
+  await both.does("Roots", (screen) => screen.openWeek("w2", "e1"));
+  await both.answers([...both.waiting].at(-1) ?? -1, LOST);
+  const said = both.shows("error");
+  assert.match(String(said), /^Couldn't open these/);
+  await both.answers(finalize, NO);
+  assert.equal(both.shows("error"), said);
+});
+
+it("Assign Again from the Build menu gives the cursor back to it", async () => {
+  const both = await opened(CAMP, { weekId: "w1", setId: "e1" });
+  await both.does("Assign Again", (screen) => screen.handleAssignAgain());
+  await both.settles();
+  assert.deepEqual(both.shows("focusAfter"), [
+    '[data-id="build-menu"]',
+    '[data-id="primary"]'
+  ]);
 });
 
 it("ELECT-5.12: seats deleted in another tab take Assign Again with them, and the cursor there goes to Close", async () => {

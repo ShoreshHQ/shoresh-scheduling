@@ -258,6 +258,24 @@ describe("what is sent to be saved", () => {
     });
   });
 
+  it("a seat of no linked choice is sent with none, however the core says so", () => {
+    for (const linkedChoiceId of [undefined, null, ""]) {
+      const { request } = seating(runOf({}), SAVED).answered({
+        seats: [
+          {
+            camperId: "ivy",
+            timeId: "tue",
+            activityId: "drama-activity",
+            locked: false,
+            ...(linkedChoiceId !== undefined && { linkedChoiceId })
+          }
+        ],
+        dropped: []
+      });
+      assert.equal(request.seats[0]?.linkedChoiceId, null);
+    }
+  });
+
   it("ELECT-4.13: the seats that stay beside a closed one are sent as they were, and what was closed with them", () => {
     const { request, moved } = asked({
       ...ARCHERY_CLOSED,
