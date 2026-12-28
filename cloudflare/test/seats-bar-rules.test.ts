@@ -9,6 +9,8 @@ import { it } from "node:test";
 import {
   barOf,
   type Bar,
+  type BuildMenu,
+  type MainMenu,
   type BarFacts,
   type RunOn,
   type Version
@@ -103,8 +105,10 @@ const PLAIN_BOARD = {
   offeringRows: [],
   problems: { unplaced: [] }
 } as unknown as NonNullable<BarFacts["board"]>;
-const boardWith = (more: object): NonNullable<BarFacts["board"]> =>
-  ({ ...PLAIN_BOARD, ...more }) as NonNullable<BarFacts["board"]>;
+const boardWith = (more: object): NonNullable<BarFacts["board"]> => ({
+  ...PLAIN_BOARD,
+  ...more
+});
 
 const DRAFT: RunOn = {
   status: "Committed",
@@ -164,8 +168,15 @@ const facts = (more: Partial<BarFacts> = {}): BarFacts => ({
   downloads: rows,
   ...more
 });
-const menu = (bar: Bar) =>
-  bar.main.does?.is === "menu" ? bar.main.does : null;
+/** The Build menu, which has to be there. */
+const built = (bar: Bar): BuildMenu => {
+  assert.ok(bar.build !== null);
+  return bar.build;
+};
+const menu = (bar: Bar): MainMenu => {
+  assert.ok(bar.main.does?.is === "menu");
+  return bar.main.does;
+};
 const buildWords = (bar: Bar): string[] =>
   bar.build === null
     ? []
@@ -183,8 +194,8 @@ it("ELECT-4.9: a set that is not on the schedule offers no Assign and no Finaliz
     })
   );
   assert.equal(bar.main.does?.is, undefined);
-  assert.equal(bar.build?.placed, null);
-  assert.equal(bar.build?.hasAssignAgain, false);
+  assert.equal(built(bar).placed, null);
+  assert.equal(built(bar).hasAssignAgain, false);
   // A run's menu is still there where there is more than one version to open.
   const two = menu(
     barOf(
@@ -194,12 +205,12 @@ it("ELECT-4.9: a set that is not on the schedule offers no Assign and no Finaliz
       })
     )
   );
-  assert.equal(two?.label, "Versions");
-  assert.equal(two?.finalize, null);
+  assert.equal(two.label, "Versions");
+  assert.equal(two.finalize, null);
   // Seats that stay from before the set left the schedule keep their say.
   const kept = barOf(facts({ run: { ...DRAFT, times: 0, seats: 3 } }));
   assert.equal(kept.main.does?.is, "menu");
-  assert.equal(menu(kept)?.finalize, "Finalize");
+  assert.equal(menu(kept).finalize, "Finalize");
 });
 
 it("a draft with no seats yet offers Assign, in the camp's word, then Finalize and Assign Again", () => {
@@ -210,18 +221,18 @@ it("a draft with no seats yet offers Assign, in the camp's word, then Finalize a
     more: " Spots",
     label: "Assign Spot" + "s"
   });
-  assert.equal(fresh.build?.hasAssignAgain, false);
+  assert.equal(built(fresh).hasAssignAgain, false);
   assert.deepEqual(
     fresh.main.room.map(({ word: one }) => one),
     ["Assign", "Finalize", "Final"]
   );
   const seated = barOf(facts());
   assert.equal(seated.main.does?.is, "menu");
-  assert.equal(menu(seated)?.label, "Finalize");
-  assert.equal(menu(seated)?.finalize, "Finalize");
-  assert.equal(seated.build?.hasAssignAgain, true);
+  assert.equal(menu(seated).label, "Finalize");
+  assert.equal(menu(seated).finalize, "Finalize");
+  assert.equal(built(seated).hasAssignAgain, true);
   assert.equal(barOf(facts({ isBusy: true })).build?.isHeld, true);
-  assert.equal(menu(barOf(facts({ isBusy: true })))?.isHeld, true);
+  assert.equal(menu(barOf(facts({ isBusy: true }))).isHeld, true);
 });
 
 it("ELECT-5.8: a save in the background shows how far it has got on the button that started it, never the word it had", () => {
@@ -230,7 +241,7 @@ it("ELECT-5.8: a save in the background shows how far it has got on the button t
     barOf(facts({ run: { ...DRAFT, isAssigned: false }, saving })).main.does,
     { is: "assign", isHeld: false, more: null, label: "Saving 1,200 of 5,000" }
   );
-  assert.equal(menu(barOf(facts({ saving })))?.label, "Saving 1,200 of 5,000");
+  assert.equal(menu(barOf(facts({ saving }))).label, "Saving 1,200 of 5,000");
 });
 
 it("ELECT-5.16: Undo and Redo are on the bar of a draft that can be changed, and say what they take back", () => {
@@ -240,12 +251,13 @@ it("ELECT-5.16: Undo and Redo are on the bar of a draft that can be changed, and
       redo: { ...take, title: "Redo: Locked Ada" }
     })
   ).edit;
-  assert.deepEqual(edit?.undo, {
+  assert.ok(edit);
+  assert.deepEqual(edit.undo, {
     isDisabled: true,
     title: "Undo",
     keys: take.keys
   });
-  assert.deepEqual(edit?.redo, {
+  assert.deepEqual(edit.redo, {
     isDisabled: false,
     title: "Redo: Locked Ada",
     keys: take.keys
@@ -257,15 +269,15 @@ it("ELECT-5.16: Undo and Redo are on the bar of a draft that can be changed, and
 
 it("WEEK-1.10: an archived season's seats are looked at and downloaded, never imported, assigned, finalized, locked or cleared", () => {
   const draft = barOf(facts({ isReadOnly: true }));
-  assert.equal(draft.build?.bringIn ?? null, null);
+  assert.equal(built(draft).bringIn ?? null, null);
   assert.deepEqual(buildWords(draft), []);
   assert.equal(draft.edit, null);
-  assert.equal(menu(draft)?.finalize, null);
+  assert.equal(menu(draft).finalize, null);
   const final = barOf(
     facts({ isReadOnly: true, run: FINAL, versions: [version("r1", "Final")] })
   );
-  assert.equal(menu(final)?.newVersion, null);
-  assert.deepEqual(menu(final)?.downloads, rows);
+  assert.equal(menu(final).newVersion, null);
+  assert.deepEqual(menu(final).downloads, rows);
   assert.equal(
     barOf(facts({ isReadOnly: true, run: { ...DRAFT, isAssigned: false } }))
       .main.does?.is,
@@ -277,9 +289,9 @@ it("ELECT-5.5: final seats can be changed by a new version only while no draft i
   const alone = menu(
     barOf(facts({ run: FINAL, versions: [version("r1", "Final")] }))
   );
-  assert.equal(alone?.newVersion, "Change Spots");
-  assert.equal(alone?.finalize, null);
-  assert.deepEqual(alone?.downloads, rows);
+  assert.equal(alone.newVersion, "Change Spots");
+  assert.equal(alone.finalize, null);
+  assert.deepEqual(alone.downloads, rows);
   const withDraft = menu(
     barOf(
       facts({
@@ -288,31 +300,31 @@ it("ELECT-5.5: final seats can be changed by a new version only while no draft i
       })
     )
   );
-  assert.equal(withDraft?.newVersion, null);
+  assert.equal(withDraft.newVersion, null);
   const final = barOf(facts({ run: FINAL }));
   assert.deepEqual(buildWords(final), ["Clear"]);
-  assert.equal(menu(final)?.label, "Final");
-  assert.equal(menu(barOf(facts()))?.downloads, null);
+  assert.equal(menu(final).label, "Final");
+  assert.equal(menu(barOf(facts())).downloads, null);
 });
 
 it("ELECT-6.4: a changed schedule is said on the state, as it is and when it is final, with why", () => {
   const changed = menu(barOf(facts({ run: { ...DRAFT, isChanged: true } })));
-  assert.equal(changed?.note, "Schedule changed since spots were assigned");
-  assert.equal(changed?.mark, true);
+  assert.equal(changed.note, "Schedule changed since spots were assigned");
+  assert.equal(changed.mark, true);
   assert.equal(
-    changed?.name,
+    changed.name,
     "Finalize, Chugim · Week 1: Draft · Changed since, Schedule changed since spots were assigned"
   );
   const final = menu(barOf(facts({ run: { ...FINAL, isChanged: true } })));
-  assert.equal(final?.note, "Schedule changed since it was finalized");
+  assert.equal(final.note, "Schedule changed since it was finalized");
   assert.equal(
-    final?.name,
+    final.name,
     "Final, Chugim · Week 1: Changed since, Schedule changed since it was finalized"
   );
   const quiet = menu(barOf(facts({ run: FINAL })));
-  assert.equal(quiet?.note, null);
-  assert.equal(quiet?.mark, false);
-  assert.equal(quiet?.name, "Chugim · Week 1: Final · Jul 2 · Greg");
+  assert.equal(quiet.note, null);
+  assert.equal(quiet.mark, false);
+  assert.equal(quiet.name, "Chugim · Week 1: Final · Jul 2 · Greg");
 });
 
 it("the versions of a set say which is on screen, which are final, and when", () => {
@@ -324,7 +336,7 @@ it("the versions of a set say which is on screen, which are final, and when", ()
       })
     )
   );
-  assert.deepEqual(two?.versions, [
+  assert.deepEqual(two.versions, [
     { key: "r1", isChosen: false, label: "Final", aside: "Jul 2 · Greg" },
     { key: "r2", isChosen: true, label: "Draft", aside: "Jul 1" }
   ]);
@@ -359,30 +371,30 @@ it("ELECT-6.2: Build counts who is placed in words, opens to who isn't, and has 
       })
     })
   );
-  assert.deepEqual(bar.build?.placed, {
+  assert.deepEqual(built(bar).placed, {
     words: "8 of 10 placed",
     lists: [],
     hasNotPlaced: false
   });
   // Not placed is the list, so Why has the others.
-  assert.deepEqual(bar.build?.why, [
+  assert.deepEqual(built(bar).why, [
     {
       key: "dropped",
       head: "Dropped",
       rows: [{ key: "d1", text: "Art", aside: "had 1 of 2" }]
     }
   ]);
-  assert.equal(bar.build?.needsLook, true);
-  assert.equal(bar.build?.name, "Build, needs a look");
+  assert.equal(built(bar).needsLook, true);
+  assert.equal(built(bar).name, "Build, needs a look");
   // Nothing is said of how many are placed before seats are assigned, or where there is nobody to place.
   const unseated = barOf(facts({ run: { ...DRAFT, isAssigned: false } }));
-  assert.equal(unseated.build?.placed, null);
+  assert.equal(built(unseated).placed, null);
   assert.equal(
     barOf(facts({ board: boardWith({ counter: { placed: 0, total: 0 } }) }))
       .build?.placed,
     null
   );
-  assert.equal(unseated.build?.needsLook, false);
+  assert.equal(built(unseated).needsLook, false);
 });
 
 it("ELECT-6.6: whoever has no seat is listed once, by name, opening where they asked for first", () => {
@@ -425,18 +437,19 @@ it("ELECT-6.6: whoever has no seat is listed once, by name, opening where they a
     })
   );
   assert.equal(t1.key, "t1");
-  const [list] = bar.build?.placed?.lists ?? [];
-  assert.equal(list?.head, "Not Placed");
+  const [list] = built(bar).placed?.lists ?? [];
+  assert.ok(list);
+  assert.equal(list.head, "Not Placed");
   // By name, one row each. Ada's first time with none is t2, where she asked for nothing: the first elective offered.
   assert.deepEqual(
-    list?.rows.map(({ name, opens }) => [name, opens]),
+    list.rows.map(({ name, opens }) => [name, opens]),
     [
       ["Ada", "t2|o1"],
       ["bea", "t1|o1"],
       ["Cy", "t2|o1"]
     ]
   );
-  assert.equal(bar.build?.placed?.hasNotPlaced, true);
+  assert.equal(built(bar).placed?.hasNotPlaced, true);
 });
 
 it("campers who share a name are told apart by their bunk, and no one else is", () => {
@@ -471,13 +484,14 @@ it("campers who share a name are told apart by their bunk, and no one else is", 
       }
     })
   );
-  const [list] = bar.build?.placed?.lists ?? [];
-  const [first, second, third] = list?.rows ?? [];
-  assert.equal(first?.name, "Ada");
-  assert.equal(second?.name, "Ada");
-  assert.equal(third?.name, "Bea");
+  const [list] = built(bar).placed?.lists ?? [];
+  assert.ok(list);
   assert.deepEqual(
-    [first?.apart, second?.apart, third?.apart],
+    list.rows.map(({ name }) => name),
+    ["Ada", "Ada", "Bea"]
+  );
+  assert.deepEqual(
+    list.rows.map(({ apart }) => apart),
     ["Bunk g1", "Bunk g2", undefined]
   );
 });
@@ -529,13 +543,13 @@ it("ELECT-4.13: whom Assign moved out of something closed is listed, once, openi
     })
   );
   assert.deepEqual(
-    bar.build?.placed?.lists.map(({ key, rows }) => [
+    built(bar).placed?.lists.map(({ key, rows }) => [
       key,
       rows.map(({ opens }) => opens)
     ]),
     [["moved", ["t1|o2"]]]
   );
-  assert.equal(bar.build?.placed?.hasNotPlaced, false);
+  assert.equal(built(bar).placed?.hasNotPlaced, false);
   // Before seats are assigned, there is nothing to say of who moved.
   assert.deepEqual(
     barOf(
