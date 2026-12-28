@@ -186,6 +186,23 @@ export function handlePaste(page, { keepFocus = false } = {}) {
   page.runTool(tool, { keepFocus });
 }
 
+/**
+ * Before a paste: the cell it starts at is brought into view. True when none of it could be seen,
+ * so nothing is pasted yet (LOCK-4.15).
+ */
+export function pasteOnlyShows(page, how) {
+  const at = page.clipboard && pasteOrigin(page);
+  const first =
+    at &&
+    page.editGrid.cells.find(
+      (c) =>
+        c.column === at.column &&
+        c.row <= at.row &&
+        at.row < c.row + (c.length || 1)
+    );
+  return !!first && page.onlyShows({ key: first.key, ...how });
+}
+
 /** Cmd/Ctrl+C and Cmd/Ctrl+V on the grid: Copy and Paste. True when it was one of them. */
 export function clipboardShortcut(page, event) {
   if (
@@ -205,16 +222,7 @@ export function clipboardShortcut(page, event) {
   }
   if (key === "v") {
     event.preventDefault();
-    const at = page.clipboard && pasteOrigin(page);
-    const first =
-      at &&
-      page.editGrid.cells.find(
-        (c) =>
-          c.column === at.column &&
-          c.row <= at.row &&
-          at.row < c.row + (c.length || 1)
-      );
-    if (!first || !page.onlyShows({ key: first.key, repeat: event.repeat })) {
+    if (!pasteOnlyShows(page, { repeat: event.repeat })) {
       handlePaste(page, { keepFocus: true });
     }
     return true;

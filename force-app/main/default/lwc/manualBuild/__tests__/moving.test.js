@@ -1537,11 +1537,27 @@ describe("c-manual-build: the drawer, holding and the outlines (ADR 0008 part 8)
     expect(bring.mock.calls[0][0]).toBe("0-1");
     // Nothing else tells a screen reader why the key did nothing.
     expect(q(element, '[data-id="announce"]').textContent.trim()).toBe(
-      "Bunk 1 · Monday · Period 2: Swim"
+      "Bunk 1 · Monday · Period 2: Swim. Press again."
     );
     expect(saveSlots).not.toHaveBeenCalled();
     bring.mockReturnValue(false);
     await press(swim, "Delete");
+    expect(saveSlots).toHaveBeenCalledTimes(1);
+  });
+
+  // LOCK-4.15
+  it("a key from a cell the week no longer has shows and says nothing", async () => {
+    const element = await render(withRecords());
+    const bring = jest.spyOn(grid(element), "bring").mockReturnValue(true);
+    grid(element).dispatchEvent(
+      new CustomEvent("cellkey", { detail: { key: "9-9", repeat: false } })
+    );
+    await flush();
+    expect(bring).not.toHaveBeenCalled();
+    expect(q(element, '[data-id="announce"]').textContent).toBe("");
+    // Nothing is left waiting: the next cell's key is asked about as ever.
+    bring.mockReturnValue(false);
+    await press(cell(element, "0-1"), "Delete");
     expect(saveSlots).toHaveBeenCalledTimes(1);
   });
 
@@ -1552,6 +1568,10 @@ describe("c-manual-build: the drawer, holding and the outlines (ADR 0008 part 8)
     await press(cell(element, "0-2"), "S");
     expect(bring).toHaveBeenCalledTimes(1);
     expect(q(element, '[data-id="slot-input"]').value).toBe("S");
+    // The box has opened: nothing to press again.
+    expect(q(element, '[data-id="announce"]').textContent).not.toContain(
+      "again"
+    );
     expect(saveSlots).not.toHaveBeenCalled();
   });
 
