@@ -225,9 +225,10 @@ export default class SpecialSchedule extends LightningElement {
 
   /** "Opening…" while another is waited for or read; else what a file's import said. */
   get barLine() {
-    return this.waiting || (this.loading && !this.view)
-      ? "Opening…"
-      : this.importNote;
+    if (this.waiting || (this.loading && !this.view)) {
+      return "Opening…";
+    }
+    return this.importHeadline ? this.importNote : "";
   }
 
   get t() {
