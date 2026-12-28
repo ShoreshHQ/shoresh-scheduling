@@ -57,6 +57,8 @@ export interface FilingPage {
   /** Puts the rosters on the page, to be printed once they are drawn, and taken off after. */
   readonly onPaper: (paper: Paper) => Promise<void>;
   readonly tells: (status: string) => void;
+  /** Takes `line` back if it is still what is said, wherever the person is: it says what is under way, and nothing else does. */
+  readonly untell: (line: string) => void;
   /** `yields`: never said over what is said already. */
   readonly problem: (problem: { words: string; yields: boolean }) => void;
   /** `isHere`: its seats are on screen, so the cursor goes back to the menu. */
@@ -142,14 +144,11 @@ export function seatFiling<
       const said = await make(await readOf(view));
       if (said !== null) {
         page.tells(named(said));
-      } else if (isHere()) {
-        page.tells("");
+      } else {
+        page.untell(underWay);
       }
     } catch (error) {
-      // What says it is under way isn't left on a screen it doesn't go on in.
-      if (isHere()) {
-        page.tells("");
-      }
+      page.untell(underWay);
       page.problem({
         words: named(page.failed(notDone, error)),
         yields: !isHere()

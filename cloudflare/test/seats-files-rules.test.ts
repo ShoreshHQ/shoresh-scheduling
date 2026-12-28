@@ -659,6 +659,7 @@ async function filing(
         return Promise.resolve();
       },
       tells: (what) => told.push(what),
+      untell: (line) => told.push(["takes back", line]),
       problem: (what) => told.push(what),
       ended: (isHere) => told.push(["ended", isHere])
     }
@@ -740,7 +741,7 @@ describe("sending the files", () => {
     assert.deepEqual(at.told().slice(0, 5), [
       "started",
       MAKING,
-      "",
+      ["takes back", MAKING],
       {
         words: "Nothing was downloaded. Choices couldn't be read.",
         yields: false
@@ -756,7 +757,7 @@ describe("sending the files", () => {
     assert.deepEqual(at.told(), [
       "started",
       MAKING,
-      "",
+      ["takes back", MAKING],
       { words: "Nothing was downloaded. Disk full.", yields: false },
       ["ended", true]
     ]);
@@ -775,15 +776,29 @@ describe("sending the files", () => {
     assert.deepEqual(at.told().slice(0, 2), ["started", MAKING]);
     at.state.saves = new Error("Disk full.");
     await at.run.download("rosters");
-    assert.deepEqual(at.told().slice(0, 3), ["started", MAKING, ""]);
+    assert.deepEqual(at.told().slice(0, 3), [
+      "started",
+      MAKING,
+      ["takes back", MAKING]
+    ]);
     await at.run.print();
-    assert.deepEqual(at.told(), ["started", PREPARING, "", ["ended", true]]);
+    assert.deepEqual(at.told(), [
+      "started",
+      PREPARING,
+      ["takes back", PREPARING],
+      ["ended", true]
+    ]);
   });
   it("puts the rosters on paper, and says nothing of it", async () => {
     const at = await filing();
     await at.run.print();
     assert.deepEqual(at.papers, ["Chugim Week 1 rosters"]);
-    assert.deepEqual(at.told(), ["started", PREPARING, "", ["ended", true]]);
+    assert.deepEqual(at.told(), [
+      "started",
+      PREPARING,
+      ["takes back", PREPARING],
+      ["ended", true]
+    ]);
     at.state.read = new Error("No answer.");
     at.state.wordsAre = {};
     await at.run.print();
@@ -816,7 +831,12 @@ describe("sending the files", () => {
     await at.goesToWeekTwo();
     await held;
     assert.deepEqual(at.papers, ["Chugim Week 1 rosters"]);
-    assert.deepEqual(at.told(), ["started", PREPARING, ["ended", false]]);
+    assert.deepEqual(at.told(), [
+      "started",
+      PREPARING,
+      ["takes back", PREPARING],
+      ["ended", false]
+    ]);
   });
   it("ELECT-5.12: a failure for a week that has gone yields to what is said, and is back to normal when the week is back", async () => {
     const at = await filing();
@@ -827,6 +847,7 @@ describe("sending the files", () => {
     assert.deepEqual(at.told(), [
       "started",
       MAKING,
+      ["takes back", MAKING],
       {
         words: "Chugim · Week 1: Nothing was downloaded. Disk full.",
         yields: true

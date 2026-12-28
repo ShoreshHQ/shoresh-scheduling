@@ -93,6 +93,11 @@ export const Filing = (Base: new () => Screen) =>
           this.printout = paper;
           this.printPending = true;
         },
+        untell: (line) => {
+          if (this.status === line) {
+            this.status = "";
+          }
+        },
         tells: (status) => {
           this.status = status;
         },
