@@ -106,6 +106,20 @@ export function campersRows(
   ];
 }
 
+/**
+ * What the message after the download says of who is left out: a camper whose choices can't be read has no row
+ * (there is nothing to write), and the Full Report names them (ELECT-2.10). Empty when there is no one.
+ */
+export function leftOut(read: FilesRead): string {
+  const { chosen } = read.board;
+  const count = read.run.campers.filter(
+    ({ id }) => chosen.of(id).outcome === "unreadable"
+  ).length;
+  return count === 0
+    ? ""
+    : `${read.says.unread} for ${String(count)} ${count === 1 ? read.words.sIn("Camper") : read.words.pIn("Camper")}; the Full Report names them.`;
+}
+
 export function campersSheets(
   read: FilesRead,
   activityNames: ReadonlyMap<string, string>

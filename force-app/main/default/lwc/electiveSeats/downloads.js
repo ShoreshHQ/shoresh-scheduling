@@ -608,6 +608,20 @@ export function campersRows(d, activityNames = new Map()) {
   return [header, ...body];
 }
 
+/**
+ * What the message after the download says of who is left out: a camper whose choices can't be read has
+ * no row (there is nothing to write), and the Full Report names them (ELECT-2.10).
+ */
+export function leftOut(d) {
+  const { board, t, run } = d;
+  const count = run.campers.filter(
+    ({ id }) => board.chosen.of(id).outcome === "unreadable"
+  ).length;
+  return count === 0
+    ? ""
+    : `${UNREAD} for ${count} ${count === 1 ? t.sIn("Camper") : t.pIn("Camper")}; the Full Report names them.`;
+}
+
 export function campersSheets(d, activityNames) {
   return [
     {

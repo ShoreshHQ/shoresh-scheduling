@@ -178,3 +178,31 @@ describe("a file being made is said, for a screen reader", () => {
     expect($(element, '[data-id="status"]').textContent).toBe("");
   });
 });
+
+describe("the campers' file leaves out whose choices can't be read, and says so", () => {
+  it("names the Full Report as where they are", async () => {
+    const view = finalView();
+    view.campers = view.campers.map((c) =>
+      c.id === "c2" ? { ...c, choices: "{not a list" } : c
+    );
+    seatsSetup.mockResolvedValue({ runs: [ONE, TWO] });
+    openRun.mockResolvedValue(view);
+    runDownload.mockResolvedValue(finalDownload({ view }));
+    const element = createElement("c-elective-seats", { is: ElectiveSeats });
+    element.terms = buildTerms([]);
+    element.opening = { weekId: "w1", setId: "e1" };
+    element.setup = nsRecord(SETUP);
+    document.body.appendChild(element);
+    await flush();
+    await choose(element, "campers");
+    await flush();
+    expect($(element, '[data-id="status"]').textContent).toBe(
+      "Downloaded Chugim Week 1 campers.xlsx. Choices couldn't be read for 1 camper; the Full Report names them."
+    );
+    await choose(element, "rosters");
+    await flush();
+    expect($(element, '[data-id="status"]').textContent).toBe(
+      "Downloaded Chugim Week 1 rosters.xlsx."
+    );
+  });
+});

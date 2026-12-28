@@ -13,6 +13,7 @@ import { failed } from "c/errors";
 import {
   camperScheduleSheets,
   campersSheets,
+  leftOut,
   downloadTitle,
   fullReportSheets,
   readDownload,
@@ -100,9 +101,11 @@ export const Filing = (Base) =>
         const [sheets, what] = made();
         const file = fileNameOf(downloadTitle(d, what));
         await downloadWorkbook(this, sheets, file);
+        const note = kind === "campers" ? leftOut(d) : "";
+        const said = `Downloaded ${file}.${note ? ` ${note}` : ""}`;
         this.status = this.isHere(ticket, run.id)
-          ? `Downloaded ${file}.`
-          : `${run.name}: Downloaded ${file}.`;
+          ? said
+          : `${run.name}: ${said}`;
       } catch (e) {
         this.saidOfFile(ticket, run, failed("Nothing was downloaded.", e));
       } finally {

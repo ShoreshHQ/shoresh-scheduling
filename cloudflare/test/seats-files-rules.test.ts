@@ -582,7 +582,12 @@ describe("the elective files", () => {
 
 /** Filing on Week 1's seats, all it was told, and its reads of the run for the files. */
 async function filing(
-  more: { canFile?: boolean; chosenKnown?: boolean; revision?: number } = {}
+  more: {
+    canFile?: boolean;
+    chosenKnown?: boolean;
+    revision?: number;
+    unreadable?: number;
+  } = {}
 ) {
   const view = viewOf(ONE, { revision: more.revision ?? 3 });
   const at = await onWeekOne(view);
@@ -606,7 +611,20 @@ async function filing(
         if (state.read) {
           return Promise.reject(state.read);
         }
-        const read = readOf({}, {}, { known: more.chosenKnown ?? true });
+        const unread = new Set(
+          VIEW.campers.slice(0, more.unreadable ?? 0).map(({ id }) => id)
+        );
+        const read = readOf(
+          {},
+          {},
+          {
+            known: more.chosenKnown ?? true,
+            of: (id) => ({
+              outcome: unread.has(id) ? "unreadable" : "some",
+              choices: []
+            })
+          }
+        );
         return Promise.resolve({
           download: read.download,
           run: read.run,
@@ -687,6 +705,17 @@ describe("sending the files", () => {
     Object.assign(at.view, { revision: 4 });
     await at.run.download("rosters");
     assert.deepEqual(at.reads, ["one", "one"]);
+  });
+  it("says in the campers file's message who was left out for unreadable choices, in the Full Report's words", async () => {
+    const at = await filing({ unreadable: 2 });
+    await at.run.download("campers");
+    assert.deepEqual(at.told().slice(2, 3), [
+      "Downloaded Chugim Week 1 campers.xlsx. Choices couldn't be read for 2 campers; the Full Report names them."
+    ]);
+    await at.run.download("rosters");
+    assert.deepEqual(at.told().slice(2, 3), [
+      "Downloaded Chugim Week 1 rosters.xlsx."
+    ]);
   });
   it("never gives another week the files read for this one, even at the same revision and words", async () => {
     const at = await filing({ revision: 4 });
@@ -773,6 +802,14 @@ describe("sending the files", () => {
     await at.run.download("rosters");
     // Week 2 is on screen: its files are asked of it, not Week 1's.
     assert.deepEqual(at.reads, ["one", "two"]);
+  });
+  it("ELECT-5.12: the rosters asked of Week 1 and put on paper once Week 2 is open move no cursor there", async () => {
+    const at = await filing();
+    const held = at.run.print();
+    await at.goesToWeekTwo();
+    await held;
+    assert.deepEqual(at.papers, ["Chugim Week 1 rosters"]);
+    assert.deepEqual(at.told(), ["started", PREPARING, ["ended", false]]);
   });
   it("ELECT-5.12: a failure for a week that has gone yields to what is said, and is back to normal when the week is back", async () => {
     const at = await filing();

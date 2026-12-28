@@ -1,5 +1,5 @@
 /** The four files, which a run's menu offers once it is final, and the one a press makes. */
-import { campersSheets } from "./campers-file.ts";
+import { campersSheets, leftOut } from "./campers-file.ts";
 import { camperScheduleSheets } from "./camper-schedules.ts";
 import type { FileWords, FilesRead, Sheet } from "./files.ts";
 import { fullReportSheets } from "./full-report.ts";
@@ -45,6 +45,8 @@ export type Made =
       readonly sheets: readonly Sheet[];
       /** What it is, in its name. */
       readonly what: string;
+      /** Said after it, when there is something to know about it. */
+      readonly note?: string;
     }
   | { readonly refused: string };
 
@@ -68,7 +70,7 @@ export function fileOf(
       const sheets = campersSheets(read, activityNames);
       return "refused" in sheets
         ? sheets
-        : { sheets, what: read.words.pIn("Camper") };
+        : { sheets, what: read.words.pIn("Camper"), note: leftOut(read) };
     }
   }
 }

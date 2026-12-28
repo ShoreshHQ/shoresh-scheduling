@@ -169,7 +169,7 @@ export function seatFiling<
         }
         const file = page.fileName(titleOf(read, made.what));
         await page.saves(made.sheets, file);
-        return `Downloaded ${file}.`;
+        return `Downloaded ${file}.${made.note ? ` ${made.note}` : ""}`;
       }),
     print: () =>
       filing(
