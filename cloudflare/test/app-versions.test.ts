@@ -590,7 +590,7 @@ describe("versions of the generated week", () => {
           timeBlocks: [day.blocks[0]?.id ?? ""],
           before: [""],
           after: ["A:a1"],
-          locked: [false],
+          locked: [""],
           leaves: null
         }
       ],

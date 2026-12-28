@@ -58,6 +58,8 @@ interface Updated {
 
 const [MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY] = DAYS[ONE];
 const BEFORE = "Before Update to match setup";
+/** Day 5's marks, the first two groups': Swim by hand, a cell cleared by hand, then two more. */
+const MARKS = [",2,2,,,", ",,2,3,,"];
 
 let weeks: Weeks;
 let isFull = false;
@@ -828,6 +830,45 @@ describe("locks and Update to match setup", () => {
     assert.equal(done.kept, true);
     // The lock went with what it kept; the cell is a set time now, which has none.
     assert.equal((await weeks.row("Generated", ONE, 4, "g00"))[1], "R:rec1");
+  });
+
+  it("say what was changed or cleared by hand, and keep the marks of the rest", async () => {
+    await weeks.put("Generated", ONE, [4, "g00", 1], [SWIM]);
+    await weeks.put("Generated", ONE, [4, "g01", 2], [CANOE]);
+    await weeks.put("Generated", ONE, [4, "g01", 3], [MUSIC]);
+    const made = (await weeks.camp.weeks()).find(({ week }) => week === ONE);
+    assert.ok(made);
+    await weeks.camp.records.replace(
+      { season: made.season, program: made.program, week: ONE },
+      (now) => ({
+        week: {
+          ...now,
+          days: now.days.map((day, d) =>
+            d === 4
+              ? { ...day, locks: day.groups.map((_, g) => MARKS[g] ?? ",,,,,") }
+              : day
+          )
+        }
+      })
+    );
+    await weeks.setup({ do: "delete", kind: "activities", id: "a0" });
+    await weeks.change("recurringActivities", "rec1", {
+      timeBlock: "b2",
+      lastTimeBlock: "b2"
+    });
+    const preview = await previewOf("Generated");
+    const said = preview.changes
+      .flatMap(({ lines }) => lines)
+      .filter(({ place }) => place.startsWith("Acorns · Day 5"))
+      .map(({ place, before }) => [place, before]);
+    assert.deepEqual(said.slice(0, 2), [
+      ["Acorns · Day 5 · Period 2", "Swim (changed by hand)"],
+      ["Acorns · Day 5 · Period 3", "Cleared by hand"]
+    ]);
+    await updateAll("Generated");
+    const kept = (await weeks.camp.weeks()).find(({ week }) => week === ONE);
+    const [, badgers] = kept?.days[4]?.locks ?? [];
+    assert.equal(badgers, ",,,3,,");
   });
 
   it("leave the engine's notes and option with the week", async () => {

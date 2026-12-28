@@ -19,7 +19,6 @@ import {
 import { refuseTheRest } from "./errors.ts";
 import { rowsSent, type Row, type Week } from "./here.ts";
 
-const LOCKED = "1";
 const RUN = [
   "day",
   "groupId",
@@ -84,8 +83,10 @@ export function editOf(
     hasLocks
   }: { readonly days: readonly Day[]; readonly hasLocks: boolean }
 ): { readonly answer: HandEdit } | { readonly failure: Failure } {
-  const locksIn = (run: Row, sent: unknown): boolean[] =>
-    listIn(run["after"]).map((_, i) => hasLocks && listIn(sent)[i] === LOCKED);
+  const marksIn = (run: Row, sent: unknown): unknown[] =>
+    listIn(run["after"]).map((_, i) =>
+      hasLocks ? (listIn(sent)[i] ?? "") : ""
+    );
   return readAs(handEdit, {
     what: "handEdit",
     season: week.season.id,
@@ -98,11 +99,11 @@ export function editOf(
       timeBlocks: run["blockIds"],
       before: listIn(run["before"]).map((slot) => slotSent(slot, days)),
       after: listIn(run["after"]).map((slot) => slotSent(slot, days)),
-      locked: locksIn(run, run["locksBefore"]),
+      locked: marksIn(run, run["locksBefore"]),
       leaves:
         hasLocks && !Array.isArray(run["locksAfter"])
           ? null
-          : locksIn(run, run["locksAfter"])
+          : marksIn(run, run["locksAfter"])
     })),
     items: days
       .flatMap(({ items }) => items)

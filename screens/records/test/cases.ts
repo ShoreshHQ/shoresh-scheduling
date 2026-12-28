@@ -13,7 +13,7 @@ import type {
   OpenedWeek,
   WhatToRead
 } from "../records.ts";
-import { slotsIn } from "../slots.ts";
+import { marksIn, slotsIn } from "../slots.ts";
 
 /** A made-up camp, new for each case, with one started week nobody has built yet. */
 export interface CampUnderTest {
@@ -173,6 +173,54 @@ export const cases: Readonly<
         ]
       ]);
     }
+  },
+
+  "refused: a build that takes a cell changed by hand for its own": async (
+    camp
+  ) => {
+    await camp.records.save(camp.built(await open(camp), 1));
+    const { season, program, week, seen, schedule } = await open(camp);
+    const [day] = schedule.days;
+    const [group] = day?.groups ?? [];
+    assert.ok(day && group);
+    const slots = slotsIn(day, 0);
+    const first = slots.findIndex((slot) => slot !== "");
+    assert.notEqual(first, -1);
+    const reply = await camp.records.save({
+      what: "handEdit",
+      season: season.id,
+      program: program.id,
+      week: week.id,
+      seen,
+      runs: [
+        {
+          date: day.date,
+          group: group.id,
+          timeBlocks: day.blocks.map(({ id }) => id),
+          before: slots,
+          after: slots,
+          locked: marksIn(day, 0),
+          leaves: slots.map((slot) => (slot === "" ? "" : "2"))
+        }
+      ],
+      items: []
+    });
+    assert.ok("answer" in reply, JSON.stringify(reply));
+    // As a page that can't read the mark builds: it empties the cells and fills them its own way.
+    await refusedEach(camp, [
+      [
+        "emptied",
+        firstDay(camp.built(await open(camp), 1), ({ rows }) => ({
+          rows: rows.with(0, slots.map(() => "").join(","))
+        })),
+        {
+          day: day.date,
+          group: group.id,
+          timeBlock: day.blocks[first]?.id,
+          says: "cellByHand"
+        }
+      ]
+    ]);
   },
 
   "refused: a set time stays where it is and as it is": async (camp) => {

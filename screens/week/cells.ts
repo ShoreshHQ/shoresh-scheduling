@@ -1,6 +1,7 @@
 /** What the cells of a week hold, as every part of the week's screen reads them. */
 import { groupsHere } from "../records/generate.ts";
 import type { CampWeek, Day, Item } from "../records/records.ts";
+import { locksIn } from "../records/slots.ts";
 
 /** What starts in a cell, or nothing (Open): which time block, counted from 0, and how many. */
 export interface Placed {
@@ -32,10 +33,9 @@ export function cellKey(day: Day, g: number, row: number): string {
 
 /** Whether a person locked any of the cells this covers. */
 export function isLocked(day: Day, g: number, { row, rows }: Placed): boolean {
-  return (day.locks[g] ?? "")
-    .split(",")
+  return locksIn(day, g)
     .slice(row, row + rows)
-    .includes("1");
+    .includes(true);
 }
 
 /** Whether a group with this availability is at camp in that part of the day: the core's rule. */

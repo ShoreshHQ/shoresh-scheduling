@@ -23,7 +23,12 @@ import {
 import type { KeptCamp } from "../../screens/records/setup-in-memory.ts";
 import { oneAtATime } from "../../screens/records/one-at-a-time.ts";
 import { readAs } from "../../screens/records/shape.ts";
-import { locksIn, slotsIn } from "../../screens/records/slots.ts";
+import {
+  locksIn,
+  markOf,
+  marksIn,
+  slotsIn
+} from "../../screens/records/slots.ts";
 import {
   cases,
   open,
@@ -329,8 +334,8 @@ function runOn(
     timeBlocks: cells(day.blocks.map(({ id }) => id)),
     before: cells(slotsIn(day, g)),
     after,
-    locked: cells(locksIn(day, g)),
-    leaves
+    locked: cells(marksIn(day, g)),
+    leaves: leaves && leaves.map((one) => markOf(one, false))
   };
 }
 

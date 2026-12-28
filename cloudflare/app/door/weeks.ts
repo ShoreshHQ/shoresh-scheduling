@@ -15,7 +15,7 @@ import {
 } from "./translate.ts";
 import { builtWeeksOf, holdsPlaced } from "./placed.ts";
 import { refuseBySetup } from "./built-by-setup.ts";
-import { lockedWords } from "./hand-edits.ts";
+import { isKeptCell, lockedWords } from "./hand-edits.ts";
 import { draftToEdit, generatedDraft } from "./drafts.ts";
 import { draftOf, textOr } from "./here.ts";
 import { manualDraftOf, openManualDraft } from "./manual-draft.ts";
@@ -240,9 +240,10 @@ export function weeks(here: Here): Family {
           }
           if (
             answer.failure.kind === "refused" &&
-            answer.failure.problem.says === "cellLocked"
+            isKeptCell(answer.failure.problem.says)
           ) {
-            // A build that would move a locked cell says so as a change by hand does.
+            // A build that would move a locked cell says so as a change by hand does; one changed by
+            // hand, only a page from before builds kept those sends.
             throw refusalFromServer(
               await lockedWords(
                 { setup },
@@ -264,12 +265,13 @@ export function weeks(here: Here): Family {
           locks: schedule.days.flatMap((day) =>
             day.locks.flatMap((row, g) =>
               row.split(",").flatMap((lock, b) =>
-                lock === "1"
+                lock !== ""
                   ? [
                       {
                         dateValue: day.date,
                         groupId: day.groups[g]?.id,
-                        blockId: day.blocks[b]?.id
+                        blockId: day.blocks[b]?.id,
+                        mark: lock
                       }
                     ]
                   : []
