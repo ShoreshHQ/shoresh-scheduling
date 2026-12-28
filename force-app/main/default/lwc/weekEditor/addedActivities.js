@@ -48,12 +48,10 @@ async function addAndPlace(page, name, cell, place) {
   try {
     activity = await addActivity(page, name, place);
   } catch (e) {
-    page.reportError(
-      place.named(
-        saveFailed(`"${name}" not added.`, e, {
-          whether: `"${name}" was added`
-        })
-      ),
+    place.wrong(
+      saveFailed(`"${name}" not added.`, e, {
+        whether: `"${name}" was added`
+      }),
       "add"
     );
     return;
@@ -128,10 +126,10 @@ async function takeOffAdded(page, added, place) {
           whether: `"${added.name}" was taken off ${page.t.pFirst("Activity")}`,
           look: `Look at ${page.t.pFirst("Activity")} to see whether it is still there.`
         });
-    if (page.leaving) {
-      page.reportError(words);
+    if (page.leaving || place.left()) {
+      place.wrong(words);
     } else {
-      page.sayOnce(place.named(words));
+      page.sayOnce(words);
     }
     return false;
   }
@@ -188,12 +186,10 @@ async function addAgain(page, step, added, place) {
   } catch (e) {
     page.history.forget(step.id);
     page.historyVersion += 1;
-    page.reportError(
-      place.named(
-        saveFailed(`Can't redo ${step.label}.`, e, {
-          whether: `"${added.name}" was added again`
-        })
-      )
+    place.wrong(
+      saveFailed(`Can't redo ${step.label}.`, e, {
+        whether: `"${added.name}" was added again`
+      })
     );
     return;
   } finally {

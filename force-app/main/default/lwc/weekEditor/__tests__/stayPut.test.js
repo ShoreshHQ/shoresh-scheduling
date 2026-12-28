@@ -43,7 +43,7 @@ async function render(props, week = draft()) {
     ...props
   });
   const heard = { errors: [], reloads: 0, held: [] };
-  element.addEventListener("errorchange", (e) =>
+  element.addEventListener("leftproblem", (e) =>
     heard.errors.push(e.detail.message)
   );
   element.addEventListener("reload", () => (heard.reloads += 1));
@@ -111,7 +111,7 @@ function rainyWeek() {
     otherPrograms: []
   };
 }
-const spoken = (heard) => heard.errors.filter(Boolean);
+const spoken = (heard) => heard.errors;
 async function clearWeek(element) {
   element.runClear({
     kind: "clear",
@@ -146,7 +146,7 @@ describe("CORE-6.40: work begun on one schedule never lands on another", () => {
     expect(element.saveRuns).not.toHaveBeenCalled();
     expect(cellText(element, "0-1")).toBe("Swim");
     expect(spoken(heard)).toEqual([
-      "In Week 1: Week 1 wasn't cleared: another schedule was opened first."
+      "In Week 1: Week 1 wasn't cleared: that schedule was no longer open."
     ]);
   });
 
@@ -165,7 +165,7 @@ describe("CORE-6.40: work begun on one schedule never lands on another", () => {
     await flush();
     expect(element.saveRuns).not.toHaveBeenCalled();
     expect(spoken(heard)).toEqual([
-      "In Week 1: The rainy Monday wasn't applied: another schedule was opened first."
+      "In Week 1: The rainy Monday wasn't applied: that schedule was no longer open."
     ]);
   });
 
@@ -189,7 +189,7 @@ describe("CORE-6.40: work begun on one schedule never lands on another", () => {
       await flush();
       expect(element.saveRuns).not.toHaveBeenCalled();
       expect(spoken(heard)).toEqual([
-        'In Week 1: "Archery" is on Activities but wasn\'t placed: another schedule was opened first.'
+        'In Week 1: "Archery" is on Activities but wasn\'t placed: that schedule was no longer open.'
       ]);
     }
   );
@@ -211,7 +211,7 @@ describe("CORE-6.40: work begun on one schedule never lands on another", () => {
     return { element, heard, saveRuns };
   }
 
-  it("the activity an Undo takes off is this week's, held until known, and not said as the next week's", async () => {
+  it("the activity an Undo takes off is this week's, and not said as the next week's", async () => {
     const removing = later();
     const removeActivityWith = jest.fn(() => removing.promise);
     const { element, heard } = await withArchery({ removeActivityWith });
@@ -221,12 +221,9 @@ describe("CORE-6.40: work begun on one schedule never lands on another", () => {
       scheduleId: "d1",
       activityId: "a9"
     });
-    expect(element.held).toBe(true);
-    expect(heard.held[heard.held.length - 1]).toBe(true);
     await forceWeekTwo(element);
     removing.answer(true);
     await flush();
-    expect(element.held).toBe(false);
     expect(q(element, '[data-id="notice"]').textContent).toBe(
       'In Week 1: "Archery" taken off Activities.'
     );
@@ -247,14 +244,13 @@ describe("CORE-6.40: work begun on one schedule never lands on another", () => {
     q(element, '[data-id="redo"]').click();
     await flush();
     expect(addActivityWith).toHaveBeenCalledTimes(2);
-    expect(element.held).toBe(true);
     const sends = saveRuns.mock.calls.length;
     await forceWeekTwo(element);
     again.answer({ ...ARCHERY, id: "a10" });
     await flush();
     expect(saveRuns).toHaveBeenCalledTimes(sends);
     expect(spoken(heard)).toEqual([
-      'In Week 1: "Archery" was added again but not placed: another schedule was opened first.'
+      'In Week 1: "Archery" was added again but not placed: that schedule was no longer open.'
     ]);
   });
 
@@ -277,11 +273,9 @@ describe("CORE-6.40: work begun on one schedule never lands on another", () => {
     await flush();
     q(element, '[data-id="take-off-special"]').click();
     await flush();
-    expect(element.held).toBe(true);
     await forceWeekTwo(element);
     taking.fail({ body: { message: "No access." } });
     await flush();
-    expect(element.held).toBe(false);
     expect(spoken(heard)).toEqual([
       "In Week 1: Visiting Day wasn't taken off Tuesday. No access."
     ]);
@@ -300,11 +294,9 @@ describe("CORE-6.40: work begun on one schedule never lands on another", () => {
     await flush();
     q(element, '[data-id="set-up"]').click();
     await flush();
-    expect(element.held).toBe(true);
     await forceWeekTwo(element);
     setting.answer('"Color War" is set up as a special event.');
     await flush();
-    expect(element.held).toBe(false);
     expect(q(element, '[data-id="notice"]').textContent).toBe(
       'In Week 1: "Color War" is set up as a special event.'
     );
@@ -347,7 +339,7 @@ describe("CORE-6.40: work begun on one schedule never lands on another", () => {
     await flush();
     expect(saveRuns).toHaveBeenCalledTimes(1);
     expect(spoken(heard)).toEqual([
-      "In Week 1: 1 change wasn't sent: another schedule was opened first."
+      "In Week 1: 1 change wasn't sent. Make it again if it is still needed."
     ]);
   });
 
@@ -410,5 +402,33 @@ describe("CORE-6.40: leaving when asked", () => {
     await flush();
     expect(q(element, '[data-id="conflict"]')).not.toBeNull();
     expect(element.held).toBe(true);
+  });
+
+  it.each([
+    ["an activity being taken off by Undo", "undo"],
+    ["an activity being added again by Redo", "redo"]
+  ])("is held for %s, and let go when that fails", async (what, step) => {
+    const wait = later();
+    const all = [...WITH_SWIM, { kind: "A", ...ARCHERY, gone: false }];
+    const undoing = step === "undo";
+    const { element, heard } = await render({
+      saveRuns: () => Promise.resolve(saved(all, ["1,3,", "1,,"])),
+      addActivityWith: jest
+        .fn()
+        .mockResolvedValueOnce(ARCHERY)
+        .mockReturnValueOnce(wait.promise),
+      removeActivityWith: () => (undoing ? wait.promise : Promise.resolve(true))
+    });
+    await typeIn(element, "0-1", "Archery");
+    q(element, '[data-id="undo"]').click();
+    await flush();
+    q(element, `[data-id="${step}"]`).click();
+    await flush();
+    expect(element.held).toBe(true);
+    expect(heard.held[heard.held.length - 1]).toBe(true);
+    wait.fail({ body: { message: "No access." } });
+    await flush();
+    expect(element.held).toBe(false);
+    expect(heard.held[heard.held.length - 1]).toBe(false);
   });
 });

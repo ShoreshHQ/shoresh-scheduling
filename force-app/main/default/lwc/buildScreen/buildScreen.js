@@ -352,16 +352,9 @@ export const BuildScreen = (Base) =>
         ? "One moment: a change is still being saved."
         : null;
     }
-    /**
-     * An error the editor says after this screen has gone from the page (an edit still saving when
-     * another season was chosen) is told by the page instead. Fires: leftproblem { message }.
-     */
-    tellIfGone(message) {
-      if (message && !this.isConnected) {
-        this.dispatchEvent(
-          new CustomEvent("leftproblem", { detail: { message } })
-        );
-      }
+    /** A picker pressed while it waits: why, said by a screen reader. */
+    sayWhyHeld() {
+      this.announce(this.pickerWaits);
     }
     handleProgram(event) {
       if (this.editorHeld) {

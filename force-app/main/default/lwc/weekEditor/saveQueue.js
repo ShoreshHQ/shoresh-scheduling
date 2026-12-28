@@ -329,7 +329,7 @@ export const SaveQueue = (Base) =>
             ? ` ${dropped} more ${dropped === 1 ? "change" : "changes"} after it ${dropped === 1 ? "wasn't" : "weren't"} sent.`
             : "");
         if (left()) {
-          this.reportError(place.named(words));
+          place.wrong(words);
           this.readAgainIfBack(place);
         } else {
           this.reportError(words);
@@ -407,10 +407,8 @@ export const SaveQueue = (Base) =>
      */
     answeredElsewhere(place, result) {
       if (result.conflicts.length) {
-        this.reportError(
-          place.named(
-            "Your change wasn't made. Someone else changed it first, and theirs was kept."
-          )
+        place.wrong(
+          "Your change wasn't made. Someone else changed it first, and theirs was kept."
         );
       }
       this.readAgainIfBack(place);

@@ -66,7 +66,7 @@ import {
   handlePaste
 } from "./clipboard";
 import { SaveQueue } from "./saveQueue";
-import { dropWaiting, leavePlace, leavingWords } from "./stayPut";
+import { dropWaiting, leavePlace, wrongWhileLeaving } from "./stayPut";
 import { drawerTiles, shortCount } from "./counts";
 import { dayNameOf, weekMeasure, withPriority } from "./measure";
 import { checkManualDays, electivePlacesOf } from "./manualChecks";
@@ -656,9 +656,9 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   }
 
   /** Said to the host: the line for an error to show (null clears it); tried: what failed (trying). */
-  reportError(text, tried = null) {
-    const message = this.leaving ? leavingWords(this, text) : text;
-    if (this.leaving && !message) {
+  reportError(message, tried = null) {
+    if (this.leaving) {
+      wrongWhileLeaving(this, message);
       return;
     }
     this.problem = tried ? { tried, message } : null;

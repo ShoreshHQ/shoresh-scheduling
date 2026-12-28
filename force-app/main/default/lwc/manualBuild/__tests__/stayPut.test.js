@@ -7,6 +7,7 @@ import ManualBuild from "c/manualBuild";
 import getDraft from "@salesforce/apex/ManualBuildController.getDraft";
 import saveSlots from "@salesforce/apex/ManualBuildController.saveSlots";
 import addActivity from "@salesforce/apex/ManualBuildController.addActivity";
+import restoreVersion from "@salesforce/apex/ManualBuildController.restoreVersion";
 import keepManualWeek from "@salesforce/apex/RainyDayController.keepManualWeek";
 import { buildTerms } from "c/terms";
 import { nsRecord } from "test-support/namespace";
@@ -324,5 +325,87 @@ describe("CORE-6.40: a week on Manual Build is not left while work on it is on i
     expect(told[0]).toMatch(
       /^In Main, Week 1: Your change to .* wasn't made\./
     );
+  });
+
+  it("a version isn't restored under a Clear keeping its safety copy: the Clear goes to the week it was asked on", async () => {
+    const element = await render(draft(WITH_SWIM, SWIM_ROWS));
+    const copy = later();
+    keepManualWeek.mockReturnValueOnce(copy.promise);
+    saveSlots.mockReturnValue(new Promise(() => {}));
+    restoreVersion.mockResolvedValue(draft(WITH_SOCCER, SWIM_ROWS));
+    element.shadowRoot
+      .querySelector("c-week-editor")
+      .dispatchEvent(
+        new CustomEvent("editselect", { detail: { value: "clear-week" } })
+      );
+    await flush();
+    q(element, "c-ask").dispatchEvent(
+      new CustomEvent("answer", { detail: { yes: true } })
+    );
+    await flush();
+    const menu = q(element, '[data-id="publish-menu"]');
+    menu.dispatchEvent(
+      new CustomEvent("open", { detail: { id: "v9", name: "Good one" } })
+    );
+    await flush();
+    expect(restoreVersion).not.toHaveBeenCalled();
+    expect(menu.held).toBe(true);
+    copy.answer("v1");
+    await flush();
+    expect(sentTo()).toEqual(["d1"]);
+  });
+
+  it("Clear and Rainy Day wait while an activity is being added", async () => {
+    const element = await render(draft(WITH_SWIM, SWIM_ROWS));
+    addActivity.mockReturnValueOnce(new Promise(() => {}));
+    const row = (id) => q(element, `[data-id="${id}"]`);
+    expect(row("clear-week").disabled).toBe(false);
+    expect(row("rainy-day").disabled).toBe(false);
+    await typeIn(element, "0-2", "Archery");
+    expect(row("clear-week").disabled).toBe(true);
+    expect(row("clear-day").disabled).toBe(true);
+    expect(row("rainy-day").disabled).toBe(true);
+  });
+
+  it("a waiting picker pressed says why, by click and by key", async () => {
+    const element = await render();
+    saveSlots.mockReturnValue(new Promise(() => {}));
+    await typeIn(element, "0-1", "swim");
+    const live = () => q(element, '[data-id="announce"]').textContent.trim();
+    for (const act of [
+      (button) => button.click(),
+      (button) =>
+        button.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown" }))
+    ]) {
+      element.shadowRoot.querySelector("c-week-editor").announce("Placed.");
+      act(word(element, "week"));
+    }
+    await flush();
+    expect(live()).toBe(WHY);
+  });
+
+  it("the week deleted in Setup with edits queued: the edit never sent and the one that failed are both said", async () => {
+    const element = await render();
+    const told = [];
+    element.addEventListener("leftproblem", (e) => told.push(e.detail.message));
+    const save = later();
+    saveSlots.mockReturnValueOnce(save.promise);
+    await typeIn(element, "0-1", "swim");
+    await typeIn(element, "0-2", "soccer");
+    getDraft.mockResolvedValue(other("d2"));
+    element.setup = nsRecord({ ...SETUP, weeks: [SETUP.weeks[1]] });
+    await flush();
+    save.fail({ body: { message: "This week was deleted." } });
+    await flush();
+    expect(sentTo()).toEqual(["d1"]);
+    expect(told).toHaveLength(2);
+    expect(told[0]).toBe(
+      "In Main, Week 1: 1 change wasn't sent. Make it again if it is still needed."
+    );
+    expect(told[1]).toMatch(
+      /^In Main, Week 1: Your change wasn't saved: .*This week was deleted\./
+    );
+    expect(error(element)).toBeNull();
+    expectFree(element);
   });
 });

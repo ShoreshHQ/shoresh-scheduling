@@ -39,7 +39,8 @@ export default class RailPop extends LightningElement {
   @api disabled = false;
   /**
    * While disabled: why, in words. The word then keeps the keyboard's focus if it has it, and a
-   * screen reader says why it waits (a picker held for a moment). Left out, it is simply off.
+   * screen reader says why it waits (a picker held for a moment); pressed, it fires heldpress for
+   * the screen to say it again. Left out, it is simply off.
    */
   @api heldFor;
   // A picker's current choice (the week shown): raised and in the value style even while
@@ -185,6 +186,11 @@ export default class RailPop extends LightningElement {
 
   open(focusRow) {
     if (this.disabled) {
+      if (this.heldFor) {
+        this.dispatchEvent(
+          new CustomEvent("heldpress", { bubbles: true, composed: true })
+        );
+      }
       return;
     }
     this.isOpen = true;

@@ -861,6 +861,40 @@ describe("hand editing on the Generated Schedule screen", () => {
     }
   );
 
+  it.each([["Rebuild"], ["StartOver"]])(
+    "CORE-6.40: %s waits while an activity is being added, which then lands on the week it was typed in",
+    async (what) => {
+      const element = await render(savedWeek({ rows: ["1,,,", "1,,,"] }));
+      const adding = slow();
+      addOnGenerated.mockReturnValueOnce(adding.promise);
+      saveSlots.mockReturnValue(new Promise(() => {}));
+      await press(cellAt(element, "0-2"), "Enter");
+      const input = q(element, '[data-id="slot-input"]');
+      input.value = "Archery";
+      input.dispatchEvent(new CustomEvent("input"));
+      await flush();
+      await press(input, "Enter");
+      expect(action(element, what).disabled).toBe(true);
+      action(element, what).click();
+      // The season read again meanwhile waits too: the week is not read under the add.
+      const reads = getInputs.mock.calls.length;
+      element.setup = { ...SETUP };
+      await flush();
+      expect(getInputs).toHaveBeenCalledTimes(reads);
+      expect(saveWeekOnServer).not.toHaveBeenCalled();
+      adding.answer({
+        id: "a0A000000000009AAA",
+        name: "Archery",
+        length: 1,
+        notFor: []
+      });
+      await flush();
+      expect(textAt(element, "0-2")).toBe("Archery");
+      expect(textAt(element, "0-1")).toBe("Open");
+      expect(saveSlots).toHaveBeenCalledTimes(1);
+    }
+  );
+
   it("CORE-6.40: a hand edit that fails after the screen has gone is told to the page", async () => {
     const element = await render();
     const told = [];

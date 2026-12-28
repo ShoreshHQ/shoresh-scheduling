@@ -723,6 +723,7 @@ export default class CampSetup extends LightningElement {
 
   /** The floating refusal is put away (it goes by itself with the next change too). */
   handleCloseError() {
+    this.leftProblems = [];
     closeRefusal(this, () => {
       if (this.mode === "screens") {
         this.focusScreenHeading(this.screen);
@@ -1965,9 +1966,17 @@ export default class CampSetup extends LightningElement {
     this.specialScheduleChanged = true;
   }
 
-  /** A change still saving when its schedule left the page failed: told here (CORE-6.40). */
+  /** Work on a week or special schedule failed once it was being left: told here (CORE-6.40). */
   handleLeftProblem(event) {
-    this.error = event.detail.message;
+    this.leftProblems = [...this.leftProblems, event.detail.message];
+  }
+  // Each stays, whatever is done next, until the message is closed.
+  leftProblems = [];
+  get leftLines() {
+    return this.leftProblems.map((text, key) => ({ key, text }));
+  }
+  get refusalShown() {
+    return !!this.error || this.leftProblems.length > 0;
   }
 
   /** The list stays drawn under an open schedule, hidden, so going back finds it as it was. */

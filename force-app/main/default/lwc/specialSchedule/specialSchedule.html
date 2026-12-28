@@ -67,14 +67,14 @@
         />
       </div>
       <!-- On the message row (word walk W4): a refusal never moves the grid. -->
-      <template lwc:if={errorSaid}>
+      <template lwc:if={error}>
         <c-bar-note
           slot="status"
           class="scheduler-refusal"
           role="alert"
           data-id="error"
         >
-          {errorSaid}
+          {error}
         </c-bar-note>
       </template>
       <template lwc:if={problem}>
@@ -105,11 +105,11 @@
           </template>
         </div>
       </template>
-      <!-- What the file did, short, in the message place of the bar (c/barNote): "Imported: 4 cells
+      <!-- "Opening…" while another schedule is waited for or read. Else what the file did, short, in the message place of the bar (c/barNote): "Imported: 4 cells
            placed", whole at any width. What it added is whole under the grid (below). -->
-      <template lwc:if={hasImportNote}>
+      <template lwc:if={barLine}>
         <c-bar-note class="notice" slot="status" data-id="import-note"
-          >{importNote}</c-bar-note
+          >{barLine}</c-bar-note
         >
       </template>
       <div slot="outcome">

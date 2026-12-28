@@ -42,6 +42,7 @@
           options={programOptions}
           disabled={pickersLocked}
           held-for={pickerWaits}
+          onheldpress={sayWhyHeld}
           onchange={handleProgram}
           data-id="program"
         ></c-rail-picker>
@@ -55,6 +56,7 @@
           steady
           disabled={pickersLocked}
           held-for={pickerWaits}
+          onheldpress={sayWhyHeld}
           onchange={handleWeek}
           data-id="week"
         ></c-rail-picker>

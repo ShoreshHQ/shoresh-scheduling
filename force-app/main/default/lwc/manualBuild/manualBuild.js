@@ -242,7 +242,6 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
     if (!was || was === this.error) {
       this.error = message;
     }
-    this.tellIfGone(message);
   }
 
   // ---------- choosing a program and week ----------
@@ -540,12 +539,15 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
 
   // ---------- versions (desktop VersionsDropdown, useSnapshots) ----------
 
-  /** Versions wait while a version action, an edit's save or a publish is on its way. */
+  /**
+   * Versions wait while a version action, a publish or anything made in the editor is on its way: a
+   * Restore would put another week under it (CORE-6.40).
+   */
   get versionsBusy() {
     return (
       this.versionsWorking ||
       this.applying ||
-      this.editBusy ||
+      this.editorHeld ||
       this.publishing ||
       this.setupWorking ||
       !!this.setupAsk
@@ -714,7 +716,7 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
     }
     const disabled = !!this.editsWait;
     // A Clear keeps the week as saved first (WEEK-6.14): it waits while an edit is on its way.
-    const clearHeld = disabled || this.editBusy;
+    const clearHeld = disabled || this.editorHeld;
     const items = [];
     if (this.isDaily) {
       if (this.dayReadable) {

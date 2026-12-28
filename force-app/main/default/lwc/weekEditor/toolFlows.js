@@ -31,10 +31,11 @@ import { during } from "./stayPut";
  * be kept, nothing is cleared and it says why.
  */
 export function runClear(page, asked) {
-  // The version is the week as saved: an edit still on its way would be missing from it.
+  // The version is the week as saved: an edit still on its way, or an activity still being added,
+  // would be missing from it.
   if (
     page.keepingVersion ||
-    page.busy ||
+    page.held ||
     page.clearAsk ||
     page.refuseWhileRestoring() ||
     !page.schedule
@@ -56,7 +57,7 @@ export async function handleClearAnswer(page, event) {
   }
   const { asked } = page.clearAsk;
   page.clearAsk = null;
-  if (!event.detail.yes || page.busy || !page.schedule) {
+  if (!event.detail.yes || page.held || !page.schedule) {
     page.focusEditMenuAfterRender = true;
     return;
   }
@@ -65,10 +66,7 @@ export async function handleClearAnswer(page, event) {
     try {
       await page.rainyWith(`Before Clear ${asked.name}`);
     } catch (e) {
-      page.reportError(
-        place.named(failed(`${asked.name} could not be cleared.`, e)),
-        "clear"
-      );
+      place.wrong(failed(`${asked.name} could not be cleared.`, e), "clear");
       page.focusEditMenuAfterRender = !place.left();
       return;
     } finally {
@@ -156,7 +154,7 @@ export function rainyItem(page) {
     label: "Rainy Day…",
     dataId: "rainy-day",
     disabled:
-      page.isActivity || !!page.restoring || page.keepingVersion || page.busy,
+      page.isActivity || !!page.restoring || page.keepingVersion || page.held,
     children
   };
 }
@@ -168,7 +166,12 @@ export function rainyItem(page) {
  * as one Undo step, with the receipt and its Undo on the line.
  */
 export async function runRainyDay(page, date) {
-  if (page.keepingVersion || page.refuseWhileRestoring() || !page.schedule) {
+  if (
+    page.keepingVersion ||
+    page.held ||
+    page.refuseWhileRestoring() ||
+    !page.schedule
+  ) {
     return;
   }
   page.trying("rain");
@@ -184,10 +187,7 @@ export async function runRainyDay(page, date) {
     try {
       await page.rainyWith(`Before rainy ${first.name}`);
     } catch (e) {
-      page.reportError(
-        place.named(failed("The rainy day could not be applied.", e)),
-        "rain"
-      );
+      place.wrong(failed("The rainy day could not be applied.", e), "rain");
       return;
     } finally {
       page.keepingVersion = false;

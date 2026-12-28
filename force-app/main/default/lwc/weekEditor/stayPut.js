@@ -16,11 +16,20 @@
  * closeEditor, reportError, abandon, replanTool, and saveNext (./saveQueue).
  */
 
-const OTHER_OPENED = "another schedule was opened first";
-
-/** "In Week 1: …", the first of a sentence of its own kept as it was written. */
-function inPlace(where, text) {
-  return where ? `In ${where}: ${text}` : text;
+/**
+ * What went wrong with work whose schedule has been left (or is being left): one sentence each,
+ * naming it. The page of screens keeps them all until they are closed, so none takes another's
+ * place and nothing done on the next schedule takes them away. Fires: leftproblem { message },
+ * heard past the screen, also once that screen is off the page.
+ */
+function tellLeft(page, where, text) {
+  page.dispatchEvent(
+    new CustomEvent("leftproblem", {
+      bubbles: true,
+      composed: true,
+      detail: { message: where ? `In ${where}: ${text}` : text }
+    })
+  );
 }
 
 /** What the schedule on screen is called: a special one's name, or its week (and program, of several). */
@@ -50,10 +59,18 @@ export function placeOf(page) {
     /** Another schedule (or none yet) is open instead. */
     left,
     /** Words about it, with its name once another is open. */
-    named: (text) => (left() ? inPlace(where, text) : text),
-    /** Says that something was not done here, because another was opened first. */
+    named: (text) => (left() && where ? `In ${where}: ${text}` : text),
+    /** Something went wrong with work on it: said here, or as left once another is open. */
+    wrong: (text, tried) => {
+      if (left()) {
+        tellLeft(page, where, text);
+      } else {
+        page.reportError(text, tried);
+      }
+    },
+    /** Says that something was not done here, because it was left first. */
     notDone: (what) =>
-      page.reportError(inPlace(where, `${what}: ${OTHER_OPENED}.`))
+      tellLeft(page, where, `${what}: that schedule was no longer open.`)
   };
 }
 
@@ -76,7 +93,7 @@ export async function during(page, work) {
 /** The schedule is being left: see leave() above. */
 export function leavePlace(page) {
   if (!page.leaving) {
-    page.leaving = { where: nameOfPlace(page), said: null };
+    page.leaving = { where: nameOfPlace(page) };
   }
   // Held until this is done, so what is said here is said before the next one opens.
   page.waits += 1;
@@ -112,45 +129,40 @@ export function keepTheirsUnasked(page, entry, rows) {
 }
 
 /**
- * What the page says went wrong while its schedule is being left: named, and after what was said
- * before, since nobody could act on that yet. Null (all is well again) takes nothing away.
+ * What the page says went wrong while its schedule is being left. Null (all is well again) takes
+ * nothing away.
  */
-export function leavingWords(page, message) {
-  const { leaving } = page;
-  if (!message) {
-    return null;
+export function wrongWhileLeaving(page, message) {
+  if (message) {
+    tellLeft(page, page.leaving.where, message);
   }
-  leaving.said = leaving.said
-    ? `${leaving.said} ${message}`
-    : inPlace(leaving.where, message);
-  return leaving.said;
 }
 
 /**
- * Another schedule is about to be shown: edits still waiting here are not sent to it. With the
- * screens' hold there are none; if there are, they are counted and said, never dropped unsaid.
+ * The week goes off the editor: edits still waiting here are not sent to whatever is shown next.
+ * With the screens' hold there are none; if there are, they are counted and said, never dropped
+ * unsaid.
  */
 export function dropWaiting(page) {
   const { queue, conflict, saving } = page;
   const where = nameOfPlace(page);
   page.leaving = null;
   // The one saving is on its way, and is answered for in saveNext.
-  const unsent = saving ? queue.slice(1) : queue;
+  const unsent = saving ? queue.length - 1 : queue.length;
   if (queue.length) {
     page.queue = [];
   }
-  const words = [];
   if (conflict) {
     page.conflict = null;
-    words.push(theirsKept(conflict.rows));
+    tellLeft(page, where, theirsKept(conflict.rows));
   }
-  if (unsent.length) {
-    const many = unsent.length > 1;
-    words.push(
-      `${unsent.length} ${many ? "changes weren't" : "change wasn't"} sent: ${OTHER_OPENED}.`
+  if (unsent > 0) {
+    tellLeft(
+      page,
+      where,
+      unsent > 1
+        ? `${unsent} changes weren't sent. Make them again if they are still needed.`
+        : "1 change wasn't sent. Make it again if it is still needed."
     );
-  }
-  if (words.length) {
-    page.reportError(inPlace(where, words.join(" ")));
   }
 }

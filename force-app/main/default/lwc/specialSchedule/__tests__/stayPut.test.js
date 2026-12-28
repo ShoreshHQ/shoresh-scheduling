@@ -109,11 +109,10 @@ async function render() {
     { term: "TimeBlock", singular: "Period", plural: "Periods", isCustom: true }
   ]);
   element.setup = nsRecord({ activities: [], locations: [] });
-  const heard = { changed: 0, left: [] };
+  told = [];
+  const heard = { changed: 0 };
   element.addEventListener("changed", () => (heard.changed += 1));
-  element.addEventListener("leftproblem", (e) =>
-    heard.left.push(e.detail.message)
-  );
+  element.addEventListener("leftproblem", (e) => told.push(e.detail.message));
   document.body.appendChild(element);
   element.itemId = "sd1";
   await flush();
@@ -134,6 +133,14 @@ const name = (element) =>
 const error = (element) => {
   const said = q(element, '[data-id="error"]');
   return said ? said.textContent.trim() : null;
+};
+/** What the page was told went wrong on the schedule left. */
+let told = [];
+const left = () => told.join("\n");
+/** The bar's quiet line. */
+const barLine = (element) => {
+  const line = q(element, '[data-id="import-note"]');
+  return line ? line.textContent.trim() : null;
 };
 const announced = (element) =>
   q(element, '[data-id="announce"]').textContent.trim();
@@ -162,12 +169,20 @@ function expectStillWar(element) {
   expect(name(element)).toBe("Color War");
   expect(openPlan).not.toHaveBeenCalled();
   expect(announced(element)).toBe("Opening…");
+  expect(barLine(element)).toBe("Opening…");
 }
 function expectGala(element) {
   expect(name(element)).toBe("Gala");
   expect(openPlan).toHaveBeenCalledTimes(1);
   expect(openPlan).toHaveBeenCalledWith({ itemId: "sd2" });
   expect(cellText(element, "0-0")).toBe("Open");
+  expect(barLine(element)).toBeNull();
+}
+async function addPeriod(element) {
+  q(element, '[data-id="add-block"]').click();
+  await flush();
+  q(element, '[data-id="form-save"]').click();
+  await flush();
 }
 async function chooseFile(element, text) {
   const input = q(element, '[data-id="import-file"]');
@@ -217,7 +232,7 @@ describe("CORE-6.40: another special schedule opens once this one is settled", (
     expect(element.shadowRoot.activeElement).toBe(q(element, "[data-heading]"));
   });
 
-  it("a save that fails is said naming its schedule, and stays through the next one's first save", async () => {
+  it("a save that fails is said naming its schedule, and the next one's edits go to it", async () => {
     const { element } = await render();
     const save = later();
     saveCells.mockReturnValueOnce(save.promise);
@@ -227,7 +242,7 @@ describe("CORE-6.40: another special schedule opens once this one is settled", (
     await flush();
     expectGala(element);
     const said = /^In Color War: Your change wasn't saved: .*Locked\./;
-    expect(error(element)).toMatch(said);
+    expect(left()).toMatch(said);
     saveCells.mockResolvedValue({
       conflicts: [],
       revision: "2",
@@ -236,7 +251,7 @@ describe("CORE-6.40: another special schedule opens once this one is settled", (
     await typeIn(element, "0-0");
     expect(saveCells.mock.calls[1][0].itemId).toBe("sd2");
     expect(cellText(element, "0-0")).toBe("Relay races");
-    expect(error(element)).toMatch(said);
+    expect(error(element)).toBeNull();
   });
 
   it("a question left open keeps theirs, saying its schedule and cell, and sends the edit behind it", async () => {
@@ -257,7 +272,7 @@ describe("CORE-6.40: another special schedule opens once this one is settled", (
     second.answer(savedWar(["3,", "2,"]));
     await flush();
     expectGala(element);
-    expect(error(element)).toMatch(
+    expect(left()).toMatch(
       /^In Color War: Your change to .*Cedar.*Opening.* wasn't made\. Someone else changed it first, and theirs was kept\.$/
     );
   });
@@ -268,7 +283,7 @@ describe("CORE-6.40: another special schedule opens once this one is settled", (
     await typeIn(element, "0-0");
     await askForGala(element);
     expectGala(element);
-    expect(error(element)).toMatch(/^In Color War: Your change to /);
+    expect(left()).toMatch(/^In Color War: Your change to /);
   });
 
   it("a conflict answered while it is being left is said too", async () => {
@@ -280,7 +295,7 @@ describe("CORE-6.40: another special schedule opens once this one is settled", (
     save.answer(savedWar(["3,", ","], [0]));
     await flush();
     expectGala(element);
-    expect(error(element)).toMatch(/^In Color War: Your change to /);
+    expect(left()).toMatch(/^In Color War: Your change to /);
   });
 
   it("an activity being added is placed on the one it was typed in", async () => {
@@ -315,6 +330,73 @@ describe("CORE-6.40: another special schedule opens once this one is settled", (
     expect(cellText(element, "0-0")).toBe("Relay races");
   });
 
+  it("asked back while its edit saves, someone else's change is still asked about", async () => {
+    const { element } = await render();
+    const save = later();
+    saveCells.mockReturnValueOnce(save.promise);
+    await typeIn(element, "0-0");
+    await askForGala(element);
+    openPlan.mockResolvedValue(war(["3,", ","], 2));
+    element.itemId = "sd1";
+    await flush();
+    save.answer(savedWar(["3,", ","], [0]));
+    await flush();
+    expect(inEditor(element, '[data-id="conflict"]')).not.toBeNull();
+  });
+
+  it("asked back after a save failed, the failed edit is no longer drawn, and it was said", async () => {
+    const { element } = await render();
+    const save = later();
+    const adding = later();
+    saveCells.mockReturnValueOnce(save.promise);
+    addActivity.mockReturnValueOnce(adding.promise);
+    await typeIn(element, "0-0");
+    await typeIn(element, "1-0", "Archery");
+    await askForGala(element);
+    save.fail({ body: { message: "Locked." } });
+    await flush();
+    openPlan.mockResolvedValue(war());
+    element.itemId = "sd1";
+    await flush();
+    adding.fail({ body: { message: "Taken." } });
+    await flush();
+    expect(openPlan).toHaveBeenCalledTimes(1);
+    expect(openPlan).toHaveBeenCalledWith({ itemId: "sd1" });
+    expect(cellText(element, "0-0")).toBe("Open");
+    expect(left()).toMatch(/^In Color War: Your change wasn't saved: .*Locked/);
+    expect(error(element)).toContain('"Archery" not added. Taken.');
+  });
+
+  it.each([["the add"], ["the period"]])(
+    "an add and a period change that both fail are both said (%s first)",
+    async (first) => {
+      const { element } = await render();
+      const adding = later();
+      const change = later();
+      addActivity.mockReturnValueOnce(adding.promise);
+      changeFrame.mockReturnValueOnce(change.promise);
+      await typeIn(element, "0-0", "Archery");
+      await addPeriod(element);
+      await askForGala(element);
+      const ends = [
+        () => adding.fail({ body: { message: "Taken." } }),
+        () => change.fail({ body: { message: "Two periods overlap." } })
+      ];
+      if (first === "the period") {
+        ends.reverse();
+      }
+      ends[0]();
+      await flush();
+      ends[1]();
+      await flush();
+      expectGala(element);
+      expect([...told].sort()).toEqual([
+        'In Color War: "Archery" not added. Taken.',
+        "In Color War: That wasn't saved. Two periods overlap."
+      ]);
+    }
+  );
+
   it.each([
     ["refused", { body: { message: "Two periods overlap." } }],
     ["unanswered", new Error("timed out")]
@@ -322,16 +404,13 @@ describe("CORE-6.40: another special schedule opens once this one is settled", (
     const { element } = await render();
     const change = later();
     changeFrame.mockReturnValueOnce(change.promise);
-    q(element, '[data-id="add-block"]').click();
-    await flush();
-    q(element, '[data-id="form-save"]').click();
-    await flush();
+    await addPeriod(element);
     await askForGala(element);
     expectStillWar(element);
     change.fail(reason);
     await flush();
     expectGala(element);
-    expect(error(element)).toMatch(/^In Color War: /);
+    expect(left()).toMatch(/^In Color War: /);
     expect(q(element, '[data-id="frame-form"]')).toBeNull();
   });
 
@@ -339,10 +418,7 @@ describe("CORE-6.40: another special schedule opens once this one is settled", (
     const { element, heard } = await render();
     const change = later();
     changeFrame.mockReturnValueOnce(change.promise);
-    q(element, '[data-id="add-block"]').click();
-    await flush();
-    q(element, '[data-id="form-save"]').click();
-    await flush();
+    await addPeriod(element);
     await askForGala(element);
     change.answer(war([",", ","], 2));
     await flush();
@@ -379,7 +455,7 @@ describe("CORE-6.40: another special schedule opens once this one is settled", (
     expect(q(element, '[data-id="import-note"]')).toBeNull();
     expect(q(element, '[data-id="import-lines"]')).toBeNull();
     expect(heard.changed).toBe(1);
-    expect(error(element)).toMatch(
+    expect(left()).toMatch(
       /^In Color War: Imported Teams\.csv: 1 cell placed\. Left out, .*Maple\.$/
     );
   });
@@ -393,7 +469,7 @@ describe("CORE-6.40: another special schedule opens once this one is settled", (
     await flush();
     expect(importPlan).not.toHaveBeenCalled();
     expectGala(element);
-    expect(error(element)).toBe(
+    expect(left()).toBe(
       "In Color War: Teams.csv wasn't imported: its schedule was left first."
     );
   });
@@ -415,7 +491,7 @@ describe("CORE-6.40: another special schedule opens once this one is settled", (
       await askForGala(element);
       expectGala(element);
       expect(q(element, '[data-id="ask"]')).toBeNull();
-      expect(error(element)).toBe(said);
+      expect(left()).toBe(said);
     });
 
     it("come back meanwhile", async () => {
@@ -428,7 +504,7 @@ describe("CORE-6.40: another special schedule opens once this one is settled", (
       await flush();
       expectGala(element);
       expect(q(element, '[data-id="ask"]')).toBeNull();
-      expect(error(element)).toBe(said);
+      expect(left()).toBe(said);
     });
   });
 
@@ -482,6 +558,43 @@ describe("CORE-6.40: another special schedule opens once this one is settled", (
     expect(cellText(element, "0-0")).toBe("Open");
   });
 
+  it("a period change refused while the schedule is read again leaves that read to show", async () => {
+    const { element } = await render();
+    const again = later();
+    const change = later();
+    saveCells.mockRejectedValueOnce({ body: { message: "Locked." } });
+    openPlan.mockReturnValueOnce(again.promise);
+    changeFrame
+      .mockReturnValueOnce(change.promise)
+      .mockReturnValueOnce(new Promise(() => {}));
+    await typeIn(element, "0-0");
+    await addPeriod(element);
+    change.fail({ body: { message: "Two periods overlap." } });
+    await flush();
+    again.answer(war([",", ","], 2));
+    await flush();
+    expect(cellText(element, "0-0")).toBe("Open");
+    // The next try is made on what is saved now.
+    q(element, '[data-id="form-save"]').click();
+    await flush();
+    expect(changeFrame.mock.calls.map(([call]) => call.revision)).toEqual([
+      1, 2
+    ]);
+  });
+
+  it("a period change saved while the schedule is read again is not undrawn by that older read", async () => {
+    const { element } = await render();
+    const again = later();
+    saveCells.mockRejectedValueOnce({ body: { message: "Locked." } });
+    openPlan.mockReturnValueOnce(again.promise);
+    changeFrame.mockResolvedValueOnce(war(["3,", ","], 3));
+    await typeIn(element, "0-0");
+    await addPeriod(element);
+    again.answer(war([",", ","], 1));
+    await flush();
+    expect(cellText(element, "0-0")).toBe("Tug of war");
+  });
+
   it("a failed save is still said once the schedule has been read again", async () => {
     const { element } = await render();
     saveCells.mockRejectedValueOnce({ body: { message: "Locked." } });
@@ -506,8 +619,8 @@ describe("CORE-6.40: another special schedule opens once this one is settled", (
     expect(saveCells).toHaveBeenCalledTimes(2);
     second.fail({ body: { message: "Locked." } });
     await flush();
-    expect(heard.left).toHaveLength(1);
-    expect(heard.left[0]).toMatch(
+    expect(told).toHaveLength(1);
+    expect(told[0]).toMatch(
       /^In Color War: Your change wasn't saved: .*Locked\./
     );
     expect(openPlan).not.toHaveBeenCalled();
@@ -521,7 +634,7 @@ describe("CORE-6.40: another special schedule opens once this one is settled", (
     document.body.removeChild(element);
     sending.answer(imported({ asks: true, placed: 0 }));
     await flush();
-    expect(heard.left).toEqual([
+    expect(told).toEqual([
       "In Color War: Teams.csv wasn't imported: its schedule was left first."
     ]);
   });
@@ -530,14 +643,11 @@ describe("CORE-6.40: another special schedule opens once this one is settled", (
     const { element, heard } = await render();
     const change = later();
     changeFrame.mockReturnValueOnce(change.promise);
-    q(element, '[data-id="add-block"]').click();
-    await flush();
-    q(element, '[data-id="form-save"]').click();
-    await flush();
+    await addPeriod(element);
     document.body.removeChild(element);
     change.fail({ body: { message: "Two periods overlap." } });
     await flush();
-    expect(heard.left).toEqual([
+    expect(told).toEqual([
       "In Color War: That wasn't saved. Two periods overlap."
     ]);
   });

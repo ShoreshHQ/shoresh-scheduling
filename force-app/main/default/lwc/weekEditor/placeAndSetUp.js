@@ -39,8 +39,8 @@ export async function handleTakeOffSpecial(page) {
         page.focusPillAfterRender = { index };
       }
     } catch (e) {
-      page.reportError(
-        place.named(saveFailed(`${shown.name} wasn't taken off ${day}.`, e)),
+      place.wrong(
+        saveFailed(`${shown.name} wasn't taken off ${day}.`, e),
         "take-off"
       );
     } finally {
@@ -142,10 +142,7 @@ export async function handleSetUp(page) {
         page.focusAfterSetUp = { key };
       }
     } catch (e) {
-      page.reportError(
-        place.named(saveFailed(`${offer.name} wasn't set up.`, e)),
-        "set-up"
-      );
+      place.wrong(saveFailed(`${offer.name} wasn't set up.`, e), "set-up");
     } finally {
       page.settingUp = false;
     }

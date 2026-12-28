@@ -78,7 +78,7 @@ function filledIn(day, { blockIndex = null, groupIndex = null }) {
  * grid, Clear schedule in Edit, and the item's notes.
  *
  * Fires: close { itemId } (back to Special events), changed (something was saved: the list's
- * counts are read again), leftproblem { message } (a change failed after this left the page).
+ * counts are read again), leftproblem { message } (work on it failed once it was being left).
  */
 export default class SpecialSchedule extends LightningElement {
   @api terms;
@@ -95,8 +95,8 @@ export default class SpecialSchedule extends LightningElement {
   openId;
   waiting = false;
   loadTicket = 0;
-  // What went wrong on the schedule left, kept beside this one's own errors until another opens.
-  leftError = null;
+  // A save failed while this one was being left: read again if it is asked back.
+  rereadMissed = false;
   // SpecialScheduleController.openPlan's PlanView, kept up to date with each save.
   view = null;
   // The editor's draft (its activities include any added from a cell), as it last said.
@@ -154,35 +154,32 @@ export default class SpecialSchedule extends LightningElement {
     if (!this._itemId) {
       return;
     }
-    const { editor } = this;
+    const settled = !this.busy && !this.editorHeld;
     if (this._itemId === this.openId) {
       if (this.waiting) {
         // Asked back to the one it never left.
         this.waiting = false;
-        editor.stay();
+        this.editor.stay();
+      }
+      if (this.rereadMissed && settled) {
+        this.rereadMissed = false;
+        this.load(false, false, true);
       }
       return;
     }
-    if ((this.busy || this.editorHeld) && !this.waiting) {
+    if (settled) {
+      this.closeAsk();
+      this.waiting = false;
+      this.rereadMissed = false;
+      this.openId = this._itemId;
+      this.load(true);
+    } else if (!this.waiting) {
       this.waiting = true;
-      // From here on, only what goes wrong while it is left.
-      this.error = null;
       this.closeAsk();
       this.announce("Opening…");
-      // Closes what is being typed and any question; it may be let go at once, and opened below.
-      editor.leave();
-      return;
+      // Closes what is being typed and any question; it may be let go at once, and opened above.
+      this.editor.leave();
     }
-    if (this.busy || this.editorHeld) {
-      return;
-    }
-    const said = this.waiting ? this.error : null;
-    this.waiting = false;
-    this.error = null;
-    this.closeAsk();
-    this.leftError = [said, this.error].filter(Boolean).join(" ") || null;
-    this.openId = this._itemId;
-    this.load(true);
   }
 
   /** What was being saved here is answered: the schedule asked for meanwhile opens. */
@@ -198,32 +195,35 @@ export default class SpecialSchedule extends LightningElement {
     const { ask } = this;
     this.ask = null;
     if (ask && ask.action === "import") {
-      this.sayWrong(notImported(ask.pending.fileName), true);
+      this.sayLeft(notImported(ask.pending.fileName));
     }
   }
 
-  /** Something here went wrong: named once this schedule is being left (or has left the page). */
-  sayWrong(text, left = this.waiting) {
-    const gone = !this.isConnected;
-    this.error =
-      (left || gone) && this.name ? `In ${this.name}: ${text}` : text;
-    if (gone) {
-      this.tellIfGone(this.error);
+  /** Something here went wrong: on the bar, or as left while this one is (or is off the page). */
+  sayWrong(text) {
+    if (this.waiting || !this.isConnected) {
+      this.sayLeft(text);
+    } else {
+      this.error = text;
     }
   }
 
-  /** Said by the page once this screen is off it. */
-  tellIfGone(message) {
-    if (message && !this.isConnected) {
-      this.dispatchEvent(
-        new CustomEvent("leftproblem", { detail: { message } })
-      );
-    }
+  /** As the editor says its own (c/weekEditor leftproblem): the page keeps each until closed. */
+  sayLeft(text) {
+    this.dispatchEvent(
+      new CustomEvent("leftproblem", {
+        bubbles: true,
+        composed: true,
+        detail: { message: this.name ? `In ${this.name}: ${text}` : text }
+      })
+    );
   }
 
-  /** The bar's error: this schedule's, after what went wrong on the one left. */
-  get errorSaid() {
-    return [this.leftError, this.error].filter(Boolean).join(" ") || null;
+  /** "Opening…" while another is waited for or read; else what a file's import said. */
+  get barLine() {
+    return this.waiting || (this.loading && !this.view)
+      ? "Opening…"
+      : this.importNote;
   }
 
   get t() {
@@ -533,12 +533,13 @@ export default class SpecialSchedule extends LightningElement {
     if (!was || was === this.error) {
       this.error = message;
     }
-    this.tellIfGone(message);
   }
 
   /** A save failed: the plan is read again (unless another is about to open). */
   handleEditorReload() {
-    if (!this.waiting && this.isConnected) {
+    if (this.waiting) {
+      this.rereadMissed = true;
+    } else if (this.isConnected) {
       this.load(false, false, true);
     }
   }
@@ -902,10 +903,6 @@ export default class SpecialSchedule extends LightningElement {
     return { lines, leftOut };
   }
 
-  get hasImportNote() {
-    return this.importHeadline !== "";
-  }
-
   get hasImportLines() {
     return this.importLines.length > 0;
   }
@@ -1229,13 +1226,14 @@ export default class SpecialSchedule extends LightningElement {
     }
     this.busy = true;
     this.error = null;
-    this.forgetReads();
     try {
       const view = await changeFrame({
         itemId: this.openId,
         revision: this.view.revision,
         change
       });
+      // Saved: a read sent before it is older. Refused, that read is still wanted.
+      this.forgetReads();
       this.view = { ...view, activities: this.activities };
       this.editorDraft = null;
       this.showInEditor(false);

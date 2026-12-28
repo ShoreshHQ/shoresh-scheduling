@@ -256,6 +256,7 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
       (this.busy ||
         this.locking ||
         this.editBusy ||
+        this.editorHeld ||
         this.publishing ||
         this.versionsWorking ||
         this.setupWorking ||
@@ -760,13 +761,15 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
   }
   get actionsDisabled() {
     // Also while the week is being read (Reload, coming back to the window): a build started
-    // then would build on the week the read is about to replace. And while a hand edit saves:
-    // a build then would replace the week the edit is being saved into. And while a publish
+    // then would build on the week the read is about to replace. And while a hand edit saves,
+    // or anything else made in the editor is on its way or asked about (editorHeld): a build then
+    // would replace the week it is being made on. And while a publish
     // is on its way: its answer, published or refused, is for the week as it was. And while a
     // version is saved, restored, renamed or deleted: a Restore replaces the week. And while
     // "Update to match setup" is read, open or updating.
     return (
       this.isBusy ||
+      this.editorHeld ||
       !!this.conflict ||
       this.loading ||
       this.reading ||
@@ -862,7 +865,7 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
    * until the server has it; a conflict or a refusal leaves the week as it was.
    */
   async run(action, option) {
-    if (this.busy || !this.loaded || this.editBusy) {
+    if (this.busy || !this.loaded || this.editBusy || this.editorHeld) {
       return;
     }
     // The build takes the screen's turn: a read of the week sent before it (coming back to the
@@ -1194,7 +1197,7 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
 
   /** Reload waits while a hand edit saves: the read would draw the week without it. */
   get reloadDisabled() {
-    return this.editBusy;
+    return this.editBusy || this.editorHeld;
   }
 
   /**
@@ -1617,15 +1620,22 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
     this.view = view;
     this.dayIndex = dayIndex;
     this.groupKey = groupKey;
+    this.readAfterEdits();
   }
 
-  /** A hand edit saving or waiting holds builds and Lock; once all are saved, a read asked for meanwhile is done. */
+  /** A hand edit saving or waiting holds builds and Lock. */
   handleEditState(event) {
     const { busy, queueEmpty } = event.detail;
     this.editBusy = busy || !queueEmpty;
+    this.readAfterEdits();
+  }
+
+  /** Once nothing made in the editor is on its way, a read asked for meanwhile is done. */
+  readAfterEdits() {
     if (
-      !this.editBusy &&
       this.readAfterRun &&
+      !this.editBusy &&
+      !this.editorHeld &&
       !this.busy &&
       !this.locking &&
       !this.conflict &&
@@ -1653,7 +1663,6 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
       this.error = message;
       this.errorFromRead = false;
     }
-    this.tellIfGone(message);
   }
 
   // ---------- setup changed since the week was built (as Manual Build: ADR 0008 part 6) ----------
