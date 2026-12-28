@@ -414,40 +414,71 @@ describe("placing things from the bar, walked", () => {
     ));
 
   // LOCK-4.15
-  it("a cell scrolled out of sight is shown by the first key, and changed by the next", () =>
+  it("a cell out of sight is shown by the first key and changed by the next; one partly in sight is changed at once", () =>
     chrome.walked(
       { width: 1024, height: 460 },
       async (page) => {
-        const week = await generated(page);
+        const week = await blank(page);
         const mouse = await hand(page);
+        const [key, copied] = ["0-0", "1-0"] as const;
+        await week.type(key, "Swim");
+        await week.type(copied, "Dance");
+        await page.waitForTimeout(500);
         const was = await week.all();
-        const key = "0-0";
-        /** How far one of its edges is below the top of the week's zone. */
-        const down = async (edge: 0 | 1): Promise<number> =>
+        assert.deepEqual([was[key], was[copied]], ["Swim", "Dance"]);
+        const names = week.within.locator("c-schedule-grid .grid_header");
+        /** How far one of its edges is below the names over the week. */
+        const under = async (edge: 0 | 1): Promise<number> =>
           (await point(week.at(key), 0.5, edge)).y -
-          (await point(zone(week), 0.5, 0)).y;
-        for (const pressed of ["Delete", "Enter", "k"]) {
-          await zone(week).evaluate((it) => {
-            it.scrollTop = 0;
-          });
-          await mouse.click(await point(week.at(key)));
-          await toTheBar(week);
-          assert.ok((await down(1)) < 0, "it is still in sight");
-          await page.keyboard.press(pressed);
-          await page.waitForTimeout(400);
-          assert.deepEqual(
-            await week.all(),
-            was,
-            `${pressed} changed it unseen`
-          );
-          assert.equal(await box(week).count(), 0);
-          assert.ok((await down(0)) >= 24, "it is brought into view");
+          (await point(names, 0.5, 1)).y;
+        const by = async (far: number): Promise<void> => {
+          await zone(week).evaluate((it, top) => {
+            it.scrollTop = top;
+          }, far);
+          await page.waitForTimeout(150);
+        };
+        await mouse.click(await point(week.at(copied)));
+        await page.keyboard.press("ControlOrMeta+c");
+        await by(0);
+        // How far it goes until only a sliver of it shows.
+        const sliver = Math.floor(await under(1)) - 4;
+        const changes = [
+          ["Delete", "Open"],
+          ["ControlOrMeta+v", "Dance"]
+        ] as const;
+        for (const [pressed, now] of changes) {
+          for (const far of [1000, sliver]) {
+            const why = `${pressed}, scrolled ${String(far)}`;
+            await by(0);
+            await mouse.click(await point(week.at(key)));
+            await by(far);
+            assert.equal((await under(1)) > 0, far === sliver, why);
+            await page.keyboard.press(pressed);
+            await page.waitForTimeout(400);
+            assert.ok((await under(0)) >= 0, `${why}: not brought into view`);
+            if (far !== sliver) {
+              assert.deepEqual(await week.all(), was, `${why}: unseen`);
+              await page.keyboard.press(pressed);
+            }
+            await week.shows(was, { [key]: now });
+            await page.keyboard.press("ControlOrMeta+z");
+            await week.shows(was, {});
+          }
         }
-        await page.keyboard.press("k");
-        assert.equal(await box(week).inputValue(), "k");
-        await page.keyboard.press("Escape");
-        await page.keyboard.press("Delete");
-        await week.shows(was, { [key]: "Open" });
+        // A name typed there loses no letter.
+        await by(0);
+        await mouse.click(await point(week.at(key)));
+        await by(1000);
+        await page.keyboard.type("Swim", { delay: 20 });
+        assert.equal(await box(week).inputValue(), "Swim");
+        assert.ok((await under(0)) >= 0, "typed: not brought into view");
+        assert.deepEqual(await week.all(), was);
+        const [at, line] = [
+          await week.at(key).boundingBox(),
+          await box(week).boundingBox()
+        ];
+        assert.ok(at && line);
+        assert.ok(Math.abs(line.x - at.x) < 40 && line.y > at.y, "box astray");
       },
       { at: "try/small/" }
     ));

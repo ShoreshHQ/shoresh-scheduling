@@ -59,8 +59,8 @@ const CUT_AGAIN = ["pointerdown", "keydown", "blur"];
  *
  * Editable, it says which cell keyboard focus has reached ("cellfocus", with the cell's key), so
  * the page can offer actions on it.
- * Before a key changes a cell, "cellkey" says where the cell, the names over it and the times beside
- * it are; a page that prevents it has the cell brought into view instead.
+ * Before a key changes a cell, "cellkey" { key, repeat } says which, for the page to bring it into
+ * view (bring); one the page prevents goes no further, unless it is a letter for the typing box.
  * A locked cell's lock says `lockLabel` ("Locked" when not given) in assistive text.
  *
  * Choosing cells together (Greg decision 45, for Copy and Paste): Cmd/Ctrl with a click asks to
@@ -122,8 +122,6 @@ export default class ScheduleGrid extends LightningElement {
   choosing = null;
   // The cell focus is being moved to while cells are chosen (its cellfocus says extend), or null.
   extendFocusKey = null;
-  // The key held now only showed its cell (showFirst): its repeats do nothing.
-  onlyShowed = false;
 
   /**
    * Moves keyboard focus to a cell (after an editor closes, say). still: after a press of the mouse
@@ -157,6 +155,35 @@ export default class ScheduleGrid extends LightningElement {
       bottom: rect.bottom,
       width: rect.width
     };
+  }
+
+  /**
+   * Brings a cell wholly into view for a key about to change it, where any of it is outside the
+   * page's zone (its rect) or under the names or the times. True when none of it could be seen.
+   */
+  @api
+  bring(key, zone) {
+    const cell = this.cellElement(key);
+    const box = cell && cell.getBoundingClientRect();
+    if (!box || !(box.height > 0)) {
+      return false;
+    }
+    const edges = (selector) =>
+      this.template.querySelector(selector).getBoundingClientRect();
+    const down =
+      Math.min(box.bottom, zone.bottom, window.innerHeight) -
+      Math.max(box.top, edges(".grid_header").bottom, 0);
+    // The times cover half the gap beside them too (their shadow).
+    const gap = parseFloat(
+      getComputedStyle(this.template.querySelector(".grid_body")).columnGap
+    );
+    const across =
+      Math.min(box.right, zone.right, window.innerWidth) -
+      Math.max(box.left, edges(".corner").right + (gap || 0) / 2, 0);
+    if (down < box.height - 1 || across < box.width - 1) {
+      cell.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+    return down < 1 || across < 1;
   }
 
   get frameRole() {
@@ -694,7 +721,9 @@ export default class ScheduleGrid extends LightningElement {
         return;
       }
       event.preventDefault();
-      if (this.showFirst(event)) {
+      // A letter only opens the box, with it in: the cell is brought into view for it, and none
+      // of the name is lost.
+      if (this.showFirst(event) && !typed) {
         return;
       }
       if (EDIT_KEYS.has(event.key)) {
@@ -714,32 +743,14 @@ export default class ScheduleGrid extends LightningElement {
     }
   }
 
-  /**
-   * A key would change the cell focus is on, and the page says it can't be seen ("cellkey",
-   * refused): someone scrolled away from it. It is brought into view, and nothing else.
-   */
-  showFirst(event) {
-    if (event.repeat && this.onlyShowed) {
-      return true;
-    }
-    const cell = event.target;
-    const { top, bottom, left, right } = cell.getBoundingClientRect();
-    const edge = (selector) =>
-      this.template.querySelector(selector).getBoundingClientRect();
-    this.onlyShowed = !this.dispatchEvent(
+  /** A key is about to change the cell focus is on: true when the page says only to show it. */
+  showFirst({ target, repeat }) {
+    return !this.dispatchEvent(
       new CustomEvent("cellkey", {
         cancelable: true,
-        detail: {
-          cell: { top, bottom, left, right },
-          names: edge(".grid_header").bottom,
-          times: edge(".corner").right
-        }
+        detail: { key: target.dataset.cell, repeat }
       })
     );
-    if (this.onlyShowed) {
-      cell.scrollIntoView({ block: "nearest", inline: "nearest" });
-    }
-    return this.onlyShowed;
   }
 
   /** The cell an arrow key goes to from a cell (in `column`, for Up and Down), if any. */

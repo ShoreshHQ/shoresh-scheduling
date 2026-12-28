@@ -1527,26 +1527,32 @@ describe("c-manual-build: the drawer, holding and the outlines (ADR 0008 part 8)
   });
 
   // LOCK-4.15
-  it("a key on a cell scrolled out of sight changes nothing until it shows", async () => {
+  it("a key on a cell out of sight only shows it, held down too; the next press changes it", async () => {
     const element = await render(withRecords());
-    const box = (top, bottom) => () => ({ top, bottom, left: 0, right: 100 });
-    q(element, '[data-id="below"]').getBoundingClientRect = box(0, 400);
-    const root = grid(element).shadowRoot;
-    root.querySelector(".grid_header").getBoundingClientRect = box(0, 40);
-    root.querySelector(".corner").getBoundingClientRect = () => ({ right: 0 });
+    const bring = jest.spyOn(grid(element), "bring").mockReturnValue(true);
     const swim = cell(element, "0-1");
-    swim.scrollIntoView = jest.fn();
-    const tries = async (top, bottom) => {
-      swim.getBoundingClientRect = box(top, bottom);
-      await press(swim, "Delete");
-      return saveSlots.mock.calls.length;
-    };
-    // Under the foot of the week, over its top, and under the names.
-    expect(await tries(410, 460)).toBe(0);
-    expect(await tries(-80, -30)).toBe(0);
-    expect(await tries(0, 45)).toBe(0);
-    expect(swim.scrollIntoView).toHaveBeenCalledTimes(3);
-    expect(await tries(100, 150)).toBe(1);
+    await press(swim, "Delete");
+    await press(swim, "Delete", { repeat: true });
+    expect(bring).toHaveBeenCalledTimes(1);
+    expect(bring.mock.calls[0][0]).toBe("0-1");
+    // Nothing else tells a screen reader why the key did nothing.
+    expect(q(element, '[data-id="announce"]').textContent.trim()).toBe(
+      "Bunk 1 · Monday · Period 2: Swim"
+    );
+    expect(saveSlots).not.toHaveBeenCalled();
+    bring.mockReturnValue(false);
+    await press(swim, "Delete");
+    expect(saveSlots).toHaveBeenCalledTimes(1);
+  });
+
+  // LOCK-4.15, LOCK-4.16
+  it("a letter on a cell out of sight opens its box all the same, with the letter in", async () => {
+    const element = await render(withRecords());
+    const bring = jest.spyOn(grid(element), "bring").mockReturnValue(true);
+    await press(cell(element, "0-2"), "S");
+    expect(bring).toHaveBeenCalledTimes(1);
+    expect(q(element, '[data-id="slot-input"]').value).toBe("S");
+    expect(saveSlots).not.toHaveBeenCalled();
   });
 
   // LOCK-4.14

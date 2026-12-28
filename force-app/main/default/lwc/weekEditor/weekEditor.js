@@ -150,8 +150,6 @@ const SET_UP_HERE = new Set(["S", "D", "T", "E"]);
  */
 // Asks to unlock the same cell closer together than this are one gesture (a double-click).
 const UNLOCK_ASK_MS = 600;
-// Less of a cell than this showing (px), and it is out of sight.
-const IN_SIGHT = 24;
 
 export default class WeekEditor extends SaveQueue(LightningElement) {
   @api terms;
@@ -301,6 +299,8 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   electivesMemo = { of: null, list: [], places: new Map() };
   // The drawer tile under the pointer or with keyboard focus (its activity is outlined).
   hoverActivityId = null;
+  // The key held now only showed its cell (onlyShows).
+  onlyShowed = false;
   // Picked up from the keyboard, or being dragged: { kind: "activity", id } or
   // { kind: "cell" | "resize", slot, key }.
   picked;
@@ -2937,25 +2937,30 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     this.announce(`${cell.text}: choose where it ends.`);
   }
 
-  /**
-   * A key is about to change a cell. Scrolled out of sight (under the names and times counts), the
-   * grid shows it instead, and the next press changes it (LOCK-4.15).
-   */
   handleCellKey(event) {
-    const { cell, names, times } = event.detail;
-    const zone = this.template.querySelector(".below").getBoundingClientRect();
-    const down =
-      Math.min(cell.bottom, zone.bottom, window.innerHeight) -
-      Math.max(cell.top, names, 0);
-    const across =
-      Math.min(cell.right, zone.right, window.innerWidth) -
-      Math.max(cell.left, times, 0);
-    if (
-      down < Math.min(IN_SIGHT, (cell.bottom - cell.top) / 2) ||
-      across < Math.min(IN_SIGHT, (cell.right - cell.left) / 2)
-    ) {
+    if (this.onlyShows(event.detail)) {
       event.preventDefault();
     }
+  }
+
+  /**
+   * A key is about to change a cell: it is brought wholly into view. True when none of it could be
+   * seen (someone scrolled away), so this press only shows it, held down or not, and the next one
+   * changes it (LOCK-4.15).
+   */
+  onlyShows({ key, repeat }) {
+    if (!repeat || !this.onlyShowed) {
+      const grid = this.template.querySelector('[data-id="edit-grid"]');
+      const zone = this.template.querySelector(".below");
+      this.onlyShowed = !!grid && grid.bring(key, zone.getBoundingClientRect());
+      if (this.onlyShowed) {
+        // "Bunk 1 · Monday · Period 2: Swim".
+        const { slot, title, text } = this.cellByKey(key);
+        const name = title || text;
+        this.announce(slot ? `${this.slotName(slot)}: ${name}` : name);
+      }
+    }
+    return this.onlyShowed;
   }
 
   handleCellEscape() {
@@ -3146,7 +3151,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     this.fitBar();
     this.tellOut();
     this.endShortOnly();
-    if (!this.template.querySelector("c-build-palette")) {
+    if (!this.template.querySelector('[data-id="bar-tiles"]')) {
       // The bar has gone (Activity View, a day a special day replaces): opened again, it is sorted.
       this.tileOrderMemo.key = null;
     }

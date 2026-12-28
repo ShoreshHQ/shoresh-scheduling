@@ -138,6 +138,26 @@ describe("c-week-editor: Copy and Paste", () => {
     expect(cellText(element, "1-1")).toBe("Open");
   });
 
+  // LOCK-4.15
+  it("Cmd/Ctrl+V where the paste would start out of sight only shows it; the next one pastes", async () => {
+    const { element, saveRuns } = await render(["1,2,", "1,,"]);
+    await copyAt(element, "0-1");
+    const bring = jest.spyOn(grid(element), "bring").mockReturnValue(true);
+    // Chosen from the last cell up to the first: the paste starts at the first.
+    await fromGrid(element, "cellfocus", { key: "1-2" });
+    await fromGrid(element, "cellselect", { key: "1-1", extend: true });
+    await shortcut(element, "1-2", "v");
+    expect(bring.mock.calls.map(([key]) => key)).toEqual(["1-1"]);
+    expect(q(element, '[data-id="announce"]').textContent.trim()).toBe(
+      "Bunk 2 · Monday · Period 2: Open"
+    );
+    expect(saveRuns).not.toHaveBeenCalled();
+    bring.mockReturnValue(false);
+    await shortcut(element, "1-2", "v");
+    expect(saveRuns).toHaveBeenCalledTimes(1);
+    expect(cellText(element, "1-1")).toBe("Swim");
+  });
+
   it("Shift reaches a block of cells; it is copied whole and what can't go is left out and said", async () => {
     const { element, saveRuns } = await render(["1,2,3", "1,,"]);
     await fromGrid(element, "cellfocus", { key: "0-1" });

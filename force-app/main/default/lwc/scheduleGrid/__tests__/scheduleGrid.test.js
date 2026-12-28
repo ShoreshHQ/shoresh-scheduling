@@ -385,43 +385,102 @@ describe("c-schedule-grid", () => {
     });
 
     // LOCK-4.15
-    it.each(["Delete", "Backspace", "Enter", "F2", " ", "k"])(
-      "%s on a cell the page says is out of sight shows it; the next press acts",
-      async (key) => {
+    it("a key that would change a cell asks the page first; refused it goes no further, but a letter still opens the box", async () => {
+      const element = editable([GRID.cells[0], GRID.cells[1]]);
+      const said = [];
+      [
+        "editcell",
+        "clearcell",
+        "cellspace",
+        "cellresize",
+        "cellescape"
+      ].forEach((name) =>
+        element.addEventListener(name, (e) =>
+          said.push(name + (e.detail.typed || ""))
+        )
+      );
+      const asked = [];
+      let refuse = true;
+      element.addEventListener("cellkey", (e) => {
+        asked.push(e.detail);
+        if (refuse) {
+          e.preventDefault();
+        }
+      });
+      await flush();
+      const press = (init) =>
+        element.shadowRoot
+          .querySelector('[data-cell="1-0"]')
+          .dispatchEvent(
+            new KeyboardEvent("keydown", { bubbles: true, ...init })
+          );
+      const keys = [
+        { key: "Delete" },
+        { key: "Backspace" },
+        { key: "Enter" },
+        { key: "F2" },
+        { key: " ", repeat: true },
+        { key: "ArrowDown", shiftKey: true }
+      ];
+      keys.forEach(press);
+      expect(said).toEqual([]);
+      expect(asked).toEqual(
+        keys.map(({ repeat = false }) => ({ key: "1-0", repeat }))
+      );
+      press({ key: "k" });
+      expect(said).toEqual(["editcellk"]);
+      expect(asked).toHaveLength(7);
+      // Letting go changes nothing.
+      press({ key: "Escape" });
+      expect(asked).toHaveLength(7);
+      said.length = 0;
+      refuse = false;
+      keys.forEach(press);
+      expect(said).toEqual([
+        "clearcell",
+        "clearcell",
+        "editcell",
+        "editcell",
+        "cellspace",
+        "cellresize"
+      ]);
+    });
+
+    // LOCK-4.15
+    it.each([
+      // The zone is 0 to 400 each way; the names end at 40, the times at 60, their shadow at 64.
+      ["wholly in view", [64, 164, 40, 90], false, false],
+      ["a sliver under the names", [64, 164, -8, 42], false, true],
+      ["behind the names", [64, 164, -10, 40], true, true],
+      ["a sliver above the foot", [64, 164, 398, 448], false, true],
+      ["below the foot", [64, 164, 400, 450], true, true],
+      ["a sliver beside the times", [-34, 66, 100, 150], false, true],
+      ["behind the times and their shadow", [-36, 64, 100, 150], true, true],
+      ["off to the right", [400, 500, 100, 150], true, true]
+    ])(
+      "bringing a cell that is %s",
+      async (_, [left, right, top, bottom], hidden, moved) => {
         const element = editable([GRID.cells[0], GRID.cells[1]]);
-        const acted = jest.fn();
-        ["editcell", "clearcell", "cellspace"].forEach((name) =>
-          element.addEventListener(name, acted)
-        );
-        let hidden = true;
-        element.addEventListener("cellkey", (e) => {
-          if (hidden) {
-            e.preventDefault();
-          }
-        });
         await flush();
-        const cell = element.shadowRoot.querySelector('[data-cell="1-0"]');
-        cell.scrollIntoView = jest.fn(() => {
-          hidden = false;
-        });
-        const press = (repeat = false) => {
-          const event = new KeyboardEvent("keydown", {
-            key,
-            repeat,
-            bubbles: true,
-            cancelable: true
-          });
-          cell.dispatchEvent(event);
-          return event.defaultPrevented;
+        const root = element.shadowRoot;
+        root.querySelector(".grid_body").style.columnGap = "8px";
+        const at = (selector, rect) => {
+          root.querySelector(selector).getBoundingClientRect = () => rect;
         };
-        expect(press()).toBe(true);
-        expect(cell.scrollIntoView).toHaveBeenCalledTimes(1);
-        // Held down, it repeats: still the same press.
-        expect(press(true)).toBe(true);
-        expect(acted).not.toHaveBeenCalled();
-        press();
-        expect(acted).toHaveBeenCalledTimes(1);
-        expect(cell.scrollIntoView).toHaveBeenCalledTimes(1);
+        at(".grid_header", { bottom: 40 });
+        at(".corner", { right: 60 });
+        const cell = root.querySelector('[data-cell="1-0"]');
+        at('[data-cell="1-0"]', {
+          left,
+          right,
+          top,
+          bottom,
+          width: right - left,
+          height: bottom - top
+        });
+        cell.scrollIntoView = jest.fn();
+        expect(element.bring("1-0", { right: 400, bottom: 400 })).toBe(hidden);
+        expect(cell.scrollIntoView).toHaveBeenCalledTimes(moved ? 1 : 0);
       }
     );
 
