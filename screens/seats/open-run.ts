@@ -69,7 +69,7 @@ export type SeatsState<Info, View> =
       /** The set's runs on that schedule, the newest first. */
       readonly versions: readonly Info[];
       readonly run: RunState<View>;
-      /** The last read that failed, until another run is opened. */
+      /** The last read that failed, until a run is opened or read again. */
       readonly problem: Problem | null;
     };
 export type Picked =
@@ -133,9 +133,10 @@ export function openRun<
     runs: runs ?? []
   });
 
-  /** Goes there, and reads its run. */
+  /** Goes there, and reads its run. What was said of a read before goes. */
   async function open(to: Spot): Promise<void> {
     spot = to;
+    problem = null;
     const id = to.runId;
     visit += 1;
     const [mine, before] = [visit, saves];
@@ -207,17 +208,11 @@ export function openRun<
     await open(settled(named ?? start, now));
   }
 
-  /** The person goes somewhere: what was said of the place before goes with it. */
-  function go(to: Spot): Promise<void> {
-    problem = null;
-    return open(to);
-  }
-
   function pick(picked: Picked): Promise<void> {
     if ("version" in picked) {
       return picked.version === run?.id && run.is === "open"
         ? Promise.resolve()
-        : go({ ...spot, runId: picked.version });
+        : open({ ...spot, runId: picked.version });
     }
     const to =
       "set" in picked
@@ -225,7 +220,7 @@ export function openRun<
         : "week" in picked
           ? { weekId: picked.week, scheduleId: null }
           : { scheduleId: picked.schedule };
-    return go(settled({ ...spot, ...to, runId: null }, season()));
+    return open(settled({ ...spot, ...to, runId: null }, season()));
   }
 
   async function goTo(sent: SentTo): Promise<void> {
@@ -247,7 +242,7 @@ export function openRun<
       there.weekId !== spot.weekId ||
       (named !== null && named.runId !== spot.runId)
     ) {
-      await go(settled(named ?? there, now));
+      await open(settled(named ?? there, now));
     }
   }
 

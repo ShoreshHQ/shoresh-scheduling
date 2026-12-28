@@ -42,11 +42,12 @@ export const WhichRun = (Base) =>
         }
         const isFirst = !this.situation;
         this.situation = situation;
+        this.forgetNotOpened();
         this.pickStart(isFirst);
         await this.loadRun();
       } catch (e) {
         if (ticket !== this.situationTicket) return;
-        this.error = failed(`Couldn't open ${this.screenTitle}.`, e);
+        this.sayNotOpened(failed(`Couldn't open ${this.screenTitle}.`, e));
       }
     }
 

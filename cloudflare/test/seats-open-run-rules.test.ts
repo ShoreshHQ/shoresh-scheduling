@@ -289,7 +289,7 @@ it("ELECT-5.11: an older read of the season's runs says nothing and changes noth
   assert.equal(opened(at).versions.length, 1);
 });
 
-it("ELECT-5.11: the season's runs that can't be read are said, and read at the next try", async () => {
+it("ELECT-5.11: the season's runs that can't be read are said, until the next try reads them", async () => {
   const at = page();
   void at.open.read();
   await at.lists[0]?.fail("Try again.");
@@ -300,6 +300,20 @@ it("ELECT-5.11: the season's runs that can't be read are said, and read at the n
   void at.open.read();
   await at.lists[1]?.answer(RUNS);
   assert.deepEqual(opened(at).run, { is: "reading", id: "two" });
+  assert.equal(opened(at).problem, null);
+});
+
+it("ELECT-5.11: seats that couldn't be read again and were deleted since: nothing is said over those opened instead", async () => {
+  const at = await started();
+  await at.reads[0]?.answer(view("two"));
+  void at.open.read();
+  await at.lists[1]?.answer(RUNS);
+  await at.reads[1]?.fail("Try again.");
+  assert.notEqual(opened(at).problem, null);
+  void at.open.read();
+  await at.lists[2]?.answer(RUNS.slice(0, 3));
+  await at.reads[2]?.answer(view("draft"));
+  assert.equal(opened(at).problem, null);
 });
 
 it("a run made here while the season is read: it is read again, with that run in it", async () => {

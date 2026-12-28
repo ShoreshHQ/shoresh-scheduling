@@ -256,6 +256,54 @@ it("ELECT-5.11: another version that can't be read leaves the Versions menu, to 
   expect(look(element)).toEqual(WEEK_ONE_SHOWN);
 });
 
+it("ELECT-5.11: seats that couldn't be read again and were deleted since say nothing over the ones opened instead", async () => {
+  const element = await start({ opening: { weekId: "w2", setId: "e1" } });
+  openRun.mockRejectedValueOnce({ body: { message: "No." } });
+  await readAgain(element);
+  expect(look(element).error).toBe("Couldn't open these elective seats. No.");
+  // Another tab deletes Week 2 and its run, and the season is read again.
+  seatsSetup.mockResolvedValue({ runs: [ONE] });
+  await readAgain(element, { ...SETUP, weeks: SETUP.weeks.slice(0, 1) });
+  expect(look(element)).toEqual(WEEK_ONE_SHOWN);
+});
+
+it("ELECT-5.11: the season that couldn't be read says so only until it is", async () => {
+  seatsSetup.mockResolvedValue({ runs: [ONE, TWO] });
+  seatsSetup.mockRejectedValueOnce({ body: { message: "No." } });
+  const element = await start();
+  expect(look(element).error).toBe("Couldn't open Elective Seats. No.");
+  await readAgain(element);
+  expect(look(element)).toEqual(WEEK_ONE_SHOWN);
+});
+
+it("a message that goes by itself takes the cursor on its Close back to where it was", async () => {
+  const element = await start();
+  const cell = $(element, "button[data-cell]");
+  cell.focus();
+  openRun.mockRejectedValueOnce({ body: { message: "No." } });
+  await readAgain(element);
+  const close = $(element, '[data-id="error-close"]');
+  close.tabIndex = 0;
+  close.focus();
+  expect(element.shadowRoot.activeElement).toBe(close);
+  await readAgain(element);
+  expect(look(element)).toEqual(WEEK_ONE_SHOWN);
+  expect(element.shadowRoot.activeElement).toBe(cell);
+});
+
+it("ELECT-5.11: what is said of a save that failed stays when the season is read again", async () => {
+  const element = await start();
+  // Said of a read first, then of the save: only the last is on screen.
+  openRun.mockRejectedValueOnce({ body: { message: "No." } });
+  await readAgain(element);
+  finalizeRun.mockRejectedValue({ body: { message: "Not now." } });
+  await choose(element, "primary", "finalize");
+  const { error } = look(element);
+  expect(error).toContain("Not now.");
+  await readAgain(element);
+  expect(look(element)).toEqual({ ...WEEK_ONE_SHOWN, error });
+});
+
 it("ELECT-5.11: an older read of the season's runs that fails late says nothing", async () => {
   const element = await start();
   const older = held(seatsSetup);

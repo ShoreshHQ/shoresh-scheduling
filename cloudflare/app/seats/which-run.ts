@@ -85,6 +85,8 @@ export const WhichRun = (Base: new () => object) =>
     declare openAsked: string | null;
     declare error: string | null;
     declare takeOff: () => void;
+    declare sayNotOpened: (message: string) => void;
+    declare forgetNotOpened: () => void;
 
     #setup: { of: Season | null | undefined; is: SeatsSetup | null } = {
       of: null,
@@ -126,6 +128,7 @@ export const WhichRun = (Base: new () => object) =>
         this.loadTicket = visit;
         this.openCell = null;
         this.openAsked = null;
+        this.forgetNotOpened();
       }
       if (state.is === "open") {
         const { at, run } = state;
@@ -144,7 +147,7 @@ export const WhichRun = (Base: new () => object) =>
       }
       const problem = state.is === "reading" ? null : state.problem;
       if (problem !== null && problem !== this.#said) {
-        this.error = problem.words;
+        this.sayNotOpened(problem.words);
       }
       this.#said = problem;
     }

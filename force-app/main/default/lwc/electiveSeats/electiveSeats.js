@@ -177,6 +177,8 @@ export default class ElectiveSeats extends WhichRun(LightningElement) {
     // The refusal's button goes with it, however it is put away (ELECT-5.12).
     if (!message) this.errorAction = null;
   }
+  // The last thing said of a read that failed: it goes once seats are opened (forgetNotOpened).
+  notOpened = null;
   // The refusal's action in place ("Schedule changed. Assign Again first." offers Assign again).
   errorAction = null;
   status = "";
@@ -306,10 +308,28 @@ export default class ElectiveSeats extends WhichRun(LightningElement) {
 
   /** ELECT-5.11: the run on screen couldn't be read. */
   sayOpenFailed(e) {
-    this.error = failed(
-      `Couldn't open these ${this.t.sIn("Elective")} ${this.t.pIn("Seats")}.`,
-      e
+    this.sayNotOpened(
+      failed(
+        `Couldn't open these ${this.t.sIn("Elective")} ${this.t.pIn("Seats")}.`,
+        e
+      )
     );
+  }
+  sayNotOpened(message) {
+    this.error = message;
+    this.notOpened = message;
+  }
+  /**
+   * ELECT-5.11: seats are opened, so what was said of a read before them goes, never what was said
+   * of something the person did (a save that failed). The cursor on its Close goes back as Close does.
+   */
+  forgetNotOpened() {
+    if (this.error && this.error === this.notOpened) {
+      const on = this.template.activeElement;
+      if (on && on.dataset.id === "error-close") this.handleCloseError();
+      else this.error = null;
+    }
+    this.notOpened = null;
   }
 
   /**
