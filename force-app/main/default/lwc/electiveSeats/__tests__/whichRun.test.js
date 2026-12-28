@@ -12,6 +12,7 @@ import clearPicture from "@salesforce/apex/ElectiveSeatsController.clearPicture"
 import clearElectives from "@salesforce/apex/ElectiveSeatsController.clearElectives";
 import { buildTerms } from "c/terms";
 import { nsRecord } from "test-support/namespace";
+import { savesTold } from "test-support/saves-told";
 import { flush } from "test-support/flush";
 import { assignedView, runView } from "./data/run";
 
@@ -586,4 +587,47 @@ it("ELECT-5.12: the work area says it is busy only while another week is read", 
   weekTwo.reject({ body: { message: "No." } });
   await flush();
   expect(busy()).toBe("false");
+});
+
+it.each([
+  [
+    "Assign",
+    assignSeats,
+    ["build-menu", "assign-again"],
+    /: Seats weren't assigned\. Offline\.$/
+  ],
+  [
+    "Finalize",
+    finalizeRun,
+    ["primary", "finalize"],
+    /: Not finalized\. Offline\.$/
+  ]
+])(
+  "CORE-6.39: %s on its way is told to the page, with what to say if this screen goes",
+  async (_, saves, button, notDone) => {
+    const element = await start();
+    const told = savesTold(element);
+    saves.mockReturnValueOnce(new Promise(() => {}));
+    await choose(element, ...button);
+    expect(told).toHaveLength(1);
+    expect(told[0].failed({ body: { message: "Offline." } })).toMatch(notDone);
+    expect(told[0].done(assignedView(IN_PARTS))).toMatch(
+      /: still being saved\.$/
+    );
+  }
+);
+
+it("CORE-6.39: a seat changed is told to the page, with what to say if this screen goes", async () => {
+  const element = await start();
+  const told = savesTold(element);
+  changeSeat.mockReturnValueOnce(new Promise(() => {}));
+  $(element, "button[data-cell]").click();
+  await flush();
+  $(element, "c-elective-time").dispatchEvent(
+    new CustomEvent("lock", { detail: { camperId: "c1", locked: true } })
+  );
+  await flush();
+  expect(told[0].failed({ body: { message: "Offline." } })).toMatch(
+    /: That Seats? wasn't changed\. Offline\.$/i
+  );
 });

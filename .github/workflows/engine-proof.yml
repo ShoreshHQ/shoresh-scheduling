@@ -120,6 +120,7 @@ jobs:
           TANGLED_SHARDS: ${{ inputs.tangled_shards }}
           DEBUG_SEEDS: ${{ inputs.debug_seeds }}
           PATCH_DIR: ${{ inputs.patch_dir }}
+          SEAT_BOARDS: ${{ inputs.seat_boards }}
         run: bash scripts/engine-proof.sh plan
 
   camps:
@@ -222,7 +223,7 @@ jobs:
           if-no-files-found: warn
 
   boards:
-    # Apart from the totals below, which are the Rust core's: green here is every run of its part the same.
+    # Green here is every run of its part the same; the totals below fail when one isn't.
     name: Seats boards, part ${{ matrix.part }}
     needs: plan
     if: ${{ inputs.seat_boards != '0' }}
@@ -267,7 +268,7 @@ jobs:
   report:
     name: Engine proof, totals
     # The one line to read: passes only when every shard ran, ran camps, and the seeds are covered once.
-    needs: [plan, camps, mistakes]
+    needs: [plan, camps, mistakes, boards]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -287,4 +288,6 @@ jobs:
           PROOF_ASKED: ${{ needs.plan.outputs.asked }}
           RESULT_DIFF: ${{ needs.camps.result }}
           RESULT_MUTANTS: ${{ needs.mistakes.result }}
+          SEAT_BOARDS: ${{ inputs.seat_boards }}
+          RESULT_BOARDS: ${{ needs.boards.result }}
         run: bash scripts/engine-proof.sh report counts

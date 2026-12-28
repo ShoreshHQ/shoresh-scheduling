@@ -200,6 +200,21 @@ jobs:
             guard=scripts/old-name-allowlist-guard.js
           fi
           node "$guard" "$RUNNER_TEMP/base-old-name-allowlist.json" scripts/old-name-allowlist.json
+      - name: No Apex test expects words the rulebook has changed
+        # scripts/old-words.js (#932): found here in seconds, not in a batch's hour of Apex tests.
+        # Compared with the merge's own first parent, as the connector's version is below.
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch --no-tags --depth=2 origin "$GITHUB_SHA"
+          if git rev-parse -q --verify "$GITHUB_SHA^2" > /dev/null; then
+            base="$GITHUB_SHA^1"
+          else
+            git fetch --no-tags --depth=1 origin "$BASE_REF"
+            base=FETCH_HEAD
+          fi
+          npm run check:old-words -- "$base"
       - name: The connector's version only goes up with what it ships
         # API-1.156 (scripts/connector-version-guard.js): new contents under an unchanged version,
         # a hash edited by hand, fail. Compared with the merge's own first parent (the base branch

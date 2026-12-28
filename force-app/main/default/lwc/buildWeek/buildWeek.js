@@ -11,7 +11,8 @@
  *   setupWorking, publishDisabled, editBusy, checked, measure, publishState, publishAsk,
  *   unpublishAsk, programId, weekId, versions, versionsBusy, schedule. Set: setupPreview, setupAsk,
  *   setupWorking, focusOn, publishing, publishState, publishAsk, unpublishAsk, versions,
- *   versionsWorking. Called: say(text), announce(text), load(true), tellSchedulesChanged().
+ *   versionsWorking. Called: say(text), announce(text), load(true), tellSchedulesChanged(). Each
+ *   save is told to the page from it (c/savingNow, CORE-6.39).
  * - scheduleId(): the week's schedule, or null when it has none yet.
  * - revision(): the week's revisions as this screen last read them.
  * - origin: which screen ("Generated", "Manual"), for the publish question.
@@ -50,6 +51,7 @@ import renameSchedule from "@salesforce/apex/SchedulesController.renameSchedule"
 import { failed, reasonOf, saveFailed } from "c/errors";
 import { notRenamed } from "c/versions";
 import { publishQuestion } from "c/publish";
+import { savingNow } from "c/savingNow";
 
 /** Why "Update to match setup" was refused, with nothing changed (SetupMatch.cls). */
 export const CHANGED_SINCE = "changedSince";
@@ -290,11 +292,24 @@ export class BuildWeek {
     const ticket = adapter.beginUpdate();
     screen.setupWorking = true;
     adapter.showError(null);
+    const { weekName } = screen;
+    const notUpdated = (e) => saveFailed(`${weekName} was not updated.`, e);
     try {
-      const result = await updateToMatchSetupOnServer({
-        scheduleId: adapter.scheduleId(),
-        ask: { keys, seenRevisions: preview.revisions, versionKept: !!kept }
-      });
+      const result = await savingNow(
+        screen,
+        updateToMatchSetupOnServer({
+          scheduleId: adapter.scheduleId(),
+          ask: { keys, seenRevisions: preview.revisions, versionKept: !!kept }
+        }),
+        {
+          work: keys.map((key) => `update ${adapter.weekKey()} ${key}`),
+          done: () => `Updated ${weekName} to match setup.`,
+          failed: notUpdated,
+          refused: ({ refused }) =>
+            refused &&
+            `${weekName} was not updated. Something changed while you looked.`
+        }
+      );
       if (!adapter.isCurrent(ticket)) {
         return;
       }
@@ -353,7 +368,7 @@ export class BuildWeek {
       }
     } catch (e) {
       screen.setupAsk = null;
-      adapter.showError(saveFailed(`${screen.weekName} was not updated.`, e));
+      adapter.showError(notUpdated(e));
     } finally {
       screen.setupWorking = false;
       if (adapter.isCurrent(ticket)) {
@@ -465,11 +480,23 @@ export class BuildWeek {
     this.dropRead();
     // From here a failure may have published it all the same (CORE-6.25).
     this.publishSent = true;
-    const result = await adapter.publish({
-      scheduleId,
-      seenRevisions: preview.revisions,
-      seenPublishedId: preview.published ? preview.published.id : null
-    });
+    const { weekName } = screen;
+    const result = await savingNow(
+      screen,
+      adapter.publish({
+        scheduleId,
+        seenRevisions: preview.revisions,
+        seenPublishedId: preview.published ? preview.published.id : null
+      }),
+      {
+        work: `publish ${week}`,
+        done: () => `Published ${weekName}.`,
+        failed: (e) => saveFailed(`${weekName} was not published.`, e),
+        refused: ({ draftChanged, publishedChanged }) =>
+          (draftChanged || publishedChanged) &&
+          `${weekName} was not published. Someone else changed it since.`
+      }
+    );
     if (week !== adapter.weekKey()) {
       // Published, though another week is shown now: the other screens still show it (WEEK-6.7).
       if (
@@ -550,10 +577,21 @@ export class BuildWeek {
     const { adapter } = this;
     const { screen } = adapter;
     this.dropRead();
-    const result = await adapter.unpublish({
-      scheduleId: ask.scheduleId,
-      seenPublishedId: ask.publishedId
-    });
+    const result = await savingNow(
+      screen,
+      adapter.unpublish({
+        scheduleId: ask.scheduleId,
+        seenPublishedId: ask.publishedId
+      }),
+      {
+        work: `unpublish ${ask.week}`,
+        done: (answer) => this.unpublishedText(ask.weekName, answer),
+        failed: (e) => saveFailed(`${ask.weekName} was not unpublished.`, e),
+        refused: ({ publishedChanged }) =>
+          publishedChanged &&
+          `${ask.weekName} was not unpublished. Someone else changed it since.`
+      }
+    );
     if (ask.week !== adapter.weekKey()) {
       // Unpublished, though another week is shown now: the other screens still show it.
       if (!result.publishedChanged) {
@@ -725,6 +763,16 @@ export class BuildWeek {
     return done && week === adapter.weekKey();
   }
 
+  /** A versions action's save, told to the page (c/savingNow): which it is, what isn't done, and what is. */
+  versionSave(which, save, what, said, refused) {
+    return savingNow(this.adapter.screen, save, {
+      work: which,
+      done: () => said,
+      failed: (e) => saveFailed(what, e),
+      refused
+    });
+  }
+
   /** The version's name, or null when the list no longer has it. */
   versionName(id) {
     const version = this.adapter.screen.versions.find((v) => v.id === id);
@@ -743,8 +791,14 @@ export class BuildWeek {
       return;
     }
     const scheduleId = adapter.scheduleId();
-    const saved = await this.versionsAction(`${name} wasn't saved.`, () =>
-      adapter.saveVersion({ scheduleId, name })
+    const notSaved = `${name} wasn't saved.`;
+    const saved = await this.versionsAction(notSaved, () =>
+      this.versionSave(
+        `save version ${scheduleId} ${name}`,
+        adapter.saveVersion({ scheduleId, name }),
+        notSaved,
+        `Saved ${name}.`
+      )
     );
     if (saved) {
       screen.say(`Saved ${name}.`);
@@ -757,9 +811,14 @@ export class BuildWeek {
       onDone(false);
       return;
     }
-    const renamed = await this.versionsAction(
-      notRenamed(this.versionName(id)),
-      () => renameSchedule({ scheduleId: id, name })
+    const what = notRenamed(this.versionName(id));
+    const renamed = await this.versionsAction(what, () =>
+      this.versionSave(
+        `rename ${id}`,
+        renameSchedule({ scheduleId: id, name }),
+        what,
+        "Renamed."
+      )
     );
     onDone(renamed);
   }
@@ -772,9 +831,14 @@ export class BuildWeek {
     }
     const name = this.versionName(id);
     const scheduleId = adapter.scheduleId();
-    const done = await this.versionsAction(
-      `${name || "That version"} wasn't deleted.`,
-      () => adapter.deleteVersion({ scheduleId, versionId: id })
+    const notDeleted = `${name || "That version"} wasn't deleted.`;
+    const done = await this.versionsAction(notDeleted, () =>
+      this.versionSave(
+        `delete ${id}`,
+        adapter.deleteVersion({ scheduleId, versionId: id }),
+        notDeleted,
+        `Deleted ${name || "that version"}.`
+      )
     );
     if (done) {
       screen.say(`Deleted ${name || ""}.`);
@@ -807,17 +871,26 @@ export class BuildWeek {
     const scheduleId = adapter.scheduleId();
     const seenRevisions = adapter.revision();
     const ticket = adapter.beginUpdate();
+    const notRestored = undo
+      ? `${name} wasn't undone.`
+      : `${name || "That version"} wasn't restored.`;
     await this.versionsAction(
-      undo
-        ? `${name} wasn't undone.`
-        : `${name || "That version"} wasn't restored.`,
+      notRestored,
       async () => {
-        const result = await adapter.restoreVersion({
-          scheduleId,
-          versionId: id,
-          seenRevisions,
-          undo
-        });
+        const result = await this.versionSave(
+          `restore ${id}`,
+          adapter.restoreVersion({
+            scheduleId,
+            versionId: id,
+            seenRevisions,
+            undo
+          }),
+          notRestored,
+          said,
+          (answer) =>
+            answer.refused &&
+            `${notRestored} Someone else changed it since you opened it.`
+        );
         if (!adapter.isCurrent(ticket)) {
           return;
         }

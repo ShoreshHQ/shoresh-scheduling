@@ -106,15 +106,22 @@ and what may be done now.
    Its `state` is one of: being read, couldn't be read, open; and in that, its run: none, being read, couldn't
    be read, open. Today's part of it is behind one file, `electiveSeats/whichRun.js`; the online page puts
    `cloudflare/app/seats/which-run.ts` in its place, which gives today's page the state under the names it
-   draws. The pickers' members there go with slice 7, `view` with slice 8, what a save tells it (`took`,
+   draws. The pickers' members there went with slice 7; `view` goes with slice 8, what a save tells it (`took`,
    `readRuns`, `visit`) with slice 9 and `closed` with slice 11, and the file with them. Held to the screen
    before it, whole, over chosen and made-up visits (`cloudflare/test/seats-open-as-today.test.ts`, long on
    GitHub by `skills/engine-proof`) and to the rules (`seats-open-run-rules.test.ts`).
    Gone from the page: `whichRun.js` (`loadSituation` to `afterPick`), whole.
    **For slices 7 to 10:** a message now has two owners. A read that failed is `state`'s `problem`; a save that failed is
    the page's `error`, where today's page shows both. The typed page needs one way to put either away.
-7. **The heading and the pickers** drawn by the typed page. Register 207 ("Elective seats" in the core, the
-   rulebook and Apex) is mended here. Goes: their part of the html, the css and the getters.
+7. **The heading and the pickers. Done 2026-12-27.** `screens/seats/heading.ts` says what stands over a run: the
+   screen's name, and the week, set and schedule to choose from. `cloudflare/app/seats/heading.ts` draws it, in two
+   empty places the build leaves in today's html (`CUT` in `cloudflare/app/build.ts`: what stands between two marks
+   gives way, and the build stops when a mark is gone). A later slice cuts its own part the same way. It draws with the
+   picker every screen has (`c/railPicker`), as the views' picker beside it is still today's, and with the bar's own
+   styles, so those stay in the css until the bar is whole here. Register 207 is closed. Held to the screen before it
+   by the same visits as slice 6, which now read the pickers as drawn and choose in them.
+   Gone from the page: their html, `screenTitle` to `asksSchedule`, and `handleSet` to `afterPick`.
+   `scheduleOptions` stays for one sentence of the board's (`noTimesText`), which goes with slice 8.
 8. **The board, to look at,** drawn by the typed page. Goes: its part of the html, the css and the getters.
    `downloads.js`, `asked.js`, `time.js` and `electiveSeats.js` still read `buildBoard`'s old shape online, through
    `cloudflare/app/seats/board.ts`: that adapter can go only when each of the four is moved or reads `boardOf`'s own.

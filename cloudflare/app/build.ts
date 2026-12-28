@@ -100,6 +100,20 @@ const GIVE_WAY = (
 const GONE = ["choiceTimes", "given", "linked"].map((file) =>
   path.join(LWC, "electiveSeats", `${file}.js`)
 );
+export const SEATS_HTML = path.join(LWC, "electiveSeats/electiveSeats.html");
+/** Parts of a screen's own html this page draws itself: what stands between the marks gives way to an empty place. */
+const CUT: readonly {
+  readonly html: string;
+  readonly mark: string;
+  readonly by: string;
+}[] = [
+  // The name over the seats, and its pickers (seats/heading.ts).
+  ...["heading", "where"].map((mark) => ({
+    html: SEATS_HTML,
+    mark,
+    by: `<div lwc:dom="manual" data-id="${mark}"></div>`
+  }))
+];
 export const BUILT = path.join(HERE, "built");
 /** The same app with the test camps in place of a visitor's, for the walks that know them cell by cell. */
 export const BUILT_FOR_WALKS = path.join(HERE, "built-for-walks");
@@ -325,6 +339,23 @@ const typescript: Plugin = {
   }
 };
 
+/** The html of a screen, without the parts this page draws itself. */
+export function cutFrom(file: string, html: string): string {
+  return CUT.filter((cut) => cut.html === file).reduce((now, { mark, by }) => {
+    const parts = now.split(
+      new RegExp(`<!-- ${mark}:[^>]*-->[^]*?<!-- /${mark} -->`)
+    );
+    if (parts.length !== 2) {
+      throw new Error(`${file} no longer marks, once, its ${mark}.`);
+    }
+    return parts.join(by);
+  }, html);
+}
+const drawnHere: Plugin = {
+  name: "drawn here",
+  transform: (code, id) => cutFrom(id.split("?")[0] ?? id, code)
+};
+
 const production: Plugin = {
   name: "production",
   transform: (code) =>
@@ -353,6 +384,7 @@ async function bundled(
       stylesByScript,
       noSupportCode,
       filesInAWorker,
+      drawnHere,
       lwc({
         rootDir: REPO,
         exclude: ["**/*.ts", "**/not-made/*"],

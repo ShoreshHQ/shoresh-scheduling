@@ -4,6 +4,7 @@ import getDraft from "@salesforce/apex/ManualBuildController.getDraft";
 import saveSlots from "@salesforce/apex/ManualBuildController.saveSlots";
 import addActivity from "@salesforce/apex/ManualBuildController.addActivity";
 import { buildTerms } from "c/terms";
+import { passesOn } from "test-support/saves-told";
 import { nsRecord } from "test-support/namespace";
 import { find, placedText, whyButton } from "test-support/week-editor";
 import {
@@ -207,6 +208,8 @@ describe("c-manual-build: checks and counters", () => {
     counterWord(element).click();
     await flush();
     expect(counterWord(element).getAttribute("aria-expanded")).toBe("true");
+    // The page hears a save of Week Checks through this screen (CORE-6.39).
+    expect(passesOn(element, q(element, "c-week-checks"))).toBe(true);
     expect(activityRows(element)).toEqual([
       "Swim 1 short · 1 Bunk",
       "Soccer 2 short · 2 Bunks"

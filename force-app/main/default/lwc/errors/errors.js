@@ -448,7 +448,9 @@ export function nowhere(el) {
 /**
  * Called from a component's `error` setter with the message being shown (or null): the newest
  * floating refusal on the page replaces any other component's, and where the cursor was when it
- * first showed is kept for Close. `showing` is the message on screen before this one.
+ * first showed is kept for Close. `showing` is the message on screen before this one. A component
+ * with something that has to stay (Camp Setup's changes not made, CORE-6.39) has makeWay() instead:
+ * it lets go of the rest and moves what stays clear of the newer one.
  */
 export function floatRefusal(owner, message, showing) {
   if (!message) {
@@ -468,7 +470,11 @@ export function floatRefusal(owner, message, showing) {
   const older = floating;
   floating = owner;
   if (older && older !== owner) {
-    older.error = null;
+    if (typeof older.makeWay === "function") {
+      older.makeWay();
+    } else {
+      older.error = null;
+    }
   }
 }
 

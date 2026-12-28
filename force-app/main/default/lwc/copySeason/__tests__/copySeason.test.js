@@ -5,6 +5,7 @@ import previewCopy from "@salesforce/apex/SeasonSetupController.previewCopy";
 import copySeason from "@salesforce/apex/SeasonSetupController.copySeason";
 import { buildTerms } from "c/terms";
 import { FIELD } from "c/schema";
+import { savesTold } from "test-support/saves-told";
 import { nsRecord } from "test-support/namespace";
 import { flush } from "test-support/flush";
 
@@ -247,6 +248,7 @@ describe("c-copy-season", () => {
     expect(button(element, "copy").textContent.trim()).toBe(
       "Copy to Summer 27"
     );
+    const told = savesTold(element);
     button(element, "copy").click();
     await flush();
     expect(copySeason).toHaveBeenCalledWith({
@@ -254,6 +256,8 @@ describe("c-copy-season", () => {
       newName: "Summer 27",
       newStartDate: "2027-06-28"
     });
+    // CORE-6.39: named by all it sends, its date too.
+    expect(told[0].work).toContain(JSON.stringify(copySeason.mock.calls[0][0]));
     expect(copied.mock.calls[0][0].detail).toEqual({ seasonId: "s2" });
   });
 

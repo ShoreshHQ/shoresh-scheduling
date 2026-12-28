@@ -26,7 +26,8 @@ import {
   floatRefusal,
   saveFailed
 } from "c/errors";
-import { buildTerms, countOf, electiveSeatsTitle, shortDate } from "c/terms";
+import { savingNow } from "c/savingNow";
+import { buildTerms, countOf, shortDate } from "c/terms";
 import { scheduleOptions } from "c/electiveEngine";
 import { placeSeats } from "./place";
 import { assignRequest, engineInput, movedOf } from "./asking";
@@ -248,6 +249,7 @@ export default class ElectiveSeats extends WhichRun(LightningElement) {
 
   /** What is on the bar, for how much room it needs (c/barFit): not which view shows. */
   fitBar() {
+    const where = this.whereShown();
     const bar = this.template.querySelector(".bar");
     if (!bar) {
       this.barFit.stop();
@@ -257,9 +259,7 @@ export default class ElectiveSeats extends WhichRun(LightningElement) {
       bar,
       [
         bar.childElementCount,
-        this.setName,
-        this.weekId,
-        this.scheduleId,
+        where,
         this.primaryLabel,
         this.showsAssign,
         this.clearLabel,
@@ -397,6 +397,23 @@ export default class ElectiveSeats extends WhichRun(LightningElement) {
     this.errorAction = null;
   }
 
+  /**
+   * A save sent, told to the page too (c/savingNow, CORE-6.39): said there, naming its seats, once
+   * this screen has gone. A big one still goes on in the background then: its seats, opened
+   * again, show how far it got or why it stopped. notDone, options: as saveFailed's.
+   */
+  telling(save, { work, seatsName, done, notDone, options }) {
+    const named = (text) => (seatsName ? `${seatsName}: ${text}` : text);
+    return savingNow(this, save, {
+      work,
+      done: (view) => {
+        const { save: going } = (view && view.picture) || view || {};
+        return named(going ? "still being saved." : done);
+      },
+      failed: (e) => named(saveFailed(notDone, e, options))
+    });
+  }
+
   /** Finalize kept the week as a version: every screen's Versions lists it (WEEK-6.7). */
   versionsChanged(run) {
     const schedule = scheduleOptions(this._setup, run.weekId).find(
@@ -413,16 +430,6 @@ export default class ElectiveSeats extends WhichRun(LightningElement) {
     );
   }
 
-  /** "Elective seats", or the camp's "Chug spots" (wiki decision 66, word walk W1). */
-  get screenTitle() {
-    return electiveSeatsTitle(this.t);
-  }
-  get setWord() {
-    return this.t.s("ElectiveSet");
-  }
-  get weekWord() {
-    return this.t.s("Week");
-  }
   /** Another of this set's runs, from the run's menu. */
   async handleRunMenu(event) {
     const value = event.detail.value;
@@ -824,6 +831,8 @@ export default class ElectiveSeats extends WhichRun(LightningElement) {
     this.error = null;
     this.errorAction = null;
     this.status = `Assigning ${this.t.pIn("Seats")}…`;
+    const notAssigned = `${this.t.p("Seats")} weren't assigned.`;
+    const assignDone = `Assign ${this.t.pIn("Seats")} for ${seatsName} was done`;
     // CORE-6.25: whether it left the screen, whether the server answered it (then it goes on in
     // the background: never said as not done), and whether it is known to be done.
     let sent = false;
@@ -835,7 +844,16 @@ export default class ElectiveSeats extends WhichRun(LightningElement) {
       const request = assignRequest(run, placed);
       const moved = movedOf(run, request);
       sent = true;
-      let view = await assignSeats({ request: JSON.stringify(request) });
+      let view = await this.telling(
+        assignSeats({ request: JSON.stringify(request) }),
+        {
+          work: `assign ${runId}`,
+          seatsName,
+          done: `${this.t.p("Seats")} assigned.`,
+          notDone: notAssigned,
+          options: { whether: assignDone }
+        }
+      );
       accepted = true;
       this.moved = { ...this.moved, [runId]: moved };
       done = !view.save;
@@ -861,10 +879,10 @@ export default class ElectiveSeats extends WhichRun(LightningElement) {
     } catch (e) {
       const said = done
         ? doneButUnshown(e)
-        : saveFailed(`${this.t.p("Seats")} weren't assigned.`, e, {
+        : saveFailed(notAssigned, e, {
             sent,
             accepted,
-            whether: `Assign ${this.t.pIn("Seats")} for ${seatsName} was done`
+            whether: assignDone
           });
       if (this.isHere(ticket, runId)) this.error = said;
       else this.sayElsewhere(seatsName, said);
@@ -887,10 +905,16 @@ export default class ElectiveSeats extends WhichRun(LightningElement) {
     let accepted = false;
     let done = false;
     try {
-      const view = await finalizeRun({
-        runId,
-        revision: this.view.revision
-      });
+      const view = await this.telling(
+        finalizeRun({ runId, revision: this.view.revision }),
+        {
+          work: `finalize ${runId}`,
+          seatsName,
+          done: "Finalized.",
+          notDone: "Not finalized.",
+          options: { whether: `${seatsName} was finalized` }
+        }
+      );
       accepted = true;
       done = !view.save;
       // Another run or week was opened meanwhile: that one's screen is shown, not this one's end;
@@ -943,8 +967,16 @@ export default class ElectiveSeats extends WhichRun(LightningElement) {
     const seatsName = this.view.run.name;
     this.busy = true;
     this.error = null;
+    const notReopened = `${this.t.p("Seats")} not reopened.`;
+    const reopened = `a new version of ${seatsName} was started`;
     try {
-      const view = await startNewVersion({ runId });
+      const view = await this.telling(startNewVersion({ runId }), {
+        work: `reopen ${runId}`,
+        seatsName,
+        done: "A new draft was started.",
+        notDone: notReopened,
+        options: { whether: reopened }
+      });
       // Another run or week was opened meanwhile: the screen stays there (ELECT-5.12).
       if (!this.isHere(ticket, runId)) {
         await this.refreshRuns(ticket);
@@ -955,9 +987,7 @@ export default class ElectiveSeats extends WhichRun(LightningElement) {
       this.status = `A new draft of these ${this.t.pIn("Seats")}, with the choices, locks and moves made by hand.`;
       await this.refreshRuns(ticket);
     } catch (e) {
-      const said = saveFailed(`${this.t.p("Seats")} not reopened.`, e, {
-        whether: `a new version of ${seatsName} was started`
-      });
+      const said = saveFailed(notReopened, e, { whether: reopened });
       if (this.isHere(ticket, runId)) this.error = said;
       else this.sayElsewhere(seatsName, said);
     } finally {
@@ -1331,14 +1361,26 @@ export default class ElectiveSeats extends WhichRun(LightningElement) {
     this.busy = true;
     this.error = null;
     let done = null;
+    const notChanged = `That ${this.t.sIn("Seats")} wasn't changed.`;
+    const options = { whether: `the change to ${seatsName} was saved` };
     try {
-      const view = await changeSeat({
-        request: JSON.stringify({
-          runId,
-          revision: this.view.revision,
-          ...fields
-        })
-      });
+      const { camperId, day, blockId } = fields;
+      const view = await this.telling(
+        changeSeat({
+          request: JSON.stringify({
+            runId,
+            revision: this.view.revision,
+            ...fields
+          })
+        }),
+        {
+          work: `seat ${runId} ${camperId} ${day} ${blockId}`,
+          seatsName,
+          done: said,
+          notDone: notChanged,
+          options
+        }
+      );
       if (this.isHere(ticket, runId)) {
         this.showAnswer(view);
         this.status = said;
@@ -1346,10 +1388,7 @@ export default class ElectiveSeats extends WhichRun(LightningElement) {
       done = view;
     } catch (e) {
       const refused =
-        (await whyRefused()) ||
-        saveFailed(`That ${this.t.sIn("Seats")} wasn't changed.`, e, {
-          whether: `the change to ${seatsName} was saved`
-        });
+        (await whyRefused()) || saveFailed(notChanged, e, options);
       if (this.isHere(ticket, runId)) this.error = refused;
       else this.sayElsewhere(seatsName, refused);
     } finally {
@@ -1813,17 +1852,26 @@ export default class ElectiveSeats extends WhichRun(LightningElement) {
     if (this.clearDisabled) return;
     this.busy = true;
     this.clearError = null;
+    const cleared = `these ${this.t.pIn("Seats")} were cleared`;
     let focusAfter;
     let accepted = false;
     let done = false;
     try {
-      const result = await clearElectives({
-        request: JSON.stringify({
-          seasonId: this._setup.season.Id,
-          weekId: this.clearWeekId,
-          stamp: this.clearData.stamp
-        })
-      });
+      const result = await this.telling(
+        clearElectives({
+          request: JSON.stringify({
+            seasonId: this._setup.season.Id,
+            weekId: this.clearWeekId,
+            stamp: this.clearData.stamp
+          })
+        }),
+        {
+          work: `clear seats ${this._setup.season.Id} ${this.clearWeekId}`,
+          done: `Cleared these ${this.t.pIn("Seats")}.`,
+          notDone: "Nothing was cleared.",
+          options: { whether: cleared }
+        }
+      );
       accepted = true;
       done = !(result.picture && result.picture.save);
       if (result.picture && result.picture.save) {
@@ -1859,7 +1907,7 @@ export default class ElectiveSeats extends WhichRun(LightningElement) {
         ? doneButUnshown(e)
         : saveFailed("Nothing was cleared.", e, {
             accepted,
-            whether: `these ${this.t.pIn("Seats")} were cleared`
+            whether: cleared
           });
       focusAfter = ['[data-id="clear-go"]', '[data-id="clear-cancel"]'];
       await this.readClear();

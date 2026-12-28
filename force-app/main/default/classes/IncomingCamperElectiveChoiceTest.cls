@@ -369,7 +369,7 @@ private class IncomingCamperElectiveChoiceTest {
         new List<Map<String, Object>>{ record('Archery', 'Swim'), unknown }
       );
       Assert.areEqual(
-        'problem: No choices imported for Chugim in Week 1 yet, so Shoresh has nowhere to keep these. A person imports them once on the Elective seats screen (choose Chugim and Week 1, then Import Choices); after that, send these again.',
+        'problem: No choices imported for Chugim in Week 1 yet, so Shoresh has nowhere to keep these. A person imports them once on the Elective Seats screen (choose Chugim and Week 1, then Import Choices); after that, send these again.',
         IncomingTestData.said(answer, 1)
       );
       Assert.areEqual(

@@ -1,4 +1,5 @@
 import { LightningElement, api } from "lwc";
+import { nearest } from "c/nearest";
 import { isUndoKey, takesTyping } from "c/undo";
 import { matches } from "./matches";
 
@@ -246,16 +247,30 @@ export default class ElectiveTime extends LightningElement {
   handleDragEnd() {
     this.putDown();
   }
+  /** Entering is answered as well as moving over: let go in between, the drop is lost (CORE-6.41). */
   handleDragOver(event) {
-    if (!this.takes(event.currentTarget.dataset.to)) return;
+    const to = this.placeOf(event);
+    if (!this.takes(to)) return;
     event.preventDefault();
-    this.over = event.currentTarget.dataset.to;
+    this.over = to;
   }
   handleDragLeave(event) {
     const at = event.currentTarget;
     // Going over the words inside it isn't leaving it.
     if (at.contains(event.relatedTarget)) return;
-    if (this.over === at.dataset.to) this.over = null;
+    if (!at.dataset.to || this.over === at.dataset.to) this.over = null;
+  }
+  /**
+   * The place the pointer is on; between two electives along the bottom, the nearer. Someone picked
+   * from the panel goes by a press: what is dragged meanwhile is something else.
+   */
+  placeOf({ type, currentTarget, target, clientX, clientY }) {
+    if (this.picked && type !== "click") return null;
+    const { to } = currentTarget.dataset;
+    // On an elective, its own handler has answered.
+    if (to || target.closest("[data-to]")) return to;
+    const tiles = currentTarget.querySelectorAll('[data-id="tile"]');
+    return nearest({ clientX, clientY }, tiles, currentTarget)?.dataset.to;
   }
   /** With a camper picked, a press moves them there; else it opens that elective here. */
   handleTile(event) {
@@ -272,7 +287,7 @@ export default class ElectiveTime extends LightningElement {
     this.dispatchEvent(new CustomEvent("open", { detail: { offeringId: to } }));
   }
   handlePut(event) {
-    const { to } = event.currentTarget.dataset;
+    const to = this.placeOf(event);
     if (!this.takes(to)) return;
     event.preventDefault();
     const camperId = this.held;

@@ -202,7 +202,8 @@ export function drawnDay({ week, draft, terms, setup, locks, days }, day) {
 
 /** What Salesforce gives a component: its class, and marks that do nothing on their own. */
 const LWC_ITSELF = `
-export class LightningElement {}
+export class LightningElement { render() {} }
+export const createElement = (tag) => document.createElement(tag);
 export const api = () => undefined;
 export const track = api;
 export const wire = () => api;
