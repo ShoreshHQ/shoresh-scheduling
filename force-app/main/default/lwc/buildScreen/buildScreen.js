@@ -338,11 +338,41 @@ export const BuildScreen = (Base) =>
         this.weekEditor.focusCell(this.focusedCellKey);
       }
     }
+    /**
+     * Why the pickers wait, when it is for work in the editor: a moment, so they keep the
+     * keyboard's focus and a screen reader says this (c-rail-pop heldFor). editorHeld is the
+     * editor's own answer (its statechange), so no week is left while anything made on it is still
+     * on its way (CORE-6.40).
+     */
+    get pickerWaits() {
+      if (this.editorAsks) {
+        return "First choose Keep Theirs or Use Yours.";
+      }
+      return this.editorHeld
+        ? "One moment: a change is still being saved."
+        : null;
+    }
+    /** The editor's leftproblem, passed on to the page; heard also once this screen is off it. */
+    passOnLeftProblem(event) {
+      this.dispatchEvent(
+        new CustomEvent("leftproblem", { detail: event.detail })
+      );
+    }
+    /** A picker pressed while it waits: why, said by a screen reader. */
+    sayWhyHeld() {
+      this.announce(this.pickerWaits);
+    }
     handleProgram(event) {
+      if (this.editorHeld) {
+        return;
+      }
       this.programId = event.detail.value;
       this.load();
     }
     handleWeek(event) {
+      if (this.editorHeld) {
+        return;
+      }
       this.weekId = event.detail.value;
       this.load();
     }

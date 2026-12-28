@@ -18,8 +18,8 @@
  * side), as an AI's does; it is stamped when sent (withLocks), with the locks seen when it was made.
  * What it asks of the editor: saveRuns, schedule, refuseWhileRestoring, edited,
  * startHistoryOver, the words (t, weekName, checked, say, sayOnce, announce, reportError,
- * slotName, dayGroupName, nameOf, itemFor, whyRowsNow, whyNews), replanTool for a day or week
- * tool, refuseLocked, focusAfterQuestion and undoAdded.
+ * slotName, dayGroupName, nameOf, itemFor, whyRowsNow, whyNews), leaving (./stayPut), replanTool
+ * for a day or week tool, refuseLocked, focusAfterQuestion and undoAdded.
  */
 import { refusal, saveFailed } from "c/errors";
 import { applyRun, isSetTime, slotKey } from "./slotEdits";
@@ -35,6 +35,12 @@ import {
   withLocks
 } from "./locks";
 import { handEdit, locksAround, lockTargetOf } from "./handEditSave";
+import {
+  answerQuestion,
+  heldThrough,
+  keepTheirsUnasked,
+  placeOf
+} from "./stayPut";
 
 // How often an edit is sent again, with nothing new to ask, before it is given up.
 export const MAX_RESENDS = 2;
@@ -291,14 +297,20 @@ export const SaveQueue = (Base) =>
           : null;
       if (kept) {
         // Never sent over a lock the director saw (LOCK-4.13): dropped, and the lock named.
-        this.refuseNewlyLocked(entry, {
-          run: entry.edit.runs[kept.index],
-          blockId: kept.blockId
+        heldThrough(this, () => {
+          this.refuseNewlyLocked(entry, {
+            run: entry.edit.runs[kept.index],
+            blockId: kept.blockId
+          });
+          this.saveNext();
         });
-        this.saveNext();
         return;
       }
       this.saving = true;
+      const place = placeOf(this);
+      // The schedule it was made on was let go meanwhile (clear), even if it is open again.
+      let taken = false;
+      const left = () => !taken && this.queue[0] !== entry;
       try {
         const sent = withLocks(entry);
         const result = await this.saveRuns([sent]);
@@ -306,83 +318,114 @@ export const SaveQueue = (Base) =>
           // What the host's save met (CORE-6.25: a refusal, or no answer), else its reason.
           throw result.error || refusal(result.message);
         }
-        this.queue = this.queue.slice(1);
-        this.server = result.schedule;
-        this.lockBase = locksAfterSave(this.lockBase, entry, result);
-        this.showServerAndWaiting();
-        // The host shows the week the server sent (never a patched copy).
-        this.dispatchEvent(
-          new CustomEvent("saved", {
-            detail: {
-              schedule: result.schedule,
-              conflicts: result.conflicts,
-              label: entry.label,
-              kind: entry.kind,
-              remind: this.remindsOf(entry.edit.runs)
-            }
-          })
-        );
-        if (result.conflicts.length) {
-          // A cell this edit touches that someone locked meanwhile is never sent again over their
-          // lock: it is said, and the edit is dropped.
-          const locked = newlyLocked(
-            this.lockBase,
-            sent.runs,
-            this.server.days
-          );
-          if (locked && entry.tool && !alreadySkipped(entry, locked)) {
-            // A tool does what it can: the locked cells are left out and the rest is made.
-            this.replanTool(entry);
-          } else if (locked) {
-            this.refuseNewlyLocked(entry, locked);
-          } else {
-            this.askAboutConflict(entry);
-          }
+        if (left()) {
+          this.answeredElsewhere(place, result);
         } else {
-          this.reportError(null);
-          // A note that came with this change (Redo wasn't made.) is added to the line. Anything
-          // already there (an earlier change that couldn't be made) stays until the director's
-          // next change, and is said again with the first save after it, which would otherwise
-          // talk over it.
-          const fresh =
-            entry.note && !(this.notice || "").includes(entry.note)
-              ? entry.note
-              : null;
-          if (fresh) {
-            this.notice = this.notice ? `${this.notice} ${fresh}` : fresh;
-          }
-          const said = [this.unrepeated, fresh].filter(Boolean).join(" ");
-          this.unrepeated = null;
-          this.announce(
-            [entry.label, entry.extra, entry.news, said]
-              .filter(Boolean)
-              .join(". ")
-          );
-          if (entry.kind === "undo") {
-            this.undoAdded(entry);
-          }
+          taken = true;
+          this.takeAnswer(entry, sent, result);
         }
       } catch (e) {
-        const dropped = this.queue.length - 1;
-        this.reportError(
+        const dropped = left() ? 0 : this.queue.length - 1;
+        const words =
           saveFailed(`Your change wasn't saved: ${entry.label}.`, e, {
             whether: `${doingOf(entry.label)} was saved`,
             look: "The week is read again: check it before making the change again."
           }) +
-            // Never sent: they waited behind this one (CORE-6.25).
-            (dropped > 0
-              ? ` ${dropped} more ${dropped === 1 ? "change" : "changes"} after it ${dropped === 1 ? "wasn't" : "weren't"} sent.`
-              : "")
-        );
-        this.queue = [];
-        // What is saved is no longer known here: undoing could only guess.
-        this.startHistoryOver();
-        // The host reads the week again.
-        this.dispatchEvent(new CustomEvent("reload"));
+          // Never sent: they waited behind this one (CORE-6.25).
+          (dropped > 0
+            ? ` ${dropped} more ${dropped === 1 ? "change" : "changes"} after it ${dropped === 1 ? "wasn't" : "weren't"} sent.`
+            : "");
+        if (left()) {
+          place.wrong(words);
+          this.readAgainIfBack(place);
+        } else {
+          this.reportError(words);
+          this.queue = [];
+          // What is saved is no longer known here: undoing could only guess.
+          this.startHistoryOver();
+          // The host reads the week again.
+          this.dispatchEvent(new CustomEvent("reload"));
+        }
       } finally {
         this.saving = false;
       }
       this.saveNext();
+    }
+
+    /** An answer for the week still open: shown, and its question asked if someone changed it. */
+    takeAnswer(entry, sent, result) {
+      this.queue = this.queue.slice(1);
+      this.server = result.schedule;
+      this.lockBase = locksAfterSave(this.lockBase, entry, result);
+      this.showServerAndWaiting();
+      // The host shows the week the server sent (never a patched copy).
+      this.dispatchEvent(
+        new CustomEvent("saved", {
+          detail: {
+            schedule: result.schedule,
+            conflicts: result.conflicts,
+            label: entry.label,
+            kind: entry.kind,
+            remind: this.remindsOf(entry.edit.runs)
+          }
+        })
+      );
+      if (result.conflicts.length) {
+        // A cell this edit touches that someone locked meanwhile is never sent again over their
+        // lock: it is said, and the edit is dropped.
+        const locked = newlyLocked(this.lockBase, sent.runs, this.server.days);
+        if (locked && entry.tool && !alreadySkipped(entry, locked)) {
+          // A tool does what it can: the locked cells are left out and the rest is made.
+          this.replanTool(entry);
+        } else if (locked) {
+          this.refuseNewlyLocked(entry, locked);
+        } else {
+          this.askAboutConflict(entry);
+        }
+      } else {
+        this.reportError(null);
+        // A note that came with this change (Redo wasn't made.) is added to the line. Anything
+        // already there (an earlier change that couldn't be made) stays until the director's
+        // next change, and is said again with the first save after it, which would otherwise
+        // talk over it.
+        const fresh =
+          entry.note && !(this.notice || "").includes(entry.note)
+            ? entry.note
+            : null;
+        if (fresh) {
+          this.notice = this.notice ? `${this.notice} ${fresh}` : fresh;
+        }
+        const said = [this.unrepeated, fresh].filter(Boolean).join(" ");
+        this.unrepeated = null;
+        this.announce(
+          [entry.label, entry.extra, entry.news, said]
+            .filter(Boolean)
+            .join(". ")
+        );
+        if (entry.kind === "undo") {
+          this.undoAdded(entry);
+        }
+      }
+    }
+
+    /**
+     * An answer for a schedule let go while it saved (the screens' hold keeps this from
+     * happening): nothing of it is drawn here, and a change that met someone else's is said.
+     */
+    answeredElsewhere(place, result) {
+      if (result.conflicts.length) {
+        place.wrong(
+          "Your change wasn't made. Someone else changed it first, and theirs was kept."
+        );
+      }
+      this.readAgainIfBack(place);
+    }
+
+    /** Its schedule is open again, read before this save ended: the host reads it once more. */
+    readAgainIfBack(place) {
+      if (!place.left()) {
+        this.dispatchEvent(new CustomEvent("reload"));
+      }
     }
 
     /** A lock keeps a cell this edit touches: the edit is dropped and the lock is named. */
@@ -492,6 +535,11 @@ export const SaveQueue = (Base) =>
           yours: this.nameOf(row.yours, day)
         };
       });
+      if (this.leaving) {
+        // Nobody is here to answer: theirs stays, and that is told.
+        keepTheirsUnasked(this, entry, rows);
+        return;
+      }
       // What the question shows and what Use yours sends are one plan (conflicts.js).
       this.conflict = { entry, rows, made };
       this.announce(
@@ -510,36 +558,26 @@ export const SaveQueue = (Base) =>
     }
 
     handleKeepTheirs() {
-      if (this.conflict.entry.tool) {
-        // Their cells stay; the rest of the tool is made (coordinator, 2026-10-17).
-        const entry = this.conflict.entry;
-        this.notice = null;
-        this.unrepeated = null;
-        this.replanTool(entry);
-        return;
-      }
-      const { key, stepId } = this.conflict.entry;
       this.notice = null;
       this.unrepeated = null;
-      const firstRun = this.conflict.made.runs[0];
-      this.conflict = null;
-      // Their change stands, so this step never happened: nothing to undo or redo, and an Undo or
-      // Redo of it still waiting is dropped too.
-      this.history.forget(stepId);
-      this.historyVersion += 1;
-      this.queue = this.queue.filter((waiting) => waiting.stepId !== stepId);
-      this.showServerAndWaiting();
-      this.focusAfterQuestion({ key }, firstRun);
-      this.saveNext();
+      answerQuestion(this, ({ entry, made }) => {
+        if (entry.tool) {
+          // Their cells stay; the rest of the tool is made (coordinator, 2026-10-17).
+          this.replanTool(entry);
+          return;
+        }
+        // Their change stands, so this step never happened: nothing to undo or redo, and an Undo
+        // or Redo of it still waiting is dropped too.
+        this.abandon(entry);
+        this.focusAfterQuestion({ key: entry.key }, made.runs[0]);
+      });
     }
 
     /** Use yours: exactly the plan the question showed (conflicts.js), nothing else. */
     handleUseYours() {
-      const { entry, made } = this.conflict;
       this.notice = null;
       this.unrepeated = null;
-      this.conflict = null;
-      this.useYours(entry, made);
+      answerQuestion(this, ({ entry, made }) => this.useYours(entry, made));
     }
 
     /**

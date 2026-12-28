@@ -66,6 +66,7 @@ import {
   handlePaste
 } from "./clipboard";
 import { SaveQueue } from "./saveQueue";
+import { dropWaiting, leavePlace, wrongWhileLeaving } from "./stayPut";
 import { drawerTiles, shortCount } from "./counts";
 import { dayNameOf, weekMeasure, withPriority } from "./measure";
 import { checkManualDays, electivePlacesOf } from "./manualChecks";
@@ -99,9 +100,10 @@ const SET_UP_HERE = new Set(["S", "D", "T", "E"]);
  *
  * The host (Manual Build) chooses the week, loads and starts it, and keeps its versions: it hands
  * the week over with show(), and the editor tells it what changed (statechange, edited,
- * errorchange, reload). Saving goes through the host's saveRuns(edits), which answers
- * { status: "saved" | "refused", conflicts, schedule, message }. The host's own controls go in
- * the slots: pickers, end, status and outcome (the rail's, below).
+ * errorchange, reload); it shows another only once held is over (./stayPut). Saving goes through
+ * the host's saveRuns(edits), which answers { status: "saved" | "refused", conflicts, schedule,
+ * message }. The host's own controls go in the slots: pickers, end, status and outcome (the rail's,
+ * below).
  *
  * terms: the camp's words. setup: the season (SeasonSetupController.getSeasonSetup).
  *
@@ -248,8 +250,11 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   activityId;
   // The slot being typed into: { key, slot, top, left, text, highlight }.
   editor;
-  // An edit someone else's change got in the way of: { edit, where, theirs, yours }.
-  conflict;
+  // An edit someone else's change got in the way of: { entry, rows, made } (conflict, below).
+  _conflict = null;
+  // Work under way that waits on the server, and the schedule being left (./stayPut).
+  waits = 0;
+  leaving = null;
   announcement = "";
   // A short line under the rail when something the director chose couldn't be made.
   notice;
@@ -318,6 +323,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   lockChosenAt = new Map();
 
   connectedCallback() {
+    this.leaving = null;
     // The slot box sits where the slot was on screen; scrolling would leave it behind.
     this.onScroll = () => this.followEditor();
     window.addEventListener("scroll", this.onScroll, true);
@@ -330,6 +336,8 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     window.removeEventListener("scroll", this.onScroll, true);
     window.removeEventListener("keydown", this.onPageKeyDown);
     this.barFit.stop();
+    // Off the page: edits waiting are still sent, and what fails is told to the host.
+    leavePlace(this);
   }
 
   get t() {
@@ -572,6 +580,38 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     this.tell();
   }
 
+  get conflict() {
+    return this._conflict;
+  }
+  set conflict(value) {
+    this._conflict = value;
+    this.tell();
+  }
+
+  /**
+   * Work on this schedule is still on its way or asked about, so the host shows no other yet
+   * (statechange says it too): an edit saving, "keep theirs or use yours", an activity being added
+   * or taken off, a tool keeping its safety copy, "Set it up" or "Take off" (CORE-6.40).
+   */
+  @api
+  get held() {
+    return this.busy || !!this._conflict || this.waits > 0;
+  }
+
+  /**
+   * Another schedule was asked for from outside: what is on its way goes on, and a question open
+   * keeps theirs, said with its cell. The host shows the other once held is over.
+   */
+  @api
+  leave() {
+    leavePlace(this);
+  }
+  /** Asked back before it was left. */
+  @api
+  stay() {
+    this.leaving = null;
+  }
+
   /** An edit is saving or waiting to. */
   @api
   get busy() {
@@ -590,7 +630,9 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
       view: this._view,
       dayIndex: this._dayIndex,
       groupKey: this._groupKey,
-      busy: this.busy
+      busy: this.busy,
+      held: this.held,
+      asks: !!this._conflict
     };
     const queueEmpty = this._queue.length === 0;
     const state = this.toldEditState;
@@ -615,6 +657,10 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
 
   /** Said to the host: the line for an error to show (null clears it); tried: what failed (trying). */
   reportError(message, tried = null) {
+    if (this.leaving) {
+      wrongWhileLeaving(this, message);
+      return;
+    }
     this.problem = tried ? { tried, message } : null;
     this.dispatchEvent(new CustomEvent("errorchange", { detail: { message } }));
   }
@@ -662,6 +708,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   /** Another week is about to be shown: nothing of this visit to the last one is kept. */
   @api
   clear() {
+    dropWaiting(this);
     this.focusCellWhenDrawn = null;
     // A Clear asked about another week is never made on this one.
     this.clearAsk = null;
@@ -3160,6 +3207,11 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
    */
   @api
   say(text) {
+    if (this.leaving) {
+      // The quiet line goes with the schedule: told where it can still be read.
+      this.reportError(text);
+      return;
+    }
     this.sayOnce(text);
     this.unrepeated = text;
   }

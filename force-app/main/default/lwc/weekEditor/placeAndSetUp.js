@@ -6,11 +6,13 @@
  * Each function takes the page (c/weekEditor) first. Read: events, electives, editCtx,
  * editGrid, chosen, template, replacedShown, takeOffWith, takingOff, dayIndex, shownDayName,
  * setUpOffer, setUpWith, settingUp, focusKey. Set: takingOff, focusPillAfterRender, settingUp,
- * focusAfterSetUp. Called: refuse, announce, commit, sayOnce, reportError, trying.
+ * focusAfterSetUp. Called: refuse, announce, commit, sayOnce, reportError, trying; and during
+ * (./stayPut), for a wait on the server.
  */
 import { saveFailed } from "c/errors";
 import { mergedWith } from "./specials";
 import { placeOver } from "./commands";
+import { during } from "./stayPut";
 
 /**
  * "Take off <day>" (ADR 0014 slice 6; desktop "Remove from this day"): the host takes the
@@ -23,23 +25,28 @@ export async function handleTakeOffSpecial(page) {
     return;
   }
   const index = page.dayIndex;
-  page.takingOff = true;
-  page.trying("take-off");
-  try {
-    const said = await page.takeOffWith({
-      specialDayId: shown.specialDayId,
-      day: shown.day
-    });
-    page.sayOnce(said || `${shown.name} is off ${page.shownDayName}.`);
-    page.focusPillAfterRender = { index };
-  } catch (e) {
-    page.reportError(
-      saveFailed(`${shown.name} wasn't taken off ${page.shownDayName}.`, e),
-      "take-off"
-    );
-  } finally {
-    page.takingOff = false;
-  }
+  const day = page.shownDayName;
+  await during(page, async (place) => {
+    page.takingOff = true;
+    page.trying("take-off");
+    try {
+      const said = await page.takeOffWith({
+        specialDayId: shown.specialDayId,
+        day: shown.day
+      });
+      page.sayOnce(place.named(said || `${shown.name} is off ${day}.`));
+      if (!place.left()) {
+        page.focusPillAfterRender = { index };
+      }
+    } catch (e) {
+      place.wrong(
+        saveFailed(`${shown.name} wasn't taken off ${day}.`, e),
+        "take-off"
+      );
+    } finally {
+      page.takingOff = false;
+    }
+  });
 }
 
 /**
@@ -121,16 +128,23 @@ export async function handleSetUp(page) {
     return;
   }
   const key = page.focusKey;
-  page.settingUp = true;
-  page.trying("set-up");
-  try {
-    const said = await page.setUpWith({ kind: offer.kind, name: offer.name });
-    page.sayOnce(said || `${offer.name} is set up.`);
-    // The button goes with the offer: keyboard focus goes back where the director was.
-    page.focusAfterSetUp = { key };
-  } catch (e) {
-    page.reportError(saveFailed(`${offer.name} wasn't set up.`, e), "set-up");
-  } finally {
-    page.settingUp = false;
-  }
+  await during(page, async (place) => {
+    page.settingUp = true;
+    page.trying("set-up");
+    try {
+      const said = await page.setUpWith({
+        kind: offer.kind,
+        name: offer.name
+      });
+      page.sayOnce(place.named(said || `${offer.name} is set up.`));
+      // The button goes with the offer: keyboard focus goes back where the director was.
+      if (!place.left()) {
+        page.focusAfterSetUp = { key };
+      }
+    } catch (e) {
+      place.wrong(saveFailed(`${offer.name} wasn't set up.`, e), "set-up");
+    } finally {
+      page.settingUp = false;
+    }
+  });
 }
