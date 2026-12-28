@@ -267,8 +267,8 @@ describe("the week engine's rules name tests that exist", () => {
   );
   const words = (text) =>
     text.replace(/['"`]/g, "").replace(/\s*\([^)]*\)/g, "");
-  // A suite whose test names are made from its camp library, not written out.
-  const MADE_UP = new Set(["oddCamps"]);
+  // The oddCamps suite's test names are its camp library's `name:` entries (data/oddCamps.js).
+  const LIBRARY = { oddCamps: path.join(dir, "data/oddCamps.js") };
 
   it('every `suite: "title"` of its Test column is in that suite, its … gaps allowed', () => {
     const named = {};
@@ -280,6 +280,13 @@ describe("the week engine's rules name tests that exist", () => {
         // Any written-out text: an `it.each` title is not the first argument of `it`.
         ...source.matchAll(/(["'`])((?:\\.|(?!\1).){8,})\1/g)
       ].map((m) => words(m[2]));
+    }
+    for (const [suite, file] of Object.entries(LIBRARY)) {
+      named[suite].push(
+        ...[
+          ...fs.readFileSync(file, "utf8").matchAll(/\bname: "([^"]+)"/g)
+        ].map((m) => m[1])
+      );
     }
     const rows = fs
       .readFileSync(
@@ -294,7 +301,7 @@ describe("the week engine's rules name tests that exist", () => {
       for (const [, suite, list] of cell.matchAll(
         /(\w+): ((?:"[^"]+"(?:, )?)+)/g
       )) {
-        if (!named[suite] || MADE_UP.has(suite)) continue;
+        if (!named[suite]) continue;
         for (const [, title] of list.matchAll(/"([^"]+)"/g)) {
           const pieces = words(title)
             .split("…")
