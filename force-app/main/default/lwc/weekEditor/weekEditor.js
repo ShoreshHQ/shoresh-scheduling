@@ -2,6 +2,7 @@ import { LightningElement, api } from "lwc";
 import { FIELD } from "c/schema";
 import { areaWord, article } from "c/terms";
 import { BarFit } from "c/barFit";
+import { passOnSaving } from "c/savingNow";
 import { daysAWeek } from "c/setupRules";
 import { electivesOf, openCount } from "c/electiveDetails";
 import {
@@ -63,7 +64,8 @@ import {
   clipboardShortcut,
   handleCellSelect,
   handleCopy,
-  handlePaste
+  handlePaste,
+  pasteOnlyShows
 } from "./clipboard";
 import { SaveQueue } from "./saveQueue";
 import { dropWaiting, leavePlace, wrongWhileLeaving } from "./stayPut";
@@ -406,6 +408,11 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   /** The Build list's "Changed since: setup" row: the screen opens Update to match setup. */
   handleMatchSetup() {
     this.dispatchEvent(new CustomEvent("matchsetup"));
+  }
+
+  /** A screen in here is saving: the page hears it (c/savingNow, CORE-6.39). */
+  passOnSaving(event) {
+    passOnSaving(this, event);
   }
 
   handleLooked() {
@@ -2631,7 +2638,9 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   }
 
   handlePasteClick() {
-    handlePaste(this);
+    if (!pasteOnlyShows(this, { next: "Paste again." })) {
+      handlePaste(this);
+    }
   }
 
   // ---------- the drawer ----------
@@ -2993,18 +3002,24 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   /**
    * A key is about to change a cell: it is brought wholly into view. True when none of it could be
    * seen (someone scrolled away), so this press only shows it, held down or not, and the next one
-   * changes it (LOCK-4.15).
+   * changes it (LOCK-4.15). next: what is said to do then; a letter needs nothing more.
    */
-  onlyShows({ key, repeat }) {
+  onlyShows({ key, repeat, typed = false, next = "Press again." }) {
     if (!repeat || !this.onlyShowed) {
       const grid = this.template.querySelector('[data-id="edit-grid"]');
       const zone = this.template.querySelector(".below");
-      this.onlyShowed = !!grid && grid.bring(key, zone.getBoundingClientRect());
+      const cell = this.cellByKey(key);
+      this.onlyShowed =
+        !!grid &&
+        !!zone &&
+        !!cell &&
+        grid.bring(key, zone.getBoundingClientRect());
       if (this.onlyShowed) {
-        // "Bunk 1 · Monday · Period 2: Swim".
-        const { slot, title, text } = this.cellByKey(key);
+        // "Bunk 1 · Monday · Period 2: Swim. Press again."
+        const { slot, title, text } = cell;
         const name = title || text;
-        this.announce(slot ? `${this.slotName(slot)}: ${name}` : name);
+        const said = slot ? `${this.slotName(slot)}: ${name}` : name;
+        this.announce(typed ? said : `${said}. ${next}`);
       }
     }
     return this.onlyShowed;

@@ -119,6 +119,7 @@ which seats count for nothing, and when an elective is over, below its minimum o
 | `board.ts`    | `boardOf(...)`: each elective at each time, each camper's row, how many are placed, and the problems. Start here |
 | `counter.ts`  | The problems as the counter's list, in the camp's words                                                          |
 | `open-run.ts` | `openRun(...)`: which set, week, schedule and version is open, read, with answers that come too late dropped     |
+| `heading.ts`  | `headingOf(...)`: the screen's name, and the week, set and schedule to choose from                               |
 | `start-at.ts` | Where a season opens, and where to go when a run is gone                                                         |
 | `reading.ts`  | A run's records matched up, the times a camper takes, and bunks of one name told apart (DIV-1.5)                 |
 | `words.ts`    | How a time and a rank are said                                                                                   |

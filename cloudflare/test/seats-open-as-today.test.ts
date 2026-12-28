@@ -8,9 +8,13 @@ import assert from "node:assert/strict";
 import { before, it } from "node:test";
 import {
   heard,
+  IN_HEADING,
   opensAsItDid,
   opensNow,
+  pageOf,
+  type HeadingDrawn,
   type Opener,
+  type PickerId,
   type Screen,
   type Visit
 } from "./seats-open-run.ts";
@@ -21,7 +25,7 @@ const FROM = Number(process.env["SEAT_OPENS_FROM"] ?? 1);
 let openers: readonly [Opener, Opener];
 before(async () => {
   // Where the cursor is, which the floating refusal asks.
-  Object.assign(globalThis, { document: { activeElement: null, body: null } });
+  Object.assign(globalThis, { document: pageOf() });
   openers = await Promise.all([opensAsItDid(), opensNow()]);
 });
 
@@ -148,12 +152,13 @@ class Both {
   }
   #note(drawn: Readonly<Record<string, unknown>>): void {
     const { error } = drawn;
+    const pickers = pickersOf(drawn);
     [
       drawn["hasNoSets"] === true && "no sets",
       drawn["hasNoRun"] === true && "no run",
-      drawn["showsPickers"] === true && drawn["asksSet"] === false && "one set",
+      pickers.length > 0 && !pickers.includes("set") && "one set",
       drawn["showsPickers"] === true && drawn["weekId"] === null && "no week",
-      drawn["asksSchedule"] === true && "two schedules",
+      pickers.includes("schedule") && "two schedules",
       drawn["runId"] !== null && drawn["view"] === null && "a run not shown",
       drawn["isFinal"] === true && "final seats",
       drawn["clearing"] === true && "Clear open",
@@ -294,10 +299,14 @@ class Both {
       screen.setup = setup;
     });
   }
-  picks(kind: "Week" | "Set" | "Schedule", value: string): Promise<this> {
-    return this.does(`picks ${value}`, (screen) =>
-      screen[`handle${kind}`]({ detail: { value } })
-    );
+  picks(kind: PickerId, value: string): Promise<this> {
+    return this.does(`picks ${value}`, (screen) => {
+      this.visits.find((one) => one.screen === screen)?.picks(kind, value);
+    });
+  }
+  /** The pickers there are to choose in. */
+  pickers(): readonly PickerId[] {
+    return pickersOf(this.visits[1].drawn());
   }
   chooses(value: string): Promise<this> {
     return this.does(`version ${value}`, (screen) =>
@@ -312,6 +321,15 @@ class Both {
   shows(name: string): unknown {
     return this.visits[1].drawn()[name];
   }
+}
+/** Those that say what they hold: the only set there is is just named. */
+function pickersOf(
+  drawn: Readonly<Record<string, unknown>>
+): readonly PickerId[] {
+  const heading = drawn["heading"] as HeadingDrawn | null;
+  return (heading?.parts ?? []).flatMap(([, shown]) =>
+    typeof shown === "string" ? [] : [shown.id]
+  );
 }
 /** What a person can see of it: the template draws these only under what is asked here. */
 function seen(
@@ -340,25 +358,29 @@ function seen(
 }
 /** What only the pickers draw, or what is under them. */
 const IN_PICKERS = new Set([
-  "asksSchedule",
-  "asksSet",
   "loadTicket",
   "noRunText",
   "noSetsText",
   "scheduleId",
-  "scheduleName",
   "scheduleOptions",
   "setId",
-  "setName",
-  "setOptions",
   "weekId",
-  "weekOptions",
   "clearScopes",
   "clearScopeOptions"
 ]);
 
 const opened = async (camp?: Camp, opening?: object): Promise<Both> =>
   (await new Both(camp).opens(opening)).settles();
+
+it("compares all that today's html took for the name and the pickers", () => {
+  assert.deepEqual(IN_HEADING, [
+    ...["asksSchedule", "asksSet", "busy"],
+    ...["handleSchedule", "handleSet", "handleWeek"],
+    ...["scheduleId", "scheduleName", "scheduleOptions", "screenTitle"],
+    ...["setId", "setName", "setOptions", "setWord"],
+    ...["weekId", "weekOptions", "weekWord"]
+  ]);
+});
 
 it("opens on the latest run's week and set, and on the run it was sent to", async () => {
   const first = await opened();
@@ -387,11 +409,11 @@ it("a set, week and schedule picked fast, answered in every order", async () => 
     [2, 1, 0]
   ]) {
     const both = await opened(CAMP, { weekId: "w1", setId: "e1" });
-    await both.picks("Week", "w2");
-    await both.picks("Week", "w1");
-    await both.picks("Schedule", "s1b");
+    await both.picks("week", "w2");
+    await both.picks("week", "w1");
+    await both.picks("schedule", "s1b");
     assert.equal(both.shows("hasNoRun"), true);
-    await both.picks("Set", "e2");
+    await both.picks("set", "e2");
     const waiting = [...both.waiting];
     assert.equal(waiting.length, 3);
     for (const [step, at] of order.entries()) {
@@ -405,10 +427,101 @@ it("a set, week and schedule picked fast, answered in every order", async () => 
 
 it("ELECT-5.12: the work area is busy while another week is read, and not once it can't be", async () => {
   const both = await opened(CAMP, { weekId: "w1", setId: "e1" });
-  await both.picks("Week", "w2");
+  await both.picks("week", "w2");
   assert.equal(both.shows("isReading"), "true");
   await both.answers([...both.waiting][0] ?? -1, NO);
   assert.equal(both.shows("isReading"), "false");
+});
+
+it("the camp changes its words while the screen is open", async () => {
+  const both = await opened(CAMP, { weekId: "w1", setId: "e1" });
+  const said = (term: string, one: string): object => ({
+    term,
+    singular: one,
+    plural: `${one}s`,
+    isCustom: true
+  });
+  await both.does("words", (screen) => {
+    screen.terms = openers[0].termsOf([
+      said("Week", "Session"),
+      said("ElectiveSet", "Chug Set"),
+      said("Elective", "Chug")
+    ]);
+  });
+  const { title } = both.shows("heading") as HeadingDrawn;
+  assert.equal(title, "Chug Seats");
+});
+
+it("keeps each picker the same element, so the cursor stays on it", async () => {
+  const both = await opened(CAMP, { weekId: "w1", setId: "e1" });
+  const [, now] = both.visits;
+  const pickers = () =>
+    (["week", "set", "schedule"] as const).map((of) => now.picker(of));
+  const [week, set, schedule] = pickers();
+  assert.ok(week && set && schedule);
+  await both.picks("schedule", "s1b");
+  assert.deepEqual(pickers(), [week, set, schedule]);
+  assert.ok(pickers().every((one, i) => one === [week, set, schedule][i]));
+  await both.picks("week", "w2");
+  await both.settles();
+  assert.ok(now.picker("week") === week && now.picker("set") === set);
+  await both.picks("week", "w1");
+  await both.settles();
+  assert.ok(now.picker("schedule") === schedule);
+});
+
+it("draws the pickers in another place at once, and they still choose", async () => {
+  const both = await opened(CAMP, { weekId: "w1", setId: "e1" });
+  const before = both.shows("heading");
+  both.visits[1].another();
+  assert.deepEqual(both.shows("heading"), before);
+  await both.picks("week", "w2");
+});
+
+it("shows a name or a word with marks in it as it was typed", async () => {
+  const typed = "<b>x</b> & <i>y</i>";
+  const visit = openers[1].visit([
+    { term: "Elective", singular: typed, plural: typed, isCustom: true }
+  ]);
+  const { screen } = visit;
+  const setup = setupOf({ ...CAMP, sets: ["e1"] });
+  const named = JSON.parse(
+    JSON.stringify(setup).replaceAll('"Set 1"', JSON.stringify(typed))
+  ) as object;
+  screen.setup = named;
+  screen.opening = { weekId: "w1", setId: "e1" };
+  visit.requests[0]?.resolve({
+    runs: CAMP.runs.filter(({ setId }) => setId === "e1")
+  });
+  await heard();
+  const { title, parts } = visit.drawn()["heading"] as HeadingDrawn;
+  assert.equal(title, `${typed} Seats`);
+  assert.equal(parts?.[1]?.[1], typed);
+});
+
+it("measures the bar again for what its pickers now say, and once they say it", async () => {
+  const visit = openers[1].visit();
+  const { screen } = visit;
+  let fits = 0;
+  Object.assign(screen, { barFit: { fit: () => (fits += 1) } });
+  screen.setup = setupOf(CAMP);
+  screen.opening = { weekId: "w1", setId: "e1" };
+  visit.requests[0]?.resolve({ runs: CAMP.runs });
+  await heard();
+  visit.drawn();
+  await heard();
+  const before = [screen.whereShown(), fits];
+  visit.drawn();
+  await heard();
+  assert.deepEqual([screen.whereShown(), fits], before);
+  visit.picks("week", "w2");
+  await heard();
+  visit.drawn();
+  const [where, already] = before;
+  assert.notEqual(screen.whereShown(), where);
+  assert.equal(fits, already);
+  await heard();
+  assert.equal(fits, Number(already) + 1);
 });
 
 it("a season with no sets, one set, no weeks, and a week with no run", async () => {
@@ -419,8 +532,8 @@ it("a season with no sets, one set, no weeks, and a week with no run", async () 
     sets: ["e1"],
     runs: CAMP.runs.filter(({ setId }) => setId === "e1")
   });
-  assert.equal(one.shows("asksSet"), false);
-  await one.picks("Week", "w3");
+  assert.deepEqual(one.pickers(), ["week"]);
+  await one.picks("week", "w3");
   assert.equal(
     one.shows("noRunText"),
     "No choices imported for Set 1 in Week 3 yet."
@@ -434,7 +547,7 @@ it("a read refused, and one not answered, and the version tried again", async ()
   await both.answers(0, LOST);
   await both.setupChanges();
   await both.settles();
-  await both.picks("Set", "e1");
+  await both.picks("set", "e1");
   const [n = -1] = both.waiting;
   await both.answers(n, LOST);
   assert.equal(both.shows("view"), null);
@@ -465,10 +578,11 @@ it("a message that goes with the cursor on its Close: back to where it was, or t
     await both.answers([...both.waiting][0] ?? -1, LOST);
     assert.match(String(both.shows("error")), /^Couldn't open these/);
     for (const { screen } of both.visits) {
+      const rooms = screen["template"] as ParentNode;
       screen["template"] = {
         activeElement: close,
         querySelector: (of: string) =>
-          of === "[data-heading]" ? heading : null
+          of === "[data-heading]" ? heading : rooms.querySelector(of)
       };
     }
     if (isDeleted) {
@@ -522,7 +636,7 @@ it("Clear, beside a refusal that offers Assign Again", async () => {
 
 it("left while a run is read, and opened again", async () => {
   const both = await opened();
-  await both.picks("Week", "w2");
+  await both.picks("week", "w2");
   await both.does("leaves", (screen) => {
     screen["connected"] = false;
     screen.leave();
@@ -645,18 +759,18 @@ async function madeUp(seed: number, met: Map<string, number>): Promise<void> {
         }
         break;
       case 6:
-        if (can && both.shows("showsPickers") === true) {
-          await both.picks("Week", pick(both.camp.weeks.concat("w1")));
+        if (can && both.pickers().includes("week")) {
+          await both.picks("week", pick(both.camp.weeks.concat("w1")));
         }
         break;
       case 7:
-        if (can && both.shows("asksSet") === true) {
-          await both.picks("Set", pick(sets));
+        if (can && both.pickers().includes("set")) {
+          await both.picks("set", pick(sets));
         }
         break;
       case 8:
-        if (can && both.shows("asksSchedule") === true) {
-          await both.picks("Schedule", pick(schedules));
+        if (can && both.pickers().includes("schedule")) {
+          await both.picks("schedule", pick(schedules));
         }
         break;
       case 9:

@@ -2,9 +2,10 @@
  * Which run Elective Seats has open (screens/seats/open-run.ts) in the place of
  * `lwc/electiveSeats/whichRun.js` (app/build.ts): the same members, for today's screen to draw and save
  * through. A field is drawn again only when the component itself declares it, so each change is put in
- * those. The pickers' members go when the typed page draws the heading, the rest with its board and saves.
+ * those. The screen's name and its pickers are drawn from here (heading.ts); the rest goes with its board and saves.
  */
 import openRunAt from "@salesforce/apex/ElectiveSeatsController.openRun";
+import type { LightningElement } from "lwc";
 import seatsSetup from "@salesforce/apex/ElectiveSeatsController.seatsSetup";
 import { scheduleOptions } from "c/electiveEngine";
 import { reasonOf } from "c/errors";
@@ -14,12 +15,15 @@ import {
   type Picked,
   type Problem
 } from "../../../screens/seats/open-run.ts";
+import type { SeatWords } from "../../../screens/seats/words.ts";
 import type {
   Named,
   SeatsSetup,
   SentTo
 } from "../../../screens/seats/start-at.ts";
+import { headingOf, type Heading } from "../../../screens/seats/heading.ts";
 import type { AnsweredView } from "../core/chosen.ts";
+import { HeadingDrawn, type Room } from "./heading.ts";
 
 export const COMMITTED = "Committed";
 
@@ -41,9 +45,6 @@ export interface Season {
 interface Choice {
   readonly label: string;
   readonly value: string;
-}
-interface Chose {
-  readonly detail: { readonly value: string };
 }
 const named = ({ Id, Name }: Row): Named => ({ id: Id, name: Name });
 const choice = ({ id, name }: Named): Choice => ({ label: name, value: id });
@@ -67,7 +68,7 @@ function setupOf(from: Season | null | undefined): SeatsSetup | null {
   };
 }
 
-export const WhichRun = (Base: new () => object) =>
+export const WhichRun = (Base: new () => LightningElement) =>
   class extends Base {
     // The component's own.
     declare _setup: Season | null | undefined;
@@ -85,6 +86,9 @@ export const WhichRun = (Base: new () => object) =>
     declare openAsked: string | null;
     declare error: string | null;
     declare takeOff: () => void;
+    declare readonly busy: boolean;
+    declare readonly barFit: { readonly fit: () => void };
+    declare readonly template: Room;
     declare sayNotOpened: (message: string, runId: string | null) => void;
     declare runOpened: (runId: string | null) => void;
     declare seatsRead: () => void;
@@ -107,19 +111,45 @@ export const WhichRun = (Base: new () => object) =>
           }
           return this.#setup.is;
         },
-        words: () => ({
-          ...this.t,
-          aIn: (term) => article(this.t.sIn(term))
-        }),
+        words: () => this.#words,
         sentTo: () => this.opening
       }
     );
+
+    #heading: Heading | null = null;
+    #isHeld = false;
+    readonly #drawn = new HeadingDrawn((picked) => {
+      void this.#pick(picked);
+    });
 
     constructor() {
       super();
       this.#open.onChange(() => {
         this.#show();
       });
+    }
+
+    get #words(): SeatWords {
+      return { ...this.t, aIn: (term) => article(this.t.sIn(term)) };
+    }
+    /** Read as the screen is drawn, so that it is drawn again when any of this changes. */
+    override render(): unknown {
+      this.#heading = headingOf(this.#now ?? { is: "reading" }, this.#words);
+      this.#isHeld = this.busy;
+      return super.render();
+    }
+    /** The pickers, once the rest is drawn; and what they show, for how much room the bar needs. */
+    whereShown(): string {
+      if (this.#heading === null) {
+        return "";
+      }
+      if (this.#drawn.draw(this.template, this.#heading, this.#isHeld)) {
+        // A picker there already says its new words a moment later, still before anything is seen.
+        void Promise.resolve().then(() => {
+          this.barFit.fit();
+        });
+      }
+      return JSON.stringify(this.#heading.where);
     }
 
     /** What changed, in the component's own fields. */
@@ -210,31 +240,8 @@ export const WhichRun = (Base: new () => object) =>
     get weeks(): readonly Row[] {
       return this._setup?.weeks ?? [];
     }
-    get setOptions(): readonly Choice[] {
-      return (this.#now?.sets ?? []).map(choice);
-    }
-    get asksSet(): boolean {
-      return this.setOptions.length > 1;
-    }
-    get setName(): string {
-      return (
-        this.setOptions.find(({ value }) => value === this.setId)?.label ?? ""
-      );
-    }
-    get weekOptions(): readonly Choice[] {
-      return (this.#now?.weeks ?? []).map(choice);
-    }
     get scheduleOptions(): readonly Choice[] {
       return (this.#now?.schedules ?? []).map(choice);
-    }
-    get scheduleName(): string | null {
-      return (
-        this.scheduleOptions.find(({ value }) => value === this.scheduleId)
-          ?.label ?? null
-      );
-    }
-    get asksSchedule(): boolean {
-      return this.scheduleOptions.length > 1;
     }
     get runsHere() {
       return this.#now?.versions ?? [];
@@ -256,15 +263,6 @@ export const WhichRun = (Base: new () => object) =>
       return run?.is === "none" ? run.words : "";
     }
 
-    handleSet({ detail }: Chose): Promise<void> {
-      return this.#pick({ set: detail.value });
-    }
-    handleWeek({ detail }: Chose): Promise<void> {
-      return this.#pick({ week: detail.value });
-    }
-    handleSchedule({ detail }: Chose): Promise<void> {
-      return this.#pick({ schedule: detail.value });
-    }
     async openVersion(version: string | null): Promise<void> {
       if (version) {
         await this.#pick({ version });

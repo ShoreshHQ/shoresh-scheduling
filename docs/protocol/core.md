@@ -536,6 +536,39 @@ These never bend for Shoresh.
   version the camp accepted, who and when ("Terms version 2026-12-13. Accepted by Dana Admin on
   December 13, 2026."), then the copyright, licence and open-source parts as before. Tests: Jest
   about "CORE-6.38".
+- **CORE-6.39** Nothing that arrives late shows over, or acts on, the camp, season or week picked
+  since, and nothing a person did themself is lost or untold. On Saved Versions, Import choices and
+  Camp Setup:
+  - Each read counts on its own (Week 1, then 2, then 1 is three), and only the latest one's answer
+    or failure MUST show. A camp's words and seasons MUST NOT show under another camp's name, and a
+    file or count for one season MUST NOT be taken into another.
+  - Every pick of a camp or season, and every link, opens what was asked for last. What belonged to
+    the season left MUST go at once and stay gone if the next can't be read: its screens, open
+    question (answered no, and said in the status line), forms, Undo offers, notes and open details.
+    A question still being worked out for it MUST NOT be asked. A link to a season that is gone
+    still opens the screen it named, on the camp's own season.
+  - While the person's own save runs (creating, copying, deleting, archiving or bringing back a
+    season, an import or its Undo, a merge, a rename, a week started, built, locked, published,
+    updated or applied to other weeks, a version, a special day put on or taken off, elective seats,
+    an Accept or a learned answer) the camp and season pickers MUST be held: they keep the cursor
+    and what they show, are described by why they wait, and say it each time they are used. They
+    MUST be let go when the save is answered, refused or gets no answer. A read MUST NOT hold them.
+    Edits in the week editor and in a special schedule, and the week and program pickers, are
+    CORE-6.40's: they wait in the same words.
+  - A link can still open another season meanwhile: that one MUST stay open, and how the save went,
+    done or refused, MUST be said there. A row or a week turned off that wasn't saved because its
+    season was left MUST be said too. So MUST a week still being built when its screen was left: it
+    isn't saved.
+  - After a save that changes a camp's seasons, their list MUST be read again, whatever was picked
+    meanwhile. The screens that list a week's versions MUST read them again after a save whose own
+    screen has gone.
+  - A change of the person's own that wasn't made MUST stay said until they close it or do that work
+    again: that row's field, that list, that file. Work that makes something new is told apart by
+    all its save sends, its season included; work that can't be told apart stays until they close
+    it. Other work done, or another message, MUST NOT take it away. All of them stand in one box,
+    which scrolls and has one Close. What is said of a read goes with its place.
+
+  Tests: Jest "CORE-6.39" (campSetup and its place, and each of the screens above).
 - **CORE-6.40** A schedule MUST NOT be left while anything a person made on it is still on its way
   or asked about: an edit saving or queued, an activity being added or taken off, a tool keeping its
   safety copy, "Set it up", "Take off", or "Keep Theirs / Use Yours". Restore, Rebuild, Start Over
@@ -549,3 +582,8 @@ These never bend for Shoresh.
   says so. Leaving the screen altogether sends what is queued; what then fails is told by the page.
   Tests: Jest "CORE-6.40" (`manualBuild`, `specialSchedule` and `weekEditor` `stayPut.test.js`;
   `generatedSchedule` `handEditing.test.js`; `railPop`, `campSetup`).
+- **CORE-6.41** Whatever is dragged (an activity, a camper, a file) and let go on a place that takes
+  it MUST be taken, however quickly it is let go; between two places side by side the nearer MUST
+  take it, and one that doesn't show there (scrolled away, or under something) MUST NOT. A place that
+  takes nothing (Elective Seats' Not Placed and Placed Elsewhere) MUST change nothing. Tests: Jest "CORE-6.41" (`scripts` `drop-answers.test.js`, `nearest`, `electiveTime`); the
+  walk `cloudflare/app/test/drops-walk.test.ts`. A week's grid: LOCK-4.14 (Greg, 2026-12-27).

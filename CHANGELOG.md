@@ -130,6 +130,15 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
   "1 Open" for a week with 34 (2026-12-28, #934).
 - Your AI says a week needs a look exactly when the screen marks it: also for Open cells with no reason
   listed, and no longer for a Manual Build week that is only unfinished (2026-12-28, #934).
+- Dragging a camper onto an elective, or files onto an import, works every time, also let go quickly or
+  between two electives (2026-12-27).
+- When you switch quickly between camps, seasons, weeks or saved versions, the one you chose is the
+  one you see: a slow answer or failure from the one you left no longer shows over it. A
+  question, an Undo, open details or a file for the camp or season you left never acts on the next.
+  While your own change is being saved (a season created, copied, deleted, archived or brought back,
+  an import, a week built or published, elective seats) the camp and season pickers wait and say
+  so, and if a link opened another season meanwhile you are still told how it went. A change of
+  yours that wasn't saved stays said until you close it or do it again (2026-12-27, #920).
 - Elective Seats: "Couldn't open…" goes once seats do open, instead of staying over seats it isn't
   about (2026-12-27, #927).
 - Dragging an activity, event or elective set from the bar under a week lands every time, also let go

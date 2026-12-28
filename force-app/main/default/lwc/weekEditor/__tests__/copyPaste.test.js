@@ -149,12 +149,32 @@ describe("c-week-editor: Copy and Paste", () => {
     await shortcut(element, "1-2", "v");
     expect(bring.mock.calls.map(([key]) => key)).toEqual(["1-1"]);
     expect(q(element, '[data-id="announce"]').textContent.trim()).toBe(
-      "Bunk 2 · Monday · Period 2: Open"
+      "Bunk 2 · Monday · Period 2: Open. Press again."
     );
     expect(saveRuns).not.toHaveBeenCalled();
     bring.mockReturnValue(false);
     await shortcut(element, "1-2", "v");
     expect(saveRuns).toHaveBeenCalledTimes(1);
+    expect(cellText(element, "1-1")).toBe("Swim");
+  });
+
+  // LOCK-4.15
+  it("so does Paste chosen from Edit", async () => {
+    const { element, saveRuns } = await render(["1,2,", "1,,"]);
+    await copyAt(element, "0-1");
+    const bring = jest.spyOn(grid(element), "bring").mockReturnValue(true);
+    await fromGrid(element, "cellfocus", { key: "1-1" });
+    const paste = async () => {
+      q(element, '[data-id="paste"]').click();
+      await flush();
+    };
+    await paste();
+    expect(saveRuns).not.toHaveBeenCalled();
+    expect(q(element, '[data-id="announce"]').textContent.trim()).toBe(
+      "Bunk 2 · Monday · Period 2: Open. Paste again."
+    );
+    bring.mockReturnValue(false);
+    await paste();
     expect(cellText(element, "1-1")).toBe("Swim");
   });
 

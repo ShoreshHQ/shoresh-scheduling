@@ -335,6 +335,48 @@ describe("placing things from the bar, walked", () => {
       { at: "try/small/" }
     ));
 
+  // LOCK-4.14
+  it("let go just under a cell scrolled away behind the names, the one that shows takes it", () =>
+    chrome.walked(
+      { width: 1024, height: 460 },
+      async (page) => {
+        const week = await blank(page);
+        const mouse = await hand(page);
+        const [hidden, shows, from] = ["0-0", "0-1", "1-1"] as const;
+        await week.type(from, "Swim");
+        await page.waitForTimeout(500);
+        const was = await week.all();
+        assert.deepEqual(
+          [was[hidden], was[shows], was[from]],
+          ["Open", "Open", "Swim"]
+        );
+        const names = week.within.locator("c-schedule-grid .grid_header");
+        /** How far its foot is above that of the names. */
+        const gone = async (): Promise<number> =>
+          (await point(names, 0.5, 1)).y -
+          (await point(week.at(hidden), 0.5, 1)).y;
+        const by = async (far: number): Promise<void> => {
+          await zone(week).evaluate((it, more) => {
+            it.scrollTop += more;
+          }, far);
+          await page.waitForTimeout(150);
+        };
+        // All the way first, so the names are where they stay; then its foot a pixel behind theirs.
+        await by(1000);
+        await by(1 - (await gone()));
+        const past = await gone();
+        assert.ok(past >= 0 && past < 2, `scrolled ${String(past)} past it`);
+        const to = await point(week.at(shows));
+        await mouse.drag(await point(week.at(from)), {
+          x: to.x,
+          y: (await point(names, 0.5, 1)).y + 1.5
+        });
+        await page.waitForTimeout(500);
+        await week.shows(was, { [shows]: "Swim", [from]: "Open" });
+      },
+      { at: "try/small/" }
+    ));
+
   // LOCK-4.14, LOCK-4.15, LOCK-4.17
   it("a finger's tap and drags move nothing on the screen either", () =>
     chrome.walked(

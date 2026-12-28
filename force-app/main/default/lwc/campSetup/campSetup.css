@@ -116,6 +116,11 @@
   min-width: 0;
 }
 
+/* Held while a save is running: dim, as every item that waits. */
+.head-pick_held {
+  opacity: 0.55;
+}
+
 .season-pick {
   --slds-c-input-text-color: var(--scheduler-text-2);
 }
@@ -371,4 +376,15 @@
   padding: 0 var(--scheduler-s4) var(--scheduler-s2)
     calc(var(--scheduler-s4) * 2);
   list-style: disc;
+}
+
+/* A change not made stays while a newer message floats at the window's foot: it stands above it. */
+.refusal_above {
+  margin-bottom: calc(5 * var(--scheduler-s3));
+}
+
+/* However many changes weren't made, the screen under them can still be used. */
+.refusal-lines {
+  max-height: 30vh;
+  overflow-y: auto;
 }

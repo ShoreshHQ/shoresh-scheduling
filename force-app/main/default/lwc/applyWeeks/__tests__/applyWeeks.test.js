@@ -7,6 +7,7 @@ import ApplyWeeks from "c/applyWeeks";
 import previewApply from "@salesforce/apex/WeekApplyController.previewApply";
 import applyToWeek from "@salesforce/apex/WeekApplyController.applyToWeek";
 import { buildTerms } from "c/terms";
+import { savesTold } from "test-support/saves-told";
 import { flush } from "test-support/flush";
 
 const WEEKS = [
@@ -239,6 +240,40 @@ describe("c-apply-weeks (WEEK-6.2)", () => {
     await flush();
     expect(said(element, "w2")).toBe("Week 2 is published.");
     expect(said(element, "w3")).toBe("12 cells changed");
+  });
+
+  it("CORE-6.39: the weeks being changed are told to the page: every one goes on, and those that weren't changed are said with the rest", async () => {
+    const element = await render();
+    const told = savesTold(element);
+    let answer;
+    applyToWeek.mockImplementationOnce(
+      () =>
+        new Promise((_, reject) => {
+          answer = reject;
+        })
+    );
+    q(element, '[data-id="yes"]').click();
+    await flush();
+    expect(told).toHaveLength(1);
+    element.remove();
+    answer({ body: { message: "Week 2 is published." } });
+    await told[0].save;
+    expect(applyToWeek).toHaveBeenCalledTimes(3);
+    expect(told[0].isShown()).toBe(false);
+    expect(told[0].refused()).toBe(
+      "Week 2: Week 2 is published. Week 3: 12 cells changed. Week 4: 12 cells changed."
+    );
+  });
+
+  it("CORE-6.39: weeks that were all changed are said as done", async () => {
+    const element = await render();
+    const told = savesTold(element);
+    q(element, '[data-id="yes"]').click();
+    await flush();
+    // One for each week it changes.
+    expect(told[0].work).toHaveLength(3);
+    expect(told[0].refused()).toBeNull();
+    expect(told[0].done()).toBe("Applied to Week 2, Week 3, Week 4.");
   });
 
   // Architecture review 2026-11-30 (#3): with no answer the row said "Try again." while the week

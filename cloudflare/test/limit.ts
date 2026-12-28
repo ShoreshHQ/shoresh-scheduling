@@ -6,7 +6,10 @@
  */
 import path from "node:path";
 
-/** The slowest file takes about a minute on GitHub's machine. */
+/**
+ * One GitHub machine can be a fifth slower than the next, so a file that takes over two minutes there
+ * is split, not given longer (2026-12-28: walk.test.ts, at 143 to 173, was stopped at 180).
+ */
 const SECONDS = Number(process.env["TEST_FILE_SECONDS"] ?? 180);
 
 // Each file has a process of its own; the test runner's has no limit.

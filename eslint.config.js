@@ -74,6 +74,24 @@ module.exports = defineConfig([
     }
   },
 
+  // Salesforce's Code Analyzer refuses an event that is both bubbles and composed, and it runs only
+  // in CI: caught here before a push instead (PR 920 lost a round to it, 2026-12-27).
+  {
+    files: ["**/lwc/**/*.js"],
+    ignores: ["**/__tests__/**"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "ObjectExpression:has(> Property[key.name='bubbles'][value.value=true]) > Property[key.name='composed'][value.value=true]",
+          message:
+            "Not both bubbles and composed: the component around it passes the event on (as c/savingNow's passOnSaving)."
+        }
+      ]
+    }
+  },
+
   // LWC configuration with override for LWC test files
   {
     files: ["**/lwc/**/*.test.js"],
@@ -214,7 +232,8 @@ module.exports = defineConfig([
   // Every test file: no test left focused (`it.only` would run alone, and CI would stay green) or
   // switched off, and every test asserts something: a complete expect(...).toX(...), or one of the
   // repository's helpers that does (jest/week-editor.js's two, lists' roundtrip and
-  // noDivision suites', version.test.js's checkGrid). A new helper that asserts goes in this list.
+  // noDivision suites', version.test.js's checkGrid, Camp Setup's three on its held
+  // pickers). A new helper that asserts goes in this list.
   {
     files: ["**/__tests__/**/*.js"],
     plugins: { jest: jestPlugin },
@@ -230,6 +249,9 @@ module.exports = defineConfig([
             "expectFocusInGrid",
             "expectNoChanges",
             "expectInNone",
+            "expectLinkStays",
+            "expectHeld",
+            "expectLetGo",
             "checkGrid"
           ]
         }

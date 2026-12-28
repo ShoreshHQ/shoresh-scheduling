@@ -14,6 +14,7 @@ import {
   spreadOf
 } from "./lines";
 import { reasonOf, saveFailed } from "c/errors";
+import { savingNow } from "c/savingNow";
 import { moveWithin } from "c/railPop";
 
 /** The Build list's line for a changed setup: not a line of the week's checks. */
@@ -346,22 +347,25 @@ export default class WeekChecks extends LightningElement {
     }
     const entry = { scheduleId, line };
     this.saving = [...this.saving, entry];
-    try {
-      await keepAccepted({
-        scheduleId,
-        line: keptLine(line)
+    const notKept = (e) =>
+      saveFailed(`Couldn't keep this Accept with the week: ${said}.`, e, {
+        whether: `the Accept on ${said} was kept with the week`,
+        look: "Open this week again to see whether it stayed."
       });
+    try {
+      await savingNow(
+        this,
+        keepAccepted({ scheduleId, line: keptLine(line) }),
+        {
+          work: `accept ${scheduleId} ${said}`,
+          done: () => `Accepted: ${said}.`,
+          failed: notKept
+        }
+      );
     } catch (e) {
       // Shown in the dropdown and said once through the editor.
       // CORE-6.25: with no answer it may have been kept.
-      this.acceptProblem = saveFailed(
-        `Couldn't keep this Accept with the week: ${said}.`,
-        e,
-        {
-          whether: `the Accept on ${said} was kept with the week`,
-          look: "Open this week again to see whether it stayed."
-        }
-      );
+      this.acceptProblem = notKept(e);
       this.say(this.acceptProblem);
     } finally {
       this.saving = this.saving.filter((e) => e !== entry);

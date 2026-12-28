@@ -338,6 +338,7 @@ Recommended:Security`), and fails on moderate (3) or worse. A second step runs t
   `AgentRefusal.forAgent`. No opt-out.
 - **Every class that uses system mode is in the security-review register**
   (`npm run check:system-mode`, `scripts/system-mode-register.js`; rule CI-4 below).
+- **No Apex test expects words the rulebook has changed** (`npm run check:old-words -- <base>`, `scripts/old-words.js`, on pull requests): names each string that still has them; its header says what it can't see.
 - **Every way into Shoresh's Apex asks whether its terms are accepted** (`npm run check:terms-gate`,
   `scripts/terms-gate.js`; rule CI-10 above).
 - **Only one stylesheet reaches inside Salesforce's fields** (`npm run check:salesforce-insides`,

@@ -25,13 +25,8 @@ import {
 import { buildTerms } from "c/terms";
 import { eventWords } from "c/lists";
 import { menuMarks, setupProblems } from "c/setupRules";
-import {
-  closeRefusal,
-  failed,
-  doneButUnshown,
-  floatRefusal,
-  saveFailed
-} from "c/errors";
+import { closeRefusal, failed, doneButUnshown, saveFailed } from "c/errors";
+import { wholeRequest } from "c/savingNow";
 import {
   canOpen,
   createSeasonLabel,
@@ -81,6 +76,7 @@ import {
   turnOffAnyway,
   weeksBack
 } from "./setupSaves";
+import { Place, SaysAndHolds, goTo } from "./place";
 import {
   bringBack,
   deleteSeasonAsked,
@@ -91,6 +87,8 @@ import {
 
 // Names as the package has them (c/schema).
 const SEASON = FIELD.Season;
+/** A camp's words, among the changes not made (tellUndone). */
+const campWords = (editor) => `camp words ${editor.campId}`;
 const LOCATION = FIELD.Location;
 const ACTIVITY = FIELD.Activity;
 const OFFER = FIELD.Offering;
@@ -241,7 +239,7 @@ function linkOf(fields) {
   );
 }
 
-export default class CampSetup extends LightningElement {
+export default class CampSetup extends SaysAndHolds(LightningElement) {
   camps = [];
   campId;
   seasons = [];
@@ -250,17 +248,23 @@ export default class CampSetup extends LightningElement {
   termLabels = [];
   mode = "loading"; // loading | noCamp | screens | newSeason | copy
   screen = "roots";
-  busy = false;
   // The floating refusal at the window's foot: one at a time on the page, and Close puts the
   // cursor back where it was (errors floatRefusal).
+  // It says two kinds of thing (CORE-6.39). error: a message about a read, or one said for this
+  // place alone, gone with the next change, screen or season. undone: each of the person's own
+  // changes that wasn't made ({ key, works, said }), which stays until they close it or do that work again.
   floatingError = null;
-  get error() {
-    return this.floatingError;
-  }
-  set error(message) {
-    floatRefusal(this, message, this.floatingError);
-    this.floatingError = message || null;
-  }
+  undone = [];
+  // The New season or New camp form last sent (its work).
+  formSent = null;
+  // The person's own saves on their way (their answer, not the reads after them), and how often a
+  // camp or season was asked for meanwhile: why not yet is said until the save is answered.
+  saves = 0;
+  heldAsked = 0;
+  // The question that closed because another season opened, for the status line.
+  leftSaid = "";
+  // Another component's refusal floats too: this one stands above it (makeWay).
+  isAbove = false;
   // A question before saving (c-ask): { heading, lines, confirmLabel }.
   ask;
   // The screen's heading is to take the cursor once the screen is drawn (focusHeading).
@@ -313,7 +317,7 @@ export default class CampSetup extends LightningElement {
   // that the menu leads, as for any screen).
   preview = null;
   previewOpened = false;
-  // WEEK-6.9: the season being read (its loadTicket), and a screen asked for meanwhile.
+  // WEEK-6.9: the season being read (its own mark), and a screen asked for meanwhile.
   readingTicket = null;
   askedWhileLoading = null;
   // Where Schedules starts when the address asked for a week ({ programId, weekId, scheduleId }).
@@ -355,8 +359,10 @@ export default class CampSetup extends LightningElement {
   weekToFocus = null;
   // Table rows are saved one at a time across the whole page, in the order they were left.
   rowSaves = Promise.resolve();
-  // Each read of the season is numbered; an answer older than the latest read is dropped.
-  loadTicket = 0;
+  // Where the page is: what a late answer asks before it shows or does anything (CORE-6.39).
+  place = new Place(this);
+  // The page has begun to open: a link from now on opens its own camp and season.
+  opened = false;
   /**
    * Asked before a week is unticked on a saved row: ({ recordId, name, weekId, weekName }) ->
    * Promise<boolean>. The desktop's "Turn off … for Week 3?" when it is placed that week; false
@@ -395,6 +401,17 @@ export default class CampSetup extends LightningElement {
       return;
     }
     this.placeToRestore = null;
+    const campId = address.camp || this.campId;
+    const elsewhere =
+      campId !== this.campId ||
+      (address.season && address.season !== this.seasonId);
+    if (elsewhere) {
+      const kept = campId === this.campId ? this.seasonId : null;
+      goTo(this, campId, address.season || kept);
+    }
+    // The link leads, whatever the one before it or a click opened.
+    this.previewOpened = false;
+    this.askedWhileLoading = null;
     this.schedulesOpening =
       this.preview === "schedules" && address.week
         ? {
@@ -403,17 +420,9 @@ export default class CampSetup extends LightningElement {
             scheduleId: address.schedule
           }
         : null;
-    const elsewhere =
-      (address.camp && address.camp !== this.campId) ||
-      (address.season && address.season !== this.seasonId);
-    if (elsewhere) {
-      this.campId = address.camp || this.campId;
-      this.seasonId = address.season || this.seasonId;
-      // Already open on another season: open the one asked for (loadCamp keeps seasonId).
-      if (this.setup) {
-        this.loadCamps(this.campId);
-        return;
-      }
+    if (elsewhere && this.opened) {
+      this.run(() => this.loadCamps());
+      return;
     }
     this.openPreview();
   }
@@ -486,48 +495,162 @@ export default class CampSetup extends LightningElement {
         };
       }
     }
+    this.opened = true;
     this.loadCamps();
   }
 
   // ---------- loading ----------
 
-  async loadCamps(selectCampId) {
+  /** The camps, then the camp open now, else the first there is. */
+  async loadCamps() {
+    const still = this.place.opening();
+    let inCamp = false;
     try {
-      this.camps = await getCamps();
+      await this.place.read(
+        "camps",
+        () => getCamps(),
+        (camps) => {
+          this.camps = camps;
+        }
+      );
+      if (!still()) {
+        return;
+      }
       if (this.camps.length === 0) {
         this.mode = "noCamp";
         this.placeToRestore = null;
         return;
       }
-      const keep = selectCampId || this.campId;
-      this.campId = this.camps.some((c) => c.Id === keep)
-        ? keep
-        : this.camps[0].Id;
+      if (!this.camps.some((c) => c.Id === this.campId)) {
+        this.campId = this.camps[0].Id;
+      }
+      inCamp = true;
       await this.loadCamp();
     } catch (e) {
+      // loadCamp throws only what is still to be said; the camps' own failure asks here.
+      if (!inCamp && !still()) {
+        return;
+      }
       this.placeToRestore = null;
       this.showError(e, "Couldn't open the camp setup.");
     }
   }
 
+  /**
+   * The camp's words, seasons and season: the one asked for (selectSeasonId), else the one open,
+   * else the first that isn't archived. Whether it opened: not when another camp or season was
+   * picked, or this camp was opened again, meanwhile (CORE-6.39).
+   */
   async loadCamp(selectSeasonId) {
-    this.termLabels = await getLabels({ campId: this.campId });
-    this.seasons = await getSeasons({ campId: this.campId });
-    const keep = selectSeasonId || this.seasonId;
-    // WEEK-1.11: the season shown stays, archived or not; the one chosen for you never is archived.
-    const live = this.seasons.find((s) => !s[SEASON.Archived]);
-    this.seasonId = this.seasons.some((s) => s.Id === keep)
-      ? keep
-      : live
-        ? live.Id
-        : null;
-    this.mode = this.seasonId ? "screens" : "newSeason";
-    if (this.mode === "newSeason") {
-      this.newSeason = {};
+    let still = this.place.opening();
+    try {
+      await this.readWords();
+      if (!still()) {
+        return false;
+      }
+      await this.readSeasons();
+      if (!still()) {
+        return false;
+      }
+      const keep = selectSeasonId || this.seasonId;
+      // WEEK-1.11: the season shown stays, archived or not; the one chosen for you never is archived.
+      const live = this.seasons.find((s) => !s[SEASON.Archived]);
+      const next = this.seasons.some((s) => s.Id === keep)
+        ? keep
+        : live
+          ? live.Id
+          : null;
+      if (this.seasonId && next !== this.seasonId) {
+        // A link's season that is gone: the screen it asked for still opens, on the one shown.
+        const { previewOpened } = this;
+        goTo(this, this.campId, next);
+        this.previewOpened = previewOpened;
+        still = this.place.opening();
+      }
+      this.seasonId = next;
+      this.mode = next ? "screens" : "newSeason";
+      if (this.mode === "newSeason") {
+        this.newSeason = {};
+      }
+      await this.loadSeason();
+    } catch (e) {
+      if (!still()) {
+        return false;
+      }
+      throw e;
     }
-    await this.loadSeason();
+    if (!still()) {
+      return false;
+    }
     this.openPreview();
     this.restorePlace();
+    return true;
+  }
+
+  /** The camp's words, never put on another camp's screens. */
+  readWords() {
+    const { campId } = this;
+    return this.place.read(
+      "words",
+      () => getLabels({ campId }),
+      (labels) => {
+        this.termLabels = labels;
+      },
+      this.place.now().isCampVisit
+    );
+  }
+
+  /** The camp's seasons for its picker, never put under another camp's name. */
+  readSeasons() {
+    const { campId } = this;
+    return this.place.read(
+      "seasons",
+      () => getSeasons({ campId }),
+      (seasons) => {
+        this.seasons = seasons;
+      },
+      this.place.now().isCampVisit
+    );
+  }
+
+  // ---------- after a save: what it changed, read again where it still shows (CORE-6.39) ----------
+
+  /** The season saved to (from: the place it was saved from), if it is the one open now. */
+  async readSaved(from) {
+    if (from.isSeason()) {
+      await this.loadSeason();
+    }
+  }
+
+  /**
+   * After every save that changes a camp's list of seasons: lead() goes where the save leads (true
+   * once it opened the camp, its list with it). Whatever stopped that (another season picked
+   * meanwhile, a read that failed), the list is still read again, so a season gone is never offered
+   * and a new one always is. Whether it opened.
+   */
+  async seasonsChanged(from, lead) {
+    let opened = false;
+    try {
+      opened = (await lead()) === true;
+    } finally {
+      if (!opened && from.isCamp()) {
+        await this.readSeasons();
+      }
+    }
+    return opened;
+  }
+
+  /** The season is gone (deleted, archived, undone): the camp opens on another, if it was open. */
+  async seasonGone(from) {
+    await this.seasonsChanged(from, () => {
+      if (!from.isSeason()) {
+        return false;
+      }
+      goTo(this, this.campId, null);
+      this.seasonOpen = false;
+      this.screen = "roots";
+      return this.loadCamp();
+    });
   }
 
   /**
@@ -590,58 +713,44 @@ export default class CampSetup extends LightningElement {
     }
   }
 
+  /** The season open now, read; asked for again meanwhile, only the latest answer is shown. */
   async loadSeason() {
-    if (!this.seasonId) {
-      // No season: any read still on its way is out of date.
-      this.loadTicket += 1;
+    const { campId, seasonId } = this;
+    if (!seasonId) {
       this.setup = null;
-      // The screens go with it, and any Import a list open on them.
-      this.importing = {};
       return;
     }
-    if (this.setup && this.setup.season.Id !== this.seasonId) {
-      // Another season: start its tables fresh rather than carrying unsaved rows across,
-      // and forget the old season's "setup changed". The screens are rebuilt with Import a
-      // list closed, so no screen keeps its rail and table put away for it.
-      this.setup = null;
-      this.setupStates = {};
-      this.importing = {};
-    }
-    const ticket = ++this.loadTicket;
-    this.readingTicket = ticket;
-    let setup;
+    const { isHere } = this.place.now();
+    const reading = {};
+    this.readingTicket = reading;
     try {
-      setup = await getSeasonSetup({
-        campId: this.campId,
-        seasonId: this.seasonId
-      });
+      await this.place.read(
+        "season",
+        () => getSeasonSetup({ campId, seasonId }),
+        (setup) => this.showSeason(setup)
+      );
+    } catch (e) {
+      // Not read: a click held for it is let go, never opened later by another read.
+      if (isHere() && !this.setup) {
+        this.askedWhileLoading = null;
+      }
+      throw e;
     } finally {
-      if (this.readingTicket === ticket) {
+      if (this.readingTicket === reading) {
         this.readingTicket = null;
-        // Not read: a click held for it is let go, never opened later by another read.
-        if (!setup) {
-          this.askedWhileLoading = null;
-        }
       }
     }
-    if (ticket !== this.loadTicket) {
-      // A newer read is on its way: this answer would show older data over it.
-      return;
-    }
+  }
+
+  showSeason(setup) {
     // Keep typed but unsaved season details when something else was saved.
-    const sameSeason = this.seasonForm.Id === setup.season.Id;
     const form = { ...setup.season };
-    if (sameSeason) {
+    if (this.seasonForm.Id === setup.season.Id) {
       Object.values(SEASON_INPUTS).forEach((field) => {
         if (this.seasonDirty.has(field) || this.seasonSending.has(field)) {
           form[field] = this.seasonForm[field];
         }
       });
-    } else {
-      this.seasonDirty = new Set();
-      this.seasonSending = new Map();
-      this.seasonSeen = new Map();
-      this.seasonErrors = {};
     }
     // Before the screens draw this season: they say its days as it does (WEEK-1.5).
     nameDaysFor(setup);
@@ -721,9 +830,9 @@ export default class CampSetup extends LightningElement {
     }
   }
 
-  /** The floating refusal is put away (it goes by itself with the next change too). */
+  /** The floating refusal is put away. */
   handleCloseError() {
-    this.leftProblems = [];
+    this.undone = [];
     closeRefusal(this, () => {
       if (this.mode === "screens") {
         this.focusScreenHeading(this.screen);
@@ -1017,6 +1126,11 @@ export default class CampSetup extends LightningElement {
     if (changed.season) {
       this.readSeasonAgain();
     }
+    this.tellVersions(changed, from);
+  }
+
+  /** The screens that list a week's versions read them again (WEEK-6.7), but the one saying so. */
+  tellVersions(changed, from = null) {
     this.template
       .querySelectorAll(
         '[data-id="manual-build"], [data-id="generated-schedule"], [data-id="schedules"]'
@@ -1042,6 +1156,8 @@ export default class CampSetup extends LightningElement {
    * events, where it is put on a day.
    */
   async setUpNoted({ kind, name }, fromCard) {
+    const from = this.place.now();
+    const screen = this.currentScreen;
     let done = null;
     // A save like any other (run): made, but not read back, is said as done (CORE-6.25).
     await this.run(
@@ -1052,12 +1168,16 @@ export default class CampSetup extends LightningElement {
           name
         });
         saved();
-        await this.loadSeason();
+        await this.readSaved(from);
       },
       `"${name}" wasn't set up.`,
-      `"${name}" was set up`
+      `"${name}" was set up`,
+      `set up ${this.seasonId} ${kind} ${name}`
     );
-    if (done && !this.error) {
+    if (!done || this.error) {
+      return;
+    }
+    if (from.isHere() && this.currentScreen === screen) {
       this.handleNavigate({
         detail: {
           screen: "specialEvents",
@@ -1066,6 +1186,9 @@ export default class CampSetup extends LightningElement {
           fromCard
         }
       });
+    } else {
+      // The person went somewhere else meanwhile: they stay there, and are told.
+      this.toast(`Set up "${name}".`);
     }
   }
 
@@ -1775,17 +1898,19 @@ export default class CampSetup extends LightningElement {
   /** Looks right on a guess: the camp forgets it, and the season is read again. */
   async handleConfirmGuess(event) {
     const { recordId, field, onDone } = event.detail;
+    const from = this.place.now();
     await this.run(
       async (saved) => {
         await confirmGuess({ recordId, field });
         saved();
-        await this.loadSeason();
-        if (onDone) {
+        await this.readSaved(from);
+        if (onDone && from.isHere()) {
           onDone();
         }
       },
       "Not marked as looked at.",
-      "it was marked as looked at"
+      "it was marked as looked at",
+      `guess ${recordId} ${field}`
     );
   }
 
@@ -1966,19 +2091,6 @@ export default class CampSetup extends LightningElement {
     this.specialScheduleChanged = true;
   }
 
-  /** Work on a week or special schedule failed once it was being left: told here (CORE-6.40). */
-  handleLeftProblem(event) {
-    this.leftProblems = [...this.leftProblems, event.detail.message];
-  }
-  // Each stays, whatever is done next, until the message is closed.
-  leftProblems = [];
-  get leftLines() {
-    return this.leftProblems.map((text, key) => ({ key, text }));
-  }
-  get refusalShown() {
-    return !!this.error || this.leftProblems.length > 0;
-  }
-
   /** The list stays drawn under an open schedule, hidden, so going back finds it as it was. */
   get specialListClass() {
     return this.specialScheduleFor ? "slds-hide" : "";
@@ -2059,6 +2171,7 @@ export default class CampSetup extends LightningElement {
    */
   async addOfferingActivity(name) {
     const A = FIELD.Activity;
+    const from = this.place.now();
     let id = null;
     // A save like any other (run): made, but not read back, is said as done and the row still
     // takes it, so a second click never makes a second one (CORE-6.25).
@@ -2076,10 +2189,11 @@ export default class CampSetup extends LightningElement {
           ]
         });
         saved();
-        await this.loadSeason();
+        await this.readSaved(from);
       },
       `"${name}" wasn't added.`,
-      `"${name}" was added`
+      `"${name}" was added`,
+      `add activity ${this.seasonId} ${name}`
     );
     return id || null;
   }
@@ -2319,48 +2433,68 @@ export default class CampSetup extends LightningElement {
     if (input && !input.reportValidity()) {
       return;
     }
+    const from = this.place.now();
+    const name = this.newCamp.Name;
+    const records = [{ sobjectType: OBJECT.Camp, Name: name }];
+    const which = wholeRequest("create", records);
+    this.formAgain(which);
     await this.run(
       async (saved) => {
-        const [campId] = await saveRecords({
-          records: [{ sobjectType: OBJECT.Camp, Name: this.newCamp.Name }]
-        });
+        const [campId] = await saveRecords({ records });
         saved();
-        await this.loadCamps(campId);
+        if (from.isHere()) {
+          goTo(this, campId, null);
+        } else {
+          // A link opened another camp meanwhile: that one stays, if there is one.
+          this.toast(`Created "${name}".`);
+        }
+        await this.loadCamps();
       },
       "Camp not created.",
-      `the camp "${this.newCamp.Name}" was created`
+      `the camp "${name}" was created`,
+      which
     );
   }
 
   async handleCampChange(event) {
-    this.campId = event.detail.value;
-    this.seasonId = null;
-    this.importing = {};
+    if (this.heldForSave(event.target, this.campId)) {
+      return;
+    }
+    goTo(this, event.detail.value, null);
     await this.run(() => this.loadCamp());
   }
 
   /** Camp words saved (the editor shows "Saved"): every screen reads them again. */
-  async handleLabelsSaved() {
+  async handleLabelsSaved(event) {
     // The director stays where they are: the save ran as they left a box, maybe by clicking
     // another screen, New season or Copy this season. So only the words and the season are read
     // again, never loadCamp, which would choose the screen.
+    // A word still waiting on the person was not saved with the rest: its message stays.
+    if (!(event.detail && event.detail.waits)) {
+      this.workAgain(campWords(event.target));
+    }
     await this.run(async () => {
-      this.termLabels = await getLabels({ campId: this.campId });
+      await this.readWords();
       await this.loadSeason();
     });
   }
 
   /** Camp words refused: shown under the box, and at the top too if camp words is not showing. */
   handleLabelsFailed(event) {
-    if (this.currentScreen !== "campWords") {
-      this.error = event.detail.message;
+    // Another camp's words are on that screen by now: the editor that failed is gone.
+    const isGone = !event.target.isConnected;
+    if (isGone || this.currentScreen !== "campWords") {
+      this.tellUndone(campWords(event.target), event.detail.message);
     }
   }
 
   // ---------- season ----------
 
   async handleSeasonChange(event) {
-    this.seasonId = event.detail.value;
+    if (this.heldForSave(event.target, this.seasonId)) {
+      return;
+    }
+    goTo(this, this.campId, event.detail.value);
     this.mode = "screens";
     await this.run(() => this.loadSeason());
   }
@@ -2431,7 +2565,7 @@ export default class CampSetup extends LightningElement {
    * season shown, or open an archived season (WEEK-1.11).
    */
   handleSeasonMenu(event) {
-    if (this.busy) {
+    if (this.busy || this.heldForSave()) {
       return;
     }
     const value = event.detail.value;
@@ -2465,28 +2599,42 @@ export default class CampSetup extends LightningElement {
     if (!this.validInputs('[data-form="new-season"]')) {
       return;
     }
+    const from = this.place.now();
+    const name = this.newSeason.Name;
+    const records = [
+      {
+        sobjectType: OBJECT.Season,
+        [SEASON.Camp]: this.campId,
+        [SEASON.Status]: "Planning",
+        ...this.newSeason
+      }
+    ];
+    const which = wholeRequest("create", records);
+    this.formAgain(which);
     await this.run(
       async (saved) => {
-        const [seasonId] = await saveRecords({
-          records: [
-            {
-              sobjectType: OBJECT.Season,
-              [SEASON.Camp]: this.campId,
-              [SEASON.Status]: "Planning",
-              ...this.newSeason
-            }
-          ]
-        });
+        const [seasonId] = await saveRecords({ records });
         saved();
-        this.screen = "roots";
-        await this.loadCamp(seasonId);
+        await this.seasonsChanged(from, async () => {
+          if (from.isHere() && this.mode === "newSeason") {
+            this.screen = "roots";
+            if (await this.loadCamp(seasonId)) {
+              return true;
+            }
+          }
+          // Another place was picked meanwhile, or the form was cancelled: the person stays there.
+          this.toast(`Created "${name}".`);
+          return false;
+        });
       },
       `${this.terms.s("Season")} not created.`,
-      `the ${this.terms.sIn("Season")} was created`
+      `the ${this.terms.sIn("Season")} was created`,
+      which
     );
   }
 
   handleCancelNewSeason() {
+    this.formSent = null;
     // Back on the camp row's menu that opened it (its rows show only while it is open).
     const selector = '[data-id="season-menu"]';
     if (this.seasonId) {
@@ -2509,20 +2657,31 @@ export default class CampSetup extends LightningElement {
   }
 
   async handleCopied(event) {
-    this.toast(
-      `Copied. You are now looking at the new ${this.terms.sIn("Season")}.`
-    );
-    this.mode = "screens";
-    this.screen = "roots";
-    await this.run(() => this.loadCamp(event.detail.seasonId));
+    const from = this.place.now();
+    await this.run(async (saved) => {
+      saved();
+      await this.seasonsChanged(from, async () => {
+        if (this.isCopy) {
+          this.mode = "screens";
+          this.screen = "roots";
+          if (await this.loadCamp(event.detail.seasonId)) {
+            this.toast(
+              `Copied. You are now looking at the new ${this.terms.sIn("Season")}.`
+            );
+            return true;
+          }
+        }
+        // Another place was picked meanwhile: the person stays there.
+        this.toast("Copied.");
+        return false;
+      });
+    });
   }
 
   /** After an import is saved: the season again, with what it added (the summary stays up). */
   async handleImported() {
-    await this.run(async () => {
-      await this.loadSeason();
-      this.seasons = await getSeasons({ campId: this.campId });
-    });
+    const from = this.place.now();
+    await this.run(() => this.seasonsChanged(from, () => this.loadSeason()));
   }
 
   /** In Settings, each outside system's last batch that stands (API-2.6). */
@@ -2558,6 +2717,7 @@ export default class CampSetup extends LightningElement {
   /** Roots' Undo last import, confirmed first (desktop wording). */
   async handleUndoImport(event) {
     const { importId, files } = event.detail;
+    const from = this.place.now();
     const ok = await this.askFirst(undoImportQuestion(files));
     if (!ok) {
       return;
@@ -2569,25 +2729,26 @@ export default class CampSetup extends LightningElement {
         this.toast(undoMessage(result));
         if (result.seasonRemoved) {
           // Undoing Copy season took the new season away (INGEST-5.10): back to the camp.
-          this.seasonId = null;
-          this.seasonOpen = false;
-          this.screen = "roots";
-          await this.loadCamp();
+          await this.seasonGone(from);
           return;
         }
         const held = focusedElement();
-        await this.loadSeason();
+        await this.readSaved(from);
         // Roots' Undo goes with the last import there was: the cursor, if it went with it and
         // the person hasn't moved it since, goes to Roots' heading.
         await Promise.resolve();
         const isLost =
-          held && !held.isConnected && focusedElement() === document.body;
+          from.isHere() &&
+          held &&
+          !held.isConnected &&
+          focusedElement() === document.body;
         if (isLost && this.screen === "roots") {
           this.focusScreenHeading("roots");
         }
       },
       "That import could not be undone.",
-      "the import was undone"
+      "the import was undone",
+      `undo import ${importId}`
     );
   }
 
@@ -2604,14 +2765,16 @@ export default class CampSetup extends LightningElement {
   // ---------- weeks, programs, and everything inside ----------
 
   async handleFillWeeks() {
+    const from = this.place.now();
     await this.run(
       async (saved) => {
         await addWeeksFromSeasonDates({ seasonId: this.seasonId });
         saved();
-        await this.loadSeason();
+        await this.readSaved(from);
       },
       `${this.terms.p("Week")} not added.`,
-      `the ${this.terms.pIn("Week")} were added`
+      `the ${this.terms.pIn("Week")} were added`,
+      `add weeks ${this.seasonId}`
     );
   }
 
@@ -2635,7 +2798,7 @@ export default class CampSetup extends LightningElement {
 
   /** A save from a table: one row, as the director leaves it (SetupTablesController.saveRow, ADR 0011). */
   async handleSaveRecords(event) {
-    await saveTableRow(this, event.detail);
+    await saveTableRow(this, event);
   }
 
   get weeksFollowedCanUndo() {
@@ -2652,6 +2815,7 @@ export default class CampSetup extends LightningElement {
    */
   askFirst(question) {
     this.focusBack = focusedElement();
+    this.leftSaid = "";
     this.ask = question;
     return new Promise((resolve) => {
       this.answerAsk = resolve;
@@ -2695,27 +2859,42 @@ export default class CampSetup extends LightningElement {
    * with why only when that is known, otherwise that Shoresh can't tell whether it was done
    * (whether names it, CORE-6.25). Left out, it is a read ("Couldn't open this."). work gets
    * saved(), to call once its change is saved, so a failure after it (the reload) says it was
-   * done: kept for this call only, so two runs at once never clear each other's.
+   * done: kept for this call only, so two runs at once never clear each other's. A save's failure
+   * is said wherever the person is by then; a read's only where it was asked for (CORE-6.39).
    */
-  async run(work, notDone, whether) {
-    this.busy = true;
+  async run(work, notDone, whether, which = notDone) {
+    const { isHere } = this.place.now();
+    this.runs += 1;
     this.error = null;
+    if (notDone) {
+      this.workAgain(which);
+    }
     let changed = false;
+    // A save holds the pickers until it is answered; a read, or the read after a save, never does.
+    const release = notDone ? this.holdPickers() : () => {};
     try {
       await work(() => {
         changed = true;
+        release();
       });
     } catch (e) {
       if (changed) {
         this.showDoneButUnshown(e);
       } else if (notDone) {
-        this.showSaveError(e, notDone, whether);
-      } else {
+        this.showSaveError(e, notDone, whether, which);
+      } else if (isHere()) {
         this.showError(e);
       }
     } finally {
-      this.busy = false;
+      release();
+      this.runs -= 1;
     }
+  }
+
+  // Runs on their way: busy until the last of them ends.
+  runs = 0;
+  get busy() {
+    return this.runs > 0;
   }
 
   validInputs(selector) {
@@ -2730,16 +2909,12 @@ export default class CampSetup extends LightningElement {
    * left showing the old season with no word.
    */
   readSeasonAgain(what = null) {
-    const read = this.loadSeason();
-    const ticket = this.loadTicket;
-    read.catch((e) => {
-      // A newer read (or another season) replaced this one: its failure isn't what's shown.
-      if (ticket === this.loadTicket) {
-        if (what) {
-          this.showError(e, what);
-        } else {
-          this.showDoneButUnshown(e);
-        }
+    // It throws only when nothing newer replaced it, and the season is still open.
+    this.loadSeason().catch((e) => {
+      if (what) {
+        this.showError(e, what);
+      } else {
+        this.showDoneButUnshown(e);
       }
     });
   }
@@ -2750,10 +2925,13 @@ export default class CampSetup extends LightningElement {
   }
 
   /**
-   * A save that didn't go through: what it was (the rows' kind in the camp's words, or the
+   * A save that didn't go through: what it was (the row's name, else the rows' kind in the camp's words, or the
    * screen's name), said only when the reason isn't Shoresh's own (W4); what was typed is kept (ADR 0001 §9).
    */
-  notSaved(records) {
+  notSaved(records, name) {
+    if (name) {
+      return `"${name}" not saved.`;
+    }
     const type = records && records.length ? records[0].sobjectType : null;
     const kind = Object.keys(OBJECT).find((k) => OBJECT[k] === type);
     const what = kind
@@ -2791,8 +2969,8 @@ export default class CampSetup extends LightningElement {
    * A save that failed, at the window's foot: notDone only when that is known, otherwise that
    * Shoresh can't tell whether it was done (whether names it; CORE-6.25).
    */
-  showSaveError(e, notDone, whether) {
-    this.error = saveFailed(notDone, e, { whether });
+  showSaveError(e, notDone, whether, work = notDone) {
+    this.tellUndone(work, saveFailed(notDone, e, { whether }));
     if (this.mode === "loading") {
       this.mode = "screens";
     }

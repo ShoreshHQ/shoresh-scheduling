@@ -1,4 +1,5 @@
 import { LightningElement, api } from "lwc";
+import { nearest } from "c/nearest";
 import { RAIN_PLAN, gridMinWidth } from "c/scheduleViews";
 
 const EDIT_KEYS = new Set(["Enter", "F2"]);
@@ -59,7 +60,7 @@ const CUT_AGAIN = ["pointerdown", "keydown", "blur"];
  *
  * Editable, it says which cell keyboard focus has reached ("cellfocus", with the cell's key), so
  * the page can offer actions on it.
- * Before a key changes a cell, "cellkey" { key, repeat } says which, for the page to bring it into
+ * Before a key changes a cell, "cellkey" { key, repeat, typed } says which, for the page to bring it into
  * view (bring); one the page prevents goes no further, unless it is a letter for the typing box.
  * A locked cell's lock says `lockLabel` ("Locked" when not given) in assistive text.
  *
@@ -723,7 +724,7 @@ export default class ScheduleGrid extends LightningElement {
       event.preventDefault();
       // A letter only opens the box, with it in: the cell is brought into view for it, and none
       // of the name is lost.
-      if (this.showFirst(event) && !typed) {
+      if (this.showFirst(event, typed) && !typed) {
         return;
       }
       if (EDIT_KEYS.has(event.key)) {
@@ -744,11 +745,11 @@ export default class ScheduleGrid extends LightningElement {
   }
 
   /** A key is about to change the cell focus is on: true when the page says only to show it. */
-  showFirst({ target, repeat }) {
+  showFirst({ target, repeat }, typed = false) {
     return !this.dispatchEvent(
       new CustomEvent("cellkey", {
         cancelable: true,
-        detail: { key: target.dataset.cell, repeat }
+        detail: { key: target.dataset.cell, repeat, typed }
       })
     );
   }
@@ -1092,20 +1093,12 @@ export default class ScheduleGrid extends LightningElement {
     ) {
       return key;
     }
-    let nearest = null;
-    let least = parseFloat(getComputedStyle(event.target).columnGap) || 0;
-    this.template.querySelectorAll("[data-cell]").forEach((cell) => {
-      const { left, right, top, bottom } = cell.getBoundingClientRect();
-      const away = Math.hypot(
-        Math.max(left - event.clientX, 0, event.clientX - right),
-        Math.max(top - event.clientY, 0, event.clientY - bottom)
-      );
-      if (away <= least) {
-        least = away;
-        nearest = cell.dataset.cell;
-      }
-    });
-    return nearest;
+    const cell = nearest(
+      event,
+      this.template.querySelectorAll("[data-cell]"),
+      event.target
+    );
+    return cell ? cell.dataset.cell : null;
   }
 
   /**

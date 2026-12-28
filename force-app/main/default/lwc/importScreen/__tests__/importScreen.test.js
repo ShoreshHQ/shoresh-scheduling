@@ -13,6 +13,7 @@ import { answerAsk } from "test-support/ask";
 import { buildTerms } from "c/terms";
 import { comingIn, withoutHolders } from "../summary";
 import { nsRecord } from "test-support/namespace";
+import { savesTold } from "test-support/saves-told";
 import { flush } from "test-support/flush";
 
 const SAMPLES = join(
@@ -2222,8 +2223,10 @@ describe("c-import-screen", () => {
       });
       const element = await renderWith(WITH_WEEK);
       await choose(element, ["maple-grove-2026-all-camp.xlsx"]);
+      const told = savesTold(element);
       add(element).click();
       await flush();
+      expect(told[0].work).toContain("maple-grove-2026-all-camp.xlsx");
       const plan = JSON.parse(saveSetup.mock.calls[0][0].plan);
       expect(plan.versions).toHaveLength(1);
       expect(plan.remember.map((r) => r.key)).toContain(
@@ -2254,6 +2257,14 @@ describe("c-import-screen", () => {
       expect($(element, '[data-id="undone"]').textContent).toBe(
         "Import undone. Removed what it added."
       );
+      // CORE-6.39: the page holds its pickers for both, and says how they went if this screen goes.
+      expect(
+        told.map(({ failed }) => failed({ body: { message: "Offline." } }))
+      ).toEqual([
+        "Nothing was saved. Offline.",
+        "That import could not be undone. Offline."
+      ]);
+      expect(told[0].done()).toBe("Imported.");
       expect($(element, 'button[data-id="undo"]')).toBeNull();
       // The cursor isn't left on the Undo that is gone: it is on Done (WCAG 2.4.3).
       expect(element.shadowRoot.activeElement).toBe(

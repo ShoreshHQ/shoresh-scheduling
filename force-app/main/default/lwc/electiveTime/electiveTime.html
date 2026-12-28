@@ -51,6 +51,7 @@
           class={group.className}
           data-to={group.key}
           data-group={group.key}
+          ondragenter={handleDragOver}
           ondragover={handleDragOver}
           ondragleave={handleDragLeave}
           ondrop={handlePut}
@@ -139,7 +140,14 @@
 
     <template lwc:if={hasTiles}>
       <div class="scheduler-hairline" role="presentation"></div>
-      <ul class="tiles" data-id="tiles">
+      <ul
+        class="tiles"
+        data-id="tiles"
+        ondragenter={handleDragOver}
+        ondragover={handleDragOver}
+        ondragleave={handleDragLeave}
+        ondrop={handlePut}
+      >
         <template for:each={tiles} for:item="tile">
           <li key={tile.id}>
             <button
@@ -150,6 +158,7 @@
               data-to={tile.id}
               data-id="tile"
               onclick={handleTile}
+              ondragenter={handleDragOver}
               ondragover={handleDragOver}
               ondragleave={handleDragLeave}
               ondrop={handlePut}

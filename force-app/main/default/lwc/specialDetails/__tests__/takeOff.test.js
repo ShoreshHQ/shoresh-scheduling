@@ -7,6 +7,7 @@ import putOnDay from "@salesforce/apex/SpecialPlacingController.putOnDay";
 import takeOffDay from "@salesforce/apex/SpecialPlacingController.takeOffDay";
 import { buildTerms } from "c/terms";
 import { nsRecord } from "test-support/namespace";
+import { savesTold } from "test-support/saves-told";
 import { flush } from "test-support/flush";
 
 const SETUP = {
@@ -91,6 +92,18 @@ describe("c-special-details: take off a day", () => {
       "Take Visiting Day Off Week 1 · Friday",
       "Take Visiting Day Off Week 2 · Tuesday"
     ]);
+  });
+
+  it("CORE-6.39: a take-off is told to the page, with what to say if this screen goes", async () => {
+    const element = await render();
+    const told = savesTold(element);
+    takeOffDay.mockReturnValueOnce(new Promise(() => {}));
+    all(element, "take-off")[1].click();
+    await flush();
+    expect(told[0].failed({ body: { message: "Offline." } })).toBe(
+      "Visiting Day wasn't taken off Week 2 · Tuesday. Offline."
+    );
+    expect(told[0].done({ said: "Off." })).toBe("Off.");
   });
 
   it("offers no Take off for an event (its days follow the grid)", async () => {
