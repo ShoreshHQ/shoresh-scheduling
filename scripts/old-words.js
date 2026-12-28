@@ -5,18 +5,23 @@
  * nothing to say so (#932: "Elective seats screen" in two tests, after the title became "Elective Seats").
  *
  * The words: what a case in rulebook/cases answered on the base branch, two words or more, that no answer
- * there says now, but for the names the cases themselves were given ("Group A"). Fails on each string in an Apex test that still has them. What it can't see: a
- * message the rulebook doesn't hold, and words split over two strings.
+ * there says now, but for the names the cases themselves were given ("Group A"). Fails on each string in
+ * an Apex test that still has them, and on a changed file it can't compare: taken out, or without "cases".
  *
- * Usage: node scripts/old-words.js BASE   (a commit; exit 1, listing each one, if any is found)
+ * What it can't see: a message the rulebook doesn't hold, words split over two strings or with a
+ * placeholder in them ({0}), and a case whose id changed with its words.
+ *
+ * Usage: node scripts/old-words.js BASE   (a commit; from the repository's top)
  */
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const { lexApex } = require("./namespace-safety");
 
-const ROOT = path.resolve(__dirname, "..");
+const ROOT = process.cwd();
 const CASES = "rulebook/cases";
+// Not in cases, and nothing in them that a person reads.
+const NO_WORDS = /\/(atCamp|cells|work)\.json$/;
 const CLASSES = "force-app/main/default/classes";
 // A case's own label and what it is asked; the rest is what must come of it.
 const NOT_ANSWERS = new Set(["id", "name", "protocol", "from", "ask", "input"]);
@@ -34,7 +39,8 @@ const answersOf = (one) =>
     .filter(([key]) => !NOT_ANSWERS.has(key))
     .flatMap(([, value]) => [...stringsIn(value)]);
 
-const casesOf = (file) => (Array.isArray(file.cases) ? file.cases : []);
+const hasCases = (file) => Array.isArray(file?.cases);
+const casesOf = (file) => (hasCases(file) ? file.cases : []);
 /** Everything a file gives its cases, the camp's own names among it. */
 const givenBy = ({ cases: _, ...rest }, cases) => [
   ...stringsIn(rest),
@@ -61,14 +67,12 @@ function goneWords(before, after, all = [after]) {
   );
 }
 
-const isWordAt = (text, at) => at >= 0 && /[\p{L}\p{N}]/u.test(text[at] ?? "");
-/** Whether `text` has these words, not as a part of longer ones. */
-function has(text, words) {
-  const at = text.indexOf(words);
-  return (
-    at >= 0 && !isWordAt(text, at - 1) && !isWordAt(text, at + words.length)
-  );
-}
+/** Whether `text` has these words anywhere, not as a part of longer ones. */
+const has = (text, words) =>
+  new RegExp(
+    `(?<![\\p{L}\\p{N}])${words.replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&")}(?![\\p{L}\\p{N}])`,
+    "u"
+  ).test(text);
 
 /** Each string of an Apex class that has one of these words: { line, words }. */
 const stillSaid = (source, gone) =>
@@ -83,27 +87,35 @@ function main(base) {
       encoding: "utf8",
       maxBuffer: 2 ** 28
     });
-  const changed = git(
-    ...["diff", "--name-only", "--diff-filter=M", base],
-    ...["--", `${CASES}/**.json`]
-  )
-    .split("\n")
-    .filter(Boolean);
   const read = (file) =>
     JSON.parse(fs.readFileSync(path.join(ROOT, file), "utf8"));
-  const all =
-    changed.length === 0
-      ? []
-      : fs
-          .readdirSync(path.join(ROOT, CASES), { recursive: true })
-          .filter((name) => name.endsWith(".json"))
-          .map((name) => read(path.join(CASES, name)));
+  // Each file as it was called, and as it is now (none when it is gone).
+  const changed = git("diff", "--name-status", "-M", base, "--", CASES)
+    .split("\n")
+    .map((line) => line.split("\t"))
+    .filter(([how, was]) => /^[MRD]/.test(how) && !NO_WORDS.test(was))
+    .map(([how, was, now = was]) => ({
+      was: JSON.parse(git("show", `${base}:${was}`)),
+      now: how === "D" ? null : read(now),
+      name: now
+    }));
+  if (changed.length === 0) {
+    console.log("Nothing to compare: no rulebook case changed.");
+    return;
+  }
+  const lost = changed
+    .filter(({ was, now }) => ![was, now].every(hasCases))
+    .map(({ name, now }) => `${name} ${now ? "has no cases" : "is gone"}`);
+  if (lost.length > 0) {
+    console.error(`Can't compare the rulebook's words:\n${lost.join("\n")}`);
+    process.exit(1);
+  }
+  const all = fs
+    .readdirSync(path.join(ROOT, CASES), { recursive: true })
+    .filter((name) => name.endsWith(".json"))
+    .map((name) => read(path.join(CASES, name)));
   const gone = [
-    ...new Set(
-      changed.flatMap((file) =>
-        goneWords(JSON.parse(git("show", `${base}:${file}`)), read(file), all)
-      )
-    )
+    ...new Set(changed.flatMap(({ was, now }) => goneWords(was, now, all)))
   ];
   const found = fs
     .readdirSync(path.join(ROOT, CLASSES))
