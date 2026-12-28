@@ -2,6 +2,7 @@ import { LightningElement, api } from "lwc";
 import { FIELD } from "c/schema";
 import { areaWord, article } from "c/terms";
 import { BarFit } from "c/barFit";
+import { passOnSaving } from "c/savingNow";
 import { daysAWeek } from "c/setupRules";
 import { electivesOf, openCount } from "c/electiveDetails";
 import {
@@ -407,6 +408,11 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   /** The Build list's "Changed since: setup" row: the screen opens Update to match setup. */
   handleMatchSetup() {
     this.dispatchEvent(new CustomEvent("matchsetup"));
+  }
+
+  /** A screen in here is saving: the page hears it (c/savingNow, CORE-6.39). */
+  passOnSaving(event) {
+    passOnSaving(this, event);
   }
 
   handleLooked() {

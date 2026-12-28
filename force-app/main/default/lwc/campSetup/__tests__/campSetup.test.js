@@ -1156,6 +1156,320 @@ describe("c-camp-setup", () => {
         expect(q(element, '[data-id="camp-name"]')).toBeNull();
       });
 
+      // CORE-6.39: the camp picker stays open while a camp is read.
+      async function twoCampsWithASlowRead() {
+        const element = await renderWith({}, [
+          CAMP,
+          { Id: "c2", Name: "Camp Oak" }
+        ]);
+        let slow;
+        let slowFails;
+        getSeasons.mockReturnValueOnce(
+          new Promise((resolve, reject) => {
+            slow = resolve;
+            slowFails = reject;
+          })
+        );
+        const pick = (id) =>
+          head(element)
+            .querySelector('[data-id="camp-picker"]')
+            .dispatchEvent(
+              new CustomEvent("change", { detail: { value: id } })
+            );
+        pick("c2");
+        await flush();
+        getSeasons.mockResolvedValueOnce(nsRecord([SEASON]));
+        pick("c1");
+        await flush();
+        getSeasonSetup.mockClear();
+        return { element, slow, slowFails };
+      }
+
+      it("CORE-6.39: an older camp's read answering late never replaces the camp picked after it", async () => {
+        const { slow } = await twoCampsWithASlowRead();
+        slow(nsRecord([{ ...SEASON, Id: "sOld", Name: "Old", Camp__c: "c2" }]));
+        await flush();
+        expect(getSeasonSetup).not.toHaveBeenCalled();
+      });
+
+      it("CORE-6.39: an older camp's read failing late shows no refusal over the camp picked after it", async () => {
+        const { element, slowFails } = await twoCampsWithASlowRead();
+        slowFails({ body: { message: "Offline." } });
+        await flush();
+        expect(q(element, '[data-id="error"]')).toBeNull();
+      });
+
+      // CORE-6.39: the screen shows the camp and season asked for last, whole or not at all.
+      const twoCamps = [CAMP, { Id: "c2", Name: "Camp Oak" }];
+      const pickCamp = async (element, id) => {
+        head(element)
+          .querySelector('[data-id="camp-picker"]')
+          .dispatchEvent(new CustomEvent("change", { detail: { value: id } }));
+        await flush();
+      };
+      const hasTables = (element) =>
+        q(element, '[data-screen="activities"] c-editable-table') !== null;
+
+      it("CORE-6.39: another camp picked takes the camp before off the screens, whether its read is slow or fails", async () => {
+        const element = await renderWith({}, twoCamps);
+        expect(hasTables(element)).toBe(true);
+        getSeasons.mockReturnValueOnce(new Promise(() => {}));
+        await pickCamp(element, "c2");
+        expect(hasTables(element)).toBe(false);
+        const failing = await renderWith({}, twoCamps);
+        getSeasons.mockRejectedValueOnce({ body: { message: "Offline." } });
+        await pickCamp(failing, "c2");
+        expect(hasTables(failing)).toBe(false);
+        expect(q(failing, '[data-id="error"]').textContent).toContain(
+          "Offline."
+        );
+      });
+
+      it("CORE-6.39: a season of the camp left that fails to read late shows no refusal over the camp picked after it", async () => {
+        const element = await renderWith({}, twoCamps);
+        let fail;
+        getSeasonSetup.mockReturnValueOnce(
+          new Promise((resolve, reject) => {
+            fail = reject;
+          })
+        );
+        getSeasons.mockResolvedValueOnce(
+          nsRecord([{ ...SEASON, Id: "s2", Camp__c: "c2" }])
+        );
+        await pickCamp(element, "c2");
+        await pickCamp(element, "c1");
+        fail({ body: { message: "Offline." } });
+        await flush();
+        expect(q(element, '[data-id="error"]')).toBeNull();
+        expect(hasTables(element)).toBe(true);
+      });
+
+      it("CORE-6.39: a season picked and then another: the first one's read failing late shows no refusal over the second", async () => {
+        const second = { ...SEASON, Id: "s2", Name: "Summer 2027" };
+        const element = await renderWith({}, twoCamps);
+        getSeasons.mockReset();
+        getSeasons.mockResolvedValue(nsRecord([SEASON, second]));
+        await pickCamp(element, "c1");
+        let fail;
+        getSeasonSetup.mockReturnValueOnce(
+          new Promise((resolve, reject) => {
+            fail = reject;
+          })
+        );
+        const pickSeason = async (value) => {
+          q(element, '[data-id="season-picker"]').dispatchEvent(
+            new CustomEvent("change", { detail: { value } })
+          );
+          await flush();
+        };
+        await pickSeason("s2");
+        getSeasonSetup.mockResolvedValue(nsRecord(setupWith({})));
+        await pickSeason("s1");
+        fail({ body: { message: "Offline." } });
+        await flush();
+        expect(q(element, '[data-id="error"]')).toBeNull();
+        expect(hasTables(element)).toBe(true);
+      });
+
+      it("CORE-6.39: a question open about the camp left goes with it, and is not answered on the next", async () => {
+        const element = await renderWith({}, twoCamps);
+        q(element, 'c-editable-table[data-id="weeks"]').dispatchEvent(
+          new CustomEvent("delete", {
+            detail: { recordId: "w1", name: "Week 1" }
+          })
+        );
+        await flush();
+        expect(openQuestion(element)).not.toBeNull();
+        getSeasons.mockReturnValueOnce(new Promise(() => {}));
+        await pickCamp(element, "c2");
+        expect(openQuestion(element)).toBeNull();
+        expect(deleteRecord).not.toHaveBeenCalled();
+      });
+
+      it("CORE-6.39: the camps read for an address that fails late shows no refusal over the one asked for after it, and one that fails last is told", async () => {
+        const element = await renderWith({}, twoCamps);
+        let fail;
+        getCamps.mockReturnValueOnce(
+          new Promise((resolve, reject) => {
+            fail = reject;
+          })
+        );
+        pageAddress({ c__season: "s2" });
+        await flush();
+        pageAddress({ c__season: "s1" });
+        await flush();
+        await flush();
+        fail({ body: { message: "Offline." } });
+        await flush();
+        expect(q(element, '[data-id="error"]')).toBeNull();
+        getCamps.mockRejectedValueOnce({ body: { message: "Offline." } });
+        pageAddress({ c__season: "s2" });
+        await flush();
+        await flush();
+        expect(q(element, '[data-id="error"]').textContent).toContain(
+          "Couldn't open the camp setup. Offline."
+        );
+      });
+
+      const seasonValue = (element) =>
+        q(element, '[data-id="season-picker"]').value;
+      const slowOnce = (mock) => {
+        let answer;
+        mock.mockReturnValueOnce(
+          new Promise((resolve) => {
+            answer = resolve;
+          })
+        );
+        return (value) => answer(value);
+      };
+
+      it("CORE-6.39: the seasons read again after an import never go under a camp picked meanwhile", async () => {
+        const element = await renderWith({}, twoCamps);
+        const answer = slowOnce(getSeasons);
+        q(element, "c-roots").dispatchEvent(new CustomEvent("imported"));
+        await flush();
+        const oaks = { ...SEASON, Id: "s2", Name: "Oak 2027", Camp__c: "c2" };
+        getSeasons.mockResolvedValueOnce(nsRecord([oaks]));
+        await pickCamp(element, "c2");
+        answer(nsRecord([SEASON]));
+        await flush();
+        expect(
+          q(element, '[data-id="season-picker"]').options.map((o) => o.value)
+        ).toEqual(["s2"]);
+        expect(seasonValue(element)).toBe("s2");
+      });
+
+      it("CORE-6.39: undoing an import that made a season leaves open the season a link opened while it was undone", async () => {
+        const second = { ...SEASON, Id: "s2", Name: "Summer 2027" };
+        const element = await renderWith({}, twoCamps);
+        getSeasons.mockReset();
+        getSeasons.mockResolvedValue(nsRecord([SEASON, second]));
+        await pickCamp(element, "c1");
+        const answer = slowOnce(undoImport);
+        q(element, "c-roots").dispatchEvent(
+          new CustomEvent("undoimport", {
+            detail: { importId: "i1", files: "Copy" }
+          })
+        );
+        await flush();
+        openQuestion(element).dispatchEvent(
+          new CustomEvent("answer", { detail: { yes: true } })
+        );
+        await flush();
+        expect(undoImport).toHaveBeenCalledTimes(1);
+        // The picker is held while it is undone; a link still opens another season.
+        q(element, '[data-id="season-picker"]').dispatchEvent(
+          new CustomEvent("change", { detail: { value: "s2" } })
+        );
+        await flush();
+        expect(seasonValue(element)).toBe("s1");
+        pageAddress({ c__season: "s2" });
+        await flush();
+        await flush();
+        answer({ removed: 1, restored: 0, kept: [], seasonRemoved: true });
+        await flush();
+        await flush();
+        expect(seasonValue(element)).toBe("s2");
+      });
+
+      // Each of these opens a season when it is done: the picker is held meanwhile, and a season a
+      // link opened stays.
+      describe("CORE-6.39: while a season is saved the picker is held, and a link's season stays", () => {
+        const second = { ...SEASON, Id: "s2", Name: "Summer 2027" };
+        const old = {
+          ...SEASON,
+          Id: "s0",
+          Name: "Summer 2025",
+          Archived__c: true
+        };
+        const ready = async (seasons = [SEASON, second]) => {
+          const element = await renderWith({}, twoCamps);
+          getSeasons.mockReset();
+          getSeasons.mockResolvedValue(nsRecord(seasons));
+          await pickCamp(element, "c1");
+          return element;
+        };
+        const pickSeason = async (element, value) => {
+          q(element, '[data-id="season-picker"]').dispatchEvent(
+            new CustomEvent("change", { detail: { value } })
+          );
+          await flush();
+        };
+        const chooseInMenu = async (element, value) => {
+          q(element, `[data-id="season-menu"] [data-value="${value}"]`).click();
+          await flush();
+        };
+        const deleteAskedAndYes = async (element) => {
+          q(element, '[data-id="edit-season"]').click();
+          await flush();
+          button(element, "Delete Season").click();
+          await flush();
+          openQuestion(element).dispatchEvent(
+            new CustomEvent("answer", { detail: { yes: true } })
+          );
+          await flush();
+        };
+        const expectLinkStays = async (element, saveMock, answer, value) => {
+          expect(saveMock).toHaveBeenCalledTimes(1);
+          const shown = seasonValue(element);
+          await pickSeason(element, "s2");
+          expect(seasonValue(element)).toBe(shown);
+          pageAddress({ c__season: "s2" });
+          await flush();
+          await flush();
+          answer(value);
+          await flush();
+          await flush();
+          expect(seasonValue(element)).toBe("s2");
+          expect(q(element, '[data-id="error"]')).toBeNull();
+        };
+
+        it("creating one", async () => {
+          const element = await ready([
+            SEASON,
+            second,
+            { ...SEASON, Id: "s3", Name: "New" }
+          ]);
+          saveRecords.mockClear();
+          const answer = slowOnce(saveRecords);
+          await chooseInMenu(element, "new");
+          validAll(element);
+          button(element, "Create Season").click();
+          await flush();
+          await expectLinkStays(element, saveRecords, answer, nsRecord(["s3"]));
+        });
+
+        it("deleting one", async () => {
+          const element = await ready();
+          deletePreview.mockResolvedValueOnce({ label: "Delete?", lines: [] });
+          deleteRecord.mockClear();
+          const answer = slowOnce(deleteRecord);
+          await deleteAskedAndYes(element);
+          await expectLinkStays(element, deleteRecord, answer);
+        });
+
+        it("archiving one", async () => {
+          const element = await ready();
+          deletePreview.mockResolvedValueOnce({
+            refusal: "Kept as history.",
+            archivable: true
+          });
+          archiveSeason.mockClear();
+          const answer = slowOnce(archiveSeason);
+          await deleteAskedAndYes(element);
+          await expectLinkStays(element, archiveSeason, answer);
+        });
+
+        it("bringing one back", async () => {
+          const element = await ready([SEASON, second, old]);
+          await chooseInMenu(element, "open:s0");
+          bringBackSeason.mockClear();
+          const answer = slowOnce(bringBackSeason);
+          await chooseInMenu(element, "bringBack");
+          await expectLinkStays(element, bringBackSeason, answer);
+        });
+      });
+
       it("New season and Copy this season are a small menu, named, held while the page is busy", async () => {
         const element = await renderWith();
         const menu = q(element, '[data-id="season-menu"]');
@@ -1860,9 +2174,14 @@ describe("c-camp-setup", () => {
     await flush();
     expect(openQuestion(element)).toBeNull();
     expect(deleteRecord).not.toHaveBeenCalled();
-    expect(q(element, '[data-id="error"]').textContent.trim()).toBe(
+    // Both of the person's own changes that weren't made, until they close them (CORE-6.39).
+    const lines = [
+      ...element.shadowRoot.querySelectorAll('[data-id="error"] p')
+    ];
+    expect(lines.map((line) => line.textContent)).toEqual([
+      expect.stringMatching(/^"Gym" not deleted\./),
       '"Week 1" not deleted. Locked.'
-    );
+    ]);
   });
 
   describe("the season, beside its picker", () => {
@@ -5510,9 +5829,9 @@ describe("c-camp-setup", () => {
       );
       await flush();
       const said = () =>
-        [
-          ...element.shadowRoot.querySelectorAll('[data-id="left-problem"]')
-        ].map((line) => line.textContent.trim());
+        [...element.shadowRoot.querySelectorAll('[data-id="error"] p')].map(
+          (line) => line.textContent.trim()
+        );
       expect(said()).toEqual(problems);
       // What is done next takes neither away; closing the message does.
       await openScreen(element, "roots");

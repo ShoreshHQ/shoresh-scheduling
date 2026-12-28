@@ -8,16 +8,18 @@
 
     <!-- A refusal with no row of its own floats at the foot of the window, so it never moves
          the screen (word walk W4; Greg 2026-11-12). -->
-    <template lwc:if={refusalShown}>
-      <div class="scheduler-refusal_float" role="alert">
-        <div>
-          <template lwc:if={error}>
-            <p class="scheduler-refusal" data-id="error">{error}</p>
-          </template>
-          <template for:each={leftLines} for:item="line">
-            <p key={line.key} class="scheduler-refusal" data-id="left-problem">
-              {line.text}
-            </p>
+    <template lwc:if={hasRefusals}>
+      <div class={refusalClass} role="alert">
+        <!-- Many can stay: the box scrolls, by keyboard too, and never covers the page. -->
+        <div
+          class="scheduler-refusal refusal-lines"
+          data-id="error"
+          role="group"
+          aria-label="Messages"
+          tabindex="0"
+        >
+          <template for:each={refusals} for:item="line">
+            <p key={line.key}>{line.said}</p>
           </template>
         </div>
         <lightning-button-icon
@@ -30,6 +32,17 @@
         ></lightning-button-icon>
       </div>
     </template>
+
+    <!-- Another camp or season asked for while a save is running: why it waits; and a question that
+         closed because another season opened, read out only (CORE-6.39). -->
+    <div role="status" data-id="left-said" class="slds-assistive-text">{leftSaid}</div>
+    <div role="status" data-id="held">
+      <template lwc:if={heldSaid}>
+        <div class="scheduler-refusal_float">
+          <p data-id="held-said">{heldSaid}</p>
+        </div>
+      </template>
+    </div>
 
     <!-- First visit: no camp yet -->
     <template lwc:if={isNoCamp}>
@@ -64,7 +77,7 @@
     <template lwc:if={hasCamp}>
       <!-- The workbench: the menu, then the frame (the screen). docs/design/manual-build.html;
            ADR 0015. The camp and season sit in the menu's camp row (step 3b, choice 12). -->
-      <div class="layout">
+      <div class="layout" onsaving={handleSaving}>
         <div class="menu-col">
           <c-menu data-id="menu"
             sections={menu}
@@ -80,13 +93,24 @@
             <div slot="camp" class="camp-head" data-id="camp-head">
               <!-- The camp: its name, or a picker that reads as its name while there are
                    several. -->
+              <template lwc:if={pickersHeld}>
+                <span id="held-why" class="slds-assistive-text" data-id="held-why"
+                  >{heldWhy}</span
+                >
+              </template>
               <div class="camp-line">
                 <template lwc:if={hasSeveralCamps}>
                   <!-- Its whole name on hover: the menu's width can cut it short (word walk W6). -->
-                  <div class="head-pick herecomesthe-row herecomesthe-row_name" title={campName}>
+                  <div
+                    class={pickClass}
+                    title={campPickTitle}
+                    onclick={handlePickerPress}
+                    onkeydown={handlePickerKey}
+                  >
                     <lightning-combobox
                       class="herecomesthe-cell herecomesthe-name camp-pick"
                       data-id="camp-picker"
+                      aria-describedby={heldBy}
                       label={labels.camp}
                       variant="label-hidden"
                       value={campId}
@@ -105,10 +129,16 @@
                    with New season and Copy this season. -->
               <div class="camp-line camp-line_season">
                 <template lwc:if={hasSeasons}>
-                  <div class="head-pick herecomesthe-row herecomesthe-row_name" title={seasonName}>
+                  <div
+                    class={pickClass}
+                    title={seasonPickTitle}
+                    onclick={handlePickerPress}
+                    onkeydown={handlePickerKey}
+                  >
                     <lightning-combobox
                       class="herecomesthe-cell season-pick"
                       data-id="season-picker"
+                      aria-describedby={heldBy}
                       label={labels.season}
                       variant="label-hidden"
                       value={seasonId}
@@ -1617,6 +1647,7 @@
                   {labels.screens.generatedSchedule}
                 </h2>
                 <c-generated-schedule data-id="generated-schedule"
+                  onsaving={handleSaving}
                   read-only={readOnly}
                   off-screen={scheduleOffScreen.generatedSchedule}
                   setup={setup}
@@ -1640,6 +1671,7 @@
                   {labels.screens.manualBuild}
                 </h2>
                 <c-manual-build data-id="manual-build"
+                  onsaving={handleSaving}
                   read-only={readOnly}
                   off-screen={scheduleOffScreen.manualBuild}
                   setup={setup}
@@ -1674,6 +1706,7 @@
               <div class={shown.electiveSeats} data-screen="electiveSeats">
                 <template lwc:if={showsElectiveSeats}>
                   <c-elective-seats data-id="elective-seats"
+                    onsaving={handleSaving}
                     read-only={readOnly}
                     setup={setup}
                     terms={terms}

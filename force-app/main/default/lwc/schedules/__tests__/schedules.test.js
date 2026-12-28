@@ -68,10 +68,12 @@ const answerFor = ({ scheduleId }) => {
 /** A server call that answers only when the test says so. */
 function later() {
   let answer;
-  const promise = new Promise((resolve) => {
+  let fail;
+  const promise = new Promise((resolve, reject) => {
     answer = resolve;
+    fail = reject;
   });
-  return { promise, answer };
+  return { promise, answer, fail };
 }
 
 async function render(setup = SETUP) {
@@ -556,6 +558,160 @@ describe("c-schedules", () => {
     await flush();
     expect(q(element, "c-versions").label).toBeNull();
     expect(q(element, '[data-id="daily-grid"]')).toBeNull();
+  });
+
+  // CORE-6.39
+  it("CORE-6.39: an older version's read that fails after a newer one opened fine shows no refusal over it", async () => {
+    getVersions.mockResolvedValue(VERSIONS);
+    openSchedule.mockImplementation(answerFor);
+    const element = await render();
+    const older = later();
+    openSchedule.mockReturnValueOnce(older.promise);
+    q(element, "c-versions").dispatchEvent(
+      new CustomEvent("open", { detail: { id: "s2" } })
+    );
+    await flush();
+    openSchedule.mockImplementationOnce(answerFor);
+    q(element, "c-versions").dispatchEvent(
+      new CustomEvent("open", { detail: { id: "s1" } })
+    );
+    await flush();
+    expect(q(element, "c-versions").openId).toBe("s1");
+    older.fail({ body: { message: "Lost access." } });
+    await flush();
+    expect(q(element, "c-versions").openId).toBe("s1");
+    expect(q(element, '[data-id="schedules-error"]')).toBeNull();
+  });
+
+  it("CORE-6.39: a week's list that fails after another week's list was read shows no refusal over it", async () => {
+    const weekOne = later();
+    getVersions.mockReturnValueOnce(weekOne.promise);
+    openSchedule.mockImplementation(answerFor);
+    const element = await render();
+    getVersions.mockResolvedValueOnce(VERSIONS);
+    q(element, '[data-id="week"]').dispatchEvent(
+      new CustomEvent("change", { detail: { value: "w2" } })
+    );
+    await flush();
+    expect(q(element, "c-versions").label).toBe("Before my changes");
+    weekOne.fail({ body: { message: "Lost access." } });
+    await flush();
+    expect(q(element, "c-versions").label).toBe("Before my changes");
+    expect(q(element, '[data-id="schedules-error"]')).toBeNull();
+  });
+
+  // CORE-6.39: each read is its own, also when the same week is chosen again (Week 1, 2, 1).
+  const pickWeek = async (element, value) => {
+    q(element, '[data-id="week"]').dispatchEvent(
+      new CustomEvent("change", { detail: { value } })
+    );
+    await flush();
+  };
+
+  it("CORE-6.39: Week 1, then 2, then 1: the first Week 1 read failing late shows no refusal over the last", async () => {
+    const first = later();
+    getVersions.mockReturnValueOnce(first.promise);
+    openSchedule.mockImplementation(answerFor);
+    const element = await render();
+    getVersions.mockResolvedValue(VERSIONS);
+    await pickWeek(element, "w2");
+    await pickWeek(element, "w1");
+    expect(q(element, "c-versions").label).toBe("Before my changes");
+    first.fail({ body: { message: "Lost access." } });
+    await flush();
+    expect(q(element, "c-versions").label).toBe("Before my changes");
+    expect(q(element, '[data-id="schedules-error"]')).toBeNull();
+  });
+
+  it("CORE-6.39: Week 1, then 2, then 1: the first Week 1 list answering late never replaces the last", async () => {
+    const first = later();
+    getVersions.mockReturnValueOnce(first.promise);
+    openSchedule.mockImplementation(answerFor);
+    const element = await render();
+    getVersions.mockResolvedValue(VERSIONS);
+    await pickWeek(element, "w2");
+    await pickWeek(element, "w1");
+    first.answer([]);
+    await flush();
+    expect(q(element, "c-versions").versions).toEqual(VERSIONS);
+    expect(q(element, "c-versions").label).toBe("Before my changes");
+  });
+
+  it.each(["answers", "fails"])(
+    "CORE-6.39: a list read again that %s after the week was left and chosen again changes nothing",
+    async (how) => {
+      getVersions.mockResolvedValue(VERSIONS);
+      openSchedule.mockImplementation(answerFor);
+      const element = await render();
+      const again = later();
+      getVersions.mockReturnValueOnce(again.promise);
+      element.readAgain({ weekId: "w1", programId: "p1" });
+      await flush();
+      await pickWeek(element, "w2");
+      await pickWeek(element, "w1");
+      expect(q(element, "c-versions").versions).toEqual(VERSIONS);
+      if (how === "answers") {
+        again.answer([]);
+      } else {
+        again.fail({ body: { message: "Lost access." } });
+      }
+      await flush();
+      expect(q(element, "c-versions").versions).toEqual(VERSIONS);
+      expect(q(element, "c-versions").label).toBe("Before my changes");
+      expect(q(element, '[data-id="schedules-error"]')).toBeNull();
+    }
+  );
+
+  it("CORE-6.39: a rename saved after another week was chosen tells the pages of the week it was for", async () => {
+    getVersions.mockResolvedValue(VERSIONS);
+    openSchedule.mockImplementation(answerFor);
+    const saving = later();
+    renameSchedule.mockReturnValueOnce(saving.promise);
+    const element = await render();
+    const told = [];
+    element.addEventListener("scheduleschanged", (e) => told.push(e.detail));
+    q(element, "c-versions").dispatchEvent(
+      new CustomEvent("rename", {
+        detail: { id: "s3", name: "Last summer", onDone: jest.fn() }
+      })
+    );
+    await flush();
+    await pickWeek(element, "w2");
+    saving.answer();
+    await flush();
+    expect(told).toEqual([{ weekId: "w1", programId: "p1", season: false }]);
+  });
+
+  it("CORE-6.39: a version still opening when the last week goes is not shown", async () => {
+    getVersions.mockResolvedValue(VERSIONS);
+    const opening = later();
+    openSchedule.mockReturnValueOnce(opening.promise);
+    const element = await render();
+    element.setup = nsRecord({ ...SETUP, weeks: [] });
+    await flush();
+    opening.answer(await answerFor({ scheduleId: "s3" }));
+    await flush();
+    expect(q(element, '[data-id="daily-grid"]')).toBeNull();
+  });
+
+  it("CORE-6.39: a rename on its way is told to the page, with what to say if this screen goes", async () => {
+    getVersions.mockResolvedValue(VERSIONS);
+    openSchedule.mockImplementation(answerFor);
+    renameSchedule.mockReturnValueOnce(new Promise(() => {}));
+    const element = await render();
+    const told = [];
+    element.addEventListener("saving", (e) => told.push(e.detail));
+    q(element, "c-versions").dispatchEvent(
+      new CustomEvent("rename", {
+        detail: { id: "s3", name: "Last summer", onDone: jest.fn() }
+      })
+    );
+    await flush();
+    expect(told).toHaveLength(1);
+    expect(told[0].done()).toBe("Renamed.");
+    expect(told[0].failed({ body: { message: "Offline." } })).toContain(
+      "Offline."
+    );
   });
 
   it("renames a version, on screen and in the list", async () => {

@@ -5,6 +5,7 @@ import { counterWords } from "../lines";
 import { measureWeek } from "c/engine";
 import readAccepted from "@salesforce/apex/WeekAccepts.accepted";
 import keepAccepted from "@salesforce/apex/WeekAccepts.accept";
+import { savesTold } from "test-support/saves-told";
 import { flush } from "test-support/flush";
 
 // The Why list, the Build menu's first row (c/weekEditor), on its own, given a week's measure (c/engine measureWeek of a checked
@@ -687,6 +688,22 @@ describe("c-week-checks: the counter", () => {
       expect(q(element, '[data-id="accept-problem"]').textContent.trim()).toBe(
         "Couldn't keep this Accept with the week: Swim, 2 short · 2 groups. No access."
       );
+    });
+
+    it("CORE-6.39: an Accept being kept is told to the page, with what to say if the week goes", async () => {
+      keepAccepted.mockReturnValue(new Promise(() => {}));
+      const element = await open({
+        measure: swimSoccer(["g1", "g2"], ["g1", "g1", "g2", "g2"]),
+        scheduleId: "s1"
+      });
+      const told = savesTold(element);
+      q(element, '.accept[data-key^="under|a1|"]').click();
+      await flush();
+      expect(
+        told.map((save) => save.failed({ body: { message: "Offline." } }))
+      ).toEqual([
+        "Couldn't keep this Accept with the week: Swim, 2 short · 2 groups. Offline."
+      ]);
     });
 
     it("CORE-6.9, CORE-6.25: an Accept whose keeping had no answer says Shoresh can't tell, on screen", async () => {

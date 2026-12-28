@@ -5,6 +5,7 @@ import { suggestedCopyName, suggestedCopyStart } from "c/setupRules";
 import { failed, saveFailed } from "c/errors";
 import { electiveSeatsTitle } from "c/terms";
 import { FIELD } from "c/schema";
+import { savingNow, wholeRequest } from "c/savingNow";
 import { numberedDay } from "c/dayNames";
 import { dayLabel } from "c/scheduleViews";
 
@@ -35,7 +36,7 @@ function longDate(value) {
  * What comes along is what SeasonCopier copies (setup belongs to a season, ADR 0018 choice 10
  * for electives); what stays behind belongs to the summer it happened in (ADR 0014 choice 2,
  * ADR 0018 choice 10, decision 56).
- * Fires: copied { seasonId }, cancel.
+ * Fires: copied { seasonId }, cancel, saving (c/savingNow).
  */
 export default class CopySeason extends LightningElement {
   /** The season being copied: its Id, Name, and start and end dates. */
@@ -213,19 +214,27 @@ export default class CopySeason extends LightningElement {
   async handleCopy() {
     this.busy = true;
     this.error = null;
+    const name = this.trimmedName;
+    // CORE-6.25: with no answer the copy may be there; copying again would be refused.
+    const notCopied = (e) =>
+      saveFailed(`${this.terms.s("Season")} not copied.`, e, {
+        whether: `"${name}" was made`,
+        look: `Reload the page and look for "${name}" in the ${this.terms.sIn("Season")} list before copying again.`
+      });
+    const request = {
+      seasonId: this.season.Id,
+      newName: this.newName,
+      newStartDate: this.newStart
+    };
     try {
-      const seasonId = await copySeason({
-        seasonId: this.season.Id,
-        newName: this.newName,
-        newStartDate: this.newStart
+      const seasonId = await savingNow(this, copySeason(request), {
+        work: wholeRequest("copy a season", request),
+        done: () => `Copied "${name}".`,
+        failed: notCopied
       });
       this.dispatchEvent(new CustomEvent("copied", { detail: { seasonId } }));
     } catch (e) {
-      // CORE-6.25: with no answer the copy may be there; copying again would be refused.
-      this.error = saveFailed(`${this.terms.s("Season")} not copied.`, e, {
-        whether: `"${this.trimmedName}" was made`,
-        look: `Reload the page and look for "${this.trimmedName}" in the ${this.terms.sIn("Season")} list before copying again.`
-      });
+      this.error = notCopied(e);
     } finally {
       this.busy = false;
     }

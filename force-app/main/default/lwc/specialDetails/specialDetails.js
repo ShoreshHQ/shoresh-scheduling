@@ -3,6 +3,7 @@ import { LightningElement, api } from "lwc";
 import putOnDay from "@salesforce/apex/SpecialPlacingController.putOnDay";
 import takeOffDay from "@salesforce/apex/SpecialPlacingController.takeOffDay";
 import { saveFailed } from "c/errors";
+import { savingNow } from "c/savingNow";
 import { FIELD } from "c/schema";
 import { numberedWeekday, spokenWeekday, weekDayText } from "c/dayNames";
 import { shortClock } from "c/scheduleViews";
@@ -453,16 +454,29 @@ export default class SpecialDetails extends LightningElement {
     const asked = this.placing;
     this.placing = { ...asked, working: true };
     this.takenOff = null;
+    const { name } = this;
+    const notPut = (e) => saveFailed(`${name} wasn't put on a day.`, e);
     try {
-      const result = await putOnDay({
-        request: {
-          specialDayId: itemId,
-          weekId: asked.weekId,
-          day: asked.day,
-          // The answer to "Use this one instead?" (SpecialDayPlacing.REPLACE), or none yet.
-          answer: replace ? "replace" : null
+      const result = await savingNow(
+        this,
+        putOnDay({
+          request: {
+            specialDayId: itemId,
+            weekId: asked.weekId,
+            day: asked.day,
+            // The answer to "Use this one instead?" (SpecialDayPlacing.REPLACE), or none yet.
+            answer: replace ? "replace" : null
+          }
+        }),
+        {
+          work: `put ${itemId} on ${asked.weekId} ${asked.day}`,
+          done: ({ said }) => said,
+          failed: notPut,
+          // The day has another one: nobody is here to say which.
+          refused: ({ asks }) =>
+            asks && `${name} wasn't put on a day. That day has another one.`
         }
-      });
+      );
       if (this.itemId !== itemId) {
         return;
       }
@@ -492,7 +506,7 @@ export default class SpecialDetails extends LightningElement {
       });
     } catch (e) {
       this.placing = { ...asked, working: false };
-      this.placedSaid = saveFailed(`${this.name} wasn't put on a day.`, e);
+      this.placedSaid = notPut(e);
     }
   }
 
@@ -512,15 +526,29 @@ export default class SpecialDetails extends LightningElement {
     const itemId = this.itemId;
     this.takingOff = true;
     this.placing = null;
+    const { name } = this;
+    const notTakenOff = (e) =>
+      saveFailed(
+        `${name} wasn't taken off ${weekDayText(placed.weekName, placed.day)}.`,
+        e
+      );
     try {
-      const result = await takeOffDay({
-        request: {
-          specialDayId: itemId,
-          weekId: placed.weekId,
-          day: placed.day,
-          answer: null
+      const result = await savingNow(
+        this,
+        takeOffDay({
+          request: {
+            specialDayId: itemId,
+            weekId: placed.weekId,
+            day: placed.day,
+            answer: null
+          }
+        }),
+        {
+          work: `take ${itemId} off ${placed.key}`,
+          done: ({ said }) => said,
+          failed: notTakenOff
         }
-      });
+      );
       if (this.itemId !== itemId) {
         return;
       }
@@ -534,10 +562,7 @@ export default class SpecialDetails extends LightningElement {
         }
       });
     } catch (e) {
-      this.placedSaid = saveFailed(
-        `${this.name} wasn't taken off ${weekDayText(placed.weekName, placed.day)}.`,
-        e
-      );
+      this.placedSaid = notTakenOff(e);
     } finally {
       this.takingOff = false;
     }
