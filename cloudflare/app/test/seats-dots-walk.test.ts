@@ -174,7 +174,7 @@ describe("Elective Seats' dots, walked", () => {
           .locator("button.seat-cell:not(.seat-cell_off):visible")
           .first()
           .click();
-        await page.locator("c-elective-time").waitFor();
+        await page.locator(`c-elective-time ${id("close")}`).waitFor();
         await page.waitForTimeout(400);
         await only();
         await picture(page, `dots-popout-${String(size.width)}`);
