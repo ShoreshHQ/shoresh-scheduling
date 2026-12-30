@@ -35,8 +35,8 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 - The schedule screens open with the left menu folded to icons, so the grid has more room: Roots,
   Camp, Activities & Events, then each schedule screen, the one shown raised, each named on hover.
-  The arrow at its foot opens the full menu; setup screens open with it full, as before, and so
-  does a schedule that can be updated to match setup (2026-12-30).
+  The arrow at its foot opens the full menu; setup screens open with it full, as before. When the
+  schedule can be updated to match setup, the folded menu shows Update to Match Setup (2026-12-30).
 - The bar above a schedule spreads its groups across the width instead of bunching them on the
   left (2026-12-30).
 - Generated Schedule: a cell you change by hand is no longer locked. Rebuild still keeps it, you can
