@@ -55,12 +55,13 @@ export function saysAnything(row, columns) {
 
 /** One week's cell in a row: its count (or Draft, Final), and what of it goes; empty for a week with nothing. */
 export function clearCell(row, { key, has, going, [row]: part }) {
-  const look = !has ? "empty" : going ? "going" : "";
+  const says = has && Boolean(part.words);
+  const look = !says ? "empty" : going ? "going" : "";
   return {
     key: `${row}|${key}`,
-    going: String(going),
+    going: String(says && going),
     className: look ? `clear-cell clear-cell_${look}` : "clear-cell",
-    words: has ? part.words : null,
+    words: says ? part.words : null,
     count: part.state || Number(part.count || 0).toLocaleString("en-US"),
     stay: part.stay == null ? null : part.stay.toLocaleString("en-US")
   };
@@ -101,6 +102,8 @@ export function clearBoard(picture, weekId, t) {
     const final = ![...(week.working || []), ...(week.workingEarlier || [])]
       .length;
     const goneWord = going ? "goes" : "stays";
+    // Never assigned or finalized: nothing to say.
+    const unbuilt = final && !week.finals;
     return {
       key: week.weekId,
       name: week.name,
@@ -122,19 +125,23 @@ export function clearBoard(picture, weekId, t) {
         count: week.seats,
         words: `${week.name}, ${t.pIn("Seats")}: ${week.seats}, ${goneWord}`
       },
-      runs: {
-        state: final
-          ? `Final${week.lastFinalized ? ` · ${wholeDate(week.lastFinalized)}` : ""}`
-          : "Draft",
-        // Named, never "runs" (Greg's pick, 2026-11-12): the week's seats, draft or final.
-        words: `${week.name}, ${t.pIn("Seats")}: ${final ? "Final" : "Draft"}, ${goneWord}`
-      }
+      runs: unbuilt
+        ? { state: "", words: null }
+        : {
+            state: final
+              ? `Final${week.lastFinalized ? ` · ${wholeDate(week.lastFinalized)}` : ""}`
+              : "Draft",
+            // Named, never "runs" (Greg's pick, 2026-11-12): the week's seats, draft or final.
+            words: `${week.name}, ${t.pIn("Seats")}: ${final ? "Final" : "Draft"}, ${goneWord}`
+          }
     };
   });
   const stays = [
     [
       "sets",
-      setsBesideElectives(t, true) || t.pFirst("ElectiveSet"),
+      setsBesideElectives(t, true)
+        ? `${t.s("Elective")} Sets`
+        : t.p("ElectiveSet"),
       (picture && picture.sets) || []
     ],
     ["offerings", t.pFirst("Elective"), (picture && picture.offerings) || []],

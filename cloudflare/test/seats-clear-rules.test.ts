@@ -31,6 +31,7 @@ const week = (
   choices: 0,
   seats: 0,
   runs: 0,
+  finals: 0,
   lastFinalized: null,
   working: [],
   workingEarlier: [],
@@ -43,6 +44,7 @@ const FULL = week(W1, {
   choices: 132,
   seats: 3120,
   runs: 2,
+  finals: 2,
   lastFinalized: "2027-07-02"
 });
 const OTHER = week(W2, {
@@ -50,7 +52,8 @@ const OTHER = week(W2, {
   campersOnlyHere: 6,
   choices: 138,
   seats: 322,
-  runs: 1
+  runs: 1,
+  finals: 1
 });
 const PICTURE: SeasonPicture = {
   stamp: "abc",
@@ -129,6 +132,32 @@ describe("what Clear draws", () => {
     // The day is only seen.
     assert.equal(runs?.cells[0]?.says?.spoken, "Week 1, spots: Final, goes");
   });
+  it("a week never assigned or finalized is not called Final: its Draft / Final is empty", () => {
+    const unbuilt = week(W2, { campers: 12, choices: 36 });
+    const now = shown({ ...PICTURE, weeks: [FULL, unbuilt] });
+    assert.equal(
+      drawn(now).find((row) => row.startsWith("runs")),
+      "runs [Final · Jul\u00a02] | -"
+    );
+    // With none in any week, the row is left out.
+    const none = shown({ ...PICTURE, weeks: [unbuilt] });
+    assert.deepEqual(drawn(none), ["campers [12]", "choices [36]"]);
+  });
+  it("Shoresh's own words label what stays with each word capitalized", () => {
+    const label = (says: SeatWords) =>
+      shown(PICTURE, {}, says).table?.stays[0]?.label;
+    const standard: SeatWords = {
+      ...words,
+      p: (term) => (term === "ElectiveSet" ? "Elective Sets" : "Electives"),
+      pFirst: (term) => (term === "ElectiveSet" ? "Elective sets" : "Electives")
+    };
+    assert.equal(label(standard), "Elective Sets");
+    const chug = (): string => "Chug";
+    assert.equal(
+      label({ ...words, s: chug, p: chug, pFirst: chug }),
+      "Chug Sets"
+    );
+  });
   it("sets, electives and linked choices stay, each with how many; none is left out", () => {
     const stays = (says?: SeatWords) =>
       shown(PICTURE, {}, says).table?.stays.map(({ label, spoken }) => [
@@ -143,7 +172,7 @@ describe("what Clear draws", () => {
     const chug = (): string => "Chug";
     assert.equal(
       stays({ ...words, s: chug, p: chug, pFirst: chug })?.[0]?.[0],
-      "Chug sets"
+      "Chug Sets"
     );
   });
   it("a row that is 0 in every week is left out, but not for campers that stay", () => {
@@ -411,6 +440,37 @@ it("setup taken away while a Clear is sent: how it ended is said by the season's
         : { words: `Summer 2027: ${FAILED}`, isElsewhere: true }
     );
   }
+});
+
+describe("ELECT-5.17: a Clear too large for one request, with no seats to carry it on", () => {
+  const PART = { campers: 3000, campersLeft: 1500 };
+  const MORE = "Cleared 3,000 of 4,500 camper. Press Clear again for the rest.";
+
+  it("says how far it got, draws the season again, and Clear is pressed for the rest", async () => {
+    const at = await clearing();
+    void at.clear.clear();
+    at.told();
+    await at.next("clear").answer(PART);
+    assert.equal(at.panel()?.problem, MORE);
+    await at.next("picture").answer({ ...PICTURE, stamp: "def" });
+    assert.equal(at.panel()?.problem, MORE);
+    assert.deepEqual(at.told(), [["ended", { isDone: false, wasOpen: true }]]);
+    void at.clear.clear();
+    assert.equal((at.next("clear").sent as { stamp: string }).stamp, "def");
+  });
+  it("left meanwhile, the seats screen says it, by the season's name once elsewhere", async () => {
+    const at = await clearing();
+    void at.clear.clear();
+    at.clear.leave();
+    at.goesToSeason({ id: "se2", name: "Summer 2028" });
+    at.told();
+    await at.next("clear").answer(PART);
+    assert.deepEqual(at.told(), [
+      { words: `Summer 2027: ${MORE}`, isElsewhere: true },
+      ["ended", { isDone: false, wasOpen: false }]
+    ]);
+    assert.equal(at.panel(), null);
+  });
 });
 
 describe("the season's picture", () => {

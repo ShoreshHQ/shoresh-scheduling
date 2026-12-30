@@ -132,6 +132,10 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Fixed
 
+- Clear on Elective Seats no longer says Final for a week whose seats were never assigned or
+  finalized: its Draft / Final is left empty (2026-12-30).
+- In Clear on Elective Seats, the Elective Sets label capitalizes each word; a camp's own word stays
+  as typed (2026-12-30).
 - Elective Seats: Clear says how far its own week got and how it ended. A big Clear of Week 1 left
   stopped no longer shows as the "stopped after 4,500 of 9,000" of a later Clear of Week 2, whether
   that one finished or is still going; each week keeps its own count, Week 1 stays shown as half

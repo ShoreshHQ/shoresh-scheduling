@@ -96,10 +96,34 @@ describe("the picture", () => {
     expect(view.working).toEqual([]);
   });
 
+  it("a week never assigned or finalized is not called Final: its Draft / Final is empty", () => {
+    const unbuilt = {
+      ...PICTURE.weeks[1],
+      runs: 0,
+      finals: 0,
+      working: []
+    };
+    const picture = { ...PICTURE, weeks: [PICTURE.weeks[0], unbuilt] };
+    const { columns } = clearBoard(picture, null, t);
+    expect(clearCell("runs", columns[1])).toMatchObject({
+      words: null,
+      className: "clear-cell clear-cell_empty",
+      going: "false"
+    });
+    expect(saysAnything("runs", columns)).toBe(true);
+    // The week itself has campers, so the rest of its column is drawn.
+    expect(clearCell("campers", columns[1]).words).toBe(
+      "Week 2, campers: 46, goes"
+    );
+    // With none in any week, the row is left out.
+    const none = clearBoard({ ...PICTURE, weeks: [unbuilt] }, null, t);
+    expect(saysAnything("runs", none.columns)).toBe(false);
+  });
+
   it("what stays: sets, electives (never 'offerings') and linked choices, with how many", () => {
     const view = clearBoard(PICTURE, null, t);
     expect(view.stays.map((s) => [s.label, s.count])).toEqual([
-      ["Elective sets", 2],
+      ["Elective Sets", 2],
       ["Electives", 5],
       ["Linked choices", 1]
     ]);
@@ -117,10 +141,10 @@ describe("the picture", () => {
     ]);
     const view = clearBoard(PICTURE, null, chugim);
     expect(view.stays.map((s) => s.label).slice(0, 2)).toEqual([
-      "Chug sets",
+      "Chug Sets",
       "Chugim"
     ]);
-    expect(view.stays[0].words).toBe("Chug sets: 2, stay");
+    expect(view.stays[0].words).toBe("Chug Sets: 2, stay");
   });
 
   it("a row that is 0 is left out: of what stays, and of what goes when every week has none", () => {
