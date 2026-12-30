@@ -155,6 +155,14 @@ describe("CI-13: what the pre-push hook refuses", () => {
     expectPushed(push(`${good}:refs/heads/x`));
   });
 
+  it("not the top of a stack that has main in it, the pieces below unpushed", () => {
+    commit("low.txt");
+    git("switch", "-qc", "upper");
+    commit("high.txt");
+    passes();
+    expectPushed(push("upper"));
+  });
+
   it("a commit from before ready, from an older worktree too, with a message and no crash", () => {
     git("switch", "-q", "main");
     git("switch", "-qc", "old");

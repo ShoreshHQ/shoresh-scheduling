@@ -77,6 +77,12 @@ confirms a change; it is not where we find out it is broken (`docs/ci-setup.md`,
 - Current `main` merged in, everything committed, then `npm run ready`. Push only when it says
   Ready. It takes the lock itself, so don't hold it. It doesn't run Windows, Linux, the Apex tests or
   the full browser walk, and it names them; a walk it names for your screen is worth running alone.
+- It runs everything it picked and lists every failure at once, each with the command that reruns
+  it. Fix and rerun here until it passes; only then push. After three rounds on the same failure,
+  stop patching and find the cause.
+- In a stack, name the piece below once (`npm run ready -- --base <branch>`; this clone remembers
+  it) and only what is new above it is checked. The piece below must have passed on its tip and be
+  merged into yours. A fix low down is run there, then merged upward.
 - Never `git push --no-verify`. To save unfinished work, or for a throwaway branch, push to
   `wip/<name>`. No pull request is ever opened from a `wip/` branch.
 - On a branch stacked on another, a clash in a file you didn't touch belongs to the branch below:
@@ -87,8 +93,13 @@ confirms a change; it is not where we find out it is broken (`docs/ci-setup.md`,
 
 - A builder pushes its branch and reports at once. Pushing a branch with no pull request starts no
   check. The pull request is opened after the review, with the findings fixed, so one run on GitHub
-  covers the final code. A single piece Salesforce would see goes on a `batch/` branch from the start;
-  a piece that joins a batch never has its own pull request, and runs nothing on GitHub.
+  covers the final code. A single piece Salesforce would see goes on a `batch/` branch from the start.
+- Stacks, instead of joining pieces at the end: a piece may start from the tip of a finished,
+  unmerged piece instead of `main`. Each is reviewed alone, on its diff against the piece below, and
+  none has its own pull request. Independent pieces still run side by side and join the stack when
+  finished. At most four unmerged pieces in a stack. The coordinator runs
+  `npm run ready -- --base main` on the top and opens one pull request there (a `batch/` branch when
+  Salesforce can see any of it): the one full run.
 - After opening it, run `skills/helper-brief/wait-for-run.sh <pr number> <full sha>` in the
   background: it wakes you when every check on that commit has finished.
 - A check failed: read every failed job first. A real failure means `ready` missed something: fix

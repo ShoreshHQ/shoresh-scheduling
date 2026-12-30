@@ -176,6 +176,30 @@ describe("CI-13: what runs again after a fix", () => {
   });
 });
 
+describe("CI-13: which files of a failed Jest run passed", () => {
+  it("only those its report says passed, and none without a report", () => {
+    const root = made_({
+      "report.json": "{}",
+      "a.test.js": "",
+      "b.test.js": ""
+    });
+    const report = path.join(root, "report.json");
+    const real = fs.realpathSync(root);
+    fs.writeFileSync(
+      report,
+      JSON.stringify({
+        testResults: [
+          { name: path.join(real, "a.test.js"), status: "passed" },
+          { name: path.join(real, "b.test.js"), status: "failed" }
+        ]
+      })
+    );
+    const units = ["a.test.js", "b.test.js"];
+    expect(ready.jestPassed(report, units, root)).toEqual(["a.test.js"]);
+    expect(ready.jestPassed(path.join(root, "no"), units, root)).toEqual([]);
+  });
+});
+
 describe("CI-13: what it takes from CI's own files", () => {
   it("runs every seconds-long check CI's two jobs run", () => {
     expect(ready.seconds(ROOT)).toEqual(
@@ -213,7 +237,8 @@ describe("CI-13: when a pass is recorded", () => {
   const DRIVER = `
     const ready = require(process.argv[2]);
     const mode = process.argv[3];
-    const make = () => ({ tmp: require("fs").mkdtempSync(require("os").tmpdir() + "/d-"), filters: {}, kill: () => {} });
+    let ctx;
+    const make = () => (ctx = { tmp: require("fs").mkdtempSync(require("os").tmpdir() + "/d-"), filters: {}, kill: () => {} });
     const piece = (kind, run, more = {}) => ({ kind, run, select: () => new Set([kind]), here: () => "", ...more });
     const work = () => [
       piece("first", () => { console.log("RAN first"); return true; }),
@@ -221,9 +246,13 @@ describe("CI-13: when a pass is recorded", () => {
         console.log("RAN second");
         if (mode === "stop") await new Promise((r) => setTimeout(r, 60000));
         return mode !== "fail";
-      }, mode === "cannot" ? { cannot: () => "no tool" } : mode === "missing" ? { here: () => "install it" } : {})
+      }, mode === "cannot" ? { cannot: () => "no tool" } : mode === "missing" ? { here: () => "install it" } : {}),
+      piece("files", (units) => {
+        console.log("FILES " + units.join(",") + " CHANGED " + ctx.changed.join(","));
+        return mode === "part" ? { ok: false, passed: ["one"] } : true;
+      }, { select: () => new Set(["one", "two"]) })
     ];
-    ready.main([], process.cwd(), make, work).then((c) => process.exit(c));
+    ready.main(process.argv.slice(4), process.cwd(), make, work).then((c) => process.exit(c));
   `;
   let root;
   let work;
@@ -243,10 +272,15 @@ describe("CI-13: when a pass is recorded", () => {
         stdio: "pipe"
       }
     ).trim();
-  const drive = (mode) =>
+  const drive = (mode, ...argv) =>
     spawnSync(
       process.execPath,
-      [path.join(root, "driver.js"), path.join(ROOT, "scripts/ready.js"), mode],
+      [
+        path.join(root, "driver.js"),
+        path.join(ROOT, "scripts/ready.js"),
+        mode,
+        ...argv
+      ],
       {
         cwd: work,
         env,
@@ -280,6 +314,61 @@ describe("CI-13: when a pass is recorded", () => {
     git("push", "-q", "--no-verify", "origin", "main");
   });
   afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+
+  const change = (file) => {
+    fs.writeFileSync(path.join(work, file), file);
+    git("add", "-A");
+    git("commit", "-qm", file);
+  };
+
+  it("lists every failure with its command, and keeps what passed", () => {
+    const out = drive("part");
+    expect(out.status).toBe(1);
+    expect(out.stdout).toContain("RAN second");
+    expect(out.stdout).toContain('npm run ready -- --only "files"');
+    expect(record()).toBe(false);
+    const again = drive("pass");
+    expect(again.stdout).toContain("FILES two ");
+    expect(again.stdout).not.toContain("RAN");
+    expect(record()).toBe(true);
+  });
+
+  it("reruns one check alone, which records no commit", () => {
+    const out = drive("pass", "--only", "second");
+    expect(out.status).toBe(0);
+    expect(out.stdout).toContain("RAN second");
+    expect(out.stdout).not.toContain("RAN first");
+    expect(record()).toBe(false);
+    expect(drive("pass", "--only", "nothing").status).toBe(2);
+  });
+
+  it("in a stack, checks only what is new above a piece that has passed", () => {
+    git("switch", "-qc", "lower");
+    change("low");
+    git("switch", "-qc", "upper");
+    change("high");
+    const before = drive("pass", "--base", "lower");
+    expect(before.status).toBe(2);
+    expect(before.stdout).toContain("run npm run ready there first");
+    git("switch", "-q", "lower");
+    expect(drive("pass").status).toBe(0);
+    git("switch", "-q", "upper");
+    const out = drive("pass", "--base", "lower");
+    expect(out.stdout).toContain("CHANGED high\n");
+    expect(record()).toBe(true);
+
+    // A fix low down is merged upward before anything runs above it, and is proved below first.
+    git("switch", "-q", "lower");
+    change("fix");
+    git("switch", "-q", "upper");
+    expect(drive("pass").stdout).toContain("git merge lower");
+    git("merge", "-q", "--no-edit", "lower");
+    expect(drive("pass").stdout).toContain("run npm run ready there first");
+
+    // The coordinator's run on the top measures from main.
+    const top = drive("fail", "--base", "main");
+    expect(top.stdout).not.toContain("Stacked on");
+  });
 
   it("records when everything passed, and doesn't run it twice", () => {
     expect(drive("pass").status).toBe(0);

@@ -52,7 +52,8 @@ How the coordinator puts a batch in:
 1. Each change is ready: its branch pushed with `npm run ready` passing, its reviews done and fixed.
    It has no pull request and no GitHub run of its own.
 2. Make `batch/<yyyy-mm-dd>-<n>` from the latest main and merge each ready branch into it
-   (`git merge --no-ff`), in the order its track needs. The connector's copy isn't in git, so only its
+   (`git merge --no-ff`), in the order its track needs; a stack goes in as its top branch, which
+   holds the pieces below ("Stacks", under "Run once"). The connector's copy isn't in git, so only its
    version can clash (`connect/extension/version.json`, with `Connector.resource-meta.xml`): take main's
    side of both, run `node scripts/build-connect.js --bump` once, and commit those two files.
    Any other clash: leave that change out and send it back to its track.
@@ -228,6 +229,21 @@ the tree it passed on (in `.git/ready/`, never committed), so after a fix only w
 runs again. Only a run where everything passed records the commit. It never counts as passed what it
 can't run: Windows and Linux, the Apex compile and tests, the full browser walk, and the core's long
 random camps and speed guard.
+
+When it fails, it has still run everything it picked: it lists every failure with the command that
+reruns it (`npm run ready -- --only "<name>"`), and keeps what passed, the Jest and Worker files one
+by one. Fix and rerun until it passes, and only then push; after three rounds on the same failure,
+find the cause instead of patching.
+
+**Stacks.** Pieces are stacked rather than joined at the end. A piece may start from the tip of a
+finished, unmerged piece; each is reviewed alone, against the piece below; none has a pull request;
+at most four stand unmerged. `npm run ready -- --base <branch>` records the piece below (in this
+clone's git config, `branch.<name>.readybase`) and checks only what is new above it, provided the
+piece below passed on its tip and is merged in; `--base main` clears it. A change low in the stack is
+merged upward and rerun there, only as far as it reaches. The coordinator runs `ready -- --base main`
+on the top and opens the one pull request there. No workflow runs for a pushed branch without one, so
+the pieces below cost GitHub nothing; the push block takes a stacked branch like any other, needing
+`main` somewhere in it.
 
 **The push block.** `scripts/pre-push-ready.js`, once installed in this clone
 (`node scripts/pre-push-ready.js install`; `remove` takes it out), refuses to push a branch unless

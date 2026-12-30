@@ -298,6 +298,89 @@ function unproved(wanted, { kind, tree, passes, select, diff }) {
   });
 }
 
+/** The files of `units` a Jest JSON report says passed: none when it can't be read. */
+function jestPassed(report, units, root) {
+  const results = readJson(report).testResults || [];
+  const real = fs.realpathSync(root);
+  const good = new Set(
+    results
+      .filter((r) => r.status === "passed")
+      .map((r) => posix(path.relative(real, r.name)))
+  );
+  return units.filter((u) => good.has(u));
+}
+
+// ---------------------------------------------------------------------------- a stack of pieces
+
+/**
+ * The commit this branch's work is measured from: the finished piece below it in a stack, recorded
+ * by `--base <branch>` in this clone's git config, or main. A piece below counts only when it is
+ * merged in here and `ready` passed on its tip, so nothing under this branch goes untested.
+ */
+function stackBase(root, flag, main) {
+  let branch = "";
+  try {
+    branch = git(root, "symbolic-ref", "--quiet", "--short", "HEAD");
+  } catch {
+    // a detached HEAD has no piece below
+  }
+  if (!branch) {
+    return flag
+      ? { why: "--base needs a branch checked out" }
+      : { commit: main, name: "main" };
+  }
+  const key = `branch.${branch}.readybase`;
+  let name = flag;
+  if (!name) {
+    try {
+      name = git(root, "config", "--get", key);
+    } catch {
+      name = "main";
+    }
+  }
+  if (name === "main") {
+    if (flag) {
+      try {
+        git(root, "config", "--unset", key);
+      } catch {
+        // none recorded
+      }
+    }
+    return { commit: main, name };
+  }
+  let tip;
+  try {
+    tip = git(root, "rev-parse", "--verify", `refs/heads/${name}^{commit}`);
+  } catch {
+    return {
+      why: `the piece below, ${name}, isn't a branch here: name it again with --base <branch>, or --base main`
+    };
+  }
+  const isIn = (commit, of) => {
+    try {
+      git(root, "merge-base", "--is-ancestor", commit, of);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  if (isIn(tip, main)) return { commit: main, name: "main" };
+  if (!isIn(tip, "HEAD")) {
+    return {
+      why: `the piece below, ${name}, has commits this branch lacks: git merge ${name}, then run this again`
+    };
+  }
+  const tree = git(root, "rev-parse", `${tip}^{tree}`);
+  const record = readJson(path.join(recordDir(root), "pass", `${tree}.json`));
+  if (record.tree !== tree || !record.finished) {
+    return {
+      why: `the piece below, ${name}, has no passing run on its tip: run npm run ready there first`
+    };
+  }
+  if (flag) git(root, "config", key, name);
+  return { commit: tip, name };
+}
+
 // ---------------------------------------------------------------------------- the pieces of work
 
 /**
@@ -440,6 +523,19 @@ function pieces(ctx) {
       { heavy: true }
     );
   }
+  // A run that failed still keeps the files that passed, so a fix doesn't run them again.
+  const jestFiles = async (units, more = []) => {
+    const report = path.join(ctx.tmp, "jest.json");
+    fs.rmSync(report, { force: true });
+    const ok = await jest([
+      ...more,
+      "--json",
+      `--outputFile=${report}`,
+      "--runTestsByPath",
+      ...units
+    ]);
+    return { ok, passed: ok ? units : jestPassed(report, units, root) };
+  };
   const jestSelect = (files) => ctx.jestUnits(files);
   add({
     kind: "jest",
@@ -456,7 +552,7 @@ function pieces(ctx) {
       }
       return covered;
     },
-    run: (units) => jest(["--runTestsByPath", ...units])
+    run: (units) => jestFiles(units)
   });
   add({
     kind: "jest as if namespaced",
@@ -472,12 +568,10 @@ function pieces(ctx) {
         ? ctx.namespacedUnits(files)
         : new Set(),
     run: (units) =>
-      jest([
+      jestFiles(units, [
         "--config",
         "jest.namespaced.config.js",
-        "--passWithNoTests",
-        "--runTestsByPath",
-        ...units
+        "--passWithNoTests"
       ])
   });
 
@@ -583,24 +677,31 @@ function pieces(ctx) {
       { heavy: true, here: installed }
     );
   }
-  add({
-    kind: "worker",
-    heavy: true,
-    here: installed,
-    select: workerSelect,
-    run: (units) =>
-      wasm() &&
-      sh(
+  const testFiles = async (units, before) => {
+    if (!(await before())) return false;
+    const passed = [];
+    for (const unit of units) {
+      const ok = await sh(
         "node",
         [
           "--test",
           "--import",
           "./test/limit.ts",
           "--test-concurrency=1",
-          ...units.map((u) => path.relative("cloudflare", u))
+          path.relative("cloudflare", unit)
         ],
         { cwd: "cloudflare" }
-      )
+      );
+      if (ok) passed.push(unit);
+    }
+    return { ok: passed.length === units.length, passed };
+  };
+  add({
+    kind: "worker",
+    heavy: true,
+    here: installed,
+    select: workerSelect,
+    run: (units) => testFiles(units, wasm)
   });
   add({
     kind: "walk",
@@ -616,18 +717,9 @@ function pieces(ctx) {
         )
       ),
     run: (units) =>
-      wasm() &&
-      sh("node", ["app/build.ts"], { cwd: "cloudflare" }) &&
-      sh(
-        "node",
-        [
-          "--test",
-          "--import",
-          "./test/limit.ts",
-          "--test-concurrency=1",
-          ...units.map((u) => path.relative("cloudflare", u))
-        ],
-        { cwd: "cloudflare" }
+      testFiles(
+        units,
+        () => wasm() && sh("node", ["app/build.ts"], { cwd: "cloudflare" })
       )
   });
 
@@ -841,6 +933,11 @@ function refusal(root, { fetch = true } = {}) {
 
 async function main(argv, root, make = context, work = pieces) {
   const planOnly = argv.includes("--plan");
+  const value = (flag) => {
+    const at = argv.indexOf(flag);
+    return at >= 0 ? argv[at + 1] || "" : "";
+  };
+  const only = value("--only");
   const bodyAt = argv.indexOf("--pr-body");
   const prBody = bodyAt >= 0 ? fs.readFileSync(argv[bodyAt + 1], "utf8") : "";
   const why = refusal(root);
@@ -851,7 +948,15 @@ async function main(argv, root, make = context, work = pieces) {
   const tree = git(root, "rev-parse", "HEAD^{tree}");
   const commit = git(root, "rev-parse", "HEAD");
   const mainSha = git(root, "rev-parse", "origin/main");
-  const changed = diffNames(root, mainSha, "HEAD");
+  const base = stackBase(root, value("--base"), mainSha);
+  if (base.why) {
+    console.log(`Not run: ${base.why}.`);
+    return 2;
+  }
+  if (base.name !== "main") {
+    console.log(`Stacked on ${base.name}: checking what is new since it.`);
+  }
+  const changed = diffNames(root, base.commit, "HEAD");
   const ctx = make(root, mainSha, prBody);
   ctx.changed = changed;
   const dir = recordDir(root);
@@ -878,7 +983,13 @@ async function main(argv, root, make = context, work = pieces) {
   const failed = [];
   const notHere = [];
   try {
-    for (const piece of work(ctx)) {
+    const all = work(ctx);
+    const chosen = only ? all.filter((p) => p.kind === only) : all;
+    if (only && !chosen.length) {
+      console.log(`Not run: there is no check called "${only}".`);
+      return 2;
+    }
+    for (const piece of chosen) {
       const wanted = [...piece.select(changed)];
       if (!wanted.length) continue;
       const covered = piece.skip ? piece.skip() : new Set();
@@ -925,20 +1036,19 @@ async function main(argv, root, make = context, work = pieces) {
         });
         holding = true;
       }
-      const ok = await piece.run(todo);
+      const result = await piece.run(todo);
       release();
-      if (!ok) {
-        failed.push(label);
-        continue;
-      }
+      const ok = typeof result === "object" ? result.ok : result;
+      const good = typeof result === "object" ? result.passed : ok ? todo : [];
       if (!unchanged()) {
         failed.push(`${label}: the tree changed while it ran`);
         break;
       }
-      passed.push(label);
       const now = readJson(passesFile);
-      for (const unit of todo) now[`${piece.kind}:${unit}`] = tree;
+      for (const unit of good) now[`${piece.kind}:${unit}`] = tree;
       writeJson(passesFile, now);
+      if (ok) passed.push(label);
+      else failed.push(`${label}: npm run ready -- --only "${piece.kind}"`);
     }
   } finally {
     release();
@@ -954,7 +1064,10 @@ async function main(argv, root, make = context, work = pieces) {
   };
   list("Passed now", passed);
   list("Passed before, and nothing since can affect it", already);
-  list("FAILED", failed);
+  list(
+    "FAILED (fix all of them, then rerun; each line's command reruns one)",
+    failed
+  );
   list(
     "Not checked here",
     notHere.map((n) => `${n.label}: ${n.why}`)
@@ -968,6 +1081,12 @@ async function main(argv, root, make = context, work = pieces) {
     walks
   );
   if (planOnly) return 0;
+  if (only && !failed.length && !notHere.some((n) => n.blocks)) {
+    console.log(
+      "\nThat one passed. Now npm run ready, which records the commit."
+    );
+    return 0;
+  }
   if (failed.length || notHere.some((n) => n.blocks) || !unchanged()) {
     console.log("\nNot ready: no record written, so a push is refused.");
     return 1;
@@ -976,6 +1095,7 @@ async function main(argv, root, make = context, work = pieces) {
     tree,
     commit,
     main: mainSha,
+    base: base.name,
     finished: new Date().toISOString(),
     passed: [...passed, ...already],
     notChecked: notHere.map((n) => n.label)
@@ -1001,6 +1121,8 @@ module.exports = {
   closure,
   unproved,
   onlyGitHub,
+  jestPassed,
+  stackBase,
   reaching,
   onlyScripts,
   refusal,
