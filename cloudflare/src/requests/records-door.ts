@@ -3,7 +3,7 @@
  * season's setup (screens/records/web.ts asks them).
  */
 import { bytesOf } from "./body.ts";
-import { logFailure } from "./log.ts";
+import { logFailure } from "../log.ts";
 import { HEADERS, refusal } from "./replies.ts";
 import { statusOf } from "./status.ts";
 

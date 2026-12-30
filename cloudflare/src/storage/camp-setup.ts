@@ -6,7 +6,7 @@
  * whatever its size, and none meets SQLite's limit on values. What a row points at is written before
  * it, and taken out after it, so every statement leaves every link whole.
  */
-import type { Core } from "./core.ts";
+import type { Core } from "../core/core.ts";
 import {
   columns,
   formatOf,
@@ -16,27 +16,27 @@ import {
   withYesOrNo,
   type Row
 } from "./camp-week.ts";
-import type { Person } from "./people.ts";
-import type { Answer } from "../../screens/records/failure.ts";
-import { OTHER_PROGRAM_KINDS } from "../../screens/records/other-programs.ts";
+import type { Person } from "../access/people.ts";
+import type { Answer } from "../../../screens/records/failure.ts";
+import { OTHER_PROGRAM_KINDS } from "../../../screens/records/other-programs.ts";
 import {
   LIST_KINDS,
   rowKinds,
   type Kind,
   type SeasonSetup,
   type SetupSaved
-} from "../../screens/records/setup.ts";
+} from "../../../screens/records/setup.ts";
 import {
   type KeptSchedule,
   type SetupKept,
   type SetupWrite
-} from "../../screens/records/setup-store.ts";
+} from "../../../screens/records/setup-store.ts";
 import {
   setupWordsIn,
   setupWordsRequest,
   type CampWordsNow,
   type SetupWordsAnswer
-} from "../../screens/records/setup-words.ts";
+} from "../../../screens/records/setup-words.ts";
 
 interface Table {
   readonly table: string;

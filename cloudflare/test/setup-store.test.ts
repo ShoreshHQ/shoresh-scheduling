@@ -58,7 +58,7 @@ import { answerTo, generated, replyTo } from "./engine.ts";
 import { startPlace, type Place } from "./place.ts";
 import { setupUnderTest } from "./setup-place.ts";
 
-/** The most a request may hold (src/records-door.ts). */
+/** The most a request may hold (src/requests/records-door.ts). */
 const MOST_BYTES = 2 * 1024 * 1024;
 
 const EVERY_CASE = { ...setupCases, ...clashCases, ...specialCases };

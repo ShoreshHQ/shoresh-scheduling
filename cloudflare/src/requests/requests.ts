@@ -6,23 +6,23 @@
  * by accident".
  */
 import { insideBase } from "./base-path.ts";
-import { theCamp, type Camp, type SetupAction } from "./camp.ts";
-import type { Ask } from "./keys.ts";
-import { logFailure } from "./log.ts";
-import { fromOwnPage } from "./own-page.ts";
-import { opensPage, PAGE_FILES, refusalPage } from "./page.ts";
+import { theCamp, type Camp, type SetupAction } from "../storage/camp.ts";
+import type { Ask } from "../access/keys.ts";
+import { logFailure } from "../log.ts";
+import { fromOwnPage } from "../access/own-page.ts";
+import { opensPage, PAGE_FILES, refusalPage } from "../page/page.ts";
 import {
   listFrom,
   personWith,
   withOwner,
   type People,
   type Person
-} from "./people.ts";
+} from "../access/people.ts";
 import { answerRecords } from "./records-door.ts";
 import { answer, refusal, refusalInWords, unexplained } from "./replies.ts";
-import { rightsOf, type Action } from "./roles.ts";
-import { settingsOf, type Env } from "./settings.ts";
-import { SignIn } from "./sign-in.ts";
+import { rightsOf, type Action } from "../access/roles.ts";
+import { settingsOf, type Env } from "../settings.ts";
+import { SignIn } from "../access/sign-in.ts";
 import { buildWeek } from "./week.ts";
 
 /** What differs between a camp's Shoresh and one on a developer's computer. */

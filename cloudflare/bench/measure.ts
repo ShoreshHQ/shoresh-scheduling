@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { firstRequest, meanCpuMs } from "../local/processes.ts";
 import { startLocal, type LocalServer } from "../local/server.ts";
-import { Core, startEngine, type Engine } from "../src/core.ts";
+import { Core, startEngine, type Engine } from "../src/core/core.ts";
 import { weekCases, weekFiles, workCounts } from "../test/rulebook.ts";
 
 /** Cloudflare's published limits, read 2026-12-24 (README.md has the pages). */

@@ -121,28 +121,28 @@ computer for a touch screen, and a cell scrolled behind the times column was jud
 
 | Path                                                           | What it does                                                                                                                                                                             |
 | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/core.ts`                                                  | The one doorway to the Rust core; everything else asks through it                                                                                                                        |
+| `src/core/core.ts`                                                  | The one doorway to the Rust core; everything else asks through it                                                                                                                        |
 | `src/worker.ts`                                                | What Cloudflare runs                                                                                                                                                                     |
-| `src/requests.ts`                                              | Every request's path: sign-in, person, address, role                                                                                                                                     |
-| `src/own-page.ts`                                              | Whether a change came from Shoresh's own page                                                                                                                                            |
-| `src/sign-in.ts`                                               | Checks Access's token; `src/keys.ts` holds the team's keys                                                                                                                               |
-| `src/people.ts`                                                | Who the camp lets in; `src/roles.ts` says what each may do                                                                                                                               |
+| `src/requests/requests.ts`                                              | Every request's path: sign-in, person, address, role                                                                                                                                     |
+| `src/access/own-page.ts`                                              | Whether a change came from Shoresh's own page                                                                                                                                            |
+| `src/access/sign-in.ts`                                               | Checks Access's token; `src/access/keys.ts` holds the team's keys                                                                                                                               |
+| `src/access/people.ts`                                                | Who the camp lets in; `src/access/roles.ts` says what each may do                                                                                                                               |
 | `src/settings.ts`                                              | What the camp's owner sets                                                                                                                                                               |
-| `src/week.ts`                                                  | `POST /week`: builds a week; `src/status.ts` its status                                                                                                                                  |
-| `src/records-door.ts`                                          | `POST /records/...` for a week and `POST /setup/...` for a season's setup                                                                                                                |
-| `src/camp.ts`                                                  | The camp's Durable Object                                                                                                                                                                |
-| `src/camp-week.ts`                                             | A week opened from its tables; a built one, a change by hand or a lock saved                                                                                                             |
-| `src/camp-setup.ts`                                            | A season's setup in its tables                                                                                                                                                           |
-| `src/migrations.ts`                                            | The tables, in numbered steps                                                                                                                                                            |
+| `src/requests/week.ts`                                                  | `POST /week`: builds a week; `src/requests/status.ts` its status                                                                                                                                  |
+| `src/requests/records-door.ts`                                          | `POST /records/...` for a week and `POST /setup/...` for a season's setup                                                                                                                |
+| `src/storage/camp.ts`                                                  | The camp's Durable Object                                                                                                                                                                |
+| `src/storage/camp-week.ts`                                             | A week opened from its tables; a built one, a change by hand or a lock saved                                                                                                             |
+| `src/storage/camp-setup.ts`                                            | A season's setup in its tables                                                                                                                                                           |
+| `src/storage/migrations.ts`                                            | The tables, in numbered steps                                                                                                                                                            |
 | `../screens/records/`                                          | What a screen asks and what every place answers (`../screens/README.md`)                                                                                                                 |
-| `src/base-path.ts`                                             | Which addresses are the Worker's                                                                                                                                                         |
+| `src/requests/base-path.ts`                                             | Which addresses are the Worker's                                                                                                                                                         |
 | `page/`                                                        | The page: draws what `../screens/week/` says, and runs the core in a background worker so it never freezes                                                                               |
 | `build/page.ts`                                                | Builds it into one file the Worker holds (`npm run page`; `npm run dev` and the tests do it themselves). Today's own styles, tokens and fonts are read from `../force-app`, never copied |
-| `src/page.ts`, `src/packed.ts`                                 | Gives out the page's files with their headers; how they are packed                                                                                                                       |
+| `src/page/page.ts`, `src/page/packed.ts`                                 | Gives out the page's files with their headers; how they are packed                                                                                                                       |
 | `build/trial.ts`, `trial/`, `../screens/records/in-browser.ts` | The open trial: its build, its camps (data), its settings and styles; the records kept in the visitor's tab                                                                              |
 | `bench/`                                                       | The measuring, and the three made-up camps it uses                                                                                                                                       |
 | `wrangler.jsonc`                                               | The Worker's settings                                                                                                                                                                    |
-| `src/engine.ts`, `src/body.ts`, `src/replies.ts`, `src/log.ts` | The core as this Worker loads it; a request's bytes up to a limit; the Worker's own answers; what a failure leaves in the log: its kind, never a name or camp data                       |
+| `src/core/engine.ts`, `src/requests/body.ts`, `src/requests/replies.ts`, `src/log.ts` | The core as this Worker loads it; a request's bytes up to a limit; the Worker's own answers; what a failure leaves in the log: its kind, never a name or camp data                       |
 | `local/`                                                       | Starts it on this computer, with a made-up Access, people and camp, and a door to its tables (`local/worker.ts`, never uploaded); stops anything that would upload it                    |
 
 `BASE_PATH` in `wrangler.jsonc` says where on its site the Worker lives: `/`, or a path such as
@@ -167,11 +167,11 @@ Anything else is refused in one plain sentence. Why goes to the Worker's own log
 | See who may use Shoresh (`choosePeople`)      | Yes   | No        |
 
 These are today's roles for people on Salesforce: the admin, and the Shoresh Scheduler permission set
-(`docs/conversion/core.md`, section 5). `src/roles.ts` is the only table, and every address in
-`src/requests.ts` must name what it needs. Nothing accepts terms or changes the list yet.
+(`docs/conversion/core.md`, section 5). `src/access/roles.ts` is the only table, and every address in
+`src/requests/requests.ts` must name what it needs. Nothing accepts terms or changes the list yet.
 
 **The camp keeps its list of people with its records**, in the Durable Object (`person`,
-`src/migrations.ts`). It is read afresh for every request and never held on to: someone taken off it
+`src/storage/migrations.ts`). It is read afresh for every request and never held on to: someone taken off it
 is refused at their next request. A camp starts with nobody on it. **No screen or address changes it
 yet; that comes later.**
 
@@ -229,11 +229,11 @@ Tests are in `sign-in.test.ts` unless named.
 | A scheduler does what only an admin may              | The roles table, read in one place                                                                                                                                               | "may do just what the table says"                                                                  |
 | Someone taken off the list still gets in             | The list is read for each request, never held on to                                                                                                                              | `who-may.test.ts`, "someone taken off it..."                                                       |
 | A browser says someone else saved a week             | The person comes from the checked sign-in alone, and the Worker tells the records                                                                                                | `who-may.test.ts`, "what the browser says..."                                                      |
-| Another way to the records                           | `src/requests.ts` is the only one: every address is a route there and names what it needs                                                                                        | `who-may.test.ts`; "every address asks for a sign-in first"                                        |
+| Another way to the records                           | `src/requests/requests.ts` is the only one: every address is a route there and names what it needs                                                                                        | `who-may.test.ts`; "every address asks for a sign-in first"                                        |
 | A setting is missing or mistyped                     | Nobody is let in                                                                                                                                                                 | "missing or wrong settings let nobody in"                                                          |
 | Another site sends a change as a signed-in person    | A change must name Shoresh's own site (`Origin`) and be JSON, which a form or link can't send                                                                                    | "a request that isn't from Shoresh's own page"; `uploaded.test.ts`, "a change from..."             |
 | It goes online by accident                           | The next section                                                                                                                                                                 | `not-online.test.ts`                                                                               |
-| The page's files are a way round sign-in             | They are answered by `src/requests.ts` like any address, after sign-in, and need `seeCamp`. Browsers may keep them but ask again each time                                       | `files.test.ts`; `uploaded.test.ts`, "gives none of the page's files..."                           |
+| The page's files are a way round sign-in             | They are answered by `src/requests/requests.ts` like any address, after sign-in, and need `seeCamp`. Browsers may keep them but ask again each time                                       | `files.test.ts`; `uploaded.test.ts`, "gives none of the page's files..."                           |
 | A script put into the page, by a name or otherwise   | A strict policy: only the page's own files, nothing inline, nothing from elsewhere, never inside another site's frame. WebAssembly is the one thing let in. Names go in as text  | `files.test.ts`; `page.test.ts`, "stops scripts and styles..."                                     |
 
 **Not defended: a script running on the same site.** When Shoresh lives at a path such as `/try`, the
@@ -241,8 +241,8 @@ rest of the site is, to a browser, the same place. A harmful script on the publi
 signed-in person who opens it. Nothing the Worker checks can tell them apart. A camp's real Shoresh
 should have an address of its own (one only it uses, on the camp's domain).
 
-**No library checks the token.** It is one algorithm and four claims, so `src/sign-in.ts` and
-`src/keys.ts` use the crypto built into the platform. `jose`, the library in Cloudflare's example, is well
+**No library checks the token.** It is one algorithm and four claims, so `src/access/sign-in.ts` and
+`src/access/keys.ts` use the crypto built into the platform. `jose`, the library in Cloudflare's example, is well
 kept, but would be the Worker's only outside code, for the part that matters most.
 
 ## It can't go online by accident

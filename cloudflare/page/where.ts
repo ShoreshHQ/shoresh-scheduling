@@ -22,7 +22,7 @@ export const HAS_SIGN_IN = true;
 export function opening(): Opening {
   const asked = new URLSearchParams(location.search);
   return {
-    // The page is at the base path, with a / at its end (src/page.ts).
+    // The page is at the base path, with a / at its end (src/page/page.ts).
     records: () =>
       recordsOnTheWeb(new URL(".", location.href).href.slice(0, -1)),
     files: "",

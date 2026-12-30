@@ -13,8 +13,8 @@ import { Miniflare, Response as Answer } from "miniflare";
 import ts from "typescript";
 import { BUILT, buildPage } from "../build/page.ts";
 import { published, startAccess } from "../local/access.ts";
-import { fromOwnPage } from "../src/own-page.ts";
-import { unpack } from "../src/packed.ts";
+import { fromOwnPage } from "../src/access/own-page.ts";
+import { unpack } from "../src/page/packed.ts";
 
 const FOLDER = path.resolve(import.meta.dirname, "..");
 /** Where the built files would be, if they were written. */
@@ -154,7 +154,7 @@ describe("the Worker that would be uploaded", () => {
 
   it("has nothing in it but src/, what a screen asks, the core, and the page", () => {
     const inside = Object.keys(bundle.metafile.inputs);
-    assert.ok(inside.includes("src/requests.ts"));
+    assert.ok(inside.includes("src/requests/requests.ts"));
     assert.deepEqual(
       inside.filter(
         (file) =>

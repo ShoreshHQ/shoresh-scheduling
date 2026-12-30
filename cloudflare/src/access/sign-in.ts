@@ -6,7 +6,7 @@
  */
 import { Keys, signed, type Ask } from "./keys.ts";
 import { emailOf } from "./people.ts";
-import type { Settings } from "./settings.ts";
+import type { Settings } from "../settings.ts";
 
 /** Why a sign-in was refused: for the Worker's own log, never for the person. */
 export type Problem =

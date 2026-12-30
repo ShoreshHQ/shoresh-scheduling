@@ -3,17 +3,17 @@
  * It answers one request at a time from its own SQLite, so nothing changes under a read or a save.
  */
 import { DurableObject } from "cloudflare:workers";
-import { refused, type Answer } from "../../screens/records/failure.ts";
-import { whatToRead } from "../../screens/records/records.ts";
-import { changeSent } from "../../screens/records/sent.ts";
-import { readAs, type Shape } from "../../screens/records/shape.ts";
+import { refused, type Answer } from "../../../screens/records/failure.ts";
+import { whatToRead } from "../../../screens/records/records.ts";
+import { changeSent } from "../../../screens/records/sent.ts";
+import { readAs, type Shape } from "../../../screens/records/shape.ts";
 import {
   setupChange,
   setupToRead,
   usesToRead,
   weekToStart
-} from "../../screens/records/setup.ts";
-import { printOf, SetupStore } from "../../screens/records/setup-store.ts";
+} from "../../../screens/records/setup.ts";
+import { printOf, SetupStore } from "../../../screens/records/setup-store.ts";
 import {
   askIn,
   CampSetupRows,
@@ -21,10 +21,10 @@ import {
   forOtherPrograms
 } from "./camp-setup.ts";
 import { CampWeeks } from "./camp-week.ts";
-import { core } from "./engine.ts";
-import { logFailure } from "./log.ts";
+import { core } from "../core/engine.ts";
+import { logFailure } from "../log.ts";
 import { migrate } from "./migrations.ts";
-import type { Listed, Person } from "./people.ts";
+import type { Listed, Person } from "../access/people.ts";
 
 export type SetupAction = "read" | "uses" | "save" | "start-week";
 

@@ -1,4 +1,4 @@
-import type { Reply } from "./core.ts";
+import type { Reply } from "../core/core.ts";
 
 /** The status a web door gives each kind of reply (core-shape.md, section 2). */
 export function statusOf(kind: Reply["kind"]): number {

@@ -17,7 +17,7 @@ import {
 import { OPEN_REASONS, type Change } from "../../screens/records/records.ts";
 import { recordsOnTheWeb, type Send } from "../../screens/records/web.ts";
 import { benchCamp } from "../local/made-up.ts";
-import { answerRecords } from "../src/records-door.ts";
+import { answerRecords } from "../src/requests/records-door.ts";
 
 const WEEK = {
   what: "week",

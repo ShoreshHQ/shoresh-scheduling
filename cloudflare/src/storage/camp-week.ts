@@ -6,14 +6,14 @@ import {
   changedSince,
   refused,
   type Answer
-} from "../../screens/records/failure.ts";
+} from "../../../screens/records/failure.ts";
 import {
   lockedAt,
   lockGateRequest,
   savedByHand,
   seenAfter,
   type ChangedRow
-} from "../../screens/records/edited.ts";
+} from "../../../screens/records/edited.ts";
 import {
   item,
   setupKinds,
@@ -25,23 +25,23 @@ import {
   type Notes,
   type Saved,
   type WhatToRead
-} from "../../screens/records/records.ts";
+} from "../../../screens/records/records.ts";
 import {
   otherProgramsIn,
   otherProgramsRequest,
   type OtherProgramUse
-} from "../../screens/records/other-programs.ts";
-import { PROGRAMS_OWN } from "../../screens/records/rows-of-program.ts";
-import { list, readAs } from "../../screens/records/shape.ts";
+} from "../../../screens/records/other-programs.ts";
+import { PROGRAMS_OWN } from "../../../screens/records/rows-of-program.ts";
+import { list, readAs } from "../../../screens/records/shape.ts";
 import {
   builtRows,
   hasLock,
   named as namedItems,
   staysIn
-} from "../../screens/records/week-checks.ts";
-import { replacedIn } from "../../screens/setup/special-items.ts";
-import type { Core } from "./core.ts";
-import type { Person } from "./people.ts";
+} from "../../../screens/records/week-checks.ts";
+import { replacedIn } from "../../../screens/setup/special-items.ts";
+import type { Core } from "../core/core.ts";
+import type { Person } from "../access/people.ts";
 
 export type Row = Record<string, SqlStorageValue>;
 

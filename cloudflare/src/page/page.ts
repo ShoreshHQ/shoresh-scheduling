@@ -3,7 +3,7 @@
  * requests.ts, after its sign-in and role checks like everything else: nothing on Cloudflare serves
  * them on its own, so no setting can open a way past sign-in.
  */
-import built from "../page/built/page.bin";
+import built from "../../page/built/page.bin";
 import { unpack, type PageFile } from "./packed.ts";
 import { HEADERS, NOTHING_ELSE, POLICY } from "./policy.ts";
 

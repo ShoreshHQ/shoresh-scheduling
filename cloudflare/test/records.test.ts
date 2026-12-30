@@ -51,7 +51,7 @@ import {
 } from "./place.ts";
 import { plain, weekCases, weekFiles, workCounts } from "./rulebook.ts";
 
-/** The most a request may hold (src/records-door.ts). */
+/** The most a request may hold (src/requests/records-door.ts). */
 const MOST_BYTES = 2 * 1024 * 1024;
 
 let place: Place;

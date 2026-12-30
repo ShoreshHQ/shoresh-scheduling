@@ -3,7 +3,7 @@
  * core's own reply, byte for byte.
  */
 import { bytesOf } from "./body.ts";
-import { core } from "./engine.ts";
+import { core } from "../core/engine.ts";
 import { HEADERS, refusal } from "./replies.ts";
 import { statusOf } from "./status.ts";
 
