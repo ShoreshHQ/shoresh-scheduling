@@ -4,8 +4,8 @@ A short companion to `docs/adr/0035-the-shape-of-the-codebase.md`. Greg was show
 engineering workflow written for another project. This page takes its ideas, in our own words, and
 says for each whether Shoresh **enforces** it (a check refuses the mistake), has it only **written
 down** (it depends on an agent remembering), is **missing and worth having**, or is **not a fit**.
-Where it and our rules differ, ours win. Nothing here is installed; the pilot at the end is a
-proposal for Greg.
+Where it and our rules differ, ours win. Nothing here is installed by this page; the pilot at the end is being built
+separately.
 
 ## Idea by idea
 
@@ -13,7 +13,7 @@ proposal for Greg.
 | ----------------------------------------------------------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | One instructions file holds the rules, and every tool points to it                        | Enforced in practice                      | `CLAUDE.md`, `VENTURE-RULES.md`, loaded for every session in this project                                          |
 | Decisions, terms and reasons live beside the code                                         | Written down, and kept up                 | `docs/adr/`, the wiki's build log                                                                                  |
-| Permission checks on the server, for every consequential action                           | Enforced                                  | `cloudflare/src/requests.ts` (see the trace below) and Apex user mode                                              |
+| Permission checks on the server, for every consequential action                           | Enforced                                  | `cloudflare/src/requests/requests.ts` (see the trace below) and Apex user mode                                     |
 | Executable rules block mistakes even when no AI is involved                               | Enforced, widely                          | CI, lint, coverage floors, old-name and wording checks                                                             |
 | Each writer works in its own checkout                                                     | Enforced                                  | A hook refuses commits in the main checkout; worktrees under `worktrees/`                                          |
 | A behaviour change starts with a failing test                                             | Not written down                          | The deliberate-mistake runs check tests afterwards; a new walk test is proved with a planted mistake               |
@@ -29,7 +29,7 @@ proposal for Greg.
 
 ## One feature, traced (read only)
 
-Saving a camp's records online, `/records/save` in `cloudflare/src/requests.ts`:
+Saving a camp's records online, `/records/save` in `cloudflare/src/requests/requests.ts`:
 
 1. **Who may ask.** The app answers only where it is set to run (else 503). The sign-in settings
    must exist (503), the sign-in must check out (403, or 503 if the team's keys can't be reached),
@@ -40,7 +40,7 @@ Saving a camp's records online, `/records/save` in `cloudflare/src/requests.ts`:
 3. **Data.** Only then does the save reach the camp's storage, as that person.
 4. **Display.** A page that is refused shows a refusal page in words, never a blank.
 5. **Recovery.** An unexpected error is logged and answers 500; a save caps a request at 2 MB (413)
-   and answers 502 if the records don't reply (`cloudflare/src/records-door.ts`).
+   and answers 502 if the records don't reply (`cloudflare/src/requests/records-door.ts`).
 
 Each step is a single check, in one place, before the camp's data is changed (reading the
 person's role reads storage). This part is in good shape;
