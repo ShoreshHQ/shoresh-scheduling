@@ -153,6 +153,8 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
   Clear. When there are too many campers with no seats for one go, it says "Cleared 3,000 of 4,500
   campers. Press Clear again for the rest." and Clear stays on the menu until they are gone, also after the screen is opened again
   (2026-12-28).
+- Generated Schedule and Manual Build: when someone else has already made the change you make, you are
+  told "Already done." and Undo no longer takes their change out (2026-12-30, #947).
 - Generated Schedule: when you choose Use Yours over a cell someone else locked, then Undo, their lock
   comes back with their activity, so Rebuild keeps it (2026-12-28, #934).
 - Build's list counts every Open cell. It counted only those with a reason to show, so it could say
