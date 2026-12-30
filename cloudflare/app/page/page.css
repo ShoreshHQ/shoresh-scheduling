@@ -444,7 +444,10 @@ input[type="radio"] {
   /* No taller than the window, so a long list scrolls and its buttons stay in reach. */
   grid-template-rows: minmax(0, 1fr);
   place-items: center;
-  padding: 24px;
+  /* Room above it for the passing messages (.toasts below: 12px down, at most 80px tall), there
+     whether one is up or not, so nothing in the question moves when one comes or goes. 34 units is
+     102px at the smallest unit, so the room always holds them. */
+  padding: calc(var(--scheduler-u) * 34) var(--scheduler-s5) var(--scheduler-s5);
 }
 
 .slds-modal__container {
@@ -699,6 +702,14 @@ c-about .notes-rule:has(+ .notes:empty) {
   gap: 8px;
   width: min(480px, calc(100vw - 24px));
   transform: translateX(-50%);
+}
+
+/* While a question is open, messages keep to the room above it (.slds-modal): three lines show, more than fit scroll there, the
+   newest brought into sight (toast.ts), and none is ever over the question. Read out as always. */
+body:has(.slds-modal) .toasts {
+  max-height: 80px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .toast {
