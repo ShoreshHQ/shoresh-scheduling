@@ -1058,6 +1058,14 @@ describe("someone else changed the week since", () => {
     assert.equal(screen.now.byHand?.undo, null);
   });
 
+  it("they locked it already: a Lock the week holds says what it did, as any Lock does (LOCK-5.2)", async () => {
+    const screen = await opened();
+    screen.records.byAnother(theirs(0, "Swim*, Flag, Lunch, Hike, ^"));
+    await screen.lock(cell(0, 0), "Lock Bunk 1 · Monday · Period 1");
+    assert.equal(screen.said, "Locked Bunk 1, Monday, Period 1.");
+    screen.is(0, "Swim*, Flag, Lunch, Hike, ^");
+  });
+
   for (const theirArt of ["Art+", "Art"]) {
     it(`after an Undo they put the same ${theirArt} back: Redo is already done, and no Undo takes their Art out (LOCK-5.2)`, async () => {
       const screen = await opened();

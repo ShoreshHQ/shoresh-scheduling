@@ -556,7 +556,7 @@ export class SaveQueue {
     change: Change,
     { seen, marksFound, nothingWritten }: Saved
   ): Promise<void> {
-    if (entry.kind !== "undo" && nothingWritten) {
+    if ((entry.kind === "edit" || entry.kind === "redo") && nothingWritten) {
       // An edit or Redo the week already held, made by someone else: its Undo would take off what
       // they made (LOCK-5.2). Read, so it is on the screen and in the next save.
       this.#drop(entry);
