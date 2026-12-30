@@ -25,6 +25,13 @@ const NAMES = [
   "=1+1"
 ];
 const BUNKS = ["Cedar", "Cedar", "Willow", "Oak 1", "<i>Fir</i>", "toString"];
+// Said apart from the draws above, so what each seed made before is what it still makes: some of these names
+// a spreadsheet would take for a formula (the files guard them).
+const FORMULA_BUNKS = ["=Pine", "+Elm", "-Ash", "@Birch"];
+const FORMULA_WORDS = [
+  ["Camper", "=Kid", "+Kids"],
+  ["Activity", "@Act", "-Acts"]
+];
 const WORDS = [
   ["Group", "Edah", "Edot"],
   ["Seats", "Makom", "Mekomot"],
@@ -39,7 +46,7 @@ export function runViewOfSeed(seed) {
   const { saved, offerings: offered } = runOfSeed(seed);
   const r = new Draw(seed + 0x20000000);
   const divisions = [...new Set(saved.times.map((time) => time.divisionId))];
-  const groups = divisions.flatMap((divisionId, d) =>
+  const groupsDrawn = divisions.flatMap((divisionId, d) =>
     Array.from({ length: 1 + r.below(3) }, (_, i) => ({
       id: `g${d}-${i}`,
       name: r.pick(BUNKS),
@@ -48,6 +55,15 @@ export function runViewOfSeed(seed) {
         divisionId && r.chance(0.9) ? `Division ${divisionId}` : null
     }))
   );
+  const f = new Draw(seed + 0x50000000);
+  const groups = groupsDrawn.map((group) => ({
+    ...group,
+    name: f.chance(0.15) ? f.pick(FORMULA_BUNKS) : group.name,
+    divisionName:
+      group.divisionName && f.chance(0.15)
+        ? `=${group.divisionName}`
+        : group.divisionName
+  }));
   const isFinal = r.chance(0.2);
   const closed = isFinal || r.chance(0.8) ? [] : [r.pick(["o1", "o2", "o4"])];
   const times = saved.times.map(({ id, ...time }) => ({
@@ -130,14 +146,27 @@ export function runViewOfSeed(seed) {
       ? [{ t: key, a: r.pick(["a1", "a2", "a3", "a4"]), h: r.below(4), m: 4 }]
       : []
   );
-  const words = r.chance(0.5)
-    ? []
-    : WORDS.filter(() => r.chance(0.6)).map(([term, singular, plural]) => ({
-        term,
-        singular,
-        plural,
-        isCustom: true
-      }));
+  const words = (
+    r.chance(0.5)
+      ? []
+      : WORDS.filter(() => r.chance(0.6)).map(([term, singular, plural]) => ({
+          term,
+          singular,
+          plural,
+          isCustom: true
+        }))
+  ).concat(
+    f.chance(0.2)
+      ? FORMULA_WORDS.filter(() => f.chance(0.6)).map(
+          ([term, singular, plural]) => ({
+            term,
+            singular,
+            plural,
+            isCustom: true
+          })
+        )
+      : []
+  );
   const numbered = saved.times.find((time) => time.dayNumber);
   return {
     words,

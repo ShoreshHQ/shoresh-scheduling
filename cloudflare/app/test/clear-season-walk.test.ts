@@ -90,12 +90,12 @@ describe("Clear on a season of eight weeks, walked", () => {
           await pickWeek(page, nth);
           await primary.filter({ hasText: "Assign" }).click();
           await says.getByText(/^\d+ of \d+ placed\.$/).waitFor();
-          await primary.locator("button").first().click();
+          await page.locator(`${id("primary")} > [data-id="button"]`).click();
           await page.locator(id("finalize")).click();
           await says.getByText(/^Finalized: Final/).waitFor();
         }
         await page
-          .locator(`${id("build-menu")} button`)
+          .locator(`${id("build-menu")} > [data-id="button"]`)
           .first()
           .click();
         await page.locator(id("clear-open")).click();

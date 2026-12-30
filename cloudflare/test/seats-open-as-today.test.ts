@@ -60,6 +60,10 @@ interface Camp {
   readonly gone?: readonly string[];
   /** Those setup has only one seat in since. */
   readonly full?: readonly string[];
+  /** The runs whose seats were never assigned, those whose schedule changed since, and with no time to seat at. */
+  readonly unassigned?: readonly string[];
+  readonly changed?: readonly string[];
+  readonly timeless?: readonly string[];
 }
 interface Seat {
   readonly id: string;
@@ -288,6 +292,11 @@ class Both {
       null,
       steps
     );
+    // CORE-6.14: no dot but the main button's, on either screen, whatever is the matter.
+    for (const drawn of [before, now]) {
+      const text = JSON.stringify({ ...drawn, main: null });
+      assert.equal(/look-mark|"mark":true/.test(text), false, steps);
+    }
     this.#note(before);
     this.#last = now;
   }
@@ -309,6 +318,20 @@ class Both {
         /^e\d \w+: /.test(error) &&
         "said by its seats' name",
       lists.some(({ key }) => key === "moved") && "campers moved",
+      lists.some(({ key }) => key === "not-placed") && "campers not placed",
+      drawn["hasProblems"] === true && "why rows",
+      drawn["showsAssign"] === true && "Assign on the bar",
+      drawn["showsMenu"] === true &&
+        drawn["showsAssign"] !== true &&
+        "the state menu on the bar",
+      typeof drawn["stateNote"] === "string" && "a state note",
+      drawn["hasNoTimes"] === true && "no time to seat at",
+      drawn["changeable"] === true && "Edit on the bar",
+      drawn["readOnly"] === true && "read only",
+      drawn["offersNewVersion"] === true && "Change seats offered",
+      drawn["showsAssignAgain"] === true && "Assign Again on the bar",
+      String(drawn["buildName"]).endsWith(", needs a look") &&
+        "Build needs a look",
       insteadOfBoard(drawn)?.why.replaceAll("-", " "),
       pickers.length > 0 && !pickers.includes("set") && "one set",
       drawn["showsPickers"] === true && drawn["weekId"] === null && "no week",
@@ -411,6 +434,12 @@ class Both {
         }
         if (request?.name === "assignSeats") {
           const { seats, closedOfferingIds } = this.#view(its);
+          this.camp = {
+            ...this.camp,
+            unassigned: (this.camp.unassigned ?? []).filter(
+              (id) => id !== its.id
+            )
+          };
           if (isOver(change.seats ?? [], camp)) {
             return new Refused(TOO_MANY);
           }
@@ -466,15 +495,22 @@ class Both {
     );
     const { view } = this.#openers[0].runViewOfSeed(seed);
     const { closed = [], gone = [], full = [], withdrawn = [] } = this.camp;
+    const { unassigned = [], changed = [], timeless = [] } = this.camp;
+    const isTimeless = timeless.includes(its.id);
+    const isFresh = isTimeless || unassigned.includes(its.id);
     return {
       ...view,
       campers: view.campers.filter(({ id }) => !withdrawn.includes(id)),
-      seats: this.#seated.get(its.id) ?? (view.seats as readonly Seat[]),
+      seats: isFresh
+        ? []
+        : (this.#seated.get(its.id) ?? (view.seats as readonly Seat[])),
       closedOfferingIds: [...view.closedOfferingIds, ...closed],
-      times: view.times.map((time) => ({
-        ...time,
-        offeringIds: time.offeringIds.filter((id) => !gone.includes(id))
-      })),
+      times: isTimeless
+        ? []
+        : view.times.map((time) => ({
+            ...time,
+            offeringIds: time.offeringIds.filter((id) => !gone.includes(id))
+          })),
       offerings: view.offerings.map((one) =>
         full.includes(one.id)
           ? { ...one, noLimit: false, seats: 1, limit: 1 }
@@ -482,8 +518,8 @@ class Both {
       ),
       run: its,
       revision: its.revision,
-      assigned: true,
-      scheduleChanged: false,
+      assigned: !isFresh,
+      scheduleChanged: changed.includes(its.id),
       linkedGiven: null,
       save: null
     };
@@ -560,6 +596,46 @@ class Both {
       ((this.#last[panel] ?? []) as readonly Drawn[]).flatMap(ids)
     );
   }
+  /** What is drawn on the bar, as one tree. */
+  #bar(): readonly Drawn[] {
+    return ["bar", "main"].flatMap(
+      (panel) => (this.#last[panel] ?? []) as readonly Drawn[]
+    );
+  }
+  /** What there is to press on the bar, by its `data-` name. */
+  barPressable(name: string): readonly string[] {
+    const ids = (held: Drawn): readonly string[] => {
+      if (typeof held === "string") {
+        return [];
+      }
+      const { [`data-${name}`]: id, disabled } = held.attributes;
+      const isIt =
+        held.tag === "button" && id !== undefined && disabled === undefined;
+      return [...(isIt ? [id] : []), ...held.holds.flatMap(ids)];
+    };
+    return this.#bar().flatMap(ids);
+  }
+  /** What a menu of the bar has to choose, by the `data-value` of its rows. */
+  menuRows(menu: string): readonly string[] {
+    const rows = (held: Drawn): readonly string[] =>
+      typeof held === "string"
+        ? []
+        : [
+            ...(held.tag === "button" &&
+            held.attributes["data-value"] !== undefined &&
+            held.attributes["disabled"] === undefined
+              ? [held.attributes["data-value"]]
+              : []),
+            ...held.holds.flatMap(rows)
+          ];
+    const find = (held: Drawn): readonly string[] =>
+      typeof held === "string"
+        ? []
+        : held.attributes["data-id"] === menu
+          ? rows(held)
+          : held.holds.flatMap(find);
+    return this.#bar().flatMap(find);
+  }
   instead(): ReturnType<typeof insteadOfBoard> {
     return insteadOfBoard(this.visits[1].drawn());
   }
@@ -584,7 +660,12 @@ class Both {
         readonly camperId: string;
         readonly locked: boolean;
       }[];
-      readonly tiles: readonly { readonly id: string }[];
+      readonly own: { readonly over: boolean; readonly overWords: string };
+      readonly tiles: readonly {
+        readonly id: string;
+        readonly over: boolean;
+        readonly overWords: string;
+      }[];
     } | null;
   }
 }
@@ -695,6 +776,147 @@ it("ELECT-5.12: the work area is busy while another week is read, and not once i
   assert.equal(both.busyWork(), "false");
 });
 
+it("a save in the background says how far it has got on the main button, as the seats' state is", async () => {
+  const both = await opened(CAMP, { weekId: "w1", setId: "e1" });
+  for (const saveProgress of [{ done: 1200, total: 5000 }, null]) {
+    await both.does("saving", (screen) => {
+      screen["saveProgress"] = saveProgress;
+    });
+    assert.equal(
+      both.shows("primaryLabel"),
+      saveProgress === null ? "Finalize" : "Saving 1,200 of 5,000"
+    );
+  }
+});
+
+interface Offered {
+  readonly build: readonly string[];
+  readonly main: readonly string[];
+  readonly edit: readonly string[];
+  readonly assign: readonly string[];
+  readonly views: readonly string[];
+}
+/** The words of what the bar and its menus offer, by the `data-id` of each. */
+function offered(both: Both): Offered {
+  return {
+    build: both.menuRows("build-menu"),
+    main: both.menuRows("primary"),
+    edit: both.barPressable("id").filter((id) => /^(un|re)do$/.test(id)),
+    assign: both.barPressable("id").filter((id) => id === "primary"),
+    views: both.barPressable("view")
+  };
+}
+const DRAFT_AT = { weekId: "w1", setId: "e1", scheduleId: "s1a", runId: "r2" };
+
+it("CORE-6.14: no dot but Finalize's, with seats over, campers not placed and the schedule changed", async () => {
+  const both = await opened({ ...CAMP, changed: ["r2"] }, DRAFT_AT);
+  assert.equal(both.shows("stateNote") !== null, true);
+  await both.presses(["bar", "view", "camper"]);
+  await both.presses(["bar", "view", "offering"]);
+  // The one dot there is, is the main button's, and it says it in its name too.
+  const [main] = both.shows("main") as readonly Drawn[];
+  assert.match(JSON.stringify(main), /"mark":true/);
+});
+
+it("CORE-6.14: the pop-out says a tile over its seats in words, on either screen, with nothing drawn for it", async () => {
+  const both = await opened(
+    {
+      ...CAMP,
+      runs: [run("a", "e1", "s1a")],
+      full: ["o1", "o2", "o3", "o4"]
+    },
+    { weekId: "w1", setId: "e1" }
+  );
+  const said: string[] = [];
+  for (const cell of both.pressable("cell")) {
+    await both.presses(["cell", cell]);
+    const at = both.opened();
+    for (const one of [at?.own, ...(at?.tiles ?? [])]) {
+      if (one === undefined) continue;
+      assert.equal(one.overWords === "", !one.over);
+      if (one.over) said.push(one.overWords);
+    }
+  }
+  assert.ok(said.length > 0, "something is over its seats");
+  assert.ok(said.every((words) => /^over its \S+/.test(words)));
+});
+
+it("measures the bar again when a part of it comes or goes", async () => {
+  const both = await opened(CAMP, DRAFT_AT);
+  const [, now] = both.visits;
+  const draft = now.screen.whereShown();
+  assert.equal(now.screen.whereShown(), draft);
+  // Final seats have no Edit.
+  await both.chooses("r1");
+  await both.settles();
+  assert.notEqual(now.screen.whereShown(), draft);
+});
+
+it("draws the bar in other places at once, with everything on it", async () => {
+  const both = await opened(CAMP, DRAFT_AT);
+  const before = both.shows("bar");
+  both.visits[1].another();
+  assert.deepEqual(both.shows("bar"), before);
+  await both.presses(["bar", "view", "camper"]);
+});
+
+it("ELECT-4.9, 5.16: what the bar offers a draft, by what has been done to it", async () => {
+  const fresh = await opened({ ...CAMP, unassigned: ["r2"] }, DRAFT_AT);
+  assert.deepEqual(offered(fresh), {
+    build: ["bring-in", "clear"],
+    main: [],
+    edit: [],
+    assign: ["primary"],
+    views: ["offering", "camper"]
+  });
+  await fresh.does("assigns", (screen) => screen.assign());
+  await fresh.settles();
+  assert.deepEqual(offered(fresh).assign, []);
+  assert.ok(offered(fresh).main.includes("finalize"));
+  assert.ok(offered(fresh).build.includes("assign-again"));
+  const timeless = await opened({ ...CAMP, timeless: ["r2"] }, DRAFT_AT);
+  assert.deepEqual(offered(timeless), {
+    build: ["bring-in", "clear"],
+    main: ["r2", "r1"],
+    edit: [],
+    assign: [],
+    views: ["offering", "camper"]
+  });
+  assert.equal(timeless.shows("primaryLabel"), "Versions");
+  const changed = await opened({ ...CAMP, changed: ["r2"] }, DRAFT_AT);
+  assert.equal(
+    changed.shows("stateNote"),
+    "Schedule changed since seats were assigned"
+  );
+});
+
+it("ELECT-5.2: final seats offer a new version once no draft is being worked on, and nothing to change by hand; an archived season, nothing", async () => {
+  const files = ["print", "rosters", "schedules", "report", "campers"];
+  const final = await opened(CAMP, { ...DRAFT_AT, runId: "r1" });
+  assert.deepEqual(offered(final), {
+    build: ["clear"],
+    main: [...files, "r2", "r1"],
+    edit: [],
+    assign: [],
+    views: ["offering", "camper"]
+  });
+  const alone = await opened(
+    { ...CAMP, runs: CAMP.runs.filter(({ id }) => id !== "r2") },
+    { ...DRAFT_AT, runId: "r1" }
+  );
+  assert.deepEqual(offered(alone).main, ["new", ...files, "r1"]);
+  await alone.does("is archived", (screen) => {
+    screen["readOnly"] = true;
+  });
+  assert.deepEqual(offered(alone), {
+    build: [],
+    main: [...files, "r1"],
+    edit: [],
+    assign: [],
+    views: ["offering", "camper"]
+  });
+});
+
 it("the camp changes its words while the screen is open", async () => {
   const both = await opened(CAMP, { weekId: "w1", setId: "e1" });
   const said = (term: string, one: string): object => ({
@@ -783,7 +1005,9 @@ it("measures the bar again for what its pickers now say, and once they say it", 
   assert.notEqual(screen.whereShown(), where);
   assert.equal(fits, already);
   await heard();
-  assert.equal(fits, Number(already) + 1);
+  // One for what its pickers say, and one for the bar drawn anew beside them (the bar's own parts have their
+  // looks a moment after they are drawn).
+  assert.equal(fits, Number(already) + 2);
 });
 
 it("ELECT-5.17: a slow answer about the season just left never says the new one has campers", async () => {
@@ -1557,7 +1781,11 @@ const REACHED = [
   "Couldn't open these elective seats.",
   "Couldn't open these Chug Mekomot.",
   ...["Assigning", "placed.", "Assign Again offered"],
-  ...["Finalized", "A new draft", "said by its seats' name"]
+  ...["Finalized", "A new draft", "said by its seats' name"],
+  ...["campers not placed", "why rows", "Assign on the bar", "a state note"],
+  ...["the state menu on the bar", "Edit on the bar"],
+  ...["read only", "Change seats offered", "Assign Again on the bar"],
+  "Build needs a look"
 ];
 
 /** One thing done by hand, taken back or made again; or setup changed under it. */
@@ -1693,7 +1921,14 @@ async function madeUp(seed: number, met: Map<string, number>): Promise<void> {
       ...(below(20) === 0 && { weeks: [], schedules: [] }),
       runs: CAMP.runs.filter(() => below(3) > 0),
       // Often with campers though no run is left.
-      campers: below(4) > 0
+      campers: below(4) > 0,
+      ...(below(3) === 0 && {
+        [pick(["unassigned", "changed", "timeless"])]: [
+          "r2",
+          "r3",
+          "r4"
+        ].filter(() => below(2) === 0)
+      })
     },
     below(3) === 0 ? WORDS : []
   );
@@ -1732,7 +1967,16 @@ async function madeUp(seed: number, met: Map<string, number>): Promise<void> {
       },
       { ...camp, sets: pick([[], ["e1"], ["e2"], sets]) },
       { ...camp, weeks: pick([[], ["w2"], weeks, weeks]) },
-      { ...camp, schedules: CAMP.schedules.filter(() => below(3) > 0) }
+      { ...camp, schedules: CAMP.schedules.filter(() => below(3) > 0) },
+      {
+        ...camp,
+        [pick(["unassigned", "changed", "timeless"])]: [
+          "r1",
+          "r2",
+          "r3",
+          "r4"
+        ].filter(() => below(2) === 0)
+      }
     ]);
   };
   const save = (does: (screen: Screen) => Promise<void>) => (screen: Screen) =>
@@ -1745,7 +1989,7 @@ async function madeUp(seed: number, met: Map<string, number>): Promise<void> {
     const waiting = [...both.waiting];
     const can = both.shows("busy") !== true;
     const runs = [...both.camp.runs.map(({ id }) => id), "new"];
-    switch (below(27)) {
+    switch (below(32)) {
       case 0:
       case 1:
       case 2:
@@ -1878,6 +2122,53 @@ async function madeUp(seed: number, met: Map<string, number>): Promise<void> {
         if (locks.length > 0) {
           await both.presses(["seat", pick(locks)]);
         }
+        break;
+      }
+      case 27: {
+        const keys = both.barPressable("view");
+        if (keys.length > 0) {
+          await both.presses(["bar", "view", pick(keys)]);
+        }
+        break;
+      }
+      case 28: {
+        const menu = pick(["build-menu", "primary"]);
+        // Files and printing are slice 12's.
+        const rows = both
+          .menuRows(menu)
+          .filter(
+            (one) => !/^(print|rosters|schedules|report|campers)$/.test(one)
+          );
+        if (rows.length > 0) {
+          await both.presses(["bar", "id", menu, pick(rows)]);
+        }
+        break;
+      }
+      case 29: {
+        const presses = [
+          ...both
+            .barPressable("id")
+            .filter((one) => one === "primary" || /^(un|re)do$/.test(one)),
+          ...both.barPressable("key").map((one) => `key:${one}`),
+          ...both.barPressable("opens").map((one) => `opens:${one}`)
+        ];
+        const one = pick(presses.length > 0 ? presses : [""]);
+        const [kind = "id", ...rest] = one.split(":");
+        if (one !== "") {
+          const id = rest.join(":");
+          await both.presses(
+            kind === "key" || kind === "opens"
+              ? ["bar", kind, id]
+              : ["bar", "id", kind]
+          );
+        }
+        break;
+      }
+      case 30: {
+        const isReadOnly = below(5) === 0;
+        await both.does("is read only", (screen) => {
+          screen["readOnly"] = isReadOnly;
+        });
         break;
       }
       default:

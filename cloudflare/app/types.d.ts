@@ -66,6 +66,25 @@ declare module "c/railPicker" {
     ): void;
   }
 }
+declare module "c/railPop" {
+  /** A menu on a screen's bar (lwc/railPop); its rows are the page's own, put inside it. Fires "select" { value }. */
+  export default class RailPop extends HTMLElement {
+    label: string;
+    mark: boolean;
+    alternativeText: string;
+    menu: boolean;
+    align: string;
+    disabled: boolean;
+    primary: boolean;
+  }
+}
+declare module "c/railSub" {
+  /** A row of such a menu that opens more rows beside it (lwc/railSub). */
+  export default class RailSub extends HTMLElement {
+    label: string;
+    mark: boolean;
+  }
+}
 declare module "c/askedFor" {
   /** What a camper asked for, in a panel over their name (lwc/askedFor): fires "close" with { back }. */
   const AskedFor: new () => HTMLElement;
@@ -128,10 +147,15 @@ declare module "todays/electiveSeats/chosenWords" {
 }
 declare module "c/terms" {
   /** The camp's words, as every screen has them (buildTerms). */
-  export type Terms = Omit<
-    import("../../screens/seats/words.ts").SeatWords,
-    "aIn"
-  >;
+  export interface Terms {
+    /** Any term of the camp's: the page's words know every one, not only the seats screens'. */
+    readonly s: (term: string) => string;
+    readonly p: (term: string) => string;
+    readonly sIn: (term: string) => string;
+    readonly pIn: (term: string) => string;
+    readonly sFirst: (term: string) => string;
+    readonly pFirst: (term: string) => string;
+  }
   /** A day, or a moment as the day it was here: "Jul 2". */
   export function shortDate(value: string): string;
   /** "a time block", "an Edah" */
@@ -145,6 +169,46 @@ declare module "c/scheduleViews" {
   };
   /** How wide a schedule grid must be for that many columns, as CSS says it. */
   export function gridMinWidth(columns: number): string;
+  /** "09:00" as "9:00". */
+  export function shortClock(hhmm: string): string;
+}
+declare module "c/lists" {
+  /** A text cell made safe to open in a spreadsheet program. */
+  export function sanitizeCell<Cell extends string | number>(value: Cell): Cell;
+  /** A sheet name as Excel takes it. */
+  export function sheetName(name: string): string;
+}
+declare module "c/choicesReader" {
+  /** How Bring in choices uses a column heading, or null when it doesn't. */
+  export function headingMeaning(
+    heading: string
+  ): { readonly use: string } | null;
+}
+declare module "c/download" {
+  /** A file name from a title: no characters a computer's file names refuse. */
+  export function fileNameOf(title: string): string;
+  export function downloadWorkbook(
+    component: object,
+    sheets: readonly import("../../screens/seats/files.ts").Sheet[],
+    fileName: string
+  ): Promise<void>;
+}
+declare module "lightning/platformResourceLoader" {
+  export function loadStyle(component: object, address: string): Promise<void>;
+}
+declare module "@salesforce/resourceUrl/Print" {
+  const address: string;
+  export default address;
+}
+declare module "@salesforce/apex/ElectiveSeatsController.runDownload" {
+  export default function runDownload(sent: {
+    readonly runId: string;
+  }): Promise<
+    import("../../screens/seats/files.ts").Download<
+      import("./core/chosen.ts").AnsweredView &
+        import("../../screens/seats/files.ts").FilesView
+    >
+  >;
 }
 /** The seats screen's reads and saves, as the door here answers them (door/electives.ts). */
 declare module "@salesforce/apex/ElectiveSeatsController.seatsSetup" {
@@ -244,6 +308,8 @@ declare module "c/errors" {
   export function nowhere(el: Element | null): boolean;
   /** What didn't happen, and why. */
   export function failed(what: string, error: unknown): string;
+  /** An error that is shown in the words it was made with. */
+  export function refusal(message: string): Error;
   /** Why it failed, in Shoresh's words: "Try again." */
   export function reasonOf(error: unknown): string;
   /** What wasn't done and why, or that it can't be told (CORE-6.25). */
