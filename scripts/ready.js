@@ -7,7 +7,7 @@
  * The change is what differs between origin/main and this commit; main must be merged in and the
  * tree clean. Each piece of work (a "unit": a test file, or a check) that passes is remembered
  * with the tree it passed on, so it runs again only when something that can affect it has changed
- * since. When a change can't be placed, that part's whole suite runs.
+ * since. The Worker's tests run all or none; when a change can't be placed, a whole suite runs.
  *
  * Only a run where everything passed leaves the record the pre-push hook asks for
  * (scripts/pre-push-ready.js). Exit 0: recorded; 1: something failed or could not be run here;
@@ -18,6 +18,7 @@
  *   npm run ready -- --pr-body <file>  the pull request's text, for the old-name allowlist guard
  */
 const { execFileSync, spawn } = require("child_process");
+const crypto = require("crypto");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -37,10 +38,7 @@ const JS = /\.(js|mjs|cjs|ts)$/;
 const LWC = "force-app/main/default/lwc/";
 /** Files whose change can reach any Jest test, with no import to follow. */
 const EVERY_JEST_TEST =
-  /^(package(-lock)?\.json|jest\.[\w.]*config\.js|jest\/(?!__tests__\/|fixtures\/)[^/]+)$/;
-/** The same for the Worker's tests (and the core they run). */
-const EVERY_WORKER_TEST =
-  /^(core\/|rulebook\/|cloudflare\/(package(-lock)?\.json|tsconfig[\w.]*\.json|wrangler\.jsonc|build\/|test\/[\w-]+\.ts$)|scripts\/(ci-split|ci-node-test-reporter))/;
+  /^(package(-lock)?\.json|jest\.[\w.]*config\.js|jest\/(?!__tests__\/|fixtures\/)[^/]+|docs\/.*(?<!\.md))$/;
 /** Only words and records: no program is built from them. */
 const WORDS_ONLY = /^(docs\/|\.claude\/|skills\/|[^/]+\.md$)/;
 
@@ -66,7 +64,7 @@ function seconds(root) {
 
 /**
  * The Jest test files a change can reach. `related(files)` is Jest's own lookup by imports;
- * `tests` every test file Jest finds. Returns "all" for a change that reaches everything.
+ * `tests` every test file Jest finds. All of them for a change that reaches everything.
  */
 function jestUnits(changed, { root, tests, related }) {
   if (changed.some((f) => EVERY_JEST_TEST.test(f))) return new Set(tests);
@@ -124,7 +122,7 @@ function jestUnits(changed, { root, tests, related }) {
     }
   }
   // Tests that read the repository's files as text, which no import shows.
-  const readers = [/^(scripts|jest)\/__tests__\//];
+  const readers = [/^(scripts|jest|connect)\/__tests__\//];
   if (
     changed.some(
       (f) =>
@@ -134,77 +132,25 @@ function jestUnits(changed, { root, tests, related }) {
   ) {
     readers.push(/^rulebook\/__tests__\//);
   }
-  if (
-    changed.some((f) =>
-      /^(connect\/|screens\/|force-app\/main\/default\/(lwc|staticresources)\/|scripts\/build-connect|NOTICE)/.test(
-        f
-      )
-    )
-  ) {
-    readers.push(/^connect\/__tests__\//);
-  }
   for (const t of tests) if (readers.some((r) => r.test(t))) picked.add(t);
   return picked;
 }
 
-/** Every file a Worker test loads or names: imports, `c/x` and paths in quotes, followed through. */
-function closure(root, entry, seen = new Set()) {
-  if (seen.has(entry)) return seen;
-  seen.add(entry);
-  if (!JS.test(entry)) return seen;
-  const text = read(path.join(root, entry));
-  const found = text.matchAll(
-    /["'`]((?:\.{1,2}\/|c\/|cloudflare\/|screens\/|force-app\/|src\/|app\/|page\/|trial\/|local\/)[\w./-]*)["'`]/g
-  );
-  for (const [, spec] of found) {
-    const bases = spec.startsWith("c/")
-      ? [`${LWC}${spec.slice(2)}/${spec.slice(2)}`]
-      : [
-          posix(path.join(path.dirname(entry), spec)),
-          spec,
-          `cloudflare/${spec}`
-        ];
-    for (const base of bases) {
-      const hit = ["", ".ts", ".js", ".mjs", "/index.ts"]
-        .map((end) => base + end)
-        .find((f) => {
-          try {
-            return fs.statSync(path.join(root, f)).isFile();
-          } catch {
-            return false;
-          }
-        });
-      if (hit) {
-        closure(root, posix(path.normalize(hit)), seen);
-        break;
-      }
-    }
-  }
-  return seen;
-}
-
-/** The Worker test files a change can reach; all of them when one change can't be placed. */
+/**
+ * The Worker's tests: all of them or none. Choosing files by what they import saved little and
+ * missed moved files and files read as text. A skill's scripts count where a test names its folder.
+ */
 function workerUnits(changed, { root, tests, filter }) {
-  const reaching = changed.filter(
+  const text = tests.map((t) => read(path.join(root, t))).join("\n");
+  const reaches = changed.some(
     (f) =>
-      (!filter || filter.test(f)) &&
-      !/__tests__\/|\.md$|^cloudflare\/app\/test\//.test(f)
+      ((!filter || filter.test(f)) &&
+        !/__tests__\/|\.md$|^cloudflare\/app\/test\//.test(f)) ||
+      /^docs\/.*(?<!\.md)$/.test(f) ||
+      (f.startsWith("skills/") &&
+        text.includes(f.split("/").slice(0, 2).join("/")))
   );
-  if (reaching.length === 0) return new Set();
-  if (reaching.some((f) => EVERY_WORKER_TEST.test(f) && !tests.includes(f))) {
-    return new Set(tests);
-  }
-  const graph = tests.map((t) => [t, closure(root, t)]);
-  // A test that lists folders reads files no import names: it runs for any change that reaches here.
-  const picked = new Set(
-    tests.filter((t) => /readdirSync|globSync/.test(read(path.join(root, t))))
-  );
-  for (const file of reaching) {
-    const users = graph.filter(([, files]) => files.has(file)).map(([t]) => t);
-    if (users.length === 0) return new Set(tests);
-    for (const t of users) picked.add(t);
-  }
-  return picked;
+  return new Set(reaches ? tests : []);
 }
 
 /** Walk test files that name a changed screen: run by hand, or all of them on GitHub. */
@@ -233,16 +179,6 @@ function walksFor(changed, root) {
     .map((f) => `app/test/${f}`);
 }
 
-/**
- * The files whose change can alter what a check here answers: not a workflow (the checks that read
- * one are Jest's, which still see it), nor package.json when only its "scripts" differ from main's.
- */
-function reaching(files, scriptsOnly) {
-  return files.filter(
-    (f) => !(scriptsOnly && f === "package.json") && !f.startsWith(".github/")
-  );
-}
-
 /** Whether two package.json texts differ at most in their scripts. */
 function onlyScripts(before, after) {
   try {
@@ -254,6 +190,21 @@ function onlyScripts(before, after) {
 }
 
 // ---------------------------------------------------------------------------- the record
+
+/** Which `ready` made a pass: one made by another copy of it, or of what it runs by, is dropped. */
+const VERSION = crypto
+  .createHash("sha256")
+  .update(
+    [
+      __filename,
+      path.join(__dirname, "ci-split.js"),
+      path.join(__dirname, "../skills/helper-brief/heavy-lock.sh")
+    ]
+      .map(read)
+      .join("\0")
+  )
+  .digest("hex")
+  .slice(0, 16);
 
 /** Where passes are kept: shared by every worktree of this clone, never in git. */
 const recordDir = (root) =>
@@ -384,7 +335,7 @@ function stackBase(root, flag, main) {
   }
   const tree = git(root, "rev-parse", `${tip}^{tree}`);
   const record = readJson(path.join(recordDir(root), "pass", `${tree}.json`));
-  if (record.tree !== tree || !record.finished) {
+  if (record.tree !== tree || !record.finished || record.version !== VERSION) {
     return {
       why: `the piece below, ${name}, has no passing run on its tip: run npm run ready there first`
     };
@@ -396,28 +347,45 @@ function stackBase(root, flag, main) {
 // ---------------------------------------------------------------------------- the pieces of work
 
 /**
- * Every piece of work for these changed files: `{ kind, heavy, select, run(units), here }`.
- * `select(files)` is the set of units those files reach; `here` says whether this computer can run
- * it (a reason when not).
+ * Runs one piece's commands, one at a time, stopping at the first that fails. Pieces only list
+ * commands (`[cmd, args, options]`) and never start one, so none can be left un-awaited.
+ * `steps(units)` must all pass; `each(unit)` then runs per file, keeping the ones that passed;
+ * `passed(units)` says what a failed run did prove.
+ */
+async function runPiece(piece, units, sh) {
+  for (const step of piece.steps?.(units) || []) {
+    if ((await sh(...step)) !== true) {
+      return { ok: false, passed: piece.passed?.(units) || [] };
+    }
+  }
+  if (!piece.each) return { ok: true, passed: units };
+  const passed = [];
+  for (const unit of units) {
+    if ((await sh(...piece.each(unit))) === true) passed.push(unit);
+  }
+  return { ok: passed.length === units.length, passed };
+}
+
+/**
+ * Every piece of work: what `runPiece` reads, and `{ kind, heavy, select, here, cannot }`.
+ * `select(files)` is the set of units those files reach; `here` says why this computer can't run
+ * it yet (no record until it can), `cannot` why it never will (listed, and recorded past).
  */
 function pieces(ctx) {
-  const { root, main, sh, npm } = ctx;
+  const { root, main } = ctx;
   const list = [];
   const add = (piece) => list.push({ here: () => "", ...piece });
-  const check = (kind, when, run, more = {}) =>
+  const check = (kind, when, more) =>
     add({
       kind,
       select: (files) => new Set(files.some(when) ? [kind] : []),
-      run,
       ...more
     });
   const any = () => true;
-  const core = (f) => /^(core|rulebook)\//.test(f);
-  const cloud = (f) =>
-    ctx.reaching([f]).length > 0 &&
-    (!ctx.filters.core || ctx.filters.core.test(f));
+  const npm = (name, more = []) => ["npm", ["run", "--silent", name, ...more]];
 
-  for (const name of ctx.seconds) check(name, any, () => npm(name));
+  for (const name of ctx.seconds)
+    check(name, any, { steps: () => [npm(name)] });
   const show = (file, to) => {
     try {
       fs.writeFileSync(to, git(root, "show", `${main}:${file}`) + "\n");
@@ -429,149 +397,127 @@ function pieces(ctx) {
   /** A guard judged by main's copy of itself, as CI does (ci.yml). */
   const guard = (script, args, env) => {
     const copy = show(script, path.join(ctx.tmp, path.basename(script)));
-    return sh("node", [fs.existsSync(copy) ? copy : script, ...args], { env });
+    return ["node", [fs.existsSync(copy) ? copy : script, ...args], { env }];
   };
-  check("coverage floors only go up", any, () =>
-    guard("scripts/apex-coverage-floors-guard.js", [
-      show(
+  const theirs = (file) => show(file, path.join(ctx.tmp, path.basename(file)));
+  check("coverage floors only go up", any, {
+    steps: () => [
+      guard("scripts/apex-coverage-floors-guard.js", [
+        theirs("scripts/apex-coverage-floors.json"),
         "scripts/apex-coverage-floors.json",
-        path.join(ctx.tmp, "floors.json")
-      ),
-      "scripts/apex-coverage-floors.json",
-      show("scripts/run-apex-tests.mjs", path.join(ctx.tmp, "runner.mjs")),
-      "scripts/run-apex-tests.mjs"
-    ])
-  );
-  check("old-name allowlist only shrinks", any, () =>
-    guard(
-      "scripts/old-name-allowlist-guard.js",
-      [
-        show(
-          "scripts/old-name-allowlist.json",
-          path.join(ctx.tmp, "names.json")
-        ),
-        "scripts/old-name-allowlist.json"
-      ],
-      { PR_BODY: ctx.prBody }
-    )
-  );
-  check("connector version", any, () =>
-    guard("scripts/connector-version-guard.js", [
-      show(
-        "connect/extension/version.json",
-        path.join(ctx.tmp, "version.json")
-      ),
-      "connect/extension/version.json"
-    ])
-  );
-  check("check:old-words", any, () => npm("check:old-words", ["--", main]));
-  // As helpers are asked: the files you changed. One already unformatted on main is left alone.
-  check("prettier", any, () => {
-    const prettier = path.join(root, "node_modules/.bin/prettier");
-    const passes = (args, input) => {
-      try {
-        execFileSync(prettier, args, { cwd: root, input, stdio: "pipe" });
-        return true;
-      } catch {
-        return false;
-      }
-    };
-    const bad = ctx.changed
-      .filter((f) => fs.existsSync(path.join(root, f)))
-      .filter((f) => !passes(["--check", "--ignore-unknown", f]))
-      .filter((f) => {
-        let before;
-        try {
-          before = git(root, "show", `${main}:${f}`) + "\n";
-        } catch {
-          return true;
-        }
-        return passes(["--check", "--stdin-filepath", f], before);
-      });
-    if (bad.length) console.log(`Run prettier --write on: ${bad.join(" ")}`);
-    return bad.length === 0;
+        theirs("scripts/run-apex-tests.mjs"),
+        "scripts/run-apex-tests.mjs"
+      ])
+    ]
+  });
+  check("old-name allowlist only shrinks", any, {
+    steps: () => [
+      guard(
+        "scripts/old-name-allowlist-guard.js",
+        [
+          theirs("scripts/old-name-allowlist.json"),
+          "scripts/old-name-allowlist.json"
+        ],
+        { PR_BODY: ctx.prBody }
+      )
+    ]
+  });
+  check("connector version", any, {
+    steps: () => [
+      guard("scripts/connector-version-guard.js", [
+        theirs("connect/extension/version.json"),
+        "connect/extension/version.json"
+      ])
+    ]
+  });
+  check("check:old-words", any, {
+    steps: () => [npm("check:old-words", ["--", main])]
+  });
+  // As helpers are asked: the files you changed.
+  add({
+    kind: "prettier",
+    select: (files) =>
+      new Set(files.filter((f) => fs.existsSync(path.join(root, f)))),
+    steps: (units) => [
+      ["npx", ["prettier", "--check", "--ignore-unknown", ...units]]
+    ]
   });
   for (const [name, dir] of [
-    ["", "."],
-    [" (cloudflare)", "cloudflare"]
+    ["", ""],
+    [" (cloudflare)", "cloudflare/"]
   ]) {
-    const lock =
-      dir === "."
-        ? /^package(-lock)?\.json$/
-        : /^cloudflare\/package(-lock)?\.json$/;
     check(
       `npm ci would install${name}`,
-      (f) => lock.test(f),
-      () => sh("npm", ["ci", "--dry-run", "--ignore-scripts"], { cwd: dir })
+      (f) => new RegExp(`^${dir}package(-lock)?\\.json$`).test(f),
+      {
+        steps: () => [
+          ["npm", ["ci", "--dry-run", "--ignore-scripts"], { cwd: dir || "." }]
+        ]
+      }
     );
   }
 
   // Jest. An engine that changed runs its tests with coverage, held to jest.config.js's line.
-  const engines = ["engine", "electiveEngine", "importEngine"];
-  const engineOf = (files) =>
-    engines.filter((e) => files.some((f) => f.startsWith(`${LWC}${e}/`)));
-  const jest = (args) =>
-    sh("npx", ["sfdx-lwc-jest", "--", "--maxWorkers=2", ...args]);
-  for (const engine of engines) {
+  const jest = (args) => [
+    "npx",
+    ["sfdx-lwc-jest", "--", "--maxWorkers=2", ...args]
+  ];
+  for (const engine of ["engine", "electiveEngine", "importEngine"]) {
     const folder = `${LWC}${engine}/`;
-    check(
-      `coverage:${engine}`,
-      (f) => f.startsWith(folder),
-      () => {
-        const limit = require(path.join(root, "jest.config.js"))
-          .coverageThreshold[`./${folder}`];
-        const sources = fs
+    const tests = () =>
+      ctx.related(
+        fs
           .readdirSync(path.join(root, folder))
           .filter((f) => f.endsWith(".js"))
-          .map((f) => folder + f);
-        return jest([
-          "--coverage",
-          `--collectCoverageFrom=${folder}*.js`,
-          `--coverageThreshold=${JSON.stringify({ [`./${folder}`]: limit })}`,
-          "--runTestsByPath",
-          ...ctx.related(sources)
-        ]);
-      },
-      { heavy: true }
-    );
+          .map((f) => folder + f)
+      );
+    check(`coverage:${engine}`, (f) => f.startsWith(folder), {
+      heavy: true,
+      // What it runs is proved for "jest" too, once it has passed.
+      covers: tests,
+      steps: () => {
+        const limit = require(path.join(root, "jest.config.js"))
+          .coverageThreshold[`./${folder}`];
+        return [
+          jest([
+            "--coverage",
+            `--collectCoverageFrom=${folder}*.js`,
+            `--coverageThreshold=${JSON.stringify({ [`./${folder}`]: limit })}`,
+            "--runTestsByPath",
+            ...tests()
+          ])
+        ];
+      }
+    });
   }
   // A run that failed still keeps the files that passed, so a fix doesn't run them again.
-  const jestFiles = async (units, more = []) => {
-    const report = path.join(ctx.tmp, "jest.json");
-    fs.rmSync(report, { force: true });
-    const ok = await jest([
-      ...more,
-      "--json",
-      `--outputFile=${report}`,
-      "--runTestsByPath",
-      ...units
-    ]);
-    return { ok, passed: ok ? units : jestPassed(report, units, root) };
+  const jestFiles = (kind, select, more = []) => {
+    const report = () => path.join(ctx.tmp, "jest.json");
+    add({
+      kind,
+      heavy: true,
+      select,
+      steps: (units) => {
+        fs.rmSync(report(), { force: true });
+        return [
+          jest([
+            ...more,
+            "--json",
+            `--outputFile=${report()}`,
+            "--runTestsByPath",
+            ...units
+          ])
+        ];
+      },
+      passed: (units) => jestPassed(report(), units, root)
+    });
   };
-  const jestSelect = (files) => ctx.jestUnits(files);
-  add({
-    kind: "jest",
-    heavy: true,
-    select: jestSelect,
-    skip: () => {
-      const covered = new Set();
-      for (const engine of engineOf(ctx.changed)) {
-        const sources = fs
-          .readdirSync(path.join(root, LWC + engine))
-          .filter((f) => f.endsWith(".js"))
-          .map((f) => `${LWC}${engine}/${f}`);
-        for (const t of ctx.related(sources)) covered.add(t);
-      }
-      return covered;
-    },
-    run: (units) => jestFiles(units)
-  });
-  add({
-    kind: "jest as if namespaced",
-    heavy: true,
-    select: (files) =>
+  jestFiles("jest", (files) => ctx.jestUnits(files));
+  jestFiles(
+    "jest as if namespaced",
+    (files) =>
       ctx
-        .reaching(files)
+        .relevant(files)
         .some((f) =>
           /^(force-app\/main\/default\/lwc\/|jest\/|jest\.namespaced|package)/.test(
             f
@@ -579,141 +525,99 @@ function pieces(ctx) {
         )
         ? ctx.namespacedUnits(files)
         : new Set(),
-    run: (units) =>
-      jestFiles(units, [
-        "--config",
-        "jest.namespaced.config.js",
-        "--passWithNoTests"
-      ])
-  });
+    ["--config", "jest.namespaced.config.js", "--passWithNoTests"]
+  );
 
   // The Rust core.
-  const inCore = { cwd: "core" };
-  check(
-    "cargo fmt",
-    (f) => f.startsWith("core/"),
-    () => sh("cargo", ["fmt", "--all", "--check"], inCore)
-  );
-  check(
-    "cargo clippy",
-    (f) => f.startsWith("core/"),
-    () =>
-      sh(
-        "cargo",
-        [
-          "clippy",
-          "-j",
-          "2",
-          "--locked",
-          "--all-targets",
-          "--",
-          "-D",
-          "warnings"
-        ],
-        inCore
-      ),
-    { heavy: true }
-  );
-  check(
-    "cargo test",
-    core,
-    () =>
-      sh(
-        "cargo",
-        ["test", "-j", "2", "--locked", "--", "--test-threads=2"],
-        inCore
-      ),
-    { heavy: true }
-  );
-  check(
-    "WebAssembly clippy",
-    (f) => f.startsWith("core/"),
-    () =>
-      [[], ["--features", "live"]].every((more) =>
-        sh(
-          "cargo",
-          [
-            "clippy",
-            "-j",
-            "2",
-            "--locked",
-            "--lib",
-            "-p",
-            "engine",
-            "--target",
-            "wasm32-unknown-unknown",
-            ...more,
-            "--",
-            "-D",
-            "warnings"
-          ],
-          inCore
+  const core = (f) => /^(core|rulebook)\//.test(f);
+  const inCore = (f) => f.startsWith("core/");
+  const cargo = (...args) => ["cargo", args, { cwd: "core" }];
+  const clippy = (...more) =>
+    cargo("clippy", "-j", "2", "--locked", ...more, "--", "-D", "warnings");
+  check("cargo fmt", inCore, {
+    steps: () => [cargo("fmt", "--all", "--check")]
+  });
+  check("cargo clippy", inCore, {
+    heavy: true,
+    steps: () => [clippy("--all-targets")]
+  });
+  check("cargo test", core, {
+    heavy: true,
+    steps: () => [
+      cargo("test", "-j", "2", "--locked", "--", "--test-threads=2")
+    ]
+  });
+  check("WebAssembly clippy", inCore, {
+    heavy: true,
+    steps: () =>
+      [[], ["--features", "live"]].map((more) =>
+        clippy(
+          "--lib",
+          "-p",
+          "engine",
+          "--target",
+          "wasm32-unknown-unknown",
+          ...more
         )
-      ),
-    { heavy: true }
-  );
+      )
+  });
 
   // The online app (cloudflare/).
-  const workerSelect = (files) => ctx.workerUnits(files);
+  const cloud = (f) =>
+    ctx.relevant([f]).length > 0 &&
+    (!ctx.filters.core || ctx.filters.core.test(f));
   const installed = () =>
     fs.existsSync(path.join(root, "cloudflare/node_modules"))
       ? ""
       : "install it first: cd cloudflare && npm ci";
-  const wasm = () =>
-    sh("./build-wasm.sh", [], { cwd: "core" }) &&
-    sh(
+  const wasm = [
+    ["./build-wasm.sh", [], { cwd: "core" }],
+    [
       "./build-wasm.sh",
       ["--features", "live", "--target-dir", "target/live"],
       { cwd: "core" }
-    );
-  check(
-    "WebAssembly loads and answers",
-    core,
-    () =>
-      wasm() &&
-      sh("node", [
-        "scripts/engine-wasm-check.mjs",
-        "core/target/wasm32-unknown-unknown/release/engine.wasm"
-      ]),
-    { heavy: true }
-  );
+    ]
+  ];
+  const inApp = (cmd, args) => [cmd, args, { cwd: "cloudflare" }];
+  const testFile = (unit) =>
+    inApp("node", [
+      "--test",
+      "--import",
+      "./test/limit.ts",
+      "--test-concurrency=1",
+      path.relative("cloudflare", unit)
+    ]);
+  check("WebAssembly loads and answers", core, {
+    heavy: true,
+    steps: () => [
+      ...wasm,
+      [
+        "node",
+        [
+          "scripts/engine-wasm-check.mjs",
+          "core/target/wasm32-unknown-unknown/release/engine.wasm"
+        ]
+      ]
+    ]
+  });
   for (const [kind, script] of [
     ["cloudflare types", "types"],
     ["cloudflare lint", "lint"],
     ["what a week costs", "measure"]
   ]) {
-    check(
-      kind,
-      cloud,
-      () => wasm() && sh("npm", ["run", script], { cwd: "cloudflare" }),
-      { heavy: true, here: installed }
-    );
+    check(kind, cloud, {
+      heavy: true,
+      here: installed,
+      steps: () => [...wasm, inApp("npm", ["run", script])]
+    });
   }
-  const testFiles = async (units, before) => {
-    if (!(await before())) return false;
-    const passed = [];
-    for (const unit of units) {
-      const ok = await sh(
-        "node",
-        [
-          "--test",
-          "--import",
-          "./test/limit.ts",
-          "--test-concurrency=1",
-          path.relative("cloudflare", unit)
-        ],
-        { cwd: "cloudflare" }
-      );
-      if (ok) passed.push(unit);
-    }
-    return { ok: passed.length === units.length, passed };
-  };
   add({
     kind: "worker",
     heavy: true,
     here: installed,
-    select: workerSelect,
-    run: (units) => testFiles(units, wasm)
+    select: (files) => ctx.workerUnits(files),
+    steps: () => wasm,
+    each: testFile
   });
   add({
     kind: "walk",
@@ -728,16 +632,20 @@ function pieces(ctx) {
             fs.existsSync(path.join(root, f))
         )
       ),
-    run: (units) =>
-      testFiles(
-        units,
-        () => wasm() && sh("node", ["app/build.ts"], { cwd: "cloudflare" })
-      )
+    steps: () => [...wasm, inApp("node", ["app/build.ts"])],
+    each: testFile
   });
 
-  // Salesforce Code Analyzer, where it is installed.
-  const analyzer = () =>
-    ctx.hasAnalyzer() ? "" : "Code Analyzer is not installed here";
+  // Salesforce Code Analyzer. Not installed is listed and recorded past; "couldn't ask" is not.
+  const analyzer = {
+    heavy: true,
+    cannot: () =>
+      ctx.hasAnalyzer() === false ? "Code Analyzer is not installed here" : "",
+    here: () =>
+      ctx.hasAnalyzer() === null
+        ? "`sf plugins` failed or timed out, so it isn't known whether Code Analyzer is here: run it again"
+        : ""
+  };
   const rules = [
     "--rule-selector",
     "Recommended",
@@ -750,8 +658,7 @@ function pieces(ctx) {
   ];
   add({
     kind: "Code Analyzer",
-    heavy: true,
-    cannot: analyzer,
+    ...analyzer,
     // Its own settings changed: all of force-app, as CI scans it.
     select: (files) =>
       new Set(
@@ -762,22 +669,24 @@ function pieces(ctx) {
                 f.startsWith("force-app/") && fs.existsSync(path.join(root, f))
             )
       ),
-    run: (units) =>
-      sh("sf", [
-        "code-analyzer",
-        "run",
-        "--workspace",
-        "force-app",
-        ...units.flatMap((u) => ["--target", u]),
-        ...rules
-      ])
+    steps: (units) => [
+      [
+        "sf",
+        [
+          "code-analyzer",
+          "run",
+          "--workspace",
+          "force-app",
+          ...units.flatMap((u) => ["--target", u]),
+          ...rules
+        ]
+      ]
+    ]
   });
-  check(
-    "Code Analyzer on the connector",
-    (f) => f.startsWith("connect/"),
-    () => npm("scan:connect"),
-    { heavy: true, cannot: analyzer }
-  );
+  check("Code Analyzer on the connector", (f) => f.startsWith("connect/"), {
+    ...analyzer,
+    steps: () => [npm("scan:connect")]
+  });
   return list;
 }
 
@@ -807,32 +716,71 @@ function onlyGitHub(changed, filters) {
 
 // ---------------------------------------------------------------------------- running it
 
-function context(root, main, prBody) {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "ready-"));
-  const env = {
-    ...process.env,
-    CARGO_BUILD_JOBS: "2",
-    RUSTFLAGS: "-D warnings",
-    DENY_WARNINGS: "1"
-  };
+/**
+ * Starts one command at a time, each in a process group of its own, so `stop` ends everything it
+ * started. After `stop`, no command starts and none is reported: the caller never goes on.
+ */
+function runner(root, env = process.env) {
   let child = null;
+  let stopping = false;
   const sh = (cmd, args, options = {}) => {
+    if (stopping) return new Promise(() => {});
     console.log(
       `\n$ ${cmd} ${args.slice(0, 12).join(" ")}${args.length > 12 ? ` ... (${args.length - 12} more)` : ""}`
     );
     return new Promise((done) => {
       child = spawn(cmd, args, {
-        cwd: path.join(root, options.cwd || "."),
+        cwd: path.resolve(root, options.cwd || "."),
         env: { ...env, ...options.env },
-        stdio: "inherit"
+        stdio: ["ignore", "inherit", "inherit"],
+        detached: true
       });
       child.on("error", (e) => {
         console.log(e.message);
         done(false);
       });
-      child.on("exit", (code) => done(code === 0));
+      child.on("exit", (code) => {
+        if (!stopping) done(code === 0);
+      });
     });
   };
+  const stop = async () => {
+    stopping = true;
+    const pid = child?.pid;
+    if (!pid) return;
+    const signal = (name) => {
+      try {
+        process.kill(-pid, name);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    signal("SIGTERM");
+    for (let i = 0; i < 100 && signal(0); i++) {
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    signal("SIGKILL");
+  };
+  return { sh, stop };
+}
+
+/** true or false: whether Code Analyzer is installed; null when `sf` couldn't say. */
+function analyzerInstalled(run = execFileSync) {
+  try {
+    const plugins = run("sf", ["plugins"], {
+      encoding: "utf8",
+      stdio: "pipe",
+      timeout: 120000
+    });
+    return /^code-analyzer /m.test(plugins);
+  } catch (e) {
+    return e.code === "ENOENT" ? false : null;
+  }
+}
+
+function context(root, main, prBody) {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "ready-"));
   const jestList = (args) => {
     const out = execFileSync(
       path.join(root, "node_modules/.bin/sfdx-lwc-jest"),
@@ -853,44 +801,49 @@ function context(root, main, prBody) {
     core: workflowFilter(root, "core-changes"),
     screens: workflowFilter(root, "screens-changes")
   };
-  const scriptsOnly = () => {
+  let onlyNewScripts;
+  // A package.json whose "scripts" alone differ from main's changes no test's answer.
+  const relevant = (files) => {
+    if (!files.includes("package.json")) return files;
     try {
-      return onlyScripts(
+      onlyNewScripts ??= onlyScripts(
         git(root, "show", `${main}:package.json`),
         read(path.join(root, "package.json"))
       );
     } catch {
-      return false;
+      onlyNewScripts = false;
     }
+    return files.filter((f) => !(onlyNewScripts && f === "package.json"));
   };
-  const reach = (files) => reaching(files, scriptsOnly());
   let tests;
   let workerTests;
   let namespacedTests;
+  let analyzer;
   const related = (files, config = []) =>
     files.length ? jestList([...config, "--findRelatedTests", ...files]) : [];
-  const ctx = {
+  return {
     root,
     main,
     tmp,
     prBody,
     filters,
     seconds: seconds(root),
-    sh,
-    npm: (name, more = []) => sh("npm", ["run", "--silent", name, ...more]),
+    ...runner(root, {
+      ...process.env,
+      CARGO_BUILD_JOBS: "2",
+      RUSTFLAGS: "-D warnings",
+      DENY_WARNINGS: "1"
+    }),
     related: (files) => related(files),
-    reaching: reach,
+    relevant,
     jestUnits: (files) =>
-      jestUnits(
-        files.filter((f) => f !== "package.json" || !scriptsOnly()),
-        {
-          root,
-          tests: (tests ??= split.universe("jest", root)),
-          related
-        }
-      ),
+      jestUnits(relevant(files), {
+        root,
+        tests: (tests ??= split.universe("jest", root)),
+        related
+      }),
     namespacedUnits: (files) =>
-      jestUnits(reach(files), {
+      jestUnits(relevant(files), {
         root,
         tests: (namespacedTests ??= jestList([
           "--config",
@@ -900,27 +853,16 @@ function context(root, main, prBody) {
           related(sources, ["--config", "jest.namespaced.config.js"])
       }),
     workerUnits: (files) =>
-      workerUnits(reach(files), {
+      workerUnits(relevant(files), {
         root,
         tests: (workerTests ??= split.universe("cloudflare", root)),
         filter: filters.core
       }),
     hasAnalyzer: () => {
-      try {
-        return /^code-analyzer /m.test(
-          execFileSync("sf", ["plugins"], {
-            encoding: "utf8",
-            stdio: "pipe",
-            timeout: 120000
-          })
-        );
-      } catch {
-        return false;
-      }
-    },
-    kill: () => child?.kill("SIGTERM")
+      if (analyzer === undefined) analyzer = analyzerInstalled();
+      return analyzer;
+    }
   };
-  return ctx;
 }
 
 /** Why `ready` won't start: a tree with changes of its own, or main not merged in. */
@@ -973,20 +915,34 @@ async function main(argv, root, make = context, work = pieces) {
   ctx.changed = changed;
   const dir = recordDir(root);
   const passesFile = path.join(dir, "units.json");
+  const readPasses = () => {
+    const saved = readJson(passesFile);
+    return saved.version === VERSION ? saved.units : {};
+  };
   const unchanged = () =>
     git(root, "status", "--porcelain") === "" &&
     git(root, "rev-parse", "HEAD^{tree}") === tree;
-  const lock = path.join(root, "skills/helper-brief/heavy-lock.sh");
+  const lock = path.join(__dirname, "../skills/helper-brief/heavy-lock.sh");
   const name = `ready-${path.basename(root).replace(/[^A-Za-z0-9._-]/g, "-")}-${process.pid}`;
   let holding = false;
   const release = () => {
-    if (holding) execFileSync("bash", [lock, "release", name]);
+    if (!holding) return;
     holding = false;
+    try {
+      execFileSync("bash", [lock, "release", name], { stdio: "pipe" });
+    } catch {
+      // never got it: there is nothing of ours to let go
+    }
   };
+  let stopped = false;
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
-    process.on(signal, () => {
-      ctx.kill();
+    process.on(signal, async () => {
+      if (stopped) return;
+      stopped = true;
+      // The lock is let go only once everything started under it has ended.
+      await ctx.stop();
       release();
+      fs.rmSync(ctx.tmp, { recursive: true, force: true });
       process.exit(130);
     });
   }
@@ -1004,18 +960,13 @@ async function main(argv, root, make = context, work = pieces) {
     for (const piece of chosen) {
       const wanted = [...piece.select(changed)];
       if (!wanted.length) continue;
-      const covered = piece.skip ? piece.skip() : new Set();
-      const passes = readJson(passesFile);
-      const todo = unproved(
-        wanted.filter((u) => !covered.has(u)),
-        {
-          kind: piece.kind,
-          tree,
-          passes,
-          select: piece.select,
-          diff: (a, b) => diffNames(root, a, b)
-        }
-      );
+      const todo = unproved(wanted, {
+        kind: piece.kind,
+        tree,
+        passes: readPasses(),
+        select: piece.select,
+        diff: (a, b) => diffNames(root, a, b)
+      });
       const label =
         wanted.length === 1 && wanted[0] === piece.kind
           ? piece.kind
@@ -1043,22 +994,36 @@ async function main(argv, root, make = context, work = pieces) {
       }
       console.log(`\n=== ${label}`);
       if (piece.heavy) {
-        execFileSync("bash", [lock, "wait", name, `ready: ${piece.kind}`], {
-          stdio: "inherit"
-        });
+        // Waited for like any command, so a stop signal ends the wait too.
         holding = true;
+        const mine = await ctx.sh("bash", [
+          lock,
+          "wait",
+          name,
+          `ready: ${piece.kind}`
+        ]);
+        if (mine !== true) {
+          holding = false;
+          notHere.push({
+            label,
+            why: "the heavy lock wasn't got",
+            blocks: true
+          });
+          continue;
+        }
       }
-      const result = await piece.run(todo);
+      const { ok, passed: good } = await runPiece(piece, todo, ctx.sh);
       release();
-      const ok = typeof result === "object" ? result.ok : result;
-      const good = typeof result === "object" ? result.passed : ok ? todo : [];
       if (!unchanged()) {
         failed.push(`${label}: the tree changed while it ran`);
         break;
       }
-      const now = readJson(passesFile);
-      for (const unit of good) now[`${piece.kind}:${unit}`] = tree;
-      writeJson(passesFile, now);
+      const units = readPasses();
+      for (const unit of good) units[`${piece.kind}:${unit}`] = tree;
+      for (const test of (ok && piece.covers?.()) || []) {
+        units[`jest:${test}`] = tree;
+      }
+      writeJson(passesFile, { version: VERSION, units });
       if (ok) passed.push(label);
       else failed.push(`${label}: npm run ready -- --only "${piece.kind}"`);
     }
@@ -1106,6 +1071,7 @@ async function main(argv, root, make = context, work = pieces) {
   writeJson(path.join(dir, "pass", `${tree}.json`), {
     tree,
     commit,
+    version: VERSION,
     main: mainSha,
     base: base.name,
     finished: new Date().toISOString(),
@@ -1127,20 +1093,22 @@ if (require.main === module) {
 }
 
 module.exports = {
+  VERSION,
   jestUnits,
   workerUnits,
   walksFor,
-  closure,
   unproved,
   onlyGitHub,
   jestPassed,
   stackBase,
-  reaching,
   onlyScripts,
   refusal,
   main,
   seconds,
   workflowFilter,
   context,
-  pieces
+  pieces,
+  runPiece,
+  runner,
+  analyzerInstalled
 };

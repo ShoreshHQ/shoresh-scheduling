@@ -21,7 +21,15 @@ describe("CI-11: the Mac checks' own workflow", () => {
       expect(MAC.jobs[id].steps).toEqual(CI.jobs[id].steps);
       expect(MAC.jobs[id].env).toEqual(CI.jobs[id].env);
       expect(MAC.jobs[id].defaults).toEqual(CI.jobs[id].defaults);
-      expect(MAC.jobs[id].if).toEqual(CI.jobs[id].if);
+      // The Mac's core job is a required check, so unlike the others it must run even when
+      // `once` fails (ci-once.test.js).
+      if (id !== "core-engine") {
+        expect(MAC.jobs[id].if).toEqual(CI.jobs[id].if);
+      } else {
+        expect(MAC.jobs[id].if).toContain(
+          "needs.core-changes.outputs.run != 'no'"
+        );
+      }
       expect(MAC.jobs[id]["timeout-minutes"]).toEqual(
         CI.jobs[id]["timeout-minutes"]
       );

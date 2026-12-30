@@ -1,4 +1,5 @@
 const fs = require("fs");
+const os = require("os");
 const path = require("path");
 const { execFileSync } = require("child_process");
 const yaml = require("js-yaml");
@@ -470,5 +471,76 @@ describe("CI-14: when an earlier Apex run still stands", () => {
       "env.ORG == 'yes' && env.CATEGORY != 'screen' && env.APEX_TESTS == 'all'"
     );
     expect(org.steps.every((s) => !s["continue-on-error"])).toBe(true);
+  });
+
+  // The step's own lines, with `base` as the base branch's scripts, run where the pull request's
+  // own copy of ci-once.js would say yes.
+  const reuseWith = (base) => {
+    const step = yaml
+      .load(
+        fs.readFileSync(
+          path.join(__dirname, "..", "..", ".github/workflows/ci-org.yml"),
+          "utf8"
+        )
+      )
+      .jobs["pr-category"].steps.find((s) => s.id === "reuse");
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-reuse-"));
+    const says = (who) => `console.log("reuse=yes\\nwhy=says ${who}")`;
+    fs.mkdirSync(path.join(dir, "scripts"));
+    fs.writeFileSync(path.join(dir, "scripts/ci-once.js"), says("the pr"));
+    fs.writeFileSync(path.join(dir, "base.js"), base ? says("the base") : "");
+    const seal = createSeal();
+    seal.expect(
+      "git",
+      `#!/bin/sh\ncase "$*" in "show origin/main:scripts/ci-once.js"|"show origin/main:scripts/ci-pr-category.js") ${base ? `cat "${dir}/base.js"` : "exit 1"} ;; *) exit 99 ;; esac\n`
+    );
+    seal.replace("node", `#!/bin/sh\nexec "${process.execPath}" "$@"\n`);
+    const out = path.join(dir, "out");
+    fs.writeFileSync(out, "");
+    try {
+      execFileSync("/bin/bash", ["-e", "-c", step.run], {
+        cwd: dir,
+        stdio: "pipe",
+        timeout: 30000,
+        env: seal.env({
+          BASE_REF: "main",
+          RUNNER_TEMP: dir,
+          GITHUB_OUTPUT: out
+        })
+      });
+      return fs.readFileSync(out, "utf8");
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+      seal.finish();
+    }
+  };
+
+  it("judges with the base branch's scripts, never the pull request's", () => {
+    expect(reuseWith(true)).toBe("category=reused\nreason=says the base\n");
+    expect(reuseWith(false)).toBe("");
+  });
+});
+
+describe("CI-12: a required check is never skipped by a failed `once`", () => {
+  // GitHub counts a skipped required check as passed, and without a status function a job is
+  // skipped when anything above it failed.
+  const load = (file) =>
+    yaml.load(
+      fs.readFileSync(
+        path.join(__dirname, "..", "..", ".github/workflows", file),
+        "utf8"
+      )
+    ).jobs;
+  const above = (jobs, id) =>
+    [].concat(jobs[id].needs || []).flatMap((n) => [n, ...above(jobs, n)]);
+
+  it.each([
+    ["ci.yml", "static"],
+    ["ci-mac.yml", "connector"],
+    ["ci-mac.yml", "core-engine"]
+  ])("%s %s runs even so", (file, id) => {
+    const jobs = load(file);
+    expect(above(jobs, id)).toContain("once");
+    expect(jobs[id].if).toMatch(/!cancelled\(\)|always\(\)/);
   });
 });
