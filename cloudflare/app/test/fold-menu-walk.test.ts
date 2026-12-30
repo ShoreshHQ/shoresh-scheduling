@@ -49,7 +49,7 @@ describe("the left menu, folded on a schedule screen", () => {
         );
         // The bar's groups are spread: the widest space beside a group line is under three times the narrowest.
         const gaps = await page
-          .locator('[data-id="generated-schedule"]:visible .bar')
+          .locator('[data-id="generated-schedule"]:visible [data-id="rail"]')
           .evaluate((bar) => {
             const shown = (one: Element): boolean => {
               const style = getComputedStyle(one);
