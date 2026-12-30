@@ -30,8 +30,13 @@ const STARTERS = {
  * What each folder of src may use (docs/adr/0035-the-shape-of-the-codebase.md). requests answers
  * the Worker's requests and may use every folder; storage keeps a camp's data; access says who
  * someone is and what they may do; page and core stand alone. Paths are matched as written in
- * the file, relative to it.
+ * the file, relative to it. A path written the long way round (./../x, ../../src/x) is refused,
+ * so every path can be read by these rules. A dynamic import() is not checked; src has none.
  */
+const SHORT_PATH = {
+  regex: "^\\./\\.\\./|^(\\.\\./)+src/",
+  message: "Write the path the short way, so the folder rules can read it."
+};
 const outsideOwnFolder = (allowed) => ({
   regex: `^\\.\\./(?!\\.\\./)(?!(${allowed.join("|")})$)`,
   message:
@@ -77,13 +82,13 @@ const startsNothing = (but = [], folderRules = []) => ({
         ...(but.includes("startProgram")
           ? []
           : [
-            {
-              group: ["**/program.ts"],
-              importNames: ["startProgram"],
-              message:
-                "Chrome and the Worker are started by local/browser.ts and local/server.ts."
-            }
-          ])
+              {
+                group: ["**/program.ts"],
+                importNames: ["startProgram"],
+                message:
+                  "Chrome and the Worker are started by local/browser.ts and local/server.ts."
+              }
+            ])
       ]
     }
   ]
@@ -165,7 +170,7 @@ export default defineConfig([
   },
   ...Object.entries(FOLDERS).map(([files, rule]) => ({
     files: [files],
-    rules: startsNothing([], [rule])
+    rules: startsNothing([], [rule, SHORT_PATH])
   })),
   ...Object.entries(STARTERS).map(([file, what]) => ({
     files: [file],
