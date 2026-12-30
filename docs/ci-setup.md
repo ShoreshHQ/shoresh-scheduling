@@ -223,7 +223,7 @@ affect: CI's seconds-long checks and guards (read from `ci.yml`, so a new one is
 `npm ci --dry-run` for a changed lockfile, the Jest files related to the changed files plus the tests
 that read files as text, the changed engine's coverage line, the Worker test files that reach a
 changed module, changed walk tests, the Rust core's format, Clippy and tests, and Code Analyzer on
-changed files where it is installed. A change it can't place runs that part's whole suite. It runs one
+changed files where it is installed. A change it can't place runs that part's whole suite. So does a file moved, renamed or deleted, with every test that names that part. It runs one
 thing at a time under the Mac's limits and the heavy lock. A pass is remembered for each piece with
 the tree it passed on (in `.git/ready/`, never committed), so after a fix only what the fix can affect
 runs again. Only a run where everything passed records the commit. It never counts as passed what it
