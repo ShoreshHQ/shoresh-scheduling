@@ -279,3 +279,27 @@ describe("CI-12: how the workflows use it", () => {
     expect(run({ ALREADY: "", ONCE_RESULT: "failure" })).toBe(false);
   });
 });
+
+describe("CI-12: a required check is never skipped by a failed `once`", () => {
+  // GitHub counts a skipped required check as passed, and without a status function a job is
+  // skipped when anything above it failed.
+  const load = (file) =>
+    yaml.load(
+      fs.readFileSync(
+        path.join(__dirname, "..", "..", ".github/workflows", file),
+        "utf8"
+      )
+    ).jobs;
+  const above = (jobs, id) =>
+    [].concat(jobs[id].needs || []).flatMap((n) => [n, ...above(jobs, n)]);
+
+  it.each([
+    ["ci.yml", "static"],
+    ["ci-mac.yml", "connector"],
+    ["ci-mac.yml", "core-engine"]
+  ])("%s %s runs even so", (file, id) => {
+    const jobs = load(file);
+    expect(above(jobs, id)).toContain("once");
+    expect(jobs[id].if).toMatch(/!cancelled\(\)|always\(\)/);
+  });
+});

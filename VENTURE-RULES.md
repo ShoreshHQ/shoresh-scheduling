@@ -41,8 +41,9 @@ camp or community organization runs today (step 3). The strategy lives in the wi
   independent reviewer reads every line and hunts where those runs are weakest, rather than
   repeating them. A rule a compiler or linter can enforce is moved there, so nobody checks it by hand.
 - One coordinator session talks and plans with Greg. Each build piece gets its own working
-  session, worktree and PR; the coordinator checks, merges, and builds no features itself
-  (Greg, 2026-10-16).
+  session, worktree and branch; a PR of its own, or one for its whole stack
+  (`skills/helper-brief`). The coordinator checks, merges, and builds no features itself
+  (Greg, 2026-10-16, 2026-12-30).
 - Helpers are for build pieces, independent review, and noisy searches, split by what each
   needs to know, never by job title. At most 2 to 4 at once run builds or long tests on this Mac;
   helpers whose heavy work runs on GitHub, or who only read, don't count.

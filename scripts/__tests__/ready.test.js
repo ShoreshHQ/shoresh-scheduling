@@ -53,7 +53,11 @@ describe("CI-13: the Jest files a change reaches", () => {
         return [tests[0]];
       }
     });
-  const always = ["scripts/__tests__/s.test.js", "jest/__tests__/j.test.js"];
+  const always = [
+    "scripts/__tests__/s.test.js",
+    "jest/__tests__/j.test.js",
+    "connect/__tests__/c.test.js"
+  ];
 
   it("asks Jest about a component's scripts, its sheet or template counting as it", () => {
     asked.length = 0;
@@ -109,47 +113,56 @@ describe("CI-13: the Jest files a change reaches", () => {
   });
 });
 
-describe("CI-13: the Worker test files a change reaches", () => {
-  const root = made_({
-    "cloudflare/test/a.test.ts": 'import "../src/a.ts";',
-    "cloudflare/test/b.test.ts": 'import { x } from "c/terms";',
-    "cloudflare/test/reads.test.ts": "readdirSync(here)",
-    "cloudflare/src/a.ts": 'import "../../screens/one.ts";',
-    "cloudflare/src/lost.ts": "",
-    "screens/one.ts": "",
-    [`${LWC}/terms/terms.js`]: ""
-  });
-  const tests = ["a", "b", "reads"].map((n) => `cloudflare/test/${n}.test.ts`);
-  const units = (...changed) =>
-    [
-      ...ready.workerUnits(changed, {
-        root,
-        tests,
-        filter:
-          /^(cloudflare|screens|core|force-app\/main\/default\/lwc\/terms)\//
-      })
-    ].sort();
+describe("CI-13: a file under docs/ or skills/ that a program reads", () => {
+  const tests = ["scripts/__tests__/s.test.js", "rulebook/__tests__/r.test.js"];
+  const jest = (file) =>
+    ready.jestUnits([file], {
+      root: made_({ [file]: "" }),
+      tests,
+      related: () => []
+    });
+  const worker = (file) =>
+    ready.workerUnits([file], {
+      root: made_({
+        "cloudflare/test/a.test.ts": 'run("skills/put-online/check.sh")'
+      }),
+      tests: ["cloudflare/test/a.test.ts"],
+      filter: /^cloudflare\//
+    }).size;
 
-  it("follows imports, c/ names among them, and always the tests that list folders", () => {
-    expect(units("screens/one.ts")).toEqual([tests[0], tests[2]]);
-    expect(units(`${LWC}/terms/terms.js`)).toEqual([tests[1], tests[2]]);
-  });
-
-  it("runs the whole suite for a file it can't place, or the core", () => {
-    expect(units("cloudflare/src/lost.ts")).toEqual(tests);
-    expect(units("core/engine/src/lib.rs")).toEqual(tests);
+  it("runs every Jest and Worker test for one that isn't Markdown, under docs/", () => {
+    for (const f of ["docs/samples/import/a.xlsx", "docs/licenses/x.txt"]) {
+      expect(jest(f).size).toBe(tests.length);
+      expect(worker(f)).toBe(1);
+    }
+    expect(jest("docs/adr/a.md").has(tests[1])).toBe(false);
+    expect(worker("docs/adr/a.md")).toBe(0);
   });
 
-  it("runs none for what CI's own filter leaves out", () => {
-    expect(units("docs/x.md", "cloudflare/README.md")).toEqual([]);
+  it("runs the Worker's for a skill folder its tests name, and not for one they don't", () => {
+    expect(worker("skills/put-online/SKILL.md")).toBe(1);
+    expect(worker("skills/helper-brief/helper-rules.md")).toBe(0);
   });
 });
 
-describe("CI-13: what can't alter a check's answer", () => {
-  it("is a workflow, or a package.json whose scripts alone changed", () => {
-    const files = [".github/workflows/ci.yml", "package.json", "a.js"];
-    expect(ready.reaching(files, true)).toEqual(["a.js"]);
-    expect(ready.reaching(files, false)).toEqual(["package.json", "a.js"]);
+describe("CI-13: the Worker's tests run all or none", () => {
+  const tests = ["cloudflare/test/a.test.ts", "cloudflare/test/b.test.ts"];
+  const size = (...changed) =>
+    ready.workerUnits(changed, {
+      root: made_({}),
+      tests,
+      filter: /^(cloudflare|screens|core)\//
+    }).size;
+
+  it("all for what CI's own filter matches, a moved or deleted file included", () => {
+    expect(size("cloudflare/src/gone.ts")).toBe(2);
+    expect(size("screens/week/a.ts")).toBe(2);
+    expect(size("docs/x.md", "cloudflare/README.md", "scripts/a.js")).toBe(0);
+  });
+});
+
+describe("CI-13: what can't alter a test's answer", () => {
+  it("is a package.json whose scripts alone changed", () => {
     const text = (scripts, x) =>
       JSON.stringify({ scripts, devDependencies: { x } });
     const before = text({ a: "1" }, "1");
@@ -209,25 +222,62 @@ describe("CI-13: which files of a failed Jest run passed", () => {
   });
 });
 
-describe("CI-13: a change in screens/ or cloudflare/", () => {
-  it("runs the whole types and lint commands", async () => {
+describe("CI-13: a piece's commands", () => {
+  // The real pieces, with a stand-in for running a command that answers later, as the real one does.
+  const stand = (fails, more = {}) => {
     const ran = [];
-    const ctx = {
+    let running = 0;
+    let most = 0;
+    const sh = async (cmd, args, options) => {
+      const line = `${options?.cwd || "."}: ${cmd} ${args.join(" ")}`;
+      ran.push(line);
+      most = Math.max(most, ++running);
+      await new Promise((r) => setTimeout(r, 5));
+      running--;
+      more.after?.(args);
+      return !fails.test(line);
+    };
+    const tmp = made_({});
+    const all = ready.pieces({
       root: ROOT,
+      tmp,
       seconds: [],
       filters: { core: ready.workflowFilter(ROOT, "core-changes") },
-      reaching: (files) => files,
-      sh: (cmd, args, options) => {
-        ran.push(`${options?.cwd || "."}: ${cmd} ${args.join(" ")}`);
-        return true;
-      }
-    };
-    for (const file of ["screens/week/a.ts", "cloudflare/src/a.ts"]) {
-      for (const piece of ready.pieces(ctx)) {
-        if (!/^cloudflare (types|lint)$/.test(piece.kind)) continue;
-        expect(piece.select([file]).size).toBe(1);
-        await piece.run([piece.kind]);
-      }
+      relevant: (files) => files,
+      hasAnalyzer: () => ("analyzer" in more ? more.analyzer : true)
+    });
+    const piece = (kind) => all.find((p) => p.kind === kind);
+    const run = (kind, units = [kind]) =>
+      ready.runPiece(piece(kind), units, sh);
+    return { piece, run, ran, most: () => most };
+  };
+
+  it("fail when any command does, run one at a time, and stop at the first that fails", async () => {
+    for (const [kind, fails] of [
+      ["cargo clippy", /cargo clippy/],
+      ["cargo test", /cargo test/],
+      ["WebAssembly clippy", /clippy.*wasm32/],
+      ["WebAssembly clippy", /clippy.*--features live/],
+      ["WebAssembly loads and answers", /build-wasm/],
+      ["WebAssembly loads and answers", /engine-wasm-check/],
+      ["cloudflare types", /build-wasm/],
+      ["cloudflare types", /npm run types/],
+      ["cloudflare lint", /npm run lint/]
+    ]) {
+      const { run, ran, most } = stand(fails);
+      const answer = await run(kind);
+      expect([kind, answer.ok, answer.passed]).toEqual([kind, false, []]);
+      expect(most()).toBe(1);
+      expect(ran.at(-1)).toMatch(fails);
+      expect(ran.filter((line) => fails.test(line))).toHaveLength(1);
+    }
+  });
+
+  it("run the whole types and lint commands for screens/ and cloudflare/", async () => {
+    const { piece, run, ran } = stand(/never/);
+    for (const kind of ["cloudflare types", "cloudflare lint"]) {
+      expect(piece(kind).select(["screens/week/a.ts"]).size).toBe(1);
+      expect((await run(kind)).ok).toBe(true);
     }
     expect(ran).toEqual(
       expect.arrayContaining([
@@ -235,6 +285,51 @@ describe("CI-13: a change in screens/ or cloudflare/", () => {
         "cloudflare: npm run lint"
       ])
     );
+  });
+
+  it("keep, of a failed Jest run, only the files it says passed", async () => {
+    const units = ["scripts/__tests__/a.test.js", "jest/__tests__/b.test.js"];
+    const report = (args) => {
+      const out = args.find((a) => a.startsWith("--outputFile="));
+      fs.writeFileSync(
+        out.slice("--outputFile=".length),
+        JSON.stringify({
+          testResults: units.map((u, i) => ({
+            name: path.join(fs.realpathSync(ROOT), u),
+            status: i ? "failed" : "passed"
+          }))
+        })
+      );
+    };
+    const { run } = stand(/jest/, { after: report });
+    expect(await run("jest", units)).toEqual({
+      ok: false,
+      passed: [units[0]]
+    });
+    expect(await stand(/jest/).run("jest", units)).toEqual({
+      ok: false,
+      passed: []
+    });
+  });
+
+  it("don't take a Code Analyzer that couldn't be asked about for one that isn't installed", () => {
+    const answer = (code) =>
+      ready.analyzerInstalled(() => {
+        throw Object.assign(new Error("x"), { code });
+      });
+    expect(answer("ENOENT")).toBe(false);
+    expect(answer("ETIMEDOUT")).toBe(null);
+    expect(answer(1)).toBe(null);
+    expect(ready.analyzerInstalled(() => "sfdx 1\ncode-analyzer 5\n")).toBe(
+      true
+    );
+    for (const kind of ["Code Analyzer", "Code Analyzer on the connector"]) {
+      const unknown = stand(/never/, { analyzer: null }).piece(kind);
+      expect(unknown.cannot()).toBe("");
+      expect(unknown.here()).toMatch(/isn't known/);
+      const absent = stand(/never/, { analyzer: false }).piece(kind);
+      expect(absent.cannot()).toMatch(/not installed/);
+    }
   });
 });
 
@@ -271,24 +366,53 @@ describe("CI-13: what it takes from CI's own files", () => {
 });
 
 describe("CI-13: when a pass is recorded", () => {
-  // ready.main in a throwaway clone, with made-up pieces of work in place of the real ones.
+  // ready.main in a throwaway clone, with made-up pieces of work in place of the real ones, run by
+  // the real runner and heavy lock.
   const DRIVER = `
+    const fs = require("fs");
     const ready = require(process.argv[2]);
     const mode = process.argv[3];
     let ctx;
-    const make = () => (ctx = { tmp: require("fs").mkdtempSync(require("os").tmpdir() + "/d-"), filters: {}, kill: () => {} });
-    const piece = (kind, run, more = {}) => ({ kind, run, select: () => new Set([kind]), here: () => "", ...more });
+    const make = () => (ctx = {
+      tmp: fs.mkdtempSync(require("os").tmpdir() + "/d-"),
+      filters: {},
+      ...ready.runner(process.cwd())
+    });
+    const node = (code) => ["node", ["-e", code]];
+    // Marks are split in two, so the command's own echo can't stand in for its output.
+    const say = (what, code = "") => node("console.log('R' + 'AN " + what + "');" + code);
+    // A command with a child of its own, both waiting: the child's process id is left behind.
+    const hang = "const c = require('child_process').spawn('sleep', ['60']);" +
+      "require('fs').writeFileSync(process.env.PIDFILE, String(c.pid));console.log('HAN' + 'GING')";
+    const piece = (kind, more) => ({ kind, select: () => new Set([kind]), here: () => "", ...more });
+    const second = {
+      fail: say("second", "process.exit(1)"),
+      stop: say("second", hang),
+      edit: say("second", "require('fs').writeFileSync('new', '')")
+    }[mode] || say("second");
     const work = () => [
-      piece("first", () => { console.log("RAN first"); return true; }),
-      piece("second", async () => {
-        console.log("RAN second");
-        if (mode === "stop") await new Promise((r) => setTimeout(r, 60000));
-        return mode !== "fail";
-      }, mode === "cannot" ? { cannot: () => "no tool" } : mode === "missing" ? { here: () => "install it" } : {}),
-      piece("files", (units) => {
-        console.log("FILES " + units.join(",") + " CHANGED " + ctx.changed.join(","));
-        return mode === "part" ? { ok: false, passed: ["one"] } : true;
-      }, { select: () => new Set(["one", "two"]) })
+      piece("first", { steps: () => [say("first")] }),
+      piece("second", {
+        steps: () => [second],
+        heavy: mode === "stop" || mode === "queue",
+        ...(mode === "cannot" ? { cannot: () => "no tool" } : {}),
+        ...(mode === "missing" ? { here: () => "install it" } : {})
+      }),
+      piece("coverage", { steps: () => [say("coverage")], covers: () => ["one"] }),
+      piece("jest", {
+        select: () => new Set(["one", "two"]),
+        steps: (units) => [say("jest", "console.log('UN' + 'ITS " + units + " CHANGED " + ctx.changed + "')")]
+      }),
+      piece("files", {
+        select: () => new Set(["x", "y"]),
+        each: (u) => say("file-" + u, mode === "part" && u === "y" ? "process.exit(1)" : "")
+      }),
+      piece("late", {
+        select: () => {
+          if (mode === "late") fs.writeFileSync("late", "");
+          return new Set();
+        }
+      })
     ];
     ready.main(process.argv.slice(4), process.cwd(), make, work).then((c) => process.exit(c));
   `;
@@ -297,7 +421,8 @@ describe("CI-13: when a pass is recorded", () => {
   const env = {
     ...process.env,
     GIT_ALLOW_PROTOCOL: "file",
-    GIT_CONFIG_GLOBAL: "/dev/null"
+    GIT_CONFIG_GLOBAL: "/dev/null",
+    HEAVY_POLL: "0.1"
   };
   const git = (...args) =>
     execFileSync(
@@ -310,6 +435,11 @@ describe("CI-13: when a pass is recorded", () => {
         stdio: "pipe"
       }
     ).trim();
+  const own = () => ({
+    ...env,
+    HEAVY_LOCK: path.join(root, "heavy"),
+    PIDFILE: path.join(root, "pid")
+  });
   const drive = (mode, ...argv) =>
     spawnSync(
       process.execPath,
@@ -321,11 +451,38 @@ describe("CI-13: when a pass is recorded", () => {
       ],
       {
         cwd: work,
-        env,
+        env: own(),
         encoding: "utf8",
         timeout: 60000
       }
     );
+  /** Starts ready, sends SIGTERM once `seen` appears, and gives its exit code. */
+  const stopAt = async (mode, seen) => {
+    const child = spawn(
+      process.execPath,
+      [path.join(root, "driver.js"), path.join(ROOT, "scripts/ready.js"), mode],
+      { cwd: work, env: own(), timeout: 30000 }
+    );
+    let out = "";
+    let sent = false;
+    return new Promise((resolve) => {
+      const look = (d) => {
+        out += d;
+        if (!sent && out.includes(seen)) sent = child.kill("SIGTERM");
+      };
+      child.stdout.on("data", look);
+      child.stderr.on("data", look);
+      child.on("exit", (code) => resolve(code));
+    });
+  };
+  const alive = (pid) => {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  };
   const record = () => {
     const file = path.join(
       work,
@@ -362,13 +519,65 @@ describe("CI-13: when a pass is recorded", () => {
   it("lists every failure with its command, and keeps what passed", () => {
     const out = drive("part");
     expect(out.status).toBe(1);
-    expect(out.stdout).toContain("RAN second");
+    expect(out.stdout).toContain("RAN file-x");
     expect(out.stdout).toContain('npm run ready -- --only "files"');
     expect(record()).toBe(false);
     const again = drive("pass");
-    expect(again.stdout).toContain("FILES two ");
-    expect(again.stdout).not.toContain("RAN");
+    expect(again.stdout).toContain("RAN file-y");
+    expect(again.stdout).not.toMatch(/RAN (first|second|file-x)/);
     expect(record()).toBe(true);
+  });
+
+  it("leaves out of Jest what coverage proved, and reruns it after a fix that reaches it", () => {
+    const out = drive("pass");
+    expect(out.stdout).toContain("UNITS two CHANGED");
+    change("fix");
+    expect(drive("pass", "--only", "jest").stdout).toContain("UNITS one,two ");
+  });
+
+  it("drops the passes of another copy of ready", () => {
+    expect(drive("pass").status).toBe(0);
+    const file = path.join(work, ".git/ready/units.json");
+    const saved = JSON.parse(fs.readFileSync(file, "utf8"));
+    expect(saved.version).toBe(ready.VERSION);
+    fs.writeFileSync(file, JSON.stringify({ ...saved, version: "older" }));
+    expect(drive("pass").stdout).toContain("RAN first");
+  });
+
+  it("records nothing when a file is edited while it runs", () => {
+    for (const mode of ["edit", "late"]) {
+      const out = drive(mode);
+      expect([mode, out.status, record()]).toEqual([mode, 1, false]);
+      // Nor is the piece that ran while the file changed kept as proved.
+      const units = path.join(work, ".git/ready/units.json");
+      expect(
+        "second:second" in JSON.parse(fs.readFileSync(units, "utf8")).units
+      ).toBe(mode === "late");
+      fs.rmSync(path.join(work, mode === "edit" ? "new" : "late"));
+      fs.rmSync(path.join(work, ".git/ready"), {
+        recursive: true,
+        force: true
+      });
+    }
+  });
+
+  it("a stop ends all it started, then lets the lock go, and records nothing", async () => {
+    expect(await stopAt("stop", "HANGING")).toBe(130);
+    const pid = Number(fs.readFileSync(path.join(root, "pid"), "utf8"));
+    expect(alive(pid)).toBe(false);
+    expect(fs.existsSync(path.join(root, "heavy.lock"))).toBe(false);
+    expect(record()).toBe(false);
+  });
+
+  it("stops while waiting in line, leaving the lock to its holder", async () => {
+    const lock = path.join(ROOT, "skills/helper-brief/heavy-lock.sh");
+    execFileSync("bash", [lock, "take", "other", "x"], { env: own() });
+    expect(await stopAt("queue", "In line")).toBe(130);
+    expect(fs.readFileSync(path.join(root, "heavy.owner"), "utf8")).toMatch(
+      /^other /
+    );
+    expect(fs.existsSync(path.join(root, "heavy.queue"))).toBe(false);
+    expect(record()).toBe(false);
   });
 
   it("reruns one check alone, which records no commit", () => {
@@ -433,30 +642,6 @@ describe("CI-13: when a pass is recorded", () => {
     const out = drive("cannot");
     expect(out.stdout).toMatch(/Not checked here:\n\s+- second: no tool/);
     expect(record()).toBe(true);
-  });
-
-  it("records nothing when stopped part way", async () => {
-    const child = spawn(
-      process.execPath,
-      [
-        path.join(root, "driver.js"),
-        path.join(ROOT, "scripts/ready.js"),
-        "stop"
-      ],
-      {
-        cwd: work,
-        env,
-        timeout: 30000
-      }
-    );
-    await new Promise((resolve) => {
-      child.stdout.on(
-        "data",
-        (d) => String(d).includes("RAN second") && child.kill("SIGTERM")
-      );
-      child.on("exit", resolve);
-    });
-    expect(record()).toBe(false);
   });
 
   it("refuses a tree with changes of its own, or without main", () => {

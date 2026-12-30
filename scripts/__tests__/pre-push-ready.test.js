@@ -155,6 +155,22 @@ describe("CI-13: what the pre-push hook refuses", () => {
     expectPushed(push(`${good}:refs/heads/x`));
   });
 
+  it("a remote that can't be asked where main is, saying so", () => {
+    const head = commit("a.txt");
+    passes();
+    const out = spawnSync(
+      process.execPath,
+      [HOOK, "gone", path.join(root, "no-such.git")],
+      {
+        cwd: work,
+        env,
+        encoding: "utf8",
+        input: `refs/heads/feat ${head} refs/heads/feat ${"0".repeat(40)}\n`
+      }
+    );
+    expectRefused(out, /could not ask the remote where main is/);
+  });
+
   it("not the top of a stack that has main in it, the pieces below unpushed", () => {
     commit("low.txt");
     git("switch", "-qc", "upper");

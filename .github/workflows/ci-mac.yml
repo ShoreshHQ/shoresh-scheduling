@@ -134,8 +134,10 @@ jobs:
     # As "Core engine on ..." in ci.yml, on a Mac. The name is written out so that a skipped job
     # still reports it: main's ruleset P2 requires it by name (docs/ci-setup.md).
     name: Core engine on macos-15
-    needs: core-changes
-    if: ${{ needs.core-changes.outputs.run != 'no' }}
+    needs: [once, core-changes]
+    # `!cancelled()`: this check is required, and a skipped one counts as passed, so a failed
+    # `once` or `core-changes` must not skip it.
+    if: ${{ !cancelled() && needs.once.outputs.skip != 'yes' && needs.core-changes.outputs.run != 'no' }}
     runs-on: macos-15
     defaults:
       run:
