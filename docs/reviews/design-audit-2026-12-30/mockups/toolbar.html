@@ -105,6 +105,16 @@
         align-items: center;
         gap: 0;
       }
+      .spread {
+        justify-content: space-between;
+      }
+      .spread .scheduler-rail-line {
+        margin: 0;
+      }
+      .grp {
+        display: inline-flex;
+        gap: var(--scheduler-s3);
+      }
     </style>
   </head>
   <body>
@@ -169,19 +179,19 @@
       </div>
     </div>
 
-    <h2>1 · Grouped: where on the left, what to do on the right</h2>
+    <h2>Spread: today's toolbar, filling the width</h2>
     <p>
-      Same controls, same row. The days and the views each sit in a sunken well,
-      so each reads as one choice. Build and Edit move next to Publish, so
-      everything you look at is on the left and everything you do is on the
-      right.
+      The same controls in the same order. The empty space is shared out evenly
+      between the groups, so each group has room around it and nothing bunches
+      up on the left.
     </p>
     <div class="frame">
-      <div class="bar">
+      <div class="bar spread">
         <span class="scheduler-item scheduler-item_value"
           >Week 1<svg class="scheduler-chevron"><use href="#ch" /></svg
         ></span>
-        <span class="well"
+        <span class="scheduler-rail-line"></span>
+        <span class="grp"
           ><span class="scheduler-item scheduler-raised" aria-pressed="true"
             >Day 1</span
           ><span class="scheduler-item">Day 2</span
@@ -190,18 +200,20 @@
           ><span class="scheduler-item">Day 5</span></span
         >
         <span class="scheduler-rail-line"></span>
-        <span class="well"
+        <span class="grp"
           ><span class="scheduler-item scheduler-raised" aria-pressed="true"
             >Daily</span
           ><span class="scheduler-item">Bunk</span
           ><span class="scheduler-item">Activity</span></span
         >
-        <span class="grow"></span>
-        <span class="scheduler-item"
-          >Build<svg class="scheduler-chevron"><use href="#ch" /></svg></span
-        ><span class="scheduler-item"
-          >Edit<svg class="scheduler-chevron"><use href="#ch" /></svg
+        <span class="scheduler-rail-line"></span>
+        <span class="grp"
+          ><span class="scheduler-item"
+            >Build<svg class="scheduler-chevron"><use href="#ch" /></svg></span
+          ><span class="scheduler-item"
+            >Edit<svg class="scheduler-chevron"><use href="#ch" /></svg></span
         ></span>
+        <span class="scheduler-rail-line"></span>
         <span class="scheduler-item scheduler-item_primary"
           >Publish<svg class="scheduler-chevron"><use href="#ch" /></svg
         ></span>
@@ -209,118 +221,6 @@
       <div class="rule"></div>
       <div class="grid">
         <span></span><span class="h">Acorns</span><span class="h">Badgers</span
-        ><span class="h">Cardinals</span><span class="h">Dragonflies</span
-        ><span class="h">Eagles</span><span class="h">Foxes</span
-        ><span class="h">Herons</span><span class="h">Ibises</span>
-        <span class="t">8:00–8:45</span
-        ><span class="c scheduler-raised">Drama</span
-        ><span class="c scheduler-raised">Basketball</span
-        ><span class="c scheduler-raised">Drama</span
-        ><span class="c scheduler-raised">Basketball</span
-        ><span class="c scheduler-raised">Archery</span
-        ><span class="c scheduler-raised">Archery</span
-        ><span class="c scheduler-raised">Nature Walk</span
-        ><span class="c scheduler-raised">Dance</span>
-      </div>
-    </div>
-
-    <h2>2 · Two rows: the week above, its days as tabs over the grid</h2>
-    <p>
-      The top row names the week and its dates, with the views and the actions.
-      The days become a row of tabs spread across the grid's width, each with
-      its date, so the day you're on reads like a tab on a folder.
-    </p>
-    <div class="frame">
-      <div class="bar">
-        <span class="scheduler-item scheduler-item_value"
-          >Week 1 <span class="sub">· Jul 6–10</span
-          ><svg class="scheduler-chevron"><use href="#ch" /></svg
-        ></span>
-        <span class="scheduler-rail-line"></span>
-        <span class="scheduler-item scheduler-raised" aria-pressed="true"
-          >Daily</span
-        ><span class="scheduler-item">Bunk</span
-        ><span class="scheduler-item">Activity</span>
-        <span class="grow"></span>
-        <span class="scheduler-item"
-          >Build<svg class="scheduler-chevron"><use href="#ch" /></svg></span
-        ><span class="scheduler-rail-line"></span
-        ><span class="scheduler-item"
-          >Edit<svg class="scheduler-chevron"><use href="#ch" /></svg
-        ></span>
-        <span class="scheduler-item scheduler-item_primary"
-          >Publish<svg class="scheduler-chevron"><use href="#ch" /></svg
-        ></span>
-      </div>
-      <div class="bar">
-        <span class="tabs">
-          <span class="scheduler-item scheduler-raised" aria-pressed="true"
-            >Day 1 <span class="sub">Mon 6</span></span
-          ><span class="scheduler-item"
-            >Day 2 <span class="sub">Tue 7</span></span
-          ><span class="scheduler-item"
-            >Day 3 <span class="sub">Wed 8</span></span
-          ><span class="scheduler-item"
-            >Day 4 <span class="sub">Thu 9</span></span
-          ><span class="scheduler-item"
-            >Day 5 <span class="sub">Fri 10</span></span
-          >
-        </span>
-      </div>
-      <div class="rule"></div>
-      <div class="grid">
-        <span></span><span class="h">Acorns</span><span class="h">Badgers</span
-        ><span class="h">Cardinals</span><span class="h">Dragonflies</span
-        ><span class="h">Eagles</span><span class="h">Foxes</span
-        ><span class="h">Herons</span><span class="h">Ibises</span>
-        <span class="t">8:00–8:45</span
-        ><span class="c scheduler-raised">Drama</span
-        ><span class="c scheduler-raised">Basketball</span
-        ><span class="c scheduler-raised">Drama</span
-        ><span class="c scheduler-raised">Basketball</span
-        ><span class="c scheduler-raised">Archery</span
-        ><span class="c scheduler-raised">Archery</span
-        ><span class="c scheduler-raised">Nature Walk</span
-        ><span class="c scheduler-raised">Dance</span>
-      </div>
-    </div>
-
-    <h2>3 · The day lives on the grid</h2>
-    <p>
-      The toolbar keeps only the week, the views and the actions. The day moves
-      into the grid's top-left corner, above the times, with arrows to step
-      through the week, so the day stays next to the schedule it names.
-    </p>
-    <div class="frame">
-      <div class="bar">
-        <span class="scheduler-item scheduler-item_value"
-          >Week 1<svg class="scheduler-chevron"><use href="#ch" /></svg
-        ></span>
-        <span class="scheduler-rail-line"></span>
-        <span class="scheduler-item scheduler-raised" aria-pressed="true"
-          >Daily</span
-        ><span class="scheduler-item">Bunk</span
-        ><span class="scheduler-item">Activity</span>
-        <span class="grow"></span>
-        <span class="scheduler-item"
-          >Build<svg class="scheduler-chevron"><use href="#ch" /></svg></span
-        ><span class="scheduler-rail-line"></span
-        ><span class="scheduler-item"
-          >Edit<svg class="scheduler-chevron"><use href="#ch" /></svg
-        ></span>
-        <span class="scheduler-item scheduler-item_primary"
-          >Publish<svg class="scheduler-chevron"><use href="#ch" /></svg
-        ></span>
-      </div>
-      <div class="rule"></div>
-      <div class="grid">
-        <span class="corner"
-          ><span class="scheduler-item scheduler-item_icon"
-            ><svg class="scheduler-glyph"><use href="#l" /></svg></span
-          ><span class="scheduler-item scheduler-item_value">Day 1</span
-          ><span class="scheduler-item scheduler-item_icon"
-            ><svg class="scheduler-glyph"><use href="#r" /></svg></span></span
-        ><span class="h">Acorns</span><span class="h">Badgers</span
         ><span class="h">Cardinals</span><span class="h">Dragonflies</span
         ><span class="h">Eagles</span><span class="h">Foxes</span
         ><span class="h">Herons</span><span class="h">Ibises</span>

@@ -109,23 +109,15 @@ not. **Fix:** let the header word fit, and use the decided warning style instead
   above it. Finding D is narrowed to that.
 - The first mock-ups used look-alike colours instead of the real tokens. They're replaced.
 
-## Toolbar: three designs (pictures only, no product code)
+## Toolbar: spread what we have (Greg, 2026-12-30)
 
-`mockups/toolbar.html` loads a copy of `c/tokens` (only `:host` is changed to `:root`) and uses only
-the toolbar's own classes (`scheduler-item`, `scheduler-raised`, `scheduler-rail-line`,
-`scheduler-item_primary`). Every colour, space and size is a token. Every control from today stays.
+Greg turned down the three redesigns: "i would rather just spread out what we have now to fill the
+space". `mockups/toolbar.html` shows today's toolbar and the same controls, in the same order, with
+the free width shared evenly between the groups (week · days · views · Build and Edit · Publish).
+It uses a copy of `c/tokens` and the toolbar's own classes only. Impeccable 4.13.22 `detect` found
+only Inter, which is decided (ADR 0015).
 
-1. **Grouped:** the days and the views each sit in a sunken well, and Build and Edit move beside
-   Publish. What you look at is on the left; what you do is on the right.
-2. **Two rows:** the week, its dates, the views and the actions go on top. The days become tabs with
-   dates, spread across the grid.
-3. **The day lives on the grid:** the day moves to the grid's top-left corner, with arrows. The
-   toolbar keeps the week, the views and the actions.
-
-![Toolbar designs](design-audit-2026-12-30/mockups/toolbar.jpg)
-
-Impeccable 4.13.22 `detect` ran on the designs. The first run flagged the wells in design 1 for
-too little inset; that was fixed. The rerun shows only Inter, which is decided (ADR 0015).
+![Toolbar spread](design-audit-2026-12-30/mockups/toolbar.jpg)
 
 ## Impeccable's scores (its opinion, not ours)
 
