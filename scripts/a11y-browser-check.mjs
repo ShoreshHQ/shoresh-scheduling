@@ -1061,6 +1061,8 @@ async function step(screen, name, body) {
 const isMenuLink = (re) => (f) =>
   (f.tag === "a" || f.tag === "button") &&
   f.components.includes("c-menu") &&
+  // Not a folded section's icon ("Activities & Events"), which opens the menu, not a screen.
+  !/ & Events$/.test(f.name) &&
   re.test(f.name);
 
 // The report names a screen as it always has ("Special events"); the screen's heading capitalizes each word.

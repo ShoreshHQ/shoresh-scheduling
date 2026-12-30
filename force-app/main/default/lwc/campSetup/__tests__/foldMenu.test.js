@@ -115,6 +115,48 @@ describe("c-camp-setup: the menu folds on the schedule screens", () => {
     expect(menu(element).folded).toBe(true);
   });
 
+  it("never folds on a narrow window, and folds once it is wide again", async () => {
+    let change;
+    // Only the page's narrow-window question answers "narrow"; any other is not.
+    window.matchMedia = jest.fn((asked) => ({
+      matches: asked.includes("max-width: 47.9375em"),
+      addEventListener: (kind, listener) => {
+        if (asked.includes("max-width: 47.9375em")) {
+          change = listener;
+        }
+      },
+      removeEventListener: jest.fn()
+    }));
+    try {
+      const element = await render();
+      await go(element, "manualBuild");
+      expect(menu(element).folded).toBe(false);
+      change({ matches: false });
+      await flush();
+      expect(menu(element).folded).toBe(true);
+    } finally {
+      delete window.matchMedia;
+    }
+  });
+
+  it("comes back from New Season's Cancel to the menu as it was", async () => {
+    const element = await render();
+    await go(element, "manualBuild");
+    menu(element).dispatchEvent(
+      new CustomEvent("fold", { detail: { folded: false } })
+    );
+    await flush();
+    element.shadowRoot
+      .querySelector('[data-id="season-menu"]')
+      .dispatchEvent(new CustomEvent("select", { detail: { value: "new" } }));
+    await flush();
+    [...element.shadowRoot.querySelectorAll("lightning-button")]
+      .find((button) => button.label === "Cancel")
+      .click();
+    await flush();
+    expect(menu(element).folded).toBe(false);
+  });
+
   it("folds a setup screen's menu when the person asks", async () => {
     const element = await render();
     menu(element).dispatchEvent(

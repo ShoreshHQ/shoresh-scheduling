@@ -935,8 +935,9 @@ export default class CampSetup extends SaysAndHolds(LightningElement) {
       return;
     }
     // The person's fold or open was for the screen left: back on it later, the menu opens as that
-    // screen opens it.
-    if (this.menuFoldChoice) {
+    // screen opens it. A form in the screen's place (New Season, Copy) is not another screen: its
+    // Cancel comes back to the menu as it was, with the cursor on its season menu.
+    if (this.menuFoldChoice && now) {
       this.menuFoldChoice = null;
     }
     this.template

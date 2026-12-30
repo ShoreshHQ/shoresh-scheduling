@@ -175,6 +175,25 @@ export default class Menu extends LightningElement {
     }
   }
 
+  connectedCallback() {
+    // Escape with the pointer on an icon and the cursor elsewhere puts its name away too.
+    this.onWindowKey = (event) => this.handleFoldedKey(event);
+    window.addEventListener("keydown", this.onWindowKey);
+  }
+
+  disconnectedCallback() {
+    window.removeEventListener("keydown", this.onWindowKey);
+  }
+
+  /** Escape puts away every name shown in the folded menu, the hovered one too. */
+  handleFoldedKey(event) {
+    if (event.key === "Escape" && this.folded) {
+      this.template
+        .querySelectorAll(".fold-icon")
+        .forEach((icon) => icon.classList.add("fold-icon_quiet"));
+    }
+  }
+
   handleIconLeave(event) {
     event.currentTarget.classList.remove("fold-icon_quiet");
   }

@@ -389,8 +389,18 @@ ul {
   color: var(--scheduler-text-1);
   font-weight: 400;
   white-space: nowrap;
-  pointer-events: none;
   display: none;
+}
+
+/* The gap between the icon and its name is the name's too, unpainted, so the pointer can move onto
+   the name and it stays (WCAG 1.4.13). */
+.fold-tip::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 100%;
+  bottom: 0;
+  width: var(--scheduler-s2);
 }
 
 .fold-icon:hover > .fold-tip,

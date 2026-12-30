@@ -141,7 +141,6 @@
 .bar:not([data-fold="3"]) > .bar-part {
   flex: 1 1 auto;
   justify-content: flex-start;
-  gap: 0;
   padding-right: 0;
 }
 
@@ -180,7 +179,7 @@
   flex: 1 1 0;
   justify-content: center;
   min-width: 0;
-  /* The inset an item has before its word, so this gap measures as the others do. */
+  /* An item's inset before its word, so this gap measures as the others do. */
   padding: 0 0 0 var(--scheduler-bar-item-x, var(--scheduler-space-control-x));
 }
 

@@ -138,7 +138,18 @@ const groups = (page: Page): Promise<{ left: number; right: number }[]> =>
               // The green button is its fill and the room it keeps for "Published" (nothing moves).
               const green = one.closest(".scheduler-item_primary");
               if (green) {
-                const kept = green.closest("c-publish-menu") ?? green;
+                // The menu round it, across its component's edge.
+                let kept: Element = green;
+                for (let at: Element | null = green; at;) {
+                  if (at.tagName === "C-PUBLISH-MENU") {
+                    kept = at;
+                    break;
+                  }
+                  const root = at.getRootNode();
+                  at =
+                    at.parentElement ??
+                    (root instanceof ShadowRoot ? root.host : null);
+                }
                 return [kept.getBoundingClientRect()];
               }
               return one instanceof SVGSVGElement
@@ -209,11 +220,12 @@ describe("the bar above a schedule, spread (Greg, 2026-12-30)", () => {
             // A message: in the last gap, whole, and nothing moves.
             await cells.nth(12).focus();
             await page.keyboard.press("ControlOrMeta+c");
+            // The note's own words, inside it: cut, they would end in "…".
             const said = page
               .locator(
-                '[data-id="generated-schedule"]:visible [data-id="messages"]'
+                '[data-id="generated-schedule"]:visible [data-id="messages"] [data-id="words"]'
               )
-              .getByText(/^Copied /)
+              .filter({ hasText: /^Copied / })
               .first();
             await said.waitFor();
             assert.deepEqual(await groups(page), before, at);

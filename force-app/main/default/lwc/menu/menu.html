@@ -6,6 +6,7 @@
       class="menu menu_folded"
       aria-label="Shoresh Scheduling"
       data-id="folded"
+      onkeydown={handleFoldedKey}
     >
       <template for:each={icons} for:item="icon">
         <template lwc:if={icon.isLine}>
