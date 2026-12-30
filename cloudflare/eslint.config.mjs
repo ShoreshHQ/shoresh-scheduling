@@ -26,7 +26,35 @@ const STARTERS = {
   "test/uploaded.test.ts": ["miniflare"]
 };
 
-const startsNothing = (but = []) => ({
+/**
+ * What each folder of src may use (docs/adr/0035-the-shape-of-the-codebase.md). requests answers
+ * the Worker's requests and may use every folder; storage keeps a camp's data; access says who
+ * someone is and what they may do; page and core stand alone. Paths are matched as written in
+ * the file, relative to it.
+ */
+const outsideOwnFolder = (allowed) => ({
+  regex: `^\\.\\./(?!\\.\\./)(?!(${allowed.join("|")})$)`,
+  message:
+    "This folder may not use that part of src: see docs/adr/0035-the-shape-of-the-codebase.md."
+});
+const FOLDERS = {
+  "src/access/**": outsideOwnFolder(["settings\\.ts"]),
+  "src/storage/**": outsideOwnFolder([
+    "core/core\\.ts",
+    "core/engine\\.ts",
+    "log\\.ts",
+    "access/people\\.ts"
+  ]),
+  "src/page/**": outsideOwnFolder([]),
+  "src/core/**": outsideOwnFolder([]),
+  "src/log.ts": { regex: "^\\./", message: "log.ts uses nothing else in src." },
+  "src/settings.ts": {
+    regex: "^\\./(?!(storage/camp\\.ts|access/people\\.ts)$)",
+    message: "settings.ts uses only storage/camp.ts and access/people.ts."
+  }
+};
+
+const startsNothing = (but = [], folderRules = []) => ({
   "no-restricted-imports": [
     "error",
     {
@@ -44,16 +72,19 @@ const startsNothing = (but = []) => ({
           message:
             "Chrome and the Worker are started by local/browser.ts and local/server.ts."
         })),
-      patterns: but.includes("startProgram")
-        ? []
-        : [
+      patterns: [
+        ...folderRules,
+        ...(but.includes("startProgram")
+          ? []
+          : [
             {
               group: ["**/program.ts"],
               importNames: ["startProgram"],
               message:
                 "Chrome and the Worker are started by local/browser.ts and local/server.ts."
             }
-          ]
+          ])
+      ]
     }
   ]
 });
@@ -132,6 +163,10 @@ export default defineConfig([
     files: ["app/door/**"],
     rules: { "@typescript-eslint/only-throw-error": "off" }
   },
+  ...Object.entries(FOLDERS).map(([files, rule]) => ({
+    files: [files],
+    rules: startsNothing([], [rule])
+  })),
   ...Object.entries(STARTERS).map(([file, what]) => ({
     files: [file],
     rules: startsNothing(what)
