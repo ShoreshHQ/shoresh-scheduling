@@ -1046,6 +1046,8 @@ describe("someone else changed the week since", () => {
     await screen.do(place(cell(0, 1), "Art"));
     assert.equal(screen.said, "Already done.");
     screen.is(0, "Swim, Art, Lunch, Hike, ^");
+    // LOCK-5.2: nothing of this edit was saved, so there is no Undo that would take their Art out.
+    assert.equal(screen.now.byHand?.undo, null);
   });
 
   it("a set time they put there stays; one the person saw and covered doesn't (GEN-9.9)", async () => {

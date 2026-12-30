@@ -685,6 +685,8 @@ export class SaveQueue {
       return;
     }
     if (plan.changes.length === 0) {
+      // Nothing of this edit was saved: an Undo of it would take the other person's change out (LOCK-5.2).
+      this.#drop(entry);
       this.sayDone("Already done.", entry.note);
       return;
     }
