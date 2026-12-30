@@ -135,6 +135,7 @@ public with sharing class ElectiveClear {
    * reads it once (CORE-6.22).
    */
   public class Held {
+    private Id seasonId;
     private Integer runs;
     private ElectiveClearReading now;
 
@@ -162,6 +163,7 @@ public with sharing class ElectiveClear {
   /** Hold the season's runs (a save to one of them waits, and sees them gone), then read it. */
   public static Held hold(Id seasonId) {
     Held result = new Held();
+    result.seasonId = seasonId;
     result.runs = [
         SELECT Id
         FROM ElectiveRun__c
@@ -185,6 +187,7 @@ public with sharing class ElectiveClear {
 
   /** The same, for a caller that holds and has read the request's season (AgentClearElectives). */
   public static Result clear(Held held, ClearRequest request) {
+    ElectiveClearRefusals.refuseAnotherSeason(held.seasonId, request.seasonId);
     ElectiveClearReading now = held.now;
     ElectiveClearRefusals.refuseIfMoved(now, held.runs, request.stamp);
     List<ElectiveRun__c> going = now.runsIn(request.weekId);

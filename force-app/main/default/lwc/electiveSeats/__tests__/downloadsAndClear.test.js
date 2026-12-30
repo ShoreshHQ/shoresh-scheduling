@@ -575,7 +575,10 @@ describe("end-of-season Clear", () => {
       );
     });
 
-    it("ELECT-5.17: cancelled while the season is looked at again, what went is still said", async () => {
+    const PARTLY =
+      "Cleared 3,000 of 4,500 campers. Press Clear again for the rest.";
+    /** A Clear of too many campers answered, its second look held back for the test. */
+    const clearedInPart = async () => {
       const element = await open();
       $(element, 'button[data-scope="w1"]').click();
       await flush();
@@ -584,22 +587,81 @@ describe("end-of-season Clear", () => {
         campers: 3000,
         campersLeft: 1500
       });
-      let look;
+      const look = {};
       clearPicture.mockReturnValue(
-        new Promise((resolve) => {
-          look = resolve;
+        new Promise((resolve, reject) => {
+          Object.assign(look, { resolve, reject });
         })
       );
       go(element).click();
       await flush();
+      return { element, look };
+    };
+    const pop2 = (element) => text($(element, '[data-id="error"]'));
+    const scopes = (element) => $(element, '[data-scope="season"]').textContent;
+
+    it("ELECT-5.17: while the season is looked at again, what went is said once, and nothing old is drawn", async () => {
+      const { element, look } = await clearedInPart();
+      expect(error(element)).toBe(PARTLY);
+      expect(pop2(element)).toBeNull();
+      expect(go(element).disabled).toBe(true);
+      expect(scopes(element)).not.toMatch(/week/i);
+      look.resolve({ ...PICTURE, stamp: "next" });
+      await flush();
+      expect(error(element)).toBe(PARTLY);
+      expect(pop2(element)).toBeNull();
+      expect(go(element).disabled).toBe(false);
+      expect(scopes(element)).toMatch(/week/i);
+    });
+
+    it("ELECT-5.17: the second look failed: what went still shows, and Clear looks again before it clears anything", async () => {
+      const { element, look } = await clearedInPart();
+      look.reject(new Error("offline"));
+      await flush();
+      await flush();
+      expect(error(element)).toBe(PARTLY);
+      expect(pop2(element)).toBeNull();
+      expect(scopes(element)).not.toMatch(/week/i);
+      expect(go(element).disabled).toBe(false);
+      // Pressed: looked at again, and nothing sent without a picture; it can fail again.
+      clearPicture.mockRejectedValueOnce(new Error("offline"));
+      go(element).click();
+      await flush();
+      await flush();
+      expect(go(element).disabled).toBe(false);
+      clearPicture.mockResolvedValue({ ...PICTURE, stamp: "next" });
+      go(element).click();
+      await flush();
+      await flush();
+      expect(clearElectives).toHaveBeenCalledTimes(1);
+      expect(scopes(element)).toMatch(/week/i);
+      // Drawn again: the next press clears what it shows.
+      go(element).click();
+      await flush();
+      expect(clearElectives).toHaveBeenCalledTimes(2);
+      expect(JSON.parse(clearElectives.mock.calls[1][0].request).stamp).toBe(
+        "next"
+      );
+    });
+
+    it("ELECT-5.17: cancelled during a slow second look, what went is said at once and the screen isn't held", async () => {
+      const { element, look } = await clearedInPart();
       $(element, '[data-id="clear-cancel"]').click();
       await flush();
-      look(PICTURE);
+      expect(pop2(element)).toBe(PARTLY);
+      expect($(element, '[data-id="clear-open"]').disabled).toBe(false);
+      look.resolve(PICTURE);
       await flush();
+      expect(pop2(element)).toBe(PARTLY);
+    });
+
+    it("ELECT-5.17: cancelled after the second look, what went isn't said again", async () => {
+      const { element, look } = await clearedInPart();
+      look.resolve(PICTURE);
       await flush();
-      expect(text($(element, '[data-id="error"]'))).toBe(
-        "Cleared 3,000 of 4,500 campers. Press Clear again for the rest."
-      );
+      $(element, '[data-id="clear-cancel"]').click();
+      await flush();
+      expect(pop2(element)).toBeNull();
     });
 
     it("ELECT-5.17: too many campers for one go: those cleared are said, and Clear is pressed again for the rest, the last press saying it is done", async () => {

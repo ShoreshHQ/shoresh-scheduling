@@ -146,6 +146,8 @@ export default class ElectiveSeats extends Filing(
   clearWeekId = null;
   clearError = null;
   clearFrom = null;
+  // The look after a Clear that took only part failed: Clear looks again instead of clearing.
+  clearLookFailed = false;
   // A save going on in the background: { done, total }, shown on the button that started it.
   saveProgress = null;
   // A Clear going on in the background: its week (null: the whole season), and how far it got.

@@ -398,6 +398,48 @@ private class ElectiveClearSavesTest {
   }
 
   // ELECT-5.17: a week with no runs removes nobody, whatever the other weeks have.
+  // Two seasons with no runs and as many campers read alike: the held one must be the one asked.
+  @IsTest
+  static void aSeasonHeldForAnotherIsNeverCleared() {
+    System.runAs(TestData.scheduler()) {
+      Camp held = new Camp(1, 1);
+      Camp asked = new Camp(1, 1);
+      held.addCampers(3);
+      asked.addCampers(3);
+      List<Id> runIds = held.runsOfWeek[0].clone();
+      runIds.addAll(asked.runsOfWeek[0]);
+      Database.delete(runs(runIds), AccessLevel.USER_MODE);
+      ElectiveClear.ClearRequest request = new ElectiveClear.ClearRequest();
+      request.seasonId = asked.seasonId;
+      request.stamp = asked.picture().stamp;
+      ElectiveClear.Held other = ElectiveSeatsController.holdForClear(
+        held.seasonId
+      );
+      String refusal;
+
+      Test.startTest();
+      try {
+        ElectiveSeatsController.clearHeld(other, request);
+      } catch (AuraHandledException e) {
+        refusal = e.getMessage();
+      }
+      Test.stopTest();
+
+      Assert.areEqual(
+        'Something changed since this was drawn. Look again, then clear.',
+        refusal
+      );
+      Assert.areEqual(
+        6,
+        [
+          SELECT COUNT()
+          FROM Camper__c
+          WHERE Season__c IN (:held.seasonId, :asked.seasonId)
+        ]
+      );
+    }
+  }
+
   @IsTest
   static void aWeekWithNoRunsRemovesNobodyEvenWhenOthersHaveCampers() {
     System.runAs(TestData.scheduler()) {

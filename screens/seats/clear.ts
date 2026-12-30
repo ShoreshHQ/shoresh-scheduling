@@ -270,8 +270,8 @@ export function clearShown(
   const scopeShown = (of: Named | null) => {
     const campers = picture === null ? 0 : campersGoing(picture, of);
     const what = [
-      ...(of === null
-        ? [counted(picture?.weeks.length ?? 0, words, "Week")]
+      ...(of === null && picture !== null
+        ? [counted(picture.weeks.length, words, "Week")]
         : []),
       ...(campers > 0 ? [counted(campers, words, "Camper")] : [])
     ].join(" · ");

@@ -33,11 +33,13 @@ export const Clearing = (Base) =>
       this.clearWeekId = null;
       this.clearError = null;
       this.clearData = null;
+      this.clearLookFailed = false;
       this.clearing = true;
       this.focusAfter = HEADING;
       await this.readClear();
     }
 
+    /** Reads the season for the panel; true when that failed, of the look asked for last. */
     async readClear() {
       // Opened again since, its own picture is the one shown.
       const asked = {};
@@ -46,13 +48,29 @@ export const Clearing = (Base) =>
         const picture = await clearPicture({
           seasonId: this.clearSeason.Id
         });
-        if (this.clearAsked !== asked) return;
+        if (this.clearAsked !== asked) return false;
         this.clearData = picture;
       } catch (e) {
-        if (this.clearAsked !== asked) return;
+        if (this.clearAsked !== asked) return false;
         // What a Clear that failed said stays: drawing the season again can't take its place.
         this.clearError =
           this.clearError || failed("Couldn't draw the season.", e);
+        return true;
+      }
+      return false;
+    }
+
+    /**
+     * The season looked at again after a Clear that took only part: the screen isn't held for it.
+     * Clear waits for the picture, and looks again when the look failed.
+     */
+    async lookAgain() {
+      this.clearLookFailed = false;
+      this.clearData = null;
+      this.clearLookFailed = await this.readClear();
+      // Back on Clear, from where the cursor waited for it.
+      if (this.clearing && this.cursorIn("clear-cancel")) {
+        this.focusAfter = '[data-id="clear-go"]';
       }
     }
 
@@ -111,13 +129,14 @@ export const Clearing = (Base) =>
      * once, those with no seats in any week too.
      */
     get clearScopes() {
-      const weeks = this.clearData ? this.clearData.weeks.length : 0;
+      const weeks = this.clearData?.weeks.length;
       const week = this.clearWeek;
       const scopes = [
         [
           "season",
           "Whole Season",
-          `${weeks} ${weeks === 1 ? this.t.sIn("Week") : this.t.pIn("Week")}`
+          this.clearData &&
+            `${weeks} ${weeks === 1 ? this.t.sIn("Week") : this.t.pIn("Week")}`
         ]
       ];
       if (week) scopes.push([week.Id, week.Name]);
@@ -200,6 +219,8 @@ export const Clearing = (Base) =>
         }));
     }
     get clearDisabled() {
+      // Pressed with no picture after a failed look, it only looks (handleClearGo).
+      if (this.clearLookFailed) return this.busy;
       return (
         this.busy ||
         !this.clearView ||
@@ -236,6 +257,7 @@ export const Clearing = (Base) =>
     handleClearCancel() {
       if (this.leaveClear) this.leaveClear();
       this.clearAsked = null;
+      this.clearLookFailed = false;
       this.clearing = false;
       this.clearData = null;
       this.clearError = null;
@@ -257,6 +279,10 @@ export const Clearing = (Base) =>
      */
     async handleClearGo() {
       if (this.clearDisabled) return;
+      if (this.clearLookFailed) {
+        await this.lookAgain();
+        return;
+      }
       const { clearSeason: season, clearWeekId: weekId } = this;
       const { Name: name } = weekId ? this.clearWeek : season;
       // Setup may be taken away meanwhile.
@@ -412,16 +438,20 @@ export const Clearing = (Base) =>
         }
         if (result.campersLeft) {
           const more = partly(result);
-          if (!isLeft) {
-            // Said at once, and the season looked at again for what is left of it.
-            this.clearError = more;
-            this.clearData = null;
-            await this.readClear();
-          }
           if (isLeft) {
             sayLeft(more);
             focusAfter = await readLeft();
-          } else focusAfter = again;
+            return;
+          }
+          // Said at once, and the season looked at again behind it for what is left.
+          this.clearError = more;
+          let isLooking = true;
+          this.lookAgain().then(() => {
+            isLooking = false;
+          });
+          // Left before the look is back, the seats screen says what went.
+          left.then(() => isLooking && sayLeft(more));
+          focusAfter = again;
           return;
         }
         sayDone(result.campers);

@@ -143,6 +143,15 @@ describe("what Clear draws", () => {
     const none = shown({ ...PICTURE, weeks: [unbuilt] });
     assert.deepEqual(drawn(none), ["campers [12]", "choices [36]"]);
   });
+  it("not yet drawn, the season's choice says no count of weeks", () => {
+    assert.deepEqual(
+      shown(null).scopes.map(({ what, label }) => [what, label]),
+      [
+        ["", "Whole Season"],
+        ["", "Week 1"]
+      ]
+    );
+  });
   it("Shoresh's own words label what stays with each word capitalized", () => {
     const label = (says: SeatWords) =>
       shown(PICTURE, {}, says).table?.stays[0]?.label;
