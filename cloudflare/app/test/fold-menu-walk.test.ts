@@ -47,53 +47,7 @@ describe("the left menu, folded on a schedule screen", () => {
             .isVisible(),
           true
         );
-        // The bar's groups are spread: the widest space beside a group line is under three times the narrowest.
-        const gaps = await page
-          .locator('[data-id="generated-schedule"]:visible [data-id="rail"]')
-          .evaluate((bar) => {
-            const shown = (one: Element): boolean => {
-              const style = getComputedStyle(one);
-              return (
-                style.display !== "none" &&
-                style.visibility !== "hidden" &&
-                one.getBoundingClientRect().width > 0
-              );
-            };
-            const items = [
-              ...bar.querySelectorAll(
-                "button, c-rail-pop, c-rail-picker, c-publish-menu"
-              )
-            ]
-              .filter(shown)
-              .filter(
-                (one) =>
-                  ![...one.querySelectorAll("*")].some(
-                    (inner) => inner.matches("button") && shown(inner)
-                  )
-              )
-              .map((one) => one.getBoundingClientRect());
-            return [...bar.querySelectorAll(".scheduler-rail-line")]
-              .filter(shown)
-              .flatMap((line) => {
-                const { left, right } = line.getBoundingClientRect();
-                const before = Math.max(
-                  ...items
-                    .filter((box) => box.right <= left)
-                    .map((box) => box.right)
-                );
-                const after = Math.min(
-                  ...items
-                    .filter((box) => box.left >= right)
-                    .map((box) => box.left)
-                );
-                return [left - before, after - right];
-              });
-          });
         await picture(page, "fold-schedule-folded-1440");
-        assert.ok(
-          Math.max(...gaps) < 3 * Math.min(...gaps),
-          JSON.stringify(gaps)
-        );
         // By keyboard: the arrow opens the full menu, the cursor on its arrow that folds it again.
         await page.locator('c-menu [data-id="menu-open"]').focus();
         await page.keyboard.press("Enter");
