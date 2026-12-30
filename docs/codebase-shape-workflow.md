@@ -40,7 +40,7 @@ Saving a camp's records online, `/records/save` in `cloudflare/src/requests.ts`:
 3. **Data.** Only then does the save reach the camp's storage, as that person.
 4. **Display.** A page that is refused shows a refusal page in words, never a blank.
 5. **Recovery.** An unexpected error is logged and answers 500; a save caps a request at 2 MB (413)
-   and answers 502 if the records don't reply (`requests/records-door.ts`).
+   and answers 502 if the records don't reply (`cloudflare/src/records-door.ts`).
 
 Each step is a single check, in one place, before the camp's data is changed (reading the
 person's role reads storage). This part is in good shape;
@@ -54,22 +54,14 @@ extra round. It now has its fix, the deliberate-mistake runs on GitHub's machine
 repeats still have none:
 
 - **Merged on checks run against an older `main`.** Once, a branch 14 commits behind was merged
-  and broke `main` (a records test expected 13 and got 14). The rule is written; nothing checks it.
+  and broke `main` (a records test expected 13 and got 14). This is now checked: GitHub's ruleset
+  P2 on `main` requires four checks with "up to date with `main`" on, and lists no one who may
+  bypass it, so GitHub refuses to merge a branch that is behind. The coordinator merges with
+  `gh pr merge` with no admin override, which goes through that ruleset.
 - **One-second checks that failed only after a push.** 14 CI runs in a week: old names (8), the
   allowlist (5), formatting (1). Each would have failed in a second on the Mac.
 
-## The smallest pilot worth trying
+## The pilot
 
-**Run the three one-second checks before every push.** Add `npm run check:old-name`, the allowlist
-check, `cargo fmt --check` and `prettier --check` (formatting failures in a week were Prettier's, which `cargo fmt` won't catch) beside `npm run lint` in the pre-push hook.
-
-- **Why this one:** cheapest, and it would have saved 14 runs (each about 13 minutes) in one week.
-- **Proof it works:** in a throwaway copy (`mktemp -d`), plant an old name and push to a local bare
-  repository: the push must be refused with the check's message. Remove the plant: the push goes.
-- **Undo:** delete the added lines from the hook.
-- **Who decides:** the hook lives in `~/Dev/dotfiles`, which this project doesn't edit. Greg sees
-  the exact lines first.
-
-A second step, once the first has proved itself: the guard refuses a merge when the branch is behind
-`main`, or when no review names the pull request's full head commit. Proof and undo work the same
-way.
+Being built now, on Greg's yes, as `npm run ready`: the one-second checks run on the Mac before a
+push, with a push block kept inside this repository.
