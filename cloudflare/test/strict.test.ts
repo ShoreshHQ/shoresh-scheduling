@@ -96,7 +96,7 @@ const TYPES: [string, number, string][] = [
   [
     "verbatimModuleSyntax",
     1484,
-    'import { Reply } from "./core.ts";\nexport type A = Reply;'
+    'import { Reply } from "./core/core.ts";\nexport type A = Reply;'
   ],
   [
     "a switch that misses a kind",
@@ -353,7 +353,7 @@ describe("each compiler setting catches its mistake", () => {
     const errors = (code: string): number[] =>
       errorsIn(
         code
-          .replace('Reply } from "./core.ts"', 'Failure } from "./failure.ts"')
+          .replace('Reply } from "./core/core.ts"', 'Failure } from "./failure.ts"')
           .replace("= Reply", "= Failure"),
         "tsconfig.screens.json",
         SCREENS_FILE

@@ -69,7 +69,7 @@ describe("not online by accident", () => {
     })) {
       if (!file.endsWith(".ts")) continue;
       const text = readFileSync(path.join(src, file), "utf8");
-      assert.doesNotMatch(text, /from "(\.\.\/)+local\//, file);
+      assert.doesNotMatch(text, /["'](\.\.\/)+local\//, file);
     }
   });
 

@@ -30,11 +30,12 @@ const STARTERS = {
  * What each folder of src may use (docs/adr/0035-the-shape-of-the-codebase.md). requests answers
  * the Worker's requests and may use every folder; storage keeps a camp's data; access says who
  * someone is and what they may do; page and core stand alone. Paths are matched as written in
- * the file, relative to it. A path written the long way round (./../x, ../../src/x) is refused,
- * so every path can be read by these rules. A dynamic import() is not checked; src has none.
+ * the file, relative to it. A path written the long way round (./../x, ../../src/x, x/../y, //) is
+ * refused, so every path can be read by these rules. Not checked: a dynamic import() and a type
+ * written as import("x"); src has neither.
  */
 const SHORT_PATH = {
-  regex: "^\\./\\.\\./|^(\\.\\./)+src/",
+  regex: "//|[^./][^/]*/\\.\\.?(/|$)|\\.\\./\\./|^\\./\\.\\./|^(\\.\\./)+src/",
   message: "Write the path the short way, so the folder rules can read it."
 };
 const outsideOwnFolder = (allowed) => ({
