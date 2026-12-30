@@ -395,7 +395,7 @@ These never bend for Shoresh.
   done ("Done, but the screen couldn't show it yet. Reload the page.", or the screen's own words
   for it), with only the support code, never "Try again." or a why, and what it made is kept on
   screen, so a second click never makes a second one; two saves at once each keep their own
-  answer. A Try again MUST NOT send a save whose outcome is unknown. One rule for every screen
+  answer. A Try again MUST NOT send a save whose outcome is unknown, unless that save is proved the same done once or twice: it carries what the person saw (CORE-6.26) and sending it again leaves the same records, as the online week's whole-week save does (`screens/records/records.ts`: the same save sent again changes nothing). Everything that adds a record stays under the ban. One rule for every screen
   (`c/errors` saveFailed, saveRefusedBecause, doneButUnshown; INGEST-1.9 is the imports'
   case). (Architecture review 2026-11-30, candidate 3 and part 2 N6 to N11, and the review of
   #641: Elective seats said "Nothing was cleared." while the clear went on; Camp Setup said "Drama
@@ -407,7 +407,7 @@ These never bend for Shoresh.
   generatedSchedule, buildWeek, manualBuild (manualBuild.test.js,
   versions.test.js), weekEditor (saveQueue.test.js, specialDays.test.js),
   specialSchedule, learned, copySeason, listImport,
-  choicesImport, weekChecks, campLabels.
+  choicesImport, weekChecks, campLabels; the exception: cloudflare/test/page.test.ts "no answer to the save … Save Again settles it (CORE-6.25)".
 
 ### Nothing overwritten unseen (architecture review 2026-11-30, #4)
 
