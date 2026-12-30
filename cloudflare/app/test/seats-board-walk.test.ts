@@ -6,13 +6,13 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Locator, Page } from "playwright-core";
 import { focused, picture, useChrome } from "./chrome.ts";
+import { menuGo } from "./menu-go.ts";
 
 const DESK = { width: 1440, height: 900 };
 const id = (name: string): string => `[data-id="${name}"]:visible`;
 
 async function assigned(page: Page): Promise<void> {
-  const go = (screen: string): Promise<void> =>
-    page.locator(`c-menu [data-screen="${screen}"]`).click();
+  const go = (screen: string): Promise<void> => menuGo(page, screen);
   await page.locator('c-roots [data-card="weeks"]').waitFor();
   await go("generatedSchedule");
   await page.locator('[data-id="generate"]').click();

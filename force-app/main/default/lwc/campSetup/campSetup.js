@@ -33,6 +33,7 @@ import {
   menuSections,
   newSeasonLabel,
   nextScreen,
+  opensFolded,
   previewScreen,
   screenLabels
 } from "c/screens";
@@ -248,6 +249,8 @@ export default class CampSetup extends SaysAndHolds(LightningElement) {
   termLabels = [];
   mode = "loading"; // loading | noCamp | screens | newSeason | copy
   screen = "roots";
+  // The person's own fold or open of the menu, and the screen it was on ({ screen, folded }).
+  menuFoldChoice = null;
   // The floating refusal at the window's foot: one at a time on the page, and Close puts the
   // cursor back where it was (errors floatRefusal).
   // It says two kinds of thing (CORE-6.39). error: a message about a read, or one said for this
@@ -923,6 +926,32 @@ export default class CampSetup extends SaysAndHolds(LightningElement) {
           screen.leave();
         }
       });
+  }
+
+  /**
+   * The menu folded to its icons: on a schedule screen it opens folded, elsewhere full (Greg,
+   * 2026-12-30). The person's own fold or open holds until they go to another screen. While the
+   * schedule shown can be updated to match setup it opens full, so its foot's Update to Match
+   * Setup is seen (CORE-6.1: never hide a problem).
+   */
+  get menuFolded() {
+    const screen = this.currentScreen;
+    if (this.menuFoldChoice && this.menuFoldChoice.screen === screen) {
+      return this.menuFoldChoice.folded;
+    }
+    return opensFolded(screen) && !this.menuSetupChanged;
+  }
+
+  get layoutClass() {
+    return this.menuFolded ? "layout layout_folded" : "layout";
+  }
+
+  /** The menu's arrow, or a folded section's icon: folded or full, on this screen. */
+  handleMenuFold(event) {
+    this.menuFoldChoice = {
+      screen: this.currentScreen,
+      folded: event.detail.folded
+    };
   }
 
   get currentScreen() {

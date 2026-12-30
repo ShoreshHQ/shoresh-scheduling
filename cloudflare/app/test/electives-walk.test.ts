@@ -11,6 +11,7 @@ import { changeKept, EMPTY_PAGE, keepFirst, keptIn } from "./kept-in-tab.ts";
 import { measures } from "./measures.ts";
 import { weekOn } from "./week-screens.ts";
 import { downloaded } from "./workbook.ts";
+import { menuGo } from "./menu-go.ts";
 
 const DESK = { width: 1440, height: 900 };
 const PHONE = { width: 390, height: 844, touch: true };
@@ -26,8 +27,7 @@ const renameNature = async (route: Route): Promise<void> => {
   });
 };
 
-const go = (page: Page, screen: string): Promise<void> =>
-  page.locator(`c-menu [data-screen="${screen}"]`).click();
+const go = (page: Page, screen: string): Promise<void> => menuGo(page, screen);
 /** The same on a phone, whose menu is one row until it is opened. */
 async function goAnywhere(page: Page, screen: string): Promise<void> {
   await page.locator("c-roots").waitFor({ state: "attached" });

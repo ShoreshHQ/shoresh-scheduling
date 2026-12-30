@@ -40,6 +40,11 @@
   min-width: 0;
 }
 
+/* The menu folded to its icons: its column as narrow as they are. */
+.layout_folded {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
 .frame {
   display: flex;
   flex-direction: column;

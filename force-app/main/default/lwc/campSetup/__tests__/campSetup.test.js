@@ -150,7 +150,7 @@ async function seasonAction(element, label) {
 /** Opens a screen from the left-hand menu, as a director would. */
 async function openScreen(element, screen) {
   q(element, "c-menu")
-    .shadowRoot.querySelector(`a[data-screen="${screen}"]`)
+    .shadowRoot.querySelector(`[data-screen="${screen}"]`)
     .click();
   await flush();
 }
@@ -2809,7 +2809,7 @@ describe("c-camp-setup", () => {
       });
     const door = (element) =>
       q(element, "c-menu").shadowRoot.querySelector(
-        'button[data-door="scheduleWeeks"]'
+        'button[data-door="scheduleWeeks"], button[data-screen="scheduleWeeks"]'
       );
     const weekButton = (element, weekId, screen) =>
       q(element, "c-schedule-weeks").shadowRoot.querySelector(

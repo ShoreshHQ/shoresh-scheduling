@@ -132,10 +132,13 @@
   padding: 0 var(--scheduler-s2);
 }
 
-/* The free width the last part would have is the message's instead, there with or without one: its
-   words are whole as far as Publish, and nothing moves for them. (On a phone it is off the bar.) */
+/* The message's place takes its share of the free width as one more group does (Greg, 2026-12-30:
+   "spread out what we have now to fill the space"), there with or without one, so nothing moves
+   for a message and the groups before it don't bunch up on the left. (On a phone it is off the
+   bar.) */
 .bar:not([data-fold="3"]) > .bar-messages {
-  flex-grow: 1;
+  flex-grow: 2;
+  flex-basis: 6.5rem;
 }
 
 .bar:not([data-fold="3"]) > .bar-messages ~ .bar-part:last-child {

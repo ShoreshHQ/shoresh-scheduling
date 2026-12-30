@@ -18,6 +18,10 @@ export async function goByTouch(page: Page, screen: string): Promise<void> {
   if (await row(page).isVisible()) {
     await row(page).tap();
   }
+  // A schedule screen's menu is folded to its icons: a screen it has none for is behind its arrow.
+  if ((await menu(page, screen).count()) === 0) {
+    await page.locator('c-menu [data-id="menu-open"]').tap();
+  }
   await menu(page, screen).tap();
 }
 

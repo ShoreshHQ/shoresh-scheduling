@@ -188,7 +188,8 @@ ul {
 
 /* Keyboard focus: the highlight ring, outside the item, never mistaken for the raised one. */
 .menu-action:focus-visible,
-.notice-go:focus-visible {
+.notice-go:focus-visible,
+.fold-icon:focus-visible {
   outline: 2px solid var(--scheduler-color-highlight);
   outline-offset: 2px;
 }
@@ -324,4 +325,98 @@ ul {
 .notice-go:disabled {
   cursor: default;
   opacity: 0.6;
+}
+
+/* ---------- folded to its icons (Greg, 2026-12-30; design audit's mockups/menu.html) ---------- */
+
+/* The same piece, as narrow as one icon: the icons in a column, a short hairline between groups,
+   the arrow that opens the full menu at the foot. */
+.menu_folded {
+  align-items: center;
+  gap: var(--scheduler-space-in-group);
+  padding: var(--scheduler-space-pad) var(--scheduler-s2);
+}
+
+.fold-line {
+  width: var(--scheduler-s5);
+  height: 1px;
+  margin: var(--scheduler-s1) 0;
+  background: var(--scheduler-rule);
+}
+
+.fold-icon {
+  position: relative;
+  border: 0;
+  background: transparent;
+  color: var(--scheduler-text-2);
+  cursor: pointer;
+}
+
+/* The screen shown: raised, its icon in the highlight. */
+.fold-icon.scheduler-raised {
+  color: var(--scheduler-color-highlight);
+}
+
+.fold-icon_disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.menu_folded > .fold-toggle {
+  margin-top: auto;
+}
+
+/* Its name, beside it on hover and on focus. */
+.fold-tip {
+  position: absolute;
+  z-index: 9000;
+  left: calc(100% + var(--scheduler-s2));
+  top: 50%;
+  transform: translateY(-50%);
+  padding: var(--scheduler-s1) var(--scheduler-s2);
+  background: var(--scheduler-color-primary-50);
+  border-radius: var(--scheduler-radius);
+  box-shadow: var(--scheduler-pop-shadow);
+  color: var(--scheduler-text-1);
+  font-weight: 400;
+  white-space: nowrap;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.fold-icon:hover > .fold-tip,
+.fold-icon:focus-visible > .fold-tip {
+  visibility: visible;
+}
+
+/* The full menu's arrow that folds it, at its foot. */
+.fold-foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--scheduler-space-pad);
+}
+
+/* Narrow screens stack the menu above the frame: folded, its icons run in a row. */
+@media (max-width: 47.9375em) {
+  .menu_folded {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .menu_folded > .fold-toggle {
+    margin-top: 0;
+    margin-left: auto;
+  }
+
+  .fold-line {
+    width: 1px;
+    height: var(--scheduler-s5);
+    margin: 0 var(--scheduler-s1);
+  }
+
+  .fold-tip {
+    left: 50%;
+    top: calc(100% + var(--scheduler-s2));
+    transform: translateX(-50%);
+  }
 }
