@@ -109,14 +109,11 @@ export default class Menu extends LightningElement {
       className,
       current: active ? "page" : null,
       disabled: item.disabled ? "true" : null,
-      // Why it can't open yet, or its mark (Changed since: setup), is read out with its name, as
-      // the full menu's entry does.
-      name: [
-        item.label,
-        item.disabled ? item.reason : item.mark && item.mark.label
-      ]
-        .filter(Boolean)
-        .join(", "),
+      // Why it can't open yet is read out with its name, as the full menu's entry does.
+      name:
+        item.disabled && item.reason
+          ? `${item.label}, ${item.reason}`
+          : item.label,
       path: GLYPHS[item.key] || GLYPHS.schedules
     };
   }

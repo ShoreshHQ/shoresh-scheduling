@@ -47,27 +47,47 @@ describe("the left menu, folded on a schedule screen", () => {
             .isVisible(),
           true
         );
-        // The bar's groups are spread: the widest gap between two parts is under three times the narrowest.
+        // The bar's groups are spread: the widest space beside a group line is under three times the narrowest.
         const gaps = await page
-          .locator(
-            '[data-id="generated-schedule"]:visible .bar > .bar-part:not([hidden])'
-          )
-          .evaluateAll((parts) => {
-            const kids = parts.map((part) =>
-              [...part.children].filter(
-                (child) => !child.classList.contains("scheduler-rail-line")
+          .locator('[data-id="generated-schedule"]:visible .bar')
+          .evaluate((bar) => {
+            const shown = (one: Element): boolean => {
+              const style = getComputedStyle(one);
+              return (
+                style.display !== "none" &&
+                style.visibility !== "hidden" &&
+                one.getBoundingClientRect().width > 0
+              );
+            };
+            const items = [
+              ...bar.querySelectorAll(
+                "button, c-rail-pop, c-rail-picker, c-publish-menu"
               )
-            );
-            const boxes = kids.map((list) => {
-              const rects = list.map((child) => child.getBoundingClientRect());
-              return {
-                left: Math.min(...rects.map((r) => r.left)),
-                right: Math.max(...rects.map((r) => r.right))
-              };
-            });
-            return boxes
-              .slice(1)
-              .map((box, i) => box.left - (boxes[i]?.right ?? 0));
+            ]
+              .filter(shown)
+              .filter(
+                (one) =>
+                  ![...one.querySelectorAll("*")].some(
+                    (inner) => inner.matches("button") && shown(inner)
+                  )
+              )
+              .map((one) => one.getBoundingClientRect());
+            return [...bar.querySelectorAll(".scheduler-rail-line")]
+              .filter(shown)
+              .flatMap((line) => {
+                const { left, right } = line.getBoundingClientRect();
+                const before = Math.max(
+                  ...items
+                    .filter((box) => box.right <= left)
+                    .map((box) => box.right)
+                );
+                const after = Math.min(
+                  ...items
+                    .filter((box) => box.left >= right)
+                    .map((box) => box.left)
+                );
+                return [left - before, after - right];
+              });
           });
         await picture(page, "fold-schedule-folded-1440");
         assert.ok(

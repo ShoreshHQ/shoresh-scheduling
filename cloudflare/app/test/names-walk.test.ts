@@ -360,6 +360,9 @@ describe("names, walked", () => {
       // A fixed activity taken out by hand: the week no longer matches setup.
       await week.cells.filter({ hasText: "Lunch" }).first().focus();
       await page.keyboard.press("Delete");
+      // The folded menu says so with its Update to Match Setup; the notice is in the full menu.
+      await page.locator('c-menu [data-id="menu-update-to-match"]').waitFor();
+      await page.locator('c-menu [data-id="menu-open"]').click();
       const notice = page.locator('c-menu [data-id="setup-notice"]');
       await notice.waitFor();
       for (const width of [900, 1100, 1440]) {
