@@ -274,6 +274,16 @@ describe("each lint rule catches its mistake", () => {
       ],
       ["src/worker.ts", "../../core/target/engine.wasm", false, eslint],
       ["src/log.ts", "./settings.ts", false, eslint],
+      ["src/log.ts", "../../core/target/engine.wasm", false, eslint],
+      ["src/settings.ts", "../../core/target/engine.wasm", false, eslint],
+      ["src/access/keys.ts", "../../../core/target/engine.wasm", false, eslint],
+      ["src/storage/camp.ts", "././../requests/requests.ts", false, eslint],
+      [
+        "../screens/week/grid.ts",
+        "././../seats/saves.ts",
+        false,
+        screensEslint
+      ],
       ["src/settings.ts", "./requests/requests.ts", false, eslint],
       ["src/settings.ts", "./storage/camp.ts", true, eslint],
       [

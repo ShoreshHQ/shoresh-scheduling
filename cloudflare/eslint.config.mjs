@@ -35,7 +35,8 @@ const STARTERS = {
  * written as import("x"); src has neither.
  */
 const SHORT_PATH = {
-  regex: "^\\./\\./|/\\./|//|[^./][^/]*/\\.\\.?(/|$)|\\.\\./\\./|^\\./\\.\\./|^(\\.\\./)+src/",
+  regex:
+    "^\\./\\./|/\\./|//|[^./][^/]*/\\.\\.?(/|$)|\\.\\./\\./|^\\./\\.\\./|^(\\.\\./)+src/",
   message: "Write the path the short way, so the folder rules can read it."
 };
 const outsideOwnFolder = (allowed) => ({
@@ -65,7 +66,7 @@ const FOLDERS = {
     NO_ENGINE
   ],
   "src/requests/**": [NO_ENGINE],
-  "src/worker.ts": [NO_ENGINE],
+  "src/*.{ts,mts,cts}": [NO_ENGINE],
   // page and core stand alone: outside src, page uses only its built page, core only the engine.
   "src/page/**": [
     outsideOwnFolder([]),
