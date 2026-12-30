@@ -77,6 +77,9 @@ confirms a change; it is not where we find out it is broken (`docs/ci-setup.md`,
 - Current `main` merged in, everything committed, then `npm run ready`. Push only when it says
   Ready. It takes the lock itself, so don't hold it. It doesn't run Windows, Linux, the Apex tests or
   the full browser walk, and it names them; a walk it names for your screen is worth running alone.
+- While building in `cloudflare/` or `screens/`, check types and lint only with the two whole
+  commands, run in `cloudflare/`: `npm run types` and `npm run lint` (one `tsc -p` leaves out
+  `screens/`, 2026-12-30). `ready` runs both.
 - It runs everything it picked and lists every failure at once, each with the command that reruns
   it. Fix and rerun here until it passes; only then push. After three rounds on the same failure,
   stop patching and find the cause.
