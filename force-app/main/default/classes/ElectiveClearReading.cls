@@ -98,8 +98,7 @@ public with sharing class ElectiveClearReading {
       if (run.Status__c == ElectiveClear.COMMITTED) {
         week.addWorking(run);
       } else {
-        week.finals++;
-        week.lastFinalized = later(week.lastFinalized, run.FinalizedAt__c);
+        week.addFinal(run);
         week.save = week.save ?? saves.of(run);
       }
     }
@@ -107,19 +106,10 @@ public with sharing class ElectiveClearReading {
     picture.save = ElectiveClearSaves.firstOf(picture.weeks);
   }
 
-  /**
-   * The picture as it stands once a Clear's marks are written on the runs it clears
-   * (ElectiveBigSave.begin): each of their weeks, and the season, says that Clear's progress.
-   */
+  /** The picture once a Clear's marks are written on the runs it clears (ElectiveBigSave.begin). */
   public void marked(List<ElectiveRun__c> marks) {
-    for (ElectiveRun__c mark : marks) {
-      weeks.get(weekOfRun.get(mark.Id)).save = saves.of(mark);
-    }
+    saves.marked(marks, weekOfRun, weeks);
     picture.save = ElectiveClearSaves.firstOf(picture.weeks);
-  }
-
-  private static Datetime later(Datetime held, Datetime other) {
-    return held == null || (other != null && other > held) ? other : held;
   }
 
   private void readCampers() {

@@ -9,189 +9,12 @@
  */
 @IsTest
 private class ElectiveClearTest {
-  private static final Date WEEK_1_MONDAY = Date.newInstance(2026, 6, 29);
-  private static final Date WEEK_2_MONDAY = WEEK_1_MONDAY.addDays(7);
+  private static final Date WEEK_1_MONDAY = ElectiveClearCamp.WEEK_1_MONDAY;
+  private static final Date WEEK_2_MONDAY = ElectiveClearCamp.WEEK_2_MONDAY;
   // Week 1: campers 0 to 259. Week 2: campers 0 to 129 again, and 260 to 269 new.
-  private static final Integer CAMPER_COUNT = 270;
-  private static final Integer WEEK_1 = 260;
-  private static final Integer SHARED = 130;
-
-  /**
-   * A season with "Chugim" (Archery and Drama, and "Archery double" linked across Monday and
-   * Wednesday) and a final run in Week 1 and in Week 2, each camper choosing Drama then Archery
-   * and seated in Drama on the week's Monday, Period 1.
-   */
-  private class ClearCamp {
-    Map<String, Id> ids;
-    Id setId;
-    List<Id> campers = new List<Id>();
-    Id week1Run;
-    Id week2Run;
-
-    ClearCamp() {
-      Camp__c camp = TestData.camp('Camp Willow');
-      TestData.fullSeason(camp.Id);
-      ids = TestData.lastSeasonIds.clone();
-      makeMenu();
-      List<Camper__c> made = new List<Camper__c>();
-      for (Integer i = 0; i < CAMPER_COUNT; i++) {
-        made.add(
-          new Camper__c(
-            Season__c = ids.get('Season'),
-            Name = 'Synthetic Camper ' + i,
-            CamperNumber__c = 'SYN-' + String.valueOf(i).leftPad(4, '0')
-          )
-        );
-      }
-      Database.insert(made, AccessLevel.USER_MODE);
-      for (Camper__c camper : made) {
-        campers.add(camper.Id);
-      }
-      week1Run = makeRun('Week 1', WEEK_1_MONDAY, WEEK_1);
-      week2Run = makeRun('Week 2', WEEK_2_MONDAY, SHARED);
-      addToRun(
-        week2Run,
-        WEEK_2_MONDAY,
-        new List<Integer>{ WEEK_1, CAMPER_COUNT }
-      );
-    }
-
-    void makeMenu() {
-      List<Activity__c> activities = new List<Activity__c>{
-        TestData.activity(ids.get('Season'), 'Archery', null),
-        TestData.activity(ids.get('Season'), 'Drama', null)
-      };
-      Database.insert(activities, AccessLevel.USER_MODE);
-      ElectiveSet__c chugim = new ElectiveSet__c(
-        Season__c = ids.get('Season'),
-        Name = 'Chugim'
-      );
-      Database.insert(chugim, AccessLevel.USER_MODE);
-      setId = chugim.Id;
-      List<Offering__c> offerings = new List<Offering__c>{
-        new Offering__c(
-          ElectiveSet__c = setId,
-          Activity__c = activities[0].Id,
-          Seats__c = 12
-        ),
-        new Offering__c(
-          ElectiveSet__c = setId,
-          Activity__c = activities[1].Id,
-          NoSeatLimit__c = true
-        )
-      };
-      Database.insert(offerings, AccessLevel.USER_MODE);
-      ids.put('Archery', activities[0].Id);
-      ids.put('Drama', activities[1].Id);
-      ids.put('o:Archery', offerings[0].Id);
-      ids.put('o:Drama', offerings[1].Id);
-      LinkedChoice__c linked = new LinkedChoice__c(
-        ElectiveSet__c = setId,
-        Name = 'Archery double',
-        Offering__c = offerings[0].Id,
-        AppliesTo__c = 'All',
-        SortOrder__c = 1
-      );
-      Database.insert(linked, AccessLevel.USER_MODE);
-      Database.insert(
-        new List<LinkedChoiceTime__c>{
-          new LinkedChoiceTime__c(
-            LinkedChoice__c = linked.Id,
-            Weekday__c = 'Monday',
-            TimeBlock__c = ids.get('Period 1')
-          ),
-          new LinkedChoiceTime__c(
-            LinkedChoice__c = linked.Id,
-            Weekday__c = 'Wednesday',
-            TimeBlock__c = ids.get('Period 1')
-          )
-        },
-        AccessLevel.USER_MODE
-      );
-    }
-
-    /** A final run of the week with campers [0, last), and its schedule. */
-    Id makeRun(String week, Date monday, Integer last) {
-      Id runId = makeBareRun(week, monday);
-      addToRun(runId, monday, new List<Integer>{ 0, last });
-      return runId;
-    }
-
-    /** A final run of the week with its schedule, and nobody in it. */
-    Id makeBareRun(String week, Date monday) {
-      Schedule__c schedule = new Schedule__c(
-        Program__c = ids.get('Main'),
-        Week__c = ids.get(week),
-        Name = week,
-        Status__c = 'Draft',
-        Origin__c = 'Manual'
-      );
-      Database.insert(schedule, AccessLevel.USER_MODE);
-      ElectiveRun__c run = new ElectiveRun__c(
-        Season__c = ids.get('Season'),
-        Name = 'Chugim · ' + week,
-        ElectiveSet__c = setId,
-        Week__c = ids.get(week),
-        Schedule__c = schedule.Id,
-        Status__c = 'Final',
-        FinalizedAt__c = Datetime.newInstance(
-          monday,
-          Time.newInstance(9, 0, 0, 0)
-        ),
-        Revision__c = 3
-      );
-      Database.insert(run, AccessLevel.USER_MODE);
-      return run.Id;
-    }
-
-    void addToRun(Id runId, Date monday, List<Integer> range) {
-      List<Preference__c> prefs = new List<Preference__c>();
-      List<Assignment__c> seats = new List<Assignment__c>();
-      for (Integer i = range[0]; i < range[1]; i++) {
-        Id grp = Math.mod(i, 2) == 0 ? ids.get('Group A') : ids.get('Group B');
-        prefs.add(
-          new Preference__c(
-            ElectiveRun__c = runId,
-            Camper__c = campers[i],
-            Group__c = grp,
-            Choices__c = '[{"n":"Drama","a":"' +
-              ids.get('Drama') +
-              '","r":1,"k":"ranked"},{"n":"Archery","a":"' +
-              ids.get('Archery') +
-              '","r":2,"k":"ranked"}]'
-          )
-        );
-        seats.add(
-          new Assignment__c(
-            ElectiveRun__c = runId,
-            Camper__c = campers[i],
-            Group__c = grp,
-            Date__c = monday,
-            TimeBlock__c = ids.get('Period 1'),
-            Offering__c = ids.get('o:Drama')
-          )
-        );
-      }
-      Database.insert(prefs, AccessLevel.USER_MODE);
-      Database.insert(seats, AccessLevel.USER_MODE);
-    }
-
-    ElectiveClear.Result clear(Id weekId, String stamp) {
-      ElectiveClear.ClearRequest request = new ElectiveClear.ClearRequest();
-      request.seasonId = ids.get('Season');
-      request.weekId = weekId;
-      request.stamp = stamp;
-      return ElectiveSeatsController.clearElectives(JSON.serialize(request));
-    }
-
-    ElectiveClear.Picture look() {
-      return ElectiveSeatsController.clearPicture(ids.get('Season'));
-    }
-
-    String stamp() {
-      return look().stamp;
-    }
-  }
+  private static final Integer CAMPER_COUNT = ElectiveClearCamp.CAMPER_COUNT;
+  private static final Integer WEEK_1 = ElectiveClearCamp.WEEK_1;
+  private static final Integer SHARED = ElectiveClearCamp.SHARED;
 
   private static ElectiveClear.WeekCounts weekNamed(
     ElectiveClear.Picture picture,
@@ -207,7 +30,7 @@ private class ElectiveClearTest {
   }
 
   /** What stays, whatever was cleared: the set, its two offerings and the linked choice. */
-  private static void assertMenuStays(ClearCamp camp) {
+  private static void assertMenuStays(ElectiveClearCamp camp) {
     Assert.areEqual(
       1,
       [SELECT COUNT() FROM ElectiveSet__c WHERE Id = :camp.setId],
@@ -244,7 +67,11 @@ private class ElectiveClearTest {
     );
   }
 
-  private static String refusalOf(ClearCamp camp, Id weekId, String stamp) {
+  private static String refusalOf(
+    ElectiveClearCamp camp,
+    Id weekId,
+    String stamp
+  ) {
     try {
       camp.clear(weekId, stamp);
     } catch (AuraHandledException e) {
@@ -259,7 +86,7 @@ private class ElectiveClearTest {
   @IsTest
   static void thePictureCountsEachWeekAndWhatStays() {
     System.runAs(TestData.scheduler()) {
-      ClearCamp camp = new ClearCamp();
+      ElectiveClearCamp camp = new ElectiveClearCamp();
 
       Test.startTest();
       Integer before = Limits.getQueries();
@@ -299,7 +126,7 @@ private class ElectiveClearTest {
   @IsTest
   static void aWeeksChoicesImportedAgainstTwoSchedulesCountOnce() {
     System.runAs(TestData.scheduler()) {
-      ClearCamp camp = new ClearCamp();
+      ElectiveClearCamp camp = new ElectiveClearCamp();
       // The same sheet imported against Week 1's second schedule (word walk 2026-11-12).
       camp.makeRun('Week 1', WEEK_1_MONDAY, WEEK_1);
 
@@ -315,182 +142,12 @@ private class ElectiveClearTest {
     }
   }
 
-  // ---------------------------------------------------------------- one Clear, one reading
-
-  private enum ClearKind {
-    SEASON,
-    WEEK,
-    BACKGROUND
-  }
-
-  /** The query rows one picture of the season costs, as it stands. */
-  private static Integer rowsOfAPicture(ClearCamp camp) {
-    Integer before = Limits.getQueryRows();
-    ElectiveClear.picture(camp.ids.get('Season'));
-    return Limits.getQueryRows() - before;
-  }
-
-  /** One reading, and the few rows around it: never a second read of the season. */
-  private static void assertOneReading(Integer one, Integer used, String what) {
-    Assert.isTrue(one > 600, 'A season big enough to tell: ' + one);
-    Assert.isTrue(
-      used < one + one / 10,
-      what + ' read ' + used + ' rows; one reading is ' + one
-    );
-  }
-
-  private static void clearByScreenReadsOnce(ClearKind path) {
-    ClearCamp camp = new ClearCamp();
-    Id weekId = path == ClearKind.WEEK ? camp.ids.get('Week 1') : null;
-    Integer one = rowsOfAPicture(camp);
-    String stamp = camp.stamp();
-    if (path == ClearKind.BACKGROUND) {
-      holdBigClears();
-    }
-
-    Test.startTest();
-    Integer before = Limits.getQueryRows();
-    camp.clear(weekId, stamp);
-    Integer used = Limits.getQueryRows() - before;
-    Test.stopTest();
-
-    assertOneReading(one, used, 'Clear');
-  }
-
-  private static void clearByAiReadsOnce(ClearKind path) {
-    ClearCamp camp = new ClearCamp();
-    Integer one = rowsOfAPicture(camp);
-    Map<String, Object> body = new Map<String, Object>{
-      'season' => [
-        SELECT Name
-        FROM Season__c
-        WHERE Id = :camp.ids.get('Season')
-        WITH USER_MODE
-      ]
-      .Name,
-      'seen' => camp.stamp()
-    };
-    if (path == ClearKind.WEEK) {
-      body.put('week', 'Week 1');
-    }
-    if (path == ClearKind.BACKGROUND) {
-      holdBigClears();
-    }
-    Integer before = Limits.getQueryRows();
-    String confirm = AgentAskFirstTestCalls.confirmFor(
-      new AgentClearElectives(),
-      body
-    );
-    Integer asking = Limits.getQueryRows() - before;
-    body.put(AgentAskFirst.FIELD, confirm);
-    RestContext.request.requestBody = Blob.valueOf(JSON.serialize(body));
-    RestContext.response = new RestResponse();
-
-    Test.startTest();
-    before = Limits.getQueryRows();
-    AgentRequest.answer(new AgentClearElectives());
-    Integer used = Limits.getQueryRows() - before;
-    Test.stopTest();
-
-    Assert.areEqual(
-      200,
-      RestContext.response.statusCode,
-      RestContext.response.responseBody.toString()
-    );
-    assertOneReading(one, asking, 'The question');
-    assertOneReading(one, used, 'The yes');
-  }
-
-  // CORE-6.22: a Clear reads the season once, so a large one doesn't run out of query rows.
-  @IsTest
-  static void aClearOfTheSeasonReadsItOnce() {
-    System.runAs(TestData.scheduler()) {
-      clearByScreenReadsOnce(ClearKind.SEASON);
-    }
-  }
-
-  @IsTest
-  static void aClearOfOneWeekReadsTheSeasonOnce() {
-    System.runAs(TestData.scheduler()) {
-      clearByScreenReadsOnce(ClearKind.WEEK);
-    }
-  }
-
-  @IsTest
-  static void aClearInTheBackgroundReadsTheSeasonOnce() {
-    System.runAs(TestData.scheduler()) {
-      clearByScreenReadsOnce(ClearKind.BACKGROUND);
-    }
-  }
-
-  @IsTest
-  static void anAIsClearOfTheSeasonReadsItOnce() {
-    System.runAs(TestData.scheduler()) {
-      clearByAiReadsOnce(ClearKind.SEASON);
-    }
-  }
-
-  @IsTest
-  static void anAIsClearOfOneWeekReadsTheSeasonOnce() {
-    System.runAs(TestData.scheduler()) {
-      clearByAiReadsOnce(ClearKind.WEEK);
-    }
-  }
-
-  @IsTest
-  static void anAIsClearInTheBackgroundReadsTheSeasonOnce() {
-    System.runAs(TestData.scheduler()) {
-      clearByAiReadsOnce(ClearKind.BACKGROUND);
-    }
-  }
-
-  /** The picture a background Clear answers with is the season as a fresh look draws it. */
-  private static void assertAnswersAsAFreshLook(Boolean oneWeek) {
-    ClearCamp camp = new ClearCamp();
-    stopWeekOne(camp);
-    holdBigClears();
-    Id weekId = oneWeek ? camp.ids.get('Week 2') : null;
-    String stamp = camp.stamp();
-
-    Test.startTest();
-    ElectiveClear.Result result = camp.clear(weekId, stamp);
-    ElectiveClear.Picture fresh = ElectiveSeatsController.clearPicture(
-      camp.ids.get('Season')
-    );
-    Test.stopTest();
-
-    Map<String, Object> answered = (Map<String, Object>) JSON.deserializeUntyped(
-      JSON.serialize(result.picture)
-    );
-    Map<String, Object> looked = (Map<String, Object>) JSON.deserializeUntyped(
-      JSON.serialize(fresh)
-    );
-    Assert.areEqual(looked.keySet(), answered.keySet());
-    for (String field : looked.keySet()) {
-      Assert.areEqual(looked.get(field), answered.get(field), field);
-    }
-  }
-
-  @IsTest
-  static void aBigClearOfTheSeasonAnswersAsAFreshLookWould() {
-    System.runAs(TestData.scheduler()) {
-      assertAnswersAsAFreshLook(false);
-    }
-  }
-
-  @IsTest
-  static void aBigClearOfOneWeekAnswersAsAFreshLookWould() {
-    System.runAs(TestData.scheduler()) {
-      assertAnswersAsAFreshLook(true);
-    }
-  }
-
   // ---------------------------------------------------------------- the whole season
 
   @IsTest
   static void theWholeSeasonGoesAndTheMenuStays() {
     System.runAs(TestData.scheduler()) {
-      ClearCamp camp = new ClearCamp();
+      ElectiveClearCamp camp = new ElectiveClearCamp();
       String stamp = camp.stamp();
       List<Id> runIds = new List<Id>{ camp.week1Run, camp.week2Run };
 
@@ -547,7 +204,7 @@ private class ElectiveClearTest {
   @IsTest
   static void oneWeekGoesWithTheCampersOnlyItHad() {
     System.runAs(TestData.scheduler()) {
-      ClearCamp camp = new ClearCamp();
+      ElectiveClearCamp camp = new ElectiveClearCamp();
       String stamp = camp.stamp();
 
       Test.startTest();
@@ -628,7 +285,7 @@ private class ElectiveClearTest {
   @IsTest
   static void aPictureGoneStaleIsRefusedAndNothingGoes() {
     System.runAs(TestData.scheduler()) {
-      ClearCamp camp = new ClearCamp();
+      ElectiveClearCamp camp = new ElectiveClearCamp();
       String stamp = camp.stamp();
       // A save to a run since the picture was drawn.
       Database.update(
@@ -662,7 +319,7 @@ private class ElectiveClearTest {
   @IsTest
   static void aRunStillBeingWorkedOnIsRefusedByName() {
     System.runAs(TestData.scheduler()) {
-      ClearCamp camp = new ClearCamp();
+      ElectiveClearCamp camp = new ElectiveClearCamp();
       Database.update(
         new ElectiveRun__c(
           Id = camp.week2Run,
@@ -699,7 +356,7 @@ private class ElectiveClearTest {
   @IsTest
   static void aWeekWithNothingHasNothingToClear() {
     System.runAs(TestData.scheduler()) {
-      ClearCamp camp = new ClearCamp();
+      ElectiveClearCamp camp = new ElectiveClearCamp();
       String stamp = camp.stamp();
 
       Test.startTest();
@@ -716,35 +373,15 @@ private class ElectiveClearTest {
 
   // ---------------------------------------------------------------- a Clear left stopped in another week
 
-  /** A Clear of the week's runs that stopped at 4,500 of 9,000 and was left (ElectiveBigSave marks). */
-  private static void stopWeekOne(ClearCamp camp) {
-    Database.update(
-      new ElectiveRun__c(
-        Id = camp.week1Run,
-        SaveDone__c = 4500,
-        SaveTotal__c = 9000,
-        SaveProblem__c = 'A part of it couldn\'t be saved, so the rest wasn\'t.'
-      ),
-      AccessLevel.USER_MODE
-    );
-  }
-
-  /** A big Clear: every part is held, for the test to run (ElectiveBigSave). */
-  private static void holdBigClears() {
-    ElectiveSeatSaves.rowBound = 5;
-    ElectiveBigSave.part = 100;
-    ElectiveBigSave.holdInTest = true;
-  }
-
   // ELECT-5.17: a Clear reports its own progress, never another week's left stopped.
   @IsTest
   static void aBigClearOfWeekTwoReportsItsOwnCountWhileWeekOneStaysStopped() {
     System.runAs(TestData.scheduler()) {
-      ClearCamp camp = new ClearCamp();
+      ElectiveClearCamp camp = new ElectiveClearCamp();
       Id week1 = camp.ids.get('Week 1');
       Id week2 = camp.ids.get('Week 2');
-      stopWeekOne(camp);
-      holdBigClears();
+      camp.stopWeekOne();
+      ElectiveClearCamp.holdBigClears();
 
       Test.startTest();
       ElectiveClear.Result result = camp.clear(week2, camp.stamp());
@@ -778,10 +415,10 @@ private class ElectiveClearTest {
   @IsTest
   static void aBigClearOfWeekTwoKeepsItsOwnCountToTheEndAndWeekOneStaysStopped() {
     System.runAs(TestData.scheduler()) {
-      ClearCamp camp = new ClearCamp();
+      ElectiveClearCamp camp = new ElectiveClearCamp();
       Id week2 = camp.ids.get('Week 2');
-      stopWeekOne(camp);
-      holdBigClears();
+      camp.stopWeekOne();
+      ElectiveClearCamp.holdBigClears();
       camp.clear(week2, camp.stamp());
 
       Test.startTest();
@@ -820,9 +457,9 @@ private class ElectiveClearTest {
   @IsTest
   static void aBigClearOfAWeekThatStoppedPartwayLeavesNoOfItsCampersBehind() {
     System.runAs(TestData.scheduler()) {
-      ClearCamp camp = new ClearCamp();
+      ElectiveClearCamp camp = new ElectiveClearCamp();
       Id week2 = camp.ids.get('Week 2');
-      holdBigClears();
+      ElectiveClearCamp.holdBigClears();
       ElectiveBigSave.part = 40;
       Integer own = weekNamed(
           ElectiveSeatsController.clearPicture(camp.ids.get('Season')),
@@ -879,7 +516,7 @@ private class ElectiveClearTest {
   @IsTest
   static void aBigClearStoppedInTheMiddleOfItsCampersLeavesNoneOfThatWeek() {
     System.runAs(TestData.scheduler()) {
-      ClearCamp camp = new ClearCamp();
+      ElectiveClearCamp camp = new ElectiveClearCamp();
       Id week2 = camp.ids.get('Week 2');
       List<ElectiveRun__c> stopped = new List<ElectiveRun__c>{
         new ElectiveRun__c(Id = camp.week2Run)
@@ -896,7 +533,7 @@ private class ElectiveClearTest {
       for (ElectiveRun__c run : stopped) {
         run.SaveProblem__c = 'A part of it couldn\'t be saved, so the rest wasn\'t.';
       }
-      holdBigClears();
+      ElectiveClearCamp.holdBigClears();
       // 55 rows a part: the seats end in the third, which takes two campers (four rows each) for its last 5.
       ElectiveBigSave.part = 110;
       camp.clear(week2, camp.stamp());
@@ -957,8 +594,8 @@ private class ElectiveClearTest {
   @IsTest
   static void aSmallClearOfWeekTwoGoesThroughWhileWeekOneStandsStopped() {
     System.runAs(TestData.scheduler()) {
-      ClearCamp camp = new ClearCamp();
-      stopWeekOne(camp);
+      ElectiveClearCamp camp = new ElectiveClearCamp();
+      camp.stopWeekOne();
 
       Test.startTest();
       ElectiveClear.Result result = camp.clear(
@@ -985,9 +622,9 @@ private class ElectiveClearTest {
   @IsTest
   static void aBigClearOfTheWholeSeasonCountsEveryWeekFromItsOwnStart() {
     System.runAs(TestData.scheduler()) {
-      ClearCamp camp = new ClearCamp();
-      stopWeekOne(camp);
-      holdBigClears();
+      ElectiveClearCamp camp = new ElectiveClearCamp();
+      camp.stopWeekOne();
+      ElectiveClearCamp.holdBigClears();
 
       Test.startTest();
       ElectiveClear.Result result = camp.clear(null, camp.stamp());
@@ -1013,7 +650,7 @@ private class ElectiveClearTest {
   @IsTest
   static void aWeekWithDraftsOnlyOrNoMarksHasNoClearOfItsOwn() {
     System.runAs(TestData.scheduler()) {
-      ClearCamp camp = new ClearCamp();
+      ElectiveClearCamp camp = new ElectiveClearCamp();
       // Week 2's only run is a draft with an Assign or Finalize in parts going on.
       Database.update(
         new ElectiveRun__c(
@@ -1051,7 +688,7 @@ private class ElectiveClearTest {
   @IsTest
   static void downloadsWaitForFinalize() {
     System.runAs(TestData.scheduler()) {
-      ClearCamp camp = new ClearCamp();
+      ElectiveClearCamp camp = new ElectiveClearCamp();
       Database.update(
         new ElectiveRun__c(
           Id = camp.week2Run,
@@ -1077,7 +714,7 @@ private class ElectiveClearTest {
   @IsTest
   static void aFinalRunsDownloadHasEachBunksWeek() {
     System.runAs(TestData.scheduler()) {
-      ClearCamp camp = new ClearCamp();
+      ElectiveClearCamp camp = new ElectiveClearCamp();
       Id scheduleId = [
         SELECT Schedule__c
         FROM ElectiveRun__c

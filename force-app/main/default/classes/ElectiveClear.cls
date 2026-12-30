@@ -83,6 +83,15 @@ public with sharing class ElectiveClear {
     // it ("Chugim · Week 1 (Teens, on an earlier published schedule)"; ElectiveClearEarlier).
     public List<String> workingEarlierRead = new List<String>();
 
+    /** A final run of the week: counted, and the latest day any was finalized kept. */
+    public void addFinal(ElectiveRun__c run) {
+      finals++;
+      Datetime at = run.FinalizedAt__c;
+      if (lastFinalized == null || (at != null && at > lastFinalized)) {
+        lastFinalized = at;
+      }
+    }
+
     /** A Committed run of the week (its Name and schedule). */
     public void addWorking(ElectiveRun__c run) {
       (PublishedRuns.onEarlier(run.Schedule__r) ? workingEarlier : working)
@@ -177,13 +186,13 @@ public with sharing class ElectiveClear {
   /** The same, for a caller that holds and has read the request's season (AgentClearElectives). */
   public static Result clear(Held held, ClearRequest request) {
     ElectiveClearReading now = held.now;
-    refuseIfMoved(now, held.runs, request.stamp);
+    ElectiveClearRefusals.refuseIfMoved(now, held.runs, request.stamp);
     List<ElectiveRun__c> going = now.runsIn(request.weekId);
     List<Camper__c> campers = now.campersGoing(request.weekId);
     if (going.isEmpty() && campers.isEmpty()) {
       throw new SchedulingException('Nothing to clear.');
     }
-    refuseWorking(now.picture, request.weekId);
+    ElectiveClearRefusals.refuseWorking(now.picture, request.weekId);
     ElectiveClearSaves.refuseWhileGoing(now.picture);
     Integer under = now.rowsUnder(going);
     Integer left = 0;
@@ -218,19 +227,6 @@ public with sharing class ElectiveClear {
     return result;
   }
 
-  /** The picture Clear was asked from is not the season now: refused, nothing removed. */
-  private static void refuseIfMoved(
-    ElectiveClearReading now,
-    Integer held,
-    String stamp
-  ) {
-    if (now.picture.stamp != stamp || now.runs.size() != held) {
-      throw new ChangedSinceException(
-        'Something changed since this was drawn. Look again, then clear.'
-      );
-    }
-  }
-
   /** The runs (their choices and seats with them) and the campers, out of the Recycle Bin too. */
   private static void deleteForGood(
     List<ElectiveRun__c> going,
@@ -245,46 +241,6 @@ public with sharing class ElectiveClear {
       Database.rollback(before);
       throw e;
     }
-  }
-
-  private static void refuseWorking(Picture picture, Id weekId) {
-    List<String> working = new List<String>();
-    List<String> earlier = new List<String>();
-    for (WeekCounts week : picture.weeks) {
-      if (weekId == null || week.weekId == weekId) {
-        working.addAll(week.working);
-        earlier.addAll(week.workingEarlierWhy);
-      }
-    }
-    // The screen's advice is the screen's: an AI hears only what is wrong (API-1.105). The screen
-    // says the same before Clear is pressed (c/electiveSeats clear.js, workingWords).
-    String said = (stillWorkedOn(working, '.', 'Finalize first, then clear.') +
-      ' ' +
-      String.join(earlier, ' '))
-      .trim();
-    if (said != '') {
-      throw new SchedulingException(said);
-    }
-  }
-
-  /** '"Chugim · Week 2" is still being worked on' and ending, and on a screen, what to do. */
-  public static String stillWorkedOn(
-    List<String> names,
-    String ending,
-    String fix
-  ) {
-    if (names.isEmpty()) {
-      return '';
-    }
-    names.sort();
-    return AgentRefusal.withFix(
-      '"' +
-        String.join(names, '", "') +
-        (names.size() == 1 ? '" is' : '" are') +
-        ' still being worked on' +
-        ending,
-      fix
-    );
   }
 
   /** What stays: the sets, the offerings (by activity) and the linked choices. */

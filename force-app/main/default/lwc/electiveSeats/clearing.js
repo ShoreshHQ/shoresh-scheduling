@@ -390,10 +390,10 @@ export const Clearing = (Base) =>
           }),
           {
             work: `clear seats ${season.Id} ${weekId}`,
-            done: (answer) =>
-              answer?.campersLeft
-                ? partly(answer)
-                : `Cleared these ${this.t.pIn("Seats")}.`,
+            done: (answer) => {
+              if (answer?.campersLeft) return partly(answer);
+              return `Cleared these ${this.t.pIn("Seats")}.`;
+            },
             notDone: "Nothing was cleared.",
             options: { whether: cleared }
           }
