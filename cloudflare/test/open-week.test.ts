@@ -77,7 +77,7 @@ class KeptHere implements CampRecords {
     const asText = JSON.stringify(change);
     if (this.#last === asText) {
       return {
-        answer: { seen: change.seen, marksFound: [], nothingWritten: false }
+        answer: { seen: change.seen, marksFound: [], nothingWritten: true }
       };
     }
     if (change.seen !== this.#seen) {

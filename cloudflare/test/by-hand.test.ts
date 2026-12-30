@@ -1058,6 +1058,17 @@ describe("someone else changed the week since", () => {
     assert.equal(screen.now.byHand?.undo, null);
   });
 
+  it("after an Undo they put the same Art back: Redo is already done, and no Undo takes their Art out (LOCK-5.2)", async () => {
+    const screen = await opened();
+    await screen.do(place(cell(0, 1), "Art"));
+    await screen.do(undo);
+    screen.records.byAnother(theirs(0, "Swim, Art, Lunch, Hike, ^"));
+    await screen.do(redo);
+    assert.equal(screen.said, "Already done.");
+    screen.is(0, "Swim, Art, Lunch, Hike, ^");
+    assert.equal(screen.now.byHand?.undo, null);
+  });
+
   it("a set time they put there stays; one the person saw and covered doesn't (GEN-9.9)", async () => {
     const screen = await opened();
     screen.records.byAnother(theirs(0, "Swim, Flag, Lunch, Hike, ^"));
