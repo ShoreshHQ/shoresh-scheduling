@@ -733,6 +733,19 @@ private class ElectiveClearTest {
         [SELECT COUNT() FROM Camper__c WHERE Id IN :camp.campers],
         'Two campers went, each with their three choices'
       );
+      List<Id> ownWeek2 = new List<Id>();
+      for (Integer i = WEEK_1; i < CAMPER_COUNT; i++) {
+        ownWeek2.add(camp.campers[i]);
+      }
+      Assert.areEqual(
+        24,
+        [
+          SELECT COUNT()
+          FROM Preference__c
+          WHERE Camper__c IN :ownWeek2 AND ElectiveRun__c IN :stopped
+        ],
+        'The eight still there have all three: no choice went ahead of its camper'
+      );
       Database.update(stopped, AccessLevel.USER_MODE);
 
       Test.startTest();
