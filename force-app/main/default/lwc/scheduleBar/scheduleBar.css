@@ -180,6 +180,8 @@
   flex: 1 1 0;
   justify-content: center;
   min-width: 0;
+  /* The inset an item has before its word, so this gap measures as the others do. */
+  padding: 0 0 0 var(--scheduler-bar-item-x, var(--scheduler-space-control-x));
 }
 
 /* No days or views on the bar (a week not built, a special day): the message has nearly all the

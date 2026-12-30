@@ -90,7 +90,11 @@ const groups = (page: Page): Promise<{ left: number; right: number }[]> =>
         let at: Element | null = one;
         while (at !== null && at !== bar) {
           const style = getComputedStyle(at);
-          if (style.display === "none" || style.visibility === "hidden") {
+          // Visibility is inherited, and a child may show inside a hidden one (a kept widest word).
+          if (
+            style.display === "none" ||
+            (at === one && style.visibility === "hidden")
+          ) {
             return false;
           }
           const root = at.getRootNode();
@@ -104,6 +108,15 @@ const groups = (page: Page): Promise<{ left: number; right: number }[]> =>
       const marks = (root: Element | ShadowRoot): Element[] =>
         [...root.querySelectorAll("*")].flatMap((one) => [
           ...(one.shadowRoot ? marks(one.shadowRoot) : []),
+          // What the page puts in the bar through a slot (the week and Publish).
+          ...(one instanceof HTMLSlotElement
+            ? one
+                .assignedElements({ flatten: true })
+                .flatMap((put) => [
+                  ...(put.shadowRoot ? marks(put.shadowRoot) : []),
+                  ...marks(put)
+                ])
+            : []),
           ...((one instanceof SVGSVGElement ||
             [...one.childNodes].some(
               (node) => node.nodeType === 3 && node.textContent?.trim()
@@ -118,9 +131,29 @@ const groups = (page: Page): Promise<{ left: number; right: number }[]> =>
             part.classList.contains("bar-part") && !part.hasAttribute("hidden")
         )
         .map((part) => {
+          // The words themselves (and icons), not the room round them.
           const boxes = marks(part)
             .filter(shown)
-            .map((one) => one.getBoundingClientRect());
+            .flatMap((one) => {
+              // The green button is its fill and the room it keeps for "Published" (nothing moves).
+              const green = one.closest(".scheduler-item_primary");
+              if (green) {
+                const kept = green.closest("c-publish-menu") ?? green;
+                return [kept.getBoundingClientRect()];
+              }
+              return one instanceof SVGSVGElement
+                ? [one.getBoundingClientRect()]
+                : [...one.childNodes]
+                    .filter(
+                      (node) => node.nodeType === 3 && node.textContent?.trim()
+                    )
+                    .map((node) => {
+                      const range = document.createRange();
+                      range.selectNodeContents(node);
+                      return range.getBoundingClientRect();
+                    });
+            })
+            .filter((box) => box.width > 0);
           return {
             edit: !!part.querySelector(':scope > [data-id="edit-menu"]'),
             left: Math.round(Math.min(...boxes.map((box) => box.left))),
@@ -166,7 +199,7 @@ describe("the bar above a schedule, spread (Greg, 2026-12-30)", () => {
             await page.waitForTimeout(500);
             const before = await groups(page);
             const gaps = gapsOf(before);
-            const at = `${open ? "open" : "folded"} ${String(width)}: ${JSON.stringify(gaps)}`;
+            const at = `${open ? "open" : "folded"} ${String(width)}: ${JSON.stringify(gaps)} ${JSON.stringify(before)}`;
             // Week, days, views, Build and Edit, Publish.
             assert.equal(before.length, 5, at);
             assert.ok(Math.max(...gaps) - Math.min(...gaps) <= 6, at);
