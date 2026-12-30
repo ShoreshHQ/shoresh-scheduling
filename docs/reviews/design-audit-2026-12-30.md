@@ -51,16 +51,9 @@ rather than cells. Centre the names and don't cut them off. Add a quiet "placed 
 on each, and sort what still needs placing first. The desktop's palette is the reference for how
 it works. This changes the look only, not what it does.
 
-### B. The week's problems are hidden in a menu (P1, S)
+### B. The week's problems sit in the Build menu: decided
 
-![Build menu](design-audit-2026-12-30/gs-build-menu-1440.jpg)
-
-The most important fact about a built week, "3 short · 10 to look at", appears only as the first line
-inside the **Build** menu. The schedule itself shows no sign that anything is wrong. To see which
-cells are short, you have to know to open Filter and pick "Short". That breaks the product rule
-"show conflicts and problems to a person". **Fix:** put the count in the toolbar as a plain button
-("3 short") that turns on the filter when clicked. Short cells should be visible on the grid
-without opening anything.
+Greg, 2026-12-30: designed to be hidden that way. Withdrawn.
 
 ### C. The toolbar is one long row of look-alike words (P2, S)
 
@@ -105,6 +98,20 @@ The four cards at the bottom of Roots are tilted, and their headers are cut off 
 "RECURRING…"). Each has a small brown dot (a second dot besides the decided one on
 Publish/Finalize). The playful tilt is in the design guide, but the cut-off words and the dot are
 not. **Fix:** let the header word fit, and use the decided warning style instead of the dot.
+
+## Mock-ups (pictures only, no product code)
+
+Greg asked for pictures of every proposed change before any code (2026-12-30): `mockups/schedule.html`,
+drawn with the decided colours. It shows the toolbar combined two ways (A is recommended), the side menu
+folded to icons, the activity tray, and what the "Add row" is.
+
+![Mock-ups](design-audit-2026-12-30/mockups/schedule-mockups.jpg)
+
+Impeccable's scanner (4.13.22) ran on the mock-ups and found 9 items. 4 are in the captions of the
+mock-up page itself, not the proposals. 2 are decided: Inter (ADR 0015) and the striped "not at camp"
+cells. 3 say the side menu's 10 px group headings (CAMP, ACTIVITIES, SCHEDULES) are below its 11 px
+floor; the real menu has the same headings, so that one counts as a small real finding. Nothing was
+found in the toolbar, tray or Add-row designs themselves.
 
 ## Impeccable's scores (its opinion, not ours)
 
