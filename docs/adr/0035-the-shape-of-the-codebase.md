@@ -101,6 +101,24 @@ Each is one run, so differences of a tenth mean nothing. Opening the app was not
 |     3 | The tests holding the new screens to today's Salesforce screens (`as-today`, about 2,100 lines)    | Today's Salesforce screens are retired                                                                                  | Every rule only these tests hold gets a test drawn from the protocol                                      |
 |     4 | The Worker's first page and the tests that hold only it (about 1,650 code, up to 1,300 test lines) | The Worker serves the app behind sign-in, on Greg's decision that the app replaces the first page                       | The app's walks and the sign-in, who-may and records tests hold what `page.test.ts` holds, lost reply too |
 
+9. **Three costly rules are already types online; the Salesforce screens wait for a trigger.**
+   In the TypeScript screens and the Worker, the compiler already refuses these mistakes, so nobody
+   needs to add a check for them there:
+   - every save carries what its person saw (CORE-6.26): each kind of `Change` in
+     `screens/records/records.ts` spreads `ofWeek`, which requires `seen`;
+   - "it wasn't saved" only when that is known (CORE-6.25): every save answers `Answer<T>`, and
+     `Failure` in `screens/records/failure.ts` is the closed list `refused`, `changedSince`,
+     `unexplained`, `noAnswer`;
+   - a late answer never lands on another week (CORE-6.39): `openWeek` in
+     `screens/week/open-week.ts` is made for one week and never switches.
+
+   Every incident behind these rules happened in the Salesforce screens' JavaScript or in the
+   seats screen. The Salesforce JavaScript is not type-checked, and is not made so now: the move to
+   one engine and one set of screens comes first, and point 8 retires those screens or their engine.
+   **Trigger:** if one of these rules costs a round again in the Salesforce JavaScript, the one
+   place every such save or answer passes through there (`c/errors` for saves, the screen's own
+   place check for late answers) is type-checked then, with a planted mistake it refuses.
+
 ## Consequences
 
 - One area moves per pull request, `cloudflare/src` first because it is small and has the strictest
