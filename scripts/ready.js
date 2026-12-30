@@ -96,8 +96,12 @@ function jestUnits(changed, { root, tests, related }) {
       if (!/^(connect|scripts|jest|rulebook|screens)\//.test(file))
         return new Set(tests);
     } else if (!WORDS_ONLY.test(file)) {
-      // Read as text or not at all: whatever names it.
-      names.add(path.basename(file).split(".")[0]);
+      // Read as text or not at all: whatever names it. Code, Apex and static resources are named
+      // without their ending; anything else by its whole name ("ci" would match nearly every test).
+      const name = path.basename(file);
+      const bare =
+        file.startsWith("force-app/") || /\.[cm]?[jt]sx?$/.test(file);
+      names.add(bare ? name.split(".")[0] : name);
     }
   }
   if (sources.size) for (const t of related([...sources])) picked.add(t);

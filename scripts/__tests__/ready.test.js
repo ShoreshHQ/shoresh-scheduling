@@ -75,6 +75,10 @@ describe("CI-13: the Jest files a change reaches", () => {
     ).toBe(true);
   });
 
+  it("looks for a file that isn't code by its whole name", () => {
+    expect(units("settings/Roster.yml").has(tests[1])).toBe(false);
+  });
+
   it("runs the tests that read the repository for words alone, and no more", () => {
     expect([...units("docs/x.md")].sort()).toEqual([...always].sort());
   });
