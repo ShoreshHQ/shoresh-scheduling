@@ -99,19 +99,33 @@ The four cards at the bottom of Roots are tilted, and their headers are cut off 
 Publish/Finalize). The playful tilt is in the design guide, but the cut-off words and the dot are
 not. **Fix:** let the header word fit, and use the decided warning style instead of the dot.
 
-## Mock-ups (pictures only, no product code)
+## Greg's answers on the first mock-ups (2026-12-30)
 
-Greg asked for pictures of every proposed change before any code (2026-12-30): `mockups/schedule.html`,
-drawn with the decided colours. It shows the toolbar combined two ways (A is recommended), the side menu
-folded to icons, the activity tray, and what the "Add row" is.
+- **Activity tray:** a hard no. Finding A is withdrawn.
+- **Toolbar combined into pickers:** a hard no. Three new designs are below.
+- **Side menu:** make it collapsible to icons, and have it start collapsed on the schedule screens.
+  This replaces finding E's fix.
+- **Add row:** fine as it is, as long as it stretches to the same width and height as the rows
+  above it. Finding D is narrowed to that.
+- The first mock-ups used look-alike colours instead of the real tokens. They're replaced.
 
-![Mock-ups](design-audit-2026-12-30/mockups/schedule-mockups.jpg)
+## Toolbar: three designs (pictures only, no product code)
 
-Impeccable's scanner (4.13.22) ran on the mock-ups and found 9 items. 4 are in the captions of the
-mock-up page itself, not the proposals. 2 are decided: Inter (ADR 0015) and the striped "not at camp"
-cells. 3 say the side menu's 10 px group headings (CAMP, ACTIVITIES, SCHEDULES) are below its 11 px
-floor; the real menu has the same headings, so that one counts as a small real finding. Nothing was
-found in the toolbar, tray or Add-row designs themselves.
+`mockups/toolbar.html` loads a copy of `c/tokens` (only `:host` is changed to `:root`) and uses only
+the toolbar's own classes (`scheduler-item`, `scheduler-raised`, `scheduler-rail-line`,
+`scheduler-item_primary`). Every colour, space and size is a token. Every control from today stays.
+
+1. **Grouped:** the days and the views each sit in a sunken well, and Build and Edit move beside
+   Publish. What you look at is on the left; what you do is on the right.
+2. **Two rows:** the week, its dates, the views and the actions go on top. The days become tabs with
+   dates, spread across the grid.
+3. **The day lives on the grid:** the day moves to the grid's top-left corner, with arrows. The
+   toolbar keeps the week, the views and the actions.
+
+![Toolbar designs](design-audit-2026-12-30/mockups/toolbar.jpg)
+
+Impeccable 4.13.22 `detect` ran on the designs. The first run flagged the wells in design 1 for
+too little inset; that was fixed. The rerun shows only Inter, which is decided (ADR 0015).
 
 ## Impeccable's scores (its opinion, not ours)
 
