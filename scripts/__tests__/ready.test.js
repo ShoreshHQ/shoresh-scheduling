@@ -79,6 +79,15 @@ describe("CI-13: the Jest files a change reaches", () => {
     expect(units("settings/Roster.yml").has(tests[1])).toBe(false);
   });
 
+  it("for a file moved or deleted, runs its whole part and whatever names it", () => {
+    expect(
+      units("connect/old/place.js").has("connect/__tests__/c.test.js")
+    ).toBe(true);
+    expect(
+      units("force-app/main/default/Roster.json/x.cls").has(tests[1])
+    ).toBe(true);
+  });
+
   it("runs the tests that read the repository for words alone, and no more", () => {
     expect([...units("docs/x.md")].sort()).toEqual([...always].sort());
   });

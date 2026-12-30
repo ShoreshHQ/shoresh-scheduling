@@ -75,6 +75,18 @@ function jestUnits(changed, { root, tests, related }) {
   const names = new Set();
   const has = (f) => fs.existsSync(path.join(root, f));
   for (const file of changed) {
+    // Moved, renamed or deleted: a test may name the old place as text, or read its folder, which
+    // no import shows. Its whole part runs, and every test that names that part; in force-app,
+    // every test that names the folder.
+    if (!has(file) && !WORDS_ONLY.test(file)) {
+      const [part] = file.split("/");
+      if (part === "force-app") {
+        names.add(path.basename(path.dirname(file)));
+      } else if (file.includes("/")) {
+        names.add(part);
+        for (const t of tests) if (t.startsWith(`${part}/`)) picked.add(t);
+      }
+    }
     if (file.startsWith("cloudflare/")) continue;
     if (tests.includes(file)) picked.add(file);
     if (file.startsWith(LWC)) {
