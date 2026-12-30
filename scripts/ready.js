@@ -91,7 +91,7 @@ function jestUnits(changed, { root, tests, related }) {
       }
       if (gone || !has(dir)) names.add(`c/${component}`);
       if (!JS.test(file)) names.add(path.basename(file));
-    } else if (JS.test(file) && has(file)) {
+    } else if (JS.test(file) && has(file) && file !== "eslint.config.js") {
       sources.add(file);
       if (!/^(connect|scripts|jest|rulebook|screens)\//.test(file))
         return new Set(tests);
