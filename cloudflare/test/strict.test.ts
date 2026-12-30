@@ -232,7 +232,12 @@ describe("each lint rule catches its mistake", () => {
       ["src/core/core.ts", "../../../core/target/engine.wasm", true, eslint],
       ["../screens/setup/setup.ts", "../week/grid.ts", false, screensEslint],
       ["../screens/setup/setup.ts", "../records/web.ts", false, screensEslint],
-      ["../screens/setup/setup.ts", "../records/shape.ts", true, screensEslint],
+      [
+        "../screens/setup/setup.ts",
+        "../records/records.ts",
+        true,
+        screensEslint
+      ],
       [
         "../screens/records/records.ts",
         "../week/grid.ts",
@@ -246,7 +251,68 @@ describe("each lint rule catches its mistake", () => {
         screensEslint
       ],
       ["../screens/week/grid.ts", "../seats/saves.ts", false, screensEslint],
-      ["../screens/seats/saves.ts", "../week/grid.ts", true, screensEslint]
+      ["../screens/seats/saves.ts", "../week/grid.ts", true, screensEslint],
+      ["src/storage/camp.ts", "./x/../../requests/requests.ts", false, eslint],
+      ["src/storage/camp.ts", ".//../requests/requests.ts", false, eslint],
+      [
+        "src/page/page.ts",
+        "../../page/built/../../local/server.ts",
+        false,
+        eslint
+      ],
+      [
+        "src/requests/requests.ts",
+        "../../../core/target/engine.wasm",
+        false,
+        eslint
+      ],
+      [
+        "src/storage/camp.ts",
+        "../../../core/target/engine.wasm",
+        false,
+        eslint
+      ],
+      ["src/worker.ts", "../../core/target/engine.wasm", false, eslint],
+      ["src/log.ts", "./settings.ts", false, eslint],
+      ["src/settings.ts", "./requests/requests.ts", false, eslint],
+      ["src/settings.ts", "./storage/camp.ts", true, eslint],
+      [
+        "../screens/setup/season.ts",
+        "../records/shape.ts",
+        true,
+        screensEslint
+      ],
+      ["../screens/setup/season.ts", "../records/web.ts", false, screensEslint],
+      [
+        "../screens/setup/groups.ts",
+        "../records/shape.ts",
+        false,
+        screensEslint
+      ],
+      [
+        "../screens/setup/groups.ts",
+        "../setup/../week/grid.ts",
+        false,
+        screensEslint
+      ],
+      [
+        "../screens/setup/groups.ts",
+        "../../screens/week/grid.ts",
+        false,
+        screensEslint
+      ],
+      [
+        "../screens/records/test/cases.ts",
+        "../../week/grid.ts",
+        false,
+        screensEslint
+      ],
+      [
+        "../screens/week/grid.ts",
+        "../../screens/seats/saves.ts",
+        false,
+        screensEslint
+      ]
     ];
     for (const [file, from, allowed, by] of cases) {
       const rules = await rulesFor(
@@ -353,7 +419,10 @@ describe("each compiler setting catches its mistake", () => {
     const errors = (code: string): number[] =>
       errorsIn(
         code
-          .replace('Reply } from "./core/core.ts"', 'Failure } from "./failure.ts"')
+          .replace(
+            'Reply } from "./core/core.ts"',
+            'Failure } from "./failure.ts"'
+          )
           .replace("= Reply", "= Failure"),
         "tsconfig.screens.json",
         SCREENS_FILE

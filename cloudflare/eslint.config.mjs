@@ -43,14 +43,29 @@ const outsideOwnFolder = (allowed) => ({
   message:
     "This folder may not use that part of src: see docs/adr/0035-the-shape-of-the-codebase.md."
 });
+// Only src/core loads the engine (docs/adr/0035-the-shape-of-the-codebase.md).
+const NO_ENGINE = {
+  regex: "core/target/",
+  message: "Only src/core loads the engine: use core/core.ts or core/engine.ts."
+};
+// Within screens a path never climbs out and back in, so the stacking below can read it.
+const SCREENS_SHORT = {
+  regex: "^(\\.\\./)+screens/",
+  message: "Write the path the short way, so the folder rules can read it."
+};
 const FOLDERS = {
-  "src/access/**": outsideOwnFolder(["settings\\.ts"]),
-  "src/storage/**": outsideOwnFolder([
-    "core/core\\.ts",
-    "core/engine\\.ts",
-    "log\\.ts",
-    "access/people\\.ts"
-  ]),
+  "src/access/**": [outsideOwnFolder(["settings\\.ts"]), NO_ENGINE],
+  "src/storage/**": [
+    outsideOwnFolder([
+      "core/core\\.ts",
+      "core/engine\\.ts",
+      "log\\.ts",
+      "access/people\\.ts"
+    ]),
+    NO_ENGINE
+  ],
+  "src/requests/**": [NO_ENGINE],
+  "src/worker.ts": [NO_ENGINE],
   // page and core stand alone: outside src, page uses only its built page, core only the engine.
   "src/page/**": [
     outsideOwnFolder([]),
@@ -67,25 +82,48 @@ const FOLDERS = {
     }
   ],
   // The screens stack up: setup's rules, then records (the one doorway), then week, then seats. A
-  // folder uses only those below it. setup's two reads of records/ are today's exceptions, listed.
-  "screens/setup/**": {
-    regex: "^\\.\\./(?!records/(shape|records)\\.ts$)(records|week|seats)/",
-    message:
-      "screens/setup is the bottom of screens: it uses no other screens folder."
-  },
-  "screens/records/**": {
-    regex: "^\\.\\./(week|seats)/",
-    message: "screens/records uses only setup below it."
-  },
-  "screens/week/**": {
-    regex: "^\\.\\./seats/",
-    message: "screens/week does not use seats."
-  },
-  "src/log.ts": { regex: "^\\./", message: "log.ts uses nothing else in src." },
-  "src/settings.ts": {
-    regex: "^\\./(?!(storage/camp\\.ts|access/people\\.ts)$)",
-    message: "settings.ts uses only storage/camp.ts and access/people.ts."
-  }
+  // folder uses only those below it.
+  "screens/setup/**": [
+    {
+      regex: "^(\\.\\./)+(records|week|seats)/",
+      message:
+        "screens/setup is the bottom of screens: it uses no other screens folder."
+    },
+    SCREENS_SHORT
+  ],
+  // Today's exception, a circle to remove once screens/records is free to change: these two read
+  // records/shape.ts and records/records.ts.
+  "screens/setup/{season,setup}.ts": [
+    {
+      regex: "^\\.\\./(?!records/(shape|records)\\.ts$)(records|week|seats)/",
+      message:
+        "screens/setup is the bottom of screens: it uses no other screens folder."
+    },
+    SCREENS_SHORT
+  ],
+  "screens/records/**": [
+    {
+      regex: "^(\\.\\./)+(week|seats)/",
+      message: "screens/records uses only setup below it."
+    },
+    SCREENS_SHORT
+  ],
+  "screens/week/**": [
+    { regex: "^(\\.\\./)+seats/", message: "screens/week does not use seats." },
+    SCREENS_SHORT
+  ],
+  "screens/seats/**": [SCREENS_SHORT],
+  "src/log.ts": [
+    { regex: "^\\./", message: "log.ts uses nothing else in src." },
+    NO_ENGINE
+  ],
+  "src/settings.ts": [
+    {
+      regex: "^\\./(?!(storage/camp\\.ts|access/people\\.ts)$)",
+      message: "settings.ts uses only storage/camp.ts and access/people.ts."
+    },
+    NO_ENGINE
+  ]
 };
 
 const startsNothing = (but = [], folderRules = []) => ({
