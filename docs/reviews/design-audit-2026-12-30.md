@@ -12,12 +12,99 @@ come from CI's screen walks of that commit, with synthetic camps only.
 
 ## Verdict
 
-The product looks calm, consistent and trustworthy on a laptop. The week schedule, seat bars,
-delete and publish dialogs, and the import column mapping are good work and don't need changing.
-The real problems are in three places: **phone widths for setup**, **two moments where the
-screen says something misleading** (an import that sounds finished before it is, and a republish
-list nobody can read), and **small polish that adds up** (capitals, alignment, long repetitive
-lists). None of this needs a redesign. All of it fits inside the decided look.
+The look follows the decided style closely: colours, type, spacing and calm. Where it falls short
+is **craft and friendliness on the main working screens**. Each part has been built to work, but
+the parts haven't been designed together so a director can see what to do next. The schedule
+screen shows this most. Its tray of activities along the bottom is the clearest case, followed by
+how problems are found and how setup rows look. All the fixes below fit inside the decided look.
+This is a desktop product, so phone widths were not judged. The first pass's phone findings are
+withdrawn.
+
+## Desktop critique: the main screens (worst first)
+
+### A. The schedule's bottom tray is unfriendly and unfinished (P1, M)
+
+![Schedule with tray](design-audit-2026-12-30/filter-open-1440.jpg)
+
+- **It looks like more schedule.** The tray's activity tiles are the same size, border and colour as
+  the cells above it, and they sit on the same columns. Your eye reads them as a seventh row of the
+  grid, not as a box of things you can pick up and drag in. The only thing that sets them apart is
+  a thin line.
+- **It doesn't say what it is.** There's no title (such as "Activities") and nothing that says
+  "drag onto the grid". On the left sits a grey "Filter" box that looks like a label, not a place
+  to type.
+- **The tiles are mostly empty.** The name sits in the top-left corner and the rest of each tile is
+  blank. In the grid, names are centred, so the two halves of one screen are set out differently.
+  Long names are cut off ("Ropes Cou…") even though the tile has room to spare.
+- **It tells you nothing useful.** A director dragging by hand wants to know which activities still
+  need placing today and how many times each is used this week. The tiles show only names, in a
+  fixed order. Chugim is the only one that shows a count ("3 electives").
+- **It's easy to miss.** The tray only fills the leftover space under the grid. On a full day it
+  drops below the bottom of the window, and on Manual Build it starts right after Lunch with blank
+  space below (picture). There's no clear edge, background or fixed place for it.
+
+![Manual build tray](design-audit-2026-12-30/bar-drag-medium-manual-before.jpg)
+
+**Fix:** make it a real tray. Give it its own pale panel in a fixed place, with a small heading and
+a proper search box. Use smaller tiles that look like chips (like the activity chips on Roots)
+rather than cells. Centre the names and don't cut them off. Add a quiet "placed 3 of 5 this week"
+on each, and sort what still needs placing first. The desktop's palette is the reference for how
+it works. This changes the look only, not what it does.
+
+### B. The week's problems are hidden in a menu (P1, S)
+
+![Build menu](design-audit-2026-12-30/gs-build-menu-1440.jpg)
+
+The most important fact about a built week, "3 short · 10 to look at", appears only as the first line
+inside the **Build** menu. The schedule itself shows no sign that anything is wrong. To see which
+cells are short, you have to know to open Filter and pick "Short". That breaks the product rule
+"show conflicts and problems to a person". **Fix:** put the count in the toolbar as a plain button
+("3 short") that turns on the filter when clicked. Short cells should be visible on the grid
+without opening anything.
+
+### C. The toolbar is one long row of look-alike words (P2, S)
+
+Week, days, the Daily/Bunk/Activity views, Build, Edit and Publish all sit in one line of grey words
+of the same size. The only separators are thin bars. Which day you're on and which view you're in
+use the same pale box, so "Day 1" and "Daily" look like the same kind of choice. **Fix:** make the
+days a clear tab set, make the views a small segmented control, and keep only Build, Edit and
+Publish as buttons.
+
+### D. Setup's "Add" row looks like real data (P2, S)
+
+![Activities setup](design-audit-2026-12-30/setup-activities-1440.jpg)
+
+At the end of each Activities group there's a dashed row that already shows "None · 1 – 1 ·
+Everyone · Every Session · Add". It looks like an activity that's already been entered, and the
+"Add" at the far right is pale and easy to miss. The times-per-week dots have no number, so
+"3 of 5" has to be counted by eye. "No Sessions" on Woodshop is just bold text, though it means
+the activity will never be scheduled. **Fix:** make the empty row show only "+ Add Activity" until
+it's clicked, put the number beside the dots, and give "No Sessions" a gentle warning look.
+
+### E. The side menu takes a fifth of the screen on every page (P2, M)
+
+The left menu lists all 17 setup and schedule pages, each with a green tick, even while you're
+working on the schedule. It takes about 210 px of the width the grid needs, so on a 1440 screen
+with ten bunks the tiles get squeezed. When every row has a tick, the ticks stop meaning anything.
+**Fix:** let the menu fold away on schedule screens. Show ticks only while setup is unfinished, or
+mark only what still needs doing.
+
+### F. Empty screens are mostly blank (P3, S)
+
+![Special event start](design-audit-2026-12-30/special-start-1440.jpg)
+
+A new Special Event shows a small tent, "No time blocks or stations yet", and two small text links
+below the dotted area. The rest of the screen is empty. The two actions you need are the smallest
+things on the page. **Fix:** put the two buttons inside the empty area, at a proper button size.
+
+### G. Roots' "to do" cards look sketched (P3, S)
+
+![Roots](design-audit-2026-12-30/roots-1440.jpg)
+
+The four cards at the bottom of Roots are tilted, and their headers are cut off ("FIXED…",
+"RECURRING…"). Each has a small brown dot (a second dot besides the decided one on
+Publish/Finalize). The playful tilt is in the design guide, but the cut-off words and the dot are
+not. **Fix:** let the header word fit, and use the decided warning style instead of the dot.
 
 ## Impeccable's scores (its opinion, not ours)
 
@@ -27,7 +114,7 @@ lists). None of this needs a redesign. All of it fits inside the decided look.
 | Audit: accessibility                           | 3 / 4       |                                                          |
 | Audit: performance                             | 3 / 4       | 2.1 MB script (not measured further)                     |
 | Audit: theming (follows its own design system) | 4 / 4       |                                                          |
-| Audit: phone and touch                         | 1 / 4       | setup tables, side panel, 24px targets                   |
+| Audit: phone and touch                         | 1 / 4       | not relevant: desktop product                            |
 | Audit: implementation integrity                | 3 / 4       |                                                          |
 | **Audit total**                                | **14 / 20** | Good                                                     |
 
@@ -49,29 +136,12 @@ So the rendered screens were judged from pictures instead.
 - **Copy Season:** "Comes Along / Stays" chips explain themselves without words.
 - **High contrast** holds together.
 
-## Problems, worst first
+## First-pass findings (still valid, smaller)
+
+The first pass's phone findings (old 1, 2 and 6) are withdrawn: the product is for desktops.
 
 Size: S = under a day, M = a few days. Owner: the area whose code it lives in. No session holds
 these today unless named.
-
-### 1. On a phone, setup's side panel squeezes the form to a strip (P1, M)
-
-![Archery's details on a phone](design-audit-2026-12-30/setup-activity-details-390.jpg)
-
-**Screen:** Activities and Electives, details panel at phone width. **What goes wrong:** the panel
-takes about 175px. The row it belongs to is cut off behind it, and labels wrap word by word.
-A director editing on the field can't see which activity they are changing. **Fix:** at phone
-width, open details as a full-width page with a back arrow, the same way the phone menus already
-work. **Shared cause with 2.**
-
-### 2. On a phone, setup tables cut off sideways (P1, M)
-
-![Activities table on a phone](design-audit-2026-12-30/setup-activities-390.jpg)
-
-**Screens:** Activities, Electives, Programs. **What goes wrong:** columns run off the right edge
-with no sign there is more, buttons like "Add Activity" are cut, and stray dividers show. Programs
-loses Sat and Sun. **Fix:** at phone width, show each row as a stacked card (name, then its key
-facts). Do this in one shared table part (`editableTable`) so every setup screen gets it.
 
 ### 3. Choices import says "Imported" before anything is imported (P1, S)
 
@@ -98,15 +168,6 @@ in 10 bunks"). Show the first few lines plus "…and 98 more", which first publi
 again." sits in the bar over an empty page, with no button. **Fix:** use the same empty-page layout
 as "Your camp didn't open", with a Try Again button. (The missing support code is deliberate in
 the preview.)
-
-### 6. Phone bars crowd the edges, and touch targets are small (P2, S)
-
-![Week on a phone](design-audit-2026-12-30/bunks-in-view-generated-390.jpg)
-
-**Screens:** week, special days and their bars at phone width. **What goes wrong:** Publish is about
-24px tall (the accessibility minimum is 24, and 44 is comfortable on a phone). "Download" and
-"Saved" nearly touch the frame, and menu rows are about 24px tall. **Fix:** at phone width, give
-controls at least 40px of height and keep a margin from the edges. This is one shared style change.
 
 ### 7. Capitals break the decided rule in several places (P2, S)
 
