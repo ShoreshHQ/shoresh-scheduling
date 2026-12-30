@@ -288,10 +288,12 @@ private class ScreenErrorsTest {
   @IsTest
   static void twoSavesAtOnceSayAnotherSaveIsStillGoing() {
     String busy = 'Another save in this season is still going. Try again in a moment.';
-    Assert.areEqual(
-      busy,
-      ScreenErrors.plainOrNull(StatusCode.UNABLE_TO_LOCK_ROW)
+    // A test can't hold a row from a second request, so the refusal is made as Salesforce says it.
+    Database.DeleteResult heldRow = (Database.DeleteResult) JSON.deserialize(
+      '{"success":false,"errors":[{"message":"No.","statusCode":"UNABLE_TO_LOCK_ROW","fields":[]}]}',
+      Database.DeleteResult.class
     );
+    Assert.areEqual(busy, ScreenErrors.messageOf(heldRow.getErrors()[0]));
     Assert.areEqual(
       busy,
       ScreenErrors.words(
