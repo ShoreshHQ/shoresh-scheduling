@@ -4,6 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import type { Page } from "playwright-core";
 import { picture, useChrome } from "./chrome.ts";
 import { menuGo } from "./menu-go.ts";
 
@@ -72,6 +73,129 @@ describe("the left menu, folded on a schedule screen", () => {
         await page.waitForTimeout(300);
         await picture(page, "fold-setup-1440");
         assert.equal(await folded.count(), 0);
+      },
+      { at: "try/medium/" }
+    ));
+});
+
+/**
+ * Each group on the bar, as drawn: the union of what shows inside each of the bar's parts (looking
+ * inside components), Edit counted with Build. The message's place is not a group.
+ */
+const groups = (page: Page): Promise<{ left: number; right: number }[]> =>
+  page
+    .locator('[data-id="generated-schedule"]:visible [data-id="rail"]')
+    .evaluate((bar) => {
+      const shown = (one: Element): boolean => {
+        let at: Element | null = one;
+        while (at !== null && at !== bar) {
+          const style = getComputedStyle(at);
+          if (style.display === "none" || style.visibility === "hidden") {
+            return false;
+          }
+          const root = at.getRootNode();
+          at =
+            at.parentElement ?? (root instanceof ShadowRoot ? root.host : null);
+        }
+        const box = one.getBoundingClientRect();
+        return box.width > 0 && box.height > 0;
+      };
+      /** What is drawn: words and icons, inside components too. */
+      const marks = (root: Element | ShadowRoot): Element[] =>
+        [...root.querySelectorAll("*")].flatMap((one) => [
+          ...(one.shadowRoot ? marks(one.shadowRoot) : []),
+          ...((one instanceof SVGSVGElement ||
+            [...one.childNodes].some(
+              (node) => node.nodeType === 3 && node.textContent?.trim()
+            )) &&
+          !one.closest(".scheduler-rail-line")
+            ? [one]
+            : [])
+        ]);
+      const all = [...bar.children]
+        .filter(
+          (part) =>
+            part.classList.contains("bar-part") && !part.hasAttribute("hidden")
+        )
+        .map((part) => {
+          const boxes = marks(part)
+            .filter(shown)
+            .map((one) => one.getBoundingClientRect());
+          return {
+            edit: !!part.querySelector(':scope > [data-id="edit-menu"]'),
+            left: Math.round(Math.min(...boxes.map((box) => box.left))),
+            right: Math.round(Math.max(...boxes.map((box) => box.right)))
+          };
+        })
+        .filter((one) => Number.isFinite(one.left));
+      const joined: { left: number; right: number }[] = [];
+      for (const one of all) {
+        const last = joined.at(-1);
+        if (one.edit && last) {
+          last.right = one.right;
+        } else {
+          joined.push({ left: one.left, right: one.right });
+        }
+      }
+      return joined;
+    });
+
+const gapsOf = (all: readonly { left: number; right: number }[]): number[] =>
+  all.slice(1).map((one, at) => one.left - (all[at]?.right ?? 0));
+
+describe("the bar above a schedule, spread (Greg, 2026-12-30)", () => {
+  const chrome = useChrome();
+
+  it("shares the free width evenly between its groups, folded and open, and a message moves nothing", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        await menuGo(page, "generatedSchedule");
+        await page.locator('[data-id="generate"]').click();
+        const cells = page.locator(
+          '[data-id="generated-schedule"]:visible c-schedule-grid [data-cell]'
+        );
+        await cells.first().waitFor();
+        for (const open of [false, true]) {
+          if (open) {
+            await page.locator('c-menu [data-id="menu-open"]').click();
+            await page.locator('c-menu [data-id="menu-fold"]').waitFor();
+          }
+          for (const width of [1440, 1280]) {
+            await page.setViewportSize({ width, height: 900 });
+            await page.waitForTimeout(500);
+            const before = await groups(page);
+            const gaps = gapsOf(before);
+            const at = `${open ? "open" : "folded"} ${String(width)}: ${JSON.stringify(gaps)}`;
+            // Week, days, views, Build and Edit, Publish.
+            assert.equal(before.length, 5, at);
+            assert.ok(Math.max(...gaps) - Math.min(...gaps) <= 6, at);
+            if (!open && width === 1440) {
+              await picture(page, "spread-folded-1440");
+            }
+            // A message: in the last gap, whole, and nothing moves.
+            await cells.nth(12).focus();
+            await page.keyboard.press("ControlOrMeta+c");
+            const said = page
+              .locator(
+                '[data-id="generated-schedule"]:visible [data-id="messages"]'
+              )
+              .getByText(/^Copied /)
+              .first();
+            await said.waitFor();
+            assert.deepEqual(await groups(page), before, at);
+            assert.ok(
+              await said.evaluate(
+                (words) => words.scrollWidth <= words.clientWidth + 1
+              ),
+              at
+            );
+            if (!open && width === 1440) {
+              await picture(page, "spread-folded-1440-message");
+            }
+            await page.keyboard.press("Escape");
+          }
+        }
       },
       { at: "try/medium/" }
     ));

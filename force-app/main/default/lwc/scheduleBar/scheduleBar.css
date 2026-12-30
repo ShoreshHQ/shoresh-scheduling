@@ -132,16 +132,54 @@
   padding: 0 var(--scheduler-s2);
 }
 
-/* The message's place takes its share of the free width as one more group does (Greg, 2026-12-30:
-   "spread out what we have now to fill the space"), there with or without one, so nothing moves
-   for a message and the groups before it don't bunch up on the left. (On a phone it is off the
-   bar.) */
-.bar:not([data-fold="3"]) > .bar-messages {
-  flex-grow: 2;
+/* Spread (Greg, 2026-12-30: "spread out what we have now to fill the space"; the design audit's
+   mockups/toolbar.html). Off a phone, every gap between two groups is the same: each part after the
+   first takes one equal share of the free width, its line in the middle of that share, and the
+   message's place is the last gap, one share exactly, there with or without a message. Its basis is
+   nothing, so a message coming or going moves nothing; one too long for it shows at the window's
+   foot (c/barNote). Build and Edit are one group: Edit sits beside Build, with no line. */
+.bar:not([data-fold="3"]) > .bar-part {
+  flex: 1 1 auto;
+  justify-content: flex-start;
+  gap: 0;
+  padding-right: 0;
 }
 
-.bar:not([data-fold="3"]) > .bar-messages ~ .bar-part:last-child {
+.bar:not([data-fold="3"]) > .bar-part > .scheduler-rail-line {
+  margin: 0 auto;
+}
+
+.bar:not([data-fold="3"]) > .bar-part > .scheduler-rail-line + * {
+  margin: 0;
+}
+
+.bar:not([data-fold="3"]) > .bar-part:first-child,
+.bar:not([data-fold="3"]) > .bar-part:last-child {
   flex-grow: 0;
+}
+
+.bar:not([data-fold="3"]) > .bar-part_choice > .bar-choice {
+  flex: 0 0 auto;
+}
+
+.bar:not([data-fold="3"])
+  > .bar-part:not([hidden]):has(> [data-id="build-menu"])
+  + .bar-part:has(> [data-id="edit-menu"]) {
+  flex-grow: 0;
+  margin-left: var(--bar-in-group);
+}
+
+.bar:not([data-fold="3"])
+  > .bar-part:not([hidden]):has(> [data-id="build-menu"])
+  + .bar-part:has(> [data-id="edit-menu"])
+  > .scheduler-rail-line {
+  display: none;
+}
+
+.bar:not([data-fold="3"]) > .bar-messages {
+  flex: 1 1 0;
+  justify-content: center;
+  min-width: 0;
 }
 
 /* No days or views on the bar (a week not built, a special day): the message has nearly all the
