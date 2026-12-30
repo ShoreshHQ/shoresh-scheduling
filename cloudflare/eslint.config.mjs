@@ -35,7 +35,7 @@ const STARTERS = {
  * written as import("x"); src has neither.
  */
 const SHORT_PATH = {
-  regex: "//|[^./][^/]*/\\.\\.?(/|$)|\\.\\./\\./|^\\./\\.\\./|^(\\.\\./)+src/",
+  regex: "^\\./\\./|/\\./|//|[^./][^/]*/\\.\\.?(/|$)|\\.\\./\\./|^\\./\\.\\./|^(\\.\\./)+src/",
   message: "Write the path the short way, so the folder rules can read it."
 };
 const outsideOwnFolder = (allowed) => ({
