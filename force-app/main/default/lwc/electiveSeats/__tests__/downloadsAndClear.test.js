@@ -597,6 +597,7 @@ describe("end-of-season Clear", () => {
       await flush();
       return { element, look };
     };
+    const cancel = (element) => $(element, '[data-id="clear-cancel"]');
     const pop2 = (element) => text($(element, '[data-id="error"]'));
     const scopes = (element) => $(element, '[data-scope="season"]').textContent;
 
@@ -623,16 +624,28 @@ describe("end-of-season Clear", () => {
       expect(pop2(element)).toBeNull();
       expect(scopes(element)).not.toMatch(/week/i);
       expect(go(element).disabled).toBe(false);
-      // Pressed: looked at again, and nothing sent without a picture; it can fail again.
-      clearPicture.mockRejectedValueOnce(new Error("offline"));
+      // Pressed: looked at again, and nothing sent without a picture. It can fail again, and
+      // then says so after what went, once however often it is pressed.
+      const stillUndrawn = `${PARTLY} Couldn't draw the season. Offline.`;
+      const offline = { body: { message: "Offline." } };
+      clearPicture.mockRejectedValueOnce(offline);
       go(element).click();
       await flush();
       await flush();
+      expect(error(element)).toBe(stillUndrawn);
+      expect(pop2(element)).toBeNull();
+      expect(element.shadowRoot.activeElement).toBe(cancel(element));
+      clearPicture.mockRejectedValueOnce(offline);
+      go(element).click();
+      await flush();
+      await flush();
+      expect(error(element)).toBe(stillUndrawn);
       expect(go(element).disabled).toBe(false);
       clearPicture.mockResolvedValue({ ...PICTURE, stamp: "next" });
       go(element).click();
       await flush();
       await flush();
+      expect(error(element)).toBe(PARTLY);
       expect(clearElectives).toHaveBeenCalledTimes(1);
       expect(scopes(element)).toMatch(/week/i);
       // Drawn again: the next press clears what it shows.
@@ -643,6 +656,51 @@ describe("end-of-season Clear", () => {
         "next"
       );
     });
+
+    it("ELECT-5.17: the second look back, the cursor stays on Cancel, and no later redraw moves it to Clear", async () => {
+      const { element, look } = await clearedInPart();
+      expect(element.shadowRoot.activeElement).toBe(cancel(element));
+      // Nothing being worked on: Clear can be pressed for the season too.
+      look.resolve({
+        ...PICTURE,
+        weeks: PICTURE.weeks.map((week) => ({ ...week, working: [] }))
+      });
+      await flush();
+      await flush();
+      expect(element.shadowRoot.activeElement).toBe(cancel(element));
+      $(element, 'button[data-scope="season"]').click();
+      await flush();
+      expect(go(element).disabled).toBe(false);
+      expect(element.shadowRoot.activeElement).not.toBe(go(element));
+    });
+
+    it.each([
+      ["answers", (look) => look.resolve(PICTURE)],
+      ["fails", (look) => look.reject(new Error("offline"))]
+    ])(
+      "ELECT-5.17: a second look overtaken, that %s late, changes nothing of the newer one",
+      async (_, late) => {
+        const { element, look } = await clearedInPart();
+        cancel(element).click();
+        await flush();
+        clearPicture.mockResolvedValueOnce(PICTURE);
+        $(element, '[data-id="clear-open"]').click();
+        await flush();
+        $(element, 'button[data-scope="w1"]').click();
+        await flush();
+        // A second Clear in part, whose own look fails: Clear is left to look again.
+        clearPicture.mockRejectedValueOnce(new Error("offline"));
+        go(element).click();
+        await flush();
+        await flush();
+        expect(go(element).disabled).toBe(false);
+        late(look);
+        await flush();
+        await flush();
+        expect(go(element).disabled).toBe(false);
+        expect(error(element)).toBe(PARTLY);
+      }
+    );
 
     it("ELECT-5.17: cancelled during a slow second look, what went is said at once and the screen isn't held", async () => {
       const { element, look } = await clearedInPart();

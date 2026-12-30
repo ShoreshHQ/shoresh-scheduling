@@ -39,7 +39,10 @@ export const Clearing = (Base) =>
       await this.readClear();
     }
 
-    /** Reads the season for the panel; true when that failed, of the look asked for last. */
+    /**
+     * Reads the season for the panel. What to say when that failed, "" once it is drawn, and null
+     * when another look was asked for meanwhile: this one then changes nothing.
+     */
     async readClear() {
       // Opened again since, its own picture is the one shown.
       const asked = {};
@@ -48,30 +51,28 @@ export const Clearing = (Base) =>
         const picture = await clearPicture({
           seasonId: this.clearSeason.Id
         });
-        if (this.clearAsked !== asked) return false;
+        if (this.clearAsked !== asked) return null;
         this.clearData = picture;
       } catch (e) {
-        if (this.clearAsked !== asked) return false;
+        if (this.clearAsked !== asked) return null;
+        const undrawn = failed("Couldn't draw the season.", e);
         // What a Clear that failed said stays: drawing the season again can't take its place.
-        this.clearError =
-          this.clearError || failed("Couldn't draw the season.", e);
-        return true;
+        this.clearError = this.clearError || undrawn;
+        return undrawn;
       }
-      return false;
+      return "";
     }
 
     /**
      * The season looked at again after a Clear that took only part: the screen isn't held for it.
-     * Clear waits for the picture, and looks again when the look failed.
+     * Clear waits for the picture, and looks again when the look failed. Gives what readClear does.
      */
     async lookAgain() {
       this.clearLookFailed = false;
       this.clearData = null;
-      this.clearLookFailed = await this.readClear();
-      // Back on Clear, from where the cursor waited for it.
-      if (this.clearing && this.cursorIn("clear-cancel")) {
-        this.focusAfter = '[data-id="clear-go"]';
-      }
+      const undrawn = await this.readClear();
+      if (undrawn !== null) this.clearLookFailed = Boolean(undrawn);
+      return undrawn;
     }
 
     /** What a Clear left stopped in this scope says; it names its week only when one week has it. */
@@ -280,7 +281,11 @@ export const Clearing = (Base) =>
     async handleClearGo() {
       if (this.clearDisabled) return;
       if (this.clearLookFailed) {
-        await this.lookAgain();
+        const undrawn = await this.lookAgain();
+        // Failed again, it is said after what went, so the press is seen to have done something.
+        if (undrawn !== null) {
+          this.clearError = [this.clearWent, undrawn].filter(Boolean).join(" ");
+        }
         return;
       }
       const { clearSeason: season, clearWeekId: weekId } = this;
@@ -444,6 +449,7 @@ export const Clearing = (Base) =>
             return;
           }
           // Said at once, and the season looked at again behind it for what is left.
+          this.clearWent = more;
           this.clearError = more;
           let isLooking = true;
           this.lookAgain().then(() => {

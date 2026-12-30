@@ -397,7 +397,6 @@ private class ElectiveClearSavesTest {
     }
   }
 
-  // ELECT-5.17: a week with no runs removes nobody, whatever the other weeks have.
   // Two seasons with no runs and as many campers read alike: the held one must be the one asked.
   @IsTest
   static void aSeasonHeldForAnotherIsNeverCleared() {
@@ -440,6 +439,7 @@ private class ElectiveClearSavesTest {
     }
   }
 
+  // ELECT-5.17: a week with no runs removes nobody, whatever the other weeks have.
   @IsTest
   static void aWeekWithNoRunsRemovesNobodyEvenWhenOthersHaveCampers() {
     System.runAs(TestData.scheduler()) {
