@@ -53,6 +53,7 @@ export const BarView = (Base: new () => Screen) =>
     declare readonly view: Opened | null;
     declare readonly run: Run<AnsweredView> | null;
     declare readonly board: (Board & { readonly chosen: Chosen }) | null;
+    declare readonly hasCampers: boolean;
     declare readonly viewMode: By;
     declare readonly readOnly: boolean;
     declare readonly busy: boolean;
@@ -146,6 +147,7 @@ export const BarView = (Base: new () => Screen) =>
         saving: this.saveProgress,
         by: this.viewMode,
         run: on,
+        hasCampers: this.hasCampers,
         board,
         of: run,
         rankAt: (camperId, timeKey, activityId) =>

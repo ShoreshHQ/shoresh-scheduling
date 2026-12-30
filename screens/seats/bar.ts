@@ -65,6 +65,8 @@ export interface BarFacts {
   readonly by: By;
   /** The run on screen and its board; null while neither is. */
   readonly run: RunOn | null;
+  /** The season still has campers: Clear is offered for them with no run on screen (ELECT-5.17). */
+  readonly hasCampers: boolean;
   readonly board: Pick<
     Board,
     | "counter"
@@ -288,7 +290,7 @@ export function barOf(facts: BarFacts): Bar {
           }));
   const bringIn = facts.asksWhere && isEditable && !isFinal;
   const hasAssignAgain = isChangeable && isAssigned && !hasNoTimes;
-  const hasClear = isEditable && run !== null;
+  const hasClear = isEditable && (run !== null || facts.hasCampers);
   const hasBuild =
     bringIn ||
     hasAssignAgain ||

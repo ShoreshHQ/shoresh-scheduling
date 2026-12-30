@@ -156,6 +156,7 @@ const facts = (more: Partial<BarFacts> = {}): BarFacts => ({
   saving: null,
   by: "offering",
   run: DRAFT,
+  hasCampers: false,
   board: PLAIN_BOARD,
   of: { groups: new Map(), campers: [] },
   rankAt: () => null,
@@ -615,6 +616,19 @@ it("Import choices is on the bar only where there is a set, week and schedule to
   );
   assert.equal(
     barOf(facts({ run: null, board: null })).build?.hasClear ?? false,
+    false
+  );
+});
+
+it("ELECT-5.17: Clear is offered where the season has campers, though no run is on screen", () => {
+  const none = { run: null, board: null, hasCampers: true };
+  assert.equal(built(barOf(facts(none))).hasClear, true);
+  assert.equal(
+    barOf(facts({ ...none, hasCampers: false })).build?.hasClear ?? false,
+    false
+  );
+  assert.equal(
+    barOf(facts({ ...none, isReadOnly: true })).build?.hasClear ?? false,
     false
   );
 });

@@ -195,6 +195,7 @@ const pictureOf = (camp: Camp) => {
         ...{ weekId, name: `Week ${weekId.slice(1)}`, runs: its.length },
         ...{ campers: 1100 * its.length, campersOnlyHere: 7 * its.length * i },
         ...{ choices: its.length * 3, seats: its.length * 2 },
+        finals: its.length - working.length,
         lastFinalized:
           its.find(({ finalizedAt }) => finalizedAt)?.finalizedAt ?? null,
         working: working
