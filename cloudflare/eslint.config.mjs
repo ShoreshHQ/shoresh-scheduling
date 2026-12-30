@@ -50,8 +50,36 @@ const FOLDERS = {
     "log\\.ts",
     "access/people\\.ts"
   ]),
-  "src/page/**": outsideOwnFolder([]),
-  "src/core/**": outsideOwnFolder([]),
+  // page and core stand alone: outside src, page uses only its built page, core only the engine.
+  "src/page/**": [
+    outsideOwnFolder([]),
+    {
+      regex: "^(\\.\\./){2}(?!page/built/)",
+      message: "src/page uses only page/built from outside src."
+    }
+  ],
+  "src/core/**": [
+    outsideOwnFolder([]),
+    {
+      regex: "^(\\.\\./){2}(?!\\.\\./core/target/)",
+      message: "src/core uses only the built engine from outside src."
+    }
+  ],
+  // The screens stack up: setup's rules, then records (the one doorway), then week, then seats. A
+  // folder uses only those below it. setup's two reads of records/ are today's exceptions, listed.
+  "screens/setup/**": {
+    regex: "^\\.\\./(?!records/(shape|records)\\.ts$)(records|week|seats)/",
+    message:
+      "screens/setup is the bottom of screens: it uses no other screens folder."
+  },
+  "screens/records/**": {
+    regex: "^\\.\\./(week|seats)/",
+    message: "screens/records uses only setup below it."
+  },
+  "screens/week/**": {
+    regex: "^\\.\\./seats/",
+    message: "screens/week does not use seats."
+  },
   "src/log.ts": { regex: "^\\./", message: "log.ts uses nothing else in src." },
   "src/settings.ts": {
     regex: "^\\./(?!(storage/camp\\.ts|access/people\\.ts)$)",
@@ -170,7 +198,7 @@ export default defineConfig([
   },
   ...Object.entries(FOLDERS).map(([files, rule]) => ({
     files: [files],
-    rules: startsNothing([], [rule, SHORT_PATH])
+    rules: startsNothing([], [...[rule].flat(), SHORT_PATH])
   })),
   ...Object.entries(STARTERS).map(([file, what]) => ({
     files: [file],

@@ -216,6 +216,50 @@ describe("each lint rule catches its mistake", () => {
     );
   });
 
+  // docs/adr/0035-the-shape-of-the-codebase.md: what each folder may use, refused and let through.
+  it("each folder uses only what the map lets it", async () => {
+    const REFUSED = "no-restricted-imports";
+    const cases: [string, string, boolean, ESLint][] = [
+      ["src/storage/camp.ts", "../requests/requests.ts", false, eslint],
+      ["src/storage/camp.ts", "./../requests/requests.ts", false, eslint],
+      ["src/storage/camp.ts", "../../src/requests/requests.ts", false, eslint],
+      ["src/storage/camp.ts", "../core/core.ts", true, eslint],
+      ["src/access/keys.ts", "../storage/camp.ts", false, eslint],
+      ["src/page/page.ts", "../../local/server.ts", false, eslint],
+      ["src/page/page.ts", "../../../screens/week/grid.ts", false, eslint],
+      ["src/page/page.ts", "../../page/built/page.bin", true, eslint],
+      ["src/core/core.ts", "../../../screens/week/grid.ts", false, eslint],
+      ["src/core/core.ts", "../../../core/target/engine.wasm", true, eslint],
+      ["../screens/setup/setup.ts", "../week/grid.ts", false, screensEslint],
+      ["../screens/setup/setup.ts", "../records/web.ts", false, screensEslint],
+      ["../screens/setup/setup.ts", "../records/shape.ts", true, screensEslint],
+      [
+        "../screens/records/records.ts",
+        "../week/grid.ts",
+        false,
+        screensEslint
+      ],
+      [
+        "../screens/records/records.ts",
+        "../setup/setup.ts",
+        true,
+        screensEslint
+      ],
+      ["../screens/week/grid.ts", "../seats/saves.ts", false, screensEslint],
+      ["../screens/seats/saves.ts", "../week/grid.ts", true, screensEslint]
+    ];
+    for (const [file, from, allowed, by] of cases) {
+      const rules = await rulesFor(
+        `import "${from}";\n`,
+        path.join(FOLDER, file),
+        by
+      );
+      // A file the lint can't read reports no rule at all, which would pass as allowed.
+      assert.ok(!rules.includes(null), `${file} was read`);
+      assert.equal(!rules.includes(REFUSED), allowed, `${file} uses ${from}`);
+    }
+  });
+
   it("every file of code is linted, and checked by the compiler", async () => {
     const { scripts } = JSON.parse(
       readFileSync(path.join(FOLDER, "package.json"), "utf8")
