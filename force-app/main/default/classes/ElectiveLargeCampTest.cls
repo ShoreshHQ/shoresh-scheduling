@@ -332,7 +332,7 @@ private class ElectiveLargeCampTest {
       Test.stopTest();
 
       Assert.areEqual(1, result.runs, 'Cleared in the request');
-      Assert.isNull(result.picture.save, 'Not in the background');
+      Assert.isNull(result.picture, 'Not in the background');
       Assert.areEqual(0, seatsOf(camp.runId));
       assertUnderHalf('Clear');
     }

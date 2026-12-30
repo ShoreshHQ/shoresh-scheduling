@@ -317,6 +317,7 @@ export default class ElectiveSeats extends Filing(
    * A save sent, told to the page too (c/savingNow, CORE-6.39): said there, naming its seats, once
    * this screen has gone. A big one still goes on in the background then: its seats, opened
    * again, show how far it got or why it stopped. notDone, options: as saveFailed's.
+   * done: the words, or what makes them from the answer.
    */
   telling(save, { work, seatsName, done, notDone, options }) {
     const named = (text) => (seatsName ? `${seatsName}: ${text}` : text);
@@ -324,7 +325,9 @@ export default class ElectiveSeats extends Filing(
       work,
       done: (view) => {
         const { save: going } = (view && view.picture) || view || {};
-        return named(going ? "still being saved." : done);
+        if (going) return named("still being saved.");
+        // Words that depend on what came back are worked out from it.
+        return named(typeof done === "function" ? done(view) : done);
       },
       failed: (e) => named(saveFailed(notDone, e, options))
     });

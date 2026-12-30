@@ -152,6 +152,16 @@ describe("what Clear draws", () => {
       pFirst: (term) => (term === "ElectiveSet" ? "Elective sets" : "Electives")
     };
     assert.equal(label(standard), "Elective Sets");
+    const linked = shown(
+      { ...PICTURE, linked: ["Archery double"] },
+      {},
+      {
+        ...words,
+        p: (term) => (term === "LinkedChoice" ? "Linked Choices" : term),
+        pFirst: (term) => (term === "LinkedChoice" ? "Linked choices" : term)
+      }
+    ).table?.stays.find(({ key }) => key === "linked")?.label;
+    assert.equal(linked, "Linked Choices");
     const chug = (): string => "Chug";
     assert.equal(
       label({ ...words, s: chug, p: chug, pFirst: chug }),

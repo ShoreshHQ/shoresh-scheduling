@@ -245,7 +245,7 @@ function tableOf(
       },
       {
         key: "linked",
-        label: words.pFirst("LinkedChoice"),
+        label: words.p("LinkedChoice"),
         names: picture.linked
       }
     ]
@@ -308,7 +308,7 @@ export interface ClearPlace {
     /** Null: the whole season. */
     readonly weekId: string | null;
     readonly stamp: string;
-    /** `campersLeft`: choices too many for one request; a further Clear takes them. */
+    /** `campersLeft`: campers too many for one request; a further Clear takes them. */
   }) => Promise<{ readonly campers: number; readonly campersLeft?: number }>;
 }
 export interface ClearPage {

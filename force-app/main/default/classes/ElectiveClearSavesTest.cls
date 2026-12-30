@@ -366,7 +366,7 @@ private class ElectiveClearSavesTest {
 
       Assert.areEqual(2, first.campers, 'As many as fit: 5 rows is 2 campers');
       Assert.areEqual(3, first.campersLeft);
-      Assert.areEqual(3, first.picture.campers);
+      Assert.areEqual(3, camp.picture().campers);
       Assert.areEqual(
         0,
         [
@@ -380,7 +380,7 @@ private class ElectiveClearSavesTest {
         3,
         [SELECT COUNT() FROM Camper__c WHERE Id IN :camp.campers]
       );
-      Assert.isNull(first.picture.save, 'Nothing is going in the background');
+      Assert.isNull(first.picture, 'Nothing is going in the background');
 
       ElectiveClear.Result second = camp.clear(null);
       ElectiveClear.Result last = camp.clear(null);
@@ -503,6 +503,20 @@ private class ElectiveClearSavesTest {
         camp.ids.get('Season')
       );
       delete [SELECT Id FROM Camper__c WHERE Id IN :camp.campers];
+      // Another season's campers are not this one's.
+      Season__c other = TestData.season(
+        [SELECT Camp__c FROM Season__c WHERE Id = :camp.ids.get('Season')]
+        .Camp__c,
+        'Summer 2027'
+      );
+      Database.insert(
+        new Camper__c(
+          Season__c = other.Id,
+          Name = 'Synthetic Camper Next',
+          CamperNumber__c = 'SYN-NEXT'
+        ),
+        AccessLevel.USER_MODE
+      );
       ElectiveSeats.Situation nothing = ElectiveSeats.situation(
         camp.ids.get('Season')
       );

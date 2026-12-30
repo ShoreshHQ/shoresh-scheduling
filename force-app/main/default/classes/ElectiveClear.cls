@@ -113,8 +113,30 @@ public with sharing class ElectiveClear {
     // the background: Clear is pressed again for them.
     @AuraEnabled
     public Integer campersLeft = 0;
+    // A Clear going on in the background: the season as it was read to clear it, with that Clear's
+    // progress. Blank when it was done in the request: a screen asks for the picture again, in a
+    // request of its own, since a second read here could pass what one request may read.
     @AuraEnabled
     public Picture picture;
+  }
+
+  /**
+   * The season's runs held for a Clear, and the one reading of it that the Clear is checked
+   * against and made from: a large season's is most of what one request may read, so a Clear
+   * reads it once (CORE-6.22).
+   */
+  public class Held {
+    private Integer runs;
+    private ElectiveClearReading now;
+
+    public Picture picture() {
+      return now.picture;
+    }
+
+    /** The runs held. */
+    public Integer runs() {
+      return runs;
+    }
   }
 
   /**
@@ -128,21 +150,34 @@ public with sharing class ElectiveClear {
     return result;
   }
 
+  /** Hold the season's runs (a save to one of them waits, and sees them gone), then read it. */
+  public static Held hold(Id seasonId) {
+    Held result = new Held();
+    result.runs = [
+        SELECT Id
+        FROM ElectiveRun__c
+        WHERE Season__c = :seasonId
+        WITH USER_MODE
+        FOR UPDATE
+      ]
+      .size();
+    result.now = new ElectiveClearReading(seasonId);
+    readStays(result.picture(), seasonId);
+    return result;
+  }
+
   /** Clear the whole season, or one week: exactly what the picture with this stamp showed. */
   public static Result clear(ClearRequest request) {
     if (request == null || request.seasonId == null) {
       throw new SchedulingException('Nothing to clear.');
     }
-    // Hold the season's runs: a save to one of them waits, and sees them gone.
-    List<ElectiveRun__c> held = [
-      SELECT Id
-      FROM ElectiveRun__c
-      WHERE Season__c = :request.seasonId
-      WITH USER_MODE
-      FOR UPDATE
-    ];
-    ElectiveClearReading now = new ElectiveClearReading(request.seasonId);
-    refuseIfMoved(now, held.size(), request.stamp);
+    return clear(hold(request.seasonId), request);
+  }
+
+  /** The same, for a caller that holds and has read the request's season (AgentClearElectives). */
+  public static Result clear(Held held, ClearRequest request) {
+    ElectiveClearReading now = held.now;
+    refuseIfMoved(now, held.runs, request.stamp);
     List<ElectiveRun__c> going = now.runsIn(request.weekId);
     List<Camper__c> campers = now.campersGoing(request.weekId);
     if (going.isEmpty() && campers.isEmpty()) {
@@ -160,9 +195,11 @@ public with sharing class ElectiveClear {
     ) {
       if (!going.isEmpty()) {
         // ADR 0018 choice 59: the seats, then the campers with their choices, go in the background, then the runs.
-        ElectiveBigSave.begin(new ElectiveClearRows(going, campers, under));
+        now.marked(
+          ElectiveBigSave.begin(new ElectiveClearRows(going, campers, under))
+        );
         Result started = new Result();
-        started.picture = picture(request.seasonId);
+        started.picture = now.picture;
         return started;
       }
       // No run to carry a Clear in the background: as many campers as one request removes go now,
@@ -178,7 +215,6 @@ public with sharing class ElectiveClear {
     result.runs = going.size();
     result.campers = campers.size();
     result.campersLeft = left;
-    result.picture = picture(request.seasonId);
     return result;
   }
 

@@ -375,6 +375,43 @@ describe("the seats screen", () => {
   });
 });
 
+// ELECT-5.17: what says Clear has something to remove when no run is on screen.
+describe("whether a season still has campers", () => {
+  const hasCampers = async (): Promise<unknown> =>
+    (
+      (await ask("ElectiveSeatsController.seatsSetup", {
+        seasonId: SEASON
+      })) as Row
+    )["hasCampers"];
+  const camper = (id: string, season: string): void => {
+    keepRow("campers", {
+      id,
+      season,
+      name: "Synthetic Camper",
+      camperNumber: null,
+      comment: null,
+      withdrawn: false
+    });
+  };
+
+  // The same camp with no campers of its own, so only those kept here count.
+  beforeEach(() => {
+    storage = tab();
+    open(undefined, { ...CAMP, campers: [] });
+  });
+
+  it("says yes for campers with no run", async () => {
+    camper("camper01", SEASON);
+    assert.deepEqual(await runs(), []);
+    assert.equal(await hasCampers(), true);
+  });
+
+  it("says no for none, though another season has some", async () => {
+    camper("camper02", "another-season");
+    assert.equal(await hasCampers(), false);
+  });
+});
+
 describe("where a set sits in the week", () => {
   it("is every weekday and time block of the season's schedules, but not of saved versions", async () => {
     // Nothing is built yet.

@@ -548,6 +548,60 @@ describe("end-of-season Clear", () => {
       expect(text(left(element))).toMatch(/^Week 2: Clearing stopped after/);
     });
 
+    it("ELECT-5.17: the screen gone before the answer, the page says how many campers went, not that all did", async () => {
+      const element = await open();
+      $(element, 'button[data-scope="w1"]').click();
+      await flush();
+      let answer;
+      clearElectives.mockReturnValue(
+        new Promise((resolve) => {
+          answer = resolve;
+        })
+      );
+      // What the page is told of the save, to say it when the screen has gone (CORE-6.39).
+      const told = [];
+      element.addEventListener("saving", (e) => told.push(e.detail));
+      go(element).click();
+      await flush();
+      document.body.removeChild(element);
+      const part = { runs: 0, campers: 3000, campersLeft: 1500 };
+      answer(part);
+      await flush();
+      expect(told[0].done(part)).toBe(
+        "Cleared 3,000 of 4,500 campers. Press Clear again for the rest."
+      );
+      expect(told[0].done({ runs: 2, campers: 4, campersLeft: 0 })).toBe(
+        "Cleared these seats."
+      );
+    });
+
+    it("ELECT-5.17: cancelled while the season is looked at again, what went is still said", async () => {
+      const element = await open();
+      $(element, 'button[data-scope="w1"]').click();
+      await flush();
+      clearElectives.mockResolvedValue({
+        runs: 0,
+        campers: 3000,
+        campersLeft: 1500
+      });
+      let look;
+      clearPicture.mockReturnValue(
+        new Promise((resolve) => {
+          look = resolve;
+        })
+      );
+      go(element).click();
+      await flush();
+      $(element, '[data-id="clear-cancel"]').click();
+      await flush();
+      look(PICTURE);
+      await flush();
+      await flush();
+      expect(text($(element, '[data-id="error"]'))).toBe(
+        "Cleared 3,000 of 4,500 campers. Press Clear again for the rest."
+      );
+    });
+
     it("ELECT-5.17: too many campers for one go: those cleared are said, and Clear is pressed again for the rest, the last press saying it is done", async () => {
       const element = await open();
       $(element, 'button[data-scope="w1"]').click();
@@ -555,8 +609,13 @@ describe("end-of-season Clear", () => {
       clearElectives.mockResolvedValueOnce({
         runs: 0,
         campers: 3000,
-        campersLeft: 1500,
-        picture: { ...PICTURE, campers: 1500, stamp: "next" }
+        campersLeft: 1500
+      });
+      // Looked at again in a request of its own: the next Clear sends what that look shows.
+      clearPicture.mockResolvedValue({
+        ...PICTURE,
+        campers: 1500,
+        stamp: "next"
       });
       go(element).click();
       await flush();

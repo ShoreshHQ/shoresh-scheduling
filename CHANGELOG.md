@@ -141,15 +141,15 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 - Clear on Elective Seats no longer says Final for a week whose seats were never assigned or
   finalized: its Draft / Final is left empty (2026-12-30).
-- In Clear on Elective Seats, the Elective Sets label capitalizes each word; a camp's own word stays
-  as typed (2026-12-30).
+- In Clear on Elective Seats, the Elective Sets and Linked Choices labels capitalize each word; a
+  camp's own words stay as typed (2026-12-30).
 - Elective Seats: Clear says how far its own week got and how it ended. A big Clear of Week 1 left
   stopped no longer shows as the "stopped after 4,500 of 9,000" of a later Clear of Week 2, whether
   that one finished or is still going; each week keeps its own count, Week 1 stays shown as half
   cleared, and pressing Clear is refused while any week's is still going. The whole season names the
   week, and your AI is told each week's by name (2026-12-28).
 - Elective Seats: a Clear of a very large season (thousands of campers) now finishes, takes the
-  campers a part at a time, and a save whose background job has vanished no longer blocks every
+  campers a part at a time, and a save that Salesforce stopped partway no longer blocks every
   Clear. When there are too many campers with no seats for one go, it says "Cleared 3,000 of 4,500
   campers. Press Clear again for the rest." and Clear stays on the menu until they are gone, also after the screen is opened again
   (2026-12-28).

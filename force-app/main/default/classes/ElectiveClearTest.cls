@@ -184,8 +184,12 @@ private class ElectiveClearTest {
       return ElectiveSeatsController.clearElectives(JSON.serialize(request));
     }
 
+    ElectiveClear.Picture look() {
+      return ElectiveSeatsController.clearPicture(ids.get('Season'));
+    }
+
     String stamp() {
-      return ElectiveSeatsController.clearPicture(ids.get('Season')).stamp;
+      return look().stamp;
     }
   }
 
@@ -311,6 +315,176 @@ private class ElectiveClearTest {
     }
   }
 
+  // ---------------------------------------------------------------- one Clear, one reading
+
+  private enum ClearKind {
+    SEASON,
+    WEEK,
+    BACKGROUND
+  }
+
+  /** The query rows one picture of the season costs, as it stands. */
+  private static Integer rowsOfAPicture(ClearCamp camp) {
+    Integer before = Limits.getQueryRows();
+    ElectiveClear.picture(camp.ids.get('Season'));
+    return Limits.getQueryRows() - before;
+  }
+
+  /** One reading, and the few rows around it: never a second read of the season. */
+  private static void assertOneReading(Integer one, Integer used, String what) {
+    Assert.isTrue(one > 600, 'A season big enough to tell: ' + one);
+    Assert.isTrue(
+      used < one + one / 10,
+      what + ' read ' + used + ' rows; one reading is ' + one
+    );
+  }
+
+  private static void clearByScreenReadsOnce(ClearKind path) {
+    ClearCamp camp = new ClearCamp();
+    Id weekId = path == ClearKind.WEEK ? camp.ids.get('Week 1') : null;
+    Integer one = rowsOfAPicture(camp);
+    String stamp = camp.stamp();
+    if (path == ClearKind.BACKGROUND) {
+      holdBigClears();
+    }
+
+    Test.startTest();
+    Integer before = Limits.getQueryRows();
+    camp.clear(weekId, stamp);
+    Integer used = Limits.getQueryRows() - before;
+    Test.stopTest();
+
+    assertOneReading(one, used, 'Clear');
+  }
+
+  private static void clearByAiReadsOnce(ClearKind path) {
+    ClearCamp camp = new ClearCamp();
+    Integer one = rowsOfAPicture(camp);
+    Map<String, Object> body = new Map<String, Object>{
+      'season' => [
+        SELECT Name
+        FROM Season__c
+        WHERE Id = :camp.ids.get('Season')
+        WITH USER_MODE
+      ]
+      .Name,
+      'seen' => camp.stamp()
+    };
+    if (path == ClearKind.WEEK) {
+      body.put('week', 'Week 1');
+    }
+    if (path == ClearKind.BACKGROUND) {
+      holdBigClears();
+    }
+    Integer before = Limits.getQueryRows();
+    String confirm = AgentAskFirstTestCalls.confirmFor(
+      new AgentClearElectives(),
+      body
+    );
+    Integer asking = Limits.getQueryRows() - before;
+    body.put(AgentAskFirst.FIELD, confirm);
+    RestContext.request.requestBody = Blob.valueOf(JSON.serialize(body));
+    RestContext.response = new RestResponse();
+
+    Test.startTest();
+    before = Limits.getQueryRows();
+    AgentRequest.answer(new AgentClearElectives());
+    Integer used = Limits.getQueryRows() - before;
+    Test.stopTest();
+
+    Assert.areEqual(
+      200,
+      RestContext.response.statusCode,
+      RestContext.response.responseBody.toString()
+    );
+    assertOneReading(one, asking, 'The question');
+    assertOneReading(one, used, 'The yes');
+  }
+
+  // CORE-6.22: a Clear reads the season once, so a large one doesn't run out of query rows.
+  @IsTest
+  static void aClearOfTheSeasonReadsItOnce() {
+    System.runAs(TestData.scheduler()) {
+      clearByScreenReadsOnce(ClearKind.SEASON);
+    }
+  }
+
+  @IsTest
+  static void aClearOfOneWeekReadsTheSeasonOnce() {
+    System.runAs(TestData.scheduler()) {
+      clearByScreenReadsOnce(ClearKind.WEEK);
+    }
+  }
+
+  @IsTest
+  static void aClearInTheBackgroundReadsTheSeasonOnce() {
+    System.runAs(TestData.scheduler()) {
+      clearByScreenReadsOnce(ClearKind.BACKGROUND);
+    }
+  }
+
+  @IsTest
+  static void anAIsClearOfTheSeasonReadsItOnce() {
+    System.runAs(TestData.scheduler()) {
+      clearByAiReadsOnce(ClearKind.SEASON);
+    }
+  }
+
+  @IsTest
+  static void anAIsClearOfOneWeekReadsTheSeasonOnce() {
+    System.runAs(TestData.scheduler()) {
+      clearByAiReadsOnce(ClearKind.WEEK);
+    }
+  }
+
+  @IsTest
+  static void anAIsClearInTheBackgroundReadsTheSeasonOnce() {
+    System.runAs(TestData.scheduler()) {
+      clearByAiReadsOnce(ClearKind.BACKGROUND);
+    }
+  }
+
+  /** The picture a background Clear answers with is the season as a fresh look draws it. */
+  private static void assertAnswersAsAFreshLook(Boolean oneWeek) {
+    ClearCamp camp = new ClearCamp();
+    stopWeekOne(camp);
+    holdBigClears();
+    Id weekId = oneWeek ? camp.ids.get('Week 2') : null;
+    String stamp = camp.stamp();
+
+    Test.startTest();
+    ElectiveClear.Result result = camp.clear(weekId, stamp);
+    ElectiveClear.Picture fresh = ElectiveSeatsController.clearPicture(
+      camp.ids.get('Season')
+    );
+    Test.stopTest();
+
+    Map<String, Object> answered = (Map<String, Object>) JSON.deserializeUntyped(
+      JSON.serialize(result.picture)
+    );
+    Map<String, Object> looked = (Map<String, Object>) JSON.deserializeUntyped(
+      JSON.serialize(fresh)
+    );
+    Assert.areEqual(looked.keySet(), answered.keySet());
+    for (String field : looked.keySet()) {
+      Assert.areEqual(looked.get(field), answered.get(field), field);
+    }
+  }
+
+  @IsTest
+  static void aBigClearOfTheSeasonAnswersAsAFreshLookWould() {
+    System.runAs(TestData.scheduler()) {
+      assertAnswersAsAFreshLook(false);
+    }
+  }
+
+  @IsTest
+  static void aBigClearOfOneWeekAnswersAsAFreshLookWould() {
+    System.runAs(TestData.scheduler()) {
+      assertAnswersAsAFreshLook(true);
+    }
+  }
+
   // ---------------------------------------------------------------- the whole season
 
   @IsTest
@@ -360,9 +534,11 @@ private class ElectiveClearTest {
       // Emptying the Recycle Bin can't be seen inside a test: records emptied in the same
       // transaction still read as deleted rows, so it is not asserted here.
       assertMenuStays(camp);
-      Assert.areEqual(0, result.picture.campers);
-      Assert.areEqual(0, weekNamed(result.picture, 'Week 1').runs);
-      Assert.areEqual(new List<String>{ 'Chugim' }, result.picture.sets);
+      Assert.isNull(result.picture, 'Looked at again in a request of its own');
+      ElectiveClear.Picture after = camp.look();
+      Assert.areEqual(0, after.campers);
+      Assert.areEqual(0, weekNamed(after, 'Week 1').runs);
+      Assert.areEqual(new List<String>{ 'Chugim' }, after.sets);
     }
   }
 
@@ -515,7 +691,7 @@ private class ElectiveClearTest {
       );
       Assert.areEqual(
         new List<String>{ 'Chugim · Week 2' },
-        weekNamed(week1.picture, 'Week 2').working
+        weekNamed(camp.look(), 'Week 2').working
       );
     }
   }
@@ -792,13 +968,14 @@ private class ElectiveClearTest {
       Test.stopTest();
 
       Assert.areEqual(1, result.runs);
+      ElectiveClear.Picture after = camp.look();
       Assert.isNull(
-        ElectiveClearSaves.saveFor(result.picture, camp.ids.get('Week 2')),
+        ElectiveClearSaves.saveFor(after, camp.ids.get('Week 2')),
         'Week 2 was cleared at once: nothing of its own to follow'
       );
       Assert.areEqual(
         4500,
-        weekNamed(result.picture, 'Week 1').save.done.intValue(),
+        weekNamed(after, 'Week 1').save.done.intValue(),
         'Week 1 is still half cleared, and says so'
       );
     }

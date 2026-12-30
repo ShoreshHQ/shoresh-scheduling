@@ -107,6 +107,17 @@ public with sharing class ElectiveClearReading {
     picture.save = ElectiveClearSaves.firstOf(picture.weeks);
   }
 
+  /**
+   * The picture as it stands once a Clear's marks are written on the runs it clears
+   * (ElectiveBigSave.begin): each of their weeks, and the season, says that Clear's progress.
+   */
+  public void marked(List<ElectiveRun__c> marks) {
+    for (ElectiveRun__c mark : marks) {
+      weeks.get(weekOfRun.get(mark.Id)).save = saves.of(mark);
+    }
+    picture.save = ElectiveClearSaves.firstOf(picture.weeks);
+  }
+
   private static Datetime later(Datetime held, Datetime other) {
     return held == null || (other != null && other > held) ? other : held;
   }

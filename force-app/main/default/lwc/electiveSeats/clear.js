@@ -145,7 +145,7 @@ export function clearBoard(picture, weekId, t) {
       (picture && picture.sets) || []
     ],
     ["offerings", t.pFirst("Elective"), (picture && picture.offerings) || []],
-    ["linked", t.pFirst("LinkedChoice"), (picture && picture.linked) || []]
+    ["linked", t.p("LinkedChoice"), (picture && picture.linked) || []]
   ]
     .filter(([, , names]) => names.length > 0)
     .map(([key, label, names]) => ({

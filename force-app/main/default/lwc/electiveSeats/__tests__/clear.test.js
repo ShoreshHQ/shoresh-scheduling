@@ -120,12 +120,23 @@ describe("the picture", () => {
     expect(saysAnything("runs", none.columns)).toBe(false);
   });
 
+  it("a week finalized with no day kept still says Final", () => {
+    const dayless = {
+      ...PICTURE.weeks[1],
+      finals: 1,
+      lastFinalized: null,
+      working: []
+    };
+    const { columns } = clearBoard({ ...PICTURE, weeks: [dayless] }, null, t);
+    expect(clearCell("runs", columns[0]).count).toBe("Final");
+  });
+
   it("what stays: sets, electives (never 'offerings') and linked choices, with how many", () => {
     const view = clearBoard(PICTURE, null, t);
     expect(view.stays.map((s) => [s.label, s.count])).toEqual([
       ["Elective Sets", 2],
       ["Electives", 5],
-      ["Linked choices", 1]
+      ["Linked Choices", 1]
     ]);
   });
 
