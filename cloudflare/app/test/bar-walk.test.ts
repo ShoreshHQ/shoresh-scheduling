@@ -156,9 +156,9 @@ describe("the bar above a schedule, walked", () => {
           const narrow = async (screen: string): Promise<void> => {
             for (const width of [360, 320, 280]) {
               await page.setViewportSize({ width, height: 900 });
-              const edit = page
-                .locator('[data-id="edit-menu"]:visible button')
-                .first();
+              const edit = page.locator(
+                '[data-id="edit-menu"]:visible > [data-id="button"]'
+              );
               await page.waitForTimeout(500);
               const name = `${screen}-${key}-${String(width)}`;
               await picture(page, `narrow-${name}`);

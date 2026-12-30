@@ -17,6 +17,7 @@ import {
 import { redraw } from "../../page/redraw.ts";
 import type { AnsweredView } from "../core/chosen.ts";
 import { boardParts, type Now, type Presses } from "./board-drawn.ts";
+import { BarView } from "./bar-view.ts";
 import type { Room } from "./heading.ts";
 
 /** Which run is open (which-run.ts). */
@@ -35,7 +36,7 @@ const NOTHING_YET: Now = {
   asked: null
 };
 
-export const BoardView = (Base: new () => Screen) =>
+const Drawn = (Base: new () => Screen) =>
   class extends Base {
     declare readonly t: Terms;
     declare readonly run: Run<AnsweredView> | null;
@@ -134,3 +135,6 @@ export const BoardView = (Base: new () => Screen) =>
       return super.whereShown();
     }
   };
+
+/** The board and the bar, which today's html drew together. */
+export const BoardView = (Base: new () => Screen) => BarView(Drawn(Base));

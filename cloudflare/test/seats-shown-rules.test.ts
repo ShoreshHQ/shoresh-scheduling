@@ -128,8 +128,7 @@ it("a cell says how many are there, of how many, and reads its elective and time
       of: "of 3",
       dots: [true, false, false],
       isDropped: false
-    },
-    look: null
+    }
   });
   assert.equal(shows({ seats: null }).spoken, "Art, Tuesday 12:30: 1");
   assert.equal(shows({ seats: null }).seats?.of, "");
@@ -149,20 +148,20 @@ it("a dot for each of up to 40 seats, and none beyond, where the number says it"
   );
 });
 
-it("CORE-6.1: over its seats, below its minimum and dropped each need a look, and are read out", () => {
+it("CORE-6.1, 6.14: over its seats, below its minimum and dropped are read out, and no dot says so", () => {
   const over = shows({ count: 4, over: true });
-  assert.equal(over.look, "Over its spots");
   assert.equal(over.spoken, "Art, Tuesday 12:30: 4 of 3, over its spots");
-  assert.equal(shows({ below: true }).look, "Below its minimum");
+  assert.equal(
+    shows({ below: true }).spoken,
+    "Art, Tuesday 12:30: 1 of 3, below its minimum"
+  );
   const dropped = shows({ count: 0, dropped: { had: 1, needed: 2 } });
-  assert.notEqual(dropped.look, null);
   assert.equal(dropped.seats?.count, "Dropped");
   assert.equal(dropped.spoken, "Art, Tuesday 12:30: dropped, had 1 of 2");
   assert.deepEqual(shows({ offered: false }), {
     key: "t1|o1",
     spoken: "Art, Tuesday 12:30: not offered",
-    seats: null,
-    look: null
+    seats: null
   });
 });
 
@@ -238,7 +237,7 @@ it("by camper, each bunk with how many are in it, and who has no seat", () => {
       },
       {
         key: "slot",
-        noSeat: { spoken: "Ada: no spot", title: "No spot yet" },
+        noSeat: { spoken: "Ada: no spot" },
         elective: "",
         rank: "",
         isLocked: false

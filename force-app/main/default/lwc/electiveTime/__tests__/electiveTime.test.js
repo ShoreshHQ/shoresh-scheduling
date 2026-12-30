@@ -13,8 +13,14 @@ const person = (camperId, name, at, more) => ({
   locked: false,
   ...more
 });
-const tile = (id, name, words, over = false) => ({ id, name, words, over });
-const DRAMA = tile("o2", "Drama", "5 of 4", true);
+const tile = (id, name, words, over = false) => ({
+  id,
+  name,
+  words,
+  over,
+  overWords: over ? "over its Seats" : ""
+});
+const DRAMA = tile("o2", "Drama", "5 of 4");
 const ART = tile("o3", "Art", "0 of 9");
 const CHESS = tile("o4", "Chess", "3");
 const at = (more) => ({
@@ -218,16 +224,6 @@ describe("its lists", () => {
       "Lock Ada Pinecone, Birch"
     );
   });
-
-  it("marks the elective when it holds more than it has seats", async () => {
-    const marks = ({ all }) =>
-      all("[data-group] .scheduler-look-mark").map(
-        (mark) => mark.closest("[data-group]").dataset.group
-      );
-    expect(marks(await open())).toEqual([]);
-    const own = tile("o1", "Archery", "13 of 12", true);
-    expect(marks(await open({ at: at({ own }) }))).toEqual(["here"]);
-  });
 });
 
 describe("a camper's name", () => {
@@ -267,6 +263,27 @@ describe("a camper's name", () => {
     expect(await offers({ canChange: false }, "c1")).toBe(false);
     expect(await offers({ canChange: false, isDraft: false }, "c1")).toBe(
       false
+    );
+  });
+});
+
+describe("a tile over its seats", () => {
+  it("is heard as over them, in the seat cell's words, and draws nothing new", async () => {
+    const over = tile("o2", "Drama", "13 of 12", true);
+    const view = await open({
+      at: at({
+        tiles: [over, ART, CHESS],
+        own: tile("o1", "Archery", "13 of 12", true)
+      })
+    });
+    expect(view.tile("o2").getAttribute("aria-label")).toBe(
+      "Drama 13 of 12, over its Seats"
+    );
+    expect(view.tile("o3").getAttribute("aria-label")).toBe("Art 0 of 9");
+    const heading = view.all('[data-group="here"] .group-head')[0];
+    expect(text(heading)).toContain("over its Seats");
+    expect(view.all('[data-id="over"]')[0].classList).toContain(
+      "slds-assistive-text"
     );
   });
 });
@@ -521,18 +538,6 @@ describe("a tile's spoken name", () => {
           .startsWith(seen(view.tile(id)))
       ).toBe(true);
     }
-  });
-});
-
-// A name leaves room for the mark in its tile's corner, only where there is a mark.
-describe("a tile's name beside its mark", () => {
-  it("is set short of the mark on an elective over its seats, and only there", async () => {
-    const view = await open();
-    const marked = ["o2", "o3", "o4"].filter((id) =>
-      view.tile(id).querySelector(".tile-name_marked")
-    );
-    expect(marked).toEqual(["o2"]);
-    expect(view.tile("o2").querySelector(".tile-mark")).not.toBeNull();
   });
 });
 
