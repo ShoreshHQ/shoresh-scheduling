@@ -1,6 +1,9 @@
 # The checks that need neither a Mac (ci-mac.yml) nor the Salesforce test org (ci-org.yml).
 name: CI
 
+# A pull request run's name starts with the commit it tested: a push to main reads it (scripts/ci-once.js).
+run-name: "${{ github.event_name == 'pull_request' && format('tests {0} (#{1}): {2}', github.sha, github.event.number, github.event.pull_request.title) || '' }}"
+
 on:
   pull_request:
   push:
@@ -21,6 +24,33 @@ permissions:
   contents: read
 
 jobs:
+  once:
+    # A push to main whose files this workflow already passed on, as a pull request, does nothing
+    # more (scripts/ci-once.js; docs/ci-setup.md, rule CI-12). Anything else runs everything.
+    name: Already passed on these files?
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      skip: ${{ steps.decide.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v7
+        if: github.event_name == 'push'
+      - name: Look for a pull request run of these same files
+        id: decide
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          answer=$(node scripts/ci-once.js ci.yml) || answer="skip=no"
+          echo "$answer" | tee -a "$GITHUB_OUTPUT"
+          {
+            echo "### Already passed on these files?"
+            echo "$answer"
+          } >> "$GITHUB_STEP_SUMMARY"
+
   # The quick checks run as jobs side by side rather than one after another. The two longest, LWC Jest
   # and the Cloudflare Worker, are each split into parts that run side by side too (docs/ci-setup.md,
   # "Long checks in parts"): the same tests, none dropped. "LWC Jest" and "Cloudflare Worker, run
@@ -32,6 +62,8 @@ jobs:
     # (scripts/ci-split.js, scripts/ci-test-times.json). A new test file is found by Jest and goes to
     # the lightest part; nobody lists it. Each part saves its coverage and what it ran; "LWC Jest"
     # below puts them together.
+    needs: once
+    if: ${{ !cancelled() && needs.once.outputs.skip != 'yes' }}
     name: LWC Jest, part ${{ matrix.part }} of ${{ strategy.job-total }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -80,9 +112,9 @@ jobs:
     # skipped part is not "success", whatever the others did), every test file ran in exactly one
     # part, and the engines' branch coverage, all parts together, meets jest.config.js's limits.
     name: LWC Jest
-    needs: jest-part
+    needs: [once, jest-part]
     # Without this a failed part would skip this job, and a skipped job can read as passed.
-    if: ${{ always() }}
+    if: ${{ always() && needs.once.outputs.skip != 'yes' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -118,6 +150,8 @@ jobs:
         run: node scripts/ci-coverage-merge.js parts
 
   jest-namespaced:
+    needs: once
+    if: ${{ !cancelled() && needs.once.outputs.skip != 'yes' }}
     name: LWC Jest, as if the package had its namespace
     runs-on: ubuntu-24.04
     steps:
@@ -141,6 +175,8 @@ jobs:
         run: npm run check:tag-lookups
 
   code-analyzer:
+    needs: once
+    if: ${{ !cancelled() && needs.once.outputs.skip != 'yes' }}
     name: Code Analyzer and Apex file checks
     runs-on: ubuntu-24.04
     steps:
@@ -320,6 +356,8 @@ jobs:
     # ">=20.0.0") and Node 26, the current release, which a director's computer or Claude desktop
     # may run. A version number, not "current": that gave a Node 27 alpha whose npm refuses the
     # xlsx package's download (2026-11-29). Raise it when a new Node release comes out.
+    needs: once
+    if: ${{ !cancelled() && needs.once.outputs.skip != 'yes' }}
     name: Connector on ${{ matrix.os }}${{ matrix.node != 22 && format(', Node {0}', matrix.node) || '' }}
     strategy:
       fail-fast: false
@@ -374,6 +412,8 @@ jobs:
     # Whether this change touches the Rust core, what it is held to (core/README.md) or the
     # Cloudflare part that runs it: the core and Cloudflare jobs below run only then. Pushes to main, nightly and by-hand runs: always. When in doubt
     # (the changed files can't be listed): run.
+    needs: once
+    if: ${{ !cancelled() && needs.once.outputs.skip != 'yes' }}
     name: Which core checks this change needs
     runs-on: ubuntu-24.04
     outputs:
@@ -663,11 +703,18 @@ jobs:
     # The name everything looks for. Passes only when the build, the checks and every test part
     # passed, and every test file ran in exactly one part.
     name: Cloudflare Worker, run locally
-    needs: [core-changes, cloudflare-build, cloudflare-checks, cloudflare-tests]
+    needs:
+      [
+        once,
+        core-changes,
+        cloudflare-build,
+        cloudflare-checks,
+        cloudflare-tests
+      ]
     # Skipped only when "Which core checks" said this change doesn't need it (the job below reads
     # that). Otherwise it always runs: with a failed part it would be skipped, and a skipped job can
     # read as passed.
-    if: ${{ always() && needs.core-changes.outputs.run != 'no' }}
+    if: ${{ always() && needs.once.outputs.skip != 'yes' && needs.core-changes.outputs.run != 'no' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -739,6 +786,7 @@ jobs:
     runs-on: ubuntu-24.04
     needs:
       [
+        once,
         jest,
         jest-namespaced,
         code-analyzer,
@@ -754,6 +802,8 @@ jobs:
     steps:
       - name: All quick checks passed
         env:
+          ONCE_RESULT: ${{ needs.once.result }}
+          ALREADY: ${{ needs.once.outputs.skip }}
           RESULTS: ${{ needs.jest.result }} ${{ needs.jest-namespaced.result }} ${{ needs.code-analyzer.result }} ${{ needs.connector.result }} ${{ needs.core-changes.result }} ${{ needs.screens-changes.result }}
           # The core jobs may be skipped only when "Which core checks" said this change doesn't need them.
           CORE_RUN: ${{ needs.core-changes.outputs.run }}
@@ -761,6 +811,11 @@ jobs:
           SCREENS_RUN: ${{ needs.screens-changes.outputs.run }}
           SCREENS_RESULT: ${{ needs.real-screens.result }}
         run: |
+          if [ "$ALREADY" = "yes" ] && [ "$ONCE_RESULT" = "success" ]; then
+            echo "Nothing run again: an earlier run passed on these same files (see 'Already passed on these files?')."
+            exit 0
+          fi
+          RESULTS="$RESULTS $ONCE_RESULT"
           echo "LWC Jest / namespaced Jest / Code Analyzer / Connector on each system / which core checks: $RESULTS"
           echo "Core engine on each system / as WebAssembly / Cloudflare Worker (needed: ${CORE_RUN:-unknown}): $CORE_RESULTS"
           echo "The real screens, walked (needed: ${SCREENS_RUN:-yes}): $SCREENS_RESULT"

@@ -7,7 +7,7 @@ Your brief says what to do; this says how. `VENTURE-RULES.md` and `CLAUDE.md` st
 - Load the skills your brief names. Your report says what each one changed.
 - Work in your own worktree, in the shared `worktrees/` folder beside the repo, made from the commit
   in your brief. A reviewer's is detached (`git worktree add --detach <folder> <sha>`), and it
-  changes no branch and posts nothing. It pushes nothing but a scratch branch for
+  changes no branch and posts nothing. It pushes nothing but a `wip/` branch for
   `skills/walk-the-screens`, which it deletes after.
 - Make your own folder with `mktemp -d` inside the scratchpad and keep every loose file there.
   Helpers share the scratchpad and have overwritten each other's files.
@@ -46,7 +46,7 @@ Your brief says what to do; this says how. `VENTURE-RULES.md` and `CLAUDE.md` st
   the coordinator that folder and the command.
 - The full browser walk of the real screens runs on GitHub too, from the pushed branch:
   `skills/walk-the-screens`. So do pictures of a screen and a reviewer's look in a browser: push a
-  scratch branch, run it there, download the pictures, then delete the branch (2026-12-25, twice in a
+  `wip/` branch, run it there, download the pictures, then delete the branch (2026-12-25, twice in a
   day: five or more helpers queued up to an hour for the Mac's lock instead). Under the lock, run
   only the one walk you are writing.
 - A new walk test passes here first, on its own (`--test-name-pattern`), and so does the mistake planted
@@ -60,45 +60,42 @@ Your brief says what to do; this says how. `VENTURE-RULES.md` and `CLAUDE.md` st
   helper overwrote another's copy, and both had to plant again). Include kinds you
   didn't think of while building: a time limit removed, a stale copy accepted, a name with markup in
   it, a list or lock count that would pass empty. Report each as caught (by which test) or survived.
-- Types, lint and the touched suites run on the committed tree, after the commit and before the
-  push, and the commit's own diff is read for anything planted (2026-12-25, #839: a planted mistake
-  was committed).
+- Never a whole suite on the Mac by hand, unless a change really reaches everything: `npm run ready`
+  picks what yours reaches. Read the commit's own diff for anything planted before you push
+  (2026-12-25, #839: a planted mistake was committed).
+- A reviewer doesn't rerun what the builder or GitHub ran. It reads their results and runs only its
+  own planted mistakes, with the tests that should catch them.
 - A test that starts a program has a time limit, and stops the program before deleting its files,
   pass or fail (2026-12-24, #828: Chrome was still writing to its folder, and the job hung for 30
   minutes).
 
 ## Before every push
 
-These take seconds and have each cost a full round when left to GitHub:
+Greg, 2026-12-30: each check runs once, and nothing goes to GitHub that could fail there. GitHub
+confirms a change; it is not where we find out it is broken (`docs/ci-setup.md`, "Run once").
 
-- `npm run check:old-name`
-- `npx prettier --check` on the files you changed; `cargo fmt --check` when you changed `core/`
-- the lint and types of the part you changed (`cloudflare/` has its own)
-- `npx sfdx-lwc-jest -- --maxWorkers=1 scripts/__tests__/protocol-index` when you added or changed a
-  protocol rule: it counts Jest and Apex tests only, so a rule only Rust proves needs a Jest test
-  that names it (2026-12-25, #866)
-- `npx sfdx-lwc-jest -- --maxWorkers=1 rulebook/__tests__/limits` when you named or changed a number in
-  `core/`: it lists them all, beside JavaScript's (2026-12-27, #911)
-- when you changed a call to Apex or an event a screen fires:
-  `npx sfdx-lwc-jest -- --maxWorkers=1 scripts/__tests__/apex-aura-inputs` (a call spells out its
-  parameter names) and, in `cloudflare/`, `node --test --import ./test/limit.ts test/seats-open-as-today.test.ts`
-  (it runs the seats screen whole and compares what it tells the page) (2026-12-28, #920)
-- current `main` is merged in
-- on a branch stacked on another, a clash in a file you didn't touch belongs to the branch below:
+- Current `main` merged in, everything committed, then `npm run ready`. Push only when it says
+  Ready. It takes the lock itself, so don't hold it. It doesn't run Windows, Linux, the Apex tests or
+  the full browser walk, and it names them; a walk it names for your screen is worth running alone.
+- Never `git push --no-verify`. To save unfinished work, or for a throwaway branch, push to
+  `wip/<name>`. No pull request is ever opened from a `wip/` branch.
+- On a branch stacked on another, a clash in a file you didn't touch belongs to the branch below:
   take neither side whole, get that branch's own merge (2026-12-24: taking main's whole `ci.yml`,
   `docs/ci-setup.md` and `web.test.ts` dropped the branch below's additions without a clash)
 
 ## Finishing
 
-- A builder pushes, opens the pull request and reports at once, without waiting for the checks, so
-  the review can start beside them. Then it runs
-  `skills/helper-brief/wait-for-run.sh <pr number> <full sha>` in the background, is woken when every
-  check on that commit has finished, and fixes what fails. A Mac job cancelled with no steps is
-  GitHub's shortage, not your code.
-- A piece that joins a batch has no pull request of its own, so it runs the same checks on its branch:
-  `gh workflow run ci.yml --ref <branch>`, and reports done only
-  when that run is green (2026-12-26: five joined pieces met Code Analyzer, the types and the Worker's
-  tests first in the batch, which cost it a round).
+- A builder pushes its branch and reports at once. Pushing a branch with no pull request starts no
+  check. The pull request is opened after the review, with the findings fixed, so one run on GitHub
+  covers the final code. A single piece Salesforce would see goes on a `batch/` branch from the start;
+  a piece that joins a batch never has its own pull request, and runs nothing on GitHub.
+- After opening it, run `skills/helper-brief/wait-for-run.sh <pr number> <full sha>` in the
+  background: it wakes you when every check on that commit has finished.
+- A check failed: read every failed job first. A real failure means `ready` missed something: fix
+  them all together, get `ready` to pass, push once, and teach `scripts/ready.js` that kind of failure
+  where it can be taught. GitHub's own fault or a timing flake, with no code to change (a Mac job
+  cancelled with no steps is GitHub's shortage): rerun only the failed jobs on the same commit
+  (`gh run rerun <id> --failed`), and record the flake.
 - Wait for a run only with `wait-for-run.sh`: never `gh run watch` or your own loop of questions to
   GitHub (many helpers wait at once, and one rate limit stops them all).
 - Make `wait-for-run.sh` the last command of what you run: anything after it (`; echo`, `; gh run view`)
@@ -109,7 +106,7 @@ These take seconds and have each cost a full round when left to GitHub:
 - Edit the wiki pages your change makes untrue, and leave them uncommitted for the coordinator.
 - Nothing goes online, and no setting changes in any account.
 - A test of anything that can reach a live service (an account, a network, a deploy) runs with an empty home of its own and stand-ins first on its PATH that note the call and fail, so a planted mistake can't reach the service (2026-12-26: a planted mistake made a real upload).
-- Report twice at most: when the pull request is up for review, and when it's done. In between, write
+- Report twice at most: when the branch is pushed for review, and when it's done. In between, write
   only if the coordinator alone can unblock you, or a check is red and you can't fix it. A picture
   Greg has to see first is a report of its own. Waiting is not news: start the wait in the
   background and end your turn with one line saying what will wake you

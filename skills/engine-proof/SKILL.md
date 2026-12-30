@@ -23,8 +23,8 @@ first job, and every job checks out exactly that commit; every summary prints it
 
 ## Start a run on GitHub
 
-1. Commit and push the branch to prove, and the folder of patches too. The workflow can only be
-   started once it is on `main`.
+1. Commit and push the branch to prove, and the folder of patches too (a branch that only holds
+   patches is named `wip/...`). The workflow can only be started once it is on `main`.
 2. Start it. Every input is optional; these are the defaults:
 
    ```sh

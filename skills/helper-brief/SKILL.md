@@ -43,13 +43,15 @@ Don't copy those rules into the brief.
      `.claude/agents/salesforce-reviewer.md` too. Anything online: a second reviewer for security and
      accessibility, beside the first.
    - What the builder already proved, so the reviewer hunts elsewhere, and about ten mistakes of its own.
+     It reruns no suite: only those mistakes, with the tests that should catch them.
    - The full pass criteria: what must be true of this piece for a PASS, one line each, so the reviewer
      checks every one and says which it couldn't.
    - The answer wanted: PASS or NOT YET, then findings by harm to a camp, each with its fix, split
      into before merging and later.
-6. **Keep it moving.** The review starts when the final commit is pushed, beside its checks. A new
-   push replaces the older run, so nobody waits for one that no longer counts. Findings go to the
-   builder as each reviewer finishes; the builder pushes once, with all of them fixed.
+6. **Keep it moving.** The review starts when the branch is pushed. The pull request is opened after
+   the findings are fixed, so GitHub runs once, on what will merge. Several pieces are joined first
+   and run once. Findings go to the builder as each reviewer finishes; it pushes once, with all of
+   them fixed.
 
 Done when a stranger could start from the brief alone, and every line in it is about this piece.
 

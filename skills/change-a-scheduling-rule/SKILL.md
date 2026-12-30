@@ -67,8 +67,7 @@ Work in your own worktree. On the shared Mac, `source ~/.profile` first, and hol
    matches the source): `node scripts/build-connect.js`, in one last commit of its own.
 10. **Proof on GitHub, once, on the final code:** `skills/engine-proof` (random camps, and a
     deliberate mistake in the new rule, caught by a test).
-11. **Before the push:** `npm run check:old-name`, `npx prettier --check` and `npm run lint` on what you
-    changed, `cargo fmt --check` in `core/`, current `main` merged in.
+11. **Before the push:** current `main` merged in, then `npm run ready` says Ready.
 12. **Review.** The pull request says which cases changed and why (copy the look's lines), what
     proved the rule (the test, the differential, the engine-proof run), and the wiki pages fixed.
     An independent reviewer reads every line, including each case file's diff against the look. A

@@ -5,6 +5,9 @@ name: CI on GitHub's Macs
 # Here that takes minutes. ci-mac-retry.yml reruns those by itself. Both checks must still pass
 # before a merge (docs/ci-setup.md). Their steps are ci.yml's: scripts/__tests__/ci-mac.test.js
 # fails when the two differ.
+# A pull request run's name starts with the commit it tested: a push to main reads it (scripts/ci-once.js).
+run-name: "${{ github.event_name == 'pull_request' && format('tests {0} (#{1}): {2}', github.sha, github.event.number, github.event.pull_request.title) || '' }}"
+
 on:
   pull_request:
   push:
@@ -22,8 +25,37 @@ permissions:
   contents: read
 
 jobs:
+  once:
+    # A push to main whose files this workflow already passed on, as a pull request, does nothing
+    # more (scripts/ci-once.js; docs/ci-setup.md, rule CI-12). Anything else runs everything.
+    name: Already passed on these files?
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      skip: ${{ steps.decide.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v7
+        if: github.event_name == 'push'
+      - name: Look for a pull request run of these same files
+        id: decide
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          answer=$(node scripts/ci-once.js ci-mac.yml) || answer="skip=no"
+          echo "$answer" | tee -a "$GITHUB_OUTPUT"
+          {
+            echo "### Already passed on these files?"
+            echo "$answer"
+          } >> "$GITHUB_STEP_SUMMARY"
+
   connector:
     # As "Connector on ..." in ci.yml, on a Mac.
+    needs: once
+    if: ${{ !cancelled() && needs.once.outputs.skip != 'yes' }}
     name: Connector on ${{ matrix.os }}
     strategy:
       matrix:
@@ -70,6 +102,8 @@ jobs:
     # Whether this change touches the Rust core, what it is held to (core/README.md) or the
     # Cloudflare part that runs it: the core and Cloudflare jobs below run only then. Pushes to main, nightly and by-hand runs: always. When in doubt
     # (the changed files can't be listed): run.
+    needs: once
+    if: ${{ !cancelled() && needs.once.outputs.skip != 'yes' }}
     name: Which core checks this change needs on a Mac
     runs-on: ubuntu-24.04
     outputs:
