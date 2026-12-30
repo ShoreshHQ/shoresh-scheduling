@@ -109,7 +109,7 @@ not. **Fix:** let the header word fit, and use the decided warning style instead
   above it. Finding D is narrowed to that.
 - The first mock-ups used look-alike colours instead of the real tokens. They're replaced.
 
-## Toolbar: spread what we have (Greg, 2026-12-30)
+## Toolbar: spread what we have (Greg, 2026-12-30: approved)
 
 Greg turned down the three redesigns: "i would rather just spread out what we have now to fill the
 space". `mockups/toolbar.html` shows today's toolbar and the same controls, in the same order, with
@@ -118,6 +118,21 @@ It uses a copy of `c/tokens` and the toolbar's own classes only. Impeccable 4.13
 only Inter, which is decided (ADR 0015).
 
 ![Toolbar spread](design-audit-2026-12-30/mockups/toolbar.jpg)
+
+## Side menu folded to icons
+
+`mockups/menu.html` shows the schedule screen as it would open: the menu folded to icons (Roots;
+Camp and Activities & Events, which open the full menu at that section; then each schedule screen),
+with the approved spread toolbar. Hovering an icon shows its name, and the arrow at the foot opens
+the full menu. Setup screens open with the menu full, as today. Same tokens and classes as the
+toolbar. Impeccable `detect` found only Inter (decided).
+
+![Folded menu](design-audit-2026-12-30/mockups/menu.jpg)
+
+## Add row
+
+The setup pictures (`setup-activities-1440`) show the Add row already as wide and tall as the rows
+above it. By Greg's rule it is fine, so no change is needed.
 
 ## Impeccable's scores (its opinion, not ours)
 
