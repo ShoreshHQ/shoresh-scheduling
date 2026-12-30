@@ -54,6 +54,8 @@ export default class Menu extends LightningElement {
 
   // The section a folded icon asked for: the full menu opens with the cursor on its first entry.
   sectionToFocus = null;
+  // The arrow that takes the cursor once the menu has folded or opened ("menu-open", "menu-fold").
+  arrowToFocus = null;
 
   /** The folded menu's icons, in the menu's order, with a line between the groups. */
   get icons() {
@@ -79,7 +81,12 @@ export default class Menu extends LightningElement {
           section: section.key,
           label: section.title,
           name: section.title,
-          className: "scheduler-item scheduler-item_icon fold-icon",
+          // The section of the screen shown is raised, so a folded setup screen still says where it is.
+          className: section.items.some((item) => item.key === this.current)
+            ? "scheduler-item scheduler-item_icon fold-icon scheduler-raised"
+            : "scheduler-item scheduler-item_icon fold-icon",
+          // It opens the full menu.
+          expanded: "false",
           path: GLYPHS[section.key] || GLYPHS.camp
         });
       }
@@ -115,6 +122,17 @@ export default class Menu extends LightningElement {
   }
 
   renderedCallback() {
+    // Its arrow went with the menu it was in: the cursor goes to the arrow that undoes it.
+    if (this.arrowToFocus) {
+      const arrow = this.template.querySelector(
+        `[data-id="${this.arrowToFocus}"]`
+      );
+      if (arrow) {
+        this.arrowToFocus = null;
+        arrow.focus();
+      }
+      return;
+    }
     if (this.folded || !this.sectionToFocus) {
       return;
     }
@@ -144,11 +162,24 @@ export default class Menu extends LightningElement {
   }
 
   handleOpen() {
+    this.arrowToFocus = "menu-fold";
     this.fold(false);
   }
 
   handleFold() {
+    this.arrowToFocus = "menu-open";
     this.fold(true);
+  }
+
+  /** Escape puts away the name shown beside an icon (WCAG 1.4.13); it shows again on the next hover or focus. */
+  handleIconKey(event) {
+    if (event.key === "Escape") {
+      event.currentTarget.classList.add("fold-icon_quiet");
+    }
+  }
+
+  handleIconLeave(event) {
+    event.currentTarget.classList.remove("fold-icon_quiet");
   }
 
   fold(folded) {

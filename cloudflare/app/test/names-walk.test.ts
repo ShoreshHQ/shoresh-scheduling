@@ -330,6 +330,8 @@ describe("names, walked", () => {
       { width: 1440, height: 900 },
       async (page) => {
         await built(page);
+        // A schedule screen's menu is folded: the season is in the full menu.
+        await page.locator('c-menu [data-id="menu-open"]').click();
         const season = page.locator('[data-id="season-picker"]');
         const face = season.locator(".face");
         await picture(page, "season-1440");

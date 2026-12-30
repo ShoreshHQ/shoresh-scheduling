@@ -19,9 +19,13 @@
             aria-label={icon.name}
             aria-current={icon.current}
             aria-disabled={icon.disabled}
+            aria-expanded={icon.expanded}
             data-screen={icon.screen}
             data-section={icon.section}
             onclick={handleIconClick}
+            onkeydown={handleIconKey}
+            onfocusout={handleIconLeave}
+            onmouseleave={handleIconLeave}
           >
             <svg
               class="scheduler-glyph"
@@ -31,9 +35,34 @@
             >
               <path d={icon.path}></path>
             </svg>
-            <span class="fold-tip" aria-hidden="true">{icon.label}</span>
+            <span class="fold-tip" aria-hidden="true">{icon.name}</span>
           </button>
         </template>
+      </template>
+      <template lwc:if={setupChanged}>
+        <!-- The foot's Update to Match Setup, folded: there with the menu folded, so the schedule
+             that can be updated says so without the menu moving (CORE-6.1). -->
+        <button
+          type="button"
+          class="scheduler-item scheduler-item_icon fold-icon fold-update"
+          aria-label="Update to Match Setup"
+          disabled={setupBusy}
+          data-id="menu-update-to-match"
+          onclick={handleUpdateToMatch}
+          onkeydown={handleIconKey}
+          onfocusout={handleIconLeave}
+          onmouseleave={handleIconLeave}
+        >
+          <svg
+            class="scheduler-glyph"
+            viewBox="0 0 16 16"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <path d="M13 8a5 5 0 1 1-1.5-3.5M13 2.5v3h-3"></path>
+          </svg>
+          <span class="fold-tip" aria-hidden="true">Update to Match Setup</span>
+        </button>
       </template>
       <button
         type="button"
@@ -42,6 +71,9 @@
         aria-expanded="false"
         data-id="menu-open"
         onclick={handleOpen}
+        onkeydown={handleIconKey}
+        onfocusout={handleIconLeave}
+        onmouseleave={handleIconLeave}
       >
         <svg
           class="scheduler-glyph"

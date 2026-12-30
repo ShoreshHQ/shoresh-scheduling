@@ -205,7 +205,8 @@ ul {
    keyboard ring is left as it is. */
 @media (forced-colors: active) {
   .menu-action.scheduler-raised:not(:focus-visible),
-  .door.scheduler-raised:not(:focus-visible) {
+  .door.scheduler-raised:not(:focus-visible),
+  .fold-icon.scheduler-raised:not(:focus-visible) {
     outline: 1px solid CanvasText;
     outline-offset: calc(-1 * var(--scheduler-fit-1));
   }
@@ -352,8 +353,10 @@ ul {
   cursor: pointer;
 }
 
-/* The screen shown: raised, its icon in the highlight. */
-.fold-icon.scheduler-raised {
+/* The screen shown: raised, as the full menu's entry, its icon in the highlight. */
+.fold-icon.scheduler-raised,
+.fold-icon.scheduler-raised:hover {
+  background: var(--scheduler-color-primary-50);
   color: var(--scheduler-color-highlight);
 }
 
@@ -362,8 +365,14 @@ ul {
   opacity: 0.6;
 }
 
+/* The arrow at the foot, and Update to Match Setup just above it when it is there. */
+.menu_folded > .fold-update,
 .menu_folded > .fold-toggle {
   margin-top: auto;
+}
+
+.menu_folded > .fold-update ~ .fold-toggle {
+  margin-top: 0;
 }
 
 /* Its name, beside it on hover and on focus. */
@@ -381,12 +390,22 @@ ul {
   font-weight: 400;
   white-space: nowrap;
   pointer-events: none;
-  visibility: hidden;
+  display: none;
 }
 
 .fold-icon:hover > .fold-tip,
 .fold-icon:focus-visible > .fold-tip {
-  visibility: visible;
+  display: block;
+}
+
+.fold-icon_quiet > .fold-tip,
+.fold-icon_quiet:hover > .fold-tip {
+  display: none;
+}
+
+.fold-icon:disabled {
+  cursor: default;
+  opacity: 0.6;
 }
 
 /* The full menu's arrow that folds it, at its foot. */
@@ -394,6 +413,22 @@ ul {
   display: flex;
   justify-content: flex-end;
   margin-top: var(--scheduler-space-pad);
+}
+
+/* High contrast: the shown icon's edge is the text colour and twice as thick, unlike every other
+   item's; the hairlines and the name's plate keep an edge. */
+@media (forced-colors: active) {
+  .fold-icon.scheduler-raised:not(:focus-visible) {
+    outline-width: 2px;
+  }
+
+  .fold-line {
+    background: CanvasText;
+  }
+
+  .fold-tip {
+    outline: 1px solid CanvasText;
+  }
 }
 
 /* Narrow screens stack the menu above the frame: folded, its icons run in a row. */
@@ -412,6 +447,10 @@ ul {
     width: 1px;
     height: var(--scheduler-s5);
     margin: 0 var(--scheduler-s1);
+  }
+
+  .fold-foot {
+    display: none;
   }
 
   .fold-tip {

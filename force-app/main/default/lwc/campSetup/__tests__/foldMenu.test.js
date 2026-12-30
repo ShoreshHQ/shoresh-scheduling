@@ -103,6 +103,18 @@ describe("c-camp-setup: the menu folds on the schedule screens", () => {
     expect(menu(element).folded).toBe(true);
   });
 
+  it("forgets the person's fold once they leave: back on the screen, it opens as that screen does", async () => {
+    const element = await render();
+    await go(element, "manualBuild");
+    menu(element).dispatchEvent(
+      new CustomEvent("fold", { detail: { folded: false } })
+    );
+    await flush();
+    await go(element, "groups");
+    await go(element, "manualBuild");
+    expect(menu(element).folded).toBe(true);
+  });
+
   it("folds a setup screen's menu when the person asks", async () => {
     const element = await render();
     menu(element).dispatchEvent(
@@ -120,10 +132,11 @@ describe("c-camp-setup: a schedule that can be updated to match setup", () => {
     }
   });
 
-  it("opens the menu full, so its Update to Match Setup is seen", async () => {
+  it("keeps the menu folded and still shows Update to Match Setup, so nothing moves mid-edit", async () => {
     const element = await render();
     await go(element, "manualBuild");
-    expect(menu(element).folded).toBe(true);
+    const changed = jest.fn();
+    menu(element).addEventListener("updatetomatch", changed);
     element.shadowRoot
       .querySelector('[data-setup-state="manualBuild"]')
       .dispatchEvent(
@@ -132,9 +145,12 @@ describe("c-camp-setup: a schedule that can be updated to match setup", () => {
         })
       );
     await flush();
-    expect(menu(element).folded).toBe(false);
-    expect(
-      menu(element).shadowRoot.querySelector('[data-id="menu-update-to-match"]')
-    ).not.toBeNull();
+    expect(menu(element).folded).toBe(true);
+    const update = menu(element).shadowRoot.querySelector(
+      '[data-id="menu-update-to-match"]'
+    );
+    expect(update.getAttribute("aria-label")).toBe("Update to Match Setup");
+    update.click();
+    expect(changed).toHaveBeenCalled();
   });
 });

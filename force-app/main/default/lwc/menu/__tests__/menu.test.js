@@ -516,6 +516,16 @@ describe("c-menu: folded to its icons (Greg, 2026-12-30)", () => {
     expect(other.getAttribute("aria-current")).toBeNull();
   });
 
+  it("raises the section of a setup screen shown folded, and says its icon opens the menu", async () => {
+    const element = await render(true, "groups", {}, { folded: true });
+    const camp = element.shadowRoot.querySelector('[data-section="camp"]');
+    expect(camp.classList).toContain("scheduler-raised");
+    expect(camp.getAttribute("aria-expanded")).toBe("false");
+    expect(
+      element.shadowRoot.querySelector('[data-section="activities"]').classList
+    ).not.toContain("scheduler-raised");
+  });
+
   it("opens a schedule screen from its icon", async () => {
     const element = await render(
       true,
@@ -572,6 +582,40 @@ describe("c-menu: folded to its icons (Greg, 2026-12-30)", () => {
     ]);
   });
 
+  it("puts the cursor on the arrow that undoes it, after opening and after folding", async () => {
+    const element = await render(
+      true,
+      "generatedSchedule",
+      {},
+      { folded: true }
+    );
+    element.addEventListener("fold", (event) => {
+      element.folded = event.detail.folded;
+    });
+    element.shadowRoot.querySelector('[data-id="menu-open"]').click();
+    await flush();
+    expect(element.shadowRoot.activeElement.dataset.id).toBe("menu-fold");
+    element.shadowRoot.querySelector('[data-id="menu-fold"]').click();
+    await flush();
+    expect(element.shadowRoot.activeElement.dataset.id).toBe("menu-open");
+  });
+
+  it("puts an icon's name away on Escape, until the pointer or cursor leaves", async () => {
+    const element = await render(
+      true,
+      "generatedSchedule",
+      {},
+      { folded: true }
+    );
+    const icon = element.shadowRoot.querySelector(
+      '[data-screen="manualBuild"]'
+    );
+    icon.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    expect(icon.classList).toContain("fold-icon_quiet");
+    icon.dispatchEvent(new CustomEvent("mouseleave"));
+    expect(icon.classList).not.toContain("fold-icon_quiet");
+  });
+
   it("keeps a screen that can't open yet quieter, saying why, and its click does nothing", async () => {
     const element = await render(false, "roots", {}, { folded: true });
     const navigate = jest.fn();
@@ -581,6 +625,10 @@ describe("c-menu: folded to its icons (Greg, 2026-12-30)", () => {
     );
     expect(closed.getAttribute("aria-disabled")).toBe("true");
     expect(closed.getAttribute("aria-label")).toMatch(/^Manual Build, .+/);
+    // The name shown beside it says why too.
+    expect(closed.querySelector(".fold-tip").textContent).toBe(
+      closed.getAttribute("aria-label")
+    );
     closed.click();
     expect(navigate).not.toHaveBeenCalled();
   });

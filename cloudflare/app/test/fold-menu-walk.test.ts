@@ -19,6 +19,7 @@ describe("the left menu, folded on a schedule screen", () => {
         await menuGo(page, "generatedSchedule");
         const folded = page.locator('c-menu [data-id="folded"]');
         await folded.waitFor();
+        await page.locator('[data-id="generate"]').click();
         await page
           .locator(
             '[data-id="generated-schedule"]:visible c-schedule-grid [data-cell]'
@@ -73,13 +74,22 @@ describe("the left menu, folded on a schedule screen", () => {
           Math.max(...gaps) < 3 * Math.min(...gaps),
           JSON.stringify(gaps)
         );
-        // By keyboard: the arrow opens the full menu, and its own arrow folds it again.
+        // By keyboard: the arrow opens the full menu, the cursor on its arrow that folds it again.
         await page.locator('c-menu [data-id="menu-open"]').focus();
         await page.keyboard.press("Enter");
         await page.locator('c-menu [data-id="menu-fold"]').waitFor();
+        assert.equal(
+          await page.evaluate(() => {
+            let at: Element | null = document.activeElement;
+            while (at?.shadowRoot?.activeElement) {
+              at = at.shadowRoot.activeElement;
+            }
+            return at?.getAttribute("data-id");
+          }),
+          "menu-fold"
+        );
         await page.waitForTimeout(300);
         await picture(page, "fold-schedule-open-1440");
-        await page.locator('c-menu [data-id="menu-fold"]').focus();
         await page.keyboard.press("Enter");
         await folded.waitFor();
         // A setup screen: the full menu, as before.

@@ -138,7 +138,6 @@
    bar.) */
 .bar:not([data-fold="3"]) > .bar-messages {
   flex-grow: 2;
-  flex-basis: 6.5rem;
 }
 
 .bar:not([data-fold="3"]) > .bar-messages ~ .bar-part:last-child {

@@ -6,7 +6,6 @@ import { dragTo, finger } from "./gestures.ts";
 import { keptIn } from "./kept-in-tab.ts";
 import {
   BUILT_CELL,
-  menu,
   goByTouch,
   opened,
   built,
@@ -15,6 +14,7 @@ import {
   middle
 } from "./walk-steps.ts";
 import { weekOn } from "./week-screens.ts";
+import { menuGo } from "./menu-go.ts";
 
 describe("a finger on the week, walked", () => {
   const chrome = useChrome();
@@ -41,7 +41,7 @@ describe("a finger on the week, walked", () => {
             return text;
           }) as typeof JSON.stringify;
         });
-        await menu(page, "generatedSchedule").click();
+        await menuGo(page, "generatedSchedule");
         await page.locator(GENERATE).click();
         await built(page);
         const cells = page.locator(`${BUILT_CELL}[draggable=true]`);
