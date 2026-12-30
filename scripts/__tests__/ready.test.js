@@ -209,6 +209,35 @@ describe("CI-13: which files of a failed Jest run passed", () => {
   });
 });
 
+describe("CI-13: a change in screens/ or cloudflare/", () => {
+  it("runs the whole types and lint commands", async () => {
+    const ran = [];
+    const ctx = {
+      root: ROOT,
+      seconds: [],
+      filters: { core: ready.workflowFilter(ROOT, "core-changes") },
+      reaching: (files) => files,
+      sh: (cmd, args, options) => {
+        ran.push(`${options?.cwd || "."}: ${cmd} ${args.join(" ")}`);
+        return true;
+      }
+    };
+    for (const file of ["screens/week/a.ts", "cloudflare/src/a.ts"]) {
+      for (const piece of ready.pieces(ctx)) {
+        if (!/^cloudflare (types|lint)$/.test(piece.kind)) continue;
+        expect(piece.select([file]).size).toBe(1);
+        await piece.run([piece.kind]);
+      }
+    }
+    expect(ran).toEqual(
+      expect.arrayContaining([
+        "cloudflare: npm run types",
+        "cloudflare: npm run lint"
+      ])
+    );
+  });
+});
+
 describe("CI-13: what it takes from CI's own files", () => {
   it("runs every seconds-long check CI's two jobs run", () => {
     expect(ready.seconds(ROOT)).toEqual(
