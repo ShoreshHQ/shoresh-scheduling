@@ -3,7 +3,8 @@ const path = require("path");
 const { execFileSync } = require("child_process");
 const yaml = require("js-yaml");
 const { createSeal } = require("./data/sealed-run");
-const { decide } = require("../ci-once");
+const { decide, decideOrg } = require("../ci-once");
+const { categorize } = require("../ci-pr-category");
 
 // CI-12 (docs/ci-setup.md): a push to main skips a workflow's work only when GitHub's own records
 // show that workflow passed on identical files as a pull request. Every doubt runs everything.
@@ -277,5 +278,197 @@ describe("CI-12: how the workflows use it", () => {
     );
     expect(run({ ALREADY: "", ONCE_RESULT: "success" })).toBe(true);
     expect(run({ ALREADY: "", ONCE_RESULT: "failure" })).toBe(false);
+  });
+});
+
+describe("CI-14: when an earlier Apex run still stands", () => {
+  const [MERGE, HEAD1, HEAD2, NOW, WAS, OWN, NOWTREE] = [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7"
+  ].map(sha);
+  const FLOW = ".github/workflows/ci-org.yml";
+  const files = (more = {}) => ({
+    [FLOW]: "f1",
+    "force-app/main/default/classes/A.cls": "a1",
+    "docs/a.md": "d1",
+    ...more
+  });
+  const world = () => ({
+    commits: {
+      [NOW]: {
+        tree: { sha: NOWTREE },
+        parents: [{ sha: BASE }, { sha: HEAD2 }]
+      },
+      [MERGE]: { tree: { sha: WAS }, parents: [{ sha: BASE }, { sha: HEAD1 }] },
+      [HEAD1]: { tree: { sha: OWN }, parents: [{ sha: BASE }] }
+    },
+    trees: {
+      [WAS]: files(),
+      [OWN]: files(),
+      [NOWTREE]: files({ "docs/a.md": "d2" })
+    },
+    truncated: false,
+    runs: [
+      {
+        id: 9,
+        event: "pull_request",
+        path: FLOW,
+        head_sha: HEAD1,
+        repository: { full_name: REPO },
+        head_repository: { full_name: REPO },
+        status: "completed",
+        conclusion: "success",
+        display_title: `tests ${MERGE} (#12): A batch`,
+        html_url: "https://example.test/runs/9"
+      }
+    ],
+    jobs: [
+      { name: "Which org checks this change needs", conclusion: "success" },
+      {
+        name: "Scratch org deploy and Apex tests",
+        conclusion: "success",
+        steps: [
+          { name: "Deploy", conclusion: "success" },
+          { name: "Apex tests", conclusion: "success" },
+          { name: "Every Apex test ran", conclusion: "success" }
+        ]
+      }
+    ]
+  });
+  const ask = (w, env = {}) =>
+    decideOrg({
+      env: {
+        GITHUB_EVENT_NAME: "pull_request",
+        GITHUB_RUN_ATTEMPT: "1",
+        GITHUB_RUN_ID: "10",
+        GITHUB_REPOSITORY: REPO,
+        GITHUB_SHA: NOW,
+        PR_NUMBER: "12",
+        HEAD_REF: "batch/x",
+        ...env
+      },
+      categorize,
+      api: (at) => {
+        if (at.startsWith("actions/workflows/ci-org.yml/runs?")) {
+          expect(at).toContain("branch=batch%2Fx");
+          return { workflow_runs: w.runs };
+        }
+        if (at.startsWith("actions/runs/9/jobs?")) {
+          return { jobs: w.jobs, total_count: w.jobs.length };
+        }
+        const [, kind, id] = /^git\/(commits|trees)\/(\w+)/.exec(at) || [];
+        if (kind === "commits" && w.commits[id]) return w.commits[id];
+        if (kind === "trees" && w.trees[id]) {
+          return {
+            truncated: w.truncated,
+            tree: Object.entries(w.trees[id]).map(([path, blob]) => ({
+              path,
+              sha: blob,
+              mode: "100644",
+              type: "blob"
+            }))
+          };
+        }
+        throw new Error("HTTP 404");
+      }
+    });
+
+  it("stands when only what the org never sees changed, and says which run and commit", () => {
+    const answer = ask(world());
+    expect(answer).toMatchObject({ reuse: true, run: 9 });
+    expect(answer.why).toContain("run 9");
+    expect(answer.why).toContain(MERGE);
+  });
+
+  const job = (w) => w.jobs[1];
+  const planted = {
+    "an Apex class changed": (w) =>
+      (w.trees[NOWTREE]["force-app/main/default/classes/A.cls"] = "a2"),
+    "a screen changed": (w) =>
+      (w.trees[NOWTREE]["force-app/main/default/lwc/x/x.js"] = "x"),
+    "a class removed": (w) =>
+      delete w.trees[NOWTREE]["force-app/main/default/classes/A.cls"],
+    "an unknown file": (w) => (w.trees[NOWTREE]["new.txt"] = "n"),
+    "the org's workflow changed since": (w) => (w.trees[NOWTREE][FLOW] = "f2"),
+    "a run whose own commit had another workflow, naming a commit of today's files":
+      (w) => {
+        w.trees[OWN][FLOW] = "skips-everything";
+      },
+    "a failed run": (w) => (w.runs[0].conclusion = "failure"),
+    "a cancelled run": (w) => (w.runs[0].conclusion = "cancelled"),
+    "a skipped org job": (w) => (job(w).conclusion = "skipped"),
+    "a job that only passed, the org untouched": (w) => {
+      job(w).steps = job(w).steps.map((s) => ({ ...s, conclusion: "skipped" }));
+    },
+    "a deploy with no Apex tests (screen)": (w) =>
+      (job(w).steps[2].conclusion = "skipped"),
+    "a run from before the marker": (w) => job(w).steps.pop(),
+    "no deploy": (w) => job(w).steps.shift(),
+    "no org job": (w) => w.jobs.pop(),
+    "a run from a fork": (w) => (w.runs[0].head_repository.full_name = "x/r"),
+    "another workflow": (w) => (w.runs[0].path = ".github/workflows/ci.yml"),
+    "a nightly run": (w) => (w.runs[0].event = "schedule"),
+    "a push run": (w) => (w.runs[0].event = "push"),
+    "another pull request's run": (w) =>
+      (w.runs[0].display_title = `tests ${MERGE} (#13): x`),
+    "this run itself": (w) => (w.runs[0].id = 10),
+    "a run that doesn't say what it tested": (w) =>
+      (w.runs[0].display_title = "A batch"),
+    "a named commit that isn't its own merge": (w) =>
+      (w.commits[MERGE].parents[1].sha = HEAD2),
+    "an older base with other Apex": (w) =>
+      (w.trees[WAS]["force-app/main/default/classes/B.cls"] = "b"),
+    "a file list cut short": (w) => (w.truncated = true),
+    "a commit GitHub can't show": (w) => delete w.commits[MERGE],
+    "no run": (w) => (w.runs = [])
+  };
+  for (const [name, plant] of Object.entries(planted)) {
+    it(`runs everything for ${name}`, () => {
+      const w = world();
+      plant(w);
+      let answer;
+      try {
+        answer = ask(w);
+      } catch {
+        return; // an unanswered question: the command says reuse=no
+      }
+      expect(answer.reuse).toBe(false);
+    });
+  }
+
+  it("runs everything for a run started again, or no pull request", () => {
+    expect(ask(world(), { GITHUB_RUN_ATTEMPT: "2" }).reuse).toBe(false);
+    expect(ask(world(), { GITHUB_EVENT_NAME: "schedule" }).reuse).toBe(false);
+  });
+
+  it("the workflow reads the base branch's copy, never queues for a reused run, and marks only a full one", () => {
+    const flow = yaml.load(
+      fs.readFileSync(
+        path.join(__dirname, "..", "..", ".github/workflows/ci-org.yml"),
+        "utf8"
+      )
+    );
+    const reuse = flow.jobs["pr-category"].steps.find((s) => s.id === "reuse");
+    expect(reuse.run).toContain(
+      'git show "origin/$BASE_REF:scripts/ci-once.js"'
+    );
+    expect(reuse.run).not.toContain("${{");
+    const org = flow.jobs["scratch-org"];
+    expect(org.name).toBe("Scratch org deploy and Apex tests");
+    expect(org.if).toBe("${{ !cancelled() }}");
+    expect(org.concurrency.group).toContain('"reused"');
+    expect(org.env.ORG).toContain('"reused"');
+    const names = org.steps.map((s) => s.name);
+    expect(names).toContain("Deploy");
+    expect(names.at(-1)).toBe("Every Apex test ran");
+    expect(org.steps.at(-1).if).toBe(
+      "env.ORG == 'yes' && env.CATEGORY != 'screen' && env.APEX_TESTS == 'all'"
+    );
+    expect(org.steps.every((s) => !s["continue-on-error"])).toBe(true);
   });
 });
