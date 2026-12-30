@@ -10,13 +10,13 @@
  *   node scripts/pre-push-ready.js remove    removes that copy
  *
  * The copy stands alone, so a worktree on an older commit runs it too. The global pre-push hook
- * ends by running it. Marker (install and remove know their own file by it): shoresh-ready-hook
+ * ends by running it. Install and remove know their own file by the marker: ready-pre-push-block
  */
 const { execFileSync } = require("child_process");
 const fs = require("fs");
 const path = require("path");
 
-const MARKER = ["shoresh", "ready", "hook"].join("-");
+const MARKER = "ready-pre-push-block";
 const ZERO = /^0+$/;
 
 const git = (...args) =>
