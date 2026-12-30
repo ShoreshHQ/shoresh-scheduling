@@ -83,6 +83,15 @@ public with sharing class ElectiveClear {
     // it ("Chugim · Week 1 (Teens, on an earlier published schedule)"; ElectiveClearEarlier).
     public List<String> workingEarlierRead = new List<String>();
 
+    /** A final run of the week: counted, and the latest day any was finalized kept. */
+    public void addFinal(ElectiveRun__c run) {
+      finals++;
+      Datetime at = run.FinalizedAt__c;
+      if (lastFinalized == null || (at != null && at > lastFinalized)) {
+        lastFinalized = at;
+      }
+    }
+
     /** A Committed run of the week (its Name and schedule). */
     public void addWorking(ElectiveRun__c run) {
       (PublishedRuns.onEarlier(run.Schedule__r) ? workingEarlier : working)
@@ -113,8 +122,30 @@ public with sharing class ElectiveClear {
     // the background: Clear is pressed again for them.
     @AuraEnabled
     public Integer campersLeft = 0;
+    // A Clear going on in the background: the season as it was read to clear it, with that Clear's
+    // progress. Blank when it was done in the request: a screen asks for the picture again, in a
+    // request of its own, since a second read here could pass what one request may read.
     @AuraEnabled
     public Picture picture;
+  }
+
+  /**
+   * The season's runs held for a Clear, and the one reading of it that the Clear is checked
+   * against and made from: a large season's is most of what one request may read, so a Clear
+   * reads it once (CORE-6.22).
+   */
+  public class Held {
+    private Integer runs;
+    private ElectiveClearReading now;
+
+    public Picture picture() {
+      return now.picture;
+    }
+
+    /** The runs held. */
+    public Integer runs() {
+      return runs;
+    }
   }
 
   /**
@@ -128,27 +159,40 @@ public with sharing class ElectiveClear {
     return result;
   }
 
+  /** Hold the season's runs (a save to one of them waits, and sees them gone), then read it. */
+  public static Held hold(Id seasonId) {
+    Held result = new Held();
+    result.runs = [
+        SELECT Id
+        FROM ElectiveRun__c
+        WHERE Season__c = :seasonId
+        WITH USER_MODE
+        FOR UPDATE
+      ]
+      .size();
+    result.now = new ElectiveClearReading(seasonId);
+    readStays(result.picture(), seasonId);
+    return result;
+  }
+
   /** Clear the whole season, or one week: exactly what the picture with this stamp showed. */
   public static Result clear(ClearRequest request) {
     if (request == null || request.seasonId == null) {
       throw new SchedulingException('Nothing to clear.');
     }
-    // Hold the season's runs: a save to one of them waits, and sees them gone.
-    List<ElectiveRun__c> held = [
-      SELECT Id
-      FROM ElectiveRun__c
-      WHERE Season__c = :request.seasonId
-      WITH USER_MODE
-      FOR UPDATE
-    ];
-    ElectiveClearReading now = new ElectiveClearReading(request.seasonId);
-    refuseIfMoved(now, held.size(), request.stamp);
+    return clear(hold(request.seasonId), request);
+  }
+
+  /** The same, for a caller that holds and has read the request's season (AgentClearElectives). */
+  public static Result clear(Held held, ClearRequest request) {
+    ElectiveClearReading now = held.now;
+    ElectiveClearRefusals.refuseIfMoved(now, held.runs, request.stamp);
     List<ElectiveRun__c> going = now.runsIn(request.weekId);
     List<Camper__c> campers = now.campersGoing(request.weekId);
     if (going.isEmpty() && campers.isEmpty()) {
       throw new SchedulingException('Nothing to clear.');
     }
-    refuseWorking(now.picture, request.weekId);
+    ElectiveClearRefusals.refuseWorking(now.picture, request.weekId);
     ElectiveClearSaves.refuseWhileGoing(now.picture);
     Integer under = now.rowsUnder(going);
     Integer left = 0;
@@ -159,10 +203,12 @@ public with sharing class ElectiveClear {
       )
     ) {
       if (!going.isEmpty()) {
-        // ADR 0018 choice 59: the choices and seats go in the background, then the runs and campers.
-        ElectiveBigSave.begin(new ClearRows(going, campers, under));
+        // ADR 0018 choice 59: the seats, then the campers with their choices, go in the background, then the runs.
+        now.marked(
+          ElectiveBigSave.begin(new ElectiveClearRows(going, campers, under))
+        );
         Result started = new Result();
-        started.picture = picture(request.seasonId);
+        started.picture = now.picture;
         return started;
       }
       // No run to carry a Clear in the background: as many campers as one request removes go now,
@@ -178,89 +224,7 @@ public with sharing class ElectiveClear {
     result.runs = going.size();
     result.campers = campers.size();
     result.campersLeft = left;
-    result.picture = picture(request.seasonId);
     return result;
-  }
-
-  /** The picture Clear was asked from is not the season now: refused, nothing removed. */
-  private static void refuseIfMoved(
-    ElectiveClearReading now,
-    Integer held,
-    String stamp
-  ) {
-    if (now.picture.stamp != stamp || now.runs.size() != held) {
-      throw new ChangedSinceException(
-        'Something changed since this was drawn. Look again, then clear.'
-      );
-    }
-  }
-
-  /**
-   * A large season's Clear in the background: each part deletes the next choices or seats of the
-   * runs going and empties them from the Recycle Bin at once, so none are left there; the last
-   * part removes the runs and campers as a small Clear does.
-   */
-  public with sharing class ClearRows extends ElectiveBigSave.Work {
-    private List<Id> camperIds = new List<Id>();
-
-    public ClearRows(
-      List<ElectiveRun__c> going,
-      List<Camper__c> campers,
-      Integer under
-    ) {
-      for (ElectiveRun__c run : going) {
-        runIds.add(run.Id);
-      }
-      for (Camper__c camper : campers) {
-        camperIds.add(camper.Id);
-      }
-      total = under;
-      emptiesRecycleBin = true;
-    }
-
-    public override Integer write(Integer most) {
-      List<Assignment__c> seats = [
-        SELECT Id
-        FROM Assignment__c
-        WHERE ElectiveRun__c IN :runIds
-        WITH USER_MODE
-        ORDER BY Id
-        LIMIT :most
-      ];
-      ElectiveSeatSaves.deleteForGood(seats);
-      Integer left = most - seats.size();
-      List<Preference__c> choices = new List<Preference__c>();
-      if (left > 0) {
-        choices = [
-          SELECT Id
-          FROM Preference__c
-          WHERE ElectiveRun__c IN :runIds
-          WITH USER_MODE
-          ORDER BY Id
-          LIMIT :left
-        ];
-      }
-      ElectiveSeatSaves.deleteForGood(choices);
-      return seats.size() + choices.size();
-    }
-
-    public override void finish() {
-      // A run deleted since the Clear began is gone already: the rest of them go.
-      List<ElectiveRun__c> runs = new List<ElectiveRun__c>();
-      for (ElectiveRun__c still : [
-        SELECT Id
-        FROM ElectiveRun__c
-        WHERE Id IN :runIds
-        WITH USER_MODE
-      ]) {
-        runs.add(new ElectiveRun__c(Id = still.Id));
-      }
-      List<Camper__c> campers = new List<Camper__c>();
-      for (Id camperId : camperIds) {
-        campers.add(new Camper__c(Id = camperId));
-      }
-      deleteForGood(runs, campers);
-    }
   }
 
   /** The runs (their choices and seats with them) and the campers, out of the Recycle Bin too. */
@@ -277,46 +241,6 @@ public with sharing class ElectiveClear {
       Database.rollback(before);
       throw e;
     }
-  }
-
-  private static void refuseWorking(Picture picture, Id weekId) {
-    List<String> working = new List<String>();
-    List<String> earlier = new List<String>();
-    for (WeekCounts week : picture.weeks) {
-      if (weekId == null || week.weekId == weekId) {
-        working.addAll(week.working);
-        earlier.addAll(week.workingEarlierWhy);
-      }
-    }
-    // The screen's advice is the screen's: an AI hears only what is wrong (API-1.105). The screen
-    // says the same before Clear is pressed (c/electiveSeats clear.js, workingWords).
-    String said = (stillWorkedOn(working, '.', 'Finalize first, then clear.') +
-      ' ' +
-      String.join(earlier, ' '))
-      .trim();
-    if (said != '') {
-      throw new SchedulingException(said);
-    }
-  }
-
-  /** '"Chugim · Week 2" is still being worked on' and ending, and on a screen, what to do. */
-  public static String stillWorkedOn(
-    List<String> names,
-    String ending,
-    String fix
-  ) {
-    if (names.isEmpty()) {
-      return '';
-    }
-    names.sort();
-    return AgentRefusal.withFix(
-      '"' +
-        String.join(names, '", "') +
-        (names.size() == 1 ? '" is' : '" are') +
-        ' still being worked on' +
-        ending,
-      fix
-    );
   }
 
   /** What stays: the sets, the offerings (by activity) and the linked choices. */

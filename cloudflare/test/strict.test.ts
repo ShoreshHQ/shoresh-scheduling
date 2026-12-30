@@ -96,7 +96,7 @@ const TYPES: [string, number, string][] = [
   [
     "verbatimModuleSyntax",
     1484,
-    'import { Reply } from "./core.ts";\nexport type A = Reply;'
+    'import { Reply } from "./core/core.ts";\nexport type A = Reply;'
   ],
   [
     "a switch that misses a kind",
@@ -216,6 +216,126 @@ describe("each lint rule catches its mistake", () => {
     );
   });
 
+  // docs/adr/0035-the-shape-of-the-codebase.md: what each folder may use, refused and let through.
+  it("each folder uses only what the map lets it", async () => {
+    const REFUSED = "no-restricted-imports";
+    const cases: [string, string, boolean, ESLint][] = [
+      ["src/storage/camp.ts", "../requests/requests.ts", false, eslint],
+      ["src/storage/camp.ts", "./../requests/requests.ts", false, eslint],
+      ["src/storage/camp.ts", "../../src/requests/requests.ts", false, eslint],
+      ["src/storage/camp.ts", "../core/core.ts", true, eslint],
+      ["src/access/keys.ts", "../storage/camp.ts", false, eslint],
+      ["src/page/page.ts", "../../local/server.ts", false, eslint],
+      ["src/page/page.ts", "../../../screens/week/grid.ts", false, eslint],
+      ["src/page/page.ts", "../../page/built/page.bin", true, eslint],
+      ["src/core/core.ts", "../../../screens/week/grid.ts", false, eslint],
+      ["src/core/core.ts", "../../../core/target/engine.wasm", true, eslint],
+      ["../screens/setup/setup.ts", "../week/grid.ts", false, screensEslint],
+      ["../screens/setup/setup.ts", "../records/web.ts", false, screensEslint],
+      [
+        "../screens/setup/setup.ts",
+        "../records/records.ts",
+        true,
+        screensEslint
+      ],
+      [
+        "../screens/records/records.ts",
+        "../week/grid.ts",
+        false,
+        screensEslint
+      ],
+      [
+        "../screens/records/records.ts",
+        "../setup/setup.ts",
+        true,
+        screensEslint
+      ],
+      ["../screens/week/grid.ts", "../seats/saves.ts", false, screensEslint],
+      ["../screens/seats/saves.ts", "../week/grid.ts", true, screensEslint],
+      ["src/storage/camp.ts", "./x/../../requests/requests.ts", false, eslint],
+      ["src/storage/camp.ts", ".//../requests/requests.ts", false, eslint],
+      [
+        "src/page/page.ts",
+        "../../page/built/../../local/server.ts",
+        false,
+        eslint
+      ],
+      [
+        "src/requests/requests.ts",
+        "../../../core/target/engine.wasm",
+        false,
+        eslint
+      ],
+      [
+        "src/storage/camp.ts",
+        "../../../core/target/engine.wasm",
+        false,
+        eslint
+      ],
+      ["src/worker.ts", "../../core/target/engine.wasm", false, eslint],
+      ["src/log.ts", "./settings.ts", false, eslint],
+      ["src/log.ts", "../../core/target/engine.wasm", false, eslint],
+      ["src/settings.ts", "../../core/target/engine.wasm", false, eslint],
+      ["src/access/keys.ts", "../../../core/target/engine.wasm", false, eslint],
+      ["src/storage/camp.ts", "././../requests/requests.ts", false, eslint],
+      [
+        "../screens/week/grid.ts",
+        "././../seats/saves.ts",
+        false,
+        screensEslint
+      ],
+      ["src/settings.ts", "./requests/requests.ts", false, eslint],
+      ["src/settings.ts", "./storage/camp.ts", true, eslint],
+      [
+        "../screens/setup/season.ts",
+        "../records/shape.ts",
+        true,
+        screensEslint
+      ],
+      ["../screens/setup/season.ts", "../records/web.ts", false, screensEslint],
+      [
+        "../screens/setup/groups.ts",
+        "../records/shape.ts",
+        false,
+        screensEslint
+      ],
+      [
+        "../screens/setup/groups.ts",
+        "../setup/../week/grid.ts",
+        false,
+        screensEslint
+      ],
+      [
+        "../screens/setup/groups.ts",
+        "../../screens/week/grid.ts",
+        false,
+        screensEslint
+      ],
+      [
+        "../screens/records/test/cases.ts",
+        "../../week/grid.ts",
+        false,
+        screensEslint
+      ],
+      [
+        "../screens/week/grid.ts",
+        "../../screens/seats/saves.ts",
+        false,
+        screensEslint
+      ]
+    ];
+    for (const [file, from, allowed, by] of cases) {
+      const rules = await rulesFor(
+        `import "${from}";\n`,
+        path.join(FOLDER, file),
+        by
+      );
+      // A file the lint can't read reports no rule at all, which would pass as allowed.
+      assert.ok(!rules.includes(null), `${file} was read`);
+      assert.equal(!rules.includes(REFUSED), allowed, `${file} uses ${from}`);
+    }
+  });
+
   it("every file of code is linted, and checked by the compiler", async () => {
     const { scripts } = JSON.parse(
       readFileSync(path.join(FOLDER, "package.json"), "utf8")
@@ -309,7 +429,10 @@ describe("each compiler setting catches its mistake", () => {
     const errors = (code: string): number[] =>
       errorsIn(
         code
-          .replace('Reply } from "./core.ts"', 'Failure } from "./failure.ts"')
+          .replace(
+            'Reply } from "./core/core.ts"',
+            'Failure } from "./failure.ts"'
+          )
           .replace("= Reply", "= Failure"),
         "tsconfig.screens.json",
         SCREENS_FILE

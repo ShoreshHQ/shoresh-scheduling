@@ -261,6 +261,67 @@ private class ElectiveClearSavesTest {
     }
   }
 
+  // ELECT-5.9, ELECT-5.17: a mark whose job record is gone (a job Salesforce no longer lists, or
+  // none ever made) is a dead save: stopped, never refusing every Clear for ever.
+  @IsTest
+  static void aSaveWhoseJobRecordIsGoneIsStoppedAndRefusesNothing() {
+    System.runAs(TestData.scheduler()) {
+      Camp camp = new Camp(3, 1);
+      // An Id no job has: the season's own.
+      Id vanished = camp.seasonId;
+      camp.mark(0, 0, save(vanished, 10, null));
+
+      Test.startTest();
+      ElectiveClear.Picture picture = camp.picture();
+      ElectiveClear.Result result = camp.clear(camp.weekIds[1]);
+      Test.stopTest();
+
+      Assert.isFalse(picture.weeks[0].save.isSaving());
+      Assert.areEqual(ENDED, picture.weeks[0].save.problem);
+      Assert.areEqual(1, result.runs, 'Week 2 was cleared');
+    }
+  }
+
+  // ELECT-5.8, ELECT-5.17: a season's campers go in the job's own parts, after the seats and choices
+  // they follow; the end takes only the runs, so thousands of campers never go in one request.
+  @IsTest
+  static void campersGoInTheJobsPartsAndTheEndTakesOnlyTheRuns() {
+    System.runAs(TestData.scheduler()) {
+      Camp camp = new Camp(1, 1);
+      camp.addCampers(6);
+      List<Id> runIds = new List<Id>{ camp.runsOfWeek[0][0] };
+
+      Test.startTest();
+      ElectiveBigSave save = begin(camp, runIds);
+      ElectiveRun__c marked = [
+        SELECT SaveTotal__c
+        FROM ElectiveRun__c
+        WHERE Id = :runIds[0]
+      ];
+      save.execute(null, new List<Object>{ 0 });
+      Integer left = [SELECT COUNT() FROM Camper__c WHERE Id IN :camp.campers];
+      Integer before = Limits.getDmlRows();
+      save.finish(null);
+      Integer finishRows = Limits.getDmlRows() - before;
+      Test.stopTest();
+
+      Assert.areEqual(
+        6,
+        marked.SaveTotal__c.intValue(),
+        'The campers are rows of it'
+      );
+      Assert.areEqual(0, left, 'The parts took the campers');
+      Assert.isTrue(
+        finishRows <= 2,
+        'The end takes the one run: ' + finishRows
+      );
+      Assert.areEqual(
+        0,
+        [SELECT COUNT() FROM ElectiveRun__c WHERE Id IN :runIds]
+      );
+    }
+  }
+
   // ELECT-5.17: a Clear is refused while another week's is going, naming that week when one week has it.
   @IsTest
   static void theRefusalNamesTheWeekOnlyWhenOneWeekHasIt() {
@@ -305,7 +366,7 @@ private class ElectiveClearSavesTest {
 
       Assert.areEqual(2, first.campers, 'As many as fit: 5 rows is 2 campers');
       Assert.areEqual(3, first.campersLeft);
-      Assert.areEqual(3, first.picture.campers);
+      Assert.areEqual(3, camp.picture().campers);
       Assert.areEqual(
         0,
         [
@@ -319,7 +380,7 @@ private class ElectiveClearSavesTest {
         3,
         [SELECT COUNT() FROM Camper__c WHERE Id IN :camp.campers]
       );
-      Assert.isNull(first.picture.save, 'Nothing is going in the background');
+      Assert.isNull(first.picture, 'Nothing is going in the background');
 
       ElectiveClear.Result second = camp.clear(null);
       ElectiveClear.Result last = camp.clear(null);
@@ -370,9 +431,7 @@ private class ElectiveClearSavesTest {
     for (Id camperId : camp.campers) {
       campers.add(new Camper__c(Id = camperId));
     }
-    ElectiveBigSave.begin(
-      new ElectiveClear.ClearRows(runs(runIds), campers, 0)
-    );
+    ElectiveBigSave.begin(new ElectiveClearRows(runs(runIds), campers, 0));
     return ElectiveBigSave.held;
   }
 
@@ -427,6 +486,45 @@ private class ElectiveClearSavesTest {
       ElectiveClear.Picture picture = camp.picture();
       Assert.isNull(picture.save, 'Nothing is left saying it is clearing');
       Assert.areEqual(0, picture.weeks[0].runs);
+    }
+  }
+
+  @IsTest
+  static void theSetupSaysWhetherTheSeasonStillHasCampers() {
+    System.runAs(TestData.scheduler()) {
+      ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2);
+
+      Test.startTest();
+      ElectiveSeats.Situation withRuns = ElectiveSeats.situation(
+        camp.ids.get('Season')
+      );
+      delete [SELECT Id FROM ElectiveRun__c WHERE Id = :camp.runId];
+      ElectiveSeats.Situation campersOnly = ElectiveSeats.situation(
+        camp.ids.get('Season')
+      );
+      delete [SELECT Id FROM Camper__c WHERE Id IN :camp.campers];
+      // Another season's campers are not this one's.
+      Season__c other = TestData.season(
+        [SELECT Camp__c FROM Season__c WHERE Id = :camp.ids.get('Season')]
+        .Camp__c,
+        'Summer 2027'
+      );
+      Database.insert(
+        new Camper__c(
+          Season__c = other.Id,
+          Name = 'Synthetic Camper Next',
+          CamperNumber__c = 'SYN-NEXT'
+        ),
+        AccessLevel.USER_MODE
+      );
+      ElectiveSeats.Situation nothing = ElectiveSeats.situation(
+        camp.ids.get('Season')
+      );
+      Test.stopTest();
+
+      Assert.isTrue(withRuns.hasCampers, 'Runs are something to clear');
+      Assert.isTrue(campersOnly.hasCampers, 'Campers with no run too');
+      Assert.isFalse(nothing.hasCampers);
     }
   }
 }

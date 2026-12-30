@@ -3,7 +3,7 @@
  * Generate is going as it goes. It holds up whatever runs it until it has answered, so the page runs
  * it in a background worker (core-worker.ts).
  */
-import { Core, startEngine, type Engine } from "../src/core.ts";
+import { Core, startEngine, type Engine } from "../src/core/core.ts";
 
 /** Told how far a Generate is, 0 to 1, and what it is doing now, as JSON, when that is due. */
 export type Heard = (part: number, now: string | null) => void;

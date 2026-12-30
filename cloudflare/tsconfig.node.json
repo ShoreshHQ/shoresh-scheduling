@@ -21,8 +21,8 @@
     "app/test",
     "app/types.d.ts",
     "../screens",
-    // The files a Worker can import (src/page.ts).
-    "src/wasm.d.ts"
+    // The files a Worker can import (src/page/page.ts).
+    "src/core/wasm.d.ts"
   ],
   // Run by the Worker, not Node (tsconfig.json).
   "exclude": ["local/worker.ts", "app/test/stand-ins-page.ts"]
