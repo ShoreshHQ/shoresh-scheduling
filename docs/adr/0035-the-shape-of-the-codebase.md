@@ -89,6 +89,18 @@ Each is one run, so differences of a tenth mean nothing. Opening the app was not
 | Pull request checks 100 times faster |             13 min | **2 times** by splitting the slowest jobs, and more for a change that touches one area once folders say what a change can reach.                                                                                                                                                   |
 | The Salesforce job 100 times faster  |             71 min | **Little** while it deploys everything and runs each test class in turn. It ends only if the Salesforce version does.                                                                                                                                                              |
 
+8. **Retirements wait for their trigger, in this order.** Each removes a copy kept only while the
+   move to one engine and one set of screens is unfinished. None starts before its trigger is met,
+   and the random comparison of the JavaScript against the Rust (`rulebook/differential`) stays
+   until the last JavaScript engine goes, so the two can't drift apart unseen.
+
+| Order | What goes                                                                                          | Trigger                                                                                                                 | First, before deleting                                                                                    |
+| ----: | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+|     1 | The JavaScript week engine, seat solver and learned-screen words (about 9,500 lines)               | The Rust core runs inside Salesforce's screens, proved in the test org, and its door answers everything the screens ask | One small WebAssembly call shown to load in a Lightning screen; the door gains the calls it lacks         |
+|     2 | Their Jest suites, the desktop copy and the harvest tooling (up to about 25,000 lines)             | Step 1 done                                                                                                             | Every claim those tests hold, and no rulebook case or Rust test does, gets a Rust test                    |
+|     3 | The tests holding the new screens to today's Salesforce screens (`as-today`, about 2,100 lines)    | Today's Salesforce screens are retired                                                                                  | Every rule only these tests hold gets a test drawn from the protocol                                      |
+|     4 | The Worker's first page and the tests that hold only it (about 1,650 code, up to 1,300 test lines) | The Worker serves the app behind sign-in, on Greg's decision that the app replaces the first page                       | The app's walks and the sign-in, who-may and records tests hold what `page.test.ts` holds, lost reply too |
+
 ## Consequences
 
 - One area moves per pull request, `cloudflare/src` first because it is small and has the strictest
