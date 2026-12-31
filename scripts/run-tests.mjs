@@ -87,7 +87,7 @@ function report(label, runner, result) {
     (result.status === 0 ? null : `the runner exited ${result.status}`);
   if (wrong) {
     // The runner's own words, so the reason is seen, not guessed.
-    console.log(output.split("\n").slice(-40).join("\n"));
+    console.log(output);
   }
   console.log(
     `${label}: ${counts ? counts.line : "no summary"}${wrong ? `  NOT PASSED: ${wrong}` : ""}`
