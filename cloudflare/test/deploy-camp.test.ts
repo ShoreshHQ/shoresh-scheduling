@@ -565,7 +565,7 @@ describe("the deploy script stops", () => {
     // It may hold a camp's records: the way on keeps them.
     const { out } = run("deploy-camp.sh", "new.example.org");
     assert.match(out, /SHORESH_ADDRESS in Cloudflare's dashboard/);
-    assert.match(out, /records stay/);
+    assert.match(out, /records should stay/);
     assert.doesNotMatch(out, /taken? (it )?down|take-down|remove\.md|delet/i);
   });
 
