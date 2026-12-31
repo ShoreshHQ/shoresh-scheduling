@@ -48,11 +48,20 @@
   justify-content: flex-end;
 }
 
+/* A block, not the item's flex row (whose own text can't end in "…"), and free to shrink: a long name
+   ends in "…" before the card count, whole on hover. */
 .file-name {
+  display: block;
+  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
+  line-height: var(--scheduler-bar-item-h, var(--scheduler-touch-h));
   text-overflow: ellipsis;
   cursor: default;
+}
+
+.file-name:hover {
+  background: transparent;
 }
 
 /* ---------- the card ---------- */
@@ -134,9 +143,8 @@
   padding: 0 var(--scheduler-s2);
   border-right: 1px solid var(--scheduler-edge);
   border-bottom: 1px solid var(--scheduler-edge);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  /* A long name takes the lines it needs, as in the rows below: never cut. */
+  overflow-wrap: anywhere;
   text-align: left;
   font-weight: 400;
 }
@@ -421,12 +429,6 @@
 
   .sheet table {
     min-width: calc(var(--scheduler-u) * 200);
-  }
-
-  .sheet td,
-  .sheet th {
-    white-space: normal;
-    overflow-wrap: anywhere;
   }
 
   .row {

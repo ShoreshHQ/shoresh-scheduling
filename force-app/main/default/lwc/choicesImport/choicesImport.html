@@ -11,7 +11,10 @@
           >Import Choices</span
         >
         <template lwc:if={isCards}>
-          <span class="scheduler-item file-name" data-id="file-name"
+          <span
+            class="scheduler-item file-name"
+            title={fileName}
+            data-id="file-name"
             >{fileName}</span
           >
         </template>

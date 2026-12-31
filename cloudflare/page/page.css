@@ -484,6 +484,8 @@ main {
   /* Beside the times, which stay at the left on a phone (below). */
   position: sticky;
   left: calc(var(--scheduler-head-w) + var(--scheduler-s2));
+  /* And inside the far edge: a cell partly past it shows its words whole where they fit. */
+  right: var(--scheduler-s2);
 }
 
 .cell_set-time.cell_wide .cell-words {
