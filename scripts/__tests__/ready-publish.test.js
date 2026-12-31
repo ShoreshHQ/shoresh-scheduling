@@ -1,7 +1,7 @@
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { execFileSync, spawnSync } = require("child_process");
+const { execFileSync, spawn, spawnSync } = require("child_process");
 const { createSeal } = require("./data/sealed-run");
 const ready = require("../ready");
 const record = require("../ready-record");
@@ -171,13 +171,22 @@ describe("CI-15: pushing with the record", () => {
     expect(Object.keys(remote())).toEqual(["HEAD", "refs/heads/main"]);
   });
 
-  it("takes the throwaway branch away when stopped part way (Ctrl-C)", () => {
+  it("takes the throwaway branch away when stopped part way (Ctrl-C)", async () => {
     passes();
     seal.expect(
       "git",
-      `#!/bin/bash\nexport GIT_ALLOW_PROTOCOL=file GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1\n${JSON.stringify(realGit)} "$@" || exit\ncase "$*" in push*refs/heads/wip/*) kill -INT $PPID; kill -INT $$ ;; esac\n`
+      `#!/bin/bash\nexport GIT_ALLOW_PROTOCOL=file GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1\n${JSON.stringify(realGit)} "$@" || exit\ncase "$*" in push*refs/heads/wip/*) kill -INT 0; sleep 5 ;; esac\n`
     );
-    expect(tool("--push").status).not.toBe(0);
+    // Ctrl-C reaches every program of the terminal's group, so ready has a group of its own here.
+    const ended = await new Promise((done) =>
+      spawn(process.execPath, [READY, "--push"], {
+        cwd: work,
+        env,
+        detached: true,
+        stdio: "ignore"
+      }).on("close", done)
+    );
+    expect(ended).not.toBe(0);
     expect(events()).toEqual([]);
     expect(Object.keys(remote())).toEqual(["HEAD", "refs/heads/main"]);
   });
