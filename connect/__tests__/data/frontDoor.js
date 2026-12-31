@@ -36,7 +36,7 @@ const ran = new Map();
 
 /** One tools/call: the answer as MCP gives it, and everything that went to the camp. */
 async function through(name, input, { answer, ...options } = {}) {
-  const made = { name, answer, sent: [], asked: [] };
+  const made = { name, answer, sent: [], answered: [], asked: [] };
   calls.push(made);
   let client;
   const run = options.run
@@ -44,8 +44,12 @@ async function through(name, input, { answer, ...options } = {}) {
         if (/IsSandbox/.test(decodeURIComponent(String(args[3])))) {
           return SALESFORCE;
         }
-        if (args[0] === "api") made.sent.push(requestSent(args, stdin));
-        return options.run(args, stdin, ...rest);
+        if (args[0] !== "api") return options.run(args, stdin, ...rest);
+        const at = made.sent.push(requestSent(args, stdin)) - 1;
+        const out = await options.run(args, stdin, ...rest);
+        // Each request's status, beside what was sent: a refused one proves nothing.
+        made.answered[at] = Number(/^HTTP\/[\d.]+ (\d{3})/m.exec(out)?.[1]);
+        return out;
       }
     : undefined;
   const said = await handle(
@@ -145,9 +149,24 @@ function equalTo({ sent, told }, shown) {
   }
 }
 
-/** A proof is of the action working: something went to the camp, and the answer is no error. */
+/**
+ * A proof is of the action working: the answer is no error, and Shoresh took what was sent. An
+ * action that writes needs a request that writes: not a read, and for an import not its review
+ * (the save carries the plan, or save: true); run_script needs one of its calls taken.
+ */
 function succeeded(name, made) {
-  expect([name, made.sent.length > 0, Boolean(made.result.isError)]).toEqual([
+  const action = byName(name);
+  const writes = action?.method === "POST";
+  const saves = Boolean(action?.inputSchema.properties.save);
+  const taken = made.sent.filter(
+    ([method, , body], i) =>
+      made.answered[i] >= 200 &&
+      made.answered[i] < 300 &&
+      (!writes ||
+        (method !== "GET" &&
+          (!saves || body?.save === true || body?.plan !== undefined)))
+  );
+  expect([name, taken.length > 0, Boolean(made.result.isError)]).toEqual([
     name,
     true,
     false

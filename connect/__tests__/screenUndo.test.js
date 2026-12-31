@@ -221,7 +221,7 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
     ).toEqual({
       ok: false,
       status: 400,
-      text: `Locked: Bunk 2 · Monday · Period 2 ${DECIDES}`
+      text: `Locked: Bunk 2 · Monday · Period 2. ${DECIDES}`
     });
     const unknown = await asked({
       group: "Bunk 1",
@@ -567,7 +567,7 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
     expect(refused).toEqual({
       ok: false,
       status: 400,
-      text: `Locked: Bunk 2 · Monday · Period 2 ${DECIDES}`
+      text: `Locked: Bunk 2 · Monday · Period 2. ${DECIDES}`
     });
   });
 

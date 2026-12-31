@@ -2190,7 +2190,7 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(locked.done).toEqual({
       ok: false,
       status: 400,
-      text: `Locked: Bunk 2 · Monday · Period 2 ${DECIDES}`
+      text: `Locked: Bunk 2 · Monday · Period 2. ${DECIDES}`
     });
     expect(locked.seen).toHaveLength(1);
     const changed = await send("take_out_cell", {
@@ -2445,7 +2445,7 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(done).toEqual({
       ok: false,
       status: 400,
-      text: `Locked: Bunk 2 · Monday · Period 2 ${DECIDES}`
+      text: `Locked: Bunk 2 · Monday · Period 2. ${DECIDES}`
     });
     // Only the week was read: nothing was sent to be saved.
     expect(seen).toHaveLength(1);
@@ -2632,7 +2632,7 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(locked.done).toEqual({
       ok: false,
       status: 400,
-      text: `Locked: Bunk 2 · Monday · Period 2 ${DECIDES}`
+      text: `Locked: Bunk 2 · Monday · Period 2. ${DECIDES}`
     });
     expect(locked.seen).toHaveLength(1);
     const unknown = await send({
@@ -2832,7 +2832,7 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(locked.done).toEqual({
       ok: false,
       status: 400,
-      text: `Locked: Bunk 2 · Monday · Period 2 ${DECIDES}`
+      text: `Locked: Bunk 2 · Monday · Period 2. ${DECIDES}`
     });
     expect(locked.seen).toHaveLength(1);
   });
@@ -5420,7 +5420,9 @@ describe("Shoresh for AI tools and the command line", () => {
       d: "Sunday",
       p: "Period 1"
     });
-    door.shows("import_choices", {
+    // The review, which saves nothing: the proof is the save below.
+    const reviewed = door.calls().at(-1);
+    expect({ sent: reviewed.sent, told: reviewed.told }).toEqual({
       sent: [
         ["GET", "/services/apexrest/v1/import_choices?season=Summer+2027"],
         [
