@@ -1,0 +1,795 @@
+/**
+ * @jest-environment node
+ */
+/**
+ * Signing in to a camp's online Shoresh through Cloudflare Access (docs/conversion/
+ * connector-online.md, decision 2), against a stand-in Access and stand-in credential tools: no
+ * test reaches a real browser, credential store or web address.
+ */
+const fs = require("fs");
+const http = require("http");
+const os = require("os");
+const path = require("path");
+const mockArguments = [];
+jest.mock("child_process", () => {
+  const real = jest.requireActual("child_process");
+  return {
+    ...real,
+    // Only the stand-in tools, run by this Node: a mistake can't reach the real ones.
+    execFile: (file, args, ...rest) => {
+      mockArguments.push([file, ...args].join(" "));
+      if (file !== process.execPath)
+        throw new Error(`A test tried to start ${file}`);
+      return real.execFile(file, args, ...rest);
+    }
+  };
+});
+const { execFile } = require("child_process");
+const { campSignIn, sharedFolder } = require("../places/online/sign-in");
+const { credentialStore } = require("../places/online/credential-store");
+const { openBrowser } = require("../places/online/browser");
+const { inTurn, NO_TURN } = require("../places/online/turns");
+const { standInAccess, TEAM } = require("./data/standInAccess");
+
+const MINUTE = 60 * 1000;
+const TOOL = path.join(__dirname, "data", "credentialTool.js");
+const SYSTEMS = ["darwin", "win32", "linux"];
+const NAMES =
+  "Your AI can read what's in Shoresh, campers' names included. What it reads goes to the AI company you chose.";
+
+let home, tools, folder, access, clock, realEnv, printed;
+beforeEach(async () => {
+  home = fs.mkdtempSync(path.join(os.tmpdir(), "camp-sign-in-"));
+  tools = fs.mkdtempSync(path.join(os.tmpdir(), "stand-in-tools-"));
+  folder = path.join(home, "Shoresh");
+  realEnv = { ...process.env };
+  for (const name of ["HOME", "USERPROFILE", "TMPDIR", "TEMP", "TMP"])
+    process.env[name] = home;
+  mockArguments.length = 0;
+  clock = Date.now();
+  access = await standInAccess();
+  printed = [];
+  for (const stream of [process.stdout, process.stderr])
+    jest.spyOn(stream, "write").mockImplementation((text) => {
+      printed.push(String(text));
+      return true;
+    });
+  for (const say of ["log", "info", "warn", "error", "debug"])
+    jest
+      .spyOn(console, say)
+      .mockImplementation((...words) => printed.push(words.join(" ")));
+});
+afterEach(async () => {
+  jest.restoreAllMocks();
+  await access.close();
+  Object.assign(process.env, realEnv);
+  for (const name of ["HOME", "USERPROFILE", "TMPDIR", "TEMP", "TMP"])
+    if (realEnv[name] === undefined) delete process.env[name];
+  for (const made of [home, tools])
+    fs.rmSync(made, { recursive: true, force: true });
+});
+
+const storeOn = (platform) =>
+  credentialStore({
+    platform,
+    tool: [process.execPath, TOOL, platform, tools]
+  });
+/** One AI app's copy of the connector. */
+const app = (more = {}) =>
+  campSignIn({
+    address: access.address,
+    store: storeOn("linux"),
+    openBrowser: access.browse,
+    folder,
+    fetch: access.fetch,
+    now: () => clock,
+    limit: 10 * 1000,
+    ...more
+  });
+const keptNow = () =>
+  fs.existsSync(path.join(tools, "kept.json"))
+    ? Object.values(
+        JSON.parse(fs.readFileSync(path.join(tools, "kept.json"), "utf8"))
+      ).map((secret) =>
+        Buffer.from(secret.replace("shoresh1.", ""), "base64url").toString()
+      )
+    : [];
+const misbehave = (mode) => fs.writeFileSync(path.join(tools, "mode"), mode);
+const askedOf = (at) => access.requests.filter((r) => r.url.pathname === at);
+
+describe("signing in", () => {
+  it.each(SYSTEMS)(
+    "signsInOnceAndAsksAsThePerson: with %s's store, one page in the browser, then the camp answers",
+    async (platform) => {
+      const one = app({ store: storeOn(platform) });
+      expect(await one.ask("/read")).toMatchObject({
+        ok: false,
+        reason: "signed-out"
+      });
+      expect(await one.signIn()).toEqual({
+        ok: true,
+        text: "You're signed in to your camp's Shoresh."
+      });
+      expect(await one.ask("/read")).toEqual({
+        ok: true,
+        status: 200,
+        body: '{"asked":"/read"}'
+      });
+      // Kept: the app closed and opened again, and another app, need no page.
+      const other = app({ store: storeOn(platform) });
+      expect((await other.ask("/read")).status).toBe(200);
+      expect((await other.signIn()).ok).toBe(true);
+      expect(access.pages).toBe(1);
+      expect(access.renewals).toBe(0);
+    }
+  );
+
+  it("proofIsSent: the page gets a state and a challenge, and the code is spent with the verifier it was made from", async () => {
+    await app().signIn();
+    const [page] = askedOf("/oauth/authorization");
+    const [spent] = askedOf("/oauth/token");
+    const asked = Object.fromEntries(page.url.searchParams);
+    const { code_verifier: verifier } = Object.fromEntries(
+      new URLSearchParams(spent.body)
+    );
+    expect(asked.state.length).toBeGreaterThanOrEqual(43);
+    expect(verifier.length).toBeGreaterThanOrEqual(43);
+    expect(asked.code_challenge).toBe(
+      require("crypto")
+        .createHash("sha256")
+        .update(verifier)
+        .digest("base64url")
+    );
+    // Cloudflare misreads any other first character.
+    expect(asked.code_challenge).toMatch(/^[A-Za-z0-9]/);
+    expect(page.url.href).not.toContain(verifier);
+  });
+
+  it("everyRequestNamesTheProgram", async () => {
+    const one = app();
+    await one.signIn();
+    await one.ask("/read", {
+      headers: { "user-agent": "", Authorization: "x" }
+    });
+    clock += 16 * MINUTE;
+    await one.ask("/read");
+    await one.disconnect();
+    // All but the stand-in browser's own.
+    const ours = access.requests.filter(
+      (r) => r.url.pathname !== "/oauth/authorization"
+    );
+    expect(ours.length).toBeGreaterThanOrEqual(8);
+    for (const { url, headers } of ours)
+      expect([url.pathname, headers["user-agent"]]).toEqual([
+        url.pathname,
+        expect.stringMatching(/^Shoresh-Connector\//)
+      ]);
+  });
+
+  it("onlyThisComputerCanAnswer: it listens on 127.0.0.1 alone, and stops once answered", async () => {
+    const heard = [];
+    const listen = http.Server.prototype.listen;
+    jest.spyOn(http.Server.prototype, "listen").mockImplementation(function (
+      ...args
+    ) {
+      this.on("listening", () => heard.push([this, this.address().address]));
+      return listen.apply(this, args);
+    });
+    await app().signIn();
+    expect(heard.map(([, at]) => at)).toEqual(["127.0.0.1"]);
+    expect(heard[0][0].listening).toBe(false);
+  });
+
+  it("onlyTheRightAnswerIsHeard: a wrong or missing state, another host's name or another page is turned away, and the wait goes on", async () => {
+    const turnedAway = [];
+    const { ok } = await app({
+      openBrowser: async (page) => {
+        const said = await access.fetch(page, { redirect: "manual" });
+        const back = said.headers.get("location");
+        const right = new URL(back).searchParams.get("state");
+        for (const wrong of [
+          back.replace(right, "x".repeat(right.length)),
+          back.replace(`state=${right}`, ""),
+          `${back}&state=${right}`,
+          back.replace("/answer", "/other"),
+          back.replace("/answer", "//")
+        ])
+          turnedAway.push((await fetch(wrong)).status);
+        turnedAway.push(
+          await new Promise((resolve) => {
+            http.get(back, { headers: { Host: "evil.example" } }, (r) => {
+              r.resume();
+              resolve(r.statusCode);
+            });
+          })
+        );
+        expect(askedOf("/oauth/token")).toHaveLength(0);
+        access.visit(back);
+        return true;
+      }
+    }).signIn();
+    expect(turnedAway).toEqual([404, 404, 404, 404, 404, 404]);
+    expect(ok).toBe(true);
+  });
+
+  it("thePageAfterwards: says campers' names are read, and holds no code or token", async () => {
+    await app().signIn();
+    await app().disconnect();
+    access.letIn = false;
+    await app().signIn();
+    expect(access.left).toHaveLength(2);
+    const [good, bad] = access.left;
+    expect(good).toContain(NAMES);
+    expect(bad).toContain("ask the person who runs Shoresh at your camp");
+    const page = askedOf("/oauth/token").map((r) =>
+      new URLSearchParams(r.body).get("code")
+    );
+    for (const secret of [...access.issued, ...page.filter(Boolean)])
+      for (const html of access.left) expect(html).not.toContain(secret);
+    expect(good + bad).not.toMatch(/<script|<a |<img|http/i);
+  });
+
+  it.each([
+    "https://camp.example/connector",
+    "https://ai.camp.example",
+    "https://camp.example/connector/"
+  ])(
+    "aWholeAddress: %s works, and nothing outside it is asked as the person",
+    async (address) => {
+      await access.close();
+      access = await standInAccess(address);
+      const one = app();
+      expect((await one.signIn()).ok).toBe(true);
+      const base = new URL(address).pathname.replace(/\/$/, "");
+      expect((await one.ask("/me")).body).toBe(`{"asked":"${base}/me"}`);
+      const before = access.requests.length;
+      for (const out of ["@evil.example/", ".evil.example/", "evil"])
+        expect((await one.ask(out)).reason).toMatch(/elsewhere|unexpected/);
+      if (base) expect((await one.ask("/../admin")).reason).toBe("elsewhere");
+      expect(access.requests).toHaveLength(before);
+    }
+  );
+
+  it("twoAppsAtOnce: started together, they open one page", async () => {
+    const said = await Promise.all([app().signIn(), app().signIn()]);
+    expect(said.map((s) => s.ok)).toEqual([true, true]);
+    expect(access.pages).toBe(1);
+  });
+});
+
+describe("staying signed in", () => {
+  it("renewsQuietly: past 15 minutes, and again with the new renewal token", async () => {
+    const one = app();
+    await one.signIn();
+    for (const renewals of [1, 2]) {
+      clock += 16 * MINUTE;
+      expect((await one.ask("/read")).status).toBe(200);
+      expect(access.renewals).toBe(renewals);
+    }
+    expect(access.pages).toBe(1);
+  });
+
+  it("twoRenewingAtOnceSpendOne", async () => {
+    const apps = [app(), app(), app()];
+    await apps[0].signIn();
+    for (const one of apps) await one.ask("/read");
+    clock += 16 * MINUTE;
+    const said = await Promise.all(
+      apps.flatMap((one) => [one.ask("/read"), one.ask("/read")])
+    );
+    expect(said.map((s) => s.status)).toEqual([200, 200, 200, 200, 200, 200]);
+    expect(access.renewals).toBe(1);
+  });
+
+  it("aClockSetBackRenews: a token from the future isn't trusted", async () => {
+    const one = app();
+    await one.signIn();
+    clock -= 60 * MINUTE;
+    expect((await one.ask("/read")).status).toBe(200);
+    expect(access.renewals).toBe(1);
+  });
+
+  it("takenAway: after the person leaves the People list, one plain sentence, a few requests and nothing kept", async () => {
+    const one = app();
+    await one.signIn();
+    access.letIn = false;
+    const before = access.requests.length;
+    const said = await one.ask("/read");
+    expect(said).toEqual({
+      ok: false,
+      reason: "ended",
+      text: "You're no longer signed in to your camp's Shoresh: sign in again, and if it doesn't let you in, ask the person who runs Shoresh at your camp."
+    });
+    expect(access.requests.length - before).toBeLessThanOrEqual(3);
+    expect(keptNow()).toEqual([]);
+    const after = access.requests.length;
+    expect((await one.ask("/read")).ok).toBe(false);
+    expect(access.requests).toHaveLength(after);
+  });
+
+  it("theCampRefusesEveryToken: it stops, forgets the sign-in, and signing in opens the page", async () => {
+    const one = app();
+    await one.signIn();
+    access.works = false;
+    const before = access.requests.length;
+    expect((await one.ask("/read")).reason).toBe("ended");
+    expect(access.requests.length - before).toBeLessThanOrEqual(5);
+    expect(keptNow()).toEqual([]);
+    access.works = true;
+    expect((await one.signIn()).ok).toBe(true);
+    expect(access.pages).toBe(2);
+  });
+
+  it("storeAndServerDisagree: a renewal already spent means signing in again, even if the store won't let go of it", async () => {
+    const one = app();
+    await one.signIn();
+    access.endAllTokens();
+    clock += 16 * MINUTE;
+    misbehave("stuck");
+    expect((await one.ask("/read")).reason).toBe("ended");
+    expect(access.renewals).toBe(1);
+    expect((await one.signIn()).ok).toBe(true);
+    expect([access.pages, access.renewals]).toEqual([2, 1]);
+    expect((await one.ask("/read")).status).toBe(200);
+  });
+
+  it("noAnswerKeepsTheSignIn: a renewal Access couldn't answer, or a firewall's page, loses nothing", async () => {
+    const one = app();
+    await one.signIn();
+    clock += 16 * MINUTE;
+    for (const status of [503, 403]) {
+      access.change["/oauth/token"] = { status, headers: {}, body: "<html>" };
+      expect((await one.ask("/read")).reason).toBe("no-answer");
+      expect((await one.signIn()).reason).toBe("no-answer");
+    }
+    delete access.change["/oauth/token"];
+    expect((await one.ask("/read")).status).toBe(200);
+    expect(access.pages).toBe(1);
+  });
+
+  it.each(["locked", "forgets", "missing"])(
+    "noStore (%s): the sign-in is in memory only, renews there, and says so",
+    async (mode) => {
+      if (mode !== "missing") misbehave(mode);
+      const store =
+        mode === "missing"
+          ? credentialStore({ platform: "plan9" })
+          : storeOn("linux");
+      const one = app({ store });
+      const said = await one.signIn();
+      expect(said.ok).toBe(true);
+      expect(said.text).toMatch(/until your AI app closes/);
+      expect(keptNow()).toEqual([]);
+      if (mode === "locked") return; // a locked store is asked again, and says so
+      clock += 16 * MINUTE;
+      expect((await one.ask("/read")).status).toBe(200);
+      expect((await app({ store }).ask("/read")).reason).toBe("signed-out");
+    }
+  );
+});
+
+describe("Disconnect", () => {
+  it("removesIt: from the store, at Access, and for the other AI app at its next request", async () => {
+    const [one, other] = [app(), app()];
+    await one.signIn();
+    await other.ask("/read");
+    const before = askedOf("/read").length;
+    expect(await one.disconnect()).toEqual({
+      ok: true,
+      text: "Your AI is disconnected from your camp's Shoresh on this computer."
+    });
+    expect(keptNow()).toEqual([]);
+    expect(askedOf("/oauth/revoke")).toHaveLength(1);
+    for (const each of [one, other])
+      expect((await each.ask("/read")).reason).toBe("signed-out");
+    expect(askedOf("/read")).toHaveLength(before);
+    expect((await one.disconnect()).ok).toBe(true); // again: nothing to remove
+  });
+
+  it("saysWhenItCouldNot: a locked store still holds it", async () => {
+    const one = app();
+    await one.signIn();
+    misbehave("locked");
+    expect((await one.disconnect()).reason).toBe("not-removed");
+  });
+
+  it("whileThePageIsOpen: finishing the page afterwards doesn't sign in again", async () => {
+    const said = await app({
+      openBrowser: async (page) => {
+        await app().disconnect();
+        return access.browse(page);
+      }
+    }).signIn();
+    expect(said.reason).toBe("signed-out");
+    expect(keptNow()).toEqual([]);
+  });
+});
+
+describe("what is refused, each in its own sentence", () => {
+  it.each([
+    "http://camp.example",
+    "camp.example",
+    "https://user:pass@camp.example",
+    "https://camp.example?x=1",
+    "https://camp.example/#x",
+    "file:///etc/passwd",
+    "",
+    undefined
+  ])("notAnAddress: %s", async (address) => {
+    const one = app({ address });
+    for (const said of [
+      await one.signIn(),
+      await one.ask("/read"),
+      await one.disconnect()
+    ])
+      expect(said.reason).toBe("address");
+    expect(access.requests).toHaveLength(0);
+  });
+
+  const evil = "https://evil.example";
+  const ABOUT_CAMP = "/.well-known/cloudflare-access-protected-resource/";
+  const to = (at) => ({ status: 302, headers: { Location: at }, body: "" });
+  const pointing = (at) => ({
+    status: 401,
+    headers: { "WWW-Authenticate": `Bearer resource_metadata="${at}"` },
+    body: ""
+  });
+  it.each([
+    ["the camp sends us to another host", { "/": to(evil) }],
+    ["its page is at another host", { "/": pointing(`${evil}/x`) }],
+    ["its page is at Access, not the camp", { "/": pointing(`${TEAM}/x`) }],
+    ["its page isn't https", { "/": pointing("http://camp.example/x") }],
+    ["its page sends us on", { [ABOUT_CAMP]: to(evil) }],
+    ["the camp is another", {}, { campAbout: { resource: evil } }],
+    [
+      "the camp is a longer name",
+      {},
+      { campAbout: { resource: "https://camp.example.evil.example" } }
+    ],
+    [
+      "it is for another folder",
+      {},
+      { campAbout: { resource: "https://camp.example/other" } }
+    ],
+    [
+      "its sign-in is elsewhere",
+      {},
+      { campAbout: { authorization_servers: [evil] } }
+    ],
+    [
+      "its sign-in only looks like Cloudflare's",
+      {},
+      {
+        campAbout: {
+          authorization_servers: ["https://x.cloudflareaccess.com.evil.example"]
+        }
+      }
+    ],
+    ["the sign-in says it is another", {}, { about: { issuer: evil } }],
+    ...["authorization", "token", "registration", "revocation"].flatMap(
+      (which) =>
+        [
+          `${evil}/x`,
+          "https://another-team.cloudflareaccess.com/x",
+          `${TEAM.replace("https", "http")}/x`
+        ].map((at) => [
+          `its ${which} address is ${at}`,
+          {},
+          { about: { [`${which}_endpoint`]: at } }
+        ])
+    ),
+    ["registering sends us on", { "/oauth/registration": to(evil) }],
+    ["the token's address sends us on", { "/oauth/token": to(evil) }],
+    [
+      "the token would break a header",
+      {
+        "/oauth/token": {
+          status: 200,
+          headers: {},
+          body: '{"access_token":"oauth:a\\nb","token_type":"bearer"}'
+        }
+      }
+    ]
+  ])("somewhereUnexpected: %s", async (what, change, more = {}) => {
+    Object.assign(access.change, change);
+    Object.assign(access, more);
+    const browse = jest.fn(access.browse);
+    const said = await app({ openBrowser: browse }).signIn();
+    expect(said.reason).toBe("elsewhere");
+    expect(keptNow()).toEqual([]);
+    if (!what.includes("the token")) expect(browse).not.toHaveBeenCalled();
+  });
+
+  it("anotherServersAnswer: an answer that names another sign-in server is refused (RFC 9207)", async () => {
+    const said = await app({
+      openBrowser: async (page) => {
+        const r = await access.fetch(page, { redirect: "manual" });
+        access.visit(`${r.headers.get("location")}&iss=${evil}`);
+        return true;
+      }
+    }).signIn();
+    expect(said.reason).toBe("elsewhere");
+    expect(askedOf("/oauth/token")).toHaveLength(0);
+  });
+
+  it("eachFailureHasItsOwnPlainSentence", async () => {
+    const answerWith = (error) => async (page) => {
+      const back = new URL(new URL(page).searchParams.get("redirect_uri"));
+      back.searchParams.set("error", error);
+      back.searchParams.set("state", new URL(page).searchParams.get("state"));
+      access.visit(back.href);
+      return true;
+    };
+    const cut = (code) => async () => {
+      throw Object.assign(new TypeError("fetch failed"), { cause: { code } });
+    };
+    const root = (change) => () => {
+      access.change["/"] = change;
+    };
+    const cases = [
+      ["not-on", {}, root(to(`${TEAM}/cdn-cgi/access/login`))],
+      ["not-on", {}, root({ status: 200, headers: {}, body: "" })],
+      [
+        "not-on",
+        {},
+        () => (access.about = { registration_endpoint: undefined })
+      ],
+      [
+        "not-on",
+        {},
+        () => (access.about = { code_challenge_methods_supported: ["plain"] })
+      ],
+      ["no-answer", { fetch: cut("ECONNREFUSED") }],
+      ["no-answer", {}, root({ status: 502, headers: {}, body: "" })],
+      [
+        "no-answer",
+        { timeout: 50 },
+        () => (access.change["/"] = () => new Promise(() => {}))
+      ],
+      ["closed", { openBrowser: answerWith("access_denied") }],
+      ["timed-out", { openBrowser: async () => true, limit: 50 }],
+      ["refused", {}, () => (access.letIn = false)],
+      ["refused", { openBrowser: answerWith("invalid_request") }],
+      ["clock", { fetch: cut("CERT_NOT_YET_VALID") }],
+      ["clock", { fetch: cut("CERT_HAS_EXPIRED") }],
+      ["no-browser", { openBrowser: async () => false }]
+    ];
+    const sentences = {};
+    for (const [reason, more, prepare] of cases) {
+      Object.assign(access, { change: {}, about: {}, letIn: true });
+      prepare?.();
+      const said = await app(more).signIn();
+      expect([reason, said.ok, said.reason]).toEqual([reason, false, reason]);
+      sentences[reason] = said.text;
+      expect(said.text).toMatch(/^[A-Z][^.]*\.$/); // one sentence
+      expect(said.text).not.toMatch(
+        /oauth|token|cloudflare|access\b|server|port|http|certificate|\d{3}/i
+      );
+    }
+    const said = Object.values(sentences);
+    expect(said).toHaveLength(7);
+    expect(new Set(said).size).toBe(7);
+  });
+});
+
+describe("the token is nowhere but the store", () => {
+  /** Every file under the home, by name and content. */
+  const files = (dir) =>
+    fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+      const full = path.join(dir, entry.name);
+      return entry.isDirectory()
+        ? [full, ...files(full)]
+        : [full, fs.readFileSync(full, "latin1")];
+    });
+  const forms = (token) => [
+    token,
+    encodeURIComponent(token),
+    token.replace("oauth:", ""),
+    Buffer.from(token).toString("base64").replace(/=+$/, "").slice(0, -2),
+    Buffer.from(token).toString("hex")
+  ];
+
+  it.each(SYSTEMS)(
+    "searchedEverywhere: %s, through signing in, renewing, being refused and disconnecting",
+    async (platform) => {
+      const store = storeOn(platform);
+      const one = app({ store });
+      const answers = [];
+      const during = [];
+      const look = () => during.push(...files(home));
+      answers.push(await one.signIn());
+      look();
+      answers.push(await one.ask("/read"));
+      clock += 16 * MINUTE;
+      answers.push(await one.ask("/read"));
+      look();
+      access.change["/oauth/token"] = (r) => ({
+        status: 500,
+        headers: {},
+        body: r.body // an unkind server says the token back
+      });
+      clock += 16 * MINUTE;
+      answers.push(await one.ask("/read"));
+      access.change = {};
+      const throwing = app({
+        store,
+        fetch: async (url, { headers, body }) => {
+          throw new Error(`${headers.get("authorization")} ${body}`);
+        }
+      });
+      answers.push(await throwing.ask("/read"));
+      answers.push(await one.ask("/read"));
+      access.letIn = false;
+      answers.push(await one.ask("/read"));
+      access.letIn = true;
+      answers.push(await one.signIn());
+      answers.push(await one.disconnect());
+      look();
+
+      const places = {
+        files: during,
+        arguments: [
+          ...mockArguments,
+          fs.readFileSync(path.join(tools, "arguments.txt"), "utf8")
+        ],
+        "what was printed": printed,
+        answers: [
+          ...answers.map((a) => JSON.stringify(a)),
+          require("util").inspect([one, throwing], { depth: 9 })
+        ],
+        "web addresses": access.requests.map((r) => r.url.href),
+        pages: access.left
+      };
+      expect(access.issued.length).toBeGreaterThanOrEqual(6);
+      const found = Object.entries(places).flatMap(([place, texts]) => {
+        expect([
+          place,
+          texts.length > 0 || place === "what was printed"
+        ]).toEqual([place, true]);
+        return access.issued.some((token) =>
+          forms(token).some((f) => texts.some((text) => text.includes(f)))
+        )
+          ? [place]
+          : [];
+      });
+      expect(found).toEqual([]);
+    }
+  );
+});
+
+describe("the credential store", () => {
+  const key = "abc123";
+  it.each(SYSTEMS)("keepsReadsAndRemoves: %s", async (platform) => {
+    const store = storeOn(platform);
+    expect(await store.read(key)).toEqual({ state: "none" });
+    expect(await store.write(key, 'one "two" ü', "camp.example")).toBe(true);
+    expect(await store.write(key, "second", "camp.example")).toBe(true);
+    expect(await store.read(key)).toEqual({ state: "found", value: "second" });
+    expect(await store.remove(key)).toBe(true);
+    expect(await store.remove(key)).toBe(true);
+    expect(await store.read(key)).toEqual({ state: "none" });
+    expect(await store.write(key, "x".repeat(9000), "camp.example")).toBe(
+      false
+    );
+    misbehave("forgets");
+    expect(await store.write(key, "lost", "camp.example")).toBe(false);
+    misbehave("locked");
+    expect(await store.read(key)).toEqual({ state: "failed" });
+    expect(await store.remove(key)).toBe(false);
+  });
+
+  it("theSystemsOwnTool: is started by its whole path, never looked for", async () => {
+    for (const [platform, tool] of [
+      ["darwin", "/usr/bin/security"],
+      [
+        "win32",
+        "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
+      ],
+      ["linux", /^\/(usr|run)\/.*\/secret-tool$/]
+    ]) {
+      mockArguments.length = 0;
+      await expect(
+        credentialStore({ platform, env: {} }).read(key)
+      ).rejects.toThrow("A test tried to start");
+      expect(mockArguments[0].split(/ (?=find|lookup|-NoProfile)/)[0]).toEqual(
+        typeof tool === "string" ? tool : expect.stringMatching(tool)
+      );
+    }
+  });
+
+  it("aStoreThatIsNotThere: is absent, not empty", async () => {
+    const store = credentialStore({ platform: "freebsd" });
+    expect(await store.read(key)).toEqual({ state: "absent" });
+    expect(await store.write(key, "x", "camp.example")).toBe(false);
+    expect(await store.remove(key)).toBe(true);
+  });
+});
+
+describe("the browser", () => {
+  it("opensOnlyHttps, by each system's own way, with the page as one argument", async () => {
+    const page = "https://camp.example/?a=1&b=2";
+    for (const [platform, file] of [
+      ["darwin", "/usr/bin/open"],
+      ["win32", "C:\\Windows\\System32\\rundll32.exe"],
+      ["linux", "xdg-open"]
+    ]) {
+      const run = jest.fn((f, args, options, done) => done(null));
+      expect(await openBrowser(page, { run, platform, env: {} })).toBe(true);
+      expect(run.mock.calls[0][0]).toBe(file);
+      expect(run.mock.calls[0][1].at(-1)).toBe(page);
+      run.mockImplementation((f, args, options, done) => done(new Error("no")));
+      expect(await openBrowser(page, { run, platform, env: {} })).toBe(false);
+      run.mockClear();
+      expect(await openBrowser("file:///x", { run, platform })).toBe(false);
+      expect(run).not.toHaveBeenCalled();
+    }
+  });
+});
+
+describe("turns", () => {
+  const times = { hold: MINUTE, wait: 5000 };
+  const TURNS = require.resolve("../places/online/turns");
+
+  it("oneAtATime: work in the same turn never overlaps", async () => {
+    let inside = 0;
+    let most = 0;
+    await Promise.all(
+      Array.from({ length: 8 }, () =>
+        inTurn(folder, "camp", times, async () => {
+          most = Math.max(most, ++inside);
+          await new Promise((r) => setTimeout(r, 5));
+          inside--;
+        })
+      )
+    );
+    expect(most).toBe(1);
+    expect(fs.readdirSync(folder)).toEqual([]);
+  });
+
+  it("aHolderThatCrashed: its turn is nobody's, at once", async () => {
+    // Another program takes a long turn, and is killed in it.
+    const child = execFile(process.execPath, [
+      "-e",
+      `require(${JSON.stringify(TURNS)}).inTurn(${JSON.stringify(folder)}, "camp", { hold: 600000, wait: 0 }, () => { console.log("in"); return new Promise(() => setInterval(() => {}, 1000)); })`
+    ]);
+    const ended = new Promise((r) => child.on("exit", r));
+    try {
+      await new Promise((r) => child.stdout.once("data", r));
+      expect(
+        await inTurn(folder, "camp", { hold: MINUTE, wait: 200 }, () => "mine")
+      ).toBe(NO_TURN);
+    } finally {
+      child.kill("SIGKILL");
+      await ended;
+    }
+    expect(fs.readdirSync(folder)).toHaveLength(1);
+    expect(await inTurn(folder, "camp", times, () => "mine")).toBe("mine");
+  });
+
+  it.each([
+    ["its time is up", -1],
+    ["its time can't be right", 24 * 60 * MINUTE]
+  ])(
+    "aHolderThatHangs: while its program still runs, %s, so it is nobody's",
+    async (why, left) => {
+      fs.mkdirSync(folder, { recursive: true });
+      const file = `camp.${Date.now() + left}.${process.pid}.aa.turn`;
+      fs.writeFileSync(path.join(folder, file), "");
+      expect(
+        await inTurn(folder, "camp", { hold: MINUTE, wait: 0 }, () => "mine")
+      ).toBe("mine");
+    }
+  );
+
+  it("theFolder: is the person's own, the same for every AI app", () => {
+    expect(sharedFolder("darwin", {}, "/h")).toBe(
+      path.join("/h", "Library", "Application Support", "Shoresh")
+    );
+    expect(sharedFolder("linux", {}, "/h")).toBe(
+      path.join("/h", ".local", "state", "shoresh")
+    );
+    expect(sharedFolder("win32", { LOCALAPPDATA: "/l" }, "/h")).toBe(
+      path.join("/l", "Shoresh")
+    );
+  });
+});
