@@ -327,6 +327,7 @@ private class ElectiveBigSaveEndTest {
         Revision__c,
         Status__c,
         TimesFingerprint__c,
+        SaveDone__c,
         SaveTotal__c,
         SaveProblem__c
       FROM ElectiveRun__c
