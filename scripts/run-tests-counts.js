@@ -34,6 +34,12 @@ function runnerOf(file) {
     .relative(ROOT, path.resolve(ROOT, file))
     .split(path.sep)
     .join("/");
+  if (rel.startsWith("rulebook/differential/")) {
+    // Left out of Jest's own runs (jest.config.js): they have a command of their own.
+    throw new Error(
+      `${file} runs with npm run test:engine:differential, not here`
+    );
+  }
   if (rel.startsWith("cloudflare/app/test/")) return "walk";
   if (rel.startsWith("cloudflare/")) return "node";
   if (/(^|\/)__tests__\//.test(rel) || rel.startsWith("jest/")) return "jest";

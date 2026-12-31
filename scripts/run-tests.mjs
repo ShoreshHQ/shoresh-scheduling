@@ -10,6 +10,7 @@
  * Jest with one worker; online tests (cloudflare/test) in node's test runner from cloudflare/; the
  * online app's walks (cloudflare/app/test) the same, after the app is built from the code as it is.
  * One file at a time, each with its own line: every file named must exist and run a test.
+ * Screens' tests also run namespaced in CI (npm run test:unit:namespaced): this doesn't.
  */
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -118,7 +119,13 @@ function main() {
     );
     process.exit(2);
   }
-  const runners = new Map(files.map((file) => [file, runnerOf(file)]));
+  let runners;
+  try {
+    runners = new Map(files.map((file) => [file, runnerOf(file)]));
+  } catch (e) {
+    console.error(e.message);
+    process.exit(2);
+  }
   console.log(`On ${commitLine()}`);
   if ([...runners.values()].includes("walk")) {
     const built = buildApp();

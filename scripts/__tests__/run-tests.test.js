@@ -67,6 +67,9 @@ describe("run-tests: what a run proves", () => {
     ).toBe("jest");
     expect(runnerOf("scripts/__tests__/run-tests.test.js")).toBe("jest");
     expect(() => runnerOf("README.md")).toThrow(/Not a test file/);
+    expect(() =>
+      runnerOf("rulebook/differential/__tests__/bench.test.js")
+    ).toThrow(/npm run test:engine:differential/);
   });
 
   it("reads the runner's own count, after anything a test printed that looks like one", () => {
