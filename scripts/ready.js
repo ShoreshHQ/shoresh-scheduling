@@ -885,6 +885,16 @@ function refusal(root, { fetch = true } = {}) {
   return "";
 }
 
+const NO_LOCK = "the heavy lock wasn't got";
+
+/** What a piece took the last time it passed here. */
+function lastTime(last) {
+  if (!last) return "not timed yet";
+  const { seconds: all, files } = last;
+  const spent = all < 60 ? `${all} s` : `${Math.round(all / 60)} min`;
+  return `last time ${spent}${files > 1 ? ` for ${files} files` : ""}`;
+}
+
 async function main(argv, root, make = context, work = pieces) {
   const planOnly = argv.includes("--plan");
   const value = (flag) => {
@@ -915,6 +925,7 @@ async function main(argv, root, make = context, work = pieces) {
   ctx.changed = changed;
   const dir = recordDir(root);
   const passesFile = path.join(dir, "units.json");
+  const timesFile = path.join(dir, "times.json");
   const readPasses = () => {
     const saved = readJson(passesFile);
     return saved.version === VERSION ? saved.units : {};
@@ -922,7 +933,8 @@ async function main(argv, root, make = context, work = pieces) {
   const unchanged = () =>
     git(root, "status", "--porcelain") === "" &&
     git(root, "rev-parse", "HEAD^{tree}") === tree;
-  const lock = path.join(__dirname, "../skills/helper-brief/heavy-lock.sh");
+  const lock =
+    ctx.lock || path.join(__dirname, "../skills/helper-brief/heavy-lock.sh");
   const name = `ready-${path.basename(root).replace(/[^A-Za-z0-9._-]/g, "-")}-${process.pid}`;
   let holding = false;
   const release = () => {
@@ -957,75 +969,97 @@ async function main(argv, root, make = context, work = pieces) {
       console.log(`Not run: there is no check called "${only}".`);
       return 2;
     }
+    // What will run is worked out and said before anything does.
+    const times = readJson(timesFile);
+    const rows = [];
     for (const piece of chosen) {
       const wanted = [...piece.select(changed)];
       if (!wanted.length) continue;
-      const todo = unproved(wanted, {
-        kind: piece.kind,
-        tree,
-        passes: readPasses(),
-        select: piece.select,
-        diff: (a, b) => diffNames(root, a, b)
-      });
-      const label =
+      const left = () =>
+        unproved(wanted, {
+          kind: piece.kind,
+          tree,
+          passes: readPasses(),
+          select: piece.select,
+          diff: (a, b) => diffNames(root, a, b)
+        });
+      const name = (todo) =>
         wanted.length === 1 && wanted[0] === piece.kind
           ? piece.kind
           : `${piece.kind} (${todo.length || wanted.length} files)`;
+      const todo = left();
       if (!todo.length) {
-        already.push(label);
+        already.push(name(todo));
         continue;
       }
       // A tool this computer lacks is listed; a part that only needs installing blocks the record.
       const cannot = piece.cannot?.();
       if (cannot) {
-        notHere.push({ label, why: cannot, blocks: false });
+        notHere.push({ label: name(todo), why: cannot, blocks: false });
         continue;
       }
       const missing = piece.here();
       if (missing) {
-        notHere.push({ label, why: missing, blocks: true });
+        notHere.push({ label: name(todo), why: missing, blocks: true });
         continue;
       }
-      if (planOnly) {
-        console.log(`would run ${label}${piece.heavy ? " (heavy)" : ""}`);
-        if (todo[0] !== piece.kind)
-          for (const u of todo) console.log(`    ${u}`);
-        continue;
+      rows.push({ piece, left, name, todo });
+    }
+    if (rows.length) console.log(planOnly ? "Would run:" : "Will run:");
+    for (const { piece, name, todo } of rows) {
+      const heavy = piece.heavy ? ", heavy" : "";
+      console.log(`  - ${name(todo)}${heavy}: ${lastTime(times[piece.kind])}`);
+      if (planOnly && todo[0] !== piece.kind) {
+        for (const unit of todo) console.log(`      ${unit}`);
       }
-      console.log(`\n=== ${label}`);
-      if (piece.heavy) {
-        // Waited for like any command, so a stop signal ends the wait too.
-        holding = true;
-        const mine = await ctx.sh("bash", [
-          lock,
-          "wait",
-          name,
-          `ready: ${piece.kind}`
-        ]);
-        if (mine !== true) {
-          holding = false;
-          notHere.push({
-            label,
-            why: "the heavy lock wasn't got",
-            blocks: true
-          });
-          continue;
+    }
+    // One turn on the Mac covers every heavy step, from the first to the last of them.
+    const lastHeavy = rows.findLastIndex((row) => row.piece.heavy);
+    let refused = false;
+    const doing = planOnly ? [] : rows;
+    for (const [at, { piece, left, name: label }] of doing.entries()) {
+      const todo = left();
+      if (!todo.length) {
+        already.push(label(todo));
+      } else if (piece.heavy && refused) {
+        notHere.push({ label: label(todo), why: NO_LOCK, blocks: true });
+      } else {
+        if (piece.heavy && !holding) {
+          // Waited for like any command, so a stop signal ends the wait too.
+          holding = true;
+          const what = "ready: all its heavy steps";
+          if ((await ctx.sh("bash", [lock, "wait", name, what])) !== true) {
+            holding = false;
+            refused = true;
+            notHere.push({ label: label(todo), why: NO_LOCK, blocks: true });
+            continue;
+          }
+        }
+        console.log(`\n=== ${label(todo)}`);
+        const began = Date.now();
+        const { ok, passed: good } = await runPiece(piece, todo, ctx.sh);
+        if (!unchanged()) {
+          failed.push(`${label(todo)}: the tree changed while it ran`);
+          break;
+        }
+        const units = readPasses();
+        for (const unit of good) units[`${piece.kind}:${unit}`] = tree;
+        for (const test of (ok && piece.covers?.()) || []) {
+          units[`jest:${test}`] = tree;
+        }
+        writeJson(passesFile, { version: VERSION, units });
+        if (ok) {
+          const took = Math.round((Date.now() - began) / 1000);
+          times[piece.kind] = { seconds: took, files: todo.length };
+          writeJson(timesFile, times);
+          passed.push(label(todo));
+        } else {
+          failed.push(
+            `${label(todo)}: npm run ready -- --only "${piece.kind}"`
+          );
         }
       }
-      const { ok, passed: good } = await runPiece(piece, todo, ctx.sh);
-      release();
-      if (!unchanged()) {
-        failed.push(`${label}: the tree changed while it ran`);
-        break;
-      }
-      const units = readPasses();
-      for (const unit of good) units[`${piece.kind}:${unit}`] = tree;
-      for (const test of (ok && piece.covers?.()) || []) {
-        units[`jest:${test}`] = tree;
-      }
-      writeJson(passesFile, { version: VERSION, units });
-      if (ok) passed.push(label);
-      else failed.push(`${label}: npm run ready -- --only "${piece.kind}"`);
+      if (at === lastHeavy) release();
     }
   } finally {
     release();

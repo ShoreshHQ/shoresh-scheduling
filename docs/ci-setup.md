@@ -231,17 +231,20 @@ have been deployed to by another branch since. A push while a run is still going
 nothing is reused: hold a words-only fix until the run ends.
 
 **Ready before a push (CI-13).** `npm run ready` (`scripts/ready.js`) runs here what the change can
-affect: CI's seconds-long checks and guards (read from `ci.yml`, so a new one is picked up), prettier,
-`npm ci --dry-run` for a changed lockfile, the Jest files related to the changed files plus the tests
-that read files as text, the changed engine's coverage line, all the Worker's tests when the change
-reaches the online app, changed walk tests, the Rust core's format, Clippy and tests, and Code
-Analyzer on changed files where it is installed. A change it can't place runs a whole suite; so does
-a file moved, renamed or deleted. It runs one command at a time under the Mac's limits and the heavy
-lock, and a stop ends what it started before the lock is let go. A pass is remembered for each piece
-with the tree it passed on and which `ready` made it (in `.git/ready/`, never committed), so after a
-fix only what the fix can affect runs again. Only a run where everything passed records the commit.
-It never counts as passed what it can't run: Windows and Linux, the Apex compile and tests, the full
-browser walk, and the core's long random camps and speed guard.
+affect: CI's seconds-long checks and guards (read from `ci.yml`, so a new one is picked up),
+prettier, `npm ci --dry-run` for a changed lockfile, the Jest files related to the changed files
+plus the tests that read files as text, the changed engine's coverage line, all the Worker's tests
+when the change reaches the online app, changed walk tests, the Rust core's format, Clippy and
+tests, and Code Analyzer on changed files where it is installed. A change it can't place runs a
+whole suite; so does a file moved, renamed or deleted. It first prints what it will run and what
+each took last time, then runs one command at a time under the Mac's limits. It waits for the heavy
+lock once, before its first heavy step, keeps that one turn until its last, and lets go then, after
+a failure too, or on a stop, which first ends what it started. Don't take the lock yourself before
+running it. A pass is remembered for each piece with the tree it passed on and which `ready` made it
+(in `.git/ready/`, never committed), so after a fix only what the fix can affect runs again. Only a
+run where everything passed records the commit. It never counts as passed what it can't run: Windows
+and Linux, the Apex compile and tests, the full browser walk, and the core's long random camps and
+speed guard.
 
 When it fails, it has still run everything it picked: it lists every failure with the command that
 reruns it (`npm run ready -- --only "<name>"`), and keeps what passed, the Jest and Worker files one
