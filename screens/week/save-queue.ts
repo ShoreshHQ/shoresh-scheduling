@@ -250,6 +250,8 @@ export class SaveQueue {
     readonly plan: Extract<Plan, { is: "possible" }>;
     readonly question: Question;
   } | null = null;
+  /** The change refused and not yet dropped: off the queue, and still on the screen. */
+  #refused: Waiting | null = null;
   #said: Said | null = null;
   #sending: Promise<void> | null = null;
   /** The week couldn't be read after a save: what is saved isn't known. */
@@ -529,10 +531,13 @@ export class SaveQueue {
   #add(entry: Waiting): void {
     const before = this.#shown;
     this.#shown = made(before, entry);
-    // Made on top of what is waiting, so it carries their mark.
+    // Made on top of what is on the screen, so it carries the mark of what is there.
+    const onScreen = [this.#refused, ...this.#waiting];
     const reached = new Set(
-      this.#waiting.flatMap((one) =>
-        one.kind !== "lock" && one.behindUnsent === true ? touched(one) : []
+      onScreen.flatMap((one) =>
+        one !== null && one.kind !== "lock" && one.behindUnsent === true
+          ? touched(one)
+          : []
       )
     );
     this.#waiting = [
@@ -600,7 +605,9 @@ export class SaveQueue {
       } else if ("answer" in reply) {
         await this.#wasSaved(entry, change, reply.answer);
       } else {
+        this.#refused = entry;
         await this.#wasNot(entry, reply.failure);
+        this.#refused = null;
       }
     }
   }

@@ -1098,6 +1098,34 @@ describe("a save done whose answer the page can't read", () => {
     });
   }
 
+  it("an edit made while the week is read again over a refused one carries it, and asks nobody (CORE-6.25)", async () => {
+    const screen = await opened();
+    const { records } = screen;
+    const read = records.read.bind(records);
+    let reads = 0;
+    let during: Promise<void> | undefined;
+    records.read = () => {
+      reads += 1;
+      // The second is the one that follows the refusal: the refused value is still on the screen.
+      if (reads === 2) {
+        during = screen.do(place(cell(0, 1), "Archery"));
+      }
+      return read();
+    };
+    records.hold();
+    records.next.push("unshown");
+    void screen.do(place(cell(0, 1), "Art"));
+    void screen.do(undo);
+    const last = screen.do(place(cell(0, 1), "Swim"));
+    records.letGo(true);
+    await last;
+    await during;
+    assert.equal(records.sent.length, 3);
+    assert.equal(screen.now.byHand?.question, null);
+    assert.equal(screen.said?.split("Your change wasn't made:").length, 2);
+    assert.equal(screen.shows(0), "Swim, Art, Lunch, Hike, ^");
+  });
+
   it("an Undo or a Redo of it waiting behind it isn't sent, and that is said (CORE-6.25, LOCK-5.2)", async () => {
     const screen = await opened();
     screen.records.hold();
