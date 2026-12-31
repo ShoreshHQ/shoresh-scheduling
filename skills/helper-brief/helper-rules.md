@@ -61,7 +61,9 @@ Greg, 2026-12-30: each check runs once, and nothing goes to GitHub that could fa
 
 - Your piece stays a branch on this Mac; only a batch is pushed (`docs/ci-setup.md`, "Pieces stay on
   this Mac"). Current `main` merged in and everything committed, check it with
-  `npm run ready -- --piece`. Run a walk it names for your screen here.
+  `npm run ready -- --piece`. Run a walk it names for your screen here. The one exception: a
+  throwaway wip/ branch for the single GitHub walk a piece may have after passing here
+  (`skills/walk-the-screens`).
 - While building in `cloudflare/` or `screens/`, check types with `npm run types` (in `cloudflare/`):
   one `tsc -p` leaves out `screens/`.
 - It runs everything it picked and lists every failure at once, each with the command that reruns

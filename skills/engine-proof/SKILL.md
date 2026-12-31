@@ -23,8 +23,8 @@ first job, and every job checks out exactly that commit; every summary prints it
 
 ## Start a run on GitHub
 
-1. Commit and push the branch to prove, and the folder of patches too (a branch that only holds
-   patches is named `wip/...`). The workflow can only be started once it is on `main`.
+1. Only a batch is pushed: a piece is proved here ("Run it by hand"), or in its batch's run. The
+   batch branch holds the folder of patches. The workflow can only be started once it is on `main`.
 2. Start it. Every input is optional; these are the defaults:
 
    ```sh
@@ -110,7 +110,7 @@ rulebook's recorded answers cover that (trial, with the old build beside the new
 48 missed in camp records, one a clear gap; 0 of 48 in a same-behaviour split of the week builder,
 for 2 hours 45 minutes of machine time).
 
-1. Push the branch, then start it and watch it as above (`--ref` your own branch when it changes the script). `most` is how many each of the 4 Rust and 4
+1. On the batch branch, start it and watch it as above (`--ref` your own branch when it changes the script). `most` is how many each of the 4 Rust and 4
    TypeScript jobs tries, spread evenly over the change; raise it for a small, risky one.
    A job stops itself at 112 minutes, before GitHub does at 120 and throws its summary away. What it had no
    time for is NOT TRIED, under OUT OF TIME (TypeScript lists each by name, Rust says how many), and the job is
