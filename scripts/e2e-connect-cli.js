@@ -8,14 +8,20 @@ const path = require("path");
 const { spawnSync } = require("child_process");
 
 /** Runs one command of the connector in `shipped`; what it makes lands in `folder`. */
-function command(shipped, folder, args, env = process.env) {
+function command(
+  shipped,
+  folder,
+  args,
+  { env = process.env, timeout = 10 * 60 * 1000 } = {}
+) {
   const run = spawnSync(
     process.execPath,
     [__filename, shipped, folder, ...args],
     {
       encoding: "utf8",
       maxBuffer: 64 * 1024 * 1024,
-      env
+      env,
+      timeout
     }
   );
   return { code: run.status, out: run.stdout, err: run.stderr };

@@ -6,7 +6,7 @@
  *
  *   node scripts/e2e-connect.js
  *
- * It runs the connector as a camp gets it (the Connector static resource's connector.js and
+ * It runs the connector as a camp gets it (the Connector static resource's cli.js and
  * code.js, so the build engine and the screens' modules are there), on its own made-up camp,
  * "E2E Pinecrest (made up)", made by scripts/apex/e2e-pinecrest-seed.apex and taken out again
  * by scripts/apex/e2e-pinecrest-cleanup.apex. Every command names that camp's season, so no other
@@ -1386,8 +1386,8 @@ async function run() {
     console.error(`Someone holds the org lock (${LOCK}); try again later.`);
     return 1;
   }
-  folder = fs.mkdtempSync(path.join(os.tmpdir(), "e2e-connect-"));
   try {
+    folder = fs.mkdtempSync(path.join(os.tmpdir(), "e2e-connect-"));
     apex("e2e-pinecrest-cleanup.apex");
     apex("e2e-pinecrest-seed.apex");
     everyCommand();
@@ -1401,7 +1401,7 @@ async function run() {
     } catch (e) {
       console.error(`Cleanup didn't finish: ${e.message}`);
     }
-    fs.rmSync(folder, { recursive: true, force: true });
+    if (folder) fs.rmSync(folder, { recursive: true, force: true });
     fs.rmdirSync(LOCK);
   }
   const { text, failed } = table();

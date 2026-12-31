@@ -5,6 +5,7 @@
  * again. Not run in CI. It never reads or changes a camp whose name doesn't start with "BR ".
  */
 const fs = require("fs");
+const os = require("os");
 const path = require("path");
 const { spawnSync } = require("child_process");
 
@@ -152,10 +153,25 @@ function deployBranch() {
 
 // ---------- calls through the connector ----------
 
+/** A download's answer, its file made in a folder of this call's own, never the person's Downloads. */
+async function download(action, input, as) {
+  const client = require(path.join(SHIPPED, "client.js"));
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "break-rebuild-"));
+  try {
+    return client.toAgent(
+      await client.call(action, input, { org: as, folder })
+    );
+  } finally {
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
+}
+
 /** One action through code mode (the connector's own client), as the person signed in as `as`. */
 async function call(action, input = {}, as = ORG) {
   if (!code[action]) throw new Error(`No action ${action}`);
-  const said = await code[action](input, { org: as });
+  const said = action.startsWith("download_")
+    ? await download(action, input, as)
+    : await code[action](input, { org: as });
   const kind = said.asksFirst ? "asks first" : said.ok ? "done" : "refused";
   return { ...said, kind, text: String(said.text ?? "") };
 }

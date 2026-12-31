@@ -34,9 +34,12 @@ process.stdout.write(${JSON.stringify(HEADERS)} + (where ? '{"records":[]}' : ${
       folder,
       ["download_setup", "--list", "groups", "--org", "nobody"],
       {
-        PATH: `${bin}${path.delimiter}${process.env.PATH}`,
-        HOME: path.join(at, "home"),
-        USERPROFILE: path.join(at, "home")
+        env: {
+          PATH: `${bin}${path.delimiter}${process.env.PATH}`,
+          HOME: path.join(at, "home"),
+          USERPROFILE: path.join(at, "home")
+        },
+        timeout: 20000
       }
     );
     expect(said).toMatchObject({ code: 0 });
