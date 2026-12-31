@@ -22,7 +22,7 @@ const SHORTEST = 10;
 function shownWords(words) {
   const parts = String(words)
     .replace(/\r\n?|\u2028|\u2029/g, "\n")
-    .replace(/\u0085|\u061c/g, "")
+    .replace(/[\u0080-\u009f\u061c]/g, "")
     .split(/(\u200c|\u200d)/)
     .map((part, i) => (i % 2 ? part : seen(part)));
   return parts

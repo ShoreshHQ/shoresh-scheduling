@@ -101,7 +101,7 @@ async function call(name, input, options = {}) {
 
 // An input that narrows what an action covers, told by its name: left out, the action covers more.
 const NARROWS =
-  /^(only_|to_|through_)?(date|day|group|division|program|week|time|period|camper|bunk|cell|column|activity|activities|elective|location)s?(_.*)?$/i;
+  /^(only_|to_|through_|for_|from_)?(date|day|weekday|group|division|program|week|time|period|camper|bunk|cell|column|activity|activities|elective|location)s?(_.*|name)?$/i;
 
 /**
  * An input the action doesn't take, said before anything is read or sent, or null (API-1.185): a
@@ -627,7 +627,7 @@ const PERSON_DECIDES_ONLY = PERSON_DECIDES.replace(
 // field's or object's name. Shoresh's own refusals hold neither; Salesforce's own can.
 const RECORD_ID =
   /\b[a0][0-9A-Za-z]{2}[0-9A-Za-z]{2}0{3}(?:[0-9A-Za-z]{10}|[0-9A-Za-z]{7})\b/g;
-const FIELD_NAME = /\b\w+__[cr]\b/g;
+const FIELD_NAME = /\b\w+__(?:c|r|e|mdt)\b/g;
 
 /**
  * An answer as an AI hears it, in the screens' words (screenWords.js); a refusal or conflict

@@ -509,6 +509,15 @@ const LINKED_TIMES = (description) => ({
     additionalProperties: false
   }
 });
+// seen.times goes back as read_linked_choices gave it, its mark on a time block included.
+const READ_TIMES = LINKED_TIMES("");
+const AS_READ_TIMES = {
+  ...READ_TIMES,
+  items: {
+    ...READ_TIMES.items,
+    properties: { ...READ_TIMES.items.properties, note: { type: "string" } }
+  }
+};
 const LINKED_DIVISIONS = (description) => ({
   type: "array",
   description: `${description} Each is its name; when two programs have one by that name, { "name": "Juniors", "program": "Main" }.`,
@@ -1204,9 +1213,7 @@ const CAPABILITIES = [
                 "Who it applied to as read_linked_choices gave it: All, Only these or All except."
             },
             times: {
-              ...LINKED_TIMES(
-                "The time blocks it had as read_linked_choices gave them."
-              ),
+              ...AS_READ_TIMES,
               description:
                 "The time blocks it had as read_linked_choices gave them: one of these may be ticked back with times_on where the set no longer sits."
             }
