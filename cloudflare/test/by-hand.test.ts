@@ -1122,7 +1122,7 @@ describe("a save done whose answer the page can't read", () => {
     await during;
     assert.equal(records.sent.length, 3);
     assert.equal(screen.now.byHand?.question, null);
-    assert.equal(screen.said?.split("Your change wasn't made:").length, 2);
+    assert.equal(screen.said?.split("Your change wasn't made:").length, 3);
     assert.equal(screen.shows(0), "Swim, Art, Lunch, Hike, ^");
   });
 
