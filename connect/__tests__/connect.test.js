@@ -508,12 +508,11 @@ describe("Shoresh for AI tools and the command line", () => {
         " ›   Warning: @salesforce/cli update available.\nHTTP/1.1 200\nx-request-id: 1\n\nok"
       )
     ).toEqual({ status: 200, body: "ok" });
-    door.shows("read_final_elective_seats", {
-      sent: [["GET", "/services/apexrest/v1/elective_seats"]],
-      told: [
-        "Salesforce didn't answer just now. Nothing was changed. Try again in a moment."
-      ]
-    });
+    const [first] = door.calls();
+    expect([first.sent, first.told]).toEqual([
+      [["GET", "/services/apexrest/v1/elective_seats"]],
+      [noAnswer]
+    ]);
   });
 
   it("neverShowsTheSignIn: no sign-in passes through Shoresh's code, and none is written down", async () => {
@@ -5470,6 +5469,59 @@ describe("Shoresh for AI tools and the command line", () => {
         "Season used: Summer 2027."
       ]
     });
+
+    // The save: the same file with save: true and the seen the review gave.
+    const done = {
+      campers: 1,
+      added: 1,
+      handKept: 0,
+      activitiesAdded: 0,
+      runName: "Chugim, Week 2"
+    };
+    answers.push(
+      ok(JSON.stringify(read)),
+      ok(JSON.stringify({ message: JSON.stringify(check) })),
+      ok(JSON.stringify({ message: JSON.stringify(done) }))
+    );
+    await call(
+      "import_choices",
+      {
+        season: "Summer 2027",
+        elective_set: "Chugim",
+        week: "Week 2",
+        file_name: "days.csv",
+        csv_text:
+          "Camper,Bunk,Day,Period,Rank,Activity\nAvery Madeup,Bunk 1,Day 1,Period 1,1,Swim\n",
+        save: true,
+        seen: "none"
+      },
+      {
+        run: async (args, stdin) => {
+          seen.push({ args, stdin });
+          return answers.shift();
+        },
+        choices
+      }
+    );
+    door.shows("import_choices", {
+      sent: [
+        ["GET", "/services/apexrest/v1/import_choices?season=Summer+2027"],
+        [
+          "POST",
+          "/services/apexrest/v1/import_choices",
+          { season: "Summer 2027", request: asked.request }
+        ],
+        [
+          "POST",
+          "/services/apexrest/v1/import_choices",
+          { season: "Summer 2027", request: asked.request, save: true }
+        ]
+      ],
+      told: [
+        'Imported 1 camper to "Chugim, Week 2": 1 new.',
+        "Season used: Summer 2027."
+      ]
+    });
   });
 
   // ELECT-2.7 (Greg 2026-11-21): two campers may share a name; the AI answers as the screen.
@@ -9303,7 +9355,7 @@ describe("Shoresh for AI tools and the command line", () => {
           ? { message: "Done." }
           : {
               message: "Nothing has been done yet.",
-              preview: "Clear Monday.",
+              preview: `Clear ${JSON.parse(stdin).change.replace("Cleared ", "")}.`,
               confirm: "ticket"
             }
       )}`;
@@ -9588,9 +9640,9 @@ describe("Shoresh for AI tools and the command line", () => {
           ]
         ],
         told: [
-          "Nothing was done: the person said no on their screen to: Clear Monday. Nothing else was changed. This is for the person to decide: tell them, and don't change anything to work around it."
+          "Nothing was done: the person said no on their screen to: Clear Week 1. Nothing else was changed. This is for the person to decide: tell them, and don't change anything to work around it."
         ],
-        asked: "In Salesforce: Pine Hollow (made up)\n\nClear Monday."
+        asked: "In Salesforce: Pine Hollow (made up)\n\nClear Week 1."
       },
       yes: {
         sent: [
@@ -9657,7 +9709,7 @@ describe("Shoresh for AI tools and the command line", () => {
           ]
         ],
         told: ["Done.", "Season used: Summer 2026."],
-        asked: "In Salesforce: Pine Hollow (made up)\n\nClear Monday."
+        asked: "In Salesforce: Pine Hollow (made up)\n\nClear Week 1."
       }
     });
   });
@@ -10274,29 +10326,75 @@ describe("each asks the person first: No does nothing, Yes sends it once", () =>
     [
       "change_in_setup",
       {
-        kind: "activity",
-        name: "Archery",
-        fields: { priority: "High" },
-        seen: { priority: "Low" }
+        kind: "fixed activity",
+        name: "Lunch",
+        fields: { time_block: "Period 2" },
+        seen: { time_block: "Period 1" }
       }
     ],
-    ["add_to_setup", { kind: "activity", name: "Pottery" }],
-    ["merge_locations", { name: "Pool", seen: "s1" }],
+    [
+      "add_to_setup",
+      {
+        kind: "fixed activity",
+        name: "Mifkad",
+        fields: { time_block: "Period 1" }
+      }
+    ],
+    // seen as AgentMergeLocations takes it: each place's exact name with its groups that fit.
+    ["merge_locations", { name: "Pool", seen: { Pool: "1", pool: "2" } }],
+    // seen as AgentCopySeason takes it: the copy's dates, the season's and each week's.
     [
       "copy_season",
-      { name: "Summer 2027", start_date: "2027-06-21", seen: "s1" }
+      {
+        name: "Summer 2027",
+        start_date: "2027-06-21",
+        seen: {
+          season: "2027-06-21 to 2027-08-13",
+          "Week 1": "2027-06-21 to 2027-06-25"
+        }
+      }
     ],
     ["update_to_match_setup", { week: "Week 1", changes: ["c1"], seen: "s1" }],
+    // It asks only when another special day is on the day: seen names that one.
     [
       "put_special_day_on_day",
-      { special_day: "Color War", week: "Week 1", day: "Monday", seen: "s1" }
+      {
+        special_day: "Color War",
+        week: "Week 1",
+        day: "Monday",
+        seen: "Maccabiah"
+      }
     ],
+    // AgentSpecialFrame asks only for the three actions that take cells away: each is here.
     [
       "change_special_schedule_frame",
-      { special: "Color War", action: "add_station", name: "Purple", seen: "4" }
+      {
+        special: "Color War",
+        action: "remove_station",
+        target: "Gold",
+        seen: "4"
+      }
     ]
   ]) {
     it(`asksFirst ${name}`, async () => {
+      await bothClicks(name, input, words, "Done.");
+      door.shows(name, clicked(name, input, words, "Done."));
+    });
+  }
+
+  // API-1.78: the other two actions that take cells away ask the same way.
+  for (const [action, target] of [
+    ["remove_time_block", "Period 1"],
+    ["clear", undefined]
+  ]) {
+    it(`asksFirst change_special_schedule_frame ${action}`, async () => {
+      const name = "change_special_schedule_frame";
+      const input = {
+        special: "Color War",
+        action,
+        ...(target ? { target } : {}),
+        seen: "4"
+      };
       await bothClicks(name, input, words, "Done.");
       door.shows(name, clicked(name, input, words, "Done."));
     });
@@ -10318,6 +10416,28 @@ describe("the last few actions, through the connector", () => {
       told: [
         byName("read_electives_offered").about,
         '{"season":"Summer 2026","rows":[]}',
+        "Season used: Summer 2026."
+      ]
+    });
+  });
+
+  // API-1.1
+  it("theFinalElectiveSeatsAreRead", async () => {
+    const seat = {
+      camper_name: "Avery Madeup",
+      bunk: "Bunk 1",
+      activity: "Swim"
+    };
+    await call(
+      "read_final_elective_seats",
+      { week: "Week 1" },
+      { run: answering([200, { season: "Summer 2026", records: [seat] }]) }
+    );
+    door.shows("read_final_elective_seats", {
+      sent: [["GET", `${api("elective_seats")}?week=Week+1`]],
+      told: [
+        byName("read_final_elective_seats").about,
+        '{"season":"Summer 2026","rows":[{"camper_name":"Avery Madeup","bunk":"Bunk 1","activity":"Swim"}]}',
         "Season used: Summer 2026."
       ]
     });

@@ -10,7 +10,7 @@
   "bring_back_season": ["connect.test.js", "aSeasonIsArchivedAndBroughtBack"],
   "read_final_elective_seats": [
     "connect.test.js",
-    "signInOnlyWhenSignedOut: a person is told to sign in only when sf says the sign-in is gone; otherwise that Salesforce didn't answer"
+    "theFinalElectiveSeatsAreRead"
   ],
   "change_schedule_cell": [
     "connect.test.js",

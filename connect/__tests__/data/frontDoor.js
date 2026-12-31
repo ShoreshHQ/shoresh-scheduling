@@ -135,34 +135,64 @@ function matches(made, { sent, told, asked }) {
   if (asked !== undefined) expect(made.asked).toEqual([asked]);
 }
 
+/** As toEqual compares them, so an expected part may be a matcher (expect.stringContaining). */
+function equalTo({ sent, told }, shown) {
+  try {
+    expect({ sent, told }).toEqual(shown);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** A proof is of the action working: something went to the camp, and the answer is no error. */
+function succeeded(name, made) {
+  expect([name, made.sent.length > 0, Boolean(made.result.isError)]).toEqual([
+    name,
+    true,
+    false
+  ]);
+}
+
 const door = {
   through,
   /**
    * What this test's call of `name` sent to the camp (every request, in order) and what the AI was
-   * told (every part of the answer). An ask-first action shows both clicks: `no` and `yes`.
+   * told (every part of the answer). An ask-first action shows both clicks: `no` and `yes`, each
+   * with `asked`, the words on the person's screen. Only a success proves an action: the call shown
+   * (on Yes, for ask-first) sent something and was not answered as an error.
    */
   shows(name, expected) {
     if (byName(name)?.asksFirst) {
       const no = lastClick(name, "no");
       const yes = lastClick(name, "yes");
+      expect([name, typeof expected.no.asked]).toEqual([name, "string"]);
+      expect([name, typeof expected.yes.asked]).toEqual([name, "string"]);
       matches(no, expected.no);
       matches(yes, expected.yes);
+      succeeded(name, yes);
       // Nothing confirmed on No; on Yes, one confirm, sent once.
       const confirmed = (made) =>
         made.sent.filter(([, , body]) => body?.confirm !== undefined).length;
       expect([name, confirmed(no), confirmed(yes)]).toEqual([name, 0, 1]);
       expect([no.asked.length, yes.asked.length]).toEqual([1, 1]);
     } else {
-      const made = calls
-        .filter((c) => c.name === name)
-        .map(({ sent, told }) => ({ sent, told }));
-      expect(made).toContainEqual({ sent: expected.sent, told: expected.told });
+      const made = calls.filter((c) => c.name === name);
+      expect(made.map(({ sent, told }) => ({ sent, told }))).toContainEqual({
+        sent: expected.sent,
+        told: expected.told
+      });
+      const shown = { sent: expected.sent, told: expected.told };
+      const matching = made.filter((c) => equalTo(c, shown));
+      succeeded(name, matching.find((c) => !c.result.isError) ?? matching[0]);
     }
     proven.add(name);
   },
   /** run_script's: what the script's calls sent and what the AI was told of them. */
   showsScript(expected) {
-    matches(calls.filter((c) => c.name === script.NAME).at(-1), expected);
+    const made = calls.filter((c) => c.name === script.NAME).at(-1);
+    matches(made, expected);
+    succeeded(script.NAME, made);
     proven.add(script.NAME);
   },
   calls: () => calls
