@@ -674,7 +674,11 @@ globalThis.fetch = async (url, init) => {
       const { code, out } = await run({ WAIT_BUSY_MS: "5" });
       expect(runCalls()).toHaveLength(requests);
       expect(out).toContain(summary);
-      expect(out.includes("more than 5, so none is run again")).toBe(count > 5);
+      expect(
+        out.includes(
+          "more than 5, so none is run again: too many got no answer to try them again."
+        )
+      ).toBe(count > 5);
       expect(out.includes("Ran again after no answer")).toBe(count <= 5);
       expect(code).toBe(exit);
     }
@@ -725,7 +729,7 @@ globalThis.fetch = async (url, init) => {
       "Apex tests FAILED:\n" +
         "- 1 class got no answer: AlphaTest\n" +
         "- 1 file under its coverage floor: Widget 80.0% (needs 81%)\n" +
-        "This may be low only because a class didn't run.\n"
+        "This may be low only because a class failed or didn't run.\n"
     );
     expect(code).toBe(1);
   });
@@ -737,9 +741,22 @@ globalThis.fetch = async (url, init) => {
     expect(ending(out)).toBe(
       "Apex tests FAILED:\n" +
         "- 1 file under its coverage floor: Widget 80.0% (needs 81%)\n" +
-        "Running it again won't help.\n"
+        "Running it again won't help, unless something was deployed to the test org during this run.\n"
     );
     expect(code).toBe(1);
+  });
+
+  // A failed test stops early, so its lines after that point don't count.
+  it("says a floor may be low because a class failed", async () => {
+    writeFloors({ Widget: 81 });
+    behave.run = betaFails;
+    const { out } = await run();
+    expect(ending(out)).toBe(
+      "Apex tests FAILED:\n" +
+        "- 1 class with failed tests: BetaTest\n" +
+        "- 1 file under its coverage floor: Widget 80.0% (needs 81%)\n" +
+        "This may be low only because a class failed or didn't run.\n"
+    );
   });
 
   it("says nothing about running again when no floor is among the reasons", async () => {

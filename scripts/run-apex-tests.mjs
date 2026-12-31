@@ -740,7 +740,7 @@ for (const name of classes) {
 }
 if (unanswered.length > MOST_RUN_AGAIN) {
   console.log(
-    `\n${unanswered.length} classes got no answer, more than ${MOST_RUN_AGAIN}, so none is run again: the network or the org is down.`
+    `\n${unanswered.length} classes got no answer, more than ${MOST_RUN_AGAIN}, so none is run again: too many got no answer to try them again.`
   );
   unanswered.forEach(({ name, r, seconds }) => record(name, r, seconds));
   unanswered = [];
@@ -844,9 +844,9 @@ if (failedClasses > 0 || lowCoverage) {
   printFailed(others);
   if (lowCoverage) {
     console.log(
-      reasons.noAnswer.length + reasons.notRun.length > 0
-        ? "This may be low only because a class didn't run."
-        : "Running it again won't help."
+      failedClasses > 0
+        ? "This may be low only because a class failed or didn't run."
+        : "Running it again won't help, unless something was deployed to the test org during this run."
     );
   }
   process.exit(1);

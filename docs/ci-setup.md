@@ -681,8 +681,8 @@ class's run itself, with the same call the CLI's `--synchronous` run makes; each
 shows how many seconds it took.
 
 A failed run's last lines name every reason, one short line each (classes with failed tests, with
-no answer or not run; files under their coverage floor), and say when running it again won't help a floor (every class answered), or that the floor may be
-low only because a class didn't run.
+no answer or not run; files under their coverage floor), and say when running it again won't help a floor (every class passed, and nothing was deployed to
+the test org during the run), or that the floor may be low only because a class failed or didn't run.
 
 A request that got no answer (a dropped connection) does not cost the round (2026-12-31: a
 70-minute run was lost to one "fetch failed" with no test failing). The class is run again after
@@ -690,7 +690,7 @@ all the others, up to twice, with a pause before each round, because the org may
 the first try and two runs at once can meet each other's locked rows; for the same reason there is
 a pause before the next class. Its line says "ran again after no answer" and the summary names it.
 A class that never answers fails the run, and with more than 5 unanswered classes none
-is run again (the network or the org is down, and three passes would outlast the job). A query with no answer is asked again the same way. Only a run that got nothing back at all is repeated: an answer cut off part
+is run again (three passes with the network down would outlast the job). A query with no answer is asked again the same way. Only a run that got nothing back at all is repeated: an answer cut off part
 way means the class ran, so it fails. A test that ran and failed is never run again, nor is a class that ran past the 5 minutes (the limit for a
 class: Node gives up on an answer after that).
 
