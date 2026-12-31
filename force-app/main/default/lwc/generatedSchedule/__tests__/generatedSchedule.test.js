@@ -1290,6 +1290,37 @@ describe("c-generated-schedule", () => {
     expect(told).toHaveLength(1);
   });
 
+  it("CORE-6.44: a rebuild kept with the save's own answer, read again, is a rebuilt one: said, and the other screens told", async () => {
+    const element = await render();
+    await generate(element);
+    const told = [];
+    element.addEventListener("scheduleschanged", (e) => told.push(e.detail));
+    saveWeekOnServer.mockRejectedValueOnce({
+      doneUnshown: true,
+      cause: { body: { message: "Disconnected or Canceled" } },
+      answer: { conflict: false, scheduleId: SCHEDULE, versionId: "v9" }
+    });
+    action(element, "Rebuild").click();
+    await settle(element);
+    expect(told).toHaveLength(1);
+    expect(q(element, '[data-id="build-error"]')).toBeNull();
+    expect(q(element, '[data-id="announce"]').textContent).toMatch(/placed/);
+  });
+
+  it("CORE-6.44: a rebuild kept with no answer of its own keeps the Done line, so no Undo is taken as offered", async () => {
+    const element = await render();
+    await generate(element);
+    saveWeekOnServer.mockRejectedValueOnce({
+      doneUnshown: true,
+      cause: { body: { message: "Disconnected or Canceled" } }
+    });
+    action(element, "Rebuild").click();
+    await settle(element);
+    expect(q(element, '[data-id="build-error"]').textContent.trim()).toMatch(
+      /^Done, but the screen couldn't show it yet\. Reload the page\./
+    );
+  });
+
   it("CORE-6.25: a rebuild Salesforce's limit stopped says it wasn't rebuilt", async () => {
     const element = await render();
     await generate(element);

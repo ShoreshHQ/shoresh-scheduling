@@ -298,6 +298,23 @@ describe("locks on the Generated Schedule screen", () => {
     expect(editorRoot(element).activeElement).toBe(editMenu(element));
   });
 
+  it("CORE-6.44: a Lock kept with the save's own answer, read again, says it was locked and goes back to the Edit menu", async () => {
+    const element = await render(savedWeek());
+    setLocksOnServer.mockRejectedValue({
+      doneUnshown: true,
+      cause: { body: { message: "Disconnected or Canceled" } },
+      answer: {
+        conflict: false,
+        revision: "2026-06-29:2|2026-06-30:1",
+        schedule: { days: savedWeek().days }
+      }
+    });
+    await choose(element, "Lock Monday");
+    await flush();
+    expect(q(element, '[data-id="announce"]').textContent).toContain("Locked");
+    expect(editorRoot(element).activeElement).toBe(editMenu(element));
+  });
+
   it("CORE-6.44: a Lock done but not shown whose read fails too keeps the Done line", async () => {
     const element = await render(savedWeek());
     setLocksOnServer.mockRejectedValue({

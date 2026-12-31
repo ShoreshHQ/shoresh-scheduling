@@ -574,6 +574,33 @@ describe("c-special-schedule", () => {
     );
   });
 
+  it("CORE-6.44: a Period's change done but not shown whose read fails closes its form, so Save can't send it again", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    const { element } = await render(dayPlan());
+    q(element, '[data-id="edit-blocks"]').click();
+    await flush();
+    q(element, '[data-id="change-block"][data-target="b2"]').click();
+    await flush();
+    changeFrame.mockRejectedValue({
+      body: {
+        message: "Done, but the screen couldn't show it yet. Reload the page.",
+        exceptionType: "System.AuraHandledException"
+      }
+    });
+    openPlan.mockRejectedValue({
+      body: { message: "Disconnected or Canceled" }
+    });
+    const input = q(element, '[data-id="form-name"]');
+    input.value = "Late lunch";
+    input.dispatchEvent(new CustomEvent("change"));
+    q(element, '[data-id="form-save"]').click();
+    await flush();
+    await flush();
+    console.error.mockRestore();
+    expect(changeFrame).toHaveBeenCalledTimes(1);
+    expect(q(element, '[data-id="frame-form"]')).toBeNull();
+  });
+
   it("CORE-6.44: a new Period done but not shown whose read fails too closes its form, so Save can't add it twice", async () => {
     jest.spyOn(console, "error").mockImplementation(() => {});
     const { element } = await render(emptyEvent());

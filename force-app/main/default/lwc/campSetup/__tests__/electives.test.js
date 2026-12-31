@@ -758,6 +758,29 @@ describe("c-camp-setup: Electives", () => {
 
   it("CORE-6.44: a new linked choice done but not shown with its own answer, read again, is a saved one: the cursor stays on the period picked", async () => {
     const element = await render();
+    // The read again lists the new linked choice before its own answer is taken.
+    getSeasonSetup.mockResolvedValue(
+      nsRecord(
+        setupWith({
+          electives: {
+            ...ELECTIVES,
+            linkedChoices: [
+              ...ELECTIVES.linkedChoices,
+              {
+                Id: "lc9",
+                Name: "Pottery single",
+                ElectiveSet__c: "es1",
+                Offering__c: "o4",
+                AppliesTo__c: "All",
+                Times__r: [
+                  { Id: "x9", Weekday__c: "Tuesday", TimeBlock__c: "t2" }
+                ]
+              }
+            ]
+          }
+        })
+      )
+    );
     const { details } = await draftWithNoAnswer(element, {
       doneUnshown: true,
       cause: { body: { message: "Disconnected or Canceled" } },
@@ -768,6 +791,10 @@ describe("c-camp-setup: Electives", () => {
     expect(details.shadowRoot.activeElement).not.toBe(
       details.shadowRoot.querySelector('[data-id="add-linked-choice"]')
     );
+    // Listed by the read before its Id came: made, so Add is offered again.
+    expect(
+      details.shadowRoot.querySelector('[data-id="add-linked-choice"]').disabled
+    ).toBe(false);
   });
 
   it("CORE-6.44: a change to a linked choice done but not shown, read again, is heard as a saved one, with no Saved of its own", async () => {

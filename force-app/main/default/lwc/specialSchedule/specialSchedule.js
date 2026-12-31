@@ -1268,7 +1268,9 @@ export default class SpecialSchedule extends LightningElement {
     // Saved, or done but not shown (an add made is never sent again, CORE-6.44): the form closes.
     if (
       itemId === this.openId &&
-      (outcome === "saved" || (!form.targetId && mayHaveMade(outcome)))
+      (outcome === "saved" ||
+        outcome === "doneUnshown" ||
+        (!form.targetId && mayHaveMade(outcome)))
     ) {
       closeSent();
     }

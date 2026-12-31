@@ -2246,7 +2246,10 @@ export default class EditableTable extends LightningElement {
       // Who it covers, as sent, so its section keeps showing it until the reload says so.
       added.savedWho = [...draft.who];
       added.who = [...draft.who];
-      this.drafts = [...this.drafts, added];
+      // Read again before this answer came (a kept save, CORE-6.44): it is listed already.
+      if (!this.drafts.some((row) => row.values.Id === answer.id)) {
+        this.drafts = [...this.drafts, added];
+      }
       this.announce(`${this.nameOf(draft.values)} added`.trim());
       // Its fields were locked while it was added, so nothing typed since is lost.
       this.addRow = this.blankRow();

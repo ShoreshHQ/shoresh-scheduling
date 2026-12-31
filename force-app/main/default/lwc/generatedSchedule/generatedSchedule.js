@@ -1014,7 +1014,9 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
         notRun,
         ticket,
         {
-          whenDone: () => this.tellSchedulesChanged(!loaded.scheduleId, week)
+          whenDone: () => this.tellSchedulesChanged(!loaded.scheduleId, week),
+          // Rebuild and Start over offer Undo from their own reply: with none, Done but not shown.
+          needsAnswer: UNDOABLE.has(action)
         }
       );
       if (!saved) {
@@ -1396,8 +1398,15 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
    * whenDone(): what a done save tells beyond this screen, heard for done but not shown too. What
    * a failed read leaves said is only said while the same week is shown.
    */
-  async sendWeek(send, notDone, ticket, { whenDone = () => {} } = {}) {
+  async sendWeek(
+    send,
+    notDone,
+    ticket,
+    { whenDone = () => {}, needsAnswer = false } = {}
+  ) {
     let answer = null;
+    // The week as read again after a kept save: what the screen goes on from, never the raw reply.
+    let reread = null;
     const here = () => ticket === this.loadTicket;
     // The read again takes a new ticket: after it, only the same week shown counts.
     const week = this.loadedFor;
@@ -1423,6 +1432,7 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
           return result;
         },
         answerShows: true,
+        needsAnswer,
         readAgain: async () => {
           if (!(await this.load(true))) {
             throw new Error("The week couldn't be read again.");
@@ -1430,12 +1440,13 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
           if (!sameWeek()) {
             throw new Error("Another week is shown now.");
           }
-          return {
+          reread = {
             status: SAVED,
             loaded: this.loaded,
             published: this.publishState,
             reread: this.loadTicket
           };
+          return reread;
         },
         fallback: {
           notDone,
@@ -1448,7 +1459,17 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
       },
       {
         saved: (result) => {
-          answer = result;
+          // Read again: the week as read, with what only the save's own reply holds (its version
+          // for Undo, notes it couldn't keep).
+          answer =
+            reread && result !== reread
+              ? {
+                  ...reread,
+                  versionId: result && result.versionId,
+                  revision: result && result.revision,
+                  notesDropped: result && result.notesDropped
+                }
+              : result;
         },
         doneUnshown: async ({ error, read }) => {
           if (here()) {
