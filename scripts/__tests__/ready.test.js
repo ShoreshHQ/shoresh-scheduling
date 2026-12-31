@@ -113,51 +113,78 @@ describe("CI-13: the Jest files a change reaches", () => {
   });
 });
 
-describe("CI-13: a file under docs/ or skills/ that a program reads", () => {
-  const tests = ["scripts/__tests__/s.test.js", "rulebook/__tests__/r.test.js"];
-  const jest = (file) =>
-    ready.jestUnits([file], {
-      root: made_({ [file]: "" }),
-      tests,
-      related: () => []
-    });
-  const worker = (file) =>
-    ready.workerUnits([file], {
-      root: made_({
-        "cloudflare/test/a.test.ts": 'run("skills/put-online/check.sh")'
-      }),
-      tests: ["cloudflare/test/a.test.ts"],
-      filter: /^cloudflare\//
-    }).size;
-
-  it("runs every Jest and Worker test for one that isn't Markdown, under docs/", () => {
-    for (const f of ["docs/samples/import/a.xlsx", "docs/licenses/x.txt"]) {
-      expect(jest(f).size).toBe(tests.length);
-      expect(worker(f)).toBe(1);
-    }
-    expect(jest("docs/adr/a.md").has(tests[1])).toBe(false);
-    expect(worker("docs/adr/a.md")).toBe(0);
-  });
-
-  it("runs the Worker's for a skill folder its tests name, and not for one they don't", () => {
-    expect(worker("skills/put-online/SKILL.md")).toBe(1);
-    expect(worker("skills/helper-brief/helper-rules.md")).toBe(0);
-  });
-});
-
 describe("CI-13: the Worker's tests run all or none", () => {
   const tests = ["cloudflare/test/a.test.ts", "cloudflare/test/b.test.ts"];
   const size = (...changed) =>
     ready.workerUnits(changed, {
-      root: made_({}),
       tests,
       filter: /^(cloudflare|screens|core)\//
     }).size;
 
-  it("all for what CI's own filter matches, a moved or deleted file included", () => {
+  it("all for what CI's own filter matches, a page or a moved file included", () => {
     expect(size("cloudflare/src/gone.ts")).toBe(2);
     expect(size("screens/week/a.ts")).toBe(2);
-    expect(size("docs/x.md", "cloudflare/README.md", "scripts/a.js")).toBe(0);
+    expect(size("cloudflare/app/README.md")).toBe(2);
+    expect(size("docs/x.md", "scripts/a.js")).toBe(0);
+  });
+});
+
+describe("CI-13: a piece's quick pick of Worker tests", () => {
+  const tests = ["cloudflare/test/a.test.ts", "cloudflare/test/b.test.ts"];
+  const pick = (...changed) => [
+    ...ready.pieceWorkerUnits(changed, {
+      root: made_({
+        [tests[0]]: 'read("../../NOTICE"); import "../src/door.ts";',
+        [tests[1]]: ""
+      }),
+      tests,
+      filter: /^(cloudflare|core|NOTICE|package)/
+    })
+  ];
+
+  it("is the changed tests and those that name a changed file", () => {
+    expect(pick("cloudflare/src/door.ts")).toEqual([tests[0]]);
+    expect(pick("NOTICE")).toEqual([tests[0]]);
+    expect(pick(tests[1])).toEqual([tests[1]]);
+    expect(pick("docs/door.md")).toEqual([]);
+  });
+
+  it("is all of them when core/ or a lockfile changed", () => {
+    for (const f of [
+      "core/engine/src/a.rs",
+      "package-lock.json",
+      "cloudflare/package-lock.json"
+    ]) {
+      expect(pick(f)).toEqual(tests);
+    }
+  });
+});
+
+describe("CI-13: packages that aren't the lockfile's", () => {
+  const lock = (packages) => JSON.stringify({ packages });
+  const a = { version: "1.0.0", integrity: "x" };
+  const made = (want, have) =>
+    made_({
+      "package-lock.json": lock({ "": {}, ...want }),
+      ...(have ? { "node_modules/.package-lock.json": lock(have) } : {})
+    });
+
+  it("are said to be, and optional ones may be left out", () => {
+    const want = { "node_modules/a": a };
+    expect(ready.staleInstall(made(want, want))).toBe("");
+    expect(
+      ready.staleInstall(
+        made({ ...want, "node_modules/b": { ...a, optional: true } }, want)
+      )
+    ).toBe("");
+    for (const have of [
+      null,
+      {},
+      { "node_modules/a": { ...a, version: "0.9.0" } },
+      { ...want, "node_modules/gone": a }
+    ]) {
+      expect(ready.staleInstall(made(want, have))).toMatch(/npm ci/);
+    }
   });
 });
 
@@ -251,6 +278,40 @@ describe("CI-13: a piece's commands", () => {
       ready.runPiece(piece(kind), units, sh);
     return { piece, run, ran, most: () => most };
   };
+
+  it("leaves the week's cost out of a piece's run, and picks its Worker tests", () => {
+    const pick = (piece) => {
+      const all = ready.pieces({
+        root: ROOT,
+        tmp: made_({}),
+        seconds: [],
+        filters: {},
+        piece,
+        workerUnits: () => new Set(["all"]),
+        pieceWorkerUnits: () => new Set(["some"])
+      });
+      return [
+        all.some((p) => p.kind === "what a week costs"),
+        ...all.find((p) => p.kind === "worker").select([])
+      ];
+    };
+    expect(pick(false)).toEqual([true, "all"]);
+    expect(pick(true)).toEqual([false, "some"]);
+  });
+
+  it("removes an old Jest report before a run, so it can't be read as this one's", async () => {
+    const test = "scripts/__tests__/ready.test.js";
+    const tmp = made_({
+      "jest.json": JSON.stringify({
+        testResults: [{ status: "passed", name: path.join(ROOT, test) }]
+      })
+    });
+    const jest = ready
+      .pieces({ root: ROOT, tmp, seconds: [], filters: {} })
+      .find((p) => p.kind === "jest");
+    const out = await ready.runPiece(jest, [test], async () => false);
+    expect(out).toEqual({ ok: false, passed: [] });
+  });
 
   it("fail when any command does, run one at a time, and stop at the first that fails", async () => {
     for (const [kind, fails] of [
@@ -397,7 +458,10 @@ describe("CI-13: when a pass is recorded", () => {
     const second = {
       fail: say("second", "process.exit(1)"),
       stop: say("second", hang),
-      edit: say("second", "require('fs').writeFileSync('new', '')")
+      edit: say("second", "require('fs').writeFileSync('new', '')"),
+      commit: say("second", "const g = (...a) => require('child_process').execFileSync('git'," +
+        "['-c','user.name=t','-c','user.email=t@e', ...a]);" +
+        "require('fs').writeFileSync('new', '');g('add','-A');g('commit','-qm','mid')")
     }[mode] || say("second");
     const work = () => [
       piece("first", { steps: () => [say("first")] }),
@@ -552,6 +616,30 @@ describe("CI-13: when a pass is recorded", () => {
     expect(drive("pass").stdout).toContain("RAN first");
   });
 
+  it("records nothing when a commit is made while it runs", () => {
+    const tree = () => git("rev-parse", "HEAD^{tree}");
+    const before = tree();
+    const out = drive("commit");
+    expect([out.status, tree() === before]).toEqual([1, false]);
+    expect(fs.existsSync(path.join(work, ".git/ready/pass"))).toBe(false);
+  });
+
+  it("sees a renamed file under both its names", () => {
+    git("switch", "-qc", "moved");
+    git("mv", "a", "b");
+    git("commit", "-qm", "moved");
+    expect(drive("pass").stdout).toContain("CHANGED a,b\n");
+  });
+
+  it("under --piece runs the checks and records nothing a push would accept", () => {
+    const out = drive("pass", "--piece");
+    expect(out.status).toBe(0);
+    expect(out.stdout).toContain("RAN second");
+    expect(out.stdout.match(/NOT a proof for pushing/g)).toHaveLength(2);
+    expect(out.stdout).not.toContain("Ready:");
+    expect(fs.existsSync(path.join(work, ".git/ready/pass"))).toBe(false);
+  });
+
   it("records nothing when a file is edited while it runs", () => {
     for (const mode of ["edit", "late"]) {
       const out = drive(mode);
@@ -664,11 +752,41 @@ describe("CI-13: when a pass is recorded", () => {
     it("runs no heavy step, and asks no second time, when the turn is refused", () => {
       const out = turn("pass", "second,files", { REFUSE: "3" });
       expect(out.status).toBe(1);
-      expect(out.log).toEqual(["first", "wait", "coverage", "jest"]);
+      expect(out.log).toEqual(["first", "wait", "release", "coverage", "jest"]);
       expect(out.stdout).toContain(
         "- files (2 files): the heavy lock wasn't got"
       );
       expect(record()).toBe(false);
+    });
+
+    it("lets go when its reader goes away, as the lock is being taken", () => {
+      const lockDir = path.join(root, "heavy.lock");
+      const shell = `"${process.execPath}" "${path.join(root, "driver.js")}" "${path.join(ROOT, "scripts/ready.js")}" pass | head -c 1 >/dev/null`;
+      for (let i = 0; i < 3; i++) {
+        spawnSync("bash", ["-c", shell], {
+          cwd: work,
+          env: { ...own(), HEAVY: "first,second" },
+          timeout: 60000
+        });
+        expect(fs.existsSync(lockDir)).toBe(false);
+        fs.rmSync(path.join(work, ".git/ready"), {
+          recursive: true,
+          force: true
+        });
+      }
+    });
+
+    it("lets go if the lock script fails after taking it", () => {
+      const stub = path.join(root, "lock.sh");
+      const log = path.join(root, "log");
+      fs.writeFileSync(
+        stub,
+        'echo "$1" >>"$LOCKLOG"\n[ "$1" != wait ] || exit 1\n'
+      );
+      drive("pass", {
+        env: { LOCKSTUB: stub, LOCKLOG: log, HEAVY: "second" }
+      });
+      expect(fs.readFileSync(log, "utf8")).toContain("wait\nrelease\n");
     });
 
     it("lets go when a step throws", () => {
@@ -756,6 +874,19 @@ describe("CI-13: when a pass is recorded", () => {
     const out = drive("cannot");
     expect(out.stdout).toMatch(/Not checked here:\n\s+- second: no tool/);
     expect(record()).toBe(true);
+  });
+
+  it("refuses to run on packages that aren't the lockfile's", () => {
+    change("package-lock.json");
+    fs.writeFileSync(
+      path.join(work, "package-lock.json"),
+      JSON.stringify({ packages: { "node_modules/a": { version: "1.0.0" } } })
+    );
+    git("commit", "-qam", "lock");
+    const out = drive("pass");
+    expect(out.status).toBe(2);
+    expect(out.stdout).toContain("npm ci");
+    expect(out.stdout).not.toContain("RAN");
   });
 
   it("refuses a tree with changes of its own, or without main", () => {

@@ -137,6 +137,16 @@ describe("CI-13: what the pre-push hook refuses", () => {
     expectRefused(push("feat"), /no readable passing/);
   });
 
+  it("judges every branch, not only the last one git names", () => {
+    commit("a.txt");
+    git("branch", "a-unproved");
+    commit("b.txt");
+    git("branch", "z-proved");
+    passes();
+    expectRefused(push("a-unproved", "z-proved"), /a-unproved: /);
+    expect(remoteHas("refs/heads/z-proved")).toBe(false);
+  });
+
   it("all of several branches when one has no pass", () => {
     commit("a.txt");
     passes();
