@@ -317,7 +317,7 @@ const noSupportCode: Plugin = {
 
 /**
  * CORE-6.25, for every screen at once: the door's answer to a save it kept and couldn't read back
- * (door/errors.ts, `shownAfter`) is said as done, never as a save that failed or can't be told.
+ * (door/shared/errors.ts, `shownAfter`) is said as done, never as a save that failed or can't be told.
  */
 const DONE_UNSHOWN =
   'if (error && error.doneUnshown) return "Done, but the screen couldn\'t show it yet. Reload the page.";';
