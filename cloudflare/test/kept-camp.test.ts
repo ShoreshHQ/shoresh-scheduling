@@ -35,6 +35,12 @@ const which = {
   week: made.week.id
 };
 const week = { ...which, rev: 1, option: 1, notes: null, days: [day] };
+/** A second season. Its program and week have the first's ids, so only the season tells them apart. */
+const later = {
+  setup: { ...season.setup, season: { ...made.season, id: "later" } },
+  revision: "r1"
+};
+const laterWeek = { ...week, season: "later" };
 
 /** A row as the page sends it. A seat or a choice says its run, which is its bundle. */
 const row = (
@@ -177,16 +183,12 @@ describe("a whole camp kept", () => {
     const local = place.camp();
     const seat = (id: string, locked: boolean): object =>
       row("seats", id, { locked }, "run-1");
-    const second = {
-      setup: { ...season.setup, season: { ...made.season, id: "later" } },
-      revision: "r1"
-    };
     await saved(
       local,
       saveOf(
         0,
         [seat("z", false), row("campers", "b"), seat("a", false)],
-        camp({ seasons: [season, second] })
+        camp({ seasons: [season, later] })
       )
     );
     await saved(
@@ -206,7 +208,7 @@ describe("a whole camp kept", () => {
     ]);
     assert.deepEqual(now.camp?.["seasons"], [
       { ...season, revision: "r2" },
-      second
+      later
     ]);
   });
 
@@ -226,12 +228,18 @@ describe("a whole camp kept", () => {
     ]);
   });
 
-  it("taking away one program's week leaves another program's same week", async () => {
+  it("taking away one program's week leaves the same week of another program and of another season", async () => {
     const local = place.camp();
     const theirs = { ...week, program: "other-program" };
-    await saved(local, saveOf(0, [], camp({ schedules: [week, theirs] })));
+    await saved(
+      local,
+      saveOf(0, [], camp({ schedules: [week, theirs, laterWeek] }))
+    );
     await saved(local, saveOf(1, [], camp({ goneSchedules: [which] })));
-    assert.deepEqual((await read(local)).camp?.["schedules"], [theirs]);
+    assert.deepEqual((await read(local)).camp?.["schedules"], [
+      theirs,
+      laterWeek
+    ]);
   });
 
   it("a seat is taken away only from the run it is kept in", async () => {
@@ -258,7 +266,14 @@ describe("a whole camp kept", () => {
     const other = { ...week, week: "another" };
     await saved(
       local,
-      saveOf(0, rows, camp({ seasons: [season], schedules: [week, other] }))
+      saveOf(
+        0,
+        rows,
+        camp({
+          seasons: [season, later],
+          schedules: [week, other, laterWeek]
+        })
+      )
     );
     await saved(
       local,
@@ -273,10 +288,16 @@ describe("a whole camp kept", () => {
       )
     );
     assert.deepEqual(await idsOf(local), ["s2"]);
-    assert.deepEqual((await read(local)).camp?.["schedules"], [week]);
+    assert.deepEqual((await read(local)).camp?.["schedules"], [
+      week,
+      laterWeek
+    ]);
     await saved(local, saveOf(2, [], camp({ goneSeasons: [which.season] })));
-    const gone = (await read(local)).camp;
-    assert.deepEqual([gone?.["seasons"], gone?.["schedules"]], [[], []]);
+    const kept = (await read(local)).camp;
+    assert.deepEqual(
+      [kept?.["seasons"], kept?.["schedules"]],
+      [[later], [laterWeek]]
+    );
     const [left] = await local.run({
       query: `SELECT "name" FROM "keptRow"`,
       values: []

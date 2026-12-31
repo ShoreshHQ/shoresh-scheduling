@@ -26,7 +26,8 @@ camp's program "keeps the records and checks what is saved". Cloudflare's free p
 5. **A run's seats and choices are stored together**, so an Assign writes a few rows, not thousands (the
    free plan allows 100,000 written a day). The page names the run as the bundle: the server refuses a
    seat or choice whose own `run` isn't that, and a delete under a bundle that doesn't hold the row. A row
-   doesn't move between runs; a page that did that would have to delete it first.
+   doesn't move between runs; a page that did that would have to delete it in an earlier save (both in one
+   save is refused as sent twice).
 
 ## What follows
 
@@ -36,7 +37,16 @@ camp's program "keeps the records and checks what is saved". Cloudflare's free p
 - Two people saving at once: the second is refused and must read again. Anything finer comes later.
 - An archived season is refused by the app, not the server; a page that hasn't seen the archive is stale,
   and its save is refused for that.
+- A delete of a seat or choice the server doesn't hold refuses the whole save. A page that joins several
+  changes into one save must leave out a row both made and deleted since its last save, or that save would
+  be refused each time it is sent.
 - The whole camp is streamed to the Worker, as one call's answer may be at most 32 MiB. The object still
-  builds the whole reply in memory; how large a camp that holds up to is not measured.
+  builds the whole reply in memory, so memory is the next limit, and saves past it would still be accepted.
+  An estimate from the review (the read code in Node with its heap held to 128 MB, rows shaped like seats;
+  not Cloudflare, and without the scheduling core or the streamed copy): plain names, 45 MB opened using
+  about 121 MB and 60 MB ran out; one Hebrew name in each row, 34 MB used about 122 MB and 45 MB ran out.
+  Before any real camp uses this, opening a camp of several summers, Hebrew names included, is to be
+  measured on Cloudflare's own limits, and then either read in pieces at one revision or a save that would
+  pass what can be opened refused in plain words.
 - `/records/` and `/setup/` keep their own tables and their own checks. Until the two are made one, the same
   week can be kept twice, so no real camp may use this before then.
