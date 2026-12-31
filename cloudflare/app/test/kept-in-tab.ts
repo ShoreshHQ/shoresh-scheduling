@@ -10,7 +10,7 @@ export interface WithShelves {
   readonly shelves: typeof Shelves & typeof Tab;
 }
 
-const DOOR = path.resolve(import.meta.dirname, "../door");
+const DOOR = path.resolve(import.meta.dirname, "../door/shared");
 let code: Promise<string> | undefined;
 const bundled = (): Promise<string> =>
   (code ??= build({
