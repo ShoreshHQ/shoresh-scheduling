@@ -247,6 +247,8 @@ const rowOf = (record, more = {}) =>
     extras: {},
     onSaved: jest.fn(),
     onFailure: jest.fn(),
+    onUnknown: jest.fn(),
+    onRead: jest.fn(),
     onDone: jest.fn(),
     ...more
   });
@@ -1242,6 +1244,39 @@ describe("CORE-6.39: other work never takes away what is said of work that wasn'
     await saved.answer(nsRecord({ id: "x", changed: [] }));
     await settle(12);
     expect(lines(page)).toEqual([]);
+  });
+
+  it("CORE-6.25: a new row with no answer isn't offered to send again: it may have been made", async () => {
+    const page = await open();
+    const rows = table(page, "locations");
+    const lost = slow(saveRow);
+    const gym = newRow("Gym");
+    await tell(rows, "save", gym);
+    const readsBefore = getSeasonSetup.mock.calls.length;
+    await lost.fail(new Error("The request timed out."));
+    // What is there is read, so the row shows if it was made.
+    expect(getSeasonSetup.mock.calls.length).toBeGreaterThan(readsBefore);
+    // And the table is told it was read, to give back the words only if the row isn't there.
+    expect(gym.onRead).toHaveBeenCalled();
+    // Sent again, it would make a second Gym if the first was made: the table isn't given it back.
+    expect(gym.onFailure).not.toHaveBeenCalled();
+    expect(gym.onDone).toHaveBeenCalled();
+    expect(lines(page).join(" ")).toMatch(/can.t tell/i);
+  });
+
+  it("CORE-6.25: a new row with no answer whose read fails too is still not given back to send", async () => {
+    const page = await open();
+    const rows = table(page, "locations");
+    const lost = slow(saveRow);
+    const gym = newRow("Gym");
+    await tell(rows, "save", gym);
+    getSeasonSetup.mockRejectedValue(new Error("Offline."));
+    await lost.fail(new Error("The request timed out."));
+    // Nothing read shows whether it was made: the table isn't told to give the words back.
+    expect(gym.onRead).not.toHaveBeenCalled();
+    expect(gym.onFailure).not.toHaveBeenCalled();
+    expect(gym.onDone).toHaveBeenCalled();
+    expect(lines(page).join(" ")).toMatch(/can.t tell/i);
   });
 
   /** The season with two divisions, on Recurring Activities, or with none, on Bunks. */

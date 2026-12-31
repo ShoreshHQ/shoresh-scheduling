@@ -10,7 +10,7 @@
  * Set: error, rowSaves, seededNote, weeksFollowed, activityDetailsFor, runs,
  * changedOnServer, deleting, merging, sameLocation, sameLocationError. Called: loadSeason(),
  * readSaved(from), seasonsChanged(from, lead), holdPickers(), run(work, what), askFirst(question),
- * notSaved(records, name), showError(e), showSaveError(e, notDone, whether, work), showDoneButUnshown(e),
+ * notSaved(records, name), showError(e), showSaveError(e, notDone, whether, work, look), showDoneButUnshown(e),
  * tellUndone(work, said), workAgain(work), toast(text).
  *
  * Each save takes the place it was made from (page.place.now(), CORE-6.39) before it waits for
@@ -29,7 +29,7 @@ import saveWhoLeadsIt from "@salesforce/apex/ActivitiesController.saveWhoLeadsIt
 import saveLinkedChoice from "@salesforce/apex/LinkedChoicesController.saveLinkedChoice";
 import { WEEKDAYS } from "c/importEngine";
 import { turnOffQuestion } from "c/setupRules";
-import { failed, saveFailed, saveRefusedBecause } from "c/errors";
+import { failed, outcomeKnown, saveFailed, saveRefusedBecause } from "c/errors";
 import { wholeRequest } from "c/savingNow";
 import { seededLines } from "c/specialDetails";
 import { FIELD, OBJECT } from "c/schema";
@@ -403,8 +403,21 @@ function requestWorks(request, seasonId) {
   return seasonId ? [wholeRequest("new row", request, seasonId)] : [];
 }
 
+/** Where to look first after a new row with no answer (CORE-6.25): the list is read again below. */
+const NEW_ROW_LOOK = "The list is read again: check it before adding it again.";
+
 async function saveOneRow(page, detail, from) {
-  const { record, seen, name, sentBefore, onSaved, onFailure, onDone } = detail;
+  const {
+    record,
+    seen,
+    name,
+    sentBefore,
+    onSaved,
+    onFailure,
+    onUnknown,
+    onRead,
+    onDone
+  } = detail;
   const request = {
     record,
     seen,
@@ -413,6 +426,8 @@ async function saveOneRow(page, detail, from) {
   // A place's row with the cursor in it may leave its section once saved (its type changed).
   const held = from.isHere() ? focusedLocation(page) : null;
   let answered = false;
+  // No answer came: whether it was saved can't be told (CORE-6.25).
+  let unknown = false;
   if (from.isHere()) {
     page.error = null;
   }
@@ -454,16 +469,30 @@ async function saveOneRow(page, detail, from) {
     if (answered) {
       page.showDoneButUnshown(e);
     } else {
+      unknown = !outcomeKnown(e);
       page.showSaveError(
         e,
         page.notSaved([record], name),
         page.changeSaved([record]),
-        work
+        work,
+        // A new row: its list is read again, and reloading would lose the words given back.
+        record.Id ? undefined : NEW_ROW_LOOK
       );
     }
   }
   try {
-    if (!answered) {
+    if (!answered && unknown) {
+      // It may have been made (CORE-6.25): never offered to send again, and what is there is read.
+      onUnknown();
+      if (from.isHere()) {
+        await page.readSaved(from);
+        // Told only once the list is read (a failed read throws, and shows why): the table then
+        // gives the typed words back unless the row is there now (CORE-6.25).
+        if (onRead) {
+          onRead();
+        }
+      }
+    } else if (!answered) {
       // The table's blank row keeps what this was called, to say so when it is sent again.
       onFailure(work);
     }

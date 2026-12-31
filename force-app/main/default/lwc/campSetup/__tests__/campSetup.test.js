@@ -3629,6 +3629,8 @@ describe("c-camp-setup", () => {
         ...fields,
         onSaved: note("saved"),
         onFailure: note("failure"),
+        onUnknown: note("unknown"),
+        onRead: note("read"),
         onDone: note("done")
       }
     };
@@ -3958,9 +3960,10 @@ describe("c-camp-setup", () => {
       );
       await flush();
       await flush();
-      expect(calls).toEqual(["failure", "done"]);
+      // A new row may have been made: the table isn't given it back to send again.
+      expect(calls).toEqual(["unknown", "read", "done"]);
       expect(q(element, '[data-id="error"]').textContent.trim()).toMatch(
-        /^Shoresh can't tell whether "Swim" was saved\. Reload the page to see whether it went through before trying again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+        /^Shoresh can't tell whether "Swim" was saved\. The list is read again: check it before adding it again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
       );
     } finally {
       console.error.mockRestore();
