@@ -392,6 +392,14 @@ they are made one, so no real camp may use it before then.
   campers' choices are stored a run at a time, so a 600-camper camp's Assign of 3,000 seats writes a few
   rows. No stored row passes 1.5 MB; a request is still at most 2 MB, which that Assign comes close to.
 
+## Built: the whole app behind sign-in
+
+The Worker also gives out the whole app (`cloudflare/app`) at `/app/`, on one camp of its own that starts
+empty: no choice of camps, no made-up camp and no day limit. Its one page and every file it asks for are
+answered by `src/requests/requests.ts` after the same sign-in and role checks as any address. Its records
+are still kept in the browser tab, so they do not yet follow a person to another tab or day. What it
+is made of: `cloudflare/app/README.md`, "On a camp's own site".
+
 ## Built: the first page, one week
 
 `GET /?season=…&program=…&week=…` opens it (screens-shape.md, slice 1). `cloudflare/README.md` says how
