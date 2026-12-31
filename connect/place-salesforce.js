@@ -498,12 +498,13 @@ function open({
   log = () => {}
 } = {}) {
   let namespace = "";
-  // Every request goes here, so only the one refused waits on a sign-in; none is sent twice.
-  const sent = async (request, signsIn = inChat) => {
+  // Every request goes here, so only the one refused waits on a sign-in; none is sent twice. An
+  // extra, which the action carries on without, never opens one (client.js).
+  const sent = async (request, isExtra = false) => {
     const got = await ask(request, org, run);
     // Signed in after all: an earlier sign-in's failure is no longer news.
     if (got.kind === "answered") signInFailed = null;
-    if (got.kind !== "signed-out" || !signsIn) return got;
+    if (got.kind !== "signed-out" || !inChat || isExtra) return got;
     return signBackIn(got, { org, browserSignIn, host, sf, log });
   };
   return {
@@ -535,17 +536,13 @@ function open({
         prefix: namespace,
         camp: () =>
           salesforceOf(async (request) => {
-            const got = await sent(request);
+            // Which camp it is, for the Yes: an extra.
+            const got = await sent(request, true);
             return got.kind === "answered" ? got : { status: 0, body: "" };
           })
       };
     },
-    // Keeping a support code never opens a sign-in page: it goes with an error already said.
-    ask: (wanted) =>
-      sent(
-        webRequest(wanted, namespace),
-        inChat && wanted.api !== "keep_support_code"
-      )
+    ask: (wanted) => sent(webRequest(wanted, namespace), wanted.extra)
   };
 }
 

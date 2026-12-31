@@ -187,9 +187,18 @@ async function callOnce(
     const at = {
       read: (api, fields = {}) => asked({ api, method: "GET", fields }),
       send: (api, fields) => asked({ api, method: "POST", fields }),
+      // As extra() above, with this action's own read and send.
+      extra: (missing, use) =>
+        extra(asked, missing, (ask) =>
+          use({
+            ask,
+            read: (api, fields = {}) => ask({ api, method: "GET", fields }),
+            send: (api, fields) => ask({ api, method: "POST", fields })
+          })
+        ),
       answer
     };
-    keep = at.send;
+    keep = (api, body) => at.extra(null, ({ send }) => send(api, body));
     const done = await actAs(capability, input, {
       at,
       asked,
@@ -203,12 +212,7 @@ async function callOnce(
     // camp system, read fresh each time, so their Yes names the one this sign-in reaches now
     // (API-1.171).
     if (namesPlace && done?.ok && done.asks) {
-      let reached = null;
-      try {
-        reached = await where.camp();
-      } catch {
-        reached = null;
-      }
+      const reached = await at.extra(null, () => where.camp());
       if (reached) return { ...done, salesforce: reached };
     }
     return done;
@@ -229,12 +233,32 @@ async function callOnce(
   }
 }
 
+/**
+ * An extra: a request the action carries on without. use(ask) sends through the `ask` it is
+ * handed, which marks each request never to open a sign-in; whatever fails answers `missing`.
+ * The one way to swallow a request's failure: caught any other way, a signed-out one opens the
+ * person's browser and its explanation is dropped.
+ */
+async function extra(ask, missing, use) {
+  try {
+    return await use((request) => ask({ ...request, extra: true }));
+  } catch {
+    return missing;
+  }
+}
+
 /** A support code kept through the camp's Shoresh (API-1.166), or null where it can't be. */
-async function keepThrough(place, api, body) {
-  const where = await place.where();
-  if (where.kind !== "answered") return null;
-  const got = await place.ask({ api, method: "POST", fields: body });
-  return got.kind === "answered" ? got : null;
+function keepThrough(place, api, body) {
+  return extra(
+    (request) => place.ask(request),
+    null,
+    async (ask) => {
+      const where = await place.where();
+      if (where.kind !== "answered") return null;
+      const got = await ask({ api, method: "POST", fields: body });
+      return got.kind === "answered" ? got : null;
+    }
+  );
 }
 
 /** One action done as the person, once where Shoresh is (its namespace) is known. */
@@ -267,14 +291,12 @@ async function actAs(
   let weekView;
   if (capability.showsWeek) {
     // The view is extra: the read stands without it.
-    try {
-      const view = await asked(
+    weekView = await at.extra(undefined, async ({ ask }) => {
+      const view = await ask(
         wanted(WEEK_VIEW, { ...input, as_csv: undefined })
       );
-      if (view.status === 200) weekView = JSON.parse(view.body);
-    } catch {
-      // no view this time
-    }
+      return view.status === 200 ? JSON.parse(view.body) : undefined;
+    });
   }
   if (named) {
     // DIV-1.4: two groups of one name named with their divisions (scheduleViewsNamed.js).

@@ -48,17 +48,15 @@ const MARKS_UNREAD =
  * What the editor marks on the linked choice saved. If it can't be read just now, that is said:
  * what was saved is saved, and an answer that said otherwise could have it made again.
  */
-async function notesAfter(input, name, { read, load }) {
-  try {
+async function notesAfter(input, name, { extra, load }) {
+  return extra([MARKS_UNREAD], async ({ read }) => {
     const got = await read("linked_choices", fieldsOf(input, SET));
     if (got.status !== 200) return [MARKS_UNREAD];
     return (await load()).notesForAgent(JSON.parse(got.body), {
       name,
       activity: input.activity
     });
-  } catch {
-    return [MARKS_UNREAD];
-  }
+  });
 }
 
 async function saveLinkedChoice(capability, input, at) {

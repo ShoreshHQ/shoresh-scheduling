@@ -15,19 +15,17 @@ const undoHeld = require("./undo");
  * are known (lockKeysOf): an Undo of an earlier step leaves them as chosen, and goes on past the
  * Lock, as the screen's does (API-1.14).
  */
-async function lockCells(request, input, { read, asked, org, load, answer }) {
+async function lockCells(request, input, { extra, asked, org, load, answer }) {
   if (undoHeld.nothingHeld(org)) return answer(await asked(request));
   const fields = {};
   for (const field of ["season", "week", "program", "schedule"]) {
     if (input[field] !== undefined) fields[field] = input[field];
   }
-  let before = null;
-  try {
+  // Unread, no Undo is risked past the Lock; the Lock below says for itself why it failed.
+  const before = await extra(null, async ({ read }) => {
     const got = await read("week_checks", fields);
-    if (got.status === 200) before = JSON.parse(got.body);
-  } catch {
-    // Read below as the answer says; without it no Undo is risked past the Lock.
-  }
+    return got.status === 200 ? JSON.parse(got.body) : null;
+  });
   const done = await asked(request);
   if (done.undo && done.undo.kind === "lock") {
     let keys = null;
@@ -106,8 +104,8 @@ async function counterAfter(fields, at, checks) {
   // The week is saved by now: nothing here may make it look as if the build failed (an AI would
   // build it again), so trouble reading the counter only says the checks weren't read: a bare
   // "Built" could be taken for "no problems".
-  try {
-    const got = await at.read("week_checks", query);
+  return at.extra(CHECKS_UNREAD, async ({ read }) => {
+    const got = await read("week_checks", query);
     if (!got || got.status !== 200) return CHECKS_UNREAD;
     const m = await checks();
     const { measure, accepted, groupWords, activity, setupChanged, byHand } =
@@ -136,9 +134,7 @@ async function counterAfter(fields, at, checks) {
       (look.length ? ` To look at: ${look.join("; ")}.` : "") +
       (notes.length ? ` Notes: ${notes.join("; ")}.` : "")
     );
-  } catch {
-    return CHECKS_UNREAD;
-  }
+  });
 }
 
 const CHECKS_UNREAD =

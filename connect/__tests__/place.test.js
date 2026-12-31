@@ -357,3 +357,183 @@ describe("another place", () => {
     }
   });
 });
+
+describe("an extra: the action carries on without it", () => {
+  // One action through Salesforce's place, in a chat where the browser can open. sf is signed out
+  // for the addresses that match, and answers the rest with the body given for them.
+  let sign = 0;
+  async function inChat(name, input, { out, body, ...options }) {
+    const opened = [];
+    const sent = [];
+    const org = `extra-${(sign += 1)}`;
+    const run = async (args) => {
+      sent.push(args[3]);
+      return out.test(args[3]) ? SIGNED_OUT : http(body(args[3]));
+    };
+    const settings = {
+      browserSignIn: true,
+      inChat: true,
+      sf: signInStandIn(opened)
+    };
+    const given = { org, run, camp, settings, ...options };
+    let done;
+    let failed;
+    try {
+      done = await call(name, input, given);
+    } catch (e) {
+      failed = e;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    return { done, failed, opened, sent, org, given };
+  }
+  const saved = () => ({ message: "Saved." });
+  const nothingSignedIn = (got) => {
+    expect(got.opened).toEqual([]);
+    expect(got.failed).toBeUndefined();
+  };
+
+  it("theWeekViewSignedOut: the read is whole and no browser opens", async () => {
+    const got = await inChat(
+      "read_group_schedule",
+      { week: "Week 1" },
+      { out: /week_view/, body: () => ({ message: "Rows" }) }
+    );
+    expect(got.sent.some((path) => /week_view/.test(path))).toBe(true);
+    nothingSignedIn(got);
+    expect(got.done.text).toBe("Rows");
+  });
+
+  it("theCampsNameForTheYesSignedOut: Shoresh still asks, and no browser opens", async () => {
+    const got = await inChat(
+      "delete_version",
+      { week: "Week 1", version: "Option 2" },
+      {
+        namesPlace: true,
+        out: /Organization/,
+        body: () => ({ message: "x", preview: "Delete it?", confirm: "c1" })
+      }
+    );
+    expect(got.sent.some((path) => /Organization/.test(path))).toBe(true);
+    nothingSignedIn(got);
+    expect(got.done.asks).toBeTruthy();
+    expect(got.done.salesforce).toBeUndefined();
+  });
+
+  const AFTER_A_SAVE = [
+    [
+      "the checks after a build",
+      "build_week",
+      { week: "Week 1" },
+      /week_checks/,
+      {
+        build: async () => ({
+          buildForAgent: () => ({ ok: true, save: {} })
+        }),
+        checks: async () => ({})
+      },
+      /^Saved\. The week's checks couldn't be read this time/
+    ],
+    [
+      "the marks on a linked choice",
+      "make_linked_choice",
+      { name: "A and B", activity: "Swim", times: [] },
+      /linked_choices/,
+      { linked: async () => ({}) },
+      /^Saved\. What the editor marks on it couldn't be read/
+    ],
+    [
+      "the marks on an elective",
+      "change_elective",
+      { activity: "Swim", fields: {}, seen: "s" },
+      /electives_list/,
+      { offerings: async () => ({}) },
+      /^Saved\. What the list now marks on it couldn't be read/
+    ],
+    [
+      "what needs a look in the setup",
+      "read_from_setup",
+      { kind: "activity", name: "Swim" },
+      /import_list/,
+      { setup: async () => ({}) },
+      /couldn't be read this time/
+    ]
+  ];
+  it.each(AFTER_A_SAVE)(
+    "%s signed out: said as not read, and no browser opens",
+    async (what, name, input, out, loaders, text) => {
+      const got = await inChat(name, input, { out, body: saved, ...loaders });
+      expect(got.sent.some((path) => out.test(path))).toBe(true);
+      nothingSignedIn(got);
+      expect(got.done.text).toMatch(text);
+    }
+  );
+
+  // Something is held for Undo, so a lock first reads the week (week.js lockCells).
+  const holding = async (out) => {
+    const first = await inChat(
+      "publish_week",
+      { week: "Week 1" },
+      {
+        out: /nothing-matches/,
+        body: () => ({
+          message: "Published.",
+          undo: { kind: "none", schedule: "s1", revision: 1 }
+        })
+      }
+    );
+    const opened = [];
+    const sent = [];
+    const run = async (args) => {
+      sent.push(args[3]);
+      return out.test(args[3]) ? SIGNED_OUT : http({ message: "Locked." });
+    };
+    const settings = { ...first.given.settings, sf: signInStandIn(opened) };
+    let done;
+    let failed;
+    try {
+      done = await call(
+        "lock_cells",
+        { week: "Week 1", day: "Monday", group: "Bunk 1", seen: "s" },
+        { ...first.given, run, settings, edits: async () => ({}) }
+      );
+    } catch (e) {
+      failed = e;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    return { done, failed, opened, sent };
+  };
+
+  it("theReadBeforeALockSignedOut: the lock is made and no browser opens", async () => {
+    const got = await holding(/week_checks/);
+    expect(got.sent.some((path) => /week_checks/.test(path))).toBe(true);
+    nothingSignedIn(got);
+    expect(got.done.text).toBe("Locked.");
+  });
+
+  it("theLockItselfSignedOut: the browser opens once and the lock says so", async () => {
+    const got = await holding(/week_checks|lock_cells/);
+    expect(got.opened).toHaveLength(1);
+    expect(got.failed).toMatchObject({ kind: "signing-in" });
+  });
+
+  it("keepingASupportCodeSignedOut: the error is said without a code and no browser opens", async () => {
+    const got = await inChat(
+      "build_week",
+      { week: "Week 1" },
+      {
+        out: /keep_support_code/,
+        body: saved,
+        build: async () => ({
+          buildForAgent: () => {
+            throw new TypeError("a bug");
+          }
+        }),
+        checks: async () => ({})
+      }
+    );
+    expect(got.sent.some((path) => /keep_support_code/.test(path))).toBe(true);
+    nothingSignedIn(got);
+    expect(got.done.ok).toBe(false);
+    expect(got.done.text).not.toMatch(/For support/);
+  });
+});
