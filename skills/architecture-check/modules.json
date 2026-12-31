@@ -1,0 +1,9 @@
+{
+  "screens/records": { "folders": ["screens/records"], "pieces": [] },
+  "screens/setup": { "folders": ["screens/setup"], "pieces": [] },
+  "screens/week": { "folders": ["screens/week"], "pieces": [] },
+  "screens/seats": { "folders": ["screens/seats"], "pieces": [] },
+  "cloudflare/src": { "folders": ["cloudflare/src"], "pieces": [] },
+  "cloudflare/app/door": { "folders": ["cloudflare/app/door"], "pieces": [] },
+  "core/engine": { "folders": ["core/engine/src"], "pieces": [] }
+}
