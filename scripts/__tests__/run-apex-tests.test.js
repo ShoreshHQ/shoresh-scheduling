@@ -53,6 +53,11 @@ beforeAll((done) => {
           { errorCode: "INVALID_SESSION_ID", message: "Session expired" }
         ]);
       }
+      if (behave.cuts?.(url)) {
+        res.writeHead(200, { "content-length": "500" });
+        res.write('{"done":');
+        return setTimeout(() => req.socket.destroy(), 50);
+      }
       if (behave.drops?.(url)) {
         return req.socket.destroy(); // the connection drops: no answer at all
       }
@@ -598,6 +603,35 @@ globalThis.fetch = async (url, init) => {
       expect(code).toBe(1);
     }
   );
+
+  // An answer that had started means the test ran, and it may hold a failure.
+  it("does not run a class again when its answer is cut off part way", async () => {
+    let alpha = 0;
+    behave.run = (name, res) => {
+      if (name !== "AlphaTest" || ++alpha > 1) {
+        return reply(res, 200, passed(name));
+      }
+      res.writeHead(200, {
+        "content-type": "application/json",
+        "content-length": "500"
+      });
+      res.write('{"numTestsRun":2,"numFailures":1,"failures":[{"methodName":');
+      setTimeout(() => res.socket.destroy(), 50);
+    };
+    const { code, out } = await run({ WAIT_BUSY_MS: "5" });
+    expect(asked()).toEqual(["AlphaTest", "BetaTest"]);
+    expect(out).toMatch(/FAIL {2}AlphaTest.*the answer was cut off/);
+    expect(out).toContain("1/2 classes passed");
+    expect(code).toBe(1);
+  });
+
+  it("asks a query again when its answer is cut off part way", async () => {
+    let cut = 0;
+    behave.cuts = (url) => url.includes("FROM Organization") && ++cut === 1;
+    const { code } = await run({ WAIT_BUSY_MS: "5" });
+    expect(cut).toBe(2);
+    expect(code).toBe(0);
+  });
 
   it("fails the run when a class runs no tests", async () => {
     behave.run = (name, res) =>

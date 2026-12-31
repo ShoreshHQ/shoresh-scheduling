@@ -186,11 +186,15 @@ async function ask(path, init = {}, retried = false, api = "tooling") {
       e.name === "TimeoutError" || FETCH_TIMEOUTS.includes(e.cause?.code);
     return {
       ok: false,
-      noAnswer: !timedOut,
+      // A test run is repeated only when nothing came back at all: an answer cut off part way
+      // means it ran, and may have reported a failure. A query (no method) changes nothing.
+      noAnswer: !timedOut && (!response || !init.method),
       body: {
         message: timedOut
           ? `took longer than ${CLASS_TIMEOUT_MS / 60000} minutes`
-          : e.message
+          : response
+            ? `the answer was cut off (${e.message})`
+            : e.message
       }
     };
   }
