@@ -698,6 +698,57 @@ describe("c-camp-setup: Electives", () => {
     );
   });
 
+  async function draftWithNoAnswer(element, rejection) {
+    section(element, "es1").dispatchEvent(
+      new CustomEvent("details", { detail: { recordId: "o4" } })
+    );
+    await flush();
+    const details = q(element, "c-elective-details");
+    details.shadowRoot.querySelector('[data-id="add-linked-choice"]').click();
+    await flush();
+    saveLinkedChoice.mockRejectedValue(rejection);
+    const cells = () => [
+      ...details.shadowRoot.querySelectorAll('[data-cell^="draft|"]')
+    ];
+    cells()[0].click();
+    await flush();
+    await flush();
+    return { details, cells };
+  }
+
+  it("CORE-6.42: a new linked choice with no answer says can't tell, is read again, and is never offered to send again", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    const element = await render();
+    const reads = getSeasonSetup.mock.calls.length;
+    const { details, cells } = await draftWithNoAnswer(element, {
+      body: { message: "Disconnected or Canceled" }
+    });
+    console.error.mockRestore();
+    expect(saveLinkedChoice).toHaveBeenCalledTimes(1);
+    expect(details.shadowRoot.textContent).toMatch(/can't tell whether/);
+    expect(getSeasonSetup.mock.calls.length).toBe(reads + 1);
+    // No draft left to pick into: picking again can't make a second one.
+    cells().forEach((c) => c.click());
+    await flush();
+    expect(saveLinkedChoice).toHaveBeenCalledTimes(1);
+  });
+
+  it("CORE-6.42: a new linked choice done but not shown is done: read again, never offered to send again, no refusal", async () => {
+    const element = await render();
+    const reads = getSeasonSetup.mock.calls.length;
+    const { details, cells } = await draftWithNoAnswer(element, {
+      body: {
+        message: "Done, but the screen couldn't show it yet. Reload the page.",
+        exceptionType: "System.AuraHandledException"
+      }
+    });
+    expect(getSeasonSetup.mock.calls.length).toBe(reads + 1);
+    expect(details.shadowRoot.textContent).not.toMatch(/not saved/);
+    cells().forEach((c) => c.click());
+    await flush();
+    expect(saveLinkedChoice).toHaveBeenCalledTimes(1);
+  });
+
   // CORE-6.26 (re-review of #648): a linked choice changed by someone else since is refused in
   // the editor, and the season is read again so it shows the linked choice as it is now.
   it("CORE-6.26: a linked choice changed since is refused and the season read again", async () => {

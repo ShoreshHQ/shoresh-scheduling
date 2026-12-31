@@ -6,6 +6,7 @@ import addActivity from "@salesforce/apex/SpecialScheduleController.addActivity"
 import importPlan from "@salesforce/apex/SpecialScheduleController.importPlan";
 import { STILL_SAVING } from "c/savingNow";
 import { doneButUnshown, failed, saveFailed } from "c/errors";
+import { sendSave } from "c/saveSender";
 import { savedRuns } from "c/buildWeek";
 import { article } from "c/terms";
 import { downloadWorkbook, fileNameOf, loadSheetJs } from "c/download";
@@ -723,15 +724,30 @@ export default class SpecialSchedule extends LightningElement {
    * goes to the director; yes sends it again with replaceEdited.
    */
   async sendImport(pending, replaceEdited, unreadableSeen = null) {
-    const outcome = await importPlan({
-      itemId: this.openId,
-      revision: pending.revision,
-      imported: {
-        ...pending.imported,
-        replaceEdited,
-        ...(unreadableSeen ? { unreadableSeen } : {})
+    let outcome = null;
+    const notDone = `${pending.fileName} wasn't imported.`;
+    await this.sendPlanSave(
+      () =>
+        importPlan({
+          itemId: this.openId,
+          revision: pending.revision,
+          imported: {
+            ...pending.imported,
+            replaceEdited,
+            ...(unreadableSeen ? { unreadableSeen } : {})
+          }
+        }),
+      {
+        saved: (answer) => {
+          outcome = answer;
+        },
+        notDone: (error) => refusedFile(error) || saveFailed(notDone, error),
+        cantTellWords: (error) => saveFailed(notDone, error)
       }
-    });
+    );
+    if (!outcome) {
+      return;
+    }
     const left = this.waiting || !this.isConnected;
     if (left && (outcome.unreadable || outcome.asks)) {
       this.sayWrong(notImported(pending.fileName));
@@ -840,6 +856,38 @@ export default class SpecialSchedule extends LightningElement {
     add("Stations", "removed", frame.stationsRemoved);
     add("Stations", "added", frame.stationsAdded);
     return lines;
+  }
+
+  /**
+   * A save of the open schedule through the one sender (CORE-6.42); its answer is the schedule as
+   * saved. saved(answer) shows it. Done but not shown is done: the schedule is read again once and
+   * the screen hears it changed; a read that fails keeps the Done line. No answer, or a refusal, is
+   * said (notDone(error); cantTellWords(error) for no answer, when it differs), and with no answer
+   * the schedule is read again too, what was said staying.
+   */
+  sendPlanSave(save, { saved, notDone, cantTellWords = notDone }) {
+    return sendSave(
+      {
+        save,
+        answerShows: true,
+        readAgain: () => this.load(false, true, true)
+      },
+      {
+        saved,
+        doneUnshown: async ({ read }) => {
+          this.forgetReads();
+          this.error = null;
+          await read;
+          this.markSaved();
+          this.dispatchEvent(new CustomEvent("changed"));
+        },
+        cantTell: async ({ error, read }) => {
+          this.sayWrong(cantTellWords(error));
+          await read;
+        },
+        refused: ({ error }) => this.sayWrong(notDone(error))
+      }
+    );
   }
 
   /** The director's answer to replacing what they changed: yes imports, no leaves it. */
@@ -1232,12 +1280,28 @@ export default class SpecialSchedule extends LightningElement {
     }
     this.busy = true;
     this.error = null;
+    let view = null;
     try {
-      const view = await changeFrame({
-        itemId: this.openId,
-        revision: this.view.revision,
-        change
-      });
+      await this.sendPlanSave(
+        () =>
+          changeFrame({
+            itemId: this.openId,
+            revision: this.view.revision,
+            change
+          }),
+        {
+          saved: (answer) => {
+            view = answer;
+          },
+          notDone: (error) =>
+            saveFailed("That wasn't saved.", error, {
+              whether: `the change to ${this.name} was saved`
+            })
+        }
+      );
+      if (!view) {
+        return false;
+      }
       // Saved: a read sent before it is older. Refused, that read is still wanted.
       this.forgetReads();
       this.view = { ...view, activities: this.activities };
@@ -1247,13 +1311,6 @@ export default class SpecialSchedule extends LightningElement {
       this.markSaved();
       this.dispatchEvent(new CustomEvent("changed"));
       return true;
-    } catch (e) {
-      this.sayWrong(
-        saveFailed("That wasn't saved.", e, {
-          whether: `the change to ${this.name} was saved`
-        })
-      );
-      return false;
     } finally {
       this.letGo();
     }

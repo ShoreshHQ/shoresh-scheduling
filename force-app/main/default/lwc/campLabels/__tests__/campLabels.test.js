@@ -492,6 +492,31 @@ describe("c-camp-labels", () => {
     }
   });
 
+  it("CORE-6.42: camp words done but not shown are not sent again when the next box is left, and no Done line sits under the box", async () => {
+    saveCampLabels.mockRejectedValueOnce({
+      body: {
+        message: "Done, but the screen couldn't show it yet. Reload the page.",
+        exceptionType: "System.AuraHandledException"
+      }
+    });
+    const element = await render();
+    const reads = getLabels.mock.calls.length;
+    await type(element, "Division", "singular", "Unit");
+    leave(element, "Division", "singular");
+    await flush();
+    await flush();
+    expect(
+      element.shadowRoot.querySelector(
+        '[data-error="Division"][data-field-error="singular"]'
+      )
+    ).toBeNull();
+    // Read again once.
+    expect(getLabels.mock.calls.length).toBe(reads + 1);
+    leave(element, "Group", "singular");
+    await flush();
+    expect(saveCampLabels).toHaveBeenCalledTimes(1);
+  });
+
   it("a refusal shows under the box left, in camp words, and the typing stays to save again", async () => {
     saveCampLabels.mockRejectedValueOnce({
       body: {

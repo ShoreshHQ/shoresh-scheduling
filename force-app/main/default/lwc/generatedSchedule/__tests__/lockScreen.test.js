@@ -256,6 +256,42 @@ describe("locks on the Generated Schedule screen", () => {
     );
   });
 
+  it("CORE-6.42: a Lock done but not shown never says it wasn't locked, and the week is read again once", async () => {
+    const element = await render(savedWeek());
+    setLocksOnServer.mockRejectedValue({
+      body: {
+        message: "Done, but the screen couldn't show it yet. Reload the page.",
+        exceptionType: "System.AuraHandledException"
+      }
+    });
+    const reads = getInputs.mock.calls.length;
+    await choose(element, "Lock Monday");
+    await flush();
+    expect(getInputs.mock.calls.length).toBe(reads + 1);
+    const error = q(element, '[data-id="build-error"]');
+    expect(error ? error.textContent : "").not.toMatch(/wasn't locked/);
+  });
+
+  it("CORE-6.42: a Lock done but not shown whose read fails too keeps the Done line", async () => {
+    const element = await render(savedWeek());
+    setLocksOnServer.mockRejectedValue({
+      body: {
+        message: "Done, but the screen couldn't show it yet. Reload the page.",
+        exceptionType: "System.AuraHandledException"
+      }
+    });
+    getInputs.mockRejectedValue({
+      body: { message: "Disconnected or Canceled" }
+    });
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    await choose(element, "Lock Monday");
+    await flush();
+    console.error.mockRestore();
+    expect(q(element, '[data-id="build-error"]').textContent.trim()).toMatch(
+      /^Done, but the screen couldn't show it yet\. Reload the page\./
+    );
+  });
+
   // GEN-10.12 (Greg 2026-11-12): Rebuild keeps the week as a version first, so it asks nothing.
   it("Rebuild with locks asks nothing: it goes at once", async () => {
     const element = await render(savedWeek([[",1,,", ",,,"]]));

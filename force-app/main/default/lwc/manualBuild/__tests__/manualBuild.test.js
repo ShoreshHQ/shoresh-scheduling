@@ -252,6 +252,51 @@ describe("c-manual-build", () => {
     );
   });
 
+  it("CORE-6.42: a Start done but not shown reads the week again and opens it; Start is not left to press into someone else's week", async () => {
+    getDraft.mockResolvedValue(null);
+    startBlankWeek.mockRejectedValueOnce({
+      body: {
+        message: "Done, but the screen couldn't show it yet. Reload the page.",
+        exceptionType: "System.AuraHandledException"
+      }
+    });
+    const element = await render(READY);
+    getDraft.mockResolvedValue(draft());
+    q(element, '[data-id="start-week"]').click();
+    await flush();
+    await flush();
+    expect(getDraft).toHaveBeenCalledTimes(2);
+    expect(q(element, '[data-id="start-week"]')).toBeNull();
+    expect(grid(element).editable).toBe(true);
+    expect(element.shadowRoot.textContent).not.toMatch(
+      /not started|Someone else started/
+    );
+  });
+
+  it("CORE-6.42: a Start done but not shown whose read fails too keeps the Done line and no Start", async () => {
+    getDraft.mockResolvedValue(null);
+    startBlankWeek.mockRejectedValueOnce({
+      body: {
+        message: "Done, but the screen couldn't show it yet. Reload the page.",
+        exceptionType: "System.AuraHandledException"
+      }
+    });
+    const element = await render(READY);
+    getDraft.mockRejectedValue({
+      body: { message: "Disconnected or Canceled" }
+    });
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    q(element, '[data-id="start-week"]').click();
+    await flush();
+    await flush();
+    console.error.mockRestore();
+    expect(element.shadowRoot.textContent).toMatch(
+      /Done, but the screen couldn't show it yet\. Reload the page\./
+    );
+    expect(element.shadowRoot.textContent).not.toMatch(/not started/);
+    expect(q(element, '[data-id="start-week"]')).toBeNull();
+  });
+
   it("Start a blank week names any fixed or recurring activity whose slot was taken", async () => {
     getDraft.mockResolvedValue(null);
     startBlankWeek.mockResolvedValue({

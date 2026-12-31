@@ -453,6 +453,65 @@ describe("c-special-schedule", () => {
     }
   });
 
+  it("CORE-6.42: a Clear schedule done but not shown never says it wasn't saved, and the schedule is read again", async () => {
+    const { element, heard } = await render(dayPlan());
+    editor(element).dispatchEvent(
+      new CustomEvent("editselect", { detail: { value: "clear" } })
+    );
+    await flush();
+    changeFrame.mockRejectedValue({
+      body: {
+        message: "Done, but the screen couldn't show it yet. Reload the page.",
+        exceptionType: "System.AuraHandledException"
+      }
+    });
+    const reads = openPlan.mock.calls.length;
+    openPlan.mockResolvedValue(dayPlan([",", ","]));
+    q(element, '[data-id="ask"]').dispatchEvent(
+      new CustomEvent("answer", { detail: { yes: true } })
+    );
+    await flush();
+    await flush();
+    expect(openPlan.mock.calls.length).toBe(reads + 1);
+    expect(q(element, '[data-id="error"]')).toBeNull();
+    expect(heard.changed).toBe(1);
+  });
+
+  it("CORE-6.42: an import done but not shown never says it wasn't imported, and the schedule is read again", async () => {
+    const { element } = await render(dayPlan());
+    importRow(element).click();
+    await flush();
+    importPlan.mockRejectedValue({
+      body: {
+        message: "Done, but the screen couldn't show it yet. Reload the page.",
+        exceptionType: "System.AuraHandledException"
+      }
+    });
+    const reads = openPlan.mock.calls.length;
+    openPlan.mockRejectedValue({
+      body: { message: "Disconnected or Canceled" }
+    });
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    const input = q(element, '[data-id="import-file"]');
+    Object.defineProperty(input, "files", {
+      value: [
+        {
+          name: "Color War.csv",
+          text: () => Promise.resolve("Time,Cedar\n9:00-9:45,Relay races")
+        }
+      ],
+      configurable: true
+    });
+    input.dispatchEvent(new CustomEvent("change"));
+    await flush();
+    await flush();
+    console.error.mockRestore();
+    expect(openPlan.mock.calls.length).toBe(reads + 1);
+    expect(q(element, '[data-id="error"]').textContent.trim()).toMatch(
+      /^Done, but the screen couldn't show it yet\. Reload the page\./
+    );
+  });
+
   it("Import over entries is refused, as on the desktop; Download saves the grid", async () => {
     const { element } = await render(dayPlan(["2,1", ",1"]));
     importRow(element).click();

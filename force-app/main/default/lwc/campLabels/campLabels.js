@@ -6,8 +6,10 @@ import {
   closeRefusal,
   failed,
   floatRefusal,
-  saveRefusedBecause
+  saveRefusedBecause,
+  doneButUnshown
 } from "c/errors";
+import { sendSave } from "c/saveSender";
 import { leftField } from "c/savedMark";
 import { guessPlural, UNSHOWN_TERMS } from "c/terms";
 
@@ -294,6 +296,25 @@ export default class CampLabels extends LightningElement {
     }
   }
 
+  /** What went was saved: its refusal no longer stands; a held word's still does. */
+  wordsSaved() {
+    // Nothing says Saved while one waits.
+    if (!this.fieldError || !this.held.has(this.fieldError.term)) {
+      // A word still held keeps the refusal said, under it, until it goes again.
+      const still = [...this.held][0];
+      this.fieldError = still
+        ? { term: still, field: "singular", message: this.heldMessage }
+        : null;
+    }
+    const mark = this.template.querySelector('[data-id="saved-mark"]');
+    if (mark && !this.held.size) {
+      mark.saved();
+    }
+    this.dispatchEvent(
+      new CustomEvent("saved", { detail: { waits: this.held.size > 0 } })
+    );
+  }
+
   /**
    * The words as typed when the box was left (typed: term -> word) that differ from what the
    * server last showed, each with what it showed (seen, CORE-6.26), read when the save's turn
@@ -354,68 +375,80 @@ export default class CampLabels extends LightningElement {
       if (!labels.length) {
         return;
       }
-      let sent = false;
-      try {
-        sent = true;
-        const now = await saveCampLabels({ campId: this.campId, labels });
-        // What went was saved: its refusal no longer stands; a held word's still does, and
-        // nothing says Saved while one waits.
-        if (!this.fieldError || !this.held.has(this.fieldError.term)) {
-          // A word still held keeps the refusal said, under it, until it goes again.
-          const still = [...this.held][0];
-          this.fieldError = still
-            ? { term: still, field: "singular", message: this.heldMessage }
-            : null;
-        }
-        this.takeNow(now, labels);
-        const mark = this.template.querySelector('[data-id="saved-mark"]');
-        if (mark && !this.held.size) {
-          mark.saved();
-        }
-        this.dispatchEvent(
-          new CustomEvent("saved", { detail: { waits: this.held.size > 0 } })
-        );
-      } catch (e) {
+      // The words as they are now, read again: what someone else changed shows, and the typing
+      // stays to save again, now over what was said (never stuck on what the screen read first).
+      const readNow = async () =>
+        this.takeNow(await getLabels({ campId: this.campId }), []);
+      // Changed by someone else, it says what the word is now (CORE-6.27); with no answer the
+      // words may have been saved (CORE-6.25).
+      const notSaved = async (e, read) => {
         // Still to save: the next box left sends it again. An earlier save's Saved goes with it.
         this.dirty = true;
         const mark = this.template.querySelector('[data-id="saved-mark"]');
         if (mark) {
           mark.clear();
         }
-        // Changed by someone else, it says what the word is now (CORE-6.27); with no answer
-        // the words may have been saved (CORE-6.25).
         const message = saveRefusedBecause(NOT_SAVED, e, {
-          sent,
           whether: "the camp words were saved"
         });
         this.fieldError = { term, field, message };
         // The setup page says it at the top too if this screen is no longer showing.
         this.dispatchEvent(new CustomEvent("failed", { detail: { message } }));
-        // The words as they are now: what someone else changed shows, and the typing stays to
-        // save again, now over what was said (never stuck on what the screen read first).
-        try {
-          this.takeNow(await getLabels({ campId: this.campId }), []);
-          // A word that now shows something else was changed by someone else: held until its
-          // own box is left again.
-          const nowSeen = new Map(this.rows.map((row) => [row.term, row.seen]));
-          const changed = labels.filter(
-            (word) => nowSeen.get(word.term) !== word.seen
-          );
-          changed.forEach((word) => this.held.add(word.term));
-          if (changed.length) {
-            this.heldMessage = message;
-            // Said under the word someone else changed, not the box that was left, so it stays
-            // until that word goes again (another word's save never takes it away).
-            this.fieldError = {
-              term: changed[0].term,
-              field: "singular",
-              message
-            };
-          }
-        } catch {
-          // Not read: the next save is compared with what was read before, and says so again.
+        // Not read: the next save is compared with what was read before, and says so again.
+        if (!(await read).ok) {
+          return;
         }
-      }
+        // A word that now shows something else was changed by someone else: held until its own
+        // box is left again.
+        const nowSeen = new Map(this.rows.map((row) => [row.term, row.seen]));
+        const changed = labels.filter(
+          (word) => nowSeen.get(word.term) !== word.seen
+        );
+        changed.forEach((word) => this.held.add(word.term));
+        if (changed.length) {
+          this.heldMessage = message;
+          // Said under the word someone else changed, not the box that was left, so it stays
+          // until that word goes again (another word's save never takes it away).
+          this.fieldError = {
+            term: changed[0].term,
+            field: "singular",
+            message
+          };
+        }
+      };
+      await sendSave(
+        {
+          save: () => saveCampLabels({ campId: this.campId, labels }),
+          // The save's own answer is the words as they are now.
+          answered: (now) => this.takeNow(now, labels),
+          answerShows: true,
+          readAgain: readNow
+        },
+        {
+          saved: () => this.wordsSaved(),
+          // Done (CORE-6.42): nothing is left to send again, and no refusal sits under the box.
+          doneUnshown: async ({ error, read }) => {
+            if ((await read).ok) {
+              this.wordsSaved();
+            } else {
+              this.fieldError = {
+                term,
+                field,
+                message: doneButUnshown(error)
+              };
+            }
+          },
+          cantTell: ({ error, read }) => notSaved(error, read),
+          refused: ({ error }) =>
+            notSaved(
+              error,
+              readNow().then(
+                () => ({ ok: true }),
+                () => ({ ok: false })
+              )
+            )
+        }
+      );
     });
     return this.saves;
   }

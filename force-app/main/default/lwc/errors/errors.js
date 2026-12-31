@@ -368,6 +368,16 @@ export function doneButUnshown(error, said = DONE_UNSHOWN) {
 }
 
 /**
+ * CORE-6.42: a save the online app's door answered done whose screen it couldn't read again: it
+ * comes back as Shoresh's own words that start "Done" (doneButUnshown's sentence). It was done,
+ * so it is never said as not saved, nor sent again (c/saveSender).
+ */
+export function isDoneUnshown(error) {
+  const own = ownWords(error);
+  return explain(error).kind === "own" && !!own && DONE.test(own);
+}
+
+/**
  * A plain statement of something that couldn't be done (not a save), with only the support code
  * after it, never "Try again." ("This camp's earlier answers couldn't be read…").
  */
