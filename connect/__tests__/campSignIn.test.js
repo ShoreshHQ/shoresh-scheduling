@@ -537,10 +537,50 @@ describe("staying signed in", () => {
     );
     // Those really were the longest way: every step of it.
     expect([requests, ...calls]).toEqual([
-      ...[3, "read", "write", "write", "remove", "read", "remove"]
+      ...[3, "read", "read", "write", "write", "remove", "read", "remove"]
     ]);
   });
 });
+
+/**
+ * A renewal asked for and not yet answered, its turn over though its work isn't (the computer
+ * slept): `answer` gives it two new tokens, and `late` is what the ask then says.
+ */
+async function renewalHeld(one) {
+  let give;
+  const asked = new Promise((arrived) => {
+    access.change["/oauth/token"] = () => {
+      delete access.change["/oauth/token"];
+      arrived();
+      return new Promise((resolve) => {
+        give = resolve;
+      });
+    };
+  });
+  const late = one.ask("/read");
+  await asked;
+  endTurns();
+  return {
+    late,
+    answer() {
+      access.issued.push("oauth:late", "oauth:late-renewal");
+      give({
+        status: 200,
+        headers: {},
+        body: JSON.stringify({
+          access_token: "oauth:late",
+          refresh_token: "oauth:late-renewal",
+          token_type: "bearer",
+          expires_in: 900
+        })
+      });
+    }
+  };
+}
+const endTurns = () => {
+  for (const file of fs.readdirSync(folder))
+    if (file.endsWith(".turn")) fs.rmSync(path.join(folder, file));
+};
 
 describe("Disconnect", () => {
   it("removesIt: from the store, at Access, and for the other AI app at its next request", async () => {
@@ -582,7 +622,12 @@ describe("Disconnect", () => {
     const one = app();
     await one.signIn();
     access.change["/oauth/revoke"] = { status: 503, headers: {}, body: "" };
-    expect((await one.disconnect()).reason).toBe("not-revoked");
+    const said = await one.disconnect();
+    expect(said.reason).toBe("not-revoked");
+    // Only this program remembers it: after the app closes, Disconnect can't ask again.
+    expect(said.text).toMatch(
+      /press Disconnect again before you close your AI app/
+    );
     expect(keptNow()).toEqual([]);
     delete access.change["/oauth/revoke"];
     expect((await one.disconnect()).ok).toBe(true);
@@ -593,36 +638,30 @@ describe("Disconnect", () => {
     const [one, other] = [app(), app()];
     await one.signIn();
     clock += 16 * MINUTE;
-    let answer;
-    const asked = new Promise((arrived) => {
-      access.change["/oauth/token"] = () => {
-        delete access.change["/oauth/token"];
-        arrived();
-        return new Promise((resolve) => {
-          answer = resolve;
-        });
-      };
-    });
-    const late = one.ask("/read");
-    await asked;
-    // The computer slept: the turn is over, though its work isn't.
-    for (const file of fs.readdirSync(folder))
-      if (file.endsWith(".turn")) fs.rmSync(path.join(folder, file));
+    const { late, answer } = await renewalHeld(one);
     expect((await other.disconnect()).ok).toBe(true);
-    access.issued.push("oauth:late", "oauth:late-renewal");
-    answer({
-      status: 200,
-      headers: {},
-      body: JSON.stringify({
-        access_token: "oauth:late",
-        refresh_token: "oauth:late-renewal",
-        token_type: "bearer",
-        expires_in: 900
-      })
-    });
+    answer();
     expect((await late).reason).toBe("signed-out");
     expect(keptNow()).toEqual([]);
     expect(spent("/oauth/revoke", "token")).toEqual([1, 3]);
+  });
+
+  it("aLaterSignInStays: a renewal that finishes after its turn ran out doesn't replace a sign-in made meanwhile", async () => {
+    const one = app();
+    await one.signIn();
+    clock += 16 * MINUTE;
+    const { late, answer } = await renewalHeld(one);
+    // Something else on the computer took the entry, and the person signed in again in another app.
+    fs.rmSync(path.join(tools, "kept.json"));
+    clock += MINUTE;
+    expect((await app().signIn()).ok).toBe(true);
+    clock += 16 * MINUTE;
+    answer();
+    expect((await late).status).toBe(200);
+    // Theirs is kept, and renewed since its time was up; ours is ended.
+    expect(spent("/oauth/token", "refresh_token")).toEqual([1, 3]);
+    expect(spent("/oauth/revoke", "token")).toEqual([5]);
+    expect(JSON.parse(keptNow()[0]).refresh).toBe(access.issued[7]);
   });
 
   it("beatsALateRenewal: a Disconnect done while the renewal was being saved is not undone by it", async () => {
@@ -630,21 +669,59 @@ describe("Disconnect", () => {
     await other.signIn();
     clock += 16 * MINUTE;
     const store = storeOn("linux");
+    const third = app();
     const said = await app({
       store: {
         ...store,
         async write(...args) {
-          for (const file of fs.readdirSync(folder))
-            if (file.endsWith(".turn")) fs.rmSync(path.join(folder, file));
+          endTurns();
           expect((await other.disconnect()).ok).toBe(true);
-          return store.write(...args);
+          const done = await store.write(...args);
+          // A third app reads it before it is taken out again.
+          expect((await third.ask("/read")).status).toBe(200);
+          return done;
         }
       }
     }).ask("/read");
     expect(said.reason).toBe("signed-out");
     expect(keptNow()).toEqual([]);
     expect(spent("/oauth/revoke", "token")).toEqual([1, 3]);
+    const before = askedOf("/read").length;
+    expect((await third.ask("/read")).reason).toBe("signed-out");
+    expect(askedOf("/read")).toHaveLength(before);
   });
+
+  it.each([
+    ["before it asks", false],
+    ["while it waits for its turn", true]
+  ])(
+    "endsWhatOnlyItHas: a sign-in kept in memory alone, disconnected in another app %s, is ended",
+    async (when, waiting) => {
+      misbehave("locked");
+      const one = app();
+      await one.signIn();
+      misbehave("");
+      if (!waiting) {
+        expect((await app().disconnect()).ok).toBe(true);
+        expect((await one.ask("/read")).reason).toBe("signed-out");
+      } else {
+        clock += 16 * MINUTE;
+        const name = require("crypto")
+          .createHash("sha256")
+          .update(access.address)
+          .digest("hex")
+          .slice(0, 32);
+        let asking, leaving;
+        await inTurn(folder, name, { hold: MINUTE, wait: 0 }, () => {
+          asking = one.ask("/read");
+          leaving = app().disconnect();
+        });
+        expect((await asking).reason).toBe("signed-out");
+        expect((await leaving).ok).toBe(true);
+      }
+      expect(spent("/oauth/revoke", "token")).toEqual([1]);
+    }
+  );
 
   it("theSearchItself: finds a token in every spelling it looks for, wherever it starts", () => {
     const token = `oauth:renewal-${"made up ".repeat(4)}`;
@@ -1225,5 +1302,38 @@ describe("turns", () => {
     expect(sharedFolder("win32", { LOCALAPPDATA: "/l" }, "/h")).toBe(
       path.join("/l", "Shoresh")
     );
+  });
+});
+
+// The connector's rules for running programs and code reach the folders under connect/places too
+// (eslint.config.js).
+describe("lint", () => {
+  it("noShellUnderPlaces: a file there may start no shell and run no text as code", async () => {
+    const { ESLint } = require("eslint");
+    const root = path.join(__dirname, "..", "..");
+    const lint = new ESLint({
+      cwd: root,
+      overrideConfigFile: true,
+      overrideConfig: require("../../eslint.config.js")
+    });
+    const [said] = await lint.lintText(
+      [
+        'const { exec } = require("child_process");',
+        'require("vm");',
+        'exec("ls", { shell: true });',
+        'eval("1");',
+        'setTimeout("1", 1);',
+        'new Function("1");'
+      ].join("\n"),
+      { filePath: path.join(root, "connect/places/online/made-up.js") }
+    );
+    expect(said.messages.map((m) => `${m.line} ${m.ruleId}`).sort()).toEqual([
+      "1 no-restricted-syntax",
+      "2 no-restricted-syntax",
+      "3 no-restricted-syntax",
+      "4 no-eval",
+      "5 no-implied-eval",
+      "6 no-new-func"
+    ]);
   });
 });

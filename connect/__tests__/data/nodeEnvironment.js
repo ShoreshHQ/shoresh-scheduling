@@ -9,7 +9,7 @@ module.exports = class extends PageEnvironment {
     await super.setup();
     Object.assign(this.global, {
       ...{ fetch, Headers, Request, Response },
-      ...{ URL, URLSearchParams, AbortController, AbortSignal }
+      ...{ URL, URLSearchParams, AbortController, AbortSignal, structuredClone }
     });
   }
 };
