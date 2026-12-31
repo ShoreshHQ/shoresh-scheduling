@@ -416,7 +416,22 @@ interface Script {
 
 /** Tests, stand-ins for this computer, build steps and the tools that run them, by repo path. */
 export const TESTS_AND_TOOLS =
-  /(^|\/)(test|tests|__tests__|local|bench|build|jest|scripts|rulebook)\/|^cloudflare\/app\/(build|keep-last|camps)\.ts$|\/node_modules\/(esbuild|rollup|typescript|wrangler|miniflare|@rollup|playwright[\w-]*)\//;
+  /(^|\/)(test|tests|__tests__|jest|scripts|rulebook)\/|^cloudflare\/(local|bench|build)\/|^cloudflare\/app\/(build|keep-last|camps)\.ts$|(^|\/)node_modules\/(esbuild|rollup|typescript|wrangler|miniflare|@rollup|playwright[\w-]*)\//;
+
+/** Refuses a script made from a test, a stand-in, a build step or a build tool. */
+function forABrowser(input: string, from: readonly string[]): void {
+  // docs/adr/0035-the-shape-of-the-codebase.md: nothing of a test or a build tool goes to a
+  // browser. A page made for a test (its input in a test folder) may use test files.
+  if (TESTS_AND_TOOLS.test(path.relative(REPO, input))) {
+    return;
+  }
+  const theirs = from.filter((id) =>
+    TESTS_AND_TOOLS.test(path.relative(REPO, path.resolve(HERE, "..", id)))
+  );
+  if (theirs.length > 0) {
+    throw new Error(`Not for a browser: ${theirs.join(", ")}`);
+  }
+}
 
 async function bundled(
   input: string,
@@ -452,16 +467,7 @@ async function bundled(
   });
   const { output } = await bundle.generate({ format: "iife" });
   const from = output[0].moduleIds;
-  // docs/adr/0035-the-shape-of-the-codebase.md: nothing of a test or a build tool goes to a
-  // browser. A page made for a test (its input in a test folder) may use test files.
-  if (!TESTS_AND_TOOLS.test(path.relative(REPO, input))) {
-    const theirs = from.filter((id) =>
-      TESTS_AND_TOOLS.test(path.relative(REPO, id))
-    );
-    if (theirs.length > 0) {
-      throw new Error(`Not for a browser: ${theirs.join(", ")}`);
-    }
-  }
+  forABrowser(input, from);
   return { code: output[0].code, from };
 }
 const small = async (code: string): Promise<string> =>
@@ -570,14 +576,19 @@ export async function everythingButCamps(): Promise<{
   }
   const code = `${before}${JSON.stringify(parts.map(({ name, under }) => `${name} (${under})`))}${after}`;
   put("app.js", code);
-  const { outputFiles } = await build({
-    entryPoints: [path.join(HERE, "page/opening.ts")],
+  const opening = path.join(HERE, "page/opening.ts");
+  const { outputFiles, metafile } = await build({
+    entryPoints: [opening],
+    // Its inputs are named from the cloudflare folder, as forABrowser reads them.
+    absWorkingDir: path.join(HERE, ".."),
+    metafile: true,
     bundle: true,
     minify: true,
     format: "iife",
     target: "es2024",
     write: false
   });
+  forABrowser(opening, Object.keys(metafile.inputs));
   put("opening.js", new TextDecoder().decode(outputFiles[0]?.contents));
   put(
     "app.css",

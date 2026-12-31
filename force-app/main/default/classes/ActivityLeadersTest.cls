@@ -76,10 +76,8 @@ private class ActivityLeadersTest {
         if (activity.Id == swim) {
           Assert.areEqual(2, activity.Leaders__r.size());
           Assert.areEqual('Dana', activity.Leaders__r[0].StaffMember__r.Name);
-          Assert.areEqual(
-            new Set<Id>{ dana, eli },
-            ActivityLeaders.of(activity)
-          );
+          Assert.areEqual(dana, activity.Leaders__r[0].StaffMember__c);
+          Assert.areEqual(eli, activity.Leaders__r[1].StaffMember__c);
         }
       }
       // Someone saw none and chose Eli alone: answered with what is there, nothing saved.

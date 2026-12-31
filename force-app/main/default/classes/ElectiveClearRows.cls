@@ -25,6 +25,20 @@ public with sharing class ElectiveClearRows extends ElectiveBigSave.Work {
     emptiesRecycleBin = true;
   }
 
+  /**
+   * For each run: its mark, its delete and its emptying by the last part (one spare), and the
+   * choices past its share of the camper a part ends on (one a run at most), deleted and emptied.
+   */
+  public override Integer rowsBesides() {
+    return 6 * runIds.size();
+  }
+
+  // A run, seat or camper someone removed meanwhile is left out: fewer rows than asked for means
+  // none is left, and the Clear ends (ELECT-5.17).
+  public override Boolean usedUp(Integer wrote, Integer given) {
+    return wrote < given;
+  }
+
   public override Integer write(Integer most) {
     List<Assignment__c> seats = [
       SELECT Id

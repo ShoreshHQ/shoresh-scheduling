@@ -389,7 +389,10 @@ describe("a Clear that is being sent", () => {
     }
     /** The next read of it finds it so. */
     async function ends(element, isDone) {
-      clearPicture.mockResolvedValue(isDone ? picture(null, []) : STOPPED);
+      // Done, its campers are gone too: how many went is counted from what is left.
+      clearPicture.mockResolvedValue(
+        isDone ? { ...picture(null, []), campers: 0 } : STOPPED
+      );
       seatsSetup.mockResolvedValue({ runs: isDone ? [TWO] : [ONE, TWO] });
       await tick();
     }

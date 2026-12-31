@@ -6,12 +6,14 @@
  */
 @IsTest
 private class ClosuresWeekTest {
+  private static BlankWeek.Week weekOf(Id programId, Id weekId) {
+    return BlankWeek.build(new GeneratedSetup(programId, weekId));
+  }
+
   // Every item name a new week's grid holds, on any day.
   private static Set<String> namesIn(Id programId, Id weekId) {
     Set<String> names = new Set<String>();
-    for (
-      ScheduleDaySaves.DaySave day : BlankWeek.build(programId, weekId).days
-    ) {
+    for (ScheduleDaySaves.DaySave day : weekOf(programId, weekId).days) {
       for (ScheduleGrid.Item item : day.grid.items) {
         names.add(item.name);
       }
@@ -79,7 +81,7 @@ private class ClosuresWeekTest {
       for (String weekName : new List<String>{ 'Week 1', 'Week 3' }) {
         Set<String> groupIds = new Set<String>();
         for (
-          ScheduleDaySaves.DaySave day : BlankWeek.build(
+          ScheduleDaySaves.DaySave day : weekOf(
               ids.get('Main'),
               ids.get(weekName)
             )

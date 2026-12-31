@@ -676,7 +676,7 @@ describe("c-camp-setup", () => {
             '[data-id="more"][data-row-key="row-l1"]'
           ).getAttribute("aria-expanded")
         ).toBe("true");
-        expect(inTable(fields, '[data-id="announce"]').textContent).toContain(
+        expect(inTable(fields, '[data-id="announce"]').saying).toContain(
           "Lake moved to Fields"
         );
       });
@@ -698,9 +698,9 @@ describe("c-camp-setup", () => {
         const waterfront = tableFor(element, "lt1");
         expect(waterfront.showsRow("l1")).toBe(false);
         expect(focused).toEqual(["lt1:add:Name"]);
-        expect(
-          inTable(waterfront, '[data-id="announce"]').textContent
-        ).toContain("Lake moved to No location type");
+        expect(inTable(waterfront, '[data-id="announce"]').saying).toContain(
+          "Lake moved to No location type"
+        );
       });
 
       it("from a section that goes with it (the last place with no type): to its new one", async () => {
@@ -716,7 +716,7 @@ describe("c-camp-setup", () => {
         ]);
         expect(focused).toEqual(["lt1:row-l4:Notes__c"]);
         expect(
-          inTable(tableFor(element, "lt1"), '[data-id="announce"]').textContent
+          inTable(tableFor(element, "lt1"), '[data-id="announce"]').saying
         ).toContain("Shed moved to Waterfront");
       });
     });

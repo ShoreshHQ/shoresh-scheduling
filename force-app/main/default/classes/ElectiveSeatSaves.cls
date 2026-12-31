@@ -192,7 +192,7 @@ public with sharing class ElectiveSeatSaves {
           1
       )
     ) {
-      // More than one request can write: in the background, a part at a time (ADR 0018 choice 59).
+      // More than one request can write: in the background, a part at a time (ADR 0018 choice 63).
       AssignRows background = new AssignRows(state.run.Id, finished);
       background.deleting(deletes);
       background.updates = updates;

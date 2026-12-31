@@ -101,27 +101,33 @@ Each is one run, so differences of a tenth mean nothing. Opening the app was not
 |     3 | The tests holding the new screens to today's Salesforce screens (`as-today`, about 2,100 lines)    | Today's Salesforce screens are retired                                                                                  | Every rule only these tests hold gets a test drawn from the protocol                                      |
 |     4 | The Worker's first page and the tests that hold only it (about 1,650 code, up to 1,300 test lines) | The Worker serves the app behind sign-in, on Greg's decision that the app replaces the first page                       | The app's walks and the sign-in, who-may and records tests hold what `page.test.ts` holds, lost reply too |
 
-9. **Three costly rules are already types online; the Salesforce screens wait for a trigger.**
-   In the TypeScript screens and the Worker, the compiler already refuses these mistakes, so nobody
-   needs to add a check for them there:
-   - every save carries what its person saw (CORE-6.26): each kind of `Change` in
-     `screens/records/records.ts` spreads `ofWeek`, which requires `seen`;
-   - "it wasn't saved" only when that is known (CORE-6.25): every save answers `Answer<T>`, and
-     `Failure` in `screens/records/failure.ts` is the closed list `refused`, `changedSince`,
-     `unexplained`, `noAnswer`;
-   - a late answer never lands on another week (CORE-6.39): `openWeek` in
-     `screens/week/open-week.ts` is made for one week and never switches.
+9. **Where types already hold three costly rules, and where they don't.** For the online week
+   screen's saves (`screens/records/records.ts`, `screens/week/open-week.ts`):
+   - every save carries what its person saw (CORE-6.26): each kind of the week's `Change` spreads
+     `ofWeek`, which requires `seen`, so a week save without it doesn't compile. Not so for setup
+     (`SetupChange.seen` may be null) or for starting a week (`WeekToStart` has none);
+   - every save answers `Answer<T>`, done or one of the closed list of `Failure`s in
+     `screens/records/failure.ts`. That makes "no answer" impossible to forget, but does not by
+     itself stop a wrong "wasn't saved": the type says which kinds exist, not that each is used
+     rightly (CORE-6.25);
+   - a late answer can't land on another week (CORE-6.39) because `openWeek` is made for one week
+     and never switches. That is the screen's structure, not a type.
 
-   Every incident behind these rules happened in the Salesforce screens' JavaScript or in the
-   seats screen. The Salesforce JavaScript is not type-checked, and is not made so now: the move to
-   one engine and one set of screens comes first, and point 8 retires those screens or their engine.
-   **Trigger:** if one of these rules costs a round again in the Salesforce JavaScript, the one
-   place every such save or answer passes through there (`c/errors` for saves, the screen's own
-   place check for late answers) is type-checked then, with a planted mistake it refuses.
+   The seats screen (`screens/seats`) has none of these: its saves resolve or reject a view, carry a
+   bare revision number or nothing, and word failures through the Salesforce screens' `c/errors`. Its types come
+   once it is free to change. Every incident behind these rules happened there or in the Salesforce
+   screens' JavaScript. The Salesforce JavaScript is not type-checked, and is not made so now: the move
+   to one engine and one set of screens comes first, and point 8 retires those screens or their engine.
+   **Trigger:** if one of these rules costs a round again in the Salesforce JavaScript, the one place
+   every such save or answer passes through there (`c/errors` for saves, the screen's own place check
+   for late answers) is type-checked then, with a planted mistake it refuses.
 
 10. **What the product takes in, checked.** The Salesforce screens use only what Salesforce gives and
     their own files; the connector, the Rust engine outside its tests, and the online app's browser
-    bundles take in no test, script, rulebook case, stand-in for this computer or build tool. Kept by
+    bundles take in no test, script, rulebook case, stand-in for this computer or build tool. (The
+    Worker is held by `cloudflare/test/uploaded.test.ts` and its lint rules; the trial's choice page
+    and the core's worker by `pageScript`'s allowlist in `cloudflare/build/page.ts`.) Not checked: an import
+    whose path is built at run time (a template string, `path.join`). Kept by
     `scripts/__tests__/product-imports.test.js` and `TESTS_AND_TOOLS` in `cloudflare/app/build.ts`,
     each shown refusing a planted mistake. The rulebook reads the JavaScript engines on purpose (it
     was harvested from them, point 8), so that direction is not refused.
