@@ -104,10 +104,11 @@ async function counterAfter(fields, at, checks) {
     if (fields[field] !== undefined) query[field] = fields[field];
   }
   // The week is saved by now: nothing here may make it look as if the build failed (an AI would
-  // build it again), so any trouble reading the counter adds nothing.
+  // build it again), so trouble reading the counter only says the checks weren't read: a bare
+  // "Built" could be taken for "no problems".
   try {
     const got = await at.read("week_checks", query);
-    if (!got || got.status !== 200) return "";
+    if (!got || got.status !== 200) return CHECKS_UNREAD;
     const m = await checks();
     const { measure, accepted, groupWords, activity, setupChanged, byHand } =
       counterOf(m, JSON.parse(got.body));
@@ -136,9 +137,12 @@ async function counterAfter(fields, at, checks) {
       (notes.length ? ` Notes: ${notes.join("; ")}.` : "")
     );
   } catch {
-    return "";
+    return CHECKS_UNREAD;
   }
 }
+
+const CHECKS_UNREAD =
+  " The week's checks couldn't be read this time: read_week_checks reads them.";
 
 /**
  * read_week_checks and accept_line (API-1.30, API-1.31, API-1.44): reads what Generated

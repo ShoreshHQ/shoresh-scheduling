@@ -6,6 +6,7 @@
  */
 const { execFile } = require("child_process");
 const { salesforceSaid } = require("./camp");
+const { seen } = require("./support");
 
 // The dialog closes this many seconds after the tool call came in, at the latest: the Yes's own
 // call still fits in the 60 seconds an AI app waits for one answer, so a late Yes never does what
@@ -26,6 +27,9 @@ function askPerson(
   seconds = WAIT_SECONDS,
   { run = execFile, platform = process.platform, env = process.env } = {}
 ) {
+  // A name from camp data can't reorder, hide or cut short what the person reads: control
+  // characters (a line break stays) and invisible marks are left out, on every computer.
+  words = seen(words);
   if (platform === "win32") return askOnWindows(words, seconds, run, env);
   if (platform === "linux") return askOnLinux(words, seconds, run, env);
   if (platform !== "darwin") return Promise.resolve("unasked");

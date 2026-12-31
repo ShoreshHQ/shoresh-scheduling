@@ -41,20 +41,23 @@ async function nameOf(input, { read, load }) {
   };
 }
 
+const MARKS_UNREAD =
+  "What the editor marks on it couldn't be read this time: read_linked_choices says it.";
+
 /**
- * What the editor marks on the linked choice saved; [] if it can't be read just now: what was
- * saved is saved, and an answer that said otherwise could have it made again.
+ * What the editor marks on the linked choice saved. If it can't be read just now, that is said:
+ * what was saved is saved, and an answer that said otherwise could have it made again.
  */
 async function notesAfter(input, name, { read, load }) {
   try {
     const got = await read("linked_choices", fieldsOf(input, SET));
-    if (got.status !== 200) return [];
+    if (got.status !== 200) return [MARKS_UNREAD];
     return (await load()).notesForAgent(JSON.parse(got.body), {
       name,
       activity: input.activity
     });
   } catch {
-    return [];
+    return [MARKS_UNREAD];
   }
 }
 

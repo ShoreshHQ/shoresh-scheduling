@@ -255,6 +255,8 @@ async function actAs(
   }
   const done = answer(await asked(request), capability.noAccess);
   if (!done.ok || !capability.about) return done;
+  // Said of a CSV file too: it holds no checks either (API-1.27).
+  done.about = capability.about;
   const named = namesTwins(capability.api);
   if (input.as_csv && !named) return done;
   let weekView;
@@ -278,7 +280,6 @@ async function actAs(
   }
   if (capability.showsWeek) done.notPlaced = notPlacedOf(weekView);
   if (input.as_csv) return done;
-  done.about = capability.about;
   if (capability.showsWeek) {
     if (weekView) done.weekView = weekView;
     done.specialDays = specialDaysOf(weekView);
@@ -567,12 +568,21 @@ const PERSON_DECIDES_ONLY = PERSON_DECIDES.replace(
   ""
 );
 
+// A record ID (every ID of an org has zeros after its three-character kind), and a custom
+// field's or object's name. Shoresh's own refusals hold neither; Salesforce's own can.
+const RECORD_ID =
+  /\b[a0][0-9A-Za-z]{2}[0-9A-Za-z]{2}0{3}(?:[0-9A-Za-z]{10}|[0-9A-Za-z]{7})\b/g;
+const FIELD_NAME = /\b\w+__[cr]\b/g;
+
 /**
  * An answer as an AI hears it, in the screens' words (screenWords.js); a refusal or conflict
  * ends with PERSON_DECIDES.
  */
 function toAgent(answer) {
-  const text = forAi(answer.text);
+  const said = forAi(answer.text);
+  const text = answer.ok
+    ? said
+    : said.replace(RECORD_ID, "(a record)").replace(FIELD_NAME, "(a field)");
   return answer.ok
     ? { ...answer, text }
     : {

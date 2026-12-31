@@ -134,8 +134,9 @@ async function main(
     const lines = toolResult(said).content.map((part) => part.text);
     if (said.ok && input.as_csv) {
       // The file stays a file: only the CSV on standard output, the rest beside it.
-      out.write(`${lines[0]}\n`);
-      if (lines.length > 1) err.write(`${lines.slice(1).join("\n")}\n`);
+      const [csv] = lines.splice(said.about ? 1 : 0, 1);
+      out.write(`${csv}\n`);
+      if (lines.length) err.write(`${lines.join("\n")}\n`);
     } else (said.ok ? out : err).write(`${lines.join("\n")}\n`);
     if (!said.ok) return EXIT.refused;
     return said.asksFirst ? EXIT.asksFirst : EXIT.done;
