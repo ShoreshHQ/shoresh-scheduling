@@ -699,6 +699,10 @@ describe("c-camp-setup: Electives", () => {
   });
 
   async function draftWithNoAnswer(element, rejection) {
+    linkedChoicePlaces.mockResolvedValue({
+      complete: true,
+      cells: [{ weekday: "Tuesday", blockId: "t2", divisionIds: ["d1"] }]
+    });
     section(element, "es1").dispatchEvent(
       new CustomEvent("details", { detail: { recordId: "o4" } })
     );
