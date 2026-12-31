@@ -1159,3 +1159,31 @@ describe("CI-13: when a pass is recorded", () => {
     expect(drive("pass").stdout).toContain("main isn't merged in");
   });
 });
+
+describe("CI-13: one clock, GitHub's, however the tests are run (2026-12-31)", () => {
+  // Another zone, as the Mac's own is: the run itself has to put it right.
+  const env = { ...process.env, TZ: "America/New_York", CI: "1" };
+  const node = (...args) =>
+    execFileSync(process.execPath, args, {
+      cwd: ROOT,
+      env,
+      encoding: "utf8",
+      timeout: 30000
+    }).trim();
+
+  it.each(
+    fs.readdirSync(ROOT).filter((f) => /^jest\.[\w.]*config\.js$/.test(f))
+  )("%s sets it for Jest and all it starts", (config) => {
+    const code = `require("./${config}"); process.stdout.write(process.env.TZ)`;
+    expect(node("-e", code)).toBe("UTC");
+  });
+
+  it("the online app's time limit sets it too, for the test and all it starts", () => {
+    const offset =
+      "process.stdout.write(`${new Date(0).getTimezoneOffset()} `)";
+    const code = `${offset}; require("child_process").execFileSync(process.execPath, ["-e", ${JSON.stringify(offset)}], { stdio: "inherit" })`;
+    expect(node("--import", "./cloudflare/test/limit.ts", "-e", code)).toBe(
+      "0 0"
+    );
+  });
+});

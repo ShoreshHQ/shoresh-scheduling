@@ -2,6 +2,10 @@ const fs = require("fs");
 const path = require("path");
 const { jestConfig } = require("@salesforce/sfdx-lwc-jest/config");
 
+// One clock, GitHub's and ready's, however the tests are run (the Mac's own zone once hid four
+// failures until the full check). Jest's workers, and all they start, take it from here.
+process.env.TZ = "UTC";
+
 // A style-only module is a folder under lwc that holds nothing but a .css and its meta file (and
 // maybe tests): `c/<name>` resolves to its sheet, so a new one needs no entry here.
 const LWC = path.join(__dirname, "force-app/main/default/lwc");

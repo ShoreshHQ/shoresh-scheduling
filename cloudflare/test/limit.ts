@@ -8,6 +8,9 @@
 import path from "node:path";
 import "../../skills/helper-brief/in-turn.js";
 
+// One clock, GitHub's and ready's, however the file is run; what it starts inherits it.
+process.env["TZ"] = "UTC";
+
 /**
  * One GitHub machine can be a fifth slower than the next, so a file that takes over two minutes there
  * is split, not given longer (2026-12-28: walk.test.ts, at 143 to 173, was stopped at 180).
