@@ -3,7 +3,7 @@
  * `lwc/electiveSeats/whichRun.js` (app/build.ts): the same members, for today's screen to draw and save
  * through. A field is drawn again only when the component itself declares it, so each change is put in
  * those. The screen's name and its pickers are drawn from here (heading.ts), saves.ts saves what is open, and
- * clear.ts clears it; the rest goes with the bar (docs/conversion/screens-shape.md, slice 13).
+ * clear.ts clears it; the rest goes with the pop-out and the camper's panel (docs/conversion/screens-shape.md, slice 14).
  */
 import openRunAt from "@salesforce/apex/ElectiveSeatsController.openRun";
 import type { LightningElement } from "lwc";
@@ -100,7 +100,13 @@ export const WhichRun = (Base: new () => LightningElement) =>
     /** For what saves it (saves.ts). */
     readonly open = openRun(
       {
-        runs: async (seasonId) => (await seatsSetup({ seasonId })).runs,
+        // Whether the season has campers goes with its runs, so a slow or older answer is dropped with them.
+        runs: async (seasonId) => {
+          const read = await seatsSetup({ seasonId });
+          return Object.assign([...read.runs], {
+            hasCampers: read.hasCampers
+          });
+        },
         run: (runId) => openRunAt({ runId }),
         why: reasonOf
       },
@@ -181,7 +187,7 @@ export const WhichRun = (Base: new () => LightningElement) =>
           this.seatsRead();
         }
         // Another object each time, so what is read from the state below is drawn again.
-        this.situation = {};
+        this.situation = { hasCampers: this.open.hasCampers };
       }
       const problem = state.is === "reading" ? null : state.problem;
       if (problem !== null && problem !== this.#said) {

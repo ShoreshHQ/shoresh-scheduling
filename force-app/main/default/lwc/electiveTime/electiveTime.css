@@ -302,21 +302,10 @@ ul {
   overflow-wrap: anywhere;
 }
 
-/* The mark sits in the corner (6 px wide, 6 px in): a long name wraps short of it. */
-.tile-name_marked {
-  padding-right: var(--scheduler-fit-12);
-}
-
 .tile-words {
   flex: none;
   align-self: flex-end;
   color: var(--scheduler-text-2);
-}
-
-.tile-mark {
-  position: absolute;
-  top: var(--scheduler-fit-6);
-  right: var(--scheduler-fit-6);
 }
 
 /* High contrast draws no fill or shadow: what is typed in and pressed has an edge there. */
@@ -367,11 +356,8 @@ ul {
     padding: var(--scheduler-s1) var(--scheduler-s2);
   }
 
-  /* On a phone the mark is a box in the row, not in the corner. */
-  .tile-name,
-  .tile-name_marked {
+  .tile-name {
     min-width: 0;
-    padding-right: 0;
   }
 
   .tile-words {
@@ -379,10 +365,5 @@ ul {
     flex: none;
     align-self: auto;
     margin-left: auto;
-  }
-
-  .tile-mark {
-    position: static;
-    order: 1;
   }
 }

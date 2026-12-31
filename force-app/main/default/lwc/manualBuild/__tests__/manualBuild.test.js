@@ -999,6 +999,8 @@ describe("c-manual-build", () => {
     expect(q(element, '[data-id="conflict"]')).toBeNull();
     expect(saveSlots).toHaveBeenCalledTimes(1);
     expect(q(element, '[data-id="notice"]').textContent).toBe("Already done.");
+    // LOCK-5.2: nothing of this edit was saved, so no Undo takes the other person's change out.
+    expect(q(element, '[data-id="undo"]').disabled).toBe(true);
   });
 
   it("an activity that starts where the bunk is at camp offers the full list", async () => {

@@ -33,11 +33,18 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Changed
 
+- Elective Seats draws no brown dot any more, only the one on the green button when the schedule changed
+  since the seats were finalized: Build, its lists, a seat cell, a camper with no seat and the
+  elective opened over the board say what is the matter in words, as before (2026-12-28).
 - Generated Schedule: a cell you change by hand is no longer locked. Rebuild still keeps it, you can
   change it again without unlocking it, and it shows no padlock; only a cell you lock yourself does.
   Weeks saved before keep the locks they have (2026-12-28).
 - Generated Schedule: a paste, a special event, an elective set or a rainy day put over cells you had
   changed by hand says so, and Apply to other weeks names them before you say yes (2026-12-28).
+- Elective downloads and Print Rosters now tell a screen reader that the file is being made, and the
+  Campers file says, after it downloads, how many campers it left out because their choices couldn't be
+  read (the Full Report names them). The files' headings and the schedules sheet use your own word for
+  a camper, where Import choices can still read the Campers file back (2026-12-28).
 - Elective Seats: picking another week, schedule or version takes the seats on screen away at once, so
   Finalize, Assign and Clear can only act on the week you see named, even when the one you picked is
   slow to open or can't be opened (2026-12-27, #918).
@@ -132,17 +139,32 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Fixed
 
+- Clear on Elective Seats no longer says Final for a week whose seats were never assigned or
+  finalized: its Draft / Final is left empty (2026-12-30).
+- In Clear on Elective Seats, the Elective Sets and Linked Choices labels capitalize each word; a
+  camp's own words stay as typed (2026-12-30).
 - Elective Seats: Clear says how far its own week got and how it ended. A big Clear of Week 1 left
   stopped no longer shows as the "stopped after 4,500 of 9,000" of a later Clear of Week 2, whether
   that one finished or is still going; each week keeps its own count, Week 1 stays shown as half
   cleared, and pressing Clear is refused while any week's is still going. The whole season names the
   week, and your AI is told each week's by name (2026-12-28).
+- Elective Seats: a Clear of a very large season (thousands of campers) now finishes, takes the
+  campers a part at a time, and a save that Salesforce stopped partway no longer blocks every
+  Clear. When there are too many campers with no seats for one go, it says "Cleared 3,000 of 4,500
+  campers. Press Clear again for the rest." and Clear stays on the menu until they are gone, also after the screen is opened again
+  (2026-12-28).
+- Generated Schedule and Manual Build: when someone else has already made the change you make, you are
+  told "Already done." and Undo no longer takes their change out (2026-12-30, #947).
 - Generated Schedule: when you choose Use Yours over a cell someone else locked, then Undo, their lock
   comes back with their activity, so Rebuild keeps it (2026-12-28, #934).
 - Build's list counts every Open cell. It counted only those with a reason to show, so it could say
   "1 Open" for a week with 34 (2026-12-28, #934).
 - Your AI says a week needs a look exactly when the screen marks it: also for Open cells with no reason
   listed, and no longer for a Manual Build week that is only unfinished (2026-12-28, #934).
+- Rosters downloads no longer fail with "Nothing was downloaded." when two electives' names differ only
+  by a character Excel won't take in a sheet name, like "Arts/Crafts" and "Arts Crafts" (2026-12-28).
+- A download or Print Rosters that finishes after you have opened another week now says which week it was
+  for, and no longer moves your place on the screen you are on (2026-12-28).
 - Dragging a camper onto an elective, or files onto an import, works every time, also let go quickly or
   between two electives (2026-12-27).
 - When you switch quickly between camps, seasons, weeks or saved versions, the one you chose is the

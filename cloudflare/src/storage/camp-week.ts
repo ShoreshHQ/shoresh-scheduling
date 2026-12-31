@@ -372,7 +372,9 @@ export class CampWeeks {
       // The same save again, or someone else's that made the same week: no refusal (CORE-6.26). Its
       // sender's own `seen` goes back: a person may have locked cells of it since, and what they
       // haven't read is never passed off as read (LOCK-4.4).
-      return { answer: { seen: change.seen, marksFound: [] } };
+      return {
+        answer: { seen: change.seen, marksFound: [], nothingWritten: true }
+      };
     }
     if (seenWeek !== now["week"]) {
       return changedSince("weekChangedSince", about);
@@ -411,7 +413,11 @@ export class CampWeeks {
       );
     });
     return {
-      answer: { seen: `${textIn(now["setup"])}.${revision}`, marksFound: [] }
+      answer: {
+        seen: `${textIn(now["setup"])}.${revision}`,
+        marksFound: [],
+        nothingWritten: false
+      }
     };
   }
 
@@ -467,7 +473,7 @@ export class CampWeeks {
       }
     }
     if (made.days === was.days) {
-      return { answer: { seen, marksFound: [] } };
+      return { answer: { seen, marksFound: [], nothingWritten: true } };
     }
     const changed = made.days.filter((day, d) => day !== was.days[d]);
     if (tooBigFrom(changed) !== -1) {
@@ -496,7 +502,8 @@ export class CampWeeks {
     return {
       answer: {
         seen: seenAfter(was, seen, revision),
-        marksFound: [...made.marksFound]
+        marksFound: [...made.marksFound],
+        nothingWritten: false
       }
     };
   }

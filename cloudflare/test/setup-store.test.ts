@@ -313,7 +313,7 @@ async function savedWithASecondProgram(camp: {
   const [again, byHand, locks] = sends(built, before);
   assert.ok(again && byHand && locks);
   assert.deepEqual(await camp.records.save(again), {
-    answer: { seen: built.seen, marksFound: [] }
+    answer: { seen: built.seen, marksFound: [], nothingWritten: true }
   });
   for (const change of [locks, byHand]) {
     // The second time is the same save sent again, its answer lost.

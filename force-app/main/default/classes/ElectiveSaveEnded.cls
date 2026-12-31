@@ -24,21 +24,21 @@ public with sharing class ElectiveSaveEnded {
   }
 
   /**
-   * The run's background job is over. The run is read again first, so a save that just finished
-   * (its job cleared) is never taken for one that stopped.
+   * The run's background job is over, or gone: Salesforce keeps a job's record for days after it
+   * ends, and a job still going always has one (read in system mode, whoever asks), so none means
+   * the save is dead and must not refuse every Clear for ever. The run is read again first, so a
+   * save that just finished (its job cleared) is never taken for one that stopped.
    */
   private static Boolean jobOver(ElectiveRun__c run) {
     // System mode: a job's status only, by the Id this save kept; AsyncApexJob has no user-mode
     // access a scheduler is granted.
-    if (
-      [
-          SELECT Id
-          FROM AsyncApexJob
-          WHERE Id = :run.SaveJob__c AND Status IN :JOB_OVER
-          WITH SYSTEM_MODE
-        ]
-        .isEmpty()
-    ) {
+    List<AsyncApexJob> jobs = [
+      SELECT Status
+      FROM AsyncApexJob
+      WHERE Id = :run.SaveJob__c
+      WITH SYSTEM_MODE
+    ];
+    if (!jobs.isEmpty() && !JOB_OVER.contains(jobs[0].Status)) {
       return false;
     }
     List<ElectiveRun__c> now = [
