@@ -283,15 +283,14 @@ class TodaysScreen {
     return {
       status: "saved",
       conflicts: "failure" in reply ? [{}] : [],
-      marksFound:
-        "failure" in reply
-          ? []
-          : reply.answer.marksFound.map(({ date, group, timeBlock, mark }) => ({
-              dateValue: date,
-              groupId: group,
-              blockId: timeBlock,
-              mark
-            })),
+      marksFound: !("answer" in reply)
+        ? []
+        : reply.answer.marksFound.map(({ date, group, timeBlock, mark }) => ({
+            dateValue: date,
+            groupId: group,
+            blockId: timeBlock,
+            mark
+          })),
       schedule: { days: daysForToday(this.records.week) },
       locks: [...locksOf(days)]
     };

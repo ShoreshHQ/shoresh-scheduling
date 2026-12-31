@@ -110,12 +110,6 @@ public with sharing class ScreenErrors {
     return message != null && message.startsWith(HELD_READ);
   }
 
-  /** The plain words for a platform refusal, or null when it has none. */
-  @TestVisible
-  private static String plainOrNull(StatusCode code) {
-    return PLAIN.containsKey(code) ? plain(code) : null;
-  }
-
   /** '"Archery": Must be 1 or more.' unless the message already names the row. */
   private static String withName(String name, String message) {
     if (String.isBlank(name) || message.contains('"' + name + '"')) {

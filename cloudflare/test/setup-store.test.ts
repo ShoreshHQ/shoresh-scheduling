@@ -13,7 +13,7 @@ import {
   setupWordsRequest,
   type SetupWordsAnswer
 } from "../../screens/records/setup-words.ts";
-import type { Answer } from "../../screens/records/failure.ts";
+import type { Saving } from "../../screens/records/failure.ts";
 import type { AskCore } from "../../screens/records/in-browser.ts";
 import type {
   CampRecords,
@@ -725,7 +725,7 @@ async function savedAtOnce(camp: {
     isSetupFirst: boolean,
     setupChanges: SetupChange,
     week: Change
-  ): Promise<{ setup: Answer<SetupSaved>; week: Answer<Saved> }> => {
+  ): Promise<{ setup: Saving<SetupSaved>; week: Saving<Saved> }> => {
     if (isSetupFirst) {
       const setup = camp.setup.save(setupChanges);
       const saved = camp.records.save(week);
@@ -787,6 +787,7 @@ async function savedAtOnce(camp: {
         "setup came after it"
       );
     } else {
+      assert.ok("failure" in replies.week);
       assert.deepEqual(replies.week.failure, {
         kind: "changedSince",
         problem: {

@@ -92,7 +92,7 @@ global with sharing class AgentClearElectives implements AgentRequest.Change, Ag
       (result.campers == 0
         ? '.'
         : ' and ' +
-          result.campers +
+          result.campers.format() +
           ' ' +
           (result.campers == 1
             ? words.singularInSentence('Camper')

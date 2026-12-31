@@ -7,7 +7,6 @@ import clearElectives from "@salesforce/apex/ElectiveSeatsController.clearElecti
 import clearPicture from "@salesforce/apex/ElectiveSeatsController.clearPicture";
 import { doneButUnshown, failed, saveFailed } from "c/errors";
 import { gridMinWidth } from "c/scheduleViews";
-import { countOf } from "c/terms";
 import {
   campersGoing,
   clearBoard,
@@ -33,11 +32,17 @@ export const Clearing = (Base) =>
       this.clearWeekId = null;
       this.clearError = null;
       this.clearData = null;
+      this.clearLookFailed = false;
+      this.clearWent = null;
       this.clearing = true;
       this.focusAfter = HEADING;
       await this.readClear();
     }
 
+    /**
+     * Reads the season for the panel. What to say when that failed, "" once it is drawn, and null
+     * when another look was asked for meanwhile: this one then changes nothing.
+     */
     async readClear() {
       // Opened again since, its own picture is the one shown.
       const asked = {};
@@ -46,14 +51,36 @@ export const Clearing = (Base) =>
         const picture = await clearPicture({
           seasonId: this.clearSeason.Id
         });
-        if (this.clearAsked !== asked) return;
+        if (this.clearAsked !== asked) return null;
         this.clearData = picture;
       } catch (e) {
-        if (this.clearAsked !== asked) return;
+        if (this.clearAsked !== asked) return null;
+        const undrawn = failed("Couldn't draw the season.", e);
         // What a Clear that failed said stays: drawing the season again can't take its place.
-        this.clearError =
-          this.clearError || failed("Couldn't draw the season.", e);
+        this.clearError = this.clearError || undrawn;
+        return undrawn;
       }
+      return "";
+    }
+
+    /**
+     * The season looked at again after a Clear that took only part: the screen isn't held for it.
+     * Clear waits for the picture, and looks again when the look failed. Gives what readClear does.
+     */
+    async lookAgain() {
+      this.clearLookFailed = false;
+      this.clearData = null;
+      const undrawn = await this.readClear();
+      if (undrawn !== null) this.clearLookFailed = Boolean(undrawn);
+      return undrawn;
+    }
+
+    /**
+     * The season read again. With none drawn, a look at it is owed, so this is that look: should it
+     * fail, Clear is left to look again, never held until Cancel.
+     */
+    async clearReadAgain() {
+      await (this.clearData ? this.readClear() : this.lookAgain());
     }
 
     /** What a Clear left stopped in this scope says; it names its week only when one week has it. */
@@ -103,6 +130,10 @@ export const Clearing = (Base) =>
     get trashIcon() {
       return "M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 8.5h5.6l.7-8.5";
     }
+    /** "1,500 campers": grouped, as every count Clear says is. */
+    campersSaid(n) {
+      return `${count(n)} ${n === 1 ? this.t.sIn("Camper") : this.t.pIn("Camper")}`;
+    }
     get clearTitle() {
       return `Clear ${this.clearSeason.Name}`;
     }
@@ -111,13 +142,14 @@ export const Clearing = (Base) =>
      * once, those with no seats in any week too.
      */
     get clearScopes() {
-      const weeks = this.clearData ? this.clearData.weeks.length : 0;
+      const weeks = this.clearData?.weeks.length;
       const week = this.clearWeek;
       const scopes = [
         [
           "season",
           "Whole Season",
-          `${weeks} ${weeks === 1 ? this.t.sIn("Week") : this.t.pIn("Week")}`
+          this.clearData &&
+            `${weeks} ${weeks === 1 ? this.t.sIn("Week") : this.t.pIn("Week")}`
         ]
       ];
       if (week) scopes.push([week.Id, week.Name]);
@@ -126,7 +158,7 @@ export const Clearing = (Base) =>
           this.clearData,
           key === "season" ? null : key
         );
-        const what = [length, goes ? countOf(this.t, goes, "Camper") : null]
+        const what = [length, goes ? this.campersSaid(goes) : null]
           .filter(Boolean)
           .join(" · ");
         const on = key === this.clearScope;
@@ -200,6 +232,8 @@ export const Clearing = (Base) =>
         }));
     }
     get clearDisabled() {
+      // Pressed with no picture after a failed look, it only looks (handleClearGo).
+      if (this.clearLookFailed) return this.busy;
       return (
         this.busy ||
         !this.clearView ||
@@ -224,6 +258,9 @@ export const Clearing = (Base) =>
     pickClearScope(key) {
       this.clearWeekId = key === "season" ? null : key;
       this.clearError = null;
+      // What a Clear that took only part said belongs to the scope it was said of: beside another,
+      // following it would clear more than was meant.
+      this.clearWent = null;
     }
 
     handleClearKey(event) {
@@ -236,6 +273,7 @@ export const Clearing = (Base) =>
     handleClearCancel() {
       if (this.leaveClear) this.leaveClear();
       this.clearAsked = null;
+      this.clearLookFailed = false;
       this.clearing = false;
       this.clearData = null;
       this.clearError = null;
@@ -251,12 +289,23 @@ export const Clearing = (Base) =>
      * Left meanwhile (Cancel, or another week opened: ELECT-5.12), the seats screen says how it
      * ended, and the cursor stays where it is, or goes to the heading when that went with the seats.
      *
-     * A large season's goes on in the background (repo ADR 0018 choice 59): the season is read again
+     * A large season's goes on in the background (repo ADR 0018 choice 63): the season is read again
      * until it is done or stopped, the Clear button saying how far it got. Left, it is still read, and
      * holds only the seats it is clearing.
      */
     async handleClearGo() {
       if (this.clearDisabled) return;
+      if (this.clearLookFailed) {
+        // The cursor leaves Clear, held while the season is looked at; and what went is said alone
+        // meanwhile, so failing again changes what is said and a screen reader hears it.
+        this.clearError = this.clearWent;
+        this.focusAfter = '[data-id="clear-cancel"]';
+        const undrawn = await this.lookAgain();
+        if (undrawn) {
+          this.clearError = [this.clearWent, undrawn].filter(Boolean).join(" ");
+        }
+        return;
+      }
       const { clearSeason: season, clearWeekId: weekId } = this;
       const { Name: name } = weekId ? this.clearWeek : season;
       // Setup may be taken away meanwhile.
@@ -310,15 +359,13 @@ export const Clearing = (Base) =>
           return this.focusAfter;
         }
         this.clearError = said;
-        await this.readClear();
+        await this.clearReadAgain();
         return again;
       };
       // Named, never "runs" (Greg's pick, 2026-11-12): these seats, and the campers that went.
       const sayDone = (gone) => {
         done = true;
-        const campers = gone
-          ? ` and ${gone} ${gone === 1 ? this.t.sIn("Camper") : this.t.pIn("Camper")}`
-          : "";
+        const campers = gone ? ` and ${this.campersSaid(gone)}` : "";
         this.status = named(`Cleared these ${this.t.pIn("Seats")}${campers}.`);
       };
 
@@ -330,7 +377,7 @@ export const Clearing = (Base) =>
       };
 
       /** In the background: followed until it ends, which is said once, or the screen is closed. */
-      const followed = async (picture, campers) => {
+      const followed = async (picture) => {
         let going = null;
         const shows = (save) => {
           going = { weekId, save };
@@ -345,7 +392,8 @@ export const Clearing = (Base) =>
           );
           if (!ended || !this.connected) return null;
           const { save } = ended;
-          if (!save) sayDone(campers);
+          // What really went: a job whose runs were deleted meanwhile ends with campers still there.
+          if (!save) sayDone(Math.max(picture.campers - ended.campers, 0));
           else if (!isLeft) {
             this.clearData = ended;
             this.clearError = this.clearStopped(ended, weekId);
@@ -370,7 +418,7 @@ export const Clearing = (Base) =>
         // Nothing may be left to draw by now.
         this.placeCursor();
         // A Clear opened since drew the season as it was.
-        if (this.clearing) await this.readClear();
+        if (this.clearing) await this.clearReadAgain();
       };
 
       // Too many campers for one request, and no run to carry a Clear in the background: these
@@ -401,7 +449,7 @@ export const Clearing = (Base) =>
         accepted = true;
         const mine = own(result.picture);
         if (mine && mine.save) {
-          const ending = followed(mine, result.campers);
+          const ending = followed(mine);
           focusAfter = await Promise.race([ending, left]);
           if (isLeft) {
             goesOn(ending);
@@ -412,16 +460,21 @@ export const Clearing = (Base) =>
         }
         if (result.campersLeft) {
           const more = partly(result);
-          if (!isLeft) {
-            // Said at once, and the season looked at again for what is left of it.
-            this.clearError = more;
-            this.clearData = null;
-            await this.readClear();
-          }
           if (isLeft) {
             sayLeft(more);
             focusAfter = await readLeft();
-          } else focusAfter = again;
+            return;
+          }
+          // Said at once, and the season looked at again behind it for what is left.
+          this.clearWent = more;
+          this.clearError = more;
+          let isLooking = true;
+          this.lookAgain().then(() => {
+            isLooking = false;
+          });
+          // Left before the look is back, the seats screen says what went.
+          left.then(() => isLooking && sayLeft(more));
+          focusAfter = again;
           return;
         }
         sayDone(result.campers);

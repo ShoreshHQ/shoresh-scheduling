@@ -18,8 +18,7 @@ use super::season::{Group, Program, Season, Week};
 ///
 /// Refused, in this order: `programNotFound`, `weekNotInSeason`, `noActivities`, `noTimeBlocks`,
 /// `noGroupsAtCamp`, `noDaysInWeek`. Start a blank week asks for activities before anything of the
-/// week's (`ManualDrafts.startWith`); `BlankWeek.build(programId, weekId)`, which asks for time
-/// blocks first, is called only by tests.
+/// week's (`ManualDrafts.startWith`).
 pub fn start_week(request: &Value) -> Result<Value, Failure> {
     let program = id(request, "program")?;
     let week = id(request, "week")?;

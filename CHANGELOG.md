@@ -139,6 +139,15 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Fixed
 
+- A large camp's Assign, Finalize or Clear that was just finishing is no longer shown as "stopped
+  before the end" (2026-12-30).
+- Online, a change to the week that was saved is no longer said to be unsaved when the page can't
+  read the answer: it says "Done, but the screen couldn't show it yet. Reload the page.", and the
+  change is never sent twice (2026-12-30).
+- Online, a message like "Saved." no longer covers the title of an open dialog: dialogs over the
+  page keep a place above them for it (2026-12-30).
+- After a very large Clear, Elective Seats says how many campers really went, with a comma in
+  thousands (2026-12-30).
 - Clear on Elective Seats no longer says Final for a week whose seats were never assigned or
   finalized: its Draft / Final is left empty (2026-12-30).
 - In Clear on Elective Seats, the Elective Sets and Linked Choices labels capitalize each word; a

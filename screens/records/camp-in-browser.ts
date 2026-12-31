@@ -15,13 +15,13 @@ import {
 import { otherProgramsRequest, type PublishedWeek } from "./other-programs.ts";
 import { oneAtATime, type InTurn } from "./one-at-a-time.ts";
 import { rowsOfProgram } from "./rows-of-program.ts";
-import { setupKinds, type CampRecords, type CampWeek } from "./records.ts";
+import { setupKinds, type CampWeek, type RecordsKeptHere } from "./records.ts";
 import {
   setupChange,
   setupToRead,
   usesToRead,
   weekToStart,
-  type CampSetup,
+  type SetupKeptHere,
   type SeasonSetup
 } from "./setup.ts";
 import { InMemory, type Keeping } from "./setup-in-memory.ts";
@@ -134,7 +134,7 @@ function setupRecords(
   camp: InMemory,
   askCore: AskCore,
   inTurn: InTurn
-): CampSetup {
+): SetupKeptHere {
   const ask = async (request: string): Promise<Answer<unknown>> =>
     JSON.parse(await askCore(request)) as Answer<unknown>;
 
@@ -226,7 +226,7 @@ export function campInThisBrowser(
   keeping: Keeping,
   askCore: AskCore,
   published: PublishedIn = () => []
-): { readonly records: CampRecords; readonly setup: CampSetup } {
+): { readonly records: RecordsKeptHere; readonly setup: SetupKeptHere } {
   const camp = new InMemory(keeping);
   const inTurn = oneAtATime();
   return {

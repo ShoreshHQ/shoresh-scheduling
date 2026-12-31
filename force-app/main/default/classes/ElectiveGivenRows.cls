@@ -1,6 +1,6 @@
 /**
  * A large camp's save whose rows are known before it starts (Assign's difference, Finalize's
- * names), written in the background (ElectiveBigSave; repo ADR 0018 choice 59): deletes (emptied
+ * names), written in the background (ElectiveBigSave; repo ADR 0018 choice 63): deletes (emptied
  * from the Recycle Bin too), then updates, then inserts, each in the order given. The last part
  * sets the run's own fields, the save ended, and moves its revision on.
  */

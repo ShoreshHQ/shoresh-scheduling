@@ -71,7 +71,7 @@ for (const size of [
       const ms = await meanCpuMs(pid, async () => {
         for (const change of both.slice(turn, turn + 1)) {
           const reply = await local.records.save({ ...change, seen });
-          if ("failure" in reply) {
+          if (!("answer" in reply)) {
             throw new Error(JSON.stringify(reply));
           }
           ({ seen } = reply.answer);
