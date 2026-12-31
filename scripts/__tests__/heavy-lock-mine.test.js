@@ -60,8 +60,9 @@ describe("a test run outside a turn", () => {
     expect(out.status).toBe(1);
     expect(out.stdout).toBe("");
     expect(out.stderr.trim().split("\n")).toHaveLength(1);
-    expect(out.stderr).toContain("skills/helper-brief/heavy-lock.sh run ");
-    expect(out.stderr).toContain("--minutes 3 -- <your command>");
+    // The whole path, so it works from cloudflare/ and core/ too.
+    expect(out.stderr).toContain(`${SCRIPT} run `);
+    expect(out.stderr).toContain("[--minutes N] -- <your command>");
   });
 
   it("is refused while another session holds the lock", () => {
@@ -101,11 +102,10 @@ describe("a test run outside a turn", () => {
     expect(load().status).toBe(1);
   });
 
-  it("goes through for a holder whose copy of the script recorded nothing", () => {
-    // Older copies still in other worktrees: not locked out while they last.
+  it("is refused while a holder with no record has the lock: whose it is can't be told", () => {
     fs.mkdirSync(file("heavy.lock"));
     fs.writeFileSync(file("heavy.owner"), "old (build, since 00:00)\n");
-    expect(load().stdout).toBe("ran\n");
+    expect(load().status).toBe(1);
   });
 
   it("is what Jest and both of Node's ways in ask", () => {
@@ -122,8 +122,9 @@ describe("a test run outside a turn", () => {
         "node --test --require ../skills/helper-brief/in-turn.js"
       );
     }
-    expect(read("core/.cargo/config.toml")).toContain(
-      'runner = "../skills/helper-brief/heavy-lock.sh mine"'
+    // At the root, so a run from there with --manifest-path asks too; Windows can't start a .sh.
+    expect(read(".cargo/config.toml")).toContain(
+      '[target.\'cfg(target_os = "macos")\']\nrunner = "skills/helper-brief/heavy-lock.sh mine"'
     );
   });
 });

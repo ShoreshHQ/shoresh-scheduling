@@ -365,6 +365,16 @@ describe("CI-13: what it takes from CI's own files", () => {
   });
 });
 
+describe("how ready says to run a walk", () => {
+  it("is in a turn of one's own, and offers no pushed branch", () => {
+    const said = ready.walkAdvice(ROOT);
+    expect(said).toContain(
+      `${path.join(ROOT, "skills/helper-brief/heavy-lock.sh")} run ${path.basename(ROOT)} `
+    );
+    expect(said).not.toContain("wip/");
+  });
+});
+
 describe("CI-13: when a pass is recorded", () => {
   // ready.main in a throwaway clone, with made-up pieces of work in place of the real ones, run by
   // the real runner and heavy lock.
