@@ -147,6 +147,8 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 - A large camp's Assign, Finalize or Clear that was just finishing is no longer shown as "stopped
   before the end" (2026-12-30).
+- The side menu folds to a strip of icons, and the schedule's bar spreads across the width with even
+  gaps. A message with a button always shows whole (2026-12-31).
 - Setup: a new row that gets no answer is never sent twice. The list is read again first, and what you
   typed comes back only if the row isn't there (2026-12-31).
 - What Shoresh Has Learned: the keyboard's cursor stays on the button you pressed while it works
