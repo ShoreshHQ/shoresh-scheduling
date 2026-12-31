@@ -937,6 +937,35 @@ describe("c-camp-setup", () => {
       );
     });
 
+    it("CORE-6.44: details that break on someone else's change, which saved nothing, are said as not saved, never Done", async () => {
+      jest.spyOn(console, "error").mockImplementation(() => {});
+      const element = await renderWith();
+      await openScreen(element, "activities");
+      saveWhenItRuns.mockResolvedValueOnce(
+        nsRecord({ theirOffTimes: [{ weekday: "Monday" }] })
+      );
+      q(element, "c-activity-details").dispatchEvent(
+        new CustomEvent("save", {
+          detail: {
+            activityId: "a1",
+            offTimes: [],
+            seen: () => [],
+            onSaved: () => {
+              throw new TypeError("broke");
+            },
+            onFailure: jest.fn(),
+            shown: () => true
+          }
+        })
+      );
+      await flush();
+      await flush();
+      console.error.mockRestore();
+      expect(q(element, '[data-id="error"]').textContent).toMatch(
+        /^Activity details not saved\. Try again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+      );
+    });
+
     it("an activity's field someone else changed since is asked about in its details, never overwritten", async () => {
       const element = await renderWith();
       await openScreen(element, "activities");
@@ -4845,8 +4874,9 @@ describe("c-camp-setup", () => {
       await flush();
       await flush();
       console.error.mockRestore();
-      const said = q(element, '[data-id="error"]');
-      expect(said ? said.textContent : "").not.toMatch(/^Done, but/);
+      expect(q(element, '[data-id="error"]').textContent).toMatch(
+        /^Programs not saved\. Try again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+      );
       saveRow.mockReset();
     });
 

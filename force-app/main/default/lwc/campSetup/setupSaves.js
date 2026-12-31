@@ -46,11 +46,17 @@ function changedSince(error) {
   );
 }
 
-/** A save's answer that saved nothing: someone else changed the row since, so its table asks. */
+/**
+ * A save's answer that saved nothing: someone else changed it since, so its table or the activity's
+ * details ask (a row's fields or who; When it runs; Who leads it).
+ */
 function asksFirst(result) {
   return (
     !!result &&
-    ((!!result.changed && result.changed.length > 0) || !!result.theirWho)
+    ((!!result.changed && result.changed.length > 0) ||
+      !!result.theirWho ||
+      !!result.theirOffTimes ||
+      !!result.theirLeaders)
   );
 }
 
@@ -286,6 +292,7 @@ export function saveForm(
             return result;
           },
           answered: (result) => onSaved && onSaved(result),
+          nothingSaved: asksFirst,
           readAgain: () => {
             return reloadSeasons
               ? page.seasonsChanged(from, readSaved)
