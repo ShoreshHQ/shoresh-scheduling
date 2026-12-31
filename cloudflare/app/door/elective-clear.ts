@@ -5,17 +5,17 @@
  */
 import { id, orNull, record, text } from "../../../screens/records/shape.ts";
 import type { SeasonSetup } from "../../../screens/records/setup.ts";
-import type { CampInTab, KeptRow } from "./camp.ts";
+import type { CampInTab, KeptRow } from "./shared/camp.ts";
 import { answerOf } from "./elective-core.ts";
 import { byText, FINAL, runsOn, sha256 } from "./elective-run.ts";
-import type { ElectiveRun } from "./elective-rows.ts";
-import { refusalFromServer } from "./errors.ts";
-import type { Built, Here, Row } from "./here.ts";
-import { goingWith } from "./kept-kinds.ts";
-import { by } from "./order.ts";
+import type { ElectiveRun } from "./shared/elective-rows.ts";
+import { refusalFromServer } from "./shared/errors.ts";
+import type { Built, Here, Row } from "./shared/here.ts";
+import { goingWith } from "./shared/kept-kinds.ts";
+import { by } from "./shared/order.ts";
 import { keepLooked, refuseArchived, sentSeats } from "./seat-checks.ts";
-import { linkedChoicesOf } from "./setup-rows.ts";
-import { listed } from "./version-rows.ts";
+import { linkedChoicesOf } from "./shared/setup-rows.ts";
+import { listed } from "./shared/version-rows.ts";
 
 const clearing = record({
   seasonId: orNull(id),

@@ -2,16 +2,27 @@
 import { createElement } from "lwc";
 import App from "c/app";
 import { rememberPlace } from "c/place";
-import { answerWith } from "../door/calls.ts";
+import { answerWith } from "../door/shared/calls.ts";
 import { doorOver } from "../door/door.ts";
-import { hereIn } from "../door/here.ts";
+import { hereIn } from "../door/shared/here.ts";
 import { rootsSeats } from "../door/seat-counts.ts";
 import { core } from "../core/core.ts";
 import { withLinkedGiven } from "../core/linked-given.ts";
 import { buildsFrom } from "../core/request.ts";
-import { campInThisTab } from "../door/camp.ts";
-import { NewerCamp, openShelf, tidiesUp, TooSlow } from "../door/shelf.ts";
-import { endDay, forItsDay, holdAll, nameOf, toFirst } from "../door/tab.ts";
+import { campInThisTab } from "../door/shared/camp.ts";
+import {
+  NewerCamp,
+  openShelf,
+  tidiesUp,
+  TooSlow
+} from "../door/shared/shelf.ts";
+import {
+  endDay,
+  forItsDay,
+  holdAll,
+  nameOf,
+  toFirst
+} from "../door/shared/tab.ts";
 import { ASSETS } from "./assets.ts";
 import { menuInARow } from "./menu-row.ts";
 import { placeKeyboardOnRoots } from "./ready.ts";
@@ -63,7 +74,7 @@ const opening = opened.then(async (kept) => {
     void leaves();
   });
   const camp = campInThisTab(
-    `${ASSETS}camps/${key}.json`,
+    { kind: "preview", file: `${ASSETS}camps/${key}.json` },
     shelf,
     core.forSaves
   );

@@ -522,7 +522,7 @@ async function opener(
     `
 import Screen from "${LWC}/electiveSeats/electiveSeats.js";
 export const makeScreen = () => new Screen();
-export { answerWith } from "${REPO}/cloudflare/app/door/calls.ts";
+export { answerWith } from "${REPO}/cloudflare/app/door/shared/calls.ts";
 export { buildTerms } from "c/terms";
 export { setDayNaming } from "c/dayNames";
 export { assignSeats as placed } from "c/electiveEngine";

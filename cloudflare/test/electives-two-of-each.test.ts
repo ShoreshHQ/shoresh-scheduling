@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
 import { asFile, campWithTimes } from "../app/camps.ts";
-import type { CampInTab, KeptRow } from "../app/door/camp.ts";
+import type { CampInTab, KeptRow } from "../app/door/shared/camp.ts";
 import { LIST_KINDS } from "../../screens/records/setup.ts";
 import {
   ask,

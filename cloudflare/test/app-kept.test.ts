@@ -1,20 +1,24 @@
 /**
- * How the tab keeps a camp (door/kept.ts): an answer comes only once what it says is written, a write
+ * How the tab keeps a camp (door/shared/kept.ts): an answer comes only once what it says is written, a write
  * that fails takes everything after it along, and the camp's own file is never kept again.
  */
 import assert from "node:assert/strict";
-import { beforeEach, describe, it } from "node:test";
+import { beforeEach, describe, it, type Mock } from "node:test";
 import { asFile, campWithTimes, type Camp } from "../app/camps.ts";
-import type { KeptRow } from "../app/door/kept.ts";
-import type { Save, Shelf } from "../app/door/shelf.ts";
+import type { KeptRow } from "../app/door/shared/kept.ts";
+import type { Save, Shelf } from "../app/door/shared/shelf.ts";
 import {
   answerWith,
   ask,
   campOver,
   doorOver,
-  OPEN_SEASON
+  OPEN_SEASON,
+  ownCampOver
 } from "./app-doors.ts";
 
+// After app-doors.ts, which says where the names it reads are.
+const { KeptInTab } = await import("../app/door/shared/kept.ts");
+const { forgetful } = await import("../app/door/shared/shelf.ts");
 const CAMP = campWithTimes("medium");
 const addressOf = (file: object): string =>
   `data:application/json,${encodeURIComponent(JSON.stringify(file))}`;
@@ -22,7 +26,7 @@ const fileOf = (camp: Camp): string => addressOf(asFile(camp));
 
 /** A shelf that writes only when the test says how it went. */
 class Slow implements Shelf {
-  readonly isLost = false;
+  readonly isLost: boolean;
   readonly isForgetful = false;
   readonly started = 0;
   /** What it was asked to write, in order, and what of it was written. */
@@ -31,8 +35,9 @@ class Slow implements Shelf {
   isCleared = false;
   readonly had: Shelf["had"];
   #end: ((error?: Error) => void) | undefined;
-  constructor(had: Shelf["had"] = null) {
+  constructor(had: Shelf["had"] = null, isLost = false) {
     this.had = had;
+    this.isLost = isLost;
   }
   readonly keep = (save: Save): Promise<void> => {
     assert.equal(this.#end, undefined, "two saves at once");
@@ -142,6 +147,18 @@ async function unbuilt(): Promise<{
   assert.ok(which);
   return which;
 }
+const VERSION = {
+  id: "v1",
+  program: "p2",
+  week: "w2",
+  status: "Version",
+  origin: "Generated",
+  name: "First try",
+  revision: 1,
+  option: 1,
+  notes: null,
+  days: []
+} as const;
 const gone = (id: string): KeptRow => ({
   kind: "goneHolders",
   id,
@@ -373,5 +390,157 @@ describe("what a tab keeps", () => {
     assert.equal(camp.isLost, false);
     assert.equal(camp.kept("goneHolders").length, 120_000);
     assert.equal(camp.kept("schedules")[0]?.days.length, 56);
+  });
+});
+
+describe("what a camp of its own keeps", () => {
+  const UNREAD =
+    /^This camp's records can't be read, so nothing was changed\.$/;
+  const RECORDS = {
+    file: null,
+    camp: asFile(CAMP).camp,
+    rows: [gone("t1")]
+  };
+
+  /** Opens it, and sees that nothing of it opens, is kept or is taken away. */
+  const staysShut = async (
+    what: string,
+    over: Slow,
+    mock: Mock<typeof console.error>["mock"]
+  ): Promise<void> => {
+    const before = mock.callCount();
+    const own = ownCampOver(over);
+    answerWith(doorOver(own));
+    assert.equal(over.isCleared, false, what);
+    assert.equal(own.howLost, "unread", what);
+    for (const read of [
+      own.seasons(),
+      own.campWords(),
+      own.setup(OPEN_SEASON),
+      own.weeks(),
+      ask("SeasonSetupController.getSeasons"),
+      own.whole(() => Promise.resolve())
+    ]) {
+      await assert.rejects(read, refused(UNREAD), what);
+    }
+    for (const touch of [
+      () => own.kept("goneHolders"),
+      () => {
+        own.keep([gone("t3")]);
+      }
+    ]) {
+      assert.throws(touch, refused(UNREAD), what);
+    }
+    // Whoever holds its records keeps nothing either, though it never asked what they are.
+    const held = new KeptInTab(
+      "own",
+      over,
+      () => [],
+      () => undefined
+    );
+    assert.throws(
+      () => {
+        held.keep(null, [gone("t3")]);
+      },
+      refused(UNREAD),
+      what
+    );
+    assert.deepEqual([over.asked.length, over.isCleared], [0, false], what);
+    // Only that they can't be read: never a word of the records themselves.
+    const said = ["This camp's records can't be read. They are left as is."];
+    assert.deepEqual(
+      mock.calls.slice(before).map((call) => call.arguments),
+      [said, said],
+      what
+    );
+  };
+
+  it("is never cleared or written over when any of it can't be read, and nothing of it opens", async (t) => {
+    const { mock } = t.mock.method(console, "error", () => undefined);
+    const unreadable: readonly (readonly [string, Slow])[] = [
+      [
+        "one row",
+        new Slow({
+          ...RECORDS,
+          rows: [
+            ...RECORDS.rows,
+            { kind: "goneHolders", id: "t2", row: { id: "another" } }
+          ]
+        })
+      ],
+      [
+        "the camp",
+        new Slow({ ...RECORDS, camp: { ...RECORDS.camp, format: 2 } })
+      ],
+      [
+        "changes over a starting file, not the whole camp",
+        new Slow({ ...RECORDS, file: "a print" })
+      ],
+      ["what the shelf couldn't read", new Slow(null, true)]
+    ];
+    for (const [what, over] of unreadable) {
+      await staysShut(what, over, mock);
+    }
+  });
+
+  // One row each, so that no kind stands in for another.
+  const rowOf = (kind: KeptRow["kind"]): KeptRow => {
+    const one = asFile(CAMP).rows.find((row) => row.kind === kind);
+    assert.ok(one, kind);
+    return one;
+  };
+  const LEFT: readonly (readonly [string, KeptRow])[] = [
+    ["a camper", rowOf("campers")],
+    ["a deleted camper", { ...rowOf("campers"), row: null }],
+    ["an elective run", rowOf("electiveRuns")],
+    ["a schedule", { kind: "schedules", id: "v1", row: VERSION }]
+  ];
+  for (const [what, row] of LEFT) {
+    it(`is left shut when its camp is missing and ${what} is still there`, async (t) => {
+      const { mock } = t.mock.method(console, "error", () => undefined);
+      // With its camp the same row opens, so what shuts it is the missing camp.
+      const whole = ownCampOver(new Slow({ ...RECORDS, rows: [row] }));
+      assert.equal(whole.howLost, null);
+      await staysShut(
+        what,
+        // Beside a row that needs no camp: one that does is enough to shut it.
+        new Slow({ file: null, camp: null, rows: [gone("t1"), row] }),
+        mock
+      );
+    });
+  }
+
+  it("is never opened over a shelf that keeps nothing: a save there would only seem kept", () => {
+    assert.throws(
+      () => ownCampOver(forgetful(false)),
+      /^Error: A camp of its own needs a shelf that keeps it\.$/
+    );
+  });
+
+  it("opens what can be read, and starts from nothing when there is none, asking for no camp file", async (t) => {
+    const { mock } = t.mock.method(globalThis, "fetch", () =>
+      Promise.reject(new Error("no file is asked for"))
+    );
+    const begun = ownCampOver(new Slow());
+    assert.deepEqual(
+      [await begun.seasons(), await begun.campWords(), begun.howLost],
+      [[], [], null]
+    );
+    assert.equal(await begun.nameInFile(), null);
+    // A camp can be named before its first season: rows, and no camp part.
+    const named = ownCampOver(
+      new Slow({
+        file: null,
+        camp: null,
+        rows: [
+          { kind: "campNamed", id: "camp", row: { id: "camp", name: "Pines" } }
+        ]
+      })
+    );
+    assert.deepEqual([await named.seasons(), named.howLost], [[], null]);
+    const read = ownCampOver(new Slow(RECORDS));
+    assert.equal((await read.seasons())[0]?.season.name, CAMP.season.name);
+    assert.deepEqual(read.kept("goneHolders"), [{ id: "t1" }]);
+    assert.equal(mock.callCount(), 0);
   });
 });

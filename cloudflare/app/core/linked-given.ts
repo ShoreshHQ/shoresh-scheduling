@@ -6,7 +6,7 @@
  */
 import { linkedQuestion } from "../../../screens/seats/asking.ts";
 import { readRun, type RunView } from "../../../screens/seats/reading.ts";
-import type { Door } from "../door/calls.ts";
+import type { Door } from "../door/shared/calls.ts";
 import { answerOf } from "../door/elective-core.ts";
 import { chosenOf, type AnsweredView } from "./chosen.ts";
 import type { RunGiven } from "./given.ts";

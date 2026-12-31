@@ -19,17 +19,17 @@ import {
   written,
   refusedWith
 } from "./app-doors.ts";
-import { FIELDS } from "../app/door/learned-guesses.ts";
+import { FIELDS } from "../app/door/learned/learned-guesses.ts";
 import { generated } from "./engine.ts";
 import { campWithTimes } from "../app/camps.ts";
-import type { CampInTab } from "../app/door/camp.ts";
+import type { CampInTab } from "../app/door/shared/camp.ts";
 import {
   answerRow,
   keptAnswer,
   keptEvent,
   type Answer,
   type Event
-} from "../app/door/learned-book.ts";
+} from "../app/door/learned/learned-book.ts";
 
 const MEDIUM = fileOf(campWithTimes("medium"));
 let camp: CampInTab;

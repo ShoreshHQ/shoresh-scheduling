@@ -1,6 +1,6 @@
 /**
  * What setup changed since a week was made, and "Update to match setup", on the app's page
- * (app/door/setup-match.ts). What is expected is what the SetupMatch* tests expect (WEEK-6.17, WEEK-6.18,
+ * (app/door/week/setup-match.ts). What is expected is what the SetupMatch* tests expect (WEEK-6.17, WEEK-6.18,
  * LOCK-5.6, SPECIAL-1.7).
  */
 import assert from "node:assert/strict";
@@ -26,8 +26,8 @@ import {
 } from "./app-weeks.ts";
 
 // After the app's own names are there for them to read (app-doors.ts).
-const { keptSchedules } = await import("../app/door/drafts.ts");
-const { scheduleRowOf } = await import("../app/door/version-rows.ts");
+const { keptSchedules } = await import("../app/door/shared/drafts.ts");
+const { scheduleRowOf } = await import("../app/door/shared/version-rows.ts");
 
 interface Line {
   readonly place: string;

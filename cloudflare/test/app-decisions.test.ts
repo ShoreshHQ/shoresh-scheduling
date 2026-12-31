@@ -18,7 +18,7 @@ import {
   isDayOver,
   nameOf,
   STARTS_OVER
-} from "../app/door/tab.ts";
+} from "../app/door/shared/tab.ts";
 import { choicePage } from "../build/trial.ts";
 
 const REPO = path.resolve(import.meta.dirname, "../..");

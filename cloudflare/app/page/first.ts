@@ -1,6 +1,6 @@
-/** What the first page, where a camp is chosen, does for the camps this tab keeps (door/tab.ts). */
-import { tidiesUp } from "../door/shelf.ts";
-import { holdAll, isDayOver } from "../door/tab.ts";
+/** What the first page, where a camp is chosen, does for the camps this tab keeps (door/shared/tab.ts). */
+import { tidiesUp } from "../door/shared/shelf.ts";
+import { holdAll, isDayOver } from "../door/shared/tab.ts";
 
 const isToSay = isDayOver();
 holdAll();

@@ -1,5 +1,5 @@
 /**
- * A made-up camp as this page is given it, in the shape a tab keeps one (door/kept.ts): the trial's
+ * A made-up camp as this page is given it, in the shape a tab keeps one (door/shared/kept.ts): the trial's
  * own file, and beside it when its set times meet, where they fit, who they are for, and its campers with
  * what they chose (camps/). One with no time given stops the build.
  */
@@ -21,9 +21,9 @@ import {
   camper,
   type CamperChoices,
   type ElectiveRun
-} from "./door/elective-rows.ts";
-import type { campFile, KeptRow } from "./door/kept.ts";
-import { draftOf } from "./door/schedules.ts";
+} from "./door/shared/elective-rows.ts";
+import type { campFile, KeptRow } from "./door/shared/kept.ts";
+import { draftOf } from "./door/shared/schedules.ts";
 import { trialCamps } from "../build/trial-camps.ts";
 import { campFrom } from "./camps/made-up.ts";
 import { mediumCamp } from "./camps/medium.ts";

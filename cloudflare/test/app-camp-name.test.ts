@@ -9,7 +9,7 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { campWithTimes } from "../app/camps.ts";
 import { campKeptAs, fileOf, tab, written } from "./app-doors.ts";
-import { answerRow, keptAnswer } from "../app/door/learned-book.ts";
+import { answerRow, keptAnswer } from "../app/door/learned/learned-book.ts";
 
 const FILE = fileOf(campWithTimes("medium"));
 const MORE = `${FILE}#a-later-build`;
@@ -93,7 +93,7 @@ describe("the page that opens a camp", () => {
     assert.match(start, /nameOf\(key\)/);
     assert.match(
       start,
-      /campInThisTab\(\s*`\$\{ASSETS\}camps\/\$\{key\}\.json`/
+      /campInThisTab\(\s*\{ kind: "preview", file: `\$\{ASSETS\}camps\/\$\{key\}\.json` \}/
     );
   });
 

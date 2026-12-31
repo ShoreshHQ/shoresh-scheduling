@@ -322,6 +322,117 @@ describe("each lint rule catches its mistake", () => {
         "../../screens/seats/saves.ts",
         false,
         screensEslint
+      ],
+      // app/door's folders.
+      ["app/door/shared/camp.ts", "../weeks.ts", false, eslint],
+      ["app/door/shared/camp.ts", "../week/since.ts", false, eslint],
+      ["app/door/shared/camp.ts", "../import/import-log.ts", false, eslint],
+      ["app/door/shared/camp.ts", "./kept.ts", true, eslint],
+      [
+        "app/door/shared/kept-kinds.ts",
+        "../import/import-log.ts",
+        true,
+        eslint
+      ],
+      [
+        "app/door/shared/kept-kinds.ts",
+        "../import/import-undo.ts",
+        false,
+        eslint
+      ],
+      ["app/door/learned/learned-book.ts", "../shared/camp.ts", true, eslint],
+      [
+        "app/door/learned/learned-book.ts",
+        "../import/import-log.ts",
+        false,
+        eslint
+      ],
+      [
+        "app/door/published/publish.ts",
+        "../week/manual-draft.ts",
+        false,
+        eslint
+      ],
+      ["app/door/published/publish.ts", "../shared/drafts.ts", true, eslint],
+      [
+        "app/door/week/manual-draft.ts",
+        "../published/publish.ts",
+        true,
+        eslint
+      ],
+      [
+        "app/door/week/manual-draft.ts",
+        "../published/published-runs.ts",
+        false,
+        eslint
+      ],
+      [
+        "app/door/week/manual-draft.ts",
+        "../special/special-plan.ts",
+        false,
+        eslint
+      ],
+      ["app/door/week/manual-draft.ts", "../weeks.ts", false, eslint],
+      ["app/door/week/manual-draft.ts", "../../door/weeks.ts", false, eslint],
+      [
+        "app/door/week/manual-draft.ts",
+        "../../../app/door/weeks.ts",
+        false,
+        eslint
+      ],
+      ["app/door/week/manual-draft.ts", "../shared/../weeks.ts", false, eslint],
+      [
+        "app/door/special/special-plan.ts",
+        "../week/manual-draft.ts",
+        true,
+        eslint
+      ],
+      ["app/door/special/special-plan.ts", "../week/since.ts", false, eslint],
+      [
+        "app/door/special/special-plan.ts",
+        "../import/import-log.ts",
+        false,
+        eslint
+      ],
+      [
+        "app/door/import/import-lists.ts",
+        "../special/special-start.ts",
+        true,
+        eslint
+      ],
+      ["app/door/import/import-lists.ts", "../setup/seasons.ts", false, eslint],
+      [
+        "app/door/import/import-lists.ts",
+        "../choices/choices-sheet.ts",
+        false,
+        eslint
+      ],
+      ["app/door/import/import-lists.ts", "../elective-run.ts", true, eslint],
+      [
+        "app/door/import/import-lists.ts",
+        "../elective-finish.ts",
+        false,
+        eslint
+      ],
+      ["app/door/setup/seasons.ts", "../import/import-log.ts", true, eslint],
+      ["app/door/setup/seasons.ts", "../import/import-lists.ts", false, eslint],
+      [
+        "app/door/choices/choices-sheet.ts",
+        "../import/import-lists.ts",
+        true,
+        eslint
+      ],
+      [
+        "app/door/choices/choices-sheet.ts",
+        "../setup/seasons.ts",
+        false,
+        eslint
+      ],
+      [
+        "app/door/week/manual-draft.ts",
+        "../../../../screens/records/records.ts",
+        true,
+        eslint
       ]
     ];
     for (const [file, from, allowed, by] of cases) {

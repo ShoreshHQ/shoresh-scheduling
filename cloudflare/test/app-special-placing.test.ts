@@ -9,7 +9,7 @@ import { beforeEach, describe, it } from "node:test";
 import type { Day } from "../../screens/records/records.ts";
 import type { RowChange } from "../../screens/records/setup.ts";
 import { campWithTimes } from "../app/camps.ts";
-import type { CampInTab } from "../app/door/camp.ts";
+import type { CampInTab } from "../app/door/shared/camp.ts";
 import {
   answerWith,
   ask,

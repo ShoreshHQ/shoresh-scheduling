@@ -3,10 +3,10 @@
  * refuses. What each group does then is gathered here; the core says which place holds too many.
  */
 import type { ElectiveTime } from "../../../screens/seats/reading.ts";
-import type { CampInTab } from "./camp.ts";
+import type { CampInTab } from "./shared/camp.ts";
 import { answerOf, closedIn, electiveTimes } from "./elective-core.ts";
 import type { RunNow } from "./elective-run.ts";
-import type { Built } from "./here.ts";
+import type { Built } from "./shared/here.ts";
 import { heldBy, othersAt, otherProgramsUse } from "./other-programs.ts";
 import { timeWords } from "./seat-checks.ts";
 
