@@ -686,7 +686,8 @@ all the others, up to twice, with a pause before each round, because the org may
 the first try and two runs at once can meet each other's locked rows; for the same reason there is
 a pause before the next class. Its line says "ran again after no answer" and the summary names it.
 A class that never answers fails the run. A query with no answer is asked again the same way. A
-test that ran and failed is never run again, nor is a class that ran past the 10 minutes.
+test that ran and failed is never run again, nor is a class that ran past the 5 minutes (the limit for a
+class: Node gives up on an answer after that).
 
 ## Dependency updates (Dependabot)
 

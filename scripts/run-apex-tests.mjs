@@ -20,7 +20,7 @@
  * Usage: node scripts/run-apex-tests.mjs [--target-org <alias>] [--class-names <A,B,...>]
  * --class-names runs only those classes (a pull request's pick, scripts/ci-apex-tests.js); then
  * coverage is shown but not required, since the classes not run count as 0%.
- * Exits 1 if no test class is found, any class fails, cannot run, or takes longer than 10
+ * Exits 1 if no test class is found, any class fails, cannot run, or takes longer than 5
  * minutes, or (running every class) coverage is below 75% in all or below 90% in any one class
  * (a class pinned lower in scripts/apex-coverage-floors.json: below its floor). Every class's
  * coverage is printed, lowest first. While the shared org is busy (another run or deploy) or
@@ -28,7 +28,7 @@
  * A class whose request got no answer (a dropped connection) is run again after the others, up to
  * twice, with a pause before each round; only then has it not run. A query with no answer is asked
  * again the same way. Anything the org did answer, a failed test above all, is never run again for
- * this, and nor is a class that ran past the 10 minutes.
+ * this, and nor is a class that ran past the 5 minutes.
  */
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -45,7 +45,10 @@ const MIN_CLASS_COVERAGE = 90;
 // down). A floor may only go up: raise it as tests are added (the run names the ones that can
 // be), and take the class out once it reaches 90%. Lowering one is a change reviewers see.
 const FLOORS_FILE = "scripts/apex-coverage-floors.json";
-const CLASS_TIMEOUT_MS = 10 * 60 * 1000;
+// Node's fetch gives up by itself after 300 s without the answer's headers or more of its body, so
+// a longer limit here would never be reached.
+const CLASS_TIMEOUT_MS = 5 * 60 * 1000;
+const FETCH_TIMEOUTS = ["UND_ERR_HEADERS_TIMEOUT", "UND_ERR_BODY_TIMEOUT"];
 const CLI_TIMEOUT_MS = 2 * 60 * 1000;
 const args = process.argv.slice(2);
 const orgIndex = args.indexOf("--target-org");
@@ -179,7 +182,8 @@ async function ask(path, init = {}, retried = false, api = "tooling") {
     });
     text = await response.text();
   } catch (e) {
-    const timedOut = e.name === "TimeoutError";
+    const timedOut =
+      e.name === "TimeoutError" || FETCH_TIMEOUTS.includes(e.cause?.code);
     return {
       ok: false,
       noAnswer: !timedOut,

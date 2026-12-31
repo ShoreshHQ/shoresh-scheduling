@@ -213,9 +213,9 @@ function writeFloors(floors) {
 }
 
 /** Runs the script in the temp project; resolves { code, out }. */
-const run = (extraEnv = {}, args = []) =>
+const run = (extraEnv = {}, args = [], nodeArgs = []) =>
   new Promise((resolve) => {
-    const child = spawn("node", [SCRIPT, ...args], {
+    const child = spawn("node", [...nodeArgs, SCRIPT, ...args], {
       cwd: work,
       env: seal.env({
         PORT: String(port),
@@ -567,6 +567,37 @@ describe("run-apex-tests.mjs", () => {
     expect(out).toContain("Apex tests passed");
     expect(code).toBe(0);
   });
+
+  // Node's fetch gives up after 300 s by itself: that class is slow, and still running.
+  it.each(["UND_ERR_HEADERS_TIMEOUT", "UND_ERR_BODY_TIMEOUT"])(
+    "counts fetch's own %s as too slow, and asks once",
+    async (cause) => {
+      const tries = path.join(work, "tries");
+      const standIn = path.join(work, "slow-fetch.mjs");
+      fs.writeFileSync(
+        standIn,
+        `import { appendFileSync } from "node:fs";
+const real = globalThis.fetch;
+globalThis.fetch = async (url, init) => {
+  if (String(init.body || "").includes("AlphaTest")) {
+    appendFileSync(${JSON.stringify(tries)}, "x");
+    throw new TypeError("fetch failed", { cause: { code: "${cause}" } });
+  }
+  return real(url, init);
+};
+`
+      );
+      const { code, out } = await run(
+        { WAIT_BUSY_MS: "5" },
+        [],
+        ["--import", standIn]
+      );
+      expect(fs.readFileSync(tries, "utf8")).toBe("x");
+      expect(out).toContain("could not run: took longer than 5 minutes");
+      expect(out).toContain("1/2 classes passed");
+      expect(code).toBe(1);
+    }
+  );
 
   it("fails the run when a class runs no tests", async () => {
     behave.run = (name, res) =>
