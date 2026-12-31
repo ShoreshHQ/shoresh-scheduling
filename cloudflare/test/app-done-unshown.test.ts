@@ -538,7 +538,7 @@ async function failed(
 /** As JSON, each new record's Id the same: two camps make different ones. */
 const idless = (value: unknown): unknown =>
   JSON.parse(
-    JSON.stringify(value).replace(/[\da-f]{8}-[\da-f]{4}-[\da-f-]{23}/g, "new")
+    JSON.stringify(value).replace(/[\da-f]{8}-[\da-f]{4}-[\da-f-]{22}/g, "new")
   );
 const isSaidDone = (error: unknown): boolean =>
   (error as { doneUnshown?: boolean }).doneUnshown === true;
@@ -613,16 +613,20 @@ describe("CORE-6.25: every call of the door, by what it does when it can't read 
     const read = await ask(name, await already());
     camp = campInThisTab(fileOf(CAMP), tab());
     answerWith(doorOver(camp));
-    // Nothing new is saved: the week is read to add to it, and every read of it after that fails.
+    // Nothing new is saved: the week is read to add to it, and reading it again fails.
     const sent = await already();
     let reads = 0;
+    const { records } = camp;
     answerWith(
       doorOver({
         ...camp,
-        weeks: (...asked) =>
-          (reads += 1) === 1
-            ? camp.weeks(...asked)
-            : Promise.reject(new Error("The read failed."))
+        records: {
+          ...records,
+          read: (...asked) =>
+            (reads += 1) === 1
+              ? records.read(...asked)
+              : Promise.reject(new Error("The read failed."))
+        }
       })
     );
     const error = (await ask(name, sent).then(

@@ -296,9 +296,12 @@ describe("locks on the Generated Schedule screen", () => {
     getInputs.mockResolvedValue(savedWeek([[",1,,", ",,,"]]));
     const heard = [];
     const said = q(element, '[data-id="announce"]');
-    const observer = new MutationObserver(() => {
+    const states = [];
+    const observer = new MutationObserver((changes) => {
       const text = said.textContent.trim();
-      if (text.startsWith("Locked")) {
+      states.push([text, changes.map((c) => c.type).join()]);
+      // Read out when the words change, not when the same words are drawn again.
+      if (text !== states.at(-2)?.[0] && text.startsWith("Locked")) {
         heard.push(text);
       }
     });
