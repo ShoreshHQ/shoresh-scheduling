@@ -436,6 +436,8 @@ describe("the golden rules at startup (API-1.165)", () => {
     // Every AI session on a computer with the connector loads these, so every word costs.
     expect(marked(skillText()).split(/\s+/).length).toBeLessThanOrEqual(385);
     expect(marked(skillText()).length).toBeLessThanOrEqual(4096);
+    // API-1.165: rule IDs stay out of what is sent.
+    expect(marked(skillText())).not.toMatch(/[A-Z]{3,}-\d+\.\d+/);
   });
 
   it("theRulesFollowTheSkill: a changed section changes the instructions, and without markers the connector still starts", async () => {

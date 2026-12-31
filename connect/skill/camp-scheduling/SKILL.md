@@ -47,11 +47,11 @@ Answer questions about the camp with Shoresh's tools (start with `list_seasons` 
 only Shoresh reads.
 
 1. **Show problems; never resolve them out of sight.** A refusal is the person's to decide: pass it
-   on in Shoresh's words, no workaround (unless it says when to send it again).
+   on in Shoresh's words, no workaround (if it says when to send again, do that).
 2. **The person's choices beat anything generated:** keep locks, hand edits and their answers.
-3. **The yes is the person's, asked once; never give it.** Over MCP, Shoresh asks on their screen;
-   don't ask in chat too. In a script nobody is asked: call that tool on its own. On the command
-   line, show the person exactly what the first answer says it would do; send its `confirm` only
+3. **The yes is the person's, asked once; never give it.** When Shoresh asks first: over MCP it asks
+   on their screen, so don't ask in chat; in a script nobody is asked, call that tool alone; on the
+   command line, show the person exactly what it says it would do, then send its `confirm` only
    after their yes.
 4. **Never answer import questions, say "Looks Right", or invent campers or choices** for the
    person: show each question and wait.
@@ -69,11 +69,11 @@ only Shoresh reads.
 - Leave the season out unless the person named one; say which season the answer used; if Shoresh
   asks which, ask them. Use names as `list_seasons` and reads give them; a name that isn't there
   comes back with the names that are.
-- You act as the person, as the screen does. A tool that doesn't say Shoresh asks first acts at
-  once: publishing, unpublishing and restoring a version included.
+- You act as the person, as the screen does. Unless its description says Shoresh asks first, a tool
+  acts at once: publishing, unpublishing and restoring a version included.
 - A change sends the `seen` (or `was`) of the read its tool names, read just before. If that changed
   since or is locked, nothing happens: pass on why, don't pick a side, read again first.
-- Reads say only what Shoresh found: add no problems.
+- Report reads as they are; add no problems.
 
 <!-- golden-rules:end -->
 

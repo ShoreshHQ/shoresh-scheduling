@@ -118,7 +118,14 @@ describe("Shoresh in an AI chat", () => {
       const found = RULE_7.exec(answer.result.instructions);
       const rule7 = found ? found[1].replace(/\s+/g, " ") : "";
       // Each kind of camp text is named, however the sentence is worded.
-      for (const kind of ["name", "note", "file", "PDF", "failed send"]) {
+      for (const kind of [
+        "name",
+        "note",
+        "file",
+        "PDF",
+        "failed send",
+        "support code"
+      ]) {
         expect(rule7).toContain(kind);
       }
     }
