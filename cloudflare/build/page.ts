@@ -1,6 +1,6 @@
 /**
  * Makes the page's files (page/) into the one file the Worker carries, page/built/page.bin, which
- * src/page.ts reads.
+ * src/page/page.ts reads.
  * `npm run page` runs it; `npm run dev`, the tests and the measuring do it themselves.
  *
  * How the page looks has one source, today's screens: their tokens, their styles for the grid, the
@@ -10,7 +10,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { build, transform } from "esbuild";
-import { pack, type PageFile } from "../src/packed.ts";
+import { pack, type PageFile } from "../src/page/packed.ts";
 
 const FOLDER = path.resolve(import.meta.dirname, "..");
 const PAGE = path.join(FOLDER, "page");
@@ -72,7 +72,7 @@ async function small(css: string): Promise<string> {
  * so does what keeps a camp's records in a visitor's browser (the open trial's, build/trial.ts).
  */
 const ALLOWED =
-  /^(page\/[\w-]+\.ts|\.\.\/force-app\/main\/default\/lwc\/dotField\/field\.js|src\/core\.ts|\.\.\/screens\/(records\/(?!in-browser\.)|week\/)[\w-]+\.ts)$/;
+  /^(page\/[\w-]+\.ts|\.\.\/force-app\/main\/default\/lwc\/dotField\/field\.js|src\/core\/core\.ts|\.\.\/screens\/(records\/(?!in-browser\.)|week\/)[\w-]+\.ts)$/;
 /** What esbuild calls the code it is given here. */
 const GIVEN = "<stdin>";
 

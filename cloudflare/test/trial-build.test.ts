@@ -12,7 +12,7 @@ import ts from "typescript";
 import { pageScript } from "../build/page.ts";
 import { BUILT, buildTrial, headersFor, VARIANT } from "../build/trial.ts";
 import { trialCamps } from "../build/trial-camps.ts";
-import { HEADERS, POLICY } from "../src/policy.ts";
+import { HEADERS, POLICY } from "../src/page/policy.ts";
 
 const FOLDER = path.resolve(import.meta.dirname, "..");
 const SETTINGS = "trial/wrangler.jsonc";
@@ -220,8 +220,8 @@ describe("the trial's script and the real page's", () => {
       /Not for the page: .*records\/web\.ts/
     );
     await assert.rejects(
-      pageScript('import "../src/records-door.ts";', VARIANT),
-      /Not for the page: .*src\/records-door\.ts/
+      pageScript('import "../src/requests/records-door.ts";', VARIANT),
+      /Not for the page: .*src\/requests\/records-door\.ts/
     );
   });
 

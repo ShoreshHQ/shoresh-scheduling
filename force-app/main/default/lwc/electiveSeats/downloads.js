@@ -16,7 +16,7 @@
  */
 import { UNORDERED_SET } from "c/electiveEngine";
 import { headingMeaning } from "c/choicesReader";
-import { sanitizeCell } from "c/lists";
+import { sanitizeCell, sheetName } from "c/lists";
 import { shortDate } from "c/terms";
 import { dayLabel, shortClock } from "c/scheduleViews";
 import { buildBoard, ordinal, timeWords } from "./board";
@@ -168,9 +168,12 @@ export function rosterSheets(d) {
   });
 }
 
-/** Excel's sheet names are 31 characters and unique, capitals aside. */
+/**
+ * Excel's sheet names are 31 characters and unique, capitals aside: told apart once the characters
+ * Excel refuses are gone ("Arts/Crafts" and "Arts Crafts" are one name to it).
+ */
 function uniqueName(title, used) {
-  const base = String(title || "Sheet").slice(0, 28);
+  const base = sheetName(sheetName(title).slice(0, 28));
   let name = base;
   for (let n = 2; used.has(name.toLowerCase()); n++) {
     name = `${base} ${n}`;
@@ -276,7 +279,7 @@ export function camperScheduleRows(d) {
 export function camperScheduleSheets(d) {
   return [
     {
-      name: "Camper schedules",
+      name: `${d.t.sFirst("Camper")} schedules`,
       rows: guard(camperScheduleRows(d)),
       widths: [24, 12, 12, 14, 8, 22, 14, 8]
     }
@@ -516,7 +519,7 @@ export function summaryRows(d) {
 export function fullReportSheets(d) {
   return [
     {
-      name: "Camper schedules",
+      name: `${d.t.sFirst("Camper")} schedules`,
       rows: guard(camperScheduleRows(d)),
       widths: [24, 12, 12, 14, 8, 22, 14, 8]
     },
@@ -569,8 +572,8 @@ export function campersRows(d, activityNames = new Map()) {
     return activityNames.get(choice.a) || choice.n || "";
   };
   const header = [
-    "Camper number",
-    "Camper name",
+    headingFor(`${t.sFirst("Camper")} number`, "number", "Camper number"),
+    headingFor(`${t.sFirst("Camper")} name`, "name", "Camper name"),
     headingFor(t.sFirst("Division"), "division", "Division"),
     headingFor(t.sFirst("Group"), "bunk", "Bunk"),
     "Day",
@@ -603,6 +606,20 @@ export function campersRows(d, activityNames = new Map()) {
       });
     });
   return [header, ...body];
+}
+
+/**
+ * What the message after the download says of who is left out: a camper whose choices can't be read has
+ * no row (there is nothing to write), and the Full Report names them (ELECT-2.10).
+ */
+export function leftOut(d) {
+  const { board, t, run } = d;
+  const count = run.campers.filter(
+    ({ id }) => board.chosen.of(id).outcome === "unreadable"
+  ).length;
+  return count === 0
+    ? ""
+    : `${UNREAD} for ${count} ${count === 1 ? t.sIn("Camper") : t.pIn("Camper")}; the Full Report names them.`;
 }
 
 export function campersSheets(d, activityNames) {

@@ -740,6 +740,19 @@ export const byHandCases: Readonly<
       assert.deepEqual(await open(camp), locked);
     },
 
+  "by hand, someone else made it already: answered as nothing written, so no Undo takes theirs out (LOCK-5.2)":
+    async (camp) => {
+      const { opened, other } = await begun(camp, (a) => [a]);
+      const change = editOf(opened, runOf(opened, [other]));
+      const theirs = await camp.records.save(change);
+      assert.ok("answer" in theirs && !theirs.answer.nothingWritten);
+      const now = await open(camp);
+      const mine = await camp.records.save(change);
+      assert.ok("answer" in mine, JSON.stringify(mine));
+      assert.equal(mine.answer.nothingWritten, true);
+      assert.deepEqual(await open(camp), now);
+    },
+
   "by hand, refused: what no screen sends": async (camp) => {
     const { opened, one } = await begun(camp, (a) => [a]);
     const run = runOf(opened, ["", one]);

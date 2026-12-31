@@ -9,7 +9,7 @@ import { campToTry } from "./made-up.ts";
 import { OWNER, startLocal } from "./server.ts";
 
 const MINUTES = 60;
-/** More steps than there are: every table as it is now (src/migrations.ts). */
+/** More steps than there are: every table as it is now (src/storage/migrations.ts). */
 const EVERY_STEP = 1_000_000;
 
 /** Where the page opens this camp's week. */

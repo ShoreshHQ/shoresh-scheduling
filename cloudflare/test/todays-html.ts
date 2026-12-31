@@ -80,7 +80,10 @@ export function drawnFrom(
     for (const { name, value: written } of from.attributes) {
       const value = /^\{.+\}$/.test(written)
         ? valueOf(written, scope)
-        : written;
+        : written === "" && isComponent(tag)
+          ? // A bare name on a component is a flag that is on.
+            true
+          : written;
       if (name === "key") {
         continue;
       }

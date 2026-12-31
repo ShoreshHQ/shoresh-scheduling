@@ -1,4 +1,4 @@
-/* The page someone sees who isn't let in: nothing on it but why (src/page.ts). */
+/* The page someone sees who isn't let in: nothing on it but why (src/page/page.ts). */
 body {
   margin: 0;
   background: var(--scheduler-surface-page);

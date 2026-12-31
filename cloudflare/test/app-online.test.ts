@@ -21,7 +21,7 @@ import { buildApp, nameOf, ONLINE } from "../app/build.ts";
 import { serveApp } from "../app/serve.ts";
 import { headersFor } from "../build/trial.ts";
 import { trialCamps } from "../build/trial-camps.ts";
-import { HEADERS, POLICY } from "../src/policy.ts";
+import { HEADERS, POLICY } from "../src/page/policy.ts";
 
 const files = (folder: string, from = folder): string[] =>
   readdirSync(folder, { withFileTypes: true }).flatMap((one) =>

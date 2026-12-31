@@ -12,7 +12,7 @@ import { after, before, describe, it } from "node:test";
 import { trialCamps } from "../build/trial-camps.ts";
 import { startBrowser, type Browser, type Page } from "../local/browser.ts";
 import { startTrial, type TrialServer } from "../local/server.ts";
-import { HEADERS, POLICY } from "../src/policy.ts";
+import { HEADERS, POLICY } from "../src/page/policy.ts";
 import { PROBLEMS } from "./looks.ts";
 
 const GENERATE = "[data-action=generate]";

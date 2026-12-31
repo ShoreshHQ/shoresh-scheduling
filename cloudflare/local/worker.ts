@@ -8,13 +8,13 @@
  */
 import { whatToRead } from "../../screens/records/records.ts";
 import { changeSent } from "../../screens/records/sent.ts";
-import { forOtherPrograms } from "../src/camp-setup.ts";
-import { CampWeeks } from "../src/camp-week.ts";
-import { Camp, type SetupAction } from "../src/camp.ts";
-import { core } from "../src/engine.ts";
-import { migrate } from "../src/migrations.ts";
-import type { Listed, Person } from "../src/people.ts";
-import { answering, ROUTES } from "../src/requests.ts";
+import { forOtherPrograms } from "../src/storage/camp-setup.ts";
+import { CampWeeks } from "../src/storage/camp-week.ts";
+import { Camp, type SetupAction } from "../src/storage/camp.ts";
+import { core } from "../src/core/engine.ts";
+import { migrate } from "../src/storage/migrations.ts";
+import type { Listed, Person } from "../src/access/people.ts";
+import { answering, ROUTES } from "../src/requests/requests.ts";
 import type { Env } from "../src/settings.ts";
 import type { Statement } from "./tables.ts";
 
@@ -72,7 +72,7 @@ class LocalCamp extends Camp {
     });
   }
 
-  /** Empties the camp, its tables as they were at this step (src/migrations.ts). */
+  /** Empties the camp, its tables as they were at this step (src/storage/migrations.ts). */
   async startAt(step: number): Promise<void> {
     await this.ctx.storage.deleteAll();
     migrate(this.ctx.storage, step);

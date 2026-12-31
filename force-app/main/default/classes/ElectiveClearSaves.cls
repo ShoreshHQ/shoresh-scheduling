@@ -25,6 +25,17 @@ public with sharing class ElectiveClearSaves {
     return ofJob.get(run.SaveJob__c);
   }
 
+  /** Puts a Clear's marks into the weeks read: each marked run's week says that Clear's progress. */
+  public void marked(
+    List<ElectiveRun__c> marks,
+    Map<Id, Id> weekOfRun,
+    Map<Id, ElectiveClear.WeekCounts> weeks
+  ) {
+    for (ElectiveRun__c mark : marks) {
+      weeks.get(weekOfRun.get(mark.Id)).save = of(mark);
+    }
+  }
+
   /**
    * The Clear in parts that a scope has: the week's own (weekId), or for the whole season (weekId
    * blank) one still going in any week, else one that stopped. Null when there is none.

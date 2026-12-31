@@ -32,9 +32,6 @@ export interface Now {
   readonly asked: { readonly camperId: string; readonly is: object } | null;
 }
 
-const lookMark = (title: string | null, more = ""): Part =>
-  part("span", `scheduler-look-mark${more}`, [], { title, ...UNSEEN });
-
 const notice = (
   { seatId, words, unlock }: BoardShown["stray"][number],
   { canUnlock, isBusy }: Now,
@@ -46,7 +43,6 @@ const notice = (
       "p",
       "notice",
       [
-        lookMark(null),
         part("span", "", [words]),
         canUnlock
           ? {
@@ -68,7 +64,7 @@ const notice = (
     )
   );
 
-function cell({ key, spoken, seats, look }: CellShown, presses: Presses): Part {
+function cell({ key, spoken, seats }: CellShown, presses: Presses): Part {
   const looks =
     seats === null
       ? "seat-cell seat-cell_off"
@@ -80,7 +76,6 @@ function cell({ key, spoken, seats, look }: CellShown, presses: Presses): Part {
       "button",
       looks,
       [
-        look === null ? null : lookMark(look, " corner-mark"),
         ...(seats === null
           ? [part("span", "", ["Not offered"])]
           : [
@@ -192,8 +187,7 @@ const place = ({ key, noSeat, elective, rank, isLocked }: PlaceShown): Part =>
       : part("td", "camper-cell camper-cell_empty", [
           part("span", "empty-slot", [
             part("span", "slds-assistive-text", [noSeat.spoken])
-          ]),
-          lookMark(noSeat.title, " corner-mark")
+          ])
         ])
   );
 
@@ -269,8 +263,7 @@ const group = (
                 "section-count scheduler-num",
                 [String(count)],
                 UNSEEN
-              ),
-              isNone ? lookMark("Needs a look") : null
+              )
             ],
             {
               scope: "rowgroup",
