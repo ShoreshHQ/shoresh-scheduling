@@ -141,6 +141,10 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 - A large camp's Assign, Finalize or Clear that was just finishing is no longer shown as "stopped
   before the end" (2026-12-30).
+- Setup: a new row that gets no answer is never sent twice. The list is read again first, and what you
+  typed comes back only if the row isn't there (2026-12-31).
+- What Shoresh Has Learned: the keyboard's cursor stays on the button you pressed while it works
+  (2026-12-31).
 - Online, a change to the week that was saved is no longer said to be unsaved when the page can't
   read the answer: it says "Done, but the screen couldn't show it yet. Reload the page.", and the
   change is never sent twice (2026-12-30).
