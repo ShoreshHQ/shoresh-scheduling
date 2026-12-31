@@ -20,11 +20,16 @@
  * Usage: node scripts/run-apex-tests.mjs [--target-org <alias>] [--class-names <A,B,...>]
  * --class-names runs only those classes (a pull request's pick, scripts/ci-apex-tests.js); then
  * coverage is shown but not required, since the classes not run count as 0%.
- * Exits 1 if no test class is found, any class fails, cannot run, or takes longer than 10
+ * Exits 1 if no test class is found, any class fails, cannot run, or takes longer than 5
  * minutes, or (running every class) coverage is below 75% in all or below 90% in any one class
  * (a class pinned lower in scripts/apex-coverage-floors.json: below its floor). Every class's
  * coverage is printed, lowest first. While the shared org is busy (another run or deploy) or
  * Salesforce answers with its maintenance page, a class waits and tries again, for up to 3 minutes.
+ * A class whose request got no answer (a dropped connection) is run again after the others, up to
+ * twice, with a pause before each round; only then has it not run. With more than 5 such classes
+ * none is run again. A query with no answer is asked
+ * again the same way. Anything the org did answer, a failed test above all, is never run again for
+ * this, and nor is a class that ran past the 5 minutes.
  */
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -41,7 +46,10 @@ const MIN_CLASS_COVERAGE = 90;
 // down). A floor may only go up: raise it as tests are added (the run names the ones that can
 // be), and take the class out once it reaches 90%. Lowering one is a change reviewers see.
 const FLOORS_FILE = "scripts/apex-coverage-floors.json";
-const CLASS_TIMEOUT_MS = 10 * 60 * 1000;
+// Node's fetch gives up by itself after 300 s without the answer's headers or more of its body, so
+// a longer limit here would never be reached.
+const CLASS_TIMEOUT_MS = 5 * 60 * 1000;
+const FETCH_TIMEOUTS = ["UND_ERR_HEADERS_TIMEOUT", "UND_ERR_BODY_TIMEOUT"];
 const CLI_TIMEOUT_MS = 2 * 60 * 1000;
 const args = process.argv.slice(2);
 const orgIndex = args.indexOf("--target-org");
@@ -133,11 +141,37 @@ function connect() {
     JSON.parse(readFileSync("sfdx-project.json", "utf8")).sourceApiVersion;
 }
 
+const NO_ANSWER_RETRIES = 2;
+// More unanswered classes than this and the network or the org is down, not one connection: running
+// them all again (261 of them, twice) would outlast CI's job and lose the log's summary.
+const MOST_RUN_AGAIN = 5;
+
+/**
+ * Calls the org, asking again after a pause when a query got no answer (a query changes nothing,
+ * and one dropped connection at the end lost the whole run's coverage). A test run that got no
+ * answer comes back as it is, marked noAnswer: the org may still be running it.
+ */
+async function tooling(path, init = {}, retried = false, api = "tooling") {
+  let out = await ask(path, init, retried, api);
+  for (
+    let attempt = 1;
+    attempt <= NO_ANSWER_RETRIES && out.noAnswer && !init.method;
+    attempt++
+  ) {
+    console.log(
+      `      (no answer: ${out.body.message}; asking again in ${BUSY_WAIT_MS / 1000} seconds)`
+    );
+    await pause(BUSY_WAIT_MS);
+    out = await ask(path, init, retried, api);
+  }
+  return out;
+}
+
 /**
  * Calls the org's Tooling API (or, with api "data", its REST API). Returns { ok, body } (body
  * parsed from JSON when it is JSON). Logs in again once if the session has expired.
  */
-async function tooling(path, init = {}, retried = false, api = "tooling") {
+async function ask(path, init = {}, retried = false, api = "tooling") {
   const url = `${session.instanceUrl}/services/data/v${session.apiVersion}/${api === "tooling" ? "tooling/" : ""}${path}`;
   let response;
   let text;
@@ -152,13 +186,19 @@ async function tooling(path, init = {}, retried = false, api = "tooling") {
     });
     text = await response.text();
   } catch (e) {
-    const timedOut = e.name === "TimeoutError";
+    const timedOut =
+      e.name === "TimeoutError" || FETCH_TIMEOUTS.includes(e.cause?.code);
     return {
       ok: false,
+      // A test run is repeated only when nothing came back at all: an answer cut off part way
+      // means it ran, and may have reported a failure. A query (no method) changes nothing.
+      noAnswer: !timedOut && (!response || !init.method),
       body: {
         message: timedOut
           ? `took longer than ${CLASS_TIMEOUT_MS / 60000} minutes`
-          : e.message
+          : response
+            ? `the answer was cut off (${e.message})`
+            : e.message
       }
     };
   }
@@ -170,7 +210,7 @@ async function tooling(path, init = {}, retried = false, api = "tooling") {
   }
   if (response.status === 401 && !retried) {
     connect();
-    return tooling(path, init, true, api);
+    return ask(path, init, true, api);
   }
   if (!response.ok) {
     // Errors come back as [{ errorCode, message }].
@@ -328,6 +368,7 @@ function summarize(out) {
   if (!out.ok || typeof result.numTestsRun !== "number") {
     return {
       ok: false,
+      noAnswer: out.noAnswer,
       ran: 0,
       failed: 0,
       line: `could not run: ${result.message || "no result"}`,
@@ -368,11 +409,15 @@ async function queryAll(soql, failed) {
   while (next) {
     const out = await tooling(next);
     if (!out.ok) {
-      console.log(
-        failed
-          ? `${failed}: ${out.body.message}`
-          : `Could not read coverage: ${out.body.message}\n(A deploy to the test org while this run was going can cause this; run it again.)`
-      );
+      if (failed) {
+        console.log(`${failed}: ${out.body.message}`);
+      } else {
+        console.log(
+          `Could not read coverage: ${out.body.message}
+(A deploy to the test org while this run was going can cause this; run it again.)`
+        );
+        printFailed([`coverage could not be read: ${out.body.message}`]);
+      }
       process.exit(1);
     }
     records.push(...(out.body.records || []));
@@ -628,17 +673,96 @@ console.log(`Running ${classes.length} Apex test classes, one at a time:\n`);
 let ran = 0;
 let failedTests = 0;
 let failedClasses = 0;
-for (const name of classes) {
-  const started = Date.now();
-  const r = await runClass(name);
-  const seconds = ((Date.now() - started) / 1000).toFixed(1);
+// Why classes didn't pass, for the run's last lines.
+const reasons = { failed: [], noAnswer: [], notRun: [] };
+
+/** Prints a class's result line and adds it to the totals: once for each class. */
+function record(name, r, seconds, note = "") {
   console.log(
-    `${r.ok ? "PASS" : "FAIL"}  ${name.padEnd(36)} ${r.line.padEnd(22)} ${seconds.padStart(6)} s`
+    `${r.ok ? "PASS" : "FAIL"}  ${name.padEnd(36)} ${r.line.padEnd(22)} ${seconds.padStart(6)} s${note}`
   );
   r.failures.forEach((f) => console.log(f));
   ran += r.ran;
   failedTests += r.failed;
   failedClasses += r.ok ? 0 : 1;
+  if (!r.ok) {
+    const why =
+      r.ran || r.failed ? "failed" : r.noAnswer ? "noAnswer" : "notRun";
+    reasons[why].push(name);
+  }
+}
+
+/**
+ * The last lines of a failed run: every reason, one short line each, after everything else, so
+ * none is missed (2026-12-31: a floor, far above the end, was missed and cost a 70-minute rerun).
+ */
+function printFailed(others) {
+  const line = (names, said) =>
+    names.length === 0
+      ? []
+      : [
+          `${names.length} ${names.length === 1 ? "class" : "classes"} ${said}: ${names.slice(0, 5).join(", ")}${names.length > 5 ? ` and ${names.length - 5} more` : ""}`
+        ];
+  console.log("\nApex tests FAILED:");
+  [
+    ...line(reasons.failed, "with failed tests"),
+    ...line(reasons.noAnswer, "got no answer"),
+    ...line(reasons.notRun, "could not run"),
+    ...others
+  ].forEach((reason) => console.log(`- ${reason}`));
+}
+
+// Requests in a row that got no answer. The org may still be running such a class, and a test
+// run beside it could meet its locked rows and fail. So the first of a row is followed by a pause
+// (only the first: a lost network mustn't pause for every class), and the unanswered classes run
+// again only after all the others, after another pause.
+let inARow = 0;
+
+async function timed(name) {
+  if (inARow === 1) {
+    await pause(BUSY_WAIT_MS);
+  }
+  const started = Date.now();
+  const r = await runClass(name);
+  inARow = r.noAnswer ? inARow + 1 : 0;
+  return { r, seconds: ((Date.now() - started) / 1000).toFixed(1) };
+}
+
+let unanswered = [];
+for (const name of classes) {
+  const { r, seconds } = await timed(name);
+  if (r.noAnswer) {
+    console.log(`WAIT  ${name.padEnd(36)} no answer after ${seconds} s`);
+    unanswered.push({ name, r, seconds });
+  } else {
+    record(name, r, seconds);
+  }
+}
+if (unanswered.length > MOST_RUN_AGAIN) {
+  console.log(
+    `\n${unanswered.length} classes got no answer, more than ${MOST_RUN_AGAIN}, so none is run again: too many got no answer to try them again.`
+  );
+  unanswered.forEach(({ name, r, seconds }) => record(name, r, seconds));
+  unanswered = [];
+}
+unanswered = unanswered.map((u) => u.name);
+const ranAgain = [...unanswered];
+for (let round = 1; unanswered.length > 0; round++) {
+  await pause(BUSY_WAIT_MS);
+  inARow = 0;
+  const still = [];
+  for (const name of unanswered) {
+    const { r, seconds } = await timed(name);
+    if (r.noAnswer && round < NO_ANSWER_RETRIES) {
+      console.log(
+        `WAIT  ${name.padEnd(36)} no answer again after ${seconds} s`
+      );
+      still.push(name);
+    } else {
+      record(name, r, seconds, " (ran again after no answer)");
+    }
+  }
+  unanswered = still;
 }
 
 const {
@@ -664,6 +788,9 @@ console.log(
   `\nSummary: ${classes.length - failedClasses}/${classes.length} classes passed, ` +
     `${ran} tests ran, ${failedTests} failed.`
 );
+if (ranAgain.length > 0) {
+  console.log(`Ran again after no answer: ${ranAgain.join(", ")}.`);
+}
 console.log(
   `Coverage of this repository's Apex: ${percent.toFixed(0)}%` +
     (only ? " (some classes only; not checked)." : ` (needs ${MIN_COVERAGE}%).`)
@@ -696,11 +823,32 @@ if (!only && untouched.length > 0) {
 }
 if (lowCoverage) {
   console.log(
-    "A deploy to the test org while this run was going can lower this; if so, run it again."
+    "A deploy to the test org while this run was going can also lower this."
   );
 }
 if (failedClasses > 0 || lowCoverage) {
-  console.log("\nApex tests FAILED.");
+  const others = [];
+  if (!only && percent < MIN_COVERAGE) {
+    others.push(`coverage in all ${shown(percent)}% (needs ${MIN_COVERAGE}%)`);
+  }
+  if (underFloor.length > 0) {
+    others.push(
+      `${underFloor.length} ${underFloor.length === 1 ? "file under its" : "files under their"} coverage floor: ` +
+        underFloor
+          .map(
+            (c) => `${c.name} ${shown(c.percent)}% (needs ${floorOf(c.name)}%)`
+          )
+          .join(", ")
+    );
+  }
+  printFailed(others);
+  if (lowCoverage) {
+    console.log(
+      failedClasses > 0
+        ? "This may be low only because a class failed or didn't run."
+        : "Running it again won't help, unless something was deployed to the test org during this run."
+    );
+  }
   process.exit(1);
 }
 console.log("\nApex tests passed.");

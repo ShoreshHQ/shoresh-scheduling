@@ -34,14 +34,15 @@
   <div class="list">
     <template lwc:if={isError}>
       <div class="load-error" role="alert" data-id="load-error">
-        <span>{loadError}</span>
+        <span data-id="load-error-words">{loadError}</span>
         <button
           type="button"
           class="scheduler-item link"
+          aria-busy={retryingLoad}
           data-id="retry-load"
           onclick={handleRetryLoad}
         >
-          Try Again
+          {retryLoadText}
         </button>
       </div>
     </template>
@@ -82,17 +83,19 @@
                 <span class="flag" data-id="flag">{line.patternFlag}</span>
               </template>
             </div>
-            <template lwc:if={line.error}>
+            <template lwc:if={line.showsRefusal}>
               <p class="row-error" role="alert" data-id="row-error">
-                {line.error}
+                <span data-id="row-error-words">{line.error}</span>
                 <button
                   type="button"
                   class="scheduler-item link"
                   data-line={line.key}
+                  aria-busy={line.busy}
+                  aria-disabled={line.busyMark}
                   data-id="retry"
                   onclick={handleRetry}
                 >
-                  Try Again
+                  {line.retryText}
                 </button>
               </p>
             </template>
@@ -124,7 +127,7 @@
                       class="scheduler-item link"
                       aria-label={line.undoLabel}
                       aria-busy={line.busy}
-                      disabled={line.busy}
+                      aria-disabled={line.busyMark}
                       data-line={line.key}
                       data-id="undo"
                       onclick={handleUndo}
@@ -137,6 +140,7 @@
                       type="button"
                       class="scheduler-item link"
                       aria-label={line.changeLabel}
+                      aria-disabled={line.busyMark}
                       data-line={line.key}
                       data-id="change"
                       onclick={handleChange}
@@ -150,7 +154,7 @@
                       class="scheduler-item link"
                       aria-label={line.forgetLabel}
                       aria-busy={line.busy}
-                      disabled={line.busy}
+                      aria-disabled={line.busyMark}
                       data-line={line.key}
                       data-id="forget"
                       onclick={handleForget}
@@ -177,6 +181,7 @@
                       type="button"
                       class={choice.className}
                       aria-pressed={choice.pressed}
+                      aria-disabled={line.busyMark}
                       data-line={line.key}
                       data-choice-of={line.key}
                       data-value={choice.value}
@@ -193,7 +198,7 @@
                       type="button"
                       class="scheduler-item scheduler-item_primary"
                       aria-busy={line.busy}
-                      disabled={line.busy}
+                      aria-disabled={line.busyMark}
                       data-line={line.key}
                       data-id="save"
                       onclick={handleSave}
@@ -204,6 +209,7 @@
                   <button
                     type="button"
                     class="scheduler-item link"
+                    aria-disabled={line.busyMark}
                     data-line={line.key}
                     data-id="cancel"
                     onclick={handleCancel}

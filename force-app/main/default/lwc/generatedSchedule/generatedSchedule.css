@@ -25,6 +25,12 @@
   flex: 1 1 auto;
 }
 
+/* A build's Cancel is whole on one line: its words give way. */
+.busy-row > button {
+  flex: none;
+  white-space: nowrap;
+}
+
 .busy-now {
   margin-left: var(--scheduler-s2);
   color: var(--scheduler-text-2);

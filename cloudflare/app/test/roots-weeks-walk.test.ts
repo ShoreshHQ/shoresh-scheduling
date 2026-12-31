@@ -10,6 +10,7 @@ import type { Page } from "playwright-core";
 import { BUILT } from "../build.ts";
 import { weekOn } from "./week-screens.ts";
 import { picture, useChrome, type Size } from "./chrome.ts";
+import { menuGo } from "./menu-go.ts";
 
 const DESK: Size = { width: 1440, height: 900 };
 const PHONE: Size = { width: 390, height: 844, touch: true };
@@ -25,7 +26,7 @@ async function go(page: Page, screen: string): Promise<void> {
   if (await row.isVisible()) {
     await row.click();
   }
-  await page.locator(`c-menu [data-screen="${screen}"]`).click();
+  await menuGo(page, screen);
 }
 
 const opened = (page: Page): Promise<void> =>

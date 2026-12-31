@@ -112,6 +112,10 @@ describe("ci-pr-category", () => {
     );
   });
 
+  it("docs: cargo's settings, which nothing deploys", () => {
+    expect(category([".cargo/config.toml"])).toBe("docs");
+  });
+
   it("docs: the Cloudflare part, which Salesforce never gets", () => {
     expect(
       category([

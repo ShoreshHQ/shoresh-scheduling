@@ -1,10 +1,12 @@
 /**
- * Every test file's time limit, loaded into its process before it (package.json, "test"). Node's own
+ * Every test run takes its turn on the Mac (skills/helper-brief/heavy-lock.sh), and every test file
+ * has a time limit, loaded into its process before it (package.json, "test"). Node's own
  * `--test-timeout` is for each test: a file that hangs in its clean-up, or that leaves a program or
  * a server running, would go on until the whole job is stopped, unnamed. Ending the process here
  * ends the programs it started too (local/program.ts).
  */
 import path from "node:path";
+import "../../skills/helper-brief/in-turn.js";
 
 /**
  * One GitHub machine can be a fifth slower than the next, so a file that takes over two minutes there

@@ -1057,8 +1057,13 @@ async function step(screen, name, body) {
   }
 }
 
+// An entry of the full menu (a link), or an icon of the folded one (a button named for its screen).
 const isMenuLink = (re) => (f) =>
-  f.tag === "a" && f.components.includes("c-menu") && re.test(f.name);
+  (f.tag === "a" || f.tag === "button") &&
+  f.components.includes("c-menu") &&
+  // Not a folded section's icon ("Activities & Events"), which opens the menu, not a screen.
+  !/ & Events$/.test(f.name) &&
+  re.test(f.name);
 
 // The report names a screen as it always has ("Special events"); the screen's heading capitalizes each word.
 const eachWord = (name) => name.replace(/\b[a-z]/g, (c) => c.toUpperCase());
@@ -1072,9 +1077,15 @@ async function openFromMenu(
   // The menu comes before every screen, so Shift+Tab reaches it first from a heading or a
   // table row (focus stays on the next row after a delete, and a long Weeks table outgrows
   // going forward). From near the page's end, forward wraps round.
-  const link =
+  let link =
     (await tabTo(isMenuLink(re), { back: true })) ||
     (await tabTo(isMenuLink(re), { max: 280 }));
+  // A schedule screen's menu is folded to its icons (Greg, 2026-12-30): a screen it has no icon
+  // for is behind its arrow, which leaves the cursor on the full menu's foot.
+  if (!link && (await tabTo(isMenuLink(/^Open the Menu$/), { max: 280 }))) {
+    await press("Enter", 800);
+    link = await tabTo(isMenuLink(re), { back: true });
+  }
   if (!link)
     throw new Error(`The menu entry for ${screen} was not reached with Tab.`);
   await press("Enter", 1500);

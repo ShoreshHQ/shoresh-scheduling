@@ -5,6 +5,9 @@ name: CI on GitHub's Macs
 # Here that takes minutes. ci-mac-retry.yml reruns those by itself. Both checks must still pass
 # before a merge (docs/ci-setup.md). Their steps are ci.yml's: scripts/__tests__/ci-mac.test.js
 # fails when the two differ.
+# A pull request run's name starts with the commit it tested: a push to main reads it (scripts/ci-once.js).
+run-name: "${{ github.event_name == 'pull_request' && format('tests {0} (#{1}): {2}', github.sha, github.event.number, github.event.pull_request.title) || '' }}"
+
 on:
   pull_request:
   push:
@@ -22,8 +25,37 @@ permissions:
   contents: read
 
 jobs:
+  once:
+    # A push to main whose files this workflow already passed on, as a pull request, does nothing
+    # more (scripts/ci-once.js; docs/ci-setup.md, rule CI-12). Anything else runs everything.
+    name: Already passed on these files?
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      skip: ${{ steps.decide.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v7
+        if: github.event_name == 'push'
+      - name: Look for a pull request run of these same files
+        id: decide
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          answer=$(node scripts/ci-once.js ci-mac.yml) || answer="skip=no"
+          echo "$answer" | tee -a "$GITHUB_OUTPUT"
+          {
+            echo "### Already passed on these files?"
+            echo "$answer"
+          } >> "$GITHUB_STEP_SUMMARY"
+
   connector:
     # As "Connector on ..." in ci.yml, on a Mac.
+    needs: once
+    if: ${{ !cancelled() && needs.once.outputs.skip != 'yes' }}
     name: Connector on ${{ matrix.os }}
     strategy:
       matrix:
@@ -70,6 +102,8 @@ jobs:
     # Whether this change touches the Rust core, what it is held to (core/README.md) or the
     # Cloudflare part that runs it: the core and Cloudflare jobs below run only then. Pushes to main, nightly and by-hand runs: always. When in doubt
     # (the changed files can't be listed): run.
+    needs: once
+    if: ${{ !cancelled() && needs.once.outputs.skip != 'yes' }}
     name: Which core checks this change needs on a Mac
     runs-on: ubuntu-24.04
     outputs:
@@ -89,10 +123,10 @@ jobs:
           elif ! files=$(git diff --name-only --no-renames "origin/$BASE_REF...HEAD"); then
             echo "Could not list the changed files, so running the core checks."
             echo "run=yes" | tee -a "$GITHUB_OUTPUT"
-          elif grep -qE '^(core/|rulebook/|cloudflare/|screens/|force-app/main/default/lwc/(engine|terms|dayNames|lists|patterns|savedRow|schema|setupRules|learned|errors|importEngine|newRows|screens|campClock|tokens|scheduleScreen|scheduleViews|weekEditor|generatedSchedule|scheduleGrid|railPop|weekChecks|electiveEngine|electiveSeats)/|force-app/main/default/staticresources/Fonts|jest\.(config|differential\.config)\.js$|package(-lock)?\.json$|scripts/(engine-wasm-check|ci-node-test-reporter)\.mjs$|scripts/(ci-split|ci-coverage-merge)\.js$|scripts/ci-test-times\.json$|\.github/workflows/ci(-mac)?\.yml$)' <<< "$files"; then
+          elif grep -qE '^(core/|\.cargo/|rulebook/|cloudflare/|screens/|force-app/main/default/lwc/(engine|terms|dayNames|lists|patterns|savedRow|schema|setupRules|learned|errors|importEngine|newRows|screens|campClock|tokens|scheduleScreen|scheduleViews|weekEditor|generatedSchedule|scheduleGrid|railPop|weekChecks|electiveEngine|electiveSeats)/|force-app/main/default/staticresources/Fonts|jest\.(config|differential\.config)\.js$|package(-lock)?\.json$|scripts/(engine-wasm-check|ci-node-test-reporter)\.mjs$|scripts/(ci-split|ci-coverage-merge)\.js$|scripts/ci-test-times\.json$|\.github/workflows/ci(-mac)?\.yml$)' <<< "$files"; then
             echo "run=yes" | tee -a "$GITHUB_OUTPUT"
           else
-            echo "Nothing in core/, rulebook/, cloudflare/, screens/, the JavaScript engine, the week's screens or the core's checks changed."
+            echo "Nothing in core/, .cargo/, rulebook/, cloudflare/, screens/, the JavaScript engine, the week's screens or the core's checks changed."
             echo "run=no" | tee -a "$GITHUB_OUTPUT"
           fi
 
@@ -100,8 +134,10 @@ jobs:
     # As "Core engine on ..." in ci.yml, on a Mac. The name is written out so that a skipped job
     # still reports it: main's ruleset P2 requires it by name (docs/ci-setup.md).
     name: Core engine on macos-15
-    needs: core-changes
-    if: ${{ needs.core-changes.outputs.run != 'no' }}
+    needs: [once, core-changes]
+    # `!cancelled()`: this check is required, and a skipped one counts as passed, so a failed
+    # `once` or `core-changes` must not skip it.
+    if: ${{ !cancelled() && needs.once.outputs.skip != 'yes' && needs.core-changes.outputs.run != 'no' }}
     runs-on: macos-15
     defaults:
       run:

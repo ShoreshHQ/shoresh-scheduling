@@ -13,6 +13,7 @@ import { changeKept, EMPTY_PAGE, keepFirst, keptIn } from "./kept-in-tab.ts";
 import { measures } from "./measures.ts";
 import { weekOn } from "./week-screens.ts";
 import { downloaded } from "./workbook.ts";
+import { menuGo } from "./menu-go.ts";
 
 const PICTURE_FOLDER = process.env["PICTURES"];
 const DESK = { width: 1440, height: 900 };
@@ -29,8 +30,7 @@ const renameNature = async (route: Route): Promise<void> => {
   });
 };
 
-const go = (page: Page, screen: string): Promise<void> =>
-  page.locator(`c-menu [data-screen="${screen}"]`).click();
+const go = (page: Page, screen: string): Promise<void> => menuGo(page, screen);
 /** The same on a phone, whose menu is one row until it is opened. */
 async function goAnywhere(page: Page, screen: string): Promise<void> {
   await page.locator("c-roots").waitFor({ state: "attached" });
@@ -406,9 +406,10 @@ describe("electives, walked", () => {
             ];
           })
         ),
+        // Each part starts at its line (Greg, 2026-12-30: even gaps, the line in the middle of each).
         [
           ["flex", "flex-start", 0],
-          ["flex", "center", 1],
+          ["flex", "flex-start", 1],
           ["none", "normal", 0]
         ]
       );
