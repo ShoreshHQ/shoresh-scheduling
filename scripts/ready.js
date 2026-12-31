@@ -18,12 +18,15 @@
  *                                      Worker tests that name what changed; records no pass
  *   npm run ready -- --plan            only list it
  *   npm run ready -- --pr-body <file>  the pull request's text, for the old-name allowlist guard
+ *   npm run ready -- --push            pushes this branch with its record, so GitHub runs only what
+ *                                      this computer didn't (--publish: the record alone)
  */
 const { execFileSync, spawn } = require("child_process");
 const crypto = require("crypto");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const { PARTS, checksFor } = require("./ready-record");
 
 const posix = (p) => p.split(path.sep).join("/");
 const read = (file) => {
@@ -302,16 +305,18 @@ function walkAdvice(root) {
 
 // ---------------------------------------------------------------------------- the record
 
-/** Which `ready` made a pass: one made by another copy of it, or of what it runs by, is dropped. */
+/** Which `ready` made a pass: one made by another copy of it, of what it runs by, or of Node, is dropped. */
 const VERSION = crypto
   .createHash("sha256")
   .update(
     [
       __filename,
       path.join(__dirname, "ci-split.js"),
+      path.join(__dirname, "ready-record.js"),
       path.join(__dirname, "../skills/helper-brief/heavy-lock.sh")
     ]
       .map(read)
+      .concat(process.version, process.platform, process.arch)
       .join("\0")
   )
   .digest("hex")
@@ -480,7 +485,8 @@ async function runPiece(piece, units, sh) {
 /**
  * Every piece of work: what `runPiece` reads, and `{ kind, heavy, select, here, cannot }`.
  * `select(files)` is the set of units those files reach; `here` says why this computer can't run
- * it yet (no record until it can), `cannot` why it never will (listed, and recorded past).
+ * it yet (no record until it can), `cannot` why it never will (listed, and recorded past); `all()`
+ * is every unit there is, all of which must stand for the piece to have passed whole.
  */
 function pieces(ctx) {
   const { root, main } = ctx;
@@ -490,6 +496,7 @@ function pieces(ctx) {
     add({
       kind,
       select: (files) => new Set(files.some(when) ? [kind] : []),
+      all: () => new Set([kind]),
       ...more
     });
   const any = () => true;
@@ -521,7 +528,9 @@ function pieces(ctx) {
       ])
     ]
   });
-  check("old-name allowlist only shrinks", any, {
+  // Passed on the pull request's text, it is another check: GitHub must read the real text itself.
+  const allowlist = "old-name allowlist only shrinks";
+  check(ctx.prBody ? `${allowlist}, but for its text` : allowlist, any, {
     steps: () => [
       guard(
         "scripts/old-name-allowlist-guard.js",
@@ -544,6 +553,24 @@ function pieces(ctx) {
   });
   check("check:old-words", any, {
     steps: () => [npm("check:old-words", ["--", main])]
+  });
+  // Each suite's own list against git's, which shares no code with it, as GitHub's gathering jobs do.
+  check("every test file is found", any, {
+    steps: () =>
+      [
+        [
+          "jest",
+          "git ls-files | grep -E '\\.(test|spec)\\.js$' | grep -vE '/__tests__/data/|^rulebook/differential/|^cloudflare/'"
+        ],
+        ["cloudflare", "ls cloudflare/test/*.test.ts"]
+      ].map(([suite, list]) => [
+        "bash",
+        [
+          "-c",
+          `${list} > "$LIST" && node scripts/ci-split.js agree ${suite} "$LIST"`
+        ],
+        { env: { LIST: path.join(ctx.tmp, `${suite}.txt`) } }
+      ])
   });
   // As helpers are asked: the files you changed.
   add({
@@ -570,14 +597,18 @@ function pieces(ctx) {
   }
 
   // Jest. An engine that changed runs its tests with coverage, held to jest.config.js's line.
-  const jest = (args) => [
+  const jest = (args, options) => [
     "npx",
-    ["sfdx-lwc-jest", "--", "--maxWorkers=2", ...args]
+    ["sfdx-lwc-jest", "--", "--maxWorkers=2", ...args],
+    options
   ];
+  // GitHub's clock. The first Jest suite and the walks keep this computer's, as people's are.
+  const UTC = { TZ: "UTC" };
   // Before a push nothing is picked: whole suites run, as on GitHub, unless only words changed. A
   // pick can miss a test, and GitHub then finds it first (2026-12-31). A piece picks.
   const whole = (files) =>
-    !ctx.piece && !files.every((f) => WORDS_ONLY.test(f));
+    !ctx.piece &&
+    !files.every((f) => WORDS_ONLY.test(f) && !EVERY_JEST_TEST.test(f));
   for (const engine of ["engine", "electiveEngine", "importEngine"]) {
     const folder = `${LWC}${engine}/`;
     const tests = () =>
@@ -607,32 +638,39 @@ function pieces(ctx) {
     });
   }
   // A run that failed still keeps the files that passed, so a fix doesn't run them again.
-  const jestFiles = (kind, select, more = []) => {
+  const jestFiles = (kind, all, select, more = [], options = {}) => {
     const report = () => path.join(ctx.tmp, "jest.json");
     add({
       kind,
       heavy: true,
+      all,
       select,
       steps: (units) => {
         fs.rmSync(report(), { force: true });
         return [
-          jest([
-            ...more,
-            "--json",
-            `--outputFile=${report()}`,
-            "--runTestsByPath",
-            ...units
-          ])
+          jest(
+            [
+              ...more,
+              "--json",
+              `--outputFile=${report()}`,
+              "--runTestsByPath",
+              ...units
+            ],
+            options
+          )
         ];
       },
       passed: (units) => jestPassed(report(), units, root)
     });
   };
-  jestFiles("jest", (files) =>
-    whole(files) ? ctx.allJest() : ctx.jestUnits(files)
+  jestFiles(
+    "jest",
+    () => ctx.allJest(),
+    (files) => (whole(files) ? ctx.allJest() : ctx.jestUnits(files))
   );
   jestFiles(
     "jest as if namespaced",
+    () => ctx.allNamespaced(),
     (files) =>
       whole(files)
         ? ctx.allNamespaced()
@@ -645,7 +683,8 @@ function pieces(ctx) {
               )
           ? ctx.namespacedUnits(files)
           : new Set(),
-    ["--config", "jest.namespaced.config.js", "--passWithNoTests"]
+    ["--config", "jest.namespaced.config.js", "--passWithNoTests"],
+    { env: UTC }
   );
 
   // The Rust core.
@@ -698,6 +737,25 @@ function pieces(ctx) {
       { cwd: "core" }
     ]
   ];
+  // As on GitHub, nothing built before is there: a test that only passes on what another run left
+  // fails here too. (trial/built-app, which an online update is made from, stays.)
+  const fresh = [
+    [
+      "git",
+      [
+        "clean",
+        "-fdXq",
+        "--",
+        ...[
+          "app/built",
+          "app/built-for-walks",
+          "page/built",
+          "trial/built"
+        ].map((dir) => `cloudflare/${dir}`)
+      ]
+    ],
+    ...wasm
+  ];
   const inApp = (cmd, args) => [cmd, args, { cwd: "cloudflare" }];
   const testFile = (unit) =>
     inApp("node", [
@@ -729,22 +787,27 @@ function pieces(ctx) {
     check(kind, cloud, {
       heavy: true,
       here: installed,
-      steps: () => [...wasm, inApp("npm", ["run", script])]
+      steps: () => [...fresh, inApp("npm", ["run", script])]
     });
   }
   add({
     kind: "worker",
     heavy: true,
     here: installed,
+    all: () => ctx.allWorker(),
     select: (files) =>
       ctx.piece ? ctx.pieceWorkerUnits(files) : ctx.workerUnits(files),
-    steps: () => wasm,
-    each: testFile
+    steps: () => fresh,
+    each: (unit) => {
+      const [cmd, args, options] = testFile(unit);
+      return [cmd, args, { ...options, env: UTC }];
+    }
   });
   add({
     kind: "walk",
     heavy: true,
     here: installed,
+    all: () => ctx.everyWalk(),
     // Before a push, all that GitHub would walk; for a piece, the walk tests it changed.
     select: (files) =>
       ctx.piece
@@ -757,7 +820,7 @@ function pieces(ctx) {
             )
           )
         : ctx.allWalks(files),
-    steps: () => [...wasm, inApp("node", ["app/build.ts"])],
+    steps: () => [...fresh, inApp("node", ["app/build.ts"])],
     // With pictures, as GitHub takes them: that is more code to fail.
     each: (unit) => {
       const [cmd, args, options] = testFile(unit);
@@ -766,11 +829,14 @@ function pieces(ctx) {
     }
   });
 
-  // Salesforce Code Analyzer. Not installed is listed and recorded past; "couldn't ask" is not.
+  // Salesforce Code Analyzer. Without GitHub's own version it is listed and recorded past, and GitHub
+  // runs it; "couldn't ask" is not.
   const analyzer = {
     heavy: true,
     cannot: () =>
-      ctx.hasAnalyzer() === false ? "Code Analyzer is not installed here" : "",
+      ctx.hasAnalyzer() === false
+        ? `GitHub's version of Code Analyzer (${analyzerPin(root)}) is not installed here`
+        : "",
     here: () =>
       ctx.hasAnalyzer() === null
         ? "`sf plugins` failed or timed out, so it isn't known whether Code Analyzer is here: run it again"
@@ -789,12 +855,14 @@ function pieces(ctx) {
   add({
     kind: "Code Analyzer",
     ...analyzer,
+    all: () => new Set(["force-app"]),
     // Before a push, or when its own settings change: all of force-app, as GitHub scans it.
     select: (files) => {
+      if (!ctx.piece) return new Set(whole(files) ? ["force-app"] : []);
       const own = files.filter((f) =>
         /^(force-app\/|code-analyzer\.yml$)/.test(f)
       );
-      if (!ctx.piece || ctx.changed?.includes("code-analyzer.yml")) {
+      if (ctx.changed?.includes("code-analyzer.yml")) {
         return new Set(own.length ? ["force-app"] : []);
       }
       return new Set(own.filter((f) => fs.existsSync(path.join(root, f))));
@@ -813,9 +881,23 @@ function pieces(ctx) {
       ]
     ]
   });
-  check("Code Analyzer on the connector", (f) => f.startsWith("connect/"), {
+  const connector = (f) => whole([f]) || f.startsWith("connect/");
+  check("Code Analyzer on the connector", connector, {
     ...analyzer,
     steps: () => [npm("scan:connect")]
+  });
+  check("the connector starts sf", connector, {
+    cannot: analyzer.cannot,
+    here: analyzer.here,
+    steps: () => [
+      [
+        "node",
+        [
+          "-e",
+          "require('./connect/client').sfInstalled().then((ok) => process.exit(ok ? 0 : 1))"
+        ]
+      ]
+    ]
   });
   return list;
 }
@@ -836,7 +918,9 @@ function onlyGitHub(changed, filters) {
     );
   }
   if (walked) {
-    lines.push("the real screens' walk in GitHub's own Linux Chrome");
+    lines.push(
+      "the real screens' walk in GitHub's own Linux Chrome (nightly, when this record stands in for it)"
+    );
   }
   if (!filters.core || changed.some((f) => filters.core.test(f))) {
     lines.push(
@@ -897,15 +981,22 @@ function runner(root, env = process.env) {
   return { sh, stop };
 }
 
-/** true or false: whether Code Analyzer is installed; null when `sf` couldn't say. */
-function analyzerInstalled(run = execFileSync) {
+/** The version of Code Analyzer GitHub scans with (ci.yml). */
+const analyzerPin = (root) =>
+  /code-analyzer@([\d.]+)/.exec(
+    read(path.join(root, ".github/workflows/ci.yml"))
+  )?.[1];
+
+/** true or false: whether Code Analyzer (this version of it) is installed; null when `sf` couldn't say. */
+function analyzerInstalled(run = execFileSync, version = "") {
   try {
     const plugins = run("sf", ["plugins"], {
       encoding: "utf8",
       stdio: "pipe",
       timeout: 120000
     });
-    return /^code-analyzer /m.test(plugins);
+    const has = /^code-analyzer (\S+)/m.exec(plugins)?.[1];
+    return Boolean(has) && (!version || has === version);
   } catch (e) {
     return e.code === "ENOENT" ? false : null;
   }
@@ -938,9 +1029,10 @@ function context(root, main, prBody) {
     screens: workflowFilter(root, "screens-changes")
   };
   let onlyNewScripts;
-  // A package.json whose "scripts" alone differ from main's changes no test's answer.
+  // A package.json whose "scripts" alone differ from main's changes no test's answer. Before a push
+  // it counts all the same, as on GitHub.
   const relevant = (files) => {
-    if (!files.includes("package.json")) return files;
+    if (!ctx.piece || !files.includes("package.json")) return files;
     try {
       onlyNewScripts ??= onlyScripts(
         git(root, "show", `${main}:package.json`),
@@ -953,6 +1045,7 @@ function context(root, main, prBody) {
   };
   let tests;
   let workerTests;
+  const allWorker = () => (workerTests ??= split.universe("cloudflare", root));
   const walks = () =>
     fs
       .readdirSync(path.join(root, WALKS))
@@ -962,7 +1055,7 @@ function context(root, main, prBody) {
   let analyzer;
   const related = (files, config = []) =>
     files.length ? jestList([...config, "--findRelatedTests", ...files]) : [];
-  return {
+  const ctx = {
     root,
     main,
     tmp,
@@ -996,13 +1089,13 @@ function context(root, main, prBody) {
     workerUnits: (files) =>
       workerUnits(relevant(files), {
         root,
-        tests: (workerTests ??= split.universe("cloudflare", root)),
+        tests: allWorker(),
         filter: filters.worker
       }),
     pieceWorkerUnits: (files) =>
       pieceWorkerUnits(relevant(files), {
         root,
-        tests: (workerTests ??= split.universe("cloudflare", root)),
+        tests: allWorker(),
         filter: filters.worker
       }),
     allJest: () => new Set((tests ??= split.universe("jest", root))),
@@ -1013,13 +1106,38 @@ function context(root, main, prBody) {
           "jest.namespaced.config.js"
         ]))
       ),
+    allWorker: () => new Set(allWorker()),
+    everyWalk: () => new Set(walks()),
     allWalks: (files) => new Set(walksScreens(files, filters) ? walks() : []),
     hasAnalyzer: () => {
-      if (analyzer === undefined) analyzer = analyzerInstalled();
+      if (analyzer === undefined)
+        analyzer = analyzerInstalled(execFileSync, analyzerPin(root));
       return analyzer;
     }
   };
+  return ctx;
 }
+
+/** Folders whose files a check could read, and what may lie there that git ignores. */
+const SOURCES =
+  "cloudflare connect core docs force-app jest rulebook screens scripts skills";
+const BUILT =
+  /(^|\/)(node_modules|\.DS_Store|\.wrangler)\/?$|^core\/target\/?$|^cloudflare\/(app\/built(-for-walks)?|page\/built|trial\/built(-app)?)\/$|^cloudflare\/trial\/built-app\.commit$|^force-app\/main\/default\/staticresources\/Connector/;
+
+/** Files among the sources that git ignores and no build makes: GitHub wouldn't have them. */
+const unseenByGit = (root) =>
+  git(
+    root,
+    "ls-files",
+    "--others",
+    "--ignored",
+    "--exclude-standard",
+    "--directory",
+    "--",
+    ...SOURCES.split(" ")
+  )
+    .split("\n")
+    .filter((file) => file && !BUILT.test(file));
 
 /** Why `ready` won't start: a tree with changes of its own, or main not merged in. */
 function refusal(root, { fetch = true } = {}) {
@@ -1038,6 +1156,10 @@ function refusal(root, { fetch = true } = {}) {
   } catch {
     return "main isn't merged in: git merge origin/main, then run this again";
   }
+  const unseen = unseenByGit(root);
+  if (unseen.length) {
+    return `git ignores files a check here could read and GitHub wouldn't have; move them away or commit them: ${unseen.join(", ")}`;
+  }
   return staleInstall(root);
 }
 
@@ -1053,7 +1175,8 @@ function lastTime(last) {
   return `last time ${spent}${files > 1 ? ` for ${files} files` : ""}`;
 }
 
-const FLAGS = ["--plan", "--piece"];
+const PUBLISHING = ["--push", "--publish"];
+const FLAGS = ["--plan", "--piece", ...PUBLISHING];
 const WITH_VALUE = ["--only", "--base", "--pr-body"];
 
 /** The first option it doesn't know, or null: a slip must not start the whole run. */
@@ -1072,6 +1195,16 @@ async function main(argv, root, make = context, work = pieces) {
       `Not run: it doesn't know "${unknown}". It takes ${[...FLAGS, ...WITH_VALUE].join(", ")}.`
     );
     return 2;
+  }
+  if (argv.some((arg) => PUBLISHING.includes(arg))) {
+    if (argv.length > 1) {
+      console.log(`Not done: ${PUBLISHING.join(" and ")} go alone.`);
+      return 2;
+    }
+    return require("./ready-publish").main(argv[0], root, {
+      version: VERSION,
+      recordDir: recordDir(root)
+    });
   }
   const planOnly = argv.includes("--plan");
   const value = (flag) => {
@@ -1157,8 +1290,16 @@ async function main(argv, root, make = context, work = pieces) {
   const already = [];
   const failed = [];
   const notHere = [];
+  const all = work(ctx);
+  const standing = (piece, units) =>
+    unproved(units, {
+      kind: piece.kind,
+      tree,
+      passes: readPasses(),
+      select: piece.select,
+      diff: (a, b) => diffNames(root, a, b)
+    });
   try {
-    const all = work(ctx);
     const chosen = only ? all.filter((p) => p.kind === only) : all;
     if (only && !chosen.length) {
       console.log(`Not run: there is no check called "${only}".`);
@@ -1170,14 +1311,7 @@ async function main(argv, root, make = context, work = pieces) {
     for (const piece of chosen) {
       const wanted = [...piece.select(changed)];
       if (!wanted.length) continue;
-      const left = () =>
-        unproved(wanted, {
-          kind: piece.kind,
-          tree,
-          passes: readPasses(),
-          select: piece.select,
-          diff: (a, b) => diffNames(root, a, b)
-        });
+      const left = () => standing(piece, wanted);
       const name = (todo) =>
         wanted.length === 1 && wanted[0] === piece.kind
           ? piece.kind
@@ -1317,6 +1451,18 @@ async function main(argv, root, make = context, work = pieces) {
     console.log(`\nThe piece's checks passed. ${NOT_PROOF}`);
     return 0;
   }
+  // What GitHub may leave out: the parts whose every check stands, whole, on these files.
+  const passedWhole = (kind) => {
+    const piece = all.find((p) => p.kind === kind);
+    const units = [...(piece?.all?.() || [])];
+    return units.length > 0 && standing(piece, units).length === 0;
+  };
+  // GitHub's Mac jobs only when this is a Mac.
+  const parts = Object.keys(PARTS).filter(
+    (part) =>
+      (process.platform === "darwin" || !part.endsWith("-mac")) &&
+      checksFor(part).every(passedWhole)
+  );
   writeJson(path.join(dir, "pass", `${tree}.json`), {
     tree,
     commit,
@@ -1325,9 +1471,12 @@ async function main(argv, root, make = context, work = pieces) {
     base: base.name,
     finished: new Date().toISOString(),
     passed: [...passed, ...already],
+    parts,
     notChecked: notHere.map((n) => n.label)
   });
-  console.log(`\nReady: ${commit} is recorded as passed.`);
+  console.log(
+    `\nReady: ${commit} is recorded as passed. Push it with: npm run ready -- --push`
+  );
   return 0;
 }
 
@@ -1363,5 +1512,7 @@ module.exports = {
   pieces,
   runPiece,
   runner,
-  analyzerInstalled
+  analyzerInstalled,
+  analyzerPin,
+  unseenByGit
 };

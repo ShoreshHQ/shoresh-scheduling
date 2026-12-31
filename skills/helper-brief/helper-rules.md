@@ -80,7 +80,7 @@ Greg, 2026-12-30: each check runs once, and nothing goes to GitHub that could fa
   unmerged piece instead of `main`. Each is reviewed alone, on its diff against the piece below.
   Independent pieces still run side by side and join the stack when finished. At most four unmerged
   pieces in a stack. The coordinator runs the full `npm run ready` on the top, pushes it as the batch
-  and opens one pull request there: the one full run.
+  with `npm run ready -- --push` and opens one pull request there: the one full run.
 - After opening it, run `skills/helper-brief/wait-for-run.sh <pr number> <full sha>` in the
   background: it wakes you when every check on that commit has finished.
 - A check failed: read every failed job first. A real failure means `ready` missed something: fix

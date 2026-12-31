@@ -610,7 +610,16 @@ describe("CI-13: when a pass is recorded", () => {
         "['-c','user.name=t','-c','user.email=t@e', ...a]);" +
         "require('fs').writeFileSync('new', '');g('add','-A');g('commit','-qm','mid')")
     }[mode] || say("second");
-    const work = () => [
+    // The checks that stand in for GitHub's walk and Mac core, with the files chosen by the test.
+    const chosen = (name) => (process.env[name] || "").split(",").filter(Boolean);
+    const standIns = () => [
+      piece("walk", { all: () => new Set(["w1", "w2"]), select: () => new Set(chosen("PICKED")),
+        each: (u) => say("walk-" + u, mode === "parts-fail" && u === "w2" ? "process.exit(1)" : "") }),
+      piece("cargo fmt", { all: () => new Set(["cargo fmt"]) }),
+      piece("cargo clippy", { all: () => new Set(["cargo clippy"]) }),
+      ...(chosen("CARGO").length ? [piece("cargo test", { all: () => new Set(["cargo test"]) })] : [])
+    ];
+    const work = () => mode.startsWith("parts") ? standIns() : [
       piece("first", { steps: () => [say("first")] }),
       piece("second", {
         steps: () => {
@@ -734,6 +743,33 @@ describe("CI-13: when a pass is recorded", () => {
     git("add", "-A");
     git("commit", "-qm", file);
   };
+
+  it("says which parts passed whole here, and no part that only partly did", () => {
+    const parts = (mode, more, ...argv) => {
+      const out = drive(mode, ...argv, { env: more });
+      const file = path.join(
+        work,
+        ".git/ready/pass",
+        `${git("rev-parse", "HEAD^{tree}")}.json`
+      );
+      return [
+        out.status,
+        fs.existsSync(file) && JSON.parse(fs.readFileSync(file, "utf8")).parts
+      ];
+    };
+    expect(parts("parts", { PICKED: "w1" })).toEqual([0, []]);
+    // The other walk passed earlier, on files from which nothing that reaches it has changed.
+    change("more");
+    expect(parts("parts", { PICKED: "w2" }, "--piece")[0]).toBe(0);
+    expect(parts("parts", { PICKED: "w2" })).toEqual([0, ["walk"]]);
+    expect(parts("parts", { PICKED: "w1,w2", CARGO: "yes" })).toEqual([
+      0,
+      // GitHub's Mac jobs stand only on a Mac.
+      process.platform === "darwin" ? ["walk", "core-mac"] : ["walk"]
+    ]);
+    change("again");
+    expect(parts("parts-fail", { PICKED: "w1,w2" })).toEqual([1, false]);
+  });
 
   it("lists every failure with its command, and keeps what passed", () => {
     const out = drive("part");

@@ -1,0 +1,135 @@
+/**
+ * Puts a full pass of `npm run ready` on GitHub as a commit status, so GitHub runs only what this
+ * computer didn't (docs/ci-setup.md, rule CI-15; ready-record.js holds the words).
+ *
+ *   npm run ready -- --push      pushes this branch: the commit first, to a throwaway wip/ branch
+ *                                (no check starts from one), then its record, then the branch, so
+ *                                the run the push starts finds the record
+ *   npm run ready -- --publish   only the record, for a commit GitHub already has
+ *
+ * Refused (exit 2) without a full pass by this copy of ready, on these files and today's main.
+ */
+const { execFileSync } = require("child_process");
+const fs = require("fs");
+const path = require("path");
+const record = require("./ready-record");
+
+/** Why this commit's record may not be published, or the record. */
+function published(root, { git, version, recordDir }) {
+  if (git("status", "--porcelain") !== "")
+    return { why: "the tree isn't clean: commit (or remove) every change" };
+  const tree = git("rev-parse", "HEAD^{tree}");
+  let pass;
+  try {
+    pass = JSON.parse(
+      fs.readFileSync(path.join(recordDir, "pass", `${tree}.json`), "utf8")
+    );
+  } catch {
+    pass = null;
+  }
+  if (pass?.tree !== tree || !pass.finished || pass.version !== version)
+    return { why: "there is no full pass for these files: npm run ready" };
+  if (pass.base !== "main")
+    return {
+      why: `its pass is stacked on ${pass.base}: npm run ready -- --base main`
+    };
+  if (!pass.parts?.length)
+    return { why: "nothing GitHub would run passed whole here" };
+  const main = git("ls-remote", "origin", "refs/heads/main").split(/\s/)[0];
+  if (main !== pass.main)
+    return {
+      why: "main has moved since: git merge origin/main, then npm run ready"
+    };
+  return { tree, main, parts: pass.parts };
+}
+
+function main(flag, root, { version, recordDir }) {
+  const run = (cmd, args, stdio = ["ignore", "pipe", "pipe"]) =>
+    (
+      execFileSync(cmd, args, {
+        cwd: root,
+        encoding: "utf8",
+        stdio,
+        timeout: 300000
+      }) || ""
+    ).trim();
+  const git = (...args) => run("git", args);
+  const push = (spec) =>
+    run("git", ["push", "origin", spec], ["ignore", "inherit", "inherit"]);
+  const refuse = (why) => {
+    console.log(`Not done: ${why}.`);
+    return 2;
+  };
+  const sha = git("rev-parse", "HEAD");
+  let branch = "";
+  if (flag === "--push") {
+    branch = git("rev-parse", "--abbrev-ref", "HEAD");
+    if (["HEAD", "main"].includes(branch) || branch.startsWith("wip/"))
+      return refuse(
+        "only a branch of its own is pushed this way, not main or wip/"
+      );
+  }
+  const answer = published(root, { git, version, recordDir });
+  if (answer.why) return refuse(answer.why);
+
+  const repo = /([^/:]+\/[^/:]+?)(\.git)?$/.exec(
+    git("remote", "get-url", "origin")
+  )[1];
+  const gh = (at, ...more) =>
+    run("gh", ["api", ...more, `repos/${repo}/${at}`]);
+  const there = () => {
+    try {
+      return JSON.parse(gh(`commits/${sha}`)).sha === sha;
+    } catch {
+      return false;
+    }
+  };
+  const known = there();
+  if (!known && !branch)
+    return refuse(
+      "GitHub doesn't have this commit yet: npm run ready -- --push"
+    );
+  const first = known ? "" : `wip/ready-${sha.slice(0, 12)}`;
+  if (first) push(`${sha}:refs/heads/${first}`);
+  try {
+    const description = record.describe(answer);
+    gh(
+      `statuses/${sha}`,
+      ...["--method", "POST", "-f", "state=success"],
+      ...["-f", `context=${record.CONTEXT}`],
+      ...["-f", `description=${description}`]
+    );
+    const seen = JSON.parse(gh(`commits/${sha}/statuses?per_page=100`));
+    if (!seen.some((status) => status.description === description))
+      throw new Error("GitHub took the record but doesn't show it yet");
+    if (branch) push(`${sha}:refs/heads/${branch}`);
+  } finally {
+    if (first) {
+      try {
+        gh(`git/refs/heads/${first}`, "--method", "DELETE");
+      } catch {
+        console.log(`Left behind: delete the branch ${first} on GitHub.`);
+      }
+    }
+  }
+  const missing = Object.keys(record.PARTS).filter(
+    (part) => !answer.parts.includes(part)
+  );
+  console.log(
+    `${branch ? `Pushed ${branch}` : "Recorded"}: ${sha} stands on this computer's full check for: ${answer.parts.join(", ")}.`
+  );
+  if (missing.length)
+    console.log(
+      `GitHub still runs, not passed whole here: ${missing.join(", ")}.`
+    );
+  const own = git("diff", "--name-only", "--no-renames", answer.main, sha)
+    .split("\n")
+    .filter((file) => record.DECIDES.test(file));
+  if (own.length)
+    console.log(
+      `But GitHub runs everything: this change edits how checks are run (${own.join(", ")}).`
+    );
+  return 0;
+}
+
+module.exports = { main };

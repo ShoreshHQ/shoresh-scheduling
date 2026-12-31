@@ -5,11 +5,14 @@
  *
  * Proof, all from GitHub's own records: the pushed commit is a merge; a pull_request run of this
  * workflow file, in this repository, for the merged head, finished with success and no job left
- * out; and the commit that run tested (its run name starts "tests <sha>", `run-name` in the
+ * out (but one a record stands in for, below); and the commit that run tested (its run name starts "tests <sha>", `run-name` in the
  * workflow) is a merge of that head whose tree is the pushed commit's tree. A tree is every file's
  * contents, so the same tree is the same files.
  *
  * Anything else, a question GitHub doesn't answer included, prints `skip=no`: everything runs.
+ *
+ * On a pull request to main, and that push, it also says which parts a full check recorded on the
+ * commit before the push stands in for (`standing`; ready-record.js, rule CI-15).
  *
  * For the test org (ci-org.yml, rule CI-14) it says whether a new commit on a pull request may
  * stand on an earlier run of the same pull request: one that deployed and ran every Apex test, on
@@ -17,8 +20,9 @@
  *
  * Usage: node scripts/ci-once.js <workflow file name, such as ci.yml>
  *        node scripts/ci-once.js org   (also PR_NUMBER, HEAD_REF, GITHUB_RUN_ID)
- * (GITHUB_EVENT_NAME, GITHUB_REF, GITHUB_RUN_ATTEMPT, GITHUB_SHA, GITHUB_REPOSITORY, GH_TOKEN)
- * Prints `skip=<yes|no>`, `run=<id>` and `why=<...>` (for $GITHUB_OUTPUT).
+ * (GITHUB_EVENT_NAME, GITHUB_REF, GITHUB_RUN_ATTEMPT, GITHUB_SHA, GITHUB_REPOSITORY, GH_TOKEN; on a
+ * pull request HEAD_SHA and HEAD_REPO)
+ * Prints `skip=<yes|no>`, `run=<id>`, `why=<...>`, `parts=<...>` and `record=<...>` (for $GITHUB_OUTPUT).
  */
 const { execFileSync } = require("child_process");
 
@@ -55,7 +59,57 @@ function jobsOf(api, id) {
   return answer.jobs;
 }
 
-function decide({ env, workflow, api }) {
+/**
+ * The parts of the checks that a full `ready`, recorded on the head commit, stands in for: none
+ * unless someone who can write here recorded it on these very files, on the main tested here, and
+ * the change leaves alone everything that decides what such a record is worth.
+ */
+function standing({ env, api, record }) {
+  const none = (why) => ({ parts: [], why });
+  const push =
+    env.GITHUB_EVENT_NAME === "push" && env.GITHUB_REF === "refs/heads/main";
+  if (!push && env.GITHUB_EVENT_NAME !== "pull_request")
+    return none("not a pull request, nor its merge");
+  if (env.GITHUB_RUN_ATTEMPT !== "1")
+    return none("run again by hand, so everything runs");
+  if (!push && env.HEAD_REPO !== env.GITHUB_REPOSITORY)
+    return none("the pull request comes from another repository");
+  const tested = api(`git/commits/${env.GITHUB_SHA}`);
+  const [main, head] = tested.parents.map((parent) => parent.sha);
+  if (tested.parents.length !== 2 || (!push && head !== env.HEAD_SHA))
+    return none("not the merge of this pull request's newest commit");
+  const [status] = api(`commits/${head}/statuses?per_page=100`)
+    .filter((one) => one.context === record.CONTEXT)
+    .sort((a, b) => b.id - a.id);
+  if (!status) return none(`no full check is recorded on commit ${head}`);
+  const said = status.state === "success" && record.parse(status.description);
+  if (!said) return none(`the record on commit ${head} isn't one to go by`);
+  const files = tested.tree.sha;
+  if (
+    said.tree !== files ||
+    api(`git/commits/${head}`).tree.sha !== files ||
+    said.main !== main
+  )
+    return none("the record is of other files, or main has moved since");
+  if (
+    status.creator?.type !== "User" ||
+    !["admin", "write"].includes(
+      api(`collaborators/${status.creator.login}/permission`).permission
+    )
+  )
+    return none("the record wasn't set by a person who can write here");
+  const own = differing(filesOf(api, main), filesOf(api, files)).filter(
+    (file) => record.DECIDES.test(file)
+  );
+  if (own.length)
+    return none(`this change edits how checks are run (${own.join(", ")})`);
+  return {
+    parts: said.parts,
+    why: `it passed in the full check recorded before the push on commit ${head} (files ${files}, main ${main})`
+  };
+}
+
+function decide({ env, workflow, api, leftOut = [] }) {
   if (env.GITHUB_EVENT_NAME !== "push") return no("not a push to main");
   if (env.GITHUB_REF !== "refs/heads/main") return no("not a push to main");
   if (env.GITHUB_RUN_ATTEMPT !== "1") {
@@ -83,13 +137,19 @@ function decide({ env, workflow, api }) {
       seen.push(`run ${run.id} names a commit that isn't its own merge`);
     } else if (commit.tree.sha !== pushed.tree.sha) {
       seen.push(`run ${run.id} tested other files`);
-    } else if (jobsOf(api, run.id).some((j) => j.conclusion !== "success")) {
+    } else if (
+      jobsOf(api, run.id).some(
+        (j) =>
+          j.conclusion !== "success" &&
+          !(j.conclusion === "skipped" && leftOut.includes(j.name))
+      )
+    ) {
       seen.push(`run ${run.id} left a job out`);
     } else {
       return {
         skip: true,
         run: run.id,
-        why: `run ${run.id} (pull request #${tested.pr}) passed every job on these same files (commit ${tested.sha}, tree ${pushed.tree.sha}): ${run.html_url}`
+        why: `run ${run.id} (pull request #${tested.pr}) passed every job${leftOut.length ? ", or stood on the recorded full check," : ""} on these same files (commit ${tested.sha}, tree ${pushed.tree.sha}): ${run.html_url}`
       };
     }
   }
@@ -210,27 +270,57 @@ function orgMain() {
   console.log(`why=${result.why.replace(/[\r\n]/g, " ")}`);
 }
 
+/** `api` that asks each question once, a refused one too. */
+function asked(api) {
+  const answers = new Map();
+  return (path) => {
+    if (!answers.has(path)) {
+      try {
+        answers.set(path, { value: api(path) });
+      } catch (error) {
+        answers.set(path, { error });
+      }
+    }
+    const { value, error } = answers.get(path);
+    if (error) throw error;
+    return value;
+  };
+}
+
 function main(workflow) {
   if (workflow === "org") return orgMain();
+  const env = process.env;
+  const api = asked(github(env.GITHUB_REPOSITORY));
+  const couldNot = (e) => `could not tell (${e.message.split("\n")[0]})`;
+  let stands = { parts: [], why: "" };
+  let leftOut = [];
+  try {
+    // Beside this file, so both come from main (ci.yml). Not needed for the test org.
+    const record = require("./ready-record");
+    stands = standing({ env, api, record });
+    leftOut = record.leftOut(stands.parts, workflow);
+  } catch (e) {
+    stands.why = couldNot(e);
+  }
   let result;
   try {
-    result = decide({
-      env: process.env,
-      workflow,
-      api: github(process.env.GITHUB_REPOSITORY)
-    });
+    result = decide({ env, workflow, api, leftOut });
   } catch (e) {
-    result = no(`could not tell (${e.message.split("\n")[0]})`);
+    result = no(couldNot(e));
   }
+  const line = (text) => text.replace(/[\r\n]/g, " ");
   console.log(`skip=${result.skip ? "yes" : "no"}`);
   console.log(`run=${result.skip ? result.run : ""}`);
-  console.log(`why=${result.why.replace(/[\r\n]/g, " ")}`);
+  console.log(`why=${line(result.why)}`);
+  console.log(`parts=${stands.parts.join(" ")}`);
+  console.log(`record=${line(stands.why)}`);
 }
 
 if (require.main === module) main(process.argv[2]);
 
 module.exports = {
   decide,
+  standing,
   decideOrg,
   filesOf,
   testedBy,
