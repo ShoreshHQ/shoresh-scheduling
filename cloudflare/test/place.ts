@@ -23,13 +23,16 @@ export interface Place {
 }
 
 /** The Worker, keeping its records in a folder of its own that goes when it stops. */
-export async function startPlace(basePath?: string): Promise<Place> {
+export async function startPlace(
+  basePath?: string,
+  settings: Readonly<Record<string, string>> = {}
+): Promise<Place> {
   const recordsIn = temporaryFolder("camp-records");
   const start = (port?: number): Promise<LocalServer> =>
     startLocal({
       minutes: 15,
       recordsIn,
-      settings: { LOCAL_PEOPLE: undefined },
+      settings: { LOCAL_PEOPLE: undefined, ...settings },
       ...(basePath !== undefined && { basePath }),
       ...(port !== undefined && { port })
     });

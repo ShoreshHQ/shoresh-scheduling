@@ -93,6 +93,7 @@ runs Workers in, and talk to it over HTTP. The page's tests use the Chrome alrea
 | `by-hand.test.ts`            | Changing the open week by hand: each change, locks, Undo, the save queue, two people at once, what a cell offers                                                                                                                       |
 | `by-hand-as-today.test.ts`   | 100 made-up afternoons of changes, slow saves, lost answers, someone else's changes and an activity deleted from setup, done in today's own week editor and the new one: the same requests, week, locks, Undo, questions and sentences |
 | `migrations.test.ts`         | Tables brought up to date from each earlier step with a camp in them; a failed step put back; a newer camp left alone                                                                                                                  |
+| `go-back.test.ts`            | Putting a camp back to an earlier time: who may, the 30 days, how to reverse it, and no save from before getting in; Cloudflare's history is a stand-in                                                                                |
 | `web.test.ts`                | What a browser hears when the reply isn't the camp's own                                                                                                                                                                               |
 | `base-path.test.ts`          | It answers only inside its own part of a site                                                                                                                                                                                          |
 | `core.test.ts`               | If the core breaks part way, a fresh one is asked once more                                                                                                                                                                            |
@@ -207,8 +208,9 @@ For the go-live step; nothing can be put online yet. Screen names are from Cloud
 | `ACCESS_TEAM_DOMAIN` | `https://<team>.cloudflareaccess.com`, with no `/` at the end           |
 | `ACCESS_AUD`         | The tag from step 5                                                     |
 | `OWNER_EMAIL`        | One whole email address: the owner's, as they sign in to Access with it |
+| `GO_BACK`            | Leave it out. `on` lets the owner put the camp back to an earlier time  |
 
-A missing or wrong one lets nobody in. None goes in this repository; `keep_vars` in `wrangler.jsonc`
+A missing or wrong one of the first three lets nobody in. `GO_BACK` is for a rescue (`docs/conversion/cloudflare.md`, "Putting a camp back"). None goes in this repository; `keep_vars` in `wrangler.jsonc`
 keeps them when a newer Shoresh is put over it.
 
 ### What is defended

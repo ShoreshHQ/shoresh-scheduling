@@ -1,0 +1,142 @@
+/**
+ * A stand-in for Cloudflare's history of a camp's records, which this computer doesn't keep ("The
+ * PITR API is not supported in local development"). A test says when to keep a copy of every table;
+ * a restore asked for puts that copy back at the camp's next start, as Cloudflare does. Its own
+ * tables, named `standIn…`, stay as they are through a restore. It proves what Shoresh asks for and
+ * what it does after; that Cloudflare does its part is for the rehearsal.
+ */
+
+import type { History } from "../src/storage/go-back.ts";
+
+interface Kept {
+  readonly name: string;
+  readonly made: string;
+  readonly rows: Record<string, SqlStorageValue>[];
+}
+
+function prepared(sql: SqlStorage): void {
+  sql.exec(
+    `CREATE TABLE IF NOT EXISTS "standInCopy" ("bookmark" TEXT, "at" INTEGER, "tables" TEXT);
+     CREATE TABLE IF NOT EXISTS "standInNext" ("bookmark" TEXT);
+     CREATE TABLE IF NOT EXISTS "standInAsked" ("asked" TEXT)`
+  );
+}
+
+/** Every table of the camp's, with how it was made. */
+function tablesOf(sql: SqlStorage): { name: string; made: string }[] {
+  return sql
+    .exec<{ name: string; made: string }>(
+      `SELECT "name", "sql" AS "made" FROM sqlite_schema WHERE "type" = 'table'
+       AND "name" NOT GLOB 'standIn*' AND "name" NOT GLOB '_cf*' ORDER BY rowid`
+    )
+    .toArray();
+}
+
+/** Keeps every table as it is now, and names that moment. */
+export function keepCopy(storage: DurableObjectStorage, at: number): string {
+  const { sql } = storage;
+  prepared(sql);
+  const tables: Kept[] = tablesOf(sql).map(({ name, made }) => ({
+    name,
+    made,
+    rows: sql.exec(`SELECT * FROM "${name}"`).toArray()
+  }));
+  const bookmark = crypto.randomUUID();
+  sql.exec(
+    `INSERT INTO "standInCopy" VALUES (?, ?, ?)`,
+    bookmark,
+    at,
+    JSON.stringify(tables)
+  );
+  return bookmark;
+}
+
+/** What Shoresh asked the history for, in order. */
+export function askedOfHistory(storage: DurableObjectStorage): string[] {
+  prepared(storage.sql);
+  return storage.sql
+    .exec<{ asked: string }>(
+      `SELECT "asked" FROM "standInAsked" ORDER BY rowid`
+    )
+    .toArray()
+    .map(({ asked }) => asked);
+}
+
+export function standInHistory(storage: DurableObjectStorage): History {
+  const { sql } = storage;
+  prepared(sql);
+  const note = (asked: string): void => {
+    sql.exec(`INSERT INTO "standInAsked" VALUES (?)`, asked);
+  };
+  return {
+    getBookmarkForTime: (time) => {
+      const at = time;
+      note(`time ${new Date(at).toISOString()}`);
+      const [copy] = sql
+        .exec<{ bookmark: string }>(
+          `SELECT "bookmark" FROM "standInCopy" WHERE "at" <= ? ORDER BY "at" DESC LIMIT 1`,
+          at
+        )
+        .toArray();
+      return copy === undefined
+        ? Promise.reject(new Error("nothing was kept by then"))
+        : Promise.resolve(copy.bookmark);
+    },
+    onNextSessionRestoreBookmark: (bookmark) => {
+      note(`restore ${bookmark}`);
+      const known = sql
+        .exec(`SELECT 1 FROM "standInCopy" WHERE "bookmark" = ?`, bookmark)
+        .toArray();
+      if (known.length === 0) {
+        return Promise.reject(new Error("no such bookmark"));
+      }
+      const before = keepCopy(storage, Date.now());
+      sql.exec(`INSERT INTO "standInNext" VALUES (?)`, bookmark);
+      return Promise.resolve(before);
+    }
+  };
+}
+
+/** Does a restore that was asked for. Called as the camp starts, before anything reads it. */
+export function restoreWaiting(storage: DurableObjectStorage): void {
+  const { sql } = storage;
+  prepared(sql);
+  const [next] = sql
+    .exec<{ bookmark: string }>(`SELECT "bookmark" FROM "standInNext"`)
+    .toArray();
+  if (next === undefined) {
+    return;
+  }
+  storage.transactionSync(() => {
+    const [copy] = sql
+      .exec<{ tables: string }>(
+        `SELECT "tables" FROM "standInCopy" WHERE "bookmark" = ?`,
+        next.bookmark
+      )
+      .toArray();
+    const kept = JSON.parse(copy?.tables ?? "[]") as Kept[];
+    sql.exec("PRAGMA defer_foreign_keys = ON");
+    const now = tablesOf(sql);
+    // Emptied before any is dropped, so nothing is left pointing at a row that has gone.
+    for (const { name } of now) {
+      sql.exec(`DELETE FROM "${name}"`);
+    }
+    for (const { name } of now.toReversed()) {
+      sql.exec(`DROP TABLE "${name}"`);
+    }
+    for (const { made } of kept) {
+      sql.exec(made);
+    }
+    for (const { name, rows } of kept) {
+      for (const row of rows) {
+        const columns = Object.keys(row);
+        sql.exec(
+          `INSERT INTO "${name}" (${columns.map((column) => `"${column}"`).join(", ")})
+           VALUES (${columns.map(() => "?").join(", ")})`,
+          ...Object.values(row)
+        );
+      }
+    }
+    sql.exec(`DELETE FROM "standInNext"`);
+  });
+}

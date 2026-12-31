@@ -171,7 +171,7 @@ What Cloudflare gives (read 2026-12-24; none of it can be tried on this computer
 
 - **Going back:** an object can be put back to any moment of the last 30 days
   ([storage API](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/)). It goes
-  back in place, the whole camp at once, and code has to ask for it: no screen does yet.
+  back in place, the whole camp at once, and code has to ask for it: "Putting a camp back", below.
 - **A copy:** `cf durable-objects export` downloads an object as an SQLite file
   ([limits](https://developers.cloudflare.com/durable-objects/platform/limits/)). It needs someone
   signed in to the account with edit rights, so it is for a rescue, not for a camp director.
@@ -180,6 +180,50 @@ Neither is a camp's own backup. **"Save and open a camp file" still has to be bu
 every table read into one file with its step number; opening one into an empty object, stepping it up
 if it is older and refusing it if it is newer; and a new revision on everything, so no open screen
 saves over it.
+
+#### Putting a camp back
+
+`POST /camp/go-back` (`src/requests/go-back.ts`, `src/storage/go-back.ts`). There is no screen yet, so nothing shows what will be
+taken back. So it is **off unless the Worker's `GO_BACK` setting is `on`**, and then answers **only the
+owner named in the settings**, not other admins. Everything done since the chosen time is taken back.
+
+- **The People list goes back too.** Anyone removed since then can get in again, and anyone added since
+  then can't. Read the list afterwards and take off again whoever had left. The owner always gets in.
+- It opens none of the camp's records first, so it works when they are newer than the code or can't be
+  read, which is when a bad update has to be taken back.
+
+1. Turn `GO_BACK` on in the Worker's settings. The owner opens Shoresh, signed in, and agrees on the
+   time (say "yesterday at 2 in the afternoon"). Turn it off again afterwards.
+2. In the browser's console on that page, with the time written with its zone (`Z`, or such as `-04:00`):
+
+   ```js
+   await (
+     await fetch(new URL("/camp/go-back", location.origin), {
+       method: "POST",
+       headers: { "content-type": "application/json" },
+       body: JSON.stringify({ to: "2026-07-06T14:00:00-04:00" })
+     })
+   ).json();
+   ```
+
+   A Shoresh that lives under a base path has it before `/camp/go-back`.
+
+3. **Keep the answer.** `{"answer":{"reverse":{"undo":"…"}}}`: sending `{"undo":"…"}` to the same
+   address puts back what was just taken away, within the same 30 days.
+4. A page opened before is refused at its next save, and has to read the camp again.
+
+What Cloudflare says, and what it means here:
+
+- The time must be within the last 30 days, and the bookmark it gives is for "approximately" that
+  time ([storage API, point in time recovery](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/#pitr-point-in-time-recovery-api)).
+- The restore happens when the object next starts, so the Worker stops it (`ctx.abort()`), then asks
+  again with a new stub
+  ([abort](https://developers.cloudflare.com/durable-objects/api/state/#abort),
+  [a broken stub](https://developers.cloudflare.com/durable-objects/best-practices/error-handling/)).
+  Only then does it give everything new revisions: written any earlier, they would go back too.
+- "The PITR API is not supported in local development" (the same storage API page). The tests use a
+  stand-in (`local/history.ts`), so **that the camp really goes back is unproven until the online
+  rehearsal does it once**, and reverses it.
 
 ### What Generate reads, and where it is kept
 

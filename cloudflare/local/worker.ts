@@ -14,14 +14,41 @@ import { forOtherPrograms } from "../src/storage/camp-setup.ts";
 import { CampWeeks } from "../src/storage/camp-week.ts";
 import { Camp, type SetupAction } from "../src/storage/camp.ts";
 import { core } from "../src/core/engine.ts";
+import {
+  askedOfHistory,
+  keepCopy,
+  restoreWaiting,
+  standInHistory
+} from "./history.ts";
 import { WholeCampRows } from "../src/storage/kept-camp.ts";
 import { migrate } from "../src/storage/migrations.ts";
 import type { Listed, Person } from "../src/access/people.ts";
 import { answering, ROUTES } from "../src/requests/requests.ts";
 import type { Env } from "../src/settings.ts";
+import type { GoingTo, History } from "../src/storage/go-back.ts";
 import type { Statement } from "./tables.ts";
 
 class LocalCamp extends Camp {
+  constructor(state: DurableObjectState, env: object) {
+    // Before the camp looks at its tables, as Cloudflare does it.
+    restoreWaiting(state.storage);
+    super(state, env);
+  }
+
+  /** Stands in for Cloudflare's history (history.ts). */
+  protected override history(): History {
+    return standInHistory(this.ctx.storage);
+  }
+
+  /** Keeps a copy of the camp as it is now, to go back to. */
+  keepNow(): void {
+    keepCopy(this.ctx.storage, Date.now());
+  }
+
+  askedOfHistory(): string[] {
+    return askedOfHistory(this.ctx.storage);
+  }
+
   /** Runs these in order, all or none, and gives back each one's rows and what it cost. */
   run(statements: string): string {
     const { sql } = this.ctx.storage;
@@ -145,6 +172,11 @@ async function local(
     case "start-at":
       await camp.startAt(Number(await request.text()));
       return new Response("done");
+    case "keep-now":
+      await camp.keepNow();
+      return new Response("done");
+    case "history":
+      return Response.json(await camp.askedOfHistory());
     case "restart":
       // The call that stops it never hears back.
       await Promise.resolve(camp.restart()).catch(() => undefined);
@@ -159,11 +191,12 @@ async function local(
  * Worker may ask for, with the made-up people in place of its list when there are some.
  */
 function onlyThe(
-  camp: DurableObjectStub<LocalCamp>,
+  made: () => DurableObjectStub<LocalCamp>,
   madeUp: string | undefined
 ): LocalEnv["CAMP"] {
-  const reached =
-    madeUp === undefined
+  const reached = (): unknown => {
+    const camp = made();
+    return madeUp === undefined
       ? camp
       : {
           read: (request: string) => camp.read(request),
@@ -173,14 +206,17 @@ function onlyThe(
             camp.saveWhole(request, person),
           setup: (action: SetupAction, request: string, person: Person) =>
             camp.setup(action, request, person),
+          askToGoBack: (to: GoingTo) => camp.askToGoBack(to),
+          finishGoingBack: (person: Person) => camp.finishGoingBack(person),
           people: () => Promise.resolve(JSON.parse(madeUp) as Listed[])
         };
+  };
   return {
     getByName: (name: string) => {
       if (name !== "camp") {
         throw new Error("asked for another object than the camp's");
       }
-      return reached;
+      return reached();
     }
   } as unknown as LocalEnv["CAMP"];
 }
@@ -212,7 +248,7 @@ export default {
     }
     return worker.fetch(signedIn, {
       ...env,
-      CAMP: onlyThe(camp, env.LOCAL_PEOPLE)
+      CAMP: onlyThe(() => env.CAMP.getByName(named ?? "camp"), env.LOCAL_PEOPLE)
     });
   }
 } satisfies ExportedHandler<LocalEnv>;

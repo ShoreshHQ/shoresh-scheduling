@@ -326,6 +326,7 @@ describe("every address there is", () => {
       ["/records/save", "POST", "changeCamp"],
       ["/camp/read", "POST", "seeCamp"],
       ["/camp/save", "POST", "changeCamp"],
+      ["/camp/go-back", "POST", "choosePeople"],
       ["/setup/read", "POST", "seeCamp"],
       ["/setup/uses", "POST", "seeCamp"],
       ["/setup/save", "POST", "changeCamp"],

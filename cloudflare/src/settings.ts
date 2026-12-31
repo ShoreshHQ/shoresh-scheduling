@@ -13,6 +13,8 @@ export interface Env {
   readonly ACCESS_AUD?: string;
   /** The first person let in, always an admin. */
   readonly OWNER_EMAIL?: string;
+  /** "on" lets the owner put the camp back to an earlier time (requests/go-back.ts); else off. */
+  readonly GO_BACK?: string;
   /** The camp's records and its list of people (camp.ts). */
   readonly CAMP: DurableObjectNamespace<Camp>;
 }

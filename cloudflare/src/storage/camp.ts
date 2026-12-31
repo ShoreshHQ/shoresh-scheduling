@@ -23,6 +23,7 @@ import {
 } from "./camp-setup.ts";
 import { CampWeeks } from "./camp-week.ts";
 import { core } from "../core/engine.ts";
+import { WayBack, type GoingTo, type History } from "./go-back.ts";
 import { WholeCampRows } from "./kept-camp.ts";
 import { logFailure } from "../log.ts";
 import { migrate } from "./migrations.ts";
@@ -36,6 +37,7 @@ export class Camp extends DurableObject {
   readonly #weeks: CampWeeks;
   readonly #whole: WholeCampRows;
   readonly #storage: DurableObjectStorage;
+  readonly #back: WayBack;
   /** Whether its tables are the ones this code reads (migrations.ts). */
   #tables: "ready" | "newer" | "broken";
 
@@ -49,6 +51,13 @@ export class Camp extends DurableObject {
       forOtherPrograms(state.storage)
     );
     this.#whole = new WholeCampRows(state.storage);
+    this.#back = new WayBack(
+      state.storage,
+      () => this.history(),
+      () => {
+        state.abort("putting the camp back");
+      }
+    );
   }
 
   #broughtUpToDate(): "ready" | "newer" | "broken" {
@@ -117,6 +126,25 @@ export class Camp extends DurableObject {
           store.startWeek(week)
         );
     }
+  }
+
+  /** Cloudflare's history of this camp; a computer has none, so local/worker.ts stands in. */
+  protected history(): History {
+    return this.ctx.storage;
+  }
+
+  /** The two steps of putting the camp back (go-back.ts). Neither waits for its tables to be read. */
+  askToGoBack(to: GoingTo): Promise<string | null> {
+    return this.#back.ask(to);
+  }
+
+  finishGoingBack(person: Person): boolean {
+    this.#back.restartIfWaiting();
+    if (this.#state() !== "ready") {
+      return false;
+    }
+    this.#back.renew(person);
+    return true;
   }
 
   /** Everyone on the camp's list; null when it can't be read. */
