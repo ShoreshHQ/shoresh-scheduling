@@ -101,4 +101,69 @@ private class ClosuresWeekTest {
       Test.stopTest();
     }
   }
+
+  // CORE-6.1
+  @IsTest
+  static void aWeekThatCantBeStartedIsRefusedInWordsThatSayWhy() {
+    System.runAs(TestData.scheduler()) {
+      Map<String, Id> ids = SetTimeTestData.camp();
+      GeneratedSetup noDays = new GeneratedSetup(
+        ids.get('Main'),
+        ids.get('Week 1')
+      );
+      for (String day : SetTimePlan.WEEKDAYS) {
+        noDays.program.put(
+          SetTimePlan.dayField(Program__c.SObjectType, day),
+          false
+        );
+      }
+      GeneratedSetup allAway = new GeneratedSetup(
+        ids.get('Main'),
+        ids.get('Week 1')
+      );
+      for (Group__c grp : allAway.groups) {
+        allAway.exceptions.add(
+          new WeekException__c(Week__c = allAway.week.Id, Group__c = grp.Id)
+        );
+      }
+      Assert.areEqual(
+        'Main does not run on any day of Week 1.',
+        refusalOf(noDays)
+      );
+      Assert.areEqual(
+        'No groups of Main are at camp in Week 1.',
+        refusalOf(allAway)
+      );
+    }
+  }
+
+  @IsTest
+  static void aProgramThatIsGoneIsRefused() {
+    System.runAs(TestData.scheduler()) {
+      Map<String, Id> ids = SetTimeTestData.camp();
+      String refusal;
+      try {
+        // A week's Id is no program's.
+        ProgramReads.programWithSetTimes(
+          ids.get('Week 1'),
+          new List<SObject>()
+        );
+      } catch (SchedulingException e) {
+        refusal = e.getMessage();
+      }
+      Assert.areEqual(
+        'That program was not found, or you do not have access to it.',
+        refusal
+      );
+    }
+  }
+
+  private static String refusalOf(GeneratedSetup setup) {
+    try {
+      BlankWeek.build(setup);
+    } catch (SchedulingException e) {
+      return e.getMessage();
+    }
+    return null;
+  }
 }
