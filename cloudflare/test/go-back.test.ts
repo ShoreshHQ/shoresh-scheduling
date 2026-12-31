@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
 import { asSent } from "../../screens/records/sent.ts";
+import { changeOf, put } from "../../screens/records/test/setup-cases.ts";
 import type { LocalCamp } from "../local/camp.ts";
 import { benchCamp } from "../local/made-up.ts";
 import { OWNER, SCHEDULER } from "../local/server.ts";
@@ -299,6 +300,30 @@ describe("putting a camp back to how it was", () => {
     const fresh = asSent(generated(again.answer, 1));
     const saved = await ask(local, OWNER, "/records/save", fresh);
     assert.equal(saved.status, 200, saved.text);
+  });
+
+  it("refuses a setup save made from before, though the setup is as it was", async () => {
+    const { local, then } = await made();
+    const open = { what: "setup", season: camp.season.id } as const;
+    const read = await local.setup.read(open);
+    assert.ok("answer" in read);
+    const [activity] = read.answer.activities;
+    assert.ok(activity);
+    const renamed = changeOf(
+      read.answer,
+      put("activities", { ...activity, name: "Renamed" })
+    );
+    reverseOf(await goBack(local, { to: then }));
+    const got = await local.setup.save(renamed);
+    assert.ok("failure" in got, JSON.stringify(got));
+    assert.equal(got.failure.kind, "changedSince");
+    const again = await local.setup.read(open);
+    assert.ok("answer" in again);
+    const fresh = changeOf(
+      again.answer,
+      put("activities", { ...activity, name: "Renamed" })
+    );
+    assert.ok("answer" in (await local.setup.save(fresh)));
   });
 
   it("puts the list of people back too, and the owner still gets in", async () => {
