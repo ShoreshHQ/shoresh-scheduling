@@ -38,9 +38,21 @@ async function signedIn(): Promise<Served> {
   };
 }
 
-/** Roots drawn for a camp not begun: it has no weeks to show yet, only the ways to begin. */
+/** A camp not begun opens on its first question, not on Roots: it has nothing to show yet. */
 const notBegun = (page: Page): Promise<void> =>
-  page.locator('c-roots [data-screen="import"]').first().waitFor();
+  page.locator('[data-id="camp-name"] input').waitFor();
+
+/** The camp named and its first season made, as a person starts one, which lands on Roots. */
+async function begin(page: Page): Promise<void> {
+  await notBegun(page);
+  await page.locator('[data-id="camp-name"] input').fill("Maple Grove");
+  await page.getByRole("button", { name: "Create camp" }).click();
+  await page.locator('[data-field="name"] input').fill("Summer 2026");
+  await page.locator('[data-field="start"] input').fill("2026-06-22");
+  await page.locator('[data-field="end"] input').fill("2026-07-03");
+  await page.getByRole("button", { name: /^Create/ }).click();
+  await page.locator('c-roots [data-screen="import"]').first().waitFor();
+}
 
 describe("the app on a camp's own site, walked", () => {
   const chrome = useChrome(signedIn);
@@ -50,7 +62,7 @@ describe("the app on a camp's own site, walked", () => {
     chrome.walked(
       DESK,
       async (page) => {
-        await notBegun(page);
+        await begin(page);
         assert.equal(await page.title(), "Shoresh");
         // One camp, its own, with nothing about another or a preview.
         assert.equal(await page.getByText("All Camps").count(), 0);
@@ -65,7 +77,7 @@ describe("the app on a camp's own site, walked", () => {
           buffer: readFileSync(SAMPLE)
         });
         await screen.getByText("Same: call it “Music”").click();
-        await screen.getByText("Session 1 (starts Jun 23)").first().click();
+        await screen.getByText("Week 1 (starts Jun 22)").first().click();
         await screen.locator('[data-id="save"]').click();
         await screen.locator('[data-id="continue"]').click();
 
