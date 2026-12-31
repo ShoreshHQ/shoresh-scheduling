@@ -321,9 +321,14 @@ describe("a whole first install, against wrangler as it behaves", () => {
     assert.match(look.out, /no Worker called shoresh/);
     const done = run("deploy-camp.sh", HOST, "go", codeIn(look.out));
     assert.equal(done.code, 0, done.out);
-    assert.match(done.out, /^DONE: uploaded\./m);
+    assert.match(
+      done.out,
+      /^DONE: uploaded to https:\/\/camp\.example\.org\./m
+    );
     assert.equal(uploads().length, 1);
-    const sent = / check-camp\.sh <address> ([0-9a-f]{40})'/.exec(done.out);
+    const sent = / check-camp\.sh camp\.example\.org ([0-9a-f]{40})'/.exec(
+      done.out
+    );
     assert.ok(sent, done.out);
     standIn(
       path.join(dir, "bin/curl"),
