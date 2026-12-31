@@ -4,6 +4,7 @@
  * The seats screen draws at once and the core answers later, so its answer comes with every run the door
  * gives, and `given.ts` and `chosen.ts` read it there.
  */
+import { isDoneUnshown } from "../../../screens/records/failure.ts";
 import { linkedQuestion } from "../../../screens/seats/asking.ts";
 import { readRun, type RunView } from "../../../screens/seats/reading.ts";
 import type { Door } from "../door/shared/calls.ts";
@@ -57,7 +58,13 @@ export function withLinkedGiven(
     if (answer === undefined) {
       throw new Error(`The door doesn't answer ${name}.`);
     }
-    return { [name]: async (sent) => then(await answer(sent)) };
+    return {
+      // Kept, and not read back (CORE-6.25): there is no run here to add to.
+      [name]: async (sent) => {
+        const back = await answer(sent);
+        return isDoneUnshown(back) ? back : then(back);
+      }
+    };
   };
   return Object.assign(
     { ...door },
