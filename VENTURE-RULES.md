@@ -50,7 +50,7 @@ camp or community organization runs today (step 3). The strategy lives in the wi
   test suite at a time across all its sessions, not one per session"): every test run, one file
   included, and every heavy build takes a turn on `skills/helper-brief/heavy-lock.sh`; the worker
   limits still apply. A turn ends when its job ends, about 15 minutes at most when others wait, and
-  short jobs go first.
+  short jobs go first where anyone can choose (the lock itself serves in order of arrival).
 - **Desktop only, no phones** (Greg, 2026-12-30: "This is not for a phone"): never design, build,
   test, picture or report phone sizes or touch, the online app included; 768 is the narrowest width.
 - Helpers are for build pieces, independent review, and noisy searches, split by what each

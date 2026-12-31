@@ -31,7 +31,7 @@ Your brief says what to do; this says how. `VENTURE-RULES.md` and `CLAUDE.md` st
   two heavy runs overlapped). If its holder looks gone, tell the coordinator, who alone clears it,
   after checking that the named helper and its job have ended.
 - Hold the lock for one job at a time, never across a gap, and release it when that job ends: about
-  15 minutes at most when others wait, short jobs first (2026-12-24: a held lock looked abandoned for
+  15 minutes at most when others wait (2026-12-24: a held lock looked abandoned for
   16 minutes while three helpers waited; 2026-12-30).
 - Before deleting a folder held in a variable, make sure it was made: `D=$(mktemp -d) || exit 1`, then
   `rm -rf "${D:?}"` (2026-12-25: a clean-up line, stopped before it ran, would have deleted the home
@@ -50,8 +50,9 @@ Your brief says what to do; this says how. `VENTURE-RULES.md` and `CLAUDE.md` st
 - The full browser walk of the real screens runs on GitHub too, from the pushed branch:
   `skills/walk-the-screens`. So do pictures of a screen and a reviewer's look in a browser: push a
   scratch branch, run it there, download the pictures, then delete the branch (2026-12-25, twice in a
-  day: five or more helpers queued up to an hour for the Mac's lock instead). A piece runs there
-  once, only after its walk passed here on that exact commit (Greg, 2026-12-30). Under the lock, run
+  day: five or more helpers queued up to an hour for the Mac's lock instead). A builder's full walk
+  runs there once, only after it passed here on that exact commit (Greg, 2026-12-30); a reviewer's
+  look, and a rerun after GitHub's own fault, are not that run. Under the lock, run
   only the one walk you are writing.
 - A new walk test passes here first, on its own (`--test-name-pattern`), and so does the mistake planted
   to prove it: a full walk on GitHub is for the real branch, not for finding out where a test should look

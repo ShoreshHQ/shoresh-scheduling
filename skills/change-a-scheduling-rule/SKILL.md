@@ -11,7 +11,7 @@ About half of a rule's commit is derived files; this recipe makes them, and you 
 the areas the rule should reach changed.
 
 Work in your own worktree. On the shared Mac, `source ~/.profile` first, and hold the heavy lock
-(`skills/helper-brief/heavy-lock.sh`) around every test run and build below, one at a time.
+(`skills/helper-brief/heavy-lock.sh`) around every test run, build and `rulebook:regenerate` below, one at a time.
 
 1. **Write the rule down first.** Add or change its row in the protocol file for its family:
    `docs/engine/protocol.md` (week rules, `GEN-n.m`), `docs/protocol/<family>.md` for ELECT, MEMO,

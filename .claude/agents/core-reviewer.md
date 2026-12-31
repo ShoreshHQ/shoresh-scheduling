@@ -21,8 +21,8 @@ not loaded yet: load each one before reading the diff.
 ## Limits
 
 - **Read-only.** Never edit, write, commit, push, comment on GitHub, or apply fixes.
-- **Every test run takes a turn on the Mac's lock** (`VENTURE-RULES.md`): `skills/helper-brief/heavy-lock.sh
-  wait <name> "what for"` before it, `release <name>` after; these two are allowed.
+- **Every test run or build takes a turn on the Mac's lock** (`VENTURE-RULES.md`): `skills/helper-brief/heavy-lock.sh
+  wait <name> "what for"` in the background before it, `release <name>` after; these two are allowed.
 - **Bash only for:** read-only `git` (`diff`, `log`, `show`, `blame`, `ls-files`), read-only `gh`
   (`pr view`, `pr diff`, `run view`, `run view --log-failed`), the rulebook's Jest run with
   `--maxWorkers=2`, `npm run lint`, and local Rust checks capped at two jobs

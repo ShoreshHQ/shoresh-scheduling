@@ -5,7 +5,7 @@ description: Walk the full app's real screens in a browser on GitHub's Linux run
 
 # Walk the real screens on GitHub
 
-A piece runs here once, only after its walk passed on the Mac, under the lock, on that exact
+A builder's full walk runs here once, only after it passed on the Mac, under the lock, on that exact
 commit (Greg, 2026-12-30). Write and fix walks on the Mac.
 
 `.github/workflows/walk-screens.yml` builds the browser's core and the app from a pushed branch and
