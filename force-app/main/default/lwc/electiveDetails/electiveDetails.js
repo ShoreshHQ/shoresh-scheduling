@@ -645,7 +645,10 @@ export default class ElectiveDetails extends LightningElement {
       },
       {
         onSaved: (id) => {
-          this.draft = { ...this.draft, createdId: id };
+          // Read again before its Id came (a kept save, CORE-6.44): already listed, it is made.
+          this.draft = this.savedChoices.some((c) => c.id === id)
+            ? null
+            : { ...this.draft, createdId: id };
           // The cursor stays on the period picked, now in the saved linked choice.
           this.focusAfter = `[data-cell="${id}|${periodKey(period.weekday, period.blockId)}"]`;
         },

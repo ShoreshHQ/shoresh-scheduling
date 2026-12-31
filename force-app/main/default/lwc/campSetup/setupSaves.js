@@ -386,11 +386,16 @@ export function saveTableRow(page, event) {
  * director means (SetupWrite rule 5), and Programs says so with Undo (repo ADR 0028; WEEK-2.7).
  * Nothing to say when no week moved. result: the row save's answer.
  */
-function weeksFollowDays(page, record, result) {
+/** A saved program's days changed: its weeks may follow them. */
+function movesWeeks(record) {
   const days = WEEKDAYS.map((day) => FIELD.Program[day]);
   const isProgram =
     record && record.sobjectType === OBJECT.Program && !!record.Id;
-  if (!isProgram || !days.some((field) => field in record)) {
+  return isProgram && days.some((field) => field in record);
+}
+
+function weeksFollowDays(page, record, result) {
+  if (!movesWeeks(record)) {
     return;
   }
   const followed = result && result.weeksFollowed;
@@ -522,7 +527,8 @@ async function saveOneRow(page, detail, from) {
         // Done but not shown and read again well, it is a saved one: heard as a plain answer. A new
         // row needs its own answer (its Id), so with none it stays done but not shown.
         readAgain: () => page.readSaved(from).then(() => ({})),
-        needsAnswer: !record.Id,
+        // A program's days may move its weeks, said only by its own answer (weeksFollowDays).
+        needsAnswer: !record.Id || movesWeeks(record),
         nothingSaved: asksFirst,
         fallback: {
           notDone: page.notSaved([record], name),

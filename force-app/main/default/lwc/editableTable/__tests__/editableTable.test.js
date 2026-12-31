@@ -497,6 +497,38 @@ describe("c-editable-table", () => {
       expect(field(element, 2, "StartTime__c").value).toBe("13:30:00.000");
     });
 
+    it("CORE-6.44: a new row read again before its own answer comes (a kept save) shows once", async () => {
+      const element = render({
+        columns: COLUMNS,
+        rows: ROWS,
+        newRowDefaults: { PartOfDay__c: "Morning" }
+      });
+      const sent = listen(element);
+      await flush();
+      change(field(element, 2, "Name"), "Swim");
+      change(field(element, 2, "StartTime__c"), "13:30:00.000");
+      await flush();
+      allValid(element);
+      press(field(element, 2, "Name"), "Enter");
+      await flush();
+      element.rows = packaged({
+        rows: [
+          ...ROWS,
+          {
+            Id: "a3",
+            Name: "Swim",
+            StartTime__c: 48600000,
+            PartOfDay__c: "Morning",
+            SortOrder__c: 3
+          }
+        ]
+      }).rows;
+      await flush();
+      sent[0].onSaved({ id: "a3", changed: [] });
+      await flush();
+      expect(rows(element).length).toBe(4);
+    });
+
     it("is locked while it is being added, so fast entry adds each row once", async () => {
       const element = render({ columns: COLUMNS, rows: ROWS });
       const sent = listen(element);

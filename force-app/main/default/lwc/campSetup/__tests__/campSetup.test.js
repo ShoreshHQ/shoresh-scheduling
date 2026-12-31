@@ -4929,7 +4929,7 @@ describe("c-camp-setup", () => {
       saveRow.mockReset();
     });
 
-    it("CORE-6.44: a program's days done but not shown count as done: never marked not saved, the season read again once", async () => {
+    it("CORE-6.44: a program's days kept with no answer of its own stay done but not shown, though read again: the Done line says to look", async () => {
       const element = await renderWith();
       const table = q(element, 'c-editable-table[data-id="programs"]');
       saveRow.mockRejectedValueOnce({
@@ -4948,9 +4948,32 @@ describe("c-camp-setup", () => {
       );
       await flush();
       await flush();
-      // Read again, it is a saved one.
-      expect(calls).toEqual(["saved", "done"]);
+      // Only its own answer says whether weeks moved with the days.
+      expect(calls).toEqual(["doneUnshown", "done"]);
       expect(getSeasonSetup.mock.calls.length).toBe(reads + 1);
+      expect(q(element, '[data-id="error"]').textContent).toMatch(
+        /^Done, but the screen couldn't show it yet\. Reload the page\./
+      );
+      saveRow.mockReset();
+    });
+
+    it("CORE-6.44: a program's days kept with the save's own answer, read again, are a saved one", async () => {
+      const element = await renderWith();
+      const table = q(element, 'c-editable-table[data-id="programs"]');
+      saveRow.mockRejectedValueOnce({
+        doneUnshown: true,
+        cause: { body: { message: "Disconnected or Canceled" } },
+        answer: { id: "p1", changed: [] }
+      });
+      const { detail, calls } = rowSave({
+        record: { sobjectType: "Program__c", Id: "p1", Saturday__c: true }
+      });
+      table.dispatchEvent(
+        new CustomEvent("save", { detail: nsRecord(detail) })
+      );
+      await flush();
+      await flush();
+      expect(calls).toEqual(["saved", "done"]);
       expect(q(element, '[data-id="error"]')).toBeNull();
       saveRow.mockReset();
     });
