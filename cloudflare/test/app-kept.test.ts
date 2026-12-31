@@ -503,7 +503,8 @@ describe("what a camp of its own keeps", () => {
       assert.equal(whole.howLost, null);
       await staysShut(
         what,
-        new Slow({ file: null, camp: null, rows: [row] }),
+        // Beside a row that needs no camp: one that does is enough to shut it.
+        new Slow({ file: null, camp: null, rows: [gone("t1"), row] }),
         mock
       );
     });
