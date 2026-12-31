@@ -1380,7 +1380,7 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
   }
 
   /**
-   * A save of the week, through the one sender (CORE-6.42): send() gives the data module's answer.
+   * A save of the week, through the one sender (CORE-6.43): send() gives the data module's answer.
    * Saved, or someone else's change came first: that answer. Otherwise null, said here: done but
    * not shown reads the week again once and keeps the Done line while it can't; no answer says
    * Shoresh can't tell (CORE-6.25) and reads it again too; a refusal says what didn't happen.

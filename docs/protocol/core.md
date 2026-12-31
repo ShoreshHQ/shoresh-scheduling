@@ -395,7 +395,9 @@ These never bend for Shoresh.
   done ("Done, but the screen couldn't show it yet. Reload the page.", or the screen's own words
   for it), with only the support code, never "Try again." or a why, and what it made is kept on
   screen, so a second click never makes a second one; two saves at once each keep their own
-  answer. A Try again MUST NOT send a save whose outcome is unknown. One rule for every screen
+  answer. A save answered done in a shape the page can't read, being older or newer than what it saves
+  to, is one of these, and an answer to a read in such a shape is a read that failed
+  (`screens/records/web.ts`, whose type for an answered save has no failure). A Try again MUST NOT send a save whose outcome is unknown, unless that save is proved the same done once or twice: it carries what the person saw (CORE-6.26) and sending it again leaves the same records, as the online week's whole-week save does (`screens/records/records.ts`: the same save sent again changes nothing). Everything that adds a record stays under the ban. One rule for every screen
   (`c/errors` saveFailed, saveRefusedBecause, doneButUnshown; INGEST-1.9 is the imports'
   case). (Architecture review 2026-11-30, candidate 3 and part 2 N6 to N11, and the review of
   #641: Elective seats said "Nothing was cleared." while the clear went on; Camp Setup said "Drama
@@ -407,7 +409,8 @@ These never bend for Shoresh.
   generatedSchedule, buildWeek, manualBuild (manualBuild.test.js,
   versions.test.js), weekEditor (saveQueue.test.js, specialDays.test.js),
   specialSchedule, learned, copySeason, listImport,
-  choicesImport, weekChecks, campLabels.
+  choicesImport, weekChecks, campLabels; cloudflare/test/web.test.ts, open-week.test.ts and by-hand.test.ts "… (CORE-6.25)" (the
+  Worker's own week screen); the exception: cloudflare/test/page.test.ts "no answer to the save … Save Again settles it (CORE-6.25)".
 
 ### Nothing overwritten unseen (architecture review 2026-11-30, #4)
 
@@ -603,7 +606,11 @@ These never bend for Shoresh.
   take it, and one that doesn't show there (scrolled away, or under something) MUST NOT. A place that
   takes nothing (Elective Seats' Not Placed and Placed Elsewhere) MUST change nothing. Tests: Jest "CORE-6.41" (`scripts` `drop-answers.test.js`, `nearest`, `electiveTime`); the
   walk `cloudflare/app/test/drops-walk.test.ts`. A week's grid: LOCK-4.14 (Greg, 2026-12-27).
-- **CORE-6.42** A save MUST end in exactly one of four outcomes, and every screen that sends one
+- **CORE-6.42** What a screen says to a screen reader by itself MUST be read every time it happens,
+  the same words as the last time included, and MUST NOT be read again because the screen was only
+  drawn again. Screens are moving to one part that does this, `c/said`. Tests: Jest "CORE-6.42"
+  (`said`).
+- **CORE-6.43** A save MUST end in exactly one of four outcomes, and every screen that sends one
   MUST say what it does for each: saved; done but not shown (the save was done, but the screen
   couldn't be read again, or the online app's door answered so); can't tell (no answer, CORE-6.25);
   refused. A screen that leaves one out MUST be refused before anything is sent (`c/saveSender`
@@ -613,7 +620,7 @@ These never bend for Shoresh.
   once, and a save that adds a record (a table's new row, a new linked choice, a week started)
   MUST NOT be offered to send again. (Review of the new-row fix, 2026-12-31: a door's done-but-unshown
   answer was said as "not saved", left fields to send again, and left Start to say "Someone else
-  started this week".) Tests: Jest "CORE-6.42" (`saveSender`; `campSetup` campSetup.test.js and
+  started this week".) Tests: Jest "CORE-6.43" (`saveSender`; `campSetup` campSetup.test.js and
   electives.test.js; `campLabels`; `generatedSchedule` generatedSchedule.test.js and
   lockScreen.test.js; `specialSchedule`; `manualBuild`). Screens that still save without the sender
   are listed in `docs/engine/bug-map.md` section 4.

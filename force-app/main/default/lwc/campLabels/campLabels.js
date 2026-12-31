@@ -426,7 +426,7 @@ export default class CampLabels extends LightningElement {
         },
         {
           saved: () => this.wordsSaved(),
-          // Done (CORE-6.42): nothing is left to send again, and no refusal sits under the box.
+          // Done (CORE-6.43): nothing is left to send again, and no refusal sits under the box.
           doneUnshown: async ({ error, read }) => {
             if ((await read).ok) {
               this.wordsSaved();

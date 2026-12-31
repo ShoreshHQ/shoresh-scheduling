@@ -256,7 +256,7 @@ describe("locks on the Generated Schedule screen", () => {
     );
   });
 
-  it("CORE-6.42: a Lock done but not shown never says it wasn't locked, and the week is read again once", async () => {
+  it("CORE-6.43: a Lock done but not shown never says it wasn't locked, and the week is read again once", async () => {
     const element = await render(savedWeek());
     setLocksOnServer.mockRejectedValue({
       body: {
@@ -272,7 +272,7 @@ describe("locks on the Generated Schedule screen", () => {
     expect(error ? error.textContent : "").not.toMatch(/wasn't locked/);
   });
 
-  it("CORE-6.42: a Lock done but not shown whose read fails too keeps the Done line", async () => {
+  it("CORE-6.43: a Lock done but not shown whose read fails too keeps the Done line", async () => {
     const element = await render(savedWeek());
     setLocksOnServer.mockRejectedValue({
       body: {

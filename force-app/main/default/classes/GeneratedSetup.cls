@@ -124,7 +124,7 @@ public with sharing class GeneratedSetup {
     return result;
   }
 
-  /** The program's groups in order, without those away this week (ProgramReads.groupsAtCamp). */
+  /** The program's groups in order, without those away this week. */
   public List<Group__c> atCamp() {
     Set<Id> awayIds = away();
     List<Group__c> result = new List<Group__c>();

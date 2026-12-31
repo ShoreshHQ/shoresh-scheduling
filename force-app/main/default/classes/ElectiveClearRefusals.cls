@@ -11,10 +11,24 @@ public with sharing class ElectiveClearRefusals {
     String stamp
   ) {
     if (now.picture.stamp != stamp || now.runs.size() != held) {
-      throw new ChangedSinceException(
-        'Something changed since this was drawn. Look again, then clear.'
-      );
+      throw changed();
     }
+  }
+
+  /**
+   * The season held and read must be the one asked to be cleared: two with no runs and as many
+   * campers carry the same stamp.
+   */
+  public static void refuseAnotherSeason(Id held, Id asked) {
+    if (held != asked) {
+      throw changed();
+    }
+  }
+
+  private static ChangedSinceException changed() {
+    return new ChangedSinceException(
+      'Something changed since this was drawn. Look again, then clear.'
+    );
   }
 
   /** Refused while seats in what Clear would remove are still being worked on, naming them. */

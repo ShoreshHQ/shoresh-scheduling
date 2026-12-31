@@ -477,7 +477,7 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
     try {
       let draft = null;
       const here = () => ticket === this.loadTicket;
-      // Through the one sender (CORE-6.42). Done but not shown, the week is read again once and
+      // Through the one sender (CORE-6.43). Done but not shown, the week is read again once and
       // shows what was started; Start never stays to be pressed into "Someone else started it".
       const outcome = await sendSave(
         {

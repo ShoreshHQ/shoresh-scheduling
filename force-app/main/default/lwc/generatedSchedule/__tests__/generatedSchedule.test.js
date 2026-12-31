@@ -1237,7 +1237,7 @@ describe("c-generated-schedule", () => {
     console.error.mockRestore();
   });
 
-  it("CORE-6.42: a rebuild done but not shown never says it wasn't rebuilt; read again once, the Done line stays when that fails too", async () => {
+  it("CORE-6.43: a rebuild done but not shown never says it wasn't rebuilt; read again once, the Done line stays when that fails too", async () => {
     const element = await render();
     await generate(element);
     saveWeekOnServer.mockRejectedValueOnce({

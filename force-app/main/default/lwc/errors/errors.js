@@ -368,7 +368,7 @@ export function doneButUnshown(error, said = DONE_UNSHOWN) {
 }
 
 /**
- * CORE-6.42: a save the online app's door answered done whose screen it couldn't read again: it
+ * CORE-6.43: a save the online app's door answered done whose screen it couldn't read again: it
  * comes back as Shoresh's own words that start "Done" (doneButUnshown's sentence). It was done,
  * so it is never said as not saved, nor sent again (c/saveSender).
  */

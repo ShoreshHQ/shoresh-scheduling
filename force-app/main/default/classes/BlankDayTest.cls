@@ -173,7 +173,7 @@ private class BlankDayTest {
         Name = 'Chugim'
       );
 
-      ElectiveSetTimes.placeSet(day, chugim, period1);
+      ElectiveSetPlacing.place(day, chugim, new List<TimeBlock__c>{ period1 });
 
       // Group A takes the set; Group B's Rest keeps its slot and the set's is named; Group C
       // isn't at camp in the morning.

@@ -21,7 +21,7 @@ import { COMMITTED } from "./whichRun";
 export const PRIMARY = '[data-id="primary"]';
 /** The open elective's time. */
 export const TIME = '[data-id="time"]';
-// A large camp's save goes on in the background (repo ADR 0018 choice 59): the screen reads it
+// A large camp's save goes on in the background (repo ADR 0018 choice 63): the screen reads it
 // again this often, its button saying how far it got, until it is done or stopped.
 const FOLLOW_MS = 3000;
 // Reads in a row that may fail while following before it is said.
@@ -72,7 +72,7 @@ export const Saves = (Base) =>
     }
 
     /**
-     * A save too big for one request goes on in the background (repo ADR 0018 choice 59): the run
+     * A save too big for one request goes on in the background (repo ADR 0018 choice 63): the run
      * is read again until it is done or stopped, the main button saying how far it got. Returns the
      * run as it ended (null when the screen moved on to another run or was left).
      */

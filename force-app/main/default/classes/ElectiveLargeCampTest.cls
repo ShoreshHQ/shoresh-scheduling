@@ -1,5 +1,5 @@
 /**
- * A large camp's elective seats (repo ADR 0018 choice 59): a save past the 10,000 rows one
+ * A large camp's elective seats (repo ADR 0018 choice 63): a save past the 10,000 rows one
  * Salesforce request may write (Assign, Assign again, Finalize, end-of-season Clear) is checked in
  * the request as any save is, then written in the background a part at a time (ElectiveBigSave),
  * the run carrying how far it got; every other save of the run waits; a part that fails, or dies
@@ -667,8 +667,8 @@ private class ElectiveLargeCampTest {
     }
   }
 
-  // ELECT-5.8: a part that takes the last seats and then the choices, and the end that takes the
-  // run and a large camp's campers, each delete one kind at a time. Salesforce refuses one delete
+  // ELECT-5.8: a part that takes the last seats and then the choices, or the campers and then the
+  // run, deletes one kind at a time. Salesforce refuses one delete
   // whose rows switch kind more than ten times, 200 rows at a time; the test org's large-camp run
   // stopped there (900 seats and 3,600 choices in one part).
   @IsTest

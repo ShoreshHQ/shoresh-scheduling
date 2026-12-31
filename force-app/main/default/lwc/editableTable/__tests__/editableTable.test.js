@@ -476,7 +476,7 @@ describe("c-editable-table", () => {
       expect(field(element, 3, "Name").value).toBeUndefined();
       expect(field(element, 3, "PartOfDay__c").value).toBe("Morning");
       expect(
-        element.shadowRoot.querySelector('[data-id="announce"]').textContent
+        element.shadowRoot.querySelector('[data-id="announce"]').saying
       ).toContain("Swim added");
       // The reload brings the same row: still one of it.
       element.rows = packaged({
@@ -827,9 +827,7 @@ describe("c-editable-table", () => {
       }
 
       const live = (element) =>
-        element.shadowRoot
-          .querySelector('[data-id="announce"]')
-          .textContent.trim();
+        element.shadowRoot.querySelector('[data-id="announce"]').saying;
 
       it("says so, and moves the cursor to the next row", async () => {
         const element = render({ columns: COLUMNS, rows: THREE });
@@ -1543,7 +1541,10 @@ describe("c-editable-table", () => {
       const sent = listen(element);
       await flush();
       const live = element.shadowRoot.querySelector('[data-id="announce"]');
-      expect(live.getAttribute("aria-live")).toBe("polite");
+      // Read when the reader is free (c/said), not as a problem.
+      expect(live.urgent).toBe(false);
+      // What the live region holds, inside c/said.
+      const heard = () => live.shadowRoot.querySelector('[data-id="said"]');
       const saveAs = async (name) => {
         change(field(element, 1, "Name"), name);
         await flush();
@@ -1553,7 +1554,7 @@ describe("c-editable-table", () => {
         detail.onSaved({ id: "a2", changed: [] });
         await flush();
         await flush();
-        expect(live.textContent.trim()).toBe(`${name} saved`);
+        expect(heard().textContent.trim()).toBe(`${name} saved`);
         element.rows = packaged({
           rows: [ROWS[0], { ...ROWS[1], Name: name }]
         }).rows;
@@ -1563,14 +1564,14 @@ describe("c-editable-table", () => {
       await saveAs("Again");
       await saveAs("Lunch");
       // "Lunch saved" again (another change to the same row): the text still changes.
-      const before = live.textContent;
+      const before = heard().textContent;
       change(field(element, 1, "Outdoor__c"), false);
       await flush();
       leave(element, 1);
       sent[sent.length - 1].onSaved({ id: "a2", changed: [] });
       await flush();
-      expect(live.textContent.trim()).toBe("Lunch saved");
-      expect(live.textContent).not.toBe(before);
+      expect(heard().textContent.trim()).toBe("Lunch saved");
+      expect(heard().textContent).not.toBe(before);
     });
 
     it("a refused change keeps a mark until it is saved or put back", async () => {
@@ -2755,9 +2756,7 @@ describe("c-editable-table", () => {
     // so a reload never reads every note at once.
     await flush();
     expect(
-      element.shadowRoot
-        .querySelector('[data-id="announce"]')
-        .textContent.trim()
+      element.shadowRoot.querySelector('[data-id="announce"]').saying
     ).toBe("Renamed to Swim time");
     expect(
       element.shadowRoot.querySelectorAll('[data-id="note"][aria-live]').length
@@ -2767,9 +2766,7 @@ describe("c-editable-table", () => {
     await flush();
     await flush();
     expect(
-      element.shadowRoot
-        .querySelector('[data-id="announce"]')
-        .textContent.trim()
+      element.shadowRoot.querySelector('[data-id="announce"]').saying
     ).toBe("Renamed to Archery");
   });
 
@@ -3169,7 +3166,7 @@ describe("c-editable-table", () => {
         focus.mockRestore();
         return focused;
       }
-      const said = (element) => q(element, '[data-id="announce"]').textContent;
+      const said = (element) => q(element, '[data-id="announce"]').saying;
 
       it("the same field, its details opened again, and the move said", async () => {
         const element = renderSection();
@@ -4211,9 +4208,7 @@ describe("c-editable-table", () => {
       expect(focused).toEqual([`row-a1:${nsName("StartTime__c")}`]);
       expect(cursorFirst).toEqual([`row-a1:${nsName("StartTime__c")}`]);
       expect(
-        element.shadowRoot
-          .querySelector('[data-id="announce"]')
-          .textContent.trim()
+        element.shadowRoot.querySelector('[data-id="announce"]').saying
       ).toBe("Period 1: looks right");
     });
 

@@ -571,7 +571,7 @@ export default class ElectiveDetails extends LightningElement {
             this.error = message;
             if (onFailure) onFailure(message);
           },
-          // A save that makes one (CORE-6.42): done but not shown, or no answer, it may be there
+          // A save that makes one (CORE-6.43): done but not shown, or no answer, it may be there
           // now, so it is never offered to send again; the season read again shows it.
           ...(onMade
             ? {

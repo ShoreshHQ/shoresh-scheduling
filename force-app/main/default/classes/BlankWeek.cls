@@ -29,25 +29,7 @@ public with sharing class BlankWeek {
     public List<String> notPlaced = new List<String>();
   }
 
-  /** The week's days, ready to save into a new schedule. */
-  public static Week build(Id programId, Id weekId) {
-    Program__c program = ProgramReads.programOf(programId);
-    Week__c week = ProgramReads.weekOf(weekId, program);
-    BlankWeek blank = new BlankWeek();
-    blank.blocks = checkedBlocks(
-      program,
-      ElectiveSetTimes.blocksOf(program.Id)
-    );
-    checkActivities(program);
-    blank.groups = checkedGroups(
-      program,
-      week,
-      ProgramReads.groupsAtCamp(program.Id, week.Id)
-    );
-    return blank.weekFor(program, week);
-  }
-
-  /** The same, on setup Generated Schedule has already read. */
+  /** The week's days on setup already read, ready to save into a new schedule. */
   public static Week build(GeneratedSetup setup) {
     return new BlankWeek().weekOf(setup);
   }

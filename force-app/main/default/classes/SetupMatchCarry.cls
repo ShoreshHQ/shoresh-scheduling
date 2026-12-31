@@ -97,7 +97,7 @@ public with sharing class SetupMatchCarry {
   }
 
   /**
-   * An elective set that now has a time is at it in the day now (BlankDay.placeSet): a placement
+   * An elective set that now has a time is at it in the day now (ElectiveSetPlacing): a placement
    * of it elsewhere for the same group isn't carried as well, so the set is never there twice for
    * a group that day (repo ADR 0027).
    */

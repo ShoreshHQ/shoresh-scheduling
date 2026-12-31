@@ -492,7 +492,7 @@ describe("c-camp-labels", () => {
     }
   });
 
-  it("CORE-6.42: camp words done but not shown are not sent again when the next box is left, and no Done line sits under the box", async () => {
+  it("CORE-6.43: camp words done but not shown are not sent again when the next box is left, and no Done line sits under the box", async () => {
     saveCampLabels.mockRejectedValueOnce({
       body: {
         message: "Done, but the screen couldn't show it yet. Reload the page.",

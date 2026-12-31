@@ -1,5 +1,5 @@
 /**
- * A large camp's save going on in the background (repo ADR 0018 choice 59), as the AI is told it:
+ * A large camp's save going on in the background (repo ADR 0018 choice 63), as the AI is told it:
  * how far it has got, or why it stopped, as the screen shows it.
  */
 public with sharing class AgentSaveProgress {

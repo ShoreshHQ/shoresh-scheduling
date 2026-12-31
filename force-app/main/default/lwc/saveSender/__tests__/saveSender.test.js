@@ -36,11 +36,11 @@ function onlyHeard(on, name) {
   );
 }
 
-describe("sendSave (CORE-6.42)", () => {
+describe("sendSave (CORE-6.43)", () => {
   beforeEach(() => jest.spyOn(console, "error").mockImplementation(() => {}));
   afterEach(() => console.error.mockRestore());
 
-  it("CORE-6.42: refuses, before sending, a screen that leaves out an outcome or names one that isn't", async () => {
+  it("CORE-6.43: refuses, before sending, a screen that leaves out an outcome or names one that isn't", async () => {
     const save = jest.fn(() => Promise.resolve(1));
     await Promise.all(
       OUTCOMES.map((name) => {
@@ -58,7 +58,7 @@ describe("sendSave (CORE-6.42)", () => {
     expect(save).not.toHaveBeenCalled();
   });
 
-  it("CORE-6.42: saved: answered, then read again, then saved is heard with the answer", async () => {
+  it("CORE-6.43: saved: answered, then read again, then saved is heard with the answer", async () => {
     const order = [];
     const on = handlers();
     on.saved.mockImplementation(() => order.push("saved"));
@@ -76,7 +76,7 @@ describe("sendSave (CORE-6.42)", () => {
     onlyHeard(on, "saved");
   });
 
-  it("CORE-6.42: a save whose own answer is what the screen shows is not read again once answered", async () => {
+  it("CORE-6.43: a save whose own answer is what the screen shows is not read again once answered", async () => {
     const on = handlers();
     const readAgain = jest.fn();
     await sendSave(
@@ -88,7 +88,7 @@ describe("sendSave (CORE-6.42)", () => {
     onlyHeard(on, "saved");
   });
 
-  it("CORE-6.42: a save answered done whose read fails is done but not shown, never refused, and not read again", async () => {
+  it("CORE-6.43: a save answered done whose read fails is done but not shown, never refused, and not read again", async () => {
     const on = handlers();
     const readAgain = jest.fn(() => Promise.reject(NO_ANSWER));
     const kind = await sendSave(
@@ -104,7 +104,7 @@ describe("sendSave (CORE-6.42)", () => {
     onlyHeard(on, "doneUnshown");
   });
 
-  it("CORE-6.42: the door's done-but-unshown answer is done: heard first, then read again once", async () => {
+  it("CORE-6.43: the door's done-but-unshown answer is done: heard first, then read again once", async () => {
     const order = [];
     const on = handlers();
     on.doneUnshown.mockImplementation(({ read }) => {
@@ -133,7 +133,7 @@ describe("sendSave (CORE-6.42)", () => {
     });
   });
 
-  it("CORE-6.42: no answer is can't tell: heard before the one read, never refused", async () => {
+  it("CORE-6.43: no answer is can't tell: heard before the one read, never refused", async () => {
     const order = [];
     const on = handlers();
     on.cantTell.mockImplementation(() => order.push("heard"));
@@ -149,7 +149,7 @@ describe("sendSave (CORE-6.42)", () => {
     onlyHeard(on, "cantTell");
   });
 
-  it("CORE-6.42: an answer that throws in the screen after sending is can't tell, never refused", async () => {
+  it("CORE-6.43: an answer that throws in the screen after sending is can't tell, never refused", async () => {
     const on = handlers();
     await sendSave(
       { save: () => Promise.reject(new TypeError("x is not a function")) },
@@ -159,7 +159,7 @@ describe("sendSave (CORE-6.42)", () => {
     onlyHeard(on, "cantTell");
   });
 
-  it("CORE-6.42: Shoresh's refusal is refused, with no read", async () => {
+  it("CORE-6.43: Shoresh's refusal is refused, with no read", async () => {
     const on = handlers();
     const readAgain = jest.fn();
     expect(
