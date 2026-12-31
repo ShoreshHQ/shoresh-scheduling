@@ -8,10 +8,11 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
 import type { Page } from "playwright-core";
-import { picture, useChrome, NARROWEST, resize, type Size } from "./chrome.ts";
+import { picture, useChrome, resize, type Size } from "./chrome.ts";
 import { workbook, XLSX_TYPE, type Cells } from "./files.ts";
 import { everythingOnDisk, keptIn } from "./kept-in-tab.ts";
 import { weekOn } from "./week-screens.ts";
+import { Zoom400 } from "./zoom-400.ts";
 
 const SAMPLE = path.resolve(
   import.meta.dirname,
@@ -418,8 +419,8 @@ describe("last year's schedules in Chrome", () => {
       await picture(page, "imported-week-not-compared");
     }));
 
-  it("ask with answers that fit in the narrowest window, none over another", () =>
-    chrome.walked(NARROWEST, async (page) => {
+  it("ask with answers that fit in a window 320 pixels wide, none over another (WCAG 1.4.10)", () =>
+    chrome.walked(Zoom400, async (page) => {
       await resize(page, DESK);
       await openLastYear(page);
       await give(
@@ -434,8 +435,7 @@ describe("last year's schedules in Chrome", () => {
           { times: ["8:00-8:20", "8:20-8:45", "10:00-10:40", "11:00-11:45"] }
         )
       );
-      await resize(page, NARROWEST);
-      await picture(page, "narrow-answers");
+      await resize(page, Zoom400);
       const answers = await screen(page)
         .locator(".options button.choice")
         .evaluateAll((all) =>
@@ -462,8 +462,8 @@ describe("last year's schedules in Chrome", () => {
             const { left, right } = one.getBoundingClientRect();
             const row = one.closest(".row") ?? one.getRootNode();
             const within =
-              row instanceof Element ? row.getBoundingClientRect().right : 768;
-            return left >= 0 && right <= Math.min(within, 768);
+              row instanceof Element ? row.getBoundingClientRect().right : 320;
+            return left >= 0 && right <= Math.min(within, 320);
           })
         );
       assert.ok(menus.length > 0);

@@ -142,6 +142,12 @@ const PHONE_WAYS = [
     "Desktop only, no phones: set a walk's window with walked or resize (app/test/chrome.ts)."
 }));
 
+// The 400% zoom window (320 wide) is for the one proof that holds WCAG 1.4.10, in last-year.test.ts.
+const ZOOM = {
+  selector: "[source.value=/zoom-400/]",
+  message: "Only last-year.test.ts holds the 400% zoom proof (WCAG 1.4.10)."
+};
+
 const startsNothing = (but = [], folderRules = []) => ({
   "no-restricted-imports": [
     "error",
@@ -251,15 +257,26 @@ export default defineConfig([
   },
   {
     files: ["app/test/**"],
+    ignores: ["app/test/chrome.ts"],
+    rules: {
+      "no-restricted-syntax": ["error", LATE_START, ...PHONE_WAYS, ZOOM]
+    }
+  },
+  {
+    files: ["app/test/last-year.test.ts"],
+    rules: {
+      "no-restricted-syntax": ["error", LATE_START, ...PHONE_WAYS]
+    }
+  },
+  {
     // The last three: still to be moved (tsconfig.phones-left.json).
-    ignores: [
-      "app/test/chrome.ts",
+    files: [
       "app/test/bar-walk.test.ts",
       "app/test/seats-bar-walk.test.ts",
       "app/test/seats-bar-first-walk.test.ts"
     ],
     rules: {
-      "no-restricted-syntax": ["error", LATE_START, ...PHONE_WAYS]
+      "no-restricted-syntax": ["error", LATE_START, ZOOM]
     }
   },
   ...Object.entries(FOLDERS).map(([files, rule]) => ({
