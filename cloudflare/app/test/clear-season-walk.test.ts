@@ -180,29 +180,44 @@ describe("Clear on a season of eight weeks, walked", () => {
         );
 
         // The narrowest window: the weeks go sideways to the last one, and the labels stay where they are.
-        // Measured at 768: the counts from 507 to 524, the label from 186. Margins as at 390 before.
+        // Measured from the weeks' own edges, so the menu beside them can be open or folded.
+        const label = table.locator(".clear-label").first();
+        const weeks = page.locator(id("clear-scroll"));
         const inView = async (): Promise<void> => {
+          const [area, name] = [
+            await weeks.boundingBox(),
+            await label.boundingBox()
+          ];
+          assert.ok(area !== null && name !== null);
           for (const count of await stays.locator(".clear-count").all()) {
             const box = await count.boundingBox();
-            assert.ok(box !== null && box.x > 401 && box.x + box.width < 641);
+            assert.ok(
+              box !== null &&
+                box.x > name.x + name.width &&
+                box.x + box.width < area.x + area.width
+            );
           }
         };
         await inView();
-        const label = table.locator(".clear-label").first();
         const last = table.locator(".clear-week").last();
-        await page.locator(id("clear-scroll")).evaluate((one) => {
+        await weeks.evaluate((one) => {
           one.scrollLeft = one.scrollWidth;
         });
         await page.waitForTimeout(300);
         await picture(page, "16-season-clear-768-last-week");
         await inView();
-        const [held, end] = [
+        const [area, held, end] = [
+          await weeks.boundingBox(),
           await label.boundingBox(),
           await last.boundingBox()
         ];
-        assert.ok(held !== null && end !== null);
-        assert.ok(held.x > 165 && held.x < 205, `label at ${String(held.x)}`);
-        assert.ok(end.x > held.x + held.width && end.x + end.width <= 768);
+        assert.ok(area !== null && held !== null && end !== null);
+        const off = held.x - area.x;
+        assert.ok(off >= 0 && off < 20, `label ${String(off)} past the edge`);
+        assert.ok(
+          end.x > held.x + held.width &&
+            end.x + end.width <= area.x + area.width
+        );
 
         await resize(page, DESK);
         await page.locator(id("clear-go")).click();
