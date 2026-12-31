@@ -1,6 +1,6 @@
 /**
  * Reading and saving a season's setup, once, for every place that keeps it. A place brings its rows
- * (`SetupKept`): the camp's own store (cloudflare/src/camp-setup.ts) and records kept in the browser
+ * (`SetupKept`): the camp's own store (cloudflare/src/storage/camp-setup.ts) and records kept in the browser
  * (setup-in-memory.ts). What a change makes of the setup is setup-plan.ts's.
  */
 import { changedSince, refused, type Answer } from "./failure.ts";

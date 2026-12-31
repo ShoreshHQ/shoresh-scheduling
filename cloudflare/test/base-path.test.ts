@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { startLocal } from "../local/server.ts";
-import { insideBase } from "../src/base-path.ts";
+import { insideBase } from "../src/requests/base-path.ts";
 
 describe("the base path", () => {
   const cases: [string, string, string | null][] = [

@@ -332,7 +332,7 @@ private class ElectiveLargeCampTest {
       Test.stopTest();
 
       Assert.areEqual(1, result.runs, 'Cleared in the request');
-      Assert.isNull(result.picture.save, 'Not in the background');
+      Assert.isNull(result.picture, 'Not in the background');
       Assert.areEqual(0, seatsOf(camp.runId));
       assertUnderHalf('Clear');
     }
@@ -627,9 +627,9 @@ private class ElectiveLargeCampTest {
       );
       Assert.areEqual(0, result.picture.save.done.intValue());
       Assert.areEqual(
-        18,
+        24,
         result.picture.save.total.intValue(),
-        '12 seats, 6 choices'
+        '12 seats, 6 choices, 6 campers'
       );
       ElectiveBigSave save = ElectiveBigSave.held;
       save.execute(null, new List<Object>{ 0 });
@@ -641,11 +641,11 @@ private class ElectiveLargeCampTest {
         Assert.fail('A second Clear waits');
       } catch (AuraHandledException e) {
         Assert.areEqual(
-          'Week 1: Clearing is still going (5 of 18). Look again when it\'s done.',
+          'Week 1: Clearing is still going (5 of 24). Look again when it\'s done.',
           e.getMessage()
         );
       }
-      for (Integer i = 1; i < 4; i++) {
+      for (Integer i = 1; i < 5; i++) {
         save.execute(null, new List<Object>{ i });
       }
       save.finish(null);
@@ -684,7 +684,7 @@ private class ElectiveLargeCampTest {
       for (Id camperId : camp.campers) {
         campers.add(new Camper__c(Id = camperId));
       }
-      ElectiveClear.ClearRows rows = new ElectiveClear.ClearRows(
+      ElectiveClearRows rows = new ElectiveClearRows(
         new List<ElectiveRun__c>{ new ElectiveRun__c(Id = camp.runId) },
         campers,
         2101
@@ -695,7 +695,7 @@ private class ElectiveLargeCampTest {
       rows.finish();
       Test.stopTest();
 
-      Assert.areEqual(2101, written, 'One seat, 2,100 choices');
+      Assert.areEqual(4201, written, 'One seat, 2,100 choices, 2,100 campers');
       Assert.areEqual(
         0,
         [SELECT COUNT() FROM Preference__c WHERE ElectiveRun__c = :camp.runId]

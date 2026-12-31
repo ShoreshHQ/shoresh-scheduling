@@ -72,7 +72,7 @@ and what may be done now.
 | `asking.js`: `engineInput`, `locksOf`, `heldOf`, `assignRequest`, `movedOf`, `planSeats`                     | What the core is asked, what is saved                       | `asking.ts`                        |
 | `board.js`: `buildBoard`, `problemSections`, `splitWords`, `needsLook`, the time and rank words, `droppedOf` | The board, the counter and its sentences                    | `board.ts`                         |
 
-**The slices, each merged alone**
+**The fourteen slices, each merged alone**
 
 1. **What became of a linked choice** (register 203, this one). The core that seats the campers says it
    (`linkedGiven`). Goes: `splitOf` and the screen's own plan of the sets.
@@ -107,14 +107,14 @@ and what may be done now.
    be read, open. Today's part of it is behind one file, `electiveSeats/whichRun.js`; the online page puts
    `cloudflare/app/seats/which-run.ts` in its place, which gives today's page the state under the names it
    draws. The pickers' members there went with slice 7, and reading the runs after a save with slice 9. `showAnswer` and
-   `loadTicket` went with slice 10, and `closeRun` and `weeks` with slice 11; `view` goes with the bar and the rest (slice
-   13), which read it last; the file goes then. Held to the screen
+   `loadTicket` went with slice 10, and `closeRun` and `weeks` with slice 11; `view` goes with the pop-out and the camper's panel (slice
+   14), which read it last; the file goes then. Held to the screen
    before it, whole, over chosen and made-up visits (`cloudflare/test/seats-open-as-today.test.ts`, long on
    GitHub by `skills/engine-proof`) and to the rules (`seats-open-run-rules.test.ts`).
    Gone from the page: `whichRun.js` (`loadSituation` to `afterPick`), whole.
    **For slices 7 to 10:** a message now has two owners. A read that failed is `state`'s `problem`; a save that failed is
    the page's `error`, where today's page shows both and closes both. A save's problem says of itself whether it may replace what is said (`yields`,
-   slice 9), so the typed page can hold the two as one when today's last message goes (slice 13).
+   slice 9), so the typed page can hold the two as one when today's last message goes (slice 14).
 7. **The heading and the pickers. Done 2026-12-27.** `screens/seats/heading.ts` says what stands over a run: the
    screen's name, and the week, set and schedule to choose from. `cloudflare/app/seats/heading.ts` draws it, in two
    empty places the build leaves in today's html (`CUT` in `cloudflare/app/build.ts`: what stands between two marks
@@ -130,7 +130,7 @@ and what may be done now.
    online page puts `cloudflare/app/seats/board-view.ts` in its place. A press still tells today's page (`openTime`,
    `toggleAsked`, `closeAsked`, `unlockStray`). `downloads.js`, `asked.js`, `time.js` and `electiveSeats.js` read
    `boardOf`'s own shape: today's `board.js` gives those names too now, so `cloudflare/app/seats/board.ts` reshapes
-   nothing and only puts together what the board is told. It goes with the last of the four (slice 13).
+   nothing and only puts together what the board is told. It goes with the last of the four (slice 14).
    Held to what today's html draws, worked out from the html itself (`cloudflare/test/todays-html.ts`), over the visits of
    slice 6 and the runs of slice 5, in both views; to the rules (`seats-shown-rules.test.ts`); and in a browser
    (`app/test/seats-board-walk.test.ts`).
@@ -168,12 +168,43 @@ and what may be done now.
     changed, its answer lost once it was done, and left while it is sent; to the rules (`seats-clear-rules.test.ts`); and in
     a browser (`app/test/electives-walk.test.ts`, `clear-season-walk.test.ts`).
     Gone from the page: its html, `clearing.js` and `clear.js`, whole.
-12. **Files and rosters.** Goes: `downloads.js`, and the rosters on paper.
-13. **The bar, the placed lists, the pop-out and a camper's panel.** Everything else today's page still draws online: the
-    bar and its menus, who is and isn't placed, the elective opened over the board with its moves and locks, and what a
-    camper asked for. Goes: `time.js`, `asked.js`, `electiveSeats.js` and its html, and with them what only joins the typed
-    files to it (`which-run.ts`, `board-view.ts`, `board.ts`, `saves.ts` and `clear.ts` in `cloudflare/app/seats/`): the
-    last of the old screen online.
+12. **Files and rosters. Done 2026-12-28.** `screens/seats/files.ts` reads a final run for its files (`readFiles`: the heading, offering and
+    bunk names, the order), `file-kinds.ts` names the four files and the Download menu, and `rosters.ts`, `camper-schedules.ts`,
+    `full-report.ts` and `campers-file.ts` make each file's sheets; `filing.ts` offers nothing for a draft, reads the run once
+    for its files, makes the one asked for, and says how it ended (ELECT-5.12). `cloudflare/app/seats/paper-drawn.ts` draws the
+    rosters on paper where the build cuts today's out (`CUT`, mark `paper`), looks in `seats/paper.css`; the page prints once
+    it is drawn, as today's does. Today's part of it is behind one file, `electiveSeats/filing.js`; the online page puts
+    `cloudflare/app/seats/filing.ts` in its place. `downloads.js` and `rosterPrint` stay for Salesforce and the connector
+    (API-1.88). Held to today's files over made-up final runs (`seats-files-as-today.test.ts`: cell for cell, file names
+    and paper), to the rules (`seats-files-rules.test.ts`), and in a browser (`app/test/electives-walk.test.ts`, which prints).
+    A fault found on the way: a file answered after another week was opened was said unnamed and moved the cursor; fixed on
+    both screens (`downloadsMeanwhile.test.js`).
+    Sheet names are told apart after Excel's refused characters are gone ("Arts/Crafts", "Arts Crafts"), a file being made is
+    said for a screen reader, the camp's own word for a camper heads the Campers file where Import choices reads it back (else
+    the plain one) and names the schedules sheet, and the Campers file's message says how many it left out for unreadable
+    choices; each fixed on both screens, failing test first. `paper.css` is held to `rosterPrint.css` by `paper-css.test.ts`.
+    Gone from the page: `downloads.js`, and `c-roster-print`.
+13. **The bar and who is and isn't placed. Done 2026-12-28.** `screens/seats/bar.ts` says what stands on the bar after where it is:
+    how to look at the run, Build with the lists of who isn't placed (and who Assign moved) and its Why, Edit, and the one
+    main button with the run's state and its versions: in words, and with what may be pressed now, for a draft, final
+    seats, an old version, a run with no time to seat at, an archived season and a save under way (ELECT-4.9, 5.5,
+    5.16, WEEK-1.10). `cloudflare/app/seats/bar-drawn.ts` draws it in the two places the build cuts today's html out of
+    (`CUT`: `bar`, between where it is and what it says, and `main`, the green button's part), with the menus every screen
+    has (`c/railPop`, `c/railSub`: their keys, Escape and closing are theirs); `bar-view.ts` joins it to today's page, which
+    still answers each press (`handleBuildMenu`, `handleFinalizeMenu`, `showView`, `openTime`, `handleUndo`, ...). The
+    Download menu's look and opening are here, what its rows do is slice 12's: the bar reads `downloadRows` and says which
+    row was chosen to `handleFinalizeMenu`. `board-view.ts` now gives the board and the bar together, the one file that
+    stands for `boardView.js`. Held to the screen before it by the visits of slice 6, which now also pick the views, the
+    rows of Build and of the main button's menu, the people in the lists, Undo and Redo, over drafts not yet seated, with
+    no time to seat at, changed since, final, archived, and counting a save; to the rules (`seats-bar-rules.test.ts`); and
+    in a browser (`app/test/bar-walk.test.ts`, `electives-walk.test.ts`).
+    Gone from the page: the bar's html (views, Build, Edit and the main button), whole.
+    `SeatTerm` gained "Activity", the word of "By Activity".
+14. **The elective pop-out, a camper's panel, and the last joining files.** What today's page still draws online: the
+    elective opened over the board with its moves and locks, and what a camper asked for. Goes: `time.js`, `asked.js`,
+    `electiveSeats.js` and its html, and with them what only joins the typed files to it (`which-run.ts`,
+    `board-view.ts`, `board.ts`, `saves.ts` and `clear.ts` in `cloudflare/app/seats/`): the last of the old screen online.
+    The presses the bar still sends to today's page (slice 13) become the typed page's own then.
 
 "Goes" means out of the online app. Salesforce's screen and the connector keep today's files, held to
 the same cases, until they move; then the files are deleted.

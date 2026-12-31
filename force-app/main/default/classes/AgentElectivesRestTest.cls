@@ -428,9 +428,9 @@ private class AgentElectivesRestTest {
       Test.stopTest();
 
       Assert.areEqual(200, first[0], String.valueOf(first[1]));
-      Assert.isTrue(
-        ((String) first[1]).startsWith('Cleared 1 of 2 '),
-        String.valueOf(first[1])
+      Assert.areEqual(
+        'Cleared 1 of 2 campers. Read the season again, then clear again for the rest.',
+        first[1]
       );
     }
   }

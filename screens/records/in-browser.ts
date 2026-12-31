@@ -155,7 +155,9 @@ async function saveByHand(
     }
   }
   if (made.days === was.days) {
-    return { answer: { seen: change.seen, marksFound: [] } };
+    return {
+      answer: { seen: change.seen, marksFound: [], nothingWritten: true }
+    };
   }
   const { days, notes } = made;
   const next = { ...now, rev: now.rev + 1, days, notes };
@@ -163,7 +165,8 @@ async function saveByHand(
   return {
     answer: {
       seen: seenAfter(was, change.seen, String(next.rev)),
-      marksFound: [...made.marksFound]
+      marksFound: [...made.marksFound],
+      nothingWritten: false
     }
   };
 }
@@ -190,7 +193,9 @@ async function saveBuilt(
   ) {
     // The same save again, or someone else's that made the same week: no refusal (CORE-6.26).
     // Its sender's own `seen` goes back: what they haven't read isn't passed off as read.
-    return { answer: { seen: change.seen, marksFound: [] } };
+    return {
+      answer: { seen: change.seen, marksFound: [], nothingWritten: true }
+    };
   }
   const about = { program: change.program, week: change.week };
   if (seenWeek !== String(now.rev)) {
@@ -216,7 +221,13 @@ async function saveBuilt(
     days: now.days.map((day, d) => ({ ...day, ...days[d] }))
   };
   keep(next);
-  return { answer: { seen: seenOf({ ...found, now: next }), marksFound: [] } };
+  return {
+    answer: {
+      seen: seenOf({ ...found, now: next }),
+      marksFound: [],
+      nothingWritten: false
+    }
+  };
 }
 
 /**

@@ -12,7 +12,7 @@ import type {
   Notes,
   OpenedWeek
 } from "../../screens/records/records.ts";
-import { Core, startEngine } from "../src/core.ts";
+import { Core, startEngine } from "../src/core/core.ts";
 
 const WASM = path.resolve(
   import.meta.dirname,

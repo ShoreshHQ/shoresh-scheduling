@@ -58,7 +58,6 @@ export const BoardView = (Base) =>
           ...cell,
           className: cellClass(cell),
           name: cellName(row, cell, this.lookWords(cell)),
-          lookWords: this.lookWords(cell),
           countText: cell.dropped ? "Dropped" : String(cell.count),
           droppedText: cell.dropped
             ? `had ${cell.dropped.had} of ${cell.dropped.needed}`
@@ -68,7 +67,7 @@ export const BoardView = (Base) =>
       }));
     }
 
-    /** What a seat cell's needs-a-look dot is about, on hover and read out (word walk W3). */
+    /** What is the matter with a seat cell, read out in its name (the Why list says it too). */
     lookWords(cell) {
       if (cell.dropped) return "";
       if (cell.over) return `Over its ${this.t.pIn("Seats")}`;
@@ -117,8 +116,7 @@ export const BoardView = (Base) =>
               : "camper-cell",
             text: cell.attends && !cell.unplaced ? cell.name : "",
             words: cell.words ? ` · ${cell.words}` : "",
-            unplacedName: `${row.camper.name}: no ${this.t.sIn("Seats")}`,
-            unplacedWords: `No ${this.t.sIn("Seats")} yet`
+            unplacedName: `${row.camper.name}: no ${this.t.sIn("Seats")}`
           }))
         }))
       }));
