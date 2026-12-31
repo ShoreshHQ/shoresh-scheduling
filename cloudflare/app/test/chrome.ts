@@ -7,6 +7,7 @@ import { after, before } from "node:test";
 import type { Browser, Page } from "playwright-core";
 import { BUILT_FOR_WALKS } from "../build.ts";
 import { serveApp } from "../serve.ts";
+import { deskOnly } from "./desk.ts";
 import { keepsTheWordingRule } from "./wording-check.ts";
 
 const { chromium } = createRequire(
@@ -69,6 +70,7 @@ export async function startChrome(
         campWords = []
       } = {}
     ) {
+      deskOnly(width);
       const context = await browser.newContext({
         viewport: { width, height },
         hasTouch: touch,
@@ -76,6 +78,11 @@ export async function startChrome(
       });
       try {
         const page = await context.newPage();
+        const resize = page.setViewportSize.bind(page);
+        page.setViewportSize = (size) => {
+          deskOnly(size.width);
+          return resize(size);
+        };
         page.setDefaultTimeout(LONGEST_STEP);
         if (SLOWER > 1) {
           const session = await context.newCDPSession(page);
