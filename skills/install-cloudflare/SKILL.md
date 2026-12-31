@@ -38,6 +38,9 @@ Made-up camps only. The Worker is `shoresh`; that name is lasting, because the r
    `CLOUDFLARE_ACCOUNT_ID=<its id>` goes in front of **each** command (a new shell forgets it). The
    id is also in the dashboard
    ([how to find it](https://developers.cloudflare.com/fundamentals/account/find-account-and-zone-ids/)).
+   If the shell sets `XDG_CONFIG_HOME`, the scripts may say wrangler isn't signed in: they clear it,
+   so they look where wrangler keeps the sign-in without it. Sign in (and later out) with it unset:
+   `env -u XDG_CONFIG_HOME node node_modules/wrangler/bin/wrangler.js login`.
 4. **Install.** From the top folder, `sh skills/install-cloudflare/deploy-camp.sh <address>`, then,
    after the person's yes, the command it printed.
 5. **Check it's shut.** The upload prints the command,
@@ -60,8 +63,9 @@ as it says.
 
 ## A new address
 
-Change it in the dashboard. The records belong to the Worker, not to its address, so **never delete
-anything to change an address**. The person, not yet clicked through:
+Change it in the dashboard, and **never delete anything to change an address**. That the camp's
+records stay is our reading, since they belong to the Worker and not to its address; Cloudflare's
+pages don't state it, and the rehearsal has to confirm it. The person, not yet clicked through:
 
 1. **Workers & Pages**, `shoresh`, **Settings**, **Domains & Routes**, **Add**, **Custom Domain**: the
    new name, one nothing uses
@@ -70,10 +74,13 @@ anything to change an address**. The person, not yet clicked through:
    see that its AUD tag is still the one in `ACCESS_AUD` ([sign-in.md](sign-in.md)).
 3. **Settings**, **Variables and Secrets**: change `SHORESH_ADDRESS` to the new name, **Deploy**
    ([variables](https://developers.cloudflare.com/workers/configuration/environment-variables/)).
+   The scripts know the camp's address only from this. Left at the old name, a first install run with
+   that name could offer to "finish an install" there once the old name is deleted.
 4. `check-camp.sh <new address>` ends 0, and the person signs in there.
-5. Then, under **Domains & Routes**, delete the old name. An update leaves the addresses as they are,
-   since `cloudflare/wrangler.jsonc` names none
-   ([routes](https://developers.cloudflare.com/workers/wrangler/configuration/)).
+5. Then, under **Domains & Routes**, delete the old name. We expect an update to leave the addresses
+   as they are, since `cloudflare/wrangler.jsonc` names none; Cloudflare's
+   [page on this](https://developers.cloudflare.com/workers/wrangler/configuration/) speaks of routes,
+   not custom domains, so the rehearsal has to confirm that too.
 
 ## What this doesn't check yet
 

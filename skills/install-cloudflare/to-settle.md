@@ -13,7 +13,19 @@ Also: how a sign-in ends (step 7).
 
 ## From bringing records back
 
-What the piece that restores records could not prove is added here when it reports.
+What the piece that restores records could not prove:
+
+- Go back: the camp really returns to the chosen time, and sending the reverse puts it back.
+- Go back: how close the restored time is to the time asked for.
+- Go back: the way-back object is untouched by a restore of the camp.
+- Go back: a bad, too-old or before-the-camp-existed bookmark fails at the request, changes nothing
+  and leaves nothing waiting.
+- Go back: asking for the restore, noting it in way-back and restarting all complete in one call,
+  while other requests are held.
+- Go back: which of two requested restores wins, if two ever get through.
+- Go back: whether four quick tries outlast a large camp's restart.
+- Go back: how a requested restore behaves if the camp is not restarted, and whether it can be
+  cancelled.
 
 ## The trials
 
