@@ -478,7 +478,8 @@ function pieces(ctx) {
       guard("scripts/connector-version-guard.js", [
         theirs("connect/extension/version.json"),
         "connect/extension/version.json"
-      ])
+      ]),
+      ["node", ["scripts/build-connect.js"]]
     ]
   });
   check("check:old-words", any, {
@@ -960,7 +961,26 @@ function lastTime(last) {
   return `last time ${spent}${files > 1 ? ` for ${files} files` : ""}`;
 }
 
+const FLAGS = ["--plan", "--piece"];
+const WITH_VALUE = ["--only", "--base", "--pr-body"];
+
+/** The first option it doesn't know, or null: a slip must not start the whole run. */
+function unknownOption(argv) {
+  for (let i = 0; i < argv.length; i++) {
+    if (WITH_VALUE.includes(argv[i])) i++;
+    else if (!FLAGS.includes(argv[i])) return argv[i];
+  }
+  return null;
+}
+
 async function main(argv, root, make = context, work = pieces) {
+  const unknown = unknownOption(argv);
+  if (unknown !== null) {
+    console.log(
+      `Not run: it doesn't know "${unknown}". It takes ${[...FLAGS, ...WITH_VALUE].join(", ")}.`
+    );
+    return 2;
+  }
   const planOnly = argv.includes("--plan");
   const value = (flag) => {
     const at = argv.indexOf(flag);
@@ -1243,6 +1263,7 @@ module.exports = {
   stackBase,
   onlyScripts,
   refusal,
+  unknownOption,
   main,
   seconds,
   workflowFilter,

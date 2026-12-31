@@ -279,6 +279,13 @@ describe("CI-13: a piece's commands", () => {
     return { piece, run, ran, most: () => most };
   };
 
+  it("says in the first seconds that the connector's version is behind what ships", async () => {
+    const { run, ran, piece } = stand(/build-connect/);
+    expect(piece("connector version").heavy).toBeFalsy();
+    await run("connector version");
+    expect(ran.join("\n")).toMatch(/node scripts\/build-connect\.js$/m);
+  });
+
   it("leaves the week's cost out of a piece's run, and picks its Worker tests", () => {
     const pick = (piece) => {
       const all = ready.pieces({
@@ -439,6 +446,27 @@ describe("how ready says to run a walk", () => {
       `${path.join(ROOT, "skills/helper-brief/heavy-lock.sh")} run ${path.basename(ROOT)} `
     );
     expect(said).not.toContain("wip/");
+  });
+});
+
+describe("CI-13: an option it doesn't know", () => {
+  it("is named, never taken for the whole run (`--help` started one, 2026-12-31)", () => {
+    expect(ready.unknownOption(["--help"])).toBe("--help");
+    expect(ready.unknownOption(["--plan", "--peice"])).toBe("--peice");
+    expect(ready.unknownOption(["main"])).toBe("main");
+  });
+
+  it("leaves the known ones and their values alone", () => {
+    for (const args of [
+      [],
+      ["--plan"],
+      ["--piece"],
+      ["--only", "jest"],
+      ["--base", "ci/once-only"],
+      ["--pr-body", "/tmp/body.md", "--plan"]
+    ]) {
+      expect(ready.unknownOption(args)).toBeNull();
+    }
   });
 });
 
