@@ -47,9 +47,9 @@ camp or community organization runs today (step 3). The strategy lives in the wi
 - Before you stop to wait, check that something will wake you: your place in line, a running job, or a
   timer of 30 minutes at most. Keep hand-off notes as you go, not at the end (Greg, 2026-12-31).
 - **A nested session does one task, then closes** (Greg, 2026-12-31). Its brief says what ends it. Once
-  it reports, the coordinator checks its work is committed, takes over anything left, and archives it
-  in the same turn: no notes to a finished session, none kept open for a later piece. New work gets a
-  new session or a helper.
+  it reports, the coordinator checks its work is committed and archives it in the same turn, and only then
+  takes over anything left: a helper still awake there runs and stops the same jobs. No notes to a
+  finished session, none kept open for a later piece. New work gets a new session or a helper.
 - One coordinator session talks and plans with Greg. Each build piece gets its own working
   session, worktree and branch; only a batch is pushed (`docs/ci-setup.md`). The coordinator checks, merges, and builds no features itself
   (Greg, 2026-10-16, 2026-12-30).
