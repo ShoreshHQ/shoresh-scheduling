@@ -41,6 +41,8 @@ the camp's Elective words, never "offering" (CORE-1.36).
 - Counters: "29 of 35 placed", "still needed", "under", "over" (CORE-6.5). Leave out zeros.
 - Dates month first: "Jul 3" (CORE-6.10).
 - No record IDs or field names (CORE-6.6). Name things as the screen does.
+- When two camps share a season's name, say it with its camp, like Summer 2026 (Maple Grove), as
+  `list_seasons` gives it.
 - Shoresh doesn't schedule staff: no shifts or availability (CORE-1.38). Say so rather than pretend.
 
 ## Turning a director's words into Shoresh's

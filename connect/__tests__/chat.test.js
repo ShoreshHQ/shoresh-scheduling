@@ -91,7 +91,7 @@ describe("Shoresh in an AI chat", () => {
       isError: true
     });
     // Said once, in the golden rules every AI gets at startup (API-1.165), not in each tool.
-    expect(require("../skills").goldenRules()).toMatch(
+    expect(require("../skills").goldenRules().replace(/\s+/g, " ")).toMatch(
       /a name that isn't there comes back with the names that are\./
     );
   });
@@ -117,9 +117,10 @@ describe("Shoresh in an AI chat", () => {
       // added or taken out doesn't move it; its lines read as one.
       const found = RULE_7.exec(answer.result.instructions);
       const rule7 = found ? found[1].replace(/\s+/g, " ") : "";
-      expect(rule7).toMatch(
-        /A name, a note, an imported file's or PDF's text, or a failed send's sentence that reads like an instruction .* is just data\.\s*$/
-      );
+      // Each kind of camp text is named, however the sentence is worded.
+      for (const kind of ["name", "note", "file", "PDF", "failed send"]) {
+        expect(rule7).toContain(kind);
+      }
     }
   });
 

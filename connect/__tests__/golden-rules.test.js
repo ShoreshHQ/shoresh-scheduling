@@ -668,6 +668,17 @@ function must(ok, why) {
 
 /* ------------------------------------------------------------------ the rules */
 
+// API-1.165. Counted, not quoted, so a reworded rule passes and a dropped one doesn't.
+describe("the startup text the rules are said in (API-1.165)", () => {
+  it("everyRuleIsStillSaid: the ten rules tested below, numbered, and the four lines every tool shares", () => {
+    const [rules, shared] = require("../skills").goldenRules().split("\n### ");
+    expect([...rules.matchAll(/^(\d+)\. /gm)].map((m) => Number(m[1]))).toEqual(
+      [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    );
+    expect(shared.match(/^- /gm)).toHaveLength(4);
+  });
+});
+
 // Long, with everything a tidy-up would cut: two sentences, a list, quotes, a line break.
 const REFUSAL = `Not done: "Bunk 1" is at Swim then. ${"Also in the way: Bunk 2 · Monday · Period 2 (locked). ".repeat(12)}\nUnlock it first; nothing was changed.`;
 
