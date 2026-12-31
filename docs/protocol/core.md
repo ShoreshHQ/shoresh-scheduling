@@ -603,3 +603,7 @@ These never bend for Shoresh.
   take it, and one that doesn't show there (scrolled away, or under something) MUST NOT. A place that
   takes nothing (Elective Seats' Not Placed and Placed Elsewhere) MUST change nothing. Tests: Jest "CORE-6.41" (`scripts` `drop-answers.test.js`, `nearest`, `electiveTime`); the
   walk `cloudflare/app/test/drops-walk.test.ts`. A week's grid: LOCK-4.14 (Greg, 2026-12-27).
+- **CORE-6.42** What a screen says to a screen reader by itself MUST be read every time it happens,
+  the same words as the last time included, and MUST NOT be read again because the screen was only
+  drawn again. Screens are moving to one part that does this, `c/said`. Tests: Jest "CORE-6.42"
+  (`said`).
