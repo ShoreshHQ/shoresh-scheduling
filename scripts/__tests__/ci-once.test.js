@@ -383,7 +383,7 @@ describe("CI-15: when a record on the commit stands in for GitHub's jobs", () =>
       env: { ...PR, ...env },
       record,
       api: (at) => {
-        if (at.startsWith(`commits/${HEAD}/statuses?`)) return w.statuses;
+        if (/^commits\/\w+\/statuses\?/.test(at)) return w.statuses;
         if (at === "collaborators/someone/permission")
           return { permission: w.permission };
         const [, kind, id] = /^git\/(commits|trees)\/(\w+)/.exec(at) || [];
@@ -454,8 +454,11 @@ describe("CI-15: when a record on the commit stands in for GitHub's jobs", () =>
       w.commits[TESTED].parents[0].sha = OTHER;
       w.trees[OTHER] = w.trees[BASE];
     },
-    "a merge of another head": (w) =>
-      (w.commits[TESTED].parents[1].sha = OTHER),
+    // A record is on that other head too, so only the head itself tells them apart.
+    "a merge of another head": (w) => {
+      w.commits[TESTED].parents[1].sha = OTHER;
+      w.commits[OTHER] = w.commits[HEAD];
+    },
     "a tested commit that isn't a merge": (w) =>
       w.commits[TESTED].parents.pop(),
     "a change to ready itself": (w) =>

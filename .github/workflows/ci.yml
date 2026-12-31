@@ -880,7 +880,7 @@ jobs:
               said="passed"
             elif [ "$2" = "skipped" ] && [ "$3" = "no" ]; then
               said="not needed for this change"
-            elif [ "$2" = "skipped" ] && [ "$ONCE_RESULT" = "success" ] && [ "$4" != "none" ] && [[ " $PARTS " == *" $4 "* ]]; then
+            elif [ "$2" = "skipped" ] && [ "$4" != "none" ] && [[ " $PARTS " == *" $4 "* ]]; then
               said="not run here: $RECORD"
             else
               said="did not pass ('$2')"
