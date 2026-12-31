@@ -422,7 +422,13 @@ export default class CampLabels extends LightningElement {
           // The save's own answer is the words as they are now.
           answered: (now) => this.takeNow(now, labels),
           answerShows: true,
-          readAgain: readNow
+          readAgain: readNow,
+          fallback: {
+            notDone: NOT_SAVED,
+            show: (message) => {
+              this.fieldError = { term, field, message };
+            }
+          }
         },
         {
           saved: () => this.wordsSaved(),

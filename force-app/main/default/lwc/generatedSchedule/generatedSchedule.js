@@ -1419,6 +1419,14 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
           if (!(await this.load(true))) {
             throw new Error("The week couldn't be read again.");
           }
+        },
+        fallback: {
+          notDone,
+          show: (words) => {
+            if (sameWeek()) {
+              this.error = words;
+            }
+          }
         }
       },
       {

@@ -16,12 +16,21 @@
  * returned, so a screen notes what it has before the read redraws it. While it isn't ok, a
  * doneUnshown keeps its Done line (c/errors doneButUnshown).
  *
- * sendSave({ save, readAgain, answered, answerShows }, outcomes): save() sends it; readAgain()
+ * fallback: { notDone, show }, required: when the screen's own handler breaks, show(words) is
+ * given the Done line (saved, done but not shown) or saveFailed(notDone) (can't tell, refused),
+ * and the outcome given back is "broken".
+ *
+ * sendSave({ save, readAgain, answered, answerShows, fallback }, outcomes): save() sends it; readAgain()
  * reads the screen again (left out: nothing to read); answered(result), if given, hears the answer
  * as soon as it comes, before the read; answerShows: the save's own answer is what the screen
  * shows (the week as saved), so an answered save is not read again. Gives back the outcome's name once its handler and read are done.
  */
-import { isDoneUnshown, outcomeKnown } from "c/errors";
+import {
+  doneButUnshown,
+  isDoneUnshown,
+  outcomeKnown,
+  saveFailed
+} from "c/errors";
 
 export const OUTCOMES = Object.freeze([
   "saved",
@@ -67,78 +76,119 @@ async function readOnce(readAgain) {
   }
 }
 
+/** What the screen shows when its own handler for an outcome breaks: never nothing. */
+function fallbackWords(kind, error, notDone) {
+  if (kind === "saved" || kind === "doneUnshown") {
+    return doneButUnshown(error);
+  }
+  return saveFailed(notDone, error);
+}
+
+/** The screen's fallback, given: { notDone, show }; otherwise it throws. */
+function checkedFallback(fallback) {
+  if (
+    !fallback ||
+    typeof fallback.show !== "function" ||
+    typeof fallback.notDone !== "string"
+  ) {
+    throw new TypeError(
+      "sendSave needs a fallback: { notDone, show } for when a handler breaks."
+    );
+  }
+  return fallback;
+}
+
 /**
  * A screen's handler, heard so that its own mistake never rejects the save: the screen's chain of
- * saves goes on, and the mistake goes to the console, as any other the screen meets. A handler
- * that finishes at once is not waited for, so the screen redraws as soon as it would without the
- * sender.
+ * saves goes on, the mistake goes to the console, and the screen's fallback words are shown
+ * (fallbackWords). Resolves whether the handler broke. A handler that finishes at once is not
+ * waited for, so the screen redraws as soon as it would without the sender.
  */
-function hear(handler, heard) {
-  const failedIn = (mistake) =>
+function hear(handler, heard, kind, fallback) {
+  const broke = (mistake) => {
     console.error("Shoresh: a save's outcome couldn't be shown.", mistake);
+    fallback.show(
+      fallbackWords(kind, (heard && heard.error) || mistake, fallback.notDone)
+    );
+    return true;
+  };
   try {
     const handled = handler(heard);
     return handled && typeof handled.then === "function"
-      ? handled.then(undefined, failedIn)
-      : null;
+      ? handled.then(() => false, broke)
+      : false;
   } catch (mistake) {
-    failedIn(mistake);
-    return null;
+    return broke(mistake);
   }
 }
 
 /** The handler hears it first; only then is the screen read, and both are waited for. */
-async function thenRead(handler, readAgain, heard) {
+async function thenRead(handler, readAgain, heard, kind, fallback, forced) {
   let go;
   const read = new Promise((resolve) => {
     go = resolve;
-  }).then(() => readOnce(readAgain));
-  const handled = hear(handler, { ...heard, read });
+  })
+    .then(() => readOnce(readAgain))
+    .then((done) => forced || done);
+  const handled = hear(handler, { ...heard, read }, kind, fallback);
   go();
-  await Promise.all([handled, read]);
+  const [broke] = await Promise.all([handled, read]);
+  return broke ? "broken" : kind;
 }
 
 export async function sendSave(
-  { save, readAgain, answered, answerShows = false },
+  { save, readAgain, answered, answerShows = false, fallback },
   outcomes
 ) {
   const on = checked(outcomes);
+  const said = checkedFallback(fallback);
   let result;
   try {
     result = await save();
   } catch (error) {
     if (isDoneUnshown(error)) {
-      await thenRead(on.doneUnshown, readAgain, { error });
-      return "doneUnshown";
+      return thenRead(
+        on.doneUnshown,
+        readAgain,
+        { error },
+        "doneUnshown",
+        said
+      );
     }
     if (!outcomeKnown(error)) {
-      await thenRead(on.cantTell, readAgain, { error });
-      return "cantTell";
+      return thenRead(on.cantTell, readAgain, { error }, "cantTell", said);
     }
-    await hear(on.refused, { error });
-    return "refused";
+    return (await hear(on.refused, { error }, "refused", said))
+      ? "broken"
+      : "refused";
   }
   if (answered) {
     try {
       answered(result);
     } catch (error) {
-      // Done, but the screen broke taking the answer: said as done, and read again once.
-      await thenRead(on.doneUnshown, readAgain, { error, result });
-      return "doneUnshown";
+      // Done, but the screen broke taking the answer: logged, said as done, and the Done line
+      // stays even when the read again works (what the screen shows may be wrong).
+      console.error("Shoresh: a save's answer couldn't be shown.", error);
+      return thenRead(
+        on.doneUnshown,
+        readAgain,
+        { error, result },
+        "doneUnshown",
+        said,
+        { ok: false, error }
+      );
     }
   }
   const read = answerShows ? { ok: true } : await readOnce(readAgain);
   if (!read.ok) {
-    await hear(on.doneUnshown, {
-      error: read.error,
-      read: Promise.resolve(read),
-      result
-    });
-    return "doneUnshown";
+    const broke = await hear(
+      on.doneUnshown,
+      { error: read.error, read: Promise.resolve(read), result },
+      "doneUnshown",
+      said
+    );
+    return broke ? "broken" : "doneUnshown";
   }
-  const heard = hear(on.saved, result);
-  if (heard) {
-    await heard;
-  }
-  return "saved";
+  const heard = hear(on.saved, result, "saved", said);
+  return heard === true || (heard && (await heard)) ? "broken" : "saved";
 }

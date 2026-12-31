@@ -733,9 +733,6 @@ describe("c-camp-setup: Electives", () => {
     expect(getSeasonSetup.mock.calls.length).toBe(reads + 1);
     // No draft left to pick into: picking again can't make a second one.
     expect(cells()).toHaveLength(0);
-    cells().forEach((c) => c.click());
-    await flush();
-    expect(saveLinkedChoice).toHaveBeenCalledTimes(1);
   });
 
   it("CORE-6.44: a new linked choice done but not shown is done: read again, never offered to send again, no refusal", async () => {

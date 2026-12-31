@@ -126,6 +126,8 @@ export default class SpecialSchedule extends LightningElement {
   ask = null;
   announcement = "";
   focusHeadingNext = false;
+  // Each opening of the time block or station form: a save closes only the one it was sent from.
+  formOpenings = 0;
   focusAfter = null;
   // The editor's own tools (Clear day, Copy day to…) are a week's: this screen has Clear schedule.
   toolsOff = false;
@@ -293,7 +295,7 @@ export default class SpecialSchedule extends LightningElement {
     try {
       const view = await openPlan({ itemId: this.openId });
       if (ticket !== this.loadTicket) {
-        return;
+        return false;
       }
       this.view = view;
       this.editorDraft = null;
@@ -301,6 +303,7 @@ export default class SpecialSchedule extends LightningElement {
       if (fresh) {
         this.focusHeadingNext = true;
       }
+      return true;
     } catch (e) {
       if (ticket === this.loadTicket && !(keepError && this.error)) {
         this.error = afterSave
@@ -312,6 +315,7 @@ export default class SpecialSchedule extends LightningElement {
         this.loading = false;
       }
     }
+    return false;
   }
 
   /**
@@ -742,6 +746,7 @@ export default class SpecialSchedule extends LightningElement {
           outcome = answer;
         },
         notDone: (error) => refusedFile(error) || saveFailed(notDone, error),
+        notDoneWords: notDone,
         cantTellWords: (error) => saveFailed(notDone, error)
       }
     );
@@ -865,7 +870,10 @@ export default class SpecialSchedule extends LightningElement {
    * said (notDone(error); cantTellWords(error) for no answer, when it differs), and with no answer
    * the schedule is read again too, what was said staying.
    */
-  sendPlanSave(save, { saved, notDone, cantTellWords = notDone }) {
+  sendPlanSave(
+    save,
+    { saved, notDone, notDoneWords, cantTellWords = notDone, afterCantTell }
+  ) {
     return sendSave(
       {
         save,
@@ -876,7 +884,15 @@ export default class SpecialSchedule extends LightningElement {
           if (this.waiting || !this.isConnected) {
             return null;
           }
-          return this.load(false, true, true);
+          return this.load(false, true, true).then((read) => {
+            if (!read) {
+              throw new Error("The schedule couldn't be read again.");
+            }
+          });
+        },
+        fallback: {
+          notDone: notDoneWords,
+          show: (words) => this.sayWrong(words)
         }
       },
       {
@@ -890,7 +906,10 @@ export default class SpecialSchedule extends LightningElement {
         },
         cantTell: async ({ error, read }) => {
           this.sayWrong(cantTellWords(error));
-          await read;
+          const after = await read;
+          if (afterCantTell) {
+            afterCantTell(after.ok);
+          }
         },
         refused: ({ error }) => this.sayWrong(notDone(error))
       }
@@ -1085,11 +1104,23 @@ export default class SpecialSchedule extends LightningElement {
   }
 
   handleAddBlock() {
-    this.form = { kind: "block", targetId: null, name: "", start: "", end: "" };
+    this.form = {
+      kind: "block",
+      targetId: null,
+      name: "",
+      start: "",
+      end: "",
+      opening: ++this.formOpenings
+    };
     this.focusAfter = '[data-id="form-name"]';
   }
   handleAddStation() {
-    this.form = { kind: "station", targetId: null, name: "" };
+    this.form = {
+      kind: "station",
+      targetId: null,
+      name: "",
+      opening: ++this.formOpenings
+    };
     this.focusAfter = '[data-id="form-name"]';
   }
   handleChangeBlock(event) {
@@ -1102,7 +1133,8 @@ export default class SpecialSchedule extends LightningElement {
       name: block.name,
       start: block.startTime,
       end: block.endTime,
-      back: `[data-id="change-block"][data-target="${id}"]`
+      back: `[data-id="change-block"][data-target="${id}"]`,
+      opening: ++this.formOpenings
     };
     this.focusAfter = '[data-id="form-name"]';
   }
@@ -1114,7 +1146,8 @@ export default class SpecialSchedule extends LightningElement {
       targetId: id,
       was: station.name,
       name: station.name,
-      back: `[data-id="rename-station"][data-target="${id}"]`
+      back: `[data-id="rename-station"][data-target="${id}"]`,
+      opening: ++this.formOpenings
     };
     this.focusAfter = '[data-id="form-name"]';
   }
@@ -1165,6 +1198,18 @@ export default class SpecialSchedule extends LightningElement {
       action = form.targetId ? "renameStation" : "addStation";
     }
     const name = (form.name || "").trim();
+    const listOf = () => {
+      const day = this.view ? this.day : null;
+      return (day && (block ? day.blocks : day.groups)) || [];
+    };
+    const before = listOf().length;
+    // Only the form this was sent from closes: one cancelled and opened again meanwhile stays.
+    const closeSent = () => {
+      if (this.form && this.form.opening === form.opening) {
+        this.form = null;
+        this.focusAfter = back;
+      }
+    };
     const outcome = await this.frame(
       {
         action,
@@ -1175,16 +1220,38 @@ export default class SpecialSchedule extends LightningElement {
       },
       form.targetId
         ? `${name || form.was} saved`
-        : `${name || (block ? `New ${this.t.sIn("TimeBlock")}` : `New ${this.t.sIn("Station")}`)} added`
+        : `${name || (block ? `New ${this.t.sIn("TimeBlock")}` : `New ${this.t.sIn("Station")}`)} added`,
+      {
+        // An add with no answer may have been made (CORE-6.44): its form closes, so it is never
+        // sent twice. Once the schedule is read and it isn't there, the words typed come back; a
+        // read that failed gives nothing back.
+        afterCantTell: (read) => {
+          if (form.targetId || itemId !== this.openId) {
+            return;
+          }
+          // Cancelled meanwhile: what was typed is not wanted back.
+          const stillOpen = !!this.form && this.form.opening === form.opening;
+          closeSent();
+          const list = listOf();
+          const there = name
+            ? list.some((item) => (item.name || "").trim() === name)
+            : list.length > before;
+          if (read && stillOpen && !there && !this.form) {
+            this.form = { ...form, opening: ++this.formOpenings };
+            this.focusAfter = '[data-id="form-name"]';
+            this.announce(
+              `${name || "It"} isn't in the schedule: what you typed is back.`
+            );
+          }
+        }
+      }
     );
-    // An add that was done, or may have been, is never left to send again (CORE-6.44): its form
-    // closes, and the schedule read again shows it if it was made.
-    const done =
-      outcome === "saved" ||
-      (!form.targetId && (outcome === "doneUnshown" || outcome === "cantTell"));
-    if (done && itemId === this.openId) {
-      this.form = null;
-      this.focusAfter = back;
+    // Saved, or done but not shown (an add made is never sent again, CORE-6.44): the form closes.
+    if (
+      itemId === this.openId &&
+      (outcome === "saved" || (!form.targetId && outcome === "doneUnshown"))
+    ) {
+      closeSent();
     }
   }
 
@@ -1283,7 +1350,7 @@ export default class SpecialSchedule extends LightningElement {
    * One change to the frame, saved; the grid shows the plan as it now is. Resolves the sender's
    * outcome (CORE-6.44), or null when it wasn't sent.
    */
-  async frame(change, said) {
+  async frame(change, said, options = {}) {
     if (this.busy || !this.view) {
       // A second click while the last change saves would send an old revision; and nothing is open
       // while another is read.
@@ -1311,7 +1378,9 @@ export default class SpecialSchedule extends LightningElement {
           notDone: (error) =>
             saveFailed("That wasn't saved.", error, {
               whether: `the change to ${this.name} was saved`
-            })
+            }),
+          notDoneWords: "That wasn't saved.",
+          afterCantTell: options.afterCantTell
         }
       );
       if (!view) {

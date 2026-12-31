@@ -501,6 +501,14 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
             if (this.readError) {
               throw this.readError;
             }
+          },
+          fallback: {
+            notDone: `${name} not started.`,
+            show: (words) => {
+              if (here()) {
+                this.error = words;
+              }
+            }
           }
         },
         {

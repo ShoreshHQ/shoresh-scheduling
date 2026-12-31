@@ -290,6 +290,10 @@ export function saveForm(
             return reloadSeasons
               ? page.seasonsChanged(from, readSaved)
               : readSaved();
+          },
+          fallback: {
+            notDone: what,
+            show: (words) => page.tellUndone(works, words)
           }
         },
         {
@@ -503,7 +507,11 @@ async function saveOneRow(page, detail, from) {
             weeksFollowDays(page, record, result);
           }
         },
-        readAgain: () => page.readSaved(from)
+        readAgain: () => page.readSaved(from),
+        fallback: {
+          notDone: page.notSaved([record], name),
+          show: (words) => page.tellUndone(work, words)
+        }
       },
       {
         saved: () => {},

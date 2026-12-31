@@ -1,5 +1,16 @@
 import { sendSave, OUTCOMES } from "c/saveSender";
 
+const shown = [];
+/** sendSave with the screen's fallback: what it would show when its own handler breaks. */
+const send = (options, on) =>
+  sendSave(
+    {
+      fallback: { notDone: "Drama wasn't added.", show: (w) => shown.push(w) },
+      ...options
+    },
+    on
+  );
+
 jest.mock(
   "@salesforce/apex/ErrorCodes.keepFromScreen",
   () => ({ default: jest.fn(() => Promise.resolve(true)) }),
@@ -46,15 +57,15 @@ describe("sendSave (CORE-6.44)", () => {
       OUTCOMES.map((name) => {
         const on = handlers();
         delete on[name];
-        return expect(sendSave({ save }, on)).rejects.toThrow(
+        return expect(send({ save }, on)).rejects.toThrow(
           new RegExp(`missing ${name}`)
         );
       })
     );
     await expect(
-      sendSave({ save }, { ...handlers(), failed: jest.fn() })
+      send({ save }, { ...handlers(), failed: jest.fn() })
     ).rejects.toThrow(/not an outcome: failed/);
-    await expect(sendSave({ save })).rejects.toThrow(TypeError);
+    await expect(send({ save })).rejects.toThrow(TypeError);
     expect(save).not.toHaveBeenCalled();
   });
 
@@ -62,7 +73,7 @@ describe("sendSave (CORE-6.44)", () => {
     const order = [];
     const on = handlers();
     on.saved.mockImplementation(() => order.push("saved"));
-    const kind = await sendSave(
+    const kind = await send(
       {
         save: () => Promise.resolve("answer"),
         answered: (r) => order.push(`answered ${r}`),
@@ -79,7 +90,7 @@ describe("sendSave (CORE-6.44)", () => {
   it("CORE-6.44: a save whose own answer is what the screen shows is not read again once answered", async () => {
     const on = handlers();
     const readAgain = jest.fn();
-    await sendSave(
+    await send(
       { save: () => Promise.resolve("week"), readAgain, answerShows: true },
       on
     );
@@ -91,7 +102,7 @@ describe("sendSave (CORE-6.44)", () => {
   it("CORE-6.44: a save answered done whose read fails is done but not shown, never refused, and not read again", async () => {
     const on = handlers();
     const readAgain = jest.fn(() => Promise.reject(NO_ANSWER));
-    const kind = await sendSave(
+    const kind = await send(
       { save: () => Promise.resolve("answer"), readAgain },
       on
     );
@@ -114,7 +125,7 @@ describe("sendSave (CORE-6.44)", () => {
     const readAgain = jest.fn(() => {
       order.push("reading");
     });
-    await sendSave({ save: () => Promise.reject(DONE_UNSHOWN), readAgain }, on);
+    await send({ save: () => Promise.reject(DONE_UNSHOWN), readAgain }, on);
     expect(readAgain).toHaveBeenCalledTimes(1);
     expect(order).toEqual(["heard", "reading", "read true"]);
     expect(on.doneUnshown.mock.calls[0][0].error).toBe(DONE_UNSHOWN);
@@ -122,7 +133,7 @@ describe("sendSave (CORE-6.44)", () => {
 
     const again = handlers();
     const failing = jest.fn(() => Promise.reject(NO_ANSWER));
-    await sendSave(
+    await send(
       { save: () => Promise.reject(DONE_UNSHOWN), readAgain: failing },
       again
     );
@@ -141,7 +152,7 @@ describe("sendSave (CORE-6.44)", () => {
       order.push("reading");
     });
     expect(
-      await sendSave({ save: () => Promise.reject(NO_ANSWER), readAgain }, on)
+      await send({ save: () => Promise.reject(NO_ANSWER), readAgain }, on)
     ).toBe("cantTell");
     expect(order).toEqual(["heard", "reading"]);
     expect(on.cantTell.mock.calls[0][0].error).toBe(NO_ANSWER);
@@ -151,7 +162,7 @@ describe("sendSave (CORE-6.44)", () => {
 
   it("CORE-6.44: an answer that throws in the screen after sending is can't tell, never refused", async () => {
     const on = handlers();
-    await sendSave(
+    await send(
       { save: () => Promise.reject(new TypeError("x is not a function")) },
       on
     );
@@ -162,7 +173,7 @@ describe("sendSave (CORE-6.44)", () => {
   it("CORE-6.44: a screen that breaks on the answer is done but not shown, never a failure", async () => {
     const on = handlers();
     const broke = new TypeError("x is not a function");
-    const kind = await sendSave(
+    const kind = await send(
       {
         save: () => Promise.resolve("answer"),
         answered: () => {
@@ -181,16 +192,73 @@ describe("sendSave (CORE-6.44)", () => {
     on.saved.mockImplementation(() => {
       throw new TypeError("broke");
     });
-    await expect(
-      sendSave({ save: () => Promise.resolve(1) }, on)
-    ).resolves.toBe("saved");
+    await expect(send({ save: () => Promise.resolve(1) }, on)).resolves.toBe(
+      "broken"
+    );
   });
+
+  it("CORE-6.44: refuses, before sending, a screen with no fallback for its own handler breaking", async () => {
+    const save = jest.fn(() => Promise.resolve(1));
+    await expect(sendSave({ save }, handlers())).rejects.toThrow(/fallback/);
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("CORE-6.44: a break taking the answer is logged, and the Done line stays though the read works", async () => {
+    const on = handlers();
+    const readAgain = jest.fn(() => Promise.resolve());
+    await send(
+      {
+        save: () => Promise.resolve("answer"),
+        readAgain,
+        answered: () => {
+          throw new TypeError("broke");
+        }
+      },
+      on
+    );
+    expect(readAgain).toHaveBeenCalledTimes(1);
+    expect(console.error).toHaveBeenCalled();
+    expect((await on.doneUnshown.mock.calls[0][0].read).ok).toBe(false);
+  });
+
+  it.each([
+    ["saved", () => Promise.resolve(1), /^Done, but/],
+    [
+      "refused",
+      () =>
+        Promise.reject({
+          body: {
+            message: "That name is already used. Pick another.",
+            exceptionType: "System.AuraHandledException"
+          }
+        }),
+      /^Drama wasn't added\. That name is already used/
+    ],
+    [
+      "cantTell",
+      () => Promise.reject({ body: { message: "Disconnected or Canceled" } }),
+      /^Shoresh can't tell whether Drama was added/
+    ]
+  ])(
+    "CORE-6.44: a %s handler that breaks shows the screen's fallback words, never nothing",
+    async (kind, save, words) => {
+      shown.length = 0;
+      const on = handlers();
+      on[kind].mockImplementation(() => {
+        throw new TypeError("broke");
+      });
+      const outcome = await send({ save }, on);
+      expect(outcome).not.toBe("saved");
+      expect(shown).toHaveLength(1);
+      expect(shown[0]).toMatch(words);
+    }
+  );
 
   it("CORE-6.44: Shoresh's refusal is refused, with no read", async () => {
     const on = handlers();
     const readAgain = jest.fn();
     expect(
-      await sendSave({ save: () => Promise.reject(REFUSED), readAgain }, on)
+      await send({ save: () => Promise.reject(REFUSED), readAgain }, on)
     ).toBe("refused");
     expect(readAgain).not.toHaveBeenCalled();
     expect(on.refused).toHaveBeenCalledWith({ error: REFUSED });

@@ -530,6 +530,10 @@ describe("c-special-schedule", () => {
       jest.spyOn(console, "error").mockImplementation(() => {});
       const { element } = await render(emptyEvent());
       changeFrame.mockRejectedValue(rejection);
+      // Read again, it is there: made after all.
+      const made = emptyEvent();
+      made.schedule.days[0].blocks = [block("b1", "Relays", "09:50", "11:20")];
+      openPlan.mockResolvedValue(made);
       q(element, '[data-id="add-block"]').click();
       await flush();
       const input = q(element, '[data-id="form-name"]');
@@ -543,6 +547,79 @@ describe("c-special-schedule", () => {
       expect(q(element, '[data-id="frame-form"]')).toBeNull();
     }
   );
+
+  describe("CORE-6.44: a new Period with no answer, once the schedule is read again", () => {
+    const NO_ANSWER = { body: { message: "Disconnected or Canceled" } };
+    const typeRelays = (element) => {
+      const set = (id, value) => {
+        const input = q(element, `[data-id="${id}"]`);
+        input.value = value;
+        input.dispatchEvent(new CustomEvent("change"));
+      };
+      set("form-name", "Relays");
+      set("form-start", "09:50:00.000");
+      set("form-end", "11:20:00.000");
+    };
+    beforeEach(() => jest.spyOn(console, "error").mockImplementation(() => {}));
+    afterEach(() => console.error.mockRestore());
+
+    it("CORE-6.44: not there: its form opens again with what was typed, and that is said", async () => {
+      const { element } = await render(emptyEvent());
+      changeFrame.mockRejectedValue(NO_ANSWER);
+      openPlan.mockResolvedValue(emptyEvent());
+      q(element, '[data-id="add-block"]').click();
+      await flush();
+      typeRelays(element);
+      q(element, '[data-id="form-save"]').click();
+      await flush();
+      await flush();
+      expect(q(element, '[data-id="form-name"]').value).toBe("Relays");
+      expect(q(element, '[data-id="form-start"]').value).toBe("09:50:00.000");
+      expect(q(element, '[data-id="announce"]').textContent).toMatch(
+        /Relays isn't in the schedule: what you typed is back\./
+      );
+    });
+
+    it("CORE-6.44: the read failed too: the words are not given back to send again", async () => {
+      const { element } = await render(emptyEvent());
+      changeFrame.mockRejectedValue(NO_ANSWER);
+      q(element, '[data-id="add-block"]').click();
+      await flush();
+      openPlan.mockRejectedValue(NO_ANSWER);
+      typeRelays(element);
+      q(element, '[data-id="form-save"]').click();
+      await flush();
+      await flush();
+      expect(q(element, '[data-id="frame-form"]')).toBeNull();
+    });
+
+    it("CORE-6.44: a form cancelled while it was sent is not opened again with its words", async () => {
+      const { element } = await render(emptyEvent());
+      let fail;
+      changeFrame.mockImplementation(
+        () =>
+          new Promise((resolve, reject) => {
+            fail = reject;
+          })
+      );
+      openPlan.mockResolvedValue(emptyEvent());
+      q(element, '[data-id="add-block"]').click();
+      await flush();
+      typeRelays(element);
+      q(element, '[data-id="form-save"]').click();
+      await flush();
+      // Escape still closes the form while the save is on its way (its buttons are held).
+      q(element, '[data-id="form-name"]').dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
+      );
+      await flush();
+      expect(q(element, '[data-id="frame-form"]')).toBeNull();
+      fail(NO_ANSWER);
+      await flush();
+      await flush();
+      expect(q(element, '[data-id="frame-form"]')).toBeNull();
+    });
+  });
 
   it("Import over entries is refused, as on the desktop; Download saves the grid", async () => {
     const { element } = await render(dayPlan(["2,1", ",1"]));
