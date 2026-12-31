@@ -1,10 +1,7 @@
 /**
  * Makes the page's files (page/) into the one file the Worker carries, page/built/page.bin, which
  * src/page/page.ts reads.
- * `npm run page` runs it; `npm run dev`, the tests and the measuring do it themselves.
- *
- * It carries two pages: the one-week page (page/) at `/`, and the whole app (../app, `campSite`) at
- * `/app/`.
+ * `npm run page` runs it (carried.ts); `npm run dev`, the tests and the measuring do it themselves.
  *
  * How the page looks has one source, today's screens: their tokens, their styles for the grid, the
  * rail, the counter and the progress bar, and their fonts are read from force-app as they are.
@@ -74,9 +71,6 @@ function kindOf(address: string): string {
   }
   return kind;
 }
-
-/** The whole app, built once in a process: its build takes far longer than the rest here. */
-let app: Promise<ReadonlyMap<string, string | Uint8Array>> | undefined;
 
 function todays(name: string, host: string): string {
   return (
@@ -188,7 +182,10 @@ export async function pageStyles(...more: string[]): Promise<string> {
   );
 }
 
-export async function buildPage(): Promise<void> {
+/** Packs the one-week page, and beside it `more`, each file by its address (carried.ts: the app). */
+export async function buildPage(
+  more: ReadonlyMap<string, string | Uint8Array>
+): Promise<void> {
   const refusal = await small(todays("tokens", ":root") + own("refusal.css"));
   // The policy allows this one style by the hash of exactly what is between its tags.
   const refusalPage = own("refusal.html").replace(
@@ -204,8 +201,6 @@ export async function buildPage(): Promise<void> {
     const hash = createHash("sha256").update(body).digest("base64url");
     return { address, type, etag: `"${hash}"`, body };
   };
-  // Imported only here: the app's build takes this file's own parts.
-  app ??= import("../app/build.ts").then(({ campSite }) => campSite());
   const packed = pack({
     files: [
       file("/", own("index.html")),
@@ -216,7 +211,7 @@ export async function buildPage(): Promise<void> {
       ...fonts().files.map((name) => file(`/${name}`, contents(name))),
       // The fonts' licence goes wherever they do.
       ...LICENCES.map((name) => file(`/files/${name}`, contents(name))),
-      ...[...(await app)].map(([address, content]) => file(address, content))
+      ...[...more].map(([address, content]) => file(address, content))
     ],
     refusal: {
       html: refusalPage,
@@ -225,9 +220,4 @@ export async function buildPage(): Promise<void> {
   });
   mkdirSync(path.dirname(BUILT), { recursive: true });
   writeFileSync(BUILT, packed);
-}
-
-if (process.argv[1] === import.meta.filename) {
-  // Not awaited here: the app's build (buildPage) imports this file, which must have finished loading.
-  void buildPage();
 }

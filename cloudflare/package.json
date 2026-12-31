@@ -10,7 +10,7 @@
   },
   "scripts": {
     "dev": "node local/dev.ts",
-    "page": "node build/page.ts",
+    "page": "node build/carried.ts",
     "trial": "node local/trial.ts",
     "trial:build": "node build/trial.ts",
     "app": "node app/serve.ts",

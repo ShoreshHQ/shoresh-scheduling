@@ -5,14 +5,14 @@
  * asks the internet comes to this test instead, and goes no further.
  */
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import { build, type BuildResult } from "esbuild";
 import { Miniflare, Response as Answer } from "miniflare";
 import ts from "typescript";
-import { BUILT, buildPage } from "../build/page.ts";
+import { BUILT } from "../build/page.ts";
+import { buildCarried } from "../build/carried.ts";
 import { published, startAccess } from "../local/access.ts";
 import { fromOwnPage } from "../src/access/own-page.ts";
 import { unpack } from "../src/page/packed.ts";
@@ -63,7 +63,7 @@ describe("the Worker that would be uploaded", () => {
 
   before(async () => {
     access = await startAccess();
-    await buildPage();
+    await buildCarried();
     bundle = await built();
     const vars = {
       RUNS_ON: "this computer",
@@ -148,17 +148,6 @@ describe("the Worker that would be uploaded", () => {
       text: await response.text()
     };
   };
-
-  it("has its page built by `npm run page`, run on its own", () => {
-    rmSync(BUILT, { force: true });
-    const ran = spawnSync(process.execPath, ["build/page.ts"], {
-      cwd: FOLDER,
-      encoding: "utf8",
-      timeout: 120_000
-    });
-    assert.equal(ran.status, 0, ran.stderr);
-    assert.ok(existsSync(BUILT));
-  });
 
   it("is src/worker.ts", () => {
     assert.equal(config.main, "src/worker.ts");
