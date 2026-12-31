@@ -827,6 +827,16 @@ describe("the app, walked", () => {
       }
     }));
 
+  it("shows the menu beside the screen at a desk's width, with no one-row menu", () =>
+    chrome.walked(DESK, async (page) => {
+      await opened(page);
+      assert.ok(await page.locator("c-menu").isVisible());
+      assert.equal(
+        await page.getByRole("button", { name: /^Menu/ }).isVisible(),
+        false
+      );
+    }));
+
   it("offers no support code when something fails that it can't explain", () =>
     chrome.walked(
       DESK,
