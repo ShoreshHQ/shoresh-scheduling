@@ -78,7 +78,7 @@ function readResponse(stdout) {
  */
 async function call(name, input, options = {}) {
   const untaken = notTaken(byName(name), input);
-  if (untaken) return { ok: false, status: 400, text: untaken };
+  if (untaken) return { ok: false, status: 400, text: untaken, resend: true };
   // Which season Shoresh used (API-1.108): the last one any of the call's requests said.
   let season;
   const run = options.run ?? runSf;
@@ -99,41 +99,54 @@ async function call(name, input, options = {}) {
   return said?.ok && said.asks ? { ...said, asksFirst: true } : said;
 }
 
+// An input that narrows what an action covers, told by its name: left out, the action covers more.
+const NARROWS =
+  /^(only_|to_|through_)?(date|day|group|division|program|week|time|period|camper|bunk|cell|column|activity|activities|elective|location)s?(_.*)?$/i;
+
 /**
- * An input the action doesn't take, said before anything is read or sent, or null (API-1.148): a
+ * An input the action doesn't take, said before anything is read or sent, or null (API-1.185): a
  * request is built from the listed inputs only, so one more would be dropped without a word and a
- * narrower ask ("this group only") done whole. Looked for one level down too, where the entry
- * lists the names. confirm is Shoresh's own, sent back after the person's yes (yes.js, cli.js),
- * on an action that may not list it. Wrong or missing values are Shoresh's to refuse.
+ * narrower ask ("this group only") done whole. The one refusal that is the AI's own call to
+ * correct (API-1.105), so it says when sending it again without that input is safe. confirm is
+ * Shoresh's own, sent back after the person's yes (yes.js, cli.js), on an action that may not
+ * list it. Wrong or missing values are Shoresh's to refuse.
  */
 function notTaken(capability, input) {
   if (!capability) return null;
-  const fields = capability.inputSchema.properties;
-  const said = (name, listed) => {
-    const takes = Object.keys(listed).filter((each) => each !== "confirm");
-    const list = takes.length
-      ? `It takes: ${takes.join(", ")}.`
-      : "It takes no inputs.";
-    return `"${capability.title}" doesn't take ${name}. ${list} Nothing was changed.`;
-  };
-  const quoted = (name) => `"${String(name).slice(0, 60)}"`;
-  for (const [name, value] of Object.entries(input ?? {})) {
-    if (name === "confirm" || value === undefined) continue;
-    if (!Object.hasOwn(fields, name)) return said(quoted(name), fields);
-    const { properties, items } = fields[name];
-    const listed =
-      properties ??
-      items?.properties ??
-      items?.anyOf?.find((each) => each.properties)?.properties;
-    if (!listed) continue;
-    for (const item of [value].flat()) {
-      if (!item || typeof item !== "object") continue;
-      const extra = Object.keys(item).find(
-        (each) => !Object.hasOwn(listed, each)
-      );
-      if (extra !== undefined) {
-        return said(`${quoted(extra)} in "${name}"`, listed);
-      }
+  const found = unlisted(capability.inputSchema, input, "");
+  if (!found) return null;
+  const { name, within, listed } = found;
+  const takes = Object.keys(listed).filter((each) => each !== "confirm");
+  const list = takes.length
+    ? `It takes: ${takes.join(", ")}.`
+    : "It takes no inputs.";
+  const [given, at] = [name, within].map((each) => `"${each.slice(0, 60)}"`);
+  const what = within ? `${given} in ${at}` : given;
+  const reads = capability.method === "GET";
+  const more = reads ? "the answer covers" : "this changes";
+  const without = NARROWS.test(name)
+    ? `It can't be narrowed by ${given}: without it, ${more} more than that.`
+    : `Without ${given} ${reads ? "the answer may cover" : "this may change"} more than was asked.`;
+  const then = reads
+    ? `Send it again without ${given} only if that still answers what was asked; otherwise tell the person.`
+    : `Send it again without ${given} only if that still does exactly what was asked; otherwise tell the person, and don't change anything else to get around it.`;
+  return `${capability.name} doesn't take ${what}. ${list} Nothing was changed. ${without} ${then}`;
+}
+
+/** The first input a schema doesn't list, looked for in every entry whose names it does, or null. */
+function unlisted(field, value, within) {
+  const listed =
+    field.properties ??
+    field.items?.properties ??
+    field.items?.anyOf?.find((each) => each.properties)?.properties;
+  if (!listed) return null;
+  for (const item of [value].flat()) {
+    if (!item || typeof item !== "object") continue;
+    for (const [name, inner] of Object.entries(item)) {
+      if (inner === undefined || (!within && name === "confirm")) continue;
+      if (!Object.hasOwn(listed, name)) return { name, within, listed };
+      const deeper = unlisted(listed[name], inner, name);
+      if (deeper) return deeper;
     }
   }
   return null;
@@ -625,12 +638,14 @@ function toAgent(answer) {
   const text = answer.ok
     ? said
     : said.replace(RECORD_ID, "(a record)").replace(FIELD_NAME, "(a field)");
-  return answer.ok
-    ? { ...answer, text }
-    : {
-        ...answer,
-        text: `${text} ${/nothing was changed\.\s*$|can't tell whether this was done/i.test(text) ? PERSON_DECIDES_ONLY : PERSON_DECIDES}`
-      };
+  // notTaken's refusal says for itself what to do.
+  if (answer.ok || answer.resend) return { ...answer, text };
+  // A sentence with no full stop of its own ("Locked: …") gets one before the next.
+  const whole = /[.?!:…]["'”’)]*\s*$/.test(text) ? text : `${text}.`;
+  return {
+    ...answer,
+    text: `${whole} ${/nothing was changed\.\s*$|can't tell whether this was done/i.test(whole) ? PERSON_DECIDES_ONLY : PERSON_DECIDES}`
+  };
 }
 
 const NO_PERMISSION_SET =
@@ -778,6 +793,7 @@ module.exports = {
   supportFor,
   PERSON_DECIDES,
   toAgent,
+  notTaken,
   answer,
   importModules,
   exportModules,

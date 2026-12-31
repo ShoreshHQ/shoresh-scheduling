@@ -13,6 +13,7 @@ const {
   signIn,
   supportFor,
   toAgent,
+  notTaken,
   SIGN_IN_FAILED
 } = require("./client");
 const { ownVersion } = require("./camp");
@@ -475,6 +476,17 @@ async function handle(
         now
       };
       if (params?.name === script.NAME) {
+        // Its own arguments are held as every action's are (API-1.185).
+        const untaken = notTaken(
+          { ...script.scriptTool([]), name: script.NAME },
+          params.arguments
+        );
+        if (untaken) {
+          return reply({
+            content: [{ type: "text", text: untaken }],
+            isError: true
+          });
+        }
         // Each call the script makes is answered as the same tool call would be (API-1.120).
         const ran = await script.runScript(params?.arguments?.script, {
           callAction: async (name, input) => {

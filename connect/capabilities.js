@@ -39,6 +39,28 @@ const LEARNED_LINE = {
 const ONLY_THE_SCHEDULE =
   "The answer is the schedule exactly as published in Shoresh, and nothing else: it holds no findings, checks, problems or locks (read them with read_week_checks), so anything this answer doesn't say, Shoresh didn't say.";
 
+// What a file's sheet and a given file hold: an input inside one that isn't listed is refused.
+const SHEET = {
+  type: "object",
+  properties: {
+    name: { type: "string" },
+    rows: {
+      type: "array",
+      items: { type: "array", items: { type: "string" } }
+    },
+    merges: { type: "array", items: { type: "object" } }
+  }
+};
+const GIVEN_FILE = {
+  type: "object",
+  properties: {
+    file_name: { type: "string" },
+    csv_text: { type: "string" },
+    sheets: { type: "array", items: SHEET },
+    pdf_path: { type: "string" }
+  }
+};
+
 /**
  * Reading a published schedule out (GET /v1/<api>?season=&week=). about: one sentence, put
  * before the answer, saying what the answer is.
@@ -208,7 +230,7 @@ function importFile(name, api, description, more = {}, required = []) {
           type: "array",
           description:
             "Or the file's sheets, each {name, rows}, each row a list of its cells as text.",
-          items: { type: "object" }
+          items: SHEET
         },
         answers: {
           type: "object",
@@ -2399,7 +2421,7 @@ const CAPABILITIES = [
           type: "array",
           description:
             "The files, each {file_name, csv_text}, {file_name, sheets: [{name, rows, merges}]} or {file_name, pdf_path}, every row a list of its cells as text as the sheet shows them (merges as Excel's merged ranges, if any); pdf_path is where a PDF is on this computer, read here.",
-          items: { type: "object" }
+          items: GIVEN_FILE
         },
         layouts: {
           type: "object",
@@ -2476,7 +2498,7 @@ const CAPABILITIES = [
           type: "array",
           description:
             "The file's sheets, each {name, rows, merges}, every row a list of its cells as text (merges as Excel's merged ranges, so a cell that runs down carries on).",
-          items: { type: "object" }
+          items: SHEET
         },
         replace_edited: {
           type: "boolean",
