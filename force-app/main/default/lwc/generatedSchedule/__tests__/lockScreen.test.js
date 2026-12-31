@@ -294,30 +294,37 @@ describe("locks on the Generated Schedule screen", () => {
       cause: new Error("The read failed.")
     });
     getInputs.mockResolvedValue(savedWeek([[",1,,", ",,,"]]));
-    const heard = [];
     const said = q(element, '[data-id="announce"]');
-    const states = [];
-    const observer = new MutationObserver((changes) => {
-      const text = said.textContent.trim();
-      states.push([text, changes.map((c) => c.type).join()]);
-      // Read out when the words change, not when the same words are drawn again.
-      if (text !== states.at(-2)?.[0] && text.startsWith("Locked")) {
-        heard.push(text);
-      }
-    });
+    // Every write of the live line, the same words again too: a screen reader may read each.
+    const records = [];
+    const observer = new MutationObserver((some) => records.push(...some));
     observer.observe(said, {
       childList: true,
       characterData: true,
+      characterDataOldValue: true,
       subtree: true
     });
     jest.spyOn(console, "error").mockImplementation(() => {});
     await choose(element, "Lock Bunk 1 · Monday · Period 1");
     await flush();
     console.error.mockRestore();
+    records.push(...observer.takeRecords());
     observer.disconnect();
+    // What a write wrote is what the next one of the same node found there.
+    const written = records.flatMap((record, i) => {
+      if (record.type === "childList") {
+        return [...record.addedNodes].map((node) => node.textContent);
+      }
+      const next = records
+        .slice(i + 1)
+        .find((other) => other.target === record.target);
+      return [next ? next.oldValue : record.target.data];
+    });
     expect(cellAt(element, "0-1").querySelector(".cell-lock")).not.toBeNull();
     expect(q(element, '[data-id="announce"]')).toBe(said);
-    expect(heard).toEqual(["Locked Bunk 1, Monday, Period 1."]);
+    expect(
+      written.map((text) => text.trim()).filter((text) => text !== "")
+    ).toEqual(["Locked Bunk 1, Monday, Period 1."]);
     expect(q(element, '[data-id="build-error"]')).toBeNull();
   });
 

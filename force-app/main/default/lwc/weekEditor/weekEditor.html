@@ -429,9 +429,14 @@
          column; with many bunks they scroll sideways together. -->
     <div class={belowClass} data-id="below">
       <div class="work" style={sheetStyle}>
-        <div class="slds-assistive-text" aria-live="polite" data-id="announce">
-          {announcement}
-        </div>
+        <!-- Written by writeAnnouncement, never by the template: drawing the editor again would write
+             the same words into the live region, and a screen reader may read them again. -->
+        <div
+          class="slds-assistive-text"
+          aria-live="polite"
+          data-id="announce"
+          lwc:dom="manual"
+        ></div>
 
         <slot name="outcome"></slot>
 
