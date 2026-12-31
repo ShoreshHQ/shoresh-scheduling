@@ -10,7 +10,7 @@
  * Set: error, rowSaves, seededNote, weeksFollowed, activityDetailsFor, runs,
  * changedOnServer, deleting, merging, sameLocation, sameLocationError. Called: loadSeason(),
  * readSaved(from), seasonsChanged(from, lead), holdPickers(), run(work, what), askFirst(question),
- * notSaved(records, name), showError(e), showSaveError(e, notDone, whether, work), showDoneButUnshown(e),
+ * notSaved(records, name), showError(e), showSaveError(e, notDone, whether, work, look), showDoneButUnshown(e),
  * tellUndone(work, said), workAgain(work), toast(text).
  *
  * Each save takes the place it was made from (page.place.now(), CORE-6.39) before it waits for
@@ -403,6 +403,9 @@ function requestWorks(request, seasonId) {
   return seasonId ? [wholeRequest("new row", request, seasonId)] : [];
 }
 
+/** Where to look first after a new row with no answer (CORE-6.25): the list is read again below. */
+const NEW_ROW_LOOK = "The list is read again: check it before adding it again.";
+
 async function saveOneRow(page, detail, from) {
   const {
     record,
@@ -471,7 +474,9 @@ async function saveOneRow(page, detail, from) {
         e,
         page.notSaved([record], name),
         page.changeSaved([record]),
-        work
+        work,
+        // A new row: its list is read again, and reloading would lose the words given back.
+        record.Id ? undefined : NEW_ROW_LOOK
       );
     }
   }

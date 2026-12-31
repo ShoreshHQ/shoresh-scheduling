@@ -1817,10 +1817,12 @@ describe("c-editable-table", () => {
       const blankName = (element, row = 2) =>
         field(element, row, "Name").value || "";
 
-      it("not there: its words come back", async () => {
-        expect(blankName(await unsure("Carpool", { list: ROWS }))).toBe(
-          "Carpool"
-        );
+      it("not there: its words come back, and that is said", async () => {
+        const element = await unsure("Carpool", { list: ROWS });
+        expect(blankName(element)).toBe("Carpool");
+        expect(
+          element.shadowRoot.querySelector('[data-id="announce"]').textContent
+        ).toMatch(/Carpool isn't in the list: what you typed is back\./);
       });
 
       it("made after all: it is a row, and the blank row stays empty", async () => {

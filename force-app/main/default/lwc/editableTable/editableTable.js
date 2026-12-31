@@ -153,13 +153,15 @@ function sameName(name) {
  *          switched to another scope (and not saved yet) change, so the screen can show those
  *          names to the other scopes' tables
  *   save   { record, seen, extras: { weeksOff, weeksBackOn, who }, seenWho, onSaved, onFailure,
- *          onDone } - one row: a new one with all its values, or a saved one with Id and changed
+ *          onUnknown, onRead, onDone } - one row: a new one with all its values, or a saved one with Id and changed
  *          fields only, and seen: those fields as the director saw them. weeksOff
  *          [{ target, week }, or { row: 0, week } for a new row], weeksBackOn [week exception
  *          Ids], who [{ target, targets }, or { row: 0, targets }]; seenWho: who it covered as
  *          seen, when who changed. The screen calls onSaved(result) with SetupTablesController
- *          .saveRow's answer, or onFailure() if it did not go through; then, once it has
- *          reloaded, onDone(), and the next row is sent.
+ *          .saveRow's answer, or onFailure() if it did not go through, or onUnknown() if no
+ *          answer came (CORE-6.25: a new row is then never handed back to send) and onRead() once
+ *          the list is read again after it; then, once it has reloaded, onDone(), and the next
+ *          row is sent.
  *   delete { recordId, name, onDeleted } - the screen calls onDeleted() once the row is deleted
  *          and the season read again; the table then says "Deleted <name>" and moves the
  *          cursor to the next row (else the one above, else the blank row)
@@ -394,9 +396,9 @@ export default class EditableTable extends LightningElement {
   }
 
   /**
-   * A new row with no answer, once the screen has tried to read what is there. Made after all, it
-   * shows as a row; not there (or the read failed, so nothing shows it), the words typed for it
-   * come back in the blank row, unless something has been typed there since (CORE-6.25). Only rows that weren't there when it was sent count, by name as Salesforce keeps
+   * A new row with no answer, once the screen has read what is there (told only after a read that
+   * worked). Made after all, it shows as a row; not there, the words typed for it come back in the
+   * blank row, and are said to, unless something has been typed there since (CORE-6.25). Only rows that weren't there when it was sent count, by name as Salesforce keeps
    * it (trimmed, any case).
    */
   unsureRead() {
@@ -412,6 +414,9 @@ export default class EditableTable extends LightningElement {
     );
     if (!made && !this.addRow.dirty) {
       this.addRow = { ...unsure.row, adding: false };
+      this.announce(
+        `${this.nameOf(unsure.row.values).trim()} isn't in the list: what you typed is back.`
+      );
     }
   }
 
