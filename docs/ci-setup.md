@@ -235,11 +235,11 @@ goes to GitHub, but for its one walk there (`skills/walk-the-screens`). Its buil
 finished pieces into one batch branch, runs the full `npm run ready` on that commit, pushes it and
 opens the one pull request.
 
-**`npm run ready`** (`scripts/ready.js`) runs here what the change can affect: CI's seconds-long
+**`npm run ready`** (`scripts/ready.js`) runs here what the change can affect, and before a push both Jest suites, every walk GitHub would run and Code Analyzer over `force-app` whole (a piece's `--piece` picks from them): CI's seconds-long
 checks and guards (read from `ci.yml`, so a new one is picked up), prettier, `npm ci --dry-run` for
 a changed lockfile, the Jest files related to the changed files plus the tests that read files as
 text, the changed engine's coverage line, the online app's types, lint, weekly cost and Worker tests,
-changed walk tests, the Rust core's format, Clippy and tests, and Code Analyzer on changed files
+every real-screen walk GitHub would run, the Rust core's format, Clippy and tests, and Code Analyzer on changed files
 where it is installed. A change it can't place runs a whole Jest suite; so does a file moved, renamed
 or deleted. The Worker's test files run all or none: after any fix to a file its jobs run for, every
 one of them runs again. It won't start on installed packages that aren't the lockfile's.
@@ -252,7 +252,7 @@ Don't take the lock yourself before running it. A pass is
 remembered for each check with the tree it passed on and which `ready` made it (in `.git/ready/`,
 never committed), so after a fix only what the fix can affect runs again. Only a full run where
 everything passed records the commit. It never counts as passed what it can't run: Windows and Linux,
-the Apex compile and tests, the full browser walk, and the core's long random camps and speed guard.
+the Apex compile and tests, the walks in GitHub's own Chrome, and the core's long random camps and speed guard.
 
 When it fails, it has still run everything it picked: it lists every failure with the command that
 reruns it (`npm run ready -- --only "<name>"`), and keeps what passed, the Jest and Worker files one

@@ -1,5 +1,5 @@
 /**
- * The screens that carry the shared look (c/tokens), at a desk's width and a phone's: each state
+ * The screens that carry the shared look (c/tokens), at a desk's width and the narrowest: each state
  * drawn, kept as a picture when PICTURES=<folder> says where, and checked that it all fits (FITS
  * below). The pictures are how a person judges the look, beside Generated Schedule; the checks
  * are what a person would have to see to know a button sits low or a message is cut.
@@ -15,7 +15,8 @@ import { weekOn } from "./week-screens.ts";
 import { menuGo } from "./menu-go.ts";
 
 export const DESK: Size = { width: 1440, height: 900 };
-export const PHONE: Size = { width: 390, height: 844, touch: true };
+/** The narrowest window there is (Greg: desktop only). */
+const NARROWEST: Size = { width: 768, height: 1024 };
 export const LEARNED = notYet(
   "LearnedController.getLearned",
   "LearnedController.getLearnedHistory"
@@ -331,7 +332,7 @@ export const LEARNED_ROWS = [
   }
 }));
 
-/** Each state of a group walked at a desk's width and at a phone's, and every one checked. */
+/** Each state of a group walked at a desk's width and at the narrowest, and every one checked. */
 export function fitWalk(
   group: string,
   define: (here: {
@@ -349,7 +350,7 @@ export function fitWalk(
     const chrome = useChrome();
     for (const [w, size] of [
       ["1440", DESK],
-      ["390", PHONE]
+      ["768", NARROWEST]
     ] as const) {
       define({
         w,

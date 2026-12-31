@@ -435,7 +435,11 @@ describe("CI-13: what it takes from CI's own files", () => {
       .join("\n");
     expect(said).toContain("Windows and Linux");
     expect(said).toContain("Apex");
-    expect(said).toContain("browser walk");
+    expect(said).toContain("real screens' walk");
+    const names = (f) => ready.onlyGitHub([f], filters).join("\n");
+    expect(names("core/engine/src/a.rs")).toContain("real screens' walk");
+    expect(names(`${LWC}/engine/build.js`)).toContain("random-camp");
+    expect(names("docs/licenses/x.txt")).toContain("real screens' walk");
   });
 });
 
@@ -446,6 +450,104 @@ describe("how ready says to run a walk", () => {
       `${path.join(ROOT, "skills/helper-brief/heavy-lock.sh")} run ${path.basename(ROOT)} `
     );
     expect(said).not.toContain("wip/");
+  });
+});
+
+describe("CI-13: before a push, whole suites, as GitHub runs them (2026-12-31)", () => {
+  const T = "cloudflare/app/test";
+  // The real context and pieces, on this repository: what each check runs for a change.
+  let kinds;
+  const runs = (piece, kind, ...files) => {
+    kinds ??= [false, true].map((asPiece) => {
+      const ctx = ready.context(ROOT, "HEAD", "");
+      made.push(ctx.tmp);
+      ctx.piece = asPiece;
+      return ready.pieces(ctx);
+    });
+    const one = kinds[Number(piece)].find((p) => p.kind === kind);
+    return [...one.select(files)];
+  };
+  const walks = fs
+    .readdirSync(path.join(ROOT, T))
+    .filter((f) => f.endsWith(".test.ts")).length;
+
+  it("every walk, whenever GitHub would walk the screens", () => {
+    for (const f of [
+      `${LWC}/barNote/barNote.js`,
+      `${T}/walk.test.ts`,
+      `${T}/stand-ins-page.ts`,
+      "core/engine/src/a.rs",
+      "package.json",
+      "NOTICE"
+    ]) {
+      expect([f, runs(false, "walk", f).length]).toEqual([f, walks]);
+    }
+    expect(runs(false, "walk", "docs/x.md")).toEqual([]);
+    expect(runs(true, "walk", `${T}/walk.test.ts`)).toEqual([
+      `${T}/walk.test.ts`
+    ]);
+  });
+
+  it("both Jest suites and the engines' coverage, unless only words changed", () => {
+    const f = "scripts/ready.js";
+    const all = runs(false, "jest", f);
+    expect(all).toContain(`${LWC}/barNote/__tests__/barNote.test.js`);
+    expect(all).toContain("scripts/__tests__/ready.test.js");
+    expect(runs(false, "jest as if namespaced", f)).toContain(
+      `${LWC}/barNote/__tests__/barNote.test.js`
+    );
+    expect(runs(false, "coverage:engine", f)).toHaveLength(1);
+    expect(runs(true, "coverage:engine", f)).toEqual([]);
+    expect(runs(true, "jest as if namespaced", f)).toEqual([]);
+    expect(runs(false, "jest as if namespaced", "docs/x.md")).toEqual([]);
+    expect(runs(false, "jest", "docs/x.md").length).toBeLessThan(all.length);
+  });
+
+  it("all of force-app through Code Analyzer; a piece's own files only", () => {
+    const f = `${LWC}/barNote/barNote.js`;
+    expect(runs(false, "Code Analyzer", f)).toEqual(["force-app"]);
+    expect(runs(true, "Code Analyzer", f)).toEqual([f]);
+    expect(runs(false, "Code Analyzer", "docs/x.md")).toEqual([]);
+  });
+});
+
+describe("CI-13: the walks a change to a shared part reaches", () => {
+  const TEST = "cloudflare/app/test";
+  const root = made_({
+    [`${LWC}/barNote/barNote.html`]: "<template></template>",
+    [`${LWC}/scheduleBar/scheduleBar.html`]: "<c-bar-note></c-bar-note>",
+    [`${LWC}/specialSchedule/specialSchedule.html`]:
+      "<c-schedule-bar></c-schedule-bar>",
+    [`${LWC}/words/words.js`]: "",
+    [`${LWC}/versions/versions.js`]: 'import { say } from "c/words";',
+    [`${LWC}/versions/__tests__/v.test.js`]: 'import "c/barNote";',
+    [`${LWC}/campSetup/campSetup.html`]:
+      "<c-special-schedule></c-special-schedule><c-versions></c-versions>",
+    [`${TEST}/frame.test.ts`]: 'open("Camp Setup")',
+    [`${TEST}/special.test.ts`]: 'open("Special Schedule")',
+    [`${TEST}/fit.test.ts`]: 'import { shot } from "./fit.ts";',
+    [`${TEST}/fit.ts`]: 'page.locator("c-special-schedule")',
+    [`${TEST}/versions.test.ts`]: 'open("versions")'
+  });
+  const walks = (...changed) => ready.walksFor(changed, root).sort();
+
+  it("the screens built from it, and what a walk's own helper names (2026-12-31)", () => {
+    expect(walks(`${LWC}/barNote/barNote.js`)).toEqual([
+      "app/test/fit.test.ts",
+      "app/test/special.test.ts"
+    ]);
+  });
+
+  it("the frame round every screen only when the frame itself changed", () => {
+    expect(walks(`${LWC}/campSetup/campSetup.js`)).toEqual([
+      "app/test/frame.test.ts"
+    ]);
+  });
+
+  it("a screen that imports it, and never one only its tests name", () => {
+    expect(walks(`${LWC}/words/words.js`)).toEqual([
+      "app/test/versions.test.ts"
+    ]);
   });
 });
 

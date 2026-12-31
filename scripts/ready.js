@@ -198,27 +198,81 @@ function staleInstall(root, dir = "") {
     : "";
 }
 
-/** Walk test files that name a changed screen: run by hand, or all of them on GitHub. */
+/** Holds every screen, so a part's change isn't one to it (its own is). */
+const FRAME = "campSetup";
+
+/** The changed components and every one built from them, by a tag or an import, up to the frame. */
+function builtFrom(changed, root) {
+  const reached = new Set(changed);
+  const dir = path.join(root, LWC);
+  if (!reached.size || !fs.existsSync(dir)) return reached;
+  const uses = new Map();
+  for (const name of fs.readdirSync(dir)) {
+    const folder = path.join(dir, name);
+    if (!fs.statSync(folder).isDirectory()) continue;
+    const text = fs
+      .readdirSync(folder)
+      .filter((f) => /\.(html|js|css)$/.test(f))
+      .map((f) => read(path.join(folder, f)))
+      .join("\n");
+    const parts = [
+      ...[...text.matchAll(/<c-([a-z0-9-]+)/g)].map((m) =>
+        m[1].replace(/-([a-z0-9])/g, (_, c) => c.toUpperCase())
+      ),
+      ...[...text.matchAll(/["']c\/(\w+)["']/g)].map((m) => m[1])
+    ];
+    uses.set(name, new Set(parts));
+  }
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const [name, parts] of uses) {
+      if (
+        name === FRAME ||
+        reached.has(name) ||
+        ![...parts].some((p) => reached.has(p))
+      )
+        continue;
+      reached.add(name);
+      grew = true;
+    }
+  }
+  return reached;
+}
+
+/**
+ * Walk test files that name a changed screen, or one built from a changed part, themselves or in a
+ * helper they import: run by hand, or all of them on GitHub.
+ */
 function walksFor(changed, root) {
   const dir = "cloudflare/app/test";
   if (!fs.existsSync(path.join(root, dir))) return [];
   const names = new Set();
+  const parts = new Set();
   for (const file of changed) {
     if (file.includes("__tests__") || file.startsWith(dir)) continue;
     const lwc = file.startsWith(LWC) && file.slice(LWC.length).split("/")[0];
-    if (lwc) {
-      // As written in a tag or a path, and as a heading says it ("Camp Setup").
-      names.add(lwc);
-      names.add(lwc.replace(/[A-Z]/g, (c) => `[ -]?${c}`));
-    } else if (/^(cloudflare\/app|screens)\//.test(file)) {
+    if (lwc) parts.add(lwc);
+    else if (/^(cloudflare\/app|screens)\//.test(file)) {
       names.add(path.basename(file).split(".")[0]);
     }
   }
+  for (const lwc of builtFrom(parts, root)) {
+    // As written in a tag or a path, and as a heading says it ("Camp Setup").
+    names.add(lwc);
+    names.add(lwc.replace(/[A-Z]/g, (c) => `[ -]?${c}`));
+  }
+  const whole = (f) => {
+    const text = read(path.join(root, dir, f));
+    const helpers = [...text.matchAll(/from "\.\/([\w-]+\.ts)"/g)];
+    return [text, ...helpers.map((m) => read(path.join(root, dir, m[1])))].join(
+      "\n"
+    );
+  };
   return fs
     .readdirSync(path.join(root, dir))
     .filter((f) => f.endsWith(".test.ts"))
     .filter((f) => {
-      const text = read(path.join(root, dir, f));
+      const text = whole(f);
       return [...names].some((n) => new RegExp(`\\b${n}\\b`, "i").test(text));
     })
     .map((f) => `app/test/${f}`);
@@ -233,6 +287,12 @@ function onlyScripts(before, after) {
     return false;
   }
 }
+
+const WALKS = "cloudflare/app/test/";
+
+/** Whether GitHub walks the real screens for these files, by its own filters. */
+const walksScreens = (files, { core, screens }) =>
+  files.some((f) => [core, screens].some((r) => !r || r.test(f)));
 
 /** The heading over the walks to run: each here, in a turn of one's own. */
 function walkAdvice(root) {
@@ -514,6 +574,10 @@ function pieces(ctx) {
     "npx",
     ["sfdx-lwc-jest", "--", "--maxWorkers=2", ...args]
   ];
+  // Before a push nothing is picked: whole suites run, as on GitHub, unless only words changed. A
+  // pick can miss a test, and GitHub then finds it first (2026-12-31). A piece picks.
+  const whole = (files) =>
+    !ctx.piece && !files.every((f) => WORDS_ONLY.test(f));
   for (const engine of ["engine", "electiveEngine", "importEngine"]) {
     const folder = `${LWC}${engine}/`;
     const tests = () =>
@@ -523,7 +587,7 @@ function pieces(ctx) {
           .filter((f) => f.endsWith(".js"))
           .map((f) => folder + f)
       );
-    check(`coverage:${engine}`, (f) => f.startsWith(folder), {
+    check(`coverage:${engine}`, (f) => whole([f]) || f.startsWith(folder), {
       heavy: true,
       // What it runs is proved for "jest" too, once it has passed.
       covers: tests,
@@ -564,19 +628,23 @@ function pieces(ctx) {
       passed: (units) => jestPassed(report(), units, root)
     });
   };
-  jestFiles("jest", (files) => ctx.jestUnits(files));
+  jestFiles("jest", (files) =>
+    whole(files) ? ctx.allJest() : ctx.jestUnits(files)
+  );
   jestFiles(
     "jest as if namespaced",
     (files) =>
-      ctx
-        .relevant(files)
-        .some((f) =>
-          /^(force-app\/main\/default\/lwc\/|jest\/|jest\.namespaced|package)/.test(
-            f
-          )
-        )
-        ? ctx.namespacedUnits(files)
-        : new Set(),
+      whole(files)
+        ? ctx.allNamespaced()
+        : ctx
+              .relevant(files)
+              .some((f) =>
+                /^(force-app\/main\/default\/lwc\/|jest\/|jest\.namespaced|package)/.test(
+                  f
+                )
+              )
+          ? ctx.namespacedUnits(files)
+          : new Set(),
     ["--config", "jest.namespaced.config.js", "--passWithNoTests"]
   );
 
@@ -677,17 +745,25 @@ function pieces(ctx) {
     kind: "walk",
     heavy: true,
     here: installed,
-    // A walk test that changed must pass here first (skills/walk-the-screens).
+    // Before a push, all that GitHub would walk; for a piece, the walk tests it changed.
     select: (files) =>
-      new Set(
-        files.filter(
-          (f) =>
-            /^cloudflare\/app\/test\/[\w-]+\.test\.ts$/.test(f) &&
-            fs.existsSync(path.join(root, f))
-        )
-      ),
+      ctx.piece
+        ? new Set(
+            files.filter(
+              (f) =>
+                f.startsWith(WALKS) &&
+                f.endsWith(".test.ts") &&
+                fs.existsSync(path.join(root, f))
+            )
+          )
+        : ctx.allWalks(files),
     steps: () => [...wasm, inApp("node", ["app/build.ts"])],
-    each: testFile
+    // With pictures, as GitHub takes them: that is more code to fail.
+    each: (unit) => {
+      const [cmd, args, options] = testFile(unit);
+      const env = { PICTURES: path.join(ctx.tmp, "pictures") };
+      return [cmd, args, { ...options, env }];
+    }
   });
 
   // Salesforce Code Analyzer. Not installed is listed and recorded past; "couldn't ask" is not.
@@ -713,16 +789,16 @@ function pieces(ctx) {
   add({
     kind: "Code Analyzer",
     ...analyzer,
-    // Its own settings changed: all of force-app, as CI scans it.
-    select: (files) =>
-      new Set(
-        files.includes("code-analyzer.yml")
-          ? ["force-app"]
-          : files.filter(
-              (f) =>
-                f.startsWith("force-app/") && fs.existsSync(path.join(root, f))
-            )
-      ),
+    // Before a push, or when its own settings change: all of force-app, as GitHub scans it.
+    select: (files) => {
+      const own = files.filter((f) =>
+        /^(force-app\/|code-analyzer\.yml$)/.test(f)
+      );
+      if (!ctx.piece || ctx.changed?.includes("code-analyzer.yml")) {
+        return new Set(own.length ? ["force-app"] : []);
+      }
+      return new Set(own.filter((f) => fs.existsSync(path.join(root, f))));
+    },
     steps: (units) => [
       [
         "sf",
@@ -746,21 +822,23 @@ function pieces(ctx) {
 
 /** What only GitHub (or the test org) can say about these files: never counted as passed. */
 function onlyGitHub(changed, filters) {
-  const lines = [];
-  if (changed.every((f) => WORDS_ONLY.test(f))) return ["Windows and Linux"];
-  lines.push("Windows and Linux (the connector's tests and the core there)");
+  const walked = walksScreens(changed, filters);
+  if (!walked && changed.every((f) => WORDS_ONLY.test(f))) {
+    return ["Windows and Linux"];
+  }
+  const lines = [
+    "Windows and Linux (the connector's tests, on other Node versions too, and the core there)",
+    "a clean download: npm ci and each build from nothing, and GitHub's time limits on slower machines"
+  ];
   if (changed.some((f) => f.startsWith("force-app/"))) {
     lines.push(
       "Apex: whether it compiles, and its tests (the test org, in the batch)"
     );
   }
-  if (!filters.screens || changed.some((f) => filters.screens.test(f))) {
-    lines.push("the full browser walk of the real screens");
+  if (walked) {
+    lines.push("the real screens' walk in GitHub's own Linux Chrome");
   }
-  if (
-    !filters.core ||
-    changed.some((f) => /^(core|rulebook|cloudflare|screens)\//.test(f))
-  ) {
+  if (!filters.core || changed.some((f) => filters.core.test(f))) {
     lines.push(
       "the long random-camp comparison and the speed guard of the core"
     );
@@ -875,6 +953,11 @@ function context(root, main, prBody) {
   };
   let tests;
   let workerTests;
+  const walks = () =>
+    fs
+      .readdirSync(path.join(root, WALKS))
+      .filter((f) => f.endsWith(".test.ts"))
+      .map((f) => WALKS + f);
   let namespacedTests;
   let analyzer;
   const related = (files, config = []) =>
@@ -922,6 +1005,15 @@ function context(root, main, prBody) {
         tests: (workerTests ??= split.universe("cloudflare", root)),
         filter: filters.worker
       }),
+    allJest: () => new Set((tests ??= split.universe("jest", root))),
+    allNamespaced: () =>
+      new Set(
+        (namespacedTests ??= jestList([
+          "--config",
+          "jest.namespaced.config.js"
+        ]))
+      ),
+    allWalks: (files) => new Set(walksScreens(files, filters) ? walks() : []),
     hasAnalyzer: () => {
       if (analyzer === undefined) analyzer = analyzerInstalled();
       return analyzer;
@@ -1209,7 +1301,7 @@ async function main(argv, root, make = context, work = pieces) {
     "Only GitHub can check (not passed until it does)",
     onlyGitHub(changed, ctx.filters)
   );
-  list(walkAdvice(root), walks);
+  if (ctx.piece) list(walkAdvice(root), walks);
   if (planOnly) return 0;
   if (only && !failed.length && !notHere.some((n) => n.blocks)) {
     console.log(
