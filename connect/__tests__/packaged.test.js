@@ -23,8 +23,9 @@ const LIMIT = 90000;
 const ANSWERED_WITHIN = 30000;
 
 // Loaded with node's -r. A program outside the test's folder is "not installed" (the real error,
-// from a name that isn't there), and noted. Windows's dialog is the one program the connector
-// starts by a full path, so its stand-in takes its place here.
+// from a name that isn't there), and noted. The connector starts programs only with spawn and
+// execFile, so every other way to start one is refused outright. Windows's dialog is the one
+// program the connector starts by a full path, so its stand-in takes its place here.
 const FENCE = `
 const cp = require("child_process");
 const fs = require("fs");
@@ -58,6 +59,12 @@ for (const name of ["spawn", "execFile"]) {
   cp[name] = (file, args, options, ...rest) => {
     const [f, a] = fenced(file, args, options);
     return real(f, a, options, ...rest);
+  };
+}
+for (const name of ["exec", "execSync", "execFileSync", "spawnSync", "fork"]) {
+  cp[name] = () => {
+    fs.appendFileSync(path.join(__dirname, "refused.log"), name + "\\n");
+    throw new Error(name + " is refused by the test's guard");
   };
 }
 `;
@@ -277,6 +284,42 @@ function start(installed) {
   return { request, tool, stop };
 }
 
+// Windows can hold a program's file (node.exe) for a moment after it ends.
+const remove = (folder) =>
+  fs.rmSync(folder, {
+    recursive: true,
+    force: true,
+    maxRetries: 10,
+    retryDelay: 100
+  });
+
+/** node run under the guard with the script, in the package: its output, or what went wrong. */
+function guarded(installed, source) {
+  return new Promise((resolve) => {
+    const child = spawn(
+      "node",
+      [
+        "-r",
+        path.join(installed.root, "fence.js"),
+        "-e",
+        source,
+        installed.pack
+      ],
+      {
+        cwd: installed.pack,
+        env: bareEnv(installed.root),
+        timeout: ANSWERED_WITHIN
+      }
+    );
+    let text = "";
+    child.stdout.on("data", (c) => (text += c));
+    let err = "";
+    child.stderr.on("data", (c) => (err += c));
+    child.on("error", (e) => resolve(e.message));
+    child.on("close", (code) => resolve(code === 0 ? text : err));
+  });
+}
+
 /** fn with the connector running; stopped, and its folder deleted, pass or fail. */
 async function withConnector(options, fn) {
   const installed = install(options);
@@ -286,7 +329,7 @@ async function withConnector(options, fn) {
     await fn(app, installed);
   } finally {
     await app.stop();
-    fs.rmSync(installed.root, { recursive: true, force: true });
+    remove(installed.root);
   }
 }
 
@@ -387,25 +430,39 @@ describe("the packaged connector, installed from nothing", () => {
             process.exitCode = 1;
           });
         `;
-        const said = await new Promise((resolve) => {
-          const child = spawn("node", ["-e", load, installed.pack], {
-            cwd: installed.pack,
-            env: bareEnv(installed.root),
-            timeout: ANSWERED_WITHIN
-          });
-          let text = "";
-          child.stdout.on("data", (c) => (text += c));
-          let err = "";
-          child.stderr.on("data", (c) => (err += c));
-          child.on("error", (e) => resolve(e.message));
-          // pdf.js says on the way that it lacks the optional canvas package (pdfPages.js).
-          child.on("close", (code) =>
-            resolve(code === 0 && text.endsWith("loaded") ? "loaded" : err)
-          );
-        });
-        expect(said).toBe("loaded");
+        // pdf.js says on the way that it lacks the optional canvas package (pdfPages.js).
+        expect(await guarded(installed, load)).toMatch(/loaded$/);
+        expect(installed.refused()).toEqual([]);
       } finally {
-        fs.rmSync(installed.root, { recursive: true, force: true });
+        remove(installed.root);
+      }
+    },
+    LIMIT
+  );
+
+  it(
+    "theGuardRefusesEveryOtherWayToStartAProgram",
+    async () => {
+      const installed = install();
+      const ways = ["exec", "execSync", "execFileSync", "spawnSync", "fork"];
+      try {
+        // Each would start this node, to do nothing, were it let through.
+        const tries = `
+          const cp = require("child_process");
+          const refused = ${JSON.stringify(ways)}.filter((way) => {
+            try {
+              cp[way](process.execPath, []);
+              return false;
+            } catch (e) {
+              return /refused by the test's guard/.test(e.message);
+            }
+          });
+          process.stdout.write(refused.join());
+        `;
+        expect(await guarded(installed, tries)).toBe(ways.join());
+        expect(installed.refused()).toEqual(ways);
+      } finally {
+        remove(installed.root);
       }
     },
     LIMIT
