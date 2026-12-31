@@ -17,12 +17,7 @@ const {
   PERSON_DECIDES,
   call: callAs
 } = require("../client");
-const {
-  frontDoor,
-  door,
-  DECIDES,
-  DECIDES_ONLY
-} = require("./helpers/front-door");
+const { frontDoor, door, DECIDES, DECIDES_ONLY } = require("./data/frontDoor");
 const { sfPath, sfCommand, sfEnv } = require("../sfProcess");
 // A camp without a namespace (an org deployed without it); namespaces are camp.test.js's.
 // A packaged camp: the namespace Salesforce says, handed to the screens' modules.
@@ -513,6 +508,12 @@ describe("Shoresh for AI tools and the command line", () => {
         " ›   Warning: @salesforce/cli update available.\nHTTP/1.1 200\nx-request-id: 1\n\nok"
       )
     ).toEqual({ status: 200, body: "ok" });
+    door.shows("read_final_elective_seats", {
+      sent: [["GET", "/services/apexrest/v1/elective_seats"]],
+      told: [
+        "Salesforce didn't answer just now. Nothing was changed. Try again in a moment."
+      ]
+    });
   });
 
   it("neverShowsTheSignIn: no sign-in passes through Shoresh's code, and none is written down", async () => {
@@ -745,6 +746,90 @@ describe("Shoresh for AI tools and the command line", () => {
       expect(done.ok).toBe(ok);
       expect(done.text).toContain(said.error || said.unchanged);
     }
+    door.shows("try_another_option", {
+      sent: [
+        [
+          "GET",
+          "/services/apexrest/HereComesThe/v1/build_week?season=Summer+2026&week=Week+1"
+        ],
+        [
+          "POST",
+          "/services/apexrest/HereComesThe/v1/build_week",
+          {
+            season: "Summer 2026",
+            week: "Week 1",
+            action: "TryAnother",
+            revision: "r1",
+            option: 2,
+            days: []
+          }
+        ]
+      ],
+      told: ["Done with Week 1. 3 of 4 placed.", "Season used: Summer 2026."]
+    });
+    door.shows("bring_back_option", {
+      sent: [
+        [
+          "GET",
+          "/services/apexrest/HereComesThe/v1/build_week?season=Summer+2026&week=Week+1"
+        ],
+        [
+          "POST",
+          "/services/apexrest/HereComesThe/v1/build_week",
+          {
+            season: "Summer 2026",
+            week: "Week 1",
+            option: 2,
+            action: "BringBack",
+            revision: "r1",
+            days: []
+          }
+        ]
+      ],
+      told: ["Done with Week 1. 3 of 4 placed.", "Season used: Summer 2026."]
+    });
+    door.shows("fill_open_cells", {
+      sent: [
+        [
+          "GET",
+          "/services/apexrest/HereComesThe/v1/build_week?season=Summer+2026&week=Week+1"
+        ],
+        [
+          "POST",
+          "/services/apexrest/HereComesThe/v1/build_week",
+          {
+            season: "Summer 2026",
+            week: "Week 1",
+            action: "FillOpen",
+            revision: "r1",
+            option: 2,
+            days: []
+          }
+        ]
+      ],
+      told: ["Done with Week 1. 3 of 4 placed.", "Season used: Summer 2026."]
+    });
+    door.shows("start_over_week", {
+      sent: [
+        [
+          "GET",
+          "/services/apexrest/HereComesThe/v1/build_week?season=Summer+2026&week=Week+1"
+        ],
+        [
+          "POST",
+          "/services/apexrest/HereComesThe/v1/build_week",
+          {
+            season: "Summer 2026",
+            week: "Week 1",
+            action: "StartOver",
+            revision: "r1",
+            option: 2,
+            days: []
+          }
+        ]
+      ],
+      told: ["Done with Week 1. 3 of 4 placed.", "Season used: Summer 2026."]
+    });
   });
 
   // API-1.135, API-1.136
@@ -810,6 +895,28 @@ describe("Shoresh for AI tools and the command line", () => {
     });
     expect(after.ok).toBe(true);
     expect(after.text).toBe("Changed.");
+    door.shows("read_electives_list", {
+      sent: [["GET", "/services/apexrest/HereComesThe/v1/electives_list"]],
+      told: [
+        "This elective set's rows on the Electives list as they are now. Its marks are the list's: anything not listed, Shoresh didn't find.",
+        '{\n  "electives": [\n    {\n      "activity": "Swim",\n      "look": "Choose how many seats \\"Swim\\" has"\n    }\n  ]\n}'
+      ]
+    });
+    door.shows("change_elective", {
+      sent: [
+        [
+          "POST",
+          "/services/apexrest/HereComesThe/v1/change_elective",
+          {
+            activity: "Swim",
+            fields: { seats: "(blank)" },
+            seen: { seats: "2" }
+          }
+        ],
+        ["GET", "/services/apexrest/HereComesThe/v1/electives_list"]
+      ],
+      told: ["Changed."]
+    });
   });
 
   // API-1.131, API-1.132, API-1.133
@@ -884,6 +991,35 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(no.ok).toBe(false);
     expect(refused.length).toBe(1);
     expect(JSON.parse(refused[0].stdin).new_name).toBe("Pots");
+    door.shows("read_linked_choices", {
+      sent: [
+        [
+          "GET",
+          "/services/apexrest/HereComesThe/v1/linked_choices?season=Summer+2026"
+        ]
+      ],
+      told: [
+        "This elective set's linked choices, as the editor beside the Electives list shows them now. Its marks are the editor's: anything not listed, Shoresh didn't find.",
+        '{\n  "got": {\n    "elective_set": "Chugim",\n    "set_id": "s1",\n    "setup": {},\n    "labels": [],\n    "places": {\n      "cells": []\n    }\n  },\n  "how": {\n    "activity": "Pottery"\n  }\n}',
+        "Season used: Summer 2026."
+      ]
+    });
+    door.shows("make_linked_choice", {
+      sent: [
+        ["GET", "/services/apexrest/HereComesThe/v1/linked_choices"],
+        [
+          "POST",
+          "/services/apexrest/HereComesThe/v1/make_linked_choice",
+          {
+            activity: "Pottery",
+            times: [{ day: "Monday", time: "Period 1" }],
+            name: "Pottery · Mon 9:00"
+          }
+        ],
+        ["GET", "/services/apexrest/HereComesThe/v1/linked_choices"]
+      ],
+      told: ["Made it."]
+    });
   });
 
   // API-1.19
@@ -1060,6 +1196,30 @@ describe("Shoresh for AI tools and the command line", () => {
       text: `That option can't be built. ${DECIDES}`
     });
     expect(cannot).toHaveLength(1);
+    door.shows("build_week", {
+      sent: [
+        [
+          "GET",
+          "/services/apexrest/HereComesThe/v1/build_week?season=Summer+2026&week=Week+1"
+        ],
+        [
+          "POST",
+          "/services/apexrest/HereComesThe/v1/build_week",
+          {
+            season: "Summer 2026",
+            week: "Week 1",
+            revision: "r1",
+            option: 1,
+            days: []
+          }
+        ],
+        [
+          "GET",
+          "/services/apexrest/HereComesThe/v1/week_checks?season=Summer+2026&week=Week+1"
+        ]
+      ],
+      told: ["Built Week 1.", "Season used: Summer 2026."]
+    });
   });
 
   // API-1.20
@@ -1223,6 +1383,38 @@ describe("Shoresh for AI tools and the command line", () => {
       ...asked,
       line: { k: "under|a1|2|4", s: "under|a1", n: 2 }
     });
+    door.shows("read_week_checks", {
+      sent: [
+        [
+          "GET",
+          "/services/apexrest/HereComesThe/v1/week_checks?season=Summer+2026&week=Week+1&program=Main"
+        ]
+      ],
+      told: [
+        "The counter for this week on its screen (Generated Schedule or Manual Build), exactly as the screen shows it now. These are all of Shoresh's checks of the week: anything not listed, Shoresh didn't find.",
+        '{\n  "placed": "3 of 4 placed"\n}',
+        "Season used: Summer 2026."
+      ]
+    });
+    door.shows("accept_line", {
+      sent: [
+        [
+          "GET",
+          "/services/apexrest/v1/week_checks?season=Summer+2026&week=Week+1&program=Main"
+        ],
+        [
+          "POST",
+          "/services/apexrest/v1/accept_line",
+          {
+            season: "Summer 2026",
+            week: "Week 1",
+            program: "Main",
+            line: { k: "under|a1|2|4", s: "under|a1", n: 2 }
+          }
+        ]
+      ],
+      told: ["Accepted: Swim, 2 of 4.", "Season used: Summer 2026."]
+    });
   });
 
   // API-1.18: the inputs a read declares are the one list it sends from.
@@ -1372,6 +1564,16 @@ describe("Shoresh for AI tools and the command line", () => {
       versions: versionWords
     });
     expect(JSON.parse(none.text).versions).toBe("None yet");
+    door.shows("list_versions", {
+      sent: [
+        ["GET", "/services/apexrest/v1/versions?season=Summer+2026&week=Week+1"]
+      ],
+      told: [
+        "The Versions panel's list for this week, exactly as it is now. These are the only versions there are.",
+        '{\n  "week": "Week 1",\n  "program": "Main",\n  "versions": "None yet"\n}',
+        "Season used: Summer 2026."
+      ]
+    });
   });
 
   // API-1.33, API-1.34
@@ -1428,6 +1630,56 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(refused.text).toMatch(
       /^Published Oct 18, 2:40 PM wasn't deleted\. /
     );
+    door.shows("save_version", {
+      sent: [
+        [
+          "POST",
+          "/services/apexrest/v1/save_version",
+          {
+            season: "Summer 2026",
+            week: "Week 1",
+            program: "Main",
+            name: "Before the trip"
+          }
+        ]
+      ],
+      told: ["Saved Before the trip.", "Season used: Summer 2026."]
+    });
+    door.shows("restore_version", {
+      sent: [
+        [
+          "POST",
+          "/services/apexrest/v1/restore_version",
+          {
+            season: "Summer 2026",
+            week: "Week 1",
+            program: "Main",
+            version: "Before Restore",
+            saved: "2026-10-31T19:40:00.000Z"
+          }
+        ]
+      ],
+      told: ["Restored Before Restore.", "Season used: Summer 2026."]
+    });
+    door.shows("rename_version", {
+      sent: [
+        [
+          "POST",
+          "/services/apexrest/v1/rename_version",
+          {
+            season: "Summer 2026",
+            week: "Week 1",
+            program: "Main",
+            version: "Before the trip",
+            name: "Trip week"
+          }
+        ]
+      ],
+      told: [
+        "Renamed Before the trip to Trip week.",
+        "Season used: Summer 2026."
+      ]
+    });
   });
 
   // API-1.36, API-1.37, LOCK-4.7
@@ -1479,6 +1731,23 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(conflict.text).toBe(
       `Someone else published or unpublished this week at the same moment, so nothing was unpublished. ${DECIDES}`
     );
+    door.shows("unlock_cells", {
+      sent: [
+        [
+          "POST",
+          "/services/apexrest/v1/unlock_cells",
+          {
+            season: "Summer 2026",
+            week: "Week 1",
+            program: "Main",
+            day: "Monday",
+            group: "all",
+            seen: "1,1"
+          }
+        ]
+      ],
+      told: ["Unlocked Monday.", "Season used: Summer 2026."]
+    });
   });
 
   // API-1.108: every answer says which season Shoresh used, named or not, and the MCP answer
@@ -1508,6 +1777,12 @@ describe("Shoresh for AI tools and the command line", () => {
       "Unpublished Week 1.",
       "Season used: Summer 2027."
     ]);
+    door.shows("unpublish_week", {
+      sent: [
+        ["POST", "/services/apexrest/v1/unpublish_week", { week: "Week 1" }]
+      ],
+      told: ["Unpublished Week 1.", "Season used: Summer 2027."]
+    });
   });
 
   // WEEK-1.7
@@ -2000,6 +2275,99 @@ describe("Shoresh for AI tools and the command line", () => {
     );
     expect(conflict.done.ok).toBe(false);
     expect(conflict.done.text).toMatch(/^Changed by someone else since/);
+    door.shows("change_cell_length", {
+      sent: [
+        [
+          "GET",
+          "/services/apexrest/v1/week_checks?season=Summer+2026&week=Week+1&program=Main"
+        ],
+        [
+          "POST",
+          "/services/apexrest/v1/move_cell",
+          {
+            season: "Summer 2026",
+            week: "Week 1",
+            program: "Main",
+            change: "Swim runs 1 time block · Bunk 1 · Monday · Period 1",
+            said: "",
+            runs: [
+              {
+                day: "2026-06-29",
+                groupId: "a0G000000000001AAA",
+                firstBlockId: "a0B000000000002AAA",
+                before: ["A:a0A000000000001AAA", "^A:a0A000000000001AAA"],
+                after: ["A:a0A000000000001AAA", ""],
+                blockIds: ["a0B000000000002AAA", "a0B000000000003AAA"],
+                locksBefore: ["", ""]
+              }
+            ]
+          }
+        ]
+      ],
+      told: ["Done.", "Season used: Summer 2026."]
+    });
+    door.shows("take_out_cell", {
+      sent: [
+        [
+          "GET",
+          "/services/apexrest/v1/week_checks?season=Summer+2026&week=Week+1&program=Main"
+        ],
+        [
+          "POST",
+          "/services/apexrest/v1/take_out_cell",
+          {
+            season: "Summer 2026",
+            week: "Week 1",
+            program: "Main",
+            change: "Cleared Art · Bunk 1 · Monday · Period 2",
+            said: "",
+            runs: [
+              {
+                day: "2026-06-29",
+                groupId: "a0G000000000001AAA",
+                firstBlockId: "a0B000000000003AAA",
+                before: ["A:a0A000000000002AAA"],
+                after: [""],
+                blockIds: ["a0B000000000003AAA"],
+                locksBefore: [""]
+              }
+            ]
+          }
+        ]
+      ],
+      told: ["Done.", "Season used: Summer 2026."]
+    });
+    door.shows("copy_cells", {
+      sent: [
+        [
+          "GET",
+          "/services/apexrest/v1/week_checks?season=Summer+2026&week=Week+1&program=Main"
+        ],
+        [
+          "POST",
+          "/services/apexrest/v1/copy_cells",
+          {
+            season: "Summer 2026",
+            week: "Week 1",
+            program: "Main",
+            change: "Pasted 2 activities · Bunk 2 · Monday · Period 1",
+            said: "1 left out: Art · Bunk 2 · Monday: locked.",
+            runs: [
+              {
+                day: "2026-06-29",
+                groupId: "a0G000000000002AAA",
+                firstBlockId: "a0B000000000002AAA",
+                before: ["A:a0A000000000002AAA"],
+                after: ["A:a0A000000000001AAA"],
+                blockIds: ["a0B000000000002AAA"],
+                locksBefore: [""]
+              }
+            ]
+          }
+        ]
+      ],
+      told: ["Done.", "Season used: Summer 2026."]
+    });
   });
 
   // LOCK-4.13
@@ -2118,6 +2486,31 @@ describe("Shoresh for AI tools and the command line", () => {
       expect(sent[0].args[3]).toBe(`/services/apexrest/v1/${name}`);
       expect(JSON.parse(sent[0].stdin)).toEqual(body);
     }
+    door.shows("read_special_days", {
+      sent: [
+        ["GET", "/services/apexrest/v1/read_special_days?season=Summer+2026"]
+      ],
+      told: [
+        "The special days and events now, and where they are. They hold no findings or problems.",
+        "Days",
+        "Season used: Summer 2026."
+      ]
+    });
+    door.shows("take_special_day_off_day", {
+      sent: [
+        [
+          "POST",
+          "/services/apexrest/v1/take_special_day_off_day",
+          {
+            special_day: "Field Day",
+            week: "Week 1",
+            day: "Tuesday",
+            seen: "Field Day"
+          }
+        ]
+      ],
+      told: ["Done"]
+    });
   });
 
   // API-1.75
@@ -2279,6 +2672,47 @@ describe("Shoresh for AI tools and the command line", () => {
       ].map((words) => `${words} ${DECIDES}`)
     );
     ownWords.forEach((sent) => expect(sent.seen).toHaveLength(1));
+    door.shows("place_special_event", {
+      sent: [
+        [
+          "GET",
+          "/services/apexrest/v1/week_checks?season=Summer+2026&week=Week+1&program=Main"
+        ],
+        [
+          "POST",
+          "/services/apexrest/v1/place_special_event",
+          {
+            season: "Summer 2026",
+            week: "Week 1",
+            program: "Main",
+            change:
+              "Placed Color War · Bunk 1 to Bunk 2 · Tuesday · Period 2 to Period 3",
+            said: "",
+            runs: [
+              {
+                day: "2026-06-30",
+                groupId: "a0G000000000001AAA",
+                firstBlockId: "a0B000000000003AAA",
+                before: ["A:a0A000000000002AAA", ""],
+                after: ["S:a0E000000000001AAA", "^S:a0E000000000001AAA"],
+                blockIds: ["a0B000000000003AAA", "a0B000000000004AAA"],
+                locksBefore: ["", ""]
+              },
+              {
+                day: "2026-06-30",
+                groupId: "a0G000000000002AAA",
+                firstBlockId: "a0B000000000003AAA",
+                before: ["A:a0A000000000001AAA", ""],
+                after: ["S:a0E000000000001AAA", "^S:a0E000000000001AAA"],
+                blockIds: ["a0B000000000003AAA", "a0B000000000004AAA"],
+                locksBefore: ["", ""]
+              }
+            ]
+          }
+        ]
+      ],
+      told: ["Done.", "Season used: Summer 2026."]
+    });
   });
 
   // API-1.154
@@ -2435,6 +2869,29 @@ describe("Shoresh for AI tools and the command line", () => {
       expect(sent[0].args[3]).toBe(`/services/apexrest/v1/${name}`);
       expect(JSON.parse(sent[0].stdin)).toEqual(body);
     }
+    door.shows("read_special_schedule", {
+      sent: [
+        [
+          "GET",
+          "/services/apexrest/v1/read_special_schedule?season=Summer+2026&special=Color+War"
+        ]
+      ],
+      told: [
+        "The special day's or event's own schedule now. It holds no findings or problems.",
+        "Plan",
+        "Season used: Summer 2026."
+      ]
+    });
+    door.shows("set_it_up", {
+      sent: [
+        [
+          "POST",
+          "/services/apexrest/v1/set_it_up",
+          { week: "Week 1", kind: "special event", name: "Carnival" }
+        ]
+      ],
+      told: ["Done"]
+    });
   });
 
   // API-1.66, API-1.67, API-1.68
@@ -2595,6 +3052,295 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(description).toContain(
       "unlock it with lock_elective_seat only when they ask for that"
     );
+    door.shows("read_elective_seats_now", {
+      sent: [
+        [
+          "GET",
+          "/services/apexrest/v1/elective_seats_now?season=Summer+2026&week=Week+1&elective_set=Chugim"
+        ]
+      ],
+      told: [
+        "The seats now, as the Elective Seats screen shows them: the Draft, or the Final seats when there is no Draft (it says which). They hold no findings or problems.",
+        "Seats",
+        "Season used: Summer 2026."
+      ]
+    });
+    door.shows("assign_elective_seats", {
+      no: {
+        sent: [
+          [
+            "GET",
+            "/services/apexrest/v1/assign_elective_seats?season=Summer+2026&week=Week+1&elective_set=Chugim"
+          ],
+          [
+            "POST",
+            "/services/apexrest/v1/assign_elective_seats",
+            {
+              season: "Summer 2026",
+              week: "Week 1",
+              elective_set: "Chugim",
+              seen: "r1:1",
+              seats: [
+                {
+                  camperId: "c1",
+                  day: "2027-07-05",
+                  blockId: "b1",
+                  offeringId: "o2",
+                  linkedChoiceId: null
+                },
+                {
+                  camperId: "c2",
+                  day: "2027-07-05",
+                  blockId: "b1",
+                  offeringId: "o1",
+                  linkedChoiceId: null
+                },
+                {
+                  camperId: "c3",
+                  day: "2027-07-05",
+                  blockId: "b1",
+                  offeringId: "o1",
+                  linkedChoiceId: null
+                },
+                {
+                  camperId: "c4",
+                  day: "2027-07-05",
+                  blockId: "b1",
+                  offeringId: "o2",
+                  linkedChoiceId: null
+                },
+                {
+                  camperId: "c1",
+                  day: "2027-07-06",
+                  blockId: "b1",
+                  offeringId: "o2",
+                  linkedChoiceId: null
+                },
+                {
+                  camperId: "c2",
+                  day: "2027-07-06",
+                  blockId: "b1",
+                  offeringId: "o1",
+                  linkedChoiceId: null
+                },
+                {
+                  camperId: "c3",
+                  day: "2027-07-06",
+                  blockId: "b1",
+                  offeringId: "o1",
+                  linkedChoiceId: null
+                },
+                {
+                  camperId: "c4",
+                  day: "2027-07-06",
+                  blockId: "b1",
+                  offeringId: "o2",
+                  linkedChoiceId: null
+                }
+              ],
+              dropped: [
+                { t: "2027-07-05|b1|d1", a: "a3", h: 0, m: 3 },
+                { t: "2027-07-06|b1|d1", a: "a3", h: 0, m: 3 }
+              ],
+              closed: []
+            }
+          ]
+        ],
+        told: [
+          "Nothing was done: the person said no on their screen to: This assigns seats in Chugim in Week 1, in the Draft: 20 seats placed from the campers' choices. There is no undo. Nothing else was changed. This is for the person to decide: tell them, and don't change anything to work around it."
+        ],
+        asked:
+          "In Salesforce: Pine Hollow (made up)\n\nThis assigns seats in Chugim in Week 1, in the Draft: 20 seats placed from the campers' choices. There is no undo."
+      },
+      yes: {
+        sent: [
+          [
+            "GET",
+            "/services/apexrest/v1/assign_elective_seats?season=Summer+2026&week=Week+1&elective_set=Chugim"
+          ],
+          [
+            "POST",
+            "/services/apexrest/v1/assign_elective_seats",
+            {
+              season: "Summer 2026",
+              week: "Week 1",
+              elective_set: "Chugim",
+              seen: "r1:1",
+              seats: [
+                {
+                  camperId: "c1",
+                  day: "2027-07-05",
+                  blockId: "b1",
+                  offeringId: "o2",
+                  linkedChoiceId: null
+                },
+                {
+                  camperId: "c2",
+                  day: "2027-07-05",
+                  blockId: "b1",
+                  offeringId: "o1",
+                  linkedChoiceId: null
+                },
+                {
+                  camperId: "c3",
+                  day: "2027-07-05",
+                  blockId: "b1",
+                  offeringId: "o1",
+                  linkedChoiceId: null
+                },
+                {
+                  camperId: "c4",
+                  day: "2027-07-05",
+                  blockId: "b1",
+                  offeringId: "o2",
+                  linkedChoiceId: null
+                },
+                {
+                  camperId: "c1",
+                  day: "2027-07-06",
+                  blockId: "b1",
+                  offeringId: "o2",
+                  linkedChoiceId: null
+                },
+                {
+                  camperId: "c2",
+                  day: "2027-07-06",
+                  blockId: "b1",
+                  offeringId: "o1",
+                  linkedChoiceId: null
+                },
+                {
+                  camperId: "c3",
+                  day: "2027-07-06",
+                  blockId: "b1",
+                  offeringId: "o1",
+                  linkedChoiceId: null
+                },
+                {
+                  camperId: "c4",
+                  day: "2027-07-06",
+                  blockId: "b1",
+                  offeringId: "o2",
+                  linkedChoiceId: null
+                }
+              ],
+              dropped: [
+                { t: "2027-07-05|b1|d1", a: "a3", h: 0, m: 3 },
+                { t: "2027-07-06|b1|d1", a: "a3", h: 0, m: 3 }
+              ],
+              closed: []
+            }
+          ],
+          [
+            "GET",
+            "/services/apexrest/v1/assign_elective_seats?season=Summer+2026&week=Week+1&elective_set=Chugim"
+          ],
+          [
+            "POST",
+            "/services/apexrest/v1/assign_elective_seats",
+            {
+              season: "Summer 2026",
+              week: "Week 1",
+              elective_set: "Chugim",
+              seen: "r1:1",
+              seats: [
+                {
+                  camperId: "c1",
+                  day: "2027-07-05",
+                  blockId: "b1",
+                  offeringId: "o2",
+                  linkedChoiceId: null
+                },
+                {
+                  camperId: "c2",
+                  day: "2027-07-05",
+                  blockId: "b1",
+                  offeringId: "o1",
+                  linkedChoiceId: null
+                },
+                {
+                  camperId: "c3",
+                  day: "2027-07-05",
+                  blockId: "b1",
+                  offeringId: "o1",
+                  linkedChoiceId: null
+                },
+                {
+                  camperId: "c4",
+                  day: "2027-07-05",
+                  blockId: "b1",
+                  offeringId: "o2",
+                  linkedChoiceId: null
+                },
+                {
+                  camperId: "c1",
+                  day: "2027-07-06",
+                  blockId: "b1",
+                  offeringId: "o2",
+                  linkedChoiceId: null
+                },
+                {
+                  camperId: "c2",
+                  day: "2027-07-06",
+                  blockId: "b1",
+                  offeringId: "o1",
+                  linkedChoiceId: null
+                },
+                {
+                  camperId: "c3",
+                  day: "2027-07-06",
+                  blockId: "b1",
+                  offeringId: "o1",
+                  linkedChoiceId: null
+                },
+                {
+                  camperId: "c4",
+                  day: "2027-07-06",
+                  blockId: "b1",
+                  offeringId: "o2",
+                  linkedChoiceId: null
+                }
+              ],
+              dropped: [
+                { t: "2027-07-05|b1|d1", a: "a3", h: 0, m: 3 },
+                { t: "2027-07-06|b1|d1", a: "a3", h: 0, m: 3 }
+              ],
+              closed: [],
+              confirm: "t1"
+            }
+          ],
+          [
+            "GET",
+            "/services/apexrest/v1/assign_elective_seats?season=Summer+2026&week=Week+1&elective_set=Chugim"
+          ]
+        ],
+        told: [
+          "Seats in Chugim in Week 1 are being saved: this takes a few minutes. Read them again to see how far it has got; nothing else can change them until it is done.",
+          "Season used: Summer 2026."
+        ],
+        asked:
+          "In Salesforce: Pine Hollow (made up)\n\nThis assigns seats in Chugim in Week 1, in the Draft: 20 seats placed from the campers' choices. There is no undo."
+      }
+    });
+    door.shows("move_elective_seat", {
+      sent: [
+        [
+          "POST",
+          "/services/apexrest/v1/move_elective_seat",
+          {
+            season: "Summer 2026",
+            week: "Week 1",
+            elective_set: "Chugim",
+            camper: "#12",
+            day: "Monday",
+            time: "Period 1",
+            elective: "Archery",
+            seen: "2"
+          }
+        ]
+      ],
+      told: ["Moved", "Season used: Summer 2026."]
+    });
   });
 
   // API-1.67, ELECT-4.13: an AI's Assign holds the seats beside a closed elective as the screen's
@@ -2779,6 +3525,44 @@ describe("Shoresh for AI tools and the command line", () => {
       expect(sent[0].args[3]).toBe(`/services/apexrest/v1/${name}`);
       expect(JSON.parse(sent[0].stdin)).toEqual(body);
     }
+    door.shows("lock_elective_seat", {
+      sent: [
+        [
+          "POST",
+          "/services/apexrest/v1/lock_elective_seat",
+          {
+            season: "Summer 2026",
+            week: "Week 1",
+            camper: "#12",
+            day: "Monday",
+            time: "Period 1",
+            locked: false,
+            seen: "3"
+          }
+        ]
+      ],
+      told: ["Done", "Season used: Summer 2026."]
+    });
+    door.shows("change_seats", {
+      sent: [
+        [
+          "POST",
+          "/services/apexrest/v1/change_seats",
+          { season: "Summer 2026", week: "Week 1", seen: "4" }
+        ]
+      ],
+      told: ["Done", "Season used: Summer 2026."]
+    });
+    door.shows("read_electives_to_clear", {
+      sent: [
+        ["GET", "/services/apexrest/v1/electives_to_clear?season=Summer+2026"]
+      ],
+      told: [
+        "The season's electives as the Clear shows them now. They hold no findings or problems.",
+        "Picture",
+        "Season used: Summer 2026."
+      ]
+    });
   });
 
   // API-1.65
@@ -2881,6 +3665,47 @@ describe("Shoresh for AI tools and the command line", () => {
     );
     expect(conflict.done.ok).toBe(false);
     expect(conflict.done.status).toBe(409);
+    door.shows("rainy_day", {
+      sent: [
+        [
+          "GET",
+          "/services/apexrest/v1/week_checks?season=Summer+2026&week=Week+1&program=Main"
+        ],
+        [
+          "POST",
+          "/services/apexrest/v1/rainy_day",
+          {
+            season: "Summer 2026",
+            week: "Week 1",
+            program: "Main",
+            change: "Rainy Monday",
+            said: "1 switched to rain plans, 1 locked, left as is",
+            runs: [
+              {
+                day: "2026-06-29",
+                groupId: "a0G000000000001AAA",
+                firstBlockId: "a0B000000000002AAA",
+                before: ["A:a0A000000000003AAA"],
+                after: ["A:a0A000000000002AAA"],
+                blockIds: ["a0B000000000002AAA"],
+                locksBefore: [""]
+              }
+            ],
+            rain: [
+              {
+                day: "2026-06-29",
+                cells: [
+                  "a0G000000000001AAA|a0B000000000003AAA|a0A000000000003AAA",
+                  "a0G000000000001AAA|a0B000000000002AAA|a0A000000000002AAA|switched"
+                ]
+              }
+            ],
+            seen: ["a0G000000000001AAA|a0B000000000003AAA|a0A000000000003AAA"]
+          }
+        ]
+      ],
+      told: ["Done.", "Season used: Summer 2026."]
+    });
   });
 
   // SPECIAL-2.6
@@ -2961,6 +3786,24 @@ describe("Shoresh for AI tools and the command line", () => {
       seeded: { timeBlocks: 0 }
     });
     expect(noRegularDay.text).toMatch(/^Added 2 special days\. To undo/);
+    door.shows("import_list", {
+      sent: [
+        ["GET", "/services/apexrest/v1/import_list?season=Summer+2026"],
+        [
+          "POST",
+          "/services/apexrest/v1/import_list",
+          {
+            season: "Summer 2026",
+            seen: "s1",
+            plan: '{"seasonId":"a00000000000001AAA","screen":"specialEvents","files":"special.csv (Special Events)","records":[{"kind":"SpecialDay","key":"SpecialItem:SpecialDay:Maccabiah","fields":{"Name":"Maccabiah","Notes__c":null},"refs":{}},{"kind":"SpecialDay","key":"SpecialItem:SpecialDay:Field Day","fields":{"Name":"Field Day","Notes__c":null},"refs":{}}],"remember":[],"forget":[]}'
+          }
+        ]
+      ],
+      told: [
+        "Added 2 special days. To undo this import, use undo_import (read_last_imports gives its seen): Shoresh asks the person first.",
+        "Season used: Summer 2026."
+      ]
+    });
   });
 
   // Word walk W6: what an import saved is said once (c/lists savedLines), for the AI as on the screen.
@@ -3244,6 +4087,21 @@ describe("Shoresh for AI tools and the command line", () => {
       "/services/apexrest/v1/import_worksheet?season=Summer+2026"
     );
     expect(sheet.done.ok).toBe(true);
+    // Saved only with the seen the review gave, with the screen's own plan.
+    const added = {
+      season: "Summer 2026",
+      file_name: "camp.xlsx",
+      sheets: [{ name: "Activities", rows: [["Activity"], ["Swimming"]] }]
+    };
+    const first = await send(added, "", 200, "import_worksheet");
+    expect(first.done.text).toContain('seen: "s1"');
+    const kept = await send(
+      { ...added, save: true, seen: "s1" },
+      "Imported.",
+      200,
+      "import_worksheet"
+    );
+    expect(kept.sent).toHaveLength(2);
 
     // Undo: what was read, asked first, said in the screen's words.
     const last = [];
@@ -3284,6 +4142,88 @@ describe("Shoresh for AI tools and the command line", () => {
       seen: "a0I1"
     });
     expect(undo.text).toBe(m.undoMessage(result));
+    // Undo asks the person: No sends only the question; Yes sends Shoresh's confirm once.
+    for (const answer of ["no", "yes"]) {
+      await call(
+        "undo_import",
+        { season: "Summer 2026", seen: "a0I1" },
+        {
+          run: async (args, stdin) =>
+            `HTTP/1.1 200\n\n${JSON.stringify(
+              JSON.parse(stdin).confirm
+                ? { message: JSON.stringify(result) }
+                : {
+                    message: "Nothing has been done yet.",
+                    preview: "This undoes the last import.",
+                    confirm: "u1"
+                  }
+            )}`,
+          imports,
+          answer
+        }
+      );
+    }
+    door.shows("read_last_imports", {
+      sent: [
+        ["GET", "/services/apexrest/v1/read_last_imports?season=Summer+2026"]
+      ],
+      told: [
+        "The imports Undo is offered for, as Roots and Settings show them. It holds nothing else.",
+        "Imports",
+        "Season used: Summer 2026."
+      ]
+    });
+    door.shows("undo_import", {
+      no: {
+        sent: [
+          [
+            "POST",
+            "/services/apexrest/v1/undo_import",
+            { season: "Summer 2026", seen: "a0I1" }
+          ]
+        ],
+        told: [
+          "Nothing was done: the person said no on their screen to: This undoes the last import. Nothing else was changed. This is for the person to decide: tell them, and don't change anything to work around it."
+        ],
+        asked:
+          "In Salesforce: Pine Hollow (made up)\n\nThis undoes the last import."
+      },
+      yes: {
+        sent: [
+          [
+            "POST",
+            "/services/apexrest/v1/undo_import",
+            { season: "Summer 2026", seen: "a0I1" }
+          ],
+          [
+            "POST",
+            "/services/apexrest/v1/undo_import",
+            { season: "Summer 2026", seen: "a0I1", confirm: "u1" }
+          ]
+        ],
+        told: [
+          "Import undone. Removed what it added and put back 1 it changed.",
+          "Season used: Summer 2026."
+        ],
+        asked:
+          "In Salesforce: Pine Hollow (made up)\n\nThis undoes the last import."
+      }
+    });
+    door.shows("import_worksheet", {
+      sent: [
+        ["GET", "/services/apexrest/v1/import_worksheet?season=Summer+2026"],
+        [
+          "POST",
+          "/services/apexrest/v1/import_worksheet",
+          {
+            season: "Summer 2026",
+            seen: "s1",
+            plan: '{"seasonId":"a00000000000001AAA","files":"camp.xlsx","records":[{"kind":"Activity","key":"Activity:Swimming","fields":{"Name":"Swimming","Length__c":1,"TimesPerWeekMin__c":1,"NoWeeklyMax__c":false,"TimesPerWeekMax__c":1,"Priority__c":"Low","Outdoor__c":false,"NoGroupLimit__c":false,"GroupsAtOnce__c":1,"SameDivisionOnly__c":false,"EarlyWeekCount__c":null,"EarlyWeekByDay__c":null,"Notes__c":null},"refs":{"Location__c":null,"RainPlan__c":null},"who":[]}],"campWords":[],"remember":[],"forget":[]}'
+          }
+        ]
+      ],
+      told: ["Imported.", "Season used: Summer 2026."]
+    });
   });
 
   // API-1.91
@@ -3308,6 +4248,16 @@ describe("Shoresh for AI tools and the command line", () => {
     const capability = byName("read_failed_sends");
     expect(capability.method).toBe("GET");
     expect(Object.keys(capability.inputSchema.properties)).toEqual(["season"]);
+    door.shows("read_failed_sends", {
+      sent: [
+        ["GET", "/services/apexrest/v1/read_failed_sends?season=Summer+2026"]
+      ],
+      told: [
+        "The failed sends Settings shows, in its sentences. It holds no destination's address, key or password.",
+        "Sends that failed: one",
+        "Season used: Summer 2026."
+      ]
+    });
   });
 
   // API-1.151 (AI test 2026-11-17 items 51, 68 and 68a)
@@ -3415,6 +4365,59 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(done.text).toMatch(
       /^Forgot "lunch is a fixed activity": the next import asks that question again\./
     );
+    door.shows("forget_learned_answer", {
+      no: {
+        sent: [
+          [
+            "GET",
+            "/services/apexrest/v1/read_learned_answers?season=Summer+2031"
+          ],
+          [
+            "POST",
+            "/services/apexrest/v1/forget_learned_answer",
+            { season: "Summer 2031", seen: "fixed", answer_id: "a01" }
+          ]
+        ],
+        told: [
+          'Nothing was done: the person said no on their screen to: This forgets "lunch is a fixed activity": the next import asks that question again. Nothing else was changed. This is for the person to decide: tell them, and don\'t change anything to work around it.'
+        ],
+        asked:
+          'In Salesforce: Pine Hollow (made up)\n\nThis forgets "lunch is a fixed activity": the next import asks that question again.'
+      },
+      yes: {
+        sent: [
+          [
+            "GET",
+            "/services/apexrest/v1/read_learned_answers?season=Summer+2031"
+          ],
+          [
+            "POST",
+            "/services/apexrest/v1/forget_learned_answer",
+            { season: "Summer 2031", seen: "fixed", answer_id: "a01" }
+          ],
+          [
+            "GET",
+            "/services/apexrest/v1/read_learned_answers?season=Summer+2031"
+          ],
+          [
+            "POST",
+            "/services/apexrest/v1/forget_learned_answer",
+            {
+              season: "Summer 2031",
+              seen: "fixed",
+              confirm: "abc",
+              answer_id: "a01"
+            }
+          ]
+        ],
+        told: [
+          'Forgot "lunch is a fixed activity": the next import asks that question again. To undo it, use undo_learned_answer with undo "forget:a01".',
+          "Season used: Summer 2031."
+        ],
+        asked:
+          'In Salesforce: Pine Hollow (made up)\n\nThis forgets "lunch is a fixed activity": the next import asks that question again.'
+      }
+    });
   });
 
   // API-1.93, API-1.94, API-1.95, API-1.96, API-1.97
@@ -3485,6 +4488,16 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(byName("undo_learned_answer").inputSchema.required).toEqual([
       "undo"
     ]);
+    door.shows("read_learned_answers", {
+      sent: [
+        ["GET", "/services/apexrest/v1/read_learned_answers?season=Summer+2031"]
+      ],
+      told: [
+        "What the camp's imports have taught Shoresh, as the screen lists it. It holds no findings or problems.",
+        'What Shoresh has learned for Pine Hollow (made up): 1 answer remembered now. Newest first:\n- Jul 1: lunch is a fixed activity (Answered as before) - remembered now: seen "fixed", can be changed to recurring (A recurring activity), activity (An activity)\nWhat Shoresh already knew (how it reads; nothing to change):\n- Every group, the same time block, every day: a fixed activity\n- One group has it at three or more times: an activity\n- At a set time that repeats: a recurring activity\n- A whole division together at once: a recurring activity\n- Anything else: an activity\n- Spelled with other spacing, capitals or punctuation: one name\n- Another ending, a few times, in the same place: one name\n- A division whose groups always move together: one group\n- A group with no division beside ones with: its own division\n- Usually a fixed activity, suggested when asked: Arrival, Boker Tov, Buses, Carpool, Closing Circle, Departure, Dismissal, Drop Off, Flagpole, Line Up, Mifkad, Morning Circle, Opening Circle, Pickup\n- Usually a recurring activity, suggested when asked: All Camp, Assembly, Ruach, Shabbat, Song Session\n- Usually an activity, suggested when asked: Archery, Arts and Crafts, Basketball, Canoeing, Ceramics, Climbing, Drama, Gaga, Nature, Ropes Course, Soccer, Tennis, Woodshop',
+        "Season used: Summer 2031."
+      ]
+    });
   });
 
   // API-1.97 (Greg 2026-11-15, AI = screen)
@@ -3671,6 +4684,38 @@ describe("Shoresh for AI tools and the command line", () => {
       { org: "camp-b", run: sfAnswering(200, "{}") }
     );
     expect(otherOrg).toEqual({ ok: false, status: 400, text: nothing });
+    door.shows("change_learned_answer", {
+      sent: [
+        [
+          "GET",
+          "/services/apexrest/v1/read_learned_answers?season=Summer+2031"
+        ],
+        [
+          "POST",
+          "/services/apexrest/v1/change_learned_answer",
+          {
+            season: "Summer 2031",
+            answer: "recurring",
+            seen: "fixed",
+            answer_id: "a0Learned000002"
+          }
+        ]
+      ],
+      told: [
+        'Changed "fixed" to "recurring". Shoresh remembers it as changed by you, today. To undo it, use undo_learned_answer with undo "change:a0Learned000003:a0Learned000002".',
+        "Season used: Summer 2031."
+      ]
+    });
+    door.shows("undo_learned_answer", {
+      sent: [
+        [
+          "POST",
+          "/services/apexrest/v1/undo_learned_answer",
+          { season: "Summer 2031", undo: "forget:a0Learned000001" }
+        ]
+      ],
+      told: ["Remembered again.", "Season used: Summer 2031."]
+    });
   });
 
   // API-1.155, API-1.153
@@ -3731,6 +4776,90 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(asked.text).toContain(`This forgets the pattern "${line.title}"`);
     expect(asked.text).not.toContain(line.pattern);
     expect(JSON.parse(sent[sent.length - 1].stdin).pattern).toBe(line.pattern);
+    // Yes: the same question, then Shoresh's confirm once.
+    const agreed = [];
+    await call(
+      "forget_learned_pattern",
+      { season: "Summer 2031", pattern: line.pattern, seen: "none" },
+      {
+        learned: learnedModules,
+        answer: "yes",
+        run: async (args, stdin) => {
+          agreed.push({ args, stdin });
+          const body = /read_learned_answers/.test(args[3])
+            ? read
+            : JSON.stringify(
+                JSON.parse(stdin).confirm
+                  ? { message: "Forgot the pattern." }
+                  : {
+                      message: "Nothing has been done yet.",
+                      preview: `This forgets the pattern "${line.pattern}".`,
+                      confirm: "abc"
+                    }
+              );
+          return `HTTP/1.1 200\ncontent-type: application/json\n\n${body}`;
+        }
+      }
+    );
+    expect(JSON.parse(agreed[agreed.length - 1].stdin).confirm).toBe("abc");
+    door.shows("forget_learned_pattern", {
+      no: {
+        sent: [
+          [
+            "GET",
+            "/services/apexrest/v1/read_learned_answers?season=Summer+2031"
+          ],
+          [
+            "POST",
+            "/services/apexrest/v1/forget_learned_pattern",
+            {
+              season: "Summer 2031",
+              pattern: "pattern:meal:meal",
+              seen: "none"
+            }
+          ]
+        ],
+        told: [
+          'Nothing was done: the person said no on their screen to: This forgets the pattern "Lunch 1, Lunch 2 and Lunch 3 are recurring activities": the answers saved until now no longer count toward it. Nothing else was changed. This is for the person to decide: tell them, and don\'t change anything to work around it.'
+        ],
+        asked:
+          'In Salesforce: Pine Hollow (made up)\n\nThis forgets the pattern "Lunch 1, Lunch 2 and Lunch 3 are recurring activities": the answers saved until now no longer count toward it.'
+      },
+      yes: {
+        sent: [
+          [
+            "GET",
+            "/services/apexrest/v1/read_learned_answers?season=Summer+2031"
+          ],
+          [
+            "POST",
+            "/services/apexrest/v1/forget_learned_pattern",
+            {
+              season: "Summer 2031",
+              pattern: "pattern:meal:meal",
+              seen: "none"
+            }
+          ],
+          [
+            "GET",
+            "/services/apexrest/v1/read_learned_answers?season=Summer+2031"
+          ],
+          [
+            "POST",
+            "/services/apexrest/v1/forget_learned_pattern",
+            {
+              season: "Summer 2031",
+              pattern: "pattern:meal:meal",
+              seen: "none",
+              confirm: "abc"
+            }
+          ]
+        ],
+        told: ["Forgot the pattern.", "Season used: Summer 2031."],
+        asked:
+          'In Salesforce: Pine Hollow (made up)\n\nThis forgets the pattern "Lunch 1, Lunch 2 and Lunch 3 are recurring activities".'
+      }
+    });
   });
 
   // API-1.155
@@ -4285,6 +5414,55 @@ describe("Shoresh for AI tools and the command line", () => {
       n: "Swim",
       d: "Sunday",
       p: "Period 1"
+    });
+    door.shows("import_choices", {
+      sent: [
+        ["GET", "/services/apexrest/v1/import_choices?season=Summer+2027"],
+        [
+          "POST",
+          "/services/apexrest/v1/import_choices",
+          {
+            season: "Summer 2027",
+            request: {
+              seasonId: "s1",
+              electiveSetId: "e1",
+              weekId: "w2",
+              scheduleId: "m2",
+              fileName: "days.csv",
+              fingerprint:
+                "b2d55b099366794b427b5863eed99df17b2658a03a4b9e02c19b26aebd2fba32",
+              runRevision: null,
+              addActivities: [],
+              remember: {},
+              campers: [
+                {
+                  key: "name:averymadeup",
+                  row: 2,
+                  name: "Avery Madeup",
+                  camperNumber: null,
+                  comment: null,
+                  groupId: "g1",
+                  divisionId: null,
+                  choices: [
+                    {
+                      n: "Swim",
+                      a: "a1",
+                      r: 1,
+                      k: "ranked",
+                      d: "Sunday",
+                      p: "Period 1"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      ],
+      told: [
+        'Review of days.csv for Chugim in Week 2 (Manual Build), as the Elective Seats screen\'s Import Choices shows it. Nothing is imported yet.\n- 1 camper: 1 new\nReady to import. To import it, send the same file and answers with save: true and seen: "none".',
+        "Season used: Summer 2027."
+      ]
     });
   });
 
@@ -5062,6 +6240,139 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(byName("import_special_schedule").description).toMatch(
       /Shoresh asks first/
     );
+    door.shows("import_last_year", {
+      sent: [
+        [
+          "GET",
+          "/services/apexrest/v1/import_last_year?season=Summer+2026&open_questions=true"
+        ],
+        [
+          "POST",
+          "/services/apexrest/v1/import_last_year",
+          {
+            season: "Summer 2026",
+            seen: "s1",
+            plan: '{"seasonId":"a00000000000001AAA","files":"Camp - Bunk 1.csv, Camp - Bunk 2.csv","open":[],"remember":[],"forget":[],"numberDays":false,"fillWeeks":[],"versions":[],"specialDays":[],"removals":[],"programs":[{"key":"P0","id":null,"name":"Main","days":["Monday","Tuesday","Wednesday","Thursday","Friday"],"sortOrder":1}],"timeBlocks":[{"key":"B|P0|540-585","id":null,"programKey":"P0","name":"Period 1","start":"09:00","end":"09:45","partOfDay":"Morning","sortOrder":1},{"key":"B|P0|590-635","id":null,"programKey":"P0","name":"Period 2","start":"09:50","end":"10:35","partOfDay":"Morning","sortOrder":2},{"key":"B|P0|690-735","id":null,"programKey":"P0","name":"Lunch","start":"11:30","end":"12:15","partOfDay":"Morning","sortOrder":3}],"divisions":[{"key":"N|P0|Bunk 1","id":null,"programKey":"P0","name":"Bunk 1","sortOrder":1,"noDivision":true},{"key":"N|P0|Bunk 2","id":null,"programKey":"P0","name":"Bunk 2","sortOrder":2,"noDivision":true}],"groups":[{"key":"G|Bunk 1","id":null,"divisionKey":"N|P0|Bunk 1","name":"Bunk 1","sortOrder":1},{"key":"G|Bunk 2","id":null,"divisionKey":"N|P0|Bunk 2","name":"Bunk 2","sortOrder":2}],"locations":[],"activities":[{"key":"A|Archery","id":null,"name":"Archery","length":1,"min":3,"max":3,"groupsAtOnce":1,"locationKey":null,"who":[],"sortOrder":1},{"key":"A|Arts","id":null,"name":"Arts","length":1,"min":3,"max":4,"groupsAtOnce":1,"locationKey":null,"who":[],"sortOrder":2},{"key":"A|Swim","id":null,"name":"Swim","length":1,"min":3,"max":4,"groupsAtOnce":1,"locationKey":null,"who":[],"sortOrder":3}],"fixedActivities":[{"key":"F|P0|Lunch","id":null,"programKey":"P0","name":"Lunch","blockKey":"B|P0|690-735","length":1,"locationKey":null}],"recurringActivities":[],"electiveSets":[],"offerings":[],"linkedChoices":[],"guessed":[{"kind":"Activity","key":"A|Archery","fields":["often"]},{"kind":"Activity","key":"A|Arts","fields":["often"]},{"kind":"Activity","key":"A|Swim","fields":["often"]}],"autoApplied":[]}'
+          }
+        ]
+      ],
+      told: [
+        "Added 2 groups. To undo this import, use undo_import (read_last_imports gives its seen): Shoresh asks the person first.",
+        "Season used: Summer 2026."
+      ]
+    });
+    // No: asked, and only the question is sent.
+    const declined = [];
+    await call(
+      "import_special_schedule",
+      {
+        season: "Summer 2026",
+        special: "Color War",
+        seen: "4",
+        file_name: "cw.csv",
+        csv_text: csvText,
+        replace_edited: true
+      },
+      {
+        run: sfAnswering(
+          200,
+          JSON.stringify({
+            message: "Nothing has been done yet.",
+            preview: "This replaces what you changed.",
+            confirm: "abc123"
+          }),
+          declined
+        ),
+        answer: "no",
+        imports
+      }
+    );
+    expect(declined).toHaveLength(1);
+    door.shows("import_special_schedule", {
+      no: {
+        sent: [
+          [
+            "POST",
+            "/services/apexrest/v1/import_special_schedule",
+            {
+              season: "Summer 2026",
+              special: "Color War",
+              seen: "4",
+              file_name: "cw.csv",
+              blocks: [
+                { name: "", startTime: "09:00", endTime: "09:45" },
+                { name: "", startTime: "09:50", endTime: "11:20" }
+              ],
+              columns: [
+                { name: "Blue", cells: ["Tug of war", "Relay race"] },
+                { name: "Gold", cells: ["Relay race", ""] }
+              ],
+              no_times: [],
+              places: 0,
+              page_count: 1,
+              replace_edited: true
+            }
+          ]
+        ],
+        told: [
+          "Nothing was done: the person said no on their screen to: This replaces what you changed. Nothing else was changed. This is for the person to decide: tell them, and don't change anything to work around it."
+        ],
+        asked:
+          "In Salesforce: Pine Hollow (made up)\n\nThis replaces what you changed."
+      },
+      yes: {
+        sent: [
+          [
+            "POST",
+            "/services/apexrest/v1/import_special_schedule",
+            {
+              season: "Summer 2026",
+              special: "Color War",
+              seen: "4",
+              file_name: "cw.csv",
+              blocks: [
+                { name: "", startTime: "09:00", endTime: "09:45" },
+                { name: "", startTime: "09:50", endTime: "11:20" }
+              ],
+              columns: [
+                { name: "Blue", cells: ["Tug of war", "Relay race"] },
+                { name: "Gold", cells: ["Relay race", ""] }
+              ],
+              no_times: [],
+              places: 0,
+              page_count: 1,
+              replace_edited: true
+            }
+          ],
+          [
+            "POST",
+            "/services/apexrest/v1/import_special_schedule",
+            {
+              season: "Summer 2026",
+              special: "Color War",
+              seen: "4",
+              confirm: "abc123",
+              file_name: "cw.csv",
+              blocks: [
+                { name: "", startTime: "09:00", endTime: "09:45" },
+                { name: "", startTime: "09:50", endTime: "11:20" }
+              ],
+              columns: [
+                { name: "Blue", cells: ["Tug of war", "Relay race"] },
+                { name: "Gold", cells: ["Relay race", ""] }
+              ],
+              no_times: [],
+              places: 0,
+              page_count: 1,
+              replace_edited: true
+            }
+          ]
+        ],
+        told: ["Imported", "Season used: Summer 2026."],
+        asked:
+          "In Salesforce: Pine Hollow (made up)\n\nThis replaces what you changed."
+      }
+    });
   });
 
   it("engineShipsWithTheConnector: Connector carries Generated Schedule's own build module and its counter's modules, unchanged but for where their imports point", () => {
@@ -5718,6 +7029,23 @@ describe("Shoresh for AI tools and the command line", () => {
         }
       }
     );
+    door.shows("list_seasons", {
+      sent: [["GET", "/services/apexrest/v1/seasons"]],
+      told: [
+        "The seasons this person can see in Shoresh, with their weeks and programs. These are the only names that exist.",
+        "Done"
+      ]
+    });
+    door.shows("publish_week", {
+      sent: [
+        [
+          "POST",
+          "/services/apexrest/v1/publish_week",
+          { season: "Summer 2026", week: "Week 1" }
+        ]
+      ],
+      told: ["Done", "Season used: Summer 2026."]
+    });
   });
 
   // API-1.168
@@ -6408,6 +7736,24 @@ describe("Shoresh for AI tools and the command line", () => {
     );
     expect(refused.ok).toBe(false);
     expect(refused.text).toMatch(/not deleted. Nothing was removed./);
+    door.shows("rename_in_setup", {
+      sent: [
+        [
+          "POST",
+          "/services/apexrest/v1/rename_in_setup",
+          {
+            season: "Summer 2026",
+            kind: "bunk",
+            name: "Bunk 3",
+            new_name: "Cedar"
+          }
+        ]
+      ],
+      told: [
+        'Renamed the bunk "Bunk 3" to "Cedar".',
+        "Season used: Summer 2026."
+      ]
+    });
   });
 
   // API-1.102
@@ -6428,6 +7774,19 @@ describe("Shoresh for AI tools and the command line", () => {
       "/services/apexrest/v1/delete_from_setup?season=Summer+2026&kind=program&name=Main"
     );
     expect(done.text).toBe(question);
+    door.shows("read_delete_question", {
+      sent: [
+        [
+          "GET",
+          "/services/apexrest/v1/delete_from_setup?season=Summer+2026&kind=program&name=Main"
+        ]
+      ],
+      told: [
+        "Camp Setup's question before its Delete, word for word. It holds no findings or problems.",
+        'Delete "Main"? Anything inside it is deleted too.',
+        "Season used: Summer 2026."
+      ]
+    });
   });
 
   // API-1.49, API-1.50
@@ -6511,6 +7870,20 @@ describe("Shoresh for AI tools and the command line", () => {
       kind: "location",
       name: "Lake"
     });
+    door.shows("read_from_setup", {
+      sent: [
+        [
+          "GET",
+          "/services/apexrest/v1/read_from_setup?season=Summer+2026&kind=time+block&name=Lunch"
+        ],
+        ["GET", "/services/apexrest/v1/import_list?season=Summer+2026"]
+      ],
+      told: [
+        "What it holds now, as Camp Setup shows it, then what needs a look in the season's setup, as Camp Setup and Roots show it (each with the screen that fixes it). Tell the person about anything that needs a look; never say setup is fine while it lists something.",
+        "The time block\n\nWhat needs a look in this season's setup couldn't be read this time: Roots shows it.",
+        "Season used: Summer 2026."
+      ]
+    });
   });
 
   // API-1.51, API-1.52
@@ -6556,6 +7929,47 @@ describe("Shoresh for AI tools and the command line", () => {
     });
     expect(filled[0].args[3]).toBe("/services/apexrest/v1/fill_in_weeks");
     expect(JSON.parse(filled[0].stdin)).toEqual(weeks);
+    door.shows("read_activity_details", {
+      sent: [
+        [
+          "GET",
+          "/services/apexrest/v1/read_activity_details?season=Summer+2026&name=Swim"
+        ]
+      ],
+      told: [
+        "What the activity's details hold now, as Camp Setup shows them. They hold no findings or problems.",
+        "The activity",
+        "Season used: Summer 2026."
+      ]
+    });
+    door.shows("change_activity_details", {
+      sent: [
+        [
+          "POST",
+          "/services/apexrest/v1/change_activity_details",
+          {
+            season: "Summer 2026",
+            name: "Swim",
+            fields: { who_can_do_it: "Juniors" },
+            seen: { who_can_do_it: "everyone" }
+          }
+        ]
+      ],
+      told: ["Changed", "Season used: Summer 2026."]
+    });
+    door.shows("fill_in_weeks", {
+      sent: [
+        [
+          "POST",
+          "/services/apexrest/v1/fill_in_weeks",
+          {
+            season: "Summer 2026",
+            seen: { start_date: "2026-06-29", end_date: "2026-08-07" }
+          }
+        ]
+      ],
+      told: ["Added", "Season used: Summer 2026."]
+    });
   });
 
   // API-1.56, API-1.57, API-1.58
@@ -6617,6 +8031,57 @@ describe("Shoresh for AI tools and the command line", () => {
       expect(sent[0].args[3]).toBe(`/services/apexrest/v1/${name}`);
       expect(JSON.parse(sent[0].stdin)).toEqual(body);
     }
+    door.shows("read_camp_words", {
+      sent: [
+        ["GET", "/services/apexrest/v1/read_camp_words?season=Summer+2026"]
+      ],
+      told: [
+        "The camp's words now, as Camp Setup shows them. They hold no findings or problems.",
+        "Words",
+        "Season used: Summer 2026."
+      ]
+    });
+    door.shows("change_camp_words", {
+      sent: [
+        [
+          "POST",
+          "/services/apexrest/v1/change_camp_words",
+          {
+            season: "Summer 2026",
+            words: { Group: "Bunk / Bunks" },
+            seen: { Group: "Group / Groups" }
+          }
+        ]
+      ],
+      told: ["Done", "Season used: Summer 2026."]
+    });
+    door.shows("change_season", {
+      sent: [
+        [
+          "POST",
+          "/services/apexrest/v1/change_season",
+          {
+            season: "Summer 2026",
+            fields: { name: "Summer 2027" },
+            seen: { name: "Summer 2026" }
+          }
+        ]
+      ],
+      told: ["Done", "Season used: Summer 2026."]
+    });
+    door.shows("read_same_locations", {
+      sent: [
+        [
+          "GET",
+          "/services/apexrest/v1/read_same_locations?season=Summer+2026&name=Pool"
+        ]
+      ],
+      told: [
+        "The matching locations now, as Camp Setup's question shows them. They hold no findings or problems.",
+        "Places",
+        "Season used: Summer 2026."
+      ]
+    });
   });
 
   // API-1.59, API-1.60
@@ -6649,6 +8114,32 @@ describe("Shoresh for AI tools and the command line", () => {
     });
     expect(sent[0].args[3]).toBe("/services/apexrest/v1/mark_looks_right");
     expect(JSON.parse(sent[0].stdin)).toEqual(body);
+    door.shows("read_setup_guesses", {
+      sent: [
+        ["GET", "/services/apexrest/v1/read_setup_guesses?season=Summer+2026"]
+      ],
+      told: [
+        "The guesses still marked now, as Camp Setup shows them. They hold no findings or problems.",
+        "Guesses",
+        "Season used: Summer 2026."
+      ]
+    });
+    door.shows("mark_looks_right", {
+      sent: [
+        [
+          "POST",
+          "/services/apexrest/v1/mark_looks_right",
+          {
+            season: "Summer 2026",
+            kind: "activity",
+            name: "Swim",
+            field: "how_often",
+            seen: "1 to 2 a week"
+          }
+        ]
+      ],
+      told: ["Done", "Season used: Summer 2026."]
+    });
   });
 
   // API-1.61, API-1.62, API-1.63, API-1.64
@@ -6703,6 +8194,32 @@ describe("Shoresh for AI tools and the command line", () => {
       expect(sent[0].args[3]).toBe(`/services/apexrest/v1/${name}`);
       expect(JSON.parse(sent[0].stdin)).toEqual(body);
     }
+    door.shows("read_season_copy", {
+      sent: [
+        [
+          "GET",
+          "/services/apexrest/v1/read_season_copy?season=Summer+2026&start_date=2027-06-28"
+        ]
+      ],
+      told: [
+        "The copy's dates now, as Camp Setup's Copy season page shows them. They hold no findings or problems.",
+        "Copy",
+        "Season used: Summer 2026."
+      ]
+    });
+    door.shows("read_setup_changes", {
+      sent: [
+        [
+          "GET",
+          "/services/apexrest/v1/read_setup_changes?season=Summer+2026&week=Week+1&schedule=Manual+Build"
+        ]
+      ],
+      told: [
+        'The changes setup makes to the week now, as the screen lists them. Their checks are not in this answer (read those with read_week_checks, whose things to look at begins with "Changed since: setup" while there are changes to make).',
+        "Changes",
+        "Season used: Summer 2026."
+      ]
+    });
   });
 
   // API-1.100, API-1.101
@@ -6732,6 +8249,34 @@ describe("Shoresh for AI tools and the command line", () => {
     });
     expect(sent[0].args[3]).toBe("/services/apexrest/v1/elective_looks_right");
     expect(JSON.parse(sent[0].stdin)).toEqual(body);
+    door.shows("read_guessed_electives", {
+      sent: [
+        [
+          "GET",
+          "/services/apexrest/v1/read_guessed_electives?season=Summer+2026"
+        ]
+      ],
+      told: [
+        "The electives still guessed now, as Camp Setup shows them. They hold no findings or problems.",
+        "Proposed",
+        "Season used: Summer 2026."
+      ]
+    });
+    door.shows("elective_looks_right", {
+      sent: [
+        [
+          "POST",
+          "/services/apexrest/v1/elective_looks_right",
+          {
+            season: "Summer 2026",
+            elective_set: "Chugim",
+            activity: "Drama",
+            seen: "guessed"
+          }
+        ]
+      ],
+      told: ["Done", "Season used: Summer 2026."]
+    });
   });
 
   // API-1.53, API-1.54, API-1.55
@@ -7298,6 +8843,37 @@ describe("Shoresh for AI tools and the command line", () => {
     );
     expect(edited).toMatchObject({ ok: true });
     expect(JSON.parse(sent[1]).runs[0].groupId).toBe(second.id);
+    door.shows("change_schedule_cell", {
+      sent: [
+        [
+          "GET",
+          "/services/apexrest/v1/week_checks?season=Summer+2026&week=Week+1&program=Main&schedule=Manual+Build"
+        ],
+        [
+          "POST",
+          "/services/apexrest/v1/schedule_cell",
+          {
+            season: "Summer 2026",
+            week: "Week 1",
+            program: "Main",
+            schedule: "Manual Build",
+            change: "Placed Soccer · Bunk 1 (Seniors) · Monday · Lunch",
+            said: "",
+            runs: [
+              {
+                day: "2026-06-29",
+                groupId: "g2",
+                firstBlockId: "t3",
+                before: [""],
+                after: ["A:a3"],
+                blockIds: ["t3"]
+              }
+            ]
+          }
+        ]
+      ],
+      told: ["Done.", "Season used: Summer 2026."]
+    });
   });
 
   // API-1.123
@@ -7312,6 +8888,19 @@ describe("Shoresh for AI tools and the command line", () => {
       expect(answer.rows).toEqual([]);
       expect(answer.checks).toBeDefined();
     }
+    door.shows("read_week_draft", {
+      sent: [
+        [
+          "GET",
+          "/services/apexrest/v1/read_week_draft?season=Summer+2026&week=Week+1&program=Main&schedule=Manual+Build"
+        ]
+      ],
+      told: [
+        "This week's draft on its screen (Generated Schedule or Manual Build), exactly as the screen shows it now, which can differ from the published week. Its checks are the screen's counter: anything not listed, Shoresh didn't find.",
+        '{"week":"Week 1","schedule":"Manual Build","checks":{"placed":"0 of 0 placed","needs_a_look":false,"still_needed":0,"priorities":[]},"days_not_read":[{"date":"2026-06-29","day":"Monday","problem":"It can\'t be opened."},{"date":"2026-06-30","day":"Tuesday","problem":"It can\'t be opened."}],"columns":["date","day","group","time_block","start_time","end_time","activity","notes"],"rows":[]}',
+        "Season used: Summer 2026."
+      ]
+    });
   });
 
   // API-1.44, API-1.45, API-1.143
@@ -7720,6 +9309,15 @@ describe("Shoresh for AI tools and the command line", () => {
     );
     expect(JSON.parse(yesSent[1].stdin).confirm).toBeUndefined();
     expect(JSON.parse(yesSent[3].stdin).confirm).toBe("ticket");
+    // No sends nothing confirmed. Clear Week asks the same way.
+    const clicks = [
+      ["clear_day", { ...asked, day: "Monday" }, "no"],
+      ["clear_week", asked, "no"],
+      ["clear_week", asked, "yes"]
+    ];
+    for (const [name, input, answer] of clicks) {
+      await call(name, input, { run: askingFirst, edits, answer });
+    }
     expect(dayBody.runs).toEqual(
       asTheScreen({
         kind: "clear",
@@ -7803,6 +9401,259 @@ describe("Shoresh for AI tools and the command line", () => {
       text: "Tuesday is Visiting Day: left as it is."
     });
     expect(specialSent).toHaveLength(1);
+    door.shows("move_cell", {
+      sent: [
+        [
+          "GET",
+          "/services/apexrest/v1/week_checks?season=Summer+2026&week=Week+1&program=Main&schedule=Manual+Build"
+        ],
+        [
+          "POST",
+          "/services/apexrest/v1/move_cell",
+          {
+            season: "Summer 2026",
+            week: "Week 1",
+            program: "Main",
+            schedule: "Manual Build",
+            change: "Moved Soccer to Bunk 1 · Tuesday · Period 2",
+            said: "",
+            runs: [
+              {
+                day: "2026-06-29",
+                groupId: "g1",
+                firstBlockId: "t2",
+                before: ["A:a3"],
+                after: [""],
+                blockIds: ["t2"]
+              },
+              {
+                day: "2026-06-30",
+                groupId: "g1",
+                firstBlockId: "t2",
+                before: [""],
+                after: ["A:a3"],
+                blockIds: ["t2"]
+              }
+            ]
+          }
+        ]
+      ],
+      told: ["Done.", "Season used: Summer 2026."]
+    });
+    door.shows("clear_day", {
+      no: {
+        sent: [
+          [
+            "GET",
+            "/services/apexrest/v1/week_checks?season=Summer+2026&week=Week+1&program=Main&schedule=Manual+Build"
+          ],
+          [
+            "POST",
+            "/services/apexrest/v1/clear_cells",
+            {
+              season: "Summer 2026",
+              week: "Week 1",
+              program: "Main",
+              schedule: "Manual Build",
+              change: "Cleared Monday",
+              said: "",
+              runs: [
+                {
+                  day: "2026-06-29",
+                  groupId: "g1",
+                  firstBlockId: "t2",
+                  before: ["A:a3"],
+                  after: [""],
+                  blockIds: ["t2"]
+                }
+              ],
+              preview: [
+                "Bunk 1 · Monday: Soccer",
+                'The week as it is now is kept in Versions as "Before Clear Monday".'
+              ]
+            }
+          ]
+        ],
+        told: [
+          "Nothing was done: the person said no on their screen to: Clear Monday. Nothing else was changed. This is for the person to decide: tell them, and don't change anything to work around it."
+        ],
+        asked: "In Salesforce: Pine Hollow (made up)\n\nClear Monday."
+      },
+      yes: {
+        sent: [
+          [
+            "GET",
+            "/services/apexrest/v1/week_checks?season=Summer+2026&week=Week+1&program=Main&schedule=Manual+Build"
+          ],
+          [
+            "POST",
+            "/services/apexrest/v1/clear_cells",
+            {
+              season: "Summer 2026",
+              week: "Week 1",
+              program: "Main",
+              schedule: "Manual Build",
+              change: "Cleared Monday",
+              said: "",
+              runs: [
+                {
+                  day: "2026-06-29",
+                  groupId: "g1",
+                  firstBlockId: "t2",
+                  before: ["A:a3"],
+                  after: [""],
+                  blockIds: ["t2"]
+                }
+              ],
+              preview: [
+                "Bunk 1 · Monday: Soccer",
+                'The week as it is now is kept in Versions as "Before Clear Monday".'
+              ]
+            }
+          ],
+          [
+            "GET",
+            "/services/apexrest/v1/week_checks?season=Summer+2026&week=Week+1&program=Main&schedule=Manual+Build"
+          ],
+          [
+            "POST",
+            "/services/apexrest/v1/clear_cells",
+            {
+              season: "Summer 2026",
+              week: "Week 1",
+              program: "Main",
+              schedule: "Manual Build",
+              change: "Cleared Monday",
+              said: "",
+              runs: [
+                {
+                  day: "2026-06-29",
+                  groupId: "g1",
+                  firstBlockId: "t2",
+                  before: ["A:a3"],
+                  after: [""],
+                  blockIds: ["t2"]
+                }
+              ],
+              preview: [
+                "Bunk 1 · Monday: Soccer",
+                'The week as it is now is kept in Versions as "Before Clear Monday".'
+              ],
+              confirm: "ticket"
+            }
+          ]
+        ],
+        told: ["Done.", "Season used: Summer 2026."],
+        asked: "In Salesforce: Pine Hollow (made up)\n\nClear Monday."
+      }
+    });
+    door.shows("clear_week", {
+      no: {
+        sent: [
+          [
+            "GET",
+            "/services/apexrest/v1/week_checks?season=Summer+2026&week=Week+1&program=Main&schedule=Manual+Build"
+          ],
+          [
+            "POST",
+            "/services/apexrest/v1/clear_cells",
+            {
+              season: "Summer 2026",
+              week: "Week 1",
+              program: "Main",
+              schedule: "Manual Build",
+              change: "Cleared Week 1",
+              said: "",
+              runs: [
+                {
+                  day: "2026-06-29",
+                  groupId: "g1",
+                  firstBlockId: "t2",
+                  before: ["A:a3"],
+                  after: [""],
+                  blockIds: ["t2"]
+                }
+              ],
+              preview: [
+                "Bunk 1 · Monday: Soccer",
+                'The week as it is now is kept in Versions as "Before Clear Week 1".'
+              ]
+            }
+          ]
+        ],
+        told: [
+          "Nothing was done: the person said no on their screen to: Clear Monday. Nothing else was changed. This is for the person to decide: tell them, and don't change anything to work around it."
+        ],
+        asked: "In Salesforce: Pine Hollow (made up)\n\nClear Monday."
+      },
+      yes: {
+        sent: [
+          [
+            "GET",
+            "/services/apexrest/v1/week_checks?season=Summer+2026&week=Week+1&program=Main&schedule=Manual+Build"
+          ],
+          [
+            "POST",
+            "/services/apexrest/v1/clear_cells",
+            {
+              season: "Summer 2026",
+              week: "Week 1",
+              program: "Main",
+              schedule: "Manual Build",
+              change: "Cleared Week 1",
+              said: "",
+              runs: [
+                {
+                  day: "2026-06-29",
+                  groupId: "g1",
+                  firstBlockId: "t2",
+                  before: ["A:a3"],
+                  after: [""],
+                  blockIds: ["t2"]
+                }
+              ],
+              preview: [
+                "Bunk 1 · Monday: Soccer",
+                'The week as it is now is kept in Versions as "Before Clear Week 1".'
+              ]
+            }
+          ],
+          [
+            "GET",
+            "/services/apexrest/v1/week_checks?season=Summer+2026&week=Week+1&program=Main&schedule=Manual+Build"
+          ],
+          [
+            "POST",
+            "/services/apexrest/v1/clear_cells",
+            {
+              season: "Summer 2026",
+              week: "Week 1",
+              program: "Main",
+              schedule: "Manual Build",
+              change: "Cleared Week 1",
+              said: "",
+              runs: [
+                {
+                  day: "2026-06-29",
+                  groupId: "g1",
+                  firstBlockId: "t2",
+                  before: ["A:a3"],
+                  after: [""],
+                  blockIds: ["t2"]
+                }
+              ],
+              preview: [
+                "Bunk 1 · Monday: Soccer",
+                'The week as it is now is kept in Versions as "Before Clear Week 1".'
+              ],
+              confirm: "ticket"
+            }
+          ]
+        ],
+        told: ["Done.", "Season used: Summer 2026."],
+        asked: "In Salesforce: Pine Hollow (made up)\n\nClear Monday."
+      }
+    });
   });
 });
 
@@ -8189,6 +10040,12 @@ describe("a camp's seasons and its removals, through the connector", () => {
   it("aCampIsMadeByItsName", async () => {
     await once("create_camp", { name: "Maple Grove" });
     door.shows("create_camp", saved("create_camp", { name: "Maple Grove" }));
+    door.shows("create_camp", {
+      sent: [
+        ["POST", "/services/apexrest/v1/create_camp", { name: "Maple Grove" }]
+      ],
+      told: ["Done: create_camp."]
+    });
   });
 
   // API-1.140
@@ -8201,6 +10058,21 @@ describe("a camp's seasons and its removals, through the connector", () => {
     };
     await once("create_season", season);
     door.shows("create_season", saved("create_season", season));
+    door.shows("create_season", {
+      sent: [
+        [
+          "POST",
+          "/services/apexrest/v1/create_season",
+          {
+            camp: "Maple Grove",
+            name: "Summer 2027",
+            start_date: "2027-06-21",
+            end_date: "2027-08-13"
+          }
+        ]
+      ],
+      told: ["Done: create_season."]
+    });
   });
 
   // API-1.141
@@ -8214,6 +10086,39 @@ describe("a camp's seasons and its removals, through the connector", () => {
         "Season used: Summer 2025."
       ])
     );
+    door.shows("delete_season", {
+      no: {
+        sent: [
+          [
+            "POST",
+            "/services/apexrest/v1/delete_season",
+            { season: "Summer 2025" }
+          ]
+        ],
+        told: [
+          "Nothing was done: the person said no on their screen to: Delete Summer 2025 and everything in it? Nothing else was changed. This is for the person to decide: tell them, and don't change anything to work around it."
+        ],
+        asked:
+          "In Salesforce: Pine Hollow (made up)\n\nDelete Summer 2025 and everything in it?"
+      },
+      yes: {
+        sent: [
+          [
+            "POST",
+            "/services/apexrest/v1/delete_season",
+            { season: "Summer 2025" }
+          ],
+          [
+            "POST",
+            "/services/apexrest/v1/delete_season",
+            { season: "Summer 2025", confirm: "t1" }
+          ]
+        ],
+        told: ["Deleted Summer 2025.", "Season used: Summer 2025."],
+        asked:
+          "In Salesforce: Pine Hollow (made up)\n\nDelete Summer 2025 and everything in it?"
+      }
+    });
   });
 
   // API-1.145
@@ -8225,6 +10130,26 @@ describe("a camp's seasons and its removals, through the connector", () => {
       expected.told.push("Season used: Summer 2025.");
       door.shows(api, expected);
     }
+    door.shows("archive_season", {
+      sent: [
+        [
+          "POST",
+          "/services/apexrest/v1/archive_season",
+          { season: "Summer 2025" }
+        ]
+      ],
+      told: ["Done: archive_season.", "Season used: Summer 2025."]
+    });
+    door.shows("bring_back_season", {
+      sent: [
+        [
+          "POST",
+          "/services/apexrest/v1/bring_back_season",
+          { season: "Summer 2025" }
+        ]
+      ],
+      told: ["Done: bring_back_season.", "Season used: Summer 2025."]
+    });
   });
 
   it("anElectiveIsDeletedOnlyOnTheYes", async () => {
@@ -8235,6 +10160,39 @@ describe("a camp's seasons and its removals, through the connector", () => {
       "delete_elective",
       clicked("delete_elective", body, words, "Deleted Pottery.")
     );
+    door.shows("delete_elective", {
+      no: {
+        sent: [
+          [
+            "POST",
+            "/services/apexrest/v1/delete_elective",
+            { elective_set: "Chugim", activity: "Pottery" }
+          ]
+        ],
+        told: [
+          'Nothing was done: the person said no on their screen to: Delete "Pottery" from Chugim? Nothing else was changed. This is for the person to decide: tell them, and don\'t change anything to work around it.'
+        ],
+        asked:
+          'In Salesforce: Pine Hollow (made up)\n\nDelete "Pottery" from Chugim?'
+      },
+      yes: {
+        sent: [
+          [
+            "POST",
+            "/services/apexrest/v1/delete_elective",
+            { elective_set: "Chugim", activity: "Pottery" }
+          ],
+          [
+            "POST",
+            "/services/apexrest/v1/delete_elective",
+            { elective_set: "Chugim", activity: "Pottery", confirm: "t1" }
+          ]
+        ],
+        told: ["Deleted Pottery."],
+        asked:
+          'In Salesforce: Pine Hollow (made up)\n\nDelete "Pottery" from Chugim?'
+      }
+    });
   });
 
   it("aLinkedChoiceIsDeletedOnlyOnTheYes", async () => {
@@ -8245,11 +10203,156 @@ describe("a camp's seasons and its removals, through the connector", () => {
       "delete_linked_choice",
       clicked("delete_linked_choice", body, words, "Deleted Pots.")
     );
+    door.shows("delete_linked_choice", {
+      no: {
+        sent: [
+          [
+            "POST",
+            "/services/apexrest/v1/delete_linked_choice",
+            { elective_set: "Chugim", name: "Pots" }
+          ]
+        ],
+        told: [
+          'Nothing was done: the person said no on their screen to: Delete the linked choice "Pots"? Nothing else was changed. This is for the person to decide: tell them, and don\'t change anything to work around it.'
+        ],
+        asked:
+          'In Salesforce: Pine Hollow (made up)\n\nDelete the linked choice "Pots"?'
+      },
+      yes: {
+        sent: [
+          [
+            "POST",
+            "/services/apexrest/v1/delete_linked_choice",
+            { elective_set: "Chugim", name: "Pots" }
+          ],
+          [
+            "POST",
+            "/services/apexrest/v1/delete_linked_choice",
+            { elective_set: "Chugim", name: "Pots", confirm: "t1" }
+          ]
+        ],
+        told: ["Deleted Pots."],
+        asked:
+          'In Salesforce: Pine Hollow (made up)\n\nDelete the linked choice "Pots"?'
+      }
+    });
   });
 
   it("aWeekIsStartedByHandFromAnother", async () => {
     const body = { week: "Week 2", program: "Main", from_week: "Week 1" };
     await once("start_manual_week", body);
     door.shows("start_manual_week", saved("start_manual_week", body));
+    door.shows("start_manual_week", {
+      sent: [
+        [
+          "POST",
+          "/services/apexrest/v1/start_manual_week",
+          { week: "Week 2", program: "Main", from_week: "Week 1" }
+        ]
+      ],
+      told: ["Done: start_manual_week."]
+    });
+  });
+});
+
+describe("each asks the person first: No does nothing, Yes sends it once", () => {
+  const words = "Shoresh's own question, naming what would change.";
+  for (const [name, input] of [
+    ["delete_version", { week: "Week 1", version: "Try 2" }],
+    ["apply_to_other_weeks", { week: "Week 1", to_week: "Week 2" }],
+    ["finalize_electives", { week: "Week 1", elective_set: "Chugim" }],
+    ["clear_electives", { week: "Week 1", seen: "r1:2" }],
+    ["delete_from_setup", { kind: "activity", name: "Archery" }],
+    [
+      "change_in_setup",
+      {
+        kind: "activity",
+        name: "Archery",
+        fields: { priority: "High" },
+        seen: { priority: "Low" }
+      }
+    ],
+    ["add_to_setup", { kind: "activity", name: "Pottery" }],
+    ["merge_locations", { name: "Pool", seen: "s1" }],
+    [
+      "copy_season",
+      { name: "Summer 2027", start_date: "2027-06-21", seen: "s1" }
+    ],
+    ["update_to_match_setup", { week: "Week 1", changes: ["c1"], seen: "s1" }],
+    [
+      "put_special_day_on_day",
+      { special_day: "Color War", week: "Week 1", day: "Monday", seen: "s1" }
+    ],
+    [
+      "change_special_schedule_frame",
+      { special: "Color War", action: "add_station", name: "Purple", seen: "4" }
+    ]
+  ]) {
+    it(`asksFirst ${name}`, async () => {
+      await bothClicks(name, input, words, "Done.");
+      door.shows(name, clicked(name, input, words, "Done."));
+    });
+  }
+});
+
+describe("the last few actions, through the connector", () => {
+  const api = (name) => `/services/apexrest/v1/${name}`;
+
+  // API-1.1
+  it("electivesOfferedAreReadForTheWeek", async () => {
+    await call(
+      "read_electives_offered",
+      { week: "Week 1" },
+      { run: answering([200, { season: "Summer 2026", records: [] }]) }
+    );
+    door.shows("read_electives_offered", {
+      sent: [["GET", `${api("electives_offered")}?week=Week+1`]],
+      told: [
+        byName("read_electives_offered").about,
+        '{"season":"Summer 2026","rows":[]}',
+        "Season used: Summer 2026."
+      ]
+    });
+  });
+
+  // API-1.133
+  it("aLinkedChoiceIsRenamed", async () => {
+    const linked = async () => ({ notesForAgent: () => [] });
+    await call(
+      "change_linked_choice",
+      { name: "Pots", new_name: "Clay" },
+      {
+        linked,
+        run: answering(
+          [200, { message: "Renamed to Clay." }],
+          [200, { elective_set: "Chugim" }]
+        )
+      }
+    );
+    door.shows("change_linked_choice", {
+      sent: [
+        [
+          "POST",
+          api("change_linked_choice"),
+          { name: "Pots", new_name: "Clay" }
+        ],
+        ["GET", api("linked_choices")]
+      ],
+      told: ["Renamed to Clay."]
+    });
+  });
+
+  // API-1.167
+  it("aSupportCodeIsReadForItsDetail", async () => {
+    const detail = { code: "K7Q-4MX", detail: "A made-up error." };
+    await call(
+      "read_support_code",
+      { code: "K7Q-4MX" },
+      { run: answering([200, detail]) }
+    );
+    door.shows("read_support_code", {
+      sent: [["GET", `${api("read_support_code")}?code=K7Q-4MX`]],
+      told: [byName("read_support_code").about, JSON.stringify(detail)]
+    });
   });
 });

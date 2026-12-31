@@ -1,6 +1,6 @@
 /**
  * Every action has a test that uses the connector itself (Greg): data/front-door.json names it, and
- * helpers/front-door.js fails that file unless the test ran `tools/call` and asserted what went to
+ * data/frontDoor.js fails that file unless the test ran `tools/call` and asserted what went to
  * the camp and what the AI was told (`door.shows`). A sweep over every action proves no behaviour.
  */
 const fs = require("fs");
@@ -20,7 +20,7 @@ describe("every action is tested through the front door", () => {
   it("everyNamedFileIsChecked: each file named is one whose tests the helper watches", () => {
     for (const file of new Set(Object.values(PROOFS).map(([f]) => f))) {
       const text = fs.readFileSync(path.join(__dirname, file), "utf8");
-      expect([file, text.includes('require("./helpers/front-door")')]).toEqual([
+      expect([file, text.includes('require("./data/frontDoor")')]).toEqual([
         file,
         true
       ]);

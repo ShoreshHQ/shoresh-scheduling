@@ -10,12 +10,7 @@ const os = require("os");
 const path = require("path");
 const { byName } = require("../capabilities");
 const { exportModules } = require("../client");
-const {
-  frontDoor,
-  door,
-  DECIDES,
-  DECIDES_ONLY
-} = require("./helpers/front-door");
+const { frontDoor, door, DECIDES, DECIDES_ONLY } = require("./data/frontDoor");
 // A camp without a namespace (an org deployed without it); namespaces are camp.test.js's.
 const call = frontDoor({
   camp: async () => ({ namespace: "", version: null })
@@ -377,6 +372,15 @@ describe("the screens' files, made on this computer", () => {
       text: `There is no week called "Week 9". ${DECIDES}`
     });
     expect(refused.saved).toEqual([]);
+    door.shows("download_schedule", {
+      sent: [["GET", "/services/apexrest/v1/schedule_file?week=Week+1"]],
+      told: [
+        "The file was made on this computer exactly as the Schedules screen makes it and saved in its Downloads folder; nothing else was changed or sent.",
+        expect.stringMatching(
+          /^\{\n {2}"saved": "Saved Week 1 - Imported from sample-week\.xlsx\.xlsx in the Downloads folder on this computer\.",\n {2}"file_name": "Week 1 - Imported from sample-week\.xlsx\.xlsx",\n {2}"path": ".+connector-files-\w+\/Week 1 - Imported from sample-week\.xlsx\.xlsx"\n\}$/
+        )
+      ]
+    });
   });
 
   // PUB-6.13, PUB-6.14
@@ -478,6 +482,17 @@ describe("the screens' files, made on this computer", () => {
     );
     expect(none.done.ok).toBe(false);
     expect(none.saved).toEqual([]);
+    door.shows("download_special_schedule", {
+      sent: [
+        ["GET", "/services/apexrest/v1/special_schedule_file?special=color+war"]
+      ],
+      told: [
+        "The file was made on this computer exactly as its page makes it and saved in its Downloads folder; nothing else was changed or sent.",
+        expect.stringMatching(
+          /^\{\n {2}"saved": "Saved Color War\.xlsx in the Downloads folder on this computer\.",\n {2}"file_name": "Color War\.xlsx",\n {2}"path": ".+connector-files-\w+\/Color War\.xlsx"\n\}$/
+        )
+      ]
+    });
   });
 
   // API-1.88
@@ -527,6 +542,20 @@ describe("the screens' files, made on this computer", () => {
     expect(printed.sent[0].args[3]).toBe(
       "/services/apexrest/v1/elective_file?week=Week+1"
     );
+    door.shows("download_elective_files", {
+      sent: [
+        [
+          "GET",
+          "/services/apexrest/v1/elective_file?week=Week+1&elective_set=Chugim"
+        ]
+      ],
+      told: [
+        "The file was made on this computer exactly as the Elective Seats screen makes it and saved in its Downloads folder; nothing else was changed or sent.",
+        expect.stringMatching(
+          /^\{\n {2}"saved": "Saved Chugim Week 1 campers\.xlsx in the Downloads folder on this computer\.",\n {2}"file_name": "Chugim Week 1 campers\.xlsx",\n {2}"path": ".+connector-files-\w+\/Chugim Week 1 campers\.xlsx"\n\}$/
+        )
+      ]
+    });
   });
 
   // API-1.89, API-1.99
@@ -601,6 +630,15 @@ describe("the screens' files, made on this computer", () => {
     const unknown = await make("download_setup", { list: "bunks" }, { setup });
     expect(unknown.done.ok).toBe(false);
     expect(unknown.saved).toEqual([]);
+    door.shows("download_setup", {
+      sent: [["GET", "/services/apexrest/v1/setup_file"]],
+      told: [
+        "The file was made on this computer exactly as Camp Setup or Roots makes it and saved in its Downloads folder; nothing else was changed or sent.",
+        expect.stringMatching(
+          /^\{\n {2}"saved": "Saved Bunks - Summer 2026\.xlsx in the Downloads folder on this computer\.",\n {2}"file_name": "Bunks - Summer 2026\.xlsx",\n {2}"path": ".+connector-files-\w+\/Bunks - Summer 2026\.xlsx"\n\}$/
+        )
+      ]
+    });
   });
 
   // API-1.90

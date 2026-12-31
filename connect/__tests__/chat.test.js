@@ -7,7 +7,7 @@ const fs = require("fs");
 const path = require("path");
 const { CAPABILITIES, byName } = require("../capabilities");
 const { call: callAs, PERSON_DECIDES } = require("../client");
-const { frontDoor, door } = require("./helpers/front-door");
+const { frontDoor, door } = require("./data/frontDoor");
 // A camp without a namespace (an org deployed without it); namespaces are camp.test.js's.
 const call = frontDoor({
   camp: async () => ({ namespace: "", version: null })
@@ -495,6 +495,16 @@ describe("Shoresh in an AI chat", () => {
         { ...fed[1], group: "'\nBunk 4 (Lakeside)" }
       ]).trim()
     );
+    door.shows("read_group_schedule", {
+      sent: [
+        ["GET", "/services/apexrest/v1/group_schedule?week=Week+1&format=csv"],
+        ["GET", "/services/apexrest/v1/week_view?week=Week+1"]
+      ],
+      told: [
+        'week,date,group,time_block,start_time,end_time,activity,division\nWeek 1,2026-06-29,"\'\nBunk 4 (Hilltop)",Period 1,09:00,09:45,Swim,Hilltop\nWeek 1,2026-06-29,"\'\nBunk 4 (Lakeside)",Period 1,09:00,09:45,Drama,Lakeside',
+        "Season used: Summer 2026."
+      ]
+    });
   });
 
   it("activityGroupsAreNamedWithTheirDivisions: the activity schedule's groups, JSON or CSV, name two groups of one name as the screens head them, matched to the week view by date, time and activity; the others, and a row it can't match, as they came", async () => {
@@ -891,6 +901,18 @@ describe("Shoresh in an AI chat", () => {
           as_csv: true
         })
       ).toBe(csv(`"'\nCedar (Juniors), \nCedar (Seniors)"`).trim());
+      door.shows("read_activity_schedule", {
+        sent: [
+          [
+            "GET",
+            "/services/apexrest/v1/activity_schedule?week=Week+1&format=csv"
+          ],
+          ["GET", "/services/apexrest/v1/week_view?week=Week+1"]
+        ],
+        told: [
+          'week,date,activity,time_block,start_time,end_time,groups\nWeek 1,2026-06-30,Swim,Period 1,09:00,09:45,"\'\nCedar (Juniors), \nCedar (Seniors)"'
+        ]
+      });
     });
 
     it("oddShapesLeaveTheRowsAsTheyCame: a null row, a null day or program in the week view, or the screens' rule failing to load leaves every row as Shoresh sent it, for the activity and the group schedule", async () => {

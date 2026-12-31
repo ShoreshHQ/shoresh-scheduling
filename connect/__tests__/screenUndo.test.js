@@ -6,12 +6,7 @@
  * Start over's version, and saying plainly what the screen has no Undo for. No Salesforce here:
  * the sf command line is a stand-in.
  */
-const {
-  frontDoor,
-  door,
-  DECIDES,
-  DECIDES_ONLY
-} = require("./helpers/front-door");
+const { frontDoor, door, DECIDES, DECIDES_ONLY } = require("./data/frontDoor");
 const { forgetAll } = require("../undo");
 const { main, NO_UNDO_HERE } = require("../cli");
 
@@ -413,6 +408,122 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
     // Undone: nothing left to take back in that week.
     await call("undo_last_change", WEEK, { ...sf, answer: "no" });
     expect(sf.seen[5].body.held).toEqual({});
+    door.shows("undo_last_change", {
+      no: {
+        sent: [
+          [
+            "POST",
+            "/services/apexrest/v1/undo_last_change",
+            {
+              season: "Summer 2026",
+              week: "Week 1",
+              program: "Main",
+              held: {
+                a0S000000000001AAA: {
+                  schedule: "a0S000000000001AAA",
+                  kind: "edit",
+                  label: "Placed Soccer · Bunk 1 · Monday · Period 2",
+                  made: null,
+                  seen: "after",
+                  version: null,
+                  version_name: null,
+                  runs: [
+                    {
+                      day: "2026-06-29",
+                      groupId: "a0G000000000001AAA",
+                      firstBlockId: "a0B000000000003AAA",
+                      before: ["A:a0A000000000003AAA", "^A:a0A000000000003AAA"],
+                      after: ["A:a0A000000000002AAA", ""],
+                      blockIds: ["a0B000000000003AAA", "a0B000000000004AAA"],
+                      locksBefore: ["2", "2"],
+                      locksAfter: ["", ""]
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        ],
+        told: [
+          "Nothing was done: the person said no on their screen to: This undoes it. Nothing else was changed. This is for the person to decide: tell them, and don't change anything to work around it."
+        ],
+        asked: "In Salesforce: Pine Hollow (made up)\n\nThis undoes it."
+      },
+      yes: {
+        sent: [
+          [
+            "POST",
+            "/services/apexrest/v1/undo_last_change",
+            {
+              season: "Summer 2026",
+              week: "Week 1",
+              program: "Main",
+              held: {
+                a0S000000000001AAA: {
+                  schedule: "a0S000000000001AAA",
+                  kind: "edit",
+                  label: "Placed Soccer · Bunk 1 · Monday · Period 2",
+                  made: null,
+                  seen: "after",
+                  version: null,
+                  version_name: null,
+                  runs: [
+                    {
+                      day: "2026-06-29",
+                      groupId: "a0G000000000001AAA",
+                      firstBlockId: "a0B000000000003AAA",
+                      before: ["A:a0A000000000003AAA", "^A:a0A000000000003AAA"],
+                      after: ["A:a0A000000000002AAA", ""],
+                      blockIds: ["a0B000000000003AAA", "a0B000000000004AAA"],
+                      locksBefore: ["2", "2"],
+                      locksAfter: ["", ""]
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          [
+            "POST",
+            "/services/apexrest/v1/undo_last_change",
+            {
+              season: "Summer 2026",
+              week: "Week 1",
+              program: "Main",
+              confirm: "u1",
+              held: {
+                a0S000000000001AAA: {
+                  schedule: "a0S000000000001AAA",
+                  kind: "edit",
+                  label: "Placed Soccer · Bunk 1 · Monday · Period 2",
+                  made: null,
+                  seen: "after",
+                  version: null,
+                  version_name: null,
+                  runs: [
+                    {
+                      day: "2026-06-29",
+                      groupId: "a0G000000000001AAA",
+                      firstBlockId: "a0B000000000003AAA",
+                      before: ["A:a0A000000000003AAA", "^A:a0A000000000003AAA"],
+                      after: ["A:a0A000000000002AAA", ""],
+                      blockIds: ["a0B000000000003AAA", "a0B000000000004AAA"],
+                      locksBefore: ["2", "2"],
+                      locksAfter: ["", ""]
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        ],
+        told: [
+          "Undone: Placed Soccer · Bunk 1 · Monday · Period 2.",
+          "Season used: Summer 2026."
+        ],
+        asked: "In Salesforce: Pine Hollow (made up)\n\nThis undoes it."
+      }
+    });
   });
 
   it("aCellChangedByHandIsTheAIsToChange: it isn't refused or named locked, the save names the mark seen, and Undo asks for it back", async () => {
@@ -820,6 +931,24 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
         version_name: "Before Start over"
       })
     );
+    door.shows("lock_cells", {
+      sent: [
+        [
+          "POST",
+          "/services/apexrest/v1/lock_cells",
+          {
+            season: "Summer 2026",
+            week: "Week 1",
+            program: "Main",
+            day: "Monday",
+            group: "Bunk 1",
+            time: "Period 1",
+            seen: "s"
+          }
+        ]
+      ],
+      told: ["Locked.", "Season used: Summer 2026."]
+    });
   });
 
   // API-1.77, SPECIAL-1.3: an event's cells don't take elective sets, as its page offers none.
@@ -1032,6 +1161,37 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
     expect(sf.seen[4].body.held[ITEM]).toEqual(
       expect.objectContaining({ kind: "none", label: "add station" })
     );
+    door.shows("change_special_schedule_cell", {
+      sent: [
+        [
+          "GET",
+          "/services/apexrest/v1/change_special_schedule_cell?season=Summer+2026&special=Color+War"
+        ],
+        [
+          "POST",
+          "/services/apexrest/v1/change_special_schedule_cell",
+          {
+            season: "Summer 2026",
+            special: "Color War",
+            change: "Placed Swim · Blue · Color War · Opening",
+            runs: [
+              {
+                day: "2000-01-01",
+                groupId: "g1",
+                firstBlockId: "b1",
+                before: ["", ""],
+                after: ["A:a1", "^A:a1"],
+                blockIds: ["b1", "b2"]
+              }
+            ]
+          }
+        ]
+      ],
+      told: [
+        "Placed Swim · Blue · Color War · Opening.",
+        "Season used: Summer 2026."
+      ]
+    });
   });
 
   it("aLockOnAWeekThisConversationHasntChangedKeepsNothing: Undo there still has nothing to undo", async () => {

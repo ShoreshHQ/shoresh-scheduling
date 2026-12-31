@@ -10,7 +10,7 @@ const { handle } = require("../../mcp");
 const { call: callAs, supportFor } = require("../../client");
 const { byName } = require("../../capabilities");
 const script = require("../../script");
-const PROOFS = require("../data/front-door.json");
+const PROOFS = require("./front-door.json");
 
 // Which Salesforce a Yes acts in (API-1.171), answered here and left out of what a test counts.
 const SALESFORCE =
@@ -119,10 +119,11 @@ const frontDoor =
     };
   };
 
-/** The last call of an action in this test, answered this way by the person. */
-function lastCall(name, answer) {
+/** The last click of this kind on an action in this test. */
+function lastClick(name, answer) {
   const found = calls.filter(
-    (c) => c.name === name && (answer === undefined || c.answer === answer)
+    // A click: a call that reached the person's screen.
+    (c) => c.name === name && c.answer === answer && c.asked.length > 0
   );
   expect([name, answer, found.length > 0]).toEqual([name, answer, true]);
   return found[found.length - 1];
@@ -142,8 +143,8 @@ const door = {
    */
   shows(name, expected) {
     if (byName(name)?.asksFirst) {
-      const no = lastCall(name, "no");
-      const yes = lastCall(name, "yes");
+      const no = lastClick(name, "no");
+      const yes = lastClick(name, "yes");
       matches(no, expected.no);
       matches(yes, expected.yes);
       // Nothing confirmed on No; on Yes, one confirm, sent once.
@@ -152,13 +153,16 @@ const door = {
       expect([name, confirmed(no), confirmed(yes)]).toEqual([name, 0, 1]);
       expect([no.asked.length, yes.asked.length]).toEqual([1, 1]);
     } else {
-      matches(lastCall(name), expected);
+      const made = calls
+        .filter((c) => c.name === name)
+        .map(({ sent, told }) => ({ sent, told }));
+      expect(made).toContainEqual({ sent: expected.sent, told: expected.told });
     }
     proven.add(name);
   },
   /** run_script's: what the script's calls sent and what the AI was told of them. */
   showsScript(expected) {
-    matches(lastCall(script.NAME), expected);
+    matches(calls.filter((c) => c.name === script.NAME).at(-1), expected);
     proven.add(script.NAME);
   },
   calls: () => calls
