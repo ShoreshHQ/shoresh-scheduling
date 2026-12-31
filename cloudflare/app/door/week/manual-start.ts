@@ -1,12 +1,13 @@
 /** Manual Build's week started blank, or as another week or version (ManualDrafts, ManualWeekStart). */
 import { withRuns } from "../../../../screens/records/edited.ts";
+import type { DoneUnshown } from "../../../../screens/records/failure.ts";
 import type { Day, Item } from "../../../../screens/records/records.ts";
 import type { SeasonSetup } from "../../../../screens/records/setup.ts";
 import { namedApart } from "../../../../screens/week/names.ts";
 import type { Sent } from "../shared/calls.ts";
 import { copyInto, filling } from "./copy-week.ts";
 import { keptSchedules, NOT_FOUND } from "../shared/drafts.ts";
-import { refusalFromServer } from "../shared/errors.ts";
+import { refusalFromServer, shownAfter } from "../shared/errors.ts";
 import type { Here, Row, Week } from "../shared/here.ts";
 import { manualDraftOf, openManualDraft } from "./manual-draft.ts";
 import type { Schedule } from "../shared/schedules.ts";
@@ -60,7 +61,7 @@ async function start(
   here: Here,
   { programId, weekId }: Sent,
   source: readonly Day[] | null
-): Promise<Row> {
+): Promise<Row | DoneUnshown> {
   const { camp } = here;
   const week = await here.opened(programId, weekId);
   const setup = await here.setup(week.week.id);
@@ -84,18 +85,23 @@ async function start(
     };
   }
   camp.keep([scheduleRowOf(draft)]);
-  return {
-    ...(await openManualDraft(here, draft)),
+  return shownAfter(draft, async (kept) => ({
+    ...(await openManualDraft(here, kept)),
     notPlaced: blank.notPlaced,
     leftOut
-  };
+  }));
 }
 
-export const startBlankWeek = (here: Here, sent: Sent): Promise<Row> =>
-  start(here, sent, null);
+export const startBlankWeek = (
+  here: Here,
+  sent: Sent
+): Promise<Row | DoneUnshown> => start(here, sent, null);
 
 /** From another week's Manual Build, a published schedule or a version of the program. */
-export async function startFromWeek(here: Here, sent: Sent): Promise<Row> {
+export async function startFromWeek(
+  here: Here,
+  sent: Sent
+): Promise<Row | DoneUnshown> {
   const source = keptSchedules(here).find(
     ({ id, program }) =>
       id === sent["sourceId"] && program === sent["programId"]

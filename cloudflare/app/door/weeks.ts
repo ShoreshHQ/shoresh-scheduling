@@ -3,6 +3,7 @@ import {
   CHANGED_SINCE,
   refusalFromServer,
   refuseTheRest,
+  shownAfter,
   thrown,
   UNREADABLE
 } from "./shared/errors.ts";
@@ -258,33 +259,35 @@ export function weeks(here: Here): Family {
           }
           throw thrown(answer.failure);
         }
-        const week = await opened(program, weekId);
-        const { schedule } = week;
-        const { published } = await whole("weekInputs", week);
-        return {
-          conflict: false,
-          scheduleId: draft,
-          revision: answer.answer.seen,
-          versionId: kept?.id ?? null,
-          locks: schedule.days.flatMap((day) =>
-            day.locks.flatMap((row, g) =>
-              row.split(",").flatMap((lock, b) =>
-                lock !== ""
-                  ? [
-                      {
-                        dateValue: day.date,
-                        groupId: day.groups[g]?.id,
-                        blockId: day.blocks[b]?.id,
-                        mark: lock
-                      }
-                    ]
-                  : []
+        return shownAfter(answer.answer.seen, async (seen) => {
+          const week = await opened(program, weekId);
+          const { schedule } = week;
+          const { published } = await whole("weekInputs", week);
+          return {
+            conflict: false,
+            scheduleId: draft,
+            revision: seen,
+            versionId: kept?.id ?? null,
+            locks: schedule.days.flatMap((day) =>
+              day.locks.flatMap((row, g) =>
+                row.split(",").flatMap((lock, b) =>
+                  lock !== ""
+                    ? [
+                        {
+                          dateValue: day.date,
+                          groupId: day.groups[g]?.id,
+                          blockId: day.blocks[b]?.id,
+                          mark: lock
+                        }
+                      ]
+                    : []
+                )
               )
-            )
-          ),
-          published,
-          engineNotes: notes === null ? null : JSON.stringify(notes)
-        };
+            ),
+            published,
+            engineNotes: notes === null ? null : JSON.stringify(notes)
+          };
+        });
       },
       "GeneratedUndoController.undoBuild": async ({
         scheduleId,

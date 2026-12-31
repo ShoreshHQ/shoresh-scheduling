@@ -1,5 +1,6 @@
 /** Publish, its preview, and Unpublish (SchedulePublish and PublishedRows). */
-import { refusalFromServer } from "../shared/errors.ts";
+import type { DoneUnshown } from "../../../../screens/records/failure.ts";
+import { refusalFromServer, shownAfter } from "../shared/errors.ts";
 import type { Draft } from "../shared/drafts.ts";
 import type { Here, Row, Week } from "../shared/here.ts";
 import { changesFrom, type Changes } from "./published-changes.ts";
@@ -129,7 +130,7 @@ export function publish(
   here: Here,
   draft: Draft,
   seen: { readonly revisions: unknown; readonly publishedId: unknown }
-): Row {
+): Row | Promise<Row | DoneUnshown> {
   const { camp } = here;
   const { week } = draft;
   if (!asSeen(week, seen.revisions)) {
@@ -158,7 +159,12 @@ export function publish(
     ...copy.rows,
     ...seats.rows
   ]);
-  return { ...NOT_DONE, published: publishedState(here, week) };
+  return shownAfter(week, (kept) =>
+    Promise.resolve().then(() => ({
+      ...NOT_DONE,
+      published: publishedState(here, kept)
+    }))
+  );
 }
 
 /** Said of elective seats kept off the draft, which has its own (PublishedRuns.leftWords). */

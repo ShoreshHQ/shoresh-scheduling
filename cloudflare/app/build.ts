@@ -322,6 +322,11 @@ const noSupportCode: Plugin = {
 const DONE_UNSHOWN =
   'if (error && error.doneUnshown) return "Done, but the screen couldn\'t show it yet. Reload the page.";';
 const DONE_AT: readonly (readonly [string, string])[] = [
+  // So the sender of saves takes it as done (c/saveSender, CORE-6.44).
+  [
+    "export function isDoneUnshown(error) {",
+    "$& if (error && error.doneUnshown) return true;"
+  ],
   ["export function reasonOf(error) {", `$& ${DONE_UNSHOWN}`],
   ["export function errorMessage(error) {", `$& ${DONE_UNSHOWN}`],
   ["export function failed(what, error) {", `$& ${DONE_UNSHOWN}`],

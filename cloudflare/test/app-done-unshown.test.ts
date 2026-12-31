@@ -1,7 +1,7 @@
 /**
  * CORE-6.25 at the door (app/door): every call the door answers is named here, by what it does about a
- * save it kept and then couldn't read back. One not named fails. The two lists that read back are asked
- * with every read of the camp failing from the first write on.
+ * save it kept and then couldn't read back. One not named fails. Those that read back are asked with
+ * every read of the camp failing from the first write on.
  */
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
@@ -20,6 +20,7 @@ import {
   tab,
   withElectivesOpen
 } from "./app-doors.ts";
+import { errors } from "./page-errors.ts";
 import { answerTo, generated, replyTo } from "./engine.ts";
 import { seatsOnThePage, todaysSeats } from "./todays-seats.ts";
 
@@ -170,308 +171,260 @@ const SAYS_DONE: Readonly<Record<string, Setup>> = {
     return {
       request: JSON.stringify({ seasonId: SEASON, weekId: null, stamp })
     };
+  },
+  "GeneratedScheduleController.saveWeek": async () => {
+    const inputs = (await call(
+      "GeneratedScheduleController.getInputs",
+      WEEK
+    )) as Record<string, unknown>;
+    return {
+      request: {
+        ...WEEK,
+        scheduleId: null,
+        revision: inputs["revision"],
+        action: "Generate",
+        option: 1,
+        days: inputs["days"],
+        engineNotes: null
+      }
+    };
+  },
+  "GeneratedScheduleController.saveSlots": async () => {
+    const { revision, days } = await buildScreen();
+    const [day] = days as {
+      items: { kind: string; id: string | null; name: string }[];
+      rows: string[];
+    }[];
+    const first = day?.items[Number(day.rows[0]?.split(",")[0]) - 1];
+    const before = first ? `${first.kind}:${first.id ?? first.name}` : "";
+    const after = before === "A:a0" ? "A:a1" : "A:a0";
+    return {
+      request: {
+        scheduleId: BUILT,
+        revision,
+        edits: [{ runs: [{ ...swim(after, before), locksBefore: [""] }] }],
+        engineNotes: null
+      }
+    };
+  },
+  "ManualBuildController.saveSlots": async () => {
+    await blankWeek();
+    return {
+      scheduleId: MANUAL,
+      edits: [{ runs: [swim()] }]
+    };
+  },
+  "GeneratedScheduleController.setLocks": async () => {
+    const { revision } = await buildScreen();
+    return {
+      scheduleId: BUILT,
+      changes: [{ action: "Lock", dateValue: MONDAY, groupId: "g00" }],
+      revision
+    };
+  },
+  "GeneratedScheduleController.addActivity": async () => {
+    await buildScreen();
+    return {
+      scheduleId: BUILT,
+      name: "Zoo trip"
+    };
+  },
+  "ManualBuildController.addActivity": async () => {
+    await blankWeek();
+    return {
+      scheduleId: MANUAL,
+      name: "Zoo trip"
+    };
+  },
+  "ManualBuildController.startBlankWeek": () => Promise.resolve(WEEK),
+  "ManualBuildController.startFromWeek": async () => {
+    await blankWeek();
+    const { weeks } = await camp.setup(SEASON);
+    await change({
+      do: "add",
+      kind: "weeks",
+      row: {
+        ...weeks.find(({ id }) => id === "w2"),
+        id: "w3",
+        name: "Week 2",
+        startDate: "2026-07-13",
+        endDate: "2026-07-17",
+        sortOrder: 2
+      }
+    });
+    return {
+      programId: "p2",
+      weekId: "w3",
+      sourceId: MANUAL
+    };
+  },
+  "ManualBuildController.restoreVersion": async () => {
+    await blankWeek();
+    const versionId = await ask("ManualBuildController.saveVersion", {
+      scheduleId: MANUAL,
+      name: "Before"
+    });
+    const { schedule } = await call("ManualBuildController.getDraft", WEEK);
+    return {
+      scheduleId: MANUAL,
+      versionId,
+      seenRevisions: (schedule as Any)["revisions"]
+    };
+  },
+  "SetupMatchController.updateToMatchSetup": async () => {
+    await blankWeek();
+    await call("ManualBuildController.saveSlots", {
+      scheduleId: MANUAL,
+      edits: [{ runs: [swim()] }]
+    });
+    await change({
+      do: "add",
+      kind: "weekExceptions",
+      row: {
+        id: "we-closed",
+        week: "w2",
+        activity: "a0",
+        location: null,
+        group: null,
+        fixedActivity: null,
+        recurringActivity: null
+      }
+    });
+    const { changes, revisions } = await call(
+      "SetupMatchController.getSetupChanges",
+      { scheduleId: MANUAL }
+    );
+    return {
+      scheduleId: MANUAL,
+      ask: {
+        keys: (changes as { key: string }[]).map(({ key }) => key),
+        seenRevisions: revisions,
+        versionKept: false
+      }
+    };
+  },
+  "SpecialScheduleController.changeFrame": async () => {
+    const itemId = await item("SpecialEvent");
+    return {
+      itemId,
+      revision: null,
+      change: { action: "addBlock", ...MORNING }
+    };
+  },
+  "SpecialScheduleController.saveCells": async () => {
+    const itemId = await item("SpecialDay");
+    const { revision } = await call("SpecialScheduleController.openPlan", {
+      itemId
+    });
+    const plan = await frame(itemId, revision, {
+      action: "addBlock",
+      ...MORNING
+    });
+    const [day] = (plan["schedule"] as Any)["days"] as {
+      blocks: { id: string }[];
+      groups: { id: string }[];
+    }[];
+    return {
+      itemId,
+      edits: [
+        {
+          runs: [
+            {
+              groupId: day?.groups[0]?.id,
+              blockIds: [day?.blocks[0]?.id],
+              before: [""],
+              after: ["A:a0"]
+            }
+          ]
+        }
+      ]
+    };
+  },
+  "SpecialScheduleController.addActivity": async () => {
+    const itemId = await item("SpecialEvent");
+    return {
+      itemId,
+      name: "Zoo trip"
+    };
+  },
+  "SpecialScheduleController.importPlan": async () => {
+    const itemId = await item("SpecialEvent");
+    return {
+      itemId,
+      revision: null,
+      imported: {
+        blocks: [MORNING],
+        columns: [{ name: "1st Grade", cells: ["Swim"] }]
+      }
+    };
+  },
+  "SetupTablesController.saveRow": async () => {
+    await call("SetupTablesController.saveRow", {
+      record: {
+        sobjectType: "RecurringActivity__c",
+        Id: "rec1",
+        Friday__c: false,
+        Thursday__c: true
+      },
+      seen: { Friday__c: true, Thursday__c: false }
+    });
+    return {
+      record: { sobjectType: "Program__c", Id: "p2", Friday__c: false },
+      seen: { Friday__c: true }
+    };
+  },
+  "SeasonSetupController.saveCampLabels": () =>
+    Promise.resolve({
+      campId: "camp",
+      labels: [
+        {
+          term: "Group",
+          singular: "Cabin",
+          plural: "Cabins",
+          seen: "Bunk / Bunks"
+        }
+      ]
+    }),
+  "GeneratedScheduleController.publish": async () => {
+    await build();
+    const { revisions } = await call(
+      "GeneratedScheduleController.previewPublish",
+      {
+        scheduleId: BUILT
+      }
+    );
+    return {
+      scheduleId: BUILT,
+      seenRevisions: revisions,
+      seenPublishedId: null
+    };
+  },
+  "ManualBuildController.publish": async () => {
+    await blankWeek();
+    await call("ManualBuildController.saveSlots", {
+      scheduleId: MANUAL,
+      edits: [{ runs: [swim()] }]
+    });
+    const { revisions } = await call("ManualBuildController.previewPublish", {
+      scheduleId: MANUAL
+    });
+    return {
+      scheduleId: MANUAL,
+      seenRevisions: revisions,
+      seenPublishedId: null
+    };
   }
 };
 
-/** Unshown: its screen can't take that answer yet, so the failed read is still passed on. Only shrinks. */
-const CANT_YET: Readonly<Record<string, readonly [string, Setup]>> = {
-  "GeneratedScheduleController.saveWeek": [
-    "generatedSchedule tells a refused build as not saved.",
-    async () => {
-      const inputs = (await call(
-        "GeneratedScheduleController.getInputs",
-        WEEK
-      )) as Record<string, unknown>;
-      return {
-        request: {
-          ...WEEK,
-          scheduleId: null,
-          revision: inputs["revision"],
-          action: "Generate",
-          option: 1,
-          days: inputs["days"],
-          engineNotes: null
-        }
-      };
-    }
-  ],
-  "GeneratedScheduleController.saveSlots": [
-    "generatedSchedule's save queue would send the change again.",
-    async () => {
-      const { revision, days } = await buildScreen();
-      const [day] = days as {
-        items: { kind: string; id: string | null; name: string }[];
-        rows: string[];
-      }[];
-      const first = day?.items[Number(day.rows[0]?.split(",")[0]) - 1];
-      const before = first ? `${first.kind}:${first.id ?? first.name}` : "";
-      const after = before === "A:a0" ? "A:a1" : "A:a0";
-      return {
-        request: {
-          scheduleId: BUILT,
-          revision,
-          edits: [{ runs: [{ ...swim(after, before), locksBefore: [""] }] }],
-          engineNotes: null
-        }
-      };
-    }
-  ],
-  "ManualBuildController.saveSlots": [
-    "generatedSchedule's save queue would send the change again.",
-    async () => {
-      await blankWeek();
-      return {
-        scheduleId: MANUAL,
-        edits: [{ runs: [swim()] }]
-      };
-    }
-  ],
-  "GeneratedScheduleController.setLocks": [
-    "generatedSchedule tells it as not locked.",
-    async () => {
-      const { revision } = await buildScreen();
-      return {
-        scheduleId: BUILT,
-        changes: [{ action: "Lock", dateValue: MONDAY, groupId: "g00" }],
-        revision
-      };
-    }
-  ],
-  "GeneratedScheduleController.addActivity": [
-    "generatedSchedule tells it as not added.",
-    async () => {
-      await buildScreen();
-      return {
-        scheduleId: BUILT,
-        name: "Zoo trip"
-      };
-    }
-  ],
-  "ManualBuildController.addActivity": [
-    "generatedSchedule tells it as not added.",
-    async () => {
-      await blankWeek();
-      return {
-        scheduleId: MANUAL,
-        name: "Zoo trip"
-      };
-    }
-  ],
-  "ManualBuildController.startBlankWeek": [
-    "Manual Build's start tells it as not started.",
-    () => Promise.resolve(WEEK)
-  ],
-  "ManualBuildController.startFromWeek": [
-    "Manual Build's start tells it as not started.",
-    async () => {
-      await blankWeek();
-      const { weeks } = await camp.setup(SEASON);
-      await change({
-        do: "add",
-        kind: "weeks",
-        row: {
-          ...weeks.find(({ id }) => id === "w2"),
-          id: "w3",
-          name: "Week 2",
-          startDate: "2026-07-13",
-          endDate: "2026-07-17",
-          sortOrder: 2
-        }
-      });
-      return {
-        programId: "p2",
-        weekId: "w3",
-        sourceId: MANUAL
-      };
-    }
-  ],
-  "ManualBuildController.restoreVersion": [
-    "generatedSchedule tells it as not restored.",
-    async () => {
-      await blankWeek();
-      const versionId = await ask("ManualBuildController.saveVersion", {
-        scheduleId: MANUAL,
-        name: "Before"
-      });
-      const { schedule } = await call("ManualBuildController.getDraft", WEEK);
-      return {
-        scheduleId: MANUAL,
-        versionId,
-        seenRevisions: (schedule as Any)["revisions"]
-      };
-    }
-  ],
-  "SetupMatchController.updateToMatchSetup": [
-    "generatedSchedule tells it as not updated.",
-    async () => {
-      await blankWeek();
-      await call("ManualBuildController.saveSlots", {
-        scheduleId: MANUAL,
-        edits: [{ runs: [swim()] }]
-      });
-      await change({
-        do: "add",
-        kind: "weekExceptions",
-        row: {
-          id: "we-closed",
-          week: "w2",
-          activity: "a0",
-          location: null,
-          group: null,
-          fixedActivity: null,
-          recurringActivity: null
-        }
-      });
-      const { changes, revisions } = await call(
-        "SetupMatchController.getSetupChanges",
-        { scheduleId: MANUAL }
-      );
-      return {
-        scheduleId: MANUAL,
-        ask: {
-          keys: (changes as { key: string }[]).map(({ key }) => key),
-          seenRevisions: revisions,
-          versionKept: false
-        }
-      };
-    }
-  ],
-  "SpecialScheduleController.changeFrame": [
-    "specialSchedule tells it as not saved.",
-    async () => {
-      const itemId = await item("SpecialEvent");
-      return {
-        itemId,
-        revision: null,
-        change: { action: "addBlock", ...MORNING }
-      };
-    }
-  ],
-  "SpecialScheduleController.saveCells": [
-    "specialSchedule would send the cells again.",
-    async () => {
-      const itemId = await item("SpecialDay");
-      const { revision } = await call("SpecialScheduleController.openPlan", {
-        itemId
-      });
-      const plan = await frame(itemId, revision, {
-        action: "addBlock",
-        ...MORNING
-      });
-      const [day] = (plan["schedule"] as Any)["days"] as {
-        blocks: { id: string }[];
-        groups: { id: string }[];
-      }[];
-      return {
-        itemId,
-        edits: [
-          {
-            runs: [
-              {
-                groupId: day?.groups[0]?.id,
-                blockIds: [day?.blocks[0]?.id],
-                before: [""],
-                after: ["A:a0"]
-              }
-            ]
-          }
-        ]
-      };
-    }
-  ],
-  "SpecialScheduleController.addActivity": [
-    "specialSchedule tells it as not added.",
-    async () => {
-      const itemId = await item("SpecialEvent");
-      return {
-        itemId,
-        name: "Zoo trip"
-      };
-    }
-  ],
-  "SpecialScheduleController.importPlan": [
-    "specialSchedule tells it as not imported.",
-    async () => {
-      const itemId = await item("SpecialEvent");
-      return {
-        itemId,
-        revision: null,
-        imported: {
-          blocks: [MORNING],
-          columns: [{ name: "1st Grade", cells: ["Swim"] }]
-        }
-      };
-    }
-  ],
-  "SetupTablesController.saveRow": [
-    "campSetup tells it as not saved and keeps it to send.",
-    async () => {
-      await call("SetupTablesController.saveRow", {
-        record: {
-          sobjectType: "RecurringActivity__c",
-          Id: "rec1",
-          Friday__c: false,
-          Thursday__c: true
-        },
-        seen: { Friday__c: true, Thursday__c: false }
-      });
-      return {
-        record: { sobjectType: "Program__c", Id: "p2", Friday__c: false },
-        seen: { Friday__c: true }
-      };
-    }
-  ],
-  "SeasonSetupController.saveCampLabels": [
-    "campLabels tells it as not saved.",
-    () =>
-      Promise.resolve({
-        campId: "camp",
-        labels: [
-          {
-            term: "Group",
-            singular: "Cabin",
-            plural: "Cabins",
-            seen: "Bunk / Bunks"
-          }
-        ]
-      })
-  ],
-  "GeneratedScheduleController.publish": [
-    "generatedSchedule tells it as not published.",
-    async () => {
-      await build();
-      const { revisions } = await call(
-        "GeneratedScheduleController.previewPublish",
-        {
-          scheduleId: BUILT
-        }
-      );
-      return {
-        scheduleId: BUILT,
-        seenRevisions: revisions,
-        seenPublishedId: null
-      };
-    }
-  ],
-  "ManualBuildController.publish": [
-    "generatedSchedule tells it as not published.",
-    async () => {
-      await blankWeek();
-      await call("ManualBuildController.saveSlots", {
-        scheduleId: MANUAL,
-        edits: [{ runs: [swim()] }]
-      });
-      const { revisions } = await call("ManualBuildController.previewPublish", {
-        scheduleId: MANUAL
-      });
-      return {
-        scheduleId: MANUAL,
-        seenRevisions: revisions,
-        seenPublishedId: null
-      };
-    }
-  ]
-};
+/** One save from each of the other screens that save: each a different c/ component. */
+const ONE_PER_SCREEN = [
+  "GeneratedScheduleController.saveWeek",
+  "ManualBuildController.startBlankWeek",
+  "SetupMatchController.updateToMatchSetup",
+  "SpecialScheduleController.changeFrame",
+  "SetupTablesController.saveRow",
+  "SeasonSetupController.saveCampLabels"
+];
 
 /** Keeps nothing (by reading each one, not asked here). */
 const READS_ONLY = [
@@ -587,12 +540,7 @@ const isSaidDone = (error: unknown): boolean =>
 describe("CORE-6.25: every call of the door, by what it does when it can't read back its save", () => {
   it("CORE-6.25: each is named in one list, and only once", () => {
     assert.deepEqual(
-      [
-        ...Object.keys(SAYS_DONE),
-        ...Object.keys(CANT_YET),
-        ...READS_ONLY,
-        ...NOT_READ_BACK
-      ].sort(),
+      [...Object.keys(SAYS_DONE), ...READS_ONLY, ...NOT_READ_BACK].sort(),
       Object.keys(doorOver(camp)).sort()
     );
   });
@@ -612,14 +560,18 @@ describe("CORE-6.25: every call of the door, by what it does when it can't read 
       assert.ok(isSaidDone(error), `refused: ${String(error)}`);
     });
   }
-  it("CORE-6.25: the two lists of calls that don't say done are as long as named", () => {
-    assert.equal(Object.keys(CANT_YET).length, 18);
+  it("CORE-6.25: the lists are as long as named", () => {
+    assert.equal(Object.keys(SAYS_DONE).length, 23);
     assert.equal(NOT_READ_BACK.length, 45);
   });
-  for (const [name, [why, setup]] of Object.entries(CANT_YET)) {
-    it(`CORE-6.25: unshown, ${name}: ${why}`, async () => {
+  // What each screen's c/errors, as the page is built, says of the door's answer.
+  for (const name of ONE_PER_SCREEN) {
+    it(`CORE-6.25: the screen says it done: ${name}`, async () => {
+      const setup = SAYS_DONE[name];
+      assert.ok(setup);
       const error = await failed(name, setup);
-      assert.ok(!isSaidDone(error), "its screen can't take this answer yet");
+      assert.match(String(errors["errorMessage"]?.(error)), /^Done, but\b/);
+      assert.equal(errors["isDoneUnshown"]?.(error), true);
     });
   }
 });

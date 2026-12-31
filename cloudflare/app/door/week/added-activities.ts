@@ -4,7 +4,8 @@
  */
 import type { Sent } from "../shared/calls.ts";
 import { draftToEdit, type Screen } from "../shared/drafts.ts";
-import { refusalFromServer } from "../shared/errors.ts";
+import { refusalFromServer, shownAfter } from "../shared/errors.ts";
+import type { DoneUnshown } from "../../../../screens/records/failure.ts";
 import type { Here, Row } from "../shared/here.ts";
 import { activityOptions } from "./manual-draft.ts";
 import {
@@ -76,7 +77,7 @@ export async function addActivity(
   screen: Screen,
   { scheduleId, name }: Sent,
   added: Added
-): Promise<Row> {
+): Promise<Row | DoneUnshown> {
   const wanted = checkedName(name);
   const draft = await draftToEdit(here, scheduleId, screen);
   const about = { of: draft.week.season.id };
@@ -87,13 +88,15 @@ export async function addActivity(
     }
     return { id: row.id, created };
   });
-  const week = await here.ofSchedule(draft.id);
-  const isIt = ({ id }: Row): boolean => id === answer.id;
-  return {
-    ...activityOptions(week).find(isIt),
-    record: activityRows(week).find(({ Id }) => Id === answer.id),
-    created: answer.created
-  };
+  return shownAfter(answer, async ({ id: made, created }) => {
+    const week = await here.ofSchedule(draft.id);
+    const isIt = ({ id }: Row): boolean => id === made;
+    return {
+      ...activityOptions(week).find(isIt),
+      record: activityRows(week).find(({ Id }) => Id === made),
+      created
+    };
+  });
 }
 
 /** Whether anything in setup points at the activity (ManualBuildActivities.pointedAt). */

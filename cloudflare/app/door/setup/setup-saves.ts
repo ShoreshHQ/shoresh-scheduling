@@ -7,7 +7,12 @@ import { setupKind } from "c/setupKinds";
 import { locationTypeRefusal } from "../../../../screens/setup/locations.ts";
 import type { Sent } from "../shared/calls.ts";
 import type { CampInTab } from "../shared/camp.ts";
-import { refusalFromServer, refuseTheRest } from "../shared/errors.ts";
+import {
+  refusalFromServer,
+  refuseTheRest,
+  shownAfter
+} from "../shared/errors.ts";
+import type { DoneUnshown } from "../../../../screens/records/failure.ts";
 import { nameCamp, newSeason } from "./seasons.ts";
 import {
   asRecord,
@@ -423,7 +428,10 @@ function putRow(
   return row.id;
 }
 
-export async function saveRow(camp: CampInTab, sent: Sent): Promise<Saved> {
+export async function saveRow(
+  camp: CampInTab,
+  sent: Sent
+): Promise<Saved | DoneUnshown> {
   refuseTheRest(sent, ["record", "seen", "extras"]);
   const record = recordIn(sent["record"]);
   const { term, id, fields } = record;
@@ -482,23 +490,26 @@ export async function saveRow(camp: CampInTab, sent: Sent): Promise<Saved> {
       };
     }
   );
-  if (answer.id === null || weeksFollowed === null) {
+  const { id: kept } = answer;
+  if (kept === null || weeksFollowed === null) {
     return answer;
   }
-  const { weeks } = await camp.setup(answer.id);
-  return {
-    ...answer,
-    weeksFollowed: {
-      said: weeksFollowed.said,
-      moved: ("moved" in weeksFollowed ? weeksFollowed.moved : []).map(
-        ({ week, ...dates }) => ({
-          weekId: week,
-          name: weeks.find((one) => one.id === week)?.name,
-          ...dates
-        })
-      )
-    }
-  };
+  return shownAfter(weeksFollowed, async ({ said, ...followed }) => {
+    const { weeks } = await camp.setup(kept);
+    return {
+      ...answer,
+      weeksFollowed: {
+        said,
+        moved: ("moved" in followed ? followed.moved : []).map(
+          ({ week, ...dates }) => ({
+            weekId: week,
+            name: weeks.find((one) => one.id === week)?.name,
+            ...dates
+          })
+        )
+      }
+    };
+  });
 }
 
 /** New rows only, all or none: one already there is saved with what was seen of it (SeenRequired). */
