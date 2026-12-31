@@ -74,7 +74,7 @@ own `screens/README.md`): `read` opens one program's week with that program's se
 season's other programs do in it, in one request; `save` keeps a built week, a change by hand, or a Lock or Unlock, all of it or none. It lives in `screens/`, beside `core/` and
 outside `cloudflare/`, because the browser, this Worker and a later Salesforce adapter all use it. In
 the browser it asks `POST /records/read` and `POST /records/save`; here the camp's Durable Object
-(`src/camp.ts`, `src/camp-week.ts`) answers.
+(`src/storage/camp.ts`, `src/storage/camp-week.ts`) answers.
 
 ### What was decided, and why
 
@@ -115,7 +115,7 @@ let it name them.
 A second doorway beside it, `CampSetup` (`screens/records/setup.ts`), reads a season's whole setup and
 saves a change to it: every kind of record, the season with its programs and weeks, and the camp's
 words. What a save does is written once (`setup-plan.ts`, `setup-store.ts`), and each place brings only
-where its rows are kept: here `src/camp-setup.ts`, in the browser `setup-in-memory.ts` (opened through
+where its rows are kept: here `src/storage/camp-setup.ts`, in the browser `setup-in-memory.ts` (opened through
 `camp-in-browser.ts`, which answers the camp's weeks from the same place). Both are held
 to the same cases (`screens/records/test/setup-cases.ts`).
 
@@ -152,7 +152,7 @@ What today's app refuses or keeps and this doesn't yet is in the register (184).
 
 ### When the tables change
 
-`src/migrations.ts` holds numbered steps. The object runs whichever it hasn't had, in order, before
+`src/storage/migrations.ts` holds numbered steps. The object runs whichever it hasn't had, in order, before
 its first request, so a camp that updates a year late goes through every step it missed.
 
 - A step and its number are written together or not at all: cut off, it runs again; done, never twice.
@@ -252,7 +252,7 @@ activity and each time block once. So 60 groups with 10 time blocks for 56 days,
 117 KB built (374 KB before) and 756 KB when every cell is changed by hand in one step (about 4.6 MB
 before). An ordinary change is a few hundred bytes. What is kept and what a read answers are as before.
 
-The most a request may be is 2 MB, counted as it arrives (`MOST_BYTES`, `cloudflare/src/records-door.ts`).
+The most a request may be is 2 MB, counted as it arrives (`MOST_BYTES`, `cloudflare/src/requests/records-door.ts`).
 Cloudflare allows 100 MB on its free plan, 8 MB for a stored row and 128 MB of memory (read 2026-12-25).
 
 ### What it costs
@@ -371,7 +371,7 @@ A Worker that can't reach its records answers 502 with nothing, which the browse
 
 **Who may:** `/records/read`, `/setup/read` and `/setup/uses` need `seeCamp`; `/records/save`,
 `/setup/save` and `/setup/start-week` need `changeCamp`, as routes in
-`src/requests.ts` like every other address, so nothing reaches the camp's object before the sign-in, the
+`src/requests/requests.ts` like every other address, so nothing reaches the camp's object before the sign-in, the
 person and their role are checked. The Worker tells the object who is saving, from the checked sign-in;
 nothing in the request can. Only the saver's email is kept.
 
@@ -415,7 +415,7 @@ until Greg has it put online. `cloudflare/README.md`, "The open trial", says how
   still works and forgets on a reload. A set time and a locked cell stay where they are, as in the camp's
   store: it asks the page's own core, in the background, which cell a lock holds (LOCK-4.13). If the core
   can't be asked, nothing is saved and the page says it can't tell.
-- **The headers are the real page's** (`_headers`, `cloudflare/src/policy.ts`): the strict policy
+- **The headers are the real page's** (`_headers`, `cloudflare/src/page/policy.ts`): the strict policy
   (no inline script, nothing loaded or asked from another site), `nosniff`, no framing, a referrer
   policy. At the bottom of every page it says "This is a preview", and nothing more. Each page, and
   only a page, also has `cache-control: public, max-age=0, must-revalidate, no-transform` (one rule per page), so Cloudflare adds no script

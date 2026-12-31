@@ -68,7 +68,7 @@ How the coordinator puts a batch in:
    coordinator merges a green batch with `--admin` (Greg, 2026-12-16: "Yes to you doing it"). That
    skips no check: P1 requires none, P2 can't be skipped, and the merge guard on Greg's Mac still refuses a batch until every check
    has reported and passed. If it is behind `main`, merge `main` in and let the checks run again. Each pull request in it shows as
-   merged, since its commits are now on main; close any that doesn't, with a link to the batch.
+   merged, since its commits are now on main; close any that doesn't, without a comment: the batch's description lists the pieces.
 5. Red: find which change broke it, remake the batch without it, and send it back to its track.
    A change pushed again after joining a batch also means remaking the batch.
 

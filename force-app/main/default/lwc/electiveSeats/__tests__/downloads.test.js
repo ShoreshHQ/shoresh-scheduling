@@ -5,6 +5,7 @@ import { readChoices } from "c/choicesReader";
 import { buildTerms } from "c/terms";
 import {
   camperScheduleRows,
+  camperScheduleSheets,
   campersRows,
   campersSheets,
   downloadTitle,
@@ -573,5 +574,46 @@ describe("two bunks of one name: each named with its division", () => {
     expect(
       rosterPages(reading())[0].columns[1].people.map((p) => p.bunk)
     ).toEqual(["Aspen", "Willow"]);
+  });
+});
+
+describe("sheet names Excel will take", () => {
+  it("are told apart after the characters Excel refuses are gone: Arts/Crafts and Arts Crafts", () => {
+    const view = finalView();
+    const renamed = { o1: "Arts/Crafts", o2: "Arts Crafts" };
+    view.offerings = view.offerings.map((o) => {
+      return renamed[o.id] ? { ...o, name: renamed[o.id] } : o;
+    });
+    view.seats = view.seats.map((s) => ({ ...s, activityName: undefined }));
+    const names = rosterSheets(reading(finalDownload({ view }))).map(
+      (s) => s.name
+    );
+    expect(names).toEqual(["Arts Crafts", "Arts Crafts 2", "Pottery"]);
+  });
+});
+
+describe("the camp's own word for a camper, where the importer reads it back", () => {
+  const withWord = (singular) =>
+    buildTerms([
+      {
+        term: "Camper",
+        singular,
+        plural: `${singular}s`,
+        isCustom: true
+      }
+    ]);
+  it("heads the campers file with it when Bring in choices reads that heading, else plainly", () => {
+    const heads = (word) =>
+      campersRows(
+        readDownload(finalDownload(), withWord(word)),
+        new Map()
+      )[0].slice(0, 2);
+    expect(heads("Student")).toEqual(["Student number", "Student name"]);
+    expect(heads("Kid")).toEqual(["Camper number", "Camper name"]);
+  });
+  it("names the schedules sheet with it, in the schedules file and the full report", () => {
+    const d = readDownload(finalDownload(), withWord("Kid"));
+    expect(camperScheduleSheets(d)[0].name).toBe("Kid schedules");
+    expect(fullReportSheets(d)[0].name).toBe("Kid schedules");
   });
 });

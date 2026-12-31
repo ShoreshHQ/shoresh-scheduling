@@ -9,7 +9,7 @@ import { registerHooks } from "node:module";
 import { after, before, describe, it } from "node:test";
 import { BUILT, pageScript } from "../build/page.ts";
 import { startLocal, type LocalServer } from "../local/server.ts";
-import { unpack } from "../src/packed.ts";
+import { unpack } from "../src/page/packed.ts";
 
 /** What the page may do, whole: a change to it is a change here. */
 const POLICY =
@@ -168,7 +168,7 @@ describe("what goes in the page's scripts", () => {
   it("only the page's own code, the core's doorway and the screens'", async () => {
     for (const theirs of [
       "./page.ts",
-      "../src/core.ts",
+      "../src/core/core.ts",
       "../../screens/week/open-week.ts"
     ]) {
       const made = await pageScript(`import ${JSON.stringify(theirs)};`);
@@ -177,7 +177,7 @@ describe("what goes in the page's scripts", () => {
   });
   for (const other of [
     "../local/tables.ts",
-    "../src/roles.ts",
+    "../src/access/roles.ts",
     "../src/log.ts"
   ]) {
     it(`never ${other}`, async () => {
@@ -204,7 +204,7 @@ it("a refusal's words are only ever words", async () => {
           }
         : next(url, context)
   });
-  const { refusalPage } = await import("../src/page.ts");
+  const { refusalPage } = await import("../src/page/page.ts");
   const html = await refusalPage(
     403,
     `<img src=x onerror="alert(1)"> & <script>$&</script>`

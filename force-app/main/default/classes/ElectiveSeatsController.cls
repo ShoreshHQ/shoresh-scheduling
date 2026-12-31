@@ -136,6 +136,29 @@ public with sharing class ElectiveSeatsController {
     }
   }
 
+  /** For an AI's Clear: the season's runs held and the season read, as the screen's Clear does. */
+  public static ElectiveClear.Held holdForClear(Id seasonId) {
+    TermsGate.require();
+    try {
+      return ElectiveClear.hold(seasonId);
+    } catch (Exception e) {
+      throw ScreenErrors.ofLoading(e);
+    }
+  }
+
+  /** The screen's Clear, of a season already held and read in this request (holdForClear). */
+  public static ElectiveClear.Result clearHeld(
+    ElectiveClear.Held held,
+    ElectiveClear.ClearRequest request
+  ) {
+    TermsGate.require();
+    try {
+      return ElectiveClear.clear(held, request);
+    } catch (Exception e) {
+      throw ScreenErrors.of(e);
+    }
+  }
+
   private static Object parse(String request, System.Type kind) {
     return ScreenRequests.parsed(request, kind, 'The seats');
   }

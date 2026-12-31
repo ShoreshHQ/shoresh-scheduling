@@ -5,8 +5,8 @@
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { Core, startEngine, type Engine } from "../src/core.ts";
-import { statusOf } from "../src/status.ts";
+import { Core, startEngine, type Engine } from "../src/core/core.ts";
+import { statusOf } from "../src/requests/status.ts";
 
 const REQUEST = new TextEncoder().encode("{}");
 

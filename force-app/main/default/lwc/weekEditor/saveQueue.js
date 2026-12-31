@@ -521,6 +521,8 @@ export const SaveQueue = (Base) =>
         return;
       }
       if (!made.runs.length) {
+        // Nothing of this edit was saved: an Undo of it would take the other person's change out (LOCK-5.2).
+        this.abandon(entry);
         this.sayOnce(
           entry.note ? `Already done. ${entry.note}` : "Already done."
         );

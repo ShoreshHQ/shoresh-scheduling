@@ -1046,7 +1046,38 @@ describe("someone else changed the week since", () => {
     await screen.do(place(cell(0, 1), "Art"));
     assert.equal(screen.said, "Already done.");
     screen.is(0, "Swim, Art, Lunch, Hike, ^");
+    // LOCK-5.2: nothing of this edit was saved, so there is no Undo that would take their Art out.
+    assert.equal(screen.now.byHand?.undo, null);
   });
+
+  it("they made the same change and marked it by hand: already done, and no Undo takes their Art out (LOCK-5.2)", async () => {
+    const screen = await opened();
+    screen.records.byAnother(theirs(0, "Swim, Art+, Lunch, Hike, ^"));
+    await screen.do(place(cell(0, 1), "Art"));
+    assert.equal(screen.said, "Already done.");
+    assert.equal(screen.now.byHand?.undo, null);
+  });
+
+  it("they locked it already: a Lock the week holds says what it did, as any Lock does (LOCK-5.2)", async () => {
+    const screen = await opened();
+    screen.records.byAnother(theirs(0, "Swim*, Flag, Lunch, Hike, ^"));
+    await screen.lock(cell(0, 0), "Lock Bunk 1 · Monday · Period 1");
+    assert.equal(screen.said, "Locked Bunk 1, Monday, Period 1.");
+    screen.is(0, "Swim*, Flag, Lunch, Hike, ^");
+  });
+
+  for (const theirArt of ["Art+", "Art"]) {
+    it(`after an Undo they put the same ${theirArt} back: Redo is already done, and no Undo takes their Art out (LOCK-5.2)`, async () => {
+      const screen = await opened();
+      await screen.do(place(cell(0, 1), "Art"));
+      await screen.do(undo);
+      screen.records.byAnother(theirs(0, `Swim, ${theirArt}, Lunch, Hike, ^`));
+      await screen.do(redo);
+      assert.equal(screen.said, "Already done.");
+      screen.is(0, `Swim, ${theirArt}, Lunch, Hike, ^`);
+      assert.equal(screen.now.byHand?.undo, null);
+    });
+  }
 
   it("a set time they put there stays; one the person saw and covered doesn't (GEN-9.9)", async () => {
     const screen = await opened();

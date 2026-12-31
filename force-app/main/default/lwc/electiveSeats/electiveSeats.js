@@ -1,10 +1,6 @@
 import { LightningElement, api } from "lwc";
-import runDownload from "@salesforce/apex/ElectiveSeatsController.runDownload";
-import { loadStyle } from "lightning/platformResourceLoader";
-import PRINT_STYLE from "@salesforce/resourceUrl/Print";
 import { BarFit } from "c/barFit";
 import { isUndoKey, keysOf, nothingFocused, takesTyping } from "c/undo";
-import { downloadWorkbook, fileNameOf } from "c/download";
 import { closeRefusal, failed, floatRefusal, saveFailed } from "c/errors";
 import { savingNow } from "c/savingNow";
 import { buildTerms, shortDate } from "c/terms";
@@ -14,17 +10,9 @@ import { readRun, toldApart } from "./reading";
 import { BoardView } from "./boardView";
 import { Clearing } from "./clearing";
 import { askedAt, electiveAt } from "./time";
+import { Filing } from "./filing";
 import { PRIMARY, Saves, TIME } from "./saves";
 import { COMMITTED, WhichRun } from "./whichRun";
-import {
-  camperScheduleSheets,
-  campersSheets,
-  downloadTitle,
-  fullReportSheets,
-  readDownload,
-  rosterPages,
-  rosterSheets
-} from "./downloads";
 
 const MEMO = new WeakMap();
 // What people see for a run being worked on (stored as Committed): Greg's pick, 2026-11-12.
@@ -42,18 +30,7 @@ export function assignLabel(t) {
 const FINAL = "Final";
 // Import choices and Assign again: one rail menu, where the cursor goes back after Assign again.
 const BUILD_MENU_SELECTOR = '[data-id="build-menu"]';
-const DOWNLOAD_MENU = PRIMARY;
 const count = (n) => Number(n || 0).toLocaleString("en-US");
-
-// The menus' glyphs (the mock-ups' icons), one path each.
-const ICONS = {
-  rosters: "M5.5 4h8M5.5 8h8M5.5 12h8M2.5 4h.01M2.5 8h.01M2.5 12h.01",
-  print: "M4.5 6V2.5h7V6M4.5 11.5h-2v-5h11v5h-2M4.5 9.5h7v4h-7Z",
-  person:
-    "M5.5 5.5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0M3 13.5c.6-2.6 2.6-4 5-4s4.4 1.4 5 4",
-  sheet: "M2.5 2.5h11v11h-11ZM2.5 6.5h11M6.5 6.5v7",
-  edit: "M10.5 3 13 5.5 6 12.5H3.5V10Z"
-};
 
 /**
  * Elective seats (electives slice E7; repo ADR 0018 choices 28 to 37): who sits in which offering
@@ -69,8 +46,8 @@ const ICONS = {
  * Download (slice E10). Seats are worked out in the browser (c/electiveEngine) and checked
  * by the server as it saves them; locks and hand moves always beat the engine.
  */
-export default class ElectiveSeats extends Clearing(
-  Saves(BoardView(WhichRun(LightningElement)))
+export default class ElectiveSeats extends Filing(
+  Clearing(Saves(BoardView(WhichRun(LightningElement))))
 ) {
   @api terms;
   // Where the screen starts when Roots' hand opened it ({ weekId, setId, scheduleId, runId }),
@@ -340,6 +317,7 @@ export default class ElectiveSeats extends Clearing(
    * A save sent, told to the page too (c/savingNow, CORE-6.39): said there, naming its seats, once
    * this screen has gone. A big one still goes on in the background then: its seats, opened
    * again, show how far it got or why it stopped. notDone, options: as saveFailed's.
+   * done: the words, or what makes them from the answer.
    */
   telling(save, { work, seatsName, done, notDone, options }) {
     const named = (text) => (seatsName ? `${seatsName}: ${text}` : text);
@@ -347,7 +325,9 @@ export default class ElectiveSeats extends Clearing(
       work,
       done: (view) => {
         const { save: going } = (view && view.picture) || view || {};
-        return named(going ? "still being saved." : done);
+        if (going) return named("still being saved.");
+        // Words that depend on what came back are worked out from it.
+        return named(typeof done === "function" ? done(view) : done);
       },
       failed: (e) => named(saveFailed(notDone, e, options))
     });
@@ -441,8 +421,8 @@ export default class ElectiveSeats extends Clearing(
   get showsPrimary() {
     return this.editable && !this.hasNoTimes;
   }
-  /** Something in Build needs a look: someone not placed, or what its Why says. */
-  get buildMark() {
+  /** Something in Build needs a look: someone not placed, or what its Why says (said in its name, no dot). */
+  get buildNeedsLook() {
     return (
       !this.hasNoTimes &&
       (this.isAssigned || this.isFinal) &&
@@ -460,7 +440,7 @@ export default class ElectiveSeats extends Clearing(
     return FINALIZE_LABEL;
   }
   get buildName() {
-    return this.buildMark
+    return this.buildNeedsLook
       ? `${BUILD_MENU_LABEL}, needs a look`
       : BUILD_MENU_LABEL;
   }
@@ -623,8 +603,12 @@ export default class ElectiveSeats extends Clearing(
   get canFinalize() {
     return this.changeable && this.isAssigned && !this.hasNoTimes;
   }
+  // The season still has campers (the setup read): Clear is offered for them with no run open.
+  get hasCampers() {
+    return Boolean(this.situation && this.situation.hasCampers);
+  }
   get showsClear() {
-    return this.editable && this.showsBoard;
+    return this.editable && (this.showsBoard || this.hasCampers);
   }
   async handleFinalizeMenu(event) {
     const { value } = event.detail;
@@ -857,9 +841,6 @@ export default class ElectiveSeats extends Clearing(
     );
     return ranked ? ranked.rank || 1 : Infinity;
   }
-  get hasNotPlaced() {
-    return this.notPlaced.length > 0;
-  }
   /** At their time, where they are or on what they asked for first, the cursor on them. */
   handlePlacedRow(event) {
     const { opens, camper } = event.currentTarget.dataset;
@@ -955,127 +936,6 @@ export default class ElectiveSeats extends Clearing(
     return this.openCell ? "" : this.status;
   }
 
-  // ---------- Download (a final run's main button) ----------
-
-  /** The mock-up's menu (downloads.png), and the rosters on paper (decision 53.4). */
-  get downloadRows() {
-    return [
-      ["rosters", "Rosters", ICONS.rosters, ""],
-      ["schedules", `${this.t.s("Camper")} Schedules`, ICONS.person, ""],
-      ["report", "Full Report", ICONS.sheet, ""],
-      ["campers", this.t.p("Camper"), ICONS.edit, "to edit and import again"]
-    ].map(([value, label, icon, aside]) => ({
-      value,
-      label,
-      icon,
-      aside,
-      dataId: `download-${value}`,
-      name: aside ? `${label}, ${aside}` : label
-    }));
-  }
-
-  /** The final run as the downloads read it: read once per run and revision. */
-  async downloadData() {
-    const view = this.view;
-    const held = this.downloadHeld;
-    if (
-      held &&
-      held.runId === view.run.id &&
-      held.revision === view.revision &&
-      held.terms === this.terms
-    ) {
-      return held.reading;
-    }
-    const data = await runDownload({ runId: view.run.id });
-    const reading = readDownload(data, this.t);
-    // One read while the engine gave no answer isn't kept: trying again reads it again.
-    this.downloadHeld = reading.board.chosen.known
-      ? {
-          runId: view.run.id,
-          revision: view.revision,
-          terms: this.terms,
-          reading
-        }
-      : null;
-    return reading;
-  }
-
-  /** The season's activities by Id: names for choices of activities the set doesn't offer. */
-  get activityNames() {
-    const list = (this._setup && this._setup.activities) || [];
-    return new Map(list.map((a) => [a.Id, a.Name]));
-  }
-
-  async download(kind) {
-    if (this.busy || !this.isFinal) return;
-    this.busy = true;
-    this.error = null;
-    try {
-      const d = await this.downloadData();
-      const made = {
-        rosters: () => [rosterSheets(d), "rosters"],
-        schedules: () => [camperScheduleSheets(d), "camper schedules"],
-        report: () => [fullReportSheets(d), "full report"],
-        campers: () => [
-          campersSheets(d, this.activityNames),
-          this.t.pIn("Camper")
-        ]
-      }[kind];
-      if (!made) return;
-      const [sheets, what] = made();
-      const file = fileNameOf(downloadTitle(d, what));
-      await downloadWorkbook(this, sheets, file);
-      this.status = `Downloaded ${file}.`;
-    } catch (e) {
-      this.error = failed("Nothing was downloaded.", e);
-    } finally {
-      this.focusAfter = DOWNLOAD_MENU;
-      this.busy = false;
-    }
-  }
-
-  /** The rosters on paper: a page per offering, put on the page, printed, then taken off. */
-  async printRosters() {
-    if (this.busy || !this.isFinal) return;
-    this.busy = true;
-    this.error = null;
-    try {
-      const d = await this.downloadData();
-      if (!this.printStyleLoaded) {
-        try {
-          await loadStyle(this, PRINT_STYLE);
-          this.printStyleLoaded = true;
-        } catch {
-          // Without it the paper also shows the page around the rosters; they still print.
-        }
-      }
-      this.printout = {
-        pages: rosterPages(d),
-        header: d.header,
-        file: downloadTitle(d, "rosters")
-      };
-      this.printPending = true;
-    } catch (e) {
-      this.error = failed("The rosters weren't printed.", e);
-    } finally {
-      this.focusAfter = DOWNLOAD_MENU;
-      this.busy = false;
-    }
-  }
-
-  startPrint() {
-    this.printPending = false;
-    this.afterPrint = () => this.endPrint();
-    window.addEventListener("afterprint", this.afterPrint);
-    window.print();
-  }
-  endPrint() {
-    if (this.afterPrint) {
-      window.removeEventListener("afterprint", this.afterPrint);
-      this.afterPrint = null;
-    }
-    this.printout = null;
-  }
   connectedCallback() {
     this.connected = true;
     this.onPageKey = (event) => this.handlePageKey(event);

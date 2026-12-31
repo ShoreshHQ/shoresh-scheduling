@@ -4,6 +4,7 @@ Your brief says what to do; this says how. `VENTURE-RULES.md` and `CLAUDE.md` st
 
 ## Before you start
 
+- Never comment on or review a pull request, in any form (`VENTURE-RULES.md`, "How the work runs").
 - Load the skills your brief names. Your report says what each one changed.
 - Work in your own worktree, in the shared `worktrees/` folder beside the repo, made from the commit
   in your brief. A reviewer's is detached (`git worktree add --detach <folder> <sha>`), and it

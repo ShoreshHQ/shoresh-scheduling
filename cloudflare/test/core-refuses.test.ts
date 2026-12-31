@@ -41,10 +41,10 @@ import {
   CampSetupRows,
   campWordsNow,
   forOtherPrograms
-} from "../src/camp-setup.ts";
-import { CampWeeks } from "../src/camp-week.ts";
-import { Core, startEngine } from "../src/core.ts";
-import { migrate } from "../src/migrations.ts";
+} from "../src/storage/camp-setup.ts";
+import { CampWeeks } from "../src/storage/camp-week.ts";
+import { Core, startEngine } from "../src/core/core.ts";
+import { migrate } from "../src/storage/migrations.ts";
 import { answerTo, generated, replyTo, wasm } from "./engine.ts";
 import { handCamp } from "./by-hand.ts";
 import { weekOf } from "./place.ts";

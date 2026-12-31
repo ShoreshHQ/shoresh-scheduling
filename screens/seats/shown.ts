@@ -21,8 +21,6 @@ export interface CellShown {
     readonly dots: readonly boolean[];
     readonly isDropped: boolean;
   } | null;
-  /** Needs a look, and why; "" when the cell already says why. Null: it doesn't. */
-  readonly look: string | null;
 }
 interface ElectiveShown {
   readonly id: string;
@@ -33,8 +31,8 @@ interface ElectiveShown {
 /** A camper at a time. */
 export interface PlaceShown {
   readonly key: string;
-  /** With no seat at a time that is theirs: read out, and on hover. */
-  readonly noSeat: { readonly spoken: string; readonly title: string } | null;
+  /** With no seat at a time that is theirs: read out. */
+  readonly noSeat: { readonly spoken: string } | null;
   /** "" where the time isn't theirs. */
   readonly elective: string;
   /** " · 2nd" */
@@ -101,6 +99,7 @@ function dotsOf({ count, seats }: Cell): boolean[] {
     : Array.from({ length: total }, (_, i) => i < count);
 }
 
+/** What is the matter with a cell, said in its name and in the Why list (CORE-6.14: no dot says it). */
 function lookOf(cell: Cell, words: SeatWords): string | null {
   if (cell.dropped !== null) {
     return "";
@@ -115,7 +114,7 @@ function cellShown(cell: Cell, words: SeatWords): CellShown {
   const { key, offering, column, count, seats, dropped } = cell;
   const at = `${offering.name}, ${column.words}`;
   if (!cell.offered) {
-    return { key, spoken: `${at}: not offered`, seats: null, look: null };
+    return { key, spoken: `${at}: not offered`, seats: null };
   }
   const look = lookOf(cell, words);
   if (dropped !== null) {
@@ -123,8 +122,7 @@ function cellShown(cell: Cell, words: SeatWords): CellShown {
     return {
       key,
       spoken: `${at}: dropped, ${had}`,
-      seats: { count: "Dropped", of: had, dots: [], isDropped: true },
-      look
+      seats: { count: "Dropped", of: had, dots: [], isDropped: true }
     };
   }
   const of = seats === null ? "" : `of ${String(seats)}`;
@@ -132,8 +130,7 @@ function cellShown(cell: Cell, words: SeatWords): CellShown {
   return {
     key,
     spoken: `${at}: ${said}${look === null ? "" : `, ${look.toLowerCase()}`}`,
-    seats: { count: String(count), of, dots: dotsOf(cell), isDropped: false },
-    look
+    seats: { count: String(count), of, dots: dotsOf(cell), isDropped: false }
   };
 }
 
@@ -169,10 +166,7 @@ const byCamper = (board: Board, words: SeatWords) => ({
         cells: cells.map((cell) => ({
           key: cell.key,
           noSeat: cell.unplaced
-            ? {
-                spoken: `${camper.name}: no ${words.sIn("Seats")}`,
-                title: `No ${words.sIn("Seats")} yet`
-              }
+            ? { spoken: `${camper.name}: no ${words.sIn("Seats")}` }
             : null,
           elective: cell.name,
           rank: cell.words === "" ? "" : ` · ${cell.words}`,
