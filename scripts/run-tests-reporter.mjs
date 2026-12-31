@@ -30,11 +30,13 @@ export default async function* report(source) {
     ran += 1;
     if (event.type === "test:fail") {
       failed += 1;
+      // A test stopped because a hook before it broke never ran: it says nothing, whatever its name.
+      const cancelled = error?.failureType === "cancelledByParent";
       if (FAILURES) {
         const message = String(cause?.message ?? cause ?? "");
         appendFileSync(
           FAILURES,
-          `${JSON.stringify({ file, name, message, loadFailed: fileEntry })}\n`
+          `${JSON.stringify({ file, name: cancelled ? "" : name, message: cancelled ? "" : message, loadFailed: fileEntry || cancelled })}\n`
         );
       }
     }

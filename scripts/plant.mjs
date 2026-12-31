@@ -8,8 +8,8 @@
  *                          [--name <pattern>]
  *
  *   --old     the text to replace; it must be in the file exactly once
- *   --expect  words the failure must show (a test's name or its assertion's message), and the
- *             clean run must not: a build error, or a test that failed for another reason, isn't
+ *   --expect  words a failed test itself must say (its name or its assertion's message, without
+ *             the quoted source): a build error, or a test that failed for another reason, isn't
  *             the proof
  *
  * Every run goes through scripts/run-tests.mjs, so each file must run a test, and a walk

@@ -63,7 +63,9 @@ const LOAD_FAILED =
  * own source, which may hold any words) and no stack.
  */
 function said(failure) {
+  // node's assert with no message of its own quotes the test's source after this line.
   const message = String(failure.message || "")
+    .split("The expression evaluated to a falsy value:")[0]
     .split("\n")
     .filter((line) => !/^\s*(>\s*)?\d+\s*\||^\s*\||^\s+at /.test(line))
     .join("\n");

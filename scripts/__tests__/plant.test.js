@@ -4,7 +4,11 @@
  * a build error, not the check (23:56); one the bundler dropped, so the app never had it (00:41);
  * and words that showed up elsewhere in the output than in what a failed test said.
  */
-const { readPlant, planted, verdict } = require("../plant-rules.js");
+const { spawnSync } = require("node:child_process");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { readPlant, planted, verdict, said } = require("../plant-rules.js");
 
 const pass = {
   status: 0,
@@ -121,6 +125,33 @@ describe("plant: the verdict", () => {
     expect(verdict(caught, caught, "covered at 1440")).toMatch(
       /don't pass without the mistake/
     );
+  });
+});
+
+describe("plant: what node's runner reports as failed", () => {
+  it("only a test that ran and says the words counts: not node's quoted source, not a cancelled test", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "plant-test-"));
+    const file = path.join(dir, "failures.jsonl");
+    spawnSync(
+      process.execPath,
+      [
+        "--test",
+        `--test-reporter=${path.join(__dirname, "..", "run-tests-reporter.mjs")}`,
+        path.join(__dirname, "data", "plant", "fails.sample.mjs")
+      ],
+      { encoding: "utf8", env: { ...process.env, RUN_TESTS_FAILURES: file } }
+    );
+    const failures = fs
+      .readFileSync(file, "utf8")
+      .split("\n")
+      .filter(Boolean)
+      .map((l) => JSON.parse(l));
+    fs.rmSync(dir, { recursive: true, force: true });
+    const saying = failures
+      .filter((f) => said(f).includes("covered at 1440"))
+      .map((f) => f.name);
+    expect(saying).toEqual(["says its own words"]);
+    expect(failures.some((f) => f.loadFailed)).toBe(true);
   });
 });
 
