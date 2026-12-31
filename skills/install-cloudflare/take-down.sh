@@ -16,13 +16,17 @@ usage="run 'sh take-down.sh $name', and add 'go <code>' only after the person's 
 installed
 look_at_account
 if [ "$worker" = none ]; then
-  echo "DONE: the account has no Worker called $name, so there is nothing to take down."
+  echo "DONE: the account $account_name has no Worker called $name, so there is nothing to take down."
   exit 0
 fi
 
 echo
-echo "Found:   Shoresh's Worker ($name, install $id) is in this account"
+echo "Account: $account_name (the person checks this is the camp's)"
+echo "Found:   Shoresh's Worker ($name, install $id)"
+echo "Address: https://${recorded:-(not recorded)}, as given at install"
 echo "Will:    delete it, its address and every camp record it holds. This cannot be undone."
+echo "Also:    Other Workers that use this one would stop working. This script can't see whether any do."
+echo "Instead: to shut the door and keep the records, the person deletes OWNER_EMAIL in the dashboard (remove.md)."
 if [ $# -eq 1 ]; then
   new_code take-down
   echo "Nothing was deleted."
@@ -30,5 +34,9 @@ if [ $# -eq 1 ]; then
 fi
 use_code "$3" take-down
 
-wrangle looking delete --name "$name" || stop "Cloudflare didn't delete it." "run this again without 'go' to see what is there."
+wrangle looking delete --name "$name"
+# Wrangler ends well when it is told no: only a Worker that is gone counts.
+after="the delete"
+look_at_account
+[ "$worker" = none ] || stop "the Worker is still there: it was not deleted." "the person looks in the Cloudflare dashboard at why, then run this again without 'go'."
 echo "DONE: deleted. Next: the person does what remove.md says under 'After deleting'."

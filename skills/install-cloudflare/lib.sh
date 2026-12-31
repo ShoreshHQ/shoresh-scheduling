@@ -20,16 +20,33 @@ installed() {
   [ -f "$wrangler" ] || stop "wrangler isn't installed." "run 'npm ci' in cloudflare/, then run this again."
 }
 
-# Wrangler reads settings from the environment: it gets its sign-in and the path, and nothing else.
+# A token stays in this shell: what the script starts, the build too, doesn't get it, and it is never
+# on a command line, where `ps` would show it.
+shoresh_token="${CLOUDFLARE_API_TOKEN-}"
+unset CLOUDFLARE_API_TOKEN CF_API_TOKEN CLOUDFLARE_API_KEY CF_API_KEY
+chosen="${CLOUDFLARE_ACCOUNT_ID-}"
+account_id=""
+# What was last done that couldn't be confirmed, when looking again after it.
+after=""
+
+# Wrangler reads settings from the environment: it gets the path, the home folder, its token and the
+# one account. It gets no keyboard, so it asks nothing: the asking is the script's.
 # $1 is who started it (local/only-local.ts lets only deploy-camp.sh's upload build).
 wrangle() (
-  by="$1"
+  shoresh_by="$1"
   shift
   cd "$app" || exit 1
   set -- node "$wrangler" "$@"
-  [ -z "${CLOUDFLARE_API_TOKEN-}" ] || set -- "CLOUDFLARE_API_TOKEN=$CLOUDFLARE_API_TOKEN" "$@"
-  [ -z "${CLOUDFLARE_ACCOUNT_ID-}" ] || set -- "CLOUDFLARE_ACCOUNT_ID=$CLOUDFLARE_ACCOUNT_ID" "$@"
-  env -i "PATH=$PATH" "HOME=${HOME-}" "STARTED_BY=$by" WRANGLER_SEND_METRICS=false WRANGLER_SEND_ERROR_REPORTS=false WRANGLER_HIDE_BANNER=true "$@"
+  for one in $(env | sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p'); do
+    case "$one" in
+      PATH | HOME) ;;
+      *) command unset "$one" 2>/dev/null ;;
+    esac
+  done
+  [ -z "$shoresh_token" ] || export CLOUDFLARE_API_TOKEN="$shoresh_token"
+  [ -z "$account_id" ] || export CLOUDFLARE_ACCOUNT_ID="$account_id"
+  export STARTED_BY="$shoresh_by" WRANGLER_SEND_METRICS=false WRANGLER_SEND_ERROR_REPORTS=false WRANGLER_HIDE_BANNER=true
+  exec "$@" </dev/null
 )
 
 # The value in wrangler's JSON answer: $1 is a JavaScript expression over `json`.
@@ -38,35 +55,65 @@ from_json() {
 }
 
 cant_ask() {
-  stop "Cloudflare couldn't be asked whether the account has a Worker called $name." "check the connection and the sign-in, then run this again."
+  [ -z "$after" ] || stop "Cloudflare couldn't be asked afterwards, so it can't be told whether $after happened." "run the same without 'go': it says what is there."
+  stop "Cloudflare couldn't be asked about the account or its Worker $name." "check the connection and the sign-in, then run this again."
 }
 
-# Sets `account` (who is signed in), `worker` (none, or ours), `id` (its lasting mark), `running`
-# (the commit it says it was built from) and `seen` (what the account answered). Anything else stops.
+# Sets `account_id` and `account_name`: the one account the sign-in can use, or the one chosen.
+which_account() {
+  account_id="$chosen"
+  who="$(wrangle looking whoami --json 2>/dev/null)"
+  asked=$?
+  signed="$(printf '%s' "$who" | from_json 'json.loggedIn')"
+  [ "$signed" != false ] || needs_you "wrangler isn't signed in to Cloudflare." "the person signs in (SKILL.md, step 3), then run this again."
+  [ "$asked" -eq 0 ] && [ "$signed" = true ] || cant_ask
+  accounts="$(printf '%s' "$who" | from_json 'json.accounts.map((one) => one.id + " " + one.name).join("\n")')"
+  [ -n "$accounts" ] || cant_ask
+  if [ -n "$chosen" ]; then
+    line="$(printf '%s\n' "$accounts" | awk -v id="$chosen" '$1 == id')"
+    [ -n "$line" ] || stop "the account in CLOUDFLARE_ACCOUNT_ID isn't one this sign-in can use." "the person checks which account is the camp's, and its id is set."
+  elif [ "$(printf '%s\n' "$accounts" | grep -c .)" -eq 1 ]; then
+    line="$accounts"
+  else
+    printf '%s\n' "$accounts" >&2
+    needs_you "this sign-in can use several accounts (listed above), and none is chosen." "the person says which is the camp's; set CLOUDFLARE_ACCOUNT_ID to its id for this command and each one after."
+  fi
+  account_id="${line%% *}"
+  account_name="${line#* }"
+}
+
+# The plain setting $1 of the version in `live`.
+setting() {
+  printf '%s' "$live" | from_json "(json.resources.bindings.find((one) => one.type === 'plain_text' && one.name === '$1') || {}).text"
+}
+
+# Sets the account (which_account), `worker` (none, or ours), and for ours `version` (the one live),
+# `id` (its lasting mark), `running` (the commit it was built from) and `recorded` (the address it
+# was given). Anything else stops.
 look_at_account() {
-  account="$(wrangle looking whoami 2>&1)"
-  case "$account" in
-    *"not authenticated"*) needs_you "wrangler isn't signed in to Cloudflare." "the person signs in (SKILL.md, step 3), then run this again." ;;
-  esac
+  which_account
+  version=""
   id=""
   running=""
-  if seen="$(wrangle looking deployments status --name "$name" --json 2>&1)"; then
-    version="$(printf '%s' "$seen" | from_json 'json.versions[0].version_id')"
+  recorded=""
+  if status="$(wrangle looking deployments status --name "$name" --json 2>/dev/null)"; then
+    version="$(printf '%s' "$status" | from_json 'json.versions[0].version_id')"
     [ -n "$version" ] || cant_ask
-    live="$(wrangle looking versions view "$version" --name "$name" --json 2>&1)" || cant_ask
-    var='(json.resources.bindings.find((one) => one.type === "plain_text" && one.name === "X") || {}).text'
-    id="$(printf '%s' "$live" | from_json "$(printf '%s' "$var" | sed "s/X/$mark/")")"
-    running="$(printf '%s' "$live" | from_json "$(printf '%s' "$var" | sed "s/X/SHORESH_COMMIT/")")"
+    live="$(wrangle looking versions view "$version" --name "$name" --json 2>/dev/null)" || cant_ask
+    id="$(setting "$mark")"
     printf '%s\n' "$id" | grep -Eq '^[0-9a-f]{32}$' || stop "the account has a Worker called $name that this skill did not put there, so it is left alone." "the person looks at it in the Cloudflare dashboard, under Workers & Pages, and decides what it is."
+    running="$(setting SHORESH_COMMIT)"
+    recorded="$(setting SHORESH_ADDRESS)"
+    case "$recorded" in
+      *[!a-z0-9.-]*) recorded="" ;;
+    esac
     worker=ours
-    seen="$seen $live"
   else
-    # Only this answer counts as "no such Worker".
-    printf '%s\n' "$seen" | grep -Eq 'This Worker does not exist on your account\. \[code: 10007\]' || cant_ask
+    # Only this answer counts as "no such Worker". What it says besides names a log file, new each
+    # time, and the account's id, so none of it is kept or shown.
+    wrangle looking deployments status --name "$name" --json 2>&1 | grep -Eq 'This Worker does not exist on your account\. \[code: 10007\]' || cant_ask
     worker=none
   fi
-  echo "Signed in as (the person checks this is the camp's account):"
-  printf '%s\n' "$account"
 }
 
 # $1 bytes of randomness, in hex.
@@ -74,9 +121,10 @@ random_hex() {
   od -An -N"$1" -tx1 /dev/urandom | tr -d ' \n'
 }
 
-# What a go-ahead is tied to: the words given ($@), who is signed in and what the account holds.
+# What a go-ahead is tied to, chosen facts only: the words given ($@), the account's id, whether the
+# Worker is there, its mark and the version live.
 state_of() {
-  printf '%s\n' "$@" "${CLOUDFLARE_ACCOUNT_ID-}" "$account" "$seen" | git hash-object --stdin
+  printf '%s\n' "$@" "$account_id" "$worker" "$id" "$version" | git hash-object --stdin
 }
 
 # Makes the one-use code for the state given and prints it.
@@ -94,5 +142,6 @@ use_code() {
   kept=""
   [ -z "$(find "$go_file" -mmin -60 2>/dev/null)" ] || kept="$(cat "$go_file")"
   rm -f "$go_file"
-  [ "$kept" = "$given $(state_of "$@")" ] || stop "that go-ahead doesn't fit what is here now (wrong, used, over an hour old, or something changed)." "run the same without 'go', show the person what it says, and ask them again."
+  agreed="$(state_of "$@")"
+  [ "$kept" = "$given $agreed" ] || stop "that go-ahead doesn't fit what is here now (wrong, used, over an hour old, or something changed)." "run the same without 'go', show the person what it says, and ask them again."
 }

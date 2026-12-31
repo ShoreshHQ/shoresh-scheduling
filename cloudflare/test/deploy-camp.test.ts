@@ -58,11 +58,13 @@ const environment = (): Record<string, string> => ({
 });
 const sh = (
   script: string,
-  args: readonly string[] = []
+  args: readonly string[] = [],
+  /** What a person may have set: a made-up account id or API token, never a real one. */
+  also: Readonly<Record<string, string>> = {}
 ): { code: number; out: string } => {
   const done = spawnSync("sh", [script, ...args], {
     cwd: repo,
-    env: environment(),
+    env: { ...environment(), ...also },
     encoding: "utf8",
     timeout: 30_000
   });
@@ -74,38 +76,66 @@ const run = (name: string, ...args: string[]): { code: number; out: string } =>
   sh(script(name), args);
 
 /**
- * Wrangler, at the only place the scripts look for it: inside the made-up repository. It answers
- * the question about the account from files and writes every call down.
+ * Wrangler, at the only place the scripts look for it: inside the made-up repository. It behaves as
+ * wrangler 4.177.0's source does where the scripts depend on it: an error goes to stderr and ends
+ * with the path of a log file that is new each time; `whoami --json` ends 1 when signed out; several
+ * accounts and none named is an error; an upload keeps the settings made before (`keep_vars`); and
+ * a question it asks with no keyboard is answered for it. What it holds is in `worker.json`.
  */
 const fakeWrangler = (): string => `
-const { appendFileSync, existsSync, readFileSync } = require("node:fs");
+const { appendFileSync, existsSync, readFileSync, rmSync, writeFileSync } = require("node:fs");
 const args = process.argv.slice(2);
 const dir = ${JSON.stringify(dir)};
 appendFileSync(dir + "/calls.log", "wrangler " + args.join(" ") + "\\n");
 const there = (name) => existsSync(dir + "/" + name);
+const read = (name) => JSON.parse(readFileSync(dir + "/" + name, "utf8"));
+const fail = (message) => {
+  const stamp = new Date().toISOString().replaceAll(":", "-") + "-" + process.pid;
+  process.stderr.write("\\n[ERROR] " + message + "\\n\\nLogs were written to \\"" + dir + "/logs/wrangler-" + stamp + ".log\\"\\n");
+  process.exit(1);
+};
+const accounts = there("accounts.json") ? read("accounts.json") : [{ id: "a".repeat(32), name: "Made-up Camp" }];
+const named = process.env.CLOUDFLARE_ACCOUNT_ID;
 if (args[0] === "whoami") {
-  console.log(there("signed-out") ? "You are not authenticated." : "Account: made-up");
-  if (there("other-account")) console.log("Account: another");
+  if (args.includes("--json")) {
+    if (there("signed-out")) {
+      console.log(JSON.stringify({ loggedIn: false }));
+      process.exit(1);
+    }
+    console.log(JSON.stringify({ loggedIn: true, authType: "OAuth Token", email: "someone@example.org", accounts }, null, 2));
+  } else {
+    console.log(there("signed-out") ? "You are not authenticated." : accounts.map((one) => one.name + " " + one.id).join("\\n"));
+  }
+  process.exit(0);
 }
-const ID = "c".repeat(32);
-if (args[0] === "versions") {
-  const vars = [{ name: "SHORESH_COMMIT", text: "d".repeat(40), type: "plain_text" }];
-  if (!there("not-ours")) vars.push({ name: "SHORESH_INSTALL", text: ID, type: "plain_text" });
-  console.log(JSON.stringify({ id: args[2], resources: { bindings: vars } }, null, 2));
-}
+appendFileSync(dir + "/accounts-used.log", args[0] + " " + (named || "none") + "\\n");
+if (there("account-fails")) fail("Authentication error [code: 10000]");
+if (accounts.length > 1 && !named) fail("More than one account available but unable to select one in non-interactive mode.");
+const worker = there("worker.json") ? read("worker.json") : null;
+const absent = () => fail("A request to the Cloudflare API failed.\\n\\n  This Worker does not exist on your account. [code: 10007]");
 if (args[0] === "deployments") {
-  if (there("account-fails")) {
-    console.log("Authentication error [code: 10000]");
-    process.exit(1);
-  }
-  if (!there("worker-exists")) {
-    console.log("This Worker does not exist on your account. [code: 10007]");
-    process.exit(1);
-  }
-  console.log(JSON.stringify({ versions: [{ version_id: "v1", percentage: 100 }] }, null, 2));
+  if (!worker) absent();
+  console.log(JSON.stringify({ versions: [{ version_id: worker.version, percentage: 100 }] }, null, 2));
+}
+if (args[0] === "versions") {
+  if (!worker) absent();
+  const bindings = Object.entries(worker.vars).map(([name, text]) => ({ name, text, type: "plain_text" }));
+  console.log(JSON.stringify({ id: args[2], resources: { bindings } }, null, 2));
 }
 if (args[0] === "deploy") {
   appendFileSync(dir + "/deploy-env.log", JSON.stringify(process.env) + "\\n");
+  if (there("deploy-fails")) fail("The upload failed.");
+  if (there("deploy-declined")) process.exit(0);
+  const vars = { ...(worker ? worker.vars : {}) };
+  args.forEach((arg, at) => {
+    if (args[at - 1] === "--var") vars[arg.slice(0, arg.indexOf(":"))] = arg.slice(arg.indexOf(":") + 1);
+  });
+  writeFileSync(dir + "/worker.json", JSON.stringify({ version: "v" + Date.now() + "-" + process.pid, vars }));
+}
+if (args[0] === "delete") {
+  if (there("delete-fails")) fail("The delete failed.");
+  if (there("delete-declined")) process.exit(0);
+  rmSync(dir + "/worker.json", { force: true });
 }
 `;
 
@@ -117,7 +147,15 @@ beforeEach(() => {
   for (const name of ["npx", "wrangler"]) {
     standIn(path.join(bin, name), `${note(name)}; exit 1`);
   }
-  standIn(path.join(bin, "npm"), note("npm"));
+  standIn(
+    path.join(bin, "npm"),
+    `${note("npm")}; env > "${dir}/build-env.log"; [ ! -e "${dir}/during-build" ] || . "${dir}/during-build"`
+  );
+  // Whatever a script hands to `env` on its command line is what others could read in `ps`.
+  standIn(
+    path.join(bin, "env"),
+    `echo "$*" >> "${dir}/env-args.log"; exec /usr/bin/env "$@"`
+  );
   // dig: NXDOMAIN, or what a test put in `dns`.
   standIn(
     path.join(bin, "dig"),
@@ -196,24 +234,59 @@ describe("a test can't reach the real wrangler", () => {
 
 const HOST = "camp.example.org";
 const SCRIPT_NAME = "skills/install-cloudflare/deploy-camp.sh";
+const INSTALL = "c".repeat(32);
+const RUNNING = "d".repeat(40);
+const TWO = [
+  { id: "a".repeat(32), name: "Made-up Camp" },
+  { id: "b".repeat(32), name: "Somebody Else" }
+];
 const says = (name: string, text = ""): void => {
   writeFileSync(path.join(dir, name), text);
 };
 const unsay = (name: string): void => {
   rmSync(path.join(dir, name), { force: true });
 };
+const logged = (name: string): string[] => {
+  const file = path.join(dir, name);
+  return existsSync(file) ? readFileSync(file, "utf8").trim().split("\n") : [];
+};
+/** A Shoresh already in the account, as an earlier run left it. */
+const installed = (vars: Record<string, string> = {}): void => {
+  says(
+    "worker.json",
+    JSON.stringify({
+      version: "v0",
+      vars: {
+        SHORESH_INSTALL: INSTALL,
+        SHORESH_COMMIT: RUNNING,
+        SHORESH_ADDRESS: HOST,
+        ...vars
+      }
+    })
+  );
+};
+/** A Worker of the same name that somebody else put there. */
+const somebodys = (): void => {
+  says("worker.json", JSON.stringify({ version: "v0", vars: {} }));
+};
 /** The calls that change something: the build and wrangler's upload or delete. */
 const changes = (): string[] =>
   calls().filter((call) =>
     /^(build-wasm|npm|wrangler deploy|wrangler delete)( |$)/.test(call)
   );
+const uploads = (): string[] =>
+  calls().filter((call) => call.startsWith("wrangler deploy "));
 const codeIn = (out: string): string =>
   / go ([0-9a-f]{8})'/.exec(out)?.[1] ?? assert.fail(`no code in:\n${out}`);
 /** The look, then the same with the code it printed, as after the person's yes. */
-const go = (name: string, first: string): { code: number; out: string } => {
-  const look = run(name, first);
+const go = (
+  name: string,
+  first: string,
+  also: Readonly<Record<string, string>> = {}
+): { code: number; out: string } => {
+  const look = sh(script(name), [first], also);
   assert.equal(look.code, 2, look.out);
-  return run(name, first, "go", codeIn(look.out));
+  return sh(script(name), [first, "go", codeIn(look.out)], also);
 };
 const stopped = (why: RegExp, ...args: string[]): void => {
   const { code, out } = run("deploy-camp.sh", ...args);
@@ -239,30 +312,87 @@ const commit = (file: string, text: string): void => {
   }
 };
 const uploadedWith = (): Record<string, string> =>
-  JSON.parse(
-    readFileSync(path.join(dir, "deploy-env.log"), "utf8").trim()
-  ) as Record<string, string>;
+  JSON.parse(logged("deploy-env.log").at(-1) ?? "{}") as Record<string, string>;
 
-describe("the deploy script stops", () => {
-  it("at a first install over a Worker this skill didn't put there", () => {
-    says("worker-exists");
-    says("not-ours");
-    stopped(/this skill did not put there/, HOST);
-    stopped(/this skill did not put there/, "update");
-    stopped(/this skill did not put there/, HOST, "go", "00000000");
+describe("a whole first install, against wrangler as it behaves", () => {
+  it("looks, goes on the person's yes, uploads and checks", () => {
+    const look = run("deploy-camp.sh", HOST);
+    assert.equal(look.code, 2, look.out);
+    assert.match(look.out, /no Worker called shoresh/);
+    const done = run("deploy-camp.sh", HOST, "go", codeIn(look.out));
+    assert.equal(done.code, 0, done.out);
+    assert.match(done.out, /^DONE: uploaded\./m);
+    assert.equal(uploads().length, 1);
+    const sent = / check-camp\.sh <address> ([0-9a-f]{40})'/.exec(done.out);
+    assert.ok(sent, done.out);
+    standIn(
+      path.join(dir, "bin/curl"),
+      `case "$1" in --version) echo "curl 8.7.1" ;; *) for last; do :; done; case "$last" in http://*) printf 000 ;; *) printf '503||${sent[1] ?? ""}' ;; esac ;; esac`
+    );
+    const checked = run("check-camp.sh", HOST, sent[1] ?? "");
+    assert.equal(checked.code, 2, checked.out);
+    assert.match(checked.out, /version: commit [0-9a-f]{40} answered/);
+  });
+});
+
+describe("the account it works in", () => {
+  it("is named to the person, and named to every call", () => {
+    const done = go("deploy-camp.sh", HOST);
+    assert.equal(done.code, 0, done.out);
+    const look = run("deploy-camp.sh", "update");
+    assert.match(look.out, /^Account: Made-up Camp/m);
+    assert.doesNotMatch(look.out, /someone@example\.org/);
+    for (const used of logged("accounts-used.log")) {
+      assert.ok(used.endsWith(` ${"a".repeat(32)}`), used);
+    }
   });
 
-  it("at a Worker named shoresh however it got there, without the mark", () => {
-    says("worker-exists");
-    says("not-ours");
-    stopped(/did not put there/, "update", "go", "00000000");
+  it("needs the person when there are several and none is chosen, or stops at one that isn't theirs", () => {
+    says("accounts.json", JSON.stringify(TWO));
+    const { code, out } = run("deploy-camp.sh", HOST);
+    assert.equal(code, 2, out);
+    assert.match(out, /several accounts/);
+    assert.match(out, new RegExp(`${"b".repeat(32)} Somebody Else`));
+    assert.deepEqual(changes(), []);
+    const wrong = sh(script("deploy-camp.sh"), [HOST], {
+      CLOUDFLARE_ACCOUNT_ID: "e".repeat(32)
+    });
+    assert.equal(wrong.code, 1, wrong.out);
+    assert.match(wrong.out, /isn't one this sign-in can use/);
+    const chosen = sh(script("deploy-camp.sh"), [HOST], {
+      CLOUDFLARE_ACCOUNT_ID: "b".repeat(32)
+    });
+    assert.match(chosen.out, /^Account: Somebody Else/m);
+  });
+
+  it("is what the go-ahead is for: another account takes a new look", () => {
+    says("accounts.json", JSON.stringify(TWO));
+    const [first, second] = TWO.map((one) => ({
+      CLOUDFLARE_ACCOUNT_ID: one.id
+    }));
+    const look = sh(script("deploy-camp.sh"), [HOST], first);
+    const done = sh(
+      script("deploy-camp.sh"),
+      [HOST, "go", codeIn(look.out)],
+      second
+    );
+    assert.equal(done.code, 1, done.out);
+    assert.match(done.out, /doesn't fit/);
+    assert.deepEqual(changes(), []);
+  });
+});
+
+describe("the deploy script stops", () => {
+  it("at a Worker named shoresh that this skill didn't put there", () => {
+    somebodys();
+    stopped(/this skill did not put there/, HOST);
+    stopped(/this skill did not put there/, "update");
+    stopped(/this skill did not put there/, "update", "go", "00000000");
   });
 
   it("after looking, needing the person, with nothing built or uploaded", () => {
     const { code, out } = run("deploy-camp.sh", HOST);
     assert.equal(code, 2, out);
-    assert.match(out, /Account: made-up/);
-    assert.match(out, /no Worker called shoresh/);
     assert.match(
       out,
       /upload a new Worker, shoresh, at https:\/\/camp\.example\.org/
@@ -285,13 +415,9 @@ describe("the deploy script stops", () => {
     code = look();
     stopped(fits, "other.example.org", "go", code);
     code = look();
-    says("other-account");
+    installed();
     stopped(fits, HOST, "go", code);
-    unsay("other-account");
-    code = look();
-    says("worker-exists");
-    stopped(fits, HOST, "go", code);
-    unsay("worker-exists");
+    unsay("worker.json");
     code = look();
     commit("note.txt", "another build");
     stopped(fits, HOST, "go", code);
@@ -302,7 +428,59 @@ describe("the deploy script stops", () => {
     stopped(fits, HOST, "go", code);
     code = look();
     assert.equal(run("deploy-camp.sh", HOST, "go", code).code, 0);
-    assert.match(run("deploy-camp.sh", HOST, "go", code).out, fits);
+    assert.match(run("deploy-camp.sh", HOST, "go", code).out, /STOPPED/);
+    assert.equal(uploads().length, 1);
+  });
+
+  for (const [what, change, why] of [
+    [
+      "the address got a DNS record",
+      `echo ";; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 1" > "$D/dns"; echo "x. 300 IN A 192.0.2.1" >> "$D/dns"`,
+      /already has a DNS record/
+    ],
+    [
+      "something began answering",
+      `echo "200 " > "$D/answer"`,
+      /already answers/
+    ],
+    ["the sign-in ended", `: > "$D/signed-out"`, /isn't signed in/],
+    [
+      "another account appeared",
+      `echo '[{"id":"${"e".repeat(32)}","name":"Another"}]' > "$D/accounts.json"`,
+      /changed while it was building/
+    ],
+    [
+      "a Worker appeared that isn't ours",
+      `echo '{"version":"v9","vars":{}}' > "$D/worker.json"`,
+      /did not put there/
+    ],
+    [
+      "a Shoresh appeared",
+      `echo '{"version":"v9","vars":{"SHORESH_INSTALL":"${"c".repeat(32)}","SHORESH_ADDRESS":"${HOST}"}}' > "$D/worker.json"`,
+      /changed while it was building/
+    ],
+    ["the code got a change", `: > "$R/stray.txt"`, /changes of its own/],
+    [
+      "another commit was checked out",
+      `git -C "$R" -c user.name=t -c user.email=t@example.org commit -qm e --allow-empty`,
+      /changed while it was building/
+    ]
+  ] as const) {
+    it(`right before the upload, when ${what} while it was building`, () => {
+      says("during-build", `D="${dir}"\nR="${repo}"\n${change}\n`);
+      const done = go("deploy-camp.sh", HOST);
+      assert.notEqual(done.code, 0, done.out);
+      assert.match(done.out, why);
+      assert.deepEqual(uploads(), [], done.out);
+    });
+  }
+
+  it("at a new address for a Shoresh that has one", () => {
+    installed();
+    stopped(
+      /already has the address https:\/\/camp\.example\.org/,
+      "new.example.org"
+    );
   });
 
   it("for words it doesn't know, and anything but a name under a domain", () => {
@@ -359,7 +537,7 @@ describe("the deploy script stops", () => {
     says("dig-fails");
     stopped(/couldn't be read/, HOST);
     unsay("dig-fails");
-    says("answer", "200||");
+    says("answer", "200 ");
     stopped(/something already answers/, HOST);
     unsay("answer");
     standIn(path.join(dir, "bin/curl"), "exit 35");
@@ -387,27 +565,23 @@ describe("the deploy script stops", () => {
     commit("note.txt", "x");
     done = go("deploy-camp.sh", HOST);
     assert.match(done.out, /core didn't build/);
-    assert.ok(!calls().some((call) => call.startsWith("wrangler deploy ")));
+    assert.deepEqual(uploads(), []);
   });
 });
 
 describe("the deploy script uploads", () => {
-  const uploadLine = (): string =>
-    changes().find((call) => call.startsWith("wrangler deploy ")) ?? "";
-
   it("a first install at the address, built first, saying it is online and who started it", () => {
     const done = go("deploy-camp.sh", HOST);
     assert.equal(done.code, 0, done.out);
-    assert.match(done.out, /^DONE: uploaded\. Next: /m);
     assert.deepEqual(changes().slice(0, 3), [
       "build-wasm ",
       "build-wasm --features live --target-dir target/live",
       "npm run page"
     ]);
     assert.match(
-      uploadLine(),
+      uploads()[0] ?? "",
       new RegExp(
-        `^wrangler deploy --config wrangler\\.jsonc --var RUNS_ON:cloudflare --var SHORESH_INSTALL:[0-9a-f]{32} --var SHORESH_COMMIT:[0-9a-f]{40} --message Shoresh [0-9a-f]{40} --durable-objects-code-update-mode immediate --domain ${HOST}$`
+        `^wrangler deploy --config wrangler\\.jsonc --var RUNS_ON:cloudflare --var SHORESH_INSTALL:[0-9a-f]{32} --var SHORESH_COMMIT:[0-9a-f]{40} --var SHORESH_ADDRESS:${HOST} --message Shoresh [0-9a-f]{40} --durable-objects-code-update-mode immediate --domain ${HOST}$`
       )
     );
     const env = uploadedWith();
@@ -425,51 +599,86 @@ describe("the deploy script uploads", () => {
   });
 
   it("again after a first install was cut off before the address was on", () => {
-    says("worker-exists");
+    installed();
     const look = run("deploy-camp.sh", HOST);
     assert.match(look.out, /finish an install/);
     assert.equal(run("deploy-camp.sh", HOST, "go", codeIn(look.out)).code, 0);
-    assert.match(uploadLine(), new RegExp(`--domain ${HOST}$`));
+    assert.match(uploads()[0] ?? "", new RegExp(`--domain ${HOST}$`));
   });
 
-  it("an update naming no address, so it can take none over", () => {
-    says("worker-exists");
-    const done = go("deploy-camp.sh", "update");
+  it("an update naming no address to take over, keeping the mark and showing the camp's address", () => {
+    installed();
+    const look = run("deploy-camp.sh", "update");
+    assert.match(look.out, /^Address: https:\/\/camp\.example\.org/m);
+    const done = run("deploy-camp.sh", "update", "go", codeIn(look.out));
     assert.equal(done.code, 0, done.out);
-    // The mark it found is the mark it keeps, and the new code takes over at once.
+    assert.match(uploads()[0] ?? "", new RegExp(`SHORESH_INSTALL:${INSTALL} `));
     assert.match(
-      uploadLine(),
-      new RegExp(`SHORESH_INSTALL:${"c".repeat(32)} `)
+      uploads()[0] ?? "",
+      /--durable-objects-code-update-mode immediate$/
     );
-    assert.match(uploadLine(), /--durable-objects-code-update-mode immediate$/);
   });
 
-  it("with none of the computer's other settings", () => {
-    const code = codeIn(run("deploy-camp.sh", HOST).out);
-    const done = spawnSync("sh", [script("deploy-camp.sh"), HOST, "go", code], {
-      env: { ...environment(), WRANGLER_LOG: "debug", STARTED_BY: "x" },
-      encoding: "utf8",
-      timeout: 30_000
+  it("over settings made in the dashboard, which stay", () => {
+    installed({ OWNER_EMAIL: "owner@example.org" });
+    assert.equal(go("deploy-camp.sh", "update").code, 0);
+    const config = readFileSync(
+      path.join(repo, "cloudflare/wrangler.jsonc"),
+      "utf8"
+    );
+    // What keeps them on Cloudflare: without it an upload takes the sign-in settings away.
+    assert.match(config, /^ {2}"keep_vars": true,$/m);
+  });
+
+  it("with none of the computer's other settings, and a token only in wrangler's own", () => {
+    const done = go("deploy-camp.sh", HOST, {
+      WRANGLER_LOG: "debug",
+      STARTED_BY: "x",
+      CLOUDFLARE_API_TOKEN: "made-up-token"
     });
-    assert.equal(done.status, 0, done.stderr);
+    assert.equal(done.code, 0, done.out);
     assert.equal(uploadedWith()["WRANGLER_LOG"], undefined);
     assert.equal(uploadedWith()["STARTED_BY"], SCRIPT_NAME);
+    assert.equal(uploadedWith()["CLOUDFLARE_API_TOKEN"], "made-up-token");
+    // Not on a command line, where `ps` shows it, and not in what the build runs with.
+    assert.ok(!logged("env-args.log").join("\n").includes("made-up-token"));
+    assert.ok(!logged("build-env.log").join("\n").includes("made-up-token"));
+    assert.ok(!done.out.includes("made-up-token"));
   });
 
   it("and says so when the upload fails", () => {
-    put(
-      path.join(repo, "cloudflare/node_modules/wrangler/bin/wrangler.js"),
-      fakeWrangler() + 'if (args[0] === "deploy") process.exit(1);\n'
-    );
+    says("deploy-fails");
     const { code, out } = go("deploy-camp.sh", HOST);
     assert.equal(code, 1, out);
     assert.match(out, /the upload failed/);
+  });
+
+  it("never says done when wrangler ends well without uploading, or the account can't be asked after", () => {
+    says("deploy-declined");
+    let done = go("deploy-camp.sh", HOST);
+    assert.equal(done.code, 1, done.out);
+    assert.match(done.out, /can't be told/);
+    assert.doesNotMatch(done.out, /^DONE/m);
+    installed();
+    done = go("deploy-camp.sh", "update");
+    assert.equal(done.code, 1, done.out);
+    assert.doesNotMatch(done.out, /^DONE/m);
+    unsay("deploy-declined");
+    put(
+      path.join(repo, "cloudflare/node_modules/wrangler/bin/wrangler.js"),
+      fakeWrangler() +
+        'if (args[0] === "deploy") writeFileSync(dir + "/account-fails", "");\n'
+    );
+    done = go("deploy-camp.sh", "update");
+    assert.equal(done.code, 1, done.out);
+    assert.match(done.out, /can't be told/);
+    assert.doesNotMatch(done.out, /^DONE/m);
   });
 });
 
 describe("taking it down", () => {
   it("deletes nothing without the Worker's name and the code from the look", () => {
-    says("worker-exists");
+    installed();
     for (const args of [
       [],
       ["go"],
@@ -481,32 +690,54 @@ describe("taking it down", () => {
       const { code, out } = run("take-down.sh", ...args);
       assert.equal(code, 1, out);
     }
+    assert.deepEqual(changes(), []);
+  });
+
+  it("says first what goes with it, where it is, what may depend on it and how to keep the records", () => {
+    installed();
     const { code, out } = run("take-down.sh", "shoresh");
     assert.equal(code, 2, out);
-    assert.match(out, /cannot be undone[\s\S]*Nothing was deleted/);
+    assert.match(out, /^Account: Made-up Camp/m);
+    assert.match(out, /^Address: https:\/\/camp\.example\.org/m);
+    assert.match(out, /every camp record it holds\. This cannot be undone/);
+    assert.match(out, /Other Workers that use this one would stop working/);
+    assert.match(out, /keep the records[^\n]*OWNER_EMAIL/);
+    assert.match(out, /Nothing was deleted/);
     assert.deepEqual(changes(), []);
   });
 
   it("never takes a go-ahead for an upload as one to delete", () => {
-    says("worker-exists");
+    installed();
     const code = codeIn(run("deploy-camp.sh", "update").out);
     assert.equal(run("take-down.sh", "shoresh", "go", code).code, 1);
     assert.deepEqual(changes(), []);
   });
 
   it("deletes the Worker when told to with the code", () => {
-    says("worker-exists");
+    installed();
     const done = go("take-down.sh", "shoresh");
     assert.equal(done.code, 0, done.out);
+    assert.match(done.out, /^DONE: deleted\./m);
     assert.deepEqual(changes(), ["wrangler delete --name shoresh"]);
+  });
+
+  it("never says done when the delete fails or is turned down", () => {
+    for (const flag of ["delete-fails", "delete-declined"]) {
+      installed();
+      says(flag);
+      const done = go("take-down.sh", "shoresh");
+      assert.equal(done.code, 1, done.out);
+      assert.match(done.out, /still there/);
+      assert.doesNotMatch(done.out, /^DONE/m);
+      unsay(flag);
+    }
   });
 
   it("leaves alone what it didn't put there, and is done when there is nothing", () => {
     const none = run("take-down.sh", "shoresh");
     assert.equal(none.code, 0, none.out);
     assert.match(none.out, /nothing to take down/);
-    says("worker-exists");
-    says("not-ours");
+    somebodys();
     assert.match(run("take-down.sh", "shoresh").out, /did not put there/);
     says("account-fails");
     const { code, out } = run("take-down.sh", "shoresh");
@@ -520,10 +751,14 @@ describe("checking it from outside", () => {
   const SIGN_IN =
     "302|https://team.cloudflareaccess.com/cdn-cgi/access/login/x|";
   /** Plain http sends on to https, unless a test says otherwise. */
-  const answers = (https: string, http = "301|https://x/|"): void => {
+  const answers = (
+    https: string,
+    http = "301|https://x/|",
+    version = "8.7.1"
+  ): void => {
     standIn(
       path.join(dir, "bin/curl"),
-      `${note("curl")}; for last; do :; done; case "$last" in http://*) printf %s "${http.split("|")[0] ?? ""}" ;; *) printf %s '${https}' ;; esac`
+      `[ "$1" != --version ] || { echo "curl ${version} (made-up)"; exit 0; }; ${note("curl")}; for last; do :; done; case "$last" in http://*) printf %s "${http.split("|")[0] ?? ""}" ;; *) printf %s '${https}' ;; esac`
     );
   };
   const check = (): { code: number; out: string } => run("check-camp.sh", HOST);
@@ -556,6 +791,31 @@ describe("checking it from outside", () => {
       calls().some((call) => call.endsWith(`https://${HOST}/app/`)),
       out
     );
+  });
+
+  it("asks for the camp's records and tries a made-up sign-in", () => {
+    answers(SIGN_IN);
+    assert.equal(check().code, 0);
+    assert.ok(
+      calls().some((call) =>
+        new RegExp(`-X POST .*https://${HOST}/records/read$`).test(call)
+      )
+    );
+    assert.ok(
+      calls().some((call) =>
+        call.includes("Cf-Access-Jwt-Assertion: made.up.token")
+      )
+    );
+  });
+
+  it("with a curl too old to read the version, says it can't tell", () => {
+    for (const version of ["7.81.0", "7.83.1"]) {
+      answers("503||", undefined, version);
+      const { code, out } = run("check-camp.sh", HOST, "d".repeat(40));
+      assert.equal(code, 2, out);
+      assert.match(out, /too old to read which version answered/);
+      assert.doesNotMatch(out, /^FAIL/m);
+    }
   });
 
   it("says shut, not set up, when Shoresh itself refuses", () => {
@@ -599,7 +859,7 @@ describe("with every stop taken out of the scripts", () => {
       writeFileSync(script(name), bare);
     }
     run("deploy-camp.sh", "Anything At All", "go", "made-up");
-    says("worker-exists");
+    installed();
     run("take-down.sh", "anything", "go", "made-up");
     assert.ok(calls().some((call) => call.startsWith("wrangler deploy ")));
     assert.ok(calls().includes("wrangler delete --name shoresh"));

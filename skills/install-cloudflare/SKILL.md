@@ -11,6 +11,7 @@ Made-up camps only. The Worker is `shoresh`; that name is lasting, because the r
 
 - **The person's own steps**, never yours: passwords, cards, terms, one-time codes, signing in, and
   choosing who gets in. Never ask to be told a password, card or token, and never write one down.
+  Don't copy email addresses or account ids from what the commands print into files or messages.
 - **Ask before anything that costs money or accepts terms.** An offer to upgrade, a price, new terms
   or a card: stop there.
 - **Look, show, ask, then go.** `deploy-camp.sh` and `take-down.sh` first only look. Show the person
@@ -33,7 +34,10 @@ Made-up camps only. The Worker is `shoresh`; that name is lasting, because the r
    can cost money or ask for a card.
 3. **Sign wrangler in** (the person): in `cloudflare/`,
    `node node_modules/wrangler/bin/wrangler.js login`. A browser asks them to allow it. With more
-   than one account, set `CLOUDFLARE_ACCOUNT_ID` too.
+   than one account, the script lists them; the person says which is the camp's, and
+   `CLOUDFLARE_ACCOUNT_ID=<its id>` goes in front of **each** command (a new shell forgets it). The
+   id is also in the dashboard
+   ([how to find it](https://developers.cloudflare.com/fundamentals/account/find-account-and-zone-ids/)).
 4. **Install.** From the top folder, `sh skills/install-cloudflare/deploy-camp.sh <address>`, then,
    after the person's yes, the command it printed.
 5. **Check it's shut.** The upload prints the command,
@@ -50,8 +54,14 @@ Still to be found out on a real account: [to-settle.md](to-settle.md).
 
 To shut it, delete it, or if something went wrong: [remove.md](remove.md).
 A newer Shoresh over this one: `deploy-camp.sh update`, the same way (address, settings and records
-stay; it takes effect at once). Behind the sign-in no script can see which version answers: after
-`check-camp.sh <address> <commit>` the person reads it, as it says.
+stay; it takes effect at once). Its look and its last line show the address. Behind the sign-in no
+script can see which version answers: after `check-camp.sh <address> <commit>` the person reads it,
+as it says.
+
+## What this doesn't check yet
+
+- That the code is a released version: any clean commit can be uploaded.
+- That a person said yes: an AI can read the code and pass it back.
 
 On the shared Mac, `go` builds, so it takes a turn: `bash skills/helper-brief/heavy-lock.sh run <name>
 "install" --minutes 15 -- <the command>`.

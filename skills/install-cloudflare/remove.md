@@ -8,7 +8,8 @@ it.
 
 ## Delete everything
 
-Records included; it cannot be undone.
+Records included; it cannot be undone. Shutting the door (above) is the other way. Other Workers in
+the account that use this one would stop working, and the script can't see whether any do.
 
     sh skills/install-cloudflare/take-down.sh shoresh       # looks
     # after the person's yes, the command it printed
@@ -19,7 +20,8 @@ Records included; it cannot be undone.
 2. The domain's **DNS** records: none left for the address. **SSL/TLS**, **Edge Certificates**:
    delete the address's certificate, which
    [stays behind](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/).
-3. In `cloudflare/`: `node node_modules/wrangler/bin/wrangler.js logout`.
+3. In `cloudflare/`: `node node_modules/wrangler/bin/wrangler.js logout`. If an API token was used
+   instead, delete it in the dashboard.
 
 ## If it says it won't touch something
 

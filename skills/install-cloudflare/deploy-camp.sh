@@ -11,8 +11,10 @@
 # It stops when: the address isn't a plain lower-case name under a domain; the working tree has
 # changes; a .env or .dev.vars file is under cloudflare/ (git ignores them, wrangler reads them); the
 # Worker isn't named `shoresh`; the account has a `shoresh` without Shoresh's mark; on a first
-# install, the address has a DNS record or answers; on an update, there is no Worker; the code doesn't
-# fit; or any of that can't be told. Wrangler, run with no one at the keyboard, replaces another
+# install, the address has a DNS record or answers, or the Shoresh there was given another; on an
+# update, there is no Worker; the code doesn't fit; or any of that can't be told. All of it is looked
+# at again after the build, and DONE is said only when Cloudflare shows the new version.
+# Wrangler, run with no one at the keyboard, replaces another
 # Worker's address or a DNS record without asking, so a first install looks first; an update names no
 # address and so can't take one over.
 set -u
@@ -42,21 +44,33 @@ else
   esac
 fi
 
-status="$(git -C "$repo" status --porcelain 2>&1)" || stop "git can't say whether the code has been changed." "start from a fresh copy of the release."
-[ -z "$status" ] || stop "this copy of the code has changes of its own." "run this from a clean copy of the release."
-commit="$(git -C "$repo" rev-parse HEAD 2>/dev/null)" || stop "this isn't a git copy of the code." "clone it (SKILL.md, step 1)."
-for one in "$app"/.env "$app"/.env.* "$app"/.dev.vars "$app"/.dev.vars.*; do
-  [ ! -e "$one" ] || stop "$one is there, and wrangler would read it." "move it out of the folder, then run this again."
-done
-named="$(sed -n 's/^ *"name": *"\([^"]*\)".*/\1/p' "$app/wrangler.jsonc" | head -1)"
-[ "$named" = "$name" ] || stop "the Worker's name in cloudflare/wrangler.jsonc is '${named:-nothing}', not $name." "run this from a clean copy of the release."
-installed
+# The code: a clean copy of one commit, settings files nowhere wrangler reads them, the right name.
+check_code() {
+  status="$(git -C "$repo" status --porcelain 2>&1)" || stop "git can't say whether the code has been changed." "start from a fresh copy of the release."
+  [ -z "$status" ] || stop "this copy of the code has changes of its own." "run this from a clean copy of the release."
+  commit="$(git -C "$repo" rev-parse HEAD 2>/dev/null)" || stop "this isn't a git copy of the code." "clone it (SKILL.md, step 1)."
+  for one in "$app"/.env "$app"/.env.* "$app"/.dev.vars "$app"/.dev.vars.*; do
+    [ ! -e "$one" ] || stop "$one is there, and wrangler would read it." "move it out of the folder, then run this again."
+  done
+  named="$(sed -n 's/^ *"name": *"\([^"]*\)".*/\1/p' "$app/wrangler.jsonc" | head -1)"
+  [ "$named" = "$name" ] || stop "the Worker's name in cloudflare/wrangler.jsonc is '${named:-nothing}', not $name." "run this from a clean copy of the release."
+  installed
+}
 
-look_at_account
+# The account and its Worker suit what was asked.
+check_account() {
+  look_at_account
+  if [ "$update" -eq 1 ]; then
+    [ "$worker" = ours ] || stop "the account has no Shoresh to update." "for a first install, give the address instead of 'update'."
+  elif [ "$worker" = ours ] && [ "$recorded" != "$address" ]; then
+    # A second address would be added beside the first, and the sign-in is made for one of them.
+    stop "this account's Shoresh already has the address https://${recorded:-(not recorded)}." "run 'update' to put this build over it. A new address needs it taken down first, which deletes its records (remove.md): harmless only if nobody has used it."
+  fi
+}
 
-if [ "$update" -eq 1 ]; then
-  [ "$worker" = ours ] || stop "the account has no Shoresh to update." "for a first install, give the address instead of 'update'."
-else
+# A first install: nothing is at the address.
+check_free() {
+  [ "$update" -eq 0 ] || return 0
   taken="if this Shoresh is already at it, run 'update'; otherwise pick a name nothing uses."
   for kind in A AAAA CNAME; do
     reply="$(dig +time=5 +tries=2 +noall +comments +answer "$address" "$kind" 2>/dev/null)" || stop "the DNS of '$address' couldn't be read, so it can't be told whether it is free." "check the connection, then run this again."
@@ -73,11 +87,17 @@ else
     6 | 7) ;;
     *) stop "asking '$address' failed in a way that doesn't say nothing is there." "check the connection, or pick another name." ;;
   esac
-fi
+}
+
+check_code
+check_account
+check_free
 
 echo
+echo "Account: $account_name (the person checks this is the camp's)"
 echo "Found:   $([ "$worker" = ours ] && echo "Shoresh's Worker ($name, install $id), running commit ${running:-unknown}" || echo "no Worker called $name in this account")"
 if [ "$update" -eq 1 ]; then
+  echo "Address: https://${recorded:-(not recorded)}, as given at install"
   echo "Will:    put this build over it. Its address, sign-in settings and records stay."
 else
   echo "Will:    $([ "$worker" = ours ] && echo "finish an install: upload it again and give it" || echo "upload a new Worker, $name, at") https://$address"
@@ -95,12 +115,29 @@ echo "Building."
 (cd "$repo/core" && ./build-wasm.sh && ./build-wasm.sh --features live --target-dir target/live) || stop "the core didn't build, and nothing was uploaded." "fix what it says above (SKILL.md, step 1), then start again without 'go'."
 (cd "$app" && npm run page) || stop "the pages didn't build, and nothing was uploaded." "fix what it says above (SKILL.md, step 1), then start again without 'go'."
 
+# The build takes minutes: everything is looked at again, right before the upload.
+built="$commit"
+check_code
+[ "$commit" = "$built" ] || stop "the code changed while it was building, and nothing was uploaded." "start again without 'go'."
+check_account
+check_free
+[ "$(state_of "$1" "$commit")" = "$agreed" ] || stop "what is in the account changed while it was building, and nothing was uploaded." "start again without 'go'."
+
 [ -n "$id" ] || id="$(random_hex 16)"
 [ "${#id}" -eq 32 ] || stop "the install's id couldn't be made, and nothing was uploaded." "start again without 'go'."
+[ "$update" -eq 0 ] || address="$recorded"
+before="$version"
 
 echo "Uploading."
 # `immediate`: the camp's storage takes the new code at once, not up to five minutes later.
-set -- deploy --config wrangler.jsonc --var RUNS_ON:cloudflare --var "$mark:$id" --var "SHORESH_COMMIT:$commit" --message "Shoresh $commit" --durable-objects-code-update-mode immediate
+set -- deploy --config wrangler.jsonc --var RUNS_ON:cloudflare --var "$mark:$id" --var "SHORESH_COMMIT:$commit"
+[ -z "$address" ] || set -- "$@" --var "SHORESH_ADDRESS:$address"
+set -- "$@" --message "Shoresh $commit" --durable-objects-code-update-mode immediate
 [ "$update" -eq 1 ] || set -- "$@" --domain "$address"
 wrangle skills/install-cloudflare/deploy-camp.sh "$@" || stop "the upload failed, and part of it may be there." "run the same again without 'go': it looks afresh and says what it finds."
-echo "DONE: uploaded. Next: run 'sh $here/check-camp.sh <address> $commit' (SKILL.md, step 5)."
+
+# Wrangler ending well isn't enough: the new version has to be there.
+after="the upload"
+look_at_account
+[ "$worker" = ours ] && [ "$running" = "$commit" ] && [ "$version" != "$before" ] || stop "Cloudflare doesn't show a new version of this build, so it can't be told that it was uploaded." "run the same without 'go': it says what is there."
+echo "DONE: uploaded to https://${address:-(address not recorded)}. Next: run 'sh $here/check-camp.sh ${address:-<address>} $commit' (SKILL.md, step 5)."

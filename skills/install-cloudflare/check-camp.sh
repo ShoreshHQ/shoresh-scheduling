@@ -27,12 +27,22 @@ esac
 bad=0
 open=0
 answered=0
+unread=0
+# curl says a response header only from 7.84.
+readable=0
+major="$(curl --version 2>/dev/null | sed -n '1s/^curl \([0-9]*\)\..*/\1/p')"
+minor="$(curl --version 2>/dev/null | sed -n '1s/^curl [0-9]*\.\([0-9]*\).*/\1/p')"
+if [ "${major:-0}" -gt 7 ] || { [ "${major:-0}" -eq 7 ] && [ "${minor:-0}" -ge 84 ]; }; then
+  readable=1
+fi
+format='%{http_code}|%{redirect_url}|'
+[ "$readable" -eq 0 ] || format="$format%header{shoresh-version}"
 # $1 what it is, $2 the URL, the rest curl's own arguments.
 ask() {
   what="$1"
   url="$2"
   shift 2
-  got="$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}|%{redirect_url}|%header{shoresh-version}' "$@" "$url" 2>/dev/null)" || {
+  got="$(curl -sS --max-time 20 -o /dev/null -w "$format" "$@" "$url" 2>/dev/null)" || {
     echo "FAIL  $what: no answer, so it can't be told"
     bad=1
     return
@@ -58,7 +68,9 @@ ask() {
       echo "SHUT  $what: refused ($code), but not sent to the sign-in"
       open=1
       # Shoresh's own answer says which version gave it.
-      if [ -n "$commit" ]; then
+      if [ -n "$commit" ] && [ "$readable" -eq 0 ]; then
+        unread=1
+      elif [ -n "$commit" ]; then
         if [ "$said" = "$commit" ]; then
           answered=1
         else
@@ -95,11 +107,13 @@ case "$plain" in
 esac
 
 [ "$bad" -eq 0 ] || stop "a stranger was answered, another version answered, or it can't be told (FAIL above)." "shut it (remove.md) and tell the person; a new address may just need a few minutes."
+[ "$unread" -eq 0 ] || echo "NEEDS YOU: this computer's curl is too old to read which version answered (7.84 is needed). Next: run this on one with a newer curl." >&2
 if [ "$open" -ne 0 ]; then
   [ "$answered" -eq 0 ] || echo "ok    version: commit $commit answered"
   echo "NEEDS YOU: Shoresh is there and lets nobody in, and Cloudflare's sign-in is not in front of it. Next: the person sets it up (sign-in.md)." >&2
   exit 2
 fi
+[ "$unread" -eq 0 ] || exit 2
 if [ -n "$commit" ]; then
   echo "NEEDS YOU: every address sends a stranger to the sign-in, so which version answers can't be seen from outside. Next: the person signs in, opens https://$address/me and reads the 'shoresh-version' response header in the browser's developer tools; it should be $commit." >&2
   exit 2

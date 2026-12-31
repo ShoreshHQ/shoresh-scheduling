@@ -10,6 +10,8 @@ export interface Env {
   readonly RUNS_ON?: string;
   /** The commit the upload was built from, set by deploy-camp.sh and said on every answer. */
   readonly SHORESH_COMMIT?: string;
+  /** The address given at the first install, set by deploy-camp.sh so it can say it again. */
+  readonly SHORESH_ADDRESS?: string;
   /** Where on its site the Worker lives (wrangler.jsonc; base-path.ts). */
   readonly BASE_PATH: string;
   /** The camp's Cloudflare Access address, `https://<team>.cloudflareaccess.com`. */
