@@ -127,6 +127,21 @@ const spent = (at, field) =>
     .map((token) => access.issued.indexOf(token));
 const askedOf = (at) => access.requests.filter((r) => r.url.pathname === at);
 
+/** A token as it could be spelled. */
+const forms = (token) => [
+  token,
+  encodeURIComponent(token),
+  token.replace("oauth:", ""),
+  // Inside longer text, base64 spells it one of three ways, by where it starts.
+  ...[0, 1, 2].flatMap((before) => {
+    const text = Buffer.from("\0".repeat(before) + token);
+    return ["base64", "base64url"].map((way) =>
+      text.toString(way).replace(/=+$/, "").slice(4, -4)
+    );
+  }),
+  Buffer.from(token).toString("hex")
+];
+
 describe("signing in", () => {
   it.each(SYSTEMS)(
     "signsInOnceAndAsksAsThePerson: with %s's store, one page in the browser, then the camp answers",
@@ -610,6 +625,40 @@ describe("Disconnect", () => {
     expect(spent("/oauth/revoke", "token")).toEqual([1, 3]);
   });
 
+  it("beatsALateRenewal: a Disconnect done while the renewal was being saved is not undone by it", async () => {
+    const other = app();
+    await other.signIn();
+    clock += 16 * MINUTE;
+    const store = storeOn("linux");
+    const said = await app({
+      store: {
+        ...store,
+        async write(...args) {
+          for (const file of fs.readdirSync(folder))
+            if (file.endsWith(".turn")) fs.rmSync(path.join(folder, file));
+          expect((await other.disconnect()).ok).toBe(true);
+          return store.write(...args);
+        }
+      }
+    }).ask("/read");
+    expect(said.reason).toBe("signed-out");
+    expect(keptNow()).toEqual([]);
+    expect(spent("/oauth/revoke", "token")).toEqual([1, 3]);
+  });
+
+  it("theSearchItself: finds a token in every spelling it looks for, wherever it starts", () => {
+    const token = `oauth:renewal-${"made up ".repeat(4)}`;
+    for (const before of ["", "a", "ab", "abc"])
+      for (const way of ["base64", "base64url", "hex"]) {
+        const text = Buffer.from(`${before}${token}"}`).toString(way);
+        expect([
+          before,
+          way,
+          forms(token).some((f) => text.includes(f))
+        ]).toEqual([before, way, true]);
+      }
+  });
+
   it("withNoTurn: where turns can't be had nobody is signed in, but a sign-in is still taken away", async () => {
     const one = app();
     await one.signIn();
@@ -877,13 +926,6 @@ describe("the token is nowhere but the store", () => {
         ? [full, ...files(full)]
         : [full, fs.readFileSync(full, "latin1")];
     });
-  const forms = (token) => [
-    token,
-    encodeURIComponent(token),
-    token.replace("oauth:", ""),
-    Buffer.from(token).toString("base64").replace(/=+$/, "").slice(0, -2),
-    Buffer.from(token).toString("hex")
-  ];
 
   it.each(SYSTEMS)(
     "searchedEverywhere: %s, through signing in, renewing, being refused and disconnecting",
@@ -1067,7 +1109,7 @@ describe("turns", () => {
     const write = fs.writeFileSync;
     jest.spyOn(fs, "writeFileSync").mockImplementationOnce((...args) => {
       write(theirs, "");
-      setTimeout(() => fs.rmSync(theirs), 150);
+      setTimeout(() => fs.rmSync(theirs, { force: true }), 150);
       return write(...args);
     });
     expect(

@@ -116,7 +116,10 @@ const SYSTEMS = {
 function run([file, ...first], { args, input = "" }) {
   return new Promise((resolve) => {
     // Whatever the tool left running, the wait for it ends.
-    setTimeout(() => resolve({ code: "stopped", out: "" }), WAIT + 500).unref();
+    const late = setTimeout(
+      () => resolve({ code: "stopped", out: "" }),
+      WAIT + 500
+    );
     const child = execFile(
       file,
       [...first, ...args],
@@ -126,12 +129,14 @@ function run([file, ...first], { args, input = "" }) {
         windowsHide: true,
         maxBuffer: 64 * 1024
       },
-      (error, stdout, stderr) =>
+      (error, stdout, stderr) => {
+        clearTimeout(late);
         resolve({
           code: error ? (error.code ?? "stopped") : 0,
           out: String(stdout).trim(),
           complained: String(stderr).trim() !== ""
-        })
+        });
+      }
     );
     child.stdin?.on("error", () => {}); // not there, or ended early: its code says so
     child.stdin?.end(input);
