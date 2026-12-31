@@ -316,43 +316,6 @@ const noSupportCode: Plugin = {
 };
 
 /**
- * CORE-6.25, for every screen at once: the door's answer to a save it kept and couldn't read back
- * (door/shared/errors.ts, `shownAfter`) is said as done, never as a save that failed or can't be told.
- */
-const DONE_UNSHOWN =
-  'if (error && error.doneUnshown) return "Done, but the screen couldn\'t show it yet. Reload the page.";';
-const DONE_AT: readonly (readonly [string, string])[] = [
-  // So the sender of saves takes it as done (c/saveSender, CORE-6.44).
-  [
-    "export function isDoneUnshown(error) {",
-    "$& if (error && error.doneUnshown) return true;"
-  ],
-  ["export function reasonOf(error) {", `$& ${DONE_UNSHOWN}`],
-  ["export function errorMessage(error) {", `$& ${DONE_UNSHOWN}`],
-  ["export function failed(what, error) {", `$& ${DONE_UNSHOWN}`],
-  // So saveFailed and saveRefusedBecause go on to failed() and refusedBecause().
-  [
-    "return sent && (accepted ||",
-    "return !error?.doneUnshown && sent && (accepted ||"
-  ]
-];
-export function saysDone(errors: string): string {
-  return DONE_AT.reduce((now, [from, to]) => {
-    if (now.split(from).length !== 2) {
-      throw new Error(`c/errors no longer has, once: ${from}`);
-    }
-    return now.replace(from, to);
-  }, errors);
-}
-const doneUnshownSaid: Plugin = {
-  name: "done, unshown",
-  transform: (code, id) =>
-    id.split("?")[0] === path.join(LWC, "errors/errors.js")
-      ? saysDone(code)
-      : null
-};
-
-/**
  * An Excel file is read in a worker (page/read-workbook.ts), which today's reader does on the page. The
  * worker reads it as today's does, but the file's size is looked at once, as it was chosen.
  */
@@ -481,7 +444,6 @@ async function bundled(
       salesforce,
       stylesByScript,
       noSupportCode,
-      doneUnshownSaid,
       filesInAWorker,
       drawnHere,
       lwc({

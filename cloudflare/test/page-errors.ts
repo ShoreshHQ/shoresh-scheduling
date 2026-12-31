@@ -1,22 +1,38 @@
-/** c/errors as the app's page is built (app/build.ts, `saysDone`), for the tests to ask. */
+/** c/errors as the page is built (app/build.ts, `script`), run here for the tests to ask. */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { saysDone } from "../app/build.ts";
+import { runInNewContext } from "node:vm";
+import { script } from "../app/build.ts";
 
-type Said = (what: unknown, error?: unknown, options?: object) => string;
-const source = readFileSync(
-  path.resolve(
-    import.meta.dirname,
-    "../../force-app/main/default/lwc/errors/errors.js"
-  ),
-  "utf8"
-);
-const APEX =
-  'import keepFromScreen from "@salesforce/apex/ErrorCodes.keepFromScreen";';
-assert.ok(source.includes(APEX));
-export const errors = (await import(
-  `data:text/javascript,${encodeURIComponent(
-    saysDone(source).replace(APEX, "const keepFromScreen = async () => true;")
-  )}`
-)) as Record<string, Said>;
+type Said = (what: unknown, error?: unknown, options?: object) => unknown;
+
+/** The build puts its imitation of shadow roots first, which only a browser can run. */
+function afterImitation({ whole, from }: Awaited<ReturnType<typeof script>>) {
+  const first = readFileSync(String(from.at(-1)), "utf8")
+    .replace(/process\.env\.NODE_ENV/g, '"production"')
+    .replace(/^export .*$/gm, "");
+  const imitation = `(()=>{${first}})();\n`;
+  assert.ok(whole.startsWith(imitation));
+  return whole.slice(imitation.length);
+}
+
+async function built(): Promise<Record<string, Said>> {
+  // In the repo: the LWC compiler looks upward from it for its settings.
+  const folder = mkdtempSync(path.join(import.meta.dirname, "zz-bundled-"));
+  try {
+    const entry = path.join(folder, "entry.js");
+    writeFileSync(
+      entry,
+      'import * as errors from "c/errors"; globalThis.errors = errors;'
+    );
+    const page: { errors?: Record<string, Said> } = {};
+    runInNewContext(afterImitation(await script(entry)), page);
+    assert.ok(page.errors);
+    return page.errors;
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+export const errors = await built();
