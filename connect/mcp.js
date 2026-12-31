@@ -314,9 +314,14 @@ async function answerTool(
     return done;
   };
   try {
-    const answer = byName(name)?.asksFirst
-      ? await withPersonsYes(name, input, { act: acted, ask, inScript, log })
-      : await acted(input);
+    // Every action, not only those marked asksFirst: the AI's confirm is never sent, and if
+    // Shoresh asks first, the person is asked and its confirm never reaches the AI (API-1.153).
+    const answer = await withPersonsYes(name, input, {
+      act: acted,
+      ask,
+      inScript,
+      log
+    });
     const result = toolResult(answer);
     if (result.structuredContent) {
       log(`Shoresh: answered ${name} with the week view attached`);

@@ -894,7 +894,9 @@ describe("Shoresh for AI tools and the command line", () => {
       camp: packaged
     });
     expect(after.ok).toBe(true);
-    expect(after.text).toBe("Changed.");
+    expect(after.text).toBe(
+      "Changed. What the list now marks on it couldn't be read this time: read_electives_list says it."
+    );
     door.shows("read_electives_list", {
       sent: [["GET", "/services/apexrest/HereComesThe/v1/electives_list"]],
       told: [
@@ -979,7 +981,9 @@ describe("Shoresh for AI tools and the command line", () => {
       }
     );
     expect(after.ok).toBe(true);
-    expect(after.text).toBe("Made it.");
+    expect(after.text).toBe(
+      "Made it. What the editor marks on it couldn't be read this time: read_linked_choices says it."
+    );
 
     // A name given is sent as it is; a refusal is said with nothing more read.
     const refused = [];
@@ -1076,7 +1080,7 @@ describe("Shoresh for AI tools and the command line", () => {
       ok: true,
       status: 200,
       season: "Summer 2026",
-      text: "Built Week 1."
+      text: "Built Week 1. The week's checks couldn't be read this time: read_week_checks reads them."
     });
 
     // With the counter's own modules: after the save, the week's checks are read as the counter
@@ -1158,7 +1162,10 @@ describe("Shoresh for AI tools and the command line", () => {
         checks: async () => ({ nameDaysFor: () => {} })
       }
     );
-    expect(stillBuilt).toMatchObject({ ok: true, text: "Built Week 1." });
+    expect(stillBuilt).toMatchObject({
+      ok: true,
+      text: "Built Week 1. The week's checks couldn't be read this time: read_week_checks reads them."
+    });
 
     // A refusal while reading, or the engine's own, comes back as one sentence; nothing is saved.
     const refused = await call(
@@ -1331,7 +1338,7 @@ describe("Shoresh for AI tools and the command line", () => {
     for (const finding of ["Art: 1 of 3", overlap.text]) {
       const refused = await call(
         "accept_line",
-        { ...asked, finding },
+        { ...asked, line: finding },
         { run: answers([]), checks }
       );
       expect(refused.ok).toBe(false);
@@ -2211,7 +2218,11 @@ describe("Shoresh for AI tools and the command line", () => {
       text: `Clear Day is on Manual Build only. Nothing was changed. ${DECIDES_ONLY}`
     });
     expect(noClear.seen).toHaveLength(1);
-    const noWeek = await send("clear_week", { ...monday });
+    const noWeek = await send("clear_week", {
+      ...monday,
+      day: undefined,
+      group: undefined
+    });
     expect(noWeek.done.text).toBe(
       `Clear Week is on Manual Build only. Nothing was changed. ${DECIDES_ONLY}`
     );
@@ -4878,12 +4889,12 @@ describe("Shoresh for AI tools and the command line", () => {
       ],
       [
         "import_worksheet",
-        { season: "Summer 2026", file_path: "/x.xlsx", answers: "[1," },
+        { season: "Summer 2026", answers: "[1," },
         "answers"
       ],
       [
         "import_last_year",
-        { season: "Summer 2026", file_paths: ["/x.xlsx"], layouts: "{oops" },
+        { season: "Summer 2026", layouts: "{oops" },
         "layouts"
       ]
     ]) {
@@ -4919,15 +4930,7 @@ describe("Shoresh for AI tools and the command line", () => {
         },
         "answers"
       ],
-      [
-        "import_last_year",
-        {
-          season: "Summer 2026",
-          file_paths: ["/x.xlsx"],
-          layouts: "{}"
-        },
-        "layouts"
-      ]
+      ["import_last_year", { season: "Summer 2026", layouts: "{}" }, "layouts"]
     ]) {
       const seen = [];
       const done = await call(name, input, {
@@ -9965,7 +9968,9 @@ describe("before the camp accepts Shoresh's terms", () => {
       {
         season: "Summer 2026",
         week: "Week 1",
-        cells: [{ group: "Bunk 1", day: "Monday", time: "Period 1" }]
+        group: "Bunk 1",
+        day: "Monday",
+        time: "Period 1"
       },
       { run: sfAnswering(400, JSON.stringify({ message: words }), seen) }
     );

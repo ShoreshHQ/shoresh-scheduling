@@ -77,6 +77,8 @@ function readResponse(stdout) {
  * and notPlaced: what its joined cells had no room for (INGEST-4.20), null likewise.
  */
 async function call(name, input, options = {}) {
+  const untaken = notTaken(byName(name), input);
+  if (untaken) return { ok: false, status: 400, text: untaken };
   // Which season Shoresh used (API-1.108): the last one any of the call's requests said.
   let season;
   const run = options.run ?? runSf;
@@ -95,6 +97,46 @@ async function call(name, input, options = {}) {
   );
   // Shoresh asked first and did nothing yet (API-1.106): never mistaken for done (API-1.115).
   return said?.ok && said.asks ? { ...said, asksFirst: true } : said;
+}
+
+/**
+ * An input the action doesn't take, said before anything is read or sent, or null (API-1.148): a
+ * request is built from the listed inputs only, so one more would be dropped without a word and a
+ * narrower ask ("this group only") done whole. Looked for one level down too, where the entry
+ * lists the names. confirm is Shoresh's own, sent back after the person's yes (yes.js, cli.js),
+ * on an action that may not list it. Wrong or missing values are Shoresh's to refuse.
+ */
+function notTaken(capability, input) {
+  if (!capability) return null;
+  const fields = capability.inputSchema.properties;
+  const said = (name, listed) => {
+    const takes = Object.keys(listed).filter((each) => each !== "confirm");
+    const list = takes.length
+      ? `It takes: ${takes.join(", ")}.`
+      : "It takes no inputs.";
+    return `"${capability.title}" doesn't take ${name}. ${list} Nothing was changed.`;
+  };
+  const quoted = (name) => `"${String(name).slice(0, 60)}"`;
+  for (const [name, value] of Object.entries(input ?? {})) {
+    if (name === "confirm" || value === undefined) continue;
+    if (!Object.hasOwn(fields, name)) return said(quoted(name), fields);
+    const { properties, items } = fields[name];
+    const listed =
+      properties ??
+      items?.properties ??
+      items?.anyOf?.find((each) => each.properties)?.properties;
+    if (!listed) continue;
+    for (const item of [value].flat()) {
+      if (!item || typeof item !== "object") continue;
+      const extra = Object.keys(item).find(
+        (each) => !Object.hasOwn(listed, each)
+      );
+      if (extra !== undefined) {
+        return said(`${quoted(extra)} in "${name}"`, listed);
+      }
+    }
+  }
+  return null;
 }
 
 /**
@@ -255,6 +297,8 @@ async function actAs(
   }
   const done = answer(await asked(request), capability.noAccess);
   if (!done.ok || !capability.about) return done;
+  // Said of a CSV file too: it holds no checks either (API-1.27).
+  done.about = capability.about;
   const named = namesTwins(capability.api);
   if (input.as_csv && !named) return done;
   let weekView;
@@ -278,7 +322,6 @@ async function actAs(
   }
   if (capability.showsWeek) done.notPlaced = notPlacedOf(weekView);
   if (input.as_csv) return done;
-  done.about = capability.about;
   if (capability.showsWeek) {
     if (weekView) done.weekView = weekView;
     done.specialDays = specialDaysOf(weekView);
@@ -567,12 +610,21 @@ const PERSON_DECIDES_ONLY = PERSON_DECIDES.replace(
   ""
 );
 
+// A record ID (every ID of an org has zeros after its three-character kind), and a custom
+// field's or object's name. Shoresh's own refusals hold neither; Salesforce's own can.
+const RECORD_ID =
+  /\b[a0][0-9A-Za-z]{2}[0-9A-Za-z]{2}0{3}(?:[0-9A-Za-z]{10}|[0-9A-Za-z]{7})\b/g;
+const FIELD_NAME = /\b\w+__[cr]\b/g;
+
 /**
  * An answer as an AI hears it, in the screens' words (screenWords.js); a refusal or conflict
  * ends with PERSON_DECIDES.
  */
 function toAgent(answer) {
-  const text = forAi(answer.text);
+  const said = forAi(answer.text);
+  const text = answer.ok
+    ? said
+    : said.replace(RECORD_ID, "(a record)").replace(FIELD_NAME, "(a field)");
   return answer.ok
     ? { ...answer, text }
     : {
