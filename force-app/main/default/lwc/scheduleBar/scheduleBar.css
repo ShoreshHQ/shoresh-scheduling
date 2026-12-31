@@ -132,14 +132,78 @@
   padding: 0 var(--scheduler-s2);
 }
 
-/* The free width the last part would have is the message's instead, there with or without one: its
-   words are whole as far as Publish, and nothing moves for them. (On a phone it is off the bar.) */
-.bar:not([data-fold="3"]) > .bar-messages {
-  flex-grow: 1;
+/* Spread (Greg, 2026-12-30: "spread out what we have now to fill the space"; the design audit's
+   mockups/toolbar.html). Off a phone, every gap between two groups is the same: each part after the
+   first takes one equal share of the free width, its line in the middle of that share, and the
+   message's place is the last gap, one share exactly, there with or without a message. Its basis is
+   nothing, so a message coming or going moves nothing; one too long for it shows at the window's
+   foot (c/barNote). Build and Edit are one group: Edit sits beside Build, with no line. */
+/* A part is found anywhere in the bar: a page may draw some of them inside a place of its own that
+   is not a box (display: contents; the web page's Elective Seats). Only a part that starts with a
+   line takes a share; the first and the last (no line) are as wide as they are. */
+.bar:not([data-fold="3"]) .bar-part {
+  flex: 0 0 auto;
+  justify-content: flex-start;
+  padding-right: 0;
 }
 
-.bar:not([data-fold="3"]) > .bar-messages ~ .bar-part:last-child {
+.bar:not([data-fold="3"]) .bar-part:has(> .scheduler-rail-line) {
+  flex: 1 1 auto;
+}
+
+.bar:not([data-fold="3"]) .bar-part > .scheduler-rail-line {
+  margin: 0 auto;
+}
+
+.bar:not([data-fold="3"]) .bar-part > .scheduler-rail-line + * {
+  margin: 0;
+}
+
+/* The last group (Publish, and an empty place for Excel and Print beside it): no spacing for what is
+   not there. */
+.bar:not([data-fold="3"]) > .bar-part.bar-group:last-child {
+  gap: 0;
+}
+
+.bar:not([data-fold="3"]) .bar-part_choice > .bar-choice {
+  flex: 0 0 auto;
+}
+
+.bar:not([data-fold="3"])
+  .bar-part:not([hidden]):has(> [data-id="build-menu"])
+  + .bar-part:has(> [data-id="edit-menu"]) {
   flex-grow: 0;
+  margin-left: var(--bar-in-group);
+}
+
+.bar:not([data-fold="3"])
+  .bar-part:not([hidden]):has(> [data-id="build-menu"])
+  + .bar-part:has(> [data-id="edit-menu"])
+  > .scheduler-rail-line {
+  display: none;
+}
+
+.bar:not([data-fold="3"]) > .bar-messages {
+  /* Two lines, held inside the bar's height; past them the words end in "…", whole on hover, on
+     keyboard focus and on a tap (c/barNote). Its button keeps its room: the words give way. */
+  --scheduler-note-wrap: normal;
+  --scheduler-note-display: -webkit-box;
+  --scheduler-note-lines: 2;
+  --scheduler-note-leading: 1.2;
+  /* Its two lines may use the bar's own inset above and below, so the bar never grows for them,
+     whatever the window's width. */
+  align-self: stretch;
+  margin: calc(-1 * var(--scheduler-space-pad)) 0;
+  flex: 1 1 0;
+  justify-content: center;
+  min-width: 0;
+  /* An item's inset before its word and a group's own spacing, so this gap measures as the others
+     do. */
+  padding: 0 0 0
+    calc(
+      var(--scheduler-bar-item-x, var(--scheduler-space-control-x)) +
+        var(--bar-in-group)
+    );
 }
 
 /* No days or views on the bar (a week not built, a special day): the message has nearly all the
@@ -285,4 +349,12 @@
     --scheduler-pop-right: 0;
     --scheduler-pop-width: auto;
   }
+}
+
+/* A message's button (Undo, Set It Up, Reload) keeps its words on one line and its width: the
+   message's words give way to it (c/barNote; Greg, 2026-12-30). On the button itself, as its own
+   screen draws it: a slotted style would not reach it in Salesforce. */
+[slot="action"] {
+  flex: none;
+  white-space: nowrap;
 }

@@ -181,3 +181,16 @@ export function menuSections(t, hasSeason, marks = {}) {
     })
   }));
 }
+
+// The screens the menu opens folded on, to its icons (Greg, 2026-12-30): the Schedules section's
+// doorway and screens. Every other screen opens with the full menu.
+const FOLDED_ON = new Set(
+  SECTIONS.filter((section) => section.key === "schedules").flatMap(
+    (section) => [section.door, ...section.screens]
+  )
+);
+
+/** Whether the menu opens folded to its icons on this screen (a schedule screen). */
+export function opensFolded(screen) {
+  return FOLDED_ON.has(screen);
+}

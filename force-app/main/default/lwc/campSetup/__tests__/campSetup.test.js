@@ -150,7 +150,7 @@ async function seasonAction(element, label) {
 /** Opens a screen from the left-hand menu, as a director would. */
 async function openScreen(element, screen) {
   q(element, "c-menu")
-    .shadowRoot.querySelector(`a[data-screen="${screen}"]`)
+    .shadowRoot.querySelector(`[data-screen="${screen}"]`)
     .click();
   await flush();
 }
@@ -1630,6 +1630,11 @@ describe("c-camp-setup", () => {
       expect(menu.setupChanged).toBe(true);
       // The other season's read fails: the old season's notice must not stay up.
       getSeasonSetup.mockRejectedValue({ body: { message: "No luck." } });
+      // The schedule screen's menu is folded: the season picker is in the full menu.
+      menu.dispatchEvent(
+        new CustomEvent("fold", { detail: { folded: false } })
+      );
+      await flush();
       q(element, '[data-id="season-picker"]').dispatchEvent(
         new CustomEvent("change", { detail: { value: "s2" } })
       );
@@ -2809,7 +2814,7 @@ describe("c-camp-setup", () => {
       });
     const door = (element) =>
       q(element, "c-menu").shadowRoot.querySelector(
-        'button[data-door="scheduleWeeks"]'
+        'button[data-door="scheduleWeeks"], button[data-screen="scheduleWeeks"]'
       );
     const weekButton = (element, weekId, screen) =>
       q(element, "c-schedule-weeks").shadowRoot.querySelector(

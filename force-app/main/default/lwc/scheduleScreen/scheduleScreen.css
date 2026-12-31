@@ -53,3 +53,11 @@
   background: var(--scheduler-caution-tint);
   font-size: var(--scheduler-font-size);
 }
+
+/* A message's button (Undo, Set It Up, Reload) keeps its words on one line and its width: the
+   message's words give way to it (c/barNote; Greg, 2026-12-30). On the button itself, as its own
+   screen draws it: a slotted style would not reach it in Salesforce. */
+[slot="action"] {
+  flex: none;
+  white-space: nowrap;
+}

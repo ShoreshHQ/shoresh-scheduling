@@ -33,6 +33,12 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Changed
 
+- The schedule screens open with the left menu folded to icons, so the grid has more room: Roots,
+  Camp, Activities & Events, then each schedule screen, the one shown raised, each named on hover.
+  The arrow at its foot opens the full menu; setup screens open with it full, as before. When the
+  schedule can be updated to match setup, the folded menu shows Update to Match Setup (2026-12-30).
+- The bar above a schedule shares its free width evenly between its groups, and Build and Edit sit
+  together, instead of bunching them on the left (2026-12-30).
 - Elective Seats draws no brown dot any more, only the one on the green button when the schedule changed
   since the seats were finalized: Build, its lists, a seat cell, a camper with no seat and the
   elective opened over the board say what is the matter in words, as before (2026-12-28).

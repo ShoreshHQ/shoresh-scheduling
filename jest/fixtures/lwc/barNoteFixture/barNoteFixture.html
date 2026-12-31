@@ -2,7 +2,9 @@
   <div>
     <c-bar-note role={heardAs} data-id="note">
       <span>{words} ·</span>
-      <button type="button" slot="action">Undo</button>
+      <template lwc:if={withButton}>
+        <button type="button" slot="action">Undo</button>
+      </template>
     </c-bar-note>
   </div>
 </template>
