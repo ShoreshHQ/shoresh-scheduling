@@ -469,6 +469,13 @@ describe("what a save may not hold", () => {
     name: "é".repeat(250)
   }));
 
+  /** A word is shorter than a named thing, so more of them pass it. */
+  const words = Array.from({ length: 4500 }, (_, n) => ({
+    term: `many-${String(n)}`,
+    singular: "é".repeat(80),
+    plural: "é".repeat(80)
+  }));
+
   const parts: [string, object, string][] = [
     [
       "a season too big to store",
@@ -480,6 +487,7 @@ describe("what a save may not hold", () => {
               ...season.setup,
               divisions: many.map((one) => ({
                 ...one,
+                program: made.program.id,
                 noDivision: false,
                 sortOrder: null
               }))
@@ -496,13 +504,7 @@ describe("what a save may not hold", () => {
     ],
     [
       "camp words too big to store",
-      camp({
-        campWords: many.map(({ id }) => ({
-          term: id,
-          singular: "é".repeat(80),
-          plural: "é".repeat(80)
-        }))
-      }),
+      camp({ campWords: words }),
       "requestTooBig"
     ],
     [
