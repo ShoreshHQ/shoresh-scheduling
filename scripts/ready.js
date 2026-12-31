@@ -451,6 +451,18 @@ function pieces(ctx) {
     return ["node", [fs.existsSync(copy) ? copy : script, ...args], { env }];
   };
   const theirs = (file) => show(file, path.join(ctx.tmp, path.basename(file)));
+  check("no limit loosened unsaid", any, {
+    steps: () => {
+      const base = path.join(ctx.tmp, "base-limits");
+      for (const file of Object.keys(require("./limits-guard").LIMITS)) {
+        fs.mkdirSync(path.join(base, path.dirname(file)), { recursive: true });
+        show(file, path.join(base, file));
+      }
+      return [
+        guard("scripts/limits-guard.js", [base], { PR_BODY: ctx.prBody })
+      ];
+    }
+  });
   check("coverage floors only go up", any, {
     steps: () => [
       guard("scripts/apex-coverage-floors-guard.js", [

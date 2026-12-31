@@ -236,6 +236,27 @@ jobs:
             guard=scripts/old-name-allowlist-guard.js
           fi
           node "$guard" "$RUNNER_TEMP/base-old-name-allowlist.json" scripts/old-name-allowlist.json
+      - name: No limit is loosened unsaid
+        # scripts/limits-guard.js: coverage lines, the speed baseline, the exception lists and the
+        # analyzer's suppressions only tighten, unless the description says "Limit loosened: ...".
+        # Judged by the base branch's copy of the guard (its own only while the base has none yet).
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_REF"
+          rm -rf "$RUNNER_TEMP/base-limits"
+          if git show "FETCH_HEAD:scripts/limits-guard.js" > "$RUNNER_TEMP/limits-guard.js"; then
+            guard="$RUNNER_TEMP/limits-guard.js"
+          else
+            guard=scripts/limits-guard.js
+          fi
+          node "$guard" --list | while read -r file; do
+            mkdir -p "$RUNNER_TEMP/base-limits/$(dirname "$file")"
+            git show "FETCH_HEAD:$file" > "$RUNNER_TEMP/base-limits/$file" || rm -f "$RUNNER_TEMP/base-limits/$file"
+          done
+          node "$guard" "$RUNNER_TEMP/base-limits"
       - name: A fix/ pull request says what stops it coming back
         # scripts/stops-recurrence.js (audit 2026-12-31): a line "Stops recurrence: <check or rule
         # line>" in the description of any pull request from a fix/ branch.
