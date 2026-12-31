@@ -164,6 +164,11 @@ async function checked(page: Page, name: string): Promise<void> {
     await picture(page, `${name}-${what}`);
     const now = await look(page);
     console.log(name, what, JSON.stringify(now));
+    assert.equal(
+      now.lines.length,
+      said.length,
+      `${name}, ${what}: not every message came`
+    );
     if (what === "two-lines") {
       assert.ok(
         now.lines.some((n) => n >= 2),
@@ -246,6 +251,11 @@ describe("a message while a question is open", () => {
       await updateToMatch(page);
       await say(page, TWO_LINES);
       await page.waitForTimeout(300);
+      assert.equal(
+        (await look(page)).lines.length,
+        1,
+        "the message didn't come"
+      );
       await picture(page, "update-to-match-keyboard");
       const reach = await page.evaluate(() => {
         // Each component's parts are reached through its shadowRoot (the imitation hides them).
@@ -274,14 +284,18 @@ describe("a message while a question is open", () => {
             content !== null && content.scrollHeight > content.clientHeight,
           buttons: buttons.map((b) => {
             const r = b.getBoundingClientRect();
-            const hit = document.elementFromPoint(
-              r.left + r.width / 2,
-              r.top + r.height / 2
-            );
+            const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
+            // The page answers with a component; its own shadowRoot, with what is inside it.
+            let hit = document.elementFromPoint(x, y);
+            while (hit?.shadowRoot) {
+              const inner = hit.shadowRoot.elementFromPoint(x, y);
+              if (inner === null || inner === hit) break;
+              hit = inner;
+            }
             return {
               says: b.textContent.trim(),
               inWindow: r.top >= 0 && r.bottom <= window.innerHeight,
-              reached: hit !== null && (b.contains(hit) || hit.contains(b))
+              reached: hit !== null && b.contains(hit)
             };
           })
         };
