@@ -326,7 +326,7 @@ describe("a whole first install, against wrangler as it behaves", () => {
       /^DONE: uploaded to https:\/\/camp\.example\.org\./m
     );
     assert.equal(uploads().length, 1);
-    const sent = / check-camp\.sh camp\.example\.org ([0-9a-f]{40})'/.exec(
+    const sent = /check-camp\.sh camp\.example\.org ([0-9a-f]{40})'/.exec(
       done.out
     );
     assert.ok(sent, done.out);
