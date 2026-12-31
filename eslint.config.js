@@ -132,7 +132,7 @@ module.exports = defineConfig([
   // The AI connector (connect/, shipped as the Connector static resource and run on the
   // director's own computer) and the repository's scripts: Node code, so Node's rules.
   {
-    files: ["connect/**/*.js", "scripts/**/*.js"],
+    files: ["connect/**/*.js", "scripts/**/*.js", "skills/**/*.js"],
     ignores: ["connect/view/**"],
     languageOptions: {
       sourceType: "commonjs",

@@ -5,10 +5,11 @@
   "description": "Shoresh Scheduling: day-camp scheduling for Salesforce",
   "scripts": {
     "ready": "node scripts/ready.js",
-    "lint": "eslint --max-warnings 0 \"force-app/**/lwc/**/*.js\" connect scripts jest/__tests__ rulebook && node scripts/template-classes.js && node scripts/style-drift.js && node scripts/wording.js && node scripts/protocol-index.js --missing",
+    "lint": "eslint --max-warnings 0 \"force-app/**/lwc/**/*.js\" connect scripts jest/__tests__ rulebook skills && node scripts/template-classes.js && node scripts/style-drift.js && node scripts/wording.js && node scripts/protocol-index.js --missing",
     "check:style": "node scripts/style-drift.js",
     "check:wording": "node scripts/wording.js",
     "scan:connect": "sf code-analyzer run --workspace connect --rule-selector AppExchange --rule-selector Recommended:Security --severity-threshold 3",
+    "architecture:loop": "node skills/architecture-check/loop.js",
     "test": "npm run test:unit",
     "test:unit": "sfdx-lwc-jest -- --passWithNoTests",
     "test:apex": "node scripts/run-apex-tests.mjs",

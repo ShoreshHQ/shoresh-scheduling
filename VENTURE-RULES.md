@@ -54,9 +54,9 @@ camp or community organization runs today (step 3). The strategy lives in the wi
   GitHub, don't count.
 - **Pause to look at the architecture at set points** (Greg, 2026-12-24: "every now and again we need
   to pause and make sure that our architecture and the system around the code base and the way that
-  the code is operating is working as expected and improving it"). Run `skills/architecture-check`
-  when an area's last piece merges, and before a large area is moved or rebuilt. The coordinator
-  starts it unasked; it runs beside other work and stops it only for a real mistake.
+  the code is operating is working as expected and improving it"). Run `npm run architecture:loop`
+  (`skills/architecture-check`) when a module's last piece merges, and before a large move. The
+  coordinator starts it unasked; it runs beside other work and stops it only for a real mistake.
 - **Every helper starts from `skills/helper-brief`**: how to brief it, which skills it loads (at most
   three; Greg, 2026-12-24) and its rules. A helper whose brief doesn't name them reads
   `skills/helper-brief/helper-rules.md` before anything else. The coordinator checks its report
