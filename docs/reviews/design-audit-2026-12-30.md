@@ -17,8 +17,7 @@ is **craft and friendliness on the main working screens**. Each part has been bu
 the parts haven't been designed together so a director can see what to do next. The schedule
 screen shows this most. Its tray of activities along the bottom is the clearest case, followed by
 how problems are found and how setup rows look. All the fixes below fit inside the decided look.
-This is a desktop product, so phone widths were not judged. The first pass's phone findings are
-withdrawn.
+Shoresh is desktop only; 768 wide is the narrowest width that counts.
 
 ## Desktop critique: the main screens (worst first)
 
@@ -142,9 +141,8 @@ above it. By Greg's rule it is fine, so no change is needed.
 | Audit: accessibility                           | 3 / 4       |                                                          |
 | Audit: performance                             | 3 / 4       | 2.1 MB script (not measured further)                     |
 | Audit: theming (follows its own design system) | 4 / 4       |                                                          |
-| Audit: phone and touch                         | 1 / 4       | not relevant: desktop product                            |
 | Audit: implementation integrity                | 3 / 4       |                                                          |
-| **Audit total**                                | **14 / 20** | Good                                                     |
+| **Audit total**                                | **13 / 16** | Good                                                     |
 
 The rule-based scanner (`detect`) found 81 items in the Salesforce screens' source. After checking
 each one, **11 are real** (problems 7 and 8 below). 2 came from a test file. The other 68 were
@@ -165,8 +163,6 @@ So the rendered screens were judged from pictures instead.
 - **High contrast** holds together.
 
 ## First-pass findings (still valid, smaller)
-
-The first pass's phone findings (old 1, 2 and 6) are withdrawn: the product is for desktops.
 
 Size: S = under a day, M = a few days. Owner: the area whose code it lives in. No session holds
 these today unless named.
@@ -253,7 +249,7 @@ with sage-greige and forest. The guide should be updated to match (this audit do
   the same components in the browser app.
 - **Rendered page scans by Impeccable:** blocked by the page structure (see above). Pictures were
   used instead.
-- **The printed page itself**, and **real phones** (only phone-width pictures).
+- **The printed page itself.**
 - **Screen readers and keyboard-only use:** not tested by hand.
 - **Speed on a slow connection:** not measured.
 - **The live preview site:** not used. Everything came from a local build and CI pictures of the same
