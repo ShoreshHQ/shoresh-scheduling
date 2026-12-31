@@ -105,7 +105,8 @@ private class ElectiveLargeCampTest {
         refusal
       );
 
-      ElectiveSeatsCamp.runToTheEnd(save, 1);
+      save.execute(null, new List<Object>{ 1 });
+      save.finish(null);
       run = runOf(camp.runId);
       Assert.areEqual(12000, seatsOf(camp.runId));
       Assert.areEqual(12000, run.SeatCount__c.intValue());
@@ -493,7 +494,6 @@ private class ElectiveLargeCampTest {
       save.execute(null, new List<Object>{ 0 });
       // The second part ran out of time: Salesforce undid it whole, its rows and its count.
       save.execute(null, new List<Object>{ 2 });
-      save.execute(null, new List<Object>{ 3 });
       save.finish(null);
       Test.stopTest();
 
@@ -645,7 +645,10 @@ private class ElectiveLargeCampTest {
           e.getMessage()
         );
       }
-      ElectiveSeatsCamp.runToTheEnd(save, 1);
+      for (Integer i = 1; i < 5; i++) {
+        save.execute(null, new List<Object>{ i });
+      }
+      save.finish(null);
       Test.stopTest();
 
       Assert.areEqual(

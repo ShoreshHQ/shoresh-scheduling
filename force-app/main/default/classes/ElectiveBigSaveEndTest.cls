@@ -1,6 +1,6 @@
 /**
- * How a save in parts ends (ELECT-5.9): the run is finished inside the job, before Salesforce
- * calls the job's finish() (the job already reads Completed there, so a run not yet finished would
+ * How a save in parts ends (ELECT-5.9): the run is finished by the part that writes its last row,
+ * before Salesforce calls the job's finish() (the job already reads Completed there, so a run not yet finished would
  * be taken for one that stopped); and a save whose last part died is still stopped, and said.
  */
 @IsTest

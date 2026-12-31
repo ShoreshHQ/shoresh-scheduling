@@ -283,15 +283,17 @@ private class ElectiveClearSavesTest {
   }
 
   // ELECT-5.8, ELECT-5.17: a season's campers go in the job's own parts, after the seats and choices
-  // they follow; the end takes only the runs, so thousands of campers never go in one request.
+  // they follow; the last takes the runs too, so thousands of campers never go in one request.
   @IsTest
-  static void campersGoInTheJobsPartsAndTheEndTakesOnlyTheRuns() {
+  static void campersGoInTheJobsPartsAndTheLastTakesTheRuns() {
     System.runAs(TestData.scheduler()) {
       Camp camp = new Camp(1, 1);
       camp.addCampers(6);
       List<Id> runIds = new List<Id>{ camp.runsOfWeek[0][0] };
 
       Test.startTest();
+      // Three rows a part (each is emptied from the Recycle Bin too), so the campers take two.
+      ElectiveBigSave.part = 6;
       ElectiveBigSave save = begin(camp, runIds);
       ElectiveRun__c marked = [
         SELECT SaveTotal__c
@@ -300,10 +302,8 @@ private class ElectiveClearSavesTest {
       ];
       save.execute(null, new List<Object>{ 0 });
       Integer left = [SELECT COUNT() FROM Camper__c WHERE Id IN :camp.campers];
-      Integer before = Limits.getDmlRows();
-      // One part of rows, then the last part, which finishes.
+      Integer runsLeft = [SELECT COUNT() FROM ElectiveRun__c WHERE Id IN :runIds];
       save.execute(null, new List<Object>{ 1 });
-      Integer finishRows = Limits.getDmlRows() - before;
       save.finish(null);
       Test.stopTest();
 
@@ -312,11 +312,8 @@ private class ElectiveClearSavesTest {
         marked.SaveTotal__c.intValue(),
         'The campers are rows of it'
       );
-      Assert.areEqual(0, left, 'The parts took the campers');
-      Assert.isTrue(
-        finishRows <= 2,
-        'The end takes the one run: ' + finishRows
-      );
+      Assert.areEqual(3, left, 'A part takes its share of the campers');
+      Assert.areEqual(1, runsLeft, 'The run goes only with the last of them');
       Assert.areEqual(
         0,
         [SELECT COUNT() FROM ElectiveRun__c WHERE Id IN :runIds]
@@ -496,7 +493,8 @@ private class ElectiveClearSavesTest {
         runs(new List<Id>{ camp.runsOfWeek[1][0] }),
         AccessLevel.USER_MODE
       );
-      ElectiveSeatsCamp.runToTheEnd(save, 0);
+      save.execute(null, new List<Object>{ 0 });
+      save.finish(null);
       Test.stopTest();
 
       Assert.areEqual(
@@ -522,7 +520,8 @@ private class ElectiveClearSavesTest {
       Test.startTest();
       ElectiveBigSave save = begin(camp, runIds);
       Database.delete(runs(runIds), AccessLevel.USER_MODE);
-      ElectiveSeatsCamp.runToTheEnd(save, 0);
+      save.execute(null, new List<Object>{ 0 });
+      save.finish(null);
       Test.stopTest();
 
       ElectiveClear.Picture picture = camp.picture();

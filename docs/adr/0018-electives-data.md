@@ -914,13 +914,13 @@ screen, and other programs' electives.
       done."; a second Clear: "Clearing is still going (…)").
     - **The same rows in the same order**: Assign's difference is worked out once in the request
       (deletes, then changes, then new seats); the run's revision, fingerprint and engine version
-      are set by the last part only, one more after the rows, so the seats never read as assigned, or the run as Final,
+      are set by the last part only, so the seats never read as assigned, or the run as Final,
       until every row is written.
     - **A part that fails stops the save, said**: the run keeps how far it got and why
       (`SaveProblem__c`, in ScreenErrors' words), nothing after it is written, and the screen
       says "Saving stopped after 6 of 8. That was removed. Reload the page." with Assign again
       (Assign again then goes ahead and clears it). A part Salesforce stops without a word (a
-      limit can't be caught) is undone whole, rows and count, so the last part finds fewer rows written
+      limit can't be caught) is undone whole, rows and count, so the end finds fewer rows written
       than the save had and stops it the same way ("A part of it couldn't be saved, so the rest
       wasn't."); a part whose run's count isn't this save's (another save took over) stops it too; a job Salesforce ends without a word (cancelled in Setup, or its last
       step stopped by a limit) is found when the run is read (`SaveJob__c`, its status), shown as
@@ -928,11 +928,12 @@ screen, and other programs' electives.
       run's revision on, so a screen opened before can't save over the rows already written. A
       Finalize that stops deletes the version it kept, so no "Electives finalized" version stands
       for a run that isn't.
-    - **The finishing is a part of the job, not its `finish()`** (2026-12-30): the job already
+    - **The last part of rows finishes the run, not the job's `finish()`** (2026-12-30): the job already
       reads `Completed` while `finish()` runs, so a large Clear whose end took seconds to delete
       its runs was shown as "stopped before the end" though it went through, and the next save was
-      let in meanwhile. `finish()` now only stops a save whose last part died, and leaves runs
-      another save has marked since. No waiting period, no guess about time. Clear's picture takes a save in parts only from final runs (only
+      let in meanwhile. `finish()` now only stops a save whose parts ran out before its rows did,
+      and leaves runs another save has marked since. No waiting period, no guess about time, and no
+      extra part (a test can run only one, and a one-part save must run as Salesforce runs it). Clear's picture takes a save in parts only from final runs (only
       Clear saves those), never an Assign or Finalize of a draft.
     - **Clear in parts** deletes the runs' seats, then each camper together with their own
       choices (so a Clear stopped partway never leaves a camper whose choices are gone, which is

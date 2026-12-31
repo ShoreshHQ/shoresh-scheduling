@@ -297,7 +297,9 @@ private class SeatsFollowPublishTest {
       takeChugimOffGroupB(camp);
       Id second = PublishedSeats.publish(camp.scheduleId, PublishedSeats.first);
       Decimal saving = PublishedSeats.runNow(camp.runId).SaveTotal__c;
-      ElectiveSeatsCamp.runToTheEnd(save, 1);
+      save.execute(null, new List<Object>{ 1 });
+      save.execute(null, new List<Object>{ 2 });
+      save.finish(null);
       ElectiveSeats.RunView shown = ElectiveSeatsController.openRun(camp.runId);
       Test.stopTest();
 
