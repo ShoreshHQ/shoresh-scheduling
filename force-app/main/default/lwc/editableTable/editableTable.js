@@ -274,7 +274,6 @@ export default class EditableTable extends LightningElement {
   sending = null;
   // Someone else changed a row being saved: the question shown.
   conflict = null;
-  // Said to screen readers after each save.
   // Said once in the console when the screen names an object this table doesn't know.
   reportedUnknown = false;
   focusAddRow = false;

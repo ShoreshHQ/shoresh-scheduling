@@ -40,10 +40,9 @@ describe("c-said", () => {
     await flush();
     const said = line(el).textContent;
     // Anything that draws it again: a property set to what it already is, a class changed.
-    el.urgent = false;
-    el.shownClass = "note";
+    el.urgent = true;
     await flush();
-    el.shownClass = "";
+    el.urgent = false;
     await flush();
     expect(line(el).textContent).toBe(said);
   });
@@ -62,20 +61,31 @@ describe("c-said", () => {
     const el = make({ urgent: true });
     await flush();
     expect(line(el).getAttribute("role")).toBe("alert");
-    expect(line(el).getAttribute("aria-live")).toBe("assertive");
+    // An alert speaks by itself; aria-live on it too is read twice by some readers.
+    expect(line(el).hasAttribute("aria-live")).toBe(false);
     el.urgent = false;
     await flush();
     expect(line(el).getAttribute("role")).toBe("status");
     expect(line(el).getAttribute("aria-live")).toBe("polite");
   });
 
-  it("heard only unless shown, and then in the screen's own class", async () => {
+  it("CORE-6.42: two says before the page is drawn again can't cancel each other out", async () => {
+    const el = make();
+    el.say("Saved.");
+    await flush();
+    el.say("Saved.");
+    await flush();
+    const onPage = line(el).textContent;
+    el.say("Cedar saved");
+    el.say("Saved.");
+    await flush();
+    expect(line(el).textContent).not.toBe(onPage);
+    expect(el.saying).toBe("Saved.");
+  });
+
+  it("is heard only, never shown", async () => {
     const el = make();
     await flush();
     expect(line(el).className).toBe("slds-assistive-text");
-    el.visible = true;
-    el.shownClass = "scheduler-refusal";
-    await flush();
-    expect(line(el).className).toBe("scheduler-refusal");
   });
 });

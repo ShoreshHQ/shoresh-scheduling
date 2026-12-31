@@ -605,5 +605,5 @@ These never bend for Shoresh.
   walk `cloudflare/app/test/drops-walk.test.ts`. A week's grid: LOCK-4.14 (Greg, 2026-12-27).
 - **CORE-6.42** What a screen says to a screen reader by itself MUST be read every time it happens,
   the same words as the last time included, and MUST NOT be read again because the screen was only
-  drawn again; a message a dialog or an alert already reads MUST NOT be said a second time. Every
-  such line goes through one part, `c/said`. Tests: Jest "CORE-6.42" (`said`).
+  drawn again. Screens are moving to one part that does this, `c/said`. Tests: Jest "CORE-6.42"
+  (`said`).
