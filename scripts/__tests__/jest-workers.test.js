@@ -15,8 +15,17 @@ describe("Jest's own worker limit", () => {
     expect(CONFIGS).toContain("jest.config.js");
   });
 
-  it.each(CONFIGS)("%s starts at most two workers", (name) => {
-    const { maxWorkers } = require(path.join(ROOT, name));
+  it.each(CONFIGS)("%s starts at most two workers off CI", (name) => {
+    const ci = process.env.CI;
+    delete process.env.CI;
+    let maxWorkers;
+    try {
+      jest.isolateModules(() => {
+        ({ maxWorkers } = require(path.join(ROOT, name)));
+      });
+    } finally {
+      if (ci !== undefined) process.env.CI = ci;
+    }
     expect(typeof maxWorkers).toBe("number");
     expect(maxWorkers).toBeGreaterThanOrEqual(1);
     expect(maxWorkers).toBeLessThanOrEqual(2);

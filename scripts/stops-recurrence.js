@@ -4,11 +4,13 @@
  * back: a line starting `Stops recurrence:` with something after it (a check, or a rule line).
  * Run by CI with HEAD_REF and PR_BODY set; any other branch passes.
  */
-const MARK = /^\s*(?:[-*]\s*)?(?:\*\*)?Stops recurrence:(?:\*\*)?\s*\S/im;
+const MARK =
+  /^[ \t]*(?:[-*][ \t]*)?(?:\*\*)?Stops recurrence(?::\*\*|\*\*:|:)[ \t]*[^\s*]/im;
 
 function missing(branch, body) {
   if (!/^fix\//.test(branch || "")) return null;
-  if (MARK.test(body || "")) return null;
+  // A line inside an HTML comment is not shown, so it doesn't count.
+  if (MARK.test((body || "").replace(/<!--[\s\S]*?-->/g, ""))) return null;
   return `A fix/ branch's pull request needs a line "Stops recurrence: <the check or rule line that stops this coming back>" in its description.`;
 }
 

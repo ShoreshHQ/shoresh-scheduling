@@ -55,8 +55,8 @@ module.exports = {
   // passed 5 s there (#99). 20 s still stops a test that hangs.
   testTimeout: 20000,
   // The Mac is shared: a run with no --maxWorkers starts two workers, not one per core
-  // (scripts/__tests__/jest-workers.test.js). CI and anyone else may still pass their own.
-  maxWorkers: 2,
+  // (scripts/__tests__/jest-workers.test.js). GitHub's machines (CI set) keep Jest's own default.
+  ...(process.env.CI ? {} : { maxWorkers: 2 }),
   // A worker's memory grows across test files (each loads its own copy of the screens and the
   // engine) to about 3 GB, where Node spends its time collecting garbage and a 150 ms test can
   // pass 20 s on CI. Above 1 GB a worker is replaced between test files, starting fresh.

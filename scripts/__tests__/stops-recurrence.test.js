@@ -22,6 +22,13 @@ describe("Stops recurrence", () => {
   it("refuses the line with nothing after it, or only mentioned mid-sentence", () => {
     expect(missing("fix/a", "Stops recurrence:\n")).not.toBeNull();
     expect(missing("fix/a", "Stops recurrence:   ")).not.toBeNull();
+    expect(missing("fix/a", "Stops recurrence:\n\nWiki: none.")).not.toBeNull();
+    expect(
+      missing("fix/a", "**Stops recurrence:**\nWiki: none.")
+    ).not.toBeNull();
+    expect(
+      missing("fix/a", "<!--\nStops recurrence: a check\n-->")
+    ).not.toBeNull();
     expect(
       missing("fix/a", "We forgot the Stops recurrence: line")
     ).not.toBeNull();
@@ -31,6 +38,7 @@ describe("Stops recurrence", () => {
     expect(missing("fix/a", "Body\n\nStops recurrence: test x.")).toBeNull();
     expect(missing("fix/a", "- Stops recurrence: lint rule y")).toBeNull();
     expect(missing("fix/a", "**Stops recurrence:** rule line")).toBeNull();
+    expect(missing("fix/a", "**Stops recurrence**: a test")).toBeNull();
     expect(missing("fix/a", "stops recurrence: a check")).toBeNull();
   });
 
