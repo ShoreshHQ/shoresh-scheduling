@@ -282,6 +282,8 @@ describe("heavy-lock.sh run", () => {
   it.each([
     "false 2>&1 | tail -12",
     "true && false\n| cat",
+    "true # don't\nfalse | cat # can't",
+    "false | cat # needs -o pipefail",
     "false || true; false | cat"
   ])("refuses a pipe that would hide a failed test: %s", (script) => {
     const { status, stderr } = lock(
@@ -297,6 +299,89 @@ describe("heavy-lock.sh run", () => {
     expect(stderr).toContain("set -o pipefail");
     expect(fs.readdirSync(at)).toEqual([]);
   });
+
+  it.each([
+    ["sh", "-c"],
+    ["zsh", "-lc"],
+    ["bash", "-ec"],
+    ["env", "bash", "-c"],
+    ["caffeinate", "-i", "bash", "-c"]
+  ])("refuses it from any shell, behind anything: %s %s %s", (...shell) => {
+    const words = [
+      ...shell.filter((w) => typeof w === "string"),
+      "false | cat"
+    ];
+    expect(lock("run", "a", "x", "--", ...words).status).toBe(2);
+  });
+
+  it("runs a pipe when the shell itself keeps the code", () => {
+    const words = ["bash", "-o", "pipefail", "-c", "false | cat"];
+    expect(lock("run", "a", "x", "--", ...words).status).toBe(1);
+  });
+
+  /** A longer holder that lets go with `jobs` in line, so the 20 minutes start again. */
+  const afterLonger = async (jobs, extra) => {
+    lock("take", "holder", "build");
+    const all = [];
+    for (const [name, minutes, script, copy] of jobs) {
+      all.push(
+        run(name, script || `echo ${name} >>"${at}/order"`, {
+          minutes,
+          extra,
+          copy
+        })
+      );
+      await until(`${name} in line`, () => tickets().length === all.length);
+    }
+    lock("release", "holder");
+    await Promise.all(all.map((w) => w.done));
+    return order();
+  };
+
+  it("lets long shipping go before short jobs, by arrival, and only names that start ship-", async () => {
+    expect(
+      await afterLonger([
+        ["friendship-1", 1],
+        ["ship-b", 14],
+        ["ship-a", 14]
+      ])
+    ).toEqual(["ship-b", "ship-a", "friendship-1"]);
+  }, 30000);
+
+  it("never holds a longer job past its 20 minutes for shipping after shipping", async () => {
+    const ship = (n) => [
+      `ship-${n}`,
+      14,
+      `echo ship-${n} >>"${at}/order"; sleep 2`
+    ];
+    const turns = await afterLonger(
+      [["long"], ship(1), ship(2), ship(3), ship(4)],
+      { HEAVY_PASSED_SECS: "3" }
+    );
+    expect(turns).toHaveLength(5);
+    expect(turns.indexOf("long")).toBeLessThan(4);
+  }, 40000);
+
+  it("refuses a second shipping job of one name, an older copy's too", async () => {
+    lock("take", "holder", "build");
+    const first = run("ship-one", "true", { copy: OLDER });
+    await until("in line", () => tickets().length === 1);
+    const second = run("ship-one", "true");
+    expect(await second.done).toBe(1);
+    lock("release", "holder");
+    expect(await first.done).toBe(0);
+  }, 20000);
+
+  it("says a shipping job's own minutes when it is over them", async () => {
+    const extra = { HEAVY_MINUTE_SECS: "1" };
+    const w = run("ship-one", gated("ship-one"), { minutes: 5, extra });
+    await until("it runs", () => order().length === 1);
+    const next = run("next", "true", { extra });
+    await until("it is reported", () => next.err.includes("Over its time"));
+    expect(next.err).toMatch(/of 5\b/);
+    go("ship-one");
+    await Promise.all([w.done, next.done]);
+  }, 30000);
 
   it.each([
     ["set -o pipefail; false | cat", 1],

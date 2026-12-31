@@ -368,6 +368,8 @@ function counts(statements) {
   return out;
 }
 
+// A test points the command at a folder of its own.
+const COMMAND_ROOT = process.env.PROTOCOL_ROOT || ROOT;
 const API_INDEX = "docs/protocol/api.md";
 
 /** API's statement numbers as api.md writes them: "API-1.1 to 1.10, API-1.15". */
@@ -421,23 +423,26 @@ module.exports = {
 };
 
 if (require.main === module && process.argv.includes("--write")) {
-  fs.writeFileSync(path.join(ROOT, API_INDEX), apiIndex());
+  fs.writeFileSync(path.join(COMMAND_ROOT, API_INDEX), apiIndex(COMMAND_ROOT));
   console.log(`Wrote ${API_INDEX}: run prettier on it.`);
   process.exit(0);
 }
 
 if (require.main === module && process.argv.includes("--missing")) {
-  // Run with lint, so a Test cell naming a test that isn't there (a method put after the wrong
-  // class, a test renamed) stops before a push, not after CI or a review.
-  const missing = protocolIndex().flatMap((s) =>
-    s.missing.map((m) => `${s.id}: no such test: ${m}`)
-  );
-  if (apiIndex() !== fs.readFileSync(path.join(ROOT, API_INDEX), "utf8")) {
+  if (
+    apiIndex(COMMAND_ROOT) !==
+    fs.readFileSync(path.join(COMMAND_ROOT, API_INDEX), "utf8")
+  ) {
     console.error(
       `${API_INDEX}'s Statements column is behind its parts: node scripts/protocol-index.js --write`
     );
     process.exit(1);
   }
+  // Run with lint, so a Test cell naming a test that isn't there (a method put after the wrong
+  // class, a test renamed) stops before a push, not after CI or a review.
+  const missing = protocolIndex().flatMap((s) =>
+    s.missing.map((m) => `${s.id}: no such test: ${m}`)
+  );
   for (const line of missing) console.error(line);
   if (missing.length) {
     console.error(

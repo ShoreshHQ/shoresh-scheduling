@@ -149,12 +149,13 @@ sweep() {
 }
 
 short() { [[ $1 =~ ^[0-9]+$ ]] && [ "$1" -le 3 ]; }
-# Whether a shell's command text $1 pipes with nothing to keep a failed first part's code. What is
-# in quotes isn't looked at (a pattern's |), nor is ||.
+# Whether a shell's command text $1 pipes with nothing to keep a failed first part's code. Comments
+# aren't looked at, nor what is in quotes (a pattern's |, but a command in there too), || or >|.
 hides_failure() {
   local bare
-  [[ $1 != *pipefail* ]] || return 1
-  bare=$(printf '%s' "$1" | tr '\n' ' ' | sed -e "s/'[^']*'//g" -e 's/"[^"]*"//g' -e 's/||//g')
+  bare=$(printf '%s' "$1" | sed -E 's/(^|[[:space:]])#.*$//' | tr '\n' ' ')
+  [[ $bare != *"-o pipefail"* ]] || return 1
+  bare=$(printf '%s' "$bare" | sed -e "s/'[^']*'//g" -e 's/"[^"]*"//g' -e 's/||//g' -e 's/>|//g')
   [[ $bare == *"|"* ]]
 }
 # Every waiter answers this with its own worktree's copy, so copies that differ here can each wait
@@ -214,9 +215,10 @@ look() {
     }' <(printf '%s\n' "$NOTED") <(ps -axo pid=,ppid=,lstart=))
 }
 
-# Lets go of the lock, whose holder's line is $1, noting when a longer job finished.
+# Lets go of the lock, whose holder's line is $1, noting when a longer job finished: not shipping's,
+# which goes first, so one after another would hold the others past their 20 minutes.
 let_go() {
-  if ! short "$(minutes_of "$1")"; then
+  if [[ $1 != ship-* ]] && ! short "$(minutes_of "$1")"; then
     sweep
     [ "${#LIVE[@]}" = 0 ] || date +%s >"$QUEUE/.long" 2>/dev/null || true
   fi
@@ -296,15 +298,18 @@ case "$1" in
       [ "${1:-}" = -- ] && [ $# -ge 2 ] || usage
       shift
       CMD=("$@")
-      # The text a shell is given after -c (or -lc, -ec ...).
-      if [[ ${CMD[0]##*/} =~ ^(ba|z|da|k)?sh$ ]]; then
-        for ((k = 1; k < ${#CMD[@]} - 1; k++)); do
-          if [[ ${CMD[k]} =~ ^-[a-z]*c$ ]] && hides_failure "${CMD[k + 1]}"; then
-            say "Not run: a pipe gives its last part's code, so a failed test would look passed. Start the command with: set -o pipefail;"
-            exit 2
-          fi
-        done
-      fi
+      # The text a shell is given after -c (or -lc, -ec ...), also behind env, nice or caffeinate.
+      shell=0 kept=0
+      for ((k = 0; k < ${#CMD[@]} - 1; k++)); do
+        [[ ! ${CMD[k]##*/} =~ ^(ba|z|da|k)?sh$ ]] || shell=1
+        [ "${CMD[k]}" != pipefail ] || kept=1
+        [ "$shell" = 1 ] && [[ ${CMD[k]} =~ ^-[a-z]*c$ ]] || continue
+        if [ "$kept" = 0 ] && hides_failure "${CMD[k + 1]}"; then
+          say "Not run: a pipe gives its last part's code, so a failed test would look passed. Start the command with: set -o pipefail;"
+          exit 2
+        fi
+        break
+      done
     else
       [ $# -eq 3 ] || usage
     fi
@@ -378,8 +383,11 @@ case "$1" in
     join
     sweep
     # Two in line under one name: the one that came first stays, the other is refused.
+    # An older copy's shipping ticket came first though it sorts after this one.
+    past=0
     for f in ${LIVE[@]+"${LIVE[@]}"}; do
-      [ "$f" = "$MINE" ] && break
+      [ "$f" != "$MINE" ] || { past=1; continue; }
+      [ "$past" = 0 ] || { [[ $NAME == ship-* ]] && [[ ${f##*/} != 000000000000-* ]]; } || continue
       if [ "$(sed -n 3p "$f")" = "$NAME" ]; then
         echo "Not joining: $NAME is already in line (process $(sed -n 1p "$f"))." >&2
         exit 1

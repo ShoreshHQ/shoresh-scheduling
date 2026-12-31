@@ -5,6 +5,7 @@
  * (docs/protocol/README.md). A new statement needs its test, or a line in NOT_PROVED; raise
  * ENCODED_FLOOR when a change proves more.
  */
+const { spawnSync } = require("child_process");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -135,6 +136,17 @@ describe("api.md's Statements column", () => {
       );
       expect(apiIndex(root)).not.toBe(before);
       expect(apiIndex(root)).toMatch(/connector\.md\).*1\.9998 *\|/);
+      const command = (option) =>
+        spawnSync(
+          process.execPath,
+          [path.join(__dirname, "../protocol-index.js"), option],
+          { env: { ...process.env, PROTOCOL_ROOT: root }, encoding: "utf8" }
+        ).status;
+      expect(command("--missing")).toBe(1);
+      expect(command("--write")).toBe(0);
+      expect(fs.readFileSync(index, "utf8")).toBe(apiIndex(root));
+      expect(fs.readFileSync(index, "utf8")).not.toBe(before);
+      expect(command("--missing")).toBe(0);
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }
