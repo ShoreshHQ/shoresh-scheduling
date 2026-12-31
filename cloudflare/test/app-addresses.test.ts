@@ -191,8 +191,10 @@ describe("the addresses the page asks for", () => {
         one.startsWith("\0") ? one.slice(1) : `../v/build-id-here/${one}`
       ).replaceAll("build-id-here", id);
       const { pathname } = new URL(address, "http://camp.example/app/");
+      // A file, or a folder of files (the fonts'), as in the builds on disk above.
       assert.ok(
-        site.has(pathname),
+        site.has(pathname) ||
+          [...site.keys()].some((one) => one.startsWith(`${pathname}/`)),
         `the page asks for ${address}, which the Worker doesn't carry`
       );
     }

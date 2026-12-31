@@ -5,7 +5,8 @@
  * asks the internet comes to this test instead, and goes no further.
  */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import { build, type BuildResult } from "esbuild";
@@ -147,6 +148,17 @@ describe("the Worker that would be uploaded", () => {
       text: await response.text()
     };
   };
+
+  it("has its page built by `npm run page`, run on its own", () => {
+    rmSync(BUILT, { force: true });
+    const ran = spawnSync(process.execPath, ["build/page.ts"], {
+      cwd: FOLDER,
+      encoding: "utf8",
+      timeout: 120_000
+    });
+    assert.equal(ran.status, 0, ran.stderr);
+    assert.ok(existsSync(BUILT));
+  });
 
   it("is src/worker.ts", () => {
     assert.equal(config.main, "src/worker.ts");

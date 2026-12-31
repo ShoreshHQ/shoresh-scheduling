@@ -8,11 +8,12 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
+import type { Page } from "playwright-core";
 import { startLocal } from "../../local/server.ts";
 import { picture, useChrome, type Served } from "./chrome.ts";
 import { XLSX_TYPE } from "./files.ts";
 import { menuGo } from "./menu-go.ts";
-import { BUILT_CELL, DESK, GENERATE, opened, TABLET } from "./walk-steps.ts";
+import { BUILT_CELL, DESK, GENERATE, TABLET } from "./walk-steps.ts";
 
 const SAMPLE = path.resolve(
   import.meta.dirname,
@@ -37,6 +38,10 @@ async function signedIn(): Promise<Served> {
   };
 }
 
+/** Roots drawn for a camp not begun: it has no weeks to show yet, only the ways to begin. */
+const notBegun = (page: Page): Promise<void> =>
+  page.locator('c-roots [data-screen="import"]').first().waitFor();
+
 describe("the app on a camp's own site, walked", () => {
   const chrome = useChrome(signedIn);
   const at = "app/";
@@ -45,14 +50,14 @@ describe("the app on a camp's own site, walked", () => {
     chrome.walked(
       DESK,
       async (page) => {
-        await opened(page);
+        await notBegun(page);
         assert.equal(await page.title(), "Shoresh");
         // One camp, its own, with nothing about another or a preview.
         assert.equal(await page.getByText("All Camps").count(), 0);
         assert.equal(await page.getByText("This is a preview").count(), 0);
         await picture(page, "signed-in-1-roots");
 
-        await page.locator('c-roots [data-screen="import"]').click();
+        await page.locator('c-roots [data-screen="import"]').first().click();
         const screen = page.locator("c-import-screen");
         await screen.locator('input[type="file"]').setInputFiles({
           name: "sample camp.xlsx",
@@ -85,7 +90,7 @@ describe("the app on a camp's own site, walked", () => {
     chrome.walked(
       TABLET,
       async (page) => {
-        await opened(page);
+        await notBegun(page);
         await page.evaluate(() => {
           sessionStorage.setItem("app-kept own", "not a key");
         });
