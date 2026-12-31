@@ -95,27 +95,43 @@ describe("the app on a camp's own site, walked", () => {
         await page.waitForTimeout(1200);
         assert.deepEqual(await page.locator(BUILT_CELL).allInnerTexts(), cells);
       },
-      { at }
+      // An activity of the camp's own, read from its workbook: its name, not Shoresh's words.
+      { at, campWords: ["Gym games"] }
     ));
 
   it("at its narrowest, says it can't read its records rather than start again", () =>
     chrome.walked(
       TABLET,
       async (page) => {
-        await notBegun(page);
+        await begin(page);
+        const theirs = await page.evaluate(() =>
+          sessionStorage.getItem("app-kept own")
+        );
+        assert.ok(theirs);
         await page.evaluate(() => {
           sessionStorage.setItem("app-kept own", "not a key");
         });
         // And again: a second reload must not find a camp not begun.
-        for (const time of ["3-unread", "4-still-unread"]) {
+        for (const time of ["first", "second"]) {
           await page.reload();
           await page
             .getByText(
               "This camp's records can't be read, so nothing was changed."
             )
-            .waitFor();
-          await picture(page, `signed-in-${time}`);
+            .waitFor()
+            .catch(() => assert.fail(`not said at the ${time} reload`));
+          await picture(page, `signed-in-unread-${time}`);
         }
+        // Nothing was changed: with its key again, the camp is all there.
+        await page.evaluate((key) => {
+          sessionStorage.setItem("app-kept own", key);
+        }, theirs);
+        await page.reload();
+        await page.locator('c-roots [data-screen="import"]').first().waitFor();
+        assert.equal(
+          await page.locator('span[data-id="camp-name"]').innerText(),
+          "Maple Grove"
+        );
       },
       {
         at,
