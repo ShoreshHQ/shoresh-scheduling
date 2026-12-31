@@ -354,7 +354,7 @@ describe("a message in the bar's last gap, two lines (Greg, 2026-12-30: even gap
         // The whole words stay inside the window.
         const tip = await whole.boundingBox();
         assert.ok(
-          tip && tip.x >= 0 && tip.x + tip.width <= DESK.width,
+          tip && tip.x >= 0 && tip.x + tip.width <= DESK.width - 8,
           JSON.stringify(tip)
         );
         await picture(page, "message-long-1440");

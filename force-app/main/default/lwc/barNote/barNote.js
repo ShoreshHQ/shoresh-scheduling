@@ -80,8 +80,15 @@ export default class BarNote extends LightningElement {
     }
     area.style.left = "";
     const { right } = area.getBoundingClientRect();
+    // No further right than the bar's own inner edge (where Publish ends), and inside the window.
+    const bar = this.template.host.closest(".bar");
+    const edge = bar
+      ? bar.getBoundingClientRect().right -
+        (parseFloat(getComputedStyle(bar).paddingRight) || 0)
+      : Infinity;
     const over =
-      right - (document.documentElement.clientWidth || window.innerWidth);
+      right -
+      Math.min(edge, document.documentElement.clientWidth || window.innerWidth);
     if (over > 0) {
       area.style.left = `${-over}px`;
     }
