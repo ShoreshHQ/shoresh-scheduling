@@ -4,9 +4,10 @@
  * the core's (`campWordsSave`); this keeps what it says, in the camp's setup with every other rule of
  * saving it, and says a refusal in Salesforce's sentence.
  */
+import type { DoneUnshown } from "../../../screens/records/failure.ts";
 import type { RowChange, SeasonSetup } from "../../../screens/records/setup.ts";
 import { OPEN_SEASON, type CampInTab } from "./camp.ts";
-import { refusalFromServer, thrown } from "./errors.ts";
+import { refusalFromServer, thrown, shownAfter } from "./errors.ts";
 import { askerOf, type Ask } from "./learned-core.ts";
 import { labelsOf, TERMS } from "./words.ts";
 
@@ -106,7 +107,7 @@ export async function saveCampLabels(
   camp: CampInTab,
   ask: Ask,
   sent: unknown
-): Promise<ReturnType<typeof labelsOf>> {
+): Promise<ReturnType<typeof labelsOf> | DoneUnshown> {
   const rows = Array.isArray(sent) ? (sent as Record<string, unknown>[]) : [];
   const campWords = await camp.campWords();
   const saves = await wordsSaved(ask, campWords, rows);
@@ -124,7 +125,9 @@ export async function saveCampLabels(
     },
     { of: OPEN_SEASON, ofCamp: true }
   );
-  return labelsOf({ campWords: await camp.campWords() });
+  return shownAfter(saves, async () =>
+    labelsOf({ campWords: await camp.campWords() })
+  );
 }
 
 /** The camp's words as a screen asks to save them: one at a time, in turn. */

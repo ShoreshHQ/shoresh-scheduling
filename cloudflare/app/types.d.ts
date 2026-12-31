@@ -320,4 +320,6 @@ declare module "c/errors" {
   ): string;
   /** That it was done, and the screen couldn't show it. */
   export function doneButUnshown(error: unknown): string;
+  /** Whether what failed is known not to have been done. */
+  export function outcomeKnown(error: unknown): boolean;
 }

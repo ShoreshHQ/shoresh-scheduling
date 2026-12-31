@@ -6,7 +6,7 @@ import { namedApart } from "../../../screens/week/names.ts";
 import type { Sent } from "./calls.ts";
 import { copyInto, filling } from "./copy-week.ts";
 import { keptSchedules, NOT_FOUND } from "./drafts.ts";
-import { refusalFromServer } from "./errors.ts";
+import { refusalFromServer, shownAfter } from "./errors.ts";
 import type { Here, Row, Week } from "./here.ts";
 import { manualDraftOf, openManualDraft } from "./manual-draft.ts";
 import type { Schedule } from "./schedules.ts";
@@ -84,11 +84,11 @@ async function start(
     };
   }
   camp.keep([scheduleRowOf(draft)]);
-  return {
-    ...(await openManualDraft(here, draft)),
+  return shownAfter(draft, async (made) => ({
+    ...(await openManualDraft(here, made)),
     notPlaced: blank.notPlaced,
     leftOut
-  };
+  }));
 }
 
 export const startBlankWeek = (here: Here, sent: Sent): Promise<Row> =>

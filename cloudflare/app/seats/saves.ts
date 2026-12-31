@@ -9,7 +9,7 @@ import finalizeRun from "@salesforce/apex/ElectiveSeatsController.finalizeRun";
 import openRun from "@salesforce/apex/ElectiveSeatsController.openRun";
 import startNewVersion from "@salesforce/apex/ElectiveSeatsController.startNewVersion";
 import type { LightningElement } from "lwc";
-import { doneButUnshown, saveFailed } from "c/errors";
+import { doneButUnshown, outcomeKnown, saveFailed } from "c/errors";
 import { savingNow } from "c/savingNow";
 import { article, type Terms } from "c/terms";
 import type { Moved } from "../../../screens/seats/asking.ts";
@@ -81,6 +81,7 @@ export const Saves = (Base: new () => Screen) =>
         }),
         failed: saveFailed,
         unshown: doneButUnshown,
+        known: outcomeKnown,
         counted: (view) => buildBoard(readRun(view), this.t).counter,
         stateLabel: () => this.stateLabel,
         sends: (save, { work, done, failed }) =>

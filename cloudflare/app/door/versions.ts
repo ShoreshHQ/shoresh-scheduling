@@ -8,7 +8,7 @@ import {
   NOT_FOUND,
   type Screen
 } from "./drafts.ts";
-import { refusalFromServer } from "./errors.ts";
+import { refusalFromServer, shownAfter } from "./errors.ts";
 import type { Here, Row } from "./here.ts";
 import { CHANGED_SINCE, openManualDraft } from "./manual-draft.ts";
 import { openSchedule, versionRow } from "./open-schedule.ts";
@@ -148,7 +148,7 @@ export const versions = (here: Here): Family => {
           ({ id }) => id === sent["scheduleId"]
         );
         return isRestored && draft !== undefined
-          ? openManualDraft(here, draft)
+          ? shownAfter(draft, (restored) => openManualDraft(here, restored))
           : CHANGED_SINCE;
       },
       "ManualBuildController.deleteVersion": manual.deleteVersion,

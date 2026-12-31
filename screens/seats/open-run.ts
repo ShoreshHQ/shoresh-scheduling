@@ -95,8 +95,12 @@ export interface OpenRun<Info, View> {
   readonly onChange: (listener: () => void) => () => void;
   /** The season still has campers, as the runs last kept say (Clear is offered for them with no run). */
   readonly hasCampers: boolean;
-  /** The season's runs, then the one to show; again whenever setup changed. */
-  readonly read: () => Promise<void>;
+  /**
+   * The season's runs, then the one to show; again whenever setup changed. `unshown`: read after a save
+   * that was done, so what can't be read says that in place of its own words, never "Try again"
+   * (CORE-6.25), until a run is read or the person goes somewhere.
+   */
+  readonly read: (unshown?: (error: unknown) => string) => Promise<void>;
   readonly pick: (picked: Picked) => Promise<void>;
   /** Moves to a set and week, and the run named when it is still there. Stays when they are gone. */
   readonly goTo: (sent: SentTo) => Promise<void>;
@@ -124,6 +128,8 @@ export function openRun<
   /** Sent somewhere before the season's runs were read. */
   let early: SentTo | null = null;
   let visit = 0;
+  /** What a failed read says after a save that was done; null: its own words. */
+  let afterSave: ((error: unknown) => string) | null = null;
   /** Counts what makes an earlier read out of date: reads of the runs, saves and Clear, and the runs after a save. */
   let asked = 0;
   let saves = 0;
@@ -135,7 +141,8 @@ export function openRun<
     });
   };
   const failed = (of: string | null, what: string, error: unknown): void => {
-    problem = { words: `${what} ${place.why(error)}`, run: of };
+    const words = afterSave?.(error) ?? `${what} ${place.why(error)}`;
+    problem = { words, run: of };
     changed();
   };
   const season = (): Season => ({
@@ -160,6 +167,7 @@ export function openRun<
     const [mine, before] = [visit, saves];
     if (id === null) {
       run = null;
+      afterSave = null;
     } else if (run?.is !== "open" || run.id !== id) {
       run = { is: "reading", id };
     }
@@ -171,6 +179,7 @@ export function openRun<
     try {
       const view = await place.run(id);
       if (!isLate()) {
+        afterSave = null;
         seatsIn(view);
       }
     } catch (error) {
@@ -188,7 +197,8 @@ export function openRun<
     }
   }
 
-  async function read(): Promise<void> {
+  async function read(unshown?: (error: unknown) => string): Promise<void> {
+    afterSave = unshown ?? afterSave;
     const setup = page.setup();
     if (setup === null) {
       return;
@@ -235,6 +245,7 @@ export function openRun<
   /** The person goes somewhere: what was said of the place before goes with it. */
   function go(to: Spot): Promise<void> {
     problem = null;
+    afterSave = null;
     return open(to);
   }
 

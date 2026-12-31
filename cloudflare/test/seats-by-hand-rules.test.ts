@@ -276,15 +276,17 @@ describe("ELECT-5.16: Undo and Redo", () => {
     assert.deepEqual(offers(at), [MOVE.label, null]);
   });
 
-  it("no answer, nor to that read: the change stays to be tried", async () => {
+  it("CORE-6.25: Undo or Redo with no answer may still be on its way: setup is not asked why, so nothing says it wasn't changed", async () => {
     const at = await moved();
     void at.saves.undo();
+    at.news();
     await at.next("change").fail("Lost.");
-    // Nothing is said, and nothing can be pressed, until that is known.
-    assert.equal(at.problems.length, 0);
-    assert.deepEqual(at.news(), ["started"]);
-    await at.next("run").fail("Lost too.");
-    assert.match(at.problems[0]?.words ?? "", / Lost\.$/);
+    // Nothing is read that would explain a refusal there was none of.
+    assert.deepEqual(at.calls, []);
+    assert.equal(
+      at.problems[0]?.words,
+      "That spots wasn't changed. [sent, the change to Chugim · Week 1 was saved] Lost."
+    );
     assert.deepEqual(offers(at), [MOVE.label, null]);
   });
 

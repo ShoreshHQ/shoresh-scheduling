@@ -4,7 +4,7 @@
  */
 import type { Sent } from "./calls.ts";
 import { draftToEdit, type Screen } from "./drafts.ts";
-import { refusalFromServer } from "./errors.ts";
+import { refusalFromServer, shownAfter } from "./errors.ts";
 import type { Here, Row } from "./here.ts";
 import { activityOptions } from "./manual-draft.ts";
 import {
@@ -87,13 +87,14 @@ export async function addActivity(
     }
     return { id: row.id, created };
   });
-  const week = await here.ofSchedule(draft.id);
-  const isIt = ({ id }: Row): boolean => id === answer.id;
-  return {
-    ...activityOptions(week).find(isIt),
-    record: activityRows(week).find(({ Id }) => Id === answer.id),
-    created: answer.created
-  };
+  return shownAfter(answer, async ({ id, created }) => {
+    const week = await here.ofSchedule(draft.id);
+    return {
+      ...activityOptions(week).find((one) => one["id"] === id),
+      record: activityRows(week).find(({ Id }) => Id === id),
+      created
+    };
+  });
 }
 
 /** Whether anything in setup points at the activity (ManualBuildActivities.pointedAt). */

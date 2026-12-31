@@ -1,5 +1,5 @@
 /** What a failed Apex call rejects with, in the shapes c/errors tells apart. */
-import type { Failure } from "../../../screens/records/failure.ts";
+import type { DoneUnshown, Failure } from "../../../screens/records/failure.ts";
 
 export interface FromServer {
   readonly ok: false;
@@ -96,5 +96,22 @@ export function thrown(failure: Failure): FromServer {
       return refusalFromServer("That didn't work. Try again.");
     case "noAnswer":
       return NO_REPLY;
+  }
+}
+
+/**
+ * CORE-6.25, the one way every call that keeps something and then reads it back answers. `wrote` is what
+ * it kept, so there is none to give before it is kept; `show` reads it. What `show` throws is never the
+ * call's refusal: the call answers done, unshown. A write that then fails to be written is still
+ * refused (kept.ts, `whole`).
+ */
+export async function shownAfter<W, S>(
+  wrote: W,
+  show: (wrote: W) => Promise<S>
+): Promise<S | DoneUnshown> {
+  try {
+    return await show(wrote);
+  } catch (cause) {
+    return { doneUnshown: true, cause };
   }
 }

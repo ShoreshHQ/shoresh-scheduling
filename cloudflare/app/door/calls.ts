@@ -2,6 +2,7 @@
  * What a screen's `import x from "@salesforce/apex/Class.method"` gets on this page: a call that
  * goes to the door, and comes back in the shapes Salesforce uses.
  */
+import { isDoneUnshown } from "../../../screens/records/failure.ts";
 import { refusalFromServer } from "./errors.ts";
 
 export type Sent = Readonly<Record<string, unknown>>;
@@ -28,6 +29,11 @@ export function apexCall(name: string): unknown {
       throw refusalFromServer("That isn't here yet.", name);
     }
     const back = await answer(given as Sent);
+    // Rejects, so a screen shows nothing of it: c/errors says it was done (build.ts).
+    if (isDoneUnshown(back)) {
+      console.error(back.cause);
+      throw back;
+    }
     return back === undefined ? undefined : JSON.parse(JSON.stringify(back));
   };
   /** The same, for `@wire(method)`. */

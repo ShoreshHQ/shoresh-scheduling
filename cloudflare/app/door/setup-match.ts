@@ -6,7 +6,12 @@
 import type { Day } from "../../../screens/records/records.ts";
 import type { Sent } from "./calls.ts";
 import { draftToEdit, keptSchedules, NOT_FOUND, type Draft } from "./drafts.ts";
-import { refusalFromServer, refuseTheRest, type FromServer } from "./errors.ts";
+import {
+  refusalFromServer,
+  refuseTheRest,
+  shownAfter,
+  type FromServer
+} from "./errors.ts";
 import type { Here, Row } from "./here.ts";
 import { openManualDraft } from "./manual-draft.ts";
 import { namedTogether } from "./manual-start.ts";
@@ -191,11 +196,13 @@ export async function updateToMatchSetup(here: Here, sent: Sent): Promise<Row> {
   if (!isSaved) {
     return refused("changedSince");
   }
-  const now = keptSchedules(here).find(({ id }) => id === draft.id);
-  return {
-    refused: null,
-    // Generated Schedule's screen reads its week again.
-    view: now === undefined ? null : await openManualDraft(here, now),
-    kept
-  };
+  return shownAfter(kept, async (isKept) => {
+    const now = keptSchedules(here).find(({ id }) => id === draft.id);
+    return {
+      refused: null,
+      // Generated Schedule's screen reads its week again.
+      view: now === undefined ? null : await openManualDraft(here, now),
+      kept: isKept
+    };
+  });
 }
