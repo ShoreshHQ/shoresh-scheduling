@@ -158,17 +158,25 @@ async function standInAccess(address = "https://camp.example") {
   };
   // The person's browser: opens the page, is sent back, and keeps what it was left with.
   access.left = [];
+  const visits = [];
   access.browse = async (page) => {
     const said = await access.fetch(page, { redirect: "manual" });
     const back = said.headers.get("location");
     if (back) access.visit(back);
-    return true;
+    return !!back; // a page that turned the request down is no sign-in page
   };
   access.visit = (back) =>
-    fetch(back).then(
-      async (r) => access.left.push(await r.text()),
-      () => access.left.push("(no answer)")
+    visits.push(
+      fetch(back).then(
+        async (r) => access.left.push(await r.text()),
+        () => access.left.push("(no answer)")
+      )
     );
+  // Every page the browser was left with, once it has read them all.
+  access.pagesLeft = async () => {
+    await Promise.all(visits);
+    return access.left;
+  };
   access.endAllTokens = () => good.clear();
   access.close = () =>
     new Promise((resolve) => {

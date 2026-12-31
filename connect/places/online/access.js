@@ -157,8 +157,10 @@ async function findSignIn(net, address) {
     net,
     `${origin}/.well-known/oauth-authorization-server${folder}`
   );
-  // RFC 8414 wants the same address; Cloudflare's own example leaves "https://" off.
-  if (![server, origin + folder, host + folder].includes(about.issuer))
+  // RFC 8414 wants the same address back. Cloudflare's own example answers with its sign-in host's
+  // bare name: taken from that host alone, just asked over https, and never used as an address.
+  const bare = TEAM.test(host) && !folder && about.issuer === host;
+  if (![server, origin + folder].includes(about.issuer) && !bare)
     throw new Failed("elsewhere");
   const has = (list, value) => Array.isArray(list) && list.includes(value);
   if (

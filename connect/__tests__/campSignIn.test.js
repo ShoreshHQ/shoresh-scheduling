@@ -1,5 +1,5 @@
 /**
- * @jest-environment node
+ * @jest-environment <rootDir>/connect/__tests__/data/nodeEnvironment.js
  */
 /**
  * Signing in to a camp's online Shoresh through Cloudflare Access (docs/conversion/
@@ -24,6 +24,16 @@ jest.mock("child_process", () => {
     }
   };
 });
+// Jest gives a test a copy of process.env, so the home and temporary folders are set here.
+let mockHome = null;
+jest.mock("os", () => {
+  const real = jest.requireActual("os");
+  return {
+    ...real,
+    homedir: () => mockHome ?? real.homedir(),
+    tmpdir: () => mockHome ?? real.tmpdir()
+  };
+});
 const { execFile } = require("child_process");
 const { campSignIn, sharedFolder } = require("../places/online/sign-in");
 const { credentialStore } = require("../places/online/credential-store");
@@ -37,18 +47,24 @@ const SYSTEMS = ["darwin", "win32", "linux"];
 const NAMES =
   "Your AI can read what's in Shoresh, campers' names included. What it reads goes to the AI company you chose.";
 
-let home, tools, folder, access, clock, realEnv, printed;
+let home, tools, folder, access, clock, printed, written;
 beforeEach(async () => {
   home = fs.mkdtempSync(path.join(os.tmpdir(), "camp-sign-in-"));
   tools = fs.mkdtempSync(path.join(os.tmpdir(), "stand-in-tools-"));
   folder = path.join(home, "Shoresh");
-  realEnv = { ...process.env };
-  for (const name of ["HOME", "USERPROFILE", "TMPDIR", "TEMP", "TMP"])
-    process.env[name] = home;
+  mockHome = home;
   mockArguments.length = 0;
   clock = Date.now();
   access = await standInAccess();
   printed = [];
+  written = []; // every file written, wherever it is
+  for (const write of ["writeFileSync", "appendFileSync", "writeFile"]) {
+    const real = fs[write];
+    jest.spyOn(fs, write).mockImplementation((file, text, ...rest) => {
+      written.push(`${file} ${text}`);
+      return real(file, text, ...rest);
+    });
+  }
   for (const stream of [process.stdout, process.stderr])
     jest.spyOn(stream, "write").mockImplementation((text) => {
       printed.push(String(text));
@@ -62,9 +78,7 @@ beforeEach(async () => {
 afterEach(async () => {
   jest.restoreAllMocks();
   await access.close();
-  Object.assign(process.env, realEnv);
-  for (const name of ["HOME", "USERPROFILE", "TMPDIR", "TEMP", "TMP"])
-    if (realEnv[name] === undefined) delete process.env[name];
+  mockHome = null;
   for (const made of [home, tools])
     fs.rmSync(made, { recursive: true, force: true });
 });
@@ -217,7 +231,7 @@ describe("signing in", () => {
     await app().disconnect();
     access.letIn = false;
     await app().signIn();
-    expect(access.left).toHaveLength(2);
+    expect(await access.pagesLeft()).toHaveLength(2);
     const [good, bad] = access.left;
     expect(good).toContain(NAMES);
     expect(bad).toContain("ask the person who runs Shoresh at your camp");
@@ -466,6 +480,30 @@ describe("what is refused, each in its own sentence", () => {
       }
     ],
     ["the sign-in says it is another", {}, { about: { issuer: evil } }],
+    ...[TEAM.replace("https://", ""), TEAM.replace("https", "http")].map(
+      (at) => [
+        `its sign-in is given without https: ${at}`,
+        {},
+        { campAbout: { authorization_servers: [at] } }
+      ]
+    ),
+    ...[
+      TEAM.replace("https", "http"),
+      "another-team.cloudflareaccess.com",
+      "evil.example"
+    ].map((issuer) => [
+      `the sign-in calls itself ${issuer}`,
+      {},
+      { about: { issuer } }
+    ]),
+    [
+      "a bare name from a host that isn't Cloudflare's",
+      {},
+      {
+        campAbout: { authorization_servers: ["https://camp.example"] },
+        about: { issuer: "camp.example" }
+      }
+    ],
     ...["authorization", "token", "registration", "revocation"].flatMap(
       (which) =>
         [
@@ -627,7 +665,7 @@ describe("the token is nowhere but the store", () => {
       look();
 
       const places = {
-        files: during,
+        files: [...during, ...written],
         arguments: [
           ...mockArguments,
           fs.readFileSync(path.join(tools, "arguments.txt"), "utf8")
@@ -638,7 +676,7 @@ describe("the token is nowhere but the store", () => {
           require("util").inspect([one, throwing], { depth: 9 })
         ],
         "web addresses": access.requests.map((r) => r.url.href),
-        pages: access.left
+        pages: await access.pagesLeft()
       };
       expect(access.issued.length).toBeGreaterThanOrEqual(6);
       const found = Object.entries(places).flatMap(([place, texts]) => {
@@ -744,6 +782,23 @@ describe("turns", () => {
     );
     expect(most).toBe(1);
     expect(fs.readdirSync(folder)).toEqual([]);
+  });
+
+  it("twoTakingAtOnce: another program that took its turn between our look and ours is seen, and we step back", async () => {
+    fs.mkdirSync(folder, { recursive: true });
+    const theirs = path.join(
+      folder,
+      `camp.${Date.now() + MINUTE}.${process.pid}.bb.turn`
+    );
+    const write = fs.writeFileSync;
+    jest.spyOn(fs, "writeFileSync").mockImplementationOnce((...args) => {
+      write(theirs, "");
+      setTimeout(() => fs.rmSync(theirs), 150);
+      return write(...args);
+    });
+    expect(
+      await inTurn(folder, "camp", times, async () => fs.existsSync(theirs))
+    ).toBe(false);
   });
 
   it("aHolderThatCrashed: its turn is nobody's, at once", async () => {
