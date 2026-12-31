@@ -1,0 +1,344 @@
+/**
+ * heavy-lock.sh run (skills/helper-brief/heavy-lock.sh): one command per turn, let go however it
+ * ends, short jobs first but nobody for ever, a long job reported and never stopped. The limits are
+ * shortened here. Every program started is stopped by its own process id before its folder goes.
+ */
+const { spawn, spawnSync } = require("child_process");
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+
+const SCRIPT = path.join(__dirname, "../../skills/helper-brief/heavy-lock.sh");
+let at;
+let started;
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+const file = (name) => path.join(at, name);
+const env = (extra = {}) => ({
+  PATH: process.env.PATH,
+  HEAVY_LOCK: file("heavy"),
+  HEAVY_POLL: "0.05",
+  ...extra
+});
+const lock = (...args) =>
+  spawnSync("bash", [SCRIPT, ...args], { encoding: "utf8", env: env() });
+const track = (child) => {
+  const w = { child, ended: false, out: "", err: "" };
+  child.stdout && child.stdout.on("data", (d) => (w.out += d));
+  child.stderr && child.stderr.on("data", (d) => (w.err += d));
+  w.done = new Promise((resolve) =>
+    child.on("exit", (code) => {
+      w.ended = true;
+      resolve(code);
+    })
+  );
+  started.push(w);
+  return w;
+};
+/** `run NAME "what"` of a shell line, with `minutes` when given, in the background. */
+const run = (name, script, { minutes, extra = {} } = {}) =>
+  track(
+    spawn(
+      "bash",
+      [
+        SCRIPT,
+        "run",
+        name,
+        "build",
+        ...(minutes ? ["--minutes", String(minutes)] : []),
+        "--",
+        "bash",
+        "-c",
+        script
+      ],
+      { env: env(extra), stdio: ["ignore", "pipe", "pipe"] }
+    )
+  );
+/** A job that lasts until the test makes `go-NAME`, noting when it is in. */
+const gated = (name) =>
+  `echo ${name} >>"${at}/order"; while [ ! -f "${at}/go-${name}" ]; do sleep 0.05; done`;
+const go = (name) => fs.writeFileSync(file(`go-${name}`), "");
+const read = (name) => {
+  try {
+    return fs.readFileSync(file(name), "utf8");
+  } catch {
+    return "";
+  }
+};
+const order = () => read("order").split("\n").filter(Boolean);
+const owner = () => read("heavy.owner").split(" ")[0];
+const held = () => fs.existsSync(file("heavy.lock"));
+const tickets = () => {
+  try {
+    return fs.readdirSync(file("heavy.queue")).filter((f) => f[0] !== ".");
+  } catch {
+    return [];
+  }
+};
+const until = async (what, test, ms = 15000) => {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (test()) return;
+    await sleep(20);
+  }
+  throw new Error(`gave up waiting for ${what}`);
+};
+const alive = (pid) => {
+  try {
+    process.kill(Number(pid), 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+/** Every process id a test's jobs wrote into a `pid-*` file. */
+const jobPids = () =>
+  fs
+    .readdirSync(at)
+    .filter((f) => f.startsWith("pid-"))
+    .map((f) => Number(read(f).trim()))
+    .filter(Boolean);
+
+beforeEach(() => {
+  at = fs.mkdtempSync(path.join(os.tmpdir(), "heavy-run-"));
+  started = [];
+});
+afterEach(async () => {
+  // A job leads its own group: its id is in the record, and stopping the group stops all of it.
+  const groups = read("heavy.who")
+    .split("\n")
+    .slice(1)
+    .map((l) => Number(l.split("|")[0]))
+    .filter(Boolean)
+    .map((pid) => -pid);
+  [...groups, ...jobPids(), ...started.map((w) => w.child.pid)].forEach(
+    (pid) => {
+      try {
+        process.kill(pid, "SIGKILL");
+      } catch (error) {
+        if (error.code !== "ESRCH") throw error;
+      }
+    }
+  );
+  await Promise.all(started.map((w) => w.done));
+  fs.rmSync(at, { recursive: true, force: true });
+});
+
+describe("heavy-lock.sh run", () => {
+  it.each([0, 7])(
+    "runs the command, gives its output and exit code %i, and lets go",
+    async (code) => {
+      const w = run("mine", `cat "${at}/heavy.owner"; exit ${code}`);
+      expect(await w.done).toBe(code);
+      expect(w.out).toMatch(/^mine \(build, since /);
+      expect(fs.readdirSync(at)).toEqual([]);
+    },
+    20000
+  );
+
+  it("refuses without a command or with minutes that aren't a number, taking nothing", () => {
+    [
+      ["run", "a", "build"],
+      ["run", "a", "build", "--"],
+      ["run", "a", "build", "true"],
+      ["run", "a", "build", "--minutes", "soon", "--", "true"]
+    ].forEach((args) => expect(lock(...args).status).toBe(2));
+    expect(fs.readdirSync(at)).toEqual([]);
+  });
+
+  it.each([
+    ["SIGINT", 130],
+    ["SIGTERM", 143],
+    ["SIGHUP", 129]
+  ])(
+    "on %s stops the job and what it started, then lets go",
+    async (signal, code) => {
+      const w = run(
+        "mine",
+        `sleep 60 & echo $! >"${at}/pid-child"; wait; sleep 60`
+      );
+      await until("the job runs", () => jobPids().length === 1);
+      const [pid] = jobPids();
+      w.child.kill(signal);
+      expect(await w.done).toBe(code);
+      expect(alive(pid)).toBe(false);
+      expect(held()).toBe(false);
+    },
+    20000
+  );
+
+  it("kills a stopped job that won't end", async () => {
+    const w = run(
+      "mine",
+      `trap '' TERM; echo $$ >"${at}/pid-job"; while :; do sleep 0.1; done`,
+      { extra: { HEAVY_KILL_SECS: "1" } }
+    );
+    await until("the job runs", () => jobPids().length === 1);
+    w.child.kill("SIGTERM");
+    expect(await w.done).toBe(143);
+    expect(held()).toBe(false);
+  }, 20000);
+
+  it("lets go when the job ends though the shell that started it has gone", async () => {
+    const shell = track(
+      spawn(
+        "bash",
+        [
+          "-c",
+          `bash "${SCRIPT}" run mine build -- bash -c '${gated("mine")}'; true`
+        ],
+        { env: env(), stdio: "ignore" }
+      )
+    );
+    await until("the job runs", () => order().length === 1);
+    shell.child.kill("SIGKILL");
+    await shell.done;
+    expect(held()).toBe(true);
+    go("mine");
+    await until("let go", () => !held());
+  }, 20000);
+
+  it("keeps the turn while programs the job started outlive it, and says so", async () => {
+    const w = run(
+      "mine",
+      `(while [ ! -f "${at}/go-left" ]; do sleep 0.05; done) & exit 5`
+    );
+    await until("it says they still run", () => w.err.includes("still run"));
+    expect(w.ended).toBe(false);
+    expect(owner()).toBe("mine");
+    go("left");
+    expect(await w.done).toBe(5);
+    expect(held()).toBe(false);
+  }, 20000);
+
+  it("gives one turn at a time to runs started at the same moment", async () => {
+    const job = `mkdir "${at}/inside" || echo OVERLAP >>"${at}/order"; sleep 0.05; rmdir "${at}/inside"; echo ran >>"${at}/order"`;
+    const all = ["a", "b", "c", "d", "e", "f"].map((n) => run(n, job));
+    expect(await Promise.all(all.map((w) => w.done))).toEqual([
+      0, 0, 0, 0, 0, 0
+    ]);
+    expect(order()).toEqual(Array(6).fill("ran"));
+    expect(fs.readdirSync(at)).toEqual(["order"]);
+  }, 40000);
+
+  /** A short holder, then each of `jobs` joining the line in turn; then the holder lets go. */
+  const lineUp = async (jobs, extra = {}, between = 0) => {
+    const holder = run("holder", gated("holder"), { minutes: 1 });
+    await until("holder runs", () => order().length === 1);
+    const all = [];
+    for (const [name, minutes] of jobs) {
+      if (all.length) await sleep(between);
+      all.push(run(name, `echo ${name} >>"${at}/order"`, { minutes, extra }));
+      await until(`${name} in line`, () => tickets().length === all.length);
+    }
+    go("holder");
+    await Promise.all([holder, ...all].map((w) => w.done));
+    return order().slice(1);
+  };
+
+  it("lets a job of 3 minutes or less go before longer ones, in arrival order", async () => {
+    expect(
+      await lineUp([["long"], ["longer", 4], ["short", 3], ["shorter", 1]])
+    ).toEqual(["short", "shorter", "long", "longer"]);
+  }, 30000);
+
+  it("never passes again a job that has been in line 20 minutes", async () => {
+    expect(
+      await lineUp([["long"], ["short", 1]], { HEAVY_PASSED_SECS: "2" }, 3000)
+    ).toEqual(["long", "short"]);
+  }, 30000);
+
+  it("lets short jobs go again after a longer one has finished, though others have waited long", async () => {
+    lock("take", "holder", "build");
+    const all = [];
+    const join = async (name, minutes) => {
+      all.push(
+        run(name, `echo ${name} >>"${at}/order"`, {
+          minutes,
+          extra: { HEAVY_PASSED_SECS: "2" }
+        })
+      );
+      await until(`${name} in line`, () => tickets().length === all.length);
+    };
+    await join("long");
+    await join("longer");
+    await sleep(3000);
+    await join("short", 1);
+    // The holder is a longer job, and finishes with others in line.
+    lock("release", "holder");
+    await Promise.all(all.map((w) => w.done));
+    expect(order()).toEqual(["short", "long", "longer"]);
+    expect(fs.readdirSync(at)).toEqual(["order"]);
+  }, 30000);
+
+  it("shows a job over its time to the waiter and to the holder, and leaves it running", async () => {
+    const short = { HEAVY_MINUTE_SECS: "1" };
+    const holder = run("slow", gated("slow"), { minutes: 2, extra: short });
+    await until("slow runs", () => order().length === 1);
+    const next = run("next", "true", { extra: short });
+    await until("the holder is told", () =>
+      holder.err.includes("Over its time")
+    );
+    await until("the waiter is told", () => next.err.includes("Over its time"));
+    expect(next.err).toContain("slow (build");
+    expect(next.err).toContain("of 2");
+    expect(holder.ended).toBe(false);
+    go("slow");
+    expect(await holder.done).toBe(0);
+    expect(await next.done).toBe(0);
+  }, 30000);
+
+  it("says nothing about time past 15 minutes while nobody waits", async () => {
+    const w = run("slow", "sleep 2", { extra: { HEAVY_MINUTE_SECS: "0" } });
+    expect(await w.done).toBe(0);
+    expect(w.err).not.toContain("Over its time");
+  }, 20000);
+
+  it("lets no second holder in after the Mac slept", async () => {
+    run("slow", gated("slow"));
+    await until("slow runs", () => order().length === 1);
+    const next = run("next", gated("next"), {
+      extra: { HEAVY_STALE_SECS: "2", HEAVY_GAP_SECS: "1" }
+    });
+    await until("in line", () => tickets().length === 1);
+    next.child.kill("SIGSTOP");
+    await sleep(3000);
+    next.child.kill("SIGCONT");
+    await until("it has counted past the limit", () =>
+      next.err.includes("still waiting, your place in line is kept")
+    );
+    expect(owner()).toBe("slow");
+    expect(order()).toEqual(["slow"]);
+  }, 30000);
+
+  it("waits for a job whose script was killed, then says it looks gone, clearing nothing", async () => {
+    const extra = { HEAVY_NONAME_SECS: "1", HEAVY_STALE_SECS: "600" };
+    const dead = run("dead", `echo $$ >"${at}/pid-job"; exec sleep 60`);
+    await until("the job runs", () => read("heavy.who").split("\n").length > 3);
+    dead.child.kill("SIGKILL");
+    await dead.done;
+    const next = run("next", "true", { extra });
+    await sleep(2500);
+    expect(next.ended).toBe(false);
+    process.kill(jobPids()[0], "SIGKILL");
+    expect(await next.done).toBe(3);
+    expect(next.err).toContain("looks gone");
+    expect(owner()).toBe("dead");
+  }, 30000);
+
+  it("leaves alone a lock that became another's while its job ran", async () => {
+    const w = run("mine", gated("mine"));
+    await until("the job runs", () => order().length === 1);
+    fs.writeFileSync(file("heavy.owner"), "other (build, since 00:00)\n");
+    go("mine");
+    expect(await w.done).toBe(0);
+    expect(owner()).toBe("other");
+    expect(held()).toBe(true);
+  }, 20000);
+
+  it("refuses a turn asked for from inside a turn, which would never end", async () => {
+    const w = run("outer", `bash "${SCRIPT}" wait inner build`);
+    expect(await w.done).toBe(1);
+    expect(w.err).toContain("already inside a turn");
+    expect(held()).toBe(false);
+  }, 20000);
+});

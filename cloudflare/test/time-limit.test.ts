@@ -74,7 +74,7 @@ describe("a test file that never ends", () => {
     ) as { scripts: Record<string, string> };
     assert.equal(
       scripts["test"],
-      'node --test --import ./test/limit.ts --test-concurrency=1 "test/*.test.ts"'
+      'node --test --require ../skills/helper-brief/in-turn.js --import ./test/limit.ts --test-concurrency=1 "test/*.test.ts"'
     );
   });
 

@@ -5,5 +5,6 @@
 const { build } = require("../scripts/build-connect");
 
 module.exports = async () => {
+  require("../skills/helper-brief/in-turn"); // refused outside a turn
   await build();
 };
