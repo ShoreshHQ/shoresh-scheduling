@@ -156,6 +156,8 @@ private class ElectiveBigSaveEndTest {
   }
 
   private static ElectiveBigSave heldClear(ElectiveSeatsCamp camp) {
+    // Only final seats can be cleared.
+    ElectiveSeatsController.finalizeRun(camp.runId, runOf(camp).Revision__c);
     ElectiveClear.ClearRequest request = new ElectiveClear.ClearRequest();
     request.seasonId = camp.ids.get('Season');
     request.stamp = ElectiveSeatsController.clearPicture(request.seasonId).stamp;
