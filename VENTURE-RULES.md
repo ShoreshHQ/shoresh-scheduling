@@ -42,6 +42,8 @@ camp or community organization runs today (step 3). The strategy lives in the wi
   repeating them. A rule a compiler or linter can enforce is moved there, so nobody checks it by hand.
 - Before asking Greg for a yes, check that you can do it, and say what it is, what it costs and what it
   touches. A yes covers only what that question showed (Greg, 2026-12-31).
+- What Greg rules in or out holds on every screen of both apps, unless they name one. A plan says what
+  it leaves out (Greg, 2026-12-31).
 - One coordinator session talks and plans with Greg. Each build piece gets its own working
   session, worktree and branch; only a batch is pushed (`docs/ci-setup.md`). The coordinator checks, merges, and builds no features itself
   (Greg, 2026-10-16, 2026-12-30).
