@@ -44,6 +44,8 @@ camp or community organization runs today (step 3). The strategy lives in the wi
   touches. A yes covers only what that question showed (Greg, 2026-12-31).
 - What Greg rules in or out holds on every screen of both apps, unless they name one. A plan says what
   it leaves out (Greg, 2026-12-31).
+- Before you stop to wait, check that something will wake you: your place in line, a running job, or a
+  timer of 30 minutes at most. Keep hand-off notes as you go, not at the end (Greg, 2026-12-31).
 - One coordinator session talks and plans with Greg. Each build piece gets its own working
   session, worktree and branch; only a batch is pushed (`docs/ci-setup.md`). The coordinator checks, merges, and builds no features itself
   (Greg, 2026-10-16, 2026-12-30).
