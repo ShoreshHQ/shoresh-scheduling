@@ -26,9 +26,10 @@ not loaded yet: load each one before reading the diff.
   planted is caught, the tests that should catch it (Jest with `--maxWorkers=2`, `cargo test -j 2`;
   a guard blocks any Rust build without `-j 2`). Don't rerun a suite the builder or GitHub ran: read
   its result.
-  Deliberate mistakes and long comparisons go through `skills/engine-proof`: run them here in a
-  turn (`skills/helper-brief/heavy-lock.sh run`), or leave them for the batch's run. Nothing is
-  pushed for them.
+  Deliberate mistakes and long comparisons go through `skills/engine-proof`. A few patches may run
+  here, in one turn of about 15 minutes (`skills/helper-brief/heavy-lock.sh run`). Long runs and
+  batches of patches go in the batch's run on GitHub, never in this Mac's queue. Nothing is pushed
+  for them.
   Make your own folder first (`mktemp -d` inside the scratchpad) and keep every file there, never
   in the repo.
 - The `tools:` line can't narrow Bash to these commands, so these limits are on you to keep.

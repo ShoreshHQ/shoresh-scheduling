@@ -60,10 +60,9 @@ Your brief says what to do; this says how. `VENTURE-RULES.md` and `CLAUDE.md` st
 Greg, 2026-12-30: each check runs once, and nothing goes to GitHub that could fail there.
 
 - Your piece stays a branch on this Mac; only a batch is pushed (`docs/ci-setup.md`, "Pieces stay on
-  this Mac"). Current `main` merged in and everything committed, check it with
-  `npm run ready -- --piece`. Run a walk it names for your screen here. The one exception: a
-  throwaway wip/ branch for the single GitHub walk a piece may have after passing here
-  (`skills/walk-the-screens`).
+  this Mac"). The one exception: a throwaway wip/ branch for the single GitHub walk a piece may have
+  after passing here (`skills/walk-the-screens`). Current `main` merged in and everything committed,
+  check it with `npm run ready -- --piece`. Run a walk it names for your screen here.
 - While building in `cloudflare/` or `screens/`, check types with `npm run types` (in `cloudflare/`):
   one `tsc -p` leaves out `screens/`.
 - It runs everything it picked and lists every failure at once, each with the command that reruns
@@ -89,7 +88,8 @@ Greg, 2026-12-30: each check runs once, and nothing goes to GitHub that could fa
   where it can be taught. GitHub's own fault or a timing flake, with no code to change (a Mac job
   cancelled with no steps is GitHub's shortage): rerun only the failed jobs on the same commit
   (`gh run rerun <id> --failed`), and record the flake.
-- Wait for a run only with `wait-for-run.sh`: never `gh run watch` or your own loop of questions to
+- Wait for a pull request's run only with `wait-for-run.sh` (a run with none, `gh run watch <id>
+--interval 60`): never a bare `gh run watch` or your own loop of questions to
   GitHub (many helpers wait at once, and one rate limit stops them all).
 - Make `wait-for-run.sh` the last command of what you run: anything after it (`; echo`, `; gh run view`)
   gives its own answer instead, and a failure looks like a pass (2026-12-28, #935).

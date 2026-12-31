@@ -23,7 +23,8 @@ first job, and every job checks out exactly that commit; every summary prints it
 
 ## Start a run on GitHub
 
-1. Only a batch is pushed: a piece is proved here ("Run it by hand"), or in its batch's run. The
+1. Only a batch is pushed: a few patches run here ("Run it by hand"), in one turn of about 15 minutes; longer
+   ones wait for the batch's run. The
    batch branch holds the folder of patches. The workflow can only be started once it is on `main`.
 2. Start it. Every input is optional; these are the defaults:
 
@@ -81,11 +82,11 @@ first job, and every job checks out exactly that commit; every summary prints it
      verdict; by default any of those fails it. A run where every patch went untried fails either
      way: put a mistake a test should catch beside ones the compiler should refuse.
 
-3. Find the run and watch it in the foreground:
+3. Find the run and wait for it in the background:
 
    ```sh
    gh run list --workflow engine-proof.yml --limit 3
-   gh run watch RUN_ID --exit-status
+   gh run watch RUN_ID --interval 60 --exit-status
    ```
 
 4. Read the result: the job "Engine proof, totals" must be green. Its summary states the commit,
