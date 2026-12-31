@@ -535,6 +535,11 @@ async function failed(
   assert.notEqual(camp.saves(), before, "nothing was kept");
   return error;
 }
+/** As JSON, each new record's Id the same: two camps make different ones. */
+const idless = (value: unknown): unknown =>
+  JSON.parse(
+    JSON.stringify(value).replace(/[\da-f]{8}-[\da-f]{4}-[\da-f-]{23}/g, "new")
+  );
 const isSaidDone = (error: unknown): boolean =>
   (error as { doneUnshown?: boolean }).doneUnshown === true;
 
@@ -575,6 +580,58 @@ describe("CORE-6.25: every call of the door, by what it does when it can't read 
       assert.equal(errors["isDoneUnshown"]?.(error), true);
     });
   }
+  /** The doors whose whole answer is known from what they wrote. */
+  const ANSWERED = [
+    "GeneratedScheduleController.addActivity",
+    "ManualBuildController.addActivity",
+    "SetupTablesController.saveRow",
+    "SpecialScheduleController.addActivity"
+  ];
+  for (const [name, setup] of Object.entries(SAYS_DONE)) {
+    const has = ANSWERED.includes(name);
+    it(`CORE-6.25: the done answer is ${has ? "the success answer" : "left out"}: ${name}`, async (t) => {
+      // A publish says when it was.
+      t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-07-01") });
+      const read = await ask(name, await setup());
+      camp = campInThisTab(fileOf(CAMP), tab());
+      answerWith(doorOver(camp));
+      const error = (await failed(name, setup)) as { answer?: unknown };
+      assert.equal("answer" in error, has);
+      if (has) {
+        assert.deepEqual(idless(error.answer), idless(read));
+      }
+    });
+  }
+  it("CORE-6.25: the done answer of an add that found the activity is the success answer", async () => {
+    const name = "ManualBuildController.addActivity";
+    const setup = SAYS_DONE[name];
+    assert.ok(setup);
+    const already = async (): Promise<object> => ({
+      ...(await setup()),
+      name: "Swim"
+    });
+    const read = await ask(name, await already());
+    camp = campInThisTab(fileOf(CAMP), tab());
+    answerWith(doorOver(camp));
+    // Nothing new is saved: the week is read to add to it, and every read of it after that fails.
+    const sent = await already();
+    let reads = 0;
+    answerWith(
+      doorOver({
+        ...camp,
+        weeks: (...asked) =>
+          (reads += 1) === 1
+            ? camp.weeks(...asked)
+            : Promise.reject(new Error("The read failed."))
+      })
+    );
+    const error = (await ask(name, sent).then(
+      () => assert.fail("it answered"),
+      (why: unknown) => why
+    )) as { answer?: unknown };
+    assert.deepEqual(idless(error.answer), idless(read));
+  });
+
   it("CORE-6.25: the done answer holds what the save returned, a new record's Id", async () => {
     const error = await failed(
       "ManualBuildController.addActivity",
@@ -591,29 +648,6 @@ describe("CORE-6.25: every call of the door, by what it does when it can't read 
     assert.equal(answer?.id, made.id);
   });
 
-  /** What the save answers on a camp that can be read, and its done answer on one that can't. */
-  async function bothAnswers(name: string): Promise<[Any, unknown]> {
-    const setup = SAYS_DONE[name];
-    assert.ok(setup);
-    const read = await call(name, await setup());
-    camp = campInThisTab(fileOf(CAMP), tab());
-    answerWith(doorOver(camp));
-    const error = await failed(name, setup);
-    return [read, (error as { answer?: unknown }).answer];
-  }
-  it("CORE-6.25: a row's done answer is the row save's own, weeks followed and all", async () => {
-    const [read, answer] = await bothAnswers("SetupTablesController.saveRow");
-    assert.ok(read["weeksFollowed"]);
-    assert.deepEqual(answer, read);
-  });
-  it("CORE-6.25: an import's done answer says what it placed and left out", async () => {
-    const [read, answer] = await bothAnswers(
-      "SpecialScheduleController.importPlan"
-    );
-    assert.equal(read["placed"], 1);
-    // All but the schedule as read, which is what couldn't be.
-    assert.deepEqual(answer, { ...read, plan: null });
-  });
   /** Asks with every read failing once it is kept: the answer all the same. */
   const unread = async (name: string, sent: object): Promise<unknown> => {
     const before = camp.saves();

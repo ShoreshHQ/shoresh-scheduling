@@ -265,12 +265,12 @@ export function weeks(here: Here): Family {
           revision: answer.answer.seen,
           versionId: kept?.id ?? null
         };
-        return shownAfter(saved, async (done) => {
+        return shownAfter(undefined, async () => {
           const week = await opened(program, weekId);
           const { schedule } = week;
           const { published } = await whole("weekInputs", week);
           return {
-            ...done,
+            ...saved,
             locks: schedule.days.flatMap((day) =>
               day.locks.flatMap((row, g) =>
                 row.split(",").flatMap((lock, b) =>

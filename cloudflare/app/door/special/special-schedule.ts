@@ -304,7 +304,7 @@ export async function saveCells(
   // Nothing made: nothing was kept, so a failed read is not said as done.
   return conflicts.length === edits.length
     ? show({ conflicts })
-    : shownAfter({ conflicts }, show);
+    : shownAfter(undefined, () => show({ conflicts }));
 }
 
 /** "9:05", "09:05" or a time field's "09:05:00.000" as "09:05"; null when it isn't a time. */
@@ -465,6 +465,8 @@ export async function changeFrame(
   return shownAfter(undefined, () => reread(here, itemId));
 }
 
+type Activity = Parameters<typeof activityOptions>[0]["activities"][number];
+
 /** "Add <name>" from a cell: the season's activity of that name, or a new one. */
 export async function addToPlan(
   here: Here,
@@ -473,14 +475,21 @@ export async function addToPlan(
   const { itemId } = sent;
   const wanted = checkedName(sent["name"]);
   const about = { of: itemId, gone: notThere() };
-  const { answer } = await changing(here.camp, about, (at) => {
+  const { answer: row } = await changing(here.camp, about, (at) => {
     ownerIn(at.now, itemId);
-    return activityNamed(at, wanted).row.id;
+    return activityNamed(at, wanted).row;
   });
-  return shownAfter({ id: answer }, async ({ id: made }) => {
+  // No group is left out of a special schedule's activity, so the row says all of its option.
+  const [option = {}] = activityOptions({
+    activities: [row as unknown as Activity],
+    eligibilities: [],
+    divisions: [],
+    groups: []
+  });
+  return shownAfter(option, async () => {
     const now = await here.setup(itemId);
     return (
-      activityOptions({ ...now, groups: [] }).find(({ id }) => id === made) ??
+      activityOptions({ ...now, groups: [] }).find(({ id }) => id === row.id) ??
       {}
     );
   });

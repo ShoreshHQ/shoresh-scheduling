@@ -205,10 +205,11 @@ export async function updateToMatchSetup(
   if (!isSaved) {
     return refused("changedSince");
   }
-  return shownAfter({ refused: null, kept }, async (done) => {
+  return shownAfter(undefined, async () => {
     const now = keptSchedules(here).find(({ id }) => id === draft.id);
     return {
-      ...done,
+      refused: null,
+      kept,
       // Generated Schedule's screen reads its week again.
       view: now === undefined ? null : await openManualDraft(here, now)
     };

@@ -85,10 +85,9 @@ async function start(
     };
   }
   camp.keep([scheduleRowOf(draft)]);
-  const started = { id: draft.id, notPlaced: blank.notPlaced, leftOut };
-  return shownAfter(started, async ({ notPlaced }) => ({
+  return shownAfter(undefined, async () => ({
     ...(await openManualDraft(here, draft)),
-    notPlaced,
+    notPlaced: blank.notPlaced,
     leftOut
   }));
 }

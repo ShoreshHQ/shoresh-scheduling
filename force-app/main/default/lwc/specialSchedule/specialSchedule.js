@@ -5,7 +5,7 @@ import changeFrame from "@salesforce/apex/SpecialScheduleController.changeFrame"
 import addActivity from "@salesforce/apex/SpecialScheduleController.addActivity";
 import importPlan from "@salesforce/apex/SpecialScheduleController.importPlan";
 import { STILL_SAVING } from "c/savingNow";
-import { doneButUnshown, failed, saveFailed } from "c/errors";
+import { answerIfDone, doneButUnshown, failed, saveFailed } from "c/errors";
 import { mayHaveMade, sendSave } from "c/saveSender";
 import { savedRuns } from "c/buildWeek";
 import { article } from "c/terms";
@@ -525,7 +525,8 @@ export default class SpecialSchedule extends LightningElement {
     });
 
   /** "Add <name>" from a cell: the season's activity of that name, or a new one. */
-  addActivityWith = ({ name }) => addActivity({ itemId: this.openId, name });
+  addActivityWith = ({ name }) =>
+    addActivity({ itemId: this.openId, name }).catch(answerIfDone);
 
   handleEditorState(event) {
     this.editorDraft = event.detail.draft;

@@ -168,8 +168,8 @@ async function saveGenerated(
     // Not kept: nothing was done, so a failed read is not said as done.
     return kept === null
       ? withWeek(here, id, did({ isMade: false, revision: seen }))
-      : shownAfter(did({ isMade: true, revision: kept }), (done) =>
-          withWeek(here, id, done)
+      : shownAfter(undefined, () =>
+          withWeek(here, id, did({ isMade: true, revision: kept }))
         );
   }
   const edit = editOf(runs, { ...week, seen }, { days, hasLocks: true });
@@ -179,9 +179,8 @@ async function saveGenerated(
       : await here.camp.records.save(edit.answer, beside);
   if (!("failure" in answer)) {
     const { seen: next, marksFound } = answer.answer;
-    return shownAfter(
-      did({ isMade: true, revision: next, marksFound }),
-      (done) => withWeek(here, id, done)
+    return shownAfter(undefined, () =>
+      withWeek(here, id, did({ isMade: true, revision: next, marksFound }))
     );
   }
   const { failure } = answer;
@@ -237,7 +236,7 @@ async function saveManual(here: Here, sent: Sent): Promise<Row | DoneUnshown> {
       ...(marks === null ? [] : [rainRow(id, marks)])
     ]);
   }
-  return shownAfter(did({ isMade: true }), (done) => withWeek(here, id, done));
+  return shownAfter(undefined, () => withWeek(here, id, did({ isMade: true })));
 }
 
 /** One Lock or Unlock, of a cell, a day, a group's week or a group's day: a screen sends one at a time. */
@@ -275,9 +274,8 @@ async function setLocks(here: Here, sent: Sent): Promise<Row | DoneUnshown> {
     }
     throw await refusal(here, week, answer.failure);
   }
-  return shownAfter({ conflict: false, revision: answer.answer.seen }, (done) =>
-    withWeek(here, id, done)
-  );
+  const done = { conflict: false, revision: answer.answer.seen };
+  return shownAfter(undefined, () => withWeek(here, id, done));
 }
 
 export const handEdits = (here: Here): Family => {

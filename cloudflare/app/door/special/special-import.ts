@@ -371,8 +371,8 @@ export async function importPlan(
   });
   return outcome.asks
     ? outcome
-    : shownAfter(outcome, async (made) => ({
-        ...made,
+    : shownAfter(undefined, async () => ({
+        ...outcome,
         plan: await reread(here, itemId)
       }));
 }

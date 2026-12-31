@@ -6,7 +6,7 @@ import type { Sent } from "../shared/calls.ts";
 import { draftToEdit, type Screen } from "../shared/drafts.ts";
 import { refusalFromServer, shownAfter } from "../shared/errors.ts";
 import type { DoneUnshown } from "../../../../screens/records/failure.ts";
-import type { Here, Row } from "../shared/here.ts";
+import type { Here, Row, Week } from "../shared/here.ts";
 import { activityOptions } from "./manual-draft.ts";
 import {
   blankRow,
@@ -86,17 +86,30 @@ export async function addActivity(
     if (created) {
       added.set(row.id, row);
     }
-    return { id: row.id, created };
+    return { row, created };
   });
-  return shownAfter(answer, async ({ id: made, created }) => {
-    const week = await here.ofSchedule(draft.id);
-    const isIt = ({ id }: Row): boolean => id === made;
-    return {
-      ...activityOptions(week).find(isIt),
-      record: activityRows(week).find(({ Id }) => Id === made),
-      created
-    };
+  const { row, created } = answer;
+  const { id: made } = row;
+  /** The option and the record of it among these activities, as the screen takes them. */
+  const addedIn = (
+    week: Parameters<typeof activityOptions>[0] &
+      Parameters<typeof activityRows>[0]
+  ): Row => ({
+    ...activityOptions(week).find(({ id }) => id === made),
+    record: activityRows(week).find(({ Id }) => Id === made),
+    created
   });
+  // As the week was read before the write, with the activity as it now is.
+  const known = addedIn({
+    ...draft.week,
+    activities: [
+      (draft.week.activities.find(({ id }) => id === made) ??
+        row) as Week["activities"][number]
+    ]
+  });
+  return shownAfter(known, async () =>
+    addedIn(await here.ofSchedule(draft.id))
+  );
 }
 
 /** Whether anything in setup points at the activity (ManualBuildActivities.pointedAt). */
