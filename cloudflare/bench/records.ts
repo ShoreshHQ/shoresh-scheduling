@@ -228,7 +228,7 @@ for (const size of ["small", "medium", "large"] as const) {
       };
       const save = async (): Promise<void> => {
         const reply = await local.records.save(next());
-        if ("failure" in reply) {
+        if (!("answer" in reply)) {
           throw new Error(JSON.stringify(reply));
         }
         ({ seen } = reply.answer);

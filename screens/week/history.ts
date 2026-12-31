@@ -70,6 +70,28 @@ export class History<Step extends { readonly id: number } = KeptStep> {
     this.#redos = this.#redos.filter((step) => step.id !== id);
   }
 
+  /**
+   * A change that may not be the person's own to take back: gone, and so is the newest step before
+   * it that `isOnIt` picks, with all before that, as undoing those would reach the same cells. Gives
+   * the ids gone. Ids are in the order the changes were made.
+   */
+  forgetUnsure(id: number, isOnIt: (step: Step) => boolean): Set<number> {
+    const before = [...this.#undos, ...this.#redos].filter(
+      (step) => step.id < id && isOnIt(step)
+    );
+    const newest = Math.max(0, ...before.map((step) => step.id));
+    const gone = new Set([id]);
+    for (const step of [...this.#undos, ...this.#redos]) {
+      if (step.id <= newest) {
+        gone.add(step.id);
+      }
+    }
+    gone.forEach((one) => {
+      this.forget(one);
+    });
+    return gone;
+  }
+
   /** An Undo that was never made: its change can be undone again. */
   putBack(id: number): void {
     const step = this.#redos.find((one) => one.id === id);

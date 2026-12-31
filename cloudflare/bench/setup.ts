@@ -140,7 +140,7 @@ for (const size of ["small", "medium", "large"] as const) {
     });
     const save = async (change: SetupChange): Promise<string> => {
       const reply = await local.setup.save(change);
-      if ("failure" in reply || reply.answer.seen === null) {
+      if (!("answer" in reply) || reply.answer.seen === null) {
         throw new Error(JSON.stringify(reply));
       }
       return reply.answer.seen;

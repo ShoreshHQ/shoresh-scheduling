@@ -5,17 +5,6 @@
  * say it.
  */
 public with sharing class ActivityLeaders {
-  /** The leaders of a read activity (its Leaders__r rows, SeasonSetupReader). */
-  public static Set<Id> of(Activity__c activity) {
-    Set<Id> result = new Set<Id>();
-    for (ActivityLeader__c row : activity.Leaders__r) {
-      if (row.StaffMember__c != null) {
-        result.add(row.StaffMember__c);
-      }
-    }
-    return result;
-  }
-
   /** The leaders now, in the Staff list's order. */
   public static List<Id> now(Id activityId) {
     List<Id> result = new List<Id>();

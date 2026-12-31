@@ -14,8 +14,10 @@
  * - The same save sent again is answered `saved` again and changes nothing, so sending again after
  *   `noAnswer` is always safe. It gets its own `seen` back, as others may have changed the week since.
  * - Nothing is thrown: what went wrong is a `Failure`.
+ * - A save the camp answered as done is never a `Failure`, though its answer can't be read
+ *   (`unshown`, CORE-6.25).
  */
-import type { Answer } from "./failure.ts";
+import type { Answer, Saving } from "./failure.ts";
 import {
   clock,
   date,
@@ -39,6 +41,11 @@ import { MARKS } from "./slots.ts";
 
 export interface CampRecords {
   read(what: WhatToRead): Promise<Answer<OpenedWeek>>;
+  save(change: Change): Promise<Saving<Saved>>;
+}
+
+/** Records kept where the screen runs: nothing lies between them, so a save's answer is always read. */
+export interface RecordsKeptHere extends CampRecords {
   save(change: Change): Promise<Answer<Saved>>;
 }
 

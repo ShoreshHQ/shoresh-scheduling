@@ -18,9 +18,9 @@ public with sharing class AgentAskFirst {
   public static Map<String, String> asked;
   // What the preview read that the person needn't see (a revision), still part of the ticket.
   private static String state = '';
-  // True while a change is tried before asking (API-1.181) and then taken back: what a rollback
-  // can't take back (a background save started, rows emptied from the Recycle Bin, a send a camp's
-  // Flow makes) is skipped.
+  // True while a change is tried before asking (API-1.181) and then taken back: no background save
+  // is started, no rows are emptied from the Recycle Bin, and a send a camp's Flow makes is skipped.
+  // (A rollback does bring emptied rows back: tried in the test org, 2026-12-30.)
   public static Boolean trying = false;
 
   // The change whose preview this request read, so its run() knows it was asked first.

@@ -137,17 +137,4 @@ public with sharing class ElectiveSetTimes {
       return new List<ElectiveSet__c>();
     }
   }
-
-  /**
-   * An elective set at its time: in the block, every group of the day at camp then, as one set
-   * cell, as a director would type it. A slot already taken (a fixed or recurring activity there
-   * first) is left as it is and named in the day's notPlaced.
-   */
-  public static void placeSet(
-    BlankDay day,
-    ElectiveSet__c electiveSet,
-    TimeBlock__c block
-  ) {
-    ElectiveSetPlacing.place(day, electiveSet, new List<TimeBlock__c>{ block });
-  }
 }

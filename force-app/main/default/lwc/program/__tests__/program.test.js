@@ -538,7 +538,7 @@ describe("c-program", () => {
       expect(onDone).toHaveBeenCalled();
       expect(focused).toEqual(["Seniors:row-g1:Name"]);
       expect(
-        seniors.shadowRoot.querySelector('[data-id="announce"]').textContent
+        seniors.shadowRoot.querySelector('[data-id="announce"]').saying
       ).toContain("Bunk 1 moved to Seniors");
     });
   });
@@ -1045,8 +1045,7 @@ describe("c-program", () => {
         // Back on the same control (Change), in its new section, and the move said.
         expect(focused).toEqual([`Seniors:row-r1:${nsName("Coverages__r")}`]);
         expect(
-          newSeniors.shadowRoot.querySelector('[data-id="announce"]')
-            .textContent
+          newSeniors.shadowRoot.querySelector('[data-id="announce"]').saying
         ).toContain("Swim moved to Seniors");
       });
     });

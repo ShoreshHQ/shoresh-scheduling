@@ -26,7 +26,6 @@ import {
   day,
   MOST_DAYS,
   notes,
-  type CampRecords,
   type CampWeek,
   type Change,
   type Day,
@@ -35,6 +34,7 @@ import {
   type LockChange,
   type Notes,
   type OpenedWeek,
+  type RecordsKeptHere,
   type Saved,
   type WhatToRead,
   type WholeWeekSave
@@ -240,7 +240,7 @@ export function weekRecords(
   ready: () => Promise<(which: WhichWeek, to: LookFor) => Answer<FoundWeek>>,
   askCore: AskCore,
   inTurn: InTurn
-): CampRecords {
+): RecordsKeptHere {
   async function saveNow(change: Change): Promise<Answer<Saved>> {
     const found = (await ready())(change, "save");
     if ("failure" in found) {
@@ -305,7 +305,7 @@ export function recordsInThisBrowser(
   camp: () => Promise<CampWeek>,
   keeping: Keeping,
   askCore: AskCore
-): CampRecords {
+): RecordsKeptHere {
   let state: State | undefined;
 
   /** What the tab kept, if it is this camp's week; otherwise the week not built. */
