@@ -462,8 +462,10 @@ case "$1" in
     MINE="$QUEUE/none"   # that name is free now: a later waiter may be given it
     [ "$interrupted" = 0 ] || exit "$interrupted"   # taken a moment ago: let go, nothing half-held
     if [ "$MODE" = wait ]; then
+      # Kept only once it has been said: a reader that went away never learns it has the lock.
+      trap '' PIPE
+      echo "Yours: $NAME has the lock. Release it with: heavy-lock.sh release $NAME" || exit 1
       keep=1
-      echo "Yours: $NAME has the lock. Release it with: heavy-lock.sh release $NAME"
       exit 0
     fi
     drop_queue

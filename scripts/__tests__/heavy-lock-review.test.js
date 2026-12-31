@@ -281,6 +281,22 @@ it("doesn't take a noted id that now leads another group for a dead run's job", 
   expect(next.err).toContain("looks gone");
 }, 30000);
 
+it("lets the lock go when `wait` can't say it is yours", async () => {
+  expect(sh(["take", "first", "build"]).status).toBe(0);
+  const w = track(
+    spawn("bash", [SCRIPT, "wait", "next", "build"], {
+      env: env(),
+      stdio: ["ignore", "pipe", "pipe"]
+    })
+  );
+  // Its reader goes away while it waits in line.
+  w.child.stdout.destroy();
+  await until("it is in line", () => w.err.includes("In line"));
+  expect(sh(["release", "first"]).status).toBe(0);
+  expect(await w.done).not.toBe(0);
+  expect(held()).toBe(false);
+}, 30000);
+
 it("doesn't let a test through on the turn of a worktree whose name starts with its own", () => {
   const repo = file("look");
   const git = (...args) =>
