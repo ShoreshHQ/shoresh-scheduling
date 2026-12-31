@@ -59,7 +59,7 @@ check_account() {
     [ "$worker" = ours ] || stop "the account has no Shoresh to update." "for a first install, give the address instead of 'update'."
   elif [ "$worker" = ours ] && [ "$recorded" != "$address" ]; then
     # A second address would be added beside the first, and the sign-in is made for one of them.
-    stop "this account's Shoresh already has the address https://${recorded:-(not recorded)}." "run 'update' to put this build over it. To change the address, change the address and SHORESH_ADDRESS in Cloudflare's dashboard: the records stay (SKILL.md, 'A new address')."
+    stop "this account's Shoresh already has the address https://${recorded:-(not recorded)}." "run 'update' to put this build over it. To change the address, change the address and SHORESH_ADDRESS in Cloudflare's dashboard: the records should stay (SKILL.md, 'A new address')."
   fi
 }
 
