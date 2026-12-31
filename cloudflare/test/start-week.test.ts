@@ -776,7 +776,7 @@ describe("what a started day holds (BlankWeek, BlankDay)", () => {
     assert.deepEqual(first.rows, Array<string>(6).fill(",,"));
   });
 
-  it("a group away this week is left out, in that week only (ProgramReads.groupsAtCamp)", () => {
+  it("a group away this week is left out, in that week only (GeneratedSetup.atCamp)", () => {
     const away = camp({
       ...from,
       groupsAway: [{ week: "w1", group: "g4" }]
