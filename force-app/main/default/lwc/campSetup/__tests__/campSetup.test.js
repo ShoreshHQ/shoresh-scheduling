@@ -2636,7 +2636,7 @@ describe("c-camp-setup", () => {
       expect(q(element, '[data-error="season-name"]')).toBeNull();
     });
 
-    it("CORE-6.43: a season field done but not shown is not left to send again, and no Done line sits under it", async () => {
+    it("CORE-6.44: a season field done but not shown is not left to send again, and no Done line sits under it", async () => {
       const element = await renderSeason();
       saveRow.mockRejectedValueOnce({
         body: {
@@ -4800,7 +4800,7 @@ describe("c-camp-setup", () => {
       saveRow.mockReset();
     });
 
-    it("CORE-6.43: a program's days done but not shown count as done: never marked not saved, the season read again once", async () => {
+    it("CORE-6.44: a program's days done but not shown count as done: never marked not saved, the season read again once", async () => {
       const element = await renderWith();
       const table = q(element, 'c-editable-table[data-id="programs"]');
       saveRow.mockRejectedValueOnce({
@@ -4825,7 +4825,7 @@ describe("c-camp-setup", () => {
       saveRow.mockReset();
     });
 
-    it("CORE-6.43: done but not shown whose read fails too keeps the Done line, and nothing is sent again", async () => {
+    it("CORE-6.44: done but not shown whose read fails too keeps the Done line, and nothing is sent again", async () => {
       const element = await renderWith();
       const table = q(element, 'c-editable-table[data-id="programs"]');
       saveRow.mockRejectedValueOnce({

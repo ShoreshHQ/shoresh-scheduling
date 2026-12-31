@@ -1,5 +1,5 @@
 /**
- * The one way a screen sends a save (CORE-6.43). Every save ends in exactly one of four outcomes,
+ * The one way a screen sends a save (CORE-6.44). Every save ends in exactly one of four outcomes,
  * and the screen says what it does for each; a screen that leaves one out is refused before
  * anything is sent, so no save can be said as "not saved" when it was done, or offered again
  * when no answer came.

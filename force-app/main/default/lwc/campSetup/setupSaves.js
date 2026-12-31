@@ -294,7 +294,7 @@ export function saveForm(
         },
         {
           saved: () => {},
-          // Done (CORE-6.43): the form holds nothing to send again; the Done line stays until a
+          // Done (CORE-6.44): the form holds nothing to send again; the Done line stays until a
           // read shows it.
           doneUnshown: async ({ error, read, result }) => {
             if (result === undefined) {
@@ -507,7 +507,7 @@ async function saveOneRow(page, detail, from) {
       },
       {
         saved: () => {},
-        // Done (CORE-6.43): the table holds nothing to send again; the Done line stays until a read
+        // Done (CORE-6.44): the table holds nothing to send again; the Done line stays until a read
         // shows it.
         doneUnshown: async ({ error, read, result }) => {
           if (result === undefined) {

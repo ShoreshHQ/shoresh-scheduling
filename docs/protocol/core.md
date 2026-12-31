@@ -610,7 +610,7 @@ These never bend for Shoresh.
   the same words as the last time included, and MUST NOT be read again because the screen was only
   drawn again. Screens are moving to one part that does this, `c/said`. Tests: Jest "CORE-6.42"
   (`said`).
-- **CORE-6.43** A save MUST end in exactly one of four outcomes, and every screen that sends one
+- **CORE-6.44** A save MUST end in exactly one of four outcomes, and every screen that sends one
   MUST say what it does for each: saved; done but not shown (the save was done, but the screen
   couldn't be read again, or the online app's door answered so); can't tell (no answer, CORE-6.25);
   refused. A screen that leaves one out MUST be refused before anything is sent (`c/saveSender`
@@ -620,7 +620,7 @@ These never bend for Shoresh.
   once, and a save that adds a record (a table's new row, a new linked choice, a week started)
   MUST NOT be offered to send again. (Review of the new-row fix, 2026-12-31: a door's done-but-unshown
   answer was said as "not saved", left fields to send again, and left Start to say "Someone else
-  started this week".) Tests: Jest "CORE-6.43" (`saveSender`; `campSetup` campSetup.test.js and
+  started this week".) Tests: Jest "CORE-6.44" (`saveSender`; `campSetup` campSetup.test.js and
   electives.test.js; `campLabels`; `generatedSchedule` generatedSchedule.test.js and
   lockScreen.test.js; `specialSchedule`; `manualBuild`). Screens that still save without the sender
   are listed in `docs/engine/bug-map.md` section 4.

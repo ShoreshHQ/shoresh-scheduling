@@ -252,7 +252,7 @@ describe("c-manual-build", () => {
     );
   });
 
-  it("CORE-6.43: a Start done but not shown reads the week again and opens it; Start is not left to press into someone else's week", async () => {
+  it("CORE-6.44: a Start done but not shown reads the week again and opens it; Start is not left to press into someone else's week", async () => {
     getDraft.mockResolvedValue(null);
     startBlankWeek.mockRejectedValueOnce({
       body: {
@@ -273,7 +273,7 @@ describe("c-manual-build", () => {
     );
   });
 
-  it("CORE-6.43: a Start done but not shown whose read fails too keeps the Done line and no Start", async () => {
+  it("CORE-6.44: a Start done but not shown whose read fails too keeps the Done line and no Start", async () => {
     getDraft.mockResolvedValue(null);
     startBlankWeek.mockRejectedValueOnce({
       body: {

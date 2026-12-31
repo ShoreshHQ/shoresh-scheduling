@@ -859,7 +859,7 @@ export default class SpecialSchedule extends LightningElement {
   }
 
   /**
-   * A save of the open schedule through the one sender (CORE-6.43); its answer is the schedule as
+   * A save of the open schedule through the one sender (CORE-6.44); its answer is the schedule as
    * saved. saved(answer) shows it. Done but not shown is done: the schedule is read again once and
    * the screen hears it changed; a read that fails keeps the Done line. No answer, or a refusal, is
    * said (notDone(error); cantTellWords(error) for no answer, when it differs), and with no answer

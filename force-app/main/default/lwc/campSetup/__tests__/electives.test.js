@@ -720,7 +720,7 @@ describe("c-camp-setup: Electives", () => {
     return { details, cells };
   }
 
-  it("CORE-6.43: a new linked choice with no answer says can't tell, is read again, and is never offered to send again", async () => {
+  it("CORE-6.44: a new linked choice with no answer says can't tell, is read again, and is never offered to send again", async () => {
     jest.spyOn(console, "error").mockImplementation(() => {});
     const element = await render();
     const reads = getSeasonSetup.mock.calls.length;
@@ -737,7 +737,7 @@ describe("c-camp-setup: Electives", () => {
     expect(saveLinkedChoice).toHaveBeenCalledTimes(1);
   });
 
-  it("CORE-6.43: a new linked choice done but not shown is done: read again, never offered to send again, no refusal", async () => {
+  it("CORE-6.44: a new linked choice done but not shown is done: read again, never offered to send again, no refusal", async () => {
     const element = await render();
     const reads = getSeasonSetup.mock.calls.length;
     const { details, cells } = await draftWithNoAnswer(element, {

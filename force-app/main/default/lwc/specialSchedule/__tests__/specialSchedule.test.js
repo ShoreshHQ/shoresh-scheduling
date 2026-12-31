@@ -453,7 +453,7 @@ describe("c-special-schedule", () => {
     }
   });
 
-  it("CORE-6.43: a Clear schedule done but not shown never says it wasn't saved, and the schedule is read again", async () => {
+  it("CORE-6.44: a Clear schedule done but not shown never says it wasn't saved, and the schedule is read again", async () => {
     const { element, heard } = await render(dayPlan());
     editor(element).dispatchEvent(
       new CustomEvent("editselect", { detail: { value: "clear" } })
@@ -477,7 +477,7 @@ describe("c-special-schedule", () => {
     expect(heard.changed).toBe(1);
   });
 
-  it("CORE-6.43: an import done but not shown never says it wasn't imported, and the schedule is read again", async () => {
+  it("CORE-6.44: an import done but not shown never says it wasn't imported, and the schedule is read again", async () => {
     const { element } = await render(dayPlan());
     importRow(element).click();
     await flush();
