@@ -83,14 +83,21 @@ holder_state() {
   echo gone
 }
 
+# The worktree this copy of the script is in.
+tree_name() { local t; t=$(cd "$(dirname "$0")/../.." && pwd); echo "${t##*/}"; }
 # Whether the process asking is the holder's: one of the processes recorded as the holder is it or
-# above it. A holder with no record (a copy of this script from before it kept one) can't be told
-# apart, and is let through.
+# above it. `run` records its job, so that is exact. `wait` and `take` record the session, which all
+# its helpers share, so the holder's name must be this worktree's too. A holder with no record (a
+# copy of this script from before it kept one) can't be told apart, and is let through.
 in_turn() {
   [ -d "$LOCK.lock" ] || return 1
   local line p st n=0 mine=" "
   line=$(cat "$LOCK.owner" 2>/dev/null) || return 1
   [ "$(sed -n 1p "$WHO" 2>/dev/null)" = "$line" ] && [ -n "$(sed -n '2,$p' "$WHO")" ] || return 0
+  if ! run_holds "$line"; then
+    st=$(tree_name)
+    case "${line%% *}" in "$st" | "$st"-* | "ready-$st"-*) ;; *) return 1 ;; esac
+  fi
   p=$$
   while [[ $p =~ ^[0-9]+$ ]] && [ "$p" -gt 1 ] && [ "$n" -lt 40 ]; do
     mine+="$p "
@@ -164,8 +171,7 @@ case "${1:-}" in
   mine)
     shift
     if [ -z "${CI:-}" ] && ! in_turn; then
-      tree=$(cd "$(dirname "$0")/../.." && pwd)
-      say "Not run: tests take turns on this Mac. Use: skills/helper-brief/heavy-lock.sh run ${tree##*/} \"what for\" --minutes 3 -- <your command>"
+      say "Not run: tests take turns on this Mac. Use: skills/helper-brief/heavy-lock.sh run $(tree_name) \"what for\" --minutes 3 -- <your command>"
       exit 1
     fi
     [ $# -eq 0 ] || exec "$@"

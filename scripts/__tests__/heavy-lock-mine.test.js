@@ -87,12 +87,18 @@ describe("a test run outside a turn", () => {
     expect([out.status, out.stdout]).toEqual([0, "went\n"]);
   });
 
-  it("goes through for the session that took its turn with wait or take, which records itself", () => {
-    expect(sh(["wait", "me", "tests"]).status).toBe(0);
-    expect(load().stdout).toBe("ran\n");
-    expect(sh(["release", "me"]).status).toBe(0);
-    expect(sh(["take", "me", "tests"]).status).toBe(0);
-    expect(load().stdout).toBe("ran\n");
+  const TREE = path.basename(ROOT);
+  it.each([TREE, `${TREE}-more`, `ready-${TREE}-123`])(
+    "goes through for a turn %s took with wait, which records the session",
+    (name) => {
+      expect(sh(["wait", name, "tests"]).status).toBe(0);
+      expect(load().stdout).toBe("ran\n");
+    }
+  );
+
+  it("is refused while a helper of the same session, in another worktree, has the turn", () => {
+    expect(sh(["take", "elsewhere", "tests"]).status).toBe(0);
+    expect(load().status).toBe(1);
   });
 
   it("goes through for a holder whose copy of the script recorded nothing", () => {

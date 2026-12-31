@@ -1048,7 +1048,8 @@ async function main(argv, root, make = context, work = pieces) {
       since = Date.now();
       return true;
     };
-    const inTurn = async (...step) => (await turn()) && ctx.sh(...step);
+    const inTurn = async (...step) =>
+      (await turn()) ? await ctx.sh(...step) : false;
     const doing = planOnly ? [] : rows;
     for (const [at, { piece, left, name: label }] of doing.entries()) {
       const todo = left();

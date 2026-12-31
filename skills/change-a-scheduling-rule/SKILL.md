@@ -10,8 +10,8 @@ never made again to hide a surprise: they are made again by one command, and you
 About half of a rule's commit is derived files; this recipe makes them, and you check that only
 the areas the rule should reach changed.
 
-Work in your own worktree. On the shared Mac, `source ~/.profile` first, and hold the heavy lock
-(`skills/helper-brief/heavy-lock.sh`) around steps 5, 6, 7 and 8, one at a time.
+Work in your own worktree. On the shared Mac, `source ~/.profile` first, and run each test or build
+command below through `skills/helper-brief/heavy-lock.sh run`.
 
 1. **Write the rule down first.** Add or change its row in the protocol file for its family:
    `docs/engine/protocol.md` (week rules, `GEN-n.m`), `docs/protocol/<family>.md` for ELECT, MEMO,
