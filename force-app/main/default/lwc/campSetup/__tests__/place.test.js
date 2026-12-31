@@ -1251,7 +1251,10 @@ describe("CORE-6.39: other work never takes away what is said of work that wasn'
     const lost = slow(saveRow);
     const gym = newRow("Gym");
     await tell(rows, "save", gym);
+    const readsBefore = getSeasonSetup.mock.calls.length;
     await lost.fail(new Error("The request timed out."));
+    // What is there is read, so the row shows if it was made.
+    expect(getSeasonSetup.mock.calls.length).toBeGreaterThan(readsBefore);
     // Sent again, it would make a second Gym if the first was made: the table isn't given it back.
     expect(gym.onFailure).not.toHaveBeenCalled();
     expect(gym.onDone).toHaveBeenCalled();

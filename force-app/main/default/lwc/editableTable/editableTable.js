@@ -274,6 +274,8 @@ export default class EditableTable extends LightningElement {
   sending = null;
   // Someone else changed a row being saved: the question shown.
   conflict = null;
+  // A new row sent with no answer, until the screen reads whether it was made (giveBackUnsure).
+  unsureAdd = null;
   // Said to screen readers after each save.
   announcement = "";
   // Said once in the console when the screen names an object this table doesn't know.
@@ -383,6 +385,23 @@ export default class EditableTable extends LightningElement {
   set rows(value) {
     this._rows = value || [];
     this.drafts = this.keepTyping(this._rows);
+    this.giveBackUnsure();
+  }
+
+  /**
+   * A new row with no answer, once the screen has read what is there: made after all, it shows
+   * as a row; not there, the words typed for it come back in the blank row (CORE-6.25).
+   */
+  giveBackUnsure() {
+    const unsure = this.unsureAdd;
+    if (!unsure) {
+      return;
+    }
+    this.unsureAdd = null;
+    const name = this.nameOf(unsure.values);
+    if (!this._rows.some((record) => this.nameOf(record) === name)) {
+      this.addRow = { ...unsure, adding: false };
+    }
   }
 
   // ---------- rows ----------
@@ -2261,12 +2280,14 @@ export default class EditableTable extends LightningElement {
 
   /**
    * No answer came, so it may have been saved (CORE-6.25). A new row is never offered to send
-   * again, which could make it twice: the blank row is emptied, and the screen reads what is
-   * there. A change to a row may be sent again as it was (it says what it saw), so it is refused.
+   * again, which could make it twice: the blank row is emptied until the screen has read what is
+   * there, and its words come back only if the row isn't. A change to a row may be sent again as it was (it says what it saw), so it is refused.
    */
   unknown(key) {
     if (key === ADD) {
       const pressed = !!this.addRow.pressed;
+      // Kept aside until the screen has read what is there (giveBackUnsure).
+      this.unsureAdd = this.addRow;
       this.addRow = this.blankRow();
       this.focusAddRow = pressed;
       return;

@@ -1789,6 +1789,38 @@ describe("c-editable-table", () => {
       expect(sent).toHaveLength(1);
     });
 
+    it("CORE-6.25: once read, a new row with no answer that wasn't made gives its words back; one made shows as a row", async () => {
+      const typeAndAdd = async (element, name) => {
+        change(field(element, 2, "Name"), name);
+        change(field(element, 2, "StartTime__c"), "09:00");
+        await flush();
+        allValid(element);
+        addButton(element).click();
+        await flush();
+      };
+      const notMade = render({ columns: COLUMNS, rows: ROWS });
+      const sentA = listen(notMade);
+      await flush();
+      await typeAndAdd(notMade, "Carpool");
+      sentA[0].onUnknown();
+      sentA[0].onDone();
+      await flush();
+      notMade.rows = ROWS;
+      await flush();
+      expect(field(notMade, 2, "Name").value).toBe("Carpool");
+
+      const made = render({ columns: COLUMNS, rows: ROWS });
+      const sentB = listen(made);
+      await flush();
+      await typeAndAdd(made, "Carpool");
+      sentB[0].onUnknown();
+      sentB[0].onDone();
+      await flush();
+      made.rows = [...ROWS, { ...ROWS[0], Id: "new1", Name: "Carpool" }];
+      await flush();
+      expect(field(made, 3, "Name").value || "").toBe("");
+    });
+
     it("keeps the row's week strip shown while the question is open (focus comes back to the tick)", async () => {
       let reply;
       const ask = jest.fn(
