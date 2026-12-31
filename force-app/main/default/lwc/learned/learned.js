@@ -81,6 +81,9 @@ export default class Learned extends LightningElement {
   // Where the cursor goes on the next draw, after what isn't a write (a write's goes by pressed()).
   focusAfter = null;
   reads = 0;
+  // The latest read (load()), and whether the load error's Try again is reading.
+  latest = null;
+  retryingLoad = false;
   _active = false;
 
   @api
@@ -113,23 +116,38 @@ export default class Learned extends LightningElement {
       : buildTerms([]);
   }
 
-  /** Reads what is learned; `again`: the list stays shown while it reads. */
-  async load(again) {
+  /**
+   * Reads what is learned. `again`: the list stays shown while it reads. `withLines`: what changes
+   * with the new lines, in the same drawing, so a button the cursor is on stays until the list it
+   * acts on is shown. An earlier read overtaken by a later one resolves when the latest does.
+   */
+  load(again, withLines) {
     if (!this.campId) {
-      return;
+      return Promise.resolve();
     }
     if (!again) {
       this.status = "loading";
     }
     // Only the latest read shows: an earlier one answering late is dropped.
     this.reads += 1;
-    const read = this.reads;
+    this.latest = this.read(this.reads, withLines);
+    return this.latest;
+  }
+
+  async read(read, withLines) {
+    const overtaken = async () => {
+      await this.latest;
+      if (withLines) {
+        withLines();
+      }
+    };
     try {
       const [answers, events] = await Promise.all([
         getLearned({ campId: this.campId }),
         getLearnedHistory({ campId: this.campId })
       ]);
       if (read !== this.reads) {
+        await overtaken();
         return;
       }
       this.answers = answers || [];
@@ -141,12 +159,21 @@ export default class Learned extends LightningElement {
         speller(this.setup)
       );
       this.status = "ready";
+      this.retryingLoad = false;
+      if (withLines) {
+        withLines();
+      }
     } catch (error) {
       if (read !== this.reads) {
+        await overtaken();
         return;
       }
       this.loadError = failed(NOT_LOADED, error);
       this.status = "error";
+      this.retryingLoad = false;
+      if (withLines) {
+        withLines();
+      }
     }
   }
 
@@ -318,6 +345,8 @@ export default class Learned extends LightningElement {
       saveText: state.pending === "change" ? "Saving..." : "Save",
       retryText: state.pending ? "Trying Again..." : "Try Again",
       busy,
+      // Every button of a busy line says so, and sends nothing (CORE-6.43).
+      busyMark: busy ? "true" : "false",
       error: state.error || ""
     };
   }
@@ -333,8 +362,18 @@ export default class Learned extends LightningElement {
     this.focusAfter = '[data-id="search"]';
   }
 
-  handleRetryLoad() {
-    this.load();
+  /** The load error's Try again stays, busy, while it reads (CORE-6.43). */
+  handleRetryLoad(event) {
+    this.retryingLoad = true;
+    pressed(this, event, {
+      work: () => this.load(true),
+      cursor: () => (this.isError ? '[data-id="retry-load"]' : null),
+      otherwise: HEADING
+    });
+  }
+
+  get retryLoadText() {
+    return this.retryingLoad ? "Trying Again..." : "Try Again";
   }
 
   handleMore() {
@@ -352,8 +391,14 @@ export default class Learned extends LightningElement {
     this.states = { ...this.states, [key]: state };
   }
 
-  handleChange(event) {
+  /** The line pressed, unless a write on it is running: then its buttons send nothing. */
+  idleLineOf(event) {
     const line = this.lineOf(event);
+    return line && !this.stateOf(line.key).pending ? line : null;
+  }
+
+  handleChange(event) {
+    const line = this.idleLineOf(event);
     if (!line) {
       return;
     }
@@ -362,7 +407,7 @@ export default class Learned extends LightningElement {
   }
 
   handleChoice(event) {
-    const line = this.lineOf(event);
+    const line = this.idleLineOf(event);
     if (!line) {
       return;
     }
@@ -373,16 +418,19 @@ export default class Learned extends LightningElement {
   }
 
   handleCancel(event) {
-    this.closeEditor(this.lineOf(event));
+    this.closeEditor(this.idleLineOf(event));
   }
 
   handleEditorKey(event) {
     if (event.key === "Escape") {
-      this.closeEditor(this.lineOf(event));
+      this.closeEditor(this.idleLineOf(event));
     }
   }
 
   closeEditor(line) {
+    if (!line) {
+      return;
+    }
     this.setState(line.key, {});
     this.focusAfter = `[data-id="change"][data-line="${line.key}"]`;
   }
@@ -417,9 +465,9 @@ export default class Learned extends LightningElement {
    * now acting on it, its Try again), else to the heading.
    */
   press(event, kind) {
-    const line = this.lineOf(event);
     // One write at a time on a line: its buttons stay pressable (they keep the cursor) but busy.
-    if (!line || this.stateOf(line.key).pending) {
+    const line = this.idleLineOf(event);
+    if (!line) {
       return;
     }
     const writes = {
@@ -456,13 +504,14 @@ export default class Learned extends LightningElement {
     if (!newId) {
       return this.afterRefused(line);
     }
-    this.setState(line.key, {});
-    this.undos = {
-      ...this.undos,
-      [`changed:${newId}`]: { kind: "change", newId, oldId: line.answerId }
-    };
     this.say("Updated.");
-    await this.load(true);
+    await this.load(true, () => {
+      this.setState(line.key, {});
+      this.undos = {
+        ...this.undos,
+        [`changed:${newId}`]: { kind: "change", newId, oldId: line.answerId }
+      };
+    });
     return this.undoPlace("changed", newId);
   }
 
@@ -473,15 +522,17 @@ export default class Learned extends LightningElement {
     if (!found) {
       return this.afterRefused(line);
     }
-    this.undos = {
-      ...this.undos,
-      [`forgotten:${line.answerId}`]: {
-        kind: "forget",
-        answerId: line.answerId
-      }
-    };
     this.say(`Forgotten. ${line.answer.forgotten}`);
-    await this.load(true);
+    await this.load(true, () => {
+      this.setState(line.key, {});
+      this.undos = {
+        ...this.undos,
+        [`forgotten:${line.answerId}`]: {
+          kind: "forget",
+          answerId: line.answerId
+        }
+      };
+    });
     return this.undoPlace("forgotten", line.answerId);
   }
 
@@ -494,12 +545,14 @@ export default class Learned extends LightningElement {
     if (!ids || !ids.length) {
       return this.afterRefused(line);
     }
-    this.undos = {
-      ...this.undos,
-      [`forgotten:${ids[0]}`]: { kind: "pattern", ids }
-    };
     this.say(`Forgotten. ${forgotten}`);
-    await this.load(true);
+    await this.load(true, () => {
+      this.setState(line.key, {});
+      this.undos = {
+        ...this.undos,
+        [`forgotten:${ids[0]}`]: { kind: "pattern", ids }
+      };
+    });
     return this.undoPlace("forgotten", ids[0]);
   }
 
@@ -535,11 +588,13 @@ export default class Learned extends LightningElement {
     if (!done) {
       return this.afterRefused(line);
     }
-    const undos = { ...this.undos };
-    delete undos[`${line.kind}:${line.answerId}`];
-    this.undos = undos;
     this.say(undo.kind === "change" ? "Changed back." : "Remembered again.");
-    await this.load(true);
+    await this.load(true, () => {
+      this.setState(line.key, {});
+      const undos = { ...this.undos };
+      delete undos[`${line.kind}:${line.answerId}`];
+      this.undos = undos;
+    });
     return this.newestPlace(line);
   }
 
@@ -587,33 +642,22 @@ export default class Learned extends LightningElement {
         refused: (answer) =>
           !answer && `${NOT_SAVED} Someone else changed it just now.`
       });
-      this.setState(line.key, {
-        ...before,
-        pending: null,
-        error: "",
-        retry: null
-      });
+      // Done: `pending` stays until the caller shows the latest with the line's new state.
       if (!found) {
         this.notice = STALE;
         this.say(STALE);
-        await this.load(true);
+        await this.load(true, () => this.setState(line.key, {}));
       }
       return found;
     } catch (error) {
       if (!outcomeKnown(error)) {
-        this.setState(line.key, {
-          ...before,
-          pending: null,
-          error: "",
-          retry: null
-        });
         const said = saveFailed(NOT_SAVED, error, {
           ...maySaid,
           look: LOOK_AT_LIST
         });
         this.notice = said;
         this.say(said);
-        await this.load(true);
+        await this.load(true, () => this.setState(line.key, {}));
         return undefined;
       }
       this.setState(line.key, {

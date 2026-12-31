@@ -38,10 +38,11 @@
         <button
           type="button"
           class="scheduler-item link"
+          aria-busy={retryingLoad}
           data-id="retry-load"
           onclick={handleRetryLoad}
         >
-          Try Again
+          {retryLoadText}
         </button>
       </div>
     </template>
@@ -90,6 +91,7 @@
                   class="scheduler-item link"
                   data-line={line.key}
                   aria-busy={line.busy}
+                  aria-disabled={line.busyMark}
                   data-id="retry"
                   onclick={handleRetry}
                 >
@@ -125,6 +127,7 @@
                       class="scheduler-item link"
                       aria-label={line.undoLabel}
                       aria-busy={line.busy}
+                      aria-disabled={line.busyMark}
                       data-line={line.key}
                       data-id="undo"
                       onclick={handleUndo}
@@ -137,6 +140,7 @@
                       type="button"
                       class="scheduler-item link"
                       aria-label={line.changeLabel}
+                      aria-disabled={line.busyMark}
                       data-line={line.key}
                       data-id="change"
                       onclick={handleChange}
@@ -150,6 +154,7 @@
                       class="scheduler-item link"
                       aria-label={line.forgetLabel}
                       aria-busy={line.busy}
+                      aria-disabled={line.busyMark}
                       data-line={line.key}
                       data-id="forget"
                       onclick={handleForget}
@@ -176,6 +181,7 @@
                       type="button"
                       class={choice.className}
                       aria-pressed={choice.pressed}
+                      aria-disabled={line.busyMark}
                       data-line={line.key}
                       data-choice-of={line.key}
                       data-value={choice.value}
@@ -192,6 +198,7 @@
                       type="button"
                       class="scheduler-item scheduler-item_primary"
                       aria-busy={line.busy}
+                      aria-disabled={line.busyMark}
                       data-line={line.key}
                       data-id="save"
                       onclick={handleSave}
@@ -202,6 +209,7 @@
                   <button
                     type="button"
                     class="scheduler-item link"
+                    aria-disabled={line.busyMark}
                     data-line={line.key}
                     data-id="cancel"
                     onclick={handleCancel}

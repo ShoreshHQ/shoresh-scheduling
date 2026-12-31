@@ -307,20 +307,24 @@ describe("press() in tests", () => {
   it("CORE-6.43: fails when the cursor is on nothing while the work runs", async () => {
     const element = mount();
     const save = $(element, '[data-id="save"]');
-    // Disabled while it works, then given back with the cursor put back: only the wait is wrong.
-    save.addEventListener("click", () => {
-      save.blur();
-      flush().then(() => save.focus());
-    });
-    await expect(press(save)).rejects.toThrow(/while its work ran/);
+    // Disabled while it works: the cursor drops to the page for the whole wait.
+    save.addEventListener("click", () => save.blur());
+    await expect(press(save)).rejects.toThrow(
+      /round 1, .*on nothing \(the button was blurred to nothing\)/
+    );
   });
 
-  it("CORE-6.43: fails when the cursor ends on nothing after the work", async () => {
+  it("CORE-6.43: fails when the button is taken away later in the wait, and says so", async () => {
     const element = mount();
     const save = $(element, '[data-id="save"]');
-    save.addEventListener("click", () => flush().then(() => save.remove()));
+    // Taken away well into the work (as a list reread redraws it), never put back.
+    save.addEventListener("click", () =>
+      flush()
+        .then(flush)
+        .then(() => save.remove())
+    );
     await expect(press(save)).rejects.toThrow(
-      /after its work, .* left the cursor on nothing/
+      /round \d, .*on nothing \(the button was .*taken away/
     );
   });
 
