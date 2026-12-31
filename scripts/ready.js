@@ -189,6 +189,12 @@ function onlyScripts(before, after) {
   }
 }
 
+/** The heading over the walks to run: each here, in a turn of one's own. */
+function walkAdvice(root) {
+  const lock = path.join(root, "skills/helper-brief/heavy-lock.sh");
+  return `Walks that name a screen you changed. Run each here: ${lock} run ${path.basename(root)} "walk" -- sh -c 'cd cloudflare && node app/build.ts && node --test --import ./test/limit.ts <file>'`;
+}
+
 // ---------------------------------------------------------------------------- the record
 
 /** Which `ready` made a pass: one made by another copy of it, or of what it runs by, is dropped. */
@@ -1117,10 +1123,7 @@ async function main(argv, root, make = context, work = pieces) {
     "Only GitHub can check (not passed until it does)",
     onlyGitHub(changed, ctx.filters)
   );
-  list(
-    "Walks that name a screen you changed. Run one by itself (cd cloudflare && node app/build.ts && node --test --import ./test/limit.ts <file>), or walk the pushed wip/ branch on GitHub",
-    walks
-  );
+  list(walkAdvice(root), walks);
   if (planOnly) return 0;
   if (only && !failed.length && !notHere.some((n) => n.blocks)) {
     console.log(
@@ -1161,6 +1164,7 @@ module.exports = {
   jestUnits,
   workerUnits,
   walksFor,
+  walkAdvice,
   unproved,
   onlyGitHub,
   jestPassed,

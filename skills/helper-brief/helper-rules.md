@@ -62,6 +62,8 @@ confirms a change; it is not where we find out it is broken (`docs/ci-setup.md`,
 
 - Current `main` merged in, everything committed, then `npm run ready`. Push only when it says
   Ready. It names what only GitHub can check; run a walk it names for your screen here.
+- While building in `cloudflare/` or `screens/`, check types with `npm run types` (in `cloudflare/`):
+  one `tsc -p` leaves out `screens/`.
 - It runs everything it picked and lists every failure at once, each with the command that reruns
   it. Fix and rerun here until it passes; only then push. After three rounds on the same failure,
   stop patching and find the cause.

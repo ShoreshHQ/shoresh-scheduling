@@ -47,11 +47,12 @@ camp or community organization runs today (step 3). The strategy lives in the wi
 - **No agent comments on a pull request**, in any form: when something is wrong, fix it, or send
   it to whoever is fixing it (Greg, 2026-12-30).
 - **One test run at a time on this Mac, across all sessions** (Greg, 2026-12-30): every test run,
-  one file included, and every heavy build goes through `skills/helper-brief/heavy-lock.sh run`;
-  the worker limits still apply.
+  one file included, and every heavy build (Rust, WebAssembly, the app's build before a walk) goes
+  through `skills/helper-brief/heavy-lock.sh run`; the worker limits still apply.
 - Helpers are for build pieces, independent review, and noisy searches, split by what each
-  needs to know, never by job title. At most 2 to 4 that build or test on this Mac at once;
-  helpers whose heavy work runs on GitHub, or who only read, don't count.
+  needs to know, never by job title. At most 2 to 4 helpers whose work builds or tests on this Mac
+  are open at once (their runs still take turns); those who only read, or whose heavy work runs on
+  GitHub, don't count.
 - **Pause to look at the architecture at set points** (Greg, 2026-12-24: "every now and again we need
   to pause and make sure that our architecture and the system around the code base and the way that
   the code is operating is working as expected and improving it"). Run `skills/architecture-check`
@@ -63,12 +64,12 @@ camp or community organization runs today (step 3). The strategy lives in the wi
   says what each skill changed.
 - A helper quiet for 30 minutes gets its PR's CI checked by the coordinator (2026-11-01: a failure
   sat unseen for 4 hours).
-- While work runs, Greg gets one plain line every 45 minutes (what finished, what is running, what it
-  waits for); otherwise a message only for a decision, a finished piece or a correction, and each
-  question once (2026-12-24, 12-30).
-- **Greg's corrections travel** (2026-12-30): whoever hears one records his exact words, adds no
-  exception and tells the coordinator, who tells every running session and fixes the rule at its
-  source in the same step.
+- While work runs, the coordinator alone sends Greg one plain line every 45 minutes (what finished,
+  what is running, what it waits for); otherwise he gets a message only for a decision, a finished
+  piece or a correction, and each question once (2026-12-24, 12-30).
+- **Greg's corrections travel** (2026-12-30): whoever hears one records his exact words, with the
+  date, in the file that holds the rule, adds no exception and tells the coordinator, who tells every
+  running session and fixes the rule at its source in the same step.
 - **A failure that costs a round leaves something behind.** Whoever fixes it also stops that kind of
   failure from coming back, in the same PR or a linked one: a check where one can catch it, otherwise one line in the
   right rules file. The PR says which. A one-off outside our control (GitHub down) is only noted

@@ -85,19 +85,31 @@ holder_state() {
 
 # The worktree this copy of the script is in.
 tree_name() { local t; t=$(cd "$(dirname "$0")/../.." && pwd); echo "${t##*/}"; }
+# Whether holder $1 (a worktree's name, or that with more after it, or ready's) is this worktree:
+# the longest of the repository's worktree names that fits it must be this one, so `look` is not
+# let through on the turn of `look-joined`.
+names_this_tree() {
+  local dir name=${1#ready-} mine w best=""
+  dir=$(cd "$(dirname "$0")/../.." && pwd)
+  mine=${dir##*/}
+  while IFS= read -r w; do
+    w=${w##*/}
+    case "$name" in "$w" | "$w"-*) [ ${#w} -le ${#best} ] || best=$w ;; esac
+  done <<<"$mine
+$(git -C "$dir" worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p' || true)"
+  [ "$best" = "$mine" ]
+}
 # Whether the process asking is the holder's: one of the processes recorded as the holder is it or
 # above it. `run` records its job, so that is exact. `wait` and `take` record the session, which all
 # its helpers share, so the holder's name must be this worktree's too. A holder with no record (a
-# copy of this script from before it kept one) can't be told apart, and is let through.
+# copy of this script from before it kept one) can't be told apart, and is refused. A changed SHELL
+# or clock language inside a turn would change `ps`'s start times and refuse its own tests.
 in_turn() {
   [ -d "$LOCK.lock" ] || return 1
   local line p st n=0 mine=" "
   line=$(cat "$LOCK.owner" 2>/dev/null) || return 1
-  [ "$(sed -n 1p "$WHO" 2>/dev/null)" = "$line" ] && [ -n "$(sed -n '2,$p' "$WHO")" ] || return 0
-  if ! run_holds "$line"; then
-    st=$(tree_name)
-    case "${line%% *}" in "$st" | "$st"-* | "ready-$st"-*) ;; *) return 1 ;; esac
-  fi
+  [ "$(sed -n 1p "$WHO" 2>/dev/null)" = "$line" ] && [ -n "$(sed -n '2,$p' "$WHO")" ] || return 1
+  run_holds "$line" || names_this_tree "${line%% *}" || return 1
   p=$$
   while [[ $p =~ ^[0-9]+$ ]] && [ "$p" -gt 1 ] && [ "$n" -lt 40 ]; do
     mine+="$p "
@@ -132,6 +144,14 @@ short() { [[ $1 =~ ^[0-9]+$ ]] && [ "$1" -le 3 ]; }
 # else the first short one, else the first in line. An older copy's ticket states no minutes, so it
 # is a longer one. Two who disagree for an instant are kept apart by the mkdir.
 next_ticket() {
+  local next
+  next=$(chosen_ticket)
+  # An older copy (four lines, not five) goes only when it is first: choosing one further back
+  # would leave the lock free for ever, so the first in line has it.
+  [ -z "$next" ] || [ "$next" = "${LIVE[0]}" ] || [ "$(($(wc -l <"$next")))" -ge 5 ] || next=${LIVE[0]}
+  echo "$next"
+}
+chosen_ticket() {
   local f sec now last first=""
   now=$(date +%s)
   last=$(cat "$QUEUE/.long" 2>/dev/null || echo 0)
@@ -157,6 +177,22 @@ drop_queue() {
   rm -f "$QUEUE/.long"
   rmdir "$QUEUE" 2>/dev/null || true
 }
+# What the job $1 started, however far down and in whatever process group: the programs noted
+# before (in NOTED, "pid|start" a line) that still run, and their and the job's children now. One
+# whose parent ends before a look has seen it is missed.
+NOTED=""
+look() {
+  NOTED=$(awk -v job="$1" '
+    FNR == NR { if (split($0, a, "|") == 2) old[a[1]] = a[2]; next }
+    { pid = $1; parent[pid] = $2; sub(/^ *[0-9]+ +[0-9]+ +/, ""); sub(/ *$/, ""); start[pid] = $0 }
+    END {
+      mine[job] = 1
+      for (p in old) if (start[p] == old[p]) mine[p] = 1
+      do { more = 0; for (p in parent) if (!(p in mine) && (parent[p] in mine)) { mine[p] = 1; more = 1 } } while (more)
+      for (p in mine) if (p != job && (p in start)) print p "|" start[p]
+    }' <(printf '%s\n' "$NOTED") <(ps -axo pid=,ppid=,lstart=))
+}
+
 # Lets go of the lock, whose holder's line is $1, noting when a longer job finished.
 let_go() {
   if ! short "$(minutes_of "$1")"; then
@@ -171,7 +207,7 @@ case "${1:-}" in
   mine)
     shift
     if [ -z "${CI:-}" ] && ! in_turn; then
-      say "Not run: tests take turns on this Mac. Use: skills/helper-brief/heavy-lock.sh run $(tree_name) \"what for\" --minutes 3 -- <your command>"
+      say "Not run: tests take turns on this Mac. Use: $(cd "$(dirname "$0")" && pwd)/heavy-lock.sh run $(tree_name) \"what for\" [--minutes N] -- <your command>"
       exit 1
     fi
     [ $# -eq 0 ] || exec "$@"
@@ -217,6 +253,10 @@ case "$1" in
       echo "Not yours to let go: held by $(holder)" >&2
       exit 1
     fi
+    if run_holds "$(holder)" && [ "$(holder_state)" = alive ]; then
+      echo "Not let go: the job \`run\` started still runs, and the turn ends by itself when it does." >&2
+      exit 1
+    fi
     let_go "$(holder)"
     ;;
   wait | run)
@@ -256,6 +296,7 @@ case "$1" in
       rm -f "$MINE" "$QUEUE/.new.$$"
       drop_queue
       [ "$taken" = 1 ] && [ "$keep" = 0 ] || return 0
+      [ -z "$NOTED" ] || return 0
       [ -z "$child" ] || ! kill -0 -- "-$child" 2>/dev/null || return 0
       [ ! -s "$LOCK.owner" ] || [ "$(holder)" = "$line" ] || return 0
       let_go "$line"
@@ -432,13 +473,26 @@ case "$1" in
     set +m
     echo "$child|$(started "$child")" >>"$WHO" 2>/dev/null || true
     awake=0 prev=$SECONDS stopped_at="" over_said=0 left=0
-    while kill -0 -- "-$child" 2>/dev/null; do
+    recorded=" "
+    look "$child"
+    while kill -0 -- "-$child" 2>/dev/null || [ -n "$NOTED" ]; do
+      # Kept beside the job in the record, so they count should this script be killed.
+      while IFS= read -r p; do
+        [ -z "$p" ] || [[ $recorded == *" ${p%%|*} "* ]] || { echo "$p" >>"$WHO" && recorded+="${p%%|*} "; } 2>/dev/null || true
+      done <<<"$NOTED"
       if [ "$interrupted" != 0 ]; then
+        signal=""
         if [ -z "$stopped_at" ]; then
           stopped_at=$SECONDS
-          kill -s "$((interrupted - 128))" -- "-$child" 2>/dev/null || true
+          signal=$((interrupted - 128))
         elif [ $((SECONDS - stopped_at)) -ge "$KILLWAIT" ]; then
-          kill -s KILL -- "-$child" 2>/dev/null || true
+          signal=KILL
+        fi
+        if [ -n "$signal" ]; then
+          kill -s "$signal" -- "-$child" 2>/dev/null || true
+          while IFS='|' read -r p st; do
+            [ -z "$p" ] || kill -s "$signal" "$p" 2>/dev/null || true
+          done <<<"$NOTED"
         fi
       fi
       tick
@@ -450,9 +504,10 @@ case "$1" in
       fi
       if ! kill -0 "$child" 2>/dev/null; then
         left=$((left + 1))
-        [ "$left" != 3 ] || say "The command has ended, but programs it started still run (process ids: $(pgrep -g "$child" | tr '\n' ' ')). The turn is kept until they end."
+        [ "$left" != 3 ] || say "The command has ended, but programs it started still run (process ids: $({ pgrep -g "$child"; printf '%s\n' "$NOTED" | cut -d'|' -f1; } | sort -un | tr '\n' ' ')). The turn is kept until they end."
       fi
       sleep "$POLL" || true
+      look "$child"
     done
     code=0
     wait "$child" || code=$?

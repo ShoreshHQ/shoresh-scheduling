@@ -5,10 +5,11 @@ description: Walk the full app's real screens in a browser on GitHub's Linux run
 
 # Walk the real screens on GitHub
 
-"A piece may run once on GitHub, and only after passing here" (Greg, 2026-12-30). Write and fix a
+A piece may run once on GitHub, and only after passing here (Greg, 2026-12-30). Write and fix a
 walk, or a screen's pictures, on the Mac in a turn (`heavy-lock.sh run`). Then the piece has one run
-here, on a commit that passed `npm run ready`; the whole walk runs once more on the batch, as its
-pull request's own check.
+here, on a commit that passed `npm run ready` and on which its walk passed on the Mac (`ready` runs
+only the walk files that changed). The whole walk runs once more on the batch, as its pull request's
+own check.
 
 `.github/workflows/walk-screens.yml` builds the browser's core and the app from a pushed branch and
 runs `npm run app:test` in the runner's Chrome, on three machines that each take a third of the test

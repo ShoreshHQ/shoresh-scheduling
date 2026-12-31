@@ -1,4 +1,0 @@
-# Tests take turns on this Mac, one run at a time (VENTURE-RULES.md): every test program and
-# `cargo run` outside a turn is refused, with the command to use. GitHub (CI set) is never affected.
-[target.'cfg(not(target_arch = "wasm32"))']
-runner = "../skills/helper-brief/heavy-lock.sh mine"
