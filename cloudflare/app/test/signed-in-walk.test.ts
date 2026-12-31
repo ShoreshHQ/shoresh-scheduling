@@ -76,10 +76,7 @@ describe("the app on a camp's own site, walked", () => {
         await page.reload();
         await page.locator(BUILT_CELL).first().waitFor();
         await page.waitForTimeout(1200);
-        assert.deepEqual(
-          await page.locator(BUILT_CELL).allInnerTexts(),
-          cells
-        );
+        assert.deepEqual(await page.locator(BUILT_CELL).allInnerTexts(), cells);
       },
       { at }
     ));
@@ -94,7 +91,9 @@ describe("the app on a camp's own site, walked", () => {
         });
         await page.reload();
         await page
-          .getByText("This camp's records can't be read, so nothing was changed.")
+          .getByText(
+            "This camp's records can't be read, so nothing was changed."
+          )
           .waitFor();
         await picture(page, "signed-in-3-unread");
       },

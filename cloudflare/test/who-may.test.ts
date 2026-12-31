@@ -291,7 +291,20 @@ describe("every address there is", () => {
   it("takes this method and needs this", async () => {
     const local = place.camp();
     const response = await local.send(`${place.server().url}/local/routes`, {});
-    assert.deepEqual(await response.json(), [
+    const routes = (await response.json()) as [string, string, string][];
+    // The whole app's own files are in a folder named for its build, too many to list here and
+    // named anew by each change: every one is asked for, and needs only to see the camp.
+    const ofTheApp = routes.filter(([address]) =>
+      /^\/v\/[0-9a-f]{12}\//.test(address)
+    );
+    assert.ok(ofTheApp.length > 10);
+    for (const [address, method, needs] of ofTheApp) {
+      assert.deepEqual([method, needs], ["GET", "seeCamp"], address);
+    }
+    const rest = routes.filter(
+      ([address]) => !ofTheApp.some(([one]) => one === address)
+    );
+    assert.deepEqual(rest, [
       ["/", "GET", "seeCamp"],
       ["/page.css", "GET", "seeCamp"],
       ["/page.js", "GET", "seeCamp"],
@@ -307,6 +320,8 @@ describe("every address there is", () => {
       ["/files/jetbrains-mono-latin-500-normal.woff2", "GET", "seeCamp"],
       ["/files/OFL-Inter.txt", "GET", "seeCamp"],
       ["/files/OFL-JetBrainsMono.txt", "GET", "seeCamp"],
+      ["/app", "GET", "seeCamp"],
+      ["/app/", "GET", "seeCamp"],
       ["/records/read", "POST", "seeCamp"],
       ["/records/save", "POST", "changeCamp"],
       ["/camp/read", "POST", "seeCamp"],

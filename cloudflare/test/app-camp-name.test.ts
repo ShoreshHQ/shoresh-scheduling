@@ -1,6 +1,6 @@
 /**
  * What a tab keeps of a camp is found again by the camp's fixed name, not by the address of the file it
- * came from, which changes with every build (app/page/start.ts); and the page starts the engine's file
+ * came from, which changes with every build (app/page/start.ts); and the page (app/page/open-app.ts) starts the engine's file
  * coming as the page opens, before the camp is read.
  */
 import assert from "node:assert/strict";
@@ -84,23 +84,26 @@ describe("why what a tab kept isn't used", () => {
 });
 
 describe("the page that opens a camp", () => {
-  const start = readFileSync(
-    path.resolve(import.meta.dirname, "../app/page/start.ts"),
-    "utf8"
-  );
+  const source = (name: string): string =>
+    readFileSync(
+      path.resolve(import.meta.dirname, `../app/page/${name}`),
+      "utf8"
+    );
+  const start = source("start.ts");
+  const open = source("open-app.ts");
 
   it("keeps a camp by its fixed name, never by the build's own address", () => {
     assert.match(start, /nameOf\(key\)/);
     assert.match(
       start,
-      /campInThisTab\(\s*\{ kind: "preview", file: `\$\{ASSETS\}camps\/\$\{key\}\.json` \}/
+      /openApp\(\s*\{ kind: "preview", file: `\$\{ASSETS\}camps\/\$\{key\}\.json` \}/
     );
   });
 
   it("starts the engine's file coming before the camp is read, so no first question waits to start it", () => {
-    const warmed = start.indexOf("core.warm()");
-    const read = start.indexOf("camp.seasons()");
-    const answers = start.indexOf("answerWith(withLinkedGiven(doorOver(camp)");
+    const warmed = open.indexOf("core.warm()");
+    const read = open.indexOf("camp.seasons()");
+    const answers = open.indexOf("answerWith(withLinkedGiven(doorOver(camp)");
     assert.ok(warmed > 0 && warmed < answers, "before any call is answered");
     assert.ok(answers < read, "and so before the camp is read");
   });

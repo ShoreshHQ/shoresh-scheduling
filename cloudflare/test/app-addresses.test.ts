@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, describe, it, mock } from "node:test";
 import { appCamps, testCamps } from "../app/camps.ts";
-import { buildApp, RESOURCES } from "../app/build.ts";
+import { buildApp, campSite, RESOURCES } from "../app/build.ts";
 import { readWorkbook } from "../app/page/read-workbook.ts";
 
 const APP = path.resolve(import.meta.dirname, "../app");
@@ -176,4 +176,30 @@ describe("the addresses the page asks for", () => {
       }
     });
   }
+
+  it("each is there from a camp's own page, at /app/", async () => {
+    const site = await campSite();
+    const [, id = ""] =
+      /\/v\/([0-9a-f]{12})\//.exec([...site.keys()].join()) ?? [];
+    const wanted = (all ??= await asked()).filter(
+      // The preview's alone: its made-up camps' files.
+      (one) => !one.startsWith("camps/")
+    );
+    assert.ok(wanted.length > 10, "the check looks at something");
+    for (const one of wanted) {
+      const address = (
+        one.startsWith("\0") ? one.slice(1) : `../v/build-id-here/${one}`
+      ).replaceAll("build-id-here", id);
+      const { pathname } = new URL(address, "http://camp.example/app/");
+      assert.ok(
+        site.has(pathname),
+        `the page asks for ${address}, which the Worker doesn't carry`
+      );
+    }
+    for (const [address, content] of site) {
+      if (typeof content === "string") {
+        assert.ok(!content.includes("build-id-here"), address);
+      }
+    }
+  });
 });

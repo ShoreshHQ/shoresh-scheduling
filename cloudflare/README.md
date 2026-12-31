@@ -11,7 +11,8 @@ today: the free plan gives a Worker too little time for it (below). So `POST /we
 proof that the core runs, byte for byte, in the program Cloudflare runs Workers in. What a Worker is
 for here is the camp's records, for the people the camp let in.
 
-That week is its one screen so far. It runs **only on the computer you start it on**. What comes later, and what is
+That week is its front page so far. The whole app is at `/app/`, on a camp of its own that starts empty and is
+still kept in the browser tab (`app/README.md`, "On a camp's own site"). It runs **only on the computer you start it on**. What comes later, and what is
 only true of Cloudflare:
 `docs/conversion/cloudflare.md`.
 
@@ -26,14 +27,15 @@ account and no real sign-in. On the shared Mac, `source ~/.profile` first.
 ./build-wasm.sh
 ./build-wasm.sh --features live --target-dir target/live
 
-# 2. Start the Worker (from cloudflare/)
+# 2. Start the Worker (from cloudflare/; the whole app is built with the repo's own packages, one folder up)
+(cd .. && npm ci)
 npm ci
 npm run dev
 ```
 
 It puts one made-up camp in (kept in `.wrangler/state` between runs), signs you in as a made-up owner,
 as Cloudflare Access would (`local/access.ts`), and says `Ready` with the address of the camp's week.
-Open it in a browser. `npm run dev -- --afresh` puts the camp back as it was, not built yet. After
+It gives the whole app's address too. Open it in a browser. `npm run dev -- --afresh` puts the camp back as it was, not built yet. After
 changing anything in `page/` or `../screens/`, start it again.
 
 The core can be asked by itself too. In another window, from `cloudflare/`, build the

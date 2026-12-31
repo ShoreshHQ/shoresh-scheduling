@@ -644,6 +644,15 @@ jobs:
         with:
           name: cloudflare-wasm
           path: ${{ github.workspace }}/core/target
+      # "What a week costs" starts the Worker, which carries the whole app and its licences: those are
+      # read from the crates the core was built with and the Rust it was built by.
+      - uses: actions/download-artifact@v8
+        with:
+          name: cloudflare-crates
+          path: ~/.cargo/registry/src
+      - name: The Rust pinned in core/rust-toolchain.toml, whose library's licences the page gives
+        working-directory: core
+        run: rustup toolchain install
       - run: npm ci
       - name: The repo's own packages, whose types the real screens' build is checked against
         working-directory: .

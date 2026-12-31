@@ -1,0 +1,57 @@
+<!doctype html>
+<!-- The app on a camp's own site (build.ts, campSite): index.html's opening, with one camp, so no way
+     back to a choice of them and nothing about a preview. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Shoresh</title>
+    <link rel="icon" href="data:," />
+    <link rel="license" href="../v/build-id-here/licences.txt" />
+    <script src="../v/build-id-here/opening.js" async></script>
+    <script src="../v/build-id-here/app.js" defer></script>
+  </head>
+  <!-- data-terms: the terms are written for the app in Salesforce, so Settings leaves them out here
+       until there are some for this page ("shown"; page/settings.ts). -->
+  <body
+    bgcolor="#f3f5f2"
+    text="#26231b"
+    link="#1f6651"
+    vlink="#1f6651"
+    data-terms="not-this-pages"
+  >
+    <!-- Goes when the app is up. Ordinary text in the middle of the page, with every look in attributes:
+         it needs no other file, so it can be read whichever never came, in high contrast too. -->
+    <div id="opening" align="center">
+      <font
+        face="Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif"
+      >
+        <br />
+        <svg
+          width="40"
+          height="40"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M12 4 2.5 20h19L12 4z"></path>
+          <path d="M12 11.5 8.5 20M12 11.5l3.5 8.5"></path>
+          <path d="M10.5 3 12 4l1.5-1"></path>
+        </svg>
+        <div role="status">
+          <h4 role="heading" aria-level="1" data-part="title">
+            Opening Shoresh
+          </h4>
+          <p data-part="how"></p>
+        </div>
+        <p data-part="reload"><a href="">Reload</a></p>
+      </font>
+    </div>
+    <noscript>Shoresh needs JavaScript turned on in this browser.</noscript>
+    <link rel="stylesheet" href="../v/build-id-here/app.css" />
+  </body>
+</html>

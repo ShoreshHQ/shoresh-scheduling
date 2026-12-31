@@ -602,7 +602,7 @@ describe("CORE-6.25: every call of the door, by what it does when it can't read 
       assert.ok(isSaidDone(error), `refused: ${String(error)}`);
     });
   }
-  // The page asks through one more door (app/page/start.ts), which adds to each run it is answered.
+  // The page asks through one more door (app/page/open-app.ts), which adds to each run it is answered.
   for (const [name, setup] of Object.entries(SAYS_DONE)) {
     it(`CORE-6.25: said as done on the page: ${name}`, async () => {
       const { withLinkedGiven } = await seatsOnThePage();
