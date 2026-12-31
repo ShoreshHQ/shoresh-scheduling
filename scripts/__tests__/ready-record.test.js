@@ -272,6 +272,101 @@ describe("CI-15: ready does here what the jobs it stands in for do", () => {
     );
   });
 
+  // The comparison as ready runs it, on a small repository. Like the real one, its Jest takes
+  // every .js file in a __tests__ folder, and *.test.js anywhere.
+  it("a file Jest takes for a test and git's listing doesn't fails here, as on GitHub, through the same script", () => {
+    const { execFileSync, spawnSync } = require("child_process");
+    const root = fs.realpathSync(
+      fs.mkdtempSync(path.join(os.tmpdir(), "found-"))
+    );
+    made.push(root);
+    const write = (file, text = "") => {
+      fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+      fs.writeFileSync(path.join(root, file), text);
+    };
+    for (const file of ["ci-split.js", "ci-test-files.sh"]) {
+      const from = path.join(ROOT, "scripts", file);
+      if (fs.existsSync(from)) write(`scripts/${file}`, fs.readFileSync(from));
+    }
+    write(
+      "cloudflare/package.json",
+      JSON.stringify({ scripts: { test: 'node --test "test/*.test.ts"' } })
+    );
+    write("cloudflare/test/a.test.ts");
+    write("scripts/__tests__/a.test.js");
+    write(
+      "node_modules/.bin/sfdx-lwc-jest",
+      `#!/bin/sh\nfind "${root}/scripts" -path "*/__tests__/*.js" -o -name "*.test.js"\n`
+    );
+    fs.chmodSync(path.join(root, "node_modules/.bin/sfdx-lwc-jest"), 0o755);
+    write(".gitignore", "node_modules\n");
+    const git = (...args) => execFileSync("git", args, { cwd: root });
+    git("init", "-q");
+    git("add", "-A");
+    const compare = () =>
+      of(kinds(), "every test file is found")
+        .steps(["x"])
+        .map(([cmd, args, { env }]) => {
+          const out = spawnSync(cmd, args, {
+            cwd: root,
+            env: { ...process.env, ...env },
+            encoding: "utf8",
+            timeout: 30000
+          });
+          return [out.status, out.stdout + out.stderr];
+        });
+    expect(compare()).toEqual([
+      [0, expect.stringContaining("jest: both listings")],
+      [0, expect.stringContaining("cloudflare: both listings")]
+    ]);
+    // Outside __tests__ a test still runs, and both lists have it.
+    write("scripts/foo.test.js");
+    git("add", "-A");
+    expect(compare()[0][0]).toBe(0);
+    write("scripts/__tests__/helper.js");
+    git("add", "-A");
+    expect(compare()[0]).toEqual([
+      1,
+      expect.stringContaining("scripts/__tests__/helper.js is listed by")
+    ]);
+    // GitHub's two gathering jobs list the files by that script too, and by nothing else.
+    for (const [job, suite] of [
+      ["jest", "jest"],
+      ["cloudflare", "cloudflare"]
+    ]) {
+      const step = flows["ci.yml"].jobs[job].steps.find(
+        (s) => s.name === "Every test file ran in exactly one part"
+      );
+      expect(step.run).toContain(`bash scripts/ci-test-files.sh ${suite} >`);
+      expect(step.run).not.toMatch(/git ls-files|\bls /);
+    }
+    expect(record.DECIDES.test("scripts/ci-test-files.sh")).toBe(true);
+  });
+
+  it("scans the connector when Code Analyzer's own settings change, in a piece too", () => {
+    const ctx = ready.context(ROOT, "HEAD", "");
+    made.push(ctx.tmp);
+    ctx.piece = true;
+    const scan = of(ready.pieces(ctx), "Code Analyzer on the connector");
+    const picks = (file) => scan.select([file]).size;
+    expect(
+      ["code-analyzer.yml", "connect/week.js", "docs/x.md"].map(picks)
+    ).toEqual([1, 1, 0]);
+  });
+
+  it("starts sf the way GitHub's connector job does, in a piece too", async () => {
+    const ctx = ready.context(ROOT, "HEAD", "");
+    made.push(ctx.tmp);
+    ctx.piece = true;
+    const start = of(ready.pieces(ctx), "the connector starts sf");
+    expect(start.select(["connect/client.js"]).size).toBe(1);
+    const [[cmd, [flag, code]]] = start.steps(["x"]);
+    const theirs = flows["ci-mac.yml"].jobs.connector.steps.at(-1).run;
+    const plain = (text) => text.replace(/\s+/g, "");
+    expect([cmd, flag]).toEqual(["node", "-e"]);
+    expect(plain(theirs)).toBe(plain(`node -e "${code}"`));
+  });
+
   it("finds a code file git ignores, and not what a build leaves", () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "ignored-"));
     made.push(root);
@@ -306,7 +401,7 @@ describe("CI-15: ready does here what the jobs it stands in for do", () => {
 describe("CI-15: a step that changes what it runs is noticed", () => {
   // Only names are listed, so a step could keep its name and do more. When this fails: make
   // ready.js do what the changed step now does (or move the job to STAYS), then put the new value.
-  const SEEN = "83dc37081b684f82";
+  const SEEN = "70cdb40e0bd2e2a0";
 
   it("holds the covered steps, and the scripts they call, as last compared with ready.js", () => {
     const steps = covered.map(([, file, id]) => {

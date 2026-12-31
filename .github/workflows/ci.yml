@@ -159,7 +159,7 @@ jobs:
         # fails on one that ran in none, in two, or that does not exist (scripts/ci-split.js).
         # And ci-split.js's own listing must equal git's, which shares no code with it.
         run: |
-          git ls-files | grep -E '\.(test|spec)\.js$' | grep -vE '/__tests__/data/|^rulebook/differential/|^cloudflare/' > "$RUNNER_TEMP/exist.txt"
+          bash scripts/ci-test-files.sh jest > "$RUNNER_TEMP/exist.txt"
           node scripts/ci-split.js prove jest parts "$RUNNER_TEMP/exist.txt"
       - name: The engines' branch coverage, all parts together
         # Fails if an engine's branch coverage drops under its line in jest.config.js
@@ -787,7 +787,7 @@ jobs:
         # fails on one that ran in none, in two, or that does not exist (scripts/ci-split.js).
         # And ci-split.js's own listing must equal the shell's, which shares no code with it.
         run: |
-          ls cloudflare/test/*.test.ts > "$RUNNER_TEMP/exist.txt"
+          bash scripts/ci-test-files.sh cloudflare > "$RUNNER_TEMP/exist.txt"
           node scripts/ci-split.js prove cloudflare parts "$RUNNER_TEMP/exist.txt"
 
   screens-changes:

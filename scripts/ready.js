@@ -557,17 +557,11 @@ function pieces(ctx) {
   // Each suite's own list against git's, which shares no code with it, as GitHub's gathering jobs do.
   check("every test file is found", any, {
     steps: () =>
-      [
-        [
-          "jest",
-          "git ls-files | grep -E '\\.(test|spec)\\.js$' | grep -vE '/__tests__/data/|^rulebook/differential/|^cloudflare/'"
-        ],
-        ["cloudflare", "ls cloudflare/test/*.test.ts"]
-      ].map(([suite, list]) => [
+      ["jest", "cloudflare"].map((suite) => [
         "bash",
         [
           "-c",
-          `${list} > "$LIST" && node scripts/ci-split.js agree ${suite} "$LIST"`
+          `bash scripts/ci-test-files.sh ${suite} > "$LIST" && node scripts/ci-split.js agree ${suite} "$LIST"`
         ],
         { env: { LIST: path.join(ctx.tmp, `${suite}.txt`) } }
       ])
@@ -881,7 +875,8 @@ function pieces(ctx) {
       ]
     ]
   });
-  const connector = (f) => whole([f]) || f.startsWith("connect/");
+  const connector = (f) =>
+    whole([f]) || f.startsWith("connect/") || f === "code-analyzer.yml";
   check("Code Analyzer on the connector", connector, {
     ...analyzer,
     steps: () => [npm("scan:connect")]
@@ -894,7 +889,7 @@ function pieces(ctx) {
         "node",
         [
           "-e",
-          "require('./connect/client').sfInstalled().then((ok) => process.exit(ok ? 0 : 1))"
+          "require('./connect/client').sfInstalled().then((ok) => { console.log(ok ? 'sf found and started' : 'sf not found'); process.exit(ok ? 0 : 1); })"
         ]
       ]
     ]

@@ -249,14 +249,11 @@ goes to GitHub, but for its one walk there (`skills/walk-the-screens`). Its buil
 finished pieces into one batch branch, runs the full `npm run ready` on that commit, pushes it with
 `npm run ready -- --push` and opens the one pull request.
 
-**`npm run ready`** (`scripts/ready.js`) runs here what the change can affect, and before a push both Jest suites, every walk GitHub would run and Code Analyzer over `force-app` whole (a piece's `--piece` picks from them): CI's seconds-long
-checks and guards (read from `ci.yml`, so a new one is picked up), prettier, `npm ci --dry-run` for
-a changed lockfile, the Jest files related to the changed files plus the tests that read files as
-text, the changed engine's coverage line, the online app's types, lint, weekly cost and Worker tests,
-every real-screen walk GitHub would run, the Rust core's format, Clippy and tests, and Code Analyzer
-where GitHub's version of it is installed. A change it can't place runs a whole Jest suite; so does a file moved, renamed
-or deleted. The Worker's test files run all or none: after any fix to a file its jobs run for, every
-one of them runs again. It won't start on installed packages that aren't the lockfile's, or with a file git ignores among the sources.
+**`npm run ready`** (`scripts/ready.js`) runs whole, before a push, every check GitHub would run for the
+change that this computer can: both Jest suites, the online app's tests, every walk, Code Analyzer. A
+change to words alone picks its Jest files, and the Rust core's checks run when the core or its rulebook
+changed. It won't start on installed packages that aren't the lockfile's, or with a file git ignores
+among the sources.
 
 It first prints what it will run and what each took last time, then runs one command at a time under
 the Mac's limits. It waits for the heavy lock before its first heavy step and lets go after its last,
@@ -264,7 +261,7 @@ after a failure too, on a stop (which first ends what it started) or when whoeve
 goes away; past about 15 minutes with others waiting, it joins the line again between two steps.
 Don't take the lock yourself before running it. A pass is
 remembered for each check with the tree it passed on and which `ready` made it (in `.git/ready/`,
-never committed), so after a fix only what the fix can affect runs again. Only a full run where
+never committed); after a fix to anything but words, the suites run whole again. Only a full run where
 everything passed records the commit. It never counts as passed what it can't run: Windows and Linux,
 the Apex compile and tests, the walks in GitHub's own Chrome, and the core's long random camps and speed guard. It names whole only a part
 whose every check stands on these files.
@@ -274,8 +271,9 @@ reruns it (`npm run ready -- --only "<name>"`), and keeps what passed, the Jest 
 by one. Fix and rerun until it passes; after three rounds on the same failure, find the cause instead
 of patching.
 
-**A piece's run.** `--piece` is the same without the weekly cost, and with only the Worker test files
-that changed or that name a changed file (all of them when `core/` or a lockfile changed). It says it
+**A piece's run.** `--piece` picks: the Jest files related to the change and those that read files as
+text, the walks it changed, the Worker test files that changed or name a changed file (all of them when
+`core/` or a lockfile changed), and no weekly cost. After a fix only what the fix can affect runs again. It says it
 is no proof for pushing and writes no record the push block accepts.
 
 **Stacks.** Pieces are stacked rather than joined at the end. A piece may start from the tip of a

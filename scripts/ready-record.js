@@ -204,7 +204,8 @@ const STAYS = {
 };
 
 /** Files that decide what the record is worth: a change to one is never vouched for by itself. */
-const DECIDES = /^(\.github\/workflows\/|scripts\/(ready|ci-)[\w.-]*\.m?js$)/;
+const DECIDES =
+  /^(\.github\/workflows\/|scripts\/(ready|ci-)[\w.-]*\.(m?js|sh)$)/;
 
 const jobsOf = (part) => Object.values(PARTS[part]).flatMap(Object.values);
 
