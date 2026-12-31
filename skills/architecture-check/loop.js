@@ -175,7 +175,7 @@ function prompt(name, folders, out, refused) {
     "",
     `Write the HTML report to ${path.join(out, "report.html")}.`,
     `Write ${path.join(out, "findings.json")}, JSON only, best first, exactly this shape (every text non-empty):`,
-    `{"read":["every file you read in the module's folders"],"finds":[{"title":"","files":["path"],"trouble":"with a real example","before":"","after":"","proof":"how we would show it gives the same answers","size":"","camp":"none, or what a camp would see change","strength":"${STRENGTHS.join(" | ")}"}]}`,
+    `{"finds":[{"title":"","files":["path"],"trouble":"with a real example","before":"","after":"","proof":"how we would show it gives the same answers","size":"","camp":"none, or what a camp would see change","strength":"${STRENGTHS.join(" | ")}"}]}`,
     ...(refused.length
       ? [
           "",
@@ -264,10 +264,10 @@ function run(program, args, log) {
       }
     };
     let said = "";
-    let missing; // unknown until the program has listed its tools
+    let off; // how its tools differ from ours; unknown until it has listed them
     child.stdout.on("data", (chunk) => {
       fs.writeSync(fd, chunk);
-      if (missing) return;
+      if (off) return;
       said += chunk;
       const first = said
         .split("\n")
@@ -275,8 +275,11 @@ function run(program, args, log) {
         .find((line) => line.includes('"subtype":"init"'));
       if (!first) return;
       const has = JSON.parse(first).tools;
-      missing = TOOLS.filter((tool) => !has.includes(tool));
-      if (missing.length) kill();
+      off = [
+        ...TOOLS.filter((t) => !has.includes(t)).map((t) => `no ${t}`),
+        ...has.filter((t) => !TOOLS.includes(t)).map((t) => `an extra ${t}`)
+      ];
+      if (off.length) kill();
     });
     let late = false;
     const timer = setTimeout(() => {
@@ -299,35 +302,56 @@ function run(program, args, log) {
       fs.closeSync(fd);
       const wrong =
         (late && `The review ran past ${MINUTES} minutes and was stopped.`) ||
-        (missing?.length &&
-          `The review's program has no ${missing.join(", ")} tool, so it was stopped.`) ||
+        (off?.length &&
+          `The review's program has the wrong tools (${off.join(", ")}), so it was stopped.`) ||
         (code !== 0 && `The review failed (${signal || `exit ${code}`}).`) ||
-        (!missing && "The review's program never listed its tools.");
+        (!off && "The review's program never listed its tools.");
       if (wrong) fail(new Stop(wrong));
       else done();
     });
   });
 }
 
+/** Whether the run's saved output shows a Read or Grep of one of the module's files that worked. */
+function looked(log, folders) {
+  const blocks = fs
+    .readFileSync(log, "utf8")
+    .split("\n")
+    .flatMap((line) => {
+      try {
+        const { content } = JSON.parse(line).message;
+        return Array.isArray(content) ? content : [];
+      } catch {
+        return []; // not a message
+      }
+    });
+  const worked = new Set(
+    blocks
+      .filter((b) => b.type === "tool_result" && !b.is_error)
+      .map((b) => b.tool_use_id)
+  );
+  return blocks.some((b) => {
+    if (b.type !== "tool_use" || !worked.has(b.id)) return false;
+    const file = { Read: b.input?.file_path, Grep: b.input?.path }[b.name];
+    return (
+      typeof file === "string" &&
+      folders.some((dir) => !path.relative(dir, file).startsWith("..")) &&
+      fs.existsSync(file) &&
+      fs.statSync(file).isFile()
+    );
+  });
+}
+
 /** The findings, or a Stop: a file that can't be read is never "nothing found". */
-function findings(out, folders) {
+function findings(out) {
   const file = path.join(out, "findings.json");
   if (!fs.existsSync(path.join(out, "report.html"))) {
     throw new Stop("The review wrote no report.html.");
   }
-  const { finds, read } = readJson(file, "The findings file");
+  const { finds } = readJson(file, "The findings file");
   const text = (v) => typeof v === "string" && v.trim() !== "";
   if (!Array.isArray(finds)) {
     throw new Stop(`${file} has no "finds" list.`);
-  }
-  const within = (f) =>
-    folders.some((folder) => !path.relative(folder, f).startsWith("..")) &&
-    fs.existsSync(f) &&
-    fs.statSync(f).isFile();
-  if (!Array.isArray(read) || !read.filter(text).some(within)) {
-    throw new Stop(
-      `${file} lists no file read in ${folders.join(", ")}, so the module wasn't looked at.`
-    );
   }
   const list = (v) => Array.isArray(v) && v.length > 0 && v.every(text);
   finds.forEach((find, i) => {
@@ -399,7 +423,12 @@ async function round(name, state, program) {
         "The repository changed while the review ran; it may only read. Look at git status."
       );
     }
-    found = findings(out, module.folders);
+    if (!looked(log, module.folders)) {
+      throw new Stop(
+        `The review read no file in ${module.folders.join(", ")}, so the module wasn't looked at.`
+      );
+    }
+    found = findings(out);
   } catch (e) {
     if (e instanceof Stop && fs.existsSync(log)) {
       const said = fs.readFileSync(log, "utf8");

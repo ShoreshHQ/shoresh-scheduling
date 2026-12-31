@@ -32,6 +32,14 @@ if (mode === "hang" || process.env.STAND_TOOLS) {
   setInterval(() => {}, 1000);
 } else {
   init();
+  // What it looked at, as the real program writes it: each call, then how it went.
+  const looked = JSON.parse(process.env.STAND_LOOKED || '[["Read",{"file_path":"area/code.js"}]]');
+  looked.forEach(([name, input, failed], i) => {
+    const say = (type, block) => console.log(JSON.stringify({ type, message: { content: [block] } }));
+    say("assistant", { type: "tool_use", id: "t" + i, name, input });
+    say("user", { type: "tool_result", tool_use_id: "t" + i, content: "x", is_error: Boolean(failed) });
+  });
+  console.error("a line that is not a message");
   if (mode === "edit") fs.appendFileSync("area/code.js", "// changed\\n");
   if (mode === "commit") {
     require("child_process").execFileSync("git", ["commit", "-qm", "x", "--allow-empty"]);
@@ -130,8 +138,7 @@ const loop = (args, more = {}) => {
   });
   return { status: r.status, said: r.stdout + r.stderr };
 };
-const answer = (finds, read = ["area/code.js"]) =>
-  JSON.stringify({ read, finds });
+const answer = (finds) => JSON.stringify({ finds });
 const review = (finds, mode = "", more = {}) =>
   loop(["area"], {
     STAND_FINDS: typeof finds === "string" ? finds : answer(finds),
@@ -331,27 +338,57 @@ describe("one round", () => {
   it("stops at once when the program lacks a tool it needs", async () => {
     const r = review([], "", { STAND_TOOLS: "Read,Skill,Write" });
     expect(r.status).toBe(1);
-    expect(r.said).toContain("has no Glob, Grep tool");
+    expect(r.said).toContain("wrong tools (no Glob, no Grep)");
     expect(
       await gone(JSON.parse(fs.readFileSync(`${env.STAND_LOG}.pids`)))
     ).toBe(true);
     expect(reviews()).toEqual({});
   });
 
+  it("stops at once when the program has a tool it must not", () => {
+    const r = review([], "", {
+      STAND_TOOLS: "Bash,Glob,Grep,Read,Skill,Write",
+      ...shortLimit()
+    });
+    expect(r.status).toBe(1);
+    expect(r.said).toContain("wrong tools (an extra Bash)");
+    expect(reviews()).toEqual({});
+  });
+
   it.each([
-    ["no list of files read", '{"finds":[]}', "", "lists no file read"],
+    ["nothing", []],
     [
-      "only files from elsewhere read",
-      '{"finds":[],"read":["skills/architecture-check/reviews.json","area/none.js","area"]}',
-      "",
-      "lists no file read"
+      "only a file elsewhere",
+      [["Read", { file_path: "skills/architecture-check/reviews.json" }]]
     ],
     [
+      "only a read that failed",
+      [["Read", { file_path: "area/code.js" }, true]]
+    ],
+    ["only a folder searched", [["Grep", { pattern: "o", path: "area" }]]],
+    ["only the module's files listed", [["Glob", { pattern: "area/*" }]]]
+  ])(
+    "fails loudly when the run looked at %s, whatever it says",
+    (_, looked) => {
+      const r = review('{"finds":[],"read":["area/code.js"]}', "", {
+        STAND_LOOKED: JSON.stringify(looked)
+      });
+      expect(r.status).toBe(1);
+      expect(r.said).toContain("read no file in area");
+      expect(reviews()).toEqual({});
+    }
+  );
+
+  it("counts a search of one of the module's files, by its full path", () => {
+    const looked = [["Grep", { pattern: "one", path: file("area/code.js") }]];
+    const r = review([], "", { STAND_LOOKED: JSON.stringify(looked) });
+    expect(r.status).toBe(0);
+  });
+
+  it.each([
+    [
       "a blank text",
-      JSON.stringify({
-        read: ["area/code.js"],
-        finds: [{ ...find("x"), trouble: "  " }]
-      }),
+      answer([{ ...find("x"), trouble: "  " }]),
       "",
       "wrong in: trouble"
     ],
