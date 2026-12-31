@@ -1165,7 +1165,7 @@ export default class SpecialSchedule extends LightningElement {
       action = form.targetId ? "renameStation" : "addStation";
     }
     const name = (form.name || "").trim();
-    const saved = await this.frame(
+    const outcome = await this.frame(
       {
         action,
         targetId: form.targetId,
@@ -1177,7 +1177,12 @@ export default class SpecialSchedule extends LightningElement {
         ? `${name || form.was} saved`
         : `${name || (block ? `New ${this.t.sIn("TimeBlock")}` : `New ${this.t.sIn("Station")}`)} added`
     );
-    if (saved && itemId === this.openId) {
+    // An add that was done, or may have been, is never left to send again (CORE-6.44): its form
+    // closes, and the schedule read again shows it if it was made.
+    const done =
+      outcome === "saved" ||
+      (!form.targetId && (outcome === "doneUnshown" || outcome === "cantTell"));
+    if (done && itemId === this.openId) {
       this.form = null;
       this.focusAfter = back;
     }
@@ -1274,22 +1279,25 @@ export default class SpecialSchedule extends LightningElement {
     }
   }
 
-  /** One change to the frame, saved; the grid shows the plan as it now is. Resolves whether it saved. */
+  /**
+   * One change to the frame, saved; the grid shows the plan as it now is. Resolves the sender's
+   * outcome (CORE-6.44), or null when it wasn't sent.
+   */
   async frame(change, said) {
     if (this.busy || !this.view) {
       // A second click while the last change saves would send an old revision; and nothing is open
       // while another is read.
-      return false;
+      return null;
     }
     if (this.editorBusy) {
       this.error = `${STILL_SAVING} Try again.`;
-      return false;
+      return null;
     }
     this.busy = true;
     this.error = null;
     let view = null;
     try {
-      await this.sendPlanSave(
+      const outcome = await this.sendPlanSave(
         () =>
           changeFrame({
             itemId: this.openId,
@@ -1307,7 +1315,7 @@ export default class SpecialSchedule extends LightningElement {
         }
       );
       if (!view) {
-        return false;
+        return outcome;
       }
       // Saved: a read sent before it is older. Refused, that read is still wanted.
       this.forgetReads();
@@ -1317,7 +1325,7 @@ export default class SpecialSchedule extends LightningElement {
       this.announce(said);
       this.markSaved();
       this.dispatchEvent(new CustomEvent("changed"));
-      return true;
+      return outcome;
     } finally {
       this.letGo();
     }

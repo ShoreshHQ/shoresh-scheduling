@@ -67,13 +67,33 @@ async function readOnce(readAgain) {
   }
 }
 
+/**
+ * A screen's handler, heard so that its own mistake never rejects the save: the screen's chain of
+ * saves goes on, and the mistake goes to the console, as any other the screen meets. A handler
+ * that finishes at once is not waited for, so the screen redraws as soon as it would without the
+ * sender.
+ */
+function hear(handler, heard) {
+  const failedIn = (mistake) =>
+    console.error("Shoresh: a save's outcome couldn't be shown.", mistake);
+  try {
+    const handled = handler(heard);
+    return handled && typeof handled.then === "function"
+      ? handled.then(undefined, failedIn)
+      : null;
+  } catch (mistake) {
+    failedIn(mistake);
+    return null;
+  }
+}
+
 /** The handler hears it first; only then is the screen read, and both are waited for. */
 async function thenRead(handler, readAgain, heard) {
   let go;
   const read = new Promise((resolve) => {
     go = resolve;
   }).then(() => readOnce(readAgain));
-  const handled = handler({ ...heard, read });
+  const handled = hear(handler, { ...heard, read });
   go();
   await Promise.all([handled, read]);
 }
@@ -95,25 +115,29 @@ export async function sendSave(
       await thenRead(on.cantTell, readAgain, { error });
       return "cantTell";
     }
-    await on.refused({ error });
+    await hear(on.refused, { error });
     return "refused";
   }
   if (answered) {
-    answered(result);
+    try {
+      answered(result);
+    } catch (error) {
+      // Done, but the screen broke taking the answer: said as done, and read again once.
+      await thenRead(on.doneUnshown, readAgain, { error, result });
+      return "doneUnshown";
+    }
   }
   const read = answerShows ? { ok: true } : await readOnce(readAgain);
   if (!read.ok) {
-    await on.doneUnshown({
+    await hear(on.doneUnshown, {
       error: read.error,
       read: Promise.resolve(read),
       result
     });
     return "doneUnshown";
   }
-  // A handler that finishes at once is not waited for, so the screen redraws as soon as it would
-  // without the sender.
-  const heard = on.saved(result);
-  if (heard && typeof heard.then === "function") {
+  const heard = hear(on.saved, result);
+  if (heard) {
     await heard;
   }
   return "saved";

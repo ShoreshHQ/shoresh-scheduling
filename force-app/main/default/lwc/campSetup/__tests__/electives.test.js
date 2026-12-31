@@ -732,6 +732,7 @@ describe("c-camp-setup: Electives", () => {
     expect(details.shadowRoot.textContent).toMatch(/can't tell whether/);
     expect(getSeasonSetup.mock.calls.length).toBe(reads + 1);
     // No draft left to pick into: picking again can't make a second one.
+    expect(cells()).toHaveLength(0);
     cells().forEach((c) => c.click());
     await flush();
     expect(saveLinkedChoice).toHaveBeenCalledTimes(1);

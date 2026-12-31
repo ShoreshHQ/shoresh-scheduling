@@ -1260,6 +1260,22 @@ describe("c-generated-schedule", () => {
     );
   });
 
+  it("CORE-6.44: a rebuild done but not shown tells the other screens, and reads the versions, as a done one does", async () => {
+    const element = await render();
+    await generate(element);
+    const told = [];
+    element.addEventListener("scheduleschanged", (e) => told.push(e.detail));
+    saveWeekOnServer.mockRejectedValueOnce({
+      body: {
+        message: "Done, but the screen couldn't show it yet. Reload the page.",
+        exceptionType: "System.AuraHandledException"
+      }
+    });
+    action(element, "Rebuild").click();
+    await settle(element);
+    expect(told).toHaveLength(1);
+  });
+
   it("CORE-6.25: a rebuild Salesforce's limit stopped says it wasn't rebuilt", async () => {
     const element = await render();
     await generate(element);

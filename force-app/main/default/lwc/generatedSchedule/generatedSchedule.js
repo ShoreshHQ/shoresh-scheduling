@@ -1012,7 +1012,8 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
             }
           ),
         notRun,
-        ticket
+        ticket,
+        () => this.tellSchedulesChanged(!loaded.scheduleId, week)
       );
       if (!saved) {
         return;
@@ -1384,10 +1385,15 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
    * Saved, or someone else's change came first: that answer. Otherwise null, said here: done but
    * not shown reads the week again once and keeps the Done line while it can't; no answer says
    * Shoresh can't tell (CORE-6.25) and reads it again too; a refusal says what didn't happen.
+   * whenDone(): what a done save tells beyond this screen, heard for done but not shown too. What
+   * a failed read leaves said is only said while the same week is shown.
    */
-  async sendWeek(send, notDone, ticket) {
+  async sendWeek(send, notDone, ticket, whenDone = () => {}) {
     let answer = null;
     const here = () => ticket === this.loadTicket;
+    // The read again takes a new ticket: after it, only the same week shown counts.
+    const week = this.loadedFor;
+    const sameWeek = () => this.loadedFor === week;
     const said =
       (words) =>
       async ({ read }) => {
@@ -1395,7 +1401,7 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
           this.error = words;
         }
         // A failed read says the week couldn't be opened: what happened to the save stays said.
-        if (read && !(await read).ok) {
+        if (read && !(await read).ok && sameWeek()) {
           this.error = words;
         }
       };
@@ -1423,7 +1429,9 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
           if (here()) {
             this.error = null;
           }
-          if (!(await read).ok) {
+          // Done: the other screens hear it, as after a save shown (WEEK-6.7).
+          whenDone();
+          if (!(await read).ok && sameWeek()) {
             this.error = doneButUnshown(error);
           }
         },

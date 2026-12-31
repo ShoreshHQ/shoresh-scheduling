@@ -3647,6 +3647,7 @@ describe("c-camp-setup", () => {
         extras: { weeksOff: [], weeksBackOn: [] },
         ...fields,
         onSaved: note("saved"),
+        onDoneUnshown: note("doneUnshown"),
         onFailure: note("failure"),
         onUnknown: note("unknown"),
         onRead: note("read"),
@@ -4819,7 +4820,7 @@ describe("c-camp-setup", () => {
       );
       await flush();
       await flush();
-      expect(calls).toEqual(["saved", "done"]);
+      expect(calls).toEqual(["doneUnshown", "done"]);
       expect(getSeasonSetup.mock.calls.length).toBe(reads + 1);
       expect(q(element, '[data-id="error"]')).toBeNull();
       saveRow.mockReset();
@@ -4848,7 +4849,7 @@ describe("c-camp-setup", () => {
       await flush();
       await flush();
       console.error.mockRestore();
-      expect(calls).toEqual(["saved", "done"]);
+      expect(calls).toEqual(["doneUnshown", "done"]);
       expect(saveRow).toHaveBeenCalledTimes(1);
       expect(q(element, '[data-id="error"]').textContent).toMatch(
         /^Done, but the screen couldn't show it yet\. Reload the page\./

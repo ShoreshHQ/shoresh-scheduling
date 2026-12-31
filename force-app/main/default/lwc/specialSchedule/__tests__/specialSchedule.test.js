@@ -512,6 +512,38 @@ describe("c-special-schedule", () => {
     );
   });
 
+  it.each([
+    ["no answer", { body: { message: "Disconnected or Canceled" } }],
+    [
+      "done but not shown",
+      {
+        body: {
+          message:
+            "Done, but the screen couldn't show it yet. Reload the page.",
+          exceptionType: "System.AuraHandledException"
+        }
+      }
+    ]
+  ])(
+    "CORE-6.44: a new Period with %s closes its form, so Save can't add it twice",
+    async (how, rejection) => {
+      jest.spyOn(console, "error").mockImplementation(() => {});
+      const { element } = await render(emptyEvent());
+      changeFrame.mockRejectedValue(rejection);
+      q(element, '[data-id="add-block"]').click();
+      await flush();
+      const input = q(element, '[data-id="form-name"]');
+      input.value = "Relays";
+      input.dispatchEvent(new CustomEvent("change"));
+      q(element, '[data-id="form-save"]').click();
+      await flush();
+      await flush();
+      console.error.mockRestore();
+      expect(changeFrame).toHaveBeenCalledTimes(1);
+      expect(q(element, '[data-id="frame-form"]')).toBeNull();
+    }
+  );
+
   it("Import over entries is refused, as on the desktop; Download saves the grid", async () => {
     const { element } = await render(dayPlan(["2,1", ",1"]));
     importRow(element).click();

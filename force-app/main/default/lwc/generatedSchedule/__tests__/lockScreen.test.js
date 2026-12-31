@@ -292,6 +292,37 @@ describe("locks on the Generated Schedule screen", () => {
     );
   });
 
+  it("CORE-6.44: a Lock done but not shown whose read fails after another week is opened says nothing over that week", async () => {
+    const element = await render(savedWeek());
+    element.setup = nsRecord({
+      ...SETUP,
+      weeks: [...SETUP.weeks, { Id: "a0W000000000002AAA", Name: "Week 2" }]
+    });
+    await flush();
+    setLocksOnServer.mockRejectedValue({
+      body: {
+        message: "Done, but the screen couldn't show it yet. Reload the page.",
+        exceptionType: "System.AuraHandledException"
+      }
+    });
+    let failRead;
+    getInputs.mockImplementationOnce(
+      () =>
+        new Promise((resolve, reject) => {
+          failRead = reject;
+        })
+    );
+    await choose(element, "Lock Monday");
+    element.openWeek("a0W000000000002AAA");
+    await flush();
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    failRead({ body: { message: "Disconnected or Canceled" } });
+    await flush();
+    console.error.mockRestore();
+    const error = q(element, '[data-id="build-error"]');
+    expect(error ? error.textContent : "").not.toMatch(/^Done, but/);
+  });
+
   // GEN-10.12 (Greg 2026-11-12): Rebuild keeps the week as a version first, so it asks nothing.
   it("Rebuild with locks asks nothing: it goes at once", async () => {
     const element = await render(savedWeek([[",1,,", ",,,"]]));

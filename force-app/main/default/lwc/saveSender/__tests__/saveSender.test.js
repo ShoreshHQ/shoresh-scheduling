@@ -159,6 +159,33 @@ describe("sendSave (CORE-6.44)", () => {
     onlyHeard(on, "cantTell");
   });
 
+  it("CORE-6.44: a screen that breaks on the answer is done but not shown, never a failure", async () => {
+    const on = handlers();
+    const broke = new TypeError("x is not a function");
+    const kind = await sendSave(
+      {
+        save: () => Promise.resolve("answer"),
+        answered: () => {
+          throw broke;
+        }
+      },
+      on
+    );
+    expect(kind).toBe("doneUnshown");
+    expect(on.doneUnshown.mock.calls[0][0].error).toBe(broke);
+    onlyHeard(on, "doneUnshown");
+  });
+
+  it("CORE-6.44: a handler that breaks never rejects the save, so saves after it still go", async () => {
+    const on = handlers();
+    on.saved.mockImplementation(() => {
+      throw new TypeError("broke");
+    });
+    await expect(
+      sendSave({ save: () => Promise.resolve(1) }, on)
+    ).resolves.toBe("saved");
+  });
+
   it("CORE-6.44: Shoresh's refusal is refused, with no read", async () => {
     const on = handlers();
     const readAgain = jest.fn();

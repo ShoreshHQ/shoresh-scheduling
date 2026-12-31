@@ -1790,6 +1790,28 @@ describe("c-editable-table", () => {
       expect(sent).toHaveLength(1);
     });
 
+    it("CORE-6.44: a new row done but not shown adds no row without an Id, and the blank row is emptied", async () => {
+      const element = render({ columns: COLUMNS, rows: ROWS });
+      const sent = listen(element);
+      await flush();
+      change(field(element, 2, "Name"), "Carpool");
+      change(field(element, 2, "StartTime__c"), "09:00");
+      await flush();
+      allValid(element);
+      addButton(element).click();
+      await flush();
+      expect(typeof sent[0].onDoneUnshown).toBe("function");
+      sent[0].onDoneUnshown();
+      sent[0].onDone();
+      await flush();
+      // Only the rows there were, then the blank row, empty: nothing to edit into a second one.
+      expect(field(element, 2, "Name").value || "").toBe("");
+      expect(field(element, 3, "Name")).toBeUndefined();
+      addButton(element).click();
+      await flush();
+      expect(sent).toHaveLength(1);
+    });
+
     describe("CORE-6.25: a new row with no answer, once the screen has read what is there", () => {
       const typeAndAdd = async (element, name) => {
         change(field(element, 2, "Name"), name);

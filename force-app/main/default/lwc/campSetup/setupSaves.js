@@ -530,7 +530,8 @@ async function saveOneRow(page, detail, from) {
           onUnknown();
           const after = await read;
           if (!after.ok) {
-            throw after.error;
+            page.showError(after.error);
+            return;
           }
           if (from.isHere() && onRead) {
             onRead();
