@@ -374,7 +374,7 @@ describe("the screens' files, made on this computer", () => {
     expect(refused.done).toEqual({
       ok: false,
       status: 400,
-      text: 'There is no week called "Week 9".'
+      text: `There is no week called "Week 9". ${DECIDES}`
     });
     expect(refused.saved).toEqual([]);
   });

@@ -1933,12 +1933,12 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(noClear.done).toEqual({
       ok: false,
       status: 400,
-      text: "Clear Day is on Manual Build only. Nothing was changed."
+      text: `Clear Day is on Manual Build only. Nothing was changed. ${DECIDES_ONLY}`
     });
     expect(noClear.seen).toHaveLength(1);
     const noWeek = await send("clear_week", { ...monday });
     expect(noWeek.done.text).toBe(
-      "Clear Week is on Manual Build only. Nothing was changed."
+      `Clear Week is on Manual Build only. Nothing was changed. ${DECIDES_ONLY}`
     );
     expect(noWeek.seen).toHaveLength(1);
 
@@ -2245,7 +2245,7 @@ describe("Shoresh for AI tools and the command line", () => {
       `Say which groups (groups), like Group 3. ${DECIDES}`
     );
     expect(unknown.done.text).toBe(
-      'There is no special event called "Carnival" in this season. The special events: Color War.'
+      `There is no special event called "Carnival" in this season. The special events: Color War. ${DECIDES}`
     );
 
     // CORE-1.0, CORE-1.35: a camp that says Edah, Perek and Maccabiah hears its own words, with
@@ -2270,12 +2270,14 @@ describe("Shoresh for AI tools and the command line", () => {
         { ...cell, event: "Color War", time: "Period 9" }
       ].map(send)
     );
-    expect(ownWords.map((sent) => sent.done.text)).toEqual([
-      "Say which Edot (groups), like Edah 3.",
-      'There is no Maccabiah called "Carnival" in this season. The Maccabiot: Color War.',
-      'There is no Edah called "Bunk 9" on that day. The Edot: Bunk 1, Bunk 2.',
-      'There is no Perek called "Period 9" on that day. The Prakim: Flag, Period 1, Period 2, Period 3.'
-    ]);
+    expect(ownWords.map((sent) => sent.done.text)).toEqual(
+      [
+        "Say which Edot (groups), like Edah 3.",
+        'There is no Maccabiah called "Carnival" in this season. The Maccabiot: Color War.',
+        'There is no Edah called "Bunk 9" on that day. The Edot: Bunk 1, Bunk 2.',
+        'There is no Perek called "Period 9" on that day. The Prakim: Flag, Period 1, Period 2, Period 3.'
+      ].map((words) => `${words} ${DECIDES}`)
+    );
     ownWords.forEach((sent) => expect(sent.seen).toHaveLength(1));
   });
 
@@ -4145,7 +4147,7 @@ describe("Shoresh for AI tools and the command line", () => {
     });
     expect(onlyVersion).toMatchObject({
       ok: false,
-      text: "Restore a saved version or build Week 2 first. Nothing was imported."
+      text: `Restore a saved version or build Week 2 first. Nothing was imported. ${DECIDES}`
     });
     // A week with its Generated Schedule both drafted and published: the two are named apart,
     // as the screen's list names them, never both "Generated Schedule" (UX pass 2026-11-10).
@@ -4176,7 +4178,7 @@ describe("Shoresh for AI tools and the command line", () => {
     });
     expect(both).toMatchObject({
       ok: false,
-      text: "Say which schedule (schedule). The schedules: Generated Schedule, Generated Schedule · Published."
+      text: `Say which schedule (schedule). The schedules: Generated Schedule, Generated Schedule · Published. ${DECIDES}`
     });
   });
 
@@ -6968,7 +6970,7 @@ describe("Shoresh for AI tools and the command line", () => {
       )
     ).toMatchObject({
       ok: false,
-      text: '"Bunk 1" and "bunk 1" are both groups with that name, so Shoresh can\'t tell which you mean. Nothing was changed.'
+      text: `"Bunk 1" and "bunk 1" are both groups with that name, so Shoresh can't tell which you mean. Nothing was changed. ${DECIDES_ONLY}`
     });
 
     // What a cell holds, and a day that can't be read: said, never left out.
@@ -8116,7 +8118,11 @@ describe("before the camp accepts Shoresh's terms", () => {
       },
       { run: sfAnswering(400, JSON.stringify({ message: words }), seen) }
     );
-    expect(change).toEqual({ ok: false, status: 400, text: words });
+    expect(change).toEqual({
+      ok: false,
+      status: 400,
+      text: `${words} ${DECIDES}`
+    });
     expect(seen.length).toBeGreaterThan(0);
     expect(tools().filter((t) => /terms/i.test(t.name))).toEqual([]);
   });
