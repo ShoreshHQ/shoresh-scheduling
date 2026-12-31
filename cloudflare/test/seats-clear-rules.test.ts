@@ -106,7 +106,7 @@ describe("what Clear draws", () => {
     assert.deepEqual(
       now.scopes.map(({ key, label, isOn }) => [key, label, isOn]),
       [
-        [SEASON, "Whole Season · 3 week · 1050 camper", true],
+        [SEASON, "Whole Season · 3 week · 1,050 camper", true],
         ["w1", "Week 1 · 4 camper", false]
       ]
     );
@@ -142,6 +142,15 @@ describe("what Clear draws", () => {
     // With none in any week, the row is left out.
     const none = shown({ ...PICTURE, weeks: [unbuilt] });
     assert.deepEqual(drawn(none), ["campers [12]", "choices [36]"]);
+  });
+  it("not yet drawn, the season's choice says no count of weeks", () => {
+    assert.deepEqual(
+      shown(null).scopes.map(({ what, label }) => [what, label]),
+      [
+        ["", "Whole Season"],
+        ["", "Week 1"]
+      ]
+    );
   });
   it("Shoresh's own words label what stays with each word capitalized", () => {
     const label = (says: SeatWords) =>
@@ -321,6 +330,12 @@ describe("a Clear", () => {
     await at.next("runs").answer([TWO]);
     assert.deepEqual(at.told(), [["ended", { isDone: true, wasOpen: true }]]);
   });
+  it("says thousands of campers that went as its other counts are said", async () => {
+    const at = await clearing();
+    void at.clear.clear();
+    await at.next("clear").answer({ campers: 1500 });
+    assert.equal(at.told()[1], "Cleared these spots and 1,500 camper.");
+  });
   it("the whole season's names no week", async () => {
     const at = await clearing();
     void at.clear.clear();
@@ -467,6 +482,16 @@ describe("ELECT-5.17: a Clear too large for one request, with no seats to carry 
     assert.deepEqual(at.told(), [["ended", { isDone: false, wasOpen: true }]]);
     void at.clear.clear();
     assert.equal((at.next("clear").sent as { stamp: string }).stamp, "def");
+  });
+  it("what went belongs to the scope it was said of: another picked, it neither stays nor returns", async () => {
+    const at = await clearing();
+    at.clear.pick("w1");
+    void at.clear.clear();
+    await at.next("clear").answer(PART);
+    at.clear.pick(SEASON);
+    assert.equal(at.panel()?.problem, null);
+    await at.next("picture").answer(PICTURE);
+    assert.equal(at.panel()?.problem, null);
   });
   it("left meanwhile, the seats screen says it, by the season's name once elsewhere", async () => {
     const at = await clearing();
