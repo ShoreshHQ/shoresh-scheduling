@@ -1,6 +1,6 @@
 /**
  * Finalize's names at a large camp, written in the background (ElectiveGivenRows; repo ADR 0018
- * choice 59); the last part makes the run Final. Stopped, the version kept for it goes again, so
+ * choice 63); the last part makes the run Final. Stopped, the version kept for it goes again, so
  * no "finalized" version stands for a run that isn't.
  */
 public with sharing class ElectiveFinalizeRows extends ElectiveGivenRows {

@@ -396,7 +396,7 @@ describe("end-of-season Clear", () => {
     expect(text($(element, '[data-id="status"]'))).toBe("");
   });
 
-  it("a large season clears in the background: the Clear button counts up, then it says what went (ADR 0018 choice 59)", async () => {
+  it("a large season clears in the background: the Clear button counts up, then it says what went (ADR 0018 choice 63)", async () => {
     const element = await openClear();
     await finalWeekOnly(element);
     jest.useFakeTimers();
@@ -633,28 +633,38 @@ describe("end-of-season Clear", () => {
       expect(pop2(element)).toBeNull();
       expect(scopes(element)).not.toMatch(/week/i);
       expect(go(element).disabled).toBe(false);
-      // Pressed: looked at again, and nothing sent without a picture. It can fail again, and
-      // then says so after what went, once however often it is pressed.
+      // Pressed: looked at again, and nothing sent without a picture. The cursor doesn't stay on
+      // Clear, held meanwhile. It can fail again, and then says so after what went, once however
+      // often it is pressed; each time what is said changes, so a screen reader hears it.
       const stillUndrawn = `${PARTLY} Couldn't draw the season. Offline.`;
       const offline = { body: { message: "Offline." } };
-      clearPicture.mockRejectedValueOnce(offline);
-      go(element).click();
-      await flush();
-      await flush();
-      expect(error(element)).toBe(stillUndrawn);
-      expect(pop2(element)).toBeNull();
-      expect(element.shadowRoot.activeElement).toBe(cancel(element));
-      clearPicture.mockRejectedValueOnce(offline);
-      go(element).click();
-      await flush();
-      await flush();
-      expect(error(element)).toBe(stillUndrawn);
-      expect(go(element).disabled).toBe(false);
+      for (let press = 0; press < 2; press++) {
+        let fail;
+        clearPicture.mockReturnValueOnce(
+          new Promise((resolve, reject) => {
+            fail = reject;
+          })
+        );
+        go(element).focus();
+        go(element).click();
+        await flush();
+        expect(error(element)).toBe(PARTLY);
+        expect(element.shadowRoot.activeElement).toBe(cancel(element));
+        fail(offline);
+        await flush();
+        await flush();
+        expect(error(element)).toBe(stillUndrawn);
+        expect(pop2(element)).toBeNull();
+        expect(element.shadowRoot.activeElement).toBe(cancel(element));
+        expect(go(element).disabled).toBe(false);
+      }
       clearPicture.mockResolvedValue({ ...PICTURE, stamp: "next" });
+      go(element).focus();
       go(element).click();
       await flush();
       await flush();
       expect(error(element)).toBe(PARTLY);
+      expect(element.shadowRoot.activeElement).toBe(cancel(element));
       expect(clearElectives).toHaveBeenCalledTimes(1);
       expect(scopes(element)).toMatch(/week/i);
       // Drawn again: the next press clears what it shows.

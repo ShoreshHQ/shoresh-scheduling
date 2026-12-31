@@ -277,18 +277,19 @@ export const Clearing = (Base) =>
      * Left meanwhile (Cancel, or another week opened: ELECT-5.12), the seats screen says how it
      * ended, and the cursor stays where it is, or goes to the heading when that went with the seats.
      *
-     * A large season's goes on in the background (repo ADR 0018 choice 59): the season is read again
+     * A large season's goes on in the background (repo ADR 0018 choice 63): the season is read again
      * until it is done or stopped, the Clear button saying how far it got. Left, it is still read, and
      * holds only the seats it is clearing.
      */
     async handleClearGo() {
       if (this.clearDisabled) return;
       if (this.clearLookFailed) {
+        // The cursor leaves Clear, held while the season is looked at; and what went is said alone
+        // meanwhile, so failing again changes what is said and a screen reader hears it.
+        this.clearError = this.clearWent;
+        this.focusAfter = '[data-id="clear-cancel"]';
         const undrawn = await this.lookAgain();
-        // Failed again, it is said after what went, so the press is seen to have done something.
-        if (undrawn !== null) {
-          this.clearError = [this.clearWent, undrawn].filter(Boolean).join(" ");
-        }
+        if (undrawn) this.clearError = `${this.clearWent} ${undrawn}`;
         return;
       }
       const { clearSeason: season, clearWeekId: weekId } = this;

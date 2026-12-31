@@ -470,13 +470,22 @@ private class ElectiveClearSavesTest {
 
   /** A Clear in the background of the season's runs and campers, held for the test to run. */
   private static ElectiveBigSave begin(Camp camp, List<Id> runIds) {
+    return begin(camp, runIds, 0);
+  }
+
+  /** The same, of runs with this many seats and choices under them. */
+  private static ElectiveBigSave begin(
+    Camp camp,
+    List<Id> runIds,
+    Integer under
+  ) {
     ElectiveSeatSaves.rowBound = 5;
     ElectiveBigSave.holdInTest = true;
     List<Camper__c> campers = new List<Camper__c>();
     for (Id camperId : camp.campers) {
       campers.add(new Camper__c(Id = camperId));
     }
-    ElectiveBigSave.begin(new ElectiveClearRows(runs(runIds), campers, 0));
+    ElectiveBigSave.begin(new ElectiveClearRows(runs(runIds), campers, under));
     return ElectiveBigSave.held;
   }
 
@@ -491,8 +500,17 @@ private class ElectiveClearSavesTest {
         camp.runsOfWeek[1][0]
       };
 
+      // The run that will be deleted holds a camper's choices: a row the Clear counted.
+      Database.insert(
+        new Preference__c(
+          ElectiveRun__c = camp.runsOfWeek[1][0],
+          Camper__c = camp.campers[0]
+        ),
+        AccessLevel.USER_MODE
+      );
+
       Test.startTest();
-      ElectiveBigSave save = begin(camp, both);
+      ElectiveBigSave save = begin(camp, both, 1);
       Database.delete(
         runs(new List<Id>{ camp.runsOfWeek[1][0] }),
         AccessLevel.USER_MODE
@@ -511,6 +529,67 @@ private class ElectiveClearSavesTest {
         [SELECT COUNT() FROM Camper__c WHERE Id IN :camp.campers],
         'And its campers'
       );
+    }
+  }
+
+  // ELECT-5.17: a camper someone else removes while the Clear runs is gone already: it still ends.
+  @IsTest
+  static void aCamperRemovedWhileItsClearRunsIsNoLoss() {
+    System.runAs(TestData.scheduler()) {
+      Camp camp = new Camp(1, 1);
+      camp.addCampers(3);
+      List<Id> runIds = new List<Id>{ camp.runsOfWeek[0][0] };
+
+      Test.startTest();
+      ElectiveBigSave save = begin(camp, runIds);
+      Database.delete(
+        new Camper__c(Id = camp.campers[0]),
+        AccessLevel.USER_MODE
+      );
+      save.execute(null, new List<Object>{ 0 });
+      save.finish(null);
+      Test.stopTest();
+
+      Assert.areEqual(
+        0,
+        [SELECT COUNT() FROM ElectiveRun__c WHERE Id IN :runIds]
+      );
+      Assert.areEqual(
+        0,
+        [SELECT COUNT() FROM Camper__c WHERE Id IN :camp.campers]
+      );
+    }
+  }
+
+  // ELECT-5.9: one week of a season's Clear marked by a newer save since: the old one's end stops
+  // the other week, and leaves the newer save's alone.
+  @IsTest
+  static void anOldClearStopsOnlyItsOwnRuns() {
+    System.runAs(TestData.scheduler()) {
+      Camp camp = new Camp(2, 1);
+      camp.addCampers(3);
+      Id kept = camp.runsOfWeek[0][0];
+      Id taken = camp.runsOfWeek[1][0];
+
+      Test.startTest();
+      ElectiveBigSave save = begin(camp, new List<Id>{ kept, taken });
+      // The same size and nothing written, under an Id that isn't this save's job.
+      Database.update(
+        new ElectiveRun__c(Id = taken, SaveJob__c = camp.seasonId),
+        AccessLevel.USER_MODE
+      );
+      save.finish(null);
+      Test.stopTest();
+
+      Map<Id, ElectiveRun__c> runs = new Map<Id, ElectiveRun__c>(
+        [
+          SELECT Id, SaveProblem__c
+          FROM ElectiveRun__c
+          WHERE Id IN :new List<Id>{ kept, taken }
+        ]
+      );
+      Assert.areEqual(STOPPED, runs.get(kept).SaveProblem__c);
+      Assert.isNull(runs.get(taken).SaveProblem__c, 'The newer save\'s');
     }
   }
 

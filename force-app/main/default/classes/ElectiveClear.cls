@@ -206,12 +206,14 @@ public with sharing class ElectiveClear {
       )
     ) {
       if (!going.isEmpty()) {
-        // ADR 0018 choice 59: the seats, then the campers with their choices, go in the background, then the runs.
+        // ADR 0018 choice 63: the seats, then the campers with their choices, go in the background, then the runs.
         now.marked(
           ElectiveBigSave.begin(new ElectiveClearRows(going, campers, under))
         );
         Result started = new Result();
         started.picture = now.picture;
+        // Those the job removes: it ends well only once every one has gone.
+        started.campers = campers.size();
         return started;
       }
       // No run to carry a Clear in the background: as many campers as one request removes go now,

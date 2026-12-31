@@ -164,7 +164,7 @@ global with sharing class AgentAssignElectiveSeats implements AgentRequest.Reads
       );
     }
     if (inBackground) {
-      // A large camp's: written in the background (ADR 0018 choice 59).
+      // A large camp's: written in the background (ADR 0018 choice 63).
       return held.labels().plural('Seats') +
         ' in ' +
         held.setName +

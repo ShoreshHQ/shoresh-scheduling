@@ -54,7 +54,7 @@ public with sharing class ElectiveFinalize {
           NAMED_SEAT_ROWS * named.size() + state.days.stored.size() + 3
         )
       ) {
-        // ADR 0018 choice 59: the names go on in the background; Final once every seat has them.
+        // ADR 0018 choice 63: the names go on in the background; Final once every seat has them.
         new ElectiveFinalizeRows(runId, named, versionId).begin();
         return ElectiveSeats.open(runId);
       }

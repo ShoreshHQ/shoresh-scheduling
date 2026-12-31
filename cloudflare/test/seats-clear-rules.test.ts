@@ -330,6 +330,12 @@ describe("a Clear", () => {
     await at.next("runs").answer([TWO]);
     assert.deepEqual(at.told(), [["ended", { isDone: true, wasOpen: true }]]);
   });
+  it("says thousands of campers that went as its other counts are said", async () => {
+    const at = await clearing();
+    void at.clear.clear();
+    await at.next("clear").answer({ campers: 1500 });
+    assert.equal(at.told()[1], "Cleared these spots and 1,500 camper.");
+  });
   it("the whole season's names no week", async () => {
     const at = await clearing();
     void at.clear.clear();
