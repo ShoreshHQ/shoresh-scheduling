@@ -147,6 +147,32 @@ function jestUnits(changed, { root, tests, related }) {
   return picked;
 }
 
+/** An edited test file: never what tests share (data, fixtures, helpers, anything in jest/). */
+const TEST_FILE =
+  /^(?!jest\/)(?!(.*\/)?(data|fixtures|helpers)\/)(.*\/)?__tests__\/.*\.test\.js$/;
+/** These read other tests as text without naming them, so an edit to any test reaches them. */
+const READS_TESTS = /^(scripts|jest)\/__tests__\//;
+
+/** The files changed from one tree to another when all that did was edit test files, else null. */
+function editedTests(root, from, to) {
+  // Added, deleted or renamed is not an edit: its line doesn't start with M.
+  const files = git(root, "diff", "--name-status", "--no-renames", from, to)
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => (line.startsWith("M\t") ? line.slice(2) : ""));
+  return files.length && files.every((f) => TEST_FILE.test(f)) ? files : null;
+}
+
+/** Whether a test is one of the edited files, or names one. */
+function naming(edited, root) {
+  const names = edited.map((f) => path.basename(f, ".js"));
+  return (test) => {
+    if (edited.includes(test)) return true;
+    const text = read(path.join(root, test));
+    return names.some((n) => text.includes(n));
+  };
+}
+
 /**
  * The Worker's tests: all of them or none. Choosing files by what they import saved little and
  * missed moved files and files read as text. `filter` is CI's own: what the Worker's jobs run for.
@@ -530,6 +556,11 @@ function pieces(ctx) {
       all: () => new Set([kind]),
       ...more
     });
+  // `since(edited)`: what an edit to test files alone can change, of what has already passed.
+  const reached = (all) => (edited) => {
+    const named = naming(edited, root);
+    return new Set([...all()].filter((t) => READS_TESTS.test(t) || named(t)));
+  };
   const any = () => true;
   const npm = (name, more = []) => ["npm", ["run", "--silent", name, ...more]];
 
@@ -663,6 +694,13 @@ function pieces(ctx) {
       heavy: true,
       // What it runs is proved for "jest" too, once it has passed.
       covers: tests,
+      since: (edited) =>
+        new Set(
+          edited.some((f) => f.startsWith(folder)) ||
+            tests().some(naming(edited, root))
+            ? [`coverage:${engine}`]
+            : []
+        ),
       passed: (units, ended) =>
         ended && jestPassed(report, tests(), root).length === tests().length
           ? units
@@ -689,6 +727,7 @@ function pieces(ctx) {
       heavy: true,
       all,
       select,
+      since: reached(all),
       steps: (units) => [jest([...more, "--runTestsByPath", ...units])],
       passed: (units) => jestPassed(report, units, root)
     });
@@ -849,6 +888,7 @@ function pieces(ctx) {
     heavy: true,
     here: installed,
     all: () => ctx.allWorker(),
+    since: reached(() => ctx.allWorker()),
     select: (files) =>
       ctx.piece ? ctx.pieceWorkerUnits(files) : ctx.workerUnits(files),
     steps: () => fresh,
@@ -860,6 +900,7 @@ function pieces(ctx) {
     heavy: true,
     here: installed,
     all: () => ctx.everyWalk(),
+    since: reached(() => ctx.everyWalk()),
     // Before a push, all that GitHub would walk; for a piece, the walk tests it changed.
     select: (files) =>
       ctx.piece
@@ -1355,8 +1396,15 @@ async function main(argv, root, make = context, work = pieces) {
       kind: proof(piece),
       tree,
       passes: readPasses(),
-      select: piece.select,
-      diff: (a, b) => diffNames(root, a, b)
+      // Since a pass only: what the change needs is worked out from main, above, in full.
+      select: ({ files, tests }) =>
+        tests && piece.since && !ctx.piece
+          ? piece.since(tests)
+          : piece.select(files),
+      diff: (a, b) => ({
+        files: diffNames(root, a, b),
+        tests: editedTests(root, a, b)
+      })
     });
   try {
     const chosen = only ? all.filter((p) => p.kind === only) : all;
@@ -1560,6 +1608,7 @@ if (require.main === module) {
 module.exports = {
   VERSION,
   jestUnits,
+  editedTests,
   workerUnits,
   pieceWorkerUnits,
   staleInstall,

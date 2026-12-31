@@ -453,6 +453,89 @@ describe("how ready says to run a walk", () => {
   });
 });
 
+describe("CI-13: what only test files changed can reach", () => {
+  it("is asked only when every change edits a test file that nothing shares", () => {
+    const root = made_({});
+    const env = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null" };
+    const git = (...args) =>
+      execFileSync(
+        "git",
+        ["-c", "user.name=t", "-c", "user.email=t@e", ...args],
+        { cwd: root, env, encoding: "utf8" }
+      ).trim();
+    git("init", "-q");
+    const commit = (...files) => {
+      for (const file of files) {
+        fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+        fs.appendFileSync(path.join(root, file), "x\n");
+      }
+      git("add", "-A");
+      git("commit", "-qm", "c", "--allow-empty");
+      return git("rev-parse", "HEAD^{tree}");
+    };
+    const tests = ["a/__tests__/a.test.js", "scripts/__tests__/s.test.js"];
+    const not = [
+      "a/__tests__/data/d.test.js",
+      "a/__tests__/fixtures/f.test.js",
+      "a/__tests__/helpers/h.test.js",
+      "a/__tests__/helper.js",
+      "jest/__tests__/j.test.js",
+      "jest/flush.js",
+      "a/a.test.js",
+      "a/a.js",
+      "docs/x.md"
+    ];
+    let before = commit(...tests, ...not);
+    const ask = (...files) => {
+      const after = commit(...files);
+      const answer = ready.editedTests(root, before, after);
+      before = after;
+      return answer;
+    };
+    expect(ask(...tests)).toEqual(tests);
+    for (const file of not)
+      expect([file, ask(tests[0], file)]).toEqual([file, null]);
+    expect(ask()).toBeNull();
+    expect(ask("a/__tests__/new.test.js")).toBeNull();
+    fs.rmSync(path.join(root, "a/__tests__/new.test.js"));
+    expect(ask(tests[0])).toBeNull();
+  });
+
+  it("is, of the real suites: those files, what names them, and what reads tests as text", () => {
+    const ctx = ready.context(ROOT, "HEAD", "");
+    made.push(ctx.tmp);
+    const all = ready.pieces(ctx);
+    const since = (kind, file) => [
+      ...all.find((p) => p.kind === kind).since([file])
+    ];
+    const screen = `${LWC}/barNote/__tests__/barNote.test.js`;
+    const jest = since("jest", screen);
+    expect(jest).toEqual(
+      expect.arrayContaining([
+        screen,
+        "scripts/__tests__/ready.test.js",
+        "jest/__tests__/apexStandIns.test.js"
+      ])
+    );
+    expect(jest.length).toBeLessThan(ctx.allJest().size / 2);
+    expect(since("jest as if namespaced", screen)).toContain(screen);
+    const script = "scripts/__tests__/heavy-lock-holder.test.js";
+    for (const kind of [
+      "jest as if namespaced",
+      "coverage:engine",
+      "coverage:electiveEngine",
+      "coverage:importEngine",
+      "walk"
+    ]) {
+      expect([kind, since(kind, script)]).toEqual([kind, []]);
+    }
+    expect(since("coverage:engine", screen)).toEqual([]);
+    expect(
+      since("coverage:engine", `${LWC}/engine/__tests__/search.test.js`)
+    ).toEqual(["coverage:engine"]);
+  });
+});
+
 describe("CI-13: the order of the groups", () => {
   it("has no quick one after the first long one, so a slip is said before any wait", () => {
     const ctx = ready.context(ROOT, "HEAD", "");
@@ -633,7 +716,13 @@ describe("CI-13: when a pass is recorded", () => {
     // The real check of the coverage floors, in a small repository that holds what it reads.
     const real = (kind) => ready.pieces({ ...ctx, root: process.cwd(), seconds: [], filters: {} })
       .filter((p) => p.kind === kind);
-    const work = () => mode === "floors" ? real("coverage floors only go up")
+    const files = () => require("child_process").execFileSync("git", ["ls-files", "*.test.js"], { encoding: "utf8" }).split("\\n").filter(Boolean);
+    const tests = () => [piece("tests", {
+      select: () => new Set(files()),
+      since: (edited) => new Set(edited),
+      each: (u) => say("unit-" + u, u === process.env.FAILS ? "process.exit(1)" : "")
+    })];
+    const work = () => mode === "tests" ? tests() : mode === "floors" ? real("coverage floors only go up")
       : mode.startsWith("parts") ? standIns() : [
       piece("first", { steps: () => [say("first")] }),
       piece("second", {
@@ -1152,6 +1241,72 @@ describe("CI-13: when a pass is recorded", () => {
       expect(out.stdout).toContain("RAN file-y");
       expect(out.stdout).not.toContain("Not run, as");
       expect(record()).toBe(false);
+    });
+  });
+
+  describe("after a fix to test files alone, what already passed stands", () => {
+    const A = "x/__tests__/a.test.js";
+    const B = "x/__tests__/b.test.js";
+    const edit = (...changes) => {
+      for (const file of changes) {
+        fs.mkdirSync(path.dirname(path.join(work, file)), { recursive: true });
+        fs.appendFileSync(path.join(work, file), "x\n");
+      }
+      git("add", "-A");
+      git("commit", "-qm", "edit");
+    };
+    /** Which of the test files ran, and the exit code. */
+    const ran = (...argv) => {
+      const out = drive("tests", ...argv);
+      return [
+        [...out.stdout.matchAll(/^RAN unit-(\S+)/gm)].map((m) => m[1]),
+        out.status
+      ];
+    };
+
+    it("only the edited test runs, and the commit is recorded", () => {
+      edit(A, B);
+      expect(ran()).toEqual([[A, B], 0]);
+      edit(A);
+      expect(ran()).toEqual([[A], 0]);
+      expect(record()).toBe(true);
+    });
+
+    it("everything, when anything else changed with it", () => {
+      edit(A, B, "x/__tests__/data/d.js");
+      ran();
+      for (const other of ["x/__tests__/data/d.js", "x/a.js", "docs/x.md"]) {
+        edit(A, other);
+        expect([other, ran()]).toEqual([other, [[A, B], 0]]);
+      }
+    });
+
+    it("everything, when a test is renamed, added or deleted", () => {
+      edit(A, B);
+      ran();
+      const C = "x/__tests__/c.test.js";
+      git("mv", B, C);
+      git("commit", "-qm", "renamed");
+      expect(ran()).toEqual([[A, C], 0]);
+      edit(B);
+      expect(ran()).toEqual([[A, B, C], 0]);
+      git("rm", "-q", C);
+      git("commit", "-qm", "deleted");
+      expect(ran()).toEqual([[A, B], 0]);
+    });
+
+    it("a test that never passed always runs", () => {
+      edit(A, B);
+      expect(ran({ env: { FAILS: A } })).toEqual([[A, B], 1]);
+      edit(B);
+      expect(ran()).toEqual([[A, B], 0]);
+    });
+
+    it("a --piece run picks as before", () => {
+      edit(A, B);
+      ran();
+      edit(A);
+      expect(ran("--piece")).toEqual([[A, B], 0]);
     });
   });
 
