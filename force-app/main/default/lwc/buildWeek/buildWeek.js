@@ -53,6 +53,8 @@ import { notRenamed } from "c/versions";
 import { publishQuestion } from "c/publish";
 import { savingNow } from "c/savingNow";
 
+export const EDIT_STILL_SAVING = "One moment: an edit is still saving.";
+
 /** Why "Update to match setup" was refused, with nothing changed (SetupMatch.cls). */
 export const CHANGED_SINCE = "changedSince";
 export const SETUP_CHANGED = "setupChanged";
@@ -207,7 +209,7 @@ export class BuildWeek {
   async openSetupMatch() {
     const { screen } = this.adapter;
     if (this.adapter.busy()) {
-      screen.say("One moment: an edit is still saving.");
+      screen.say(EDIT_STILL_SAVING);
       return;
     }
     const week = this.adapter.weekKey();
@@ -391,7 +393,7 @@ export class BuildWeek {
       return false;
     }
     if (screen.editBusy) {
-      screen.say("One moment: an edit is still saving.");
+      screen.say(EDIT_STILL_SAVING);
     }
     return true;
   }
@@ -850,7 +852,7 @@ export class BuildWeek {
   restoreVersion(id) {
     const { screen } = this.adapter;
     if (screen.versionsBusy) {
-      screen.say("One moment: an edit is still saving.");
+      screen.say(EDIT_STILL_SAVING);
       return Promise.resolve();
     }
     const name = this.versionName(id);

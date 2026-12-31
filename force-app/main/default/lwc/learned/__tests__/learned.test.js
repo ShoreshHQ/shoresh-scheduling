@@ -12,6 +12,7 @@ import installedVersion from "@salesforce/apex/AppVersion.installedVersion";
 import { savesTold } from "test-support/saves-told";
 import { flush } from "test-support/flush";
 import { press } from "test-support/press";
+import { KNEW, NOT_LOADED, STALE } from "c/learned";
 
 jest.mock(
   "@salesforce/apex/AppVersion.installedVersion",
@@ -437,9 +438,7 @@ describe("c-learned: one row per answer", () => {
     restoreLearned.mockResolvedValue(false);
     serve([answer("5", "kind|Lunch", "activity", "2026-10-27")]);
     await press($(element, '[data-id="undo"]'));
-    expect($(element, '[data-id="said"]').textContent.trim()).toBe(
-      "Someone else changed this just now. Showing the latest."
-    );
+    expect($(element, '[data-id="said"]').textContent.trim()).toBe(STALE);
     expect(text(line(element), "title")).toBe("Lunch is an activity");
   });
 
@@ -678,7 +677,7 @@ describe("c-learned: one row per answer", () => {
       await flush();
       const words = () => $(element, '[data-id="load-error-words"]');
       const said = words().textContent;
-      expect(said).toContain("Couldn't load what Shoresh has learned.");
+      expect(said).toContain(NOT_LOADED);
       let refuse;
       getLearned.mockReturnValueOnce(
         new Promise((resolve, reject) => {
@@ -848,9 +847,7 @@ describe("c-learned: one row per answer", () => {
     forgetLearned.mockResolvedValue(false);
     serve([]);
     await press($(element, '[data-id="forget"]'));
-    expect($(element, '[data-id="said"]').textContent.trim()).toBe(
-      "Someone else changed this just now. Showing the latest."
-    ); // The line it was on is gone: the cursor goes to the heading, not lost.
+    expect($(element, '[data-id="said"]').textContent.trim()).toBe(STALE); // The line it was on is gone: the cursor goes to the heading, not lost.
     expect(element.shadowRoot.activeElement.hasAttribute("data-heading")).toBe(
       true
     );
@@ -964,7 +961,7 @@ describe("patterns, and what Shoresh already knew", () => {
     );
     expect(
       $$(element, '[data-rule="INGEST-3.10"]').map((li) => text(li, "how"))
-    ).toEqual(titles.map(() => "Shoresh already knew this"));
+    ).toEqual(titles.map(() => KNEW));
     await expect(element).toBeAccessible();
   });
 

@@ -20,11 +20,11 @@ const PAGE = 25;
 // LearnedEvents.forCamp reads the newest 5000: a full read means older ones were left out.
 const HISTORY_LIMIT = 5000;
 const SEARCH_AT = 15;
-const KNEW = "Shoresh already knew this";
+export const KNEW = "Shoresh already knew this";
 const UNDO_WORDS = { changed: "Undo changing", forgotten: "Undo forgetting" };
-const NOT_LOADED = "Couldn't load what Shoresh has learned.";
+export const NOT_LOADED = "Couldn't load what Shoresh has learned.";
 const NOT_SAVED = "Couldn't save that.";
-const STALE = "Someone else changed this just now. Showing the latest.";
+export const STALE = "Someone else changed this just now. Showing the latest.";
 // CORE-6.25: a write with no answer may have been made.
 const LOOK_AT_LIST =
   "The list shows what Shoresh knows now: look at it before trying again.";

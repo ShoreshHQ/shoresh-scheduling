@@ -3,6 +3,8 @@ import { nearest } from "c/nearest";
 import { isUndoKey, takesTyping } from "c/undo";
 import { matches } from "./matches";
 
+export const CHOSE_ELSEWHERE_LABEL = "Chose It, Placed Elsewhere";
+
 const ELSEWHERE = "elsewhere";
 
 /**
@@ -103,7 +105,7 @@ export default class ElectiveTime extends LightningElement {
       },
       {
         key: ELSEWHERE,
-        heading: typed ? "Placed Elsewhere" : "Chose It, Placed Elsewhere",
+        heading: typed ? "Placed Elsewhere" : CHOSE_ELSEWHERE_LABEL,
         // Who chose it isn't known, never nobody (CORE-6.1); a search needs no choices.
         unread: typed ? "" : this.at.unread,
         people: people.filter(

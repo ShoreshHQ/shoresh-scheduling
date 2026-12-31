@@ -30,6 +30,9 @@ import { AROUND, NO_PLACE, OTHER_DAYS } from "./refusedClashes";
 import { WEEKDAYS, shortClock, weekOrder } from "./text";
 import { compareText } from "./order";
 
+/** The answer every card can be given: the item is not added. */
+export const LEAVE_OUT_ANSWER = "Leave it out for now";
+
 function quoted(name) {
   return `“${name}”`;
 }
@@ -78,7 +81,7 @@ function blockSpan(timetable, index, length) {
 function leaveOut(label) {
   return {
     value: LEAVE_OUT,
-    label: "Leave it out for now",
+    label: LEAVE_OUT_ANSWER,
     description: label
   };
 }
@@ -471,7 +474,7 @@ function divisionCard(ask, t) {
       }),
       // DIV-1.1: a group may be in no division.
       { value: NO_DIVISION, label: `No ${t.sIn("Division")}` },
-      { value: LEAVE_OUT, label: `Leave it out for now` }
+      { value: LEAVE_OUT, label: LEAVE_OUT_ANSWER }
     ],
     placeholder: `Choose ${article(t.sIn("Division"))}`
   };

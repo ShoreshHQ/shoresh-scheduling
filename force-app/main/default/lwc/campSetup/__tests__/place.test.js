@@ -6,7 +6,7 @@
 import { createElement } from "lwc";
 import CampSetup from "c/campSetup";
 import { floatRefusal } from "c/errors";
-import { savingNow } from "c/savingNow";
+import { savingNow, STILL_SAVING } from "c/savingNow";
 import { openQuestion } from "test-support/ask";
 import { flush } from "test-support/flush";
 import { nsRecord } from "test-support/namespace";
@@ -56,7 +56,7 @@ const MOCKS = [
   takeOffDay
 ];
 
-const HELD = "One moment: a change is still being saved.";
+const HELD = STILL_SAVING;
 const OFFLINE = { body: { message: "Offline." } };
 const LABELS = ["Season", "Week", "Program", "Location", "Activity"].map(
   (term) => ({

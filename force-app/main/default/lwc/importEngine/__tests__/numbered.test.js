@@ -20,6 +20,7 @@ import {
   unplacedLines
 } from "./data/engine";
 import { csv, existingSetup, program, terms } from "./data/samples";
+import { LEAVE_OUT_ANSWER } from "../questions";
 
 const NUMBERS = ["Day 1", "Day 2", "Day 3", "Day 4", "Day 5", "Day 6"];
 const MON_SAT = [
@@ -409,7 +410,7 @@ describe("WEEK-2.6: a day said by its number", () => {
     expect(card.options.map((o) => o.label)).toEqual([
       ...NUMBERS,
       "Day 7",
-      "Leave it out for now"
+      LEAVE_OUT_ANSWER
     ]);
     expect(card.options[2].value).toBe("Wednesday");
 
