@@ -1,9 +1,9 @@
-/** What a page's tab keeps (door/shelf.ts), for the walks: read, put there first, or given no room. */
+/** What a page's tab keeps (door/shared/shelf.ts), for the walks: read, put there first, or given no room. */
 import path from "node:path";
 import { build } from "esbuild";
 import type { Page } from "playwright-core";
-import type * as Shelves from "../door/shelf.ts";
-import type * as Tab from "../door/tab.ts";
+import type * as Shelves from "../door/shared/shelf.ts";
+import type * as Tab from "../door/shared/tab.ts";
 
 /** What the page of a walk has once `withShelves` is done. */
 export interface WithShelves {

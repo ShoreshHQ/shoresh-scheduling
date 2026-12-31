@@ -2,16 +2,16 @@
  * Where a choices sheet goes (Apex ChoicesImportPlace): its season, elective set, week and schedule,
  * which must belong together, and the run they make. A final run takes no new choices.
  */
-import type { KeptWeek, CampInTab } from "./camp.ts";
+import type { KeptWeek, CampInTab } from "../shared/camp.ts";
 import type { Sheet, SheetCamper } from "./choices-sheet.ts";
 import { cut, isBlank } from "./choices-merge.ts";
-import type { ElectiveRun } from "./elective-rows.ts";
-import { FINAL, runsOn } from "./elective-run.ts";
-import { refusalFromServer } from "./errors.ts";
-import { draftOf, SCHEDULES, type Schedule } from "./schedules.ts";
-import type { FullSetup } from "./setup-rows.ts";
-import { newId } from "./setup-edit.ts";
-import type { Words } from "./words.ts";
+import type { ElectiveRun } from "../shared/elective-rows.ts";
+import { FINAL, runsOn } from "../elective-run.ts";
+import { refusalFromServer } from "../shared/errors.ts";
+import { draftOf, SCHEDULES, type Schedule } from "../shared/schedules.ts";
+import type { FullSetup } from "../shared/setup-rows.ts";
+import { newId } from "../shared/setup-edit.ts";
+import type { Words } from "../shared/words.ts";
 
 type Placed = Pick<Schedule, "id" | "program" | "week" | "status"> & {
   readonly calledBy: string;

@@ -3,7 +3,7 @@
  * and the placement it is part of, a cell being its group's and time block's ids, so two days with other
  * time blocks or groups still name the same cell the same way; and what everything is called.
  */
-import type { Day, Item } from "../../../screens/records/records.ts";
+import type { Day, Item } from "../../../../screens/records/records.ts";
 import {
   carriesOn,
   itemIn,
@@ -11,8 +11,8 @@ import {
   ownerOf,
   slotOf,
   slotsIn
-} from "../../../screens/records/slots.ts";
-import { rangeOf } from "./published-changes.ts";
+} from "../../../../screens/records/slots.ts";
+import { rangeOf } from "../published/published-changes.ts";
 
 export type Block = Day["blocks"][number];
 

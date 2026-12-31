@@ -2,8 +2,8 @@
  * What changed in setup since a week was opened, by name, from the rows this tab keeps (camp.ts). How a
  * built week and setup differ, cell by cell, is setup-match.ts.
  */
-import { LIST_KINDS } from "../../../screens/records/setup.ts";
-import type { CampInTab, ChangedRow } from "./camp.ts";
+import { LIST_KINDS } from "../../../../screens/records/setup.ts";
+import type { CampInTab, ChangedRow } from "../shared/camp.ts";
 
 /** Setup as it was at some moment: every row changed by then, as text. */
 export type SetupThen = ReadonlyMap<string, string>;

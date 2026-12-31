@@ -4,7 +4,10 @@
  * the core's (`campWordsSave`); this keeps what it says, in the camp's setup with every other rule of
  * saving it, and says a refusal in Salesforce's sentence.
  */
-import type { RowChange, SeasonSetup } from "../../../screens/records/setup.ts";
+import type {
+  RowChange,
+  SeasonSetup
+} from "../../../../screens/records/setup.ts";
 import { OPEN_SEASON, type CampInTab } from "./camp.ts";
 import { refusalFromServer, thrown } from "./errors.ts";
 import { askerOf, type Ask } from "./learned-core.ts";

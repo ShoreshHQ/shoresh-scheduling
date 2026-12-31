@@ -4,19 +4,19 @@
  * blank week does. A made-up camp may come with cells already placed and locked; those stay
  * wherever setup still has room for them.
  */
-import type { Answer } from "../../../screens/records/failure.ts";
-import type { WhichWeek } from "../../../screens/records/in-browser.ts";
-import type { Day, Item } from "../../../screens/records/records.ts";
-import type { SeasonSetup } from "../../../screens/records/setup.ts";
-import type { KeptWeek } from "../../../screens/records/setup-in-memory.ts";
+import type { Answer } from "../../../../screens/records/failure.ts";
+import type { WhichWeek } from "../../../../screens/records/in-browser.ts";
+import type { Day, Item } from "../../../../screens/records/records.ts";
+import type { SeasonSetup } from "../../../../screens/records/setup.ts";
+import type { KeptWeek } from "../../../../screens/records/setup-in-memory.ts";
 import {
   bothMarks,
   marksIn,
   type Mark
-} from "../../../screens/records/slots.ts";
-import { startWeek } from "../../../screens/records/start.ts";
-import { groupsAway } from "../../../screens/setup/week-exceptions.ts";
-import { sayDay } from "../../../screens/setup/day-words.ts";
+} from "../../../../screens/records/slots.ts";
+import { startWeek } from "../../../../screens/records/start.ts";
+import { groupsAway } from "../../../../screens/setup/week-exceptions.ts";
+import { sayDay } from "../../../../screens/setup/day-words.ts";
 import { refusalFromServer, thrown } from "./errors.ts";
 import { setupWordsOf } from "./words.ts";
 

@@ -3,16 +3,19 @@
  * ImportSpecialDayWrites): its schedule has the file's time blocks and cells, and the program's own time
  * blocks aren't touched. One that is so every week is one special day on all of them (INGEST-4.12).
  */
-import { plan as planShape, type Plan } from "../../../screens/records/plan.ts";
-import { readAs } from "../../../screens/records/shape.ts";
-import { refusalFromServer } from "./errors.ts";
+import {
+  plan as planShape,
+  type Plan
+} from "../../../../screens/records/plan.ts";
+import { readAs } from "../../../../screens/records/shape.ts";
+import { refusalFromServer } from "../shared/errors.ts";
 import type { Keys } from "./import-entry.ts";
 import { unreadable } from "./import-plan.ts";
 import { dayIn, Item } from "./import-setup-plan.ts";
 import { cellsIn, unrepeated, weekOf } from "./import-versions.ts";
 import type { Saving } from "./import-writer.ts";
-import type { Draft } from "./setup-draft.ts";
-import { blankRow, newId } from "./setup-edit.ts";
+import type { Draft } from "../shared/setup-draft.ts";
+import { blankRow, newId } from "../shared/setup-edit.ts";
 
 const [MOST_BLOCKS, MOST_GROUPS, MOST_NAME] = [40, 150, 80];
 

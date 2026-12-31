@@ -2,10 +2,10 @@
  * What last year's weeks name and the season hasn't set up (Apex RootsNoted; SPECIAL-1.4): the special
  * days, events and trips Roots offers to set up, each once, in the order the weeks have them.
  */
-import type { SeasonSetup } from "../../../screens/records/setup.ts";
-import type { CampInTab } from "./camp.ts";
+import type { SeasonSetup } from "../../../../screens/records/setup.ts";
+import type { CampInTab } from "../shared/camp.ts";
 import { isImported, schedulesIn } from "./import-versions.ts";
-import { loose } from "./special-placing.ts";
+import { loose } from "../special/special-placing.ts";
 
 export interface NotedItem {
   readonly kind: string;

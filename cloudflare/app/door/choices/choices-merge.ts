@@ -2,7 +2,7 @@
  * What bringing choices in does to a camper's saved ones and to the comment kept of them (Apex
  * CamperChoices, ParentComments): what a person changed stays, whatever the sheet says (ELECT-2.6).
  */
-import type { CamperChoices } from "./elective-rows.ts";
+import type { CamperChoices } from "../shared/elective-rows.ts";
 import type { SheetChoice } from "./choices-sheet.ts";
 
 export type Choices = CamperChoices["choices"];

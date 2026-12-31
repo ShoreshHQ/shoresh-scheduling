@@ -2,12 +2,12 @@
  * Why a row of setup can't be deleted yet, said with every place that still uses it and what to do
  * there first (Apex InUse, SetTimeInUse, ElectivesInUse).
  */
-import { specialItemInUse } from "../../../screens/setup/special-items.ts";
-import type { FullSetup } from "./setup-rows.ts";
-import { quoted, thatOrThose, type Use } from "./in-use-words.ts";
-import { electiveUses, seatsInSet, type Runs } from "./elective-uses.ts";
-import type { Term } from "./fields.ts";
-import type { Words } from "./words.ts";
+import { specialItemInUse } from "../../../../screens/setup/special-items.ts";
+import type { FullSetup } from "../shared/setup-rows.ts";
+import { quoted, thatOrThose, type Use } from "../shared/in-use-words.ts";
+import { electiveUses, seatsInSet, type Runs } from "../elective-uses.ts";
+import type { Term } from "../shared/fields.ts";
+import type { Words } from "../shared/words.ts";
 
 const YET = "This can't be deleted yet: ";
 interface NamedRow {

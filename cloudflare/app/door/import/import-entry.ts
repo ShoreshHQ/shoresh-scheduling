@@ -4,8 +4,8 @@
  * changed only while it is still as the review showed it.
  */
 import { FIELD } from "c/schema";
-import { WEEKDAYS } from "../../../screens/setup/weekdays.ts";
-import { refusalFromServer, type FromServer } from "./errors.ts";
+import { WEEKDAYS } from "../../../../screens/setup/weekdays.ts";
+import { refusalFromServer, type FromServer } from "../shared/errors.ts";
 import {
   asRecord,
   changesIn,
@@ -14,7 +14,7 @@ import {
   small,
   type Row,
   type Term
-} from "./fields.ts";
+} from "../shared/fields.ts";
 import {
   kindOf,
   type Holds,
@@ -22,9 +22,9 @@ import {
   type SavedTerm
 } from "./import-kinds.ts";
 import { unreadable, type Entry } from "./import-plan.ts";
-import { blankRow, cantSave, newId, type Whole } from "./setup-edit.ts";
-import type { Draft } from "./setup-draft.ts";
-import type { Words } from "./words.ts";
+import { blankRow, cantSave, newId, type Whole } from "../shared/setup-edit.ts";
+import type { Draft } from "../shared/setup-draft.ts";
+import type { Words } from "../shared/words.ts";
 
 /** ImportSeen.CHANGED: the screen knows it by its first words, and reads the setup again. */
 export const changedSince = (): FromServer =>

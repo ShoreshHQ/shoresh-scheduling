@@ -4,7 +4,7 @@
  * choices (Apex Camper__c, ElectiveRun__c, Preference__c, Assignment__c, LinkedChoice__c). Bringing in
  * choices writes the first three. A blank is null, never left out.
  */
-import { name, order, weekday } from "../../../screens/records/records.ts";
+import { name, order, weekday } from "../../../../screens/records/records.ts";
 import {
   date,
   id,
@@ -17,7 +17,7 @@ import {
   whole,
   yes,
   type Of
-} from "../../../screens/records/shape.ts";
+} from "../../../../screens/records/shape.ts";
 
 const MANY = 100_000;
 const revision = whole(1, 1_000_000_000);

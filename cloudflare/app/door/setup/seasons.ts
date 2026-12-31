@@ -1,14 +1,14 @@
 /** The camp and its seasons: which there are, and a new one of either (Apex SeasonSetupController). */
-import type { SeasonSetup } from "../../../screens/records/setup.ts";
-import { REQUIRED_BLANK } from "../../../screens/setup/names.ts";
-import { NEW_SEASON } from "../../../screens/setup/season.ts";
-import type { Sent } from "./calls.ts";
-import { seasonOrOpen, type CampInTab } from "./camp.ts";
-import { refusalFromServer } from "./errors.ts";
-import type { Row } from "./fields.ts";
-import { cantSave, Edit, newId } from "./setup-edit.ts";
-import { CAMP, seasonRow } from "./translate.ts";
-import { setupWordsOf } from "./words.ts";
+import type { SeasonSetup } from "../../../../screens/records/setup.ts";
+import { REQUIRED_BLANK } from "../../../../screens/setup/names.ts";
+import { NEW_SEASON } from "../../../../screens/setup/season.ts";
+import type { Sent } from "../shared/calls.ts";
+import { seasonOrOpen, type CampInTab } from "../shared/camp.ts";
+import { refusalFromServer } from "../shared/errors.ts";
+import type { Row } from "../shared/fields.ts";
+import { cantSave, Edit, newId } from "../shared/setup-edit.ts";
+import { CAMP, seasonRow } from "../shared/translate.ts";
+import { setupWordsOf } from "../shared/words.ts";
 
 /** What a camp is called: by a person who begins one here, or by its file. With neither, it is its first season's name. */
 const NAMED = "campNamed";

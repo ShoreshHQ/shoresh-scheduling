@@ -1,5 +1,5 @@
 /**
- * One week repeated on another, on the app's page (app/door/week-apply.ts, apply-plan.ts). What is expected
+ * One week repeated on another, on the app's page (app/door/week/week-apply.ts, apply-plan.ts). What is expected
  * is what WeekApplyTest, WeekApplyKeepTest and WeekApplyWeeklyTest expect (WEEK-6.2, WEEK-6.20).
  */
 import assert from "node:assert/strict";

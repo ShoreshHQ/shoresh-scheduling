@@ -4,14 +4,14 @@
  * IndexedDB outlives the tab, so all that is written there is sealed with a key only the tab's
  * sessionStorage has: a new tab, or another visitor, can't read it. The browser gives a closed tab it opens
  * again its key back, and may leave the key in its own files for a while, so how long a camp may still be
- * read is door/tab.ts's. Any page of the app deletes what is older (`tidy`).
+ * read is door/shared/tab.ts's. Any page of the app deletes what is older (`tidy`).
  *
  * It is a log. A save adds one record of the rows it changed, writes the camp over the one before if
  * that changed, and says so in the head, in one step. Every record is sealed to its place, and the
  * head says which there are, so one missing, repeated or moved can't be read as if it were whole.
  * A long log is folded into one record while nobody is saving.
  */
-import type { KeptCamp } from "../../../screens/records/setup-in-memory.ts";
+import type { KeptCamp } from "../../../../screens/records/setup-in-memory.ts";
 import type { KeptRow } from "./kept.ts";
 import { held, isOver } from "./tab.ts";
 

@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { beforeEach, describe, it } from "node:test";
 import { campWithTimes } from "../app/camps.ts";
-import type { CampInTab } from "../app/door/camp.ts";
+import type { CampInTab } from "../app/door/shared/camp.ts";
 import { MOST_NOTES } from "../../screens/records/setup.ts";
 import {
   ask,

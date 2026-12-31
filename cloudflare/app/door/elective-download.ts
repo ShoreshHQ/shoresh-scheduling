@@ -1,8 +1,8 @@
 /** What the elective downloads are made from: a final run, and its groups' week (Apex ElectiveDownloads). */
 import type { Day } from "../../../screens/records/records.ts";
 import { FINAL, runNow, viewOf, type RunNow } from "./elective-run.ts";
-import { refusalFromServer } from "./errors.ts";
-import type { Here, Row } from "./here.ts";
+import { refusalFromServer } from "./shared/errors.ts";
+import type { Here, Row } from "./shared/here.ts";
 
 interface Cell {
   readonly blockId: string;

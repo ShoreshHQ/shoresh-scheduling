@@ -4,7 +4,7 @@ import {
   record,
   typed,
   type Shape
-} from "../../../screens/records/shape.ts";
+} from "../../../../screens/records/shape.ts";
 import type { CampInTab } from "./camp.ts";
 import type { FullSetup } from "./setup-rows.ts";
 

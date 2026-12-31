@@ -15,8 +15,8 @@ import {
   typed,
   yes,
   type Of
-} from "../../../screens/records/shape.ts";
-import type { CampInTab, KeptRow } from "./camp.ts";
+} from "../../../../screens/records/shape.ts";
+import type { CampInTab, KeptRow } from "../shared/camp.ts";
 
 export const ANSWERS = "learned";
 export const EVENTS = "learnedEvents";

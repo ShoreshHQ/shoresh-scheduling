@@ -3,7 +3,7 @@
  * an answer already remembered the same stays as it is, a different one takes its place, and "Leave it
  * out for now" forgets it. Each comes with the event that says so.
  */
-import type { CampInTab, KeptRow } from "./camp.ts";
+import type { CampInTab, KeptRow } from "../shared/camp.ts";
 import type { Answered, ImportPlan } from "./import-plan.ts";
 import {
   answerRow,
@@ -15,8 +15,8 @@ import {
   stampOf,
   type Answer,
   type Event
-} from "./learned-book.ts";
-import { eventAbout, inBin, live } from "./learned-changes.ts";
+} from "../learned/learned-book.ts";
+import { eventAbout, inBin, live } from "../learned/learned-changes.ts";
 
 /** The most kept of an answer (Answer__c), of a question's shape (Shape__c), and read at once. */
 const MOST_ANSWER = 255;

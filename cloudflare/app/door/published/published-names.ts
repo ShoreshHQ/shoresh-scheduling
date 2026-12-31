@@ -1,7 +1,7 @@
 /** What Publish calls a week's published schedule, and one it no longer is (PublishedRows). */
-import type { Week } from "./here.ts";
-import type { Listed } from "./version-rows.ts";
-import { labelsOf } from "./words.ts";
+import type { Week } from "../shared/here.ts";
+import type { Listed } from "../shared/version-rows.ts";
+import { labelsOf } from "../shared/words.ts";
 
 /** The camp's own word for it. */
 export const publishedName = (week: Week): string =>

@@ -4,7 +4,11 @@
  * same without the last part). A mark stands only while its cell holds that activity, starting there, so
  * whatever changes the cell takes it away: `standing` is asked at every save of any schedule (camp.ts).
  */
-import { MANY, MOST_DAYS, type Day } from "../../../screens/records/records.ts";
+import {
+  MANY,
+  MOST_DAYS,
+  type Day
+} from "../../../../screens/records/records.ts";
 import {
   date,
   id,
@@ -13,8 +17,8 @@ import {
   record,
   type Of,
   type Shape
-} from "../../../screens/records/shape.ts";
-import { slotsIn } from "../../../screens/records/slots.ts";
+} from "../../../../screens/records/shape.ts";
+import { slotsIn } from "../../../../screens/records/slots.ts";
 import type { CampInTab, KeptRow } from "./camp.ts";
 import { refusalFromServer, refuseTheRest, UNREADABLE } from "./errors.ts";
 import type { Row } from "./fields.ts";

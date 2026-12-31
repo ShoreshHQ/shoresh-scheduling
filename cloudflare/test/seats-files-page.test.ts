@@ -31,7 +31,7 @@ const bundle = (await todaysCode(
   `
 import { buildTerms } from "c/terms";
 import { Filing } from "${REPO}cloudflare/app/seats/filing.ts";
-export { answerWith } from "${REPO}cloudflare/app/door/calls.ts";
+export { answerWith } from "${REPO}cloudflare/app/door/shared/calls.ts";
 class Screen {
   static open = null;
   static t = null;

@@ -1,4 +1,4 @@
-import type { Day, Item } from "../../../screens/records/records.ts";
+import type { Day, Item } from "../../../../screens/records/records.ts";
 
 /**
  * Whether an item of each kind is placed by someone (true) or laid down from setup (false), as

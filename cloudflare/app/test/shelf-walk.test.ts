@@ -1,13 +1,13 @@
 /**
- * Where a camp is kept (door/shelf.ts), in a real Chrome's own IndexedDB: written whole or not at all,
+ * Where a camp is kept (door/shared/shelf.ts), in a real Chrome's own IndexedDB: written whole or not at all,
  * read by nobody but its tab, damage noticed, folded when long, and deleted when its day is up. What a
  * person sees of that is walked in tab-walk.test.ts.
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Page } from "playwright-core";
-import type { KeptRow } from "../door/kept.ts";
-import type { Shelf } from "../door/shelf.ts";
+import type { KeptRow } from "../door/shared/kept.ts";
+import type { Shelf } from "../door/shared/shelf.ts";
 import { useChrome } from "./chrome.ts";
 import {
   EMPTY_PAGE,

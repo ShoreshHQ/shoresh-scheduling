@@ -1,9 +1,9 @@
 /** A version brought back into a draft, the week kept as a version first (ManualVersions.Restoring). */
-import { generatedDraft, keptSchedules, type Draft } from "./drafts.ts";
-import { refusalFromServer, stillUsed } from "./errors.ts";
-import type { Here, Week } from "./here.ts";
-import { rainOf, rainRow } from "./rain-marks.ts";
-import { draftOf } from "./schedules.ts";
+import { generatedDraft, keptSchedules, type Draft } from "../shared/drafts.ts";
+import { refusalFromServer, stillUsed } from "../shared/errors.ts";
+import type { Here, Week } from "../shared/here.ts";
+import { rainOf, rainRow } from "../shared/rain-marks.ts";
+import { draftOf } from "../shared/schedules.ts";
 import {
   KEPT_FIRST,
   listed,
@@ -11,9 +11,9 @@ import {
   scheduleRowOf,
   withoutSchedule,
   type Listed
-} from "./version-rows.ts";
-import { isWeekOf, markPlaced } from "./whole-week.ts";
-import { inSentence } from "./words.ts";
+} from "../shared/version-rows.ts";
+import { isWeekOf, markPlaced } from "../shared/whole-week.ts";
+import { inSentence } from "../shared/words.ts";
 
 /**
  * Whether the week is still as a screen saw it: the week alone, for what it sends back also says

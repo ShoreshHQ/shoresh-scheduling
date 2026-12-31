@@ -3,21 +3,21 @@
  * runs, but for what isn't set up in Shoresh. A screen names that by its name where an id would be
  * ("T:Overnight"); the records tell the two apart ("T=Overnight", slots.ts).
  */
-import type { Failure } from "../../../screens/records/failure.ts";
+import type { Failure } from "../../../../screens/records/failure.ts";
 import {
   handEdit,
   type Day,
   type HandEdit
-} from "../../../screens/records/records.ts";
-import { readAs } from "../../../screens/records/shape.ts";
+} from "../../../../screens/records/records.ts";
+import { readAs } from "../../../../screens/records/shape.ts";
 import {
   carriesOn,
   OPEN,
   ownerOf,
   slotOf
-} from "../../../screens/records/slots.ts";
-import { refuseTheRest } from "./errors.ts";
-import { rowsSent, type Row, type Week } from "./here.ts";
+} from "../../../../screens/records/slots.ts";
+import { refuseTheRest } from "../shared/errors.ts";
+import { rowsSent, type Row, type Week } from "../shared/here.ts";
 
 const RUN = [
   "day",

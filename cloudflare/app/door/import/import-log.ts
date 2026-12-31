@@ -3,7 +3,7 @@
  * values it wrote, so that its Undo can put the camp back as it was and tell what a person changed
  * since. Kept in the same step as the import itself.
  */
-import { day } from "../../../screens/records/records.ts";
+import { day } from "../../../../screens/records/records.ts";
 import {
   id,
   kindsOf,
@@ -15,12 +15,12 @@ import {
   typed,
   type Of,
   type Shape
-} from "../../../screens/records/shape.ts";
-import type { CampInTab, KeptRow } from "./camp.ts";
-import { refusalFromServer } from "./errors.ts";
-import { TERMS, type Row } from "./fields.ts";
+} from "../../../../screens/records/shape.ts";
+import type { CampInTab, KeptRow } from "../shared/camp.ts";
+import { refusalFromServer } from "../shared/errors.ts";
+import { TERMS, type Row } from "../shared/fields.ts";
 import { UNDO_ORDER } from "./import-kinds.ts";
-import { nextId } from "./learned-book.ts";
+import { nextId } from "../learned/learned-book.ts";
 
 export const IMPORTS = "imports";
 const MANY = 100_000;

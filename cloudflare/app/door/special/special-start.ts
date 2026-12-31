@@ -1,9 +1,9 @@
 /** What a new special day starts from: the camp's regular day (SPECIAL-2.1; Apex SpecialDaySeed). */
-import type { Plan } from "../../../screens/records/plan.ts";
-import type { Item } from "../../../screens/records/records.ts";
-import type { SeasonSetup } from "../../../screens/records/setup.ts";
-import type { CampInTab } from "./camp.ts";
-import { setupForCore } from "./start-week.ts";
+import type { Plan } from "../../../../screens/records/plan.ts";
+import type { Item } from "../../../../screens/records/records.ts";
+import type { SeasonSetup } from "../../../../screens/records/setup.ts";
+import type { CampInTab } from "../shared/camp.ts";
+import { setupForCore } from "../shared/start-week.ts";
 
 type Named = Pick<Item, "kind" | "id">;
 interface CoreStart {

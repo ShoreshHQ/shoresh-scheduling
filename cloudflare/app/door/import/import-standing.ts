@@ -3,14 +3,14 @@
  * ImportProvenanceAttached), and what still uses it (ImportItemUses). A second import updates only
  * these without asking, and may take out only these (INGEST-5.7, 5.8).
  */
-import type { CampInTab, KeptWeek } from "./camp.ts";
-import type { Row } from "./fields.ts";
+import type { CampInTab, KeptWeek } from "../shared/camp.ts";
+import type { Row } from "../shared/fields.ts";
 import { importsOf, type Change, type Imported } from "./import-log.ts";
 import type { plansIn } from "./import-uses.ts";
 import { isImported } from "./import-versions.ts";
-import type { Schedule } from "./schedules.ts";
-import type { Draft } from "./setup-draft.ts";
-import type { Whole } from "./setup-edit.ts";
+import type { Schedule } from "../shared/schedules.ts";
+import type { Draft } from "../shared/setup-draft.ts";
+import type { Whole } from "../shared/setup-edit.ts";
 
 /** The kinds a second import updates and lists, and the field that names one of each. */
 const ITEMS = {

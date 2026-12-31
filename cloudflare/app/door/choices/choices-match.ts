@@ -3,14 +3,14 @@
  * number, else by name. A name more than one camper has is a question for the person, never a guess, and
  * no refusal names a camper.
  */
-import type { CampInTab } from "./camp.ts";
-import type { Camper } from "./elective-rows.ts";
-import { byText } from "./elective-run.ts";
-import { refusalFromServer } from "./errors.ts";
+import type { CampInTab } from "../shared/camp.ts";
+import type { Camper } from "../shared/elective-rows.ts";
+import { byText } from "../elective-run.ts";
+import { refusalFromServer } from "../shared/errors.ts";
 import { rowWords, type SheetCamper } from "./choices-sheet.ts";
 import { isBlank } from "./choices-merge.ts";
-import type { FullSetup } from "./setup-rows.ts";
-import type { Words } from "./words.ts";
+import type { FullSetup } from "../shared/setup-rows.ts";
+import type { Words } from "../shared/words.ts";
 
 export const oneSpaced = (name: string): string =>
   name.trim().replaceAll(/\s+/g, " ");

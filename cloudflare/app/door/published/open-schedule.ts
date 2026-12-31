@@ -1,14 +1,14 @@
 /** A schedule as it was saved, to view, print or download (ScheduleViews). */
-import type { Day } from "../../../screens/records/records.ts";
-import { NOT_FOUND } from "./drafts.ts";
-import { refusalFromServer } from "./errors.ts";
-import type { Here, Row, Week } from "./here.ts";
+import type { Day } from "../../../../screens/records/records.ts";
+import { NOT_FOUND } from "../shared/drafts.ts";
+import { refusalFromServer } from "../shared/errors.ts";
+import type { Here, Row, Week } from "../shared/here.ts";
 import { namedByPublish } from "./published-names.ts";
-import { rainOf, type RainDays } from "./rain-marks.ts";
-import { dayView, goneFrom } from "./translate.ts";
-import { carriedBy, listed, type Listed } from "./version-rows.ts";
-import { shownSpecials } from "./special-views.ts";
-import { specialsNow } from "./week-specials.ts";
+import { rainOf, type RainDays } from "../shared/rain-marks.ts";
+import { dayView, goneFrom } from "../shared/translate.ts";
+import { carriedBy, listed, type Listed } from "../shared/version-rows.ts";
+import { shownSpecials } from "../shared/special-views.ts";
+import { specialsNow } from "../shared/week-specials.ts";
 
 /** One line of Versions or Saved versions (VersionRow). */
 export const versionRow = (

@@ -1,6 +1,6 @@
 /** Special days' and events' own schedules as the screens draw them (Apex SpecialPlanDay, WeekSpecials, ScheduleSpecials). */
-import type { Plan } from "../../../screens/records/plan.ts";
-import { weekdayOf } from "../../../screens/setup/weekdays.ts";
+import type { Plan } from "../../../../screens/records/plan.ts";
+import { weekdayOf } from "../../../../screens/setup/weekdays.ts";
 import type { Row, Week } from "./here.ts";
 import { dayView, goneFrom } from "./translate.ts";
 import { onlyGroups, replacing, type Special } from "./week-specials.ts";

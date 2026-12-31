@@ -3,7 +3,7 @@
  * person added become activities offered in the set, still to be confirmed (ELECT-2.3), and every choice
  * names an activity of the season.
  */
-import { MOST_NAME } from "../../../screens/setup/names.ts";
+import { MOST_NAME } from "../../../../screens/setup/names.ts";
 import { fold, isBlank, type Choices } from "./choices-merge.ts";
 import type { Place } from "./choices-place.ts";
 import {
@@ -13,9 +13,9 @@ import {
   type SheetCamper,
   type SheetChoice
 } from "./choices-sheet.ts";
-import { refusalFromServer } from "./errors.ts";
-import { blankRow, type Now } from "./setup-edit.ts";
-import type { FullSetup } from "./setup-rows.ts";
+import { refusalFromServer } from "../shared/errors.ts";
+import { blankRow, type Now } from "../shared/setup-edit.ts";
+import type { FullSetup } from "../shared/setup-rows.ts";
 
 /** A row of the sheet, and its choices as far as they are worked out. */
 interface Chosen {

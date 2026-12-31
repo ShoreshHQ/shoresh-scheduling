@@ -1,11 +1,11 @@
 /** Publish, its preview, and Unpublish (SchedulePublish and PublishedRows). */
-import { refusalFromServer } from "./errors.ts";
-import type { Draft } from "./drafts.ts";
-import type { Here, Row, Week } from "./here.ts";
+import { refusalFromServer } from "../shared/errors.ts";
+import type { Draft } from "../shared/drafts.ts";
+import type { Here, Row, Week } from "../shared/here.ts";
 import { changesFrom, type Changes } from "./published-changes.ts";
 import { nameInHistory, publishedName } from "./published-names.ts";
 import { runsGoingTo } from "./published-runs.ts";
-import { rainOf } from "./rain-marks.ts";
+import { rainOf } from "../shared/rain-marks.ts";
 import { asSeen } from "./restore.ts";
 import {
   carriedBy,
@@ -13,9 +13,9 @@ import {
   listedIn,
   newSchedule,
   type Listed
-} from "./version-rows.ts";
-import { specialsNow } from "./week-specials.ts";
-import { andList, setupWordsOf } from "./words.ts";
+} from "../shared/version-rows.ts";
+import { specialsNow } from "../shared/week-specials.ts";
+import { andList, setupWordsOf } from "../shared/words.ts";
 
 const NOTHING_YET =
   "There is nothing to publish yet, so nothing was published.";

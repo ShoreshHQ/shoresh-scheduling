@@ -1,5 +1,5 @@
 /** A schedule of a week as this page keeps one, whichever family made it. */
-import { day, MOST_DAYS, notes } from "../../../screens/records/records.ts";
+import { day, MOST_DAYS, notes } from "../../../../screens/records/records.ts";
 import {
   id,
   list,
@@ -9,7 +9,7 @@ import {
   text,
   whole,
   type Of
-} from "../../../screens/records/shape.ts";
+} from "../../../../screens/records/shape.ts";
 
 /**
  * A family keeps one it makes as a row of the kind `SCHEDULES`. Nothing but these facts can be in it:

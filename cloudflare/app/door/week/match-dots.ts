@@ -2,7 +2,7 @@
  * Why each cell of a week has a dot beside setup as it is now (SetupMatchDots, SetupMatchMoves): every cell
  * of a placement that would not stay as it is, and every Open cell setup now puts something in.
  */
-import { OPEN } from "../../../screens/records/slots.ts";
+import { OPEN } from "../../../../screens/records/slots.ts";
 import { blockOf, groupOf, type Cells, type Names } from "./match-cells.ts";
 import type { MatchRules } from "./match-rules.ts";
 

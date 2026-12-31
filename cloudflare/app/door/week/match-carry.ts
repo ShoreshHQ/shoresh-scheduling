@@ -4,8 +4,8 @@
  * event goes first and wins its cells (SPECIAL-1.7); the rest go in the order of the day, so the same week
  * and setup always give the same day. What can't go is left out, with why.
  */
-import type { Day } from "../../../screens/records/records.ts";
-import { isSetTime, OPEN, ownerOf } from "../../../screens/records/slots.ts";
+import type { Day } from "../../../../screens/records/records.ts";
+import { isSetTime, OPEN, ownerOf } from "../../../../screens/records/slots.ts";
 import {
   blockOf,
   cellsOf,

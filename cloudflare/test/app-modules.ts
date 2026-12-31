@@ -64,11 +64,11 @@ export interface AppModules {
 
 const ENTRY = `
 import { guideSteps } from "${APP}/words/guide.ts";
-import { answerWith, apexCall } from "${APP}/door/calls.ts";
-import { campInThisTab } from "${APP}/door/camp.ts";
+import { answerWith, apexCall } from "${APP}/door/shared/calls.ts";
+import { campInThisTab } from "${APP}/door/shared/camp.ts";
 import { doorOver } from "${APP}/door/door.ts";
-import { hereIn } from "${APP}/door/here.ts";
-import { forgetful } from "${APP}/door/shelf.ts";
+import { hereIn } from "${APP}/door/shared/here.ts";
+import { forgetful } from "${APP}/door/shared/shelf.ts";
 import { buildsFrom } from "${APP}/core/request.ts";
 export { requestFor, weekIn } from "${APP}/core/request.ts";
 import { buildInputOf, loadedOf } from "${LWC}/generatedWeek/build.js";

@@ -3,7 +3,10 @@
  * into Generated Schedule. Both are the lock gate's to leave alone (LOCK-4.13), and both take the week
  * only as it was seen.
  */
-import type { BuiltWeekSave, Day } from "../../../screens/records/records.ts";
+import type {
+  BuiltWeekSave,
+  Day
+} from "../../../../screens/records/records.ts";
 import {
   placementAt,
   isSetTime,
@@ -12,8 +15,8 @@ import {
   OPEN,
   saysLocked,
   slotsIn
-} from "../../../screens/records/slots.ts";
-import { builtRows, staysIn } from "../../../screens/records/week-checks.ts";
+} from "../../../../screens/records/slots.ts";
+import { builtRows, staysIn } from "../../../../screens/records/week-checks.ts";
 import type { CampInTab, KeptRow, KeptWeek } from "./camp.ts";
 import { refusalFromServer, UNREADABLE } from "./errors.ts";
 

@@ -4,7 +4,7 @@
  * the same time blocks. A placement goes only whole, into Open cells where its group is at camp; any
  * other is listed with why ("Swim · Bunk 3 · Monday: not at camp then"), never guessed.
  */
-import type { Day, Run } from "../../../screens/records/records.ts";
+import type { Day, Run } from "../../../../screens/records/records.ts";
 import {
   isSetTime,
   locksIn,
@@ -13,8 +13,8 @@ import {
   placementAt,
   slotOf,
   slotsIn
-} from "../../../screens/records/slots.ts";
-import { weekdayOf } from "../../../screens/setup/weekdays.ts";
+} from "../../../../screens/records/slots.ts";
+import { weekdayOf } from "../../../../screens/setup/weekdays.ts";
 import type { WeekRules } from "./week-rules.ts";
 
 export interface Placement {

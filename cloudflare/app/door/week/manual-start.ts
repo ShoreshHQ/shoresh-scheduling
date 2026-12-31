@@ -1,16 +1,16 @@
 /** Manual Build's week started blank, or as another week or version (ManualDrafts, ManualWeekStart). */
-import { withRuns } from "../../../screens/records/edited.ts";
-import type { Day, Item } from "../../../screens/records/records.ts";
-import type { SeasonSetup } from "../../../screens/records/setup.ts";
-import { namedApart } from "../../../screens/week/names.ts";
-import type { Sent } from "./calls.ts";
+import { withRuns } from "../../../../screens/records/edited.ts";
+import type { Day, Item } from "../../../../screens/records/records.ts";
+import type { SeasonSetup } from "../../../../screens/records/setup.ts";
+import { namedApart } from "../../../../screens/week/names.ts";
+import type { Sent } from "../shared/calls.ts";
 import { copyInto, filling } from "./copy-week.ts";
-import { keptSchedules, NOT_FOUND } from "./drafts.ts";
-import { refusalFromServer } from "./errors.ts";
-import type { Here, Row, Week } from "./here.ts";
+import { keptSchedules, NOT_FOUND } from "../shared/drafts.ts";
+import { refusalFromServer } from "../shared/errors.ts";
+import type { Here, Row, Week } from "../shared/here.ts";
 import { manualDraftOf, openManualDraft } from "./manual-draft.ts";
-import type { Schedule } from "./schedules.ts";
-import { scheduleRowOf } from "./version-rows.ts";
+import type { Schedule } from "../shared/schedules.ts";
+import { scheduleRowOf } from "../shared/version-rows.ts";
 import { weekRules } from "./week-rules.ts";
 
 /** Days of one week and another, as every line about them says their names (DIV-1.4). */

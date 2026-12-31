@@ -38,7 +38,7 @@ import {
   VARIANT
 } from "../build/trial.ts";
 import { appCamps, testCamps, type AppCamp } from "./camps.ts";
-import { STARTS_OVER } from "./door/tab.ts";
+import { STARTS_OVER } from "./door/shared/tab.ts";
 import { ASSETS, BUILD_ID } from "./page/assets.ts";
 import { asText, partsOf } from "./licences.ts";
 
@@ -348,7 +348,7 @@ const typescript: Plugin = {
   name: "typescript",
   resolveId(id, from) {
     if (id === "app/calls") {
-      return path.join(HERE, "door/calls.ts");
+      return path.join(HERE, "door/shared/calls.ts");
     }
     if (id === "app/read-workbook") {
       return path.join(HERE, "page/read-workbook.ts");
@@ -502,7 +502,7 @@ const CHOICE = 'import "../trial/choice.ts"; import "../app/page/first.ts";';
 const WITH_KEPT: Variant = {
   ...VARIANT,
   allowed: new RegExp(
-    `${VARIANT.allowed.source}|${/^app\/(page\/first|door\/(shelf|tab))\.ts$/.source}`
+    `${VARIANT.allowed.source}|${/^app\/(page\/first|door\/shared\/(shelf|tab))\.ts$/.source}`
   )
 };
 

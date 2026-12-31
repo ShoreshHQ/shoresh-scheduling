@@ -5,24 +5,29 @@ import {
   bringInChoices,
   checkChoices,
   choicesSetup
-} from "./choices-import.ts";
+} from "./choices/choices-import.ts";
 import type { Family } from "./door.ts";
-import { named } from "./fields.ts";
-import type { Here, Week } from "./here.ts";
-import { answersFor } from "./import-answers.ts";
-import { openFiles, openText } from "./import-files.ts";
-import { saveList, stampLastYear, stampNow, weeksIn } from "./import-lists.ts";
-import { importsOf } from "./import-log.ts";
-import { notedIn } from "./import-noted.ts";
-import { saveSetup } from "./import-setup.ts";
-import { standingOf, untouchedIn } from "./import-standing.ts";
-import { plansIn } from "./import-uses.ts";
-import { undoImport } from "./import-undo.ts";
-import { isImported, schedulesIn } from "./import-versions.ts";
-import { SCHEDULES } from "./schedules.ts";
-import { Draft } from "./setup-draft.ts";
-import { fullSetup } from "./setup-rows.ts";
-import { CAMP, dayView, goneFrom } from "./translate.ts";
+import { named } from "./shared/fields.ts";
+import type { Here, Week } from "./shared/here.ts";
+import { answersFor } from "./import/import-answers.ts";
+import { openFiles, openText } from "./import/import-files.ts";
+import {
+  saveList,
+  stampLastYear,
+  stampNow,
+  weeksIn
+} from "./import/import-lists.ts";
+import { importsOf } from "./import/import-log.ts";
+import { notedIn } from "./import/import-noted.ts";
+import { saveSetup } from "./import/import-setup.ts";
+import { standingOf, untouchedIn } from "./import/import-standing.ts";
+import { plansIn } from "./import/import-uses.ts";
+import { undoImport } from "./import/import-undo.ts";
+import { isImported, schedulesIn } from "./import/import-versions.ts";
+import { SCHEDULES } from "./shared/schedules.ts";
+import { Draft } from "./shared/setup-draft.ts";
+import { fullSetup } from "./shared/setup-rows.ts";
+import { CAMP, dayView, goneFrom } from "./shared/translate.ts";
 
 export const imports = (
   { camp, whole }: Here,

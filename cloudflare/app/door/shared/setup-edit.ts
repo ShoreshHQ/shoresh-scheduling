@@ -4,9 +4,9 @@ import {
   rowKinds,
   type Kind,
   type RowChange
-} from "../../../screens/records/setup.ts";
-import { named, TOO_LONG } from "../../../screens/setup/names.ts";
-import { MONDAY_TO_FRIDAY } from "../../../screens/setup/weekdays.ts";
+} from "../../../../screens/records/setup.ts";
+import { named, TOO_LONG } from "../../../../screens/setup/names.ts";
+import { MONDAY_TO_FRIDAY } from "../../../../screens/setup/weekdays.ts";
 import {
   notFound,
   type About,

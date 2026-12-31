@@ -1,9 +1,9 @@
 /** A season's weeks from its dates, and weeks that followed a program's days put back. */
-import { weeksToFill } from "../../../screens/setup/weeks.ts";
-import type { Sent } from "./calls.ts";
-import type { CampInTab } from "./camp.ts";
-import { refusalFromServer, refuseTheRest } from "./errors.ts";
-import { changing, newId } from "./setup-edit.ts";
+import { weeksToFill } from "../../../../screens/setup/weeks.ts";
+import type { Sent } from "../shared/calls.ts";
+import type { CampInTab } from "../shared/camp.ts";
+import { refusalFromServer, refuseTheRest } from "../shared/errors.ts";
+import { changing, newId } from "../shared/setup-edit.ts";
 
 /** SeasonWeeks.fillFromSeasonDates */
 export async function addWeeksFromSeasonDates(

@@ -3,8 +3,8 @@
  * Undo does with one the import made (ImportKind). Both the save and Undo go by this table, so a new
  * kind is an entry here and a place in `LIST_ORDER`.
  */
-import { WEEKDAYS } from "../../../screens/setup/weekdays.ts";
-import type { Row, Term } from "./fields.ts";
+import { WEEKDAYS } from "../../../../screens/setup/weekdays.ts";
+import type { Row, Term } from "../shared/fields.ts";
 
 /** What a plain field holds, as the plan sends it. */
 export type Holds = "text" | "number" | "yes" | "time" | "date";

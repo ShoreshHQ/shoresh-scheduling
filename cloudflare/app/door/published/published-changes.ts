@@ -3,12 +3,17 @@
  * PublishedRenames, PublishedCells and BlockRange (Apex), again. A cell is matched by its group's and
  * time block's ids; locks are not compared. Names are compared exactly, capitals and all.
  */
-import type { Day, Item } from "../../../screens/records/records.ts";
-import { campDays } from "../../../screens/records/generate.ts";
-import type { Week } from "./here.ts";
-import { rainOn, type RainDays } from "./rain-marks.ts";
-import { asDay, eventsOn, notReplaced, type Special } from "./week-specials.ts";
-import { setupWordsOf } from "./words.ts";
+import type { Day, Item } from "../../../../screens/records/records.ts";
+import { campDays } from "../../../../screens/records/generate.ts";
+import type { Week } from "../shared/here.ts";
+import { rainOn, type RainDays } from "../shared/rain-marks.ts";
+import {
+  asDay,
+  eventsOn,
+  notReplaced,
+  type Special
+} from "../shared/week-specials.ts";
+import { setupWordsOf } from "../shared/words.ts";
 
 type Block = Day["blocks"][number];
 type Group = Day["groups"][number];

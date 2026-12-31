@@ -4,17 +4,17 @@
  * asked about: a leftover may stay or be cleared. What is locked or set up there, and whether the days
  * are the week's own, is the camp's store's to refuse.
  */
-import type { DayCells } from "../../../screens/records/records.ts";
-import type { SeasonSetup } from "../../../screens/records/setup.ts";
+import type { DayCells } from "../../../../screens/records/records.ts";
+import type { SeasonSetup } from "../../../../screens/records/setup.ts";
 import {
   marksIn,
   OPEN,
   ownerOf,
   slotsIn
-} from "../../../screens/records/slots.ts";
-import { weekdayOf } from "../../../screens/setup/weekdays.ts";
-import type { KeptWeek } from "./camp.ts";
-import { refusalFromServer, UNREADABLE } from "./errors.ts";
+} from "../../../../screens/records/slots.ts";
+import { weekdayOf } from "../../../../screens/setup/weekdays.ts";
+import type { KeptWeek } from "../shared/camp.ts";
+import { refusalFromServer, UNREADABLE } from "../shared/errors.ts";
 import { weekRules } from "./week-rules.ts";
 
 interface Placed {

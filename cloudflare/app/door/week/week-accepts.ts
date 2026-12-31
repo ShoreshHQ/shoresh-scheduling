@@ -3,13 +3,18 @@
  * whoever opens the week later, and gone once Generated Schedule builds it again. When a line comes back
  * because it got worse is the screen's to say; here they are only kept.
  */
-import { readAs } from "../../../screens/records/shape.ts";
-import { LONGEST_LINE, line, MOST_LINES, type Line } from "./accepted-lines.ts";
-import type { CampInTab, KeptRow } from "./camp.ts";
-import type { Sent } from "./calls.ts";
-import { NOT_FOUND } from "./drafts.ts";
-import { refusalFromServer, refuseTheRest } from "./errors.ts";
-import type { Here } from "./here.ts";
+import { readAs } from "../../../../screens/records/shape.ts";
+import {
+  LONGEST_LINE,
+  line,
+  MOST_LINES,
+  type Line
+} from "../shared/accepted-lines.ts";
+import type { CampInTab, KeptRow } from "../shared/camp.ts";
+import type { Sent } from "../shared/calls.ts";
+import { NOT_FOUND } from "../shared/drafts.ts";
+import { refusalFromServer, refuseTheRest } from "../shared/errors.ts";
+import type { Here } from "../shared/here.ts";
 
 /** Schedule__c.AcceptedLines__c. */
 const ROOM = 32_768;

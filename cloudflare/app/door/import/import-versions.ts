@@ -4,18 +4,22 @@
  * earlier import's week, and both put back. What differs in the end is kept beside the change to setup,
  * so a week and what it names are saved together or not at all.
  */
-import { day as dayShape } from "../../../screens/records/records.ts";
-import type { SeasonSetup } from "../../../screens/records/setup.ts";
-import { readAs } from "../../../screens/records/shape.ts";
-import type { CampInTab, KeptRow } from "./camp.ts";
-import { refusalFromServer } from "./errors.ts";
-import type { Row } from "./fields.ts";
+import { day as dayShape } from "../../../../screens/records/records.ts";
+import type { SeasonSetup } from "../../../../screens/records/setup.ts";
+import { readAs } from "../../../../screens/records/shape.ts";
+import type { CampInTab, KeptRow } from "../shared/camp.ts";
+import { refusalFromServer } from "../shared/errors.ts";
+import type { Row } from "../shared/fields.ts";
 import type { Keys } from "./import-entry.ts";
 import { rowIn, unreadable } from "./import-plan.ts";
 import type { Item } from "./import-setup-plan.ts";
-import { SCHEDULES, type Schedule } from "./schedules.ts";
-import { newId } from "./setup-edit.ts";
-import { factsRow, scheduleRowOf, withoutSchedule } from "./version-rows.ts";
+import { SCHEDULES, type Schedule } from "../shared/schedules.ts";
+import { newId } from "../shared/setup-edit.ts";
+import {
+  factsRow,
+  scheduleRowOf,
+  withoutSchedule
+} from "../shared/version-rows.ts";
 
 type Day = Schedule["days"][number];
 const MOST_NAME = 80;

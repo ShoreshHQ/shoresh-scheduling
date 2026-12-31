@@ -2,10 +2,10 @@
  * "Add <name> to activities" from a cell, and its Undo (ManualBuildActivities, SpecialActivities): the
  * season's activity by that name, made if there is none; taken off again while nothing uses it.
  */
-import type { Sent } from "./calls.ts";
-import { draftToEdit, type Screen } from "./drafts.ts";
-import { refusalFromServer } from "./errors.ts";
-import type { Here, Row } from "./here.ts";
+import type { Sent } from "../shared/calls.ts";
+import { draftToEdit, type Screen } from "../shared/drafts.ts";
+import { refusalFromServer } from "../shared/errors.ts";
+import type { Here, Row } from "../shared/here.ts";
 import { activityOptions } from "./manual-draft.ts";
 import {
   blankRow,
@@ -13,9 +13,9 @@ import {
   found,
   type Now,
   type Whole
-} from "./setup-edit.ts";
-import type { FullSetup } from "./setup-rows.ts";
-import { activityRows } from "./translate.ts";
+} from "../shared/setup-edit.ts";
+import type { FullSetup } from "../shared/setup-rows.ts";
+import { activityRows } from "../shared/translate.ts";
 
 /**
  * The activities added here, each as it was made. The Undo that takes one off is gone after a reload,

@@ -1,13 +1,13 @@
 /** Manual Build's week as its screen opens it (ManualBuildViews.DraftView). */
-import type { Day } from "../../../screens/records/records.ts";
-import type { FromServer } from "./errors.ts";
-import { asRecord } from "./fields.ts";
-import type { Here, Row, Week } from "./here.ts";
-import { keptSchedules } from "./drafts.ts";
-import { dayViews, versionRow } from "./open-schedule.ts";
-import { publishedState } from "./publish.ts";
-import type { Schedule } from "./schedules.ts";
-import { activityRows, fixedRows, recurringRows } from "./translate.ts";
+import type { Day } from "../../../../screens/records/records.ts";
+import type { FromServer } from "../shared/errors.ts";
+import { asRecord } from "../shared/fields.ts";
+import type { Here, Row, Week } from "../shared/here.ts";
+import { keptSchedules } from "../shared/drafts.ts";
+import { dayViews, versionRow } from "../published/open-schedule.ts";
+import { publishedState } from "../published/publish.ts";
+import type { Schedule } from "../shared/schedules.ts";
+import { activityRows, fixedRows, recurringRows } from "../shared/translate.ts";
 
 const NOTHING = {
   activities: [],

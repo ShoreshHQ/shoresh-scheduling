@@ -1,6 +1,6 @@
 /** What every family of calls reads the camp through: its setup, a week of it, and its schedules. */
-import type { Day, OpenedWeek } from "../../../screens/records/records.ts";
-import type { SeasonSetup } from "../../../screens/records/setup.ts";
+import type { Day, OpenedWeek } from "../../../../screens/records/records.ts";
+import type { SeasonSetup } from "../../../../screens/records/setup.ts";
 import { seasonOrOpen, type CampInTab } from "./camp.ts";
 import { refusalFromServer, thrown } from "./errors.ts";
 import type { Row } from "./fields.ts";

@@ -4,17 +4,17 @@
  * nothing is saved. Its cells in an earlier import's own week go with it, when this import brings that
  * week in again.
  */
-import { LINKS } from "../../../screens/records/setup-links.ts";
-import { refusalFromServer } from "./errors.ts";
-import { listOf, TERMS } from "./fields.ts";
+import { LINKS } from "../../../../screens/records/setup-links.ts";
+import { refusalFromServer } from "../shared/errors.ts";
+import { listOf, TERMS } from "../shared/fields.ts";
 import type { SetupPlan } from "./import-setup-plan.ts";
 import { itemIn, standingOf, type Uses } from "./import-standing.ts";
 import { isImported, withoutItems, type Versions } from "./import-versions.ts";
 import type { Writer } from "./import-writer.ts";
-import type { Schedule } from "./schedules.ts";
-import type { Draft } from "./setup-draft.ts";
-import type { Whole } from "./setup-edit.ts";
-import type { Term } from "./fields.ts";
+import type { Schedule } from "../shared/schedules.ts";
+import type { Draft } from "../shared/setup-draft.ts";
+import type { Whole } from "../shared/setup-edit.ts";
+import type { Term } from "../shared/fields.ts";
 
 export interface Removing {
   readonly writer: Writer;

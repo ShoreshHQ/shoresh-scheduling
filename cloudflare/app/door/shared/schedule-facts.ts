@@ -6,7 +6,7 @@ import {
   orNull,
   record,
   type Of
-} from "../../../screens/records/shape.ts";
+} from "../../../../screens/records/shape.ts";
 
 /** As `Date.toISOString` writes one. */
 const moment = matching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);

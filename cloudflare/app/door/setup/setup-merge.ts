@@ -1,11 +1,11 @@
 /** "Same location?": keeps one, and moves everything at the others to it (Apex LocationMerge). */
 import { FIELD } from "c/schema";
-import type { Sent } from "./calls.ts";
-import type { CampInTab } from "./camp.ts";
-import { refusalFromServer, refuseTheRest } from "./errors.ts";
-import { asRecord, comparable, named, type Row } from "./fields.ts";
-import { cantSave, changing } from "./setup-edit.ts";
-import { setupWordsOf, type Words } from "./words.ts";
+import type { Sent } from "../shared/calls.ts";
+import type { CampInTab } from "../shared/camp.ts";
+import { refusalFromServer, refuseTheRest } from "../shared/errors.ts";
+import { asRecord, comparable, named, type Row } from "../shared/fields.ts";
+import { cantSave, changing } from "../shared/setup-edit.ts";
+import { setupWordsOf, type Words } from "../shared/words.ts";
 
 /** What the question showed of each. */
 const SHOWN = ["Name", "LocationType", "GroupsThatFit"] as const;

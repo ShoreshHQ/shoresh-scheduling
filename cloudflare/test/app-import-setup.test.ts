@@ -1,6 +1,6 @@
 /**
  * Last year's schedules brought in as setup and saved weeks, their Undo, the second time round and the
- * questions left for later (app/door/import-setup.ts), asked as the screen asks it, over the medium
+ * questions left for later (app/door/import/import-setup.ts), asked as the screen asks it, over the medium
  * made-up camp. The rules are the Apex tests' of the same calls (ImportSetupSavesTest, ImportPlanCheckTest,
  * ImportSameVersionTest, ImportSupersededCellsTest, ImportReviewTest, ImportElectivesTest); the sentences
  * are the ones Salesforce says, stated here by hand.
@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
 import { campWithTimes } from "../app/camps.ts";
-import type { CampInTab } from "../app/door/camp.ts";
+import type { CampInTab } from "../app/door/shared/camp.ts";
 import {
   OPEN_SEASON,
   answerWith,

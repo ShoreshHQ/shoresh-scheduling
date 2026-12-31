@@ -3,9 +3,9 @@
  * (Apex ImportLog, INGEST-5.5). The files are kept only while their questions are open, and only for the
  * last import.
  */
-import { id, record, typed } from "../../../screens/records/shape.ts";
-import type { CampInTab, KeptRow } from "./camp.ts";
-import { refusalFromServer } from "./errors.ts";
+import { id, record, typed } from "../../../../screens/records/shape.ts";
+import type { CampInTab, KeptRow } from "../shared/camp.ts";
+import { refusalFromServer } from "../shared/errors.ts";
 import { importOf, importsOf, type Imported } from "./import-log.ts";
 
 const FILES = "importFiles";

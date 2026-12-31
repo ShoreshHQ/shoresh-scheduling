@@ -14,9 +14,9 @@ import {
   type Of,
   type RecordShape,
   type Shape
-} from "../../../screens/records/shape.ts";
-import { choice } from "./elective-rows.ts";
-import { refusalFromServer, type FromServer } from "./errors.ts";
+} from "../../../../screens/records/shape.ts";
+import { choice } from "../shared/elective-rows.ts";
+import { refusalFromServer, type FromServer } from "../shared/errors.ts";
 
 const MANY = 100_000;
 

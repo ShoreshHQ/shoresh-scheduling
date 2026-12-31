@@ -4,10 +4,10 @@
  */
 import { FIELD, OBJECT } from "c/schema";
 import { setupKind } from "c/setupKinds";
-import { locationTypeRefusal } from "../../../screens/setup/locations.ts";
-import type { Sent } from "./calls.ts";
-import type { CampInTab } from "./camp.ts";
-import { refusalFromServer, refuseTheRest } from "./errors.ts";
+import { locationTypeRefusal } from "../../../../screens/setup/locations.ts";
+import type { Sent } from "../shared/calls.ts";
+import type { CampInTab } from "../shared/camp.ts";
+import { refusalFromServer, refuseTheRest } from "../shared/errors.ts";
 import { nameCamp, newSeason } from "./seasons.ts";
 import {
   asRecord,
@@ -18,9 +18,9 @@ import {
   termOf,
   type Row,
   type Term
-} from "./fields.ts";
-import { specialDayStart } from "./special-start.ts";
-import { SEASON_STATUS } from "./translate.ts";
+} from "../shared/fields.ts";
+import { specialDayStart } from "../special/special-start.ts";
+import { SEASON_STATUS } from "../shared/translate.ts";
 import {
   blankRow,
   cantSave,
@@ -36,7 +36,7 @@ import {
   whoRowsOf,
   type Now,
   type Whole
-} from "./setup-edit.ts";
+} from "../shared/setup-edit.ts";
 
 /** What a save answers: its id, or what someone else changed since (RowSaves.Result). */
 export type Saved = Row & { readonly id: string | null };

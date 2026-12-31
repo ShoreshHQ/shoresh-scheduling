@@ -1,8 +1,8 @@
 /** Setup as it is now, as "Update to match setup" reads it for one week, and its words (SetupMatchRules). */
-import type { SeasonSetup } from "../../../screens/records/setup.ts";
-import { ownerOf } from "../../../screens/records/slots.ts";
-import { weekdayOf } from "../../../screens/setup/weekdays.ts";
-import type { Week } from "./here.ts";
+import type { SeasonSetup } from "../../../../screens/records/setup.ts";
+import { ownerOf } from "../../../../screens/records/slots.ts";
+import { weekdayOf } from "../../../../screens/setup/weekdays.ts";
+import type { Week } from "../shared/here.ts";
 import { blockOf } from "./match-cells.ts";
 import { weekRules, type WeekRules } from "./week-rules.ts";
 

@@ -2,7 +2,7 @@
  * The camp's words as CampLabels.all() answers them: each of Shoresh's terms, the standard word and
  * the camp's own. The rules are CampLabels and CampWordRules (Apex), again.
  */
-import type { CampWeek } from "../../../screens/records/records.ts";
+import type { CampWeek } from "../../../../screens/records/records.ts";
 
 /** CampLabel__c.ModelTerm__c's own list, in its order. */
 export const TERMS: readonly (readonly [term: string, word: string])[] = [

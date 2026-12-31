@@ -1,5 +1,5 @@
 /** What deleting a season takes with it (Apex SeasonContents). */
-import type { CampInTab, KeptRow } from "./camp.ts";
+import type { CampInTab, KeptRow } from "../shared/camp.ts";
 import { filesKept } from "./import-files.ts";
 import { IMPORTS, importsOf } from "./import-log.ts";
 import {
@@ -7,8 +7,8 @@ import {
   moreRow,
   typeRow,
   type FullSetup
-} from "./setup-rows.ts";
-import type { Words } from "./words.ts";
+} from "../shared/setup-rows.ts";
+import type { Words } from "../shared/words.ts";
 
 /** No term of the camp's: each is one special day or event on one day. */
 const PLACED = "SpecialDate";

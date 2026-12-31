@@ -3,21 +3,29 @@ import { setupKind } from "c/setupKinds";
 import {
   archivedRefusal,
   BRING_IT_BACK
-} from "../../../screens/setup/season.ts";
-import { sayWeekday } from "../../../screens/setup/day-words.ts";
-import type { Sent } from "./calls.ts";
-import type { CampInTab } from "./camp.ts";
-import { refusalFromServer, refuseTheRest, stillUsed } from "./errors.ts";
-import type { Term } from "./fields.ts";
-import type { Built, Here } from "./here.ts";
-import { listed, type Listed } from "./version-rows.ts";
-import { changing, found, type Whole } from "./setup-edit.ts";
-import { runsIn, schedulesIn } from "./elective-uses.ts";
+} from "../../../../screens/setup/season.ts";
+import { sayWeekday } from "../../../../screens/setup/day-words.ts";
+import type { Sent } from "../shared/calls.ts";
+import type { CampInTab } from "../shared/camp.ts";
+import {
+  refusalFromServer,
+  refuseTheRest,
+  stillUsed
+} from "../shared/errors.ts";
+import type { Term } from "../shared/fields.ts";
+import type { Built, Here } from "../shared/here.ts";
+import { listed, type Listed } from "../shared/version-rows.ts";
+import { changing, found, type Whole } from "../shared/setup-edit.ts";
+import { runsIn, schedulesIn } from "../elective-uses.ts";
 import { isWhoASetIsFor, whyInUse } from "./setup-in-use.ts";
-import { fullSetup, knownToCamp, type FullSetup } from "./setup-rows.ts";
-import { goesWithSeason, inSeason } from "./season-contents.ts";
+import {
+  fullSetup,
+  knownToCamp,
+  type FullSetup
+} from "../shared/setup-rows.ts";
+import { goesWithSeason, inSeason } from "../import/season-contents.ts";
 import { isNamedIn } from "./setup-placed.ts";
-import { andList, setupWordsOf, type Words } from "./words.ts";
+import { andList, setupWordsOf, type Words } from "../shared/words.ts";
 
 interface Preview {
   readonly refusal: string | null;

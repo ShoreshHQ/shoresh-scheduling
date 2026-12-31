@@ -1,5 +1,5 @@
 /** What a failed Apex call rejects with, in the shapes c/errors tells apart. */
-import type { Failure } from "../../../screens/records/failure.ts";
+import type { Failure } from "../../../../screens/records/failure.ts";
 
 export interface FromServer {
   readonly ok: false;

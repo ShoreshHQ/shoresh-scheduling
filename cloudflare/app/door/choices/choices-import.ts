@@ -3,7 +3,7 @@
  * committed run for the set, week and schedule, and what each camper chose, all or none of it. What a
  * person changed by hand stays, and campers who aren't on the sheet keep theirs.
  */
-import type { CampInTab, KeptRow } from "./camp.ts";
+import type { CampInTab, KeptRow } from "../shared/camp.ts";
 import { campersAfter } from "./choices-campers.ts";
 import {
   matched,
@@ -26,15 +26,15 @@ import {
   type Sheet,
   type SheetCamper
 } from "./choices-sheet.ts";
-import type { Camper, CamperChoices } from "./elective-rows.ts";
-import { byText, runsOn } from "./elective-run.ts";
-import { refusalFromServer } from "./errors.ts";
-import type { Row } from "./here.ts";
-import { answersFor, answersKept } from "./import-answers.ts";
-import { weeksIn } from "./import-lists.ts";
-import { changing, newId } from "./setup-edit.ts";
-import { fullSetup, type FullSetup } from "./setup-rows.ts";
-import { setupWordsOf } from "./words.ts";
+import type { Camper, CamperChoices } from "../shared/elective-rows.ts";
+import { byText, runsOn } from "../elective-run.ts";
+import { refusalFromServer } from "../shared/errors.ts";
+import type { Row } from "../shared/here.ts";
+import { answersFor, answersKept } from "../import/import-answers.ts";
+import { weeksIn } from "../import/import-lists.ts";
+import { changing, newId } from "../shared/setup-edit.ts";
+import { fullSetup, type FullSetup } from "../shared/setup-rows.ts";
+import { setupWordsOf } from "../shared/words.ts";
 
 /** Remembered answers about a name the season has no activity of. */
 const ABOUT_NAMES = "choiceName|";

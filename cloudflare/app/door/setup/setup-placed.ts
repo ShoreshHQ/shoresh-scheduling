@@ -1,7 +1,7 @@
 /** What the drafts hold of a group, an activity or a location, asked before it moves or is off a week. */
-import type { Sent } from "./calls.ts";
-import type { Row } from "./fields.ts";
-import type { Built, Here } from "./here.ts";
+import type { Sent } from "../shared/calls.ts";
+import type { Row } from "../shared/fields.ts";
+import type { Built, Here } from "../shared/here.ts";
 
 type Days = Built["days"];
 

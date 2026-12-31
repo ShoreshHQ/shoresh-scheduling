@@ -6,10 +6,10 @@
  * All of it is worked out first, from the camp as the review read it, since what a guess was is the
  * core's to say. It is saved only if the camp is still exactly that when its turn comes.
  */
-import { printOf } from "../../../screens/records/setup-store.ts";
-import type { CampInTab, KeptRow } from "./camp.ts";
-import { refusalFromServer } from "./errors.ts";
-import type { Row } from "./fields.ts";
+import { printOf } from "../../../../screens/records/setup-store.ts";
+import type { CampInTab, KeptRow } from "../shared/camp.ts";
+import { refusalFromServer } from "../shared/errors.ts";
+import type { Row } from "../shared/fields.ts";
 import { answersKept } from "./import-answers.ts";
 import { changedSince, Keys } from "./import-entry.ts";
 import { filesKept, openThatFit } from "./import-files.ts";
@@ -40,11 +40,11 @@ import { Versions } from "./import-versions.ts";
 import { fillWeeks, followDays } from "./import-weeks.ts";
 import { rowsFor, whoTerm, type Owner } from "./import-who.ts";
 import { Writer, type Saving } from "./import-writer.ts";
-import { askerOf } from "./learned-core.ts";
-import { blankRow, changing, newId } from "./setup-edit.ts";
-import { Draft } from "./setup-draft.ts";
-import { fullSetup } from "./setup-rows.ts";
-import { setupWordsOf, type Words } from "./words.ts";
+import { askerOf } from "../shared/learned-core.ts";
+import { blankRow, changing, newId } from "../shared/setup-edit.ts";
+import { Draft } from "../shared/setup-draft.ts";
+import { fullSetup } from "../shared/setup-rows.ts";
+import { setupWordsOf, type Words } from "../shared/words.ts";
 
 const TOO_BIG =
   "This import is too big to be undone later, so nothing was saved. Import its weeks a few at a time.";

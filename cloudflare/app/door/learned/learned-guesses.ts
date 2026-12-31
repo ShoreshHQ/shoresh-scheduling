@@ -9,11 +9,11 @@
  * Here that is `forgottenBy`: camp.ts asks it for every save of setup, and keeps what it answers in
  * the same step as the save, comparing ids and values, never names. A read never writes.
  */
-import { refusalFromServer } from "./errors.ts";
+import { refusalFromServer } from "../shared/errors.ts";
 import type { Answer } from "./learned-book.ts";
-import type { SeasonSetup } from "../../../screens/records/setup.ts";
-import type { SetupDone } from "./camp.ts";
-import type { LinkedChoice } from "./elective-rows.ts";
+import type { SeasonSetup } from "../../../../screens/records/setup.ts";
+import type { SetupDone } from "../shared/camp.ts";
+import type { LinkedChoice } from "../shared/elective-rows.ts";
 
 export const NOT_LOOKED_AT = "That can't be marked as looked at.";
 export const NOT_FOUND = "That was not found. It may have been deleted.";

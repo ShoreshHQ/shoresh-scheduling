@@ -1,5 +1,5 @@
 /** A week's two drafts, each its own screen's: Generated Schedule's and Manual Build's. */
-import type { Day } from "../../../screens/records/records.ts";
+import type { Day } from "../../../../screens/records/records.ts";
 import { refusalFromServer } from "./errors.ts";
 import { draftOf, type Here, type Week } from "./here.ts";
 import { SCHEDULES, type Schedule } from "./schedules.ts";

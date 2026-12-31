@@ -6,7 +6,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { answerWith, campInThisTab, doorOver, FILES } from "./app-doors.ts";
-import { isAnswered } from "../app/door/calls.ts";
+import { isAnswered } from "../app/door/shared/calls.ts";
 
 const LWC = path.resolve(
   import.meta.dirname,

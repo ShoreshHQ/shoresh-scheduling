@@ -2,12 +2,12 @@
  * What the season's schedules, special days and events, and electives use, so that an Undo never takes it
  * from under them (Apex ImportUndoBuiltWeeks, and the lookups that refuse a delete).
  */
-import type { Plan } from "../../../screens/records/plan.ts";
-import type { CampInTab } from "./camp.ts";
-import { runsOn } from "./elective-run.ts";
-import { draftOf, type Schedule } from "./schedules.ts";
-import type { Draft } from "./setup-draft.ts";
-import { CARRIED } from "./week-specials.ts";
+import type { Plan } from "../../../../screens/records/plan.ts";
+import type { CampInTab } from "../shared/camp.ts";
+import { runsOn } from "../elective-run.ts";
+import { draftOf, type Schedule } from "../shared/schedules.ts";
+import type { Draft } from "../shared/setup-draft.ts";
+import { CARRIED } from "../shared/week-specials.ts";
 
 export interface Used {
   /** None for a week as it was built, which has no id of its own. */

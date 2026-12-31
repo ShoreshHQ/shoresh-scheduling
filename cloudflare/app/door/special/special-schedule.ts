@@ -3,19 +3,23 @@
  * cells, its time blocks and an event's stations, and an activity typed into a cell (Apex
  * SpecialSchedule, SpecialScheduleEdits, SpecialScheduleFrame, SpecialActivities).
  */
-import type { Plan } from "../../../screens/records/plan.ts";
-import type { Item } from "../../../screens/records/records.ts";
-import { carriesOn, OPEN } from "../../../screens/records/slots.ts";
+import type { Plan } from "../../../../screens/records/plan.ts";
+import type { Item } from "../../../../screens/records/records.ts";
+import { carriesOn, OPEN } from "../../../../screens/records/slots.ts";
 import {
   END_NOT_AFTER_START,
   rangeLabel
-} from "../../../screens/setup/time-blocks.ts";
-import { activityNamed, checkedName, tidy } from "./added-activities.ts";
-import type { Sent } from "./calls.ts";
-import type { CampInTab } from "./camp.ts";
-import { refusalFromServer, refuseTheRest, UNREADABLE } from "./errors.ts";
-import { rowsSent, textOr, type Here, type Row } from "./here.ts";
-import { activityOptions } from "./manual-draft.ts";
+} from "../../../../screens/setup/time-blocks.ts";
+import { activityNamed, checkedName, tidy } from "../week/added-activities.ts";
+import type { Sent } from "../shared/calls.ts";
+import type { CampInTab } from "../shared/camp.ts";
+import {
+  refusalFromServer,
+  refuseTheRest,
+  UNREADABLE
+} from "../shared/errors.ts";
+import { rowsSent, textOr, type Here, type Row } from "../shared/here.ts";
+import { activityOptions } from "../week/manual-draft.ts";
 import { notThere } from "./special-placing.ts";
 import {
   addBlock,
@@ -29,12 +33,12 @@ import {
   type Run,
   type Shape
 } from "./special-plan.ts";
-import type { SeasonSetup } from "../../../screens/records/setup.ts";
+import type { SeasonSetup } from "../../../../screens/records/setup.ts";
 import { specialDayStart } from "./special-start.ts";
-import { planView } from "./special-views.ts";
-import { changing, type Now, type Whole } from "./setup-edit.ts";
-import { goneFrom } from "./translate.ts";
-import { planNamedNow } from "./week-specials.ts";
+import { planView } from "../shared/special-views.ts";
+import { changing, type Now, type Whole } from "../shared/setup-edit.ts";
+import { goneFrom } from "../shared/translate.ts";
+import { planNamedNow } from "../shared/week-specials.ts";
 
 /** The plan's one day, as the week editor keys its cells. Never shown (SpecialSchedule.PLAN_DAY). */
 const PLAN_DAY = "2000-01-03";

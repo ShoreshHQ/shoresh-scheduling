@@ -2,8 +2,8 @@
  * What an import guessed rather than read (Apex SetupGuesses.rememberFromPlan): one field of one row it
  * made, kept with the value it saved, so the setup screens mark it until a person looks (MEMO-8.1).
  */
-import { record, typed } from "../../../screens/records/shape.ts";
-import type { CampInTab, KeptRow } from "./camp.ts";
+import { record, typed } from "../../../../screens/records/shape.ts";
+import type { CampInTab, KeptRow } from "../shared/camp.ts";
 import type { Saving } from "./import-writer.ts";
 import type { SetupPlan } from "./import-setup-plan.ts";
 import {
@@ -12,10 +12,10 @@ import {
   keptAnswer,
   nextId,
   stampOf
-} from "./learned-book.ts";
-import { answered, part, type Ask } from "./learned-core.ts";
-import { questionOf, recordOf } from "./learned-guesses.ts";
-import type { FullSetup } from "./setup-rows.ts";
+} from "../learned/learned-book.ts";
+import { answered, part, type Ask } from "../shared/learned-core.ts";
+import { questionOf, recordOf } from "../learned/learned-guesses.ts";
+import type { FullSetup } from "../shared/setup-rows.ts";
 
 interface Guess {
   readonly guess: string;

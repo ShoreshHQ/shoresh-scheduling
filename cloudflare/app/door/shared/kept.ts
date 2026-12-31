@@ -13,9 +13,9 @@ import {
   MANY,
   MOST_DAYS,
   notes
-} from "../../../screens/records/records.ts";
-import type { KeptCamp } from "../../../screens/records/setup-in-memory.ts";
-import { seasonSetup, setupSaved } from "../../../screens/records/setup.ts";
+} from "../../../../screens/records/records.ts";
+import type { KeptCamp } from "../../../../screens/records/setup-in-memory.ts";
+import { seasonSetup, setupSaved } from "../../../../screens/records/setup.ts";
 import {
   id,
   list,
@@ -26,7 +26,7 @@ import {
   typed,
   whole,
   type Shape
-} from "../../../screens/records/shape.ts";
+} from "../../../../screens/records/shape.ts";
 import { refusalFromServer, type FromServer } from "./errors.ts";
 import { shapeOf, type KeptKind } from "./kept-kinds.ts";
 import type { Shelf } from "./shelf.ts";

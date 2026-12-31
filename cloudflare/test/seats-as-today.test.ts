@@ -9,7 +9,7 @@ import path from "node:path";
 import { before, describe, it } from "node:test";
 import type { LinkedGiven } from "../app/core/given.ts";
 import { answerOf } from "../app/door/elective-core.ts";
-import { thrown } from "../app/door/errors.ts";
+import { thrown } from "../app/door/shared/errors.ts";
 import { CoreNotStarted } from "../../screens/week/open-week.ts";
 import { answerTo, replyTo } from "./engine.ts";
 import {

@@ -1,20 +1,20 @@
 /** Every call that reads or changes setup: the camp, its seasons, and each season's rows. */
-import { deletePreview, deleteRecord } from "./setup-deletes.ts";
+import { deletePreview, deleteRecord } from "./setup/setup-deletes.ts";
 import {
   saveActivityDetails,
   saveWhenItRuns,
   saveWhoLeadsIt
-} from "./setup-details.ts";
-import { mergeLocations } from "./setup-merge.ts";
-import { groupPlacements, placedInWeeks } from "./setup-placed.ts";
-import { copiedFromOf, fullSetup } from "./setup-rows.ts";
-import { saveRecords, saveRow } from "./setup-saves.ts";
-import { addWeeksFromSeasonDates, putWeeksBack } from "./setup-weeks.ts";
-import { copySeason, previewCopy } from "./season-copy.ts";
-import { campRows, seasonRows, seasonSetupOf } from "./seasons.ts";
-import { setupRows } from "./translate.ts";
+} from "./setup/setup-details.ts";
+import { mergeLocations } from "./setup/setup-merge.ts";
+import { groupPlacements, placedInWeeks } from "./setup/setup-placed.ts";
+import { copiedFromOf, fullSetup } from "./shared/setup-rows.ts";
+import { saveRecords, saveRow } from "./setup/setup-saves.ts";
+import { addWeeksFromSeasonDates, putWeeksBack } from "./setup/setup-weeks.ts";
+import { copySeason, previewCopy } from "./setup/season-copy.ts";
+import { campRows, seasonRows, seasonSetupOf } from "./setup/seasons.ts";
+import { setupRows } from "./shared/translate.ts";
 import type { Family } from "./door.ts";
-import type { Here } from "./here.ts";
+import type { Here } from "./shared/here.ts";
 
 export function setup(here: Here): Family {
   const { camp, whole } = here;

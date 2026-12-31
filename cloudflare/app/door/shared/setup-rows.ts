@@ -3,18 +3,18 @@
  * this family keeps as rows of its own: the location types, a location's type, and the notes on a
  * location, an activity and a person.
  */
-import { name, order } from "../../../screens/records/records.ts";
+import { name, order } from "../../../../screens/records/records.ts";
 import {
   MOST_NOTES,
   type SeasonSetup
-} from "../../../screens/records/setup.ts";
+} from "../../../../screens/records/setup.ts";
 import {
   id,
   orNull,
   record,
   text,
   type Of
-} from "../../../screens/records/shape.ts";
+} from "../../../../screens/records/shape.ts";
 import type { CampInTab, KeptRow } from "./camp.ts";
 import type { LinkedChoice } from "./elective-rows.ts";
 import { nameOrder } from "./order.ts";

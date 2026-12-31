@@ -6,9 +6,9 @@
  * What the store has no place for is a row of a family's own kind, kept with `keep` or beside a change
  * to setup, and read back with `kept`.
  */
-import { campInThisBrowser } from "../../../screens/records/camp-in-browser.ts";
-import { refused, type Answer } from "../../../screens/records/failure.ts";
-import type { WhichWeek } from "../../../screens/records/in-browser.ts";
+import { campInThisBrowser } from "../../../../screens/records/camp-in-browser.ts";
+import { refused, type Answer } from "../../../../screens/records/failure.ts";
+import type { WhichWeek } from "../../../../screens/records/in-browser.ts";
 import {
   day,
   MOST_DAYS,
@@ -16,20 +16,20 @@ import {
   type Change,
   type Day,
   type DayCells
-} from "../../../screens/records/records.ts";
-import type { KeptCamp } from "../../../screens/records/setup-in-memory.ts";
+} from "../../../../screens/records/records.ts";
+import type { KeptCamp } from "../../../../screens/records/setup-in-memory.ts";
 import {
   LIST_KINDS,
   type RowChange,
   type SeasonSetup,
   type SetupSaved
-} from "../../../screens/records/setup.ts";
-import { keyOf } from "../../../screens/records/setup-plan.ts";
-import { list, readAs } from "../../../screens/records/shape.ts";
+} from "../../../../screens/records/setup.ts";
+import { keyOf } from "../../../../screens/records/setup-plan.ts";
+import { list, readAs } from "../../../../screens/records/shape.ts";
 import {
   archivedRefusal,
   BRING_IT_BACK
-} from "../../../screens/setup/season.ts";
+} from "../../../../screens/setup/season.ts";
 import { refusalFromServer, thrown, type FromServer } from "./errors.ts";
 import type { LinkedChoice } from "./elective-rows.ts";
 import { goingWith, type KeptAs, type KeptKind } from "./kept-kinds.ts";

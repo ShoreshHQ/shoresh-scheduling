@@ -2,25 +2,28 @@
  * Copy season (Apex SeasonCopier and the copiers it calls): a new season with everything set up in
  * another, every date as many days later as its first day is. No schedule comes along (WEEK-1.13).
  */
-import { LINKS } from "../../../screens/records/setup-links.ts";
+import { LINKS } from "../../../../screens/records/setup-links.ts";
 import {
   LIST_KINDS,
   type ListKind,
   type RowChange,
   type SeasonSetup
-} from "../../../screens/records/setup.ts";
-import { sayDay } from "../../../screens/setup/day-words.ts";
-import { nameTaken, seasonNameTaken } from "../../../screens/setup/season.ts";
-import { addDays } from "../../../screens/setup/weekdays.ts";
-import type { Sent } from "./calls.ts";
-import type { CampInTab, KeptRow, NewSeason } from "./camp.ts";
-import { refusalFromServer, refuseTheRest } from "./errors.ts";
-import type { Row } from "./fields.ts";
-import { UNDO_ORDER } from "./import-kinds.ts";
-import { keptImport, recordOf } from "./import-log.ts";
-import { leftBy } from "./import-standing.ts";
-import { Draft } from "./setup-draft.ts";
-import { newId, notFound, type Whole } from "./setup-edit.ts";
+} from "../../../../screens/records/setup.ts";
+import { sayDay } from "../../../../screens/setup/day-words.ts";
+import {
+  nameTaken,
+  seasonNameTaken
+} from "../../../../screens/setup/season.ts";
+import { addDays } from "../../../../screens/setup/weekdays.ts";
+import type { Sent } from "../shared/calls.ts";
+import type { CampInTab, KeptRow, NewSeason } from "../shared/camp.ts";
+import { refusalFromServer, refuseTheRest } from "../shared/errors.ts";
+import type { Row } from "../shared/fields.ts";
+import { UNDO_ORDER } from "../import/import-kinds.ts";
+import { keptImport, recordOf } from "../import/import-log.ts";
+import { leftBy } from "../import/import-standing.ts";
+import { Draft } from "../shared/setup-draft.ts";
+import { newId, notFound, type Whole } from "../shared/setup-edit.ts";
 import {
   copiedFromRow,
   fullSetup,
@@ -29,8 +32,8 @@ import {
   moreRow,
   typeRow,
   type FullSetup
-} from "./setup-rows.ts";
-import { setupWordsOf, type Words } from "./words.ts";
+} from "../shared/setup-rows.ts";
+import { setupWordsOf, type Words } from "../shared/words.ts";
 
 const DAY = 86_400_000;
 

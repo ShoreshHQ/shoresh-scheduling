@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Day } from "../../screens/records/records.ts";
 import { campWithTimes, type Camp } from "../app/camps.ts";
-import type { CampInTab } from "../app/door/camp.ts";
+import type { CampInTab } from "../app/door/shared/camp.ts";
 import { LIST_KINDS, type RowChange } from "../../screens/records/setup.ts";
 import {
   answerWith,

@@ -3,19 +3,28 @@
  * change is shown first, and made only when a person chooses it. One that takes a placement or a cell
  * locked empty keeps the week as a version first, once for each time the list is opened.
  */
-import type { Day } from "../../../screens/records/records.ts";
-import type { Sent } from "./calls.ts";
-import { draftToEdit, keptSchedules, NOT_FOUND, type Draft } from "./drafts.ts";
-import { refusalFromServer, refuseTheRest, type FromServer } from "./errors.ts";
-import type { Here, Row } from "./here.ts";
+import type { Day } from "../../../../screens/records/records.ts";
+import type { Sent } from "../shared/calls.ts";
+import {
+  draftToEdit,
+  keptSchedules,
+  NOT_FOUND,
+  type Draft
+} from "../shared/drafts.ts";
+import {
+  refusalFromServer,
+  refuseTheRest,
+  type FromServer
+} from "../shared/errors.ts";
+import type { Here, Row } from "../shared/here.ts";
 import { openManualDraft } from "./manual-draft.ts";
 import { namedTogether } from "./manual-start.ts";
 import { namesOf } from "./match-cells.ts";
 import { comparedDay, type ComparedDay } from "./match-day.ts";
 import { matchRules } from "./match-rules.ts";
-import { asSeen } from "./restore.ts";
-import { newSchedule, scheduleRowOf } from "./version-rows.ts";
-import { isWeekOf } from "./whole-week.ts";
+import { asSeen } from "../published/restore.ts";
+import { newSchedule, scheduleRowOf } from "../shared/version-rows.ts";
+import { isWeekOf } from "../shared/whole-week.ts";
 
 const BEFORE_UPDATE = "Before Update to match setup";
 

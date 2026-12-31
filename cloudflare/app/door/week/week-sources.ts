@@ -1,8 +1,8 @@
 /** What a week can start or copy from, by week, the newest first (ScheduleSourceList). */
-import type { Sent } from "./calls.ts";
-import type { Here, Row } from "./here.ts";
-import { namedByPublish } from "./published-names.ts";
-import { listed } from "./version-rows.ts";
+import type { Sent } from "../shared/calls.ts";
+import type { Here, Row } from "../shared/here.ts";
+import { namedByPublish } from "../published/published-names.ts";
+import { listed } from "../shared/version-rows.ts";
 
 const IN_ORDER = ["Draft", "Published", "Version"];
 

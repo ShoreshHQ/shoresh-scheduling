@@ -99,8 +99,8 @@ describe("the app's own code", () => {
 
   it("is tried where a Cloudflare test loads it from source, bundled as it runs or not", () => {
     for (const file of [
-      "door/here.ts",
-      "door/week-apply.ts",
+      "door/shared/here.ts",
+      "door/week/week-apply.ts",
       "core/request.ts"
     ]) {
       expect([file, loaded.has(`cloudflare/app/${file}`)]).toEqual([

@@ -1,7 +1,7 @@
 /** Who an activity or a recurring activity is for, as an import sees and sets it (Apex ImportWhoKinds). */
-import type { Row } from "./fields.ts";
-import type { Draft } from "./setup-draft.ts";
-import type { Whole } from "./setup-edit.ts";
+import type { Row } from "../shared/fields.ts";
+import type { Draft } from "../shared/setup-draft.ts";
+import type { Whole } from "../shared/setup-edit.ts";
 
 const OWNED = {
   Activity: {

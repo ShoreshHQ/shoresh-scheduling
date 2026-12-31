@@ -5,7 +5,7 @@
  * so a new name alone is no change. A lock, or that it was changed by hand, stays on every cell that
  * keeps what it held, and goes only with the placement it kept, which its line says (LOCK-5.6).
  */
-import type { Day } from "../../../screens/records/records.ts";
+import type { Day } from "../../../../screens/records/records.ts";
 import {
   isSetTime,
   marksIn,
@@ -13,7 +13,7 @@ import {
   OPEN,
   saysLocked,
   type Mark
-} from "../../../screens/records/slots.ts";
+} from "../../../../screens/records/slots.ts";
 import { carriedOver, type Carried } from "./match-carry.ts";
 import {
   blockOf,
@@ -27,7 +27,7 @@ import {
 } from "./match-cells.ts";
 import { dotsOn } from "./match-dots.ts";
 import type { MatchRules } from "./match-rules.ts";
-import { timesOf } from "./published-changes.ts";
+import { timesOf } from "../published/published-changes.ts";
 
 interface Line {
   /** "Acorns · Monday · Period 2" */

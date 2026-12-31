@@ -3,10 +3,10 @@
  * shape when it is kept, not first when it is read after a reload, and a kind that isn't here can't be
  * kept. A new kind is a line here; its shape stays in its family's own file.
  */
-import type { Shape } from "../../../screens/records/shape.ts";
-import { importFiles } from "./import-files.ts";
-import { imported } from "./import-log.ts";
-import { answer, event } from "./learned-book.ts";
+import type { Shape } from "../../../../screens/records/shape.ts";
+import { importFiles } from "../import/import-files.ts";
+import { imported } from "../import/import-log.ts";
+import { answer, event } from "../learned/learned-book.ts";
 import { accepted } from "./accepted-lines.ts";
 import { rainMarks } from "./rain-marks.ts";
 import {

@@ -1,10 +1,10 @@
 /** An activity's details panel, saved: its rules, who can do it, when it runs, and who leads it. */
 import { FIELD } from "c/schema";
-import { WEEKDAYS } from "../../../screens/setup/weekdays.ts";
-import type { Sent } from "./calls.ts";
-import type { CampInTab } from "./camp.ts";
-import { refusalFromServer, refuseTheRest } from "./errors.ts";
-import { changesIn, named, type Row } from "./fields.ts";
+import { WEEKDAYS } from "../../../../screens/setup/weekdays.ts";
+import type { Sent } from "../shared/calls.ts";
+import type { CampInTab } from "../shared/camp.ts";
+import { refusalFromServer, refuseTheRest } from "../shared/errors.ts";
+import { changesIn, named, type Row } from "../shared/fields.ts";
 import {
   changing,
   idsIn,
@@ -13,7 +13,7 @@ import {
   whoIn,
   type Now,
   type Whole
-} from "./setup-edit.ts";
+} from "../shared/setup-edit.ts";
 import { changedByOthers, type Saved } from "./setup-saves.ts";
 
 const saveFirst = (): ReturnType<typeof refusalFromServer> =>

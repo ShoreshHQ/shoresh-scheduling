@@ -4,15 +4,20 @@
  * nobody put anything in is filled. The file's time blocks (and an event's stations) replace what is
  * there; where a person had changed those, nothing is saved until they say yes.
  */
-import type { Plan } from "../../../screens/records/plan.ts";
-import type { Item } from "../../../screens/records/records.ts";
-import { OPEN } from "../../../screens/records/slots.ts";
-import { rangeLabel } from "../../../screens/setup/time-blocks.ts";
-import { activityNamed, loose, NAME_LIMIT, tidy } from "./added-activities.ts";
-import type { Sent } from "./calls.ts";
-import { refusalFromServer, refuseTheRest } from "./errors.ts";
-import { rowsSent, type Here, type Row } from "./here.ts";
-import { changing, type Now } from "./setup-edit.ts";
+import type { Plan } from "../../../../screens/records/plan.ts";
+import type { Item } from "../../../../screens/records/records.ts";
+import { OPEN } from "../../../../screens/records/slots.ts";
+import { rangeLabel } from "../../../../screens/setup/time-blocks.ts";
+import {
+  activityNamed,
+  loose,
+  NAME_LIMIT,
+  tidy
+} from "../week/added-activities.ts";
+import type { Sent } from "../shared/calls.ts";
+import { refusalFromServer, refuseTheRest } from "../shared/errors.ts";
+import { rowsSent, type Here, type Row } from "../shared/here.ts";
+import { changing, type Now } from "../shared/setup-edit.ts";
 import { notThere } from "./special-placing.ts";
 import {
   called,
@@ -30,9 +35,9 @@ import {
   reread,
   type Owner
 } from "./special-schedule.ts";
-import type { FullSetup } from "./setup-rows.ts";
+import type { FullSetup } from "../shared/setup-rows.ts";
 import { specialDayStart } from "./special-start.ts";
-import { planNamedNow } from "./week-specials.ts";
+import { planNamedNow } from "../shared/week-specials.ts";
 
 type Blocks = Plan["blocks"];
 type Groups = Plan["groups"];

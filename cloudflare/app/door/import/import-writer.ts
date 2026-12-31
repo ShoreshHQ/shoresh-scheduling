@@ -2,15 +2,15 @@
  * An import's rows on their way into setup (Apex ImportWriter): each put in the draft, counted as the
  * screen says it, and noted for Undo with what it was before.
  */
-import type { Saves, Word } from "./camp-words.ts";
-import type { Row } from "./fields.ts";
+import type { Saves, Word } from "../shared/camp-words.ts";
+import type { Row } from "../shared/fields.ts";
 import type { Keys } from "./import-entry.ts";
 import { kindOf, type ImportTerm } from "./import-kinds.ts";
 import type { Change, Changed, Made } from "./import-log.ts";
-import type { Schedule } from "./schedules.ts";
-import type { Whole } from "./setup-edit.ts";
+import type { Schedule } from "../shared/schedules.ts";
+import type { Whole } from "../shared/setup-edit.ts";
 
-import type { Draft } from "./setup-draft.ts";
+import type { Draft } from "../shared/setup-draft.ts";
 
 type Day = Schedule["days"][number];
 type Counts = Record<string, number>;

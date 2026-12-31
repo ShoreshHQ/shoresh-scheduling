@@ -4,9 +4,9 @@
  * ScheduleSpecials, WeekSpecials, SpecialsNow). Publish keeps them with the published schedule, which
  * shows them as they were ever after; any other schedule shows the week's as they are now.
  */
-import { plan, type Plan } from "../../../screens/records/plan.ts";
-import type { Day } from "../../../screens/records/records.ts";
-import type { SeasonSetup } from "../../../screens/records/setup.ts";
+import { plan, type Plan } from "../../../../screens/records/plan.ts";
+import type { Day } from "../../../../screens/records/records.ts";
+import type { SeasonSetup } from "../../../../screens/records/setup.ts";
 import {
   date,
   id,
@@ -16,10 +16,10 @@ import {
   record,
   text,
   type Of
-} from "../../../screens/records/shape.ts";
-import { cellsOf } from "../../../screens/records/slots.ts";
-import { dateOn, replacedIn } from "../../../screens/setup/special-items.ts";
-import { weekdayOf } from "../../../screens/setup/weekdays.ts";
+} from "../../../../screens/records/shape.ts";
+import { cellsOf } from "../../../../screens/records/slots.ts";
+import { dateOn, replacedIn } from "../../../../screens/setup/special-items.ts";
+import { weekdayOf } from "../../../../screens/setup/weekdays.ts";
 import type { Week } from "./here.ts";
 
 const special = record({

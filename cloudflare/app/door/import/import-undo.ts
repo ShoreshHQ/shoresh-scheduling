@@ -3,11 +3,11 @@
  * back as it was, and what it made goes, all in one step. What a person changed since, or something
  * else uses, stays, and is named.
  */
-import type { Plan } from "../../../screens/records/plan.ts";
-import { LINKS } from "../../../screens/records/setup-links.ts";
-import type { CampInTab } from "./camp.ts";
-import { refusalFromServer, type FromServer } from "./errors.ts";
-import { listOf, TERMS, type Row, type Term } from "./fields.ts";
+import type { Plan } from "../../../../screens/records/plan.ts";
+import { LINKS } from "../../../../screens/records/setup-links.ts";
+import type { CampInTab } from "../shared/camp.ts";
+import { refusalFromServer, type FromServer } from "../shared/errors.ts";
+import { listOf, TERMS, type Row, type Term } from "../shared/fields.ts";
 import { kindOf, UNDO_ORDER, type ImportTerm } from "./import-kinds.ts";
 import {
   importOf,
@@ -32,9 +32,9 @@ import {
 } from "./import-who.ts";
 import { nameOf, pick } from "./import-writer.ts";
 import { goesWithSeason } from "./season-contents.ts";
-import { blankRow, changing, newId, type Whole } from "./setup-edit.ts";
-import { Draft } from "./setup-draft.ts";
-import { isCopied } from "./setup-rows.ts";
+import { blankRow, changing, newId, type Whole } from "../shared/setup-edit.ts";
+import { Draft } from "../shared/setup-draft.ts";
+import { isCopied } from "../shared/setup-rows.ts";
 
 /** ImportUndo.Result: what the screen says Undo did. */
 export class Undone {

@@ -3,25 +3,25 @@
  * the same the other way round: WeekApply, WEEK-6.2, WEEK-6.20), one week a call. The other week is kept
  * as a version first, and nothing is changed when either week was saved since it was looked at.
  */
-import { withRuns } from "../../../screens/records/edited.ts";
-import type { Day } from "../../../screens/records/records.ts";
-import { replacedIn } from "../../../screens/setup/special-items.ts";
+import { withRuns } from "../../../../screens/records/edited.ts";
+import type { Day } from "../../../../screens/records/records.ts";
+import { replacedIn } from "../../../../screens/setup/special-items.ts";
 import { applyPlan, type ApplyPlan } from "./apply-plan.ts";
-import type { Sent } from "./calls.ts";
+import type { Sent } from "../shared/calls.ts";
 import {
   draftToEdit,
   generatedDraft,
   keptSchedules,
   NOT_FOUND
-} from "./drafts.ts";
-import { refusalFromServer, refuseTheRest } from "./errors.ts";
-import type { Built, Here, Row, Week } from "./here.ts";
+} from "../shared/drafts.ts";
+import { refusalFromServer, refuseTheRest } from "../shared/errors.ts";
+import type { Built, Here, Row, Week } from "../shared/here.ts";
 import { manualDraftOf } from "./manual-draft.ts";
 import { itemsNow, namedTogether, newManualDraft } from "./manual-start.ts";
-import { newSchedule, scheduleRowOf } from "./version-rows.ts";
+import { newSchedule, scheduleRowOf } from "../shared/version-rows.ts";
 import { groupsAwayIn, weekRules } from "./week-rules.ts";
-import { isWeekOf } from "./whole-week.ts";
-import { inSentence } from "./words.ts";
+import { isWeekOf } from "../shared/whole-week.ts";
+import { inSentence } from "../shared/words.ts";
 
 interface Applying {
   readonly source: Built;

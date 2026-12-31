@@ -2,17 +2,17 @@
  * The weeks follow a program's new days in an import as they do by hand (WEEK-2.7), but as the
  * import's own change, so that its Undo puts them back (Apex SetupWrite rule 5).
  */
-import type { Program } from "../../../screens/setup/setup.ts";
-import { weeksToFill } from "../../../screens/setup/weeks.ts";
+import type { Program } from "../../../../screens/setup/setup.ts";
+import { weeksToFill } from "../../../../screens/setup/weeks.ts";
 import {
   weeksFollow,
   weeksFollowedSays
-} from "../../../screens/setup/weeks-follow.ts";
-import { refusalFromServer } from "./errors.ts";
+} from "../../../../screens/setup/weeks-follow.ts";
+import { refusalFromServer } from "../shared/errors.ts";
 import type { WeekToFill } from "./import-plan.ts";
 import type { Saving, Writer } from "./import-writer.ts";
-import { newId } from "./setup-edit.ts";
-import type { Words } from "./words.ts";
+import { newId } from "../shared/setup-edit.ts";
+import type { Words } from "../shared/words.ts";
 
 /** A schedule, whichever it is, by its week and the dates it holds. */
 interface Scheduled {

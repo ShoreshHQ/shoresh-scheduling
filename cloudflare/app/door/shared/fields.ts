@@ -5,8 +5,8 @@
  * with a small first letter.
  */
 import { CHILDREN, FIELD, OBJECT } from "c/schema";
-import { WEEKDAYS, type Weekday } from "../../../screens/setup/weekdays.ts";
-import type { Kind } from "../../../screens/records/setup.ts";
+import { WEEKDAYS, type Weekday } from "../../../../screens/setup/weekdays.ts";
+import type { Kind } from "../../../../screens/records/setup.ts";
 
 export type Row = Readonly<Record<string, unknown>>;
 

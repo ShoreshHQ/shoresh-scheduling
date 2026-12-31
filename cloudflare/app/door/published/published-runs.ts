@@ -2,10 +2,10 @@
  * A week's elective runs worked against its published schedule go where that schedule goes (Apex
  * PublishedRuns, ELECT-2.12): to the one published in its place, or back to its draft on Unpublish.
  */
-import type { CampInTab, KeptRow } from "./camp.ts";
-import type { ElectiveRun } from "./elective-rows.ts";
-import type { Schedule } from "./schedules.ts";
-import { listed } from "./version-rows.ts";
+import type { CampInTab, KeptRow } from "../shared/camp.ts";
+import type { ElectiveRun } from "../shared/elective-rows.ts";
+import type { Schedule } from "../shared/schedules.ts";
+import { listed } from "../shared/version-rows.ts";
 
 /** The screen a schedule was made on, as a run's name says it (ChoicesImportPlace.SCHEDULE_WORDS). */
 const SCREENS = {

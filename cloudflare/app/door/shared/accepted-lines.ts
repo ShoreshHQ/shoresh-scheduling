@@ -6,7 +6,7 @@ import {
   record,
   text,
   whole
-} from "../../../screens/records/shape.ts";
+} from "../../../../screens/records/shape.ts";
 
 export const MOST_LINES = 500;
 export const LONGEST_LINE = 2000;

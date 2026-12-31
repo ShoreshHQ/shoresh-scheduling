@@ -1,12 +1,12 @@
 /** A choices sheet's campers as they are once saved (Apex ChoicesImportCampers). */
-import type { CampInTab } from "./camp.ts";
+import type { CampInTab } from "../shared/camp.ts";
 import { keyOf, type Match } from "./choices-match.ts";
 import { isBlank, joined } from "./choices-merge.ts";
 import { rowWords, TOO_LONG, type SheetCamper } from "./choices-sheet.ts";
-import type { Camper } from "./elective-rows.ts";
-import { refusalFromServer } from "./errors.ts";
-import { newId } from "./setup-edit.ts";
-import type { Words } from "./words.ts";
+import type { Camper } from "../shared/elective-rows.ts";
+import { refusalFromServer } from "../shared/errors.ts";
+import { newId } from "../shared/setup-edit.ts";
+import type { Words } from "../shared/words.ts";
 
 const MOST_NAME = 80;
 /** The camper a row makes; a refusal says the sheet's row, never the name. */

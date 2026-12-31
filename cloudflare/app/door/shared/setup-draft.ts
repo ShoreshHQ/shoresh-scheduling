@@ -3,14 +3,14 @@
  * and what differs in the end is one change for the camp's store, each row in it once. An import and
  * its Undo both work on one, so each is saved whole or not at all.
  */
-import { locationTypeRefusal } from "../../../screens/setup/locations.ts";
-import { REQUIRED_BLANK } from "../../../screens/setup/names.ts";
+import { locationTypeRefusal } from "../../../../screens/setup/locations.ts";
+import { REQUIRED_BLANK } from "../../../../screens/setup/names.ts";
 import {
   nameAfterTimesChange,
   newTimeBlock,
   type TimeBlockTyped
-} from "../../../screens/setup/time-blocks.ts";
-import type { TimeBlock } from "../../../screens/setup/setup.ts";
+} from "../../../../screens/setup/time-blocks.ts";
+import type { TimeBlock } from "../../../../screens/setup/setup.ts";
 import { refusalFromServer } from "./errors.ts";
 import { listOf, TERMS, type Term } from "./fields.ts";
 import { rowsOf, type Edit, type Whole } from "./setup-edit.ts";

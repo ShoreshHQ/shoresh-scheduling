@@ -4,8 +4,8 @@
  * says what happened, so a refusal or a tab that keeps nothing leaves it all as it was. What may be
  * answered, and a forgotten pattern's marker, are the core's (`learnedAllows`, `forgetPattern`).
  */
-import { record, typed, yes } from "../../../screens/records/shape.ts";
-import { refusalFromServer } from "./errors.ts";
+import { record, typed, yes } from "../../../../screens/records/shape.ts";
+import { refusalFromServer } from "../shared/errors.ts";
 import {
   answerRow,
   keptAnswer,
@@ -16,9 +16,9 @@ import {
   type Book,
   type Event
 } from "./learned-book.ts";
-import { answered, type Ask } from "./learned-core.ts";
-import type { CampInTab } from "./camp.ts";
-import { CAMP } from "./translate.ts";
+import { answered, type Ask } from "../shared/learned-core.ts";
+import type { CampInTab } from "../shared/camp.ts";
+import { CAMP } from "../shared/translate.ts";
 
 /** What the screen is told when the answer isn't one of the question's choices. */
 export const CANNOT = "That answer can't be given to this question.";

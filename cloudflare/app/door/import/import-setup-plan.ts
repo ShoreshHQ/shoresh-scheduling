@@ -4,9 +4,9 @@
  * there by id. Only what a setup screen would accept is read (INGEST-1.12); anything else refuses the
  * whole import before a row is looked at.
  */
-import { WEEKDAYS, type Weekday } from "../../../screens/setup/weekdays.ts";
-import { refusalFromServer } from "./errors.ts";
-import type { Row } from "./fields.ts";
+import { WEEKDAYS, type Weekday } from "../../../../screens/setup/weekdays.ts";
+import { refusalFromServer } from "../shared/errors.ts";
+import type { Row } from "../shared/fields.ts";
 import {
   parsed,
   planOf,

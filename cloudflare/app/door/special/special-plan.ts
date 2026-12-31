@@ -3,15 +3,15 @@
  * is (slots.ts), so what is in a cell moves with its time block or station, then written back as cells
  * (Apex SpecialPlanShape, SpecialScheduleEdits). Nothing here reads or saves.
  */
-import type { Plan } from "../../../screens/records/plan.ts";
-import type { Item } from "../../../screens/records/records.ts";
+import type { Plan } from "../../../../screens/records/plan.ts";
+import type { Item } from "../../../../screens/records/records.ts";
 import {
   carriesOn,
   cellsOf,
   OPEN,
   ownerOf,
   slotsOf
-} from "../../../screens/records/slots.ts";
+} from "../../../../screens/records/slots.ts";
 
 /** A plan with each row's cells as what they hold, open to change until `planOf`. */
 export interface Shape {

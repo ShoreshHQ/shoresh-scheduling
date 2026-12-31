@@ -4,10 +4,10 @@
  * whole, before a row is looked at.
  */
 import { FIELD } from "c/schema";
-import { WEEKDAYS, type Weekday } from "../../../screens/setup/weekdays.ts";
-import { refusalFromServer, type FromServer } from "./errors.ts";
-import { named, type Row } from "./fields.ts";
-import { TERMS } from "./words.ts";
+import { WEEKDAYS, type Weekday } from "../../../../screens/setup/weekdays.ts";
+import { refusalFromServer, type FromServer } from "../shared/errors.ts";
+import { named, type Row } from "../shared/fields.ts";
+import { TERMS } from "../shared/words.ts";
 
 export const unreadable = (): FromServer =>
   refusalFromServer("The import could not be read. Start it again.");

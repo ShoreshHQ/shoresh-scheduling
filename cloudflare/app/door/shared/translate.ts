@@ -9,11 +9,11 @@ import type {
   BuiltWeekSave,
   Day,
   Notes
-} from "../../../screens/records/records.ts";
-import { notes as notesShape } from "../../../screens/records/records.ts";
-import type { SeasonSetup } from "../../../screens/records/setup.ts";
-import { orNull, readAs } from "../../../screens/records/shape.ts";
-import { locksIn } from "../../../screens/records/slots.ts";
+} from "../../../../screens/records/records.ts";
+import { notes as notesShape } from "../../../../screens/records/records.ts";
+import type { SeasonSetup } from "../../../../screens/records/setup.ts";
+import { orNull, readAs } from "../../../../screens/records/shape.ts";
+import { locksIn } from "../../../../screens/records/slots.ts";
 import { asRecord, named, record, type Row } from "./fields.ts";
 import type { LinkedChoice } from "./elective-rows.ts";
 import type { Built, Week } from "./here.ts";

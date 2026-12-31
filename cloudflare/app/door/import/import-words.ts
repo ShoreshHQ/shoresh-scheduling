@@ -2,10 +2,10 @@
  * The camp's words an import changed, put back (Apex ImportUndoWords): one the camp has chosen again
  * since stays, and is named.
  */
-import type { SeasonSetup } from "../../../screens/records/setup.ts";
-import { wordRows, type Word } from "./camp-words.ts";
+import type { SeasonSetup } from "../../../../screens/records/setup.ts";
+import { wordRows, type Word } from "../shared/camp-words.ts";
 import type { Changed } from "./import-log.ts";
-import type { Edit } from "./setup-edit.ts";
+import type { Edit } from "../shared/setup-edit.ts";
 import type { Undone } from "./import-undo.ts";
 
 export function putBackWords(

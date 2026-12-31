@@ -2,9 +2,9 @@
  * Saves a list imported on a setup screen (Apex ImportListSaves): the rows it adds and the fields the
  * person chose to change, the answers they gave, and what Undo needs, all in one step or none of it.
  */
-import type { About, CampInTab, KeptWeek } from "./camp.ts";
-import { refusalFromServer } from "./errors.ts";
-import { wordRows, wordsSaved, type Saves } from "./camp-words.ts";
+import type { About, CampInTab, KeptWeek } from "../shared/camp.ts";
+import { refusalFromServer } from "../shared/errors.ts";
+import { wordRows, wordsSaved, type Saves } from "../shared/camp-words.ts";
 import { answersKept, rememberedIn } from "./import-answers.ts";
 import {
   changedSince,
@@ -27,7 +27,7 @@ import {
   type Entry,
   type ImportPlan
 } from "./import-plan.ts";
-import { askerOf } from "./learned-core.ts";
+import { askerOf } from "../shared/learned-core.ts";
 import { fillWeeks, followDays } from "./import-weeks.ts";
 import { isMarked, itemOf } from "./import-marks.ts";
 import {
@@ -39,11 +39,11 @@ import {
   type Owner
 } from "./import-who.ts";
 import { Writer, type Saving } from "./import-writer.ts";
-import { changing, newId, type Whole } from "./setup-edit.ts";
-import { Draft } from "./setup-draft.ts";
-import { specialDayStart, type Seeded } from "./special-start.ts";
-import { fullSetup, type FullSetup } from "./setup-rows.ts";
-import { printOf } from "../../../screens/records/setup-store.ts";
+import { changing, newId, type Whole } from "../shared/setup-edit.ts";
+import { Draft } from "../shared/setup-draft.ts";
+import { specialDayStart, type Seeded } from "../special/special-start.ts";
+import { fullSetup, type FullSetup } from "../shared/setup-rows.ts";
+import { printOf } from "../../../../screens/records/setup-store.ts";
 import { schedulesIn } from "./import-versions.ts";
 
 /** ImportSetupSaves.Result: what the screen says was done. */

@@ -2,24 +2,24 @@
  * A special day put on a day of a week and taken off it (SpecialDayPlacing), and "Set it up" for what
  * an import named and nobody has set up (SpecialSetUp, SpecialNamed, NotedItems).
  */
-import type { Day, Item } from "../../../screens/records/records.ts";
-import type { Weekday } from "../../../screens/setup/weekdays.ts";
-import { weekdayOf } from "../../../screens/setup/weekdays.ts";
-import { sayWeekday } from "../../../screens/setup/day-words.ts";
-import type { Sent } from "./calls.ts";
-import { draftToEdit, keptSchedules } from "./drafts.ts";
-import { refusalFromServer } from "./errors.ts";
-import { textOr, type Here, type Row } from "./here.ts";
-import { andList } from "./words.ts";
+import type { Day, Item } from "../../../../screens/records/records.ts";
+import type { Weekday } from "../../../../screens/setup/weekdays.ts";
+import { weekdayOf } from "../../../../screens/setup/weekdays.ts";
+import { sayWeekday } from "../../../../screens/setup/day-words.ts";
+import type { Sent } from "../shared/calls.ts";
+import { draftToEdit, keptSchedules } from "../shared/drafts.ts";
+import { refusalFromServer } from "../shared/errors.ts";
+import { textOr, type Here, type Row } from "../shared/here.ts";
+import { andList } from "../shared/words.ts";
 import {
   blankRow,
   changing,
   newId,
   type Now,
   type Whole
-} from "./setup-edit.ts";
+} from "../shared/setup-edit.ts";
 import { specialDayStart } from "./special-start.ts";
-import { scheduleRowOf } from "./version-rows.ts";
+import { scheduleRowOf } from "../shared/version-rows.ts";
 
 export const notThere = () =>
   refusalFromServer(

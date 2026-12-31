@@ -1,7 +1,7 @@
 /** The camp's rows in the order Salesforce gives them to a screen (SeasonSetupReader, ElectiveMenus). */
-import type { SeasonSetup } from "../../../screens/records/setup.ts";
-import { inDayOrder } from "../../../screens/setup/special-items.ts";
-import { WEEKDAYS } from "../../../screens/setup/weekdays.ts";
+import type { SeasonSetup } from "../../../../screens/records/setup.ts";
+import { inDayOrder } from "../../../../screens/setup/special-items.ts";
+import { WEEKDAYS } from "../../../../screens/setup/weekdays.ts";
 
 type Key = string | number;
 /** Rows by what `keys` says of each, the first that differs deciding. */

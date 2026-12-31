@@ -4,7 +4,7 @@
  * (copy-week.ts). What is locked, away or missing stays, and is said. What a person changed by hand and
  * didn't lock is replaced as anything else is, and is said too. Nothing is saved here.
  */
-import type { Day, Run } from "../../../screens/records/records.ts";
+import type { Day, Run } from "../../../../screens/records/records.ts";
 import {
   marksIn,
   OPEN,
@@ -12,7 +12,7 @@ import {
   saysByHand,
   saysLocked,
   slotsIn
-} from "../../../screens/records/slots.ts";
+} from "../../../../screens/records/slots.ts";
 import {
   byPlace,
   copyInto,
