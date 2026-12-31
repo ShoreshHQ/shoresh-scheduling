@@ -81,6 +81,25 @@ export const ROUTES: Routes = new Map<string, Route>([
         answerRecords(request, (text) => camp.save(text, person))
     }
   ],
+  [
+    // The whole camp: a POST, though it changes nothing, as `/records/read` is.
+    "/camp/read",
+    {
+      method: "POST",
+      needs: "seeCamp",
+      reply: (request, _person, { camp }) =>
+        answerRecords(request, (text) => camp.readWhole(text))
+    }
+  ],
+  [
+    "/camp/save",
+    {
+      method: "POST",
+      needs: "changeCamp",
+      reply: (request, person, { camp }) =>
+        answerRecords(request, (text) => camp.saveWhole(text, person))
+    }
+  ],
   ["/setup/read", setupRoute("read", "seeCamp")],
   ["/setup/uses", setupRoute("uses", "seeCamp")],
   ["/setup/save", setupRoute("save", "changeCamp")],

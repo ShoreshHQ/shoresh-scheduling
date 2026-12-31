@@ -4,6 +4,7 @@
  */
 import { DurableObject } from "cloudflare:workers";
 import { refused, type Answer } from "../../../screens/records/failure.ts";
+import { campSave, campToRead } from "../../../screens/records/kept-camp.ts";
 import { whatToRead } from "../../../screens/records/records.ts";
 import { changeSent } from "../../../screens/records/sent.ts";
 import { readAs, type Shape } from "../../../screens/records/shape.ts";
@@ -22,6 +23,7 @@ import {
 } from "./camp-setup.ts";
 import { CampWeeks } from "./camp-week.ts";
 import { core } from "../core/engine.ts";
+import { WholeCampRows } from "./kept-camp.ts";
 import { logFailure } from "../log.ts";
 import { migrate } from "./migrations.ts";
 import type { Listed, Person } from "../access/people.ts";
@@ -32,6 +34,7 @@ const UNEXPLAINED = { failure: { kind: "unexplained" } };
 
 export class Camp extends DurableObject {
   readonly #weeks: CampWeeks;
+  readonly #whole: WholeCampRows;
   readonly #storage: DurableObjectStorage;
   /** Whether its tables are the ones this code reads (migrations.ts). */
   #tables: "ready" | "newer" | "broken";
@@ -45,6 +48,7 @@ export class Camp extends DurableObject {
       core,
       forOtherPrograms(state.storage)
     );
+    this.#whole = new WholeCampRows(state.storage);
   }
 
   #broughtUpToDate(): "ready" | "newer" | "broken" {
@@ -65,6 +69,19 @@ export class Camp extends DurableObject {
   save(request: string, person: Person): string {
     return this.#reply(request, changeSent, (asked) =>
       this.#weeks.save(asked, person)
+    );
+  }
+
+  /** The whole camp (kept-camp.ts). */
+  readWhole(request: string): string {
+    return this.#reply(request, campToRead, () => this.#whole.read());
+  }
+
+  async saveWhole(request: string, person: Person): Promise<string> {
+    // Worked out first: from here on nothing else runs until the reply is ready.
+    const print = await printOf(request);
+    return this.#reply(request, campSave, (save) =>
+      this.#whole.save(save, print, person)
     );
   }
 

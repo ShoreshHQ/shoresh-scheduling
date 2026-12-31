@@ -375,6 +375,21 @@ A Worker that can't reach its records answers 502 with nothing, which the browse
 person and their role are checked. The Worker tells the object who is saving, from the checked sign-in;
 nothing in the request can. Only the saver's email is kept.
 
+## Built: the whole camp's records
+
+The object can keep everything a camp has, not only setup and one built week (docs/adr/0036). Nothing
+in the app uses it yet: a week saved through `/records/` and one saved here are two separate homes until
+they are made one, so no real camp may use it before then.
+
+- `POST /camp/read` (`seeCamp`) answers the camp's revision, the camp itself (its words, seasons' setup,
+  weeks) and every family's rows, each in the order first kept.
+- `POST /camp/save` (`changeCamp`) takes what changed, the revision it was made from and the save's own
+  id. All or none. An older revision is refused (`campChangedSince`); the same id again is answered again
+  and done once, for the last 50 saves, and after that refused as changed since. The sign-in says who saved.
+- The tables are `keptCamp`, `keptSeason`, `keptWeek` and `keptRow` (`src/storage/kept-camp.ts`). Seats and
+  campers' choices are stored a run at a time, so a 600-camper camp's Assign of 3,000 seats writes a few
+  rows. No stored row passes 1.5 MB; a request is still at most 2 MB, which that Assign comes close to.
+
 ## Built: the first page, one week
 
 `GET /?season=…&program=…&week=…` opens it (screens-shape.md, slice 1). `cloudflare/README.md` says how

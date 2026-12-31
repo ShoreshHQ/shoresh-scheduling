@@ -519,6 +519,52 @@ CREATE TABLE "specialDate" (
 ) STRICT, WITHOUT ROWID;
 `;
 
+/**
+ * A whole camp as its app keeps it (kept-camp.ts). `place` is the order each was first kept in.
+ * `keptRow`'s `entries` is a list of the families' rows: one, or a part of a bundle's.
+ */
+const WHOLE_CAMP = `
+CREATE TABLE "keptCamp" (
+  "one" INTEGER PRIMARY KEY CHECK ("one" = 1),
+  "revision" INTEGER NOT NULL,
+  "nextPlace" INTEGER NOT NULL,
+  "format" INTEGER NOT NULL,
+  "words" TEXT CHECK (json_valid("words")),
+  "done" TEXT NOT NULL CHECK (json_valid("done")),
+  "savedBy" TEXT NOT NULL,
+  "savedAt" TEXT NOT NULL
+) STRICT;
+
+CREATE TABLE "keptSeason" (
+  "id" TEXT PRIMARY KEY,
+  "place" INTEGER NOT NULL,
+  "kept" TEXT NOT NULL CHECK (json_valid("kept")),
+  "savedBy" TEXT NOT NULL,
+  "savedAt" TEXT NOT NULL
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE "keptWeek" (
+  "season" TEXT NOT NULL,
+  "program" TEXT NOT NULL,
+  "week" TEXT NOT NULL,
+  "place" INTEGER NOT NULL,
+  "kept" TEXT NOT NULL CHECK (json_valid("kept")),
+  "savedBy" TEXT NOT NULL,
+  "savedAt" TEXT NOT NULL,
+  PRIMARY KEY ("season", "program", "week")
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE "keptRow" (
+  "kind" TEXT NOT NULL,
+  "name" TEXT NOT NULL,
+  "part" INTEGER NOT NULL,
+  "entries" TEXT NOT NULL CHECK (json_valid("entries")),
+  "savedBy" TEXT NOT NULL,
+  "savedAt" TEXT NOT NULL,
+  PRIMARY KEY ("kind", "name", "part")
+) STRICT, WITHOUT ROWID;
+`;
+
 const STEPS: readonly string[] = [
   SETUP,
   SCHEDULE,
@@ -527,7 +573,8 @@ const STEPS: readonly string[] = [
   WHOLE_OFF_TIMES,
   SETUP_SAVES,
   WHEN_THEY_MEET,
-  SPECIAL_DAYS
+  SPECIAL_DAYS,
+  WHOLE_CAMP
 ];
 
 export const LATEST = STEPS.length;

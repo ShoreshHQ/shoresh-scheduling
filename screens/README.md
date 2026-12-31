@@ -12,6 +12,7 @@ week, and `CampSetup` for a season's setup:
 | `records.ts`            | `CampRecords`: `read(what)` and `save(change)`, what each takes and gives, and what they promise                                                              |
 | `failure.ts`            | Why something wasn't answered or saved: refused, changed since, unexplained, no answer                                                                        |
 | `web.ts`                | Camp records behind a web address: what a browser uses to reach the camp's own Worker                                                                         |
+| `kept-camp.ts`          | A whole camp's read and save on Cloudflare: their shapes (`/camp/read`, `/camp/save`)                                                                         |
 | `not-sent.ts`           | What a request that wasn't answered says, in the person's words (shared by `web.ts` and the page)                                                             |
 | `in-browser.ts`         | A week kept in the visitor's own browser tab, of a camp that comes from a file (the open trial): same answers, changes by hand and locks too                  |
 | `camp-in-browser.ts`    | A whole camp kept in the tab: `CampSetup` and `CampRecords` from one place                                                                                    |
