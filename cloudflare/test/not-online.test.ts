@@ -62,9 +62,14 @@ describe("not online by accident", () => {
   it("the door to the tables is not in what would be uploaded", () => {
     const settings = readFileSync(path.join(FOLDER, "wrangler.jsonc"), "utf8");
     assert.match(settings, /"main": "src\/worker\.ts"/);
-    for (const file of readdirSync(path.join(FOLDER, "src"))) {
-      const text = readFileSync(path.join(FOLDER, "src", file), "utf8");
-      assert.doesNotMatch(text, /from "\.\.\/local\//, file);
+    const src = path.join(FOLDER, "src");
+    for (const file of readdirSync(src, {
+      recursive: true,
+      encoding: "utf8"
+    })) {
+      if (!file.endsWith(".ts")) continue;
+      const text = readFileSync(path.join(src, file), "utf8");
+      assert.doesNotMatch(text, /["'](\.\.\/)+local\//, file);
     }
   });
 

@@ -570,7 +570,6 @@ describe("By offering", () => {
     expect(archery.querySelectorAll(".dot_on")).toHaveLength(2);
     const dropped = $(element, 'button[data-cell="2027-07-05|b1|d1|o3"]');
     expect(text(dropped)).toBe("Dropped had 2 of 3");
-    expect(dropped.querySelector(".scheduler-look-mark")).not.toBeNull();
     await expect(element).toBeAccessible();
   });
 
@@ -870,15 +869,10 @@ describe("By camper", () => {
     // Bea has no seat on Tuesday: an empty slot with the corner.
     const bea = [...rows[3].querySelectorAll("td")];
     expect(bea[1].querySelector(".empty-slot")).not.toBeNull();
-    expect(bea[1].querySelector(".scheduler-look-mark")).not.toBeNull();
-    // The dot carries no words beside it; they are on hover (word walk W3).
-    expect(bea[1].querySelector(".scheduler-look-mark").title).toBe(
-      "No seat yet"
+    // It says so in words, to a reader, and draws no dot (CORE-6.14).
+    expect(text(bea[1].querySelector(".slds-assistive-text"))).toBe(
+      "Bea Stonebridge: no seat"
     );
-    expect(
-      $(element, '[data-id="no-bunk"]').querySelector(".scheduler-look-mark")
-        .title
-    ).toBe("Needs a look");
     await expect(element).toBeAccessible();
   });
 
@@ -1288,8 +1282,11 @@ describe("Assign seats", () => {
 
   it("Why, in the Build menu, says what else needs a look", async () => {
     const element = await render({ view: assignedView() });
-    expect($(element, 'c-rail-pop[data-id="build-menu"]').mark).toBe(true);
-    expect(why(element).mark).toBe(true);
+    // It says so in its name; no dot does (CORE-6.14).
+    expect($(element, 'c-rail-pop[data-id="build-menu"]').alternativeText).toBe(
+      "Build, needs a look"
+    );
+    expect(why(element).mark).toBeFalsy();
     expect(
       [...why(element).querySelectorAll(".scheduler-pop-head")].map(text)
     ).toEqual(["1 kept below minimum", "3 not their first choice", "Also"]);
@@ -1360,10 +1357,12 @@ describe("Assign seats", () => {
     expect($(element, '[data-id="placed"]')).toBeNull();
   });
 
-  it("nobody left out and nothing to look at: Build has no mark", async () => {
+  it("nobody left out and nothing to look at: Build is just Build", async () => {
     const element = await render();
     expect($(element, '[data-id="all-placed"]')).toBeNull();
-    expect($(element, 'c-rail-pop[data-id="build-menu"]').mark).toBe(false);
+    expect($(element, 'c-rail-pop[data-id="build-menu"]').alternativeText).toBe(
+      "Build"
+    );
     expect($(element, '[data-id="placed"]')).toBeNull();
   });
 });
@@ -1375,7 +1374,6 @@ it("Why says how many campers' choices couldn't be read, and leads to the first 
     return c.id === "c3" ? { ...c, choices: '{"n":"Archery"}' } : c;
   });
   const element = await render({ view });
-  expect(why(element).mark).toBe(true);
   const row = why(element).querySelector('[data-key="x|unreadable"]');
   expect(text(row)).toContain("Choices couldn't be read");
   expect(text(row)).toContain("1");
@@ -2123,7 +2121,7 @@ describe("Moved: whom Assign moved because their elective closed (ELECT-4.13)", 
     expect(rowsOf(element, "moved")).toHaveLength(0);
   });
 
-  it("seated nowhere, a camper is Not Placed and not Moved; the row's dot is for them", async () => {
+  it("seated nowhere, a camper is Not Placed and not Moved", async () => {
     const view = withoutBea();
     const element = await render({ view });
     await assignAgain(element, view, "c2");
@@ -2132,15 +2130,14 @@ describe("Moved: whom Assign moved because their elective closed (ELECT-4.13)", 
       "Eli Marblecrest",
       "Maya Fernwood"
     ]);
-    expect($(element, '[data-id="placed"]').mark).toBe(true);
   });
 
-  it("everyone placed and some moved: the row opens to them, with no dot", async () => {
+  it("everyone placed and some moved: the row opens to them", async () => {
     const view = withoutBea();
     const element = await render({ view });
     await assignAgain(element, view);
     const row = $(element, '[data-id="placed"]');
-    expect([row.label, row.mark]).toEqual(["3 of 3 placed", false]);
+    expect(row.label).toBe("3 of 3 placed");
     expect(rowsOf(element, "moved")).toHaveLength(3);
     expect(rowsOf(element, "not-placed")).toHaveLength(0);
   });

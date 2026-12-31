@@ -444,6 +444,11 @@ export const saved = record({
    * The cells of an edit made by hand whose mark wasn't the one its sender saw, each with the mark it
    * had: someone changed it by hand to what it held, so its Undo puts that back (LOCK-5.2).
    */
-  marksFound: list(markFound, MANY)
+  marksFound: list(markFound, MANY),
+  /**
+   * Nothing was written: the week already held this change, sent again or made by someone else. Its
+   * Undo has nothing of its sender's to take off (LOCK-5.2).
+   */
+  nothingWritten: yes
 });
 export type Saved = Of<typeof saved>;

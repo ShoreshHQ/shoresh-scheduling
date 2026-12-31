@@ -16,7 +16,7 @@
  */
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { HEADERS, POLICY } from "../src/policy.ts";
+import { HEADERS, POLICY } from "../src/page/policy.ts";
 import {
   contents,
   fonts,
@@ -37,7 +37,7 @@ export const DEFAULT_BASE = "/try";
  * screens share but the records behind a web address (`web.ts`) and the camp's own Worker's folder.
  */
 const ALLOWED =
-  /^(page\/(?!where\.)[\w-]+\.ts|\.\.\/force-app\/main\/default\/lwc\/dotField\/field\.js|trial\/(where|choice)\.ts|src\/core\.ts|\.\.\/screens\/(records\/(?!web\.)|week\/)[\w-]+\.ts)$/;
+  /^(page\/(?!where\.)[\w-]+\.ts|\.\.\/force-app\/main\/default\/lwc\/dotField\/field\.js|trial\/(where|choice)\.ts|src\/core\/core\.ts|\.\.\/screens\/(records\/(?!web\.)|week\/)[\w-]+\.ts)$/;
 export const VARIANT: Variant = {
   allowed: ALLOWED,
   instead: { "page/where.ts": "trial/where.ts" }

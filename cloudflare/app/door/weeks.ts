@@ -164,7 +164,7 @@ export function weeks(here: Here): Family {
     const seen = await startOver(camp, ...sent, replaced);
     return seen === null
       ? changedSinceFailure("weekChangedSince", {})
-      : { answer: { seen, marksFound: [] } };
+      : { answer: { seen, marksFound: [], nothingWritten: false } };
   };
 
   return {

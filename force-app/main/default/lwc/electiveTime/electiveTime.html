@@ -64,8 +64,10 @@
                 >{group.words}</span
               >
             </template>
-            <template lwc:if={group.over}>
-              <span class="scheduler-look-mark" aria-hidden="true"></span>
+            <template lwc:if={group.overWords}>
+              <span class="slds-assistive-text" data-id="over"
+                >, {group.overWords}</span
+              >
             </template>
           </h3>
           <template lwc:if={group.unread}>
@@ -163,16 +165,10 @@
               ondragleave={handleDragLeave}
               ondrop={handlePut}
             >
-              <span class={tile.nameClass}>{tile.name}</span>{space}<span
+              <span class="tile-name">{tile.name}</span>{space}<span
                 class="tile-words scheduler-num"
                 >{tile.words}</span
               >
-              <template lwc:if={tile.over}>
-                <span
-                  class="scheduler-look-mark tile-mark"
-                  aria-hidden="true"
-                ></span>
-              </template>
             </button>
           </li>
         </template>

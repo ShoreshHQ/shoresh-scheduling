@@ -211,12 +211,6 @@ table {
   color: var(--scheduler-text-2);
 }
 
-.corner-mark {
-  position: absolute;
-  top: var(--scheduler-s1);
-  right: var(--scheduler-s1);
-}
-
 .dots {
   display: flex;
   flex-wrap: wrap;
@@ -245,11 +239,6 @@ table {
   margin-left: var(--scheduler-s2);
   font-weight: 400;
   color: var(--scheduler-text-2);
-}
-
-.section-head .scheduler-look-mark {
-  margin-left: var(--scheduler-s1);
-  vertical-align: top;
 }
 
 .camper-row th,

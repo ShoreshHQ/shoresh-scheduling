@@ -49,6 +49,15 @@ describe("electiveAt", () => {
     expect(electiveAt(run, board, "gone", t)).toBeNull();
   });
 
+  it("says a tile over its seats is over them, in the seat cell's words", () => {
+    const { run, board } = read(assignedView());
+    const at = electiveAt(run, board, ARCHERY, t);
+    expect(at.own.overWords).toBe(
+      at.own.over ? `over its ${t.pIn("Seats")}` : ""
+    );
+    for (const tile of at.tiles) expect(tile.overWords !== "").toBe(tile.over);
+  });
+
   it("CORE-6.1: says the choices couldn't be read when nobody knows who chose it", () => {
     const { run, board } = read(assignedView());
     expect(electiveAt(run, board, ARCHERY, t).unread).toBe("");

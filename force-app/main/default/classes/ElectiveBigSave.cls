@@ -97,9 +97,9 @@ public with sharing class ElectiveBigSave implements Database.Batchable<Object>,
 
   /**
    * Marks the runs as saving (0 of total, no problem) and starts the background save. The caller
-   * has checked everything and holds the runs.
+   * has checked everything and holds the runs. Returns the marks written on them.
    */
-  public static void begin(Work work) {
+  public static List<ElectiveRun__c> begin(Work work) {
     ElectiveBigSave save = new ElectiveBigSave(work);
     Id jobId;
     if (heldInTest()) {
@@ -122,6 +122,7 @@ public with sharing class ElectiveBigSave implements Database.Batchable<Object>,
       );
     }
     Database.update(marks, AccessLevel.USER_MODE);
+    return marks;
   }
 
   /** One item per part: a part's rows are the next ones in order, whichever item it is. */
