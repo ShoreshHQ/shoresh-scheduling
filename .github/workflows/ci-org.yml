@@ -136,7 +136,7 @@ jobs:
     # keeps only one waiting and cancels it when another arrives (docs/ci-setup.md).
     # A docs-only pull request, or a single change waiting for its batch, never touches the
     # org, so it gets a group of its own and doesn't wait in that line; the check still
-    # reports, and passes. Every other run, whatever started it (pull request, nightly,
+    # reports: green for docs, red for a change waiting. Every other run, whatever started it (pull request, nightly,
     # by hand), is in the one group, so two never use the org at once (CI-8).
     concurrency:
       group: ${{ needs.pr-category.result == 'success' && contains(fromJSON('["docs","later","reused"]'), needs.pr-category.outputs.category) && format('no-test-org-{0}', github.run_id) || 'shared-test-org' }}

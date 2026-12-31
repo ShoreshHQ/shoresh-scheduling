@@ -63,6 +63,9 @@ describe("CI-8: the org job", () => {
     } finally {
       fs.rmSync(at, { recursive: true, force: true });
     }
+    // A step or job skipped for `later` would count as passed.
+    expect(step.if).toBeUndefined();
+    expect(JOB.if).toBe("${{ !cancelled() }}");
     expect(step["continue-on-error"]).toBeUndefined();
     expect(JOB["continue-on-error"]).toBeUndefined();
   });
