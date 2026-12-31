@@ -250,6 +250,8 @@ describe("CI-12: how the workflows use it", () => {
             CORE_RESULTS: "success success success",
             SCREENS_RUN: "yes",
             SCREENS_RESULT: "success",
+            WORKER_RUN: "yes",
+            WORKER_RESULT: "success",
             ...env
           }
         });
@@ -262,6 +264,8 @@ describe("CI-12: how the workflows use it", () => {
       RESULTS: "skipped skipped skipped skipped skipped skipped",
       CORE_RESULTS: "skipped skipped skipped",
       SCREENS_RESULT: "skipped",
+      WORKER_RESULT: "skipped",
+      WORKER_RUN: "",
       CORE_RUN: "",
       SCREENS_RUN: ""
     };
@@ -279,6 +283,19 @@ describe("CI-12: how the workflows use it", () => {
     );
     expect(run({ ALREADY: "", ONCE_RESULT: "success" })).toBe(true);
     expect(run({ ALREADY: "", ONCE_RESULT: "failure" })).toBe(false);
+    // The Worker's job may be skipped only when the change was said not to need it.
+    const worker = (WORKER_RUN) =>
+      run({
+        ALREADY: "",
+        ONCE_RESULT: "success",
+        WORKER_RUN,
+        WORKER_RESULT: "skipped"
+      });
+    expect([worker("yes"), worker(""), worker("no")]).toEqual([
+      false,
+      false,
+      true
+    ]);
   });
 });
 
