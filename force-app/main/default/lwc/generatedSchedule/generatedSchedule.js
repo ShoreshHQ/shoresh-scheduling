@@ -196,9 +196,6 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
   engineWhy = null;
   // The cells a counter lights up ("date|groupId|blockId"), generated route.
   focusAfterRender = null;
-  // Counted up to draw the screen once more, so a focusAfterRender set with nothing else changing
-  // still lands (the template shows it).
-  focusTurn = 0;
   // Where focus goes once a versions action is over (its control may be gone meanwhile).
   focusAfterVersions = null;
   // The last check and what it was worked out from (changed in place: never @track it).
@@ -900,7 +897,7 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
     // window) is set aside when it answers, so it can't put back the week this replaces.
     this.loadTicket += 1;
     this.weekTicket += 1;
-    const ticket = this.loadTicket;
+    let ticket = this.loadTicket;
     this.reading = false;
     this.loading = false;
     const loaded = this.loaded;
@@ -1017,21 +1014,15 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
         notRun,
         ticket,
         {
-          whenDone: () => this.tellSchedulesChanged(!loaded.scheduleId, week),
-          onceShown: {
-            say: () =>
-              this.announce(
-                this.runDoneText(action, option) ||
-                  "The open cells were filled."
-              ),
-            focus: () => {
-              this.focusAfterRender = { selector: this.focusAfterRun(action) };
-            }
-          }
+          whenDone: () => this.tellSchedulesChanged(!loaded.scheduleId, week)
         }
       );
       if (!saved) {
         return;
+      }
+      // Done but not shown, then read again: a saved one, on the week its read showed.
+      if (saved.reread) {
+        ticket = saved.reread;
       }
       if (ticket !== this.loadTicket) {
         // Saved, though the screen has moved on: the other screens still show it (WEEK-6.7).
@@ -1400,11 +1391,12 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
    * Saved, or someone else's change came first: that answer. Otherwise null, said here: done but
    * not shown reads the week again once and keeps the Done line while it can't; no answer says
    * Shoresh can't tell (CORE-6.25) and reads it again too; a refusal says what didn't happen.
-   * onceShown: { say, focus } once a save done but not shown is read again (c/saveSender).
+   * Done but not shown and read again on the same week, it is a saved one: the answer is the week
+   * as read, with reread, the read's ticket, for the caller to go on with.
    * whenDone(): what a done save tells beyond this screen, heard for done but not shown too. What
    * a failed read leaves said is only said while the same week is shown.
    */
-  async sendWeek(send, notDone, ticket, { whenDone = () => {}, onceShown }) {
+  async sendWeek(send, notDone, ticket, { whenDone = () => {} } = {}) {
     let answer = null;
     const here = () => ticket === this.loadTicket;
     // The read again takes a new ticket: after it, only the same week shown counts.
@@ -1421,15 +1413,6 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
           this.error = words;
         }
       };
-    // Done but not shown, then read again: the cursor goes where a saved one's would, once the
-    // send is over and only on the week it was sent from, with a render that is sure to come.
-    let focusLater = null;
-    const shown = onceShown && {
-      say: onceShown.say,
-      focus: () => {
-        focusLater = onceShown.focus;
-      }
-    };
     await sendSave(
       {
         save: async () => {
@@ -1440,11 +1423,19 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
           return result;
         },
         answerShows: true,
-        onceShown: shown,
         readAgain: async () => {
           if (!(await this.load(true))) {
             throw new Error("The week couldn't be read again.");
           }
+          if (!sameWeek()) {
+            throw new Error("Another week is shown now.");
+          }
+          return {
+            status: SAVED,
+            loaded: this.loaded,
+            published: this.publishState,
+            reread: this.loadTicket
+          };
         },
         fallback: {
           notDone,
@@ -1474,10 +1465,6 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
         refused: ({ error }) => said(saveFailed(notDone, error))({})
       }
     );
-    if (focusLater && sameWeek()) {
-      focusLater();
-      this.focusTurn += 1;
-    }
     return answer;
   }
 
@@ -1487,7 +1474,7 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
     if (!choice || this.lockDisabled) {
       return;
     }
-    const ticket = this.loadTicket;
+    let ticket = this.loadTicket;
     const loaded = this.loaded;
     this.locking = true;
     this.error = null;
@@ -1503,16 +1490,12 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
             refused: (answer) => notSavedText(notLocked, answer)
           }),
         notLocked,
-        ticket,
-        {
-          onceShown: {
-            say: () => this.announce(lockedText(choice)),
-            focus: () => {
-              this.focusAfterRender = { editMenu: true };
-            }
-          }
-        }
+        ticket
       );
+      // Done but not shown, then read again: a saved one, on the week its read showed.
+      if (result && result.reread) {
+        ticket = result.reread;
+      }
       if (ticket !== this.loadTicket) {
         return;
       }

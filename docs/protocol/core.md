@@ -611,7 +611,10 @@ These never bend for Shoresh.
   drawn again. Screens are moving to one part that does this, `c/said`. Tests: Jest "CORE-6.42"
   (`said`).
 - **CORE-6.44** Every save ends saved, done but not shown, can't tell or refused, and each screen handles all four. A save done but not shown MUST count as done: never said as not saved, never sent
-  again, the screen read again once, the Done line kept while that read fails. A save that adds a
+  again, and the screen read again once. Read, it MUST be a saved one, heard once as a save shown
+  at once is (with the save's own answer when the door gave one); a save that needs its own answer
+  (one that adds a record) and has none, or whose read failed, stays done but not shown, the Done
+  line kept. A save that adds a
   record and gets no answer MUST NOT be offered again until a read shows it isn't there. Enforced by
   `c/saveSender` sendSave (it refuses a screen missing an outcome or a fallback). Tests: Jest
   "CORE-6.44" (`saveSender`, `errors`, `editableTable`; `campSetup` campSetup.test.js and

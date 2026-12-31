@@ -749,12 +749,9 @@ export default class SpecialSchedule extends LightningElement {
         },
         notDone: (error) => refusedFile(error) || saveFailed(notDone, error),
         notDoneWords: notDone,
-        onceShown: {
-          say: () => this.announce(`${pending.fileName} imported`),
-          focus: () => {
-            this.focusAfter = EDIT_MENU;
-          }
-        },
+        // What the import placed and left out is only in its own answer: with none, done but not
+        // shown.
+        needsAnswer: true,
         cantTellWords: (error) => saveFailed(notDone, error)
       }
     );
@@ -873,8 +870,9 @@ export default class SpecialSchedule extends LightningElement {
 
   /**
    * A save of the open schedule through the one sender (CORE-6.44); its answer is the schedule as
-   * saved. saved(answer) shows it. Done but not shown is done: the schedule is read again once and
-   * the screen hears it changed; a read that fails keeps the Done line. No answer, or a refusal, is
+   * saved. saved(answer) shows it. Done but not shown, the schedule is read again once: read, it is
+   * a saved one (the schedule as read its answer, or the door's own answer; needsAnswer: only
+   * that); otherwise it is done, the screen hears it changed, and the Done line stays. No answer, or a refusal, is
    * said (notDone(error); cantTellWords(error) for no answer, when it differs), and with no answer
    * the schedule is read again too, what was said staying.
    */
@@ -886,24 +884,26 @@ export default class SpecialSchedule extends LightningElement {
       notDoneWords,
       cantTellWords = notDone,
       afterCantTell,
-      onceShown
+      needsAnswer = false
     }
   ) {
     return sendSave(
       {
         save,
         answerShows: true,
-        onceShown,
+        needsAnswer,
         // Not once another schedule is asked for, or the screen has gone: what is read next is
         // that one's (CORE-6.40).
         readAgain: () => {
           if (this.waiting || !this.isConnected) {
             return null;
           }
+          // Read, it is a saved one: the schedule as read is its answer.
           return this.load(false, true, true).then((read) => {
             if (!read) {
               throw new Error("The schedule couldn't be read again.");
             }
+            return this.view;
           });
         },
         fallback: {
@@ -913,11 +913,9 @@ export default class SpecialSchedule extends LightningElement {
       },
       {
         saved,
-        doneUnshown: async ({ read }) => {
+        doneUnshown: ({ error }) => {
           this.forgetReads();
-          this.error = null;
-          await read;
-          this.markSaved();
+          this.sayWrong(doneButUnshown(error));
           this.dispatchEvent(new CustomEvent("changed"));
         },
         cantTell: async ({ error, read }) => {
@@ -1401,14 +1399,6 @@ export default class SpecialSchedule extends LightningElement {
               whether: `the change to ${this.name} was saved`
             }),
           notDoneWords: "That wasn't saved.",
-          // Done, read again: said as a save shown at once is; the cursor to the Edit menu, unless
-          // the gesture that made it names its own place after.
-          onceShown: {
-            say: () => this.announce(said),
-            focus: () => {
-              this.focusAfter = EDIT_MENU;
-            }
-          },
           afterCantTell: options.afterCantTell
         }
       );

@@ -551,7 +551,7 @@ export default class ElectiveDetails extends LightningElement {
   // ---------- gestures ----------
 
   /** Sends one gesture; it shows at once and stays until the season is read again. */
-  send(choiceId, edit, { onSaved, onFailure, onMade, onceShown } = {}) {
+  send(choiceId, edit, { onSaved, onFailure, onMade } = {}) {
     const entry = { seq: ++this.seq, choiceId, edit, saved: false };
     if (choiceId !== DRAFT) {
       this.pending = [...this.pending, entry];
@@ -571,18 +571,12 @@ export default class ElectiveDetails extends LightningElement {
             this.error = message;
             if (onFailure) onFailure(message);
           },
-          // Done but not shown, then read again (CORE-6.44): said, and the cursor placed. A change
-          // to one says Saved, the cursor staying where the director put it.
-          onceShown: onceShown || {
-            say: () => {
-              this.status = "Saved";
-            },
-            focus: () => {}
-          },
-          // A save that makes one (CORE-6.44): done but not shown, or no answer, it may be there
-          // now, so it is never offered to send again; the season read again shows it.
+          // A save that makes one (CORE-6.44) needs its own answer (the new Id): done but not
+          // shown with none, or no answer, it may be there now, so it is never offered to send
+          // again; the season read again shows it.
           ...(onMade
             ? {
+                needsAnswer: true,
                 onDoneUnshown: () => onMade(null),
                 onUnknown: (message) => onMade(message)
               }
@@ -661,14 +655,6 @@ export default class ElectiveDetails extends LightningElement {
         onMade: (message) => {
           this.draft = null;
           this.error = message;
-        },
-        onceShown: {
-          say: () => {
-            this.status = `${name} added`;
-          },
-          focus: () => {
-            this.focusAfter = '[data-id="add-linked-choice"]';
-          }
         }
       }
     );

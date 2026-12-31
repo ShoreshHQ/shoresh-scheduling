@@ -4,10 +4,13 @@
  * anything is sent, so no save can be said as "not saved" when it was done, or offered again
  * when no answer came.
  *
- * - saved(result): answered done, and the screen read again.
- * - doneUnshown({ error, read, result }): done, but the screen couldn't show it (the read after
- *   it failed, or the door's answer said so: c/errors isDoneUnshown). It counts as done: nothing
- *   is left to send again. The screen is read again once (none more after a read that failed).
+ * - saved(result): answered done, and the screen read again. A save answered done but not shown
+ *   (DoneUnshownAnswer) is read again first; read, it simply is a saved one: answered and saved
+ *   hear the save's own answer (its answer), or, with none, what readAgain gave back.
+ * - doneUnshown({ error, read, result }): done, but the screen couldn't show it: the read after it
+ *   failed, or, for a save that needs its own answer (needsAnswer: one that adds a record, whose
+ *   new Id only that answer holds), none came. It counts as done: nothing is left to send again,
+ *   nothing more is read, and read then never says ok, so the Done line stays.
  * - cantTell({ error, read }): no answer says what happened (CORE-6.25). It may have been done,
  *   so it is never offered to send again; the screen is read again once.
  * - refused({ error }): Shoresh's refusal or Salesforce's limit undid all of it. Nothing is read.
@@ -20,14 +23,19 @@
  * given the Done line (saved, done but not shown) or saveFailed(notDone) (can't tell, refused),
  * and the outcome given back is "broken".
  *
- * onceShown: { say, focus }, required: once a save done but not shown is read again, say() gives
- * the screen's done words and focus() places the cursor, as after a save shown at once.
- *
- * sendSave({ save, readAgain, answered, answerShows, fallback, onceShown }, outcomes): save() sends it; readAgain()
+ * sendSave({ save, readAgain, answered, answerShows, fallback, nothingSaved, needsAnswer }, outcomes): save() sends it; readAgain()
  * reads the screen again (left out: nothing to read; giving back null: it couldn't, so it isn't
  * counted as read); answered(result), if given, hears the answer
  * as soon as it comes, before the read; answerShows: the save's own answer is what the screen
  * shows (the week as saved), so an answered save is not read again. Gives back the outcome's name once its handler and read are done.
+ */
+/**
+ * The door's answer to a save it kept and couldn't read back (door/shared/errors.ts shownAfter).
+ * @typedef {object} DoneUnshownAnswer
+ * @property {true} doneUnshown
+ * @property {*} [cause] what stopped the read back (its support code is said: c/errors)
+ * @property {*} [answer] the save's own answer; missing when it couldn't be read either, so a
+ *   save that needs it (needsAnswer) must handle its absence: it ends done but not shown.
  */
 import {
   doneButUnshown,
@@ -79,8 +87,7 @@ async function readOnce(readAgain) {
     if (reading === null) {
       return { ok: false, error: null };
     }
-    await reading;
-    return { ok: true };
+    return { ok: true, value: await reading };
   } catch (error) {
     return { ok: false, error };
   }
@@ -92,20 +99,6 @@ function fallbackWords(kind, error, notDone) {
     return doneButUnshown(error);
   }
   return saveFailed(notDone, error);
-}
-
-/** What the screen does once a save done but not shown is read again: { say, focus }; or it throws. */
-function checkedOnceShown(onceShown) {
-  if (
-    !onceShown ||
-    typeof onceShown.say !== "function" ||
-    typeof onceShown.focus !== "function"
-  ) {
-    throw new TypeError(
-      "sendSave needs onceShown: { say, focus }: the done words and where the cursor goes."
-    );
-  }
-  return onceShown;
 }
 
 /** The screen's fallback, given: { notDone, show }; otherwise it throws. */
@@ -147,15 +140,7 @@ function hear(handler, heard, kind, fallback) {
 }
 
 /** The handler hears it first; only then is the screen read, and both are waited for. */
-async function thenRead(
-  handler,
-  readAgain,
-  heard,
-  kind,
-  fallback,
-  forced,
-  onceShown
-) {
+async function thenRead(handler, readAgain, heard, kind, fallback, forced) {
   let go;
   const read = new Promise((resolve) => {
     go = resolve;
@@ -164,16 +149,8 @@ async function thenRead(
     .then((done) => forced || done);
   const handled = hear(handler, { ...heard, read }, kind, fallback);
   go();
-  const [broke, done] = await Promise.all([handled, read]);
-  if (broke) {
-    return "broken";
-  }
-  // Done, and now shown: said and the cursor placed, as after a save shown at once.
-  if (onceShown && done.ok) {
-    onceShown.say();
-    onceShown.focus();
-  }
-  return kind;
+  const [broke] = await Promise.all([handled, read]);
+  return broke ? "broken" : kind;
 }
 
 export async function sendSave(
@@ -184,34 +161,44 @@ export async function sendSave(
     answerShows = false,
     fallback,
     nothingSaved,
-    onceShown
+    needsAnswer = false
   },
   outcomes
 ) {
   const on = checked(outcomes);
   const said = checkedFallback(fallback);
-  const shown = checkedOnceShown(onceShown);
   let result;
+  let reread = null;
   try {
     result = await save();
   } catch (error) {
     if (isDoneUnshown(error)) {
-      return thenRead(
-        on.doneUnshown,
-        readAgain,
-        { error },
-        "doneUnshown",
-        said,
-        null,
-        shown
-      );
+      // Done: read again once. Read, it is a saved one, heard with what the read gave back.
+      const read = await readOnce(readAgain);
+      const hasAnswer = !!error && error.answer !== undefined;
+      if (!read.ok || (needsAnswer && !hasAnswer)) {
+        const broke = await hear(
+          on.doneUnshown,
+          {
+            error,
+            read: Promise.resolve(read.ok ? { ok: false, error } : read)
+          },
+          "doneUnshown",
+          said
+        );
+        return broke ? "broken" : "doneUnshown";
+      }
+      result = hasAnswer ? error.answer : read.value;
+      reread = read;
     }
-    if (!outcomeKnown(error)) {
-      return thenRead(on.cantTell, readAgain, { error }, "cantTell", said);
+    if (!reread) {
+      if (!outcomeKnown(error)) {
+        return thenRead(on.cantTell, readAgain, { error }, "cantTell", said);
+      }
+      return (await hear(on.refused, { error }, "refused", said))
+        ? "broken"
+        : "refused";
     }
-    return (await hear(on.refused, { error }, "refused", said))
-      ? "broken"
-      : "refused";
   }
   if (answered) {
     try {
@@ -228,7 +215,7 @@ export async function sendSave(
       console.error("Shoresh: a save's answer couldn't be shown.", error);
       return thenRead(
         on.doneUnshown,
-        readAgain,
+        reread ? null : readAgain,
         { error, result },
         "doneUnshown",
         said,
@@ -236,7 +223,8 @@ export async function sendSave(
       );
     }
   }
-  const read = answerShows ? { ok: true } : await readOnce(readAgain);
+  const read =
+    reread || (answerShows ? { ok: true } : await readOnce(readAgain));
   if (!read.ok) {
     const broke = await hear(
       on.doneUnshown,
