@@ -585,6 +585,15 @@ describe("the bar above a schedule, walked", () => {
           // its place gives it (Greg, 2026-12-30: even gaps, two lines), else it goes to the foot.
           if (width < 768) {
             assert.ok(box.y > 600, `${at}: at the foot`);
+          } else if (box.y < 600) {
+            // On the bar, inside it.
+            const rail = await plan.locator('[data-id="rail"]').boundingBox();
+            assert.ok(
+              rail &&
+                box.y >= rail.y &&
+                box.y + box.height <= rail.y + rail.height + 1,
+              `${at}: on the bar, inside it`
+            );
           }
         }
         // With it there, no cell the keys reach is under it (WCAG 2.4.11).
@@ -607,6 +616,12 @@ describe("the bar above a schedule, walked", () => {
               assert.ok(
                 cell.y + cell.height <= note.y,
                 `${String(width)}: cell ${String(at)} is under the refusal`
+              );
+            } else {
+              // On the bar: above every cell, and whole there.
+              assert.ok(
+                note.y + note.height <= cell.y,
+                `${String(width)}: the refusal on the bar is over cell ${String(at)}`
               );
             }
           }

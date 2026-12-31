@@ -475,7 +475,16 @@ describe("Elective Seats' bar, spread as every schedule bar is", () => {
             const all = await groups(page, rail);
             const gaps = gapsOf(all);
             const at = `${open ? "open" : "folded"} ${String(width)}: ${JSON.stringify(gaps)} ${JSON.stringify(all)}`;
-            assert.ok(all.length >= 4, at);
+            // Week, set, views, Build and Edit, Finalize: the last is the main button.
+            assert.equal(all.length, 5, at);
+            const main = await page
+              .locator(`${rail} .scheduler-item_primary`)
+              .first()
+              .boundingBox();
+            assert.ok(
+              main && main.x + main.width <= (all.at(-1)?.right ?? 0) + 1,
+              at
+            );
             assert.ok(Math.max(...gaps) - Math.min(...gaps) <= 6, at);
             if (!open && width === 1440) {
               await picture(page, "seats-spread-1440");

@@ -36,12 +36,6 @@
   white-space: normal;
 }
 
-/* Its button keeps its words on one line and its width: the words give way. */
-::slotted([slot="action"]) {
-  flex: none;
-  white-space: nowrap;
-}
-
 /* Behind another message: only read out. */
 :host([data-behind]) {
   position: absolute;

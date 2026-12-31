@@ -406,9 +406,10 @@ describe("electives, walked", () => {
             ];
           })
         ),
+        // Each part starts at its line (Greg, 2026-12-30: even gaps, the line in the middle of each).
         [
           ["flex", "flex-start", 0],
-          ["flex", "center", 1],
+          ["flex", "flex-start", 1],
           ["none", "normal", 0]
         ]
       );
