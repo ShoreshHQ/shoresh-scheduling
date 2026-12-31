@@ -30,6 +30,20 @@ describe("a Jest run too big for the Mac", () => {
     expect(run({}, ["--testMatch=**/jest/fixtures/x.js"])).toBe("");
   });
 
+  it("is refused when the path it names is most of the suite", () => {
+    for (const broad of ["force-app", ".", "lwc", "__tests__"]) {
+      const why = run({ nonFlagArgs: [broad], testPathPattern: broad });
+      expect([broad, why]).toEqual([broad, expect.stringMatching(/of \d+/)]);
+    }
+    expect(run({ testPathPattern: "force-app/main/default/lwc/engine" })).toBe(
+      ""
+    );
+  });
+
+  it("lets `npm run ready` list any number of files by path", () => {
+    expect(run({ runTestsByPath: true, nonFlagArgs: ["force-app"] })).toBe("");
+  });
+
   it("is never refused on GitHub", () => {
     expect(run({ maxWorkers: 8 }, [], { CI: "true" })).toBe("");
   });

@@ -33,7 +33,8 @@ Only made-up camps go on this hostname (the present trial's or part F's), never 
 1. The change is merged with every check green. Work from that commit.
 2. The trial's settings have no upload guard (the real Worker's keep theirs). Keep `workers_dev` and
    `preview_urls` false; add no `main`, bindings, `vars` or observability; write no host in the repository.
-3. Build the core with the script, never with plain `cargo build`: in `core`,
+3. Build the core with the script, never with plain `cargo build` (it takes a turn: run it through
+   `skills/helper-brief/heavy-lock.sh run`): in `core`,
    `./build-wasm.sh --features live --target-dir target/live`. Then in `cloudflare`, `npm ci` and
    `npm run trial:build`. Both builds refuse a core that names a folder of whoever built it.
 4. Greg signs in to Cloudflare. Confirm it is the right account with `npx wrangler whoami`; never paste its

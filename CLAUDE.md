@@ -48,6 +48,6 @@ decisions live in the wiki (`~/Dev/wiki`: `projects/shoresh-scheduling-sf.md`, i
 - **A PR Salesforce can see also gets the `salesforce-reviewer` agent**
   (`.claude/agents/salesforce-reviewer.md`, read-only) alongside the general review: AppExchange
   security items, user mode and system-mode justification, package hygiene, accessibility,
-  design-guide wording. One whose org check says `docs` skips it (Greg, 2026-12-24) and still gets
-  its independent review; anything online also gets a security and accessibility review. In doubt,
+  design-guide wording. One that changes nothing Salesforce sees (only
+  docs, `.claude/`, `skills/`, `*.md`) skips it (Greg, 2026-12-24) and still gets its independent review; anything online also gets a security and accessibility review. In doubt,
   it gets the Salesforce review.

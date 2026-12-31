@@ -1,7 +1,9 @@
 /** scripts/stops-recurrence.js: a fix/ pull request names what stops it coming back. */
 const { spawnSync } = require("child_process");
+const fs = require("fs");
+const os = require("os");
 const path = require("path");
-const { missing } = require("../stops-recurrence");
+const { missing, merged } = require("../stops-recurrence");
 
 const SCRIPT = path.join(__dirname, "../stops-recurrence.js");
 const run = (HEAD_REF, PR_BODY) =>
@@ -53,5 +55,58 @@ describe("Stops recurrence", () => {
     expect(run("fix/a", "nothing").status).toBe(1);
     expect(run("fix/a", "Stops recurrence: test").status).toBe(0);
     expect(run("feat/a", "").status).toBe(0);
+  });
+
+  it("refuses a batch that merges a fix/ branch without the line", () => {
+    expect(missing("batch/x", "Changes.", ["fix/a"])).toMatch(/fix\/a/);
+    expect(
+      missing("batch/x", "Stops recurrence: a test", ["fix/a"])
+    ).toBeNull();
+    expect(missing("batch/x", "Changes.", [])).toBeNull();
+  });
+
+  const repo = (message) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "recur-"));
+    const git = (...args) =>
+      spawnSync(
+        "git",
+        [
+          "-c",
+          "user.email=a@b.c",
+          "-c",
+          "user.name=t",
+          "-c",
+          "core.hooksPath=.git/hooks",
+          ...args
+        ],
+        { cwd: dir, encoding: "utf8" }
+      );
+    git("init", "-q", "-b", "main");
+    git("commit", "-qm", "1", "--allow-empty");
+    git("checkout", "-qb", "fix/a");
+    git("commit", "-qm", "the fix", "--allow-empty");
+    git("checkout", "-q", "main");
+    git("checkout", "-qb", "batch/x");
+    git("merge", "-q", "--no-ff", "fix/a", "-m", message);
+    return { dir, git };
+  };
+
+  it("finds the fix by its branch, or by the merge's words where it isn't here", () => {
+    const named = repo("Join #920's mend");
+    const worded = repo("Join origin/fix/a 1234abc");
+    try {
+      expect(merged("main", named.dir)).toEqual(["fix/a"]);
+      worded.git("branch", "-qD", "fix/a");
+      expect(merged("main", worded.dir)).toEqual(["fix/a"]);
+      const out = spawnSync(process.execPath, [SCRIPT, "main"], {
+        cwd: named.dir,
+        env: { PATH: process.env.PATH, HEAD_REF: "batch/x", PR_BODY: "" },
+        encoding: "utf8"
+      });
+      expect(out.status).toBe(1);
+    } finally {
+      for (const { dir } of [named, worded])
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

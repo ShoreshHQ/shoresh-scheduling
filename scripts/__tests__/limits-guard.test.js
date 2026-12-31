@@ -2,6 +2,7 @@
  * scripts/limits-guard.js refuses a loosened limit the pull request's description doesn't name
  * (project rule: a check is never weakened quietly). Each case loosens a real file of the repo.
  */
+const { spawnSync } = require("child_process");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -76,16 +77,137 @@ describe("a loosened limit is refused", () => {
   });
 
   it("finds something to hold in every file it watches", () => {
-    for (const [file, [, values]] of Object.entries(LIMITS))
-      expect([file, Object.keys(values(real(file))).length > 0]).toEqual([
+    for (const [file, kinds] of Object.entries(LIMITS))
+      expect([
         file,
-        true
-      ]);
+        kinds.some(([, values]) => Object.keys(values(real(file))).length > 0)
+      ]).toEqual([file, true]);
+  });
+});
+
+const ANALYZER = "code-analyzer.yml";
+const ENGINE = '"force-app/main/default/lwc/engine/*.js",';
+const append = (more) => (text) => `${text}\n${more}\n`;
+
+describe("slips the review planted (2026-12-31), each refused", () => {
+  it.each([
+    [
+      "an ignored path changed to everything",
+      ANALYZER,
+      swap('- "**/staticresources/**"', '- "**/*"')
+    ],
+    [
+      "a design rule swapped for a security one",
+      ANALYZER,
+      swap("pmd:TooManyFields", "pmd:ApexCRUDViolation")
+    ],
+    ["a rule swapped for all", ANALYZER, swap("pmd:TooManyFields", "all")],
+    [
+      "one file's suppression widened to the whole folder",
+      ANALYZER,
+      swap('"main/default/lwc/ask/__tests__":', '"main":')
+    ],
+    [
+      "a rule disabled",
+      ANALYZER,
+      append("rules:\n  pmd:\n    ApexCRUDViolation:\n      disabled: true")
+    ],
+    [
+      "a whole engine disabled",
+      ANALYZER,
+      append("engines:\n  pmd:\n    disable_engine: true")
+    ],
+    [
+      "ignored paths added as a one-line list",
+      ANALYZER,
+      swap(
+        / {2}files:\n[\s\S]*?- "\*\*\/staticresources\/\*\*"/,
+        '  files: ["**/staticresources/**", "**/lwc/**"]'
+      )
+    ],
+    [
+      "an engine folder left out of coverage",
+      "jest.config.js",
+      swap(ENGINE, "")
+    ],
+    [
+      "an engine folder excluded from coverage",
+      "jest.config.js",
+      swap(ENGINE, `${ENGINE}\n    "!force-app/main/default/lwc/engine/*.js",`)
+    ],
+    [
+      "a coverage ignore list",
+      "jest.config.js",
+      swap(
+        "coverageReporters:",
+        'coveragePathIgnorePatterns: ["/engine/"],\n  coverageReporters:'
+      )
+    ],
+    [
+      "a tests ignore entry",
+      "jest.config.js",
+      swap('"/__tests__/data/",', '"/__tests__/data/",\n    "/engine/",')
+    ],
+    [
+      "a new key in the style lists",
+      "scripts/style-drift-lists.json",
+      data((d) => (d.anyFile = ["x.css"]))
+    ],
+    [
+      "a new field on a style exception",
+      "scripts/style-drift-lists.json",
+      data((d) => (d.exceptions[0].anyValue = true))
+    ]
+  ])("%s", (_, file, change) => {
+    expect(after(file, change).length).toBeGreaterThan(0);
+  });
+
+  it("a guarded file that disappears", () => {
+    const file = "scripts/wording-exceptions.json";
+    put("base", file, real(file));
+    const found = unsaid(path.join(at, "base"), path.join(at, "head"));
+    expect(found.map((f) => `${f.file} ${f.name}`)).toEqual([
+      `${file} deleted`
+    ]);
+  });
+
+  it("the line inside an HTML comment doesn't count", () => {
+    const change = data((d) => (d.TermsGate += 1));
+    const line =
+      "Limit loosened: scripts/system-mode-sites.json TermsGate (a new read)";
+    const file = "scripts/system-mode-sites.json";
+    expect(after(file, change, `<!--\n${line}\n-->`)).toHaveLength(1);
+    expect(after(file, change, `<!-- ${line}`)).toHaveLength(1);
+    expect(after(file, change, `<!-- x -->\n${line}`)).toEqual([]);
+  });
+
+  it("says what to do before there is a pull request, and after an edit", () => {
+    const file = "scripts/system-mode-sites.json";
+    put("base", file, real(file));
+    put("head", file, data((d) => (d.TermsGate += 1))(real(file)));
+    const said = jest.spyOn(console, "error").mockImplementation(() => {});
+    expect(main([path.join(at, "base"), path.join(at, "head")], {})).toBe(1);
+    const text = said.mock.calls.flat().join("\n");
+    said.mockRestore();
+    expect(text).toContain("npm run ready -- --pr-body");
+    expect(text).toContain("push a commit");
+  });
+
+  it("works as CI runs it: a copy of the guard outside the repository", () => {
+    for (const file of Object.keys(LIMITS)) put("base", file, real(file));
+    put("copy", "limits-guard.js", real("scripts/limits-guard.js"));
+    const out = spawnSync(
+      process.execPath,
+      [path.join(at, "copy/limits-guard.js"), path.join(at, "base")],
+      { cwd: ROOT, encoding: "utf8", env: { PATH: process.env.PATH } }
+    );
+    expect(out.stderr).toBe("");
+    expect(out.status).toBe(0);
   });
 });
 
 describe("what goes through", () => {
-  it("a tighter analyzer suppression, and a swap of one for another", () => {
+  it("a tighter analyzer suppression, or one taken away", () => {
     expect(
       after(
         "code-analyzer.yml",
@@ -95,7 +217,7 @@ describe("what goes through", () => {
     expect(
       after(
         "code-analyzer.yml",
-        swap("pmd:ProtectSensitiveData", "pmd:SomethingElse")
+        swap(/ {2}"main\/default\/lwc\/ask\/__tests__":\n( {4}.*\n){3}/, "")
       )
     ).toEqual([]);
   });

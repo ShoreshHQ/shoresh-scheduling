@@ -81,7 +81,7 @@ where context matters. Read first: `docs/conversion/convention.md` (Greg's conve
    existing reader, the raw value stays beside it where an answer, message or sort key reads it,
    tri-states are Blank/Ok/Bad. Error order: parse does not raise as it meets errors; the planner
    raises them in the old order, with a test per pair of neighbouring sources. No serde in shipped
-   WebAssembly unless measured. No std sort with a non-total comparator. Convention point 10: new or moved code is organised by what it does, not as a
+   WebAssembly unless measured. Convention point 10: new or moved code is organised by what it does, not as a
    copy of an old file; a split or port leaves the code simpler (item 6) with answers and error
    order unchanged, and only paths proven dead are removed; a PR that grows an already large
    file says why. Each PR states a measured before and after (small/medium/large, cold and warm,

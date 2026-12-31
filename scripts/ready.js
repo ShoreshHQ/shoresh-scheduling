@@ -485,6 +485,17 @@ function pieces(ctx) {
       )
     ]
   });
+  // The batch's run, not a piece's: only the batch has a description to say it in.
+  if (!ctx.piece)
+    check("stops recurrence said", any, {
+      steps: () => [
+        [
+          "node",
+          ["scripts/stops-recurrence.js", main],
+          { env: { PR_BODY: ctx.prBody } }
+        ]
+      ]
+    });
   check("connector version", any, {
     steps: () => [
       guard("scripts/connector-version-guard.js", [

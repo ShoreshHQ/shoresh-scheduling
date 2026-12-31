@@ -13,7 +13,8 @@ const {
   planted,
   verdict,
   said,
-  holdIndex
+  holdIndex,
+  restorePlant
 } = require("../plant-rules.js");
 
 const pass = {
@@ -212,6 +213,37 @@ describe("plant: nothing is committed while the mistake is in", () => {
       expect(() => holdIndex(file)).toThrow(/git is busy/);
       release();
       expect(git(dir, "commit", "-qam", "3", "--no-verify").status).toBe(0);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("after a killed run, the commit still refuses and says how to put the file back", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "plant-killed-"));
+    const commit = (message) =>
+      git(dir, "-c", "core.hooksPath=.git/hooks", "commit", "-qm", message);
+    try {
+      const file = path.join(dir, "f.js");
+      git(dir, "init", "-q");
+      fs.writeFileSync(file, "right\n");
+      git(dir, "add", "f.js");
+      expect(commit("1").status).toBe(0);
+      holdIndex(file, "planted\n");
+      fs.writeFileSync(file, "planted\n");
+      // The run is killed here, and git's message says to remove the lock.
+      fs.rmSync(path.join(dir, ".git/index.lock"));
+      git(dir, "add", "f.js");
+      const refused = commit("2");
+      expect(refused.status).not.toBe(0);
+      expect(refused.stderr).toContain("f.js");
+      expect(refused.stderr).toContain("plant.mjs --restore");
+      // The process that planted it is this one, still alive: say it isn't.
+      restorePlant(dir, () => false);
+      expect(fs.readFileSync(file, "utf8")).toBe("right\n");
+      expect(git(dir, "status", "--porcelain").stdout).toBe("");
+      fs.writeFileSync(file, "next\n");
+      git(dir, "add", "f.js");
+      expect(commit("3").status).toBe(0);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

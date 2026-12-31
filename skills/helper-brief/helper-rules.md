@@ -31,6 +31,7 @@ Your brief says what to do; this says how. `VENTURE-RULES.md` and `CLAUDE.md` st
 
 ## Proof
 
+- Long runs that GitHub can run go in the batch's run there, never in this Mac's queue.
 - A reviewer writes its Rust mistake patches in its own folder and gives the coordinator that folder
   and the command (`skills/engine-proof`).
 - Browser walks and pictures of a screen: write and fix them here, a new walk test on its own

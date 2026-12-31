@@ -107,18 +107,49 @@ function verdict(clean, withMistake, expect, built = null) {
   return null;
 }
 
+const RECORD = "planted-mistake.json";
+const HOOK_MARK = "# planted-mistake-block";
+
+/** git's own answer about the repository a folder is in, or null outside one. */
+function gitSays(cwd, ...args) {
+  const out = spawnSync("git", args, { cwd, encoding: "utf8" });
+  return out.status === 0 ? out.stdout.trim() : null;
+}
+
+const alivePid = (pid) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/** Where this worktree's lock, record and pre-commit block sit. */
+function held(cwd) {
+  const dir = gitSays(cwd, "rev-parse", "--absolute-git-dir");
+  return (
+    dir && {
+      lock: path.resolve(
+        cwd,
+        gitSays(cwd, "rev-parse", "--git-path", "index.lock")
+      ),
+      record: path.join(dir, RECORD),
+      hook: path.join(dir, "hooks", "pre-commit")
+    }
+  );
+}
+
 /**
- * Takes git's index lock in the file's worktree, so nothing there can be staged or committed while
- * the mistake is in. Returns what lets it go; throws when git already holds it. A file in no
- * repository needs none.
+ * Keeps the mistake out of a commit while it is in. git's index lock stops staging and committing
+ * during the run. A run killed outright leaves a record and a pre-commit block in the worktree's
+ * git folder, so a commit still refuses after the lock is removed, naming the file. Returns what
+ * lets it all go. A file in no repository needs none.
  */
-function holdIndex(file) {
-  const out = spawnSync("git", ["rev-parse", "--git-path", "index.lock"], {
-    cwd: path.dirname(file),
-    encoding: "utf8"
-  });
-  if (out.status !== 0) return () => {};
-  const lock = path.resolve(path.dirname(file), out.stdout.trim());
+function holdIndex(file, plantedText = "") {
+  const at = held(path.dirname(file));
+  if (!at) return () => {};
+  const { lock, record, hook } = at;
   try {
     fs.writeFileSync(lock, `scripts/plant.mjs: ${file} is planted\n`, {
       flag: "wx"
@@ -126,11 +157,83 @@ function holdIndex(file) {
   } catch {
     throw new Error(`Not planted: ${lock} is there (git is busy).`);
   }
-  return () => fs.rmSync(lock, { force: true });
+  const theirs =
+    fs.existsSync(hook) && !fs.readFileSync(hook, "utf8").includes(HOOK_MARK);
+  if (fs.existsSync(record) || theirs) {
+    fs.rmSync(lock, { force: true });
+    throw new Error(
+      theirs
+        ? `Not planted: ${hook} is not this script's.`
+        : "Not planted: an earlier mistake is still recorded here. node scripts/plant.mjs --restore"
+    );
+  }
+  fs.mkdirSync(path.dirname(hook), { recursive: true });
+  fs.writeFileSync(
+    hook,
+    `#!/bin/sh
+${HOOK_MARK}
+cat >&2 <<'END'
+Not committed: ${file} holds a planted mistake (scripts/plant.mjs).
+Put it back with: node scripts/plant.mjs --restore
+END
+exit 1
+`,
+    { mode: 0o755 }
+  );
+  fs.writeFileSync(
+    record,
+    JSON.stringify({
+      file,
+      pid: process.pid,
+      original: fs.readFileSync(file).toString("base64"),
+      planted: Buffer.from(plantedText).toString("base64")
+    })
+  );
+  return () => {
+    for (const made of [lock, record, hook]) fs.rmSync(made, { force: true });
+  };
+}
+
+/** Puts back what a killed run left planted in this worktree; says what it did. */
+function restorePlant(cwd, alive = alivePid) {
+  const at = held(cwd);
+  if (!at || !fs.existsSync(at.record)) return "Nothing is planted here.";
+  const { lock, record, hook } = at;
+  const saved = JSON.parse(fs.readFileSync(record, "utf8"));
+  if (alive(saved.pid))
+    throw new Error(`The run that planted it (${saved.pid}) is still going.`);
+  const { file } = saved;
+  const original = Buffer.from(saved.original, "base64");
+  const plantedBytes = Buffer.from(saved.planted, "base64");
+  const now = fs.readFileSync(file);
+  if (now.equals(plantedBytes)) fs.writeFileSync(file, original);
+  else if (!now.equals(original))
+    throw new Error(
+      `${file} changed since it was planted: put it back by hand, then delete ${record} and ${hook}.`
+    );
+  if (
+    fs.existsSync(lock) &&
+    fs.readFileSync(lock, "utf8").startsWith("scripts/plant.mjs:")
+  )
+    fs.rmSync(lock);
+  // A mistake staged after the lock was removed is taken out of the index too.
+  const folder = path.dirname(file);
+  const name = path.basename(file);
+  const blob = spawnSync("git", ["hash-object", "--stdin"], {
+    cwd: folder,
+    input: plantedBytes,
+    encoding: "utf8"
+  }).stdout.trim();
+  if (gitSays(folder, "rev-parse", `:./${name}`) === blob)
+    gitSays(folder, "reset", "-q", "--", name);
+  fs.rmSync(record, { force: true });
+  fs.rmSync(hook, { force: true });
+  return `restored ${file}`;
 }
 
 module.exports = {
   holdIndex,
+  restorePlant,
   readPlant,
   planted,
   verdict,

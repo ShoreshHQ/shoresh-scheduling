@@ -25,6 +25,7 @@ camp or community organization runs today (step 3). The strategy lives in the wi
   after the batch merges, one at a time, run by the coordinator; a single-change helper uses the org
   only for the compile dry run and, on its turn, the test classes it wrote or changed (the repo's
   `.claude/rules/apex.md`, "Compile against the test org" and "Run your own test classes first").
+- Never work in a repo's main checkout.
 
 ## How the work runs
 

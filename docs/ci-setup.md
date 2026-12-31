@@ -160,7 +160,8 @@ so review reads every workflow change.
 A push to main whose files already passed as a pull request runs nothing (CI-12), and a new commit on
 a batch that the org can't see stands on the earlier full org run (CI-14): `scripts/ci-once.js`. Such
 a pass is a claim about the files tested, not the shared org since: read the run and commit it names
-before merging.
+before merging. A push cancels the run that is going and nothing from it is reused, so hold a words-only
+fix until a batch run ends.
 
 **`npm run ready`** (`scripts/ready.js`; its header has the options) runs here what the change can
 affect, lists every failure with the command that reruns it, and takes its own turns on the Mac's lock.
