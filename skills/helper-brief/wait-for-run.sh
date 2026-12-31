@@ -2,6 +2,8 @@
 # Waits for GitHub's checks, so nobody has to keep asking. Run it in the background: its end wakes you.
 #   wait-for-run.sh RUN_ID               until that one run has finished
 #   wait-for-run.sh PR_NUMBER FULL_SHA   until every check on that exact commit has finished
+#   wait-for-run.sh --pr PR_NUMBER       until every check on the PR's newest commit has finished,
+#                                        following a newer push instead of stopping (never exit 3)
 # Prints only what failed, else one line. Exit 0: all passed; 1: something failed or was cancelled
 # (a skipped check is fine only when the others passed and at least one did);
 # 2: wrong arguments; 3: the commit is no longer the PR's newest; 4: nothing moved for 3 hours
@@ -12,6 +14,7 @@
 # A refused or broken answer (rate limit 403, 5xx, no network) is never a result: it waits for the
 # limit to reset (`gh api rate_limit` costs nothing) or a minute, and asks again.
 set -uo pipefail
+FOLLOW=""
 # The repository this script sits in, from its git remote (WAIT_REPO says otherwise).
 REPO="${WAIT_REPO:-$(git -C "$(dirname "$0")" remote get-url origin 2>/dev/null | sed -E 's#\.git$##; s#^.*[:/]([^/:]+/[^/:]+)$#\1#')}"
 [ -n "$REPO" ] || { echo "No repository found from the git remote: set WAIT_REPO=owner/name" >&2; exit 2; }
@@ -21,10 +24,14 @@ GAP="${WAIT_GAP_SECS:-125}"       # no look counts for more than this: the Mac m
 REQUIRED="${WAIT_REQUIRED_CHECKS-LWC Jest and Code Analyzer|Scratch org deploy and Apex tests}"
 SEP=$'\037'
 
-usage() { sed -n '3,4s/^# *//p' "$0" >&2; exit 2; }
+usage() { sed -n '3,6s/^# *//p' "$0" >&2; exit 2; }
 case $# in
   1) [[ $1 =~ ^[0-9]+$ ]] || usage; MODE=run; RUN=$1 ;;
-  2) [[ $1 =~ ^[0-9]+$ ]] && [[ $2 =~ ^[0-9a-f]{40}$ ]] || usage; MODE=commit; PR=$1; SHA=$2 ;;
+  2) if [ "$1" = --pr ]; then
+       [[ $2 =~ ^[0-9]+$ ]] || usage; MODE=commit; PR=$2; SHA=""; FOLLOW=1
+     else
+       [[ $1 =~ ^[0-9]+$ ]] && [[ $2 =~ ^[0-9a-f]{40}$ ]] || usage; MODE=commit; PR=$1; SHA=$2
+     fi ;;
   *) usage ;;
 esac
 ERRF=$(mktemp) || exit 1
@@ -165,9 +172,16 @@ while :; do
     if [ "$MODE" = commit ]; then
       HEAD=${DATA%%$'\n'*}
       HEAD=${HEAD#head$SEP}
-      if [ "$HEAD" != "$SHA" ]; then
-        echo "Not the newest: PR $PR is now at $HEAD, not $SHA. Wait for that commit instead." >&2
-        exit 3
+      if [ -z "$SHA" ]; then
+        SHA=$HEAD
+      elif [ "$HEAD" != "$SHA" ]; then
+        if [ -n "$FOLLOW" ]; then
+          echo "PR $PR is now at $HEAD: waiting for that commit instead." >&2
+          SHA=$HEAD said=""
+        else
+          echo "Not the newest: PR $PR is now at $HEAD, not $SHA. Wait for that commit instead." >&2
+          exit 3
+        fi
       fi
     fi
     sig=$(printf '%s' "$DATA" | cksum)
