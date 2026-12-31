@@ -729,7 +729,7 @@ describe("weeks that follow a program's new days, said (SeasonWeeksFollow, Weeks
         problem: {
           kind: "programs",
           id: "main",
-          words: `The weeks couldn't follow the new days, so nothing was saved. "${long}": Something typed is too long. Shorten it and save again.`,
+          words: `The weeks couldn't follow the new days, so nothing was saved. "${long}": ${TOO_LONG}`,
           says: "notAllowed"
         }
       }
