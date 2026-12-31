@@ -116,6 +116,25 @@ const keptText = record({
   camp: orNull(keptCamp),
   rows
 });
+/** Rows there can't be without a season, so never without the camp that has it. */
+const NEEDS_CAMP: ReadonlySet<string> = new Set<KeptKind>([
+  "campers",
+  "electiveRuns",
+  "schedules"
+]);
+/** Whether this is all of a camp of its own: never changes over a file, nor rows that lost their camp. */
+const isWholeCamp = ({
+  file,
+  camp,
+  rows
+}: {
+  readonly file: string | null;
+  readonly camp: KeptCamp | null;
+  readonly rows: readonly KeptRow[];
+}): boolean =>
+  file === null &&
+  (camp !== null ||
+    !rows.some(({ kind, row }) => row !== null && NEEDS_CAMP.has(kind)));
 /** A made-up camp's file: the camp, and the families' rows it starts with (its campers, say). */
 export const campFile = record({ camp: keptCamp, rows });
 
@@ -178,13 +197,16 @@ export class KeptInTab {
     ) => readonly KeptRow[],
     undone: () => void
   ) {
+    // No page does this: said to whoever writes one, before a save that would only seem kept.
+    if (kind === "own" && shelf.isForgetful) {
+      throw new Error("A camp of its own needs a shelf that keeps it.");
+    }
     this.#shelf = shelf;
     this.#follows = follows;
     this.#undone = undone;
     const read = shelf.had === null ? null : readAs(keptText, shelf.had);
-    // Its records are the whole camp, never changes over a file.
     const isWhole =
-      read === null || ("answer" in read && read.answer.file === null);
+      read === null || ("answer" in read && isWholeCamp(read.answer));
     if (kind === "own" && (shelf.isLost || !isWhole)) {
       console.error("This camp's records can't be read. They are left as is.");
       this.#howLost = "unread";

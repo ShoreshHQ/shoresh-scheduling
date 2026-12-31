@@ -18,6 +18,7 @@ import {
 
 // After app-doors.ts, which says where the names it reads are.
 const { KeptInTab } = await import("../app/door/shared/kept.ts");
+const { forgetful } = await import("../app/door/shared/shelf.ts");
 const CAMP = campWithTimes("medium");
 const addressOf = (file: object): string =>
   `data:application/json,${encodeURIComponent(JSON.stringify(file))}`;
@@ -410,7 +411,11 @@ describe("what a camp of its own keeps", () => {
         "changes over a starting file, not the whole camp",
         new Slow({ ...RECORDS, file: "a print" })
       ],
-      ["what the shelf couldn't read", new Slow(null, true)]
+      ["what the shelf couldn't read", new Slow(null, true)],
+      [
+        "no camp, with its campers still there",
+        new Slow({ file: null, camp: null, rows: asFile(CAMP).rows })
+      ]
     ];
     for (const [what, over] of unreadable) {
       const before = mock.callCount();
@@ -451,8 +456,21 @@ describe("what a camp of its own keeps", () => {
         what
       );
       assert.deepEqual([over.asked.length, over.isCleared], [0, false], what);
-      assert.equal(mock.callCount(), before + 2, what);
+      // Only that they can't be read: never a word of the records themselves.
+      const said = ["This camp's records can't be read. They are left as is."];
+      assert.deepEqual(
+        mock.calls.slice(before).map((call) => call.arguments),
+        [said, said],
+        what
+      );
     }
+  });
+
+  it("is never opened over a shelf that keeps nothing: a save there would only seem kept", () => {
+    assert.throws(
+      () => ownCampOver(forgetful(false)),
+      /^Error: A camp of its own needs a shelf that keeps it\.$/
+    );
   });
 
   it("opens what can be read, and starts from nothing when there is none, asking for no camp file", async (t) => {
@@ -465,6 +483,17 @@ describe("what a camp of its own keeps", () => {
       [[], [], null]
     );
     assert.equal(await begun.nameInFile(), null);
+    // A camp can be named before its first season: rows, and no camp part.
+    const named = ownCampOver(
+      new Slow({
+        file: null,
+        camp: null,
+        rows: [
+          { kind: "campNamed", id: "camp", row: { id: "camp", name: "Pines" } }
+        ]
+      })
+    );
+    assert.deepEqual([await named.seasons(), named.howLost], [[], null]);
     const read = ownCampOver(new Slow(RECORDS));
     assert.equal((await read.seasons())[0]?.season.name, CAMP.season.name);
     assert.deepEqual(read.kept("goneHolders"), [{ id: "t1" }]);
