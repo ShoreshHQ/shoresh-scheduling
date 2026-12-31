@@ -9,6 +9,7 @@
  * Every test a Test cell names must also exist (`missing` lists any that don't).
  *
  * Run: node scripts/protocol-index.js
+ *      node scripts/protocol-index.js --missing   only the missing tests; fails if any (run by lint)
  */
 const fs = require("fs");
 const path = require("path");
