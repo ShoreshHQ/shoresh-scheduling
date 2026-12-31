@@ -100,7 +100,7 @@ function styleLists(text) {
       values.map((v) => `${file} ${v}`)
     )
   );
-  for (const e of exceptions) out[named(e)] = e.count;
+  for (const e of exceptions) out[named(e)] = (out[named(e)] || 0) + e.count;
   return out;
 }
 

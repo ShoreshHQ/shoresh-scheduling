@@ -157,6 +157,11 @@ describe("slips the review planted (2026-12-31), each refused", () => {
       "a new field on a style exception",
       "scripts/style-drift-lists.json",
       data((d) => (d.exceptions[0].anyValue = true))
+    ],
+    [
+      "a style exception copied, which adds to its allowance",
+      "scripts/style-drift-lists.json",
+      data((d) => d.exceptions.push({ ...d.exceptions[0] }))
     ]
   ])("%s", (_, file, change) => {
     expect(after(file, change).length).toBeGreaterThan(0);
