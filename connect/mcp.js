@@ -231,7 +231,7 @@ async function act(
     signInFailed = null;
     return done;
   } catch (e) {
-    if (!/^Couldn't reach Salesforce/.test(e.message)) throw e;
+    if (e.kind !== "signed-out") throw e;
     if (!(await sf.installed())) throw new Error(NO_SF);
     if (!browserSignIn) throw e;
     if (!signingIn && signInFailed) {

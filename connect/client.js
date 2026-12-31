@@ -444,9 +444,11 @@ async function ask(request, org, run) {
     if (APP_NOT_INSTALLED_SAID.test(out)) throw new Error(APP_NOT_INSTALLED);
     // Told to sign in only when sf says the sign-in isn't there (or sf itself isn't, ENOENT).
     if (SIGNED_OUT.test(out)) {
-      throw new Error(
+      const e = new Error(
         `Couldn't reach Salesforce${org ? ` as "${org}"` : ""}. Sign in once with: sf org login web${org ? ` --alias ${org}` : ""}`
       );
+      e.kind = "signed-out";
+      throw e;
     }
     // The answer came but was too big to read: said as it is, never as no answer.
     if (out === TOO_MUCH) {

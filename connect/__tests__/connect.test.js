@@ -6900,7 +6900,10 @@ describe("Shoresh for AI tools and the command line", () => {
     let finish;
     const callFn = async () => {
       if (!signedIn)
-        throw new Error('Couldn\'t reach Salesforce as "shoresh".');
+        throw Object.assign(
+          new Error('Couldn\'t reach Salesforce as "shoresh".'),
+          { kind: "signed-out" }
+        );
       return { ok: true, text: "the schedule" };
     };
     const sf = {
@@ -7499,7 +7502,10 @@ describe("Shoresh for AI tools and the command line", () => {
       browserSignIn: true,
       host: "maple-grove.my.salesforce.com",
       callFn: async () => {
-        throw new Error('Couldn\'t reach Salesforce as "shoresh".');
+        throw Object.assign(
+          new Error('Couldn\'t reach Salesforce as "shoresh".'),
+          { kind: "signed-out" }
+        );
       },
       sf,
       log: () => {}
@@ -7543,7 +7549,10 @@ describe("Shoresh for AI tools and the command line", () => {
     let signedIn = false;
     options.callFn = async () => {
       if (signedIn) return { ok: true, status: 200, text: "the schedule" };
-      throw new Error('Couldn\'t reach Salesforce as "shoresh".');
+      throw Object.assign(
+        new Error('Couldn\'t reach Salesforce as "shoresh".'),
+        { kind: "signed-out" }
+      );
     };
     expect(await text()).toBe(opening);
     await settle();
