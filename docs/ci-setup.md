@@ -219,7 +219,7 @@ change. A skipped run saves nothing on main, so the Rust and npm caches that pul
 saved by the nightly run; after a lockfile change they are cold for at most a day.
 
 **Pieces stay on this Mac; only a batch is pushed (CI-13).** A piece is a branch here and never
-goes to GitHub. Its builder checks it with `npm run ready -- --piece`. The coordinator joins the
+goes to GitHub, but for its one walk there (`skills/walk-the-screens`). Its builder checks it with `npm run ready -- --piece`. The coordinator joins the
 finished pieces into one batch branch, runs the full `npm run ready` on that commit, pushes it and
 opens the one pull request.
 
