@@ -264,7 +264,11 @@ export class HandRecords implements CampRecords {
     if (wrong === null) {
       return reply;
     }
-    return wrong === "reply lost" ? NO_ANSWER : { unshown: true };
+    if (wrong === "reply lost") {
+      return NO_ANSWER;
+    }
+    // A reply the page can't read is only ever a done save's: a refusal is said as it is.
+    return "failure" in reply ? reply : { unshown: true };
   }
 }
 

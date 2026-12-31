@@ -3,8 +3,9 @@
  * screens/records/in-browser.ts) over the week the stand-in keeps, so the stand-in can't answer one
  * differently (stand-ins-answer-as-real.test.ts holds every stand-in to it).
  */
+import { isDeepStrictEqual } from "node:util";
 import type { Answer } from "../../screens/records/failure.ts";
-import { weekRecords } from "../../screens/records/in-browser.ts";
+import { weekRecords, type AskCore } from "../../screens/records/in-browser.ts";
 import { oneAtATime } from "../../screens/records/one-at-a-time.ts";
 import type { CampWeek, Change, Saved } from "../../screens/records/records.ts";
 import { replyTo } from "./engine.ts";
@@ -17,9 +18,18 @@ export interface KeptWeek {
   readonly keep: (week: CampWeek) => void;
 }
 
+const atOnce: AskCore = (request) => Promise.resolve(replyTo(request));
+
+/**
+ * The real code looks at the week, may ask the core, then keeps what it made. The week kept is the
+ * stand-in's as it is then, so a setup changed meanwhile stays; a schedule changed meanwhile would be
+ * written over, and the save fails saying so (the real code's catch would call it no answer).
+ */
 export function savedAsReal(
-  kept: KeptWeek
+  kept: KeptWeek,
+  askCore: AskCore = atOnce
 ): (change: Change) => Promise<Answer<Saved>> {
+  let overwrote: Error | null = null;
   const records = weekRecords(
     () =>
       Promise.resolve(() => {
@@ -31,8 +41,15 @@ export function savedAsReal(
             setup: String(kept.setup()),
             now: { rev: kept.revision(), option, notes, days },
             keep: (next) => {
+              const now = kept.week();
+              if (!isDeepStrictEqual(now.schedule, from.schedule)) {
+                overwrote = new Error(
+                  "the week changed while the core was asked: this save would write over it"
+                );
+                throw overwrote;
+              }
               kept.keep({
-                ...from,
+                ...now,
                 schedule: {
                   option: next.option,
                   notes: next.notes,
@@ -43,8 +60,16 @@ export function savedAsReal(
           }
         };
       }),
-    (request) => Promise.resolve(replyTo(request)),
+    askCore,
     oneAtATime()
   );
-  return (change) => records.save(change);
+  return async (change) => {
+    const reply = await records.save(change);
+    if (overwrote !== null) {
+      const found = overwrote;
+      overwrote = null;
+      throw found;
+    }
+    return reply;
+  };
 }
