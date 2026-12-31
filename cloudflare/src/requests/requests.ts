@@ -6,7 +6,12 @@
  * by accident".
  */
 import { insideBase } from "./base-path.ts";
-import { theCamp, type Camp, type SetupAction } from "../storage/camp.ts";
+import {
+  theCamp,
+  theWayBack,
+  type Camp,
+  type SetupAction
+} from "../storage/camp.ts";
 import type { Ask } from "../access/keys.ts";
 import { logFailure } from "../log.ts";
 import { fromOwnPage } from "../access/own-page.ts";
@@ -228,7 +233,8 @@ async function respond<E extends Env>(
     back: {
       setting: env.GO_BACK,
       owner: settings.owner,
-      camp: () => theCamp(env)
+      camp: () => theCamp(env),
+      ways: () => theWayBack(env)
     }
   });
 }

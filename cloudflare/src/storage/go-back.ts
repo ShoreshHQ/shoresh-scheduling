@@ -3,9 +3,12 @@
  * Cloudflare keeps a history of the camp's object and restores the whole of it, the list of people
  * included, when the object next starts.
  *
- * So it takes two steps. Ask for the restore; then stop the object and, once it is back, give the camp
- * new revisions, so a page that was open before reads it again and can't save over it. The second step
- * can't be asked for in the first: whatever is written before the restart goes back with the rest.
+ * The way to reverse a restore is kept first, in a second object that the restore doesn't touch.
+ *
+ * A restored camp can't be saved over from a page that saw something later: weeks and seasons have
+ * revisions never repeated, and the whole camp's is at least the time of its save (kept-camp.ts). Once
+ * the camp is back it is given new ones all the same, so that a save the restore took back, sent again
+ * because its reply was lost, isn't done again.
  */
 import { KEPT_FORMAT } from "../../../screens/records/kept-camp.ts";
 import type { Person } from "../access/people.ts";
@@ -16,8 +19,41 @@ export type GoingTo = { readonly time: number } | { readonly bookmark: string };
 
 /** Cloudflare's history of one object's records. */
 export interface History {
+  getCurrentBookmark(): Promise<string>;
   getBookmarkForTime(time: number): Promise<string>;
   onNextSessionRestoreBookmark(bookmark: string): Promise<string>;
+}
+
+/** A way back that was kept: what to send as `undo`, and when it was asked for. */
+export interface Reverse {
+  readonly at: string;
+  readonly undo: string;
+}
+
+/** The parts of an object's storage that hold them. */
+export interface Shelf {
+  get<T>(key: string): Promise<T | undefined>;
+  put(key: string, value: unknown): Promise<void>;
+}
+
+const REVERSES = "reverses";
+/** How many are kept: none is of use after 30 days, and nobody goes back this often. */
+const MOST_KEPT = 50;
+
+/** The newest first. */
+export async function keptReverses(shelf: Shelf): Promise<Reverse[]> {
+  return (await shelf.get<Reverse[]>(REVERSES)) ?? [];
+}
+
+/** One asked for at the same moment takes its place; no earlier one is written over. */
+export async function keepReverse(
+  shelf: Shelf,
+  reverse: Reverse
+): Promise<void> {
+  const others = (await keptReverses(shelf)).filter(
+    ({ at }) => at !== reverse.at
+  );
+  await shelf.put(REVERSES, [reverse, ...others].slice(0, MOST_KEPT));
 }
 
 export class WayBack {
@@ -37,15 +73,26 @@ export class WayBack {
     this.#stop = stop;
   }
 
-  /** Gives the bookmark that reverses it, or null when the history can't go there. */
-  async ask(to: GoingTo): Promise<string | null> {
+  /** Where to go, and where the camp is now; null when the history can't. Changes nothing. */
+  async find(to: GoingTo): Promise<{ target: string; now: string } | null> {
     try {
       const history = this.#history();
-      const bookmark =
+      const now = await history.getCurrentBookmark();
+      const target =
         "bookmark" in to
           ? to.bookmark
           : await history.getBookmarkForTime(to.time);
-      const before = await history.onNextSessionRestoreBookmark(bookmark);
+      return { target, now };
+    } catch (error) {
+      logFailure("The camp's history could not be read", error);
+      return null;
+    }
+  }
+
+  /** Asks for the restore, and gives the bookmark that reverses it exactly; null when refused. */
+  async restore(target: string): Promise<string | null> {
+    try {
+      const before = await this.#history().onNextSessionRestoreBookmark(target);
       this.#waiting = true;
       return before;
     } catch (error) {
@@ -61,10 +108,7 @@ export class WayBack {
     }
   }
 
-  /**
-   * New revisions on everything, so nothing read before this is saved from again. The whole camp's
-   * is a count that just went back: the time now is past any it has had, at one a save.
-   */
+  /** New revisions on everything, so nothing read before the restore is saved from again. */
   renew(by: Person): void {
     const { sql } = this.#storage;
     const now = new Date();

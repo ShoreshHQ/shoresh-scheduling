@@ -16,23 +16,48 @@ import { Camp, type SetupAction } from "../src/storage/camp.ts";
 import { core } from "../src/core/engine.ts";
 import {
   askedOfHistory,
+  fail,
+  fails,
   keepCopy,
   restoreWaiting,
-  standInHistory
+  standInHistory,
+  type Failing
 } from "./history.ts";
 import { WholeCampRows } from "../src/storage/kept-camp.ts";
 import { migrate } from "../src/storage/migrations.ts";
 import type { Listed, Person } from "../src/access/people.ts";
 import { answering, ROUTES } from "../src/requests/requests.ts";
 import type { Env } from "../src/settings.ts";
-import type { GoingTo, History } from "../src/storage/go-back.ts";
+import type { GoingTo, History, Reverse } from "../src/storage/go-back.ts";
 import type { Statement } from "./tables.ts";
 
 class LocalCamp extends Camp {
+  /** Whether this start is the one a restore happened at. */
+  readonly #restored: boolean;
+
   constructor(state: DurableObjectState, env: object) {
     // Before the camp looks at its tables, as Cloudflare does it.
-    restoreWaiting(state.storage);
+    const restored = restoreWaiting(state.storage);
     super(state, env);
+    this.#restored = restored;
+  }
+
+  fail(how: Failing): void {
+    fail(this.ctx.storage, how);
+  }
+
+  override finishGoingBack(person: Person): boolean {
+    if (this.#restored && fails(this.ctx.storage, "after-restore")) {
+      throw new Error("the camp is not answering");
+    }
+    return super.finishGoingBack(person);
+  }
+
+  override async keepReverse(reverse: Reverse): Promise<void> {
+    if (fails(this.ctx.storage, "keeping")) {
+      throw new Error("the way back can't be kept");
+    }
+    await super.keepReverse(reverse);
   }
 
   /** Stands in for Cloudflare's history (history.ts). */
@@ -175,6 +200,9 @@ async function local(
     case "keep-now":
       await camp.keepNow();
       return new Response("done");
+    case "fail":
+      await camp.fail((await request.text()) as Failing);
+      return new Response("done");
     case "history":
       return Response.json(await camp.askedOfHistory());
     case "restart":
@@ -192,6 +220,7 @@ async function local(
  */
 function onlyThe(
   made: () => DurableObjectStub<LocalCamp>,
+  madeWayBack: () => DurableObjectStub<LocalCamp>,
   madeUp: string | undefined
 ): LocalEnv["CAMP"] {
   const reached = (): unknown => {
@@ -206,13 +235,17 @@ function onlyThe(
             camp.saveWhole(request, person),
           setup: (action: SetupAction, request: string, person: Person) =>
             camp.setup(action, request, person),
-          askToGoBack: (to: GoingTo) => camp.askToGoBack(to),
+          findPoint: (to: GoingTo) => camp.findPoint(to),
+          goBackTo: (bookmark: string) => camp.goBackTo(bookmark),
           finishGoingBack: (person: Person) => camp.finishGoingBack(person),
           people: () => Promise.resolve(JSON.parse(madeUp) as Listed[])
         };
   };
   return {
     getByName: (name: string) => {
+      if (name === "way-back") {
+        return madeWayBack();
+      }
       if (name !== "camp") {
         throw new Error("asked for another object than the camp's");
       }
@@ -248,7 +281,11 @@ export default {
     }
     return worker.fetch(signedIn, {
       ...env,
-      CAMP: onlyThe(() => env.CAMP.getByName(named ?? "camp"), env.LOCAL_PEOPLE)
+      CAMP: onlyThe(
+        () => env.CAMP.getByName(named ?? "camp"),
+        () => env.CAMP.getByName(`${named ?? "camp"}.way-back`),
+        env.LOCAL_PEOPLE
+      )
     });
   }
 } satisfies ExportedHandler<LocalEnv>;

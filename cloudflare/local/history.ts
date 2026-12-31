@@ -22,6 +22,9 @@ function prepared(sql: SqlStorage): void {
   );
 }
 
+/** Ways an object can be made to fail: after its restore, or at keeping a way back. */
+export type Failing = "after-restore" | "keeping";
+
 /** Every table of the camp's, with how it was made. */
 function tablesOf(sql: SqlStorage): { name: string; made: string }[] {
   return sql
@@ -69,6 +72,7 @@ export function standInHistory(storage: DurableObjectStorage): History {
     sql.exec(`INSERT INTO "standInAsked" VALUES (?)`, asked);
   };
   return {
+    getCurrentBookmark: () => Promise.resolve(keepCopy(storage, Date.now())),
     getBookmarkForTime: (time) => {
       const at = time;
       note(`time ${new Date(at).toISOString()}`);
@@ -98,20 +102,20 @@ export function standInHistory(storage: DurableObjectStorage): History {
 }
 
 /** Does a restore that was asked for. Called as the camp starts, before anything reads it. */
-export function restoreWaiting(storage: DurableObjectStorage): void {
+export function restoreWaiting(storage: DurableObjectStorage): boolean {
   const { sql } = storage;
   // No tables of its own in a camp nobody asked it about: a test counts the camp's tables.
   const asked = sql
     .exec(`SELECT 1 FROM sqlite_schema WHERE "name" = 'standInNext'`)
     .toArray();
   if (asked.length === 0) {
-    return;
+    return false;
   }
   const [next] = sql
     .exec<{ bookmark: string }>(`SELECT "bookmark" FROM "standInNext"`)
     .toArray();
   if (next === undefined) {
-    return;
+    return false;
   }
   storage.transactionSync(() => {
     const [copy] = sql
@@ -145,4 +149,24 @@ export function restoreWaiting(storage: DurableObjectStorage): void {
     }
     sql.exec(`DELETE FROM "standInNext"`);
   });
+  return true;
+}
+
+/** Makes this object fail in one way from now on, through any restore. */
+export function fail(storage: DurableObjectStorage, how: Failing): void {
+  const { sql } = storage;
+  sql.exec(`CREATE TABLE IF NOT EXISTS "standInFails" ("how" TEXT)`);
+  sql.exec(`INSERT INTO "standInFails" VALUES (?)`, how);
+}
+
+export function fails(storage: DurableObjectStorage, how: Failing): boolean {
+  const { sql } = storage;
+  const made = sql
+    .exec(`SELECT 1 FROM sqlite_schema WHERE "name" = 'standInFails'`)
+    .toArray();
+  return (
+    made.length > 0 &&
+    sql.exec(`SELECT 1 FROM "standInFails" WHERE "how" = ?`, how).toArray()
+      .length > 0
+  );
 }

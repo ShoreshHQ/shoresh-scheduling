@@ -140,6 +140,10 @@ async function tables(local: LocalCamp): Promise<unknown> {
 const idsOf = async (local: LocalCamp): Promise<string[]> =>
   (await read(local)).rows.map(({ id }) => id);
 
+/** The revision to save from now. */
+const at = async (local: LocalCamp): Promise<number> =>
+  (await read(local)).revision;
+
 describe("a whole camp kept", () => {
   it("a season, a built week and its Before Rebuild version, saved at once, are all there after a restart", async () => {
     const local = place.camp();
@@ -148,10 +152,10 @@ describe("a whole camp kept", () => {
       seasons: [season],
       schedules: [week]
     });
-    assert.equal(await saved(local, saveOf(0, [version], part)), 1);
+    const revision = await saved(local, saveOf(0, [version], part));
     await place.crash(() => undefined);
     assert.deepEqual(await read(local), {
-      revision: 1,
+      revision,
       camp: {
         format: 1,
         campWords: [{ term: "Group", singular: "Bunk", plural: "Bunks" }],
@@ -161,6 +165,21 @@ describe("a whole camp kept", () => {
       },
       rows: [version]
     });
+  });
+
+  it("gives each save a revision the camp never had: past the time, and past the last whatever the clock says", async () => {
+    const local = place.camp();
+    const before = Date.now();
+    const first = await saved(local, saveOf(0, []));
+    assert.ok(first >= before, String(first));
+    // As after a clock that went backwards, or a save in the same millisecond as the last.
+    const ahead = first + 1_000_000_000;
+    await local.run({
+      query: `UPDATE "keptCamp" SET "revision" = ?`,
+      values: [ahead]
+    });
+    assert.equal(await saved(local, saveOf(ahead, [])), ahead + 1);
+    assert.equal(await saved(local, saveOf(ahead + 1, [])), ahead + 2);
   });
 
   it("starts with nothing: no camp and no rows", async () => {
@@ -175,7 +194,7 @@ describe("a whole camp kept", () => {
     const local = place.camp();
     await saved(local, saveOf(0, [], camp({ seasons: [season] })));
     const before = (await read(local)).camp;
-    await saved(local, saveOf(1, [version]));
+    await saved(local, saveOf(await at(local), [version]));
     assert.deepEqual((await read(local)).camp, before);
   });
 
@@ -194,7 +213,7 @@ describe("a whole camp kept", () => {
     await saved(
       local,
       saveOf(
-        1,
+        await at(local),
         [row("campers", "c"), seat("z", true), row("campers", "b", { n: 2 })],
         camp({ seasons: [{ ...season, revision: "r2" }] })
       )
@@ -221,7 +240,10 @@ describe("a whole camp kept", () => {
       rev: 2,
       days: [{ ...day, date: "2026-07-20" }]
     };
-    await saved(local, saveOf(1, [], camp({ schedules: [second, changed] })));
+    await saved(
+      local,
+      saveOf(await at(local), [], camp({ schedules: [second, changed] }))
+    );
     assert.deepEqual((await read(local)).camp?.["schedules"], [
       changed,
       second
@@ -235,7 +257,10 @@ describe("a whole camp kept", () => {
       local,
       saveOf(0, [], camp({ schedules: [week, theirs, laterWeek] }))
     );
-    await saved(local, saveOf(1, [], camp({ goneSchedules: [which] })));
+    await saved(
+      local,
+      saveOf(await at(local), [], camp({ goneSchedules: [which] }))
+    );
     assert.deepEqual((await read(local)).camp?.["schedules"], [
       theirs,
       laterWeek
@@ -249,7 +274,7 @@ describe("a whole camp kept", () => {
     const reply = await ask(
       local,
       "save",
-      saveOf(1, [row("seats", "s1", null, "run-2")])
+      saveOf(await at(local), [row("seats", "s1", null, "run-2")])
     );
     assert.equal(reply.failure?.problem?.["says"], "requestMissing");
     assert.deepEqual(await tables(local), before);
@@ -278,7 +303,7 @@ describe("a whole camp kept", () => {
     await saved(
       local,
       saveOf(
-        1,
+        await at(local),
         [
           row("campers", "one", null),
           row("seats", "s1", null, "run-1"),
@@ -292,7 +317,10 @@ describe("a whole camp kept", () => {
       week,
       laterWeek
     ]);
-    await saved(local, saveOf(2, [], camp({ goneSeasons: [which.season] })));
+    await saved(
+      local,
+      saveOf(await at(local), [], camp({ goneSeasons: [which.season] }))
+    );
     const kept = (await read(local)).camp;
     assert.deepEqual(
       [kept?.["seasons"], kept?.["schedules"]],
@@ -315,7 +343,7 @@ describe("a whole camp kept", () => {
     });
     const before = await tables(local);
     const body = saveOf(
-      1,
+      await at(local),
       [row("campers", "first"), row("campers", "last")],
       camp({ seasons: [season], schedules: [week] })
     );
@@ -324,7 +352,7 @@ describe("a whole camp kept", () => {
     assert.deepEqual(await tables(local), before);
     // Sent again once it can be written, it is done whole.
     await local.run({ query: `DROP TRIGGER "cut"`, values: [] });
-    assert.equal(await saved(local, body), 2);
+    await saved(local, body);
     assert.deepEqual(await idsOf(local), ["there", "first", "last"]);
   });
 
@@ -332,7 +360,7 @@ describe("a whole camp kept", () => {
     const local = place.camp();
     await saved(local, saveOf(0, [row("campers", "one")]));
     const before = await tables(local);
-    for (const from of [0, 2]) {
+    for (const from of [0, (await at(local)) + 1]) {
       const reply = await ask(
         local,
         "save",
@@ -350,16 +378,19 @@ describe("a whole camp kept", () => {
   it("the same save sent again is done once and answered the same, later saves or not", async () => {
     const local = place.camp();
     const body = saveOf(0, [row("campers", "one")], null, "mine");
-    assert.equal(await saved(local, body), 1);
-    await saved(local, saveOf(1, [row("campers", "one", { n: 2 })]));
+    const first = await saved(local, body);
+    await saved(
+      local,
+      saveOf(await at(local), [row("campers", "one", { n: 2 })])
+    );
     const before = await tables(local);
     await place.crash(() => undefined);
-    assert.equal(await saved(local, body), 1);
+    assert.equal(await saved(local, body), first);
     assert.deepEqual(await tables(local), before);
     const other = await ask(
       local,
       "save",
-      saveOf(2, [row("campers", "two")], null, "mine")
+      saveOf(await at(local), [row("campers", "two")], null, "mine")
     );
     assert.equal(other.failure?.problem?.["says"], "saveIdUsed");
     assert.deepEqual(await tables(local), before);
@@ -369,12 +400,13 @@ describe("a whole camp kept", () => {
     const local = place.camp();
     const first = saveOf(0, [row("campers", "one")]);
     await saved(local, first);
-    for (let from = 1; from <= 50; from += 1) {
-      await saved(local, saveOf(from, []));
+    let last = 0;
+    for (let n = 1; n <= 50; n += 1) {
+      last = await saved(local, saveOf(await at(local), []));
     }
     const again = await ask(local, "save", first);
     assert.equal(again.failure?.kind, "changedSince");
-    assert.equal((await read(local)).revision, 51);
+    assert.equal((await read(local)).revision, last);
   });
 
   it("records who saved last, from the sign-in", async () => {
@@ -409,7 +441,7 @@ describe("a whole camp kept", () => {
       headers: { "cf-access-jwt-assertion": access.signIn(SCHEDULER) },
       body: JSON.stringify(
         saveOf(
-          1,
+          await at(local),
           [row("campers", "one", { n: 2 })],
           camp({
             seasons: [{ ...season, revision: "r2" }],
@@ -579,7 +611,7 @@ describe("what a save may not hold", () => {
       `UPDATE "keptRow" SET "kind" = 'payments'`
     ]) {
       const local = place.camp();
-      await saved(local, saveOf(0, [row("campers", "one")]));
+      const revision = await saved(local, saveOf(0, [row("campers", "one")]));
       await local.run({ query: change, values: [] });
       const before = await tables(local);
       const got = await ask(local, "read", { what: "camp" });
@@ -589,7 +621,7 @@ describe("what a save may not hold", () => {
         const reply = await ask(
           local,
           "save",
-          saveOf(1, [row("campers", "one", { n: 2 })])
+          saveOf(revision, [row("campers", "one", { n: 2 })])
         );
         assert.equal(reply.failure?.problem?.["says"], "savedByNewerVersion");
       }
@@ -654,12 +686,15 @@ describe("a large camp's Assign", () => {
     assert.ok(Math.max(...sizes) <= 1_000_000, String(sizes));
 
     // Assigned again, and then one camper moved.
-    const again = await local.count("keep", saveOf(1, [info, ...seats]));
+    const again = await local.count(
+      "keep",
+      saveOf(await at(local), [info, ...seats])
+    );
     assert.ok(again.rowsWritten <= MOST_ROWS_WRITTEN);
     const [seat] = seats as [{ row: object }];
     // Another group's id is as long, so no part's edge moves.
     const moved = { ...seat, row: { ...seat.row, group: id() } };
-    const one = await local.count("keep", saveOf(2, [moved]));
+    const one = await local.count("keep", saveOf(await at(local), [moved]));
     assert.ok(one.rowsWritten <= 2, `${String(one.rowsWritten)} rows written`);
     assert.deepEqual((await read(local)).rows, [
       info,
@@ -674,8 +709,9 @@ describe("a camp that has saved a lot", () => {
     const local = place.camp();
     const note = "a".repeat(1_400_000);
     const ids = Array.from({ length: 25 }, (_, n) => `big-${String(n)}`);
-    for (const [from, id] of ids.entries()) {
-      await saved(local, saveOf(from, [row("campers", id, { note })]));
+    let last = 0;
+    for (const id of ids) {
+      last = await saved(local, saveOf(last, [row("campers", id, { note })]));
     }
     const response = await local.send(`${place.server().url}/camp/read`, {
       method: "POST",
@@ -683,7 +719,7 @@ describe("a camp that has saved a lot", () => {
     });
     assert.equal(response.status, 200);
     const { answer } = (await response.json()) as Replied;
-    assert.equal(answer?.revision, 25);
+    assert.equal(answer?.revision, last);
     assert.deepEqual(
       answer.rows,
       ids.map((id) => row("campers", id, { note }))

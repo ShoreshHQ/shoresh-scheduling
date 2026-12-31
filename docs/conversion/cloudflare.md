@@ -208,9 +208,14 @@ owner named in the settings**, not other admins. Everything done since the chose
 
    A Shoresh that lives under a base path has it before `/camp/go-back`.
 
-3. **Keep the answer.** `{"answer":{"reverse":{"undo":"…"}}}`: sending `{"undo":"…"}` to the same
-   address puts back what was just taken away, within the same 30 days.
+3. The answer, `{"answer":{"reverse":{"undo":"…"}}}`, is how to take it back: sending `{"undo":"…"}` to the
+   same address puts back what was just taken away, within the same 30 days.
 4. A page opened before is refused at its next save, and has to read the camp again.
+
+**If an answer is lost,** send `{"list": true}`. Before anything is restored, Shoresh keeps the way back in
+a second object, `way-back`, which no restore of the camp touches, and changes nothing if it can't. The
+list is newest first, each with when it was asked for (`at`) and its `undo`. It agrees with the upkeep
+design (`docs/conversion/ai-install.md`, section 6, on `design/ai-install`), whose note lives there too.
 
 What Cloudflare says, and what it means here:
 
@@ -221,6 +226,10 @@ What Cloudflare says, and what it means here:
   ([abort](https://developers.cloudflare.com/durable-objects/api/state/#abort),
   [a broken stub](https://developers.cloudflare.com/durable-objects/best-practices/error-handling/)).
   Only then does it give everything new revisions: written any earlier, they would go back too.
+- No page can save over a restored camp with something it saw later, whether or not that second call gets
+  through: weeks and seasons have revisions never repeated, and the whole camp's revision is at least the
+  time of its save. The new revisions add one thing: a save the restore took back, sent again because its
+  reply was lost, isn't done again.
 - "The PITR API is not supported in local development" (the same storage API page). The tests use a
   stand-in (`local/history.ts`), so **that the camp really goes back is unproven until the online
   rehearsal does it once**, and reverses it.
@@ -429,7 +438,8 @@ they are made one, so no real camp may use it before then.
   weeks) and every family's rows, each in the order first kept; one deleted and saved again (an Undo)
   comes last. It is streamed from the object to the Worker, so a camp past 32 MiB still opens.
 - `POST /camp/save` (`changeCamp`) takes what changed, the revision it was made from and the save's own
-  id. All or none. An older revision is refused (`campChangedSince`); the same id again is answered again
+  id. All or none. A revision is the time of its save, never one the camp has had; it is not a count of
+  saves. Another revision than the camp's is refused (`campChangedSince`); the same id again is answered again
   and done once, for the last 50 saves, and after that refused as changed since. The sign-in says who saved.
   A seat or choice must name its own run as its bundle, and is deleted only from the bundle it is in.
 - The tables are `keptCamp`, `keptSeason`, `keptWeek` and `keptRow` (`src/storage/kept-camp.ts`). Seats and

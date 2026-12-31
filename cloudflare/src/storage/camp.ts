@@ -23,7 +23,14 @@ import {
 } from "./camp-setup.ts";
 import { CampWeeks } from "./camp-week.ts";
 import { core } from "../core/engine.ts";
-import { WayBack, type GoingTo, type History } from "./go-back.ts";
+import {
+  keepReverse,
+  keptReverses,
+  WayBack,
+  type GoingTo,
+  type History,
+  type Reverse
+} from "./go-back.ts";
 import { WholeCampRows } from "./kept-camp.ts";
 import { logFailure } from "../log.ts";
 import { migrate } from "./migrations.ts";
@@ -133,9 +140,13 @@ export class Camp extends DurableObject {
     return this.ctx.storage;
   }
 
-  /** The two steps of putting the camp back (go-back.ts). Neither waits for its tables to be read. */
-  askToGoBack(to: GoingTo): Promise<string | null> {
-    return this.#back.ask(to);
+  /** The steps of putting the camp back (go-back.ts). None waits for its tables to be read. */
+  findPoint(to: GoingTo): Promise<{ target: string; now: string } | null> {
+    return this.#back.find(to);
+  }
+
+  goBackTo(bookmark: string): Promise<string | null> {
+    return this.#back.restore(bookmark);
   }
 
   finishGoingBack(person: Person): boolean {
@@ -145,6 +156,15 @@ export class Camp extends DurableObject {
     }
     this.#back.renew(person);
     return true;
+  }
+
+  /** For the second object alone (theWayBack): the ways back, where no restore of the camp reaches. */
+  keepReverse(reverse: Reverse): Promise<void> {
+    return keepReverse(this.ctx.storage, reverse);
+  }
+
+  keptReverses(): Promise<Reverse[]> {
+    return keptReverses(this.ctx.storage);
   }
 
   /** Everyone on the camp's list; null when it can't be read. */
@@ -205,4 +225,11 @@ export function theCamp(env: {
   readonly CAMP: DurableObjectNamespace<Camp>;
 }): DurableObjectStub<Camp> {
   return env.CAMP.getByName("camp");
+}
+
+/** A second object, which nothing restores: it holds the ways back from a restore of the camp's. */
+export function theWayBack(env: {
+  readonly CAMP: DurableObjectNamespace<Camp>;
+}): DurableObjectStub<Camp> {
+  return env.CAMP.getByName("way-back");
 }
