@@ -248,6 +248,7 @@ const rowOf = (record, more = {}) =>
     onSaved: jest.fn(),
     onFailure: jest.fn(),
     onUnknown: jest.fn(),
+    onRead: jest.fn(),
     onDone: jest.fn(),
     ...more
   });
@@ -1255,6 +1256,8 @@ describe("CORE-6.39: other work never takes away what is said of work that wasn'
     await lost.fail(new Error("The request timed out."));
     // What is there is read, so the row shows if it was made.
     expect(getSeasonSetup.mock.calls.length).toBeGreaterThan(readsBefore);
+    // And the table is told it was read, to give back the words only if the row isn't there.
+    expect(gym.onRead).toHaveBeenCalled();
     // Sent again, it would make a second Gym if the first was made: the table isn't given it back.
     expect(gym.onFailure).not.toHaveBeenCalled();
     expect(gym.onDone).toHaveBeenCalled();

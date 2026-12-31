@@ -412,6 +412,7 @@ async function saveOneRow(page, detail, from) {
     onSaved,
     onFailure,
     onUnknown,
+    onRead,
     onDone
   } = detail;
   const request = {
@@ -479,7 +480,14 @@ async function saveOneRow(page, detail, from) {
       // It may have been made (CORE-6.25): never offered to send again, and what is there is read.
       onUnknown();
       if (from.isHere()) {
-        await page.readSaved(from);
+        try {
+          await page.readSaved(from);
+        } finally {
+          // The table gives the typed words back unless the row is there now.
+          if (onRead) {
+            onRead();
+          }
+        }
       }
     } else if (!answered) {
       // The table's blank row keeps what this was called, to say so when it is sent again.

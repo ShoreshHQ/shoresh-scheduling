@@ -1789,7 +1789,7 @@ describe("c-editable-table", () => {
       expect(sent).toHaveLength(1);
     });
 
-    it("CORE-6.25: once read, a new row with no answer that wasn't made gives its words back; one made shows as a row", async () => {
+    describe("CORE-6.25: a new row with no answer, once the screen has read what is there", () => {
       const typeAndAdd = async (element, name) => {
         change(field(element, 2, "Name"), name);
         change(field(element, 2, "StartTime__c"), "09:00");
@@ -1798,27 +1798,84 @@ describe("c-editable-table", () => {
         addButton(element).click();
         await flush();
       };
-      const notMade = render({ columns: COLUMNS, rows: ROWS });
-      const sentA = listen(notMade);
-      await flush();
-      await typeAndAdd(notMade, "Carpool");
-      sentA[0].onUnknown();
-      sentA[0].onDone();
-      await flush();
-      notMade.rows = ROWS;
-      await flush();
-      expect(field(notMade, 2, "Name").value).toBe("Carpool");
+      /** Sent with no answer; then the screen's rows (none when its read failed), then told it read. */
+      const unsure = async (name, { list, before } = {}) => {
+        const element = render({ columns: COLUMNS, rows: ROWS });
+        const sent = listen(element);
+        await flush();
+        await typeAndAdd(element, name);
+        sent[0].onUnknown();
+        sent[0].onDone();
+        await flush();
+        if (before) await before(element);
+        if (list) element.rows = list;
+        sent[0].onRead();
+        await flush();
+        await flush();
+        return element;
+      };
+      const blankName = (element, row = 2) =>
+        field(element, row, "Name").value || "";
 
-      const made = render({ columns: COLUMNS, rows: ROWS });
-      const sentB = listen(made);
-      await flush();
-      await typeAndAdd(made, "Carpool");
-      sentB[0].onUnknown();
-      sentB[0].onDone();
-      await flush();
-      made.rows = [...ROWS, { ...ROWS[0], Id: "new1", Name: "Carpool" }];
-      await flush();
-      expect(field(made, 3, "Name").value || "").toBe("");
+      it("not there: its words come back", async () => {
+        expect(blankName(await unsure("Carpool", { list: ROWS }))).toBe(
+          "Carpool"
+        );
+      });
+
+      it("made after all: it is a row, and the blank row stays empty", async () => {
+        const list = [...ROWS, { ...ROWS[0], Id: "new1", Name: "Carpool" }];
+        expect(blankName(await unsure("Carpool", { list }), 3)).toBe("");
+      });
+
+      it("made, kept by Salesforce without the space typed after it", async () => {
+        const list = [...ROWS, { ...ROWS[0], Id: "new1", Name: "Carpool" }];
+        expect(blankName(await unsure("Carpool ", { list }), 3)).toBe("");
+      });
+
+      it("a row of that name that was there before isn't it: its words come back", async () => {
+        const list = [{ ...ROWS[0], Name: "Carpool" }, ROWS[1]];
+        const element = render({ columns: COLUMNS, rows: list });
+        const sent = listen(element);
+        await flush();
+        await typeAndAdd(element, "Carpool");
+        sent[0].onUnknown();
+        sent[0].onDone();
+        await flush();
+        element.rows = list;
+        sent[0].onRead();
+        await flush();
+        await flush();
+        expect(blankName(element)).toBe("Carpool");
+      });
+
+      it("the read failed, so nothing shows it: its words come back", async () => {
+        expect(blankName(await unsure("Carpool"))).toBe("Carpool");
+      });
+
+      it("rows given again before the read are not the read: the blank row stays empty", async () => {
+        const element = render({ columns: COLUMNS, rows: ROWS });
+        const sent = listen(element);
+        await flush();
+        await typeAndAdd(element, "Carpool");
+        sent[0].onUnknown();
+        sent[0].onDone();
+        await flush();
+        element.rows = [...ROWS];
+        await flush();
+        expect(blankName(element)).toBe("");
+      });
+
+      it("something typed in the blank row since stays", async () => {
+        const element = await unsure("Carpool", {
+          rows: ROWS,
+          before: async (el) => {
+            change(field(el, 2, "Name"), "Bus");
+            await flush();
+          }
+        });
+        expect(blankName(element)).toBe("Bus");
+      });
     });
 
     it("keeps the row's week strip shown while the question is open (focus comes back to the tick)", async () => {

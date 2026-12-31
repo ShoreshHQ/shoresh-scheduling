@@ -184,6 +184,11 @@ const SHARED_MIN = 12;
  *   headingCount: the number beside the heading, when it is not how many rows show (a set's
  *     count is its confirmed, open offerings only, decision 53).
  */
+/** A name as Salesforce keeps it, compared without case: two names the same are one row. */
+function sameName(name) {
+  return `${name || ""}`.trim().toLowerCase();
+}
+
 export default class EditableTable extends LightningElement {
   @api title;
   @api objectApiName;
@@ -274,7 +279,7 @@ export default class EditableTable extends LightningElement {
   sending = null;
   // Someone else changed a row being saved: the question shown.
   conflict = null;
-  // A new row sent with no answer, until the screen reads whether it was made (giveBackUnsure).
+  // A new row sent with no answer, until the screen reads whether it was made (unsureRead).
   unsureAdd = null;
   // Said to screen readers after each save.
   announcement = "";
@@ -385,22 +390,27 @@ export default class EditableTable extends LightningElement {
   set rows(value) {
     this._rows = value || [];
     this.drafts = this.keepTyping(this._rows);
-    this.giveBackUnsure();
   }
 
   /**
-   * A new row with no answer, once the screen has read what is there: made after all, it shows
-   * as a row; not there, the words typed for it come back in the blank row (CORE-6.25).
+   * A new row with no answer, once the screen has tried to read what is there. Made after all, it
+   * shows as a row; not there (or the read failed, so nothing shows it), the words typed for it
+   * come back in the blank row, unless something has been typed there since (CORE-6.25). Only rows that weren't there when it was sent count, by name as Salesforce keeps
+   * it (trimmed, any case).
    */
-  giveBackUnsure() {
+  unsureRead() {
     const unsure = this.unsureAdd;
     if (!unsure) {
       return;
     }
     this.unsureAdd = null;
-    const name = this.nameOf(unsure.values);
-    if (!this._rows.some((record) => this.nameOf(record) === name)) {
-      this.addRow = { ...unsure, adding: false };
+    const name = sameName(this.nameOf(unsure.row.values));
+    const made = this._rows.some(
+      (record) =>
+        !unsure.ids.has(record.Id) && sameName(this.nameOf(record)) === name
+    );
+    if (!made && !this.addRow.dirty) {
+      this.addRow = { ...unsure.row, adding: false };
     }
   }
 
@@ -2186,6 +2196,8 @@ export default class EditableTable extends LightningElement {
           onSaved: (result) => this.saved(draft.key, sent, result),
           onFailure: (work) => this.failed(draft.key, work),
           onUnknown: () => this.unknown(draft.key),
+          // After onUnknown, once the screen has tried to read what is there.
+          onRead: () => Promise.resolve().then(() => this.unsureRead()),
           onDone: () => this.done()
         }
       })
@@ -2286,8 +2298,11 @@ export default class EditableTable extends LightningElement {
   unknown(key) {
     if (key === ADD) {
       const pressed = !!this.addRow.pressed;
-      // Kept aside until the screen has read what is there (giveBackUnsure).
-      this.unsureAdd = this.addRow;
+      // Kept aside until the screen has read what is there (unsureRead), with the rows there now.
+      this.unsureAdd = {
+        row: this.addRow,
+        ids: new Set(this._rows.map((record) => record.Id))
+      };
       this.addRow = this.blankRow();
       this.focusAddRow = pressed;
       return;
