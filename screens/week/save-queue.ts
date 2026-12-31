@@ -58,7 +58,8 @@ import {
   DONE_UNSHOWN,
   notChanged,
   notLocked,
-  notLockedUnread
+  notLockedUnread,
+  notChangedUnread
 } from "./failures.ts";
 import { History, undone, type KeptStep, type KeptStretch } from "./history.ts";
 import type { LockChoice } from "./offers.ts";
@@ -655,9 +656,8 @@ export class SaveQueue {
   #noUndoOf({ stepId, changes }: HandChange): void {
     const keys = (of: readonly Stretch[]): string[] =>
       of.flatMap(cellsOf).map(keyOf);
-    const cells = new Set(keys(changes));
-    const gone = this.#history.forgetUnsure(stepId, (step) =>
-      keys(step.changes).some((key) => cells.has(key))
+    const gone = this.#history.forgetUnsure(stepId, keys(changes), (step) =>
+      keys(step.changes)
     );
     const isGone = (one: Waiting): one is HandChange =>
       (one.kind === "undo" || one.kind === "redo") && gone.has(one.stepId);
@@ -740,10 +740,14 @@ export class SaveQueue {
       return;
     }
     const after = this.#waiting.length;
+    // Refused as changed, on a week not read since a done save of this screen's own: the change
+    // may well be that one, so nobody is named (CORE-6.25). No Lock is sent on such a week.
     const words =
       entry.kind === "lock"
         ? notLocked(entry.choice, failure)
-        : notChanged(entry.label, failure, entry.items);
+        : failure.kind === "changedSince" && this.#isUnread
+          ? notChangedUnread(entry.label)
+          : notChanged(entry.label, failure, entry.items);
     this.#waiting = [];
     // What is saved isn't known here any more: undoing could only guess.
     this.#history.clear();

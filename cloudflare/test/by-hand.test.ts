@@ -1010,6 +1010,52 @@ describe("a save done whose answer the page can't read", () => {
     });
   }
 
+  it("an earlier step on other cells stays undoable, even one before a step that isn't (LOCK-5.2)", async () => {
+    const screen = await opened();
+    await screen.do(place(cell(1, 1), "Swim"));
+    await screen.do(place(cell(0, 1), "Art"));
+    screen.records.next.push("unshown");
+    await screen.do(place(cell(0, 1), "Archery"));
+    assert.equal(screen.now.byHand?.undo, SWIM_BUNK_2);
+    await screen.do(undo);
+    assert.equal(screen.now.byHand.undo, null);
+    screen.is(0, "Swim, Archery+, Lunch, Hike, ^");
+    screen.is(1, "Art, , Lunch, , ");
+  });
+
+  it("a step that reaches its cell only through another that does isn't undoable (LOCK-5.2)", async () => {
+    const screen = await opened();
+    await screen.do(place(cell(2, 1), "Art"));
+    await screen.do(place(cell(1, 1), "Swim"));
+    await screen.do(move(cell(1, 1), cell(0, 1)));
+    screen.records.next.push("unshown");
+    await screen.do(place(cell(0, 1), "Art"));
+    assert.equal(
+      screen.now.byHand?.undo,
+      "Placed Art · Bunk 3 · Monday · Period 2"
+    );
+    await screen.do(undo);
+    assert.equal(screen.now.byHand.undo, null);
+  });
+
+  it("an edit behind it that the week can't be read for is refused without blaming anyone (CORE-6.25)", async () => {
+    const screen = await opened();
+    screen.records.hold();
+    screen.records.next.push("unshown");
+    screen.records.unreadable = true;
+    void screen.do(place(cell(0, 1), "Art"));
+    void screen.do(undo);
+    const last = screen.do(place(cell(0, 1), "Archery"));
+    screen.records.letGo(true);
+    await last;
+    assert.equal(screen.records.sent.length, 2);
+    assert.equal(
+      screen.said,
+      `${DONE} Undo wasn't made. Your change wasn't saved: Placed Archery · Bunk 1 · Monday · Period 2. Shoresh can't tell what the week holds now. Reload the page and try again.`
+    );
+    assert.deepEqual(screen.can, ["reload"]);
+  });
+
   it("an Undo or a Redo of it waiting behind it isn't sent, and that is said (CORE-6.25, LOCK-5.2)", async () => {
     const screen = await opened();
     screen.records.hold();
