@@ -228,5 +228,6 @@ export async function buildPage(): Promise<void> {
 }
 
 if (process.argv[1] === import.meta.filename) {
-  await buildPage();
+  // Not awaited here: the app's build (buildPage) imports this file, which must have finished loading.
+  void buildPage();
 }
