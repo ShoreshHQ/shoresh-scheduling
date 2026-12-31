@@ -693,6 +693,25 @@ describe("c-learned: one row per answer", () => {
       expect(words().textContent).toBe(said);
     });
 
+    it("CORE-6.43: another button pressed on a refused line leaves its Try Again saying Try Again", async () => {
+      const element = await changed();
+      changeLearned.mockResolvedValue("7");
+      serve(newAnswer(), changedEvents());
+      await press($(element, '[data-id="save"]'));
+      undoChangeLearned.mockRejectedValueOnce({
+        body: { message: "No access." }
+      });
+      const retry = await press($(element, '[data-id="undo"]'));
+      expect(retry.dataset.id).toBe("retry");
+      forgetLearned.mockReturnValueOnce(new Promise(() => {}));
+      const at = await press($(element, '[data-id="forget"]'));
+      expect(at.dataset.id).toBe("forget");
+      expect(at.textContent.trim()).toBe("Forgetting...");
+      expect($(element, '[data-id="retry"]').textContent.trim()).toBe(
+        "Try Again"
+      );
+    });
+
     it("CORE-6.43: a reread overtaken by a later one still shows its line as done, with the latest list", async () => {
       const lunch = answer("1", "kind|Lunch", "fixed");
       const swim = answer("2", "kind|Swim", "fixed");

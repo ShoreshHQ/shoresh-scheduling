@@ -343,7 +343,11 @@ export default class Learned extends LightningElement {
         : [],
       canSave: !!answer && choice !== answer.answer,
       saveText: state.pending === "change" ? "Saving..." : "Save",
-      retryText: state.pending ? "Trying Again..." : "Try Again",
+      // Busy words only on Try again's own write (Forget or Save pressed instead keeps its word).
+      retryText:
+        state.pending && state.pending === state.retry
+          ? "Trying Again..."
+          : "Try Again",
       busy,
       // Every button of a busy line says so, and sends nothing (CORE-6.43).
       busyMark: busy ? "true" : "false",
@@ -570,8 +574,10 @@ export default class Learned extends LightningElement {
 
   async undo(line) {
     const undo = this.undoOf(line);
-    // Can't be null: Undo shows only when undoOf() has something, and its Try again comes from a
-    // refusal that left the list and this visit's undos as they were (no reread on a refusal).
+    // Not expected: Undo shows only when undoOf() has something, and its Try again comes from a
+    // refusal that left the list and this visit's undos as they were. A write on another line
+    // rereads the list, though, so someone else's change could retire it: then the cursor goes
+    // to the heading and the list shows the latest.
     if (!undo) {
       return null;
     }
