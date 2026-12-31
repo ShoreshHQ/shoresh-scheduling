@@ -680,6 +680,10 @@ counts that as a line, so with no row such a class counts as not run. The script
 class's run itself, with the same call the CLI's `--synchronous` run makes; each class's line
 shows how many seconds it took.
 
+A failed run's last lines name every reason, one short line each (classes with failed tests, with
+no answer or not run; files under their coverage floor), and say when running it again won't help a floor (every class answered), or that the floor may be
+low only because a class didn't run.
+
 A request that got no answer (a dropped connection) does not cost the round (2026-12-31: a
 70-minute run was lost to one "fetch failed" with no test failing). The class is run again after
 all the others, up to twice, with a pause before each round, because the org may still be running

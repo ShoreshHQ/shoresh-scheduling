@@ -409,11 +409,15 @@ async function queryAll(soql, failed) {
   while (next) {
     const out = await tooling(next);
     if (!out.ok) {
-      console.log(
-        failed
-          ? `${failed}: ${out.body.message}`
-          : `Could not read coverage: ${out.body.message}\n(A deploy to the test org while this run was going can cause this; run it again.)`
-      );
+      if (failed) {
+        console.log(`${failed}: ${out.body.message}`);
+      } else {
+        console.log(
+          `Could not read coverage: ${out.body.message}
+(A deploy to the test org while this run was going can cause this; run it again.)`
+        );
+        printFailed([`coverage could not be read: ${out.body.message}`]);
+      }
       process.exit(1);
     }
     records.push(...(out.body.records || []));
@@ -669,6 +673,8 @@ console.log(`Running ${classes.length} Apex test classes, one at a time:\n`);
 let ran = 0;
 let failedTests = 0;
 let failedClasses = 0;
+// Why classes didn't pass, for the run's last lines.
+const reasons = { failed: [], noAnswer: [], notRun: [] };
 
 /** Prints a class's result line and adds it to the totals: once for each class. */
 function record(name, r, seconds, note = "") {
@@ -679,6 +685,31 @@ function record(name, r, seconds, note = "") {
   ran += r.ran;
   failedTests += r.failed;
   failedClasses += r.ok ? 0 : 1;
+  if (!r.ok) {
+    const why =
+      r.ran || r.failed ? "failed" : r.noAnswer ? "noAnswer" : "notRun";
+    reasons[why].push(name);
+  }
+}
+
+/**
+ * The last lines of a failed run: every reason, one short line each, after everything else, so
+ * none is missed (2026-12-31: a floor, far above the end, was missed and cost a 70-minute rerun).
+ */
+function printFailed(others) {
+  const line = (names, said) =>
+    names.length === 0
+      ? []
+      : [
+          `${names.length} ${names.length === 1 ? "class" : "classes"} ${said}: ${names.slice(0, 5).join(", ")}${names.length > 5 ? ` and ${names.length - 5} more` : ""}`
+        ];
+  console.log("\nApex tests FAILED:");
+  [
+    ...line(reasons.failed, "with failed tests"),
+    ...line(reasons.noAnswer, "got no answer"),
+    ...line(reasons.notRun, "could not run"),
+    ...others
+  ].forEach((reason) => console.log(`- ${reason}`));
 }
 
 // Requests in a row that got no answer. The org may still be running such a class, and a test
@@ -792,11 +823,32 @@ if (!only && untouched.length > 0) {
 }
 if (lowCoverage) {
   console.log(
-    "A deploy to the test org while this run was going can lower this; if so, run it again."
+    "A deploy to the test org while this run was going can also lower this."
   );
 }
 if (failedClasses > 0 || lowCoverage) {
-  console.log("\nApex tests FAILED.");
+  const others = [];
+  if (!only && percent < MIN_COVERAGE) {
+    others.push(`coverage in all ${shown(percent)}% (needs ${MIN_COVERAGE}%)`);
+  }
+  if (underFloor.length > 0) {
+    others.push(
+      `${underFloor.length} ${underFloor.length === 1 ? "file under its" : "files under their"} coverage floor: ` +
+        underFloor
+          .map(
+            (c) => `${c.name} ${shown(c.percent)}% (needs ${floorOf(c.name)}%)`
+          )
+          .join(", ")
+    );
+  }
+  printFailed(others);
+  if (lowCoverage) {
+    console.log(
+      reasons.noAnswer.length + reasons.notRun.length > 0
+        ? "This may be low only because a class didn't run."
+        : "Running it again won't help."
+    );
+  }
   process.exit(1);
 }
 console.log("\nApex tests passed.");

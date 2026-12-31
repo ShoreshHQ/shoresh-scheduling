@@ -705,6 +705,73 @@ globalThis.fetch = async (url, init) => {
     expect(code).toBe(1);
   });
 
+  // 2026-12-31: the floor, a few lines above a long list, was missed, and a rerun was lost on it.
+  const ending = (out) => out.slice(out.indexOf("Apex tests FAILED"));
+  const betaFails = (name, res) =>
+    reply(res, 200, {
+      ...passed(name),
+      ...(name === "BetaTest" && {
+        numFailures: 1,
+        successes: [],
+        failures: [{ id: "id-b", name, methodName: "breaks" }]
+      })
+    });
+
+  it("ends with every reason, and that a floor may be low because a class didn't run", async () => {
+    writeFloors({ Widget: 81 });
+    behave.run = unanswered(Infinity);
+    const { code, out } = await run({ WAIT_BUSY_MS: "5" });
+    expect(ending(out)).toBe(
+      "Apex tests FAILED:\n" +
+        "- 1 class got no answer: AlphaTest\n" +
+        "- 1 file under its coverage floor: Widget 80.0% (needs 81%)\n" +
+        "This may be low only because a class didn't run.\n"
+    );
+    expect(code).toBe(1);
+  });
+
+  it("says running it again won't help a floor when every class answered", async () => {
+    writeFloors({ Widget: 81 });
+    behave.run = unanswered(1); // answered when run again
+    const { code, out } = await run({ WAIT_BUSY_MS: "5" });
+    expect(ending(out)).toBe(
+      "Apex tests FAILED:\n" +
+        "- 1 file under its coverage floor: Widget 80.0% (needs 81%)\n" +
+        "Running it again won't help.\n"
+    );
+    expect(code).toBe(1);
+  });
+
+  it("says nothing about running again when no floor is among the reasons", async () => {
+    behave.run = betaFails;
+    const { out } = await run();
+    expect(ending(out)).toBe(
+      "Apex tests FAILED:\n- 1 class with failed tests: BetaTest\n"
+    );
+  });
+
+  it("keeps the classes' reasons when the coverage can't be read", async () => {
+    behave.run = betaFails;
+    behave.drops = (url) =>
+      url.includes("SELECT ApexClassOrTriggerId, ApexClassOrTrigger.Name");
+    const { code, out } = await run({ WAIT_BUSY_MS: "5" });
+    expect(ending(out)).toBe(
+      "Apex tests FAILED:\n" +
+        "- 1 class with failed tests: BetaTest\n" +
+        "- coverage could not be read: fetch failed\n"
+    );
+    expect(code).toBe(1);
+  });
+
+  it("names five classes of many in a reason's line", async () => {
+    addClasses("CTest", "DTest", "ETest", "FTest");
+    behave.run = (name, res) => drop(res);
+    const { out } = await run({ WAIT_BUSY_MS: "5" });
+    expect(ending(out)).toBe(
+      "Apex tests FAILED:\n- 6 classes got no answer: AlphaTest, BetaTest, CTest, DTest, ETest and 1 more\n"
+    );
+  });
+
   it("fails the run when a class runs no tests", async () => {
     behave.run = (name, res) =>
       reply(res, 200, {
