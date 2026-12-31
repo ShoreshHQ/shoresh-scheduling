@@ -203,6 +203,16 @@ One COUNTEREXAMPLE FOUND among these (the stand-in, above). Known shortfalls els
 
 Dragging and keys (kind G) is also stories only, but its browser walks exercise real gestures.
 
+## 4. Kinds of mistake stopped at their cause
+
+Each kind gets a guard that makes it impossible or catches it before a push, proven by putting the
+original mistake back. These cover every area, Elective Seats and Clear included.
+
+| Kind                                                                                                                                             | Guard                                                                                                                                                                                                                                                                                                                                 | Proven by                                                                                              | Other instances |
+| ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | --------------- |
+| A test named in a rule's row that doesn't exist, e.g. a test class's name put between another class's method names (ELECT-5.9's row, 2026-12-30) | `node scripts/protocol-index.js --missing`, part of `npm run lint`, which runs before every push. The same check ran only in the Jest suite before, so it was found in review, not before the push. Its limits: a method that also exists in the wrong class passes, and a method after a `;` with no class named again isn't checked | A class name put back between ELECT-5.9's methods: lint fails naming both methods; restored, it passes | None on main    |
+| A bullet put in the middle of a paragraph (ADR 0018, 2026-12-30)                                                                                 | None: the stray sentence was joined onto a bullet's own line, so no blank line is missing and no Markdown rule sees it (markdownlint's MD032 checked and ruled out). A reader catches this one                                                                                                                                        |                                                                                                        | Not searched    |
+
 ## Not checked
 
 - No test was run; "guards" means the test exists by name, not that it would fail on a re-broken bug.
