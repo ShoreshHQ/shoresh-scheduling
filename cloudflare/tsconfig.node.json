@@ -24,6 +24,13 @@
     // The files a Worker can import (src/page/page.ts).
     "src/core/wasm.d.ts"
   ],
-  // Run by the Worker, not Node (tsconfig.json).
-  "exclude": ["local/worker.ts", "app/test/stand-ins-page.ts"]
+  // Run by the Worker, not Node (tsconfig.json). The last four are typed by tsconfig.phones-left.json.
+  "exclude": [
+    "local/worker.ts",
+    "app/test/stand-ins-page.ts",
+    "app/test/bar-walk.test.ts",
+    "app/test/seats-bar-walk.test.ts",
+    "app/test/seats-bar-first-walk.test.ts",
+    "app/test/phones-left.d.ts"
+  ]
 }

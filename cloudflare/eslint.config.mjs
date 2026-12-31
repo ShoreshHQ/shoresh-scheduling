@@ -127,6 +127,21 @@ const FOLDERS = {
   ]
 };
 
+// No program is started by one asked for while running.
+const LATE_START =
+  "ImportExpression[source.value=/^(node:)?(child_process|cluster)$|^(miniflare|wrangler)$|program\\.ts$/]";
+// Desktop only, no phones (Greg, 2026-11-10, 2026-12-30): a walk's window is set only through
+// app/test/chrome.ts, whose types refuse under 768 and touch.
+const PHONE_WAYS = [
+  "MemberExpression[property.name='setViewportSize']",
+  "MemberExpression[property.value='setViewportSize']",
+  "Property[key.name=/^(hasTouch|isMobile|viewport)$/]"
+].map((selector) => ({
+  selector,
+  message:
+    "Desktop only, no phones: set a walk's window with walked or resize (app/test/chrome.ts)."
+}));
+
 const startsNothing = (but = [], folderRules = []) => ({
   "no-restricted-imports": [
     "error",
@@ -182,6 +197,7 @@ export default defineConfig([
         project: [
           "./tsconfig.json",
           "./tsconfig.node.json",
+          "./tsconfig.phones-left.json",
           "./tsconfig.page.json",
           "./tsconfig.app.json"
         ],
@@ -193,10 +209,7 @@ export default defineConfig([
     rules: {
       ...startsNothing(),
       // The same, asked for while running.
-      "no-restricted-syntax": [
-        "error",
-        "ImportExpression[source.value=/^(node:)?(child_process|cluster)$|^(miniflare|wrangler)$|program\\.ts$/]"
-      ],
+      "no-restricted-syntax": ["error", LATE_START],
       // Every kind handled by name; a `default` can't hide a kind added later.
       "@typescript-eslint/switch-exhaustiveness-check": [
         "error",
@@ -235,6 +248,19 @@ export default defineConfig([
     // The screens read a refusal in Salesforce's own shape, which is not an Error.
     files: ["app/door/**"],
     rules: { "@typescript-eslint/only-throw-error": "off" }
+  },
+  {
+    files: ["app/test/**"],
+    // The last three: still to be moved (tsconfig.phones-left.json).
+    ignores: [
+      "app/test/chrome.ts",
+      "app/test/bar-walk.test.ts",
+      "app/test/seats-bar-walk.test.ts",
+      "app/test/seats-bar-first-walk.test.ts"
+    ],
+    rules: {
+      "no-restricted-syntax": ["error", LATE_START, ...PHONE_WAYS]
+    }
   },
   ...Object.entries(FOLDERS).map(([files, rule]) => ({
     files: [files],

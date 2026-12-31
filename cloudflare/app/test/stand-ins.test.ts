@@ -17,12 +17,18 @@ import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import type { Page } from "playwright-core";
 import { BUILT, script, versionIn } from "../build.ts";
-import { focused, picture, startChrome, type Chrome } from "./chrome.ts";
+import {
+  focused,
+  picture,
+  startChrome,
+  type Chrome,
+  type Size
+} from "./chrome.ts";
 
 const HERE = import.meta.dirname;
 const LWC = path.resolve(HERE, "../../../force-app/main/default/lwc");
 const OURS = path.join(HERE, "../lwc/lightning");
-const SIZE = { width: 1024, height: 768 };
+const SIZE: Size = { width: 1024, height: 768 };
 
 const camel = (name: string): string =>
   name.replace(/-(\w)/g, (_, letter: string) => letter.toUpperCase());

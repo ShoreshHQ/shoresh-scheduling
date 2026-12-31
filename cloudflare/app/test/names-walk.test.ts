@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Locator, Page } from "playwright-core";
-import { picture, useChrome } from "./chrome.ts";
+import { picture, useChrome, NARROWEST, resize } from "./chrome.ts";
 import { go, weekOn } from "./week-screens.ts";
 
 /** Every word drawn over two lines, in the cells of a schedule. */
@@ -53,8 +53,8 @@ describe("names, walked", () => {
   it("are never broken inside a word, from a small window to a large one", () =>
     chrome.walked({ width: 1440, height: 900 }, async (page) => {
       const { within } = await built(page);
-      for (const width of [900, 1440, 1920, 2560]) {
-        await page.setViewportSize({ width, height: 900 });
+      for (const width of [900, 1440, 1920, 2560] as const) {
+        await resize(page, { width, height: 900 });
         await page.waitForTimeout(300);
         assert.deepEqual(await brokenWords(within), [], String(width));
       }
@@ -75,8 +75,8 @@ describe("names, walked", () => {
         await go(page, "schedules");
         const name = page.locator(".cell_slim .cell-said:visible").first();
         await name.waitFor();
-        // A phone's width, where even a small camp's bunks need scrolling.
-        await page.setViewportSize({ width: 390, height: 844 });
+        // The narrowest window, where the camp's bunks need scrolling.
+        await resize(page, NARROWEST);
         for (const [at, scrolled] of [
           ["start", 0],
           ["middle", 200],
@@ -106,11 +106,11 @@ describe("names, walked", () => {
           assert.ok(word[0] >= view[0] && word[1] <= view[1], at);
         }
       },
-      { at: "try/small/" }
+      { at: "try/medium/" }
     ));
 
-  it("too long for their cell show whole once it is pressed, for a finger has no hover", () =>
-    chrome.walked({ width: 900, height: 844, touch: true }, async (page) => {
+  it("too long for their cell show whole once it is pressed", () =>
+    chrome.walked({ width: 900, height: 844 }, async (page) => {
       const { within } = await built(page);
       const cell = within
         .locator(".cell_activity")
@@ -128,7 +128,7 @@ describe("names, walked", () => {
         });
       }
       assert.equal(await cut(), true);
-      await cell.tap();
+      await cell.click();
       await page.waitForTimeout(300);
       await picture(page, "cut-name-pressed");
       assert.equal(await cut(), false);
@@ -139,8 +139,8 @@ describe("names, walked", () => {
       { width: 1440, height: 900 },
       async (page) => {
         const { within } = await built(page);
-        for (const width of [1920, 1440, 900]) {
-          await page.setViewportSize({ width, height: 900 });
+        for (const width of [1920, 1440, 900] as const) {
+          await resize(page, { width, height: 900 });
           await page.waitForTimeout(300);
           assert.deepEqual(await cutNames(within), {}, String(width));
           const zone = within.locator(".below");
@@ -230,10 +230,10 @@ describe("names, walked", () => {
           });
         assert.ok(above >= 2, `${String(above)} above the first row`);
         await inView(within, "generated");
-        await page.setViewportSize({ width: 390, height: 560 });
+        await resize(page, { width: 768, height: 560 });
         await page.waitForTimeout(400);
-        await inView(within, "generated-390");
-        await page.setViewportSize({ width: 1100, height: 560 });
+        await inView(within, "generated-768");
+        await resize(page, { width: 1100, height: 560 });
         // The keys bring a cell out from under the names, however tall those are.
         const zone = within.locator(".below");
         const clearOfNames = async (at: string): Promise<number> => {
@@ -289,7 +289,7 @@ describe("names, walked", () => {
         const saved = page.locator("c-schedules");
         await saved.locator("c-schedule-grid").first().waitFor();
         // No drawer of tiles there: only a shorter window leaves it something to scroll.
-        await page.setViewportSize({ width: 1100, height: 440 });
+        await resize(page, { width: 1100, height: 440 });
         await page.waitForTimeout(400);
         await inView(saved, "saved");
       },
@@ -337,7 +337,7 @@ describe("names, walked", () => {
           await face.evaluate((name) => name.scrollWidth <= name.clientWidth),
           "whole beside its pencil"
         );
-        await page.setViewportSize({ width: 900, height: 900 });
+        await resize(page, { width: 900, height: 900 });
         await page.waitForTimeout(300);
         await season.locator("button").click();
         const said = season.locator('[role="option"][aria-selected="true"]');
@@ -360,8 +360,8 @@ describe("names, walked", () => {
       await page.keyboard.press("Delete");
       const notice = page.locator('c-menu [data-id="setup-notice"]');
       await notice.waitFor();
-      for (const width of [900, 1100, 1440]) {
-        await page.setViewportSize({ width, height: 900 });
+      for (const width of [900, 1100, 1440] as const) {
+        await resize(page, { width, height: 900 });
         await page.waitForTimeout(300);
         await picture(page, `setup-notice-${String(width)}`);
         const spills = await notice.evaluate((foot) => {

@@ -7,11 +7,18 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Page } from "playwright-core";
 import { campWithTimes } from "../camps.ts";
-import { focused, picture, useChrome } from "./chrome.ts";
+import {
+  focused,
+  picture,
+  useChrome,
+  NARROWEST,
+  resize,
+  type Size
+} from "./chrome.ts";
 import { workbook, XLSX_TYPE, type Cells } from "./files.ts";
 import { room } from "./kept-in-tab.ts";
 
-const DESK = { width: 1440, height: 900 };
+const DESK: Size = { width: 1440, height: 900 };
 const HEAD = [
   "Camper",
   "Camper ID",
@@ -279,7 +286,7 @@ describe("a choices sheet imported in Chrome", () => {
       ));
   }
 
-  it("is answered by keyboard on a phone, the cursor kept at each step and after a refusal", () =>
+  it("is answered by keyboard in the narrowest window, the cursor kept at each step and after a refusal", () =>
     chrome.walked(DESK, async (page) => {
       await buildTheWeek(page);
       await openImport(page);
@@ -289,13 +296,11 @@ describe("a choices sheet imported in Chrome", () => {
       const long =
         "Underwater Basket Weaving with Ms. Fizzlewick's Other Friends";
       const at = async (name: string): Promise<void> => {
-        for (const width of [320, 390]) {
-          await page.setViewportSize({ width, height: 844 });
-          await fits(page);
-        }
-        await picture(page, `choices-390-${name}`);
+        await resize(page, NARROWEST);
+        await fits(page);
+        await picture(page, `choices-768-${name}`);
       };
-      await page.setViewportSize({ width: 390, height: 844 });
+      await resize(page, NARROWEST);
       await page
         .locator("c-choices-import")
         .locator('[data-id="file"]')

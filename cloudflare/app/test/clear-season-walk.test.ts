@@ -6,13 +6,13 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Page } from "playwright-core";
 import { BUILT } from "../build.ts";
-import { picture, useChrome } from "./chrome.ts";
+import { picture, useChrome, resize, type Size } from "./chrome.ts";
 import { measures } from "./measures.ts";
 import { go, weekOn } from "./week-screens.ts";
 
 const WEEKS = 8;
-const WIDTHS = [1440, 768, 390] as const;
-const DESK = { width: 1440, height: 900 };
+const WIDTHS = [1440, 768] as const;
+const DESK: Size = { width: 1440, height: 900 };
 const id = (name: string): string => `[data-id="${name}"]:visible`;
 
 async function pickWeek(page: Page, nth: number): Promise<void> {
@@ -66,7 +66,7 @@ describe("Clear on a season of eight weeks, walked", () => {
         const beside: Record<number, Record<string, string>> = {};
         const tray: Record<number, number> = {};
         for (const width of WIDTHS) {
-          await page.setViewportSize({ width, height: 844 });
+          await resize(page, { width, height: 844 });
           await page.waitForTimeout(500);
           beside[width] = await measures(page, ".bar", {
             week: ".grid_header .head:not(.corner)",
@@ -81,7 +81,7 @@ describe("Clear on a season of eight weeks, walked", () => {
           );
           await picture(page, `16-season-schedule-${String(width)}`);
         }
-        await page.setViewportSize(DESK);
+        await resize(page, DESK);
 
         await go(page, "electiveSeats");
         const says = page.locator(id("status"));
@@ -114,7 +114,7 @@ describe("Clear on a season of eight weeks, walked", () => {
 
         const laid: [number, object, object][] = [];
         for (const width of WIDTHS) {
-          await page.setViewportSize({ width, height: 844 });
+          await resize(page, { width, height: 844 });
           await page.waitForTimeout(500);
           await picture(page, `16-season-clear-${String(width)}`);
           const cut = await table
@@ -179,11 +179,11 @@ describe("Clear on a season of eight weeks, walked", () => {
           laid.map(([width, , there]) => [width, there])
         );
 
-        // A phone: the weeks go sideways to the last one, and the labels stay where they are.
+        // The narrowest window: the weeks go sideways to the last one, and the labels stay where they are.
         const inView = async (): Promise<void> => {
           for (const count of await stays.locator(".clear-count").all()) {
             const box = await count.boundingBox();
-            assert.ok(box !== null && box.x > 130 && box.x + box.width < 370);
+            assert.ok(box !== null && box.x > 130 && box.x + box.width < 748);
           }
         };
         await inView();
@@ -193,7 +193,7 @@ describe("Clear on a season of eight weeks, walked", () => {
           one.scrollLeft = one.scrollWidth;
         });
         await page.waitForTimeout(300);
-        await picture(page, "16-season-clear-390-last-week");
+        await picture(page, "16-season-clear-768-last-week");
         await inView();
         const [held, end] = [
           await label.boundingBox(),
@@ -201,9 +201,9 @@ describe("Clear on a season of eight weeks, walked", () => {
         ];
         assert.ok(held !== null && end !== null);
         assert.ok(held.x >= 0 && held.x < 40, `label at ${String(held.x)}`);
-        assert.ok(end.x > held.x + held.width && end.x + end.width <= 390);
+        assert.ok(end.x > held.x + held.width && end.x + end.width <= 768);
 
-        await page.setViewportSize(DESK);
+        await resize(page, DESK);
         await page.locator(id("clear-go")).click();
         await says.getByText(/^Cleared .+ campers\.$/).waitFor();
       },

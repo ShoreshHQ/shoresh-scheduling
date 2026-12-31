@@ -398,9 +398,9 @@ Recommended:Security`), and fails on moderate (3) or worse. A second step runs t
   not read at all (`connect/view`, `cloudflare/page`, `cloudflare/trial`, the app's stand-ins in
   `cloudflare/app/lwc`), or how a screen is laid out (overlap, cut words, a sideways page, a
   message that moves the grid). Only the kinds of value above, and the colours, are read. Whether a screen looks right is judged
-  from pictures at 1440 and 390 wide, beside Generated Schedule.
+  from pictures at 1440 and 768 wide, beside Generated Schedule.
   The real-screen walk `cloudflare/app/test/fit-walk.ts` (its states are in `fit-walk-*.test.ts`) reads some of what the style check
-  cannot, from the page as drawn, at 1440 and 390: a button beside its field level with it and its
+  cannot, from the page as drawn, at 1440 and 768 (Desktop only, no phones (Greg, 2026-11-10, 2026-12-30); 768 is the narrowest): a button beside its field level with it and its
   words in the middle, no button on its own under 32 px (only the bar's items are compact),
   everything in a bar on one line and a lone arrow level with its box, a refusal or an import's
   message read whole, and no page wider than its window. It keeps a picture of each state when
@@ -610,7 +610,7 @@ counts in "LWC Jest and Code Analyzer" the same way. Salesforce's package and sc
 ## The real screens on a plain page ("The real screens, walked")
 
 `cloudflare/app/README.md`. The job builds today's Lightning components as a plain web page, then uses
-it in the machine's own Chrome by mouse, by keyboard alone and by touch: rename a group, generate a
+it in the machine's own Chrome by mouse and by keyboard alone: rename a group, generate a
 week, reload. It passes only if the browser complains of nothing, under the page's own strict policy.
 The build itself stops when Salesforce's engine no longer has the three lines it swaps, or when a
 part of others' work has no licence to ship. Each test file, and the job, has a time limit. The

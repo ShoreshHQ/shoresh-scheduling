@@ -16,12 +16,48 @@ const { chromium } = createRequire(
 /** No step waits longer: a page that hangs fails its test, by name. */
 const LONGEST_STEP = 20_000;
 
-export interface Size {
-  readonly width: number;
-  readonly height: number;
-  /** A phone's or tablet's: touch, and no mouse. */
-  readonly touch?: boolean;
+/**
+ * Desktop only, no phones (Greg, 2026-11-10, 2026-12-30); 768 is the narrowest. A walk's window is one
+ * of these widths, and has no touch: anything else does not compile (`npm run types`). A new width goes
+ * in this list only at 768 or more. The lint rules refuse a window set any other way.
+ */
+export interface WalkWidths {
+  768: true;
+  800: true;
+  850: true;
+  900: true;
+  1024: true;
+  1100: true;
+  1180: true;
+  1200: true;
+  1440: true;
+  1920: true;
+  2560: true;
 }
+/** Empty: there is no touch to ask for (phones-left.d.ts adds to it, for the walks not yet moved). */
+export interface WalkTouch {
+  readonly none?: never;
+}
+export type Width = keyof WalkWidths;
+
+export interface Size {
+  readonly width: Width;
+  readonly height: number;
+  readonly touch?: WalkTouch[keyof WalkTouch];
+}
+
+/** The narrowest window there is. */
+export const NARROWEST: Size = { width: 768, height: 1024 };
+
+/** A width a walk works out as it goes, refused under 768. */
+export function worked(width: number): Width {
+  assert.ok(width >= 768, `${String(width)} wide: 768 is the narrowest`);
+  return width as Width;
+}
+
+/** The only way a walk changes its window's size. */
+export const resize = (page: Page, { width, height }: Size): Promise<void> =>
+  page.setViewportSize({ width, height });
 
 export interface Chrome {
   /**
@@ -60,7 +96,7 @@ export async function startChrome(
   }
   return {
     async walked(
-      { width, height, touch = false },
+      { width, height, touch },
       walk,
       {
         allowed = [],
@@ -71,8 +107,8 @@ export async function startChrome(
     ) {
       const context = await browser.newContext({
         viewport: { width, height },
-        hasTouch: touch,
-        isMobile: touch
+        hasTouch: Boolean(touch),
+        isMobile: Boolean(touch)
       });
       try {
         const page = await context.newPage();

@@ -8,12 +8,12 @@ import { describe, it } from "node:test";
 import type { Page } from "playwright-core";
 import { bytesOf } from "../page/file-bytes.ts";
 import { workbookWith, zipOf } from "../../test/zips.ts";
-import { picture, useChrome } from "./chrome.ts";
+import { picture, useChrome, type Size } from "./chrome.ts";
 import { keptIn } from "./kept-in-tab.ts";
 import { workbook, XLSX_TYPE, type Cells } from "./files.ts";
 
 const MB = 1024 * 1024;
-const DESK = { width: 1440, height: 900 };
+const DESK: Size = { width: 1440, height: 900 };
 const csv = (rows: Cells): string =>
   rows
     .map((row) =>

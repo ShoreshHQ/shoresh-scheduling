@@ -5,10 +5,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Page } from "playwright-core";
-import { picture, useChrome } from "./chrome.ts";
+import { picture, useChrome, type Size } from "./chrome.ts";
 import { go, weekOn } from "./week-screens.ts";
 
-const DESK = { width: 1440, height: 900 };
+const DESK: Size = { width: 1440, height: 900 };
 const FILE = [
   "Time,Red,Gold",
   "9:00 AM - 9:45 AM,Swim,Tug of war",

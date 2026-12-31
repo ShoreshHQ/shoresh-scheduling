@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Locator } from "playwright-core";
-import { picture, useChrome } from "./chrome.ts";
+import { picture, useChrome, resize } from "./chrome.ts";
 import { go, weekOn } from "./week-screens.ts";
 
 /** Whether all of it shows: inside the window, with nothing over any corner. */
@@ -25,7 +25,7 @@ const inFull = (list: Locator): Promise<boolean> =>
 describe("the drawer's Filter, walked", () => {
   const chrome = useChrome();
 
-  for (const width of [1440, 390, 320]) {
+  for (const width of [1440, 768] as const) {
     it(`shows only what is short of its goal, at ${String(width)}`, () =>
       chrome.walked(
         { width: 1440, height: 900 },
@@ -34,7 +34,7 @@ describe("the drawer's Filter, walked", () => {
           await page.locator('[data-id="generate"]').click();
           const { within, cells } = weekOn(page, "generated-schedule");
           await cells.first().waitFor();
-          await page.setViewportSize({ width, height: 900 });
+          await resize(page, { width, height: 900 });
           await page.waitForTimeout(500);
           const drawer = within.locator("c-build-palette");
           const box = drawer.locator('[data-id="palette-filter"]');
@@ -85,7 +85,7 @@ describe("the drawer's Filter, walked", () => {
                 return at !== null && each.contains(at);
               });
             });
-          assert.ok(reach, "a finger has 24 px for the row");
+          assert.ok(reach, "the row has 24 px to press");
           const said = await list.innerText();
           assert.match(said, /^Short\s+\d+$/);
           const count = Number(/\d+/.exec(said)?.[0]);

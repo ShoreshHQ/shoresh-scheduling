@@ -101,8 +101,7 @@ export function weekOn(page: Page, screen: string) {
       }
       assert.deepEqual(await all(), wanted);
     },
-    drag: (from: Locator, to: Locator, byFinger = false): Promise<void> =>
-      dragTo(page, from, to, { byFinger }),
+    drag: (from: Locator, to: Locator): Promise<void> => dragTo(page, from, to),
     /** A name typed into a cell; its first offer is taken. */
     async type(key: string, name: string): Promise<void> {
       await at(key).focus();

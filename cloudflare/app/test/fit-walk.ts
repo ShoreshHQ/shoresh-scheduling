@@ -1,5 +1,5 @@
 /**
- * The screens that carry the shared look (c/tokens), at a desk's width and a phone's: each state
+ * The screens that carry the shared look (c/tokens), at a desk's width and the narrowest: each state
  * drawn, kept as a picture when PICTURES=<folder> says where, and checked that it all fits (FITS
  * below). The pictures are how a person judges the look, beside Generated Schedule; the checks
  * are what a person would have to see to know a button sits low or a message is cut.
@@ -10,11 +10,10 @@ import path from "node:path";
 import { describe } from "node:test";
 import type { Locator, Page } from "playwright-core";
 import { notYet } from "../../test/app-doors.ts";
-import { useChrome, type Chrome, type Size } from "./chrome.ts";
+import { useChrome, type Chrome, type Size, NARROWEST } from "./chrome.ts";
 import { weekOn } from "./week-screens.ts";
 
 export const DESK: Size = { width: 1440, height: 900 };
-export const PHONE: Size = { width: 390, height: 844, touch: true };
 export const LEARNED = notYet(
   "LearnedController.getLearned",
   "LearnedController.getLearnedHistory"
@@ -113,7 +112,7 @@ export const FITS = `(() => {
   for (const el of items) {
     const lone = el.querySelector("svg");
     if (!lone || seen(el) || !shown(lone)) continue;
-    // Its words sit over a bar's arrows on a phone, so the box's middle is lifted by half its foot.
+    // Its words sit over a narrow bar's arrows, so the box's middle is lifted by half its foot.
     const lifted = middle(el) - parseFloat(getComputedStyle(el).paddingBottom) / 2;
     if (Math.abs(middle(lone) - lifted) > 3) {
       problems.push("an arrow is " + Math.round(middle(lone) - lifted) + " px off the middle of its box: " + named(el));
@@ -124,7 +123,7 @@ export const FITS = `(() => {
     const words = (note.shadowRoot || note).querySelector(".words");
     if (!words) {
       problems.push("a message has no words to read: " + named(note));
-    } else if (window.innerWidth <= 480 && words.scrollWidth > words.clientWidth + 1) {
+    } else if (window.innerWidth <= ${String(NARROWEST.width)} && words.scrollWidth > words.clientWidth + 1) {
       problems.push("a message is cut: " + named(note));
     }
   }
@@ -237,20 +236,12 @@ export async function shot(
   }
 }
 
-export const menuRow = (page: Page) =>
-  page.getByRole("button", { name: /^Menu/ });
-/** To a screen by its menu, opened first where the page is narrow. */
+/** To a screen by its menu. */
 export async function to(page: Page, screen: string): Promise<void> {
-  if (await menuRow(page).isVisible()) {
-    await menuRow(page).click();
-  }
   await page.locator(`c-menu [data-screen="${screen}"]`).click();
   await page.waitForTimeout(500);
 }
 export async function toNamed(page: Page, name: string): Promise<void> {
-  if (await menuRow(page).isVisible()) {
-    await menuRow(page).click();
-  }
   await page.locator("c-menu").getByText(name, { exact: true }).click();
   await page.waitForTimeout(700);
 }
@@ -326,7 +317,7 @@ export const LEARNED_ROWS = [
   }
 }));
 
-/** Each state of a group walked at a desk's width and at a phone's, and every one checked. */
+/** Each state of a group walked at a desk's width and at the narrowest, and every one checked. */
 export function fitWalk(
   group: string,
   define: (here: {
@@ -344,7 +335,7 @@ export function fitWalk(
     const chrome = useChrome();
     for (const [w, size] of [
       ["1440", DESK],
-      ["390", PHONE]
+      ["768", NARROWEST]
     ] as const) {
       define({
         w,
