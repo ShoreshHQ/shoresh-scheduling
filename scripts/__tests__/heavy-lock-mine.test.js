@@ -103,6 +103,20 @@ describe("a test run outside a turn", () => {
     }
   );
 
+  it("goes through with another clock than the turn was taken with", () => {
+    const zones = [{ TZ: "UTC" }, { TZ: "Asia/Tokyo" }, {}];
+    for (const taken of zones) {
+      expect(sh(["wait", TREE, "tests"], taken).status).toBe(0);
+      for (const asked of zones)
+        expect([taken, asked, load(asked).stdout]).toEqual([
+          taken,
+          asked,
+          "ran\n"
+        ]);
+      expect(sh(["release", TREE]).status).toBe(0);
+    }
+  });
+
   it("is refused while a helper of the same session, in another worktree, has the turn", () => {
     expect(sh(["take", "elsewhere", "tests"]).status).toBe(0);
     expect(load().status).toBe(1);

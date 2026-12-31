@@ -151,6 +151,6 @@ describe("CI-13: the online app's tests run when anything they read changes", ()
     }
     expect(CI.jobs.static.needs).toContain("worker-changes");
     const run = CI.jobs.static.steps[0].run;
-    expect(run).toContain('"$WORKER_RUN" != "no"');
+    expect(run).toContain('"$WORKER_RESULT" "$WORKER_RUN" app');
   });
 });

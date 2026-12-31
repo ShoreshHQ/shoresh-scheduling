@@ -16,16 +16,20 @@ const MAC = workflow("ci-mac.yml");
 const CI = workflow("ci.yml");
 
 describe("CI-11: the Mac checks' own workflow", () => {
+  // The Mac's connector job has one system and one Node, written out (its name below says why).
+  const onMac = (steps) =>
+    JSON.parse(
+      JSON.stringify(steps)
+        .replace('"${{ matrix.node }}"', "22")
+        .replace(/\$\{\{ matrix\.os == 'windows-2025' [^}]*\}\}/, "")
+    );
+
   it("runs the same steps as the other systems' checks", () => {
     for (const id of ["connector", "core-engine"]) {
-      expect(MAC.jobs[id].steps).toEqual(CI.jobs[id].steps);
+      expect(MAC.jobs[id].steps).toEqual(onMac(CI.jobs[id].steps));
       expect(MAC.jobs[id].env).toEqual(CI.jobs[id].env);
       expect(MAC.jobs[id].defaults).toEqual(CI.jobs[id].defaults);
-      // The Mac's core job is a required check, so unlike the others it must run even when
-      // `once` fails (ci-once.test.js).
-      if (id !== "core-engine") {
-        expect(MAC.jobs[id].if).toEqual(CI.jobs[id].if);
-      } else {
+      if (id === "core-engine") {
         expect(MAC.jobs[id].if).toContain(
           "needs.core-changes.outputs.run != 'no'"
         );
@@ -45,10 +49,17 @@ describe("CI-11: the Mac checks' own workflow", () => {
 
   it("holds every Mac job, under the names main's ruleset P2 requires", () => {
     expect(JSON.stringify(CI.jobs)).not.toContain("macos");
-    expect(MAC.jobs.connector.strategy.matrix.os).toEqual(["macos-15"]);
-    expect(MAC.jobs.connector.name).toBe("Connector on ${{ matrix.os }}");
-    expect(MAC.jobs["core-engine"].name).toBe("Core engine on macos-15");
-    expect(MAC.jobs["core-engine"]["runs-on"]).toBe("macos-15");
+    // Written out, with no matrix: a job left out reports its name as it is written, and GitHub
+    // adds a matrix's values to it, so P2 would wait for a check that never comes.
+    for (const [id, name] of [
+      ["connector", "Connector on macos-15"],
+      ["core-engine", "Core engine on macos-15"]
+    ]) {
+      expect(MAC.jobs[id].name).toBe(name);
+      expect(MAC.jobs[id]["runs-on"]).toBe("macos-15");
+      expect(MAC.jobs[id].strategy).toBeUndefined();
+      expect(JSON.stringify(MAC.jobs[id])).not.toContain("matrix.");
+    }
   });
 
   it("is the workflow the rerun watches, by name", () => {

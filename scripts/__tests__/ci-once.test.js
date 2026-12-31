@@ -4,7 +4,8 @@ const path = require("path");
 const { execFileSync } = require("child_process");
 const yaml = require("js-yaml");
 const { createSeal } = require("./data/sealed-run");
-const { decide, decideOrg } = require("../ci-once");
+const { decide, decideOrg, standing } = require("../ci-once");
+const record = require("../ready-record");
 const { categorize } = require("../ci-pr-category");
 
 // CI-12 (docs/ci-setup.md): a push to main skips a workflow's work only when GitHub's own records
@@ -51,7 +52,7 @@ const world = () => ({
   total: undefined
 });
 
-const ask = (w, env = {}) => {
+const ask = (w, env = {}, leftOut = []) => {
   const api = (at) => {
     if (at.startsWith("git/commits/")) {
       const found = w.commits[at.slice("git/commits/".length)];
@@ -68,7 +69,12 @@ const ask = (w, env = {}) => {
     }
     throw new Error(`unexpected question ${at}`);
   };
-  return decide({ env: { ...ENV, ...env }, workflow: "ci.yml", api });
+  return decide({
+    env: { ...ENV, ...env },
+    workflow: "ci.yml",
+    api,
+    leftOut
+  });
 };
 
 describe("CI-12: when a push to main runs nothing again", () => {
@@ -135,6 +141,20 @@ describe("CI-12: when a push to main runs nothing again", () => {
     });
   }
 
+  it("takes a run that left jobs out only when the record stands in for each", () => {
+    const w = world();
+    w.jobs = [
+      { name: "LWC Jest and Code Analyzer", conclusion: "success" },
+      { name: "LWC Jest", conclusion: "skipped" }
+    ];
+    expect(ask(w, {}, ["LWC Jest"]).skip).toBe(true);
+    expect(ask(w, {}, ["Real screens"]).skip).toBe(false);
+    for (const conclusion of ["failure", "cancelled", null]) {
+      w.jobs[1].conclusion = conclusion;
+      expect(ask(w, {}, ["LWC Jest"]).skip).toBe(false);
+    }
+  });
+
   it("runs everything on any event but a first run of a push to main", () => {
     for (const env of [
       { GITHUB_EVENT_NAME: "pull_request" },
@@ -171,7 +191,9 @@ describe("CI-12: when a push to main runs nothing again", () => {
     } finally {
       seal.finish();
     }
-    expect(out).toMatch(/^skip=no\nrun=\nwhy=could not tell/);
+    expect(out).toMatch(
+      /^skip=no\nrun=\nwhy=could not tell.*\nparts=\nrecord=could not tell.*\n$/
+    );
   });
 });
 
@@ -196,15 +218,17 @@ describe("CI-12: how the workflows use it", () => {
       );
     });
 
-    it(`${name}: the question is asked with read access only, on pushes, by the tested script`, () => {
+    it(`${name}: the question is asked with read access only, on a push or a pull request to main`, () => {
       const { once } = flow.jobs;
       expect(once.if).toBeUndefined();
       expect(once.needs).toBeUndefined();
-      expect(once.permissions).toEqual({ actions: "read", contents: "read" });
-      for (const step of once.steps)
-        expect(step.if).toBe("github.event_name == 'push'");
+      expect(once.permissions).toEqual({
+        actions: "read",
+        contents: "read",
+        statuses: "read"
+      });
       expect(once.steps[1].run).toContain(
-        `node scripts/ci-once.js ${name}) || answer="skip=no"`
+        `node "$from/ci-once.js" ${name}) || answer="skip=no"`
       );
       // Nothing of GitHub's context goes into the shell's text.
       for (const step of once.steps)
@@ -219,9 +243,14 @@ describe("CI-12: how the workflows use it", () => {
           true
         ]);
         const needs = [job.needs].flat();
+        const ownWord = /always\(\)|!cancelled\(\)/.test(job.if || "");
         // A job with no status function is skipped with whatever it needs; one that has one, or
-        // needs `once` itself, must say so.
-        if (needs.includes("once") && id !== "static") {
+        // needs `once` alone, must say so.
+        if (
+          needs.includes("once") &&
+          (ownWord || needs.length === 1) &&
+          id !== "static"
+        ) {
           expect([id, job.if]).toEqual([
             id,
             expect.stringContaining("needs.once.outputs.skip != 'yes'")
@@ -237,65 +266,289 @@ describe("CI-12: how the workflows use it", () => {
 
   it("ci.yml's summary passes a skip only when the question itself passed", () => {
     const step = load("ci.yml").jobs.static.steps[0];
+    const results = Object.keys(step.env).filter((k) => k.endsWith("_RESULT"));
+    const all = (result) =>
+      Object.fromEntries(results.map((name) => [name, result]));
+    const needed = (word) => ({
+      CORE_RUN: word,
+      SCREENS_RUN: word,
+      WORKER_RUN: word
+    });
     const run = (env) => {
-      const results = "success success success success success success";
-      const script = step.run.replace(/\$\{[A-Z_]+:-[a-z]+\}/g, "x").toString();
       try {
-        execFileSync("/bin/bash", ["-e", "-c", script], {
+        return execFileSync("/bin/bash", ["-e", "-c", step.run], {
+          encoding: "utf8",
           stdio: "pipe",
           timeout: 30000,
-          env: {
-            RESULTS: results,
-            CORE_RUN: "yes",
-            CORE_RESULTS: "success success success",
-            SCREENS_RUN: "yes",
-            SCREENS_RESULT: "success",
-            WORKER_RUN: "yes",
-            WORKER_RESULT: "success",
-            ...env
-          }
+          env: { ...all("success"), ...needed("yes"), ...env }
         });
-        return true;
       } catch {
         return false;
       }
     };
-    const skipped = {
-      RESULTS: "skipped skipped skipped skipped skipped skipped",
-      CORE_RESULTS: "skipped skipped skipped",
-      SCREENS_RESULT: "skipped",
-      WORKER_RESULT: "skipped",
-      WORKER_RUN: "",
-      CORE_RUN: "",
-      SCREENS_RUN: ""
+    const passes = (env) => run(env) !== false;
+    const skipped = { ...all("skipped"), ...needed("") };
+    const once = (ONCE_RESULT, ALREADY) => ({ ONCE_RESULT, ALREADY });
+    expect(passes({ ...skipped, ...once("success", "yes") })).toBe(true);
+    expect(passes({ ...skipped, ...once("failure", "yes") })).toBe(false);
+    expect(passes({ ...skipped, ...once("success", "no") })).toBe(false);
+    expect(passes({ ...skipped, ...once("skipped", "") })).toBe(false);
+    expect(passes({})).toBe(true);
+    // Each result counts, and a job may be left out only where that is allowed.
+    const spared = {
+      CORE_ENGINE_RESULT: "CORE_RUN",
+      CORE_WASM_RESULT: "CORE_RUN",
+      WORKER_RESULT: "WORKER_RUN",
+      SCREENS_RESULT: "SCREENS_RUN"
     };
-    expect(run({ ...skipped, ALREADY: "yes", ONCE_RESULT: "success" })).toBe(
-      true
+    const part = {
+      JEST_RESULT: "jest",
+      NAMES_RESULT: "names",
+      FILES_RESULT: "files",
+      WORKER_RESULT: "app",
+      SCREENS_RESULT: "walk"
+    };
+    const every = Object.keys(record.PARTS).join(" ");
+    for (const name of results) {
+      for (const bad of ["failure", "cancelled", "", "skipped"])
+        expect([name, bad, passes({ [name]: bad })]).toEqual([
+          name,
+          bad,
+          false
+        ]);
+      const says = spared[name];
+      const out = (env) => passes({ [name]: "skipped", ...env });
+      expect([name, out(needed("no"))]).toEqual([name, Boolean(says)]);
+      if (says) expect(out({ [says]: "" })).toBe(false);
+      // The record: only for its own part, only a job left out, only when the question passed.
+      const covers = part[name];
+      expect([name, out({ PARTS: every })]).toEqual([name, Boolean(covers)]);
+      if (!covers) continue;
+      expect(out({ PARTS: covers })).toBe(true);
+      expect(out({ PARTS: every.replace(covers, "") })).toBe(false);
+      expect(out({ PARTS: every, ONCE_RESULT: "failure" })).toBe(false);
+      expect(passes({ [name]: "failure", PARTS: every })).toBe(false);
+      expect(
+        run({ [name]: "skipped", PARTS: covers, RECORD: "commit abc" })
+      ).toContain("commit abc");
+    }
+    expect(results).toEqual(
+      expect.arrayContaining([...Object.keys(spared), ...Object.keys(part)])
     );
-    expect(run({ ...skipped, ALREADY: "yes", ONCE_RESULT: "failure" })).toBe(
-      false
+    // Every job it waits for is one of those results.
+    const { needs } = load("ci.yml").jobs.static;
+    for (const id of needs)
+      expect(JSON.stringify(step.env)).toContain(`needs.${id}.result `);
+    expect(results).toHaveLength(needs.length);
+  });
+});
+
+describe("CI-15: when a record on the commit stands in for GitHub's jobs", () => {
+  const FILES = { "docs/a.md": "d1", "scripts/ready.js": "r1" };
+  const world = () => ({
+    commits: {
+      [TESTED]: {
+        tree: { sha: TREE },
+        parents: [{ sha: BASE }, { sha: HEAD }]
+      },
+      [HEAD]: { tree: { sha: TREE }, parents: [{ sha: BASE }] }
+    },
+    trees: { [BASE]: { ...FILES }, [TREE]: { ...FILES, "docs/a.md": "d2" } },
+    statuses: [
+      {
+        id: 5,
+        context: record.CONTEXT,
+        state: "success",
+        creator: { login: "someone", type: "User" },
+        description: record.describe({
+          tree: TREE,
+          main: BASE,
+          parts: ["jest", "walk"]
+        })
+      }
+    ],
+    permission: "write"
+  });
+  const PR = {
+    GITHUB_EVENT_NAME: "pull_request",
+    GITHUB_RUN_ATTEMPT: "1",
+    GITHUB_REPOSITORY: REPO,
+    GITHUB_REF: "refs/pull/12/merge",
+    GITHUB_SHA: TESTED,
+    HEAD_SHA: HEAD,
+    HEAD_REPO: REPO
+  };
+  const ask = (w, env = {}) =>
+    standing({
+      env: { ...PR, ...env },
+      record,
+      api: (at) => {
+        if (/^commits\/\w+\/statuses\?/.test(at)) return w.statuses;
+        if (at === "collaborators/someone/permission")
+          return { permission: w.permission };
+        const [, kind, id] = /^git\/(commits|trees)\/(\w+)/.exec(at) || [];
+        if (kind === "commits" && w.commits[id]) return w.commits[id];
+        if (kind === "trees" && w.trees[id]) {
+          return {
+            truncated: Boolean(w.truncated),
+            tree: Object.entries(w.trees[id]).map(([file, blob]) => ({
+              path: file,
+              sha: blob,
+              mode: "100644",
+              type: "blob"
+            }))
+          };
+        }
+        throw new Error("HTTP 404");
+      }
+    });
+
+  it("for the parts it names, saying which commit and files", () => {
+    const answer = ask(world());
+    expect(answer.parts).toEqual(["jest", "walk"]);
+    expect(answer.why).toContain(HEAD);
+    expect(answer.why).toContain(TREE);
+    expect(answer.why).not.toContain("someone");
+  });
+
+  it("for the push that merges it, on the same files", () => {
+    const push = {
+      GITHUB_EVENT_NAME: "push",
+      GITHUB_REF: "refs/heads/main",
+      HEAD_SHA: "",
+      HEAD_REPO: ""
+    };
+    expect(ask(world(), push).parts).toEqual(["jest", "walk"]);
+    expect(ask(world(), { ...push, GITHUB_REF: "refs/heads/x" }).parts).toEqual(
+      []
     );
-    expect(run({ ...skipped, ALREADY: "no", ONCE_RESULT: "success" })).toBe(
-      false
+  });
+
+  const status = (w) => w.statuses[0];
+  const says = (more) =>
+    record.describe({ tree: TREE, main: BASE, parts: ["jest"], ...more });
+  const planted = {
+    "no status": (w) => (w.statuses = []),
+    "another status": (w) => (status(w).context = "Something else"),
+    "a status that failed": (w) => (status(w).state = "failure"),
+    "a status still going": (w) => (status(w).state = "pending"),
+    "a newer status that takes it back": (w) =>
+      w.statuses.push({ ...status(w), id: 6, state: "error" }),
+    "a record of other files": (w) =>
+      (status(w).description = says({ tree: OTHER })),
+    "a record made on another main": (w) =>
+      (status(w).description = says({ main: OTHER })),
+    "another format": (w) =>
+      (status(w).description = says().replace("ready1", "ready9")),
+    "a status set by a program": (w) => (status(w).creator.type = "Bot"),
+    "a status by nobody": (w) => (status(w).creator = null),
+    "someone who can only read": (w) => (w.permission = "read"),
+    "someone GitHub says nothing of": (w) => delete w.permission,
+    "a merge whose files aren't the head's": (w) => {
+      w.commits[TESTED].tree.sha = OTHER;
+      w.trees[OTHER] = w.trees[TREE];
+    },
+    "a head whose files aren't the record's": (w) =>
+      (w.commits[HEAD].tree.sha = OTHER),
+    "main moved on, with the same files": (w) => {
+      w.commits[TESTED].parents[0].sha = OTHER;
+      w.trees[OTHER] = w.trees[BASE];
+    },
+    // A record is on that other head too, so only the head itself tells them apart.
+    "a merge of another head": (w) => {
+      w.commits[TESTED].parents[1].sha = OTHER;
+      w.commits[OTHER] = w.commits[HEAD];
+    },
+    "a tested commit that isn't a merge": (w) =>
+      w.commits[TESTED].parents.pop(),
+    "a change to ready itself": (w) =>
+      (w.trees[TREE]["scripts/ready.js"] = "r2"),
+    "a change to a workflow": (w) =>
+      (w.trees[TREE][".github/workflows/ci.yml"] = "w"),
+    "a change to what every test loads first": (w) =>
+      (w.trees[TREE]["skills/helper-brief/in-turn.js"] = "x"),
+    "a file nobody has placed": (w) => (w.trees[TREE]["tools/new.js"] = "x"),
+    "a workflow taken out": (w) =>
+      (w.trees[BASE][".github/workflows/old.yml"] = "w"),
+    "a file list cut short": (w) => (w.truncated = true),
+    "a commit GitHub can't show": (w) => delete w.commits[TESTED]
+  };
+  for (const [name, plant] of Object.entries(planted)) {
+    it(`runs everything for ${name}`, () => {
+      const w = world();
+      plant(w);
+      let answer;
+      try {
+        answer = ask(w);
+      } catch {
+        return; // an unanswered question: the command says no parts
+      }
+      expect(answer.parts).toEqual([]);
+    });
+  }
+
+  it("runs everything for a fork, a run started again, a nightly or a by-hand run", () => {
+    for (const env of [
+      { HEAD_REPO: "x/r" },
+      { HEAD_REPO: "" },
+      { GITHUB_RUN_ATTEMPT: "2" },
+      { GITHUB_EVENT_NAME: "schedule" },
+      { GITHUB_EVENT_NAME: "workflow_dispatch" }
+    ])
+      expect([env, ask(world(), env).parts]).toEqual([env, []]);
+  });
+
+  // The step's own lines, in a clone where main and the pull request have different judges.
+  const answerWith = (event, mainHasIt) => {
+    const step = yaml
+      .load(
+        fs.readFileSync(
+          path.join(__dirname, "..", "..", ".github/workflows/ci.yml"),
+          "utf8"
+        )
+      )
+      .jobs.once.steps.find((s) => s.id === "decide");
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-record-"));
+    const judge = (who) =>
+      `require("./ready-record.js");console.log("skip=no\\nparts=${who}")`;
+    const put = (folder, who) => {
+      fs.mkdirSync(path.join(dir, folder), { recursive: true });
+      fs.writeFileSync(path.join(dir, folder, "ci-once.js"), judge(who));
+      fs.writeFileSync(path.join(dir, folder, "ready-record.js"), "");
+    };
+    put("scripts", "own");
+    put("main", "mains");
+    const seal = createSeal();
+    seal.expect(
+      "git",
+      `#!/bin/sh\ncase "$*" in "show HEAD^1:scripts/"*) ${mainHasIt ? `cat "${dir}/main/\${2##*/}"` : "exit 1"} ;; *) exit 99 ;; esac\n`
     );
-    expect(run({ ...skipped, ALREADY: "", ONCE_RESULT: "skipped" })).toBe(
-      false
-    );
-    expect(run({ ALREADY: "", ONCE_RESULT: "success" })).toBe(true);
-    expect(run({ ALREADY: "", ONCE_RESULT: "failure" })).toBe(false);
-    // The Worker's job may be skipped only when the change was said not to need it.
-    const worker = (WORKER_RUN) =>
-      run({
-        ALREADY: "",
-        ONCE_RESULT: "success",
-        WORKER_RUN,
-        WORKER_RESULT: "skipped"
+    seal.replace("node", `#!/bin/sh\nexec "${process.execPath}" "$@"\n`);
+    const out = path.join(dir, "out");
+    fs.writeFileSync(out, "");
+    try {
+      execFileSync("/bin/bash", ["-e", "-c", step.run], {
+        cwd: dir,
+        stdio: "pipe",
+        timeout: 30000,
+        env: seal.env({
+          RUNNER_TEMP: dir,
+          GITHUB_EVENT_NAME: event,
+          GITHUB_OUTPUT: out,
+          GITHUB_STEP_SUMMARY: path.join(dir, "summary")
+        })
       });
-    expect([worker("yes"), worker(""), worker("no")]).toEqual([
-      false,
-      false,
-      true
-    ]);
+      return fs.readFileSync(out, "utf8");
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+      seal.finish();
+    }
+  };
+
+  it("judges a pull request by main's copy, and by none when main has none", () => {
+    expect(answerWith("pull_request", true)).toBe("skip=no\nparts=mains\n");
+    expect(answerWith("pull_request", false)).toBe("skip=no\n");
+    expect(answerWith("push", false)).toBe("skip=no\nparts=own\n");
   });
 });
 

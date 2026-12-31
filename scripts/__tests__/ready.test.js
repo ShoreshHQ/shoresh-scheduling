@@ -580,7 +580,8 @@ describe("CI-13: when a pass is recorded", () => {
     const ready = require(process.argv[2]);
     const mode = process.argv[3];
     let ctx;
-    const make = () => (ctx = {
+    const make = (root, main, prBody) => (ctx = {
+      main, prBody,
       tmp: fs.mkdtempSync(require("os").tmpdir() + "/d-"),
       // Read once the steps are over: an edit that lands after the last of them.
       get filters() {
@@ -610,7 +611,20 @@ describe("CI-13: when a pass is recorded", () => {
         "['-c','user.name=t','-c','user.email=t@e', ...a]);" +
         "require('fs').writeFileSync('new', '');g('add','-A');g('commit','-qm','mid')")
     }[mode] || say("second");
-    const work = () => [
+    // The checks that stand in for GitHub's walk and Mac core, with the files chosen by the test.
+    const chosen = (name) => (process.env[name] || "").split(",").filter(Boolean);
+    const standIns = () => [
+      piece("walk", { all: () => new Set(["w1", "w2"]), select: () => new Set(chosen("PICKED")),
+        each: (u) => say("walk-" + u, mode === "parts-fail" && u === "w2" ? "process.exit(1)" : "") }),
+      piece("cargo fmt", { all: () => new Set(["cargo fmt"]) }),
+      piece("cargo clippy", { all: () => new Set(["cargo clippy"]) }),
+      ...(chosen("CARGO").length ? [piece("cargo test", { all: () => new Set(["cargo test"]) })] : [])
+    ];
+    // The real check of the coverage floors, in a small repository that holds what it reads.
+    const real = (kind) => ready.pieces({ ...ctx, root: process.cwd(), seconds: [], filters: {} })
+      .filter((p) => p.kind === kind);
+    const work = () => mode === "floors" ? real("coverage floors only go up")
+      : mode.startsWith("parts") ? standIns() : [
       piece("first", { steps: () => [say("first")] }),
       piece("second", {
         steps: () => {
@@ -734,6 +748,69 @@ describe("CI-13: when a pass is recorded", () => {
     git("add", "-A");
     git("commit", "-qm", file);
   };
+
+  it("says which parts passed whole here, and no part that only partly did", () => {
+    const parts = (mode, more, ...argv) => {
+      const out = drive(mode, ...argv, { env: more });
+      const file = path.join(
+        work,
+        ".git/ready/pass",
+        `${git("rev-parse", "HEAD^{tree}")}.json`
+      );
+      return [
+        out.status,
+        fs.existsSync(file) && JSON.parse(fs.readFileSync(file, "utf8")).parts
+      ];
+    };
+    expect(parts("parts", { PICKED: "w1" })).toEqual([0, []]);
+    // The other walk passed earlier, on files from which nothing that reaches it has changed.
+    change("more");
+    expect(parts("parts", { PICKED: "w2" }, "--piece")[0]).toBe(0);
+    expect(parts("parts", { PICKED: "w2" })).toEqual([0, ["walk"]]);
+    expect(parts("parts", { PICKED: "w1,w2", CARGO: "yes" })).toEqual([
+      0,
+      // GitHub's Mac jobs stand only on a Mac.
+      process.platform === "darwin" ? ["walk", "core-mac"] : ["walk"]
+    ]);
+    change("again");
+    expect(parts("parts-fail", { PICKED: "w1,w2" })).toEqual([1, false]);
+  });
+
+  it("asks a check that compares with main again once main has moved, the files the same", () => {
+    const at = (file) => path.join(work, "scripts", file);
+    const floors = (percent) => {
+      fs.writeFileSync(
+        at("apex-coverage-floors.json"),
+        JSON.stringify({ AddedActivityController: percent }, null, 2)
+      );
+      git("add", "-A");
+      git("commit", "-qm", `floor ${percent}`);
+    };
+    fs.mkdirSync(path.join(work, "scripts"));
+    for (const file of ["apex-coverage-floors-guard.js", "run-apex-tests.mjs"])
+      fs.copyFileSync(path.join(ROOT, "scripts", file), at(file));
+    floors(87);
+    git("push", "-q", "--no-verify", "origin", "main");
+    git("switch", "-qc", "raises");
+    floors(88);
+    git("switch", "-qc", "lowers");
+    fs.writeFileSync(path.join(work, "other"), "");
+    floors(87);
+    expect(drive("floors").status).toBe(0);
+    const tree = git("rev-parse", "HEAD^{tree}");
+    // The raise is merged, and main goes into the branch that takes it back: not a file changes.
+    git("switch", "-q", "main");
+    git("merge", "-q", "--no-ff", "--no-edit", "raises");
+    git("push", "-q", "--no-verify", "origin", "main");
+    git("switch", "-q", "lowers");
+    git("merge", "-q", "--no-edit", "main");
+    expect(git("rev-parse", "HEAD^{tree}")).toBe(tree);
+    const out = drive("floors");
+    expect(out.stdout + out.stderr).toContain(
+      "AddedActivityController: 88% -> 87%"
+    );
+    expect(out.status).toBe(1);
+  });
 
   it("lists every failure with its command, and keeps what passed", () => {
     const out = drive("part");

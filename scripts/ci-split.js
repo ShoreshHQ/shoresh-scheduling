@@ -18,6 +18,7 @@
  *                       a file of the test files as a separate read of the folder (ls, git ls-files)
  *                       made them, one per line; this code's own listing must equal it, so a
  *                       splitter that loses files cannot agree with itself
+ *   node scripts/ci-split.js agree <suite> <list>           only that: this code's listing equals <list>
  *   node scripts/ci-split.js times <suite> <folder>         writes the files' times into
  *                       scripts/ci-test-times.json, which the next split balances by
  *
@@ -235,6 +236,18 @@ function disagreements(existing, apart) {
   ];
 }
 
+/** A separate read of the folder, one file per line, against this code's listing. */
+const listed = (file, existing) =>
+  disagreements(
+    existing,
+    fs
+      .readFileSync(file, "utf8")
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((line) => toId(line))
+  );
+
 /** Every proof file under a folder (an artifact download holds one folder per part). */
 function readProofs(folder) {
   const found = [];
@@ -293,15 +306,7 @@ function main(argv, out = console) {
     const existing = universe(suite);
     const proofs = readProofs(rest[0]);
     const found = [];
-    if (rest[1]) {
-      const apart = fs
-        .readFileSync(rest[1], "utf8")
-        .split("\n")
-        .map((line) => line.trim())
-        .filter(Boolean)
-        .map((line) => toId(line));
-      found.push(...disagreements(existing, apart));
-    }
+    if (rest[1]) found.push(...listed(rest[1], existing));
     out.log(`${suite}: ${existing.length} test files exist.`);
     for (const r of summary(proofs)) {
       out.log(
@@ -318,6 +323,12 @@ function main(argv, out = console) {
     out.log(
       `Every one of the ${existing.length} files ran in exactly one part.`
     );
+  } else if (command === "agree") {
+    const existing = universe(suite);
+    const found = listed(rest[0], existing);
+    for (const line of found) out.log(`::error::${line}`);
+    if (found.length > 0) return 1;
+    out.log(`${suite}: both listings have the same ${existing.length} files.`);
   } else if (command === "times") {
     const times = readTimes();
     const mine = {};
@@ -336,7 +347,7 @@ function main(argv, out = console) {
     out.log(`Wrote ${Object.keys(times[suite]).length} times for ${suite}.`);
   } else {
     out.log(
-      "Usage: ci-split.js list|part|ran|prove|times <suite> ... (see the top of this file)."
+      "Usage: ci-split.js list|part|ran|prove|agree|times <suite> ... (see the top of this file)."
     );
     return 2;
   }
