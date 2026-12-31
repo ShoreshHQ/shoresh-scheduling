@@ -16,10 +16,10 @@ its old reading stays; new typed code takes values only through the adapter, nev
 
 ## 1. Typed core, compatibility only at the edges
 
-*Plain:* the engine works with real, named things (a Time, a kind of cell), not loose bags
+_Plain:_ the engine works with real, named things (a Time, a kind of cell), not loose bags
 of text and numbers.
 
-*Detail:* no JS-style dynamic value (string-keyed `get("field")`, truthiness, null/undefined
+_Detail:_ no JS-style dynamic value (string-keyed `get("field")`, truthiness, null/undefined
 emulation, text-to-number coercion) passes through the planner. The layers are:
 platform input → adapter that reads values the old JS way → parse once into typed structs and enums
 → typed engine → typed results and domain errors → output adapter. Finite states are enums. Times
@@ -27,30 +27,30 @@ are integer minutes in a `Time` type; dates are parsed once.
 
 ## 2. Parse without changing answers
 
-*Plain:* turning raw input into real types must never change what a camp sees.
+_Plain:_ turning raw input into real types must never change what a camp sees.
 
-*Detail:* compute each typed field by calling the existing JS-compatible reader once (never a second
+_Detail:_ compute each typed field by calling the existing JS-compatible reader once (never a second
 reader). Keep the raw value beside the typed field wherever an answer, message, error text or sort
 key reads it. Tri-states are `Blank / Ok(T) / Bad`, not `Option`. Do not over-type: shared id spaces
 stay one id type, and counts stay `f64` if the old code accepted any finite number.
 
 ## 3. Order of errors
 
-*Plain:* when the input has several problems, the same one is reported first as before.
+_Plain:_ when the input has several problems, the same one is reported first as before.
 
-*Detail:* parse-once must not raise errors as it meets them. Each list or field holds its own
+_Detail:_ parse-once must not raise errors as it meets them. Each list or field holds its own
 `Result`; the planner raises them in the old order. One test per pair of neighbouring error sources.
 
 ## 4. Date-independent work split from per-date work
 
-*Detail:* split date-independent work from per-date work early: read the setup once, then prepare per date. The engine is stateless between calls. A
+_Detail:_ split date-independent work from per-date work early: read the setup once, then prepare per date. The engine is stateless between calls. A
 memoised batch entry point only if measured to help.
 
 ## 5. Proof before porting
 
-*Plain:* the new engine is shown to match the old one by machine, not by trust.
+_Plain:_ the new engine is shown to match the old one by machine, not by trust.
 
-*Detail:* before porting, there is a proof harness: a differential run, old against new, on
+_Detail:_ before porting, there is a proof harness: a differential run, old against new, on
 thousands of seeded random inputs plus recorded real-shaped cases, with zero differences on every
 PR; worked case files that every implementation plays; invariant tests that do not depend on the
 old code; one shared case table for every back end plus a byte-for-byte twin run. During each typed
@@ -66,7 +66,7 @@ migration step, keep the old function under `#[cfg(test)]` and assert `old == ne
 
 ## 7. Performance
 
-*Detail:* baseline first: small, medium and large synthetic camps, cold and warm, plus the wasm
+_Detail:_ baseline first: small, medium and large synthetic camps, cold and warm, plus the wasm
 size. The CI guard is machine-independent: each measure is compared with a yardstick timed in the
 same run, never absolute milliseconds.
 
@@ -78,7 +78,7 @@ Changed by Greg on 2026-12-23: "yes, change point 8 to real TypeScript". It repl
 In plain words: the screens' code is written in real TypeScript, and a build step produces the
 plain JavaScript that Salesforce accepts.
 
-*How it is applied (the coordinator's technical reading, 2026-12-23):*
+_How it is applied (the coordinator's technical reading, 2026-12-23):_
 
 - The `.ts` files are the source. `tsc` (strict) produces the `.js` that deploys, and both are in
   the repo.
@@ -110,7 +110,7 @@ In plain words: the Rust is not a file-for-file copy of the old code. It is orga
 part does, and each part is left simpler and better than the code it replaced, while giving exactly
 the same answers.
 
-*How it is applied (the coordinator's technical reading, 2026-12-22):* modules follow
+_How it is applied (the coordinator's technical reading, 2026-12-22):_ modules follow
 responsibility, not the old JS or Apex file layout, with typed seams between them and parsing,
 planning and output apart (point 1). `letters.rs` stays large: it is
 a generated table. Any other large file is split and simplified when its step moves
