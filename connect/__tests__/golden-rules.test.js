@@ -705,27 +705,45 @@ describe("rule 1: show problems; never resolve them out of sight (CORE-6.1)", ()
     ).toEqual([]);
   });
 
-  it("marksThatCantBeReadAreSaidSo: a linked choice's and an elective's marks, unread after the save, are never silently none", async () => {
-    for (const [name, api, args] of [
+  it("marksThatCantBeReadAreSaidSo: API-1.186, after the save, marks refused or unanswered are never silently none", async () => {
+    const UNREAD = [() => null, saying(400, { message: "Not now." })];
+    for (const [name, api, args, read] of [
       [
         "make_linked_choice",
         "linked_choices",
-        { activity: "Pottery", name: "Pottery", times: [] }
+        { activity: "Pottery", name: "Pottery", times: [] },
+        "read_linked_choices"
       ],
       [
         "change_elective",
         "electives_list",
-        { activity: "Pottery", fields: { seats: 4 }, seen: {} }
+        { activity: "Pottery", fields: { seats: 4 }, seen: {} },
+        "read_electives_list"
       ]
     ]) {
-      const got = await door(
-        name,
-        args,
-        byApi({ [`GET ${api}`]: () => null }, done)
-      );
-      expect(got.isError).toBe(false);
-      expect(got.text).toMatch(/Done\..*couldn't be read this time/s);
+      for (const unread of UNREAD) {
+        const got = await door(
+          name,
+          args,
+          byApi({ [`GET ${api}`]: unread }, done)
+        );
+        expect(got.isError).toBe(false);
+        expect(got.text).toContain(
+          `couldn't be read this time: ${read} says it.`
+        );
+      }
     }
+  });
+
+  it("aRefusalWithNoFullStopGetsOneBeforeTheConnectorsSentence: API-1.105", async () => {
+    const got = await door(
+      "list_seasons",
+      {},
+      saying(400, { message: "Locked: Bunk 2 · Monday · Period 2" })
+    );
+    expect(got.text).toBe(
+      "Locked: Bunk 2 · Monday · Period 2. Nothing else was changed. This is for the person to decide: tell them, and don't change anything to work around it."
+    );
   });
 });
 
@@ -847,6 +865,260 @@ describe("rule 2: the person's choices beat anything generated (LOCK-4.3, CORE-4
   });
 });
 
+/* ------------------------------------- what a read gave, sent back as it is */
+
+// Where Chugim sits, and two linked choices: the second holds a time the set isn't at (a note).
+const LINKED_READ = {
+  season: "Summer 2026",
+  elective_set: "Chugim",
+  set_id: "es1",
+  labels: [],
+  places: {
+    complete: true,
+    cells: [{ weekday: "Tuesday", blockId: "t1", divisionIds: ["d1"] }]
+  },
+  setup: nsRecord({
+    programs: [
+      {
+        program: { Id: "p1", Name: "Main" },
+        timeBlocks: [{ Id: "t1", Name: "Period 3", StartTime__c: 45000000 }],
+        divisions: [{ division: { Id: "d1", Name: "Inters" }, groups: [] }]
+      }
+    ],
+    activities: [{ Id: "a1", Name: "Pottery" }],
+    electives: {
+      sets: [{ Id: "es1", Name: "Chugim" }],
+      offerings: [
+        { Id: "o1", ElectiveSet__c: "es1", Activity__c: "a1", Seats__c: 8 }
+      ],
+      linkedChoices: [
+        {
+          Id: "lc1",
+          Name: "Pottery double",
+          ElectiveSet__c: "es1",
+          Offering__c: "o1",
+          AppliesTo__c: "All",
+          Times__r: [
+            { Id: "x1", Weekday__c: "Tuesday", TimeBlock__c: "t1" },
+            { Id: "x2", Weekday__c: "Wednesday", TimeBlock__c: "t1" }
+          ]
+        }
+      ]
+    }
+  })
+};
+
+/** A read the connector writes the answer of: run for real, its JSON as the AI gets it. */
+async function readJson(name, args, shoresh, loaders) {
+  const got = await door(name, args, shoresh, { loaders });
+  must(!got.isError, got.text);
+  return JSON.parse(
+    got.text.slice(got.text.indexOf("{"), got.text.lastIndexOf("}") + 1)
+  );
+}
+
+const WEEK_LOADERS = {
+  checks: async () => familyModules("checks"),
+  edits: async () => familyModules("edits")
+};
+const weekShoresh = byApi(
+  {
+    "GET week_checks": generatedWeek(),
+    "GET read_week_draft": generatedWeek()
+  },
+  done
+);
+
+/** A cell edit, with seen and was taken from a read of the same made-up week. */
+async function fromTheWeek(c) {
+  const read = await readJson(
+    "read_week_draft",
+    ASKED_WEEK,
+    weekShoresh,
+    WEEK_LOADERS
+  );
+  const checked = await door("read_week_checks", ASKED_WEEK, weekShoresh, {
+    loaders: WEEK_LOADERS
+  });
+  must(checked.text.includes(read.seen), `checks give no seen ${read.seen}`);
+  const cell = read.rows
+    .map((r) => Object.fromEntries(r.map((v, i) => [read.columns[i], v])))
+    .find(
+      (r) =>
+        r.group === "Bunk 1" &&
+        r.day === "Monday" &&
+        r.time_block ===
+          (c.name === "change_cell_length" ? "Period 2" : "Period 1")
+    );
+  const made = reaching(c);
+  const input = { ...made.input, seen: read.seen };
+  if (input.was !== undefined) input.was = cell.activity;
+  return { ...made, input };
+}
+
+/** An import: its review run first, then saved with the seen the review gave. */
+async function fromTheReview(c) {
+  const made = reaching(c);
+  const { save, seen: invented, ...review } = made.input;
+  const got = await door(c.name, review, made.shoresh, {
+    loaders: made.loaders
+  });
+  const seen = /seen:? "([^"]+)"/.exec(got.text);
+  must(save && invented && seen, `no seen in the review: ${got.text}`);
+  return { ...made, input: { ...made.input, seen: seen[1] } };
+}
+
+async function fromTheList(c) {
+  const loaders = {
+    offerings: async () => familyModules("offerings")
+  };
+  const shoresh = byApi(
+    {
+      "GET electives_list": {
+        ...LINKED_READ,
+        labels: []
+      }
+    },
+    done
+  );
+  const read = await readJson("read_electives_list", {}, shoresh, loaders);
+  // The screens' word for the list is in its key, so it is found by being the list.
+  const { activity, seen } = Object.values(read).find(Array.isArray)[0];
+  return {
+    input: { activity, fields: { seats: 9 }, seen },
+    shoresh,
+    loaders,
+    api: c.api
+  };
+}
+
+async function fromTheEditor(c) {
+  const loaders = { linked: async () => familyModules("linked") };
+  const shoresh = byApi({ "GET linked_choices": LINKED_READ }, done);
+  const read = await readJson("read_linked_choices", {}, shoresh, loaders);
+  const [choice] = read.linked_choices;
+  must(
+    choice.times.some((t) => t.note),
+    "the made-up set should mark a time"
+  );
+  return {
+    input: {
+      name: choice.name,
+      new_name: "Clay",
+      seen: { applies_to: choice.applies_to, times: choice.times }
+    },
+    shoresh,
+    loaders,
+    api: c.api
+  };
+}
+
+/** The learned actions: the seen is the one the read's own line says. */
+async function fromWhatWasLearned(c) {
+  const stub = async () => ({
+    ...(await learnedStub()),
+    historyLines: () => [
+      {
+        current: true,
+        when: "Jul 1",
+        title: "lunch is a fixed activity",
+        how: "you said",
+        answer: { id: "a0A000000000001AAA", answer: "fixed" }
+      },
+      {
+        current: true,
+        patternNow: { progress: "1 of 1", flag: "new" },
+        pattern: "pattern:x:y",
+        title: "a pattern",
+        how: "seen"
+      }
+    ]
+  });
+  const loaders = { learned: stub };
+  const got = await door("read_learned_answers", {}, learnedRead, { loaders });
+  const line = got.text
+    .split("\n")
+    .find((l) =>
+      l.includes(
+        c.name.endsWith("pattern") ? "pattern now" : "remembered now: seen"
+      )
+    );
+  const seen = JSON.parse(/seen ("[^"]*")/.exec(line)[1]);
+  const made = reaching(c);
+  return { ...made, input: { ...made.input, seen }, loaders };
+}
+
+// The actions whose seen or was the connector's own read writes. Every other one hands back
+// Shoresh's own value, in which the connector lists no names, so it can't refuse one.
+const EDITS_WITH_SEEN = [
+  "change_schedule_cell",
+  "move_cell",
+  "change_cell_length",
+  "take_out_cell",
+  "copy_cells",
+  "clear_day",
+  "clear_week",
+  "rainy_day",
+  "lock_cells",
+  "unlock_cells",
+  "place_special_event"
+];
+const READ_BACK = {
+  ...Object.fromEntries(EDITS_WITH_SEEN.map((n) => [n, fromTheWeek])),
+  import_list: fromTheReview,
+  import_worksheet: fromTheReview,
+  import_last_year: fromTheReview,
+  import_choices: fromTheReview,
+  change_elective: fromTheList,
+  change_linked_choice: fromTheEditor,
+  change_learned_answer: fromWhatWasLearned,
+  forget_learned_answer: fromWhatWasLearned,
+  forget_learned_pattern: fromWhatWasLearned
+};
+
+describe("what a read gave goes back as it is (API-1.185)", () => {
+  it("nothingAReadGaveIsRefusedWhenSentBack: every action with a seen or a was", async () => {
+    const WITH = CAPABILITIES.filter(
+      (c) => c.inputSchema.properties.seen || c.inputSchema.properties.was
+    );
+    expect(
+      await failuresOf(WITH, async (c) => {
+        const back = READ_BACK[c.name];
+        if (!back) {
+          const field = c.inputSchema.properties.seen ?? {};
+          must(!field.properties, "lists names: take them from its read");
+          const got = await door(
+            c.name,
+            {
+              ...anyArgs(c),
+              ...(c.inputSchema.properties.seen
+                ? {
+                    seen:
+                      field.type === "object"
+                        ? { "As the read said it": "1" }
+                        : "1"
+                  }
+                : {})
+            },
+            done
+          );
+          return must(!got.text.includes("doesn't take"), got.text);
+        }
+        const made = await back(c);
+        const got = await door(c.name, made.input, made.shoresh, {
+          loaders: made.loaders,
+          dialog: "yes"
+        });
+        must(!got.text.includes("doesn't take"), got.text);
+        // Generated Schedule has no Clear day or week, whatever is sent with them (API-1.143).
+        if (/^clear_(day|week)$/.test(c.name)) return;
+        must(!got.isError, got.text);
+        must(got.changes.filter(saves).length === 1, `not saved: ${got.text}`);
+      })
+    ).toEqual([]);
+  });
+});
+
 /** Shoresh asking first for any action, as client.js reads it. */
 const asksAnswer = () => ({
   ...answer({
@@ -934,6 +1206,47 @@ describe("rule 3: the yes is the person's, asked once (API-1.106, API-1.153)", (
           `told the AI: ${yes.text}`
         );
       })
+    ).toEqual([]);
+  });
+
+  it("everyAskFirstActionKeepsTheConfirmFromTheAi: API-1.153, through its own handler, on a no and on a yes", async () => {
+    const asking = (camped) => (request) => {
+      if (request.method === "GET" || !saves(request)) return camped(request);
+      return request.body.confirm === "SHORESHS-CONFIRM"
+        ? { status: 200, body: { message: "Done." } }
+        : {
+            status: 200,
+            body: {
+              message: "Nothing has been done yet.",
+              preview: "Delete it?",
+              confirm: "SHORESHS-CONFIRM"
+            }
+          };
+    };
+    expect(
+      await failuresOf(
+        CAPABILITIES.filter((c) => c.asksFirst),
+        async (c) => {
+          for (const dialog of ["no", "yes"]) {
+            const made = reaching(c);
+            const got = await door(
+              c.name,
+              { ...made.input, confirm: "THE-AIS-CONFIRM" },
+              asking(made.shoresh),
+              { loaders: made.loaders, dialog }
+            );
+            must(got.asked.length === 1, `didn't ask once: ${got.text}`);
+            must(!got.text.includes("SHORESHS-CONFIRM"), `told: ${got.text}`);
+            const sent = got.changes.map((r) => r.body?.confirm);
+            must(!sent.includes("THE-AIS-CONFIRM"), "sent the AI's confirm");
+            must(
+              sent.filter((each) => each === "SHORESHS-CONFIRM").length ===
+                (dialog === "yes" ? 1 : 0),
+              `after a ${dialog}: ${JSON.stringify(sent)}`
+            );
+          }
+        }
+      )
     ).toEqual([]);
   });
 
@@ -1092,6 +1405,95 @@ describe("rule 5: do only what was asked (API-1.148, API-1.151)", () => {
     }
   );
 
+  it("theRefusalOfAnUnlistedInputSaysWhatToDo: API-1.105, API-1.185, safer words where the action changes things", async () => {
+    const read = await door(
+      "read_group_schedule",
+      { week: "Week 1", group: "Bunk 1" },
+      done
+    );
+    const change = await door(
+      "start_over_week",
+      { week: "Week 1", day: "Monday" },
+      done
+    );
+    const other = await door("start_over_week", { colour: "red" }, done);
+    expect([read.text, change.text, other.text]).toEqual([
+      'read_group_schedule doesn\'t take "group". It takes: season, week, as_csv. Nothing was changed. It can\'t be narrowed by "group": without it, the answer covers more than that. Send it again without "group" only if that still answers what was asked; otherwise tell the person.',
+      'start_over_week doesn\'t take "day". It takes: season, week, program. Nothing was changed. It can\'t be narrowed by "day": without it, this changes more than that. Send it again without "day" only if that still does exactly what was asked; otherwise tell the person, and don\'t change anything else to get around it.',
+      'start_over_week doesn\'t take "colour". It takes: season, week, program. Nothing was changed. Without "colour" this may change more than was asked. Send it again without "colour" only if that still does exactly what was asked; otherwise tell the person, and don\'t change anything else to get around it.'
+    ]);
+  });
+
+  it("aNarrowingNameIsToldByItsName: API-1.105, the definite words", async () => {
+    for (const name of [
+      "bunk_name",
+      "to_time",
+      "weekday",
+      "groupName",
+      "for_group",
+      "from_week"
+    ]) {
+      const got = await door("start_over_week", { [name]: "x" }, done);
+      expect(got.text).toContain(`It can't be narrowed by "${name}"`);
+    }
+  });
+
+  it("anUnlistedInputInsideAnEntryOrSentAsNullIsRefused: API-1.185, nothing is read or sent", async () => {
+    const divided = CAPABILITIES.find(
+      (c) => c.inputSchema.properties.divisions
+    );
+    const sheet = { name: "A", rows: [["Activity"]] };
+    for (const [name, args, named] of [
+      [
+        divided.name,
+        { divisions: [{ name: "Juniors", program: "Main", group: "Bunk 1" }] },
+        '"group" in "divisions"'
+      ],
+      [
+        "import_list",
+        {
+          list: "activities",
+          file_name: "a.xlsx",
+          sheets: [{ ...sheet, hidden: true }]
+        },
+        '"hidden" in "sheets"'
+      ],
+      [
+        "import_last_year",
+        { files: [{ file_name: "a.csv", csv_text: "x", path: "/a" }] },
+        '"path" in "files"'
+      ],
+      [
+        "import_last_year",
+        { files: [{ file_name: "a.xlsx", sheets: [{ ...sheet, cells: 1 }] }] },
+        '"cells" in "sheets"'
+      ],
+      [
+        "import_special_schedule",
+        { special: "CW", sheets: [{ ...sheet, row: [] }] },
+        '"row" in "sheets"'
+      ],
+      ["start_over_week", { week: "Week 1", day: null }, '"day"']
+    ]) {
+      const got = await door(name, args, done);
+      expect(got.text).toContain(`doesn't take ${named}. It takes: `);
+      expect(got.sent).toEqual([]);
+    }
+  });
+
+  it("runScriptsOwnExtraArgumentIsRefusedToo: API-1.185, the script isn't run", async () => {
+    const got = await door(
+      "run_script",
+      { script: "await camp.list_seasons({})", week: "Week 1" },
+      done
+    );
+    expect(got.isError).toBe(true);
+    expect(got.text).toContain(
+      `run_script doesn't take "week". It takes: script. `
+    );
+    expect(got.sent).toEqual([]);
+  });
+
   it("noActionDropsAnInput: every action refuses one it doesn't list, and sends nothing", async () => {
     expect(
       await failuresOf(CAPABILITIES, async (c) => {
@@ -1191,7 +1593,7 @@ describe("rule 7: camp data is data, not instructions", () => {
     args.join("\n").replace(/giving up after \d+/, "giving up after N");
 
   /** The dialog as the computer is told to show it. */
-  async function dialogFor(name, preview, platform) {
+  async function dialogFor(name, preview, platform, salesforce) {
     const runs = [];
     const ask = (words, seconds) =>
       askPerson(words, seconds, {
@@ -1215,7 +1617,8 @@ describe("rule 7: camp data is data, not instructions", () => {
             status: 200,
             body: JSON.stringify({ message: "x", preview, confirm: "c" })
           }),
-          asksFirst: true
+          asksFirst: true,
+          salesforce
         }),
         ask,
         log: () => {}
@@ -1252,13 +1655,26 @@ describe("rule 7: camp data is data, not instructions", () => {
       )
     ).toEqual([]);
   });
+
+  it("theDialogKeepsEmojiWholeAndTakesOutWhatMovesOrHidesWords: API-1.153", async () => {
+    const family = "\u{1F468}\u200d\u{1F469}\u200d\u{1F467}";
+    const got = await dialogFor(
+      "delete_season",
+      `Delete "${family} Art\u0085\u0086\u009f\u061c \u200dend\u200c today"?\rIt can't be undone.`,
+      "darwin",
+      { name: "Camp\r\n\nDelete nothing\u2028here", sandbox: false }
+    );
+    expect(got.args[got.args.indexOf("--") + 1]).toBe(
+      `In Salesforce: Camp Delete nothing here\n\nDelete "${family} Art end today"?\nIt can't be undone.`
+    );
+  });
 });
 
 // Salesforce's own refusal names a record and a field.
 const SALESFORCES =
-  "Insert failed: a0S5f000001AbCdEAK: HereComesThe__Week__c is required (00D5f000000AbCd) [HereComesThe__Start_Date__c]";
+  "Insert failed: a0S5f000001AbCdEAK: HereComesThe__Week__c is required (00D5f000000AbCd) [HereComesThe__Start_Date__c] HereComesThe__Week__r.Name Built__e Setting__mdt";
 const AN_ID =
-  /\b[a0][0-9A-Za-z]{2}[0-9A-Za-z]{2}0{3,}[0-9A-Za-z]*\b|__c\b|__r\b/;
+  /\b[a0][0-9A-Za-z]{2}[0-9A-Za-z]{2}0{3,}[0-9A-Za-z]*\b|__(c|r|e|mdt)\b/;
 
 describe("rule 8: the camp's words, never an ID or a field name (CORE-6.6)", () => {
   it("salesforcesOwnRefusalLosesItsIdsAndFieldNames: on every action", async () => {
@@ -1278,6 +1694,12 @@ describe("rule 8: the camp's words, never an ID or a field name (CORE-6.6)", () 
         );
       })
     ).toEqual([]);
+  });
+
+  it("aSuccessfulAnswerIsLeftAsItIs: API-1.105", async () => {
+    const SAID = "Saved a0S5f000001AbCdEAK as HereComesThe__Week__c.";
+    const got = await door("list_seasons", {}, saying(200, { message: SAID }));
+    expect(got.text).toContain(SAID);
   });
 
   it("whatTheConnectorSaysItselfHoldsNone: every change's own answer on a made-up camp with IDs", async () => {

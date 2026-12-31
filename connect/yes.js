@@ -15,6 +15,26 @@ const WAIT_SECONDS = 45;
 const SHORTEST = 10;
 
 /**
+ * The words as a dialog shows them, on every computer: no control characters but the line break
+ * (a lone carriage return is one) and no invisible marks, a joiner between two characters aside
+ * (it holds an emoji together).
+ */
+function shownWords(words) {
+  const parts = String(words)
+    .replace(/\r\n?|\u2028|\u2029/g, "\n")
+    .replace(/[\u0080-\u009f\u061c]/g, "")
+    .split(/(\u200c|\u200d)/)
+    .map((part, i) => (i % 2 ? part : seen(part)));
+  return parts
+    .map((part, i) =>
+      i % 2 && !(/\S$/.test(parts[i - 1]) && /^\S/.test(parts[i + 1]))
+        ? ""
+        : part
+    )
+    .join("");
+}
+
+/**
  * Asks the person in a dialog of the computer's own, brought to the front, with Shoresh's words:
  * "yes", "no" (Cancel or No, or closed), "no answer" after seconds, "unshown" when the dialog
  * couldn't be shown, "unasked" where there is no such dialog. The words never go in as script, so
@@ -27,9 +47,8 @@ function askPerson(
   seconds = WAIT_SECONDS,
   { run = execFile, platform = process.platform, env = process.env } = {}
 ) {
-  // A name from camp data can't reorder, hide or cut short what the person reads: control
-  // characters (a line break stays) and invisible marks are left out, on every computer.
-  words = seen(words);
+  // A name from camp data can't reorder, hide or cut short what the person reads (API-1.153).
+  words = shownWords(words);
   if (platform === "win32") return askOnWindows(words, seconds, run, env);
   if (platform === "linux") return askOnLinux(words, seconds, run, env);
   if (platform !== "darwin") return Promise.resolve("unasked");
@@ -150,7 +169,8 @@ function withoutConfirm(said, then = AGAIN) {
  */
 function inSalesforce(said, shown) {
   return said.salesforce
-    ? `In Salesforce: ${salesforceSaid(said.salesforce)}\n\n${shown}`
+    ? // The camp's name is one line: it can't push the question down.
+      `In Salesforce: ${salesforceSaid(said.salesforce).replace(/[\r\n\u0085\u2028\u2029]+/g, " ")}\n\n${shown}`
     : shown;
 }
 
