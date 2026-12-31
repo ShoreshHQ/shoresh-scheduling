@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Shoresh from the command line: the same actions as the MCP server, by the same names
- * (API-1.10), signed in as the person through the sf CLI.
+ * (API-1.10), as the person (place.js).
  *
  *   node connect/cli.js read_group_schedule --season "Summer 2026" --week "Week 2" [--csv]
  *   node connect/cli.js change_schedule_cell --season "Summer 2026" --week "Week 2" --group "Bunk 3"
@@ -11,7 +11,7 @@
  *   node connect/cli.js delete_version --season "Summer 2026" --week "Week 2" --version "Option 2"
  *     (Shoresh asks first: exit 3, nothing done; only after the person says yes, the same
  *     command again with --confirm "<what Shoresh gave>")
- *   (--org <alias> picks a sf CLI sign-in; otherwise CONNECTOR_ORG, then the sf CLI's default.)
+ *   (--org <alias> picks a sign-in; otherwise CONNECTOR_ORG, then the place's default.)
  * The rules: docs/protocol/api.md, Command line (API-1.109 to API-1.113).
  */
 const { CAPABILITIES, byName } = require("./capabilities");

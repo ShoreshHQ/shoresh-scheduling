@@ -4,7 +4,7 @@
  * screen opens it (API-1.123), the Lock menu's save (API-1.37) and the Versions panel's list
  * (API-1.32). Each answer is said with the `answer` the caller hands in (client.js).
  */
-const { requestFor } = require("./camp");
+const { wanted } = require("./camp");
 const { Refused, lockedCells, draftOf, lockKeysOf } = require("./cells");
 const { oneNamed, refused } = require("./common");
 const undoHeld = require("./undo");
@@ -59,7 +59,7 @@ async function lockCells(request, input, { read, asked, org, load, answer }) {
  * the screen's buildMenu.js, and ends with the count the screen says.
  */
 async function build(capability, input, at, engine, checks) {
-  const fields = JSON.parse(requestFor(capability, input).body);
+  const { fields } = wanted(capability, input);
   const query = {};
   for (const field of ["season", "week", "program"]) {
     if (fields[field] !== undefined) query[field] = fields[field];

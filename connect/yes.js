@@ -5,7 +5,7 @@
  * The command line and code mode stay as API-1.112 says: whoever types the command is the person.
  */
 const { execFile } = require("child_process");
-const { salesforceSaid } = require("./camp");
+const { words: place } = require("./place");
 const { seen } = require("./support");
 
 // The dialog closes this many seconds after the tool call came in, at the latest: the Yes's own
@@ -148,8 +148,7 @@ const NOT_ASKED = {
   unshown:
     "Nothing was done: Shoresh couldn't show the person the question on their screen. It was:",
   late: "Nothing was done: reading the camp took too long to leave the person time to answer on their screen. It was:",
-  unasked:
-    "Nothing was done: Shoresh can't ask the person for their yes on this computer yet, so they can do it on Shoresh's own screen in Salesforce. It was:"
+  unasked: `Nothing was done: Shoresh can't ask the person for their yes on this computer yet, so they can do it ${place.ownScreen}. It was:`
 };
 
 /**
@@ -163,14 +162,13 @@ function withoutConfirm(said, then = AGAIN) {
 }
 
 /**
- * The dialog's words: which Salesforce the Yes acts in, when Salesforce said (API-1.171), so a
- * person signed in to a sandbox and their camp's real Salesforce can tell them apart; then
+ * The dialog's words: which camp system the Yes acts in, when the place said (said.salesforce,
+ * API-1.171), in the place's words, so a person signed in to two can tell them apart; then
  * Shoresh's own preview.
  */
-function inSalesforce(said, shown) {
+function inPlace(said, shown) {
   return said.salesforce
-    ? // The camp's name is one line: it can't push the question down.
-      `In Salesforce: ${salesforceSaid(said.salesforce).replace(/[\r\n\u0085\u2028\u2029]+/g, " ")}\n\n${shown}`
+    ? `${place.whereSaid(said.salesforce)}\n\n${shown}`
     : shown;
 }
 
@@ -199,7 +197,7 @@ async function withPersonsYes(
   const { preview: shown, confirm } = first.asks;
   const left = Math.floor(WAIT_SECONDS - (now() - started) / 1000);
   const answer =
-    left < SHORTEST ? "late" : await ask(inSalesforce(first, shown), left);
+    left < SHORTEST ? "late" : await ask(inPlace(first, shown), left);
   log(`Shoresh: the person's answer to ${name}: ${answer}`);
   if (answer !== "yes") {
     return { ok: false, text: `${NOT_ASKED[answer]} ${shown}` };

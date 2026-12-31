@@ -1,21 +1,14 @@
 #!/usr/bin/env node
 /**
  * Shoresh as an MCP server, for any AI tool that speaks MCP (API-1.10). Runs on the person's
- * computer over stdio and signs in as that person through the sf CLI (client.js).
- * Which Salesforce sign-in: --org <alias>, or CONNECTOR_ORG, or the sf CLI's default.
+ * computer over stdio and acts as that person (place.js). Which of their sign-ins: --org <alias>,
+ * or CONNECTOR_ORG, or the place's default.
  */
 const fs = require("fs");
 const path = require("path");
 const { CAPABILITIES, byName, annotationsOf } = require("./capabilities");
-const {
-  call,
-  sfInstalled,
-  signIn,
-  supportFor,
-  toAgent,
-  notTaken,
-  SIGN_IN_FAILED
-} = require("./client");
+const { call, supportFor, toAgent, notTaken } = require("./client");
+const place = require("./place");
 const { ownVersion } = require("./camp");
 const script = require("./script");
 const skills = require("./skills");
@@ -128,7 +121,7 @@ const NOT_PLACED_UNREAD =
 
 /**
  * The answer as MCP gives it: what it is first, then Shoresh's answer, then the link that opens
- * the week on the Schedules screen in the camp's own Salesforce (API-1.28), then the view's data.
+ * the week on the camp's own Schedules screen (API-1.28), then the view's data.
  */
 function toolResult(said) {
   const answer = toAgent(said);
@@ -182,75 +175,29 @@ function toolResult(said) {
   };
 }
 
-const NO_SF =
-  "The Salesforce command line isn't installed on this computer. Install it from https://developer.salesforce.com/tools/salesforcecli, then ask again.";
-
-const SIGNING_IN =
-  "Your browser has opened at Salesforce's sign-in page. Sign in and click Allow, then ask me again.";
-
-/** The one sign-in under way, shared by every action asked meanwhile (one browser page, once). */
-let signingIn = null;
-/** Why the last sign-in failed, said on the next call that still isn't signed in (API-1.17). */
-let signInFailed = null;
-
-/** A sign-in's failure as the person hears it: its own sentence, or SIGN_IN_FAILED. */
-function signInSaid(e, log) {
-  if (e instanceof Error && !scriptError(e) && e.message) return e.message;
-  log(`Shoresh: the sign-in failed (${e?.name ?? typeof e})`);
-  return SIGN_IN_FAILED;
-}
-
 /**
- * One action; when the person isn't signed in and `browserSignIn` is on (the Claude Desktop
- * extension), their browser opens at Salesforce's sign-in page, once, and the answer says to ask
- * again after signing in: the sign-in can take longer than an AI app waits for one answer. A
- * sign-in that failed is said on the next call, once; the call after opens the page again.
+ * One action. When the place says the person is signed out (the answer's kind, never its words),
+ * it is asked to sign them back in, once: it either throws what the person hears or has signed
+ * them in, and the action is asked again. Still signed out then goes to the person as it is.
  */
 async function act(
   name,
   input,
-  {
-    org,
-    browserSignIn,
-    host,
-    callFn,
-    sf,
-    mayRead,
-    inScript = false,
-    log = () => {}
-  }
+  { org, callFn, mayRead, inScript = false, log = () => {}, ...signingIn }
 ) {
+  // The Yes names the camp system (API-1.171); nobody is asked in a script, so it isn't read.
+  const asking = () =>
+    callFn(name, input, { org, mayRead, namesPlace: !inScript });
+  let done;
   try {
-    // The Yes names the Salesforce (API-1.171); nobody is asked in a script, so it isn't read.
-    const done = await callFn(name, input, {
-      org,
-      mayRead,
-      namesSalesforce: !inScript
-    });
-    // Signed in after all: an earlier failure is no longer news.
-    signInFailed = null;
-    return done;
+    done = await asking();
   } catch (e) {
     if (e.kind !== "signed-out") throw e;
-    if (!(await sf.installed())) throw new Error(NO_SF);
-    if (!browserSignIn) throw e;
-    if (!signingIn && signInFailed) {
-      const said = signInFailed;
-      signInFailed = null;
-      throw new Error(said);
-    }
-    if (!signingIn) {
-      signingIn = Promise.resolve()
-        .then(() => sf.signIn(org, host))
-        .catch((failed) => {
-          signInFailed = signInSaid(failed, log);
-        })
-        .then(() => {
-          signingIn = null;
-        });
-    }
-    throw new Error(SIGNING_IN);
+    await place.signBackIn(e, { org, log, ...signingIn });
+    done = await asking();
   }
+  place.signBackIn.forget();
+  return done;
 }
 
 /**
@@ -353,17 +300,16 @@ async function handle(
   message,
   {
     org,
-    browserSignIn = false,
-    host,
     callFn = call,
-    sf = { installed: () => sfInstalled(), signIn },
     ask = askPerson,
     // One line to standard error, which Claude Desktop keeps in mcp-server-Shoresh.log (API-1.29).
     log = (line) => process.stderr.write(`${line}\n`),
     // An error no Shoresh sentence explains, said with a support code it kept (API-1.166).
     support = (name, e, { changed } = {}) =>
       supportFor(name, e, { org, changed }),
-    now = Date.now
+    now = Date.now,
+    // How the place signs the person back in (its signBackIn takes them as they are).
+    ...signingIn
   } = {}
 ) {
   const { id, method, params } = message;
@@ -465,11 +411,9 @@ async function handle(
       });
     case "tools/call": {
       const options = {
+        ...signingIn,
         org,
-        browserSignIn,
-        host,
         callFn,
-        sf,
         log,
         ask,
         support,
@@ -533,28 +477,12 @@ function orgFrom(argv, env) {
   return i >= 0 ? argv[i + 1] : env.CONNECTOR_ORG;
 }
 
-/** The My Domain host from what the person typed: a web address, or a Lightning page's. */
-function hostFrom(typed) {
-  const host = String(typed || "")
-    .trim()
-    .replace(/^https?:\/\//i, "")
-    .replace(/[/?#].*$/, "")
-    .toLowerCase()
-    .replace(/\.lightning\.force\.com$/, ".my.salesforce.com");
-  return host || undefined;
-}
-
 /**
- * Answers MCP messages on standard input, one a line, as the person signed in to `org`.
- * CONNECTOR_SIGN_IN=browser (the Claude Desktop extension) signs in through the browser when
- * needed, at CONNECTOR_SALESFORCE (a My Domain host) if given.
+ * Answers MCP messages on standard input, one a line, as the person signed in to `org`. How they
+ * are signed back in is the place's, from the environment (its signInSettings).
  */
 function serve(org, env = process.env) {
-  const options = {
-    org,
-    browserSignIn: env.CONNECTOR_SIGN_IN === "browser",
-    host: hostFrom(env.CONNECTOR_SALESFORCE)
-  };
+  const options = { org, ...place.signInSettings(env) };
   let buffered = "";
   process.stdin.setEncoding("utf8");
   process.stdin.on("data", (chunk) => {
@@ -598,7 +526,7 @@ module.exports = {
   handle,
   orgFrom,
   serve,
-  hostFrom,
+  hostFrom: place.hostFrom,
   toolResult,
   printable,
   WEEK_VIEW,

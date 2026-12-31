@@ -1,12 +1,14 @@
 /**
  * Support codes for problems only the connector met (CORE-6.15, API-1.84, API-1.166): its own
- * working out (an import plan that can't be made) or a script error in it. Salesforce never saw
+ * working out (an import plan that can't be made) or a script error in it. The camp never saw
  * these, so the connector keeps the code itself, through Shoresh's own door
  * (/v1/keep_support_code, ErrorCodes.keepFromConnector), as a screen keeps its own. The code is
  * said ("For support: K7Q-4MX.") only when that door kept it; otherwise the sentence is said with
  * no code, never one that leads nowhere. Either way the detail goes to the connector's own log.
  */
 const crypto = require("crypto");
+const { scriptError } = require("./common");
+const { words: place } = require("./place");
 
 // Letters and digits that can't be heard or read as another: the same set as ErrorCodes.cls and
 // c/errors (support.test.js keeps the three the same).
@@ -27,8 +29,6 @@ const unseen = (c) =>
   (c >= 0x202a && c <= 0x202e) ||
   (c >= 0x2060 && c <= 0x2069) ||
   c === 0xfeff;
-// Salesforce refusing the door itself: the person hasn't Shoresh Scheduler (its classes).
-const NO_CLASS_ACCESS = /access to the Apex class/;
 // What the screens say when they can't say what didn't happen (c/errors NOTHING_HAPPENED).
 const NOTHING_HAPPENED = "That didn't work. Try again.";
 
@@ -78,35 +78,10 @@ async function supportSaid(words, detail, { send, log = toLog }) {
     response = null;
   }
   if (response?.status !== 200) {
-    const why = NO_CLASS_ACCESS.test(String(response?.body ?? ""))
-      ? " (keeping support codes needs the Shoresh Scheduler permission set)"
-      : "";
-    log(
-      `Shoresh ${code}: not kept in the camp's Salesforce${why}, so it wasn't given`
-    );
+    log(`Shoresh ${code}: ${place.notKept(response)}`);
     return plain;
   }
   return `${plain} For support: ${code}.`;
-}
-
-/**
- * Whether an error is the connector's own script failing (a bug), or Node's own failure (a file or
- * a module it couldn't open, MODULE_NOT_FOUND's require stack included: its message names this
- * computer's folders), not a refusal it says in
- * words on purpose: those are thrown as Error (or cells.js Refused) with their sentence.
- */
-function scriptError(e) {
-  return (
-    typeof e?.syscall === "string" ||
-    /^ERR_|^MODULE_NOT_FOUND$/.test(String(e?.code ?? "")) ||
-    e instanceof TypeError ||
-    e instanceof ReferenceError ||
-    e instanceof RangeError ||
-    e instanceof SyntaxError ||
-    e instanceof EvalError ||
-    e instanceof URIError ||
-    !(e instanceof Error)
-  );
 }
 
 /**

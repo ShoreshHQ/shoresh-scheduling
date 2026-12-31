@@ -1,7 +1,7 @@
 /**
  * undo_last_change (API-1.14, API-1.148, API-1.176): Undo as the screen's Undo, held here and
  * nowhere else. The screen holds its Undo in the page, only while it is open; the connector holds
- * it in this process, while it runs, never in Salesforce. An AI app runs one connector for all its
+ * it in this process, while it runs, never in the camp's records. An AI app runs one connector for all its
  * chats, so what is held may come from an earlier chat: each step keeps when it was made (made),
  * and the person's Yes names the change and that time. Each change's answer says what its Undo
  * needs (AgentUndoHeld: the schedule (a week's draft, or a special day's or event's plan), the

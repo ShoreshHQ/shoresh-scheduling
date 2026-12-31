@@ -9,6 +9,7 @@
 const { serve, orgFrom } = require("./mcp");
 const { main } = require("./cli");
 const { check } = require("./client");
+const { words } = require("./place");
 
 const argv = process.argv.slice(2);
 const org = orgFrom(argv, process.env);
@@ -17,7 +18,7 @@ const say = (ok, text) => {
   process.exitCode = ok ? 0 : 1;
 };
 if (argv.includes("--org") && !org) {
-  say(false, "Say which Salesforce sign-in after --org, like: --org shoresh");
+  say(false, words.noOrgNamed);
 } else if (argv[0] === "check") {
   check({ org }).then(
     (answer) => say(answer.ok, answer.text),
