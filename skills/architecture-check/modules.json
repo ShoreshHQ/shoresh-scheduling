@@ -5,5 +5,29 @@
   "screens/seats": { "folders": ["screens/seats"], "pieces": [] },
   "cloudflare/src": { "folders": ["cloudflare/src"], "pieces": [] },
   "cloudflare/app/door": { "folders": ["cloudflare/app/door"], "pieces": [] },
-  "core/engine": { "folders": ["core/engine/src"], "pieces": [] }
+  "core/engine": { "folders": ["core/engine/src"], "pieces": [] },
+  "The camp's records online": {
+    "folders": [
+      "cloudflare/src/storage",
+      "cloudflare/src/requests",
+      "cloudflare/app/door/shared",
+      "screens/records"
+    ],
+    "pieces": [
+      { "branch": "ship/camp-doorway", "commit": null },
+      { "branch": "ship/never-thrown-away", "commit": null },
+      { "branch": "ship/camp-comes-back", "commit": null }
+    ]
+  },
+  "The app on a camp's own site": {
+    "folders": [
+      "cloudflare/app/page",
+      "cloudflare/src/page",
+      "cloudflare/build"
+    ],
+    "pieces": [
+      { "branch": "ship/app-behind-sign-in", "commit": null },
+      { "branch": "ship/front-door", "commit": null }
+    ]
+  }
 }
