@@ -680,6 +680,31 @@ globalThis.fetch = async (url, init) => {
     }
   );
 
+  it("pauses once for several unanswered classes in a row", async () => {
+    addClasses("CTest", "DTest");
+    let n = 0;
+    behave.run = (name, res) =>
+      ++n <= 3 ? drop(res) : reply(res, 200, passed(name));
+    const { code } = await run({ WAIT_BUSY_MS: "1000" });
+    const at = runCalls().map((c) => c.at);
+    const long = at.slice(1).map((t, i) => t - at[i] >= 900);
+    // After the first of the row, and before running them again; nowhere else.
+    expect(long).toEqual([true, false, false, true, false, false]);
+    expect(code).toBe(0);
+  });
+
+  it("fails the run when the coverage is never answered", async () => {
+    let dropped = 0;
+    behave.drops = (url) =>
+      url.includes("SELECT ApexClassOrTriggerId, ApexClassOrTrigger.Name") &&
+      ++dropped > 0;
+    const { code, out } = await run({ WAIT_BUSY_MS: "5" });
+    expect(dropped).toBe(3);
+    expect(out).toContain("Could not read coverage: fetch failed");
+    expect(out).not.toContain("Apex tests passed");
+    expect(code).toBe(1);
+  });
+
   it("fails the run when a class runs no tests", async () => {
     behave.run = (name, res) =>
       reply(res, 200, {
