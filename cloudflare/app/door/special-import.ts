@@ -10,7 +10,7 @@ import { OPEN } from "../../../screens/records/slots.ts";
 import { rangeLabel } from "../../../screens/setup/time-blocks.ts";
 import { activityNamed, loose, NAME_LIMIT, tidy } from "./added-activities.ts";
 import type { Sent } from "./calls.ts";
-import { refusalFromServer, refuseTheRest, shownAfter } from "./errors.ts";
+import { refusalFromServer, refuseTheRest } from "./errors.ts";
 import { rowsSent, type Here, type Row } from "./here.ts";
 import { changing, type Now } from "./setup-edit.ts";
 import { notThere } from "./special-placing.ts";
@@ -358,8 +358,5 @@ export async function importPlan(here: Here, sent: Sent): Promise<Row> {
   });
   return outcome.asks
     ? outcome
-    : shownAfter(outcome, async (made) => ({
-        ...made,
-        plan: await reread(here, itemId)
-      }));
+    : { ...outcome, plan: await reread(here, itemId) };
 }

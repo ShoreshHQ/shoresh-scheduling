@@ -13,12 +13,7 @@ import {
 import { activityNamed, checkedName, tidy } from "./added-activities.ts";
 import type { Sent } from "./calls.ts";
 import type { CampInTab } from "./camp.ts";
-import {
-  refusalFromServer,
-  refuseTheRest,
-  UNREADABLE,
-  shownAfter
-} from "./errors.ts";
+import { refusalFromServer, refuseTheRest, UNREADABLE } from "./errors.ts";
 import { rowsSent, textOr, type Here, type Row } from "./here.ts";
 import { activityOptions } from "./manual-draft.ts";
 import { notThere } from "./special-placing.ts";
@@ -293,14 +288,8 @@ export async function saveCells(here: Here, sent: Sent): Promise<Row> {
       return notMade;
     }
   );
-  const shown = async (): Promise<Row> => {
-    const { schedule, revision } = await reread(here, itemId);
-    return { conflicts, schedule, revision: String(revision) };
-  };
-  // Every edit a conflict, nothing was written: a read that fails is that failure.
-  return conflicts.length < edits.length
-    ? shownAfter(conflicts, shown)
-    : shown();
+  const { schedule, revision } = await reread(here, itemId);
+  return { conflicts, schedule, revision: String(revision) };
 }
 
 /** "9:05", "09:05" or a time field's "09:05:00.000" as "09:05"; null when it isn't a time. */
@@ -455,7 +444,7 @@ export async function changeFrame(here: Here, sent: Sent): Promise<Row> {
     }
     keepPlan(at, owner, planOf(shape));
   });
-  return shownAfter(itemId, (kept) => reread(here, kept));
+  return reread(here, itemId);
 }
 
 /** "Add <name>" from a cell: the season's activity of that name, or a new one. */
@@ -467,12 +456,9 @@ export async function addToPlan(here: Here, sent: Sent): Promise<Row> {
     ownerIn(at.now, itemId);
     return activityNamed(at, wanted).row.id;
   });
-  return shownAfter(answer, async (activity) => {
-    const now = await here.setup(itemId);
-    return (
-      activityOptions({ ...now, groups: [] }).find(
-        ({ id }) => id === activity
-      ) ?? {}
-    );
-  });
+  const now = await here.setup(itemId);
+  return (
+    activityOptions({ ...now, groups: [] }).find(({ id }) => id === answer) ??
+    {}
+  );
 }

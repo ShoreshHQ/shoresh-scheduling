@@ -16,7 +16,6 @@ import {
   CHANGED_SINCE,
   refusalFromServer,
   refuseTheRest,
-  shownAfter,
   thrown,
   UNREADABLE,
   type FromServer
@@ -108,21 +107,17 @@ const answered = async (
     readonly revision?: string;
     readonly marksFound?: readonly MarkFound[];
   }
-): Promise<Row> => {
-  const shown = async (): Promise<Row> => ({
-    conflicts: isMade ? [] : [0],
-    marksFound: marksFound.map(({ date, group, timeBlock, mark }) => ({
-      dateValue: date,
-      groupId: group,
-      blockId: timeBlock,
-      mark
-    })),
-    schedule: await openSchedule(here, scheduleId),
-    revision: revision ?? null
-  });
-  // Not made, nothing was written: a read that fails is that failure.
-  return isMade ? shownAfter(scheduleId, shown) : shown();
-};
+): Promise<Row> => ({
+  conflicts: isMade ? [] : [0],
+  marksFound: marksFound.map(({ date, group, timeBlock, mark }) => ({
+    dateValue: date,
+    groupId: group,
+    blockId: timeBlock,
+    mark
+  })),
+  schedule: await openSchedule(here, scheduleId),
+  revision: revision ?? null
+});
 
 const readEdit = (edits: unknown): EditSent => {
   const edit = editSent(edits);
@@ -262,11 +257,11 @@ async function setLocks(here: Here, sent: Sent): Promise<Row> {
     }
     throw await refusal(here, week, answer.failure);
   }
-  return shownAfter(answer.answer.seen, async (seen) => ({
+  return {
     conflict: false,
     schedule: await openSchedule(here, id),
-    revision: seen
-  }));
+    revision: answer.answer.seen
+  };
 }
 
 export const handEdits = (here: Here): Family => {
