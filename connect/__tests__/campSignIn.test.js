@@ -496,14 +496,6 @@ describe("what is refused, each in its own sentence", () => {
       {},
       { about: { issuer } }
     ]),
-    [
-      "a bare name from a host that isn't Cloudflare's",
-      {},
-      {
-        campAbout: { authorization_servers: ["https://camp.example"] },
-        about: { issuer: "camp.example" }
-      }
-    ],
     ...["authorization", "token", "registration", "revocation"].flatMap(
       (which) =>
         [
@@ -536,6 +528,21 @@ describe("what is refused, each in its own sentence", () => {
     expect(said.reason).toBe("elsewhere");
     expect(keptNow()).toEqual([]);
     if (!what.includes("the token")) expect(browse).not.toHaveBeenCalled();
+  });
+
+  it("aBareNameOnlyFromCloudflare: a camp that signs people in at its own address must give it whole", async () => {
+    const at = (which) => `https://camp.example/oauth/${which}`;
+    const about = {
+      authorization_endpoint: at("authorization"),
+      token_endpoint: at("token"),
+      registration_endpoint: at("registration"),
+      revocation_endpoint: at("revoke")
+    };
+    access.campAbout = { authorization_servers: ["https://camp.example"] };
+    access.about = { ...about, issuer: "camp.example" };
+    expect((await app().signIn()).reason).toBe("elsewhere");
+    access.about = { ...about, issuer: "https://camp.example" };
+    expect((await app().signIn()).ok).toBe(true);
   });
 
   it("anotherServersAnswer: an answer that names another sign-in server is refused (RFC 9207)", async () => {
