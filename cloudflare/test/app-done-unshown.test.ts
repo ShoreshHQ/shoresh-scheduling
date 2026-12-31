@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
 import type { RowChange } from "../../screens/records/setup.ts";
 import { campWithTimes } from "../app/camps.ts";
+import type { Door } from "../app/door/calls.ts";
 import type { CampInTab } from "../app/door/camp.ts";
 import {
   answerWith,
@@ -19,8 +20,8 @@ import {
   tab,
   withElectivesOpen
 } from "./app-doors.ts";
-import { answerTo, generated } from "./engine.ts";
-import { todaysSeats } from "./todays-seats.ts";
+import { answerTo, generated, replyTo } from "./engine.ts";
+import { seatsOnThePage, todaysSeats } from "./todays-seats.ts";
 
 const CAMP = withElectivesOpen(campWithTimes("medium"));
 const SEASON = CAMP.season.id;
@@ -565,10 +566,14 @@ const NOT_READ_BACK = [
 ];
 
 /** Asks with the reads failing, and answers how the call failed: it was kept by then. */
-async function failed(name: string, setup: Setup): Promise<unknown> {
+async function failed(
+  name: string,
+  setup: Setup,
+  asPage: (door: Door) => Door = (door) => door
+): Promise<unknown> {
   const sent = await setup();
   const before = camp.saves();
-  answerWith(doorOver(readsFailingOnceKept()));
+  answerWith(asPage(doorOver(readsFailingOnceKept())));
   const error: unknown = await ask(name, sent).then(
     () => assert.fail("it answered"),
     (why: unknown) => why
@@ -597,6 +602,20 @@ describe("CORE-6.25: every call of the door, by what it does when it can't read 
       assert.ok(isSaidDone(error), `refused: ${String(error)}`);
     });
   }
+  // The page asks through one more door (app/page/start.ts), which adds to each run it is answered.
+  for (const [name, setup] of Object.entries(SAYS_DONE)) {
+    it(`CORE-6.25: said as done on the page: ${name}`, async () => {
+      const { withLinkedGiven } = await seatsOnThePage();
+      const error = await failed(name, setup, (door) =>
+        withLinkedGiven(door, (request) => Promise.resolve(replyTo(request)))
+      );
+      assert.ok(isSaidDone(error), `refused: ${String(error)}`);
+    });
+  }
+  it("CORE-6.25: the two lists of calls that don't say done are as long as named", () => {
+    assert.equal(Object.keys(CANT_YET).length, 18);
+    assert.equal(NOT_READ_BACK.length, 45);
+  });
   for (const [name, [why, setup]] of Object.entries(CANT_YET)) {
     it(`CORE-6.25: unshown, ${name}: ${why}`, async () => {
       const error = await failed(name, setup);
