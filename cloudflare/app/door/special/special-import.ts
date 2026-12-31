@@ -369,10 +369,12 @@ export async function importPlan(
       placed: startsIn(next).length
     };
   });
-  return outcome.asks
-    ? outcome
-    : shownAfter(undefined, async () => ({
-        ...outcome,
-        plan: await reread(here, itemId)
-      }));
+  if (outcome.asks) {
+    return outcome;
+  }
+  const { placed, added, notGroups, replaced, frame } = outcome;
+  return shownAfter(
+    { placed, added, notGroups, replaced, frame },
+    async () => ({ ...outcome, plan: await reread(here, itemId) })
+  );
 }

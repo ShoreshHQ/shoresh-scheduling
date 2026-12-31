@@ -259,18 +259,18 @@ export function weeks(here: Here): Family {
           }
           throw thrown(answer.failure);
         }
-        const saved = {
-          conflict: false,
+        const written = {
           scheduleId: draft,
           revision: answer.answer.seen,
           versionId: kept?.id ?? null
         };
-        return shownAfter(undefined, async () => {
+        return shownAfter(written, async () => {
           const week = await opened(program, weekId);
           const { schedule } = week;
           const { published } = await whole("weekInputs", week);
           return {
-            ...saved,
+            conflict: false,
+            ...written,
             locks: schedule.days.flatMap((day) =>
               day.locks.flatMap((row, g) =>
                 row.split(",").flatMap((lock, b) =>

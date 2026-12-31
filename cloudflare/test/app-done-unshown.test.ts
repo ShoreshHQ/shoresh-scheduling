@@ -580,28 +580,81 @@ describe("CORE-6.25: every call of the door, by what it does when it can't read 
       assert.equal(errors["isDoneUnshown"]?.(error), true);
     });
   }
-  /** The doors whose whole answer is known from what they wrote. */
-  const ANSWERED = [
-    "GeneratedScheduleController.addActivity",
-    "ManualBuildController.addActivity",
-    "SetupTablesController.saveRow",
-    "SpecialScheduleController.addActivity"
-  ];
+  /**
+   * The doors that know part of their success answer from what they wrote, and that part. Every other
+   * door's done answer is left out: the screen takes the rest from its own re-read.
+   */
+  type Read = Readonly<Record<string, unknown>>;
+  const whole = (read: Read): unknown => read;
+  const of =
+    (...fields: readonly string[]) =>
+    (read: Read): unknown =>
+      Object.fromEntries(fields.map((field) => [field, read[field]]));
+  const KNOWN: Readonly<Record<string, (read: Read) => unknown>> = {
+    "GeneratedScheduleController.addActivity": whole,
+    "GeneratedScheduleController.saveWeek": of(
+      "scheduleId",
+      "revision",
+      "versionId"
+    ),
+    "ManualBuildController.addActivity": whole,
+    "SetupTablesController.saveRow": whole,
+    "SpecialScheduleController.addActivity": whole,
+    "SpecialScheduleController.importPlan": of(
+      "placed",
+      "added",
+      "notGroups",
+      "replaced",
+      "frame"
+    )
+  };
   for (const [name, setup] of Object.entries(SAYS_DONE)) {
-    const has = ANSWERED.includes(name);
-    it(`CORE-6.25: the done answer is ${has ? "the success answer" : "left out"}: ${name}`, async (t) => {
+    const part = KNOWN[name];
+    it(`CORE-6.25: the done answer is ${part ? "what the write knows" : "left out"}: ${name}`, async (t) => {
       // A publish says when it was.
       t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-07-01") });
-      const read = await ask(name, await setup());
+      const read = (await ask(name, await setup())) as Read;
       camp = campInThisTab(fileOf(CAMP), tab());
       answerWith(doorOver(camp));
       const error = (await failed(name, setup)) as { answer?: unknown };
-      assert.equal("answer" in error, has);
-      if (has) {
-        assert.deepEqual(idless(error.answer), idless(read));
+      assert.equal("answer" in error, part !== undefined);
+      if (part) {
+        assert.deepEqual(idless(error.answer), idless(part(read)));
       }
     });
   }
+  it("CORE-6.25: a Rebuild kept and not read back says which version was kept first, so Undo is offered", async () => {
+    const name = "GeneratedScheduleController.saveWeek";
+    const error = await failed(name, async () => {
+      await build();
+      const inputs = (await call(
+        "GeneratedScheduleController.getInputs",
+        WEEK
+      )) as Record<string, unknown>;
+      return {
+        request: {
+          ...WEEK,
+          scheduleId: inputs["scheduleId"],
+          revision: inputs["revision"],
+          action: "Rebuild",
+          option: 1,
+          days: inputs["days"],
+          engineNotes: null
+        }
+      };
+    });
+    const { answer } = error as { answer?: { versionId?: unknown } };
+    assert.equal(typeof answer?.versionId, "string");
+  });
+  it("CORE-6.25: an import kept and not read back says what it placed and left out", async () => {
+    const name = "SpecialScheduleController.importPlan";
+    const setup = SAYS_DONE[name];
+    assert.ok(setup);
+    const error = await failed(name, setup);
+    const { answer } = error as { answer?: { placed?: unknown } };
+    assert.equal(answer?.placed, 1);
+  });
+
   it("CORE-6.25: the done answer of an add that found the activity is the success answer", async () => {
     const name = "ManualBuildController.addActivity";
     const setup = SAYS_DONE[name];
