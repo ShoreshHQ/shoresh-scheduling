@@ -839,8 +839,7 @@ describe("a name over 80 characters (STRING_TOO_LONG, IncomingSetupTest)", () =>
   // Every kind that has a save rule says it: refused at 81, let through at 80.
   const eighty = "x".repeat(80);
   const over = "y".repeat(81);
-  const said = (name: string): string =>
-    `"${name}": Something typed is too long. Shorten it and save again.`;
+  const said = (name: string): string => `"${name}": ${TOO_LONG}`;
   const words = wordsOf("standard");
   const kinds: Record<string, (name: string) => string | null> = {
     season: (name) =>
@@ -887,10 +886,7 @@ describe("a name over 80 characters (STRING_TOO_LONG, IncomingSetupTest)", () =>
   }
 
   it("a saved row is named by the name it has", () => {
-    assert.equal(
-      nameTooLong("y".repeat(81), "Pool"),
-      '"Pool": Something typed is too long. Shorten it and save again.'
-    );
+    assert.equal(nameTooLong("y".repeat(81), "Pool"), `"Pool": ${TOO_LONG}`);
     assert.equal(nameTooLong("Pool", "Lake"), null);
   });
 

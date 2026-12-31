@@ -46,6 +46,16 @@ export const BIGGEST_FILE = 25 * 1024 * 1024;
 /** A sentence for the person deploying: what is wrong and what to do. */
 export class Refusal extends Error {}
 
+/** The words of each refusal that says which one it is. */
+export const NO_KEPT_COPY = "There is no kept copy of the build that is live";
+export const NOT_THOSE_FILES = "not the files that build was made of";
+export const NOT_KEPT_COPY = "not part of a kept copy";
+export const NOT_FULL_PATH = "must be a full path";
+export const LEADS_NOWHERE = "link that leads nowhere";
+export const NOT_OWN_FOLDER = "root, the home folder or a repository";
+export const ONE_BUILD = "exactly one build's folder";
+export const OTHER_RULES = "_headers are not the rules for its one build";
+
 const BUILD_NAME = /^[0-9a-f]{12}$/;
 /** The files that carry the build's name (build.ts puts it in them), which are put back to hash them. */
 const NAMED = /\.(?:js|css|html|txt|json)$/;
@@ -96,7 +106,7 @@ function real(wanted: string): string {
   while (!existsSync(at) && path.dirname(at) !== at) {
     if (isLink(at)) {
       throw new Refusal(
-        `${at} is a link that leads nowhere, so it can't be used as a folder.`
+        `${at} is a ${LEADS_NOWHERE}, so it can't be used as a folder.`
       );
     }
     rest.unshift(path.basename(at));
@@ -175,7 +185,7 @@ export function keptPath(
 ): string {
   if (!path.isAbsolute(wanted)) {
     throw new Refusal(
-      `The folder for the kept copy (PREVIEW_KEEP) must be a full path, and "${wanted}" is not.`
+      `The folder for the kept copy (PREVIEW_KEEP) ${NOT_FULL_PATH}, and "${wanted}" is not.`
     );
   }
   const kept = real(wanted);
@@ -187,7 +197,7 @@ export function keptPath(
     where.some((one) => inside(one, kept) || inside(kept, one))
   ) {
     throw new Refusal(
-      `The folder for the kept copy (PREVIEW_KEEP) is ${kept}, which is the root, the home folder or a repository, or holds one. Name a folder of its own.`
+      `The folder for the kept copy (PREVIEW_KEEP) is ${kept}, which is the ${NOT_OWN_FOLDER}, or holds one. Name a folder of its own.`
     );
   }
   const old = `${kept}.old`;
@@ -196,7 +206,7 @@ export function keptPath(
     const odd = existsSync(one) ? stray(one, one !== next) : undefined;
     if (odd !== undefined) {
       throw new Refusal(
-        `${one} holds ${odd}, which is not part of a kept copy, so it is not used or emptied. Name a folder of its own for PREVIEW_KEEP.`
+        `${one} holds ${odd}, which is ${NOT_KEPT_COPY}, so it is not used or emptied. Name a folder of its own for PREVIEW_KEEP.`
       );
     }
   }
@@ -216,7 +226,7 @@ export function checkedBuild(root: string, what: string): string {
   const [id, ...more] = builds;
   if (id === undefined || more.length > 0 || !BUILD_NAME.test(id)) {
     throw new Refusal(
-      `${what} should hold exactly one build's folder under v/, and holds ${
+      `${what} should hold ${ONE_BUILD} under v/, and holds ${
         builds.length === 0 ? "none" : builds.join(", ")
       }.`
     );
@@ -239,7 +249,7 @@ export function checkedBuild(root: string, what: string): string {
   }
   if (nameOf(files) !== id) {
     throw new Refusal(
-      `${what}'s files for build ${id} are not the files that build was made of (they are missing one, have one more, or one was changed), so they are not trusted.`
+      `${what}'s files for build ${id} are ${NOT_THOSE_FILES} (they are missing one, have one more, or one was changed), so they are not trusted.`
     );
   }
   return id;
@@ -282,9 +292,7 @@ function campOrder(
     order.slice().sort().join() !== campsOf(root).join() ||
     (exact && text !== headersFor("", order, id))
   ) {
-    throw new Refusal(
-      `${what}'s _headers are not the rules for its one build.`
-    );
+    throw new Refusal(`${what}'s ${OTHER_RULES}.`);
   }
   return order;
 }
@@ -332,7 +340,7 @@ export function checkedKept(
     buildsIn(kept).length === 0
   ) {
     throw new Refusal(
-      `There is no kept copy of the build that is live (looked in ${kept}). Make it once: in a separate worktree at the commit that is live now, run npm ci in its cloudflare/ folder, build its core (core/build-wasm.sh --features live --target-dir target/live) and run npm run app:online in cloudflare/; then, from the checkout you deploy from, run: node <this checkout>/cloudflare/app/keep-last.ts remember <that worktree>/cloudflare/trial/built-app ${kept}`
+      `${NO_KEPT_COPY} (looked in ${kept}). Make it once: in a separate worktree at the commit that is live now, run npm ci in its cloudflare/ folder, build its core (core/build-wasm.sh --features live --target-dir target/live) and run npm run app:online in cloudflare/; then, from the checkout you deploy from, run: node <this checkout>/cloudflare/app/keep-last.ts remember <that worktree>/cloudflare/trial/built-app ${kept}`
     );
   }
   const id = checkedBuild(kept, "The kept copy");
