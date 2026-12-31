@@ -45,7 +45,7 @@ const LWC = "force-app/main/default/lwc/";
 const EVERY_JEST_TEST =
   /^(package(-lock)?\.json|jest\.[\w.]*config\.js|jest\/(?!__tests__\/|fixtures\/)[^/]+|docs\/.*(?<!\.md))$/;
 /** Only words and records: no program is built from them. */
-const WORDS_ONLY = /^(docs\/|\.claude\/|skills\/|[^/]+\.md$)/;
+const WORDS_ONLY = /^(docs\/|(\.claude|skills)\/.*\.md$|[^/]+\.md$)/;
 
 /** The quoted path filter of a workflow step's `grep -qE '...'`, as a RegExp; null if not found. */
 function workflowFilter(root, job) {
@@ -358,6 +358,7 @@ const diffNames = (root, from, to) =>
 /**
  * The units of `wanted` still to run: each is skipped only when it passed on a tree from which
  * nothing that selects it has changed. `select(files)` says which units a set of files reaches.
+ * `kind` is the piece's `proof`: for one that compares with main, main's commit is in it.
  */
 function unproved(wanted, { kind, tree, passes, select, diff }) {
   const reached = new Map();
@@ -387,6 +388,18 @@ function jestPassed(report, units, root) {
       .map((r) => posix(path.relative(real, r.name)))
   );
   return units.filter((u) => good.has(u));
+}
+
+/** Whether cargo's own output shows every test it lists passed (or marked to be left out). */
+function cargoPassed(list, ran) {
+  const listed = (list.match(/^.+: (test|benchmark)$/gm) || []).length;
+  const results = ran.matchAll(
+    /^test result: ok\. (\d+) passed; 0 failed; (\d+) ignored; (\d+) measured;/gm
+  );
+  let ended = 0;
+  for (const [, ...counts] of results)
+    ended += counts.reduce((sum, n) => sum + Number(n), 0);
+  return listed > 0 && ended === listed;
 }
 
 // ---------------------------------------------------------------------------- a stack of pieces
@@ -466,20 +479,29 @@ function stackBase(root, flag, main) {
  * Runs one piece's commands, one at a time, stopping at the first that fails. Pieces only list
  * commands (`[cmd, args, options]`) and never start one, so none can be left un-awaited.
  * `steps(units)` must all pass; `each(unit)` then runs per file, keeping the ones that passed;
- * `passed(units)` says what a failed run did prove.
+ * `passed(units, ended)` says which units the runner's own report shows passed; `ended` is whether
+ * the run ended well, which alone proves no test: something loaded round them can end it early.
  */
 async function runPiece(piece, units, sh) {
   for (const step of piece.steps?.(units) || []) {
     if ((await sh(...step)) !== true) {
-      return { ok: false, passed: piece.passed?.(units) || [] };
+      return { ok: false, passed: piece.passed?.(units, false) || [] };
     }
   }
-  if (!piece.each) return { ok: true, passed: units };
-  const passed = [];
-  for (const unit of units) {
-    if ((await sh(...piece.each(unit))) === true) passed.push(unit);
-  }
-  return { ok: passed.length === units.length, passed };
+  let passed = [];
+  if (piece.each) {
+    for (const unit of units) {
+      if ((await sh(...piece.each(unit))) === true) passed.push(unit);
+    }
+  } else passed = units;
+  const ended = passed.length === units.length;
+  if (piece.passed) passed = piece.passed(passed, true);
+  const ok = passed.length === units.length;
+  if (ended && !ok)
+    console.log(
+      "It ended well, but its own report doesn't show every test passed."
+    );
+  return { ok, passed };
 }
 
 /**
@@ -487,11 +509,18 @@ async function runPiece(piece, units, sh) {
  * `select(files)` is the set of units those files reach; `here` says why this computer can't run
  * it yet (no record until it can), `cannot` why it never will (listed, and recorded past); `all()`
  * is every unit there is, all of which must stand for the piece to have passed whole.
+ * A piece reaches main's files and commit only through `against`, so its proof holds that commit.
  */
 function pieces(ctx) {
-  const { root, main } = ctx;
+  const { root } = ctx;
   const list = [];
-  const add = (piece) => list.push({ here: () => "", ...piece });
+  const add = ({ against, ...piece }) =>
+    list.push({
+      here: () => "",
+      proof: against ? `${piece.kind}@${ctx.main}` : piece.kind,
+      ...(against && { steps: () => against(mains()) }),
+      ...piece
+    });
   const check = (kind, when, more) =>
     add({
       kind,
@@ -504,34 +533,42 @@ function pieces(ctx) {
 
   for (const name of ctx.seconds)
     check(name, any, { steps: () => [npm(name)] });
-  const show = (file, to) => {
-    try {
-      fs.writeFileSync(to, git(root, "show", `${main}:${file}`) + "\n");
-    } catch {
-      fs.rmSync(to, { force: true });
-    }
-    return to;
-  };
-  /** A guard judged by main's copy of itself, as CI does (ci.yml). */
-  const guard = (script, args, env) => {
-    const copy = show(script, path.join(ctx.tmp, path.basename(script)));
-    return ["node", [fs.existsSync(copy) ? copy : script, ...args], { env }];
-  };
-  const theirs = (file) => show(file, path.join(ctx.tmp, path.basename(file)));
+  /** What a check against main reads: its commit, a file of its own, a guard by its own copy (ci.yml). */
+  function mains() {
+    const { main } = ctx;
+    const theirs = (file) => {
+      const to = path.join(ctx.tmp, path.basename(file));
+      try {
+        fs.writeFileSync(to, git(root, "show", `${main}:${file}`) + "\n");
+      } catch {
+        fs.rmSync(to, { force: true });
+      }
+      return to;
+    };
+    const guard = (script, args, env) => {
+      const copy = theirs(script);
+      return ["node", [fs.existsSync(copy) ? copy : script, ...args], { env }];
+    };
+    return { main, theirs, guard };
+  }
   check("coverage floors only go up", any, {
-    steps: () => [
-      guard("scripts/apex-coverage-floors-guard.js", [
-        theirs("scripts/apex-coverage-floors.json"),
-        "scripts/apex-coverage-floors.json",
-        theirs("scripts/run-apex-tests.mjs"),
-        "scripts/run-apex-tests.mjs"
-      ])
+    against: ({ main, theirs, guard }) => [
+      guard(
+        "scripts/apex-coverage-floors-guard.js",
+        [
+          theirs("scripts/apex-coverage-floors.json"),
+          "scripts/apex-coverage-floors.json",
+          theirs("scripts/run-apex-tests.mjs"),
+          "scripts/run-apex-tests.mjs"
+        ],
+        { FLOORS_BASE_COMMIT: main }
+      )
     ]
   });
   // Passed on the pull request's text, it is another check: GitHub must read the real text itself.
   const allowlist = "old-name allowlist only shrinks";
   check(ctx.prBody ? `${allowlist}, but for its text` : allowlist, any, {
-    steps: () => [
+    against: ({ theirs, guard }) => [
       guard(
         "scripts/old-name-allowlist-guard.js",
         [
@@ -543,7 +580,7 @@ function pieces(ctx) {
     ]
   });
   check("connector version", any, {
-    steps: () => [
+    against: ({ theirs, guard }) => [
       guard("scripts/connector-version-guard.js", [
         theirs("connect/extension/version.json"),
         "connect/extension/version.json"
@@ -552,7 +589,7 @@ function pieces(ctx) {
     ]
   });
   check("check:old-words", any, {
-    steps: () => [npm("check:old-words", ["--", main])]
+    against: ({ main }) => [npm("check:old-words", ["--", main])]
   });
   // Each suite's own list against git's, which shares no code with it, as GitHub's gathering jobs do.
   check("every test file is found", any, {
@@ -591,13 +628,21 @@ function pieces(ctx) {
   }
 
   // Jest. An engine that changed runs its tests with coverage, held to jest.config.js's line.
-  const jest = (args, options) => [
-    "npx",
-    ["sfdx-lwc-jest", "--", "--maxWorkers=2", ...args],
-    options
-  ];
-  // GitHub's clock. The first Jest suite and the walks keep this computer's, as people's are.
-  const UTC = { TZ: "UTC" };
+  const report = path.join(ctx.tmp, "jest.json");
+  const jest = (args) => {
+    fs.rmSync(report, { force: true });
+    return [
+      "npx",
+      [
+        "sfdx-lwc-jest",
+        "--",
+        "--maxWorkers=2",
+        "--json",
+        `--outputFile=${report}`,
+        ...args
+      ]
+    ];
+  };
   // Before a push nothing is picked: whole suites run, as on GitHub, unless only words changed. A
   // pick can miss a test, and GitHub then finds it first (2026-12-31). A piece picks.
   const whole = (files) =>
@@ -616,6 +661,10 @@ function pieces(ctx) {
       heavy: true,
       // What it runs is proved for "jest" too, once it has passed.
       covers: tests,
+      passed: (units, ended) =>
+        ended && jestPassed(report, tests(), root).length === tests().length
+          ? units
+          : [],
       steps: () => {
         const limit = require(path.join(root, "jest.config.js"))
           .coverageThreshold[`./${folder}`];
@@ -632,31 +681,15 @@ function pieces(ctx) {
     });
   }
   // A run that failed still keeps the files that passed, so a fix doesn't run them again.
-  const jestFiles = (kind, all, select, more = [], options = {}) => {
-    const report = () => path.join(ctx.tmp, "jest.json");
+  const jestFiles = (kind, all, select, more = []) =>
     add({
       kind,
       heavy: true,
       all,
       select,
-      steps: (units) => {
-        fs.rmSync(report(), { force: true });
-        return [
-          jest(
-            [
-              ...more,
-              "--json",
-              `--outputFile=${report()}`,
-              "--runTestsByPath",
-              ...units
-            ],
-            options
-          )
-        ];
-      },
-      passed: (units) => jestPassed(report(), units, root)
+      steps: (units) => [jest([...more, "--runTestsByPath", ...units])],
+      passed: (units) => jestPassed(report, units, root)
     });
-  };
   jestFiles(
     "jest",
     () => ctx.allJest(),
@@ -677,8 +710,7 @@ function pieces(ctx) {
               )
           ? ctx.namespacedUnits(files)
           : new Set(),
-    ["--config", "jest.namespaced.config.js", "--passWithNoTests"],
-    { env: UTC }
+    ["--config", "jest.namespaced.config.js", "--passWithNoTests"]
   );
 
   // The Rust core.
@@ -694,11 +726,23 @@ function pieces(ctx) {
     heavy: true,
     steps: () => [clippy("--all-targets")]
   });
+  const said = (name) => path.join(ctx.tmp, `cargo-${name}.txt`);
+  const cargoTest = (name, ...args) => [
+    "bash",
+    [
+      ...["-c", 'set -o pipefail; "$@" | tee "$OUT"', "cargo test"],
+      ...["cargo", "test", "-j", "2", "--locked", "--", ...args]
+    ],
+    { cwd: "core", env: { OUT: said(name) } }
+  ];
   check("cargo test", core, {
     heavy: true,
     steps: () => [
-      cargo("test", "-j", "2", "--locked", "--", "--test-threads=2")
-    ]
+      cargoTest("list", "--list"),
+      cargoTest("ran", "--test-threads=2")
+    ],
+    passed: (units, ended) =>
+      ended && cargoPassed(read(said("list")), read(said("ran"))) ? units : []
   });
   check("WebAssembly clippy", inCore, {
     heavy: true,
@@ -751,14 +795,26 @@ function pieces(ctx) {
     ...wasm
   ];
   const inApp = (cmd, args) => [cmd, args, { cwd: "cloudflare" }];
+  // Each file with the report GitHub's parts write, which counts the tests that ran in it.
+  const nodeReport = (unit) =>
+    path.join(ctx.tmp, `${path.basename(unit)}.json`);
   const testFile = (unit) =>
     inApp("node", [
       "--test",
       "--import",
       "./test/limit.ts",
       "--test-concurrency=1",
+      "--test-reporter=spec",
+      "--test-reporter-destination=stdout",
+      "--test-reporter=../scripts/ci-node-test-reporter.mjs",
+      `--test-reporter-destination=${nodeReport(unit)}`,
       path.relative("cloudflare", unit)
     ]);
+  const nodePassed = (units) =>
+    units.filter((unit) => {
+      const files = Object.values(readJson(nodeReport(unit)).files || {});
+      return files.length === 1 && files[0].tests > 0 && files[0].failed === 0;
+    });
   check("WebAssembly loads and answers", core, {
     heavy: true,
     steps: () => [
@@ -792,10 +848,8 @@ function pieces(ctx) {
     select: (files) =>
       ctx.piece ? ctx.pieceWorkerUnits(files) : ctx.workerUnits(files),
     steps: () => fresh,
-    each: (unit) => {
-      const [cmd, args, options] = testFile(unit);
-      return [cmd, args, { ...options, env: UTC }];
-    }
+    each: testFile,
+    passed: nodePassed
   });
   add({
     kind: "walk",
@@ -820,7 +874,8 @@ function pieces(ctx) {
       const [cmd, args, options] = testFile(unit);
       const env = { PICTURES: path.join(ctx.tmp, "pictures") };
       return [cmd, args, { ...options, env }];
-    }
+    },
+    passed: nodePassed
   });
 
   // Salesforce Code Analyzer. Without GitHub's own version it is listed and recorded past, and GitHub
@@ -1059,6 +1114,7 @@ function context(root, main, prBody) {
     seconds: seconds(root),
     ...runner(root, {
       ...process.env,
+      TZ: "UTC", // GitHub's clock
       CARGO_BUILD_JOBS: "2",
       RUSTFLAGS: "-D warnings",
       DENY_WARNINGS: "1"
@@ -1286,9 +1342,10 @@ async function main(argv, root, make = context, work = pieces) {
   const failed = [];
   const notHere = [];
   const all = work(ctx);
+  const proof = (piece) => piece.proof || piece.kind;
   const standing = (piece, units) =>
     unproved(units, {
-      kind: piece.kind,
+      kind: proof(piece),
       tree,
       passes: readPasses(),
       select: piece.select,
@@ -1384,7 +1441,7 @@ async function main(argv, root, make = context, work = pieces) {
           break;
         }
         const units = readPasses();
-        for (const unit of good) units[`${piece.kind}:${unit}`] = tree;
+        for (const unit of good) units[`${proof(piece)}:${unit}`] = tree;
         for (const test of (ok && piece.covers?.()) || []) {
           units[`jest:${test}`] = tree;
         }
@@ -1496,6 +1553,7 @@ module.exports = {
   unproved,
   onlyGitHub,
   jestPassed,
+  cargoPassed,
   stackBase,
   onlyScripts,
   refusal,

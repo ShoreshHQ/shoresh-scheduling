@@ -62,7 +62,7 @@ function jobsOf(api, id) {
 /**
  * The parts of the checks that a full `ready`, recorded on the head commit, stands in for: none
  * unless someone who can write here recorded it on these very files, on the main tested here, and
- * the change leaves alone everything that decides what such a record is worth.
+ * the change touches only product code, its tests and words (ready-record.js, `trusted`).
  */
 function standing({ env, api, record }) {
   const none = (why) => ({ parts: [], why });
@@ -99,10 +99,12 @@ function standing({ env, api, record }) {
   )
     return none("the record wasn't set by a person who can write here");
   const own = differing(filesOf(api, main), filesOf(api, files)).filter(
-    (file) => record.DECIDES.test(file)
+    (file) => !record.trusted(file)
   );
   if (own.length)
-    return none(`this change edits how checks are run (${own.join(", ")})`);
+    return none(
+      `this change edits files that may decide how checks run (${own.join(", ")})`
+    );
   return {
     parts: said.parts,
     why: `it passed in the full check recorded before the push on commit ${head} (files ${files}, main ${main})`

@@ -90,8 +90,8 @@ function main(flag, root, { version, recordDir }) {
       "GitHub doesn't have this commit yet: npm run ready -- --push"
     );
   const first = known ? "" : `wip/ready-${sha.slice(0, 12)}`;
-  if (first) push(`${sha}:refs/heads/${first}`);
   try {
+    if (first) push(`${sha}:refs/heads/${first}`);
     const description = record.describe(answer);
     gh(
       `statuses/${sha}`,
@@ -108,7 +108,9 @@ function main(flag, root, { version, recordDir }) {
       try {
         gh(`git/refs/heads/${first}`, "--method", "DELETE");
       } catch {
-        console.log(`Left behind: delete the branch ${first} on GitHub.`);
+        console.log(
+          `Couldn't delete ${first} on GitHub: if it is there, delete it.`
+        );
       }
     }
   }
@@ -124,10 +126,10 @@ function main(flag, root, { version, recordDir }) {
     );
   const own = git("diff", "--name-only", "--no-renames", answer.main, sha)
     .split("\n")
-    .filter((file) => record.DECIDES.test(file));
+    .filter((file) => file && !record.trusted(file));
   if (own.length)
     console.log(
-      `But GitHub runs everything: this change edits how checks are run (${own.join(", ")}).`
+      `But GitHub runs everything: this change edits files that may decide how checks run (${own.join(", ")}).`
     );
   return 0;
 }

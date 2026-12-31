@@ -465,6 +465,9 @@ describe("CI-15: when a record on the commit stands in for GitHub's jobs", () =>
       (w.trees[TREE]["scripts/ready.js"] = "r2"),
     "a change to a workflow": (w) =>
       (w.trees[TREE][".github/workflows/ci.yml"] = "w"),
+    "a change to what every test loads first": (w) =>
+      (w.trees[TREE]["skills/helper-brief/in-turn.js"] = "x"),
+    "a file nobody has placed": (w) => (w.trees[TREE]["tools/new.js"] = "x"),
     "a workflow taken out": (w) =>
       (w.trees[BASE][".github/workflows/old.yml"] = "w"),
     "a file list cut short": (w) => (w.truncated = true),

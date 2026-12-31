@@ -171,21 +171,91 @@ describe("CI-15: the status's words", () => {
     }
   });
 
-  it("a change to what decides the record's worth is known", () => {
+  it("trusts product code, its tests and words, and nothing it doesn't know", () => {
+    const never = [
+      ...["package.json", "package-lock.json", "cloudflare/package.json"],
+      ...["cloudflare/package-lock.json", "screens/package.json"],
+      ...["eslint.config.js", "cloudflare/eslint.config.mjs", ".prettierrc"],
+      ...["cloudflare/tsconfig.json", "cloudflare/tsconfig.screens.json"],
+      ...["code-analyzer.yml", "core/build-wasm.sh", "core/Cargo.toml"],
+      ...["core/engine/Cargo.toml", "core/rust-toolchain.toml"],
+      ...["core/clippy.toml", ".cargo/config.toml", ".github/workflows/ci.yml"],
+      ...["skills/helper-brief/heavy-lock.sh", "scripts/wording.js"],
+      ...["cloudflare/bench/measure.ts", "sfdx-project.json"],
+      ...["scripts/old-name-allowlist.json", "scripts/ready.js"],
+      ...[
+        "scripts/ci-once.js",
+        "scripts/ready-record.js",
+        "scripts/ci-split.js"
+      ],
+      ...["scripts/ready-publish.js", "scripts/ci-test-files.sh"],
+      ...["new-tool.js", "tools/x.ts", "force-app/.eslintrc", "docs/x.js"],
+      ...["connect/jest.config.js", "cloudflare/new.ts", "MENU.mdx"]
+    ];
+    for (const file of never)
+      expect([file, record.trusted(file)]).toEqual([file, false]);
     for (const file of [
-      ".github/workflows/ci.yml",
-      "scripts/ready.js",
-      "scripts/ready-record.js",
-      "scripts/ready-publish.js",
-      "scripts/ci-once.js",
-      "scripts/ci-split.js"
-    ]) {
-      expect([file, record.DECIDES.test(file)]).toEqual([file, true]);
-      if (file.startsWith("scripts/"))
-        expect(fs.existsSync(path.join(ROOT, file))).toBe(true);
+      "force-app/main/default/classes/A.cls",
+      "force-app/main/default/lwc/barNote/__tests__/barNote.test.js",
+      "connect/week.js",
+      "connect/extension/version.json",
+      "screens/week/days.ts",
+      "rulebook/cases/runs.json",
+      "core/engine/src/steps.rs",
+      "core/engine/tests/rulebook.rs",
+      "cloudflare/src/page/page.ts",
+      "cloudflare/app/test/walk.test.ts",
+      "cloudflare/test/records.test.ts",
+      "docs/samples/import/x.xlsx",
+      "docs/ci-setup.md",
+      "skills/helper-brief/helper-rules.md",
+      "CHANGELOG.md",
+      "NOTICE",
+      "scripts/ci-test-times.json"
+    ])
+      expect([file, record.trusted(file)]).toEqual([file, true]);
+  });
+
+  it("trusts no file a test runner loads round the tests", () => {
+    const files = new Set();
+    const load = (file) => {
+      if (files.has(file)) return;
+      files.add(file);
+      // What it takes in is the product it builds, not something round the tests.
+      if (file === "scripts/build-connect.js") return;
+      const text = fs.readFileSync(path.join(ROOT, file), "utf8");
+      for (const [, next] of text.matchAll(
+        /(?:require\(|import |from )\s*["'](\.[^"']+)["']/g
+      )) {
+        const found = path.posix.join(path.posix.dirname(file), next);
+        load(fs.existsSync(path.join(ROOT, found)) ? found : `${found}.js`);
+      }
+    };
+    const app = JSON.parse(
+      fs.readFileSync(path.join(ROOT, "cloudflare/package.json"), "utf8")
+    ).scripts;
+    for (const script of [app.test, app["app:test"]]) {
+      for (const [, file] of script.matchAll(/--(?:require|import) (\S+)/g))
+        load(path.posix.join("cloudflare", file));
     }
-    for (const file of ["scripts/ci-test-times.json", "docs/ci-setup.md"])
-      expect(record.DECIDES.test(file)).toBe(false);
+    for (const name of ["jest.config.js", "jest.namespaced.config.js"]) {
+      load(name);
+      for (const value of Object.values(
+        require(path.join(ROOT, name))
+      ).flat()) {
+        const found = /^<rootDir>\/([^*]+\.js)$/.exec(value);
+        if (found) load(found[1]);
+      }
+    }
+    expect([...files]).toEqual(
+      expect.arrayContaining([
+        "skills/helper-brief/in-turn.js",
+        "cloudflare/test/limit.ts",
+        "jest/build-connector.js",
+        "jest/sa11y-setup.js"
+      ])
+    );
+    expect([...files].filter(record.trusted)).toEqual([]);
   });
 });
 
@@ -224,14 +294,131 @@ describe("CI-15: ready does here what the jobs it stands in for do", () => {
     expect(all.some((p) => p.kind.startsWith("old-name allowlist"))).toBe(true);
   });
 
-  it("the second Jest suite and the Worker's tests run in GitHub's time zone", () => {
-    const all = kinds();
-    const step = of(all, "jest as if namespaced").steps(["a"]).at(-1);
-    expect(step[2].env.TZ).toBe("UTC");
-    expect(of(all, "worker").each("cloudflare/test/a.test.ts")[2]).toEqual({
-      cwd: "cloudflare",
-      env: { TZ: "UTC" }
+  it("everything runs in GitHub's time zone", async () => {
+    const ctx = ready.context(ROOT, "HEAD", "");
+    made.push(ctx.tmp);
+    const code = "process.exit(process.env.TZ === 'UTC' ? 0 : 1)";
+    expect(await ctx.sh("node", ["-e", code])).toBe(true);
+  });
+
+  const suites = [
+    ["jest", "scripts/__tests__/ready.test.js"],
+    ["jest as if namespaced", "scripts/__tests__/ready.test.js"],
+    ["coverage:engine"],
+    ["worker", "cloudflare/test/a.test.ts"],
+    ["walk", "cloudflare/app/test/a.test.ts"],
+    ["cargo test"]
+  ];
+  it.each(suites)(
+    "%s: a run that ends well with no report of its own proves nothing",
+    async (kind, unit = kind) => {
+      const answer = await ready.runPiece(
+        of(kinds(), kind),
+        [unit],
+        async () => true
+      );
+      expect(answer).toEqual({ ok: false, passed: [] });
+    }
+  );
+
+  it("a Jest run that ends well but reports one file of two proves one", async () => {
+    const units = [
+      "connect/__tests__/a.test.js",
+      "connect/__tests__/b.test.js"
+    ];
+    const sh = async (cmd, args) => {
+      const out = args.find((a) => a.startsWith("--outputFile="));
+      fs.writeFileSync(
+        out.slice("--outputFile=".length),
+        JSON.stringify({
+          testResults: [{ name: path.join(ROOT, units[0]), status: "passed" }]
+        })
+      );
+      return true;
+    };
+    expect(await ready.runPiece(of(kinds(), "jest"), units, sh)).toEqual({
+      ok: false,
+      passed: [units[0]]
     });
+  });
+
+  // The real runner, on a small app whose limit.ts (loaded round every test) is the test's own.
+  it.each([
+    ["does nothing", "", true],
+    ["ends every process at once", "process.exit(0);", false],
+    [
+      "ends only the test's own process",
+      "if (process.env.NODE_TEST_CONTEXT) process.exit(0);",
+      false
+    ]
+  ])("a Worker test, when the file loaded round it %s", async (_, code, ok) => {
+    const root = fs.realpathSync(
+      fs.mkdtempSync(path.join(os.tmpdir(), "round-"))
+    );
+    made.push(root);
+    const reporter = "scripts/ci-node-test-reporter.mjs";
+    for (const dir of ["scripts", "cloudflare/test"])
+      fs.mkdirSync(path.join(root, dir), { recursive: true });
+    fs.copyFileSync(path.join(ROOT, reporter), path.join(root, reporter));
+    fs.writeFileSync(path.join(root, "cloudflare/test/limit.ts"), code);
+    fs.writeFileSync(
+      path.join(root, "cloudflare/test/a.test.ts"),
+      'import test from "node:test"; test("x", () => {});'
+    );
+    const tmp = path.join(root, "tmp");
+    fs.mkdirSync(tmp);
+    const piece = of(
+      ready.pieces({ root, tmp, seconds: [], filters: {} }),
+      "worker"
+    );
+    const unit = "cloudflare/test/a.test.ts";
+    const { sh } = ready.runner(root);
+    const answer = await ready.runPiece(
+      { ...piece, steps: () => [] },
+      [unit],
+      sh
+    );
+    expect(answer).toEqual({ ok, passed: ok ? [unit] : [] });
+  });
+
+  it("cargo's tests count when as many passed as it lists, and some are", () => {
+    const list = "a::b: test\nc: test\n\n2 tests, 0 benchmarks\n";
+    const ran = (passed, ignored) =>
+      `test result: ok. ${passed} passed; 0 failed; ${ignored} ignored; 0 measured; 0 filtered out; finished in 0.01s\n`;
+    expect(ready.cargoPassed(list, ran(1, 0) + ran(1, 0))).toBe(true);
+    expect(ready.cargoPassed(list, ran(1, 1))).toBe(true);
+    expect(ready.cargoPassed(list, ran(1, 0))).toBe(false);
+    expect(ready.cargoPassed("", "")).toBe(false);
+    expect(ready.cargoPassed(list, "")).toBe(false);
+  });
+
+  it("each check GitHub makes only against main is proved for that main alone", () => {
+    const job = flows["ci.yml"].jobs["code-analyzer"];
+    const against = job.steps
+      .filter((s) => /pull_request/.test(s.if || ""))
+      .map((s) => record.PARTS.files["ci.yml"]["code-analyzer"].steps[s.name]);
+    expect(against.length).toBeGreaterThan(3);
+    const all = kinds();
+    expect(all.filter((p) => p.proof !== p.kind).map((p) => p.kind)).toEqual(
+      expect.arrayContaining(against)
+    );
+    for (const kind of against)
+      expect(of(all, kind).proof).toBe(`${kind}@HEAD`);
+  });
+
+  it("only words count as words: a script beside them doesn't", () => {
+    const all = kinds();
+    for (const kind of ["jest as if namespaced", "coverage:engine"]) {
+      const pick = (f) => of(all, kind).select([f]).size > 0;
+      expect([kind, pick("skills/helper-brief/in-turn.js")]).toEqual([
+        kind,
+        true
+      ]);
+      expect([kind, pick("skills/helper-brief/helper-rules.md")]).toEqual([
+        kind,
+        false
+      ]);
+    }
   });
 
   it("the online app's checks start with nothing built before, as on GitHub", () => {
@@ -340,7 +527,6 @@ describe("CI-15: ready does here what the jobs it stands in for do", () => {
       expect(step.run).toContain(`bash scripts/ci-test-files.sh ${suite} >`);
       expect(step.run).not.toMatch(/git ls-files|\bls /);
     }
-    expect(record.DECIDES.test("scripts/ci-test-files.sh")).toBe(true);
   });
 
   it("scans the connector when Code Analyzer's own settings change, in a piece too", () => {

@@ -580,7 +580,8 @@ describe("CI-13: when a pass is recorded", () => {
     const ready = require(process.argv[2]);
     const mode = process.argv[3];
     let ctx;
-    const make = () => (ctx = {
+    const make = (root, main, prBody) => (ctx = {
+      main, prBody,
       tmp: fs.mkdtempSync(require("os").tmpdir() + "/d-"),
       // Read once the steps are over: an edit that lands after the last of them.
       get filters() {
@@ -619,7 +620,11 @@ describe("CI-13: when a pass is recorded", () => {
       piece("cargo clippy", { all: () => new Set(["cargo clippy"]) }),
       ...(chosen("CARGO").length ? [piece("cargo test", { all: () => new Set(["cargo test"]) })] : [])
     ];
-    const work = () => mode.startsWith("parts") ? standIns() : [
+    // The real check of the coverage floors, in a small repository that holds what it reads.
+    const real = (kind) => ready.pieces({ ...ctx, root: process.cwd(), seconds: [], filters: {} })
+      .filter((p) => p.kind === kind);
+    const work = () => mode === "floors" ? real("coverage floors only go up")
+      : mode.startsWith("parts") ? standIns() : [
       piece("first", { steps: () => [say("first")] }),
       piece("second", {
         steps: () => {
@@ -769,6 +774,42 @@ describe("CI-13: when a pass is recorded", () => {
     ]);
     change("again");
     expect(parts("parts-fail", { PICKED: "w1,w2" })).toEqual([1, false]);
+  });
+
+  it("asks a check that compares with main again once main has moved, the files the same", () => {
+    const at = (file) => path.join(work, "scripts", file);
+    const floors = (percent) => {
+      fs.writeFileSync(
+        at("apex-coverage-floors.json"),
+        JSON.stringify({ AddedActivityController: percent }, null, 2)
+      );
+      git("add", "-A");
+      git("commit", "-qm", `floor ${percent}`);
+    };
+    fs.mkdirSync(path.join(work, "scripts"));
+    for (const file of ["apex-coverage-floors-guard.js", "run-apex-tests.mjs"])
+      fs.copyFileSync(path.join(ROOT, "scripts", file), at(file));
+    floors(87);
+    git("push", "-q", "--no-verify", "origin", "main");
+    git("switch", "-qc", "raises");
+    floors(88);
+    git("switch", "-qc", "lowers");
+    fs.writeFileSync(path.join(work, "other"), "");
+    floors(87);
+    expect(drive("floors").status).toBe(0);
+    const tree = git("rev-parse", "HEAD^{tree}");
+    // The raise is merged, and main goes into the branch that takes it back: not a file changes.
+    git("switch", "-q", "main");
+    git("merge", "-q", "--no-ff", "--no-edit", "raises");
+    git("push", "-q", "--no-verify", "origin", "main");
+    git("switch", "-q", "lowers");
+    git("merge", "-q", "--no-edit", "main");
+    expect(git("rev-parse", "HEAD^{tree}")).toBe(tree);
+    const out = drive("floors");
+    expect(out.stdout + out.stderr).toContain(
+      "AddedActivityController: 88% -> 87%"
+    );
+    expect(out.status).toBe(1);
   });
 
   it("lists every failure with its command, and keeps what passed", () => {

@@ -203,9 +203,16 @@ const STAYS = {
   }
 };
 
-/** Files that decide what the record is worth: a change to one is never vouched for by itself. */
-const DECIDES =
-  /^(\.github\/workflows\/|scripts\/(ready|ci-)[\w.-]*\.(m?js|sh)$)/;
+/**
+ * What a record may vouch for: product code, its tests, and words. Any other file could change how
+ * checks run, a file nobody has placed too, so a change to one runs everything on GitHub.
+ */
+const PRODUCT =
+  /^((force-app|connect|screens|rulebook|docs)\/|core\/[^/]+\/(src|tests)\/|cloudflare\/(src|app|page|build|test)\/|(LICENSE|NOTICE|scripts\/ci-test-times\.json)$)|\.md$/;
+/** In those folders all the same: settings, scripts, and the file loaded round every app test. */
+const SETTINGS =
+  /(^|\/)(\.[^/]+|package(-lock)?\.json|[jt]sconfig[^/]*|[^/]+\.config\.\w+|[^/]+\.(sh|toml))$|^docs\/.*\.[cm]?[jt]s$|^cloudflare\/test\/limit\.ts$/;
+const trusted = (file) => PRODUCT.test(file) && !SETTINGS.test(file);
 
 const jobsOf = (part) => Object.values(PARTS[part]).flatMap(Object.values);
 
@@ -243,7 +250,7 @@ module.exports = {
   CONTEXT,
   PARTS,
   STAYS,
-  DECIDES,
+  trusted,
   checksFor,
   leftOut,
   describe,
