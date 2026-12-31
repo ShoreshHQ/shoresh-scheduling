@@ -34,7 +34,7 @@
   <div class="list">
     <template lwc:if={isError}>
       <div class="load-error" role="alert" data-id="load-error">
-        <span>{loadError}</span>
+        <span data-id="load-error-words">{loadError}</span>
         <button
           type="button"
           class="scheduler-item link"
@@ -83,9 +83,9 @@
                 <span class="flag" data-id="flag">{line.patternFlag}</span>
               </template>
             </div>
-            <template lwc:if={line.error}>
+            <template lwc:if={line.showsRefusal}>
               <p class="row-error" role="alert" data-id="row-error">
-                {line.error}
+                <span data-id="row-error-words">{line.error}</span>
                 <button
                   type="button"
                   class="scheduler-item link"

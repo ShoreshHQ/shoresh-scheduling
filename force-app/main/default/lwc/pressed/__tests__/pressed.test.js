@@ -307,11 +307,40 @@ describe("press() in tests", () => {
   it("CORE-6.43: fails when the cursor is on nothing while the work runs", async () => {
     const element = mount();
     const save = $(element, '[data-id="save"]');
-    // Disabled while it works: the cursor drops to the page for the whole wait.
+    // The cursor dropped to the page for the whole wait (as a browser does from a disabled one).
     save.addEventListener("click", () => save.blur());
     await expect(press(save)).rejects.toThrow(
       /round 1, .*on nothing \(the button was blurred to nothing\)/
     );
+  });
+
+  it("CORE-6.43: fails when the button is disabled while the work runs (jsdom keeps the cursor on it)", async () => {
+    const element = mount();
+    const save = $(element, '[data-id="save"]');
+    save.addEventListener("click", () => {
+      save.disabled = true;
+    });
+    await expect(press(save)).rejects.toThrow(/round 1, .*was disabled/);
+  });
+
+  it("CORE-6.43: fails when the cursor ends on a disabled button", async () => {
+    const element = mount();
+    const save = $(element, '[data-id="save"]');
+    const search = $(element, '[data-id="search"]');
+    save.addEventListener("click", () =>
+      flush().then(() => {
+        search.focus();
+        search.disabled = true;
+      })
+    );
+    await expect(press(save)).rejects.toThrow(/which is disabled/);
+  });
+
+  it("refuses to press what the cursor can't be put on", async () => {
+    const element = mount();
+    const save = $(element, '[data-id="save"]');
+    save.disabled = true;
+    await expect(press(save)).rejects.toThrow(/can't be put on/);
   });
 
   it("CORE-6.43: fails when the button is taken away later in the wait, and says so", async () => {

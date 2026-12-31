@@ -347,7 +347,9 @@ export default class Learned extends LightningElement {
       busy,
       // Every button of a busy line says so, and sends nothing (CORE-6.43).
       busyMark: busy ? "true" : "false",
-      error: state.error || ""
+      error: state.error || "",
+      // Shown while Try again works too, its words cleared until the answer.
+      showsRefusal: !!(state.error || state.retry)
     };
   }
 
@@ -365,6 +367,8 @@ export default class Learned extends LightningElement {
   /** The load error's Try again stays, busy, while it reads (CORE-6.43). */
   handleRetryLoad(event) {
     this.retryingLoad = true;
+    // Its words go until the answer: the same refusal again is new to the alert and read again.
+    this.loadError = "";
     pressed(this, event, {
       work: () => this.load(true),
       cursor: () => (this.isError ? '[data-id="retry-load"]' : null),
@@ -566,6 +570,8 @@ export default class Learned extends LightningElement {
 
   async undo(line) {
     const undo = this.undoOf(line);
+    // Can't be null: Undo shows only when undoOf() has something, and its Try again comes from a
+    // refusal that left the list and this visit's undos as they were (no reread on a refusal).
     if (!undo) {
       return null;
     }
@@ -631,8 +637,9 @@ export default class Learned extends LightningElement {
    */
   async write(line, pending, call) {
     const before = this.stateOf(line.key);
-    // Trying again: the refusal and its Try again stay, busy, so the cursor stays on it.
-    this.setState(line.key, { ...before, pending });
+    // Trying again: the refusal's Try again stays, busy, so the cursor stays on it, and its words
+    // go until the answer, so the same refusal again is new to the alert and read again.
+    this.setState(line.key, { ...before, pending, error: "" });
     const maySaid = { whether: "your change was saved" };
     try {
       const found = await savingNow(this, call(), {

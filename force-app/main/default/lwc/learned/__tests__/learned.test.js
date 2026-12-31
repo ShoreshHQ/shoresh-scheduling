@@ -643,6 +643,56 @@ describe("c-learned: one row per answer", () => {
       expect(at.textContent.trim()).toBe("Try Again");
     });
 
+    // Second review 2026-12-30: with Try again kept, the same refusal set the same words again, so
+    // the alert's text never changed and a screen reader said nothing the second time.
+    it("CORE-6.42: the same refusal on a line's Try again is said again: its words go while it tries", async () => {
+      const element = await mount([answer("1", "kind|Lunch", "fixed")]);
+      const refusal = { body: { message: "No access." } };
+      forgetLearned.mockRejectedValueOnce(refusal);
+      const retry = await press($(element, '[data-id="forget"]'));
+      const words = () => $(element, '[data-id="row-error-words"]');
+      expect(words().textContent).toBe("Couldn't save that. No access.");
+      let refuse;
+      forgetLearned.mockReturnValueOnce(
+        new Promise((resolve, reject) => {
+          refuse = reject;
+        })
+      );
+      const at = await press(retry);
+      expect(at.dataset.id).toBe("retry");
+      expect(words().textContent).toBe("");
+      refuse(refusal);
+      await flush();
+      expect(words().textContent).toBe("Couldn't save that. No access.");
+      expect(element.shadowRoot.activeElement.dataset.id).toBe("retry");
+    });
+
+    it("CORE-6.42: the same load refusal on Try again is said again: its words go while it reads", async () => {
+      const refusal = { body: { message: "No access." } };
+      getLearned.mockRejectedValueOnce(refusal);
+      getLearnedHistory.mockResolvedValue([]);
+      const element = createElement("c-learned", { is: Learned });
+      element.campId = "a00";
+      document.body.appendChild(element);
+      element.active = true;
+      await flush();
+      const words = () => $(element, '[data-id="load-error-words"]');
+      const said = words().textContent;
+      expect(said).toContain("Couldn't load what Shoresh has learned.");
+      let refuse;
+      getLearned.mockReturnValueOnce(
+        new Promise((resolve, reject) => {
+          refuse = reject;
+        })
+      );
+      const at = await press($(element, '[data-id="retry-load"]'));
+      expect(at.dataset.id).toBe("retry-load");
+      expect(words().textContent).toBe("");
+      refuse(refusal);
+      await flush();
+      expect(words().textContent).toBe(said);
+    });
+
     it("CORE-6.43: a reread overtaken by a later one still shows its line as done, with the latest list", async () => {
       const lunch = answer("1", "kind|Lunch", "fixed");
       const swim = answer("2", "kind|Swim", "fixed");

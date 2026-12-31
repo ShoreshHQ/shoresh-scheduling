@@ -60,6 +60,12 @@ export async function press(element) {
     throw new Error("press(): no element to press");
   }
   element.focus();
+  // A disabled or unfocusable element takes no cursor, silently: then nothing would be tested.
+  if (cursorNow() !== element) {
+    throw new Error(
+      `press(): the cursor can't be put on ${describe(element)} (disabled, or not focusable), so no person could press it this way`
+    );
+  }
   const watching = watch(element);
   try {
     element.click();
@@ -71,6 +77,12 @@ export async function press(element) {
       (chain, round) =>
         chain.then(async () => {
           await nextTask();
+          // jsdom leaves the cursor on a button made disabled; a browser drops it to the page.
+          if (element.isConnected && element.disabled) {
+            throw new Error(
+              `press(): round ${round + 1}, ${describe(element)} was disabled while its work ran: the cursor drops to the page (CORE-6.43)`
+            );
+          }
           lost(element, `round ${round + 1}`, watching.seen);
         }),
       Promise.resolve()
@@ -92,6 +104,11 @@ function lost(element, when, seen) {
   if (!now || now === document.body) {
     throw new Error(
       `press(): ${when}, pressing ${describe(element)} left the cursor on nothing${what} (CORE-6.43)`
+    );
+  }
+  if (now.disabled) {
+    throw new Error(
+      `press(): ${when}, pressing ${describe(element)} left the cursor on ${describe(now)}, which is disabled: a browser drops it to the page${what} (CORE-6.43)`
     );
   }
   if (!now.isConnected) {
