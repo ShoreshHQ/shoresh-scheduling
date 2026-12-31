@@ -160,7 +160,8 @@ private class ElectiveBigSaveEndTest {
     ElectiveSeatsController.finalizeRun(camp.runId, runOf(camp).Revision__c);
     ElectiveClear.ClearRequest request = new ElectiveClear.ClearRequest();
     request.seasonId = camp.ids.get('Season');
-    request.stamp = ElectiveSeatsController.clearPicture(request.seasonId).stamp;
+    request.stamp = ElectiveSeatsController.clearPicture(request.seasonId)
+      .stamp;
     holdInParts(10);
     ElectiveSeatsController.clearElectives(JSON.serialize(request));
     return ElectiveBigSave.held;

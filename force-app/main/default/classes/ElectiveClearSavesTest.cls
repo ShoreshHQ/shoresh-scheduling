@@ -302,7 +302,11 @@ private class ElectiveClearSavesTest {
       ];
       save.execute(null, new List<Object>{ 0 });
       Integer left = [SELECT COUNT() FROM Camper__c WHERE Id IN :camp.campers];
-      Integer runsLeft = [SELECT COUNT() FROM ElectiveRun__c WHERE Id IN :runIds];
+      Integer runsLeft = [
+        SELECT COUNT()
+        FROM ElectiveRun__c
+        WHERE Id IN :runIds
+      ];
       save.execute(null, new List<Object>{ 1 });
       save.finish(null);
       Test.stopTest();
