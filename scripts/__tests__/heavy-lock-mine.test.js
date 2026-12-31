@@ -29,7 +29,7 @@ const load = (extra) =>
     { cwd: ROOT, encoding: "utf8", env: env(extra) }
   );
 const startOf = (pid) =>
-  spawnSync("ps", ["-o", "lstart=", "-p", String(pid)], {
+  spawnSync("env", ["-u", "TZ", "ps", "-o", "lstart=", "-p", String(pid)], {
     encoding: "utf8"
   }).stdout.trim();
 /** The lock held by another session: what took it is a program that isn't above this test. */

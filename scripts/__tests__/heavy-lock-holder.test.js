@@ -94,7 +94,7 @@ const oldStyleLock = (line = "holder (build, since 00:00)") => {
   return line;
 };
 const startOf = (pid) =>
-  spawnSync("ps", ["-o", "lstart=", "-p", String(pid)], {
+  spawnSync("env", ["-u", "TZ", "ps", "-o", "lstart=", "-p", String(pid)], {
     encoding: "utf8"
   }).stdout.trim();
 /** A lock as this copy leaves it, recording `pid` as what took it. */

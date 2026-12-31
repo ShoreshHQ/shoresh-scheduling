@@ -82,7 +82,7 @@ const alive = (pid) => {
   }
 };
 const startOf = (pid) =>
-  spawnSync("ps", ["-o", "lstart=", "-p", String(pid)], {
+  spawnSync("env", ["-u", "TZ", "ps", "-o", "lstart=", "-p", String(pid)], {
     encoding: "utf8"
   }).stdout.trim();
 // Whether the program the job left in a group of its own is in the holder's record.
