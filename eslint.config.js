@@ -10,20 +10,25 @@ const CHILD_PROCESS = "/^(node:)?child_process$/";
 const NO_SHELL = [
   {
     selector: `CallExpression[callee.name='require'][arguments.0.value=${CHILD_PROCESS}]:not(VariableDeclarator[id.type='ObjectPattern'] > CallExpression)`,
-    message: "Take only execFile from child_process: const { execFile } = require(\"child_process\")."
+    message:
+      'Take only execFile from child_process: const { execFile } = require("child_process").'
   },
   {
     selector: `VariableDeclarator[init.arguments.0.value=${CHILD_PROCESS}] > ObjectPattern > Property[key.name!='execFile']`,
-    message: "Run a program with execFile and its arguments as a list, so no shell reads them."
+    message:
+      "Run a program with execFile and its arguments as a list, so no shell reads them."
   },
   {
     selector: "Property[key.name='shell'], Property[key.value='shell']",
-    message: "No shell: run the program with execFile and its arguments as a list."
+    message:
+      "No shell: run the program with execFile and its arguments as a list."
   }
 ];
 const NO_VM = {
-  selector: "CallExpression[callee.name='require'][arguments.0.value=/^(node:)?vm$/]",
-  message: "Only script.js runs text as code, in its walled-off worker (API-1.119)."
+  selector:
+    "CallExpression[callee.name='require'][arguments.0.value=/^(node:)?vm$/]",
+  message:
+    "Only script.js runs text as code, in its walled-off worker (API-1.119)."
 };
 
 module.exports = defineConfig([
@@ -151,6 +156,26 @@ module.exports = defineConfig([
     plugins: { eslintJs },
     extends: ["eslintJs/recommended"]
   },
+  // `npm run ready` (CI-13): a command's answer is a promise, which is true in a condition, so a
+  // failed one would count as passed. It is awaited before anything asks about it.
+  {
+    files: ["scripts/ready*.js"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            ":matches(LogicalExpression, IfStatement, ConditionalExpression, UnaryExpression[operator='!'], ReturnStatement) > CallExpression:matches([callee.name=/^(sh|runPiece)$/], [callee.property.name=/^(sh|stop)$/])",
+          message: "await this first: its promise is always true."
+        },
+        {
+          selector:
+            "CallExpression[callee.property.name=/^(every|some|filter|find|findIndex)$/] > :function[async=true]",
+          message: "An async test is always true: use a for loop with await."
+        }
+      ]
+    }
+  },
   // The connector's two browser pages' entries (built into its .html files by build-connect.js).
   {
     files: ["connect/view/*.js"],
@@ -252,7 +277,9 @@ module.exports = defineConfig([
             "expectLinkStays",
             "expectHeld",
             "expectLetGo",
-            "checkGrid"
+            "checkGrid",
+            "expectPushed",
+            "expectRefused"
           ]
         }
       ],

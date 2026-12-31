@@ -16,9 +16,9 @@ Don't copy those rules into the brief.
    it stays for that piece's review fixes and join, then ends. The next piece goes to a fresh
    helper, whose brief carries what the last one learned (2026-12-25: eight helpers kept for piece
    after piece re-read over 100 million tokens each).
-2. **A new or redesigned screen starts with one picture.** Before building it, the helper makes a
-   picture from the app's own parts, with real-looking made-up data, in its fullest state, at 1440 and
-   390, made where `helper-rules.md` says pictures are made. The coordinator checks it beside Generated Schedule, then shows Greg both. Building starts on
+2. **A new or redesigned screen starts from the app's real styles, with the smallest change shown
+   first** (Greg, 2026-12-30). Before building it, the helper pictures that change with real-looking
+   made-up data, in its fullest state, at 1440 and 1024 (desktop only, 768 the narrowest). The coordinator checks it beside Generated Schedule, then shows Greg both. Building starts on
    Greg's yes; any later change a person would see in its
    layout, colors or words goes back the same way (2026-12-24 and 12-25: four screens
    were built whole, then sent back).
@@ -43,13 +43,15 @@ Don't copy those rules into the brief.
      `.claude/agents/salesforce-reviewer.md` too. Anything online: a second reviewer for security and
      accessibility, beside the first.
    - What the builder already proved, so the reviewer hunts elsewhere, and about ten mistakes of its own.
+     It reruns no suite: only those mistakes, with the tests that should catch them.
    - The full pass criteria: what must be true of this piece for a PASS, one line each, so the reviewer
      checks every one and says which it couldn't.
    - The answer wanted: PASS or NOT YET, then findings by harm to a camp, each with its fix, split
      into before merging and later.
-6. **Keep it moving.** The review starts when the final commit is pushed, beside its checks. A new
-   push replaces the older run, so nobody waits for one that no longer counts. Findings go to the
-   builder as each reviewer finishes; the builder pushes once, with all of them fixed.
+6. **Keep it moving.** The review starts when the builder reports its commit. Pieces are stacked
+   (`helper-rules.md`, "Finishing") and pushed as one batch, after the findings are fixed, so GitHub
+   runs once, on what will merge. Findings go to the builder as each reviewer finishes; it fixes all
+   of them.
 
 Done when a stranger could start from the brief alone, and every line in it is about this piece.
 

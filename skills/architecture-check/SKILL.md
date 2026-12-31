@@ -16,7 +16,7 @@ exposed data, or a hole in sign-in.
 
 1. **Pick one area.** A folder or a flow, not the whole repository. If nobody named one, take the
    place that changes most: `git log --since="6 weeks ago" --name-only --format= origin/main | sort |
-   uniq -c | sort -rn | head -40`.
+uniq -c | sort -rn | head -40`.
 2. **Give it to a fresh reader** who built none of it and changes nothing. They load the
    `codebase-design` and `software-design-philosophy` skills, and read `GLOSSARY.md` if there is one,
    `docs/adr/`, `docs/conversion/convention.md`, `docs/conversion/register.md` and the area's page in

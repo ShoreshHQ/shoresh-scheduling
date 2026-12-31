@@ -370,7 +370,8 @@ describe("ci.yml: the jobs that gather the parts can't pass over a part that did
   });
 
   it("makes each gathering job wait for every part and run even when one failed", () => {
-    expect(CI.jest.needs).toEqual("jest-part");
+    // "once" (CI-12) only says whether a push to main was already proved; it is not a part.
+    expect(CI.jest.needs).toEqual(["once", "jest-part"]);
     expect(CI.jest.if).toMatch(/^\$\{\{ always\(\)/);
     expect(CI.cloudflare.needs).toEqual(
       expect.arrayContaining([
@@ -391,7 +392,7 @@ describe("ci.yml: the jobs that gather the parts can't pass over a part that did
     expect(CI.jest.steps[0].env.PARTS_RESULT).toBe(
       "${{ needs.jest-part.result }}"
     );
-    for (const need of CI.cloudflare.needs) {
+    for (const need of CI.cloudflare.needs.filter((n) => n !== "once")) {
       expect(CI.cloudflare.steps[0].env.RESULTS).toContain(
         `needs.${need}.result`
       );
