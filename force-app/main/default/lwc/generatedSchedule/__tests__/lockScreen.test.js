@@ -285,6 +285,39 @@ describe("locks on the Generated Schedule screen", () => {
     expect(q(element, '[data-id="announce"]').textContent).toContain("Locked");
   });
 
+  it("CORE-6.25: a Lock the online app kept but couldn't show, read again, shows on its cell and is said once", async () => {
+    const element = await render(savedWeek());
+    await focusCell(element, "0-1");
+    // The door's answer: the schedule it would answer can only come from the read that failed.
+    setLocksOnServer.mockRejectedValue({
+      doneUnshown: true,
+      cause: new Error("The read failed.")
+    });
+    getInputs.mockResolvedValue(savedWeek([[",1,,", ",,,"]]));
+    const heard = [];
+    const said = q(element, '[data-id="announce"]');
+    const observer = new MutationObserver(() => {
+      const text = said.textContent.trim();
+      if (text.startsWith("Locked")) {
+        heard.push(text);
+      }
+    });
+    observer.observe(said, {
+      childList: true,
+      characterData: true,
+      subtree: true
+    });
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    await choose(element, "Lock Bunk 1 · Monday · Period 1");
+    await flush();
+    console.error.mockRestore();
+    observer.disconnect();
+    expect(cellAt(element, "0-1").querySelector(".cell-lock")).not.toBeNull();
+    expect(q(element, '[data-id="announce"]')).toBe(said);
+    expect(heard).toEqual(["Locked Bunk 1, Monday, Period 1."]);
+    expect(q(element, '[data-id="build-error"]')).toBeNull();
+  });
+
   it("CORE-6.44: a Lock done but not shown, read again, puts the cursor back on the Edit menu", async () => {
     const element = await render(savedWeek());
     setLocksOnServer.mockRejectedValue({
