@@ -9,6 +9,8 @@ const os = require("os");
 const path = require("path");
 
 const SCRIPT = path.join(__dirname, "../../skills/helper-brief/heavy-lock.sh");
+// The copy other worktrees had on 2026-12-31. Leave it as it is.
+const OLDER = path.join(__dirname, "data/heavy-lock-older.sh");
 let at;
 let started;
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -35,12 +37,12 @@ const track = (child) => {
   return w;
 };
 /** `run NAME "what"` of a shell line, with `minutes` when given, in the background. */
-const run = (name, script, { minutes, extra = {} } = {}) =>
+const run = (name, script, { minutes, extra = {}, copy = SCRIPT } = {}) =>
   track(
     spawn(
       "bash",
       [
-        SCRIPT,
+        copy,
         "run",
         name,
         "build",
@@ -225,9 +227,11 @@ describe("heavy-lock.sh run", () => {
     const holder = run("holder", gated("holder"), { minutes: 1 });
     await until("holder runs", () => order().length === 1);
     const all = [];
-    for (const [name, minutes] of jobs) {
+    for (const [name, minutes, copy] of jobs) {
       if (all.length) await sleep(between);
-      all.push(run(name, `echo ${name} >>"${at}/order"`, { minutes, extra }));
+      all.push(
+        run(name, `echo ${name} >>"${at}/order"`, { minutes, extra, copy })
+      );
       await until(`${name} in line`, () => tickets().length === all.length);
     }
     go("holder");
@@ -240,6 +244,67 @@ describe("heavy-lock.sh run", () => {
       await lineUp([["long"], ["longer", 4], ["short", 3], ["shorter", 1]])
     ).toEqual(["short", "shorter", "long", "longer"]);
   }, 30000);
+
+  it("lets shipping go before everything else, however long it takes", async () => {
+    expect(
+      await lineUp([["short", 1], ["long"], ["ship-walk", 14], ["ship-one", 1]])
+    ).toEqual(["ship-walk", "ship-one", "short", "long"]);
+  }, 30000);
+
+  // Each waiter picks the next turn with its own worktree's copy. On 2026-12-31 a changed rule beside
+  // older copies left the Mac idle: the older one waited for the short job, which waited for it.
+  it.each([
+    [
+      "an older copy's shipping",
+      [
+        ["ship-walk", 14, OLDER],
+        ["short", 1]
+      ],
+      ["short", "ship-walk"]
+    ],
+    [
+      "its own shipping behind older copies",
+      [
+        ["short", 1, OLDER],
+        ["long", undefined, OLDER],
+        ["ship-walk", 14]
+      ],
+      ["ship-walk", "short", "long"]
+    ]
+  ])(
+    "never waits for a copy that waits for it: %s",
+    async (_, jobs, turns) => {
+      expect(await lineUp(jobs)).toEqual(turns);
+    },
+    20000
+  );
+
+  it.each([
+    "false 2>&1 | tail -12",
+    "true && false\n| cat",
+    "false || true; false | cat"
+  ])("refuses a pipe that would hide a failed test: %s", (script) => {
+    const { status, stderr } = lock(
+      "run",
+      "a",
+      "x",
+      "--",
+      "bash",
+      "-c",
+      script
+    );
+    expect(status).toBe(2);
+    expect(stderr).toContain("set -o pipefail");
+    expect(fs.readdirSync(at)).toEqual([]);
+  });
+
+  it.each([
+    ["set -o pipefail; false | cat", 1],
+    ["test -f nothing || exit 3", 3],
+    [`echo 'a|b' "c|d"`, 0]
+  ])("runs what hides nothing: %s", (script, code) => {
+    expect(lock("run", "a", "x", "--", "bash", "-c", script).status).toBe(code);
+  });
 
   it("never passes again a job that has been in line 20 minutes", async () => {
     expect(

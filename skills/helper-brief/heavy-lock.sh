@@ -5,7 +5,10 @@
 #       its code. Run it in the background. Exit 1 or 2: refused; 3: the holder looks gone or stuck
 #       (nothing is cleared: tell the coordinator, don't retry); 130+: stopped.
 #   Turns: a job of 3 minutes or less goes first; a longer one is next once it has been in line 20
-#   minutes with no longer job finishing in that time.
+#   minutes with no longer job finishing in that time. Shipping (a NAME starting ship-) goes before
+#   every other short job, however long it is.
+#   Refused: a `bash -c` command with a pipe and no `set -o pipefail`: its last part's code would hide
+#   a failed test.
 #   A job over its time (its N, or else 15 minutes with others waiting) is reported, never stopped:
 #   split a longer job, or give its minutes. NAME is one word, yours alone: your worktree's name.
 #   heavy-lock.sh mine [command...]
@@ -146,6 +149,17 @@ sweep() {
 }
 
 short() { [[ $1 =~ ^[0-9]+$ ]] && [ "$1" -le 3 ]; }
+# Whether a shell's command text $1 pipes with nothing to keep a failed first part's code. What is
+# in quotes isn't looked at (a pattern's |), nor is ||.
+hides_failure() {
+  local bare
+  [[ $1 != *pipefail* ]] || return 1
+  bare=$(printf '%s' "$1" | tr '\n' ' ' | sed -e "s/'[^']*'//g" -e 's/"[^"]*"//g' -e 's/||//g')
+  [[ $bare == *"|"* ]]
+}
+# Every waiter answers this with its own worktree's copy, so copies that differ here can each wait
+# for the other and leave the lock free for ever (2026-12-31). To let a job go sooner, change its
+# ticket (`join`), which every copy reads alike, not these functions.
 # Whose turn: a longer job that has been in line PASSED with no longer job finishing in that time,
 # else the first short one, else the first in line. An older copy's ticket states no minutes, so it
 # is a longer one. Two who disagree for an instant are kept apart by the mkdir.
@@ -282,6 +296,15 @@ case "$1" in
       [ "${1:-}" = -- ] && [ $# -ge 2 ] || usage
       shift
       CMD=("$@")
+      # The text a shell is given after -c (or -lc, -ec ...).
+      if [[ ${CMD[0]##*/} =~ ^(ba|z|da|k)?sh$ ]]; then
+        for ((k = 1; k < ${#CMD[@]} - 1; k++)); do
+          if [[ ${CMD[k]} =~ ^-[a-z]*c$ ]] && hides_failure "${CMD[k + 1]}"; then
+            say "Not run: a pipe gives its last part's code, so a failed test would look passed. Start the command with: set -o pipefail;"
+            exit 2
+          fi
+        done
+      fi
     else
       [ $# -eq 3 ] || usage
     fi
@@ -312,12 +335,14 @@ case "$1" in
 
     # Takes the next ticket: the seconds of arrival, then a count that never goes back, so two
     # arriving together are told apart by who made the file first (ln fails if it exists).
+    # Shipping's ticket sorts before the others, by arrival among its own, and reads as a short job.
     join() {
-      local tries=0 tmp="$QUEUE/.new.$$" sec n last t max
+      local tries=0 tmp="$QUEUE/.new.$$" sec n last t max says=$MINUTES
+      [[ $NAME != ship-* ]] || short "$says" || says=3
       while [ "$tries" -lt 50 ]; do
         tries=$((tries + 1))
         mkdir -p "$QUEUE" 2>/dev/null || continue
-        printf '%s\n%s\n%s\n%s\n%s\n' "$$" "$(started "$$")" "$NAME" "$WHAT" "$MINUTES" >"$tmp" 2>/dev/null || continue
+        printf '%s\n%s\n%s\n%s\n%s\n' "$$" "$(started "$$")" "$NAME" "$WHAT" "$says" >"$tmp" 2>/dev/null || continue
         sec=$(date +%s)
         n=0
         last=$(ls -1 "$QUEUE" 2>/dev/null | tail -1 || true)
@@ -332,6 +357,7 @@ case "$1" in
         max=$((n + 500))
         while [ "$n" -lt "$max" ] && [ -d "$QUEUE" ]; do
           t=$(printf '%s/%012d-%06d' "$QUEUE" "$sec" "$n")
+          [[ $NAME != ship-* ]] || t=$(printf '%s/%012d-%012d%06d' "$QUEUE" 0 "$sec" "$n")
           if ln "$tmp" "$t" 2>/dev/null; then
             MINE=$t
             rm -f "$tmp"
