@@ -1,8 +1,8 @@
 /**
  * A passing message while a question is open over the page: it never covers the question's title,
  * its Close or its buttons, one message or several, and the question never moves when one comes or
- * goes, so nothing shifts under a finger. A tall question still scrolls, its buttons in reach, at a
- * phone's width with its keyboard up. Every question over the page shares the one rule (page.css,
+ * goes, so nothing shifts under the pointer. A tall question still scrolls, its buttons in reach,
+ * in a short window. Every question over the page shares the one rule (page.css,
  * .slds-modal); Update to match is the one walked, a long list.
  */
 import assert from "node:assert/strict";
@@ -10,12 +10,13 @@ import { describe, it } from "node:test";
 import type { Page } from "playwright-core";
 import { picture, useChrome, type Size } from "./chrome.ts";
 import { generate, generated, to } from "./fit-walk.ts";
-import { DESK, PHONE, opened } from "./walk-steps.ts";
+import { DESK, opened } from "./walk-steps.ts";
 import { twoOf } from "./week-screens.ts";
 
-const NARROW: Size = { width: 375, height: 812, touch: true };
-/** A phone's width with its keyboard up. */
-const KEYBOARD: Size = { width: 375, height: 400, touch: true };
+/** Shoresh is for a computer's screen: 1440 and 1024 wide. */
+const LAPTOP: Size = { width: 1024, height: 768 };
+/** A short window, where a long question has to scroll. */
+const SHORT: Size = { width: 1024, height: 600 };
 
 const ONE_LINE = { title: "Saved." };
 const TWO_LINES = {
@@ -235,7 +236,7 @@ async function updateToMatch(page: Page): Promise<void> {
 describe("a message while a question is open", () => {
   const chrome = useChrome();
 
-  for (const size of [DESK, PHONE, NARROW]) {
+  for (const size of [DESK, LAPTOP]) {
     const w = String(size.width);
     it(`covers no title, Close or button, and moves nothing, ${w}`, () =>
       chrome.walked(size, async (page) => {
@@ -245,8 +246,8 @@ describe("a message while a question is open", () => {
       }));
   }
 
-  it("a tall question with the keyboard up: its list scrolls and its buttons stay in reach", () =>
-    chrome.walked(KEYBOARD, async (page) => {
+  it("a tall question in a short window: its list scrolls and its buttons stay in reach", () =>
+    chrome.walked(SHORT, async (page) => {
       await swimDeleted(page);
       await updateToMatch(page);
       await say(page, TWO_LINES);
@@ -256,7 +257,7 @@ describe("a message while a question is open", () => {
         1,
         "the message didn't come"
       );
-      await picture(page, "update-to-match-keyboard");
+      await picture(page, "update-to-match-short");
       const reach = await page.evaluate(() => {
         // Each component's parts are reached through its shadowRoot (the imitation hides them).
         const deep = (selector: string, from: ParentNode): Element[] => {
@@ -300,7 +301,7 @@ describe("a message while a question is open", () => {
           })
         };
       });
-      console.log("keyboard", JSON.stringify(reach));
+      console.log("short", JSON.stringify(reach));
       assert.ok(reach.scrolls, "the list doesn't scroll");
       assert.ok(reach.buttons.length > 0, "no buttons found");
       for (const b of reach.buttons) {
