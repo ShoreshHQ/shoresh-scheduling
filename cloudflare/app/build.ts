@@ -414,6 +414,10 @@ interface Script {
   readonly whole: string;
 }
 
+/** Tests, stand-ins for this computer, build steps and the tools that run them, by repo path. */
+export const TESTS_AND_TOOLS =
+  /(^|\/)(test|tests|__tests__|local|bench|build|jest|scripts|rulebook)\/|^cloudflare\/app\/(build|keep-last|camps)\.ts$|\/node_modules\/(esbuild|rollup|typescript|wrangler|miniflare|@rollup|playwright[\w-]*)\//;
+
 async function bundled(
   input: string,
   more: string[] = []
@@ -447,7 +451,18 @@ async function bundled(
     }
   });
   const { output } = await bundle.generate({ format: "iife" });
-  return { code: output[0].code, from: output[0].moduleIds };
+  const from = output[0].moduleIds;
+  // docs/adr/0035-the-shape-of-the-codebase.md: nothing of a test or a build tool goes to a
+  // browser. A page made for a test (its input in a test folder) may use test files.
+  if (!TESTS_AND_TOOLS.test(path.relative(REPO, input))) {
+    const theirs = from.filter((id) =>
+      TESTS_AND_TOOLS.test(path.relative(REPO, id))
+    );
+    if (theirs.length > 0) {
+      throw new Error(`Not for a browser: ${theirs.join(", ")}`);
+    }
+  }
+  return { code: output[0].code, from };
 }
 const small = async (code: string): Promise<string> =>
   (
