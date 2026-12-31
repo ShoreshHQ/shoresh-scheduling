@@ -12,6 +12,7 @@ import type { Locator, Page } from "playwright-core";
 import { notYet } from "../../test/app-doors.ts";
 import { useChrome, type Chrome, type Size, NARROWEST } from "./chrome.ts";
 import { weekOn } from "./week-screens.ts";
+import { menuGo } from "./menu-go.ts";
 
 export const DESK: Size = { width: 1440, height: 900 };
 export const LEARNED = notYet(
@@ -238,10 +239,14 @@ export async function shot(
 
 /** To a screen by its menu. */
 export async function to(page: Page, screen: string): Promise<void> {
-  await page.locator(`c-menu [data-screen="${screen}"]`).click();
+  await menuGo(page, screen);
   await page.waitForTimeout(500);
 }
 export async function toNamed(page: Page, name: string): Promise<void> {
+  const open = page.locator('c-menu [data-id="menu-open"]');
+  if (await open.isVisible()) {
+    await open.click();
+  }
   await page.locator("c-menu").getByText(name, { exact: true }).click();
   await page.waitForTimeout(700);
 }

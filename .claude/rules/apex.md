@@ -32,8 +32,8 @@ Lessons from real failures in this repo. They load when Apex files are touched.
   no tests and changes nothing, but it is still a deployment: follow the test-org rule in
   `CLAUDE.md` and run it only when
   no CI run is using the org (during one it would wait on or hold up CI, and compile against that
-  branch's code). If the org is busy, push without it: CI's deploy step fails within minutes on a
-  compile error, while waiting only loses your place in the queue. It can't catch a clash with a class
+  branch's code). If the org is busy, wait, or leave it for the batch, whose deploy step fails within
+  minutes on a compile error. It can't catch a clash with a class
   only `main` has deleted, since the org may still hold it. #46 and #48 were pushed with Apex that
   didn't compile.
 - **Run your own test classes first**, so a new test never runs for the first time in a batch
@@ -59,7 +59,8 @@ Lessons from real failures in this repo. They load when Apex files are touched.
   4. If a CI run starts before the org is back, wait for it, finish step 3, and tell the
      coordinator: that run may have failed because of your leftovers.
 
-  If the org is busy, or no turn comes, push without it and say in the PR that the class hasn't run.
+  If the org is busy, or no turn comes, wait, or leave it for the batch and say in your report that
+  the class hasn't run.
   **While anyone is mid-turn there, nobody pushes to a pull request**, the one with the turn included:
   each push queues an org check that does nothing on an ordinary PR, yet the guard rightly takes it for
   CI using the org and stops the turn (2026-12-28, with a planted mistake left in the org meanwhile).

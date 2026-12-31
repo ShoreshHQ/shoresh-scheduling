@@ -10,10 +10,17 @@ import {
   type SpawnOptions
 } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { startedBy, stillRunning } from "./processes.ts";
+
+// A test that starts a program takes a turn on the Mac, however Node was asked to run it (a bare
+// `node --test <file>` too). `npm run dev` and the like are not tests.
+if (process.env["NODE_TEST_CONTEXT"] !== undefined) {
+  createRequire(import.meta.url)("../../skills/helper-brief/in-turn.js");
+}
 
 /** How long a program gets to end when asked nicely, before it is made to. */
 const NICELY = 10_000;

@@ -917,18 +917,32 @@ screen, and other programs' electives.
       are set by the last part only, so the seats never read as assigned, or the run as Final,
       until every row is written.
     - **A part that fails stops the save, said**: the run keeps how far it got and why
-      (`SaveProblem__c`, in ScreenErrors' words), nothing after it is written, and the screen
-      says "Saving stopped after 6 of 8. That was removed. Reload the page." with Assign again
-      (Assign again then goes ahead and clears it). A part Salesforce stops without a word (a
-      limit can't be caught) is undone whole, rows and count, so the end finds fewer rows written
-      than the save had and stops it the same way ("A part of it couldn't be saved, so the rest
-      wasn't."); a part whose run's count isn't this save's (another save took over) stops it too; a job Salesforce ends without a word (cancelled in Setup, or its last
-      step stopped by a limit) is found when the run is read (`SaveJob__c`, its status), shown as
-      "Salesforce stopped it before the end.", and the next save goes ahead. A stop moves the
-      run's revision on, so a screen opened before can't save over the rows already written. A
-      Finalize that stops deletes the version it kept, so no "Electives finalized" version stands
-      for a run that isn't. Clear's picture takes a save in parts only from final runs (only
-      Clear saves those), never an Assign or Finalize of a draft.
+      (`SaveProblem__c`, in ScreenErrors' words), nothing after it is written, and the screen says
+      "Saving stopped after 6 of 8. That was removed. Reload the page." with Assign again (Assign
+      again then goes ahead and clears it). A part Salesforce stops without a word (a limit can't
+      be caught) is undone whole, rows and count, so the parts run out before the rows do and
+      `finish()` stops it the same way ("A part of it couldn't be saved, so the rest wasn't."); a
+      part whose run's count isn't this save's stops it too. A job Salesforce ends without a word
+      (cancelled in Setup, or its `finish()` stopped by a limit) is found when the run is read
+      (`SaveJob__c`, its status), shown as "Salesforce stopped it before the end.", and the next
+      save goes ahead. A stop moves the run's revision on, so a screen opened before can't save
+      over the rows already written. A Finalize that stops, or whose run is gone, deletes the
+      version it kept, so no "Electives finalized" version stands for a run that isn't. Clear's
+      picture takes a save in parts only from final runs (only Clear saves those), never an Assign
+      or Finalize of a draft.
+    - **The last part of rows finishes the run, not the job's `finish()`** (2026-12-30): the job
+      already reads `Completed` while `finish()` runs, so a large Clear whose end took seconds to
+      delete its runs was shown as "stopped before the end" though it went through, and the next
+      save was let in meanwhile. `finish()` now only stops a save whose parts ran out before its
+      rows did, and a save writes and stops only runs that still carry its own job (`SaveJob__c`),
+      so an old one never touches a newer one. No waiting period, no guess about time, and no
+      extra part (a test can run only one, and a one-part save must run as Salesforce runs it).
+      Clear also finishes when a part finds fewer rows than it was given: a run, seat or camper
+      removed meanwhile is left out, never "a part couldn't be saved". Assign and Finalize never
+      do: too few rows there means something was lost.
+    - **A part leaves room for what finishing writes**: a Clear's last part also marks, deletes
+      and empties every run of the season, which has no fixed number (a week, a set and a version
+      each make one), so a part is given fewer than 4,500 rows once there are more than 166 runs.
     - **Clear in parts** deletes the runs' seats, then each camper together with their own
       choices (so a Clear stopped partway never leaves a camper whose choices are gone, which is
       how a week's own campers are told), then the choices of campers who stay, each part emptied

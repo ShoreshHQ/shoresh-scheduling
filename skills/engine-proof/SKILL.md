@@ -23,8 +23,9 @@ first job, and every job checks out exactly that commit; every summary prints it
 
 ## Start a run on GitHub
 
-1. Commit and push the branch to prove, and the folder of patches too. The workflow can only be
-   started once it is on `main`.
+1. Only a batch is pushed: a few patches run here ("Run it by hand"), in one turn of about 15 minutes; longer
+   ones wait for the batch's run. The
+   batch branch holds the folder of patches. The workflow can only be started once it is on `main`.
 2. Start it. Every input is optional; these are the defaults:
 
    ```sh
@@ -81,11 +82,11 @@ first job, and every job checks out exactly that commit; every summary prints it
      verdict; by default any of those fails it. A run where every patch went untried fails either
      way: put a mistake a test should catch beside ones the compiler should refuse.
 
-3. Find the run and watch it in the foreground:
+3. Find the run and wait for it in the background:
 
    ```sh
    gh run list --workflow engine-proof.yml --limit 3
-   gh run watch RUN_ID --exit-status
+   gh run watch RUN_ID --interval 60 --exit-status
    ```
 
 4. Read the result: the job "Engine proof, totals" must be green. Its summary states the commit,
@@ -110,7 +111,7 @@ rulebook's recorded answers cover that (trial, with the old build beside the new
 48 missed in camp records, one a clear gap; 0 of 48 in a same-behaviour split of the week builder,
 for 2 hours 45 minutes of machine time).
 
-1. Push the branch, then start it and watch it as above (`--ref` your own branch when it changes the script). `most` is how many each of the 4 Rust and 4
+1. On the batch branch, start it and watch it as above (`--ref` your own branch when it changes the script). `most` is how many each of the 4 Rust and 4
    TypeScript jobs tries, spread evenly over the change; raise it for a small, risky one.
    A job stops itself at 112 minutes, before GitHub does at 120 and throws its summary away. What it had no
    time for is NOT TRIED, under OUT OF TIME (TypeScript lists each by name, Rust says how many), and the job is
@@ -167,8 +168,7 @@ A run by hand proves the committed HEAD of the repository, not the files on disk
 the patch folder too. The script refuses a repository with uncommitted changes in `core/`,
 `rulebook/` or the patch folder.
 
-On the shared Mac, hold the heavy-job lock around each command (`skills/helper-brief/heavy-lock.sh`,
-which says how; if someone else holds it, wait and retry). The script defaults to 2
+On the shared Mac, run each command through `skills/helper-brief/heavy-lock.sh run`. The script defaults to 2
 cargo jobs and 2 test threads. Run from the repository root, with the Rust from
 `core/rust-toolchain.toml`.
 

@@ -1,6 +1,6 @@
 /**
  * A save of elective seats too big for one Salesforce request (more than its 10,000 rows): a
- * large camp's Assign, Assign again, Finalize or end-of-season Clear (repo ADR 0018 choice 59).
+ * large camp's Assign, Assign again, Finalize or end-of-season Clear (repo ADR 0018 choice 63).
  * Everything is checked first, in the request, exactly as a small save checks it; only the writing
  * goes on in the background, a part at a time (Batch Apex: a part is its own transaction with its
  * own limits, and there is no cap on how many parts, as chained jobs have on some orgs).
@@ -9,13 +9,17 @@
  * and every other save of the run waits until it is done (ElectiveRunState.refuseUnlessCurrent).
  * The rows are written in a fixed order, so the same save writes the same rows. A part that fails
  * stops the save: the run keeps how far it got and why (SaveProblem__c), shown to the person, and
- * nothing after it is written. A part that died without a word (a Salesforce limit can't be caught)
- * is undone whole, so the end finds fewer rows written than the save had and stops it the same
- * way; a job Salesforce ends outright is found when the run is read (progressOf). In user mode, as
- * the person who saved.
+ * nothing after it is written. The part that writes the last row finishes the run too, in the same
+ * transaction, never the batch's finish(): the job already reads Completed while finish() runs, so
+ * a run read then would be taken for one Salesforce stopped. A part that died without a word (a
+ * Salesforce limit can't be caught) is undone whole, so fewer rows are written than the save had
+ * and no part finishes it: finish() stops it the same way. A job Salesforce ends outright is found
+ * when the run is read (progressOf). In user mode, as the person who saved.
  *
- * Everything about a save's progress is here: reading it (progressOf), whether it is still saving,
- * its "9,000 of 12,000", and ending it with the run's revision moved on (endOn).
+ * A save's progress is read here (progressOf: whether it is still saving, its "9,000 of 12,000")
+ * and ended here with the run's revision moved on (endOn); the marks on the runs are read and
+ * written by ElectiveSaveMarks, and a job that ended without saying so is judged by
+ * ElectiveSaveEnded.
  */
 public with sharing class ElectiveBigSave implements Database.Batchable<Object>, Database.Stateful {
   // Rows one part writes: under 10,000 with room for the run's own updates. Rows emptied from the
@@ -37,6 +41,9 @@ public with sharing class ElectiveBigSave implements Database.Batchable<Object>,
   private Integer parts;
   private Integer done = 0;
   private Boolean stopped = false;
+  private Boolean finished = false;
+  // This save's job, as each part is told it (none in a held test).
+  private Id job;
 
   /** What a big save writes. Each method runs inside one part's transaction. */
   public abstract with sharing class Work {
@@ -46,9 +53,17 @@ public with sharing class ElectiveBigSave implements Database.Batchable<Object>,
     public Integer total = 0;
     /** Its deletes are emptied from the Recycle Bin too, so its parts write half as many. */
     public Boolean emptiesRecycleBin = false;
+    /** Rows a part may write besides those it is given: each run marked, and written to finish. */
+    public virtual Integer rowsBesides() {
+      return 2 * runIds.size();
+    }
+    /** Whether a part that wrote fewer rows than it was given found no more to write. */
+    public virtual Boolean usedUp(Integer wrote, Integer given) {
+      return false;
+    }
     /** Writes up to most rows, the next in order; returns how many it wrote. */
     public abstract Integer write(Integer most);
-    /** After every row is written, in the last part: the run's own fields, the save cleared. */
+    /** Once every row is written (or none is left), in that same part: the run's fields, the save cleared. */
     public abstract void finish();
     /** A part failed and the save stopped (best effort: undo what the start made). */
     public virtual void stopped() {
@@ -91,8 +106,16 @@ public with sharing class ElectiveBigSave implements Database.Batchable<Object>,
 
   private ElectiveBigSave(Work work) {
     this.work = work;
-    this.most = work.emptiesRecycleBin ? part / 2 : part;
+    this.most = mostOf(work);
     this.parts = Math.max(1, (Integer) Math.ceil(work.total / (Decimal) most));
+  }
+
+  /** The rows one part is given: fewer when the rows written besides them need the room. */
+  @TestVisible
+  private static Integer mostOf(Work work) {
+    Integer each = work.emptiesRecycleBin ? 2 : 1;
+    Integer room = (Limits.getLimitDmlRows() - work.rowsBesides()) / each;
+    return Math.max(1, Math.min(part / each, room));
   }
 
   /**
@@ -135,17 +158,23 @@ public with sharing class ElectiveBigSave implements Database.Batchable<Object>,
   }
 
   public void execute(Database.BatchableContext context, List<Object> scope) {
-    if (stopped) {
+    if (stopped || finished) {
       return;
     }
+    job = context?.getJobId();
     Savepoint before = Database.setSavepoint();
     try {
       List<ElectiveRun__c> runs = holdRuns();
       if (runs == null) {
         return;
       }
-      Integer now = done + work.write(most);
-      mark(runs, now, null);
+      Integer wrote = work.write(most);
+      Integer now = done + wrote;
+      ElectiveSaveMarks.count(runs, now);
+      if (now >= work.total || work.usedUp(wrote, most)) {
+        work.finish();
+        finished = true;
+      }
       done = now;
     } catch (Exception e) {
       Database.rollback(before);
@@ -153,21 +182,18 @@ public with sharing class ElectiveBigSave implements Database.Batchable<Object>,
     }
   }
 
+  /**
+   * Only a save whose parts ran out before its rows did is left to stop: a part died without a
+   * word (a limit can't be caught). Never finished quietly.
+   */
   public void finish(Database.BatchableContext context) {
-    if (stopped) {
+    if (stopped || finished) {
       return;
     }
+    job = context?.getJobId();
     Savepoint before = Database.setSavepoint();
     try {
-      if (holdRuns() == null) {
-        return;
-      }
-      if (done < work.total) {
-        // A part died without a word (a limit can't be caught): Salesforce undid its rows and
-        // its count, so the parts ran out before the rows did. Never finished quietly.
-        throw new SchedulingException(PART_LOST);
-      }
-      work.finish();
+      stop(PART_LOST);
     } catch (Exception e) {
       Database.rollback(before);
       stop(ScreenErrors.words(e));
@@ -179,23 +205,14 @@ public with sharing class ElectiveBigSave implements Database.Batchable<Object>,
    * this save's: a part died without a word, or another save took over.
    */
   private List<ElectiveRun__c> holdRuns() {
-    List<ElectiveRun__c> runs = [
-      SELECT Id, SaveDone__c, SaveTotal__c, SaveProblem__c
-      FROM ElectiveRun__c
-      WHERE Id IN :work.runIds
-      WITH USER_MODE
-      FOR UPDATE
-    ];
+    List<ElectiveRun__c> runs = ElectiveSaveMarks.read(work.runIds);
     if (runs.isEmpty()) {
       stopped = true;
+      undoStart();
       return null;
     }
     for (ElectiveRun__c run : runs) {
-      if (
-        run.SaveTotal__c != work.total ||
-        run.SaveDone__c != done ||
-        run.SaveProblem__c != null
-      ) {
+      if (!ElectiveSaveMarks.asLeft(run, asLeft())) {
         throw new SchedulingException(PART_LOST);
       }
     }
@@ -204,47 +221,26 @@ public with sharing class ElectiveBigSave implements Database.Batchable<Object>,
 
   private void stop(String why) {
     stopped = true;
+    undoStart();
+    ElectiveSaveMarks.stop(work.runIds, asLeft(), why);
+  }
+
+  /** How this save's runs read while it goes: its job, its total and what it has written. */
+  private ElectiveRun__c asLeft() {
+    return new ElectiveRun__c(
+      SaveJob__c = job,
+      SaveTotal__c = work.total,
+      SaveDone__c = done
+    );
+  }
+
+  private void undoStart() {
     try {
       work.stopped();
     } catch (Exception e) {
-      // Undoing the start is a courtesy; the problem below is what the person needs to see.
+      // Undoing the start is a courtesy; the run's problem is what the person needs to see.
       ErrorCodes.keep(ErrorCodes.detailOf(e));
     }
-    List<ElectiveRun__c> runs = [
-      SELECT Id, Revision__c
-      FROM ElectiveRun__c
-      WHERE Id IN :work.runIds
-      WITH USER_MODE
-    ];
-    List<ElectiveRun__c> marks = new List<ElectiveRun__c>();
-    for (ElectiveRun__c run : runs) {
-      // The rows written so far stay: the revision moves on, so a screen opened before can't
-      // save over them unseen (SeenSaves).
-      marks.add(
-        new ElectiveRun__c(
-          Id = run.Id,
-          SaveDone__c = done,
-          // Cut in the middle, so the support code at its end is kept (CORE-6.24).
-          SaveProblem__c = SupportCodeSentence.shortened(why, 255),
-          Revision__c = after(run.Revision__c)
-        )
-      );
-    }
-    Database.update(marks, AccessLevel.USER_MODE);
-  }
-
-  private void mark(List<ElectiveRun__c> runs, Integer count, String problem) {
-    List<ElectiveRun__c> marks = new List<ElectiveRun__c>();
-    for (ElectiveRun__c run : runs) {
-      marks.add(
-        new ElectiveRun__c(
-          Id = run.Id,
-          SaveDone__c = count,
-          SaveProblem__c = problem
-        )
-      );
-    }
-    Database.update(marks, AccessLevel.USER_MODE);
   }
 
   /**
@@ -252,16 +248,12 @@ public with sharing class ElectiveBigSave implements Database.Batchable<Object>,
    * save's progress, or why it stopped, cleared. In user mode.
    */
   public static void endOn(ElectiveRun__c changes, Decimal revision) {
-    changes.Revision__c = after(revision);
+    changes.Revision__c = ElectiveSaveMarks.after(revision);
     changes.SaveDone__c = null;
     changes.SaveTotal__c = null;
     changes.SaveJob__c = null;
     changes.SaveProblem__c = null;
     Database.update(changes, AccessLevel.USER_MODE);
-  }
-
-  private static Decimal after(Decimal revision) {
-    return (revision ?? 0) + 1;
   }
 
   // ---------------------------------------------------------------- reading progress

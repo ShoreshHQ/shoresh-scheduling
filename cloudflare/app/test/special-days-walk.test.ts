@@ -4,10 +4,10 @@ import { describe, it } from "node:test";
 import type { Page } from "playwright-core";
 import { picture, useChrome, type Size } from "./chrome.ts";
 import { publishMenu } from "./week-screens.ts";
+import { menuGo } from "./menu-go.ts";
 
 const DESK: Size = { width: 1440, height: 900 };
-const go = (page: Page, screen: string): Promise<void> =>
-  page.locator(`c-menu [data-screen="${screen}"]`).click();
+const go = (page: Page, screen: string): Promise<void> => menuGo(page, screen);
 
 /** Adds one in the blank row of its table: `special-days` or `special-events`. */
 async function add(page: Page, table: string, name: string): Promise<void> {

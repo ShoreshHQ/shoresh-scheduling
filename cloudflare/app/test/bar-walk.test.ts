@@ -581,7 +581,20 @@ describe("the bar above a schedule, walked", () => {
           const box = await refusal.boundingBox();
           assert.ok(box && box.x >= 0 && box.x + box.width <= width, at);
           assert.ok(box.y >= 0 && box.y + box.height <= 900, at);
-          assert.equal(box.y > 600, width < 1440, `${at}: at the foot`);
+          // On a phone it is at the foot. Off one it stays on the bar while it is whole on the two lines
+          // its place gives it (Greg, 2026-12-30: even gaps, two lines), else it goes to the foot.
+          if (width < 768) {
+            assert.ok(box.y > 600, `${at}: at the foot`);
+          } else if (box.y < 600) {
+            // On the bar, inside it.
+            const rail = await plan.locator('[data-id="rail"]').boundingBox();
+            assert.ok(
+              rail &&
+                box.y >= rail.y &&
+                box.y + box.height <= rail.y + rail.height + 1,
+              `${at}: on the bar, inside it`
+            );
+          }
         }
         // With it there, no cell the keys reach is under it (WCAG 2.4.11).
         for (const width of [1024, 390]) {
@@ -594,11 +607,23 @@ describe("the bar above a schedule, walked", () => {
             await cells.nth(at).focus();
             const cell = await cells.nth(at).boundingBox();
             const note = await plan.locator('[data-id="error"]').boundingBox();
-            assert.ok(cell && note && note.y > 400, "at the foot");
-            assert.ok(
-              cell.y + cell.height <= note.y,
-              `${String(width)}: cell ${String(at)} is under the refusal`
-            );
+            assert.ok(cell && note);
+            // At the foot (always on a phone), no cell is under it; on the bar it is above them all.
+            if (width < 768) {
+              assert.ok(note.y > 400, "at the foot");
+            }
+            if (note.y > 400) {
+              assert.ok(
+                cell.y + cell.height <= note.y,
+                `${String(width)}: cell ${String(at)} is under the refusal`
+              );
+            } else {
+              // On the bar: above every cell, and whole there.
+              assert.ok(
+                note.y + note.height <= cell.y,
+                `${String(width)}: the refusal on the bar is over cell ${String(at)}`
+              );
+            }
           }
           await picture(page, `special-refused-focus-${String(width)}`);
         }
@@ -622,6 +647,16 @@ describe("the bar above a schedule, walked", () => {
         // A message that comes by itself, as a save's does, while the keys are on this one's Undo:
         // the Undo stays until they leave it.
         await older.locator("button").focus();
+        // Its button is whole, in the message's place or with it at the window's foot (WEEK-6.4).
+        const note = await older.boundingBox();
+        const undo = await older.locator("button").boundingBox();
+        assert.ok(
+          note &&
+            undo &&
+            undo.x >= note.x - 1 &&
+            undo.x + undo.width <= note.x + note.width + 1,
+          JSON.stringify({ note, undo })
+        );
         await within
           .locator("c-week-editor")
           .evaluate((editor: HTMLElement & { say(words: string): void }) => {
@@ -636,11 +671,20 @@ describe("the bar above a schedule, walked", () => {
         await newer.waitFor();
         await page.waitForTimeout(200);
         await picture(page, "two-messages");
-        const cut = (note: Locator): Promise<boolean> =>
-          note
-            .locator(".words")
-            .evaluate((words) => words.scrollWidth > words.clientWidth);
-        assert.equal(await cut(newer), false, "the newest is whole");
+        // Greg chose even gaps on 2026-12-30 ("A: even gaps"): the message's place is the bar's last
+        // gap, as wide as the others (fold-menu-walk checks that, and that nothing moves), on two
+        // lines. Words past them end in "…" and are whole on keyboard focus, on a tap and on hover.
+        const words = newer.locator('[data-id="words"]');
+        // "Copied ..." is whole on its two lines.
+        assert.equal(
+          await words.evaluate(
+            (one) =>
+              one.scrollWidth <= one.clientWidth &&
+              one.scrollHeight <= one.clientHeight + 1
+          ),
+          true,
+          "the newest is whole"
+        );
         const box = await older.boundingBox();
         assert.ok(box && box.width <= 1, "the older is only read out");
         assert.equal(await older.locator("button").isVisible(), false);

@@ -8,9 +8,16 @@ if (camps.isEmpty()) {
   return;
 }
 Set<Id> campIds = new Map<Id, Camp__c>(camps).keySet();
-Set<Id> s = new Map<Id, Season__c>([SELECT Id FROM Season__c WHERE Camp__c IN :campIds]).keySet();
+Set<Id> s = new Map<Id, Season__c>(
+    [SELECT Id FROM Season__c WHERE Camp__c IN :campIds]
+  )
+  .keySet();
 // An archived season refuses every change (ADR 0029): bring it back first, as Bring back does.
-List<Season__c> archived = [SELECT Id FROM Season__c WHERE Id IN :s AND Archived__c = true];
+List<Season__c> archived = [
+  SELECT Id
+  FROM Season__c
+  WHERE Id IN :s AND Archived__c = TRUE
+];
 for (Season__c season : archived) {
   season.Archived__c = false;
 }
@@ -22,7 +29,11 @@ delete [SELECT Id FROM SpecialDate__c WHERE Season__c IN :s];
 delete [SELECT Id FROM PlanPart__c WHERE Season__c IN :s];
 // Published history is never deleted (PublishedGuard); this made-up camp's is taken out of
 // history first, under the guard's own allow(), so the camp can go.
-List<Schedule__c> schedules = [SELECT Id FROM Schedule__c WHERE Program__r.Season__c IN :s];
+List<Schedule__c> schedules = [
+  SELECT Id
+  FROM Schedule__c
+  WHERE Program__r.Season__c IN :s
+];
 for (Schedule__c schedule : schedules) {
   schedule.Status__c = 'Version';
   schedule.PublishedAt__c = null;
@@ -35,11 +46,19 @@ delete schedules;
 PublishedGuard.done();
 delete [SELECT Id FROM WeekException__c WHERE Week__r.Season__c IN :s];
 delete [SELECT Id FROM Coverage__c WHERE Season__c IN :s];
-delete [SELECT Id FROM LinkedChoiceTime__c WHERE LinkedChoice__r.ElectiveSet__r.Season__c IN :s];
+delete [
+  SELECT Id
+  FROM LinkedChoiceTime__c
+  WHERE LinkedChoice__r.ElectiveSet__r.Season__c IN :s
+];
 delete [SELECT Id FROM LinkedChoice__c WHERE ElectiveSet__r.Season__c IN :s];
 delete [SELECT Id FROM Offering__c WHERE ElectiveSet__r.Season__c IN :s];
 delete [SELECT Id FROM ElectiveSet__c WHERE Season__c IN :s];
-delete [SELECT Id FROM ActivityEligibility__c WHERE Activity__r.Season__c IN :s];
+delete [
+  SELECT Id
+  FROM ActivityEligibility__c
+  WHERE Activity__r.Season__c IN :s
+];
 delete [SELECT Id FROM Camper__c WHERE Season__c IN :s];
 delete [SELECT Id FROM SpecialEvent__c WHERE Season__c IN :s];
 delete [SELECT Id FROM SpecialDay__c WHERE Season__c IN :s];

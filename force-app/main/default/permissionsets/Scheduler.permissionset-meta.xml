@@ -205,19 +205,7 @@
         <enabled>true</enabled>
     </classAccesses>
     <classAccesses>
-        <apexClass>AgentLinkedChoiceRefs</apexClass>
-        <enabled>true</enabled>
-    </classAccesses>
-    <classAccesses>
         <apexClass>AgentLinkedChoices</apexClass>
-        <enabled>true</enabled>
-    </classAccesses>
-    <classAccesses>
-        <apexClass>AgentLinkedDivisions</apexClass>
-        <enabled>true</enabled>
-    </classAccesses>
-    <classAccesses>
-        <apexClass>AgentLinkedPeriods</apexClass>
         <enabled>true</enabled>
     </classAccesses>
     <classAccesses>
@@ -406,10 +394,6 @@
     </classAccesses>
     <classAccesses>
         <apexClass>AgentScheduleFile</apexClass>
-        <enabled>true</enabled>
-    </classAccesses>
-    <classAccesses>
-        <apexClass>AgentSeasonDates</apexClass>
         <enabled>true</enabled>
     </classAccesses>
     <classAccesses>

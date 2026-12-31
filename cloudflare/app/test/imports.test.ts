@@ -11,6 +11,7 @@ import { workbookWith, zipOf } from "../../test/zips.ts";
 import { picture, useChrome, type Size } from "./chrome.ts";
 import { keptIn } from "./kept-in-tab.ts";
 import { workbook, XLSX_TYPE, type Cells } from "./files.ts";
+import { menuGo } from "./menu-go.ts";
 
 const MB = 1024 * 1024;
 const DESK: Size = { width: 1440, height: 900 };
@@ -43,7 +44,7 @@ const panel = (page: Page) => page.locator('[data-id="list-import"]:visible');
 const saveButton = (page: Page) => panel(page).locator('[data-id="save"]');
 
 async function openImport(page: Page, screen: string): Promise<void> {
-  await page.locator(`c-menu [data-screen="${screen}"]`).click();
+  await menuGo(page, screen);
   await page
     .locator(`[data-id="${screen}-list-import"] [data-id="open"]`)
     .click();
@@ -279,7 +280,7 @@ describe("a list imported in Chrome", () => {
       );
       await panel(page).locator('[data-id="close"]').click();
       // And Settings says what was learned.
-      await page.locator('c-menu [data-screen="learned"]').click();
+      await menuGo(page, "learned");
       const learned = page
         .locator("c-learned li", { hasText: "Bears" })
         .first();

@@ -10,8 +10,8 @@ never made again to hide a surprise: they are made again by one command, and you
 About half of a rule's commit is derived files; this recipe makes them, and you check that only
 the areas the rule should reach changed.
 
-Work in your own worktree. On the shared Mac, `source ~/.profile` first, and hold the heavy lock
-(`skills/helper-brief/heavy-lock.sh`) around steps 5, 6, 7 and 8, one at a time.
+Work in your own worktree. On the shared Mac, `source ~/.profile` first, and run each test or build
+command below through `skills/helper-brief/heavy-lock.sh run`.
 
 1. **Write the rule down first.** Add or change its row in the protocol file for its family:
    `docs/engine/protocol.md` (week rules, `GEN-n.m`), `docs/protocol/<family>.md` for ELECT, MEMO,
@@ -65,11 +65,10 @@ Work in your own worktree. On the shared Mac, `source ~/.profile` first, and hol
    `npm run test:engine:differential`. The long run (2,000 seeds) is in `rulebook/differential/README.md`.
 9. **Rebuild the connector only if its check asks** (a connector test says its copy no longer
    matches the source): `node scripts/build-connect.js`, in one last commit of its own.
-10. **Proof on GitHub, once, on the final code:** `skills/engine-proof` (random camps, and a
+10. **Proof, once, on the final code (on GitHub in the batch's run):** `skills/engine-proof` (random camps, and a
     deliberate mistake in the new rule, caught by a test).
-11. **Before the push:** `npm run check:old-name`, `npx prettier --check` and `npm run lint` on what you
-    changed, `cargo fmt --check` in `core/`, current `main` merged in.
-12. **Review.** The pull request says which cases changed and why (copy the look's lines), what
+11. **Before you report:** current `main` merged in, then `npm run ready -- --piece` passes.
+12. **Review.** Your report says which cases changed and why (copy the look's lines), what
     proved the rule (the test, the differential, the engine-proof run), and the wiki pages fixed.
     An independent reviewer reads every line, including each case file's diff against the look. A
     change that reaches Apex (a rules area's test class) also gets the `salesforce-reviewer` agent.

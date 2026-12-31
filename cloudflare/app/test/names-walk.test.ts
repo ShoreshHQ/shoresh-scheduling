@@ -281,6 +281,8 @@ describe("names, walked", () => {
       { width: 1440, height: 900 },
       async (page) => {
         await built(page);
+        // A schedule screen's menu is folded: the season is in the full menu.
+        await page.locator('c-menu [data-id="menu-open"]').click();
         const season = page.locator('[data-id="season-picker"]');
         const face = season.locator(".face");
         await picture(page, "season-1440");
@@ -309,6 +311,9 @@ describe("names, walked", () => {
       // A fixed activity taken out by hand: the week no longer matches setup.
       await week.cells.filter({ hasText: "Lunch" }).first().focus();
       await page.keyboard.press("Delete");
+      // The folded menu says so with its Update to Match Setup; the notice is in the full menu.
+      await page.locator('c-menu [data-id="menu-update-to-match"]').waitFor();
+      await page.locator('c-menu [data-id="menu-open"]').click();
       const notice = page.locator('c-menu [data-id="setup-notice"]');
       await notice.waitFor();
       for (const width of [900, 1100, 1440] as const) {

@@ -8,6 +8,7 @@ import { BUILT_FOR_WALKS, versionIn } from "../build.ts";
 import { picture, useChrome } from "./chrome.ts";
 import { EMPTY_PAGE, keepFirst } from "./kept-in-tab.ts";
 import { menu, saved, opened, DESK, LEARNED } from "./walk-steps.ts";
+import { menuGo } from "./menu-go.ts";
 
 describe("Settings and the camp's words, walked", () => {
   const chrome = useChrome();
@@ -30,7 +31,7 @@ describe("Settings and the camp's words, walked", () => {
         DESK,
         async (page) => {
           await opened(page);
-          await menu(page, "learned").click();
+          await menuGo(page, "learned");
           await page.locator('c-about [data-id="copyright"]').waitFor();
           const ways = page.getByRole("button", {
             name: /Terms of Use|AI Use Policy/
@@ -107,7 +108,7 @@ describe("Settings and the camp's words, walked", () => {
       DESK,
       async (page) => {
         await opened(page);
-        await menu(page, "learned").click();
+        await menuGo(page, "learned");
         const all = page.locator('[data-screen="learned"]:visible').last();
         await page.getByRole("button", { name: "Getting started" }).click();
         await picture(page, "11-settings");
@@ -191,7 +192,7 @@ describe("Settings and the camp's words, walked", () => {
   it("changes the camp's words, so every screen says them at once, and after a reload", () =>
     chrome.walked(DESK, async (page) => {
       await opened(page);
-      await menu(page, "campWords").click();
+      await menuGo(page, "campWords");
       const box = page.locator(
         'input[data-term="Group"][data-field="singular"]'
       );
@@ -203,7 +204,7 @@ describe("Settings and the camp's words, walked", () => {
       await picture(page, "30-camp-words-changed");
       // Every screen uses it at once: the menu's, and the screen's own.
       await menu(page, "groups").getByText("Cabins").first().waitFor();
-      await menu(page, "groups").click();
+      await menuGo(page, "groups");
       await page
         .locator('[data-screen="groups"]:visible')
         .getByText("Cabins")
@@ -212,7 +213,7 @@ describe("Settings and the camp's words, walked", () => {
       await picture(page, "31-camp-words-on-a-screen");
       await page.reload();
       await menu(page, "groups").getByText("Cabins").first().waitFor();
-      await menu(page, "campWords").click();
+      await menuGo(page, "campWords");
       assert.equal(await box.inputValue(), "Cabin");
     }));
 
@@ -244,7 +245,7 @@ describe("Settings and the camp's words, walked", () => {
       page.locator('[data-screen="learned"]:visible c-learned').last();
     await chrome.walked(DESK, async (page) => {
       await opened(page);
-      await menu(page, "learned").click();
+      await menuGo(page, "learned");
       await learned(page).locator('[data-id="empty"]').waitFor();
       await picture(page, "40-learned-empty");
     });
@@ -252,7 +253,7 @@ describe("Settings and the camp's words, walked", () => {
       DESK,
       async (page) => {
         await opened(page);
-        await menu(page, "learned").click();
+        await menuGo(page, "learned");
         const shown = learned(page).locator('[data-id="lines"] > li');
         await shown.first().waitFor();
         await picture(page, "41-learned-rows");
@@ -334,12 +335,12 @@ describe("Settings and the camp's words, walked", () => {
           }
           assert.equal(await marks.count(), n);
         };
-        await menu(page, "groups").click();
+        await menuGo(page, "groups");
         await marks.first().waitFor();
         assert.equal(await marks.count(), 2);
         await picture(page, "50-guessed-on-a-screen");
         // A rename around a guess is no say on it: both marks stay.
-        await menu(page, "divisions").click();
+        await menuGo(page, "divisions");
         const names = page.locator(
           '[data-screen="divisions"]:visible lightning-input input'
         );
@@ -347,7 +348,7 @@ describe("Settings and the camp's words, walked", () => {
         await names.first().fill("Juniors");
         await names.first().press("Enter");
         await saved(page).waitFor();
-        await menu(page, "groups").click();
+        await menuGo(page, "groups");
         await marks.first().waitFor();
         assert.equal(await marks.count(), 2);
         // Looks right on one: only that mark goes.
@@ -356,7 +357,7 @@ describe("Settings and the camp's words, walked", () => {
         await marksLeft(1);
         await picture(page, "51-looks-right");
         // A real change to the number it guessed: that mark goes too.
-        await menu(page, "locations").click();
+        await menuGo(page, "locations");
         await marks.first().waitFor();
         const fit = page
           .locator(
@@ -368,7 +369,7 @@ describe("Settings and the camp's words, walked", () => {
         await saved(page).waitFor();
         await marksLeft(0);
         await page.reload();
-        await menu(page, "groups").click();
+        await menuGo(page, "groups");
         await marks.first().waitFor();
         assert.equal(await marks.count(), 1);
       },

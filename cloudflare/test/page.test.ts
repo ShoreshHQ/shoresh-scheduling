@@ -690,7 +690,7 @@ describe("when something is in the way", () => {
   });
 
   for (const trouble of ["never gets there", "reply lost"] as const) {
-    it(`no answer to the save, which ${trouble}: can't tell, and Save Again settles it`, async () => {
+    it(`no answer to the save, which ${trouble}: can't tell, and Save Again settles it (CORE-6.25)`, async () => {
       const camp = benchCamp("small");
       const { local, open } = await put(camp);
       const want = await builtFrom(local, camp);

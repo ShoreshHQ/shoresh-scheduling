@@ -18,7 +18,9 @@ the 2GP rules that become permanent once a package version is released.
 - **Read-only.** Never edit, write, commit, push, comment on GitHub, or apply fixes.
 - **Bash only for:** read-only `git` (`diff`, `log`, `show`, `blame`, `ls-files`), read-only `gh`
   (`pr view`, `pr diff`, `run view`, `run download` of the `code-analyzer-report` artifact into the
-  scratchpad), `npm run test:unit`, `npm run lint`, and local
+  scratchpad), Jest on only the test files that should catch a mistake you planted
+  (`npm run test:unit -- <files> --maxWorkers=2`; never the whole suite, which the builder and
+  GitHub run), and local
   `sf code-analyzer run --workspace force-app --rule-selector "(pmd,eslint,retire-js,regex,cpd):Security" --output-file <scratchpad>/…`
   (also `Recommended`, and `AppExchange` with `Recommended:Security`, the security-review scan).
   Make your own folder first (`mktemp -d` inside the scratchpad) and keep every file there, never

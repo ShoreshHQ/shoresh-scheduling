@@ -14,7 +14,8 @@ import {
 import {
   changedSince,
   type Answer,
-  type Failure
+  type Failure,
+  type Saving
 } from "../../screens/records/failure.ts";
 import {
   change as changeShape,
@@ -195,8 +196,13 @@ export const NO_ANSWER: { readonly failure: Failure } = {
 export class HandRecords implements CampRecords {
   week: CampWeek;
   readonly sent: Change[] = [];
-  /** Given instead of saving, once each, in order; "reply lost" saves and gives no answer. */
-  readonly next: ({ readonly failure: Failure } | "reply lost" | null)[] = [];
+  /**
+   * Given instead of saving, once each, in order. These two save all the same: "reply lost" gives no
+   * answer, "unshown" one the page can't read.
+   */
+  readonly next: (
+    { readonly failure: Failure } | "reply lost" | "unshown" | null
+  )[] = [];
   unreadable = false;
   #setup = 1;
   #revision = 1;
@@ -250,7 +256,7 @@ export class HandRecords implements CampRecords {
     );
   }
 
-  async save(sent: Change): Promise<Answer<Saved>> {
+  async save(sent: Change): Promise<Saving<Saved>> {
     this.sent.push(sent);
     if (this.#held !== null) {
       const { promise, resolve } = Promise.withResolvers<undefined>();
@@ -260,7 +266,7 @@ export class HandRecords implements CampRecords {
       await promise;
     }
     const wrong = this.next.shift() ?? null;
-    if (wrong !== null && wrong !== "reply lost") {
+    if (wrong !== null && typeof wrong !== "string") {
       return wrong;
     }
     const read = readAs(changeShape, structuredClone(sent));
@@ -272,7 +278,10 @@ export class HandRecords implements CampRecords {
       change.what === "handEdit" || change.what === "locks"
         ? this.#save(change)
         : this.#build(change);
-    return wrong === "reply lost" ? NO_ANSWER : reply;
+    if (wrong === null) {
+      return reply;
+    }
+    return wrong === "reply lost" ? NO_ANSWER : { unshown: true };
   }
 
   #build(change: WholeWeekSave): Answer<Saved> {

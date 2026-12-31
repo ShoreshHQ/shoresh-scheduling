@@ -53,9 +53,11 @@ describe("CI-8: the org job", () => {
     const group = JOB.concurrency.group;
     // The single other group is chosen only for the docs and later categories, which set ORG=no.
     expect(group.match(/no-test-org-/g)).toHaveLength(1);
-    expect(group).toContain('contains(fromJSON(\'["docs","later"]\')');
+    expect(group).toContain('contains(fromJSON(\'["docs","later","reused"]\')');
     expect(group).toContain("needs.pr-category.result == 'success'");
-    expect(JOB.env.ORG).toContain('contains(fromJSON(\'["docs","later"]\')');
+    expect(JOB.env.ORG).toContain(
+      'contains(fromJSON(\'["docs","later","reused"]\')'
+    );
     expect(JOB.env.ORG).toContain("'no' || 'yes'");
   });
 

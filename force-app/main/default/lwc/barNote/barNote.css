@@ -14,7 +14,8 @@
   font-size: var(--scheduler-font-size);
 }
 
-/* A problem too long for its place on the bar: whole, on a plate at the window's foot. */
+/* A problem, or a message with a button, not whole in its place on the bar: whole, with its
+   button, on a plate at the window's foot (WEEK-6.4). */
 :host([data-foot]) {
   position: fixed;
   z-index: 9000;
@@ -31,6 +32,8 @@
 }
 
 :host([data-foot]) .words {
+  display: block;
+  -webkit-line-clamp: none;
   white-space: normal;
 }
 
@@ -59,6 +62,11 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: var(--scheduler-note-wrap, nowrap);
+  /* A bar may give its words more than one line (c/scheduleBar): past them they end in "…". */
+  display: var(--scheduler-note-display, block);
+  -webkit-line-clamp: var(--scheduler-note-lines, none);
+  -webkit-box-orient: vertical;
+  line-height: var(--scheduler-note-leading, inherit);
 }
 
 .words:focus-visible {

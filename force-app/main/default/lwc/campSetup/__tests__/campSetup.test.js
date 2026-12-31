@@ -150,7 +150,7 @@ async function seasonAction(element, label) {
 /** Opens a screen from the left-hand menu, as a director would. */
 async function openScreen(element, screen) {
   q(element, "c-menu")
-    .shadowRoot.querySelector(`a[data-screen="${screen}"]`)
+    .shadowRoot.querySelector(`[data-screen="${screen}"]`)
     .click();
   await flush();
 }
@@ -676,7 +676,7 @@ describe("c-camp-setup", () => {
             '[data-id="more"][data-row-key="row-l1"]'
           ).getAttribute("aria-expanded")
         ).toBe("true");
-        expect(inTable(fields, '[data-id="announce"]').textContent).toContain(
+        expect(inTable(fields, '[data-id="announce"]').saying).toContain(
           "Lake moved to Fields"
         );
       });
@@ -698,9 +698,9 @@ describe("c-camp-setup", () => {
         const waterfront = tableFor(element, "lt1");
         expect(waterfront.showsRow("l1")).toBe(false);
         expect(focused).toEqual(["lt1:add:Name"]);
-        expect(
-          inTable(waterfront, '[data-id="announce"]').textContent
-        ).toContain("Lake moved to No location type");
+        expect(inTable(waterfront, '[data-id="announce"]').saying).toContain(
+          "Lake moved to No location type"
+        );
       });
 
       it("from a section that goes with it (the last place with no type): to its new one", async () => {
@@ -716,7 +716,7 @@ describe("c-camp-setup", () => {
         ]);
         expect(focused).toEqual(["lt1:row-l4:Notes__c"]);
         expect(
-          inTable(tableFor(element, "lt1"), '[data-id="announce"]').textContent
+          inTable(tableFor(element, "lt1"), '[data-id="announce"]').saying
         ).toContain("Shed moved to Waterfront");
       });
     });
@@ -1630,6 +1630,11 @@ describe("c-camp-setup", () => {
       expect(menu.setupChanged).toBe(true);
       // The other season's read fails: the old season's notice must not stay up.
       getSeasonSetup.mockRejectedValue({ body: { message: "No luck." } });
+      // The schedule screen's menu is folded: the season picker is in the full menu.
+      menu.dispatchEvent(
+        new CustomEvent("fold", { detail: { folded: false } })
+      );
+      await flush();
       q(element, '[data-id="season-picker"]').dispatchEvent(
         new CustomEvent("change", { detail: { value: "s2" } })
       );
@@ -2809,7 +2814,7 @@ describe("c-camp-setup", () => {
       });
     const door = (element) =>
       q(element, "c-menu").shadowRoot.querySelector(
-        'button[data-door="scheduleWeeks"]'
+        'button[data-door="scheduleWeeks"], button[data-screen="scheduleWeeks"]'
       );
     const weekButton = (element, weekId, screen) =>
       q(element, "c-schedule-weeks").shadowRoot.querySelector(
@@ -3629,6 +3634,8 @@ describe("c-camp-setup", () => {
         ...fields,
         onSaved: note("saved"),
         onFailure: note("failure"),
+        onUnknown: note("unknown"),
+        onRead: note("read"),
         onDone: note("done")
       }
     };
@@ -3958,9 +3965,10 @@ describe("c-camp-setup", () => {
       );
       await flush();
       await flush();
-      expect(calls).toEqual(["failure", "done"]);
+      // A new row may have been made: the table isn't given it back to send again.
+      expect(calls).toEqual(["unknown", "read", "done"]);
       expect(q(element, '[data-id="error"]').textContent.trim()).toMatch(
-        /^Shoresh can't tell whether "Swim" was saved\. Reload the page to see whether it went through before trying again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+        /^Shoresh can't tell whether "Swim" was saved\. The list is read again: check it before adding it again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
       );
     } finally {
       console.error.mockRestore();

@@ -72,7 +72,7 @@ public with sharing class ProgramReads {
   }
 
   /** A week of the program's season. */
-  public static Week__c weekOf(Id weekId, Program__c program) {
+  private static Week__c weekOf(Id weekId, Program__c program) {
     List<Week__c> found = [
       SELECT Id, Name, StartDate__c, EndDate__c, Season__c
       FROM Week__c
@@ -159,25 +159,5 @@ public with sharing class ProgramReads {
         Name,
         Id
     ];
-  }
-
-  /** The program's groups in order, without those away in the week. */
-  public static List<Group__c> groupsAtCamp(Id programId, Id weekId) {
-    Set<Id> away = new Set<Id>();
-    for (WeekException__c mark : [
-      SELECT Group__c
-      FROM WeekException__c
-      WHERE Week__c = :weekId AND Group__r.Division__r.Program__c = :programId
-      WITH USER_MODE
-    ]) {
-      away.add(mark.Group__c);
-    }
-    List<Group__c> result = new List<Group__c>();
-    for (Group__c grp : groupsOf(programId)) {
-      if (!away.contains(grp.Id)) {
-        result.add(grp);
-      }
-    }
-    return result;
   }
 }

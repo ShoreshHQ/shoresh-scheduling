@@ -23,6 +23,7 @@ import {
 } from "./walk-steps.ts";
 import { twoOf, weekOn } from "./week-screens.ts";
 import { mustKeepTheWordingRule } from "./wording-check.ts";
+import { menuGo } from "./menu-go.ts";
 
 const FIRST_GROUP = '[data-screen="groups"] lightning-input input';
 
@@ -83,7 +84,7 @@ describe("the app, walked", () => {
       assert.notEqual(await drawn(), still);
 
       const field = page.locator(FIRST_GROUP).first();
-      await menu(page, "groups").click();
+      await menuGo(page, "groups");
       await field.waitFor();
       assert.equal(await field.inputValue(), "Acorns");
       await field.fill("Acorn Owls");
@@ -91,7 +92,7 @@ describe("the app, walked", () => {
       await saved(page).waitFor();
       await picture(page, "2-groups");
 
-      await menu(page, "generatedSchedule").click();
+      await menuGo(page, "generatedSchedule");
       const from = Date.now();
       await page.locator(GENERATE).click();
       await page.locator(BUILT_CELL).first().waitFor();
@@ -99,7 +100,7 @@ describe("the app, walked", () => {
       const cells = await built(page);
       await keptAfterReload(page, cells);
       await picture(page, "3-week-after-reload");
-      await menu(page, "roots").click();
+      await menuGo(page, "roots");
       await page.waitForTimeout(1500);
       await picture(page, "4-roots-built");
     }));
@@ -146,7 +147,7 @@ describe("the app, walked", () => {
   it("stops a build when told to, and changes nothing", () =>
     chrome.walked(DESK, async (page) => {
       await opened(page);
-      await menu(page, "generatedSchedule").click();
+      await menuGo(page, "generatedSchedule");
       // Clicked from inside the page, as soon as it is there: the core is quick.
       await page.evaluate(() => {
         const look = (): void => {
@@ -179,7 +180,7 @@ describe("the app, walked", () => {
   it("shows a hand edit a full tab didn't keep as not kept, and the week as it was", () =>
     chrome.walked(DESK, async (page) => {
       await opened(page);
-      await menu(page, "generatedSchedule").click();
+      await menuGo(page, "generatedSchedule");
       await page.locator(GENERATE).click();
       const cells = await built(page);
       await room(page, false);
@@ -222,7 +223,7 @@ describe("the app, walked", () => {
         DESK,
         async (page) => {
           await opened(page);
-          await menu(page, "generatedSchedule").click();
+          await menuGo(page, "generatedSchedule");
           await page.locator(GENERATE).click();
           await built(page, key);
           // Two cells that really trade (a different activity each, of one group), and they did: this
@@ -263,7 +264,7 @@ describe("the app, walked", () => {
       DESK,
       async (page) => {
         await opened(page);
-        await menu(page, "generatedSchedule").click();
+        await menuGo(page, "generatedSchedule");
         await page.locator(GENERATE).click();
         await built(page, "small");
         const week = weekOn(page, "generated-schedule");
@@ -323,7 +324,7 @@ describe("the app, walked", () => {
   it("adds, changes and deletes a row of setup, and has it so after a reload", () =>
     chrome.walked(DESK, async (page) => {
       await opened(page);
-      await menu(page, "staff").click();
+      await menuGo(page, "staff");
       const names = page.locator('[data-screen="staff"] lightning-input input');
       const named = (): Promise<string[]> =>
         names.evaluateAll((all) =>
@@ -381,7 +382,7 @@ describe("the app, walked", () => {
   };
   /** The week generated here: that day of it, and still so after a reload. */
   const generatedDay = async (page: Page, day: string): Promise<string[]> => {
-    await menu(page, "generatedSchedule").click();
+    await menuGo(page, "generatedSchedule");
     await page.locator(GENERATE).click();
     await built(page);
     const cellsThen = async (): Promise<string[]> => {
@@ -405,7 +406,7 @@ describe("the app, walked", () => {
   it("adds a recurring activity, with its time block and day, and builds a week with it", () =>
     chrome.walked(DESK, async (page) => {
       await opened(page);
-      await menu(page, "recurringActivities").click();
+      await menuGo(page, "recurringActivities");
       const blank = await rowOf(page, "recurringActivities", "");
       await blank.locator("input").first().fill("Story Circle");
       await blank.getByRole("combobox", { name: /Time block/i }).click();
@@ -430,7 +431,7 @@ describe("the app, walked", () => {
   it("merges two locations that a fixed and a recurring activity use, and builds a week after", () =>
     chrome.walked(DESK, async (page) => {
       await opened(page);
-      await menu(page, "locations").click();
+      await menuGo(page, "locations");
       const hall = await rowOf(page, "locations", "Dining Hall");
       await hall.locator("input").first().fill("Lake Dock");
       await hall.locator("input").first().press("Enter");
@@ -456,7 +457,7 @@ describe("the app, walked", () => {
       assert.ok(howMany(cells, "Lunch") > 0);
       assert.ok(howMany(cells, "Cabin Clean-Up") > 0);
       // Both now happen at the one that was kept, so it can't be deleted yet.
-      await menu(page, "locations").click();
+      await menuGo(page, "locations");
       const kept = await rowOf(page, "locations", "Lake Dock");
       await kept.hover();
       await page.getByRole("button", { name: "Delete Lake Dock" }).click();
@@ -491,7 +492,7 @@ describe("the app, walked", () => {
         await page.getByRole("button", { name: /^Create/ }).click();
         await opened(page);
         await picture(page, "25-blank-roots");
-        await menu(page, "staff").click();
+        await menuGo(page, "staff");
         const person = page
           .locator('[data-screen="staff"] lightning-input input')
           .last();
@@ -531,7 +532,7 @@ describe("the app, walked", () => {
       await page.locator('[data-id="edit-season"]').click();
       await page.getByText('Copied from "Medium Camp".').waitFor();
       await page.locator('[data-id="edit-season"]').click();
-      await menu(page, "groups").click();
+      await menuGo(page, "groups");
       const first = page.locator(FIRST_GROUP).first();
       await first.fill("Acorn Owls");
       await first.press("Enter");
@@ -637,7 +638,7 @@ describe("the app, walked", () => {
       assert.ok((await contrast(name)) >= 3);
       await picture(page, "31-empty-boxes");
       await page.getByRole("button", { name: "Cancel" }).click();
-      await menu(page, "programs").click();
+      await menuGo(page, "programs");
       const day = page.locator(".chip-box:not(:checked) + .chip-face").first();
       await day.waitFor();
       assert.ok((await contrast(day)) >= 3, String(await contrast(day)));
@@ -677,7 +678,7 @@ describe("the app, walked", () => {
     chrome.walked(DESK, async (page) => {
       await opened(page);
       await room(page, false);
-      await menu(page, "generatedSchedule").click();
+      await menuGo(page, "generatedSchedule");
       await page.locator(GENERATE).click();
       const refusal = page.locator(".scheduler-refusal:visible").first();
       await refusal.waitFor();
@@ -732,7 +733,7 @@ describe("the app, walked", () => {
       DESK,
       async (page) => {
         await opened(page);
-        await menu(page, "generatedSchedule").click();
+        await menuGo(page, "generatedSchedule");
         await page.locator(GENERATE).click();
         await built(page);
         const { parts, says } = await page.evaluate(
@@ -842,7 +843,7 @@ describe("the app, walked", () => {
       DESK,
       async (page) => {
         await opened(page);
-        await menu(page, "generatedSchedule").click();
+        await menuGo(page, "generatedSchedule");
         // A week no one has built is laid down by the core, so it can't open without it.
         const refusal = page.locator(".scheduler-refusal:visible").first();
         await refusal.waitFor();
@@ -869,7 +870,7 @@ describe("the app, walked", () => {
     chrome.walked(DESK, async (page) => {
       await page.emulateMedia({ forcedColors: "active" });
       await opened(page);
-      await menu(page, "groups").click();
+      await menuGo(page, "groups");
       await page.locator(FIRST_GROUP).first().waitFor();
       await page.waitForTimeout(900);
       const seen = new Set<string>();
@@ -912,7 +913,7 @@ describe("the app, walked", () => {
           await opened(page);
           assert.equal(at(), `try/${key}/`);
           assert.equal(await page.title(), `${name} · Shoresh`);
-          await menu(page, "generatedSchedule").click();
+          await menuGo(page, "generatedSchedule");
           await page.locator(GENERATE).click();
           await keptWeek(page, key);
           await page.waitForTimeout(1200);
@@ -923,7 +924,7 @@ describe("the app, walked", () => {
         // The other camp again, by its address as people have it, with no last slash.
         await page.goto(`${top}try/small`);
         assert.equal(at(), "try/small/");
-        await menu(page, "generatedSchedule").click();
+        await menuGo(page, "generatedSchedule");
         await page.locator(BUILT_CELL).first().waitFor();
         await page.waitForTimeout(1200);
         assert.deepEqual(await cellsOf(page), kept.get("small"));

@@ -8,7 +8,9 @@ private class ElectiveClearReadsTest {
   private enum ClearKind {
     SEASON,
     WEEK,
-    BACKGROUND
+    BACKGROUND,
+    // Campers with no run, too many for one request: as many as fit go.
+    PARTLY
   }
 
   /** The query rows of one picture, of the AI's question and of the Clear itself. */
@@ -16,6 +18,7 @@ private class ElectiveClearReadsTest {
     Integer one;
     Integer asking = 0;
     Integer used;
+    Integer left = 0;
 
     /** One reading and the few rows around it: never a second read of the season. */
     Integer most() {
@@ -43,6 +46,16 @@ private class ElectiveClearReadsTest {
     ElectiveClearCamp camp = new ElectiveClearCamp();
     Id weekId = kind == ClearKind.WEEK ? camp.ids.get('Week 1') : null;
     Reads result = new Reads();
+    if (kind == ClearKind.PARTLY) {
+      Database.delete(
+        new List<ElectiveRun__c>{
+          new ElectiveRun__c(Id = camp.week1Run),
+          new ElectiveRun__c(Id = camp.week2Run)
+        },
+        AccessLevel.USER_MODE
+      );
+      ElectiveSeatSaves.rowBound = 5;
+    }
     result.one = rowsOfAPicture(camp);
     String stamp = camp.stamp();
     if (kind == ClearKind.BACKGROUND) {
@@ -51,7 +64,7 @@ private class ElectiveClearReadsTest {
 
     Test.startTest();
     Integer before = Limits.getQueryRows();
-    camp.clear(weekId, stamp);
+    result.left = camp.clear(weekId, stamp).campersLeft;
     result.used = Limits.getQueryRows() - before;
     Test.stopTest();
     return result;
@@ -122,6 +135,15 @@ private class ElectiveClearReadsTest {
   static void aClearInTheBackgroundReadsTheSeasonOnce() {
     System.runAs(TestData.scheduler()) {
       Reads reads = byScreen(ClearKind.BACKGROUND);
+      Assert.isTrue(reads.used < reads.most(), reads.said());
+    }
+  }
+
+  @IsTest
+  static void aClearThatTakesOnlyPartReadsTheSeasonOnce() {
+    System.runAs(TestData.scheduler()) {
+      Reads reads = byScreen(ClearKind.PARTLY);
+      Assert.areEqual(268, reads.left, '2 of 270 campers fit');
       Assert.isTrue(reads.used < reads.most(), reads.said());
     }
   }

@@ -30,6 +30,7 @@ export interface WalkWidths {
   1100: true;
   1180: true;
   1200: true;
+  1280: true;
   1440: true;
   1920: true;
   2560: true;

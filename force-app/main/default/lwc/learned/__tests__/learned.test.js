@@ -11,6 +11,7 @@ import forgetLearnedPattern from "@salesforce/apex/LearnedController.forgetLearn
 import installedVersion from "@salesforce/apex/AppVersion.installedVersion";
 import { savesTold } from "test-support/saves-told";
 import { flush } from "test-support/flush";
+import { press } from "test-support/press";
 
 jest.mock(
   "@salesforce/apex/AppVersion.installedVersion",
@@ -228,8 +229,7 @@ describe("c-learned: one row per answer", () => {
       "2"
     );
     serve([], [deleted, forgotten]);
-    $(element, '[data-id="forget"]').click();
-    await flush();
+    await press($(element, '[data-id="forget"]'));
     expect(forgetLearned).toHaveBeenCalledWith({
       campId: "a00",
       answerId: "2"
@@ -259,8 +259,7 @@ describe("c-learned: one row per answer", () => {
         })
       ]
     );
-    $(element, '[data-id="undo"]').click();
-    await flush();
+    await press($(element, '[data-id="undo"]'));
     expect(restoreLearned).toHaveBeenCalledWith({
       campId: "a00",
       answerId: "2"
@@ -321,8 +320,7 @@ describe("c-learned: one row per answer", () => {
       ],
       [answered, changed]
     );
-    $(element, '[data-id="save"]').click();
-    await flush();
+    await press($(element, '[data-id="save"]'));
     expect(changeLearned).toHaveBeenCalledWith({
       campId: "a00",
       answerId: "1",
@@ -349,8 +347,7 @@ describe("c-learned: one row per answer", () => {
         })
       ]
     );
-    $(element, '[data-id="undo"]').click();
-    await flush();
+    await press($(element, '[data-id="undo"]'));
     expect(undoChangeLearned).toHaveBeenCalledWith({
       campId: "a00",
       newId: "7",
@@ -375,8 +372,7 @@ describe("c-learned: one row per answer", () => {
       [],
       [event("e1", "forgotten", "kind|Lunch", "fixed", "2026-10-28", "1")]
     );
-    $(element, '[data-id="forget"]').click();
-    await flush();
+    await press($(element, '[data-id="forget"]'));
     expect($(element, '[data-id="undo"]')).not.toBeNull();
     element.active = false;
     element.active = true;
@@ -398,8 +394,7 @@ describe("c-learned: one row per answer", () => {
     await flush();
     changeLearnedIn.mockResolvedValue("7");
     serve([answer("7", "kind|Lunch", "fixed")], []);
-    $(element, '[data-id="save"]').click();
-    await flush();
+    await press($(element, '[data-id="save"]'));
     expect(changeLearnedIn).toHaveBeenCalledWith({
       seasonId: "s00",
       answerId: "1",
@@ -420,12 +415,10 @@ describe("c-learned: one row per answer", () => {
       [answer("7", "kind|Lunch", "fixed")],
       [event("e1", "changed", "kind|Lunch", "fixed", "2026-10-26", "7")]
     );
-    $(element, '[data-id="save"]').click();
-    await flush();
+    await press($(element, '[data-id="save"]'));
     undoChangeLearned.mockResolvedValue(false);
     serve([answer("8", "kind|Lunch", "recurring", "2026-10-27")]);
-    $(element, '[data-id="undo"]').click();
-    await flush();
+    await press($(element, '[data-id="undo"]'));
     expect($(element, '[data-id="said"]').textContent.trim()).toBe(
       "Someone else changed this just now. Showing the latest."
     );
@@ -440,12 +433,10 @@ describe("c-learned: one row per answer", () => {
       [],
       [event("e1", "forgotten", "kind|Lunch", "fixed", "2026-10-26", "1")]
     );
-    $(element, '[data-id="forget"]').click();
-    await flush();
+    await press($(element, '[data-id="forget"]'));
     restoreLearned.mockResolvedValue(false);
     serve([answer("5", "kind|Lunch", "activity", "2026-10-27")]);
-    $(element, '[data-id="undo"]').click();
-    await flush();
+    await press($(element, '[data-id="undo"]'));
     expect($(element, '[data-id="said"]').textContent.trim()).toBe(
       "Someone else changed this just now. Showing the latest."
     );
@@ -485,8 +476,7 @@ describe("c-learned: one row per answer", () => {
   it("keeps a refused Forget on the line with Try again", async () => {
     const element = await mount([answer("1", "kind|Lunch", "fixed")]);
     forgetLearned.mockRejectedValueOnce({ body: { message: "No access." } });
-    $(element, '[data-id="forget"]').click();
-    await flush();
+    await press($(element, '[data-id="forget"]'));
     expect($(element, '[data-id="row-error"]').textContent).toContain(
       "Couldn't save that. No access."
     );
@@ -495,8 +485,7 @@ describe("c-learned: one row per answer", () => {
       [],
       [event("e1", "forgotten", "kind|Lunch", "fixed", "2026-10-28", "1")]
     );
-    $(element, '[data-id="retry"]').click();
-    await flush();
+    await press($(element, '[data-id="retry"]'));
     expect(text(line(element), "how")).toBe("Asks first");
     // The screen-reader line says what forgetting really does.
     expect($(element, '[data-id="said"]').textContent.trim()).toBe(
@@ -504,12 +493,322 @@ describe("c-learned: one row per answer", () => {
     );
   });
 
+  // The kind first seen on Elective Seats' Clear (2026-12-30): Try again pressed again and refused
+  // again left the cursor on nothing, its Try again having been taken away while it ran.
+  it("CORE-6.43: a Forget refused, Try again pressed and refused again: the cursor is on the new Try again each time", async () => {
+    const element = await mount([answer("1", "kind|Lunch", "fixed")]);
+    forgetLearned.mockRejectedValue({ body: { message: "No access." } });
+    let at = await press($(element, '[data-id="forget"]'));
+    expect(at.dataset.id).toBe("retry");
+    at = await press(at);
+    expect(at.dataset.id).toBe("retry");
+    at = await press(at);
+    expect(at.dataset.id).toBe("retry");
+    expect(forgetLearned).toHaveBeenCalledTimes(3);
+    forgetLearned.mockResolvedValue(true);
+    serve(
+      [],
+      [event("e1", "forgotten", "kind|Lunch", "fixed", "2026-10-28", "1")]
+    );
+    at = await press(at);
+    expect(at.dataset.id).toBe("undo");
+  });
+
+  it("CORE-6.43: a Change refused keeps the editor, with the cursor on its Try again", async () => {
+    const element = await mount([answer("1", "kind|Lunch", "activity")]);
+    $(element, '[data-id="change"]').click();
+    await flush();
+    $$(element, '[data-id="choice"]')[0].click();
+    await flush();
+    changeLearned.mockRejectedValue({ body: { message: "No access." } });
+    let at = await press($(element, '[data-id="save"]'));
+    expect(at.dataset.id).toBe("retry");
+    at = await press(at);
+    expect(at.dataset.id).toBe("retry");
+    expect(changeLearned).toHaveBeenLastCalledWith({
+      campId: "a00",
+      answerId: "1",
+      answer: "fixed"
+    });
+  });
+
+  // Independent review 2026-12-30: the line's closed state was shown before the list was read
+  // again, taking Save, Undo and Try Again away (the cursor on nothing) for the whole reread.
+  describe("CORE-6.43: the cursor stays on the button while the list is read again", () => {
+    /** The next reread waits until release(answers) is called (its history is read at once). */
+    function holdReread() {
+      let release;
+      getLearned.mockReturnValueOnce(
+        new Promise((resolve) => {
+          release = resolve;
+        })
+      );
+      return (answers) => {
+        release(answers);
+        return flush();
+      };
+    }
+
+    async function changed() {
+      const element = await mount([answer("1", "kind|Lunch", "activity")]);
+      $(element, '[data-id="change"]').click();
+      await flush();
+      $$(element, '[data-id="choice"]')[0].click();
+      await flush();
+      return element;
+    }
+    const newAnswer = () => [
+      answer("7", "kind|Lunch", "fixed", "2026-10-26", { byYou: true })
+    ];
+    const changedEvents = () => [
+      event("e1", "changed", "kind|Lunch", "fixed", "2026-10-26", "7")
+    ];
+
+    it("CORE-6.43: Save keeps the cursor while the list is read again, then it goes to Undo", async () => {
+      const element = await changed();
+      changeLearned.mockResolvedValue("7");
+      getLearnedHistory.mockResolvedValue(changedEvents());
+      const release = holdReread();
+      const at = await press($(element, '[data-id="save"]'));
+      expect(at.dataset.id).toBe("save");
+      expect(at.getAttribute("aria-disabled")).toBe("true");
+      await release(newAnswer());
+      expect(element.shadowRoot.activeElement.dataset.id).toBe("undo");
+    });
+
+    it("CORE-6.43: Undo keeps the cursor while the list is read again, then it goes to Change", async () => {
+      const element = await changed();
+      changeLearned.mockResolvedValue("7");
+      serve(newAnswer(), changedEvents());
+      await press($(element, '[data-id="save"]'));
+      undoChangeLearned.mockResolvedValue(true);
+      getLearnedHistory.mockResolvedValue([
+        ...changedEvents(),
+        event("e2", "undone", "kind|Lunch", "activity", "2026-10-26", "1", {
+          savedAt: "2026-10-26T15:01:00.000Z"
+        })
+      ]);
+      const release = holdReread();
+      const at = await press($(element, '[data-id="undo"]'));
+      expect(at.dataset.id).toBe("undo");
+      await release([answer("1", "kind|Lunch", "activity")]);
+      expect(element.shadowRoot.activeElement.dataset.id).toBe("change");
+    });
+
+    it("CORE-6.43: Try Again keeps the cursor while the list is read again, then it goes to Undo", async () => {
+      const element = await mount([answer("1", "kind|Lunch", "fixed")]);
+      forgetLearned.mockRejectedValueOnce({ body: { message: "No access." } });
+      const retry = await press($(element, '[data-id="forget"]'));
+      forgetLearned.mockResolvedValueOnce(true);
+      const forgotten = [
+        event("e1", "forgotten", "kind|Lunch", "fixed", "2026-10-28", "1")
+      ];
+      getLearnedHistory.mockResolvedValue(forgotten);
+      const release = holdReread();
+      const at = await press(retry);
+      expect(at.dataset.id).toBe("retry");
+      expect(at.textContent.trim()).toBe("Trying Again...");
+      await release([]);
+      expect(element.shadowRoot.activeElement.dataset.id).toBe("undo");
+    });
+
+    it("CORE-6.43: the load error's Try Again keeps the cursor while it reads, then it goes to the heading", async () => {
+      getLearned.mockRejectedValueOnce({ body: { message: "No access." } });
+      getLearnedHistory.mockResolvedValue([]);
+      const element = createElement("c-learned", { is: Learned });
+      element.campId = "a00";
+      document.body.appendChild(element);
+      element.active = true;
+      await flush();
+      const release = holdReread();
+      const at = await press($(element, '[data-id="retry-load"]'));
+      expect(at.dataset.id).toBe("retry-load");
+      expect(at.textContent.trim()).toBe("Trying Again...");
+      await release([answer("1", "kind|Lunch", "fixed")]);
+      expect(
+        element.shadowRoot.activeElement.hasAttribute("data-heading")
+      ).toBe(true);
+    });
+
+    it("CORE-6.43: the load error's Try Again refused again: the cursor is on the new Try Again", async () => {
+      getLearned.mockRejectedValue({ body: { message: "No access." } });
+      getLearnedHistory.mockResolvedValue([]);
+      const element = createElement("c-learned", { is: Learned });
+      element.campId = "a00";
+      document.body.appendChild(element);
+      element.active = true;
+      await flush();
+      const at = await press($(element, '[data-id="retry-load"]'));
+      expect(at.dataset.id).toBe("retry-load");
+      expect(at.textContent.trim()).toBe("Try Again");
+    });
+
+    // Second review 2026-12-30: with Try again kept, the same refusal set the same words again, so
+    // the alert's text never changed and a screen reader said nothing the second time.
+    it("CORE-6.42: the same refusal on a line's Try again is said again: its words go while it tries", async () => {
+      const element = await mount([answer("1", "kind|Lunch", "fixed")]);
+      const refusal = { body: { message: "No access." } };
+      forgetLearned.mockRejectedValueOnce(refusal);
+      const retry = await press($(element, '[data-id="forget"]'));
+      const words = () => $(element, '[data-id="row-error-words"]');
+      expect(words().textContent).toBe("Couldn't save that. No access.");
+      let refuse;
+      forgetLearned.mockReturnValueOnce(
+        new Promise((resolve, reject) => {
+          refuse = reject;
+        })
+      );
+      const at = await press(retry);
+      expect(at.dataset.id).toBe("retry");
+      expect(words().textContent).toBe("");
+      refuse(refusal);
+      await flush();
+      expect(words().textContent).toBe("Couldn't save that. No access.");
+      expect(element.shadowRoot.activeElement.dataset.id).toBe("retry");
+    });
+
+    it("CORE-6.42: the same load refusal on Try again is said again: its words go while it reads", async () => {
+      const refusal = { body: { message: "No access." } };
+      getLearned.mockRejectedValueOnce(refusal);
+      getLearnedHistory.mockResolvedValue([]);
+      const element = createElement("c-learned", { is: Learned });
+      element.campId = "a00";
+      document.body.appendChild(element);
+      element.active = true;
+      await flush();
+      const words = () => $(element, '[data-id="load-error-words"]');
+      const said = words().textContent;
+      expect(said).toContain("Couldn't load what Shoresh has learned.");
+      let refuse;
+      getLearned.mockReturnValueOnce(
+        new Promise((resolve, reject) => {
+          refuse = reject;
+        })
+      );
+      const at = await press($(element, '[data-id="retry-load"]'));
+      expect(at.dataset.id).toBe("retry-load");
+      expect(words().textContent).toBe("");
+      refuse(refusal);
+      await flush();
+      expect(words().textContent).toBe(said);
+    });
+
+    it("CORE-6.43: another button pressed on a refused line leaves its Try Again saying Try Again", async () => {
+      const element = await changed();
+      changeLearned.mockResolvedValue("7");
+      serve(newAnswer(), changedEvents());
+      await press($(element, '[data-id="save"]'));
+      undoChangeLearned.mockRejectedValueOnce({
+        body: { message: "No access." }
+      });
+      const retry = await press($(element, '[data-id="undo"]'));
+      expect(retry.dataset.id).toBe("retry");
+      forgetLearned.mockReturnValueOnce(new Promise(() => {}));
+      const at = await press($(element, '[data-id="forget"]'));
+      expect(at.dataset.id).toBe("forget");
+      expect(at.textContent.trim()).toBe("Forgetting...");
+      expect($(element, '[data-id="retry"]').textContent.trim()).toBe(
+        "Try Again"
+      );
+    });
+
+    it("CORE-6.43: a reread overtaken by a later one still shows its line as done, with the latest list", async () => {
+      const lunch = answer("1", "kind|Lunch", "fixed");
+      const swim = answer("2", "kind|Swim", "fixed");
+      const element = await mount([lunch, swim]);
+      forgetLearned.mockResolvedValue(true);
+      const both = [
+        event("e1", "forgotten", "kind|Lunch", "fixed", "2026-10-28", "1"),
+        event("e2", "forgotten", "kind|Swim", "fixed", "2026-10-28", "2", {
+          savedAt: "2026-10-28T15:01:00.000Z"
+        })
+      ];
+      getLearnedHistory.mockResolvedValue(both);
+      const releaseFirst = holdReread();
+      const forgets = $$(element, '[data-id="forget"]');
+      await press(forgets[0]);
+      const releaseSecond = holdReread();
+      await press(forgets[1]);
+      // The first answers after the second began: it shows nothing of its own, and waits.
+      await releaseFirst([lunch, swim]);
+      await releaseSecond([]);
+      await flush();
+      expect($$(element, '[data-id="undo"]').length).toBe(2);
+      expect($$(element, '[aria-busy="true"]').length).toBe(0);
+    });
+
+    it("CORE-6.43: while a line works, its Change, Cancel and choices say so and send nothing", async () => {
+      const element = await changed();
+      changeLearned.mockReturnValueOnce(new Promise(() => {}));
+      await press($(element, '[data-id="save"]'));
+      const cancel = $(element, '[data-id="cancel"]');
+      expect(cancel.getAttribute("aria-disabled")).toBe("true");
+      $$(element, '[data-id="choice"]').forEach((choice) =>
+        expect(choice.getAttribute("aria-disabled")).toBe("true")
+      );
+      cancel.click();
+      $$(element, '[data-id="choice"]')[2].click();
+      await flush();
+      expect($(element, '[data-id="editor"]')).not.toBeNull();
+      expect($(element, '[data-id="save"]')).not.toBeNull();
+      expect(changeLearned).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("CORE-6.43: Forget keeps the cursor while it works, says Forgetting..., and ignores a second press", async () => {
+    const element = mount([answer("1", "kind|Lunch", "fixed")]);
+    const shown = await element;
+    let finish;
+    forgetLearned.mockReturnValueOnce(new Promise((r) => (finish = r)));
+    const forget = $(shown, '[data-id="forget"]');
+    forget.focus();
+    forget.click();
+    await flush();
+    expect(shown.shadowRoot.activeElement).toBe(forget);
+    expect(forget.disabled).toBe(false);
+    expect(forget.getAttribute("aria-disabled")).toBe("true");
+    expect(forget.textContent.trim()).toBe("Forgetting...");
+    forget.click();
+    await flush();
+    expect(forgetLearned).toHaveBeenCalledTimes(1);
+    serve(
+      [],
+      [event("e1", "forgotten", "kind|Lunch", "fixed", "2026-10-28", "1")]
+    );
+    finish(true);
+    await flush();
+    expect(shown.shadowRoot.activeElement.dataset.id).toBe("undo");
+  });
+
+  it("CORE-6.43: while one write on a line runs, its other buttons stay pressable but send nothing", async () => {
+    const element = await mount([answer("1", "kind|Lunch", "activity")]);
+    $(element, '[data-id="change"]').click();
+    await flush();
+    $$(element, '[data-id="choice"]')[0].click();
+    await flush();
+    changeLearned.mockResolvedValue("7");
+    serve(
+      [answer("7", "kind|Lunch", "fixed", "2026-10-26", { byYou: true })],
+      [event("e1", "changed", "kind|Lunch", "fixed", "2026-10-26", "7")]
+    );
+    await press($(element, '[data-id="save"]'));
+    undoChangeLearned.mockReturnValueOnce(new Promise(() => {}));
+    const undo = $(element, '[data-id="undo"]');
+    undo.focus();
+    undo.click();
+    await flush();
+    const forget = $(element, '[data-id="forget"]');
+    expect(forget.disabled).toBe(false);
+    forget.click();
+    await flush();
+    expect(forgetLearned).not.toHaveBeenCalled();
+  });
+
   it("CORE-6.39: a write is told to the page, with what to say if this screen goes", async () => {
     const element = await mount([answer("1", "kind|Lunch", "fixed")]);
     const told = savesTold(element);
     forgetLearned.mockReturnValueOnce(new Promise(() => {}));
-    $(element, '[data-id="forget"]').click();
-    await flush();
+    await press($(element, '[data-id="forget"]'));
     const [save] = told;
     expect(save.done(true)).toBe("Forgotten.");
     expect(save.failed({ body: { message: "Offline." } })).toBe(
@@ -531,8 +830,7 @@ describe("c-learned: one row per answer", () => {
         body: { message: "Disconnected or Canceled" }
       });
       const reads = getLearned.mock.calls.length;
-      $(element, '[data-id="forget"]').click();
-      await flush();
+      await press($(element, '[data-id="forget"]'));
       expect($(element, '[data-id="notice"]').textContent.trim()).toMatch(
         /^Shoresh can't tell whether your change was saved\. The list shows what Shoresh knows now: look at it before trying again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
       );
@@ -549,8 +847,7 @@ describe("c-learned: one row per answer", () => {
     const element = await mount([answer("1", "kind|Lunch", "fixed")]);
     forgetLearned.mockResolvedValue(false);
     serve([]);
-    $(element, '[data-id="forget"]').click();
-    await flush();
+    await press($(element, '[data-id="forget"]'));
     expect($(element, '[data-id="said"]').textContent.trim()).toBe(
       "Someone else changed this just now. Showing the latest."
     ); // The line it was on is gone: the cursor goes to the heading, not lost.
@@ -776,8 +1073,7 @@ describe("patterns, and what Shoresh already knew", () => {
         li.dataset.line.startsWith("p:pattern:numbered") &&
         li.querySelector('[data-id="forget"]')
     );
-    numbered.querySelector('[data-id="forget"]').click();
-    await flush();
+    await press(numbered.querySelector('[data-id="forget"]'));
     expect(forgetLearnedPattern).toHaveBeenCalledWith({
       campId: "a00",
       template: "numbered",
@@ -797,8 +1093,7 @@ describe("patterns, and what Shoresh already knew", () => {
     expect(element.shadowRoot.activeElement.dataset.id).toBe("undo");
     forgetLearned.mockResolvedValue(true);
     serve(lunches());
-    $(element, '[data-id="undo"]').click();
-    await flush();
+    await press($(element, '[data-id="undo"]'));
     expect(forgetLearned).toHaveBeenCalledWith({
       campId: "a00",
       answerId: "m1"
@@ -836,8 +1131,7 @@ describe("patterns, and what Shoresh already knew", () => {
       .click();
     await flush();
     undoChangeLearned.mockResolvedValue(true);
-    $(element, '[data-id="undo"]').click();
-    await flush();
+    await press($(element, '[data-id="undo"]'));
     expect(undoChangeLearned).toHaveBeenCalledWith({
       campId: "a00",
       newId: "m2",

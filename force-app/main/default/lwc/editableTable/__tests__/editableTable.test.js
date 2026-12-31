@@ -476,7 +476,7 @@ describe("c-editable-table", () => {
       expect(field(element, 3, "Name").value).toBeUndefined();
       expect(field(element, 3, "PartOfDay__c").value).toBe("Morning");
       expect(
-        element.shadowRoot.querySelector('[data-id="announce"]').textContent
+        element.shadowRoot.querySelector('[data-id="announce"]').saying
       ).toContain("Swim added");
       // The reload brings the same row: still one of it.
       element.rows = packaged({
@@ -827,9 +827,7 @@ describe("c-editable-table", () => {
       }
 
       const live = (element) =>
-        element.shadowRoot
-          .querySelector('[data-id="announce"]')
-          .textContent.trim();
+        element.shadowRoot.querySelector('[data-id="announce"]').saying;
 
       it("says so, and moves the cursor to the next row", async () => {
         const element = render({ columns: COLUMNS, rows: THREE });
@@ -1543,7 +1541,10 @@ describe("c-editable-table", () => {
       const sent = listen(element);
       await flush();
       const live = element.shadowRoot.querySelector('[data-id="announce"]');
-      expect(live.getAttribute("aria-live")).toBe("polite");
+      // Read when the reader is free (c/said), not as a problem.
+      expect(live.urgent).toBe(false);
+      // What the live region holds, inside c/said.
+      const heard = () => live.shadowRoot.querySelector('[data-id="said"]');
       const saveAs = async (name) => {
         change(field(element, 1, "Name"), name);
         await flush();
@@ -1553,7 +1554,7 @@ describe("c-editable-table", () => {
         detail.onSaved({ id: "a2", changed: [] });
         await flush();
         await flush();
-        expect(live.textContent.trim()).toBe(`${name} saved`);
+        expect(heard().textContent.trim()).toBe(`${name} saved`);
         element.rows = packaged({
           rows: [ROWS[0], { ...ROWS[1], Name: name }]
         }).rows;
@@ -1563,14 +1564,14 @@ describe("c-editable-table", () => {
       await saveAs("Again");
       await saveAs("Lunch");
       // "Lunch saved" again (another change to the same row): the text still changes.
-      const before = live.textContent;
+      const before = heard().textContent;
       change(field(element, 1, "Outdoor__c"), false);
       await flush();
       leave(element, 1);
       sent[sent.length - 1].onSaved({ id: "a2", changed: [] });
       await flush();
-      expect(live.textContent.trim()).toBe("Lunch saved");
-      expect(live.textContent).not.toBe(before);
+      expect(heard().textContent.trim()).toBe("Lunch saved");
+      expect(heard().textContent).not.toBe(before);
     });
 
     it("a refused change keeps a mark until it is saved or put back", async () => {
@@ -1768,6 +1769,130 @@ describe("c-editable-table", () => {
       focused = focus.mock.contexts.map((el) => el.dataset.id);
       focus.mockRestore();
       expect(focused).toContain("add");
+    });
+
+    it("CORE-6.25: a new row with no answer comes back empty, so it can't be sent twice", async () => {
+      const element = render({ columns: COLUMNS, rows: ROWS });
+      const sent = listen(element);
+      await flush();
+      change(field(element, 2, "Name"), "Carpool");
+      change(field(element, 2, "StartTime__c"), "09:00");
+      await flush();
+      allValid(element);
+      addButton(element).click();
+      await flush();
+      sent[0].onUnknown();
+      sent[0].onDone();
+      await flush();
+      expect(field(element, 2, "Name").value || "").toBe("");
+      addButton(element).click();
+      await flush();
+      expect(sent).toHaveLength(1);
+    });
+
+    describe("CORE-6.25: a new row with no answer, once the screen has read what is there", () => {
+      const typeAndAdd = async (element, name) => {
+        change(field(element, 2, "Name"), name);
+        change(field(element, 2, "StartTime__c"), "09:00");
+        await flush();
+        allValid(element);
+        addButton(element).click();
+        await flush();
+      };
+      /** Sent with no answer; then the screen's rows, then told they were read. */
+      const unsure = async (name, { list, before } = {}) => {
+        const element = render({ columns: COLUMNS, rows: ROWS });
+        const sent = listen(element);
+        await flush();
+        await typeAndAdd(element, name);
+        sent[0].onUnknown();
+        sent[0].onDone();
+        await flush();
+        if (before) await before(element);
+        if (list) element.rows = list;
+        sent[0].onRead();
+        await flush();
+        await flush();
+        return element;
+      };
+      const blankName = (element, row = 2) =>
+        field(element, row, "Name").value || "";
+
+      it("not there: its words come back, and that is said", async () => {
+        const element = await unsure("Carpool", { list: ROWS });
+        expect(blankName(element)).toBe("Carpool");
+        expect(
+          element.shadowRoot.querySelector('[data-id="announce"]').saying
+        ).toMatch(/Carpool isn't in the list: what you typed is back\./);
+      });
+
+      it("made after all: it is a row, and the blank row stays empty", async () => {
+        const list = [...ROWS, { ...ROWS[0], Id: "new1", Name: "Carpool" }];
+        expect(blankName(await unsure("Carpool", { list }), 3)).toBe("");
+      });
+
+      it("made, kept by Salesforce without the space typed after it", async () => {
+        const list = [...ROWS, { ...ROWS[0], Id: "new1", Name: "Carpool" }];
+        expect(blankName(await unsure("Carpool ", { list }), 3)).toBe("");
+      });
+
+      it("a row of that name that was there before isn't it: its words come back", async () => {
+        const list = [{ ...ROWS[0], Name: "Carpool" }, ROWS[1]];
+        const element = render({ columns: COLUMNS, rows: list });
+        const sent = listen(element);
+        await flush();
+        await typeAndAdd(element, "Carpool");
+        sent[0].onUnknown();
+        sent[0].onDone();
+        await flush();
+        element.rows = list;
+        sent[0].onRead();
+        await flush();
+        await flush();
+        expect(blankName(element)).toBe("Carpool");
+      });
+
+      it("told nothing (the read failed): the blank row stays empty, so it isn't sent again", async () => {
+        const element = render({ columns: COLUMNS, rows: ROWS });
+        const sent = listen(element);
+        await flush();
+        await typeAndAdd(element, "Carpool");
+        sent[0].onUnknown();
+        sent[0].onDone();
+        await flush();
+        await flush();
+        expect(blankName(element)).toBe("");
+        // Leaving the blank row doesn't send it either.
+        field(element, 2, "Name").dispatchEvent(
+          new CustomEvent("focusout", { bubbles: true })
+        );
+        await flush();
+        expect(sent).toHaveLength(1);
+      });
+
+      it("rows given again before the read are not the read: the blank row stays empty", async () => {
+        const element = render({ columns: COLUMNS, rows: ROWS });
+        const sent = listen(element);
+        await flush();
+        await typeAndAdd(element, "Carpool");
+        sent[0].onUnknown();
+        sent[0].onDone();
+        await flush();
+        element.rows = [...ROWS];
+        await flush();
+        expect(blankName(element)).toBe("");
+      });
+
+      it("something typed in the blank row since stays", async () => {
+        const element = await unsure("Carpool", {
+          rows: ROWS,
+          before: async (el) => {
+            change(field(el, 2, "Name"), "Bus");
+            await flush();
+          }
+        });
+        expect(blankName(element)).toBe("Bus");
+      });
     });
 
     it("keeps the row's week strip shown while the question is open (focus comes back to the tick)", async () => {
@@ -2631,9 +2756,7 @@ describe("c-editable-table", () => {
     // so a reload never reads every note at once.
     await flush();
     expect(
-      element.shadowRoot
-        .querySelector('[data-id="announce"]')
-        .textContent.trim()
+      element.shadowRoot.querySelector('[data-id="announce"]').saying
     ).toBe("Renamed to Swim time");
     expect(
       element.shadowRoot.querySelectorAll('[data-id="note"][aria-live]').length
@@ -2643,9 +2766,7 @@ describe("c-editable-table", () => {
     await flush();
     await flush();
     expect(
-      element.shadowRoot
-        .querySelector('[data-id="announce"]')
-        .textContent.trim()
+      element.shadowRoot.querySelector('[data-id="announce"]').saying
     ).toBe("Renamed to Archery");
   });
 
@@ -3045,7 +3166,7 @@ describe("c-editable-table", () => {
         focus.mockRestore();
         return focused;
       }
-      const said = (element) => q(element, '[data-id="announce"]').textContent;
+      const said = (element) => q(element, '[data-id="announce"]').saying;
 
       it("the same field, its details opened again, and the move said", async () => {
         const element = renderSection();
@@ -4087,9 +4208,7 @@ describe("c-editable-table", () => {
       expect(focused).toEqual([`row-a1:${nsName("StartTime__c")}`]);
       expect(cursorFirst).toEqual([`row-a1:${nsName("StartTime__c")}`]);
       expect(
-        element.shadowRoot
-          .querySelector('[data-id="announce"]')
-          .textContent.trim()
+        element.shadowRoot.querySelector('[data-id="announce"]').saying
       ).toBe("Period 1: looks right");
     });
 

@@ -9,6 +9,7 @@ import { focused, picture, useChrome, type Size } from "./chrome.ts";
 import { keptIn } from "./kept-in-tab.ts";
 import { publishMenu } from "./week-screens.ts";
 import { downloaded } from "./workbook.ts";
+import { menuGo } from "./menu-go.ts";
 
 const DESK: Size = { width: 1440, height: 900 };
 const CELL = "c-schedule-grid [data-cell]";
@@ -46,8 +47,7 @@ const on = (page: Page, screen: string) => {
   };
 };
 
-const go = (page: Page, screen: string): Promise<void> =>
-  page.locator(`c-menu [data-screen="${screen}"]`).click();
+const go = (page: Page, screen: string): Promise<void> => menuGo(page, screen);
 
 /** Waits until what the page keeps of the built week is another one. */
 async function changesTheWeek(

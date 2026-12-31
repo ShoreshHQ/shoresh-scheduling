@@ -23,6 +23,15 @@ export type Failure =
 
 export type Answer<T> = { readonly answer: T } | { readonly failure: Failure };
 
+/**
+ * A save the camp answered as done: its answer, or `unshown` when this page can't read it, being
+ * older or newer than what it saves to. Never a failure (CORE-6.25).
+ */
+export type Done<T> = { readonly answer: T } | { readonly unshown: true };
+
+/** What came of a save. */
+export type Saving<T> = Done<T> | { readonly failure: Failure };
+
 export function refused(
   says: string,
   about: Readonly<Record<string, string>> = {}

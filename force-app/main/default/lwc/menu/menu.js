@@ -17,6 +17,20 @@ import { LightningElement, api } from "lwc";
  * season's weeks. The other titles are plain headings.
  * Fires: navigate { screen }, updatetomatch
  */
+// Each folded icon's drawing (16 by 16, the menu's stroke), as the approved mock-up has them
+// (docs/reviews/design-audit-2026-12-30/mockups/menu.html).
+const GLYPHS = {
+  roots:
+    "M8 14V7M8 9C8 6 6 4.5 3 4.5c0 3 2 4.5 5 4.5ZM8 7.5c0-2.5 1.7-4 4.5-4 0 2.5-1.7 4-4.5 4Z",
+  camp: "M2 6 8 2l6 4v8H2Z M6 14v-4h4v4",
+  activities: "M3 3h4v4H3Zm6 0h4v4H9ZM3 9h4v4H3Zm6 0h4v4H9Z",
+  scheduleWeeks: "M2 4h12v9H2Z M2 7h12 M5 2v3 M11 2v3",
+  generatedSchedule: "M2 3h12v10H2Z M2 7h12 M6 3v10",
+  manualBuild: "M3 13l1-3 7-7 2 2-7 7Z",
+  electiveSeats: "M3 4h10M3 8h10M3 12h6",
+  schedules: "M8 3a5 5 0 1 0 5 5M8 5v3l2 2"
+};
+
 export default class Menu extends LightningElement {
   @api sections = [];
   @api current;
@@ -30,6 +44,163 @@ export default class Menu extends LightningElement {
   @api controls = false;
   @api setupChanged = false;
   @api setupBusy = false;
+  /**
+   * Folded to its icons (Greg, 2026-12-30): Roots, one icon for each setup section (it opens the
+   * full menu at that section), then the Schedules doorway and each schedule screen, the one shown
+   * raised, and at the foot the arrow that opens the full menu. The page decides when (schedule
+   * screens open folded). Fires fold { folded }.
+   */
+  @api folded = false;
+
+  // The section a folded icon asked for: the full menu opens with the cursor on its first entry.
+  sectionToFocus = null;
+  // The arrow that takes the cursor once the menu has folded or opened ("menu-open", "menu-fold").
+  arrowToFocus = null;
+
+  /** The folded menu's icons, in the menu's order, with a line between the groups. */
+  get icons() {
+    const icons = [];
+    for (const section of this.sections || []) {
+      if (section.foot) {
+        continue;
+      }
+      if (section.key === "home" || section.door) {
+        if (icons.length) {
+          icons.push({ key: `line-${section.key}`, isLine: true });
+        }
+        const screens = section.door
+          ? [{ ...section.door, label: section.title }, ...section.items]
+          : section.items;
+        screens.forEach((item) => icons.push(this.screenIcon(item)));
+      } else {
+        if (!icons.some((icon) => icon.section)) {
+          icons.push({ key: `line-${section.key}`, isLine: true });
+        }
+        icons.push({
+          key: `section-${section.key}`,
+          section: section.key,
+          label: section.title,
+          name: section.title,
+          // The section of the screen shown is raised, so a folded setup screen still says where it is.
+          className: section.items.some((item) => item.key === this.current)
+            ? "scheduler-item scheduler-item_icon fold-icon scheduler-raised"
+            : "scheduler-item scheduler-item_icon fold-icon",
+          // It opens the full menu.
+          expanded: "false",
+          path: GLYPHS[section.key] || GLYPHS.camp
+        });
+      }
+    }
+    return icons;
+  }
+
+  screenIcon(item) {
+    const active = !item.disabled && item.key === this.current;
+    let className = "scheduler-item scheduler-item_icon fold-icon";
+    if (item.disabled) {
+      className += " fold-icon_disabled";
+    } else if (active) {
+      className += " scheduler-raised";
+    }
+    return {
+      key: `screen-${item.key}`,
+      screen: item.key,
+      label: item.label,
+      className,
+      current: active ? "page" : null,
+      disabled: item.disabled ? "true" : null,
+      // Why it can't open yet is read out with its name, as the full menu's entry does.
+      name:
+        item.disabled && item.reason
+          ? `${item.label}, ${item.reason}`
+          : item.label,
+      path: GLYPHS[item.key] || GLYPHS.schedules
+    };
+  }
+
+  renderedCallback() {
+    // Its arrow went with the menu it was in: the cursor goes to the arrow that undoes it.
+    if (this.arrowToFocus) {
+      const arrow = this.template.querySelector(
+        `[data-id="${this.arrowToFocus}"]`
+      );
+      if (arrow) {
+        this.arrowToFocus = null;
+        arrow.focus();
+      }
+      return;
+    }
+    if (this.folded || !this.sectionToFocus) {
+      return;
+    }
+    const first = this.template.querySelector(
+      `[data-section="${this.sectionToFocus}"] a, [data-section="${this.sectionToFocus}"] button`
+    );
+    this.sectionToFocus = null;
+    if (first) {
+      first.focus();
+    }
+  }
+
+  /** A folded screen's icon: that screen, unless it can't open yet (its name says why). */
+  handleIconClick(event) {
+    const icon = event.currentTarget;
+    if (icon.getAttribute("aria-disabled") === "true") {
+      return;
+    }
+    if (icon.dataset.section) {
+      this.sectionToFocus = icon.dataset.section;
+      this.fold(false);
+      return;
+    }
+    this.dispatchEvent(
+      new CustomEvent("navigate", { detail: { screen: icon.dataset.screen } })
+    );
+  }
+
+  handleOpen() {
+    this.arrowToFocus = "menu-fold";
+    this.fold(false);
+  }
+
+  handleFold() {
+    this.arrowToFocus = "menu-open";
+    this.fold(true);
+  }
+
+  /** Escape puts away the name shown beside an icon (WCAG 1.4.13); it shows again on the next hover or focus. */
+  handleIconKey(event) {
+    if (event.key === "Escape") {
+      event.currentTarget.classList.add("fold-icon_quiet");
+    }
+  }
+
+  connectedCallback() {
+    // Escape with the pointer on an icon and the cursor elsewhere puts its name away too.
+    this.onWindowKey = (event) => this.handleFoldedKey(event);
+    window.addEventListener("keydown", this.onWindowKey);
+  }
+
+  disconnectedCallback() {
+    window.removeEventListener("keydown", this.onWindowKey);
+  }
+
+  /** Escape puts away the name shown in the folded menu: the hovered or focused icon's. */
+  handleFoldedKey(event) {
+    if (event.key === "Escape" && this.folded) {
+      this.template
+        .querySelectorAll(".fold-icon:hover, .fold-icon:focus")
+        .forEach((icon) => icon.classList.add("fold-icon_quiet"));
+    }
+  }
+
+  handleIconLeave(event) {
+    event.currentTarget.classList.remove("fold-icon_quiet");
+  }
+
+  fold(folded) {
+    this.dispatchEvent(new CustomEvent("fold", { detail: { folded } }));
+  }
 
   get view() {
     return (this.sections || []).map((section) => ({

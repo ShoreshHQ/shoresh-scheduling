@@ -1048,7 +1048,7 @@ describe("Assign seats", () => {
     ).toBe(true);
   });
 
-  it("a large camp's seats are saved in the background: the main button counts up, then the board shows them (ADR 0018 choice 59)", async () => {
+  it("a large camp's seats are saved in the background: the main button counts up, then the board shows them (ADR 0018 choice 63)", async () => {
     const element = await render();
     jest.useFakeTimers();
     try {
