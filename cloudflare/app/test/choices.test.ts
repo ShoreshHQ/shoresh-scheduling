@@ -144,6 +144,9 @@ async function fits(page: Page): Promise<void> {
       ...all(".row > span:not(.corner), .sheet td, .sheet th")
         .filter((one) => one.scrollWidth > one.clientWidth + 1)
         .map((one) => `cut: ${said(one)}`),
+      ...all(".sheet .tags span")
+        .filter((one) => one.scrollHeight > one.clientHeight + 1)
+        .map((one) => `cut top and bottom: ${said(one)}`),
       // A word in the sheet is never split over two lines: these all fit the sheet, so a split means
       // a column was not given the room.
       ...all(".sheet td").flatMap((cell) =>

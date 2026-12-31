@@ -60,7 +60,7 @@
   cursor: default;
 }
 
-.file-name:hover {
+.file-name:hover:not(:disabled) {
   background: transparent;
 }
 
@@ -171,8 +171,7 @@
   padding: 0 var(--scheduler-s1);
   border-radius: 6px;
   font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Read: the highlight. A comment: a tint of it (kept, not a choice). Not read: an outline only. */
@@ -403,7 +402,7 @@
   }
 }
 
-/* A phone, or a window at 400%: the rail takes the lines it needs, the sheet scrolls by itself, and
+/* A window at 400%: the rail takes the lines it needs, the sheet scrolls by itself, and
    each question's answers sit under it (WCAG 1.4.10). */
 @media (max-width: 40em) {
   .rail,
@@ -417,6 +416,10 @@
 
   .file-name {
     max-width: 100%;
+    height: auto;
+    line-height: 1.25;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .card {

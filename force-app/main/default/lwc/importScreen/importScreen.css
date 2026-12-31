@@ -76,7 +76,7 @@
   cursor: default;
 }
 
-.file-name:hover {
+.file-name:hover:not(:disabled) {
   background: transparent;
 }
 
