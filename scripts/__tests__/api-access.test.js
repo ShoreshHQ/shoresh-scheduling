@@ -181,10 +181,7 @@ describe("the API's access pieces", () => {
         .map((o) => o.object);
     expect(all("Scheduler")).toEqual(["Season__c"]);
     const season = fs
-      .readFileSync(
-        path.join(DIR, "Scheduler.permissionset-meta.xml"),
-        "utf8"
-      )
+      .readFileSync(path.join(DIR, "Scheduler.permissionset-meta.xml"), "utf8")
       .match(
         /<objectPermissions>((?:(?!<\/objectPermissions>)[\s\S])*<object>Season__c<\/object>[\s\S]*?)<\/objectPermissions>/
       )[1];
