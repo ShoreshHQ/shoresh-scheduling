@@ -87,7 +87,7 @@ export function stepsShown(answered) {
   return guideSteps(buildTerms([])).map((step) => step.key);
 }
 export async function inputOver(camp, file, askCore, option) {
-  const held = campInThisTab("data:application/json," + encodeURIComponent(JSON.stringify(file)), forgetful(false), askCore);
+  const held = campInThisTab({ kind: "preview", file: "data:application/json," + encodeURIComponent(JSON.stringify(file)) }, forgetful(false), askCore);
   answerWith(doorOver(held));
   buildsFrom(hereIn(held).opened);
   for (const date of camp.replacedDates) {

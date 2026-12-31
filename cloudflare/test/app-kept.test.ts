@@ -12,7 +12,8 @@ import {
   ask,
   campOver,
   doorOver,
-  OPEN_SEASON
+  OPEN_SEASON,
+  ownCampOver
 } from "./app-doors.ts";
 
 const CAMP = campWithTimes("medium");
@@ -22,7 +23,7 @@ const fileOf = (camp: Camp): string => addressOf(asFile(camp));
 
 /** A shelf that writes only when the test says how it went. */
 class Slow implements Shelf {
-  readonly isLost = false;
+  readonly isLost: boolean;
   readonly isForgetful = false;
   readonly started = 0;
   /** What it was asked to write, in order, and what of it was written. */
@@ -31,8 +32,9 @@ class Slow implements Shelf {
   isCleared = false;
   readonly had: Shelf["had"];
   #end: ((error?: Error) => void) | undefined;
-  constructor(had: Shelf["had"] = null) {
+  constructor(had: Shelf["had"] = null, isLost = false) {
     this.had = had;
+    this.isLost = isLost;
   }
   readonly keep = (save: Save): Promise<void> => {
     assert.equal(this.#end, undefined, "two saves at once");
@@ -373,5 +375,83 @@ describe("what a tab keeps", () => {
     assert.equal(camp.isLost, false);
     assert.equal(camp.kept("goneHolders").length, 120_000);
     assert.equal(camp.kept("schedules")[0]?.days.length, 56);
+  });
+});
+
+describe("what a camp of its own keeps", () => {
+  const UNREAD =
+    /^This camp's records can't be read, so nothing was changed\.$/;
+  const RECORDS = {
+    file: null,
+    camp: asFile(CAMP).camp,
+    rows: [gone("t1")]
+  };
+
+  it("is never cleared or written over when any of it can't be read, and nothing of it opens", async (t) => {
+    const { mock } = t.mock.method(console, "error", () => undefined);
+    const unreadable: readonly (readonly [string, Slow])[] = [
+      [
+        "one row",
+        new Slow({
+          ...RECORDS,
+          rows: [
+            ...RECORDS.rows,
+            { kind: "goneHolders", id: "t2", row: { id: "another" } }
+          ]
+        })
+      ],
+      [
+        "the camp",
+        new Slow({ ...RECORDS, camp: { ...RECORDS.camp, format: 2 } })
+      ],
+      [
+        "changes over a starting file, not the whole camp",
+        new Slow({ ...RECORDS, file: "a print" })
+      ],
+      ["what the shelf couldn't read", new Slow(null, true)]
+    ];
+    for (const [what, over] of unreadable) {
+      const before = mock.callCount();
+      const own = ownCampOver(over);
+      answerWith(doorOver(own));
+      assert.equal(over.isCleared, false, what);
+      assert.equal(own.howLost, "unread", what);
+      for (const read of [
+        own.seasons(),
+        own.campWords(),
+        own.setup(OPEN_SEASON),
+        own.weeks(),
+        ask("SeasonSetupController.getSeasons"),
+        own.whole(() => Promise.resolve())
+      ]) {
+        await assert.rejects(read, refused(UNREAD), what);
+      }
+      for (const touch of [
+        () => own.kept("goneHolders"),
+        () => {
+          own.keep([gone("t3")]);
+        }
+      ]) {
+        assert.throws(touch, refused(UNREAD), what);
+      }
+      assert.deepEqual([over.asked.length, over.isCleared], [0, false], what);
+      assert.equal(mock.callCount(), before + 1, what);
+    }
+  });
+
+  it("opens what can be read, and starts from nothing when there is none, asking for no camp file", async (t) => {
+    const { mock } = t.mock.method(globalThis, "fetch", () =>
+      Promise.reject(new Error("no file is asked for"))
+    );
+    const begun = ownCampOver(new Slow());
+    assert.deepEqual(
+      [await begun.seasons(), await begun.campWords(), begun.howLost],
+      [[], [], null]
+    );
+    assert.equal(await begun.nameInFile(), null);
+    const read = ownCampOver(new Slow(RECORDS));
+    assert.equal((await read.seasons())[0]?.season.name, CAMP.season.name);
+    assert.deepEqual(read.kept("goneHolders"), [{ id: "t1" }]);
+    assert.equal(mock.callCount(), 0);
   });
 });

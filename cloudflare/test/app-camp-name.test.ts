@@ -93,7 +93,7 @@ describe("the page that opens a camp", () => {
     assert.match(start, /nameOf\(key\)/);
     assert.match(
       start,
-      /campInThisTab\(\s*`\$\{ASSETS\}camps\/\$\{key\}\.json`/
+      /campInThisTab\(\s*\{ kind: "preview", file: `\$\{ASSETS\}camps\/\$\{key\}\.json` \}/
     );
   });
 

@@ -34,7 +34,10 @@ export interface Shelf {
     readonly camp: unknown;
     readonly rows: readonly unknown[];
   } | null;
-  /** It kept something here before, and that can't be read. */
+  /**
+   * It kept something here before, and that can't be read. A camp of its own then opens nothing
+   * (kept.ts, `Keeping`), so its shelf leaves what it couldn't read where it is.
+   */
   readonly isLost: boolean;
   /** This browser keeps nothing, so a reload starts again. */
   readonly isForgetful: boolean;

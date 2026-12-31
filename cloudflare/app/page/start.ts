@@ -74,7 +74,7 @@ const opening = opened.then(async (kept) => {
     void leaves();
   });
   const camp = campInThisTab(
-    `${ASSETS}camps/${key}.json`,
+    { kind: "preview", file: `${ASSETS}camps/${key}.json` },
     shelf,
     core.forSaves
   );

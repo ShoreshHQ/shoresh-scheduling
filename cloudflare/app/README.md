@@ -257,7 +257,11 @@ week opens: Generate keeps out of it, and a change by hand or Apply to other wee
 
 ## The preview's limit
 
-A season holds at most 10 weeks here (`PREVIEW_WEEKS` in `door/shared/camp.ts`, checked in `saveSetup` before anything is kept), however weeks are added: one by one, saved together, filled in from the season's dates, in an import (`test/app-preview-limit.test.ts`), or by copying a season. Putting weeks back after a program's days change only moves weeks that are there (`door/setup/setup-weeks.ts`), never adds one. The refusal is "The preview holds up to 10 weeks." and nothing is made. It is this copy's setting; the camp's records, the Worker and Salesforce have no limit.
+A season holds at most 10 weeks here (`PREVIEW_WEEKS` in `door/shared/camp.ts`, checked in `saveSetup` before anything is kept), however weeks are added: one by one, saved together, filled in from the season's dates, in an import (`test/app-preview-limit.test.ts`), or by copying a season. Putting weeks back after a program's days change only moves weeks that are there (`door/setup/setup-weeks.ts`), never adds one. The refusal is "The preview holds up to 10 weeks." and nothing is made. It is the preview's setting; a camp of its own (below), the camp's records, the Worker and Salesforce have no limit.
+
+## A camp of its own
+
+Whoever opens a camp says how it is kept (`Keeping`, `door/shared/kept.ts`). No page opens one of its own yet. Such a camp starts with no season and asks for no camp file, has no week limit, and when any of its records can't be read it refuses every call ("This camp's records can't be read, so nothing was changed.") and writes and clears nothing. The preview does as before: its file, 10 weeks, and it starts again. The tab's own shelf (`door/shared/shelf.ts`) is the preview's: it replaces what it can't decrypt, so a camp of its own needs a shelf that leaves that where it is and says `isLost`.
 
 ## Buttons that still lead nowhere
 

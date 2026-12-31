@@ -1,7 +1,8 @@
 /**
- * The made-up camp this tab holds: its seasons' setup and their weeks, in the camp's own store
+ * The camp this tab holds: its seasons' setup and their weeks, in the camp's own store
  * (`campInThisBrowser`), which checks every save of either by the camp's rules. Until something is
- * changed it is as its file has it; after that it stays across a reload, until its day is up (tab.ts).
+ * changed it is as it started (the preview's made-up file, or nothing); after that it stays across a
+ * reload (kept.ts, `Keeping`).
  *
  * What the store has no place for is a row of a family's own kind, kept with `keep` or beside a change
  * to setup, and read back with `kept`.
@@ -33,7 +34,13 @@ import {
 import { refusalFromServer, thrown, type FromServer } from "./errors.ts";
 import type { LinkedChoice } from "./elective-rows.ts";
 import { goingWith, type KeptAs, type KeptKind } from "./kept-kinds.ts";
-import { campFile, KeptInTab, type HowLost, type KeptRow } from "./kept.ts";
+import {
+  campFile,
+  KeptInTab,
+  type HowLost,
+  type Keeping,
+  type KeptRow
+} from "./kept.ts";
 import type { Shelf } from "./shelf.ts";
 import { inOrder } from "./order.ts";
 import { RAIN, rainRow, standing } from "./rain-marks.ts";
@@ -130,7 +137,10 @@ export interface WeekReplaced {
 }
 
 export interface CampInTab {
-  /** Whether what this tab kept couldn't be read when the page opened, so the camp is as its file has it. */
+  /**
+   * Whether what was kept couldn't be read when the page opened. The preview's camp is then as its file
+   * has it; a camp of its own refuses every call.
+   */
   readonly isLost: boolean;
   /** Why it was lost, for the words that say so: null when it was not. */
   readonly howLost: HowLost | null;
@@ -244,6 +254,15 @@ async function printOf(text: string): Promise<string> {
 }
 
 type Store = ReturnType<typeof campInThisBrowser>;
+
+/** What a camp of its own starts as. */
+const NOT_BEGUN: KeptCamp = {
+  format: 1,
+  campWords: [],
+  seasons: [],
+  schedules: [],
+  saves: []
+};
 
 /** A week no one has built or changed: it is worked out again from setup, never kept. */
 const touched = ({ schedules }: KeptCamp): KeptWeek[] =>
@@ -369,11 +388,11 @@ function marksStanding(
 }
 
 export function campInThisTab(
-  file: string,
+  keeping: Keeping,
   shelf: Shelf,
   askCore: (request: string) => Promise<string>
 ): CampInTab {
-  const kept = new KeptInTab(shelf, marksStanding, () => {
+  const kept = new KeptInTab(keeping.kind, shelf, marksStanding, () => {
     started = [];
     store = undefined;
   });
@@ -389,7 +408,7 @@ export function campInThisTab(
     ]);
 
   let there: Promise<KeptCamp> | undefined;
-  const got = async (): Promise<KeptCamp> => {
+  const got = async (file: string): Promise<KeptCamp> => {
     // Too long is a refusal like any other: the screen says so, with its own Try again.
     const reply = await fetch(file, {
       credentials: "omit",
@@ -404,18 +423,18 @@ export function campInThisTab(
     return read.answer.camp;
   };
   const asItCame = (): Promise<KeptCamp> =>
-    (there ??= got().catch((error: unknown) => {
+    (there ??= (
+      keeping.kind === "own" ? Promise.resolve(NOT_BEGUN) : got(keeping.file)
+    ).catch((error: unknown) => {
       there = undefined;
       throw error;
     }));
   const campNow = async (): Promise<KeptCamp> => {
-    try {
-      // Its file first, whatever is kept: it has the rows nothing was made of here.
-      const came = await asItCame();
-      return kept.camp ?? came;
-    } catch {
+    // Its file first, whatever is kept: it has the rows nothing was made of here.
+    const came = await asItCame().catch(() => {
       throw thrown({ kind: "noAnswer" });
-    }
+    });
+    return kept.camp ?? came;
   };
 
   /** Made again whenever what is kept changed under it: it holds a copy of its own. */
@@ -715,7 +734,7 @@ export function campInThisTab(
       }
     }
     const added = [...weeksNow].some((id) => !had.has(id));
-    if (added && weeksNow.size > PREVIEW_WEEKS) {
+    if (keeping.kind === "preview" && added && weeksNow.size > PREVIEW_WEEKS) {
       throw refusalFromServer(PREVIEW_WEEKS_REFUSAL);
     }
     if (rows.length === 0) {
