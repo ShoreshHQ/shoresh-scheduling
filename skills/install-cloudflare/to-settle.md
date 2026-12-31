@@ -6,8 +6,16 @@ Nothing on a computer can answer these. Try each on the real account and write d
 2. Can Access sit in front of a free `workers.dev` address? (Trial B.)
 3. Can sign-in for programs (Cloudflare's Managed OAuth) be turned on for one path alone?
 4. After a change to the camp's tables, do the code and the records both come back?
+5. After a change of address in the dashboard ([SKILL.md](SKILL.md), "A new address"), are the records
+   there, and does the next update leave the new address as it is?
 
 Also: how a sign-in ends (step 7).
+
+## From bringing records back
+
+What the piece that restores records could not prove is added here when it reports.
+
+## The trials
 
 Both trials are by hand: the scripts here use a full sign-in and refuse a `workers.dev` address. Use a
 second made-up name, such as `shoresh-trial`, never `shoresh`, and delete it afterwards. Each needs

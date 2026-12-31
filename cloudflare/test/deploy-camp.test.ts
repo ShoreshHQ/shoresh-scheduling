@@ -83,7 +83,7 @@ const run = (name: string, ...args: string[]): { code: number; out: string } =>
  * a question it asks with no keyboard is answered for it. What it holds is in `worker.json`.
  */
 const fakeWrangler = (): string => `
-const { appendFileSync, existsSync, readFileSync, rmSync, writeFileSync } = require("node:fs");
+const { appendFileSync, existsSync, fstatSync, readFileSync, rmSync, writeFileSync } = require("node:fs");
 const args = process.argv.slice(2);
 const dir = ${JSON.stringify(dir)};
 appendFileSync(dir + "/calls.log", "wrangler " + args.join(" ") + "\\n");
@@ -95,7 +95,12 @@ const fail = (message) => {
   process.exit(1);
 };
 const accounts = there("accounts.json") ? read("accounts.json") : [{ id: "a".repeat(32), name: "Made-up Camp" }];
-const named = process.env.CLOUDFLARE_ACCOUNT_ID;
+appendFileSync(dir + "/keyboard.log", (fstatSync(0).isCharacterDevice() ? "none" : "there") + "\\n");
+// The account, in wrangler's order: the settings file, the variable, the one it remembers.
+const config = args.includes("--config") ? args[args.indexOf("--config") + 1] : "wrangler.jsonc";
+const inFile = existsSync(config) ? /^\\s*"account_id"\\s*:\\s*"([^"]*)"/m.exec(readFileSync(config, "utf8")) : null;
+const remembered = there("remembered") ? readFileSync(dir + "/remembered", "utf8") : undefined;
+const named = (inFile && inFile[1]) || process.env.CLOUDFLARE_ACCOUNT_ID || remembered;
 if (args[0] === "whoami") {
   if (args.includes("--json")) {
     if (there("signed-out")) {
@@ -131,6 +136,11 @@ if (args[0] === "deploy") {
     if (args[at - 1] === "--var") vars[arg.slice(0, arg.indexOf(":"))] = arg.slice(arg.indexOf(":") + 1);
   });
   writeFileSync(dir + "/worker.json", JSON.stringify({ version: "v" + Date.now() + "-" + process.pid, vars }));
+}
+// What can happen between an upload or a delete and the look after it.
+if (args[0] === "deploy" || args[0] === "delete") {
+  if (there("then-signed-out")) writeFileSync(dir + "/signed-out", "");
+  if (there("then-account-fails")) writeFileSync(dir + "/account-fails", "");
 }
 if (args[0] === "delete") {
   if (there("delete-fails")) fail("The delete failed.");
@@ -387,6 +397,72 @@ describe("the account it works in", () => {
   });
 });
 
+/** Every name a script gives a value of its own: none may be the person's to fill. */
+const own = (file: string): string[] => {
+  const text = readFileSync(path.join(SKILL, file), "utf8").replace(
+    /^\s*#.*$/gm,
+    ""
+  );
+  return [
+    ...text.matchAll(
+      /(?:^|;|&&|\|\||\{|\)|\bthen|\belse)[ \t]*([a-z_][a-z0-9_]*)=/gm
+    ),
+    ...text.matchAll(/\bfor ([a-z_][a-z0-9_]*) in\b/g)
+  ].map((found) => found[1] ?? "");
+};
+const cleared = (file: string): string[] =>
+  [
+    ...readFileSync(path.join(SKILL, file), "utf8")
+      .replace(/\\\n/g, " ")
+      .matchAll(/^unset ([a-z_ 0-9]+)$/gm)
+  ].flatMap((found) => (found[1] ?? "").trim().split(/\s+/));
+const NAMES = [...new Set(SCRIPTS.flatMap(own))];
+
+describe("a name already set in the person's shell", () => {
+  it("is cleared by each script before it uses it", () => {
+    for (const file of ["deploy-camp.sh", "take-down.sh", "lib.sh"]) {
+      const lib = cleared("lib.sh");
+      assert.deepEqual(
+        own(file).filter((name) => !lib.includes(name)),
+        [],
+        file
+      );
+    }
+    const check = cleared("check-camp.sh");
+    assert.deepEqual(
+      own("check-camp.sh").filter((name) => !check.includes(name)),
+      []
+    );
+    assert.ok(NAMES.includes("account_id") && NAMES.includes("shoresh_token"));
+  });
+
+  it("changes nothing: the right account, and the token only with wrangler", () => {
+    const also = {
+      ...Object.fromEntries(NAMES.map((name) => [name, "b".repeat(32)])),
+      CLOUDFLARE_API_TOKEN: "made-up-token"
+    };
+    const done = go("deploy-camp.sh", HOST, also);
+    assert.equal(done.code, 0, done.out);
+    assert.equal(uploadedWith()["CLOUDFLARE_API_TOKEN"], "made-up-token");
+    assert.ok(!logged("build-env.log").join("\n").includes("made-up-token"));
+    for (const used of logged("accounts-used.log")) {
+      assert.ok(used.endsWith(` ${"a".repeat(32)}`), used);
+    }
+  });
+});
+
+describe("what wrangler is run with", () => {
+  it("is one settings file, named on every call, and no keyboard", () => {
+    installed();
+    assert.equal(go("deploy-camp.sh", "update").code, 0);
+    assert.equal(go("take-down.sh", "shoresh").code, 0);
+    for (const call of calls().filter((one) => one.startsWith("wrangler "))) {
+      assert.match(call, / --config wrangler\.jsonc$/);
+    }
+    assert.deepEqual([...new Set(logged("keyboard.log"))], ["none"]);
+  });
+});
+
 describe("the deploy script stops", () => {
   it("at a Worker named shoresh that this skill didn't put there", () => {
     somebodys();
@@ -486,6 +562,29 @@ describe("the deploy script stops", () => {
       /already has the address https:\/\/camp\.example\.org/,
       "new.example.org"
     );
+    // It may hold a camp's records: the way on keeps them.
+    const { out } = run("deploy-camp.sh", "new.example.org");
+    assert.match(out, /SHORESH_ADDRESS in Cloudflare's dashboard/);
+    assert.match(out, /records stay/);
+    assert.doesNotMatch(out, /taken? (it )?down|take-down|remove\.md|delet/i);
+  });
+
+  it("when the version live changed after the look", () => {
+    installed();
+    const code = codeIn(run("deploy-camp.sh", "update").out);
+    const worker = path.join(dir, "worker.json");
+    put(worker, readFileSync(worker, "utf8").replace('"v0"', '"v1"'));
+    stopped(/doesn't fit what is here now/, "update", "go", code);
+  });
+
+  it("for an account named in the settings file, which wrangler puts first", () => {
+    installed();
+    commit(
+      "cloudflare/wrangler.jsonc",
+      `{\n  "name": "shoresh",\n  "account_id": "${"b".repeat(32)}"\n}\n`
+    );
+    stopped(/account_id/, "update");
+    stopped(/account_id/, HOST);
   });
 
   it("for words it doesn't know, and anything but a name under a domain", () => {
@@ -586,7 +685,7 @@ describe("the deploy script uploads", () => {
     assert.match(
       uploads()[0] ?? "",
       new RegExp(
-        `^wrangler deploy --config wrangler\\.jsonc --var RUNS_ON:cloudflare --var SHORESH_INSTALL:[0-9a-f]{32} --var SHORESH_COMMIT:[0-9a-f]{40} --var SHORESH_ADDRESS:${HOST} --message Shoresh [0-9a-f]{40} --durable-objects-code-update-mode immediate --domain ${HOST}$`
+        `^wrangler deploy --var RUNS_ON:cloudflare --var SHORESH_INSTALL:[0-9a-f]{32} --var SHORESH_COMMIT:[0-9a-f]{40} --var SHORESH_ADDRESS:${HOST} --message Shoresh [0-9a-f]{40} --durable-objects-code-update-mode immediate --domain ${HOST} --config wrangler\\.jsonc$`
       )
     );
     const env = uploadedWith();
@@ -608,7 +707,10 @@ describe("the deploy script uploads", () => {
     const look = run("deploy-camp.sh", HOST);
     assert.match(look.out, /finish an install/);
     assert.equal(run("deploy-camp.sh", HOST, "go", codeIn(look.out)).code, 0);
-    assert.match(uploads()[0] ?? "", new RegExp(`--domain ${HOST}$`));
+    assert.match(
+      uploads()[0] ?? "",
+      new RegExp(`--domain ${HOST} --config wrangler\\.jsonc$`)
+    );
   });
 
   it("an update naming no address to take over, keeping the mark and showing the camp's address", () => {
@@ -620,7 +722,7 @@ describe("the deploy script uploads", () => {
     assert.match(uploads()[0] ?? "", new RegExp(`SHORESH_INSTALL:${INSTALL} `));
     assert.match(
       uploads()[0] ?? "",
-      /--durable-objects-code-update-mode immediate$/
+      /--durable-objects-code-update-mode immediate --config wrangler\.jsonc$/
     );
   });
 
@@ -669,15 +771,49 @@ describe("the deploy script uploads", () => {
     assert.equal(done.code, 1, done.out);
     assert.doesNotMatch(done.out, /^DONE/m);
     unsay("deploy-declined");
-    put(
-      path.join(repo, "cloudflare/node_modules/wrangler/bin/wrangler.js"),
-      fakeWrangler() +
-        'if (args[0] === "deploy") writeFileSync(dir + "/account-fails", "");\n'
-    );
+    says("then-account-fails");
     done = go("deploy-camp.sh", "update");
     assert.equal(done.code, 1, done.out);
     assert.match(done.out, /can't be told/);
     assert.doesNotMatch(done.out, /^DONE/m);
+  });
+});
+
+describe("after an upload", () => {
+  it("never says done when the same build was there and nothing was uploaded", () => {
+    const head = spawnSync("git", ["-C", repo, "rev-parse", "HEAD"], {
+      env: environment(),
+      encoding: "utf8",
+      timeout: 30_000
+    }).stdout.trim();
+    installed({ SHORESH_COMMIT: head });
+    says("deploy-declined");
+    const done = go("deploy-camp.sh", "update");
+    assert.equal(done.code, 1, done.out);
+    assert.doesNotMatch(done.out, /^DONE/m);
+  });
+
+  it("an update doesn't claim the address recorded is the one in use", () => {
+    installed();
+    const done = go("deploy-camp.sh", "update");
+    assert.equal(done.code, 0, done.out);
+    assert.match(done.out, /^DONE: uploaded\. /m);
+    assert.match(done.out, /the one recorded is https:\/\/camp\.example\.org/);
+  });
+
+  it("says the result isn't known when the sign-in has ended", () => {
+    installed();
+    says("then-signed-out");
+    for (const [name, first] of [
+      ["deploy-camp.sh", "update"],
+      ["take-down.sh", "shoresh"]
+    ] as const) {
+      unsay("signed-out");
+      const done = go(name, first);
+      assert.equal(done.code, 2, done.out);
+      assert.match(done.out, /isn't known/);
+      assert.doesNotMatch(done.out, /^DONE/m);
+    }
   });
 });
 
@@ -723,7 +859,9 @@ describe("taking it down", () => {
     const done = go("take-down.sh", "shoresh");
     assert.equal(done.code, 0, done.out);
     assert.match(done.out, /^DONE: deleted\./m);
-    assert.deepEqual(changes(), ["wrangler delete --name shoresh"]);
+    assert.deepEqual(changes(), [
+      "wrangler delete --name shoresh --config wrangler.jsonc"
+    ]);
   });
 
   it("never says done when the delete fails or is turned down", () => {
@@ -736,6 +874,34 @@ describe("taking it down", () => {
       assert.doesNotMatch(done.out, /^DONE/m);
       unsay(flag);
     }
+  });
+
+  it("says it can't tell when the account can't be asked after the delete", () => {
+    installed();
+    says("then-account-fails");
+    const done = go("take-down.sh", "shoresh");
+    assert.equal(done.code, 1, done.out);
+    assert.match(done.out, /can't be told whether the delete happened/);
+    assert.doesNotMatch(done.out, /^DONE/m);
+  });
+
+  it("stops for settings that could point it at another account", () => {
+    installed();
+    const config = path.join(repo, "cloudflare/wrangler.jsonc");
+    const before = readFileSync(config, "utf8");
+    put(config, before.replace("{", `{\n  "account_id": "${"b".repeat(32)}",`));
+    let { code, out } = run("take-down.sh", "shoresh");
+    assert.equal(code, 1, out);
+    assert.match(out, /account_id/);
+    put(config, before);
+    for (const file of [".env", ".dev.vars"]) {
+      put(path.join(repo, "cloudflare", file), "A=b");
+      ({ code, out } = run("take-down.sh", "shoresh"));
+      assert.equal(code, 1, out);
+      assert.match(out, /wrangler would read it/);
+      unsay(`repo/cloudflare/${file}`);
+    }
+    assert.deepEqual(changes(), []);
   });
 
   it("leaves alone what it didn't put there, and is done when there is nothing", () => {

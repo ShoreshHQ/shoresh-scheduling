@@ -4,6 +4,12 @@
 stop() { echo "STOPPED: $1 Next: $2" >&2; exit 1; }
 needs_you() { echo "NEEDS YOU: $1 Next: $2" >&2; exit 2; }
 
+# The scripts' own names, cleared first: one the person's shell had exported would stay exported, so
+# `wrangle` below would wipe it, and what the script starts would be handed its value.
+unset name mark here repo app wrangler go_file shoresh_token chosen account_id after one shoresh_by \
+  who asked signed accounts line account_name version id running recorded status live worker state \
+  code given kept agreed usage code_given update address commit named label taken kind reply built before
+
 name=shoresh
 # The lasting mark: a setting every upload carries, with a random id made at the first. It is how a
 # Worker is known to be Shoresh's own, however many uploads and dashboard changes came after.
@@ -36,7 +42,8 @@ wrangle() (
   shoresh_by="$1"
   shift
   cd "$app" || exit 1
-  set -- node "$wrangler" "$@"
+  # One settings file, named: wrangler looks for none, and it is the one checked.
+  set -- node "$wrangler" "$@" --config wrangler.jsonc
   for one in $(env | sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p'); do
     case "$one" in
       PATH | HOME) ;;
@@ -54,6 +61,18 @@ from_json() {
   node -e 'const all = require("fs").readFileSync(0, "utf8"); const json = JSON.parse(all.slice(all.indexOf("{"), all.lastIndexOf("}") + 1)); process.stdout.write(String((new Function("json", "return " + process.argv[1]))(json) ?? ""))' "$1" 2>/dev/null
 }
 
+# What wrangler would read besides what the script gives it, and the Worker's name. An account_id in
+# the settings file comes before CLOUDFLARE_ACCOUNT_ID, so it could act on an account never shown.
+check_settings() {
+  for one in "$app"/.env "$app"/.env.* "$app"/.dev.vars "$app"/.dev.vars.*; do
+    [ ! -e "$one" ] || stop "$one is there, and wrangler would read it." "move it out of the folder, then run this again."
+  done
+  ! grep -q account_id "$app/wrangler.jsonc" || stop "cloudflare/wrangler.jsonc has an account_id, which wrangler would use instead of the account shown." "run this from a clean copy of the release."
+  named="$(sed -n 's/^ *"name": *"\([^"]*\)".*/\1/p' "$app/wrangler.jsonc" | head -1)"
+  [ "$named" = "$name" ] || stop "the Worker's name in cloudflare/wrangler.jsonc is '${named:-nothing}', not $name." "run this from a clean copy of the release."
+  installed
+}
+
 cant_ask() {
   [ -z "$after" ] || stop "Cloudflare couldn't be asked afterwards, so it can't be told whether $after happened." "run the same without 'go': it says what is there."
   stop "Cloudflare couldn't be asked about the account or its Worker $name." "check the connection and the sign-in, then run this again."
@@ -65,7 +84,10 @@ which_account() {
   who="$(wrangle looking whoami --json 2>/dev/null)"
   asked=$?
   signed="$(printf '%s' "$who" | from_json 'json.loggedIn')"
-  [ "$signed" != false ] || needs_you "wrangler isn't signed in to Cloudflare." "the person signs in (SKILL.md, step 3), then run this again."
+  if [ "$signed" = false ]; then
+    [ -z "$after" ] || needs_you "wrangler's sign-in ended, so it isn't known whether $after happened." "the person signs in again (SKILL.md, step 3), then run the same without 'go': it says what is there."
+    needs_you "wrangler isn't signed in to Cloudflare." "the person signs in (SKILL.md, step 3), then run this again."
+  fi
   [ "$asked" -eq 0 ] && [ "$signed" = true ] || cant_ask
   accounts="$(printf '%s' "$who" | from_json 'json.accounts.map((one) => one.id + " " + one.name).join("\n")')"
   [ -n "$accounts" ] || cant_ask

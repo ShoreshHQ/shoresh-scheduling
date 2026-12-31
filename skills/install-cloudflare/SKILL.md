@@ -54,9 +54,26 @@ Still to be found out on a real account: [to-settle.md](to-settle.md).
 
 To shut it, delete it, or if something went wrong: [remove.md](remove.md).
 A newer Shoresh over this one: `deploy-camp.sh update`, the same way (address, settings and records
-stay; it takes effect at once). Its look and its last line show the address. Behind the sign-in no
+stay; it takes effect at once). Its look and its last line show the address recorded. Behind the sign-in no
 script can see which version answers: after `check-camp.sh <address> <commit>` the person reads it,
 as it says.
+
+## A new address
+
+Change it in the dashboard. The records belong to the Worker, not to its address, so **never delete
+anything to change an address**. The person, not yet clicked through:
+
+1. **Workers & Pages**, `shoresh`, **Settings**, **Domains & Routes**, **Add**, **Custom Domain**: the
+   new name, one nothing uses
+   ([Custom Domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/)).
+2. **Zero Trust**, **Access controls**, **Applications**: put the new name on the application, and
+   see that its AUD tag is still the one in `ACCESS_AUD` ([sign-in.md](sign-in.md)).
+3. **Settings**, **Variables and Secrets**: change `SHORESH_ADDRESS` to the new name, **Deploy**
+   ([variables](https://developers.cloudflare.com/workers/configuration/environment-variables/)).
+4. `check-camp.sh <new address>` ends 0, and the person signs in there.
+5. Then, under **Domains & Routes**, delete the old name. An update leaves the addresses as they are,
+   since `cloudflare/wrangler.jsonc` names none
+   ([routes](https://developers.cloudflare.com/workers/wrangler/configuration/)).
 
 ## What this doesn't check yet
 

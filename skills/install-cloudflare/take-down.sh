@@ -13,7 +13,7 @@ set -u
 
 usage="run 'sh take-down.sh $name', and add 'go <code>' only after the person's yes."
 { [ $# -eq 1 ] || { [ $# -eq 3 ] && [ "$2" = go ] && [ -n "$3" ]; }; } && [ "$1" = "$name" ] || stop "those aren't words this knows." "$usage"
-installed
+check_settings
 look_at_account
 if [ "$worker" = none ]; then
   echo "DONE: the account $account_name has no Worker called $name, so there is nothing to take down."
@@ -23,7 +23,7 @@ fi
 echo
 echo "Account: $account_name (the person checks this is the camp's)"
 echo "Found:   Shoresh's Worker ($name, install $id)"
-echo "Address: https://${recorded:-(not recorded)}, as given at install"
+echo "Address: https://${recorded:-(not recorded)}, as recorded (SHORESH_ADDRESS)"
 echo "Will:    delete it, its address and every camp record it holds. This cannot be undone."
 echo "Also:    Other Workers that use this one would stop working. This script can't see whether any do."
 echo "Instead: to shut the door and keep the records, the person deletes OWNER_EMAIL in the dashboard (remove.md)."

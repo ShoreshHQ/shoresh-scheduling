@@ -8,6 +8,9 @@
 # sent to the sign-in (the person still has it to set up), or the version asked about can't be seen
 # from outside the sign-in. 1: a stranger got something, another version answered, or it can't be told.
 set -u
+# Its own names, cleared: one the person's shell had exported would be handed on to what it starts.
+unset app_path address commit bad open answered unread readable major minor format what url got code \
+  rest to said host plain
 
 # Where the app opens. The one place to change when it moves to the front.
 app_path=/app/
