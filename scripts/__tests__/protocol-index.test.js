@@ -6,13 +6,15 @@
  * ENCODED_FLOOR when a change proves more.
  */
 const fs = require("fs");
+const os = require("os");
 const path = require("path");
 const {
   protocolIndex,
   counts,
   testsIn,
   proves,
-  missingTests
+  missingTests,
+  apiIndex
 } = require("../protocol-index.js");
 
 const ENCODED_FLOOR = 780;
@@ -111,6 +113,30 @@ describe("the protocol's conformance index", () => {
         part,
         ...listed[part]
       ]);
+    }
+  });
+});
+
+describe("api.md's Statements column", () => {
+  it("is filled from the parts, when a part has gained a statement", () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "protocol-"));
+    try {
+      fs.cpSync(
+        path.join(__dirname, "../../docs/protocol"),
+        path.join(root, "docs/protocol"),
+        { recursive: true }
+      );
+      const index = path.join(root, "docs/protocol/api.md");
+      const before = fs.readFileSync(index, "utf8");
+      expect(apiIndex(root)).toBe(before);
+      fs.appendFileSync(
+        path.join(root, "docs/protocol/api/connector.md"),
+        `\n| ${["API", "1.9998"].join("-")} | x | y | none |\n`
+      );
+      expect(apiIndex(root)).not.toBe(before);
+      expect(apiIndex(root)).toMatch(/connector\.md\).*1\.9998 *\|/);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
     }
   });
 });
