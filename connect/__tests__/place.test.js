@@ -211,17 +211,25 @@ describe("another place", () => {
     expect(done.content[0].text).toBe("Sign in first.");
     expect(shown).toHaveLength(1);
     expect(sent.filter(([, confirm]) => confirm)).toEqual([["POST", "c1"]]);
-    expect(sent).toHaveLength(4);
+    // Read and ask, then read, save and read again: nothing after the refused read.
+    expect(sent).toHaveLength(5);
   });
 
   it("aPlaceNeedsOnlyItsOwnMembers: open, words and signInSettings finish a change", async () => {
-    expect(Object.keys(places).filter((k) => /signBack/i.test(k))).toEqual([]);
-    const done = await tool(
-      "publish_week",
-      { week: "Week 1" },
-      { callFn: async () => ({ ok: true, status: 200, text: "Published." }) }
+    const rest = Object.entries(places).filter(
+      ([name]) => !["open", "words", "signInSettings"].includes(name)
     );
-    expect(done.content[0].text).toBe("Published.");
+    for (const [name] of rest) delete places[name];
+    try {
+      const done = await tool(
+        "publish_week",
+        { week: "Week 1" },
+        { callFn: async () => ({ ok: true, status: 200, text: "Published." }) }
+      );
+      expect(done.content[0].text).toBe("Published.");
+    } finally {
+      Object.assign(places, Object.fromEntries(rest));
+    }
   });
 
   it("everyWayInOpensThePlaceWithTheComputersSettings: code mode, the command line and the connection test", async () => {
