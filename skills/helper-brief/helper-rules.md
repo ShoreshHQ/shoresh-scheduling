@@ -51,7 +51,7 @@ Your brief says what to do; this says how. `VENTURE-RULES.md` and `CLAUDE.md` st
   `skills/walk-the-screens`. So do pictures of a screen and a reviewer's look in a browser: push a
   scratch branch, run it there, download the pictures, then delete the branch (2026-12-25, twice in a
   day: five or more helpers queued up to an hour for the Mac's lock instead). A builder's full walk
-  runs there once, only after it passed here on that exact commit (Greg, 2026-12-30); a reviewer's
+  runs there once, only after the piece's own walk passed here on that exact commit (Greg, 2026-12-30); a reviewer's
   look, and a rerun after GitHub's own fault, are not that run. Under the lock, run
   only the one walk you are writing.
 - A new walk test passes here first, on its own (`--test-name-pattern`), and so does the mistake planted
