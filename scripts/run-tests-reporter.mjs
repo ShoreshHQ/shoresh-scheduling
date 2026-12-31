@@ -5,7 +5,11 @@
  * file that failed to load counts as one failed test.
  */
 
+import { appendFileSync } from "node:fs";
 import path from "node:path";
+
+/** Where scripts/plant.mjs reads failed tests: one JSON line each (RUN_TESTS_FAILURES). */
+const FAILURES = process.env.RUN_TESTS_FAILURES;
 
 export default async function* report(source) {
   let ran = 0;
@@ -19,8 +23,21 @@ export default async function* report(source) {
     const fileEntry =
       nesting === 0 && typeof file === "string" && path.resolve(name) === file;
     if (fileEntry && event.type === "test:pass") continue;
+    const error = details?.error;
+    // A file's entry fails too when a test in it failed: that test is already counted.
+    const cause = error?.cause ?? error;
+    if (fileEntry && error?.failureType === "subtestsFailed") continue;
     ran += 1;
-    if (event.type === "test:fail") failed += 1;
+    if (event.type === "test:fail") {
+      failed += 1;
+      if (FAILURES) {
+        const message = String(cause?.message ?? cause ?? "");
+        appendFileSync(
+          FAILURES,
+          `${JSON.stringify({ file, name, message, loadFailed: fileEntry })}\n`
+        );
+      }
+    }
   }
   yield `ran ${ran}, passed ${ran - failed}, failed ${failed}\n`;
 }

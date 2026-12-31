@@ -13,7 +13,7 @@
  * Screens' tests also run namespaced in CI (npm run test:unit:namespaced): this doesn't.
  */
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import counts from "./run-tests-counts.js";
@@ -36,6 +36,31 @@ function commitLine() {
 
 const BIG = 256 * 1024 * 1024;
 
+/**
+ * For scripts/plant.mjs (RUN_TESTS_FAILURES): Jest's failed tests, one JSON line each, as the
+ * node reporter writes them. A file that failed to load has no tests, only its message.
+ */
+function failedTests(jsonFile, into) {
+  if (!existsSync(jsonFile)) return;
+  const { testResults = [] } = JSON.parse(readFileSync(jsonFile, "utf8"));
+  rmSync(jsonFile);
+  for (const one of testResults) {
+    const failed = one.assertionResults.filter((a) => a.status === "failed");
+    if (one.status === "failed" && failed.length === 0) {
+      appendFileSync(
+        into,
+        `${JSON.stringify({ file: one.name, name: "", message: one.message, loadFailed: true })}\n`
+      );
+    }
+    for (const a of failed) {
+      appendFileSync(
+        into,
+        `${JSON.stringify({ file: one.name, name: a.fullName, message: a.failureMessages.join("\n"), loadFailed: false })}\n`
+      );
+    }
+  }
+}
+
 /** One test file, in its runner; Jest finds it by its path only, never as a pattern. */
 function run(runner, file, name) {
   if (runner === "jest") {
@@ -47,11 +72,15 @@ function run(runner, file, name) {
       file
     ];
     if (name) args.push("-t", name);
-    return spawnSync("npx", args, {
+    const failures = process.env.RUN_TESTS_FAILURES;
+    if (failures) args.push("--json", `--outputFile=${failures}.jest.json`);
+    const result = spawnSync("npx", args, {
       cwd: ROOT,
       encoding: "utf8",
       maxBuffer: BIG
     });
+    if (failures) failedTests(`${failures}.jest.json`, failures);
+    return result;
   }
   const cf = path.join(ROOT, "cloudflare");
   const args = [

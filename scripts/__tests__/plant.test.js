@@ -1,58 +1,109 @@
 /**
  * scripts/plant.mjs says CAUGHT only when a planted mistake is caught by the test meant to catch
- * it. Its cases are plants that were taken as proof but proved nothing (2026-12-30/31): one that
- * failed on a build error, not the check (23:56); one the bundler dropped, so the app never had it
- * (00:41); and a walk that passed with no message showing (00:30).
+ * it. Its cases are plants taken as proof that proved nothing (2026-12-30/31): one that failed on
+ * a build error, not the check (23:56); one the bundler dropped, so the app never had it (00:41);
+ * and words that showed up elsewhere in the output than in what a failed test said.
  */
 const { readPlant, planted, verdict } = require("../plant-rules.js");
 
-const pass = { status: 0, output: "a.test.js: Tests:       3 passed, 3 total" };
-const caught = {
-  status: 1,
-  output:
-    "● covered at 1440\na.test.js: Tests:       1 failed, 2 passed, 3 total  NOT PASSED: 1 failed"
+const pass = {
+  status: 0,
+  output: "a.test.js: Tests:       3 passed, 3 total",
+  failures: []
 };
+const failing = (
+  failures,
+  output = "a.test.js: Tests:       1 failed, 2 passed, 3 total  NOT PASSED: 1 failed"
+) => ({
+  status: 1,
+  output,
+  failures
+});
+const caught = failing([
+  {
+    name: "message › covered at 1440",
+    message: "Expected false",
+    loadFailed: false
+  }
+]);
 
 describe("plant: the verdict", () => {
-  it("caught: passes clean, fails with the words that prove it", () => {
+  it("caught: passes clean, and a failed test says the words", () => {
     expect(verdict(pass, caught, "covered at 1440")).toBeNull();
+    const inMessage = failing([
+      {
+        name: "x",
+        message: "AssertionError: covered at 1440",
+        loadFailed: false
+      }
+    ]);
+    expect(verdict(pass, inMessage, "covered at 1440")).toBeNull();
   });
 
-  it("a failure without those words proves nothing (23:56: a build error, not the check)", () => {
-    const other = {
-      status: 1,
-      output:
-        "● Error: Node-only module in the browser build\nNOT PASSED: 1 failed"
-    };
+  it("a failure that doesn't say the words proves nothing (23:56: a build error, not the check)", () => {
+    const other = failing([
+      {
+        name: "x",
+        message: "Error: Node-only module in the browser build",
+        loadFailed: false
+      }
+    ]);
     expect(verdict(pass, other, "covered at 1440")).toMatch(
-      /^PROVED NOTHING: the tests failed, but not with/
+      /no failed test said/
     );
   });
 
-  it("a test file that didn't build or load proves nothing, whatever it printed", () => {
-    const load = {
-      status: 1,
-      output: "covered at 1440\na.test.js: no summary  NOT PASSED: no summary"
-    };
-    expect(verdict(pass, load, "covered at 1440")).toMatch(
-      /didn't build or load/
+  it("the words in a passing test's name, or anywhere in the output, are not the proof", () => {
+    const elsewhere = failing(
+      [{ name: "beta holds", message: "Expected 1", loadFailed: false }],
+      "✓ alpha holds\n✕ beta holds\nNOT PASSED: 1 failed"
     );
-    const jestLoad = {
-      status: 1,
-      output: "  ● Test suite failed to run\ncovered at 1440"
-    };
-    expect(verdict(pass, jestLoad, "covered at 1440")).toMatch(
-      /didn't build or load/
+    expect(verdict(pass, elsewhere, "alpha holds")).toMatch(
+      /no failed test said/
     );
   });
 
-  it("those words in a quoted line of a test's source are not a load failure", () => {
-    const quoted = {
-      status: 1,
-      output:
-        '● covered at 1440\n   12 |   x = "a.test.js: no summary  NOT PASSED: no summary";\nNOT PASSED: 1 failed'
-    };
-    expect(verdict(pass, quoted, "covered at 1440")).toBeNull();
+  it("the words in the test's own source, quoted under a failure, are not the proof", () => {
+    const quoted = failing([
+      {
+        name: "beta holds",
+        message:
+          "Expected 1\n  > 12 |   expect(alpha).toBe('covered at 1440');\n     13 | });\n    at Object.toBe (a.test.js:12:9)",
+        loadFailed: false
+      }
+    ]);
+    expect(verdict(pass, quoted, "covered at 1440")).toMatch(
+      /no failed test said/
+    );
+  });
+
+  it("a test file that didn't build or load proves nothing, in either runner", () => {
+    const nodeLoad = failing([
+      {
+        name: "test/a.test.ts",
+        message: "SyntaxError: broken",
+        loadFailed: true
+      }
+    ]);
+    expect(verdict(pass, nodeLoad, "broken")).toMatch(/didn't build or load/);
+    const noSummary = failing(
+      [],
+      "a.test.js: no summary  NOT PASSED: no summary"
+    );
+    expect(verdict(pass, noSummary, "broken")).toMatch(/didn't build or load/);
+  });
+
+  it("a run stopped before it finished proves nothing", () => {
+    expect(
+      verdict(pass, { ...caught, status: null }, "covered at 1440")
+    ).toMatch(/stopped/);
+    expect(
+      verdict(
+        pass,
+        { ...caught, error: new Error("ENOBUFS") },
+        "covered at 1440"
+      )
+    ).toMatch(/stopped/);
   });
 
   it("an app built the same with the mistake in proves nothing (00:41: the bundler dropped it)", () => {
@@ -62,7 +113,7 @@ describe("plant: the verdict", () => {
     expect(verdict(pass, caught, "covered at 1440", true)).toBeNull();
   });
 
-  it("a mistake every test passes with survived (00:30's walk would have said so)", () => {
+  it("a mistake every test passes with survived", () => {
     expect(verdict(pass, pass, "covered at 1440")).toMatch(/^SURVIVED/);
   });
 
@@ -70,10 +121,6 @@ describe("plant: the verdict", () => {
     expect(verdict(caught, caught, "covered at 1440")).toMatch(
       /don't pass without the mistake/
     );
-  });
-
-  it("words the clean run already shows prove nothing", () => {
-    expect(verdict(pass, caught, "Tests:")).toMatch(/clean run already shows/);
   });
 });
 

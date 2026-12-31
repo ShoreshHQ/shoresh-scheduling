@@ -23,11 +23,14 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   existsSync,
+  mkdtempSync,
   readdirSync,
   readFileSync,
+  rmSync,
   statSync,
   writeFileSync
 } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import counts from "./run-tests-counts.js";
@@ -63,14 +66,29 @@ function fingerprint(folders) {
 function runTests(tests, name) {
   const args = [RUN_TESTS, ...tests];
   if (name) args.push("--name", name);
+  // The runners write each failed test here: what it said is what --expect is looked for in.
+  const failuresFile = path.join(
+    mkdtempSync(path.join(tmpdir(), "plant-")),
+    "failures.jsonl"
+  );
   const result = spawnSync(process.execPath, args, {
     cwd: ROOT,
     encoding: "utf8",
-    maxBuffer: 256 * 1024 * 1024
+    maxBuffer: 256 * 1024 * 1024,
+    env: { ...process.env, RUN_TESTS_FAILURES: failuresFile }
   });
+  const failures = existsSync(failuresFile)
+    ? readFileSync(failuresFile, "utf8")
+        .split("\n")
+        .filter(Boolean)
+        .map((line) => JSON.parse(line))
+    : [];
+  rmSync(path.dirname(failuresFile), { recursive: true, force: true });
   return {
     status: result.status,
-    output: `${result.stdout ?? ""}\n${result.stderr ?? ""}`
+    error: result.error,
+    output: `${result.stdout ?? ""}\n${result.stderr ?? ""}`,
+    failures
   };
 }
 
@@ -120,7 +138,7 @@ function main() {
     }
     console.log(`restored ${path.relative(ROOT, target)}`);
   };
-  for (const signal of ["SIGINT", "SIGTERM"]) {
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
     process.on(signal, () => {
       restore();
       process.exit(130);
@@ -131,11 +149,11 @@ function main() {
   const clean = runTests(plan.tests, plan.name);
   console.log(lastLines(clean.output));
   const builtBefore = walks ? fingerprint(BUILT) : null;
-  let withMistake = { status: 1, output: "" };
+  let withMistake = { status: 1, output: "", failures: [] };
   let builtAfter = null;
   if (clean.status === 0) {
-    writeFileSync(target, withMistakeText);
     try {
+      writeFileSync(target, withMistakeText);
       console.log("With the mistake:");
       withMistake = runTests(plan.tests, plan.name);
       console.log(lastLines(withMistake.output));

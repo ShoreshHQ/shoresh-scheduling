@@ -58,24 +58,47 @@ function planted(content, old, replacement) {
 const LOAD_FAILED =
   /^ {2}● Test suite failed to run|^[^\s|][^|]*: [^|]*NOT PASSED: (no summary|no test ran)|^app build: NOT PASSED/m;
 
+/**
+ * What a failed test said, without what Jest and node quote around it: no code frame (the test's
+ * own source, which may hold any words) and no stack.
+ */
+function said(failure) {
+  const message = String(failure.message || "")
+    .split("\n")
+    .filter((line) => !/^\s*(>\s*)?\d+\s*\||^\s*\||^\s+at /.test(line))
+    .join("\n");
+  return `${failure.name || ""}\n${message}`;
+}
+
+/**
+ * The verdict, from the clean run and the run with the mistake: null for CAUGHT, otherwise what it
+ * was and why. A run is { status, error, output, failures }: failures are the failed tests the
+ * runners reported ({ name, message, loadFailed }). built tells whether a walk's app changed (null:
+ * no walk). The words named are looked for only in what a failed test itself said.
+ */
 function verdict(clean, withMistake, expect, built = null) {
-  if (clean.status !== 0)
+  if (clean.status !== 0 || clean.error) {
     return "PROVED NOTHING: the tests don't pass without the mistake";
-  if (clean.output.includes(expect)) {
-    return `PROVED NOTHING: the clean run already shows "${expect}", so seeing it again proves nothing`;
   }
   if (built === false) {
     return "PROVED NOTHING: the app built the same with the mistake in, so no walk ever loaded it";
   }
+  if (withMistake.error || withMistake.status === null) {
+    return "PROVED NOTHING: the run with the mistake in was stopped before it finished";
+  }
   if (withMistake.status === 0)
     return "SURVIVED: every test passed with the mistake in";
-  if (LOAD_FAILED.test(withMistake.output)) {
+  const failures = withMistake.failures || [];
+  if (
+    LOAD_FAILED.test(withMistake.output) ||
+    failures.some((f) => f.loadFailed)
+  ) {
     return "PROVED NOTHING: with the mistake in, a test file didn't build or load, so no test caught it";
   }
-  if (!withMistake.output.includes(expect)) {
-    return `PROVED NOTHING: the tests failed, but not with "${expect}": something else broke`;
+  if (!failures.some((f) => said(f).includes(expect))) {
+    return `PROVED NOTHING: the tests failed, but no failed test said "${expect}": something else broke`;
   }
   return null;
 }
 
-module.exports = { readPlant, planted, verdict };
+module.exports = { readPlant, planted, verdict, said };
