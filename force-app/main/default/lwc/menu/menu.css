@@ -440,32 +440,3 @@ ul {
     outline: 1px solid CanvasText;
   }
 }
-
-/* Narrow screens stack the menu above the frame: folded, its icons run in a row. */
-@media (max-width: 47.9375em) {
-  .menu_folded {
-    flex-direction: row;
-    flex-wrap: wrap;
-  }
-
-  .menu_folded > .fold-toggle {
-    margin-top: 0;
-    margin-left: auto;
-  }
-
-  .fold-line {
-    width: 1px;
-    height: var(--scheduler-s5);
-    margin: 0 var(--scheduler-s1);
-  }
-
-  .fold-foot {
-    display: none;
-  }
-
-  .fold-tip {
-    left: 50%;
-    top: calc(100% + var(--scheduler-s2));
-    transform: translateX(-50%);
-  }
-}

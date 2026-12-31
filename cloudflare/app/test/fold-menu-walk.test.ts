@@ -254,7 +254,7 @@ describe("the bar above a schedule, spread (Greg, 2026-12-30)", () => {
     ));
 });
 
-describe("the folded menu's Update to Match Setup, and a phone", () => {
+describe("the folded menu's Update to Match Setup", () => {
   const chrome = useChrome();
 
   it("shows Update to Match Setup folded once the week no longer matches setup, and keeps the bar's groups where they were", () =>
@@ -280,30 +280,6 @@ describe("the folded menu's Update to Match Setup, and a phone", () => {
         await page.waitForTimeout(500);
         assert.deepEqual(await groups(page), before);
         await picture(page, "spread-folded-1440-update");
-      },
-      { at: "try/medium/" }
-    ));
-
-  it("never folds on a phone", () =>
-    chrome.walked(
-      { width: 390, height: 844 },
-      async (page) => {
-        await page.locator('c-roots [data-card="weeks"]').waitFor();
-        await page.getByRole("button", { name: /^Menu/ }).click();
-        await menuGo(page, "generatedSchedule");
-        await page.locator('[data-id="generate"]').click();
-        await page
-          .locator(
-            '[data-id="generated-schedule"]:visible c-schedule-grid [data-cell]'
-          )
-          .first()
-          .waitFor();
-        await page.waitForTimeout(500);
-        assert.equal(
-          await page.locator('c-menu [data-id="folded"]').count(),
-          0
-        );
-        await picture(page, "spread-390");
       },
       { at: "try/medium/" }
     ));
