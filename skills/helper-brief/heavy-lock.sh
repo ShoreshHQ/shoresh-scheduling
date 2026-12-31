@@ -414,6 +414,7 @@ case "$1" in
       nap
     done
     rm -f "$MINE"
+    MINE="$QUEUE/none"   # that name is free now: a later waiter may be given it
     [ "$interrupted" = 0 ] || exit "$interrupted"   # taken a moment ago: let go, nothing half-held
     if [ "$MODE" = wait ]; then
       keep=1

@@ -270,6 +270,28 @@ describe("heavy-lock.sh run", () => {
     expect(fs.readdirSync(at)).toEqual(["order"]);
   }, 30000);
 
+  it("never takes away the place of a waiter that was given its old ticket's name", async () => {
+    // Every arrival is stamped the same second: the first to join after the holder has left the line
+    // is given the holder's old name.
+    const bin = file("bin");
+    fs.mkdirSync(bin);
+    fs.writeFileSync(
+      path.join(bin, "date"),
+      '#!/bin/bash\nif [ "$1" = "+%s" ]; then echo 1000; else exec /bin/date "$@"; fi\n',
+      { mode: 0o755 }
+    );
+    const extra = { PATH: `${bin}:${process.env.PATH}` };
+    const holder = run("holder", gated("holder"), { extra });
+    await until("holder runs", () => order().length === 1);
+    const first = run("first", `echo first >>"${at}/order"`, { extra });
+    await until("first in line", () => tickets().length === 1);
+    const second = run("second", `echo second >>"${at}/order"`, { extra });
+    await until("second in line", () => tickets().length === 2);
+    go("holder");
+    await Promise.all([holder.done, first.done, second.done]);
+    expect(order()).toEqual(["holder", "first", "second"]);
+  }, 30000);
+
   it("shows a job over its time to the waiter and to the holder, and leaves it running", async () => {
     const short = { HEAVY_MINUTE_SECS: "1" };
     const holder = run("slow", gated("slow"), { minutes: 2, extra: short });
