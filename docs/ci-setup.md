@@ -218,36 +218,44 @@ run's name; it can then change main's copy of that workflow too, so review reads
 change. A skipped run saves nothing on main, so the Rust and npm caches that pull requests restore are
 saved by the nightly run; after a lockfile change they are cold for at most a day.
 
-**Ready before a push (CI-13).** `npm run ready` (`scripts/ready.js`) runs here what the change can
-affect: CI's seconds-long checks and guards (read from `ci.yml`, so a new one is picked up),
-prettier, `npm ci --dry-run` for a changed lockfile, the Jest files related to the changed files
-plus the tests that read files as text, the changed engine's coverage line, all the Worker's tests
-when the change reaches the online app, changed walk tests, the Rust core's format, Clippy and
-tests, and Code Analyzer on changed files where it is installed. A change it can't place runs a
-whole suite; so does a file moved, renamed or deleted. It first prints what it will run and what
-each took last time, then runs one command at a time under the Mac's limits. It waits for the heavy
-lock before its first heavy step and lets go after its last, after a failure too, or on a stop,
-which first ends what it started; past about 15 minutes with others waiting, it joins the line again
-between two steps. A pass is remembered for each piece with the tree it passed on and which `ready` made it
-(in `.git/ready/`, never committed), so after a fix only what the fix can affect runs again. Only a
-run where everything passed records the commit. It never counts as passed what it can't run: Windows
-and Linux, the Apex compile and tests, the full browser walk, and the core's long random camps and
-speed guard.
+**Pieces stay on this Mac; only a batch is pushed (CI-13).** A piece is a branch here and never
+goes to GitHub. Its builder checks it with `npm run ready -- --piece`. The coordinator joins the
+finished pieces into one batch branch, runs the full `npm run ready` on that commit, pushes it and
+opens the one pull request.
+
+**`npm run ready`** (`scripts/ready.js`) runs here what the change can affect: CI's seconds-long
+checks and guards (read from `ci.yml`, so a new one is picked up), prettier, `npm ci --dry-run` for
+a changed lockfile, the Jest files related to the changed files plus the tests that read files as
+text, the changed engine's coverage line, the online app's types, lint, weekly cost and Worker tests,
+changed walk tests, the Rust core's format, Clippy and tests, and Code Analyzer on changed files
+where it is installed. A change it can't place runs a whole Jest suite; so does a file moved, renamed
+or deleted. The Worker's test files run all or none: after any fix to a file its jobs run for, every
+one of them runs again. It won't start on installed packages that aren't the lockfile's.
+
+It first prints what it will run and what each took last time, then runs one command at a time under
+the Mac's limits. It waits for the heavy lock before its first heavy step and lets go after its last,
+after a failure too, on a stop (which first ends what it started) or when whoever reads its output
+goes away; past about 15 minutes with others waiting, it joins the line again between two steps.
+Don't take the lock yourself before running it. A pass is
+remembered for each check with the tree it passed on and which `ready` made it (in `.git/ready/`,
+never committed), so after a fix only what the fix can affect runs again. Only a full run where
+everything passed records the commit. It never counts as passed what it can't run: Windows and Linux,
+the Apex compile and tests, the full browser walk, and the core's long random camps and speed guard.
 
 When it fails, it has still run everything it picked: it lists every failure with the command that
 reruns it (`npm run ready -- --only "<name>"`), and keeps what passed, the Jest and Worker files one
-by one. Fix and rerun until it passes, and only then push; after three rounds on the same failure,
-find the cause instead of patching.
+by one. Fix and rerun until it passes; after three rounds on the same failure, find the cause instead
+of patching.
+
+**A piece's run.** `--piece` is the same without the weekly cost, and with only the Worker test files
+that changed or that name a changed file (all of them when `core/` or a lockfile changed). It says it
+is no proof for pushing and writes no record the push block accepts.
 
 **Stacks.** Pieces are stacked rather than joined at the end. A piece may start from the tip of a
-finished, unmerged piece; each is reviewed alone, against the piece below; none has a pull request;
-at most four stand unmerged. `npm run ready -- --base <branch>` records the piece below (in this
-clone's git config, `branch.<name>.readybase`) and checks only what is new above it, provided the
-piece below passed on its tip and is merged in; `--base main` clears it. A change low in the stack is
-merged upward and rerun there, only as far as it reaches. The coordinator runs `ready -- --base main`
-on the top and opens the one pull request there. No workflow runs for a pushed branch without one, so
-the pieces below cost GitHub nothing; the push block takes a stacked branch like any other, needing
-`main` somewhere in it.
+finished, unmerged piece; each is reviewed alone, against the piece below; at most four stand
+unmerged. The batch is the top of the stack. `npm run ready -- --base <branch>` checks only what is
+new above a piece that has a full pass on its tip (`--base main` clears it); a `--piece` run is not
+one, so a piece is measured from `main`, and what already passed below is not run again.
 
 **The push block.** `scripts/pre-push-ready.js`, once installed in this clone
 (`node scripts/pre-push-ready.js install`; `remove` takes it out), refuses to push a branch unless
@@ -664,8 +672,10 @@ TypeScript and strict lint, plays every week case in the shared rulebook through
 byte, saves and reads back every one camp records can hold, brings a camp's tables up to date from
 each earlier version, opens the page in the machine's own Chrome (generate, reload, changed since, no answer, signed out, keyboard, phone width), sends it bad requests and bad sign-ins (with keys made on the spot), proves each strict rule catches a deliberate mistake, and prints what
 each week costs beside Cloudflare's limits (it fails on memory or on rows written, never on time). It has no
-Cloudflare sign-in and no secret, and uploads nothing. It runs in parts (below). It runs when the core jobs run (above) and
-counts in "LWC Jest and Code Analyzer" the same way. Salesforce's package and scans read only
+Cloudflare sign-in and no secret, and uploads nothing. It runs in parts (below). It runs when the core jobs run (above), and also
+when anything else its tests read changes ("Whether this change needs the online app's checks",
+`worker-changes`; `scripts/__tests__/ci-worker-filter.test.js` holds that list to what they read),
+and counts in "LWC Jest and Code Analyzer" the same way. Salesforce's package and scans read only
 `force-app` and `connect`, so they never see this folder, nor `screens/`, whose TypeScript this job checks too.
 
 ## The real screens on a plain page ("The real screens, walked")
@@ -677,7 +687,7 @@ The build itself stops when Salesforce's engine no longer has the three lines it
 part of others' work has no licence to ship. Each test file, and the job, has a time limit. The
 test files are shared among three machines at once (`WALK_PART`), and the pictures are the run's
 `real-screens-pictures-1` to `-3`. It runs when the core jobs do and also when
-any screen (`lwc/`) or static resource changes ("Whether this change needs the real screens' walk"), and counts in "LWC Jest and Code Analyzer".
+any screen (`lwc/`), static resource or other file the walk reads changes ("Whether this change needs the real screens' walk"), and counts in "LWC Jest and Code Analyzer".
 Its steps are in `.github/workflows/walk-screens.yml`; when a piece may start it alone is in
 `skills/walk-the-screens`.
 

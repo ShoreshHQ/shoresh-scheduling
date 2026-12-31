@@ -433,11 +433,39 @@ jobs:
           elif ! files=$(git diff --name-only --no-renames "origin/$BASE_REF...HEAD"); then
             echo "Could not list the changed files, so running the core checks."
             echo "run=yes" | tee -a "$GITHUB_OUTPUT"
-          elif grep -qE '^(core/|rulebook/|cloudflare/|screens/|force-app/main/default/lwc/(engine|terms|dayNames|lists|patterns|savedRow|schema|setupRules|learned|errors|importEngine|newRows|screens|campClock|tokens|scheduleScreen|scheduleViews|weekEditor|generatedSchedule|scheduleGrid|railPop|weekChecks|electiveEngine|electiveSeats)/|force-app/main/default/staticresources/Fonts|jest\.(config|differential\.config)\.js$|package(-lock)?\.json$|scripts/(engine-wasm-check|ci-node-test-reporter)\.mjs$|scripts/(ci-split|ci-coverage-merge)\.js$|scripts/ci-test-times\.json$|\.github/workflows/ci(-mac)?\.yml$)' <<< "$files"; then
+          elif grep -qE '^(core/|\.cargo/|rulebook/|cloudflare/|screens/|force-app/main/default/lwc/(engine|terms|dayNames|lists|patterns|savedRow|schema|setupRules|learned|errors|importEngine|newRows|screens|campClock|tokens|scheduleScreen|scheduleViews|weekEditor|generatedSchedule|scheduleGrid|railPop|weekChecks|electiveEngine|electiveSeats)/|force-app/main/default/staticresources/Fonts|jest\.(config|differential\.config)\.js$|package(-lock)?\.json$|scripts/(engine-wasm-check|ci-node-test-reporter)\.mjs$|scripts/(ci-split|ci-coverage-merge)\.js$|scripts/ci-test-times\.json$|\.github/workflows/ci(-mac)?\.yml$)' <<< "$files"; then
             echo "run=yes" | tee -a "$GITHUB_OUTPUT"
           else
-            echo "Nothing in core/, rulebook/, cloudflare/, screens/, the JavaScript engine, the week's screens or the core's checks changed."
+            echo "Nothing in core/, .cargo/, rulebook/, cloudflare/, screens/, the JavaScript engine, the week's screens or the core's checks changed."
             echo "run=no" | tee -a "$GITHUB_OUTPUT"
+          fi
+
+  worker-changes:
+    # Whether the online app's jobs run: when the core checks do, and when a file its tests read
+    # changes (scripts/__tests__/ci-worker-filter.test.js holds the list to what they read).
+    name: Whether this change needs the online app's checks
+    needs: core-changes
+    runs-on: ubuntu-24.04
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7
+        if: needs.core-changes.outputs.run == 'no'
+        with:
+          fetch-depth: 0
+      - name: Decide from the changed files
+        id: decide
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          CORE_RUN: ${{ needs.core-changes.outputs.run }}
+        run: |
+          if [ "$CORE_RUN" = "no" ] \
+            && files=$(git diff --name-only --no-renames "origin/$BASE_REF...HEAD") \
+            && ! grep -qE '^(force-app/|jest/|connect/|docs/(samples|licenses)/|skills/put-trial-online/|scripts/(build-connect\.js$|wording|style-drift|import-corpus/)|NOTICE$|LICENSE$|\.gitignore$)' <<< "$files"; then
+            echo "Nothing the online app or its tests read changed."
+            echo "run=no" | tee -a "$GITHUB_OUTPUT"
+          else
+            echo "run=yes" | tee -a "$GITHUB_OUTPUT"
           fi
 
   core-engine:
@@ -543,8 +571,8 @@ jobs:
     # The WebAssembly the Worker's tests and the page need, built once and shared with the jobs
     # below (the Worker's own copy, and the browser's, which says how a Generate is going as it goes).
     name: Cloudflare, WebAssembly built once
-    needs: core-changes
-    if: ${{ needs.core-changes.outputs.run != 'no' }}
+    needs: worker-changes
+    if: ${{ needs.worker-changes.outputs.run != 'no' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -598,8 +626,8 @@ jobs:
   cloudflare-checks:
     # Types, lint and what a week costs: run once, whatever the number of test parts.
     name: Cloudflare, types, lint and what a week costs
-    needs: [core-changes, cloudflare-build]
-    if: ${{ needs.core-changes.outputs.run != 'no' }}
+    needs: [worker-changes, cloudflare-build]
+    if: ${{ needs.worker-changes.outputs.run != 'no' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     defaults:
@@ -635,8 +663,8 @@ jobs:
     # parts balanced by the time each file took (scripts/ci-split.js, scripts/ci-test-times.json). A new
     # test file matches the pattern and goes to the lightest part; nobody lists it.
     name: Cloudflare Worker tests, part ${{ matrix.part }} of ${{ strategy.job-total }}
-    needs: [core-changes, cloudflare-build]
-    if: ${{ needs.core-changes.outputs.run != 'no' }}
+    needs: [worker-changes, cloudflare-build]
+    if: ${{ needs.worker-changes.outputs.run != 'no' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -706,7 +734,7 @@ jobs:
     needs:
       [
         once,
-        core-changes,
+        worker-changes,
         cloudflare-build,
         cloudflare-checks,
         cloudflare-tests
@@ -714,13 +742,13 @@ jobs:
     # Skipped only when "Which core checks" said this change doesn't need it (the job below reads
     # that). Otherwise it always runs: with a failed part it would be skipped, and a skipped job can
     # read as passed.
-    if: ${{ always() && needs.once.outputs.skip != 'yes' && needs.core-changes.outputs.run != 'no' }}
+    if: ${{ always() && needs.once.outputs.skip != 'yes' && needs.worker-changes.outputs.run != 'no' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - name: Every job passed
         env:
-          RESULTS: ${{ needs.core-changes.result }} ${{ needs.cloudflare-build.result }} ${{ needs.cloudflare-checks.result }} ${{ needs.cloudflare-tests.result }}
+          RESULTS: ${{ needs.worker-changes.result }} ${{ needs.cloudflare-build.result }} ${{ needs.cloudflare-checks.result }} ${{ needs.cloudflare-tests.result }}
         run: |
           echo "Which core checks / WebAssembly / types, lint and cost / test parts: $RESULTS"
           for r in $RESULTS; do
@@ -766,7 +794,7 @@ jobs:
         run: |
           if [ "$CORE_RUN" = "no" ] \
             && files=$(git diff --name-only --no-renames "origin/$BASE_REF...HEAD") \
-            && ! grep -qE '^(force-app/main/default/(lwc|staticresources)/|scripts/build-connect\.js$|NOTICE$)' <<< "$files"; then
+            && ! grep -qE '^(force-app/|jest/|connect/|docs/licenses/|scripts/(build-connect\.js$|wording|style-drift)|NOTICE$|LICENSE$|\.github/workflows/walk-screens\.yml$)' <<< "$files"; then
             echo "No screen, and nothing a screen asks Salesforce for, changed."
             echo "run=no" | tee -a "$GITHUB_OUTPUT"
           else
@@ -794,6 +822,7 @@ jobs:
         core-changes,
         core-engine,
         core-wasm,
+        worker-changes,
         cloudflare,
         screens-changes,
         real-screens
@@ -804,10 +833,12 @@ jobs:
         env:
           ONCE_RESULT: ${{ needs.once.result }}
           ALREADY: ${{ needs.once.outputs.skip }}
-          RESULTS: ${{ needs.jest.result }} ${{ needs.jest-namespaced.result }} ${{ needs.code-analyzer.result }} ${{ needs.connector.result }} ${{ needs.core-changes.result }} ${{ needs.screens-changes.result }}
+          RESULTS: ${{ needs.jest.result }} ${{ needs.jest-namespaced.result }} ${{ needs.code-analyzer.result }} ${{ needs.connector.result }} ${{ needs.core-changes.result }} ${{ needs.screens-changes.result }} ${{ needs.worker-changes.result }}
           # The core jobs may be skipped only when "Which core checks" said this change doesn't need them.
           CORE_RUN: ${{ needs.core-changes.outputs.run }}
-          CORE_RESULTS: ${{ needs.core-engine.result }} ${{ needs.core-wasm.result }} ${{ needs.cloudflare.result }}
+          CORE_RESULTS: ${{ needs.core-engine.result }} ${{ needs.core-wasm.result }}
+          WORKER_RUN: ${{ needs.worker-changes.outputs.run }}
+          WORKER_RESULT: ${{ needs.cloudflare.result }}
           SCREENS_RUN: ${{ needs.screens-changes.outputs.run }}
           SCREENS_RESULT: ${{ needs.real-screens.result }}
         run: |
@@ -817,7 +848,11 @@ jobs:
           fi
           RESULTS="$RESULTS $ONCE_RESULT"
           echo "LWC Jest / namespaced Jest / Code Analyzer / Connector on each system / which core checks: $RESULTS"
-          echo "Core engine on each system / as WebAssembly / Cloudflare Worker (needed: ${CORE_RUN:-unknown}): $CORE_RESULTS"
+          echo "Core engine on each system / as WebAssembly (needed: ${CORE_RUN:-unknown}): $CORE_RESULTS"
+          echo "Cloudflare Worker (needed: ${WORKER_RUN:-unknown}): $WORKER_RESULT"
+          if [ "$WORKER_RESULT" != "skipped" ] || [ "$WORKER_RUN" != "no" ]; then
+            RESULTS="$RESULTS $WORKER_RESULT"
+          fi
           echo "The real screens, walked (needed: ${SCREENS_RUN:-yes}): $SCREENS_RESULT"
           if [ "$SCREENS_RESULT" != "skipped" ] || [ "$SCREENS_RUN" != "no" ]; then
             RESULTS="$RESULTS $SCREENS_RESULT"

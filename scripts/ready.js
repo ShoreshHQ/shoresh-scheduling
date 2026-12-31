@@ -14,6 +14,8 @@
  * 2: refused before running.
  *
  *   npm run ready                      run what is not yet proved
+ *   npm run ready -- --piece           a piece's quick run on this Mac: no weekly cost, only the
+ *                                      Worker tests that name what changed; records no pass
  *   npm run ready -- --plan            only list it
  *   npm run ready -- --pr-body <file>  the pull request's text, for the old-name allowlist guard
  */
@@ -50,6 +52,10 @@ function workflowFilter(root, job) {
   const found = /grep -qE '([^']+)'/.exec(script);
   return found ? new RegExp(found[1]) : null;
 }
+
+/** Matches what either matches; null (so everything runs) if one of them wasn't found. */
+const eitherFilter = (a, b) =>
+  a && b ? { test: (file) => a.test(file) || b.test(file) } : null;
 
 /** The `npm run x` checks CI's two seconds-long jobs run, so a new one is picked up by itself. */
 function seconds(root) {
@@ -138,19 +144,58 @@ function jestUnits(changed, { root, tests, related }) {
 
 /**
  * The Worker's tests: all of them or none. Choosing files by what they import saved little and
- * missed moved files and files read as text. A skill's scripts count where a test names its folder.
+ * missed moved files and files read as text. `filter` is CI's own: what the Worker's jobs run for.
  */
-function workerUnits(changed, { root, tests, filter }) {
-  const text = tests.map((t) => read(path.join(root, t))).join("\n");
-  const reaches = changed.some(
-    (f) =>
-      ((!filter || filter.test(f)) &&
-        !/__tests__\/|\.md$|^cloudflare\/app\/test\//.test(f)) ||
-      /^docs\/.*(?<!\.md)$/.test(f) ||
-      (f.startsWith("skills/") &&
-        text.includes(f.split("/").slice(0, 2).join("/")))
+function workerUnits(changed, { tests, filter }) {
+  return new Set(changed.some((f) => !filter || filter.test(f)) ? tests : []);
+}
+
+/**
+ * A piece's quick pick (`--piece`): the changed Worker tests and those that name a changed file
+ * the Worker reads; all of them when core/ or a lockfile changed. Never proof for a push.
+ */
+function pieceWorkerUnits(changed, { root, tests, filter }) {
+  const read_ = changed.filter((f) => !filter || filter.test(f));
+  if (read_.some((f) => /^core\/|(^|\/)package-lock\.json$/.test(f)))
+    return new Set(tests);
+  const names = read_.map((f) => {
+    const name = path.basename(f);
+    return /\.[cm]?[jt]sx?$/.test(name) ? name.split(".")[0] : name;
+  });
+  return new Set(
+    tests.filter((t) => {
+      if (changed.includes(t)) return true;
+      const text = read(path.join(root, t));
+      return names.some((n) => text.includes(n));
+    })
   );
-  return new Set(reaches ? tests : []);
+}
+
+/**
+ * Why the installed packages in `dir` aren't the lockfile's, or "": a pass on old packages
+ * proves nothing. An optional package may be left out (another system's build of one).
+ */
+function staleInstall(root, dir = "") {
+  const lockfile = path.join(root, dir, "package-lock.json");
+  if (!fs.existsSync(lockfile)) return "";
+  const want = readJson(lockfile).packages || {};
+  const have = readJson(
+    path.join(root, dir, "node_modules/.package-lock.json")
+  ).packages;
+  const same = (a, b) => a.version === b.version && a.integrity === b.integrity;
+  const wrong =
+    !have ||
+    Object.entries(want).some(([name, entry]) =>
+      !name.startsWith("node_modules/")
+        ? false
+        : have[name]
+          ? !same(entry, have[name])
+          : !(entry.optional || entry.devOptional || entry.peer || entry.link)
+    ) ||
+    Object.keys(have).some((name) => !want[name]);
+  return wrong
+    ? `the installed packages aren't package-lock.json's: ${dir ? `cd ${dir} && ` : ""}npm ci`
+    : "";
 }
 
 /** Walk test files that name a changed screen: run by hand, or all of them on GitHub. */
@@ -535,7 +580,7 @@ function pieces(ctx) {
   );
 
   // The Rust core.
-  const core = (f) => /^(core|rulebook)\//.test(f);
+  const core = (f) => /^(core|rulebook|\.cargo)\//.test(f);
   const inCore = (f) => f.startsWith("core/");
   const cargo = (...args) => ["cargo", args, { cwd: "core" }];
   const clippy = (...more) =>
@@ -571,10 +616,10 @@ function pieces(ctx) {
   // The online app (cloudflare/).
   const cloud = (f) =>
     ctx.relevant([f]).length > 0 &&
-    (!ctx.filters.core || ctx.filters.core.test(f));
+    (!ctx.filters.worker || ctx.filters.worker.test(f));
   const installed = () =>
     fs.existsSync(path.join(root, "cloudflare/node_modules"))
-      ? ""
+      ? staleInstall(root, "cloudflare")
       : "install it first: cd cloudflare && npm ci";
   const wasm = [
     ["./build-wasm.sh", [], { cwd: "core" }],
@@ -609,7 +654,8 @@ function pieces(ctx) {
   for (const [kind, script] of [
     ["cloudflare types", "types"],
     ["cloudflare lint", "lint"],
-    ["what a week costs", "measure"]
+    // Left out of a piece's quick run (`--piece`): the batch's full run has it.
+    ...(ctx.piece ? [] : [["what a week costs", "measure"]])
   ]) {
     check(kind, cloud, {
       heavy: true,
@@ -621,7 +667,8 @@ function pieces(ctx) {
     kind: "worker",
     heavy: true,
     here: installed,
-    select: (files) => ctx.workerUnits(files),
+    select: (files) =>
+      ctx.piece ? ctx.pieceWorkerUnits(files) : ctx.workerUnits(files),
     steps: () => wasm,
     each: testFile
   });
@@ -805,6 +852,10 @@ function context(root, main, prBody) {
   const split = require(path.join(root, "scripts/ci-split.js"));
   const filters = {
     core: workflowFilter(root, "core-changes"),
+    worker: eitherFilter(
+      workflowFilter(root, "core-changes"),
+      workflowFilter(root, "worker-changes")
+    ),
     screens: workflowFilter(root, "screens-changes")
   };
   let onlyNewScripts;
@@ -862,7 +913,13 @@ function context(root, main, prBody) {
       workerUnits(relevant(files), {
         root,
         tests: (workerTests ??= split.universe("cloudflare", root)),
-        filter: filters.core
+        filter: filters.worker
+      }),
+    pieceWorkerUnits: (files) =>
+      pieceWorkerUnits(relevant(files), {
+        root,
+        tests: (workerTests ??= split.universe("cloudflare", root)),
+        filter: filters.worker
       }),
     hasAnalyzer: () => {
       if (analyzer === undefined) analyzer = analyzerInstalled();
@@ -888,10 +945,12 @@ function refusal(root, { fetch = true } = {}) {
   } catch {
     return "main isn't merged in: git merge origin/main, then run this again";
   }
-  return "";
+  return staleInstall(root);
 }
 
 const NO_LOCK = "the heavy lock wasn't got";
+const NOT_PROOF =
+  "NOT a proof for pushing (--piece): nothing is recorded; run npm run ready on the batch.";
 
 /** What a piece took the last time it passed here. */
 function lastTime(last) {
@@ -929,6 +988,8 @@ async function main(argv, root, make = context, work = pieces) {
   const changed = diffNames(root, base.commit, "HEAD");
   const ctx = make(root, mainSha, prBody);
   ctx.changed = changed;
+  ctx.piece = argv.includes("--piece");
+  if (ctx.piece) console.log(NOT_PROOF);
   const dir = recordDir(root);
   const passesFile = path.join(dir, "units.json");
   const timesFile = path.join(dir, "times.json");
@@ -963,6 +1024,11 @@ async function main(argv, root, make = context, work = pieces) {
       // never got it: there is nothing of ours to let go
     }
   };
+  // A reader that went away (`npm run ready | head`) must not end this with the lock held.
+  for (const stream of [process.stdout, process.stderr]) {
+    stream.on("error", () => {});
+  }
+  process.on("exit", release);
   let stopped = false;
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
     process.on(signal, async () => {
@@ -1047,7 +1113,7 @@ async function main(argv, root, make = context, work = pieces) {
       holding = true;
       const what = "ready: its heavy steps";
       if ((await ctx.sh("bash", [lock, "wait", name, what])) !== true) {
-        holding = false;
+        release();
         refused = true;
         return false;
       }
@@ -1135,6 +1201,10 @@ async function main(argv, root, make = context, work = pieces) {
     console.log("\nNot ready: no record written, so a push is refused.");
     return 1;
   }
+  if (ctx.piece) {
+    console.log(`\nThe piece's checks passed. ${NOT_PROOF}`);
+    return 0;
+  }
   writeJson(path.join(dir, "pass", `${tree}.json`), {
     tree,
     commit,
@@ -1163,6 +1233,8 @@ module.exports = {
   VERSION,
   jestUnits,
   workerUnits,
+  pieceWorkerUnits,
+  staleInstall,
   walksFor,
   walkAdvice,
   unproved,

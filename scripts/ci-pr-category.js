@@ -27,6 +27,8 @@ const NO_ORG_EFFECT = [
   // deploys (sfdx-project.json), so neither can affect an Apex test. CI's core and Jest jobs
   // check them.
   /^core\//,
+  // How cargo runs on this Mac (the turn its tests take).
+  /^\.cargo\//,
   /^rulebook\//,
   // The Cloudflare part (cloudflare/README.md): its own program, never deployed to Salesforce.
   /^cloudflare\//,
