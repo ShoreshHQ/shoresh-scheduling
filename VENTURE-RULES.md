@@ -46,8 +46,11 @@ camp or community organization runs today (step 3). The strategy lives in the wi
   (Greg, 2026-10-16, 2026-12-30).
 - **No agent comments on a pull request**, in any form: when something is wrong, fix it, or send
   it to whoever is fixing it (Greg, 2026-12-30).
+- **One test run at a time on this Mac, across all sessions** (Greg, 2026-12-30): every test run,
+  one file included, and every heavy build goes through `skills/helper-brief/heavy-lock.sh run`;
+  the worker limits still apply.
 - Helpers are for build pieces, independent review, and noisy searches, split by what each
-  needs to know, never by job title. At most 2 to 4 at once run builds or long tests on this Mac;
+  needs to know, never by job title. At most 2 to 4 that build or test on this Mac at once;
   helpers whose heavy work runs on GitHub, or who only read, don't count.
 - **Pause to look at the architecture at set points** (Greg, 2026-12-24: "every now and again we need
   to pause and make sure that our architecture and the system around the code base and the way that
@@ -59,9 +62,13 @@ camp or community organization runs today (step 3). The strategy lives in the wi
   `skills/helper-brief/helper-rules.md` before anything else. The coordinator checks its report
   says what each skill changed.
 - A helper quiet for 30 minutes gets its PR's CI checked by the coordinator (2026-11-01: a failure
-  sat unseen for 4 hours). While work runs, Greg gets one plain line at least every 45 minutes:
-  what finished, what is running, and what it is waiting for (2026-12-24: Greg had to ask three
-  times in a week).
+  sat unseen for 4 hours).
+- While work runs, Greg gets one plain line every 45 minutes (what finished, what is running, what it
+  waits for); otherwise a message only for a decision, a finished piece or a correction, and each
+  question once (2026-12-24, 12-30).
+- **Greg's corrections travel** (2026-12-30): whoever hears one records his exact words, adds no
+  exception and tells the coordinator, who tells every running session and fixes the rule at its
+  source in the same step.
 - **A failure that costs a round leaves something behind.** Whoever fixes it also stops that kind of
   failure from coming back, in the same PR or a linked one: a check where one can catch it, otherwise one line in the
   right rules file. The PR says which. A one-off outside our control (GitHub down) is only noted
@@ -78,10 +85,10 @@ camp or community organization runs today (step 3). The strategy lives in the wi
 - The AI-parity end test comes once every AI action is built: Claude drives ChatGPT through the
   Shoresh connector on a synthetic camp (Greg, 2026-12-05; Hermes is unused). Per-PR helpers skip
   synthetic live checks.
-- When filtering Jest output, keep the `Test Suites:` line: a suite that fails to load shows no
-  failing test. A test counts as cover only if it goes through the tool itself, and a failure is
-  "load" only if the same test passes in CI. A long background job gets its own time limit and
-  stops the processes it started.
+- "Passed", "removed" or "done" quotes the command's own result line (2026-12-30); for Jest that is
+  `Test Suites:`, since a suite that fails to load shows no failing test. A test counts as cover only
+  if it goes through the tool itself, and a failure is "load" only if the same test passes in CI. A
+  long background job gets its own time limit and stops the processes it started.
 
 ## Product principles (carry into every Shoresh product)
 

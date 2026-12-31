@@ -201,7 +201,6 @@ case "$1" in
       first=""
       [ "${#LIVE[@]}" -gt 0 ] && first=", first: $(sed -n 3p "${LIVE[0]}")"
       echo "${#LIVE[@]} waiting$first" >&2
-      echo "A browser walk or pictures? Run it on GitHub now, about 8 minutes: skills/walk-the-screens" >&2
       echo "To be served in turn instead: heavy-lock.sh run $2 \"what for\" -- command, in the background" >&2
       exit 1
     fi

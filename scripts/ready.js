@@ -936,7 +936,18 @@ async function main(argv, root, make = context, work = pieces) {
   const lock =
     ctx.lock || path.join(__dirname, "../skills/helper-brief/heavy-lock.sh");
   const name = `ready-${path.basename(root).replace(/[^A-Za-z0-9._-]/g, "-")}-${process.pid}`;
+  // Taken with `wait`, the turn records this process, so the tests run under it are let through.
   let holding = false;
+  let since = 0;
+  const turnMs = ctx.turnMs ?? 15 * 60 * 1000;
+  const othersWait = () => {
+    try {
+      execFileSync("bash", [lock, "waiting"], { stdio: "pipe" });
+      return true;
+    } catch {
+      return false;
+    }
+  };
   const release = () => {
     if (!holding) return;
     holding = false;
@@ -1013,9 +1024,31 @@ async function main(argv, root, make = context, work = pieces) {
         for (const unit of todo) console.log(`      ${unit}`);
       }
     }
-    // One turn on the Mac covers every heavy step, from the first to the last of them.
+    // One turn on the Mac covers every heavy step, from the first to the last of them. Past about
+    // 15 minutes with others waiting, it is let go between two steps and asked for again.
     const lastHeavy = rows.findLastIndex((row) => row.piece.heavy);
     let refused = false;
+    const turn = async () => {
+      if (refused) return false;
+      if (holding && Date.now() - since >= turnMs && othersWait()) {
+        console.log(
+          "\nOthers are waiting and this turn is long: joining again."
+        );
+        release();
+      }
+      if (holding) return true;
+      // Waited for like any command, so a stop signal ends the wait too.
+      holding = true;
+      const what = "ready: its heavy steps";
+      if ((await ctx.sh("bash", [lock, "wait", name, what])) !== true) {
+        holding = false;
+        refused = true;
+        return false;
+      }
+      since = Date.now();
+      return true;
+    };
+    const inTurn = async (...step) => (await turn()) && ctx.sh(...step);
     const doing = planOnly ? [] : rows;
     for (const [at, { piece, left, name: label }] of doing.entries()) {
       const todo = left();
@@ -1024,20 +1057,14 @@ async function main(argv, root, make = context, work = pieces) {
       } else if (piece.heavy && refused) {
         notHere.push({ label: label(todo), why: NO_LOCK, blocks: true });
       } else {
-        if (piece.heavy && !holding) {
-          // Waited for like any command, so a stop signal ends the wait too.
-          holding = true;
-          const what = "ready: all its heavy steps";
-          if ((await ctx.sh("bash", [lock, "wait", name, what])) !== true) {
-            holding = false;
-            refused = true;
-            notHere.push({ label: label(todo), why: NO_LOCK, blocks: true });
-            continue;
-          }
+        if (piece.heavy && !(await turn())) {
+          notHere.push({ label: label(todo), why: NO_LOCK, blocks: true });
+          continue;
         }
         console.log(`\n=== ${label(todo)}`);
         const began = Date.now();
-        const { ok, passed: good } = await runPiece(piece, todo, ctx.sh);
+        const sh = piece.heavy ? inTurn : ctx.sh;
+        const { ok, passed: good } = await runPiece(piece, todo, sh);
         if (!unchanged()) {
           failed.push(`${label(todo)}: the tree changed while it ran`);
           break;
@@ -1053,6 +1080,8 @@ async function main(argv, root, make = context, work = pieces) {
           times[piece.kind] = { seconds: took, files: todo.length };
           writeJson(timesFile, times);
           passed.push(label(todo));
+        } else if (piece.heavy && refused) {
+          notHere.push({ label: label(todo), why: NO_LOCK, blocks: true });
         } else {
           failed.push(
             `${label(todo)}: npm run ready -- --only "${piece.kind}"`

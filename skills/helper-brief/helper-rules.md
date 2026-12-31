@@ -4,34 +4,24 @@ Your brief says what to do; this says how. `VENTURE-RULES.md` and `CLAUDE.md` st
 
 ## Before you start
 
-- Never comment on or review a pull request, in any form (`VENTURE-RULES.md`, "How the work runs").
 - Load the skills your brief names. Your report says what each one changed.
 - Work in your own worktree, in the shared `worktrees/` folder beside the repo, made from the commit
   in your brief. A reviewer's is detached (`git worktree add --detach <folder> <sha>`), and it
-  changes no branch and posts nothing. It pushes nothing but a `wip/` branch for
-  `skills/walk-the-screens`, which it deletes after.
+  changes no branch and pushes nothing.
 - Make your own folder with `mktemp -d` inside the scratchpad and keep every loose file there.
   Helpers share the scratchpad and have overwritten each other's files.
 
 ## On this Mac
 
 - `source ~/.profile` first. Rust: `-j 2` on the command and `--test-threads=2`. Jest:
-  `--maxWorkers=2`. Node suites one file at a time: `node --test --test-concurrency=1 <file>`.
-  There is no `timeout` command.
-- One heavy job at a time across all sessions. Before a Rust build, a WebAssembly build or browser
-  tests: `skills/helper-brief/heavy-lock.sh wait <your worktree's name> "what for"`, run in the
-  background: it joins the line, first come first served, and its end wakes you with the lock yours.
-  Go on with other work or end your turn; don't ask again whether it is your turn (`take` is for when
-  nobody is waiting, and never jumps the line). Two jobs in one worktree need two names. After:
-  `skills/helper-brief/heavy-lock.sh release <the same name>`.
-- `wait` ends 0: the lock is yours, and only 0 means go. 3: the holder looks gone, has had it for
-  hours, or the lock has no name: tell the coordinator and don't retry. Anything else: not yours.
-- Run nothing heavy until `wait` or `take` has given it to you, and never remove the lock by hand:
-  `release` refuses one that isn't yours (2026-12-25: a helper still waiting removed another's, and
-  two heavy runs overlapped). If its holder looks gone, tell the coordinator, who alone clears it,
-  after checking that the named helper and its job have ended.
-- Hold the lock for one job at a time, never across a gap, so others can take a turn (2026-12-24: a
-  held lock looked abandoned for 16 minutes while three helpers waited).
+  `--maxWorkers=2`. Node tests one file at a time, in `cloudflare/`:
+  `node --test --import ./test/limit.ts --test-concurrency=1 <file>`. There is no `timeout` command.
+- Tests and heavy builds take turns (`VENTURE-RULES.md`): run each as
+  `skills/helper-brief/heavy-lock.sh run <your worktree's name> "what for" [--minutes N] -- <command>`,
+  in the background; it waits in line and lets go by itself, and the script's header says the rest.
+  `npm run ready` takes its own turns: run it on its own. Exit 3: tell the coordinator, don't retry.
+- Never remove the lock by hand. If its holder looks gone, tell the coordinator, who alone clears it,
+  after checking that the named helper and its job have ended (2026-12-25: two heavy runs overlapped).
 - Before deleting a folder held in a variable, make sure it was made: `D=$(mktemp -d) || exit 1`, then
   `rm -rf "${D:?}"` (2026-12-25: a clean-up line, stopped before it ran, would have deleted the home
   folder had its temporary folder not been made).
@@ -45,14 +35,9 @@ Your brief says what to do; this says how. `VENTURE-RULES.md` and `CLAUDE.md` st
 - Long random-camp runs and batches of planted mistakes in the Rust core run once, on the final
   code, on GitHub: `skills/engine-proof`. A reviewer writes the patches in its own folder and gives
   the coordinator that folder and the command.
-- The full browser walk of the real screens runs on GitHub too, from the pushed branch:
-  `skills/walk-the-screens`. So do pictures of a screen and a reviewer's look in a browser: push a
-  `wip/` branch, run it there, download the pictures, then delete the branch (2026-12-25, twice in a
-  day: five or more helpers queued up to an hour for the Mac's lock instead). Under the lock, run
-  only the one walk you are writing.
-- A new walk test passes here first, on its own (`--test-name-pattern`), and so does the mistake planted
-  to prove it: a full walk on GitHub is for the real branch, not for finding out where a test should look
-  (2026-12-26: four rounds of three full walks went into one button's measurement).
+- Browser walks and pictures of a screen: write and fix them here, a new walk test on its own
+  (`--test-name-pattern`) with the mistake planted to prove it. `skills/walk-the-screens` says when
+  one may run on GitHub.
 - When a change alters what another open branch's walk expects, walk the two joined before you say
   READY, and name the changed step in your report.
 - Plant mistakes only in a clean copy, one at a time, never in working files. Make the
@@ -76,11 +61,7 @@ Greg, 2026-12-30: each check runs once, and nothing goes to GitHub that could fa
 confirms a change; it is not where we find out it is broken (`docs/ci-setup.md`, "Run once").
 
 - Current `main` merged in, everything committed, then `npm run ready`. Push only when it says
-  Ready. It takes the lock itself, so don't hold it. It doesn't run Windows, Linux, the Apex tests or
-  the full browser walk, and it names them; a walk it names for your screen is worth running alone.
-- While building in `cloudflare/` or `screens/`, check types and lint only with the two whole
-  commands, run in `cloudflare/`: `npm run types` and `npm run lint` (one `tsc -p` leaves out
-  `screens/`, 2026-12-30). `ready` runs both.
+  Ready. It names what only GitHub can check; run a walk it names for your screen here.
 - It runs everything it picked and lists every failure at once, each with the command that reruns
   it. Fix and rerun here until it passes; only then push. After three rounds on the same failure,
   stop patching and find the cause.
@@ -128,10 +109,9 @@ confirms a change; it is not where we find out it is broken (`docs/ci-setup.md`,
   (2026-12-25: 148 of 348 notices to the coordinator said only "still waiting").
 - The connector's copy is built, not committed. Run `node scripts/build-connect.js --bump` only when
   `connect/__tests__/build.test.js` says its version is behind, in one last commit of its own (it
-  changes `connect/extension/version.json` and `Connector.resource-meta.xml`). Run `connect/__tests__`
-  whenever you touch `connect/`, a screen module the connector loads, or the `lwc` library. Leave the
-  number the script gives it: the batch settles it once (2026-12-25: it clashed at every join; on a
-  clash take main's two files and run `--bump` again).
+  changes `connect/extension/version.json` and `Connector.resource-meta.xml`). Leave the number the
+  script gives it: the batch settles it once (2026-12-25: it clashed at every join; on a clash take
+  main's two files and run `--bump` again).
 
 Report, most important first: the pull request and commit (copied from git's output); what a camp
 person can now do; what was planted and what caught it; choices someone should know about; what was

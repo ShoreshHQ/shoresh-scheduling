@@ -382,6 +382,7 @@ describe("CI-13: when a pass is recorded", () => {
       },
       // A stand-in for the lock script, which writes down what it is asked.
       lock: process.env.LOCKSTUB || undefined,
+      turnMs: process.env.TURN_MS ? Number(process.env.TURN_MS) : undefined,
       ...ready.runner(process.cwd())
     });
     const node = (code) => ["node", ["-e", code]];
@@ -617,7 +618,7 @@ describe("CI-13: when a pass is recorded", () => {
       const log = path.join(root, "log");
       fs.writeFileSync(
         stub,
-        'echo "$1" >>"$LOCKLOG"\n[ "$1" != wait ] || exit "${REFUSE:-0}"\n'
+        'echo "$1" >>"$LOCKLOG"\n[ "$1" != waiting ] || exit "${NOBODY:-0}"\n[ "$1" != wait ] || exit "${REFUSE:-0}"\n'
       );
       fs.rmSync(log, { force: true });
       const env = { LOCKSTUB: stub, LOCKLOG: log, HEAVY: heavy, ...more };
@@ -669,6 +670,41 @@ describe("CI-13: when a pass is recorded", () => {
         "- files (2 files): the heavy lock wasn't got"
       );
       expect(record()).toBe(false);
+    });
+
+    it("past its time, joins the line again between two steps when others wait", () => {
+      const { log } = turn("pass", "second,files", { TURN_MS: "0" });
+      expect(log.filter((l) => !["coverage", "jest"].includes(l))).toEqual([
+        "first",
+        "wait",
+        "waiting",
+        "release",
+        "wait",
+        "second",
+        "waiting",
+        "release",
+        "wait",
+        "waiting",
+        "release",
+        "wait",
+        "file-x",
+        "waiting",
+        "release",
+        "wait",
+        "file-y",
+        "release"
+      ]);
+    });
+
+    it("past its time, keeps the turn while nobody waits", () => {
+      const { log } = turn("pass", "second,files", {
+        TURN_MS: "0",
+        NOBODY: "1"
+      });
+      expect(log.filter((l) => l === "wait" || l === "release")).toEqual([
+        "wait",
+        "release"
+      ]);
     });
 
     it("lets go when a step throws", () => {

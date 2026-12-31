@@ -68,7 +68,7 @@ How the coordinator puts a batch in:
    coordinator merges a green batch with `--admin` (Greg, 2026-12-16: "Yes to you doing it"). That
    skips no check: P1 requires none, P2 can't be skipped, and the merge guard on Greg's Mac still refuses a batch until every check
    has reported and passed. If it is behind `main`, merge `main` in and let the checks run again. Each pull request in it shows as
-   merged, since its commits are now on main; close any that doesn't, without a comment: the batch's description lists the pieces.
+   merged, since its commits are now on main; close any that doesn't: the batch's description lists the pieces.
 5. Red: find which change broke it, remake the batch without it, and send it back to its track.
    A change pushed again after joining a batch also means remaking the batch.
 
@@ -226,9 +226,9 @@ when the change reaches the online app, changed walk tests, the Rust core's form
 tests, and Code Analyzer on changed files where it is installed. A change it can't place runs a
 whole suite; so does a file moved, renamed or deleted. It first prints what it will run and what
 each took last time, then runs one command at a time under the Mac's limits. It waits for the heavy
-lock once, before its first heavy step, keeps that one turn until its last, and lets go then, after
-a failure too, or on a stop, which first ends what it started. Don't take the lock yourself before
-running it. A pass is remembered for each piece with the tree it passed on and which `ready` made it
+lock before its first heavy step and lets go after its last, after a failure too, or on a stop,
+which first ends what it started; past about 15 minutes with others waiting, it joins the line again
+between two steps. A pass is remembered for each piece with the tree it passed on and which `ready` made it
 (in `.git/ready/`, never committed), so after a fix only what the fix can affect runs again. Only a
 run where everything passed records the commit. It never counts as passed what it can't run: Windows
 and Linux, the Apex compile and tests, the full browser walk, and the core's long random camps and
@@ -678,8 +678,8 @@ part of others' work has no licence to ship. Each test file, and the job, has a 
 test files are shared among three machines at once (`WALK_PART`), and the pictures are the run's
 `real-screens-pictures-1` to `-3`. It runs when the core jobs do and also when
 any screen (`lwc/`) or static resource changes ("Whether this change needs the real screens' walk"), and counts in "LWC Jest and Code Analyzer".
-Its steps are in `.github/workflows/walk-screens.yml`, which anyone can also start alone on a pushed
-branch (`skills/walk-the-screens`).
+Its steps are in `.github/workflows/walk-screens.yml`; when a piece may start it alone is in
+`skills/walk-the-screens`.
 
 ## Real-browser accessibility check (by hand, not in CI)
 

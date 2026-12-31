@@ -1,13 +1,18 @@
 ---
 name: walk-the-screens
-description: Walk the full app's real screens in a browser on GitHub's Linux runners (about 4 minutes) instead of queueing for the shared Mac's one heavy job. Use to run a walk you are writing or fixing, or to get pictures of a screen or a look in a browser, before a pull request exists. The pull request's own checks walk everything once, so don't run it just to repeat them.
+description: Walk the full app's real screens in a browser on GitHub's Linux runners (about 4 minutes). Use when a walk, or pictures of a screen, already pass on this Mac and the piece needs its one run on GitHub.
 ---
 
 # Walk the real screens on GitHub
 
+"A piece may run once on GitHub, and only after passing here" (Greg, 2026-12-30). Write and fix a
+walk, or a screen's pictures, on the Mac in a turn (`heavy-lock.sh run`). Then the piece has one run
+here, on a commit that passed `npm run ready`; the whole walk runs once more on the batch, as its
+pull request's own check.
+
 `.github/workflows/walk-screens.yml` builds the browser's core and the app from a pushed branch and
-runs `npm run app:test` in the runner's Chrome, on three machines that each take a third of the test files: the same job CI runs on a pull request. Free for this
-public repository, no secrets, nothing goes online.
+runs `npm run app:test` in the runner's Chrome, on three machines that each take a third of the test
+files. Free for this public repository, no secrets, nothing goes online.
 
 1. Commit, read the commit's diff for anything planted, and push it to a throwaway branch,
    `git push origin HEAD:wip/walk-<name>` (delete it after: `git push origin :wip/walk-<name>`). No pull
@@ -20,8 +25,6 @@ public repository, no secrets, nothing goes online.
 5. If it fails: `gh run view <id> --log-failed`
 6. Look at the pictures: `gh run download <id> --pattern 'real-screens-pictures-*' --dir <a new folder>` (a folder for each part)
 
-Report the run's id and commit. A walk proves only the commit it ran on.
-
-A new or changed walk is run at least once, and seen passing, before its branch is called ready: one never run has only been written (2026-12-25: a walk waited for a "Saved" its screen never shows, and two branches failed on it).
-
-On the Mac, under the lock, run only the one walk you are writing or fixing, for minutes at a time.
+Report the run's id and commit. A walk proves only the commit it ran on. A walk never seen passing
+has only been written (2026-12-25: a walk waited for a "Saved" its screen never shows, and two
+branches failed on it).
