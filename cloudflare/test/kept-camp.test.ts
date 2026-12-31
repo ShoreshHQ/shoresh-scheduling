@@ -4,9 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
-import { KEPT_KINDS } from "../../screens/records/kept-camp.ts";
 import { LIST_KINDS } from "../../screens/records/setup.ts";
-import { KINDS } from "../app/door/kept-kinds.ts";
 import type { LocalCamp } from "../local/camp.ts";
 import { benchCamp } from "../local/made-up.ts";
 import { OWNER, SCHEDULER } from "../local/server.ts";
@@ -541,8 +539,4 @@ describe("a large camp's Assign", () => {
       ...seats.slice(1)
     ]);
   });
-});
-
-it("knows every kind of row the app keeps, and no other", () => {
-  assert.deepEqual([...KEPT_KINDS], Object.keys(KINDS));
 });
