@@ -39,6 +39,7 @@ import { ByHand, type Placeable, type Step } from "./by-hand.ts";
 import { checksOf, type Checks, type WhyAnswer } from "./checks.ts";
 import { dayNamesOf } from "./days.ts";
 import {
+  DONE_UNSHOWN,
   needsFreshPage,
   notGenerated,
   notOpened,
@@ -389,6 +390,7 @@ export function openWeek(
       return;
     }
     const { said, isLost } = queue;
+    const isUnshown = said?.unshown === true;
     const now = queue.week;
     const isAnother = now !== week;
     week = now;
@@ -400,9 +402,10 @@ export function openWeek(
         tone: said.tone,
         words: said.words,
         needsFreshPage:
-          said.failure !== undefined && needsFreshPage(said.failure)
+          isUnshown ||
+          (said.failure !== undefined && needsFreshPage(said.failure))
       },
-      can: isLost && !isReading ? ["reload"] : []
+      can: (isLost || isUnshown) && !isReading ? ["reload"] : []
     });
     if (isAnother) {
       checksByHand(now).then(
@@ -418,17 +421,22 @@ export function openWeek(
 
   // Nothing else can be started while this or a save goes on, so neither is ever late.
   async function read(
-    saying = (now: OpenedState): string => `${now.week} as saved now.`
+    saying = (now: OpenedState): string => `${now.week} as saved now.`,
+    /** Shown if it can't be read, in place of saying the week couldn't be opened. */
+    instead?: () => void
   ): Promise<void> {
     isReading = true;
     try {
-      await readNow(saying);
+      await readNow(saying, instead);
     } finally {
       isReading = false;
     }
   }
 
-  async function readNow(saying: (now: OpenedState) => string): Promise<void> {
+  async function readNow(
+    saying: (now: OpenedState) => string,
+    instead?: () => void
+  ): Promise<void> {
     const again = state.is === "open";
     // A week already on the screen stays there until its newer self is read.
     show(
@@ -439,6 +447,10 @@ export function openWeek(
     // Changes by hand still on their way are in what is read.
     await queue?.settled();
     const failed = (failure: Failure): void => {
+      if (instead !== undefined) {
+        instead();
+        return;
+      }
       show({
         is: "notOpened",
         words: notOpened(failure),
@@ -478,6 +490,22 @@ export function openWeek(
       can: []
     });
     const reply = await records.save(change);
+    /** Done, but not to be shown: what was built stays on the screen, and nothing sends it again. */
+    const unshown = (): void => {
+      show({
+        ...built,
+        said: {
+          tone: "problem",
+          words: DONE_UNSHOWN,
+          needsFreshPage: true
+        },
+        can: ["reload"]
+      });
+    };
+    if ("unshown" in reply) {
+      unshown();
+      return;
+    }
     if ("failure" in reply) {
       const { failure } = reply;
       const changed = failure.kind === "changedSince";
@@ -498,7 +526,7 @@ export function openWeek(
     };
     if (reply.answer.seen === change.seen) {
       // It was there already, and may have locks on it since that aren't on this screen.
-      await read(generated);
+      await read(generated, unshown);
       return;
     }
     const now = withSaved(from.opened, change);

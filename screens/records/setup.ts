@@ -13,7 +13,7 @@
  * - A week already started or built is never changed by a change to setup. It goes only with its week
  *   or its program.
  */
-import type { Answer } from "./failure.ts";
+import type { Answer, Saving } from "./failure.ts";
 import {
   campWord,
   MANY,
@@ -49,8 +49,14 @@ export interface CampSetup {
   read(what: SetupToRead): Promise<Answer<OpenedSetup>>;
   /** How many schedules a row is in, or would take with it: what deleting it asks about first. */
   uses(of: UsesToRead): Promise<Answer<Uses>>;
-  save(change: SetupChange): Promise<Answer<SetupSaved>>;
+  save(change: SetupChange): Promise<Saving<SetupSaved>>;
   /** Starts a program's week from blank. One already started stays as it is. */
+  startWeek(week: WeekToStart): Promise<Saving<WeekStarted>>;
+}
+
+/** Setup kept where the screen runs: a save's answer is always read (`RecordsKeptHere`). */
+export interface SetupKeptHere extends CampSetup {
+  save(change: SetupChange): Promise<Answer<SetupSaved>>;
   startWeek(week: WeekToStart): Promise<Answer<WeekStarted>>;
 }
 

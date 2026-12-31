@@ -7,7 +7,7 @@
  * rule says it.
  */
 import assert from "node:assert/strict";
-import type { Answer, Failure } from "../failure.ts";
+import type { Saving, Failure } from "../failure.ts";
 import { newSeason } from "../new-season.ts";
 import type { CampRecords, Day } from "../records.ts";
 import {
@@ -74,7 +74,7 @@ export function changeOf(
   return { what: "setup", season: opened.season.id, seen: opened.seen, rows };
 }
 
-export function answerOf<T>(answer: Answer<T>): T {
+export function answerOf<T>(answer: Saving<T>): T {
   assert.ok("answer" in answer, JSON.stringify(answer));
   return answer.answer;
 }

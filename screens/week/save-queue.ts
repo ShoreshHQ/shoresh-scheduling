@@ -5,6 +5,8 @@
  * - Nothing waiting is lost: one that can't be made is said, and the rest go on (LOCK-4.4). Only
  *   when a save fails, or can't be told from one that didn't, are those after it not sent; that is
  *   said too, and the week is read again (CORE-6.25).
+ * - A save answered as done is done, though its answer or the week can't be read: that is said, it is
+ *   never sent again, and the changes behind it are sent (CORE-6.25).
  * - A cell someone else changed is asked about, never written over (LOCK-4.4). A cell they locked
  *   stays (LOCK-4.13).
  * - A Lock or Unlock is about cells the person sees, all at once. One that waited while someone
@@ -20,7 +22,7 @@ import {
   withRuns,
   notesAfter
 } from "../records/edited.ts";
-import type { Answer, Failure } from "../records/failure.ts";
+import type { Failure, Saving } from "../records/failure.ts";
 import type {
   Change,
   Day,
@@ -51,7 +53,12 @@ import {
   type Intent,
   type Plan
 } from "./conflict.ts";
-import { CHANGED_SINCE, notChanged, notLocked } from "./failures.ts";
+import {
+  DONE_UNSHOWN,
+  notChanged,
+  notLocked,
+  notLockedUnread
+} from "./failures.ts";
 import { History, undone, type KeptStep, type KeptStretch } from "./history.ts";
 import type { LockChoice } from "./offers.ts";
 import { takenBack, type Stretch } from "./runs.ts";
@@ -72,10 +79,12 @@ export interface Said {
   readonly tone: "done" | "problem";
   readonly words: string;
   readonly failure?: Failure;
+  /** A save was done and can't be shown: only the page loaded again helps (CORE-6.25). */
+  readonly unshown?: boolean;
 }
 
 export interface QueueNeeds {
-  readonly save: (change: Change) => Promise<Answer<Saved>>;
+  readonly save: (change: Change) => Promise<Saving<Saved>>;
   /** The week as it is saved now, or null when it can't be read. */
   readonly read: () => Promise<Week | null>;
   /** What the checks say of `after` and didn't of `before`, in a line; null for nothing. */
@@ -224,8 +233,10 @@ export class SaveQueue {
   } | null = null;
   #said: Said | null = null;
   #sending: Promise<void> | null = null;
-  /** The week couldn't be read after a save that failed: what is saved isn't known. */
+  /** The week couldn't be read after a save: what is saved isn't known. */
   #isLost = false;
+  /** It couldn't after a save that was done, so a waiting Lock would be from an older week. */
+  #isUnread = false;
 
   constructor(needs: QueueNeeds, week: Week) {
     this.#needs = needs;
@@ -275,6 +286,7 @@ export class SaveQueue {
     this.#saved = week;
     this.#said = null;
     this.#isLost = false;
+    this.#isUnread = false;
     this.#showWaiting();
   }
 
@@ -337,19 +349,37 @@ export class SaveQueue {
     }
   }
 
-  #say(tone: Said["tone"], words: string, failure?: Failure): void {
-    this.#said = { tone, words, ...(failure !== undefined && { failure }) };
+  #say(
+    tone: Said["tone"],
+    words: string,
+    failure?: Failure,
+    unshown = false
+  ): void {
+    this.#said = {
+      tone,
+      words,
+      ...(failure !== undefined && { failure }),
+      ...(unshown && { unshown })
+    };
     this.#needs.changed();
   }
 
   /** Queue news a person hasn't acted on is added to, never talked over. */
-  #tell(words: string, failure?: Failure): void {
+  #tell(words: string, failure?: Failure, unshown = false): void {
     const before = this.#said?.tone === "problem" ? this.#said : null;
     this.#say(
       "problem",
       before === null ? words : `${before.words} ${words}`,
-      failure ?? before?.failure
+      failure ?? before?.failure,
+      unshown || before?.unshown
     );
+  }
+
+  /** Said once, however many of them there are. */
+  #tellUnshown(): void {
+    if (this.#said?.unshown !== true) {
+      this.#tell(DONE_UNSHOWN, undefined, true);
+    }
   }
 
   #entry(
@@ -522,10 +552,18 @@ export class SaveQueue {
         this.#tell(notLocked(entry.choice, WEEK_CHANGED));
         continue;
       }
+      if (entry.kind === "lock" && this.#isUnread) {
+        this.#waiting = this.#waiting.slice(1);
+        this.#showWaiting();
+        this.#tell(notLockedUnread(entry.choice));
+        continue;
+      }
       const change = this.#changeOf(entry);
       const reply = await this.#needs.save(change);
       this.#waiting = this.#waiting.slice(1);
-      if ("answer" in reply) {
+      if ("unshown" in reply) {
+        await this.#wasUnshown(entry);
+      } else if ("answer" in reply) {
         await this.#wasSaved(entry, change, reply.answer);
       } else {
         await this.#wasNot(entry, reply.failure);
@@ -560,9 +598,7 @@ export class SaveQueue {
       // An edit or Redo the week already held, made by someone else: its Undo would take off what
       // they made (LOCK-5.2). Read, so it is on the screen and in the next save.
       this.#drop(entry);
-      if (!(await this.#readAgain())) {
-        this.#tell(CHANGED_SINCE);
-      }
+      await this.#readAfterDone();
       this.#showWaiting();
       this.sayDone("Already done.", entry.note);
       return;
@@ -573,15 +609,10 @@ export class SaveQueue {
     const week = made(this.#saved, entry);
     const opened: OpenedWeek = { ...week.opened, seen };
     this.#saved = { ...week, opened };
-    if (entry.kind === "lock") {
-      const { choice, step } = entry;
-      choice.cells.forEach((cell) => this.#lockChosen.set(cell, step));
-    }
+    this.#noteLockChosen(entry);
     if (seen === change.seen) {
       // Someone else's change went in between: read, so it is on the screen and in the next save.
-      if (!(await this.#readAgain())) {
-        this.#tell(CHANGED_SINCE);
-      }
+      await this.#readAfterDone();
     }
     this.#showWaiting();
     if (entry.kind === "lock") {
@@ -593,6 +624,34 @@ export class SaveQueue {
       [entry.label, news].filter((one) => one !== null).join(". "),
       entry.note
     );
+  }
+
+  #noteLockChosen(entry: Waiting): void {
+    if (entry.kind === "lock") {
+      const { choice, step } = entry;
+      choice.cells.forEach((cell) => this.#lockChosen.set(cell, step));
+    }
+  }
+
+  /** Reads the week after a save that was done, or says it can't be shown (CORE-6.25). */
+  async #readAfterDone(perhaps?: Week): Promise<void> {
+    if (!(await this.#readAgain(perhaps))) {
+      this.#isUnread = true;
+      this.#tellUnshown();
+    }
+  }
+
+  /**
+   * Done, with an answer that says nothing this page can read: the week is taken to hold it, as sent,
+   * until it is read. Undo and Redo keep its step.
+   */
+  async #wasUnshown(entry: Waiting): Promise<void> {
+    const asSent = made(this.#saved, entry);
+    this.#saved = asSent;
+    this.#noteLockChosen(entry);
+    await this.#readAfterDone(asSent);
+    this.#showWaiting();
+    this.#tellUnshown();
   }
 
   /** Something done is said, but never over a problem the person hasn't acted on. */
@@ -614,6 +673,7 @@ export class SaveQueue {
   async #readAgain(perhaps: Week = this.#saved): Promise<boolean> {
     const week = await this.#needs.read();
     this.#isLost = week === null;
+    this.#isUnread &&= week === null;
     if (
       week !== null &&
       ![this.#saved, perhaps].some((mine) => sameCells(mine, week))
