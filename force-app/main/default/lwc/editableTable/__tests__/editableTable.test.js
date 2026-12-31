@@ -1822,7 +1822,7 @@ describe("c-editable-table", () => {
         const element = await unsure("Carpool", { list: ROWS });
         expect(blankName(element)).toBe("Carpool");
         expect(
-          element.shadowRoot.querySelector('[data-id="announce"]').textContent
+          element.shadowRoot.querySelector('[data-id="announce"]').saying
         ).toMatch(/Carpool isn't in the list: what you typed is back\./);
       });
 
