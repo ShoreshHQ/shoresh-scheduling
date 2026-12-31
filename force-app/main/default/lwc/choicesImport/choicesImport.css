@@ -127,14 +127,14 @@
   border-radius: var(--scheduler-radius);
   background: var(--scheduler-color-primary-50);
   box-shadow: var(--scheduler-raise);
-  overflow: hidden;
+  /* A word longer than the sheet can give it is scrolled to, not split (the sheet takes the keys). */
+  overflow: auto;
   font-size: 12px;
 }
 
 .sheet table {
   border-collapse: collapse;
   width: 100%;
-  table-layout: fixed;
 }
 
 .sheet td,
@@ -143,8 +143,8 @@
   padding: 0 var(--scheduler-s2);
   border-right: 1px solid var(--scheduler-edge);
   border-bottom: 1px solid var(--scheduler-edge);
-  /* A long name takes the lines it needs, as in the rows below: never cut. */
-  overflow-wrap: anywhere;
+  /* Columns are sized by what is in them; a long name takes the lines it needs, between its words. */
+  overflow-wrap: break-word;
   text-align: left;
   font-weight: 400;
 }
@@ -421,10 +421,6 @@
 
   .card {
     padding: var(--scheduler-s4) var(--scheduler-s3);
-  }
-
-  .sheet {
-    overflow-x: auto;
   }
 
   .sheet table {

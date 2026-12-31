@@ -144,6 +144,23 @@ async function fits(page: Page): Promise<void> {
       ...all(".row > span:not(.corner), .sheet td, .sheet th")
         .filter((one) => one.scrollWidth > one.clientWidth + 1)
         .map((one) => `cut: ${said(one)}`),
+      // A word in the sheet is never split over two lines: these all fit the sheet, so a split means
+      // a column was not given the room.
+      ...all(".sheet td").flatMap((cell) =>
+        [...cell.childNodes]
+          .filter((one) => one.nodeType === Node.TEXT_NODE)
+          .flatMap((text) =>
+            [...(text.textContent ?? "").matchAll(/\S+/g)]
+              .filter((word) => {
+                const range = document.createRange();
+                range.setStart(text, word.index);
+                range.setEnd(text, word.index + word[0].length);
+                const lines = [...range.getClientRects()].map(({ top }) => top);
+                return new Set(lines).size > 1;
+              })
+              .map((word) => `split: ${word[0]}`)
+          )
+      ),
       ...rail.flatMap((one, i) =>
         rail.slice(i + 1).flatMap((other) => {
           const [a, b] = [
