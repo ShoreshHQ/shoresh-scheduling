@@ -30,8 +30,7 @@ command below through `skills/helper-brief/heavy-lock.sh run`.
 4. **Change the Rust** (`core/engine/src/`) the same way, with the same rule id in a unit test
    there. `cd core && cargo test -j 2 && cargo clippy -j 2 --all-targets -- -D warnings`.
 5. **Fit the size limit.** The WebAssembly may be at most `wasmBytes` plus `sizeMargin` of
-   `rulebook/differential/baseline.json` (1,456,264 plus 5%: 1,529,077 bytes), and it was
-   1,456,264 when this was written, so a rule that adds code first trims code (same answers,
+   `rulebook/differential/baseline.json`, so a rule that adds code first trims code (same answers,
    proved by the cases). Build it once, here, and keep it for step 8: `cd core && ./build-wasm.sh`,
    then `ls -l target/wasm32-unknown-unknown/release/engine.wasm`. Never raise the limit to fit a rule.
 6. **Look.** Commit nothing yet, but have no hand edits in `rulebook/cases/`. Run
@@ -46,18 +45,8 @@ command below through `skills/helper-brief/heavy-lock.sh run`.
    at all: the rule changes no recorded case; add a case that shows it (in the area's maker, never by
    editing a case file).
 7. **Write.** `npm run rulebook:regenerate -- --write` writes exactly what the last look showed,
-   and nothing else. It stops, writing nothing, in these cases:
-   - "there is no look of this tree": a file changed (or HEAD moved) since the look. Look again.
-   - the look says "Stopped: these generated files hold edits": someone edited `rulebook/cases/`
-     by hand. Put those files back with git, as the message says, and look again.
-   - the look says "the tree changed while the look ran": something edited files during it. Look again.
-   - a write was cut off (power, Ctrl-C): `--write` again finishes the same plan. A look stops
-     ("a write was cut off") and keeps the plan, so the files already written are never lost
-     from view. To start over instead, `git checkout` the files it names and look again.
-   - the look says "Stopped, nothing kept: the steps changed files that are not generated": a step
-     wrote outside its own files. Tell the coordinator; do not write them by hand.
-   - a step "FAILED": read the log file it names (kept in the git folder).
-   - `letters.rs` shown as differing: your Node's Unicode version differs; it is never written, leave it.
+   and nothing else. When it stops, it says what to do. If it says the steps changed files that are
+   not generated, tell the coordinator; do not write them by hand.
 8. **Run the checks the files feed.** Both engines against the files:
    `npx sfdx-lwc-jest -- --maxWorkers=2 rulebook/__tests__` and
    `cd core && cargo run -j 2 -p engine --bin rulebook`.

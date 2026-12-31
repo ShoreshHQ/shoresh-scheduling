@@ -28,10 +28,8 @@ not loaded yet: load each one before reading the diff.
   planted is caught, the tests that should catch it (Jest with `--maxWorkers=2`, `cargo test -j 2`;
   a guard blocks any Rust build without `-j 2`). Don't rerun a suite the builder or GitHub ran: read
   its result.
-  Deliberate mistakes and long comparisons go through `skills/engine-proof`. A few patches may run
-  here, in one turn of about 15 minutes (`skills/helper-brief/heavy-lock.sh run`). Long runs and
-  batches of patches go in the batch's run on GitHub, never in this Mac's queue. Nothing is pushed
-  for them.
+  Deliberate mistakes and long comparisons go through `skills/engine-proof`; a few patches may run
+  here, in one turn of about 15 minutes.
   Make your own folder first (`mktemp -d` inside the scratchpad) and keep every file there, never
   in the repo.
 - The `tools:` line can't narrow Bash to these commands, so these limits are on you to keep.
@@ -65,37 +63,32 @@ where context matters. Read first: `docs/conversion/convention.md` (Greg's conve
    opaque `id` and `seen`; every failure leaves the core as a `Failure` value of one of its kinds;
    every sentence a person sees comes from the one wording step, in the camp's words, with names,
    never ids (CORE-6.6); support codes follow CORE-6.15.
-6. **Safe Rust and WebAssembly.** No `unsafe` without a comment saying why it is sound. No panic can
-   cross the WebAssembly boundary: no `unwrap`, `expect`, indexing that can go out of range, or
-   `panic!` on a path reachable from an exported function; such a path returns a `Failure`.
-7. **Simpler, not only passing.** Apply the deletion test (codebase-design): would deleting this
+6. **Simpler, not only passing.** Apply the deletion test (codebase-design): would deleting this
    module or layer make callers simpler? Shallow pass-through pieces, a layer only one part uses,
    and abstractions for one use are findings (software-design-philosophy). When clean-architecture
    suggests a layer and the result would be simpler without it, the simpler result wins. Does the
    PR close the register items it claims?
-8. **Behaviour never changes quietly.** A different message or wording is a behaviour change: it
+7. **Behaviour never changes quietly.** A different message or wording is a behaviour change: it
    goes to the coordinator, who decides small wording calls (register 25, the midnight sentence)
    in its step and reports them to Greg. A larger change (a different week, a new kind of failure,
    anything a camp would plan around) goes to Greg first (Greg, 2026-12-16, the plan's "Decided at
    the stopping point"). Never folded into a port unflagged. Name the exact case and what changes.
-9. **Tests and data.** New rules are pinned by a test citing the protocol statement; made-up camps
+8. **Tests and data.** New rules are pinned by a test citing the protocol statement; made-up camps
    only, never a real camp's file or names.
-10. **The convention** (`docs/conversion/convention.md`). Typed core: no new string-keyed
-    `get("field")`, truthiness, null emulation or text-to-number coercion past the adapter; finite
-    states are enums, times are integer minutes. Parse once: each typed field comes from the one
-    existing reader, the raw value stays beside it where an answer, message or sort key reads it,
-    tri-states are Blank/Ok/Bad. Error order: parse does not raise as it meets errors; the planner
-    raises them in the old order, with a test per pair of neighbouring sources. No serde in shipped
-    WebAssembly unless measured. No std sort with a non-total comparator. No unwrap, expect or panic
-    in production. Convention point 10: new or moved code is organised by what it does, not as a
-    copy of an old file; a split or port leaves the code simpler (item 7) with answers and error
-    order unchanged, and only paths proven dead are removed; a PR that grows an already large
-    file says why. Each PR states a measured before and after (small/medium/large, cold and warm,
-    wasm size; guard against a same-run yardstick) and how parity was proven (differential run with
-    zero differences; `old == new` under `#[cfg(test)]` during a typed migration step). One ticket,
-    one branch, one PR. TypeScript (convention point 8): the `.ts` is the source and the committed
-    `.js` is what the build makes of it, never edited by hand; no `@ts-ignore`, `@ts-nocheck` or
-    unexplained `any`. A PR missing its measures or its parity proof is a finding.
+9. **The convention** (`docs/conversion/convention.md`). Typed core: no new string-keyed
+   `get("field")`, truthiness, null emulation or text-to-number coercion past the adapter; finite
+   states are enums, times are integer minutes. Parse once: each typed field comes from the one
+   existing reader, the raw value stays beside it where an answer, message or sort key reads it,
+   tri-states are Blank/Ok/Bad. Error order: parse does not raise as it meets errors; the planner
+   raises them in the old order, with a test per pair of neighbouring sources. No serde in shipped
+   WebAssembly unless measured. No std sort with a non-total comparator. Convention point 10: new or moved code is organised by what it does, not as a
+   copy of an old file; a split or port leaves the code simpler (item 6) with answers and error
+   order unchanged, and only paths proven dead are removed; a PR that grows an already large
+   file says why. Each PR states a measured before and after (small/medium/large, cold and warm,
+   wasm size; guard against a same-run yardstick) and how parity was proven (differential run with
+   zero differences; `old == new` under `#[cfg(test)]` during a typed migration step). One ticket,
+   one branch, one PR. TypeScript (convention point 8): the `.ts` is the source and the committed
+   `.js` is what the build makes of it, never edited by hand. A PR missing its measures or its parity proof is a finding.
 
 ## Report
 

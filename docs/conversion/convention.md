@@ -122,6 +122,6 @@ flagged decision. A PR that grows an already large file says why.
 
 ## What a PR must show
 
-The core-reviewer agent (`.claude/agents/core-reviewer.md`, item 10) checks these: typed core, parse once,
+The core-reviewer agent (`.claude/agents/core-reviewer.md`, item 9) checks these: typed core, parse once,
 error order, no shipped serde unless measured, total-order sorts, modules split by what the code
 does and simpler than before, before/after measures, and the parity proof.

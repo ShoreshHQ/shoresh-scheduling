@@ -23,19 +23,13 @@ deploy ignores change-tracking conflicts: the repository is always what should e
 
 ### Salesforce changes go in as batches (Greg, 2026-11-24 and 2026-12-24)
 
-Only a pull request from a `batch/` branch uses the test org. Any other pull request gets the
-quick checks, the Mac checks and its reviews, and its org check passes without touching the org. It says one of two things:
+Only a pull request from a `batch/` branch uses the test org, and every change goes in through one,
+docs-only ones too (Greg, 2026-12-30: "nothing goes to github that could fail"). Any other pull
+request's org check passes without touching the org and says `docs` (nothing the org sees changed) or
+`later` (it would).
 
-- `docs`: it goes straight to `main`, and nothing the test org sees changed. This pull request merges by itself, with no batch,
-  once it contains current `main`, every check has passed on that commit and its review is done.
-  Its changelog line and wiki edits go in the same pull request, and step 4 below says how it is
-  merged. (2026-12-24: 14 such changes in a week had been tested a second time in a batch of one.)
-- `later`: the test org would see it, screens included, or it is stacked on another branch. It
-  waits for a batch, or for a new run once it is based on `main` (push a commit to start one).
-
-Several ready changes may still share a batch, whatever they change. Before this, each pull request took its own 45-to-65-minute turn, and every merge sent the
-others back for another (2026-11-23: three tracks, most org time spent re-testing changes that had
-passed). Never merge a `later` pull request on its own.
+Never merge a `later` pull request on its own. Before batches, each pull request took its own
+45-to-65-minute turn, and every merge sent the others back for another (2026-11-23).
 
 A merge needs current `main` in the branch because GitHub tests a pull request against `main` as
 it was when the run started, and a re-run uses that same copy (2026-12-24: batch #829 was green,
@@ -43,13 +37,11 @@ but not with #818, and broke `main`). GitHub itself holds this: a second ruleset
 no bypass list, so `--admin` can't skip it. It refuses a merge while the branch is behind `main`
 or while any of these four hasn't passed on its latest commit: "LWC Jest and Code Analyzer", "Connector on
 macos-15", "Core engine on macos-15" (skipped counts as passed) and "Scratch org deploy and Apex
-tests". Rename one of those jobs and P2 must change with it, or nothing can merge. P2 is added right
-after #831, which settles those names; until it is, check by hand that this prints 0:
-`gh api repos/ShoreshHQ/shoresh-scheduling/compare/main...<branch> --jq .behind_by`.
+tests". Rename one of those jobs and P2 must change with it, or nothing can merge.
 
 How the coordinator puts a batch in:
 
-1. Each change is ready: its branch pushed with `npm run ready` passing, its reviews done and fixed.
+1. Each change is ready: committed on this Mac, `npm run ready -- --piece` passing, its reviews done and fixed.
    It has no pull request and no GitHub run of its own.
 2. Make `batch/<yyyy-mm-dd>-<n>` from the latest main and merge each ready branch into it
    (`git merge --no-ff`), in the order its track needs; a stack goes in as its top branch, which
@@ -61,7 +53,7 @@ How the coordinator puts a batch in:
    what changed, in a camp director's words, with the date and the batch number. A batch of only
    CI, tests or docs a director never sees adds none. Run `npm run ready`, then open a pull request from the
    batch branch to main listing each change in it. Copy in every line their descriptions or reports hold for a
-   check ("Old-name allowlist widened: ..."): it reads the batch's own (#892 lost a round to this). It runs every check, the test org included, judged against main as above.
+   check ("Old-name allowlist widened: ...", "Limit loosened: ...", "Stops recurrence: ..."): it reads the batch's own (#892 lost a round to this). It runs every check, the test org included, judged against main as above.
 4. Green: merge the batch pull request with a merge commit, never squash
    (`gh pr merge <n> --merge --admin --match-head-commit <sha>`). main's ruleset (P1) refuses an
    ordinary merge; only someone on its bypass list going around it can update main, so the
@@ -77,50 +69,10 @@ at a time.
 
 ### How much of the test org a pull request needs
 
-A full check (every Apex class) takes 45 to 65 minutes (the job stops at 90), and every pull request waits for the one before it. So a
-first, quick check ("Which org checks this change needs", `scripts/ci-pr-category.js`) looks at
-the files the pull request changes and picks one of three (a later commit may turn the last two into `reused`):
-
-| Category | What changed                                                                                                                                                                                                                                                                                                                                                                        | What the org check does                                            |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `docs`   | Nothing the test org sees: `docs/`, `.md` files, `.claude/`, `prototypes/`, the Rust core (`core/`), the shared rulebook (`rulebook/`), the Cloudflare part (`cloudflare/`), the screens' plain TypeScript (`screens/`), the skills folders (`skills/`), Jest and lint settings, `package.json`, the other checks' workflows and scripts (named in the script; a new one is `full`) | Passes at once. Doesn't wait in line for the test org or touch it. |
-| `screen` | Only screens (`force-app/main/default/lwc/`, except those Apex repeats: `MIRRORED_SCREENS` in the script) and static resources (except shared examples an Apex test reads: `APEX_READ_RESOURCES`), the connector's version and manifest (`connect/extension/`), plus any `docs` files                                                                                               | Deploys to the test org (proves it deploys); no Apex tests.        |
-| `full`   | Anything else: Apex, triggers, objects, fields, permission sets, tabs, `ci-org.yml`, other `scripts/`, `config/`                                                                                                                                                                                                                                                                    | Deploys and runs the Apex tests the change can affect (below).     |
-| `reused` | `screen` or `full`, but an earlier run of the same pull request already deployed and ran every Apex test, and nothing changed since reaches the org (CI-14)                                                                                                                                                                                                                         | Passes at once, naming that run and commit. Doesn't touch the org. |
-
-`package.json` and the other checks' files can be `docs` because the org check installs the npm
-packages only to build the connector's copy (`scripts/build-connect.js`, without install scripts and before the org's sign-in is given to any step) and runs only that and
-`scripts/run-apex-tests.mjs`; a package change reaches the org only through what the connector ships,
-which moves `connect/extension/version.json` (a `screen` change). A test fails if the org check
-starts to run anything else.
-
-When in doubt it picks `full`: a path not in the first two rows, a failure to list the
-changed files, or the quick check itself failing runs everything. It uses the rules as they are
-on the base branch, so a pull request that edits `scripts/ci-pr-category.js` is still judged by
-the old rules (and, since it changes `scripts/`, gets `full`). The org check still reports under the same name, and passes,
-in every category; its log and summary say which category it chose and why.
-
-### Which Apex tests a `full` pull request runs
-
-The deploy is always whole, so every class still compiles. But a pull request runs only the
-Apex test classes its change can reach (`scripts/ci-apex-tests.js`, also the base branch's
-copy): a test class runs if it names a changed class, or names a class that names one, and so on.
-A change to a screen Apex repeats counts as a change to the Apex class that repeats it. A change
-to shared examples (`CellExamples`, `FixedOverExamples`, `NewRowExamples`, `RuleExamples`, `SeatExamples`) runs
-the Apex test that reads them (`EXAMPLES_READ_BY`), never every class; a test keeps that list to every Apex class that
-queries a static resource by name (`FROM StaticResource WHERE Name = '…'`), the way both read them. A pull
-request that touches only electives runs a handful of classes in a few minutes; one that changes
-no Apex class runs none.
-
-It runs every class instead whenever in doubt: a test data builder (`*TestData`, such as
-`TestData`), a trigger, a class a trigger calls or any class such a class uses, directly
-or through others (rule CI-1 below), a changed class no test class reaches (rule CI-6 below), an object or field, a permission set, `sfdx-project.json`,
-`package.json`, CI files or `scripts/`, any other path outside the Apex classes, more than 40
-test classes reached, or the selection itself failing. The log lists each chosen class with the
-chain that reached it (`AgentElectivesTest <- AgentElectives <- ElectiveClear`), and the
-summary says why. A pull request that runs only some classes shows coverage but doesn't
-require it: classes it didn't run would count as 0%. A run of every class (the nightly run, or a
-pull request that runs every class) checks coverage.
+`scripts/ci-pr-category.js` picks `docs`, `screen` (deploy, no Apex tests), `full` or `reused`
+(CI-14), and `scripts/ci-apex-tests.js` picks which Apex classes a `full` pull request runs; both
+headers say how, the check's summary says which it chose and why, and in doubt it runs everything.
+The org job installs the npm packages only to build the connector's copy.
 
 ### The nightly full run on main (the safety net)
 
@@ -205,69 +157,16 @@ so review reads every workflow change.
 
 ## Run once: what isn't tested twice (Greg, 2026-12-30)
 
-GitHub confirms a change; it isn't where we find out it is broken, and it doesn't test the same files
-twice.
+A push to main whose files already passed as a pull request runs nothing (CI-12), and a new commit on
+a batch that the org can't see stands on the earlier full org run (CI-14): `scripts/ci-once.js`. Such
+a pass is a claim about the files tested, not the shared org since: read the run and commit it names
+before merging.
 
-**A push to main (CI-12).** `ci.yml` and `ci-mac.yml` first ask `scripts/ci-once.js`: did this
-workflow already pass, as a pull request, on exactly these files? If so, nothing runs, and the run's
-summary names the run it relies on. The proof is GitHub's own records: the pushed commit is a merge;
-a `pull_request` run of the same workflow file, in this repository, for the merged head, succeeded
-with no job skipped (after a rerun of failed jobs, each job's latest attempt, all on the same commit); and the commit it tested (every pull request run's name starts `tests <sha>`) has
-the pushed commit's tree. Everything runs for a direct push, a fork, a stale branch, a run that left
-a job out (a change that didn't need the core checks), an unanswered question, a run started again by
-hand, and every nightly and by-hand run. A pull request can change its own workflow and so its own
-run's name; it can then change main's copy of that workflow too, so review reads every workflow
-change. A skipped run saves nothing on main, so the Rust and npm caches that pull requests restore are
-saved by the nightly run; after a lockfile change they are cold for at most a day.
+**`npm run ready`** (`scripts/ready.js`; its header has the options) runs here what the change can
+affect, lists every failure with the command that reruns it, and takes its own turns on the Mac's lock.
 
-**A new commit on a batch (CI-14).** The test org run takes over an hour, so `ci-org.yml` doesn't
-repeat it when it couldn't say anything new: an earlier run of the same pull request deployed and
-passed every Apex test, and every file changed since is one the test org never sees (the `docs` row
-of the category table). The check then passes without touching the org, and its summary names the run
-and commit it stands on: read them before merging. Anything else runs everything: a partial Apex
-selection or a deploy without tests earlier, a changed `ci-org.yml`, a list GitHub cut short, a run
-started again by hand. As with any pass, it is a claim about the files tested: the shared org may
-have been deployed to by another branch since. A push while a run is still going cancels it, so
-nothing is reused: hold a words-only fix until the run ends.
-
-**Pieces stay on this Mac; only a batch is pushed (CI-13).** A piece is a branch here and never
-goes to GitHub, but for its one walk there (`skills/walk-the-screens`). Its builder checks it with `npm run ready -- --piece`. The coordinator joins the
-finished pieces into one batch branch, runs the full `npm run ready` on that commit, pushes it and
-opens the one pull request.
-
-**`npm run ready`** (`scripts/ready.js`) runs here what the change can affect: CI's seconds-long
-checks and guards (read from `ci.yml`, so a new one is picked up), prettier, `npm ci --dry-run` for
-a changed lockfile, the Jest files related to the changed files plus the tests that read files as
-text, the changed engine's coverage line, the online app's types, lint, weekly cost and Worker tests,
-changed walk tests, the Rust core's format, Clippy and tests, and Code Analyzer on changed files
-where it is installed. A change it can't place runs a whole Jest suite; so does a file moved, renamed
-or deleted. The Worker's test files run all or none: after any fix to a file its jobs run for, every
-one of them runs again. It won't start on installed packages that aren't the lockfile's.
-
-It first prints what it will run and what each took last time, then runs one command at a time under
-the Mac's limits. It waits for the heavy lock before its first heavy step and lets go after its last,
-after a failure too, on a stop (which first ends what it started) or when whoever reads its output
-goes away; past about 15 minutes with others waiting, it joins the line again between two steps.
-Don't take the lock yourself before running it. A pass is
-remembered for each check with the tree it passed on and which `ready` made it (in `.git/ready/`,
-never committed), so after a fix only what the fix can affect runs again. Only a full run where
-everything passed records the commit. It never counts as passed what it can't run: Windows and Linux,
-the Apex compile and tests, the full browser walk, and the core's long random camps and speed guard.
-
-When it fails, it has still run everything it picked: it lists every failure with the command that
-reruns it (`npm run ready -- --only "<name>"`), and keeps what passed, the Jest and Worker files one
-by one. Fix and rerun until it passes; after three rounds on the same failure, find the cause instead
-of patching.
-
-**A piece's run.** `--piece` is the same without the weekly cost, and with only the Worker test files
-that changed or that name a changed file (all of them when `core/` or a lockfile changed). It says it
-is no proof for pushing and writes no record the push block accepts.
-
-**Stacks.** Pieces are stacked rather than joined at the end. A piece may start from the tip of a
-finished, unmerged piece; each is reviewed alone, against the piece below; at most four stand
-unmerged. The batch is the top of the stack. `npm run ready -- --base <branch>` checks only what is
-new above a piece that has a full pass on its tip (`--base main` clears it); a `--piece` run is not
-one, so a piece is measured from `main`, and what already passed below is not run again.
+**Stacks** (`skills/helper-brief/helper-rules.md`). `npm run ready -- --base <branch>` checks only what
+is new above a piece that has a full pass on its tip (`--base main` clears it).
 
 **The push block.** `scripts/pre-push-ready.js`, once installed in this clone
 (`node scripts/pre-push-ready.js install`; `remove` takes it out), refuses to push a branch unless
@@ -279,33 +178,10 @@ are still what decides a merge.
 
 ## Namespace-safety checks (in "LWC Jest and Code Analyzer")
 
-The package has the namespace `HereComesThe` (registered in that exact case and linked to the Dev Hub; it replaced `Shoresh`
-on 2026-12-05), so in the packaged app Salesforce names every custom field `HereComesThe__Field__c`, so code that writes `StartDate__c` as text finds nothing (blank cells, failed
-saves). Every such spelling has been replaced; two checks keep it that way, and a third does the
-same for our components' tags (`docs/adr/0009-namespace-safe-names.md`):
-
-- **No names written as text** (`npm run check:namespace`, `scripts/namespace-safety.js`): fails
-  on any name ending `__c`, `__r`, `__mdt`, `__e`, `__Share`, `__History`, `__x` or `__b` written
-  as text in LWC JavaScript or templates, or in an Apex string literal, and on Apex `getName()`.
-  Tests, comments, `c/schema` and `PackageSchema.cls` don't count. It allows none.
-- **Namespaced Jest run** (`npm run test:unit:namespaced`): every component's tests run with every
-  `@salesforce/schema` import named `HereComesThe__...`; new components are included automatically.
-  Tests hand records in through `nsRecord()` and check what is sent through `bareRecord()`
-  (`jest/namespace.js`). The engine's seed sweeps (listed in `jest.namespaced.config.js`) are left
-  out of this run only: they read setup through the same code the other suites already cover here.
-  Our components are drawn here as they are once installed, `<herecomesthe-week-editor>` rather
-  than `<c-week-editor>` (`jest/namespaced-transformer.js`): templates make the namespace's tag,
-  and tests and `jest/` helpers find and make components by it (their `c-` names are rewritten, in
-  upper case for a tagName),
-  while a component's own JavaScript is left as written, so a component that finds a child by its
-  `c-` tag finds nothing and its tests fail.
-- **No component found or styled by its `c-` tag** (`npm run check:tag-lookups`,
-  `scripts/tag-lookups.js`): fails on a `c-name` (any case, so tagName comparisons too) in any
-  string, template text or regular expression of LWC JavaScript, on one that ends in `c-` (a tag
-  built from text), or in any stylesheet under `force-app` outside comments. Find a child by a
-  `data-id` on it (or a ref), and style it by a class. Templates, tests and the connector's source
-  in `connect/` (its pages are built outside Salesforce, where the tag is always `c-`) aren't read.
-  It catches stylesheets, which no Jest run can check.
+The package has the namespace `HereComesThe`, so code that writes a custom name or a `c-` tag as
+text finds nothing once installed (`docs/adr/0009-namespace-safe-names.md`). `npm run
+check:namespace`, `npm run check:tag-lookups` and the namespaced Jest run
+(`npm run test:unit:namespaced`) refuse it.
 
 None of them proves the namespaced org works; the test org does. Since Greg's decision of
 2026-12-06, `scripts/renew-test-org.sh` makes it with the namespace from `sfdx-project.json`, so
@@ -363,130 +239,15 @@ Recommended:Security`), and fails on moderate (3) or worse. A second step runs t
   recognise either (tried: an old SheetJS goes unflagged), so their versions are kept by hand
   (docs/adr, NOTICE). Code Analyzer's PMD can't read some modern JavaScript; it logs a "processing
   error" for those files and goes on (its only JavaScript rule there is for screens' events).
-- **Every test asserts, and none is focused or switched off** (`npm run lint`, for every
-  `__tests__` folder: the screens', the connector's, the scripts' and `jest/__tests__`).
-  `it.only` would run that test alone and CI would stay green; `it.skip`/`xit` would stop one
-  quietly. A test must complete an `expect(...).toX(...)`, or call one of the helpers listed in
-  `eslint.config.js` that does (`expectCleanGrid`, `checkGrid`, ...); a new asserting helper is
-  added to that list by name.
-- **Every class a template names is styled** (`npm run lint`, `scripts/template-classes.js`): fails
-  on a class in a component's template that no stylesheet the template loads defines (its own, the
-  shared sheets it imports, a static stylesheet its script loads; `slds-*` always counts). One that
-  only a script or a test finds is listed with the reason in `scripts/template-classes.json`. It
-  doesn't read `class={name}`, whose words are worked out in the script.
-- **Every Apex class and trigger has its `-meta.xml`** (`npm run check:meta`,
-  `scripts/apex-meta-files.js`), and no `-meta.xml` is left without its file. Without one, a class
-  is left out of every deploy and dry-run with no error, so it never compiles (#55).
-- **No Apex variable takes over a class or static's name** (`npm run check:name-clash`,
-  `scripts/apex-name-clash.js`). Apex ignores case, and a variable beats a class: inside the scope
-  of a field `campLabels`, `CampLabels.forCamp(...)` means the field, and the class doesn't compile
-  (#46; also a local `targets` before `TARGETS.keySet()`, #48). Only uses with a dot count, and only
-  under a different spelling. Opt out on the declaration's line, with a reason:
-  `// apex-name-clash-ok: <why>`.
-- **Every refusal of a setup save is on the conversion list** (`npm run check:setup-refusals`,
-  `scripts/setup-refusals.js`, list in `docs/conversion/setup-refusals.json`). It counts each
-  `addError(` and `throw` in the non-test Apex of force-app, and each validation rule, in every
-  trigger, every `*TriggerHandler` and the classes the list names, and fails when a file has a
-  number of them other than the list's, or a handler or rule is missing from it. Each entry says
-  whether the rule moved to `screens/setup` or which register row holds it. A class that can refuse and that a listed class names in its code must be listed
-  too, or given a reason under `notASetupSave`; one marked `follow: false` is counted but its own
-  neighbours are not followed. What it cannot see: a refusing class reached only through a class
-  that is not listed, so a change that adds one a setup save goes through adds it to the list.
-- **No Apex name that is a reserved word** (`npm run check:reserved-words`,
-  `scripts/apex-reserved-words.js`): a local, parameter, field, class, interface or enum named
-  with one of Salesforce's Apex reserved keywords, ignoring case (`Integer number`, #46;
-  `List<String> into`). The list is the Apex Developer Guide's "Reserved Keywords" page; its
-  special keywords that can be names (`count`, `first`, `order`, ...) are allowed. The same script
-  fails an Apex test that builds a DmlException by hand (`new DmlException(...)`): `getNumDml()` on
-  one throws an UnexpectedException no catch can stop, seen only in the org.
-- **What a screen sends to Apex arrives** (`npm run check:aura-inputs`,
-  `scripts/apex-aura-inputs.js`; runs in CI as part of the Jest step, through
-  `scripts/__tests__/apex-aura-inputs.test.js`). A class an `@AuraEnabled` method takes, and every
-  class it holds, has properties (`{ get; set; }`), not plain fields: Salesforce leaves a plain
-  field empty with no error, and Apex tests and Jest never see it (every Update to match setup was
-  refused that way, real-browser check 2026-10-20). And every call a screen makes sends exactly
-  the Apex method's parameter names (rule CI-3 above). Opt out a field the server never reads, or a
-  call that is right as it is, on one of the three lines above it: `// apex-aura-inputs-ok: <why>`.
-  And no method takes a parameter typed as an inner class, or a map or other collection of one
-  other than a plain list (rule CI-7 above; with the namespace such a method can't be called from
-  a screen). CI-7 allows none, with no opt-out.
-- **Only AgentRefusal says the screen's reload advice** (`npm run check:refusal-advice`,
-  `scripts/refusal-advice.js`; runs in CI as part of the Jest step, through
-  `scripts/__tests__/refusal-advice.test.js`; rule CI-9 above). An AI has no page, so a refusal it
-  hears never says "Reload the page" (API-1.105). A refusal says its problem and leaves the screen's
-  advice to `AgentRefusal` (`reload(problem)`, `reload(problem, 'and try again')`, `reloadOr`,
-  `wasNotSaved`, `withFix`, `say`), which voices it for whoever the answering door says is listening; only the doors set
-  `AgentRefusal.forAgent`. No opt-out.
-- **Every class that uses system mode is in the security-review register**
-  (`npm run check:system-mode`, `scripts/system-mode-register.js`; rule CI-4 below).
-- **No Apex test expects words the rulebook has changed** (`npm run check:old-words -- <base>`, `scripts/old-words.js`, on pull requests): names each string that still has them; its header says what it can't see.
-- **Every way into Shoresh's Apex asks whether its terms are accepted** (`npm run check:terms-gate`,
-  `scripts/terms-gate.js`; rule CI-10 above).
-- **Only one stylesheet reaches inside Salesforce's fields** (`npm run check:salesforce-insides`,
-  `scripts/salesforce-insides.js`): any static resource stylesheet other than `Table.css`,
-  or a light DOM component's CSS, that names an SLDS class (`.slds-input`) fails. How Salesforce
-  builds its fields inside isn't supported and may change (ADR 0015 choice 11).
-- **No component file near Salesforce's size limit** (`npm run check:lwc-size`,
-  `scripts/lwc-file-size.js`): any component JavaScript file under `force-app` (a component's
-  own modules included, its `__tests__` left out) over 120,000 bytes fails, naming the file and
-  its size. Salesforce refuses one over 128 KB (131,072 bytes), and only the org checks it, so a
-  file that grew past it would fail the next deploy or package version with no warning before
-  (quality review 2026-11-29: Camp Setup's file was 129,995 bytes). Over the limit, move part of
-  the file into a module of its own (Camp Setup's `setupSaves.js` and `seasonSaves.js`).
-- **Every screen uses the tokens** (`npm run lint` runs `scripts/style-drift.js`; Greg, 2026-12-25,
-  "why did it drift?"): outside `lwc/tokens/tokens.css`, no component stylesheet, template
-  `style=""`, static-resource sheet of ours or `cloudflare/app/page/*.css` may hold a raw text size,
-  colour (hex, named, `rgb()`, also an SVG's `fill` and `stroke`), gap, corner or shadow, a place
-  (`top`, `right`, `bottom`, `left`, `inset`, `outline-offset`), letter spacing, a colour from the
-  old palette, a focus ring drawn by `box-shadow` alone (high contrast paints shadows away: give
-  the rule `outline: 2px solid transparent`), a `:focus` rule that sets `outline: none` and gives
-  none back, or Salesforce's
-  own colour read as ours (`var(--slds-g-...)`, `--lwc-...`), also inside `calc()` and a `var()`
-  fallback; a style written as a string in a component's script (`el.style.top = "6px"`,
-  `setProperty`, `cssText`, `style="..."`) is read too. 0, per cent, plain numbers and hairline
-  shadows (a 1 or 2px line in a token colour) pass. `scripts/style-drift-lists.json` holds the two lists: "exceptions" (each pinned to its
-  file, value and number of uses, with its reason; today the print sheets) and "stillToRestyle"
-  (a file and each of its raw values word for word: a new value fails, a swapped one fails, and
-  one that is gone fails until it comes off the list, so a restyled file leaves it;
-  `node scripts/style-drift.js --list` prints the list as it stands). Restyle a file by mapping each value to the token
-  Generated Schedule uses for the same job (`skills/style-drift`).
-- **One wording rule for headings, buttons, tabs and menu items** (`npm run check:wording`, also in
-  `npm run lint`; Greg, 2026-12-26): each word is capitalized but a, an, the, and, or, of, to, for, in,
-  on, by in the middle (the first and last word always are). The rule is written once, in
-  `scripts/wording-rule.js`, which `scripts/wording.js` and the browser walks (`app/test/chrome.ts`)
-  both read; changing a word of the rule is one edit there. The check reads every template's
-  headings, buttons, tabs, menu items and their labels, and the names a script gives them
-  (`label`, `closeLabel`, `heading`, `title`, `ACTION_LABEL`, `screenLabels`), and names each offender
-  with how to write it. Sentences, check lines, messages, hints and a camp's own words are not under it;
-  a true exception is a line of `scripts/wording-exceptions.json` with its reason, and an exception
-  that covers nothing fails. It can't see words built while the app runs (`Assign ${t.p("Seats")}`),
-  option labels beside a value, or a string built from pieces: the browser walks check what is on screen.
-  After each walk (`app/test/wording-check.ts`, called by `walked()`; `mustKeepTheWordingRule` checks a
-  menu a walk has open), every visible heading, button, tab and menu item must keep the rule, and one
-  that is a screen's own name in other capitals fails. Outside it are only a camp's own typed words
-  and names, a line of more than eight words, a heading that is a sentence, and the exceptions: a
-  button that ends in a stop, or holds a comma, a colon, an & or a number, is split into parts and each
-  part judged. Shoresh's own standard words follow the rule too: `c/terms` gives `s` and `p` each word
-  capitalized ("Time Blocks") for display, a camp's own typed word as typed, and `sFirst` and `pFirst`
-  ("Time blocks changed since it was saved") for the start of a sentence and for data the server and the
-  workbooks keep (`t.custom(term)` says whether the camp typed its own word).
-  `<a>` links styled or clicked as buttons and an icon button's `title` are read too. Walks find
-  buttons by their exact new names.
-  **A green run says less than it seems**: it does not look at widths, heights, minimum and maximum
-  sizes, line heights, border widths, `z-index`, animation times, a `transform`'s nudge
-  (`translateY(-2px)`: all of them hover or entrance movements, mostly false alarms), a style built
-  from pieces in a script, a style set with `Object.assign(el.style, {...})`, the folders it does
-  not read at all (`connect/view`, `cloudflare/page`, `cloudflare/trial`, the app's stand-ins in
-  `cloudflare/app/lwc`), or how a screen is laid out (overlap, cut words, a sideways page, a
-  message that moves the grid). Only the kinds of value above, and the colours, are read. Whether a screen looks right is judged
-  from pictures at 1440 and 390 wide, beside Generated Schedule.
-  The real-screen walk `cloudflare/app/test/fit-walk.ts` (its states are in `fit-walk-*.test.ts`) reads some of what the style check
-  cannot, from the page as drawn, at 1440 and 390: a button beside its field level with it and its
-  words in the middle, no button on its own under 32 px (only the bar's items are compact),
-  everything in a bar on one line and a lone arrow level with its box, a refusal or an import's
-  message read whole, and no page wider than its window. It keeps a picture of each state when
-  `PICTURES=<folder>` says where. This is where "everything has to fit" starts: add a state or a
-  rule there when a screen drifts in a way the style check cannot see.
+- **The checks by name**, each saying what it refused and what to do; its file's header says what it
+  can't see: `npm run lint` (tests that assert and are not focused or skipped, styled classes, tokens,
+  wording), and `npm run check:meta`, `check:name-clash`, `check:setup-refusals`,
+  `check:reserved-words` (also a DmlException built by hand in a test), `check:aura-inputs` (CI-3,
+  CI-7), `check:refusal-advice` (CI-9), `check:system-mode` (CI-4), `check:terms-gate` (CI-10),
+  `check:old-words`, `check:salesforce-insides`, `check:lwc-size` and `check:old-name`.
+- **Screens that have to fit**: the walk `cloudflare/app/test/fit-walk.ts` (states in
+  `fit-walk-*.test.ts`) reads what the style check can't, from the page as drawn. Add a state or a
+  rule there when a screen drifts.
 - **The old name stays out of internal names** (`npm run check:old-name`, `scripts/old-name.js`;
   rename of 2026-12-05, ADR 0033): every tracked file's text and every tracked path is read for
   "shoresh" in any case. The visible word Shoresh on its own (screens, Setup labels, the
@@ -529,18 +290,8 @@ sharing and query limits at run time.
 
 ## Engine branch coverage (in "LWC Jest")
 
-"LWC Jest" runs every test, measuring branch coverage of the three engines (`engine`,
-`electiveEngine`, `importEngine`), each folder as a whole, in three parts run side by side (below);
-the job named "LWC Jest" then puts the parts' coverage together. It fails when one engine drops under its line in
-`jest.config.js` (`coverageThreshold`), which is still where the limits are written: the job reads
-them from there (`scripts/ci-coverage-merge.js`). The code
-review of 2026-11-25 set the bar at 90%. The Generated Schedule and import engines are held at 90%
-(92.2% and 90.2% that day); the elective engine at its level that day, 89.9% (the seat matching's
-rare fallback search is untested), and it may only go up, to 90. The margins are small: a change
-that adds untested branches to the import or elective engine fails this check until it is tested.
-The job prints each engine file's figures, uncovered lines included. Run on a few folders only,
-the script fails on the engines it didn't run; it prints text only (no HTML report). Locally,
-`npm run test:unit:coverage` still runs everything in one go and judges the limits itself.
+`jest.config.js`'s `coverageThreshold` holds each engine's branch coverage; "LWC Jest" reads it from
+there (`scripts/ci-coverage-merge.js`). The bar is 90% (code review 2026-11-25).
 
 Not run by CI: the engine's full seed sweeps (`npm run test:engine:full`, about 15 minutes): the
 desktop differential's camps 101-400, the search proof check 51-150, properties 101-300, across
@@ -549,54 +300,11 @@ seeds. Run the full sweep before changing the engine (docs/engine/protocol.md).
 
 ## Long checks in parts ("LWC Jest", "Cloudflare Worker, run locally")
 
-The two longest checks were one job each, 13 to 28 minutes (2026-12-25). They are now jobs that run
-side by side, doing the same tests, none dropped, loosened or run less often. The job that keeps each
-old name only gathers its parts, so everything that looks for the name (the merge procedure, ruleset
-P2 through "LWC Jest and Code Analyzer", the scripts and this file) is unchanged.
-
-| Name in the checks list                         | What it is                                                                                         |
-| ----------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| "LWC Jest, part 1 of 3" (and 2, 3)              | Jest on a third of the test files, saving its coverage and which files it ran                      |
-| **"LWC Jest"**                                  | Gathers them: every part passed, every file ran once, coverage of all parts meets `jest.config.js` |
-| "Cloudflare, WebAssembly built once"            | Builds the core's two WebAssembly files once and shares them                                       |
-| "Cloudflare, types, lint and what a week costs" | Strict types, strict lint and `npm run measure`, once                                              |
-| "Cloudflare Worker tests, part 1 of 2" (and 2)  | `npm test`'s own command on half the test files                                                    |
-| **"Cloudflare Worker, run locally"**            | Gathers them: build, checks and both parts passed, every file ran once                             |
-
-- **No file is listed by hand.** Jest's parts are made from what `sfdx-lwc-jest --listTests` finds; the
-  Worker's from the quoted pattern in `cloudflare/package.json`'s "test" script, the one `npm test`
-  runs. A new test file is found by the same pattern as before and goes to the lightest part.
-- **Balanced by time.** `scripts/ci-split.js` gives the longest file to the lightest part, from the
-  seconds each file took, `scripts/ci-test-times.json`. A file with no time yet counts by its size. Refresh
-  the times when the parts drift apart (one finishes more than about two minutes after the others): download the
-  parts' `ran.json` files from a run of this branch (`gh run download <run> --pattern 'jest-part-*' --dir parts`, and
-  `--pattern 'cloudflare-part-*'`) and run `node scripts/ci-split.js times jest parts`, then the same for `cloudflare`.
-  A stale file only makes the parts uneven; it can never drop a test.
-- **The proof.** Every part writes `ran.json`, the files it ran with their test counts. The gathering job
-  asks again which files exist and fails on any that ran in no part, in two parts, or that does not exist, on
-  a part that ran a file it was not given or did not run one it was, and on a part with no proof.
-  Its log prints each part's files, tests and time.
-  The listing is also checked against a read of the folder that shares no code with the splitter
-  (`ls` for the Worker, `git ls-files` for Jest): a splitter that loses files cannot agree with itself.
-  `npm test` in `cloudflare/package.json` is pinned to what CI runs (a test in `ci-split.test.js`): an extra
-  option or a second command there fails the test instead of being ignored. A part run again with
-  "Re-run failed jobs" replaces its saved files (`overwrite: true`), and the gathering job reads the new ones.
-- **A part that did not pass cannot be passed over.** The gathering job runs whatever happened (`if: always()`;
-  a skipped gathering job could read as passed) and its first step fails unless every job it needs ended as
-  exactly `success`: failed, cancelled and skipped all fail it. "LWC Jest and Code Analyzer" then reads the
-  gathering jobs as it always did. `scripts/__tests__/ci-split.test.js` pins this in ci.yml.
-- **Coverage.** A part sees only the coverage of the files it ran, so it is not held to the limits
-  (`--coverageThreshold='{}'`). It saves `coverage-final.json`; "LWC Jest" merges them
-  (`scripts/ci-coverage-merge.js`), prints the same table and summary, and applies each limit in
-  `jest.config.js` the way Jest does: every file under the folder, together.
-- **How many parts.** The runners are GitHub's, about 20 at once shared by every branch, so the
-  number of parts is the smallest that brings each check to 8 to 10 minutes at most. Measured on
-  2026-12-25 and 26: LWC Jest alone took 19.6 to 27.9 minutes, and its tests add up to about 3,000 seconds
-  of worker time, so 3 parts of 5.7 to 6.5 minutes each (2 parts would be about 9 to 10 plus the queue's variation; a fourth would
-  add a runner for about a minute). The Worker took 18.4 to 21.1 minutes: its tests add up to about 12 minutes, so 2 test parts of 6.3 to 7.1
-  minutes, beside "types, lint and what a week costs" (6.3) once the WebAssembly is built (1.0). One run of everything uses 3 + 2 + 1 + 1
-  runners for these two checks, where it used 2.
-  To change the number, change the `part` list of the matrix; the count is read from it (`strategy.job-total`).
+The two longest checks run in parts side by side; the job with the old name gathers them and fails
+unless every test file ran once and every part passed (`scripts/ci-split.js`, whose header says how).
+When the parts drift apart, refresh `scripts/ci-test-times.json`: download the parts' `ran.json` files
+(`gh run download <run> --pattern 'jest-part-*' --dir parts`, and `'cloudflare-part-*'`) and run
+`node scripts/ci-split.js times jest parts`, then the same for `cloudflare`.
 
 ## The AI connector on macOS, Windows and Linux ("Connector on ...")
 
@@ -784,8 +492,8 @@ updates, grouped, one for the Cloudflare part's own npm packages (`cloudflare/`)
 a pull request of its own, so it is judged on its own (2026-11-29: the first grouped pull request,
 #623, held five major updates, and `@babel/eslint-parser` refusing eslint 10 failed `npm ci` in
 every job). Each is a single change like any other: the
-quick checks and reviews, then it merges by itself (its org check says `docs`) or joins a batch (`later`; "Salesforce changes go in as
-batches" above). pdf.js (`pdfjs-dist`) and SheetJS (`xlsx`) ship inside the connector as copied files, so an
+quick checks and reviews, then it joins a batch
+("Salesforce changes go in as batches" above). pdf.js (`pdfjs-dist`) and SheetJS (`xlsx`) ship inside the connector as copied files, so an
 update to either MUST move the connector's version in the same pull request
 (`node scripts/build-connect.js --bump`): `build.test.js` fails when what ships no longer matches
 `connect/extension/version.json`, and `pdf.test.js` when the shipped pdf.js differs from
@@ -825,7 +533,7 @@ creates a new 30-day one with the namespace, hands its login to GitHub as `SFDX_
 date. Then re-run the failed check: on the pull request, **Checks** tab →
 **Salesforce test org** → **Re-run all jobs**. Each renewal is also a clean from-scratch check.
 
-Current test org: created 2026-11-18, expires 2026-12-19, on the new Dev Hub (Developer Edition org 00Dbm000014tFy6, signed up 2026-10-20). The old Dev Hub (00DgK00000VLOOr) was frozen by Salesforce on 2026-10-20 because a sign-in came through a VPN, and with one admin it could not be unfrozen. Turn any VPN off before signing in to Salesforce.
+Turn any VPN off before signing in to Salesforce.
 
 ## What the secret can do
 

@@ -5,7 +5,7 @@ Your brief says what to do; this says how. `VENTURE-RULES.md` and `CLAUDE.md` st
 ## Before you start
 
 - Load the skills your brief names. Your report says what each one changed.
-- Work in your own worktree in the `worktrees/` folder `VENTURE-RULES.md` names, made from the commit
+- Work in your own worktree in the `worktrees/` folder `CLAUDE.md` names, made from the commit
   in your brief. A reviewer's is detached (`git worktree add --detach <folder> <sha>`), and it
   changes no branch and pushes nothing.
 - Make your own folder with `mktemp -d` inside the scratchpad and keep every loose file there.
@@ -16,10 +16,8 @@ Your brief says what to do; this says how. `VENTURE-RULES.md` and `CLAUDE.md` st
 - `source ~/.profile` first. Rust: cargo from `core/`, `-j 2` on the command and `--test-threads=2`. Jest:
   `--maxWorkers=2`. Node tests one file at a time, in `cloudflare/`:
   `node --test --import ./test/limit.ts --test-concurrency=1 <file>`. There is no `timeout` command.
-- Tests and heavy builds take turns (`VENTURE-RULES.md`): run each as
-  `skills/helper-brief/heavy-lock.sh run <your worktree's name> "what for" [--minutes N] -- <command>`,
-  in the background; it waits in line and lets go by itself, and the script's header says the rest.
-  `npm run ready` takes its own turns: run it on its own. Exit 3: tell the coordinator, don't retry.
+- Tests and heavy builds take turns: one outside a turn is refused, with the command that gets one.
+  `npm run ready` takes its own turns: run it on its own.
 - Never remove the lock by hand. If its holder looks gone, tell the coordinator, who alone clears it,
   after checking that the named helper and its job have ended (2026-12-25: two heavy runs overlapped).
 - Before deleting a folder held in a variable, make sure it was made: `D=$(mktemp -d) || exit 1`, then
@@ -33,9 +31,8 @@ Your brief says what to do; this says how. `VENTURE-RULES.md` and `CLAUDE.md` st
 
 ## Proof
 
-- Long random-camp runs and batches of planted mistakes in the Rust core run once, on the final
-  code, on GitHub: `skills/engine-proof`. A reviewer writes the patches in its own folder and gives
-  the coordinator that folder and the command.
+- A reviewer writes its Rust mistake patches in its own folder and gives the coordinator that folder
+  and the command (`skills/engine-proof`).
 - Browser walks and pictures of a screen: write and fix them here, a new walk test on its own
   (`--test-name-pattern`) with the mistake planted to prove it. `skills/walk-the-screens` says when
   one may run on GitHub.
@@ -60,15 +57,10 @@ Your brief says what to do; this says how. `VENTURE-RULES.md` and `CLAUDE.md` st
 
 Greg, 2026-12-30: each check runs once, and nothing goes to GitHub that could fail there.
 
-- Your piece stays a branch on this Mac; only a batch is pushed (`docs/ci-setup.md`, "Pieces stay on
-  this Mac"). The one exception: a throwaway wip/ branch for the single GitHub walk a piece may have
+- Your piece stays a branch on this Mac; only a batch is pushed. The one exception: a throwaway wip/ branch for the single GitHub walk a piece may have
   after passing here (`skills/walk-the-screens`). Current `main` merged in and everything committed,
   check it with `npm run ready -- --piece`. Run a walk it names for your screen here.
-- While building in `cloudflare/` or `screens/`, check types with `npm run types` (in `cloudflare/`):
-  one `tsc -p` leaves out `screens/`.
-- It runs everything it picked and lists every failure at once, each with the command that reruns
-  it. Fix and rerun until it passes. After three rounds on the same failure, stop patching and find
-  the cause.
+- After three rounds on the same failure, stop patching and find the cause.
 - Never `git push --no-verify`.
 - On a branch stacked on another, a clash in a file you didn't touch belongs to the branch below:
   take neither side whole, get that branch's own merge (2026-12-24: taking main's whole `ci.yml`,

@@ -15,16 +15,7 @@ Lessons from real failures in this repo. They load when Apex files are touched.
   and fail only in the org (seen in #45, #46, #48). Keep a whole request well under 100 SOQL queries;
   its test must assert the bound with `Limits.getQueries()` for a realistic camp.
 - **Read camp words, labels and describe data once per request**, never per row or in a loop (#60).
-- **Run Code Analyzer on the classes you changed before you push** (#923: four findings cost a round),
-  with CI's own rules and `--workspace force-app`, and a `--target` for each changed class:
-  `sf code-analyzer run --workspace force-app --target CLASS --rule-selector Recommended --rule-selector AppExchange --rule-selector Recommended:Security --severity-threshold 3`.
-  A test needs an assertion of its own (one inside a helper doesn't count), and a class near the
-  complexity limit is split, never excused.
-- **Every new Apex class or trigger ships with its `-meta.xml`** (#55). `npm run check:meta` fails
-  without one, `npm run check:name-clash` fails on a variable named like a class or static under
-  another spelling (Apex ignores case; #46, #48), and `npm run check:reserved-words` on a name that
-  is an Apex reserved word (`number`, #46). All run in CI; see `docs/ci-setup.md`.
-- **Compile against the test org before pushing Apex:**
+- **Compile against the test org before you report Apex:**
   `node scripts/build-connect.js && sf project deploy start --dry-run --source-dir force-app --target-org shoresh-test --test-level NoTestRun --ignore-conflicts`,
   with 0 errors. The AI connector's copy (`force-app/main/default/staticresources/Connector/`) is not
   in git, so every deploy builds it first; a deploy from a tree without it stops with "Expected source
@@ -72,6 +63,3 @@ Lessons from real failures in this repo. They load when Apex files are touched.
 - **Test setup goes before `Test.startTest()`**, so the code under test gets its own limits; read
   `Limits.getQueries()` (or the bound you care about) before `Test.stopTest()`, and assert async
   results after it.
-- **Never build a DmlException by hand in a test** (`new DmlException(...)`): calling `getNumDml()`
-  on it throws an UnexpectedException that no catch can stop (2026-12-01). Force a real refusal (a
-  DML that fails) or throw a `SchedulingException` instead. `npm run check:reserved-words` fails on one.

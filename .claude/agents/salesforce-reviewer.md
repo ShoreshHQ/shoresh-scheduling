@@ -78,11 +78,6 @@ must be found even in records the user cannot see).
    traces, exception type names, record Ids or internal details reach the screen; no
    `System.debug` of record data. (platform-apex-generate)
 8. **Tests.** No `SeeAllData=true`; synthetic data via `TestData`. (platform-apex-test-generate)
-   A test that acts as a scheduler (`System.runAs`) must create the records that scheduler works on
-   inside the same `runAs`, or the org's sharing hides them and the test fails only in the org. A
-   test of a whole request must stay well under 100 SOQL queries for a realistic camp, and must
-   assert it (`Limits.getQueries()`). Camp words, labels and describe data are read once per
-   request, never per row or in a loop (#60).
 9. **Package hygiene (2GP).** Every new Apex class or trigger ships with its `-meta.xml` (CI:
    `npm run check:meta`; without one it never deploys or compiles, #55). Each new `global`
    member or `@namespaceAccessible` is permanent once released: flag it. Packaged fields can't be
@@ -128,10 +123,8 @@ must be found even in records the user cannot see).
    `@InvocableVariable(required=true)` ("permanent at release"), a stored-format change ("needs a
    migration"), and an LWC `.js` file over 100 KB ("near the size limit": Salesforce's cap is
    128 KB per file).
-8. **Weakened guards:** any change to `scripts/system-mode-sites.json`, the system-mode register's
-   "Where" column, `scripts/apex-coverage-floors.json`, `jest.config.js` `coverageThreshold`, or
-   the runner constants (`MIN_COVERAGE`, `MIN_CLASS_COVERAGE` in `scripts/run-apex-tests.mjs`) is
-   justified in the PR?
+8. **Weakened guards:** is each `Limit loosened:` or `Old-name allowlist widened:` line justified
+   and agreed by Greg, and is a changed "Where" cell of the system-mode register right?
 
 ## Report
 

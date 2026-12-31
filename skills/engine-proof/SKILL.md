@@ -55,7 +55,7 @@ first job, and every job checks out exactly that commit; every summary prints it
      - dense: seeds 1,000,000 to 1,999,999 (default 1,000,000 to 1,000,999)
      - tight: seeds 2,000,000 and up (default 2,000,000 to 2,009,999)
 
-     A range that strays outside its kind is refused. `0` skips a kind. The summary says how many of
+     `0` skips a kind. The summary says how many of
      each kind ran.
 
    - Imported weeks: seeds `floor_from` to `floor_from + floor_seeds - 1`, split over up to
@@ -147,21 +147,6 @@ GitHub gives us 20 machines at once, shared with every pull request's checks. Th
 at most; give any other mistakes run a `max-parallel` too.
 
 The reviewer still hunts for mistakes of their own; this doesn't replace that.
-
-## What fails the run
-
-- Zero camps ran, or a shard ran a different number than it was asked, or its test filter did not
-  match exactly one test.
-- The tests fail on the clean copy (then no verdict on any mistake would mean anything), or the
-  filter matches no test, or the tangled test ran fewer than its default sweep.
-- No patch file in `patch_dir`, a file there that is no patch by its name, or a folder name that is
-  not plain.
-- A patch did not apply, did not compile or got no verdict (unless `allow_untried=1`), or every
-  patch did.
-- A mistake survived and `changes-nothing.txt` doesn't say why, or that file gives no reason, names
-  a patch that isn't there, or names one that a test caught.
-- A camp breaks a rule (the shard's log names the seeds and the rule).
-- A number written with leading zeros (`010`) is refused, not read as eight.
 
 ## Run it by hand (a person, or the Mac)
 

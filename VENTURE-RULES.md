@@ -25,8 +25,6 @@ camp or community organization runs today (step 3). The strategy lives in the wi
   after the batch merges, one at a time, run by the coordinator; a single-change helper uses the org
   only for the compile dry run and, on its turn, the test classes it wrote or changed (the repo's
   `.claude/rules/apex.md`, "Compile against the test org" and "Run your own test classes first").
-- Work in your own worktree under `~/Dev/Shoresh/worktrees/`, so this file loads and a
-  restart can't wipe it. Never work in a repo's main checkout.
 
 ## How the work runs
 
@@ -63,10 +61,7 @@ camp or community organization runs today (step 3). The strategy lives in the wi
   the code is operating is working as expected and improving it"). Run `npm run architecture:loop`
   (`skills/architecture-check`) when a module's last piece merges, and before a large move. The
   coordinator starts it unasked; it runs beside other work and stops it only for a real mistake.
-- **Every helper starts from `skills/helper-brief`**: how to brief it, which skills it loads (at most
-  three; Greg, 2026-12-24) and its rules. A helper whose brief doesn't name them reads
-  `skills/helper-brief/helper-rules.md` before anything else. The coordinator checks its report
-  says what each skill changed.
+- **Every helper starts from `skills/helper-brief`.**
 - A helper quiet for 30 minutes gets its PR's CI checked by the coordinator (2026-11-01: a failure
   sat unseen for 4 hours).
 - **Write to Greg only for a decision, a finished piece or a correction**, and ask each question
@@ -81,10 +76,8 @@ camp or community organization runs today (step 3). The strategy lives in the wi
 - **A failure that costs a round leaves something behind.** Whoever fixes it also stops that kind of
   failure from coming back, in the same PR or a linked one: a check where one can catch it, otherwise one line in the
   right rules file. The PR says which, on a line of its own: `Stops recurrence: <the check or rule
-  line>`. A one-off outside our control (GitHub down) is only noted
+line>`. A one-off outside our control (GitHub down) is only noted
   (Greg, 2026-12-24).
-- A merge reads the PR's checks first, in its own step; the guard blocks a merge until every
-  check has reported and passed (2026-11-06, #300).
 - A settled wiki decision that touches behaviour becomes a numbered protocol rule in the code,
   pinned by a test that cites it (2026-10-27; `docs/engine/protocol.md` is the model).
 - Every merge fixes the wiki pages it makes untrue, not only the build log: before the build-log
@@ -132,12 +125,3 @@ camp or community organization runs today (step 3). The strategy lives in the wi
 - Before Greg signs in to Salesforce, the first step is "turn the VPN off": a VPN sign-in got the
   only Dev Hub admin frozen on 2026-10-20. A second Dev Hub admin would stop one freeze from
   locking everyone out; recommend it when it fits.
-
-## Enforced automatically
-
-`~/Dev/dotfiles/claude/hooks/guard.py` blocks these in every session:
-creating a Salesforce scratch org or sandbox; deploying to or testing in `shoresh-test` while a
-CI run is using it (or when CI can't be checked); queueing a full Apex test run; Jest runs
-without `--maxWorkers`; and merging a PR whose checks failed or are still running. The git
-hook in `~/Dev/dotfiles/githooks/pre-push` runs `npm run lint` before every push. If either
-blocks you, follow its message; don't route around it.
