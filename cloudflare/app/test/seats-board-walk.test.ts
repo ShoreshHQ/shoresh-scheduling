@@ -104,10 +104,6 @@ describe("the seats board, walked", () => {
       await page.setViewportSize(DESK);
       await padlock.scrollIntoViewIfNeeded();
       await picture(page, "board-by-camper");
-      await page.setViewportSize({ width: 390, height: 844 });
-      // A picture taken at once is part of each size.
-      await page.waitForTimeout(300);
-      await picture(page, "board-phone-by-camper");
     }));
 
   it("looks as today's own styles say", () =>

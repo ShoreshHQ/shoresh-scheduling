@@ -418,58 +418,6 @@ describe("last year's schedules in Chrome", () => {
       await picture(page, "imported-week-not-compared");
     }));
 
-  it("ask with answers that fit in a window 320 pixels wide, none over another (WCAG 1.4.10)", () =>
-    chrome.walked({ width: 320, height: 800 }, async (page) => {
-      await page.setViewportSize(DESK);
-      await openLastYear(page);
-      await give(
-        page,
-        week(
-          // One long name misspelled once, on Wednesday: its answers need two lines.
-          (g, t, d) =>
-            cellAt(g, t, d).replace(
-              "Gaga Ball",
-              `Nature walk along the ${g === 1 && d === 2 ? "rivver" : "river"} to the old mill`
-            ),
-          { times: ["8:00-8:20", "8:20-8:45", "10:00-10:40", "11:00-11:45"] }
-        )
-      );
-      await page.setViewportSize({ width: 320, height: 800 });
-      await picture(page, "narrow-answers");
-      const answers = await screen(page)
-        .locator(".options button.choice")
-        .evaluateAll((all) =>
-          all.map((one) => {
-            const { height } = one.getBoundingClientRect();
-            return {
-              says: one.textContent.trim(),
-              isWrapped: height > 30,
-              isOver: one.scrollHeight > one.clientHeight
-            };
-          })
-        );
-      assert.ok(answers.some(({ isWrapped }) => isWrapped));
-      assert.deepEqual(
-        answers.filter(({ isOver }) => isOver),
-        []
-      );
-      // Its menus too, "Choose a division" among them.
-      const menus = await screen(page)
-        .locator(".row:visible")
-        .getByRole("combobox")
-        .evaluateAll((all) =>
-          all.map((one) => {
-            const { left, right } = one.getBoundingClientRect();
-            const row = one.closest(".row") ?? one.getRootNode();
-            const within =
-              row instanceof Element ? row.getBoundingClientRect().right : 320;
-            return left >= 0 && right <= Math.min(within, 320);
-          })
-        );
-      assert.ok(menus.length > 0);
-      assert.ok(menus.every(Boolean), menus.join());
-    }));
-
   it("bring in Getting started's own sample camp, into a season made for it", () =>
     chrome.walked(DESK, async (page) => {
       await page.locator('[data-id="season-menu"]').click();

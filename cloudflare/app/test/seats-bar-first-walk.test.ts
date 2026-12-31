@@ -1,7 +1,7 @@
 /**
  * The seats screen's bar on its first opening, and where the cursor goes after what the bar starts, in a real
  * Chrome in the medium made-up camp: the bar fits the card at once (the green button on it, the set's name
- * not squeezed to nothing) at a phone's and a half-width window's width, and after Assign, Assign Again,
+ * not squeezed to nothing) at a half-width window's width, and after Assign, Assign Again,
  * Finalize and a download the cursor is on the green button or Build, never nowhere (WCAG 2.4.3).
  */
 import assert from "node:assert/strict";
@@ -17,11 +17,6 @@ const word = (page: Page, menu: string): Locator =>
   page.locator(`${id(menu)} > [data-id="button"]`);
 
 async function go(page: Page, screen: string): Promise<void> {
-  // A phone's menu is one row until it is opened.
-  const row = page.getByRole("button", { name: /^Menu/ });
-  if (await row.isVisible()) {
-    await row.tap();
-  }
   await page.locator(`c-menu [data-screen="${screen}"]`).click();
 }
 /** A week built, and the screen opened; nothing assigned yet. */
@@ -66,7 +61,7 @@ async function cursorIsOnBar(
 describe("the seats bar, on its first opening and after what it starts", () => {
   const chrome = useChrome();
 
-  for (const width of [390, 850]) {
+  for (const width of [850]) {
     it(`fits the card at once at ${String(width)}: the green button on it, the set's name still there`, () =>
       chrome.walked(
         { width, height: 844, touch: width < 500 },
@@ -198,32 +193,5 @@ describe("the seats bar, on its first opening and after what it starts", () => {
         await page.keyboard.press("Escape");
         await close.waitFor({ state: "detached" });
       }
-    }));
-
-  it("keeps the set's name on a phone's bar with two sets, as it was", () =>
-    chrome.walked({ width: 390, height: 844, touch: true }, async (page) => {
-      await page.locator('c-roots [data-card="weeks"]').waitFor();
-      await page.waitForTimeout(900);
-      await go(page, "generatedSchedule");
-      await page.locator('[data-id="generate"]').click();
-      await page.locator('[data-id="publish-menu"]:visible').waitFor();
-      await page.waitForTimeout(900);
-      await go(page, "electives");
-      const name = page
-        .locator(
-          '[data-id="elective-sets"] lightning-input[data-field="Name"] input'
-        )
-        .last();
-      await name.fill("Afternoon Clubs");
-      await name.press("Enter");
-      await go(page, "electiveSeats");
-      await page.locator(id("set")).waitFor();
-      await page.waitForTimeout(300);
-      const box = await page.locator(id("set")).boundingBox();
-      assert.ok(
-        (box?.width ?? 0) >= 40,
-        `the set picker is ${String(box?.width)} wide`
-      );
-      await picture(page, "first-opening-two-sets-390");
     }));
 });

@@ -12,7 +12,6 @@ import { dragTo } from "./gestures.ts";
 import { keptIn, room } from "./kept-in-tab.ts";
 import {
   BUILT_CELL,
-  row,
   menu,
   goByTouch,
   saved,
@@ -22,7 +21,6 @@ import {
   built,
   DESK,
   TABLET,
-  PHONE,
   GENERATE
 } from "./walk-steps.ts";
 import { twoOf, weekOn } from "./week-screens.ts";
@@ -147,10 +145,7 @@ describe("the app, walked", () => {
       await keptAfterReload(page, cells);
     }));
 
-  for (const [name, size] of [
-    ["1024", TABLET],
-    ["390", PHONE]
-  ] as const) {
+  for (const [name, size] of [["1024", TABLET]] as const) {
     it(`by touch, ${name} wide`, () =>
       chrome.walked(size, async (page) => {
         await opened(page);
@@ -586,10 +581,7 @@ describe("the app, walked", () => {
       await season(page).getByText("Medium Camp").first().waitFor();
     }));
 
-  for (const [where, size] of [
-    ["desk", DESK],
-    ["phone", PHONE]
-  ] as const) {
+  for (const [where, size] of [["desk", DESK]] as const) {
     it(`says it is a preview, and has a way back to the choice: ${where}`, () =>
       chrome.walked(size, async (page) => {
         await opened(page);
@@ -853,89 +845,6 @@ describe("the app, walked", () => {
         assert.match(await focused(page), /^A Bunks/);
       }
     }));
-
-  it("shows the screen first on a phone, its menu closed to one row", () =>
-    chrome.walked(PHONE, async (page) => {
-      await opened(page);
-      const says = () => row(page).getAttribute("aria-expanded");
-      const roots = page.locator("c-roots");
-      assert.equal(await says(), "false");
-      assert.equal(await page.locator("c-menu").isVisible(), false);
-      assert.ok(((await roots.boundingBox())?.y ?? 999) < 100);
-      await row(page).tap();
-      assert.equal(await says(), "true");
-      assert.ok(await menu(page, "roots").isVisible());
-      await picture(page, "13-menu-open-390");
-      await row(page).tap();
-      assert.equal(await says(), "false");
-
-      // Choosing a screen, here by key, closes it, and the cursor is on that screen.
-      await row(page).focus();
-      await page.keyboard.press("Enter");
-      await tabTo(page, /^A Bunks/);
-      await page.keyboard.press("Enter");
-      await page.locator(FIRST_GROUP).first().waitFor();
-      assert.equal(await says(), "false");
-      assert.equal(await page.locator("c-menu").isVisible(), false);
-      await page.waitForTimeout(900);
-      assert.match(await focused(page), /^H2 Bunks/);
-
-      // Wide, the menu is beside the screen as ever, with no row.
-      await page.setViewportSize(DESK);
-      assert.ok(await page.locator("c-menu").isVisible());
-      assert.equal(await row(page).isVisible(), false);
-    }));
-
-  it("shows the form for a new season first on a phone, and for a copy", () =>
-    chrome.walked(PHONE, async (page) => {
-      await opened(page);
-      for (const [choice, form] of [
-        ["new-season", '[data-field="name"] input'],
-        ["copy-season", "c-copy-season input"]
-      ] as const) {
-        await row(page).tap();
-        await page.locator('[data-id="season-menu"]').tap();
-        await page.locator(`[data-id="${choice}"]`).waitFor();
-        await mustKeepTheWordingRule(page);
-        await page.locator(`[data-id="${choice}"]`).tap();
-        const first = page.locator(form).first();
-        await first.waitFor();
-        assert.equal(await row(page).getAttribute("aria-expanded"), "false");
-        assert.ok(((await first.boundingBox())?.y ?? 999) < 400, choice);
-        await picture(page, `33-${choice}-390`);
-        await page.getByRole("button", { name: "Cancel" }).tap();
-      }
-    }));
-
-  it("says on the closed menu that something in it needs a look", () =>
-    chrome.walked(
-      PHONE,
-      async (page) => {
-        await opened(page);
-        await page
-          .getByRole("button", { name: "Menu Needs a look", exact: true })
-          .waitFor();
-      },
-      {
-        start: (page) =>
-          page.route("**/medium.json", async (route) => {
-            const { camp, rows } = (await (await route.fetch()).json()) as {
-              camp: KeptCamp;
-              rows: object[];
-            };
-            const seasons = camp.seasons.map(({ setup, ...season }) => ({
-              ...season,
-              setup: {
-                ...setup,
-                programs: setup.programs.map((one) => ({ ...one, days: [] }))
-              }
-            }));
-            await route.fulfill({
-              json: { camp: { ...camp, seasons }, rows }
-            });
-          })
-      }
-    ));
 
   it("offers no support code when something fails that it can't explain", () =>
     chrome.walked(

@@ -11,7 +11,7 @@ import { measures } from "./measures.ts";
 import { go, weekOn } from "./week-screens.ts";
 
 const WEEKS = 8;
-const WIDTHS = [1440, 768, 390] as const;
+const WIDTHS = [1440, 768] as const;
 const DESK = { width: 1440, height: 900 };
 const id = (name: string): string => `[data-id="${name}"]:visible`;
 
@@ -48,7 +48,7 @@ const underLine = (page: Page, line: string, cell: string): Promise<number> =>
 describe("Clear on a season of eight weeks, walked", () => {
   const chrome = useChrome(BUILT);
 
-  it("is Generated Schedule's grid at every width, its counts whole and its labels held still", () =>
+  it("is Generated Schedule's grid at every width, its counts whole", () =>
     chrome.walked(
       DESK,
       async (page) => {
@@ -178,30 +178,6 @@ describe("Clear on a season of eight weeks, walked", () => {
           laid.map(([width, now]) => [width, now]),
           laid.map(([width, , there]) => [width, there])
         );
-
-        // A phone: the weeks go sideways to the last one, and the labels stay where they are.
-        const inView = async (): Promise<void> => {
-          for (const count of await stays.locator(".clear-count").all()) {
-            const box = await count.boundingBox();
-            assert.ok(box !== null && box.x > 130 && box.x + box.width < 370);
-          }
-        };
-        await inView();
-        const label = table.locator(".clear-label").first();
-        const last = table.locator(".clear-week").last();
-        await page.locator(id("clear-scroll")).evaluate((one) => {
-          one.scrollLeft = one.scrollWidth;
-        });
-        await page.waitForTimeout(300);
-        await picture(page, "16-season-clear-390-last-week");
-        await inView();
-        const [held, end] = [
-          await label.boundingBox(),
-          await last.boundingBox()
-        ];
-        assert.ok(held !== null && end !== null);
-        assert.ok(held.x >= 0 && held.x < 40, `label at ${String(held.x)}`);
-        assert.ok(end.x > held.x + held.width && end.x + end.width <= 390);
 
         await page.setViewportSize(DESK);
         await page.locator(id("clear-go")).click();

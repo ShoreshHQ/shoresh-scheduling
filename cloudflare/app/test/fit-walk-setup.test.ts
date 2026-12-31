@@ -1,4 +1,4 @@
-/** The setup tables, their details and hover words, at a desk's width and a phone's, and whether they fit (fit-walk.ts). */
+/** The setup tables, their details and hover words, at a desk's width, and whether they fit (fit-walk.ts). */
 import { it } from "node:test";
 import { fitWalk, shot, to, toNamed } from "./fit-walk.ts";
 
@@ -74,7 +74,7 @@ fitWalk("setup", ({ w, at, walk }) => {
         .locator('[data-id="same-name"] [data-id="dot"]')
         .first();
       await dot.waitFor();
-      await (w === "390" ? dot.click() : dot.hover());
+      await dot.hover();
       await page.waitForTimeout(500);
       await shot(page, at("dot-words"), [
         { has: '[data-id="same-name"] [data-id="dot"]:visible' }

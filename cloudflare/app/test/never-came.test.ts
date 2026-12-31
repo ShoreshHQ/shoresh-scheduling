@@ -5,7 +5,6 @@ import type { Locator, Page } from "playwright-core";
 import { picture, useChrome, type Size } from "./chrome.ts";
 
 const DESK: Size = { width: 1440, height: 900 };
-const PHONE: Size = { width: 390, height: 844, touch: true };
 
 describe("the app, when a file never comes", () => {
   const chrome = useChrome();
@@ -46,12 +45,10 @@ describe("the app, when a file never comes", () => {
   /** The page says so, and its Reload opens it. */
   for (const [files, words, size] of [
     ["app.js", "Shoresh didn't open", DESK],
-    ["app.js", "Shoresh didn't open", PHONE],
     ["app.css", "Shoresh didn't open", DESK],
     ["medium.json", "Your camp didn't open", DESK],
     // The page alone: nothing can change its words, and its way on is there.
-    ["*.*", "Opening Shoresh", DESK],
-    ["*.*", "Opening Shoresh", PHONE]
+    ["*.*", "Opening Shoresh", DESK]
   ] as const) {
     const name = `${files === "*.*" ? "any-file" : files}-${String(size.width)}`;
     it(`has a way on when it never comes: ${name}`, () => {

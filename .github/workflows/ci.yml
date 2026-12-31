@@ -200,6 +200,14 @@ jobs:
             guard=scripts/old-name-allowlist-guard.js
           fi
           node "$guard" "$RUNNER_TEMP/base-old-name-allowlist.json" scripts/old-name-allowlist.json
+      - name: A fix/ pull request says what stops it coming back
+        # scripts/stops-recurrence.js (audit 2026-12-31): a line "Stops recurrence: <check or rule
+        # line>" in the description of any pull request from a fix/ branch.
+        if: github.event_name == 'pull_request'
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: node scripts/stops-recurrence.js
       - name: No Apex test expects words the rulebook has changed
         # scripts/old-words.js (#932): found here in seconds, not in a batch's hour of Apex tests.
         # Compared with the merge's own first parent, as the connector's version is below.

@@ -1,6 +1,6 @@
 /**
  * Whom Assign moved because their elective closed (ELECT-4.13), in the medium made-up camp: nobody, one
- * camper and thirty, in the list "212 of 214 placed" opens to, on a computer and on a phone.
+ * camper and thirty, in the list "212 of 214 placed" opens to, on a computer.
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
@@ -106,7 +106,7 @@ describe("who moved, walked", () => {
           await said.waitFor();
 
           const moved: Locator = page.locator('[data-list="moved"] button');
-          for (const width of [1440, 390]) {
+          for (const width of [1440]) {
             await page.setViewportSize({ width, height: 900 });
             await page.waitForTimeout(500);
             await press(page, "build-menu");

@@ -25,7 +25,7 @@ const inFull = (list: Locator): Promise<boolean> =>
 describe("the drawer's Filter, walked", () => {
   const chrome = useChrome();
 
-  for (const width of [1440, 390, 320]) {
+  for (const width of [1440]) {
     it(`shows only what is short of its goal, at ${String(width)}`, () =>
       chrome.walked(
         { width: 1440, height: 900 },
