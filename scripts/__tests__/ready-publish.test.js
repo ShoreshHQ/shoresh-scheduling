@@ -285,3 +285,197 @@ describe("CI-15: what is never published", () => {
     expect(remote()["refs/heads/wip/mine"]).toBe(git("rev-parse", "HEAD"));
   });
 });
+
+// CI-15: the long check on a cloud machine. Its pass comes back on a throwaway branch, which anyone
+// who can write here could also make, so the Mac reads it as data and takes only what fits HEAD.
+
+const HEX = () => git("rev-parse", "HEAD").slice(0, 12);
+const wips = () =>
+  Object.keys(remote()).filter((ref) => ref.startsWith("refs/heads/wip/"));
+const cloudSystem = { node: "v22.0.0", platform: "linux", arch: "x64" };
+
+/** The record `ready` writes on the cloud machine for HEAD. */
+const cloudRecord = (more = {}) => ({
+  tree: git("rev-parse", "HEAD^{tree}"),
+  commit: git("rev-parse", "HEAD"),
+  version: ready.versionOf(cloudSystem),
+  main: git("rev-parse", "origin/main"),
+  base: "main",
+  finished: new Date().toISOString(),
+  passed: ["jest"],
+  parts: PARTS,
+  notChecked: [],
+  system: cloudSystem,
+  ...more
+});
+
+/** Puts `text` on wip/pass-<HEAD> the way the cloud script does: a commit holding only it. */
+const cloudPass = (text = JSON.stringify(cloudRecord())) => {
+  const file = path.join(root, "pass.json");
+  fs.writeFileSync(file, text);
+  const blob = git("hash-object", "-w", file);
+  const tree = run("bash", [
+    "-c",
+    `printf '100644 blob ${blob}\\tpass.json\\n' | git mktree`
+  ]).stdout.trim();
+  const made = git("commit-tree", tree, "-m", "pass");
+  git("push", "-q", "origin", `+${made}:refs/heads/wip/pass-${HEX()}`);
+};
+const kept = () =>
+  path.join(work, ".git/ready/pass", `${git("rev-parse", "HEAD^{tree}")}.json`);
+
+describe("CI-15: sending a commit to the cloud machine", () => {
+  it("pushes HEAD to wip/check-<12> and nothing else", () => {
+    const out = tool("--to-cloud");
+    expect([out.status, out.stdout]).toEqual([
+      0,
+      expect.stringContaining(`wip/check-${HEX()}`)
+    ]);
+    expect(wips()).toEqual([`refs/heads/wip/check-${HEX()}`]);
+    expect(remote()[wips()[0]]).toBe(git("rev-parse", "HEAD"));
+  });
+
+  it("takes away this branch's earlier tries and an old pass, not another branch's", () => {
+    const old = HEX();
+    expect(tool("--to-cloud").status).toBe(0);
+    cloudPass();
+    git("push", "-q", "origin", "main:refs/heads/wip/keep");
+    git("switch", "-qc", "other", "main");
+    commit("o");
+    const theirs = HEX();
+    expect(tool("--to-cloud").status).toBe(0);
+    git("switch", "-q", "batch/x");
+    commit("c");
+    cloudPass();
+    expect(tool("--to-cloud").status).toBe(0);
+    expect(wips().sort()).toEqual(
+      [
+        `refs/heads/wip/check-${HEX()}`,
+        `refs/heads/wip/check-${theirs}`,
+        "refs/heads/wip/keep"
+      ].sort()
+    );
+    expect(wips().join()).not.toContain(old);
+  });
+
+  it.each([
+    [
+      "files that aren't committed",
+      /clean/,
+      () => fs.writeFileSync(path.join(work, "loose"), "")
+    ],
+    ["main itself", /main itself/, () => git("switch", "-q", "main")],
+    [
+      "a commit that is main's",
+      /main itself/,
+      () => git("switch", "-qc", "same", "main")
+    ],
+    [
+      "main not merged in",
+      /isn't merged/,
+      () => {
+        git("switch", "-q", "main");
+        commit("on");
+        git("push", "-q", "origin", "main");
+        git("switch", "-q", "batch/x");
+      }
+    ]
+  ])("not %s", (name, why, arrange) => {
+    arrange();
+    const out = tool("--to-cloud");
+    expect([out.status, out.stdout]).toEqual([2, expect.stringMatching(why)]);
+    expect(wips()).toEqual([]);
+  });
+});
+
+describe("CI-15: taking the cloud machine's pass", () => {
+  it("keeps it where a local pass is kept, so --push works, and deletes both wip branches", () => {
+    expect(tool("--to-cloud").status).toBe(0);
+    cloudPass();
+    const out = tool("--from-cloud");
+    expect([out.status, out.stdout + out.stderr]).toEqual([
+      0,
+      expect.stringContaining("--push")
+    ]);
+    expect(JSON.parse(fs.readFileSync(kept(), "utf8"))).toEqual({
+      ...cloudRecord({ version: ready.VERSION }),
+      finished: expect.any(String),
+      from: "cloud"
+    });
+    expect(wips()).toEqual([]);
+    expect(tool("--push").status).toBe(0);
+    expect(record.parse(events().at(-1).description).parts).toEqual(PARTS);
+  });
+
+  const fromCloud = () => {
+    const out = tool("--from-cloud");
+    return [out.status, out.stdout, fs.existsSync(kept())];
+  };
+  const notTaken = (why) => [2, expect.stringMatching(why), false];
+
+  it("there is none yet", () => {
+    expect(fromCloud()).toEqual(notTaken(/no pass/));
+  });
+
+  it("an earlier commit's pass is not this commit's", () => {
+    cloudPass();
+    const stale = cloudRecord();
+    commit("c");
+    expect(fromCloud()).toEqual(notTaken(/no pass/));
+    // Nor when it is put under this commit's name.
+    cloudPass(JSON.stringify(stale));
+    expect(fromCloud()).toEqual(notTaken(/other files/));
+    // Nor a record of the same files from another commit.
+    cloudPass(JSON.stringify(cloudRecord({ commit: stale.commit })));
+    expect(fromCloud()).toEqual(notTaken(/another commit/));
+  });
+
+  it.each([
+    ["half written", /can't be read/, (r) => JSON.stringify(r).slice(0, 80)],
+    ["not a record", /can't be read/, () => "[1]"],
+    ["another tree", /other files/, (r) => ({ ...r, tree: "0".repeat(40) })],
+    ["another main", /main has moved/, (r) => ({ ...r, main: r.commit })],
+    ["stacked", /stacked/, (r) => ({ ...r, base: "lower" })],
+    ["another ready", /version/, (r) => ({ ...r, version: ready.VERSION })],
+    ["unfinished", /finished/, (r) => ({ ...r, finished: "" })],
+    ["a field no record has", /fields/, (r) => ({ ...r, run: "rm -rf ." })],
+    ["a field left out", /fields/, ({ notChecked, ...r }) => r],
+    ["an unknown part", /part/, (r) => ({ ...r, parts: ["jest", "../x"] })],
+    [
+      "a part named as Object's",
+      /part/,
+      (r) => ({ ...r, parts: ["toString"] })
+    ],
+    ["parts that aren't a list", /part/, (r) => ({ ...r, parts: "jest" })],
+    [
+      "a Mac's connector part",
+      /Mac/,
+      (r) => ({ ...r, parts: ["jest", "connector-mac"] })
+    ],
+    ["a Mac's core part", /Mac/, (r) => ({ ...r, parts: ["core-mac"] })],
+    ["not text in a list", /fields/, (r) => ({ ...r, passed: [{}] })],
+    [
+      "not from Linux",
+      /Linux/,
+      (r) => {
+        const system = { ...r.system, platform: "darwin" };
+        return { ...r, system, version: ready.versionOf(system) };
+      }
+    ]
+  ])("refuses a record that is %s", (name, why, spoil) => {
+    const bad = spoil(cloudRecord());
+    cloudPass(typeof bad === "string" ? bad : JSON.stringify(bad));
+    expect(fromCloud()).toEqual(notTaken(why));
+    // Kept, to be looked at; the next --to-cloud takes it away.
+    expect(wips()).toEqual([`refs/heads/wip/pass-${HEX()}`]);
+  });
+
+  it("refuses files that aren't committed, and goes alone", () => {
+    cloudPass();
+    fs.writeFileSync(path.join(work, "loose"), "");
+    expect(fromCloud()).toEqual(notTaken(/clean/));
+    fs.rmSync(path.join(work, "loose"));
+    expect(tool("--from-cloud", "--piece").stdout).toMatch(/alone/);
+    expect(tool("--to-cloud", "--only", "jest").stdout).toMatch(/alone/);
+  });
+});
