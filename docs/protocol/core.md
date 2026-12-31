@@ -610,3 +610,10 @@ These never bend for Shoresh.
   the same words as the last time included, and MUST NOT be read again because the screen was only
   drawn again. Screens are moving to one part that does this, `c/said`. Tests: Jest "CORE-6.42"
   (`said`).
+- **CORE-6.43** A pressed button MUST keep the cursor while its work runs: it is never disabled
+  or taken away meanwhile, it says it is busy, and a press on it again does nothing. After the work
+  the cursor MUST land on a real place the action names (or the fallback it states), never on
+  nothing; a cursor the person moved meanwhile stays where they put it. Screens are moving to one
+  part that does this, `c/pressed`, and tests press as a person does with `press()`
+  (`jest/press.js`), which fails when the cursor is on nothing during the work or after it. Tests:
+  Jest "CORE-6.43" (`pressed`, `learned`).
