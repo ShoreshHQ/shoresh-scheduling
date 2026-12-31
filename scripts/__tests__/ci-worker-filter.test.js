@@ -36,7 +36,7 @@ const WORDS = new Set([
 ]);
 
 /** Every repository path named by `entries` or by a file of the online app they import. */
-function reads(entries) {
+function reads(entries, source = read) {
   const seen = new Set();
   const named = new Map();
   const queue = [...entries];
@@ -44,12 +44,15 @@ function reads(entries) {
     const file = queue.pop();
     if (seen.has(file)) continue;
     seen.add(file);
-    const text = read(file).replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "");
+    const text = source(file).replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "");
     // One pass per kind of quote, so an apostrophe inside one can't swallow another.
     for (const quote of ['"', "'", "`"]) {
       const strings = new RegExp(`${quote}([^${quote}\\n]+)${quote}`, "g");
       for (const [, raw] of text.matchAll(strings)) {
-        const literal = raw.replace(/\$\{.*$/, "");
+        // A leading variable is taken for the repository; the path is what follows it.
+        const literal = raw
+          .replace(/^\$\{[^}]*\}\//, "")
+          .replace(/\$\{.*$/, "");
         // Only dots and slashes names the file's own folder or one above, as words do.
         if (/^[./]*$/.test(literal)) continue;
         for (const base of [path.posix.dirname(file), ".", "cloudflare"]) {
@@ -107,6 +110,15 @@ describe("CI-13: the online app's tests run when anything they read changes", ()
     expect(
       filterOf("screens-changes").test(".github/workflows/walk-screens.yml")
     ).toBe(true);
+  });
+
+  it("a path that starts with a variable is still found", () => {
+    const entry = "cloudflare/test/x.test.ts";
+    const found = reads(
+      [entry],
+      () => "readFileSync(`${REPO}/docs/ci-setup.md`)"
+    );
+    expect(found).toEqual([["docs/ci-setup.md", entry]]);
   });
 
   it("the ones a plain list misses", () => {
