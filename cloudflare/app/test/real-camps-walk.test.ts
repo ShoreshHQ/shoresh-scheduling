@@ -109,7 +109,18 @@ describe("the camps' trips and Color War, met by a visitor", () => {
             const week = weekOn(page, "generated-schedule");
             const days = week.within.locator('[data-id="day-pills"] button');
             const day = async (at: number): Promise<void> => {
-              await days.nth(at).click();
+              if (await days.nth(at).isVisible()) {
+                await days.nth(at).click();
+              } else {
+                // A narrow bar folds the days into a menu.
+                await week.within
+                  .locator('[data-id="day-picker"] [data-id="button"]')
+                  .click();
+                await week.within
+                  .locator('[data-id="day-picker"] [role="menuitemradio"]')
+                  .nth(at)
+                  .click();
+              }
               await page.waitForTimeout(500);
             };
             /** What the day shows of it, one entry for a cell. */
