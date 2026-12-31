@@ -62,7 +62,10 @@ command below through `skills/helper-brief/heavy-lock.sh run`.
    `npx sfdx-lwc-jest -- --maxWorkers=2 rulebook/__tests__` and
    `cd core && cargo run -j 2 -p engine --bin rulebook`.
    Then the JavaScript against the WebAssembly built in step 5 (`ENGINE_WASM` names another):
-   `npm run test:engine:differential`. The long run (2,000 seeds) is in `rulebook/differential/README.md`.
+   `npx sfdx-lwc-jest -- --config jest.differential.config.js --maxWorkers=2 --testPathIgnorePatterns bench`
+   then `npx sfdx-lwc-jest -- --config jest.differential.config.js --maxWorkers=1 bench`
+   (what `npm run test:engine:differential` runs; the guard refuses that name typed without a
+   `--maxWorkers` of its own). The long run (2,000 seeds) is in `rulebook/differential/README.md`.
 9. **Rebuild the connector only if its check asks** (a connector test says its copy no longer
    matches the source): `node scripts/build-connect.js`, in one last commit of its own.
 10. **Proof, once, on the final code (on GitHub in the batch's run):** `skills/engine-proof` (random camps, and a

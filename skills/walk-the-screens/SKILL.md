@@ -22,7 +22,8 @@ files. Free for this public repository, no secrets, nothing goes online.
 3. Find it a few seconds later, and check that it is your commit (`headSha`) and was made after you
    started it (`createdAt`); if not, look again:
    `gh run list --workflow walk-screens.yml --branch wip/walk-<name> --limit 1 --event workflow_dispatch --json databaseId,headSha,createdAt,status`
-4. Wait for it in the background: `gh run watch <id> --interval 60 --exit-status`
+4. Wait for it in the background, as the last command of what you run:
+   `skills/helper-brief/wait-for-run.sh <id>` (0: passed; 1: failed; never `gh run watch`)
 5. If it fails: `gh run view <id> --log-failed`
 6. Look at the pictures: `gh run download <id> --pattern 'real-screens-pictures-*' --dir <a new folder>` (a folder for each part)
 

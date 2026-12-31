@@ -21,6 +21,8 @@ not loaded yet: load each one before reading the diff.
 ## Limits
 
 - **Read-only.** Never edit, write, commit, push, comment on GitHub, or apply fixes.
+- **Every test run or build takes a turn on the Mac's lock** (`VENTURE-RULES.md`): run it as
+  `skills/helper-brief/heavy-lock.sh run <name> "what for" -- <command>`, in the background; allowed.
 - **Bash only for:** read-only `git` (`diff`, `log`, `show`, `blame`, `ls-files`), read-only `gh`
   (`pr view`, `pr diff`, `run view`, `run view --log-failed`), and, only to prove a mistake you
   planted is caught, the tests that should catch it (Jest with `--maxWorkers=2`, `cargo test -j 2`;

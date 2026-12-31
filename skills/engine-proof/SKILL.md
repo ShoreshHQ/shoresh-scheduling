@@ -36,7 +36,7 @@ first job, and every job checks out exactly that commit; every summary prints it
      -f tangled_dense_seeds=1000 -f tangled_dense_from=1000000 \
      -f tangled_tight_seeds=10000 -f tangled_tight_from=2000000 -f tangled_shards=4 \
      -f floor_seeds=5000 -f floor_from=1 -f debug_seeds=30 \
-     -f patch_dir=core/proof-patches -f test_filter= \
+     -f patch_dir= -f test_filter= \
      -f mutant_seeds=1000 -f allow_untried=0
    ```
 
@@ -82,11 +82,12 @@ first job, and every job checks out exactly that commit; every summary prints it
      verdict; by default any of those fails it. A run where every patch went untried fails either
      way: put a mistake a test should catch beside ones the compiler should refuse.
 
-3. Find the run and wait for it in the background:
+3. Find the run, then wait for it in the background with `wait-for-run.sh` as the last command
+   (0: passed; 1: failed; never `gh run watch`):
 
    ```sh
    gh run list --workflow engine-proof.yml --limit 3
-   gh run watch RUN_ID --interval 60 --exit-status
+   skills/helper-brief/wait-for-run.sh RUN_ID
    ```
 
 4. Read the result: the job "Engine proof, totals" must be green. Its summary states the commit,
@@ -199,7 +200,8 @@ cargo jobs and 2 test threads. Run from the repository root, with the Rust from
 
 ## Make a deliberate mistake
 
-1. Edit one line of Rust that a test should notice, then `git diff core/engine/src/FILE.rs > core/proof-patches/NAME.patch`.
+1. `mkdir -p core/proof-patches` (pass that folder as `patch_dir`). Edit one line of Rust that a
+   test should notice, then `git diff core/engine/src/FILE.rs > core/proof-patches/NAME.patch`.
 2. Put the file back with `git checkout -- core/engine/src/FILE.rs`. Patches are only files in the
    folder; they never change the source. Commit the patch.
 3. A patch goes stale when the code around it changes: "DID NOT APPLY" says so. Make it again.

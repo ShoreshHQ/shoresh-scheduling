@@ -5,7 +5,7 @@ Your brief says what to do; this says how. `VENTURE-RULES.md` and `CLAUDE.md` st
 ## Before you start
 
 - Load the skills your brief names. Your report says what each one changed.
-- Work in your own worktree, in the shared `worktrees/` folder beside the repo, made from the commit
+- Work in your own worktree in the `worktrees/` folder `VENTURE-RULES.md` names, made from the commit
   in your brief. A reviewer's is detached (`git worktree add --detach <folder> <sha>`), and it
   changes no branch and pushes nothing.
 - Make your own folder with `mktemp -d` inside the scratchpad and keep every loose file there.
@@ -27,8 +27,9 @@ Your brief says what to do; this says how. `VENTURE-RULES.md` and `CLAUDE.md` st
   folder had its temporary folder not been made).
 - Stop every program you started, by its own process id, never by name (2026-12-25: a kill by name
   could have hit another session's script).
-- The Salesforce test org only on a turn the coordinator gives you, and only as
-  `.claude/rules/apex.md` says.
+- The Salesforce test org only as `.claude/rules/apex.md` says: the compile dry run whenever no CI
+  run is using the org; deploying and running your test classes only on a turn the coordinator gives
+  you.
 
 ## Proof
 
@@ -88,14 +89,16 @@ Greg, 2026-12-30: each check runs once, and nothing goes to GitHub that could fa
   where it can be taught. GitHub's own fault or a timing flake, with no code to change (a Mac job
   cancelled with no steps is GitHub's shortage): rerun only the failed jobs on the same commit
   (`gh run rerun <id> --failed`), and record the flake.
-- Wait for a pull request's run only with `wait-for-run.sh` (a run with none, `gh run watch <id>
---interval 60`): never a bare `gh run watch` or your own loop of questions to
-  GitHub (many helpers wait at once, and one rate limit stops them all).
+- No comments on any pull request (`VENTURE-RULES.md`): what a reader needs goes in its description.
+- Wait for a run only with `wait-for-run.sh` (`<run id>` for a run with no pull request): never
+  `gh run watch` or your own loop of questions to GitHub (many helpers wait at once, and one rate
+  limit stops them all).
 - Make `wait-for-run.sh` the last command of what you run: anything after it (`; echo`, `; gh run view`)
   gives its own answer instead, and a failure looks like a pass (2026-12-28, #935).
 - `wait-for-run.sh` ends 0: all passed, and only 0 means go. 1: something failed, read it. 3: a newer
   commit is up, wait for that one. 4: nothing moved for hours, tell the coordinator.
-- A failure that cost a round leaves a check or a rule line behind, and the pull request says which.
+- A failure that cost a round leaves a check or a rule line behind, and the pull request names it on
+  a `Stops recurrence:` line.
 - Edit the wiki pages your change makes untrue, and leave them uncommitted for the coordinator.
 - Nothing goes online, and no setting changes in any account.
 - A test of anything that can reach a live service (an account, a network, a deploy) runs with an empty home of its own and stand-ins first on its PATH that note the call and fail, so a planted mistake can't reach the service (2026-12-26: a planted mistake made a real upload).
