@@ -580,6 +580,42 @@ describe("c-special-schedule", () => {
       );
     });
 
+    it("CORE-6.44: made, kept with its spaces made one and another case: its words don't come back", async () => {
+      const { element } = await render(emptyEvent());
+      changeFrame.mockRejectedValue(NO_ANSWER);
+      const made = emptyEvent();
+      made.schedule.days[0].blocks = [
+        block("b9", "free swim", "09:50", "11:20")
+      ];
+      openPlan.mockResolvedValue(made);
+      q(element, '[data-id="add-block"]').click();
+      await flush();
+      const input = q(element, '[data-id="form-name"]');
+      input.value = "Free  Swim";
+      input.dispatchEvent(new CustomEvent("change"));
+      q(element, '[data-id="form-save"]').click();
+      await flush();
+      await flush();
+      expect(q(element, '[data-id="frame-form"]')).toBeNull();
+    });
+
+    it("CORE-6.44: one of that name there before isn't it: its words come back", async () => {
+      const before = emptyEvent();
+      before.schedule.days[0].blocks = [
+        block("b1", "Relays", "08:00", "09:00")
+      ];
+      const { element } = await render(before);
+      changeFrame.mockRejectedValue(NO_ANSWER);
+      openPlan.mockResolvedValue(before);
+      q(element, '[data-id="add-block"]').click();
+      await flush();
+      typeRelays(element);
+      q(element, '[data-id="form-save"]').click();
+      await flush();
+      await flush();
+      expect(q(element, '[data-id="form-name"]').value).toBe("Relays");
+    });
+
     it("CORE-6.44: the read failed too: the words are not given back to send again", async () => {
       const { element } = await render(emptyEvent());
       changeFrame.mockRejectedValue(NO_ANSWER);

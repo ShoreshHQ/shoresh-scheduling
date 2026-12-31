@@ -610,7 +610,7 @@ These never bend for Shoresh.
   the same words as the last time included, and MUST NOT be read again because the screen was only
   drawn again. Screens are moving to one part that does this, `c/said`. Tests: Jest "CORE-6.42"
   (`said`).
-- **CORE-6.44** A save done but not shown MUST count as done: never said as not saved, never sent
+- **CORE-6.44** Every save ends saved, done but not shown, can't tell or refused, and each screen handles all four. A save done but not shown MUST count as done: never said as not saved, never sent
   again, the screen read again once, the Done line kept while that read fails. A save that adds a
   record and gets no answer MUST NOT be offered again until a read shows it isn't there. Enforced by
   `c/saveSender` sendSave (it refuses a screen missing an outcome or a fallback). Tests: Jest

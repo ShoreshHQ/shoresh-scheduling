@@ -1,4 +1,4 @@
-import { sendSave, OUTCOMES } from "c/saveSender";
+import { mayHaveMade, sendSave, OUTCOMES } from "c/saveSender";
 
 const shown = [];
 /** sendSave with the screen's fallback: what it would show when its own handler breaks. */
@@ -195,6 +195,45 @@ describe("sendSave (CORE-6.44)", () => {
     await expect(send({ save: () => Promise.resolve(1) }, on)).resolves.toBe(
       "broken"
     );
+  });
+
+  it("CORE-6.44: a read that doesn't happen (the screen has moved on) never counts as read", async () => {
+    const on = handlers();
+    await send(
+      {
+        save: () =>
+          Promise.reject({ body: { message: "Disconnected or Canceled" } }),
+        readAgain: () => null
+      },
+      on
+    );
+    expect((await on.cantTell.mock.calls[0][0].read).ok).toBe(false);
+  });
+
+  it("CORE-6.44: a break taking an answer that saved nothing is never said as done", async () => {
+    shown.length = 0;
+    const on = handlers();
+    const outcome = await send(
+      {
+        save: () => Promise.resolve({ changed: ["Name"] }),
+        nothingSaved: (answer) => answer.changed.length > 0,
+        answered: () => {
+          throw new TypeError("broke");
+        }
+      },
+      on
+    );
+    expect(outcome).toBe("broken");
+    expect(on.doneUnshown).not.toHaveBeenCalled();
+    expect(shown[0]).toMatch(/^Drama wasn't added\./);
+  });
+
+  it("CORE-6.44: what an add may have made is never sent again: saved, done, can't tell, or a broken handler", () => {
+    expect(
+      ["saved", "doneUnshown", "cantTell", "broken"].every(mayHaveMade)
+    ).toBe(true);
+    expect(mayHaveMade("refused")).toBe(false);
+    expect(mayHaveMade(null)).toBe(false);
   });
 
   it("CORE-6.44: refuses, before sending, a screen with no fallback for its own handler breaking", async () => {

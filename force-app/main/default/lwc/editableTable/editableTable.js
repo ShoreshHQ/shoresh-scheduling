@@ -70,7 +70,8 @@ const SHARED_MIN = 12;
 
 /** A name as Salesforce keeps it, compared without case: two names the same are one row. */
 function sameName(name) {
-  return `${name || ""}`.trim().toLowerCase();
+  // As Salesforce keeps it: spaces inside made one (normalizeSpace), and any case.
+  return `${name || ""}`.trim().replace(/\s+/g, " ").toLowerCase();
 }
 
 /**

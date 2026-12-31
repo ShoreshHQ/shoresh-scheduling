@@ -4826,6 +4826,30 @@ describe("c-camp-setup", () => {
       saveRow.mockReset();
     });
 
+    it("CORE-6.44: a table that breaks on someone else's change, which saved nothing, is never told Done", async () => {
+      jest.spyOn(console, "error").mockImplementation(() => {});
+      const element = await renderWith();
+      const table = q(element, 'c-editable-table[data-id="programs"]');
+      saveRow.mockResolvedValueOnce(
+        nsRecord({ id: null, changed: ["Name"], theirs: { Name: "Other" } })
+      );
+      const { detail } = rowSave({
+        record: { sobjectType: "Program__c", Id: "p1", Name: "A" }
+      });
+      detail.onSaved = () => {
+        throw new TypeError("broke");
+      };
+      table.dispatchEvent(
+        new CustomEvent("save", { detail: nsRecord(detail) })
+      );
+      await flush();
+      await flush();
+      console.error.mockRestore();
+      const said = q(element, '[data-id="error"]');
+      expect(said ? said.textContent : "").not.toMatch(/^Done, but/);
+      saveRow.mockReset();
+    });
+
     it("CORE-6.44: done but not shown whose read fails too keeps the Done line, and nothing is sent again", async () => {
       const element = await renderWith();
       const table = q(element, 'c-editable-table[data-id="programs"]');

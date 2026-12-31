@@ -1858,6 +1858,11 @@ describe("c-editable-table", () => {
         expect(blankName(await unsure("Carpool ", { list }), 3)).toBe("");
       });
 
+      it("CORE-6.44: made, kept by Salesforce with the spaces inside it made one", async () => {
+        const list = [...ROWS, { ...ROWS[0], Id: "new1", Name: "Free Swim" }];
+        expect(blankName(await unsure("Free  Swim", { list }), 3)).toBe("");
+      });
+
       it("a row of that name that was there before isn't it: its words come back", async () => {
         const list = [{ ...ROWS[0], Name: "Carpool" }, ROWS[1]];
         const element = render({ columns: COLUMNS, rows: list });

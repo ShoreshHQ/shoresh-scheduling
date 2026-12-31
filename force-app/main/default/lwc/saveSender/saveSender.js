@@ -21,12 +21,14 @@
  * and the outcome given back is "broken".
  *
  * sendSave({ save, readAgain, answered, answerShows, fallback }, outcomes): save() sends it; readAgain()
- * reads the screen again (left out: nothing to read); answered(result), if given, hears the answer
+ * reads the screen again (left out: nothing to read; giving back null: it couldn't, so it isn't
+ * counted as read); answered(result), if given, hears the answer
  * as soon as it comes, before the read; answerShows: the save's own answer is what the screen
  * shows (the week as saved), so an answered save is not read again. Gives back the outcome's name once its handler and read are done.
  */
 import {
   doneButUnshown,
+  failed,
   isDoneUnshown,
   outcomeKnown,
   saveFailed
@@ -69,7 +71,12 @@ async function readOnce(readAgain) {
     return { ok: true };
   }
   try {
-    await readAgain();
+    const reading = readAgain();
+    // null: nothing read (the screen has moved on), never counted as read.
+    if (reading === null) {
+      return { ok: false, error: null };
+    }
+    await reading;
     return { ok: true };
   } catch (error) {
     return { ok: false, error };
@@ -137,7 +144,7 @@ async function thenRead(handler, readAgain, heard, kind, fallback, forced) {
 }
 
 export async function sendSave(
-  { save, readAgain, answered, answerShows = false, fallback },
+  { save, readAgain, answered, answerShows = false, fallback, nothingSaved },
   outcomes
 ) {
   const on = checked(outcomes);
@@ -166,6 +173,12 @@ export async function sendSave(
     try {
       answered(result);
     } catch (error) {
+      if (nothingSaved && nothingSaved(result)) {
+        // The answer saved nothing (someone else's change came first): never said as done.
+        console.error("Shoresh: a save's answer couldn't be shown.", error);
+        said.show(failed(said.notDone, error));
+        return "broken";
+      }
       // Done, but the screen broke taking the answer: logged, said as done, and the Done line
       // stays even when the read again works (what the screen shows may be wrong).
       console.error("Shoresh: a save's answer couldn't be shown.", error);
@@ -191,4 +204,17 @@ export async function sendSave(
   }
   const heard = hear(on.saved, result, "saved", said);
   return heard === true || (heard && (await heard)) ? "broken" : "saved";
+}
+
+/**
+ * Whether a save that adds a record may have made it, so it is never sent again: anything but a
+ * refusal (or not sent at all). A broken handler counts, since what happened can't be shown.
+ */
+export function mayHaveMade(outcome) {
+  return (
+    outcome === "saved" ||
+    outcome === "doneUnshown" ||
+    outcome === "cantTell" ||
+    outcome === "broken"
+  );
 }

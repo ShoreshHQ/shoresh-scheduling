@@ -508,6 +508,7 @@ async function saveOneRow(page, detail, from) {
           }
         },
         readAgain: () => page.readSaved(from),
+        nothingSaved: asksFirst,
         fallback: {
           notDone: page.notSaved([record], name),
           show: (words) => page.tellUndone(work, words)

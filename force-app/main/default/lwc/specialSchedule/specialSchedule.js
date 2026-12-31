@@ -6,7 +6,7 @@ import addActivity from "@salesforce/apex/SpecialScheduleController.addActivity"
 import importPlan from "@salesforce/apex/SpecialScheduleController.importPlan";
 import { STILL_SAVING } from "c/savingNow";
 import { doneButUnshown, failed, saveFailed } from "c/errors";
-import { sendSave } from "c/saveSender";
+import { mayHaveMade, sendSave } from "c/saveSender";
 import { savedRuns } from "c/buildWeek";
 import { article } from "c/terms";
 import { downloadWorkbook, fileNameOf, loadSheetJs } from "c/download";
@@ -1202,7 +1202,11 @@ export default class SpecialSchedule extends LightningElement {
       const day = this.view ? this.day : null;
       return (day && (block ? day.blocks : day.groups)) || [];
     };
-    const before = listOf().length;
+    // What was there before: only one new since can be the one sent.
+    const before = new Set(listOf().map((item) => item.id));
+    // As the server keeps a name: spaces inside made one, and any case.
+    const keptAs = (text) =>
+      `${text || ""}`.trim().replace(/\s+/g, " ").toLowerCase();
     // Only the form this was sent from closes: one cancelled and opened again meanwhile stays.
     const closeSent = () => {
       if (this.form && this.form.opening === form.opening) {
@@ -1233,9 +1237,10 @@ export default class SpecialSchedule extends LightningElement {
           const stillOpen = !!this.form && this.form.opening === form.opening;
           closeSent();
           const list = listOf();
+          const made = list.filter((item) => !before.has(item.id));
           const there = name
-            ? list.some((item) => (item.name || "").trim() === name)
-            : list.length > before;
+            ? made.some((item) => keptAs(item.name) === keptAs(name))
+            : made.length > 0;
           if (read && stillOpen && !there && !this.form) {
             this.form = { ...form, opening: ++this.formOpenings };
             this.focusAfter = '[data-id="form-name"]';
@@ -1249,7 +1254,7 @@ export default class SpecialSchedule extends LightningElement {
     // Saved, or done but not shown (an add made is never sent again, CORE-6.44): the form closes.
     if (
       itemId === this.openId &&
-      (outcome === "saved" || (!form.targetId && outcome === "doneUnshown"))
+      (outcome === "saved" || (!form.targetId && mayHaveMade(outcome)))
     ) {
       closeSent();
     }
