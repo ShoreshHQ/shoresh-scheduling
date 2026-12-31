@@ -16,9 +16,10 @@ Don't copy those rules into the brief.
    it stays for that piece's review fixes and join, then ends. The next piece goes to a fresh
    helper, whose brief carries what the last one learned (2026-12-25: eight helpers kept for piece
    after piece re-read over 100 million tokens each).
-2. **A new or redesigned screen starts with one picture.** Before building it, the helper makes a
-   picture from the app's own parts, with real-looking made-up data, in its fullest state, at 1440 and
-   390, made where `helper-rules.md` says pictures are made. The coordinator checks it beside Generated Schedule, then shows Greg both. Building starts on
+2. **A new or redesigned screen starts from the app's real styles, with the smallest change shown
+   first** (Greg, 2026-12-30). Before building it, the helper makes a picture from the app's own
+   parts, with real-looking made-up data, in its fullest state, at 1440 and 1024 (desktop only, 768
+   the narrowest), made where `helper-rules.md` says pictures are made. The coordinator checks it beside Generated Schedule, then shows Greg both. Building starts on
    Greg's yes; any later change a person would see in its
    layout, colors or words goes back the same way (2026-12-24 and 12-25: four screens
    were built whole, then sent back).

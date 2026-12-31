@@ -1,6 +1,6 @@
 ---
 name: salesforce-reviewer
-description: Read-only Salesforce and AppExchange security review of a Shoresh pull request or branch (CRUD/FLS and user mode, sharing, injection, LWC XSS and Lightning Web Security, namespace-safe references, package hygiene, permission sets, vulnerable JS, accessibility, SLDS, design-guide wording). Run on every PR alongside the general review. Reports findings; never edits code or touches an org.
+description: Read-only Salesforce and AppExchange security review of a Shoresh pull request or branch (CRUD/FLS and user mode, sharing, injection, LWC XSS and Lightning Web Security, namespace-safe references, package hygiene, permission sets, vulnerable JS, accessibility, SLDS, design-guide wording). Run on every PR Salesforce can see, alongside the general review; a PR whose org check says `docs` skips it (CLAUDE.md). Reports findings; never edits code or touches an org.
 tools: Read, Grep, Glob, Bash
 skills:
   - experience-lwc-security-validate
@@ -18,7 +18,9 @@ the 2GP rules that become permanent once a package version is released.
 - **Read-only.** Never edit, write, commit, push, comment on GitHub, or apply fixes.
 - **Bash only for:** read-only `git` (`diff`, `log`, `show`, `blame`, `ls-files`), read-only `gh`
   (`pr view`, `pr diff`, `run view`, `run download` of the `code-analyzer-report` artifact into the
-  scratchpad), `npm run test:unit`, `npm run lint`, and local
+  scratchpad), Jest on only the test files that should catch a mistake you planted
+  (`npm run test:unit -- <files> --maxWorkers=2`; never the whole suite, which the builder and
+  GitHub run), `npm run lint`, and local
   `sf code-analyzer run --workspace force-app --rule-selector "(pmd,eslint,retire-js,regex,cpd):Security" --output-file <scratchpad>/…`
   (also `Recommended`, and `AppExchange` with `Recommended:Security`, the security-review scan).
   Make your own folder first (`mktemp -d` inside the scratchpad) and keep every file there, never

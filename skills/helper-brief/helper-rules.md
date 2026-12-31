@@ -5,7 +5,7 @@ Your brief says what to do; this says how. `VENTURE-RULES.md` and `CLAUDE.md` st
 ## Before you start
 
 - Load the skills your brief names. Your report says what each one changed.
-- Work in your own worktree, in the shared `worktrees/` folder beside the repo, made from the commit
+- Work in your own worktree in the `worktrees/` folder `VENTURE-RULES.md` names, made from the commit
   in your brief. A reviewer's is detached (`git worktree add --detach <folder> <sha>`), and it
   changes no branch and posts nothing. It pushes nothing but a scratch branch for
   `skills/walk-the-screens`, which it deletes after.
@@ -17,8 +17,8 @@ Your brief says what to do; this says how. `VENTURE-RULES.md` and `CLAUDE.md` st
 - `source ~/.profile` first. Rust: `-j 2` on the command and `--test-threads=2`. Jest:
   `--maxWorkers=2`. Node suites one file at a time: `node --test --test-concurrency=1 <file>`.
   There is no `timeout` command.
-- One heavy job at a time across all sessions. Before a Rust build, a WebAssembly build or browser
-  tests: `skills/helper-brief/heavy-lock.sh wait <your worktree's name> "what for"`, run in the
+- One test suite or heavy job at a time across all sessions (`VENTURE-RULES.md`). Before any test
+  run, one file included, and before a Rust build, a WebAssembly build or browser tests: `skills/helper-brief/heavy-lock.sh wait <your worktree's name> "what for"`, run in the
   background: it joins the line, first come first served, and its end wakes you with the lock yours.
   Go on with other work or end your turn; don't ask again whether it is your turn (`take` is for when
   nobody is waiting, and never jumps the line). Two jobs in one worktree need two names. After:
@@ -29,15 +29,17 @@ Your brief says what to do; this says how. `VENTURE-RULES.md` and `CLAUDE.md` st
   `release` refuses one that isn't yours (2026-12-25: a helper still waiting removed another's, and
   two heavy runs overlapped). If its holder looks gone, tell the coordinator, who alone clears it,
   after checking that the named helper and its job have ended.
-- Hold the lock for one job at a time, never across a gap, so others can take a turn (2026-12-24: a
-  held lock looked abandoned for 16 minutes while three helpers waited).
+- Hold the lock for one job at a time, never across a gap, and release it when that job ends: about
+  15 minutes at most when others wait, short jobs first (2026-12-24: a held lock looked abandoned for
+  16 minutes while three helpers waited; 2026-12-30).
 - Before deleting a folder held in a variable, make sure it was made: `D=$(mktemp -d) || exit 1`, then
   `rm -rf "${D:?}"` (2026-12-25: a clean-up line, stopped before it ran, would have deleted the home
   folder had its temporary folder not been made).
 - Stop every program you started, by its own process id, never by name (2026-12-25: a kill by name
   could have hit another session's script).
-- The Salesforce test org only on a turn the coordinator gives you, and only as
-  `.claude/rules/apex.md` says.
+- The Salesforce test org only as `.claude/rules/apex.md` says: the compile dry run whenever no CI
+  run is using the org; deploying and running your test classes only on a turn the coordinator gives
+  you.
 
 ## Proof
 
@@ -47,7 +49,8 @@ Your brief says what to do; this says how. `VENTURE-RULES.md` and `CLAUDE.md` st
 - The full browser walk of the real screens runs on GitHub too, from the pushed branch:
   `skills/walk-the-screens`. So do pictures of a screen and a reviewer's look in a browser: push a
   scratch branch, run it there, download the pictures, then delete the branch (2026-12-25, twice in a
-  day: five or more helpers queued up to an hour for the Mac's lock instead). Under the lock, run
+  day: five or more helpers queued up to an hour for the Mac's lock instead). A piece runs there
+  once, only after its walk passed here on that exact commit (Greg, 2026-12-30). Under the lock, run
   only the one walk you are writing.
 - A new walk test passes here first, on its own (`--test-name-pattern`), and so does the mistake planted
   to prove it: a full walk on GitHub is for the real branch, not for finding out where a test should look
@@ -72,7 +75,7 @@ Your brief says what to do; this says how. `VENTURE-RULES.md` and `CLAUDE.md` st
 These take seconds and have each cost a full round when left to GitHub:
 
 - `npm run check:old-name`
-- `npx prettier --check` on the files you changed; `cargo fmt --check` when you changed `core/`
+- `cargo fmt --check` when you changed `core/`
 - the lint and types of the part you changed (`cloudflare/` has its own)
 - `npx sfdx-lwc-jest -- --maxWorkers=1 scripts/__tests__/protocol-index` when you added or changed a
   protocol rule: it counts Jest and Apex tests only, so a rule only Rust proves needs a Jest test
@@ -99,13 +102,15 @@ These take seconds and have each cost a full round when left to GitHub:
   `gh workflow run ci.yml --ref <branch>`, and reports done only
   when that run is green (2026-12-26: five joined pieces met Code Analyzer, the types and the Worker's
   tests first in the batch, which cost it a round).
-- Wait for a run only with `wait-for-run.sh`: never `gh run watch` or your own loop of questions to
+- No comments on any pull request (`VENTURE-RULES.md`): what a reader needs goes in its description.
+- Wait for a run only with `wait-for-run.sh` (`<run id>` for a run with no pull request): never `gh run watch` or your own loop of questions to
   GitHub (many helpers wait at once, and one rate limit stops them all).
 - Make `wait-for-run.sh` the last command of what you run: anything after it (`; echo`, `; gh run view`)
   gives its own answer instead, and a failure looks like a pass (2026-12-28, #935).
 - `wait-for-run.sh` ends 0: all passed, and only 0 means go. 1: something failed, read it. 3: a newer
   commit is up, wait for that one. 4: nothing moved for hours, tell the coordinator.
-- A failure that cost a round leaves a check or a rule line behind, and the pull request says which.
+- A failure that cost a round leaves a check or a rule line behind, and the pull request names it on
+  a `Stops recurrence:` line.
 - Edit the wiki pages your change makes untrue, and leave them uncommitted for the coordinator.
 - Nothing goes online, and no setting changes in any account.
 - A test of anything that can reach a live service (an account, a network, a deploy) runs with an empty home of its own and stand-ins first on its PATH that note the call and fail, so a planted mistake can't reach the service (2026-12-26: a planted mistake made a real upload).

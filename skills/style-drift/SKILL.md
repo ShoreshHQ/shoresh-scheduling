@@ -27,7 +27,7 @@ are in `scripts/style-drift-lists.json`. The look to match is Generated Schedule
 4. When a file reaches zero, take it off "stillToRestyle". When a value is gone, take it off its file's list (`node scripts/style-drift.js --list` shows the list as it stands). A print
    sheet's black and points may be an "exception": one entry per value, with its reason.
 5. Run `npx sfdx-lwc-jest -- --maxWorkers=2` on the screen's own tests, then look at the screen at
-   1440 and 390 wide, beside Generated Schedule.
+   1440 and 1024 wide (desktop only), beside Generated Schedule.
 
 What the check does not see: widths, heights, minimum and maximum sizes, line heights, border widths,
 `z-index`, animation times, a transform's nudge, and layout (overlap, cut words, a message that

@@ -62,12 +62,15 @@ Work in your own worktree. On the shared Mac, `source ~/.profile` first, and hol
    `npx sfdx-lwc-jest -- --maxWorkers=2 rulebook/__tests__` and
    `cd core && cargo run -j 2 -p engine --bin rulebook`.
    Then the JavaScript against the WebAssembly built in step 5 (`ENGINE_WASM` names another):
-   `npm run test:engine:differential`. The long run (2,000 seeds) is in `rulebook/differential/README.md`.
+   `npx sfdx-lwc-jest -- --config jest.differential.config.js --maxWorkers=2 --testPathIgnorePatterns bench`
+   then `npx sfdx-lwc-jest -- --config jest.differential.config.js --maxWorkers=1 bench`
+   (what `npm run test:engine:differential` runs; the guard refuses that name typed without a
+   `--maxWorkers` of its own). The long run (2,000 seeds) is in `rulebook/differential/README.md`.
 9. **Rebuild the connector only if its check asks** (a connector test says its copy no longer
    matches the source): `node scripts/build-connect.js`, in one last commit of its own.
 10. **Proof on GitHub, once, on the final code:** `skills/engine-proof` (random camps, and a
     deliberate mistake in the new rule, caught by a test).
-11. **Before the push:** `npm run check:old-name`, `npx prettier --check` and `npm run lint` on what you
+11. **Before the push:** `npm run check:old-name` and `npm run lint` on what you
     changed, `cargo fmt --check` in `core/`, current `main` merged in.
 12. **Review.** The pull request says which cases changed and why (copy the look's lines), what
     proved the rule (the test, the differential, the engine-proof run), and the wiki pages fixed.
