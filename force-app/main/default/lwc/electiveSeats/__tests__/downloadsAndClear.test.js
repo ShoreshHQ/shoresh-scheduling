@@ -884,6 +884,103 @@ describe("end-of-season Clear", () => {
       }
     });
 
+    /** A large Clear of Week 1 left going in the background, and the panel opened again. */
+    const leftGoing = async () => {
+      const element = await open();
+      await pickScope(element, "w1");
+      clearElectives.mockResolvedValueOnce({
+        runs: 0,
+        campers: 0,
+        picture: withWeekOne({ done: 0, total: 9000 })
+      });
+      clearPicture.mockResolvedValue(withWeekOne({ done: 0, total: 9000 }));
+      go(element).click();
+      await flush();
+      await reopen(element);
+      await pickScope(element, "w1");
+      return element;
+    };
+
+    it("ELECT-5.17: what a part Clear said is gone from a Clear opened later, even when its season can't be drawn", async () => {
+      jest.useFakeTimers();
+      try {
+        const element = await leftGoing();
+        clearElectives.mockResolvedValueOnce({
+          runs: 0,
+          campers: 3000,
+          campersLeft: 1500
+        });
+        clearPicture.mockReset().mockResolvedValueOnce(PICTURE);
+        go(element).click();
+        await flush();
+        await flush();
+        expect(error(element)).toBe(PARTLY);
+        cancel(element).click();
+        await flush();
+        // Opened again, its picture held back; the background Clear ends, and its look fails.
+        clearPicture
+          .mockReset()
+          .mockReturnValueOnce(new Promise(() => {}))
+          .mockResolvedValueOnce({ ...PICTURE, weeks: [] })
+          .mockRejectedValue(new Error("offline"));
+        $(element, '[data-id="clear-open"]').click();
+        await flush();
+        jest.advanceTimersByTime(3000);
+        await flush();
+        await flush();
+        await flush();
+        await flush();
+        await flush();
+        await flush();
+        expect(go(element).disabled).toBe(false);
+        go(element).click();
+        await flush();
+        await flush();
+        expect(error(element) ?? "").not.toMatch(/Press Clear again/);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it.each([
+      [2000, "Cleared these seats and 4,000 campers."],
+      [0, "Cleared these seats and 6,000 campers."],
+      [6000, "Cleared these seats."],
+      [6100, "Cleared these seats."]
+    ])(
+      "ELECT-5.17: a background Clear of 6,000 campers that ends with %s left says only those that went",
+      async (stayed, said) => {
+        jest.useFakeTimers();
+        try {
+          const element = await open();
+          clearElectives.mockResolvedValueOnce({
+            runs: 0,
+            campers: 0,
+            picture: {
+              ...withWeekOne({ done: 0, total: 9000 }),
+              campers: 6000
+            }
+          });
+          clearPicture.mockResolvedValue({
+            ...PICTURE,
+            campers: stayed,
+            weeks: []
+          });
+          seatsSetup.mockResolvedValue({ runs: [] });
+          await pickScope(element, "w1");
+          go(element).click();
+          await flush();
+          jest.advanceTimersByTime(3000);
+          await flush();
+          await flush();
+          await flush();
+          expect(text($(element, '[data-id="status"]'))).toBe(said);
+        } finally {
+          jest.useRealTimers();
+        }
+      }
+    );
+
     it("ELECT-5.17: too many campers for one go: those cleared are said, and Clear is pressed again for the rest, the last press saying it is done", async () => {
       const element = await open();
       $(element, 'button[data-scope="w1"]').click();

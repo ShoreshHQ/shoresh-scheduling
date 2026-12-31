@@ -33,6 +33,7 @@ export const Clearing = (Base) =>
       this.clearError = null;
       this.clearData = null;
       this.clearLookFailed = false;
+      this.clearWent = null;
       this.clearing = true;
       this.focusAfter = HEADING;
       await this.readClear();
@@ -376,7 +377,7 @@ export const Clearing = (Base) =>
       };
 
       /** In the background: followed until it ends, which is said once, or the screen is closed. */
-      const followed = async (picture, campers) => {
+      const followed = async (picture) => {
         let going = null;
         const shows = (save) => {
           going = { weekId, save };
@@ -391,7 +392,8 @@ export const Clearing = (Base) =>
           );
           if (!ended || !this.connected) return null;
           const { save } = ended;
-          if (!save) sayDone(campers);
+          // What really went: a job whose runs were deleted meanwhile ends with campers still there.
+          if (!save) sayDone(Math.max(picture.campers - ended.campers, 0));
           else if (!isLeft) {
             this.clearData = ended;
             this.clearError = this.clearStopped(ended, weekId);
@@ -447,7 +449,7 @@ export const Clearing = (Base) =>
         accepted = true;
         const mine = own(result.picture);
         if (mine && mine.save) {
-          const ending = followed(mine, result.campers);
+          const ending = followed(mine);
           focusAfter = await Promise.race([ending, left]);
           if (isLeft) {
             goesOn(ending);

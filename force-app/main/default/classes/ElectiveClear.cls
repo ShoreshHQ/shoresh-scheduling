@@ -212,8 +212,6 @@ public with sharing class ElectiveClear {
         );
         Result started = new Result();
         started.picture = now.picture;
-        // Those the job removes: it ends well only once every one has gone.
-        started.campers = campers.size();
         return started;
       }
       // No run to carry a Clear in the background: as many campers as one request removes go now,

@@ -5,7 +5,6 @@
  */
 @IsTest
 private class ElectiveBigSaveEndTest {
-  private static ElectiveClear.Result started;
   private static final String PART_LOST = 'A part of it couldn\'t be saved, so the rest wasn\'t.';
 
   @IsTest
@@ -248,20 +247,6 @@ private class ElectiveBigSaveEndTest {
     }
   }
 
-  // ELECT-5.17: a background Clear says from its start how many campers it removes, for its ending.
-  @IsTest
-  static void aBackgroundClearSaysHowManyCampersItRemoves() {
-    System.runAs(TestData.scheduler()) {
-      ElectiveSeatsCamp camp = assigned();
-
-      Test.startTest();
-      heldClear(camp);
-      Test.stopTest();
-
-      Assert.areEqual(6, started.campers);
-    }
-  }
-
   /** The run marked as another save's, the same size and nothing written yet. */
   private static void markedByAnother(ElectiveSeatsCamp camp) {
     // An Id that is not this save's job.
@@ -309,7 +294,7 @@ private class ElectiveBigSaveEndTest {
     request.stamp = ElectiveSeatsController.clearPicture(request.seasonId)
       .stamp;
     holdInParts(10);
-    started = ElectiveSeatsController.clearElectives(JSON.serialize(request));
+    ElectiveSeatsController.clearElectives(JSON.serialize(request));
     return ElectiveBigSave.held;
   }
 

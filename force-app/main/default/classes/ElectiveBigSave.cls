@@ -16,8 +16,10 @@
  * and no part finishes it: finish() stops it the same way. A job Salesforce ends outright is found
  * when the run is read (progressOf). In user mode, as the person who saved.
  *
- * Everything about a save's progress is here: reading it (progressOf), whether it is still saving,
- * its "9,000 of 12,000", and ending it with the run's revision moved on (endOn).
+ * A save's progress is read here (progressOf: whether it is still saving, its "9,000 of 12,000")
+ * and ended here with the run's revision moved on (endOn); the marks on the runs are read and
+ * written by ElectiveSaveMarks, and a job that ended without saying so is judged by
+ * ElectiveSaveEnded.
  */
 public with sharing class ElectiveBigSave implements Database.Batchable<Object>, Database.Stateful {
   // Rows one part writes: under 10,000 with room for the run's own updates. Rows emptied from the
