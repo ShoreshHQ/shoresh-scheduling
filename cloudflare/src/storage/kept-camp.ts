@@ -59,6 +59,8 @@ interface Entry {
   readonly row: object;
 }
 
+type Changed = KeptCampRow & { readonly place: number };
+
 const NEWER = refused("savedByNewerVersion");
 
 /** Thrown to stop a read or a save before anything is written. */
@@ -317,28 +319,29 @@ export class WholeCampRows {
       ({ kind, id }) => [kind, id],
       ({ kind, id }) => ({ kind, id })
     );
-    // By where they are stored, so each bundle is read and written once.
-    const stored = new Map<string, KeptCampRow[]>();
+    // By where they are stored, so each bundle is read and written once. A new row's place is by where
+    // it came in the save, whichever bundle is written first; one kept already stays where it was.
+    const stored = new Map<string, Changed[]>();
     for (const one of rows) {
       const at = JSON.stringify([one.kind, one.bundle ?? one.id]);
+      const changed = { ...one, place: next() };
       const there = stored.get(at);
       if (there === undefined) {
-        stored.set(at, [one]);
+        stored.set(at, [changed]);
       } else {
-        there.push(one);
+        there.push(changed);
       }
     }
     for (const [at, changed] of stored) {
       const [kind, name] = JSON.parse(at) as [string, string];
-      this.#saveStored(kind, name, changed, next, by);
+      this.#saveStored(kind, name, changed, by);
     }
   }
 
   #saveStored(
     kind: string,
     name: string,
-    changed: readonly KeptCampRow[],
-    next: () => number,
+    changed: readonly Changed[],
     by: readonly [string, string]
   ): void {
     const { sql } = this.#storage;
@@ -355,12 +358,16 @@ export class WholeCampRows {
         .flatMap((part) => entriesOf(kind, part.entries))
         .map((entry) => [entry.id, entry])
     );
-    for (const { id, row } of changed) {
+    for (const { id, row, place } of changed) {
       if (row === null) {
         entries.delete(id);
       } else {
-        const place = entries.get(id)?.place ?? next();
-        entries.set(id, { place, format: KEPT_FORMAT, id, row });
+        entries.set(id, {
+          place: entries.get(id)?.place ?? place,
+          format: KEPT_FORMAT,
+          id,
+          row
+        });
       }
     }
     const parts = partsOf(
