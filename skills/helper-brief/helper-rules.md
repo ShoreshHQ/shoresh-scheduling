@@ -65,7 +65,8 @@ Greg, 2026-12-30: each check runs once, and nothing goes to GitHub that could fa
   check it with `npm run ready -- --piece`. Run a walk it names for your screen here.
 - While building in `cloudflare/` or `screens/`, check types with `npm run types` (in `cloudflare/`):
   one `tsc -p` leaves out `screens/`.
-- It runs everything it picked and lists every failure at once, each with the command that reruns
+- It stops at the first long group that fails (`--keep-going` runs them all) and lists every failure
+  it saw, each with the command that reruns
   it. Fix and rerun until it passes. After three rounds on the same failure, stop patching and find
   the cause.
 - Never `git push --no-verify`.

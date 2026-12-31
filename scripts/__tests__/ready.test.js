@@ -453,6 +453,15 @@ describe("how ready says to run a walk", () => {
   });
 });
 
+describe("CI-13: the order of the groups", () => {
+  it("has no quick one after the first long one, so a slip is said before any wait", () => {
+    const ctx = ready.context(ROOT, "HEAD", "");
+    made.push(ctx.tmp);
+    const heavy = ready.pieces(ctx).map((p) => Boolean(p.heavy));
+    expect(heavy.slice(heavy.indexOf(true))).not.toContain(false);
+  });
+});
+
 describe("CI-13: before a push, whole suites, as GitHub runs them (2026-12-31)", () => {
   const T = "cloudflare/app/test";
   // The real context and pieces, on this repository: what each check runs for a change.
@@ -563,6 +572,7 @@ describe("CI-13: an option it doesn't know", () => {
       [],
       ["--plan"],
       ["--piece"],
+      ["--keep-going"],
       ["--only", "jest"],
       ["--base", "ci/once-only"],
       ["--pr-body", "/tmp/body.md", "--plan"]
@@ -1068,6 +1078,80 @@ describe("CI-13: when a pass is recorded", () => {
       const after = turn("pass", "second,files");
       expect(after.stdout).toMatch(/- second, heavy: last time \d+ s\n/);
       expect(turn("pass", "second,files").log).toEqual([]);
+    });
+  });
+
+  describe("the first group that fails ends the long ones (four failures waited three hours)", () => {
+    const stub = () => {
+      const lock = path.join(root, "lock.sh");
+      const log = path.join(root, "log");
+      fs.writeFileSync(
+        lock,
+        'echo "$1" >>"$LOCKLOG"\n[ "$1" != waiting ] || exit 1\n'
+      );
+      fs.rmSync(log, { force: true });
+      return {
+        env: { LOCKSTUB: lock, LOCKLOG: log, HEAVY: "second,files" },
+        log: () => fs.readFileSync(log, "utf8").split("\n").filter(Boolean)
+      };
+    };
+    const proved = () =>
+      Object.keys(
+        JSON.parse(
+          fs.readFileSync(path.join(work, ".git/ready/units.json"), "utf8")
+        ).units
+      ).sort();
+
+    it("skips them, says what was not run, lets go and records nothing", () => {
+      const lock = stub();
+      const out = drive("fail", { env: lock.env });
+      expect(out.status).toBe(1);
+      expect(out.stdout).not.toMatch(/RAN file-/);
+      expect(out.stdout).toMatch(
+        /Not run, as something above failed \(--keep-going runs them all\):\n\s+- files \(2 files\)/
+      );
+      expect(out.stdout).toContain('npm run ready -- --only "second"');
+      // The quick groups still run, so one slip doesn't hide another.
+      expect(out.stdout).toContain("RAN coverage");
+      expect(out.stdout).toContain("RAN jest");
+      expect(lock.log().filter((l) => /wait|release/.test(l))).toEqual([
+        "wait",
+        "release"
+      ]);
+      expect(record()).toBe(false);
+      // What passed is kept, and nothing that was not run is.
+      expect(proved()).toEqual([
+        "coverage:coverage",
+        "first:first",
+        "jest:one",
+        "jest:two"
+      ]);
+      const again = drive("pass", { env: stub().env });
+      expect(again.stdout).toContain("RAN file-x");
+      expect(again.stdout).not.toContain("RAN first");
+      expect(record()).toBe(true);
+    });
+
+    it("takes no turn at all when a quick group failed before the first long one", () => {
+      const lock = stub();
+      const out = drive("fail", { env: { ...lock.env, HEAVY: "files" } });
+      expect(out.status).toBe(1);
+      expect(out.stdout).not.toMatch(/RAN file-/);
+      expect(lock.log()).not.toContain("wait");
+    });
+
+    it("stops a piece's run too", () => {
+      const out = drive("fail", "--piece", { env: stub().env });
+      expect(out.status).toBe(1);
+      expect(out.stdout).not.toMatch(/RAN file-/);
+    });
+
+    it("runs them all with --keep-going, and still records nothing", () => {
+      const out = drive("fail", "--keep-going", { env: stub().env });
+      expect(out.status).toBe(1);
+      expect(out.stdout).toContain("RAN file-y");
+      expect(out.stdout).not.toContain("Not run, as");
+      expect(record()).toBe(false);
     });
   });
 

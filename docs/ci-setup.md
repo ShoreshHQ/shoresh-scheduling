@@ -267,7 +267,8 @@ everything passed records the commit, and tests count only as the runner's own r
 the Apex compile and tests, the walks in GitHub's own Chrome, and the core's long random camps and speed guard. It names whole only a part
 whose every check stands on these files.
 
-When it fails, it has still run everything it picked: it lists every failure with the command that
+When a group fails, it is finished and every quick group still runs, but no long one starts after it
+(`--keep-going` runs them all). It lists every failure with the command that
 reruns it (`npm run ready -- --only "<name>"`), and keeps what passed, the Jest and Worker files one
 by one. Fix and rerun until it passes; after three rounds on the same failure, find the cause instead
 of patching.

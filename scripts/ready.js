@@ -17,6 +17,8 @@
  *   npm run ready -- --piece           a piece's quick run on this Mac: no weekly cost, only the
  *                                      Worker tests that name what changed; records no pass
  *   npm run ready -- --plan            only list it
+ *   npm run ready -- --keep-going      runs the long groups after a failure too (without it, a
+ *                                      failed group is finished and no long one starts after it)
  *   npm run ready -- --pr-body <file>  the pull request's text, for the old-name allowlist guard
  *   npm run ready -- --push            pushes this branch with its record, so GitHub runs only what
  *                                      this computer didn't (--publish: the record alone)
@@ -951,7 +953,8 @@ function pieces(ctx) {
       ]
     ]
   });
-  return list;
+  // Quick ones first: a failure ends the long ones, and every quick slip is said before any wait.
+  return list.sort((a, b) => Boolean(a.heavy) - Boolean(b.heavy));
 }
 
 /** What only GitHub (or the test org) can say about these files: never counted as passed. */
@@ -1229,7 +1232,7 @@ function lastTime(last) {
 }
 
 const PUBLISHING = ["--push", "--publish"];
-const FLAGS = ["--plan", "--piece", ...PUBLISHING];
+const FLAGS = ["--plan", "--piece", "--keep-going", ...PUBLISHING];
 const WITH_VALUE = ["--only", "--base", "--pr-body"];
 
 /** The first option it doesn't know, or null: a slip must not start the whole run. */
@@ -1260,6 +1263,7 @@ async function main(argv, root, make = context, work = pieces) {
     });
   }
   const planOnly = argv.includes("--plan");
+  const keepGoing = argv.includes("--keep-going");
   const value = (flag) => {
     const at = argv.indexOf(flag);
     return at >= 0 ? argv[at + 1] || "" : "";
@@ -1343,6 +1347,7 @@ async function main(argv, root, make = context, work = pieces) {
   const already = [];
   const failed = [];
   const notHere = [];
+  const skipped = [];
   const all = work(ctx);
   const proof = (piece) => piece.proof || piece.kind;
   const standing = (piece, units) =>
@@ -1427,6 +1432,10 @@ async function main(argv, root, make = context, work = pieces) {
       const todo = left();
       if (!todo.length) {
         already.push(label(todo));
+      } else if (piece.heavy && failed.length && !keepGoing) {
+        // Someone is waiting to hear: no long group starts, and the turn is let go.
+        skipped.push(label(todo));
+        release();
       } else if (piece.heavy && refused) {
         notHere.push({ label: label(todo), why: NO_LOCK, blocks: true });
       } else {
@@ -1480,6 +1489,10 @@ async function main(argv, root, make = context, work = pieces) {
   list(
     "FAILED (fix all of them, then rerun; each line's command reruns one)",
     failed
+  );
+  list(
+    "Not run, as something above failed (--keep-going runs them all)",
+    skipped
   );
   list(
     "Not checked here",
