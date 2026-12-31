@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>
+      Schedule screen with the side menu folded (design audit, not product code)
+    </title>
+    <link rel="stylesheet" href="tokens.css" />
+    <style>
+      /* Mock-up page only. Every colour, space, size and shadow below is a token from c/tokens. */
+      body {
+        margin: 0;
+        padding: var(--scheduler-s6);
+        background: var(--scheduler-surface-page);
+        font-family: var(--scheduler-font-sans);
+        font-size: var(--scheduler-font-size);
+        line-height: 1.5;
+        color: var(--scheduler-text-1);
+      }
+      h2 {
+        font-size: var(--scheduler-font-size-title);
+        margin: var(--scheduler-s6) 0 var(--scheduler-s1);
+      }
+      p {
+        margin: 0 0 var(--scheduler-s3);
+        color: var(--scheduler-text-2);
+        max-width: 70ch;
+      }
+      .frame {
+        width: 1180px;
+        background: var(--scheduler-surface-shelf);
+        border-radius: var(--scheduler-radius-piece);
+        box-shadow: var(--scheduler-piece-edge);
+        overflow: hidden;
+      }
+      .bar {
+        display: flex;
+        align-items: center;
+        gap: var(--scheduler-space-in-group);
+        min-height: calc(
+          var(--scheduler-control-h) + 2 * var(--scheduler-space-pad)
+        );
+        padding: 0 var(--scheduler-space-pad);
+        box-sizing: border-box;
+      }
+      .bar + .bar {
+        min-height: 0;
+        padding-bottom: var(--scheduler-space-pad);
+      }
+      .rule {
+        height: 1px;
+        background: var(--scheduler-rule);
+      }
+      .grow {
+        flex: 1;
+      }
+      .well {
+        display: inline-flex;
+        gap: var(--scheduler-fit-2);
+        padding: var(--scheduler-s1);
+        border-radius: calc(var(--scheduler-radius) + var(--scheduler-s1));
+        background: var(--scheduler-surface-grid);
+        box-shadow: var(--scheduler-well-in);
+      }
+      .well .scheduler-item {
+        height: calc(var(--scheduler-touch-h) - 2 * var(--scheduler-s1));
+      }
+      .sub {
+        color: var(--scheduler-text-2);
+        font-weight: 400;
+      }
+      .tabs {
+        display: flex;
+        gap: var(--scheduler-space-cell-gap);
+        flex: 1;
+      }
+      .tabs .scheduler-item {
+        flex: 1;
+        justify-content: center;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: var(--scheduler-head-w) repeat(8, 1fr);
+        gap: var(--scheduler-space-cell-gap);
+        padding: var(--scheduler-space-pad);
+      }
+      .h {
+        text-align: center;
+        color: var(--scheduler-text-2);
+        align-self: end;
+      }
+      .t {
+        color: var(--scheduler-text-2);
+        font-family: var(--scheduler-font-mono);
+        align-self: center;
+      }
+      .c {
+        height: var(--scheduler-tile-h);
+        display: grid;
+        place-items: center;
+        font-weight: 500;
+      }
+      .corner {
+        display: flex;
+        align-items: center;
+        gap: 0;
+      }
+      .spread {
+        justify-content: space-between;
+      }
+      .spread .scheduler-rail-line {
+        margin: 0;
+      }
+      .grp {
+        display: inline-flex;
+        gap: var(--scheduler-s3);
+      }
+    </style>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute">
+      <defs>
+        <symbol id="ch" viewBox="0 0 12 12">
+          <path d="M3 4.5 6 7.5 9 4.5" />
+        </symbol>
+        <symbol id="l" viewBox="0 0 16 16">
+          <path d="M10 3.5 5.5 8 10 12.5" />
+        </symbol>
+        <symbol id="r" viewBox="0 0 16 16">
+          <path d="M6 3.5 10.5 8 6 12.5" />
+        </symbol>
+      </defs>
+    </svg>
+    <style>
+      .screen {
+        display: flex;
+        gap: var(--scheduler-space-gutter);
+        width: 1380px;
+      }
+      .fold {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: var(--scheduler-space-in-group);
+        padding: var(--scheduler-space-pad) var(--scheduler-s2);
+        background: var(--scheduler-surface-shelf);
+        border-radius: var(--scheduler-radius-piece);
+        box-shadow: var(--scheduler-piece-edge);
+      }
+      .fold .hl {
+        width: var(--scheduler-s5);
+        height: 1px;
+        background: var(--scheduler-rule);
+        margin: var(--scheduler-s1) 0;
+      }
+      .fold .scheduler-item_icon.scheduler-raised {
+        color: var(--scheduler-color-highlight);
+      }
+      .open {
+        margin-top: auto;
+      }
+      .screen .frame {
+        flex: 1;
+        width: auto;
+      }
+      .screen .grid {
+        grid-template-columns: var(--scheduler-head-w) repeat(10, 1fr);
+      }
+      .tip {
+        position: absolute;
+        left: calc(100% + var(--scheduler-s2));
+        top: 50%;
+        transform: translateY(-50%);
+        padding: var(--scheduler-s1) var(--scheduler-s2);
+        background: var(--scheduler-color-primary-50);
+        border-radius: var(--scheduler-radius);
+        box-shadow: var(--scheduler-pop-shadow);
+        color: var(--scheduler-text-1);
+        white-space: nowrap;
+      }
+      .withtip {
+        position: relative;
+      }
+    </style>
+    <h2>Side menu folded to icons (how the schedule screens open)</h2>
+    <p>
+      The menu keeps its place, surface and order, folded to its icons. Each
+      icon shows its name on hover (Manual Build shown). The arrow at the foot
+      opens the full menu, and setup screens open with it full, as today.
+    </p>
+    <div class="screen">
+      <nav class="fold">
+        <span
+          class="scheduler-item scheduler-item_icon"
+          title="Roots"
+          aria-label="Roots"
+          ><svg class="scheduler-glyph" viewBox="0 0 16 16">
+            <path
+              d="M8 14V7M8 7C8 4 5 3 3 3c0 3 2 4 5 4Zm0 0c0-3 3-4 5-4 0 3-2 4-5 4Z"
+            /></svg></span
+        ><span class="hl"></span
+        ><span
+          class="scheduler-item scheduler-item_icon"
+          title="Camp"
+          aria-label="Camp"
+          ><svg class="scheduler-glyph" viewBox="0 0 16 16">
+            <path d="M2 6 8 2l6 4v8H2Z M6 14v-4h4v4" /></svg></span
+        ><span
+          class="scheduler-item scheduler-item_icon"
+          title="Activities & Events"
+          aria-label="Activities & Events"
+          ><svg class="scheduler-glyph" viewBox="0 0 16 16">
+            <path
+              d="M3 3h4v4H3Zm6 0h4v4H9ZM3 9h4v4H3Zm6 0h4v4H9Z"
+            /></svg></span
+        ><span class="hl"></span
+        ><span
+          class="scheduler-item scheduler-item_icon scheduler-raised"
+          title="Generated Schedule"
+          aria-label="Generated Schedule"
+          aria-pressed="true"
+          ><svg class="scheduler-glyph" viewBox="0 0 16 16">
+            <path d="M2 3h12v10H2Z M2 7h12 M6 3v10" /></svg></span
+        ><span
+          class="scheduler-item scheduler-item_icon"
+          title="Manual Build"
+          aria-label="Manual Build"
+          style="position: relative"
+          ><svg class="scheduler-glyph" viewBox="0 0 16 16">
+            <path d="M3 13l1-3 7-7 2 2-7 7Z" /></svg
+          ><span class="tip">Manual Build</span></span
+        ><span
+          class="scheduler-item scheduler-item_icon"
+          title="Elective Seats"
+          aria-label="Elective Seats"
+          ><svg class="scheduler-glyph" viewBox="0 0 16 16">
+            <path d="M3 4h10M3 8h10M3 12h6" /></svg></span
+        ><span
+          class="scheduler-item scheduler-item_icon"
+          title="Saved Versions"
+          aria-label="Saved Versions"
+          ><svg class="scheduler-glyph" viewBox="0 0 16 16">
+            <path d="M8 3a5 5 0 1 0 5 5M8 5v3l2 2" /></svg
+        ></span>
+        <span
+          class="scheduler-item scheduler-item_icon open"
+          aria-label="Open the menu"
+          title="Open the menu"
+          ><svg class="scheduler-glyph"><use href="#r" /></svg
+        ></span>
+      </nav>
+      <div class="frame">
+        <div class="bar spread">
+          <span class="scheduler-item scheduler-item_value"
+            >Week 1<svg class="scheduler-chevron"><use href="#ch" /></svg
+          ></span>
+          <span class="scheduler-rail-line"></span>
+          <span class="grp"
+            ><span class="scheduler-item scheduler-raised" aria-pressed="true"
+              >Day 1</span
+            ><span class="scheduler-item">Day 2</span
+            ><span class="scheduler-item">Day 3</span
+            ><span class="scheduler-item">Day 4</span
+            ><span class="scheduler-item">Day 5</span></span
+          >
+          <span class="scheduler-rail-line"></span>
+          <span class="grp"
+            ><span class="scheduler-item scheduler-raised" aria-pressed="true"
+              >Daily</span
+            ><span class="scheduler-item">Bunk</span
+            ><span class="scheduler-item">Activity</span></span
+          >
+          <span class="scheduler-rail-line"></span>
+          <span class="grp"
+            ><span class="scheduler-item"
+              >Build<svg class="scheduler-chevron">
+                <use href="#ch" /></svg></span
+            ><span class="scheduler-item"
+              >Edit<svg class="scheduler-chevron"><use href="#ch" /></svg></span
+          ></span>
+          <span class="scheduler-rail-line"></span>
+          <span class="scheduler-item scheduler-item_primary"
+            >Publish<svg class="scheduler-chevron"><use href="#ch" /></svg
+          ></span>
+        </div>
+        <div class="rule"></div>
+        <div class="grid">
+          <span></span><span class="h">Acorns</span
+          ><span class="h">Badgers</span><span class="h">Cardinals</span
+          ><span class="h">Dragonflies</span><span class="h">Eagles</span
+          ><span class="h">Foxes</span><span class="h">Herons</span
+          ><span class="h">Ibises</span><span class="h">Jays</span
+          ><span class="h">Kestrels</span><span class="t">8:00–8:45</span
+          ><span class="c scheduler-raised">Drama</span
+          ><span class="c scheduler-raised">Basketball</span
+          ><span class="c scheduler-raised">Drama</span
+          ><span class="c scheduler-raised">Basketball</span
+          ><span class="c scheduler-raised">Archery</span
+          ><span class="c scheduler-raised">Archery</span
+          ><span class="c scheduler-raised">Nature Walk</span
+          ><span class="c scheduler-raised">Dance</span
+          ><span class="c scheduler-raised">Ropes Course</span
+          ><span class="c scheduler-raised">Archery</span>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>
