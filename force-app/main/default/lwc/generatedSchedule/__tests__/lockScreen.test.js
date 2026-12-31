@@ -349,6 +349,40 @@ describe("locks on the Generated Schedule screen", () => {
     expect(error ? error.textContent : "").not.toMatch(/^Done, but/);
   });
 
+  it("CORE-6.44: a Lock done but not shown after another week is opened says nothing of it there, though that week reads well", async () => {
+    const element = await render(savedWeek());
+    element.setup = nsRecord({
+      ...SETUP,
+      weeks: [...SETUP.weeks, { Id: "a0W000000000002AAA", Name: "Week 2" }]
+    });
+    await flush();
+    let answer;
+    setLocksOnServer.mockImplementation(
+      () =>
+        new Promise((resolve, reject) => {
+          answer = reject;
+        })
+    );
+    await choose(element, "Lock Monday");
+    // The picker is held while the Lock is on its way; another season's setup still moves it.
+    element.setup = nsRecord({
+      ...SETUP,
+      weeks: [{ Id: "a0W000000000002AAA", Name: "Week 2" }]
+    });
+    await flush();
+    answer({
+      body: {
+        message: "Done, but the screen couldn't show it yet. Reload the page.",
+        exceptionType: "System.AuraHandledException"
+      }
+    });
+    await flush();
+    await flush();
+    expect(q(element, '[data-id="announce"]').textContent).not.toMatch(
+      /Locked/
+    );
+  });
+
   // GEN-10.12 (Greg 2026-11-12): Rebuild keeps the week as a version first, so it asks nothing.
   it("Rebuild with locks asks nothing: it goes at once", async () => {
     const element = await render(savedWeek([[",1,,", ",,,"]]));

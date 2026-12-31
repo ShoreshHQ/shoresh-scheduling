@@ -1,16 +1,11 @@
 import { mayHaveMade, sendSave, OUTCOMES } from "c/saveSender";
 
 const shown = [];
-const said = [];
 /** sendSave with the screen's fallback: what it would show when its own handler breaks. */
 const send = (options, on) =>
   sendSave(
     {
       fallback: { notDone: "Drama wasn't added.", show: (w) => shown.push(w) },
-      onceShown: {
-        say: () => said.push("say"),
-        focus: () => said.push("focus")
-      },
       ...options
     },
     on
@@ -120,33 +115,78 @@ describe("sendSave (CORE-6.44)", () => {
     onlyHeard(on, "doneUnshown");
   });
 
-  it("CORE-6.44: the door's done-but-unshown answer is done: heard first, then read again once", async () => {
+  it("CORE-6.44: done but not shown, then read again well, is simply saved: heard once, with what the read gave", async () => {
     const order = [];
     const on = handlers();
-    on.doneUnshown.mockImplementation(({ read }) => {
-      order.push("heard");
-      return read.then((r) => order.push(`read ${r.ok}`));
-    });
+    on.saved.mockImplementation((r) => order.push(`saved ${r}`));
     const readAgain = jest.fn(() => {
       order.push("reading");
+      return Promise.resolve("season");
     });
-    await send({ save: () => Promise.reject(DONE_UNSHOWN), readAgain }, on);
+    expect(
+      await send(
+        {
+          save: () => Promise.reject(DONE_UNSHOWN),
+          answered: (r) => order.push(`answered ${r}`),
+          readAgain
+        },
+        on
+      )
+    ).toBe("saved");
     expect(readAgain).toHaveBeenCalledTimes(1);
-    expect(order).toEqual(["heard", "reading", "read true"]);
-    expect(on.doneUnshown.mock.calls[0][0].error).toBe(DONE_UNSHOWN);
-    onlyHeard(on, "doneUnshown");
+    expect(order).toEqual(["reading", "answered season", "saved season"]);
+    onlyHeard(on, "saved");
+  });
 
-    const again = handlers();
+  it("CORE-6.44: done but not shown whose read fails too is done but not shown: heard after the one read", async () => {
+    const on = handlers();
     const failing = jest.fn(() => Promise.reject(NO_ANSWER));
-    await send(
-      { save: () => Promise.reject(DONE_UNSHOWN), readAgain: failing },
-      again
-    );
+    expect(
+      await send(
+        { save: () => Promise.reject(DONE_UNSHOWN), readAgain: failing },
+        on
+      )
+    ).toBe("doneUnshown");
     expect(failing).toHaveBeenCalledTimes(1);
-    expect(await again.doneUnshown.mock.calls[0][0].read).toEqual({
-      ok: false,
-      error: NO_ANSWER
-    });
+    const heard = on.doneUnshown.mock.calls[0][0];
+    expect(heard.error).toBe(DONE_UNSHOWN);
+    expect(await heard.read).toEqual({ ok: false, error: NO_ANSWER });
+    onlyHeard(on, "doneUnshown");
+  });
+
+  it("CORE-6.44: the door's own answer, when it carries one, is what saved hears after the read", async () => {
+    const on = handlers();
+    const door = { doneUnshown: true, cause: NO_ANSWER, answer: { id: "a1" } };
+    expect(
+      await send(
+        {
+          save: () => Promise.reject(door),
+          readAgain: () => Promise.resolve("season"),
+          needsAnswer: true
+        },
+        on
+      )
+    ).toBe("saved");
+    expect(on.saved).toHaveBeenCalledWith({ id: "a1" });
+    onlyHeard(on, "saved");
+  });
+
+  it("CORE-6.44: a save that needs its own answer, with none, ends done but not shown even when read well, the Done line kept", async () => {
+    const on = handlers();
+    const readAgain = jest.fn(() => Promise.resolve("season"));
+    expect(
+      await send(
+        {
+          save: () => Promise.reject({ doneUnshown: true, cause: NO_ANSWER }),
+          readAgain,
+          needsAnswer: true
+        },
+        on
+      )
+    ).toBe("doneUnshown");
+    expect(readAgain).toHaveBeenCalledTimes(1);
+    expect((await on.doneUnshown.mock.calls[0][0].read).ok).toBe(false);
+    onlyHeard(on, "doneUnshown");
   });
 
   it("CORE-6.44: the online door's flagged answer is done but not shown", async () => {
@@ -155,9 +195,15 @@ describe("sendSave (CORE-6.44)", () => {
       doneUnshown: true,
       cause: { body: { message: "Disconnected or Canceled" } }
     };
-    expect(await send({ save: () => Promise.reject(door) }, on)).toBe(
-      "doneUnshown"
-    );
+    expect(
+      await send(
+        {
+          save: () => Promise.reject(door),
+          readAgain: () => Promise.reject(NO_ANSWER)
+        },
+        on
+      )
+    ).toBe("doneUnshown");
     onlyHeard(on, "doneUnshown");
   });
 
@@ -253,61 +299,9 @@ describe("sendSave (CORE-6.44)", () => {
     expect(mayHaveMade(null)).toBe(false);
   });
 
-  it("CORE-6.44: refuses, before sending, a screen that would say nothing or send the cursor nowhere once shown", async () => {
-    const save = jest.fn(() => Promise.resolve(1));
-    const fallback = { notDone: "x", show: () => {} };
-    await expect(sendSave({ save, fallback }, handlers())).rejects.toThrow(
-      /onceShown/
-    );
-    await expect(
-      sendSave({ save, fallback, onceShown: { say: () => {} } }, handlers())
-    ).rejects.toThrow(/onceShown/);
-    expect(save).not.toHaveBeenCalled();
-  });
-
-  it("CORE-6.44: done but not shown, then read again: the screen says its done words and places the cursor", async () => {
-    said.length = 0;
-    await send(
-      {
-        save: () =>
-          Promise.reject({
-            body: {
-              message:
-                "Done, but the screen couldn't show it yet. Reload the page.",
-              exceptionType: "System.AuraHandledException"
-            }
-          }),
-        readAgain: () => Promise.resolve()
-      },
-      handlers()
-    );
-    expect(said).toEqual(["say", "focus"]);
-    said.length = 0;
-    await send(
-      {
-        save: () =>
-          Promise.reject({
-            body: {
-              message:
-                "Done, but the screen couldn't show it yet. Reload the page.",
-              exceptionType: "System.AuraHandledException"
-            }
-          }),
-        readAgain: () => Promise.reject(new Error("no"))
-      },
-      handlers()
-    );
-    expect(said).toEqual([]);
-  });
-
   it("CORE-6.44: refuses, before sending, a screen with no fallback for its own handler breaking", async () => {
     const save = jest.fn(() => Promise.resolve(1));
-    await expect(
-      sendSave(
-        { save, onceShown: { say: () => {}, focus: () => {} } },
-        handlers()
-      )
-    ).rejects.toThrow(/fallback/);
+    await expect(sendSave({ save }, handlers())).rejects.toThrow(/fallback/);
     expect(save).not.toHaveBeenCalled();
   });
 

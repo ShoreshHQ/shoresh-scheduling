@@ -476,6 +476,8 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
     this.error = null;
     try {
       let draft = null;
+      // The ticket of this Start's own read again, which shows this same week.
+      let readTicket = null;
       const here = () => ticket === this.loadTicket;
       // The read again takes a new ticket: after it, only the same week shown counts.
       const sameWeek = () => this.weekKey === week;
@@ -498,24 +500,18 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
               }
             }),
           answerShows: true,
-          // Done, read again: said, and the cursor to the new week's first cell (WCAG 2.4.3).
-          onceShown: {
-            say: () => {
-              if (sameWeek()) {
-                this.announce(`Started ${name}.`);
-              }
-            },
-            focus: () => {
-              if (sameWeek()) {
-                this.focusGridAfterStart = true;
-              }
-            }
-          },
+          // Done but not shown, the week read again is the started one: a saved Start, on the
+          // same week only (another week shown since is not read as this one).
           readAgain: async () => {
             await this.load(true);
             if (this.readError) {
               throw this.readError;
             }
+            if (!sameWeek()) {
+              throw new Error("Another week is shown now.");
+            }
+            readTicket = this.loadTicket;
+            return this.draft;
           },
           fallback: {
             notDone: `${name} not started.`,
@@ -556,7 +552,7 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
       if (outcome !== "saved") {
         return null;
       }
-      if (ticket !== this.loadTicket) {
+      if (ticket !== this.loadTicket && readTicket !== this.loadTicket) {
         // Started, though the screen has moved on: the other screens still show it (WEEK-6.7).
         if (draft) {
           this.tellSchedulesChanged(true, week);

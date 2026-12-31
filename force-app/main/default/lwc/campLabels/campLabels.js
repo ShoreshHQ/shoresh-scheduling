@@ -423,9 +423,6 @@ export default class CampLabels extends LightningElement {
           answered: (now) => this.takeNow(now, labels),
           answerShows: true,
           readAgain: readNow,
-          // "Saved" is said by the saved mark (doneUnshown above); the cursor stays in the box the
-          // director moved to.
-          onceShown: { say: () => {}, focus: () => {} },
           fallback: {
             notDone: NOT_SAVED,
             show: (message) => {
@@ -435,17 +432,9 @@ export default class CampLabels extends LightningElement {
         },
         {
           saved: () => this.wordsSaved(),
-          // Done (CORE-6.44): nothing is left to send again, and no refusal sits under the box.
-          doneUnshown: async ({ error, read }) => {
-            if ((await read).ok) {
-              this.wordsSaved();
-            } else {
-              this.fieldError = {
-                term,
-                field,
-                message: doneButUnshown(error)
-              };
-            }
+          // Done, the words not read again (CORE-6.44): nothing is left to send again.
+          doneUnshown: ({ error }) => {
+            this.fieldError = { term, field, message: doneButUnshown(error) };
           },
           cantTell: ({ error, read }) => notSaved(error, read),
           refused: ({ error }) =>

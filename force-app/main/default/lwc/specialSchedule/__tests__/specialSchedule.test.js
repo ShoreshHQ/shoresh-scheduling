@@ -515,6 +515,93 @@ describe("c-special-schedule", () => {
     );
   });
 
+  async function importWith(element, rejection) {
+    importRow(element).click();
+    await flush();
+    importPlan.mockRejectedValue(rejection);
+    openPlan.mockResolvedValue(dayPlan(["2,", ","]));
+    const input = q(element, '[data-id="import-file"]');
+    Object.defineProperty(input, "files", {
+      value: [
+        {
+          name: "Color War.csv",
+          text: () => Promise.resolve("Time,Cedar\n9:00-9:45,Relay races")
+        }
+      ],
+      configurable: true
+    });
+    input.dispatchEvent(new CustomEvent("change"));
+    await flush();
+    await flush();
+  }
+
+  it("CORE-6.44: an import done but not shown with its own answer, read again, is a saved one: what it placed is said", async () => {
+    const { element } = await render(dayPlan());
+    await importWith(element, {
+      doneUnshown: true,
+      cause: { body: { message: "Disconnected or Canceled" } },
+      answer: {
+        plan: dayPlan(["2,", ","]),
+        added: [],
+        notGroups: [],
+        replaced: [],
+        placed: 1,
+        asks: false,
+        frame: {
+          renamed: [],
+          removed: [],
+          added: [],
+          stationsRemoved: [],
+          stationsAdded: []
+        }
+      }
+    });
+    expect(q(element, '[data-id="error"]')).toBeNull();
+    expect(importSaid(element).note).toBe("Imported: 1 cell placed");
+  });
+
+  it("CORE-6.44: an import done but not shown with no answer of its own says Done, though read again, and isn't sent again", async () => {
+    const { element } = await render(dayPlan());
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    await importWith(element, {
+      doneUnshown: true,
+      cause: { body: { message: "Disconnected or Canceled" } }
+    });
+    console.error.mockRestore();
+    expect(importPlan).toHaveBeenCalledTimes(1);
+    expect(q(element, '[data-id="error"]').textContent.trim()).toMatch(
+      /^Done, but the screen couldn't show it yet\. Reload the page\./
+    );
+  });
+
+  it("CORE-6.44: a new Period done but not shown whose read fails too closes its form, so Save can't add it twice", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    const { element } = await render(emptyEvent());
+    changeFrame.mockRejectedValue({
+      body: {
+        message: "Done, but the screen couldn't show it yet. Reload the page.",
+        exceptionType: "System.AuraHandledException"
+      }
+    });
+    openPlan.mockRejectedValue({
+      body: { message: "Disconnected or Canceled" }
+    });
+    q(element, '[data-id="add-block"]').click();
+    await flush();
+    const input = q(element, '[data-id="form-name"]');
+    input.value = "Relays";
+    input.dispatchEvent(new CustomEvent("change"));
+    q(element, '[data-id="form-save"]').click();
+    await flush();
+    await flush();
+    console.error.mockRestore();
+    expect(changeFrame).toHaveBeenCalledTimes(1);
+    expect(q(element, '[data-id="frame-form"]')).toBeNull();
+    expect(q(element, '[data-id="error"]').textContent.trim()).toMatch(
+      /^Done, but/
+    );
+  });
+
   it.each([
     ["no answer", { body: { message: "Disconnected or Canceled" } }],
     [
