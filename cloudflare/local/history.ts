@@ -100,7 +100,13 @@ export function standInHistory(storage: DurableObjectStorage): History {
 /** Does a restore that was asked for. Called as the camp starts, before anything reads it. */
 export function restoreWaiting(storage: DurableObjectStorage): void {
   const { sql } = storage;
-  prepared(sql);
+  // No tables of its own in a camp nobody asked it about: a test counts the camp's tables.
+  const asked = sql
+    .exec(`SELECT 1 FROM sqlite_schema WHERE "name" = 'standInNext'`)
+    .toArray();
+  if (asked.length === 0) {
+    return;
+  }
   const [next] = sql
     .exec<{ bookmark: string }>(`SELECT "bookmark" FROM "standInNext"`)
     .toArray();
