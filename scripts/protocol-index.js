@@ -367,7 +367,23 @@ function counts(statements) {
 
 module.exports = { protocolIndex, counts, testsIn, proves, missingTests };
 
-if (require.main === module) {
+if (require.main === module && process.argv.includes("--missing")) {
+  // Run with lint, so a Test cell naming a test that isn't there (a method put after the wrong
+  // class, a test renamed) stops before a push, not after CI or a review.
+  const missing = protocolIndex().flatMap((s) =>
+    s.missing.map((m) => `${s.id}: no such test: ${m}`)
+  );
+  for (const line of missing) console.error(line);
+  if (missing.length) {
+    console.error(
+      `${missing.length} test(s) named in the protocol's Test cells don't exist (node scripts/protocol-index.js)`
+    );
+    process.exit(1);
+  }
+  console.log(
+    "Protocol tests check passed: every test a Test cell names exists."
+  );
+} else if (require.main === module) {
   const statements = protocolIndex();
   const width = Math.max(...statements.map((s) => s.id.length));
   for (const s of statements) {
