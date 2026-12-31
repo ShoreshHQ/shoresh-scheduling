@@ -20,7 +20,10 @@
  * given the Done line (saved, done but not shown) or saveFailed(notDone) (can't tell, refused),
  * and the outcome given back is "broken".
  *
- * sendSave({ save, readAgain, answered, answerShows, fallback }, outcomes): save() sends it; readAgain()
+ * onceShown: { say, focus }, required: once a save done but not shown is read again, say() gives
+ * the screen's done words and focus() places the cursor, as after a save shown at once.
+ *
+ * sendSave({ save, readAgain, answered, answerShows, fallback, onceShown }, outcomes): save() sends it; readAgain()
  * reads the screen again (left out: nothing to read; giving back null: it couldn't, so it isn't
  * counted as read); answered(result), if given, hears the answer
  * as soon as it comes, before the read; answerShows: the save's own answer is what the screen
@@ -91,6 +94,20 @@ function fallbackWords(kind, error, notDone) {
   return saveFailed(notDone, error);
 }
 
+/** What the screen does once a save done but not shown is read again: { say, focus }; or it throws. */
+function checkedOnceShown(onceShown) {
+  if (
+    !onceShown ||
+    typeof onceShown.say !== "function" ||
+    typeof onceShown.focus !== "function"
+  ) {
+    throw new TypeError(
+      "sendSave needs onceShown: { say, focus }: the done words and where the cursor goes."
+    );
+  }
+  return onceShown;
+}
+
 /** The screen's fallback, given: { notDone, show }; otherwise it throws. */
 function checkedFallback(fallback) {
   if (
@@ -130,7 +147,15 @@ function hear(handler, heard, kind, fallback) {
 }
 
 /** The handler hears it first; only then is the screen read, and both are waited for. */
-async function thenRead(handler, readAgain, heard, kind, fallback, forced) {
+async function thenRead(
+  handler,
+  readAgain,
+  heard,
+  kind,
+  fallback,
+  forced,
+  onceShown
+) {
   let go;
   const read = new Promise((resolve) => {
     go = resolve;
@@ -139,16 +164,33 @@ async function thenRead(handler, readAgain, heard, kind, fallback, forced) {
     .then((done) => forced || done);
   const handled = hear(handler, { ...heard, read }, kind, fallback);
   go();
-  const [broke] = await Promise.all([handled, read]);
-  return broke ? "broken" : kind;
+  const [broke, done] = await Promise.all([handled, read]);
+  if (broke) {
+    return "broken";
+  }
+  // Done, and now shown: said and the cursor placed, as after a save shown at once.
+  if (onceShown && done.ok) {
+    onceShown.say();
+    onceShown.focus();
+  }
+  return kind;
 }
 
 export async function sendSave(
-  { save, readAgain, answered, answerShows = false, fallback, nothingSaved },
+  {
+    save,
+    readAgain,
+    answered,
+    answerShows = false,
+    fallback,
+    nothingSaved,
+    onceShown
+  },
   outcomes
 ) {
   const on = checked(outcomes);
   const said = checkedFallback(fallback);
+  const shown = checkedOnceShown(onceShown);
   let result;
   try {
     result = await save();
@@ -159,7 +201,9 @@ export async function sendSave(
         readAgain,
         { error },
         "doneUnshown",
-        said
+        said,
+        null,
+        shown
       );
     }
     if (!outcomeKnown(error)) {

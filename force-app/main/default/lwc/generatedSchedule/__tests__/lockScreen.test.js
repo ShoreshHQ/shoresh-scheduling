@@ -272,6 +272,19 @@ describe("locks on the Generated Schedule screen", () => {
     expect(error ? error.textContent : "").not.toMatch(/wasn't locked/);
   });
 
+  it("CORE-6.44: a Lock done but not shown, read again, says it was locked", async () => {
+    const element = await render(savedWeek());
+    setLocksOnServer.mockRejectedValue({
+      body: {
+        message: "Done, but the screen couldn't show it yet. Reload the page.",
+        exceptionType: "System.AuraHandledException"
+      }
+    });
+    await choose(element, "Lock Monday");
+    await flush();
+    expect(q(element, '[data-id="announce"]').textContent).toContain("Locked");
+  });
+
   it("CORE-6.44: a Lock done but not shown whose read fails too keeps the Done line", async () => {
     const element = await render(savedWeek());
     setLocksOnServer.mockRejectedValue({

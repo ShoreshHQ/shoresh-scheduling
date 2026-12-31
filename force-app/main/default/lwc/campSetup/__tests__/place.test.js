@@ -1449,6 +1449,7 @@ describe("CORE-6.39: other work never takes away what is said of work that wasn'
             seen: () => ({ seen: {} }),
             onSaved: jest.fn(),
             onFailure: jest.fn(),
+            onceShown: { say: jest.fn(), focus: jest.fn() },
             shown: () => false
           }
         })

@@ -263,7 +263,9 @@ export default class SpecialSchedule extends LightningElement {
               : this.template.querySelector(selector)),
           null
         );
-      if (target) {
+      // A button still held (the save that closed its form is finishing) is waited for: it is
+      // tried again on the next render, once it can take the cursor.
+      if (target && !target.disabled) {
         this.focusAfter = null;
         if (target === this.editor) {
           target.focusEditMenu();
@@ -747,6 +749,12 @@ export default class SpecialSchedule extends LightningElement {
         },
         notDone: (error) => refusedFile(error) || saveFailed(notDone, error),
         notDoneWords: notDone,
+        onceShown: {
+          say: () => this.announce(`${pending.fileName} imported`),
+          focus: () => {
+            this.focusAfter = EDIT_MENU;
+          }
+        },
         cantTellWords: (error) => saveFailed(notDone, error)
       }
     );
@@ -872,12 +880,20 @@ export default class SpecialSchedule extends LightningElement {
    */
   sendPlanSave(
     save,
-    { saved, notDone, notDoneWords, cantTellWords = notDone, afterCantTell }
+    {
+      saved,
+      notDone,
+      notDoneWords,
+      cantTellWords = notDone,
+      afterCantTell,
+      onceShown
+    }
   ) {
     return sendSave(
       {
         save,
         answerShows: true,
+        onceShown,
         // Not once another schedule is asked for, or the screen has gone: what is read next is
         // that one's (CORE-6.40).
         readAgain: () => {
@@ -1385,6 +1401,14 @@ export default class SpecialSchedule extends LightningElement {
               whether: `the change to ${this.name} was saved`
             }),
           notDoneWords: "That wasn't saved.",
+          // Done, read again: said as a save shown at once is; the cursor to the Edit menu, unless
+          // the gesture that made it names its own place after.
+          onceShown: {
+            say: () => this.announce(said),
+            focus: () => {
+              this.focusAfter = EDIT_MENU;
+            }
+          },
           afterCantTell: options.afterCantTell
         }
       );

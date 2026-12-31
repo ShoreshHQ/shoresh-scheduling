@@ -423,6 +423,9 @@ export default class CampLabels extends LightningElement {
           answered: (now) => this.takeNow(now, labels),
           answerShows: true,
           readAgain: readNow,
+          // "Saved" is said by the saved mark (doneUnshown above); the cursor stays in the box the
+          // director moved to.
+          onceShown: { say: () => {}, focus: () => {} },
           fallback: {
             notDone: NOT_SAVED,
             show: (message) => {

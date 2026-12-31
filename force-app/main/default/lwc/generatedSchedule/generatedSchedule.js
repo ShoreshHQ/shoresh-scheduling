@@ -1013,7 +1013,19 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
           ),
         notRun,
         ticket,
-        () => this.tellSchedulesChanged(!loaded.scheduleId, week)
+        {
+          whenDone: () => this.tellSchedulesChanged(!loaded.scheduleId, week),
+          onceShown: {
+            say: () =>
+              this.announce(
+                this.runDoneText(action, option) ||
+                  "The open cells were filled."
+              ),
+            focus: () => {
+              this.focusAfterRender = { selector: this.focusAfterRun(action) };
+            }
+          }
+        }
       );
       if (!saved) {
         return;
@@ -1385,10 +1397,11 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
    * Saved, or someone else's change came first: that answer. Otherwise null, said here: done but
    * not shown reads the week again once and keeps the Done line while it can't; no answer says
    * Shoresh can't tell (CORE-6.25) and reads it again too; a refusal says what didn't happen.
+   * onceShown: { say, focus } once a save done but not shown is read again (c/saveSender).
    * whenDone(): what a done save tells beyond this screen, heard for done but not shown too. What
    * a failed read leaves said is only said while the same week is shown.
    */
-  async sendWeek(send, notDone, ticket, whenDone = () => {}) {
+  async sendWeek(send, notDone, ticket, { whenDone = () => {}, onceShown }) {
     let answer = null;
     const here = () => ticket === this.loadTicket;
     // The read again takes a new ticket: after it, only the same week shown counts.
@@ -1415,6 +1428,7 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
           return result;
         },
         answerShows: true,
+        onceShown,
         readAgain: async () => {
           if (!(await this.load(true))) {
             throw new Error("The week couldn't be read again.");
@@ -1473,7 +1487,15 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
             refused: (answer) => notSavedText(notLocked, answer)
           }),
         notLocked,
-        ticket
+        ticket,
+        {
+          onceShown: {
+            say: () => this.announce(lockedText(choice)),
+            focus: () => {
+              this.focusAfterRender = { editMenu: true };
+            }
+          }
+        }
       );
       if (ticket !== this.loadTicket) {
         return;

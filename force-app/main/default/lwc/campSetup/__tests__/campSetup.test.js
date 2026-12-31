@@ -4012,7 +4012,7 @@ describe("c-camp-setup", () => {
       // A new row may have been made: the table isn't given it back to send again.
       expect(calls).toEqual(["unknown", "read", "done"]);
       expect(q(element, '[data-id="error"]').textContent.trim()).toMatch(
-        /^Shoresh can't tell whether "Swim" was saved\. The list is read again: check it before adding it again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+        /^Shoresh can't tell whether "Swim" was saved\. Check the list before adding it again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
       );
     } finally {
       console.error.mockRestore();

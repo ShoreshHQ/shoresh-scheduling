@@ -46,6 +46,15 @@ const MACHINE_WORDS = [
   /\b(?:undefined|null) is not\b|\bis not a function\b|Cannot read propert/i
 ];
 
+// CORE-6.25: a save done whose screen couldn't be read again (doneButUnshown).
+const DONE_UNSHOWN =
+  "Done, but the screen couldn't show it yet. Reload the page.";
+
+/** The online door's mark on a save it kept and couldn't read back (door/shared/errors.ts shownAfter). */
+function doorSaysDone(error) {
+  return !!error && typeof error === "object" && error.doneUnshown === true;
+}
+
 // Quoted names (a bunk, an activity) are the camp's own words and may hold anything.
 const QUOTED = /"[^"]*"|“[^”]*”/g;
 
@@ -237,6 +246,9 @@ function withCode(error, { why, kind }) {
  * the last two end with a support code.
  */
 export function reasonOf(error) {
+  if (doorSaysDone(error)) {
+    return DONE_UNSHOWN;
+  }
   return withCode(error, explain(error));
 }
 
@@ -281,6 +293,9 @@ export function outcomeKnown(error) {
  * or "That didn't work. Try again." Prefer failed(), which names what didn't happen.
  */
 export function errorMessage(error) {
+  if (doorSaysDone(error)) {
+    return DONE_UNSHOWN;
+  }
   const found = explain(error);
   return found.kind === "unexplained"
     ? withCode(error, { ...found, why: NOTHING_HAPPENED })
@@ -300,6 +315,9 @@ const DONE_BUT = /^Done, but\b/;
  * hold a full stop, so it is never cut at one (CORE-6.18).
  */
 export function failed(what, error) {
+  if (doorSaysDone(error)) {
+    return DONE_UNSHOWN;
+  }
   return `${String(what || "")} ${reasonOf(error)}`;
 }
 
@@ -357,9 +375,6 @@ function cantTell(notDone, error, { whether, look }) {
   return `${cantTellWhether(named)} ${look || LOOK_FIRST}${codeOnly(error)}`;
 }
 
-const DONE_UNSHOWN =
-  "Done, but the screen couldn't show it yet. Reload the page.";
-
 /**
  * CORE-6.25: a save answered done whose screen then couldn't be read again. It was done, so it
  * says so (said: "Done, but the screen couldn't show it yet. Reload the page.", or the screen's
@@ -376,6 +391,10 @@ export function doneButUnshown(error, said = DONE_UNSHOWN) {
  * so it is never said as not saved, nor sent again (c/saveSender).
  */
 export function isDoneUnshown(error) {
+  // The online door marks it (door/shared/errors.ts shownAfter): { doneUnshown: true, cause }.
+  if (doorSaysDone(error)) {
+    return true;
+  }
   const own = ownWords(error);
   return explain(error).kind === "own" && !!own && DONE_BUT.test(own);
 }
@@ -411,7 +430,9 @@ export function saveFailed(notDone, error, options = {}) {
 
 /** saveFailed() where the place it is shown already names what failed (refusedBecause). */
 export function saveRefusedBecause(notDone, error, options = {}) {
-  // A door's done-but-unshown answer is Shoresh's own words, so it is said alone (refusedBecause).
+  if (isDoneUnshown(error)) {
+    return doneButUnshown(error);
+  }
   return mayBeDone(error, options)
     ? cantTell(notDone, error, options)
     : refusedBecause(notDone, error);

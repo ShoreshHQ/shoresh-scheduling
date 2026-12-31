@@ -477,6 +477,8 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
     try {
       let draft = null;
       const here = () => ticket === this.loadTicket;
+      // The read again takes a new ticket: after it, only the same week shown counts.
+      const sameWeek = () => this.weekKey === week;
       // Through the one sender (CORE-6.44). Done but not shown, the week is read again once and
       // shows what was started; Start never stays to be pressed into "Someone else started it".
       const outcome = await sendSave(
@@ -496,6 +498,13 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
               }
             }),
           answerShows: true,
+          // Done, read again: said, and the cursor to the new week's first cell (WCAG 2.4.3).
+          onceShown: {
+            say: () => this.announce(`Started ${name}.`),
+            focus: () => {
+              this.focusGridAfterStart = true;
+            }
+          },
           readAgain: async () => {
             await this.load(true);
             if (this.readError) {
@@ -516,7 +525,7 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
             draft = answer;
           },
           doneUnshown: async ({ error, read }) => {
-            if (!(await read).ok) {
+            if (!(await read).ok && sameWeek()) {
               this.error = doneButUnshown(error);
             }
             this.tellSchedulesChanged(true, week);
@@ -527,7 +536,7 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
             if (here()) {
               this.error = words;
             }
-            if (!(await read).ok) {
+            if (!(await read).ok && sameWeek()) {
               this.error = words;
             }
           },

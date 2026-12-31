@@ -188,6 +188,8 @@ async function render(state = { c__preview: "electives" }, setup) {
   return element;
 }
 
+// What the editor says, and where its cursor goes, once a save done but not shown is read again.
+const SHOWN = { say: () => {}, focus: () => {} };
 const q = (element, selector) => element.shadowRoot.querySelector(selector);
 const shownScreens = (element) =>
   [...element.shadowRoot.querySelectorAll("[data-screen]")]
@@ -673,7 +675,9 @@ describe("c-camp-setup: Electives", () => {
     const onFailure = jest.fn();
     const edit = { id: "lc1", appliesTo: "AllExcept" };
     details.dispatchEvent(
-      new CustomEvent("save", { detail: { edit, onSaved, onFailure } })
+      new CustomEvent("save", {
+        detail: { edit, onSaved, onFailure, onceShown: SHOWN }
+      })
     );
     await flush();
     expect(saveLinkedChoice).toHaveBeenCalledWith({
@@ -690,7 +694,9 @@ describe("c-camp-setup: Electives", () => {
       }
     });
     details.dispatchEvent(
-      new CustomEvent("save", { detail: { edit, onSaved, onFailure } })
+      new CustomEvent("save", {
+        detail: { edit, onSaved, onFailure, onceShown: SHOWN }
+      })
     );
     await flush();
     expect(onFailure.mock.calls[0][0]).toContain(
@@ -746,6 +752,12 @@ describe("c-camp-setup: Electives", () => {
     });
     expect(getSeasonSetup.mock.calls.length).toBe(reads + 1);
     expect(details.shadowRoot.textContent).not.toMatch(/not saved/);
+    expect(
+      details.shadowRoot.querySelector('[data-id="status"]').textContent
+    ).not.toBe("");
+    expect(details.shadowRoot.activeElement).toBe(
+      details.shadowRoot.querySelector('[data-id="add-linked-choice"]')
+    );
     cells().forEach((c) => c.click());
     await flush();
     expect(saveLinkedChoice).toHaveBeenCalledTimes(1);
@@ -772,7 +784,8 @@ describe("c-camp-setup: Electives", () => {
         detail: {
           edit: { id: "lc1", appliesTo: "AllExcept", seenAppliesTo: "All" },
           onSaved: jest.fn(),
-          onFailure
+          onFailure,
+          onceShown: SHOWN
         }
       })
     );

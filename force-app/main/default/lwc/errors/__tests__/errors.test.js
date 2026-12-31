@@ -480,6 +480,23 @@ describe("done but not shown is never said as not done (CORE-6.44)", () => {
   });
 });
 
+describe("the online door's done-but-unshown answer (CORE-6.44)", () => {
+  // door/shared/errors.ts shownAfter: kept, then the read back failed.
+  const DOOR = {
+    doneUnshown: true,
+    cause: { body: { message: "Disconnected or Canceled" } }
+  };
+  const DONE_LINE = "Done, but the screen couldn't show it yet. Reload the page.";
+  it("CORE-6.44: the door's flag alone is done but not shown, said as done everywhere", () => {
+    expect(isDoneUnshown(DOOR)).toBe(true);
+    expect(reasonOf(DOOR)).toBe(DONE_LINE);
+    expect(errorMessage(DOOR)).toBe(DONE_LINE);
+    expect(failed("Week 1 wasn't rebuilt.", DOOR)).toBe(DONE_LINE);
+    expect(saveFailed("Week 1 wasn't rebuilt.", DOOR)).toBe(DONE_LINE);
+    expect(saveRefusedBecause("Week 1 wasn't rebuilt.", DOOR)).toBe(DONE_LINE);
+  });
+});
+
 describe("doneButUnshown and saidWithCode (CORE-6.25)", () => {
   it("CORE-6.25: a save done whose screen couldn't be read again says it was done, with only the support code", () => {
     const said = doneButUnshown({
