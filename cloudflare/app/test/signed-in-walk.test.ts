@@ -89,20 +89,24 @@ describe("the app on a camp's own site, walked", () => {
         await page.evaluate(() => {
           sessionStorage.setItem("app-kept own", "not a key");
         });
-        await page.reload();
-        await page
-          .getByText(
-            "This camp's records can't be read, so nothing was changed."
-          )
-          .waitFor();
-        await picture(page, "signed-in-3-unread");
+        // And again: a second reload must not find a camp not begun.
+        for (const time of ["3-unread", "4-still-unread"]) {
+          await page.reload();
+          await page
+            .getByText(
+              "This camp's records can't be read, so nothing was changed."
+            )
+            .waitFor();
+          await picture(page, `signed-in-${time}`);
+        }
       },
       {
         at,
-        allowed: [
+        // Said in the console at each of the two reloads.
+        allowed: [1, 2].flatMap(() => [
           "What this tab kept can't be read, so it isn't used.",
           "This camp's records can't be read. They are left as is."
-        ]
+        ])
       }
     ));
 });
