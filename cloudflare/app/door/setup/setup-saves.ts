@@ -494,10 +494,11 @@ export async function saveRow(
   if (kept === null || weeksFollowed === null) {
     return answer;
   }
-  return shownAfter(weeksFollowed, async ({ said, ...followed }) => {
+  return shownAfter(answer, async (saved) => {
     const { weeks } = await camp.setup(kept);
+    const { said, ...followed } = weeksFollowed;
     return {
-      ...answer,
+      ...saved,
       weeksFollowed: {
         said,
         moved: ("moved" in followed ? followed.moved : []).map(

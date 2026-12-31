@@ -151,8 +151,10 @@ export const versions = (here: Here): Family => {
         if (!(await manual.restore(sent))) {
           return CHANGED_SINCE;
         }
-        return shownAfter(sent["scheduleId"], async (restored) => {
-          const draft = keptSchedules(here).find(({ id }) => id === restored);
+        return shownAfter(undefined, async () => {
+          const draft = keptSchedules(here).find(
+            ({ id }) => id === sent["scheduleId"]
+          );
           return draft === undefined
             ? CHANGED_SINCE
             : openManualDraft(here, draft);

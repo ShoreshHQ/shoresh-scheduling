@@ -205,13 +205,12 @@ export async function updateToMatchSetup(
   if (!isSaved) {
     return refused("changedSince");
   }
-  return shownAfter(kept, async (versionKept) => {
+  return shownAfter({ refused: null, kept }, async (done) => {
     const now = keptSchedules(here).find(({ id }) => id === draft.id);
     return {
-      refused: null,
+      ...done,
       // Generated Schedule's screen reads its week again.
-      view: now === undefined ? null : await openManualDraft(here, now),
-      kept: versionKept
+      view: now === undefined ? null : await openManualDraft(here, now)
     };
   });
 }

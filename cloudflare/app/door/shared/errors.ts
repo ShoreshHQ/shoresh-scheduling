@@ -104,9 +104,10 @@ export function thrown(failure: Failure): FromServer {
 
 /**
  * CORE-6.25, the one way every call that keeps something and then reads it back answers. `wrote` is what
- * it kept, so there is none to give before it is kept; `show` reads it. What `show` throws is never the
- * call's refusal: the call answers done, unshown. A write that then fails to be written is still
- * refused (kept.ts, `whole`).
+ * the save itself answers, known without reading it back (undefined: it answers nothing), so there is
+ * none to give before it is kept; `show` reads it back. What `show` throws is never the call's refusal:
+ * the call answers done, unshown, with `wrote` as its answer. A write that then fails to be written is
+ * still refused (kept.ts, `whole`).
  */
 export async function shownAfter<W, S>(
   wrote: W,
@@ -115,6 +116,8 @@ export async function shownAfter<W, S>(
   try {
     return await show(wrote);
   } catch (cause) {
-    return { doneUnshown: true, cause };
+    return wrote === undefined
+      ? { doneUnshown: true, cause }
+      : { doneUnshown: true, cause, answer: wrote };
   }
 }

@@ -574,4 +574,19 @@ describe("CORE-6.25: every call of the door, by what it does when it can't read 
       assert.equal(errors["isDoneUnshown"]?.(error), true);
     });
   }
+  it("CORE-6.25: the done answer holds what the save returned, a new record's Id", async () => {
+    const error = await failed(
+      "ManualBuildController.addActivity",
+      async () => {
+        await blankWeek();
+        return { scheduleId: MANUAL, name: "Zoo trip" };
+      }
+    );
+    const { answer } = error as { answer?: { id?: string } };
+    const made = (await camp.setup(SEASON)).activities.find(
+      ({ name }) => name === "Zoo trip"
+    );
+    assert.ok(made);
+    assert.equal(answer?.id, made.id);
+  });
 });

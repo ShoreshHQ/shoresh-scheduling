@@ -297,14 +297,14 @@ export async function saveCells(
       return notMade;
     }
   );
-  const show = async (notMade: readonly number[]): Promise<Row> => {
+  const show = async (done: { readonly conflicts: number[] }): Promise<Row> => {
     const { schedule, revision } = await reread(here, itemId);
-    return { conflicts: notMade, schedule, revision: String(revision) };
+    return { ...done, schedule, revision: String(revision) };
   };
   // Nothing made: nothing was kept, so a failed read is not said as done.
   return conflicts.length === edits.length
-    ? show(conflicts)
-    : shownAfter(conflicts, show);
+    ? show({ conflicts })
+    : shownAfter({ conflicts }, show);
 }
 
 /** "9:05", "09:05" or a time field's "09:05:00.000" as "09:05"; null when it isn't a time. */
@@ -462,7 +462,7 @@ export async function changeFrame(
     }
     keepPlan(at, owner, planOf(shape));
   });
-  return shownAfter(itemId, (kept) => reread(here, kept));
+  return shownAfter(undefined, () => reread(here, itemId));
 }
 
 /** "Add <name>" from a cell: the season's activity of that name, or a new one. */
@@ -477,7 +477,7 @@ export async function addToPlan(
     ownerIn(at.now, itemId);
     return activityNamed(at, wanted).row.id;
   });
-  return shownAfter(answer, async (made) => {
+  return shownAfter({ id: answer }, async ({ id: made }) => {
     const now = await here.setup(itemId);
     return (
       activityOptions({ ...now, groups: [] }).find(({ id }) => id === made) ??

@@ -159,10 +159,16 @@ export function publish(
     ...copy.rows,
     ...seats.rows
   ]);
-  return shownAfter(week, (kept) =>
+  // The new one as just published: the same as it reads back.
+  const [made] = publishedIn(here, week);
+  const done = {
+    ...NOT_DONE,
+    published: made === undefined ? null : stateFor(made, false)
+  };
+  return shownAfter(done, () =>
     Promise.resolve().then(() => ({
-      ...NOT_DONE,
-      published: publishedState(here, kept)
+      ...done,
+      published: publishedState(here, week)
     }))
   );
 }
