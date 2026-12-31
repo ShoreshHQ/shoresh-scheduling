@@ -43,7 +43,7 @@ camp or community organization runs today (step 3). The strategy lives in the wi
 - Before asking Greg for a yes, check that you can do it, and say what it is, what it costs and what it
   touches. A yes covers only what that question showed (Greg, 2026-12-31).
 - What Greg rules in or out holds on every screen of both apps, unless they name one. A plan says what
-  it leaves out (Greg, 2026-12-31).
+  it leaves out (Greg, 2026-12-31). (Both apps: the Salesforce one and the online one.)
 - Before you stop to wait, check that something will wake you: your place in line, a running job, or a
   timer of 30 minutes at most. Keep hand-off notes as you go, not at the end (Greg, 2026-12-31).
 - One coordinator session talks and plans with Greg. Each build piece gets its own working

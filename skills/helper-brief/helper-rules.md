@@ -103,7 +103,8 @@ Greg, 2026-12-30: each check runs once, and nothing goes to GitHub that could fa
 - Report twice at most: when the piece is ready for review, and when it's done. In between, write
   only if the coordinator alone can unblock you, or a check is red and you can't fix it. A picture
   Greg has to see first is a report of its own. Waiting is not news: start the wait in the
-  background and end your turn with one line saying what will wake you
+  background and end your turn with one line saying what will wake you; a timer that finds nothing
+  new is set again without a message. Hand-off notes go in the decision log, not a loose file
   (2026-12-25: 148 of 348 notices to the coordinator said only "still waiting").
 - The connector's copy is built, not committed. Run `node scripts/build-connect.js --bump` only when
   `connect/__tests__/build.test.js` says its version is behind, in one last commit of its own (it
