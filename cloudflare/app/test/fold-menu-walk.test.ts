@@ -82,107 +82,115 @@ describe("the left menu, folded on a schedule screen", () => {
  * Each group on the bar, as drawn: the union of what shows inside each of the bar's parts (looking
  * inside components), Edit counted with Build. The message's place is not a group.
  */
-const groups = (page: Page): Promise<{ left: number; right: number }[]> =>
-  page
-    .locator('[data-id="generated-schedule"]:visible [data-id="rail"]')
-    .evaluate((bar) => {
-      const shown = (one: Element): boolean => {
-        let at: Element | null = one;
-        while (at !== null && at !== bar) {
-          const style = getComputedStyle(at);
-          // Visibility is inherited, and a child may show inside a hidden one (a kept widest word).
-          if (
-            style.display === "none" ||
-            (at === one && style.visibility === "hidden")
-          ) {
-            return false;
-          }
-          const root = at.getRootNode();
-          at =
-            at.parentElement ?? (root instanceof ShadowRoot ? root.host : null);
+const groups = (
+  page: Page,
+  rail = '[data-id="generated-schedule"]:visible [data-id="rail"]'
+): Promise<{ left: number; right: number }[]> =>
+  page.locator(rail).evaluate((bar) => {
+    const shown = (one: Element): boolean => {
+      let at: Element | null = one;
+      while (at !== null && at !== bar) {
+        const style = getComputedStyle(at);
+        // Visibility is inherited, and a child may show inside a hidden one (a kept widest word).
+        if (
+          style.display === "none" ||
+          (at === one && style.visibility === "hidden")
+        ) {
+          return false;
         }
-        const box = one.getBoundingClientRect();
-        return box.width > 0 && box.height > 0;
-      };
-      /** What is drawn: words and icons, inside components too. */
-      const marks = (root: Element | ShadowRoot): Element[] =>
-        [...root.querySelectorAll("*")].flatMap((one) => [
-          ...(one.shadowRoot ? marks(one.shadowRoot) : []),
-          // What the page puts in the bar through a slot (the week and Publish).
-          ...(one instanceof HTMLSlotElement
-            ? one
-                .assignedElements({ flatten: true })
-                .flatMap((put) => [
-                  ...(put.shadowRoot ? marks(put.shadowRoot) : []),
-                  ...marks(put)
-                ])
-            : []),
-          ...((one instanceof SVGSVGElement ||
-            [...one.childNodes].some(
-              (node) => node.nodeType === 3 && node.textContent?.trim()
-            )) &&
-          !one.closest(".scheduler-rail-line")
-            ? [one]
-            : [])
-        ]);
-      const all = [...bar.children]
-        .filter(
-          (part) =>
-            part.classList.contains("bar-part") && !part.hasAttribute("hidden")
-        )
-        .map((part) => {
-          // The words themselves (and icons), not the room round them.
-          const boxes = marks(part)
-            .filter(shown)
-            .flatMap((one) => {
-              // The green button is its fill and the room it keeps for "Published" (nothing moves).
-              const green = one.closest(".scheduler-item_primary");
-              if (green) {
-                // The menu round it, across its component's edge.
-                let kept: Element = green;
-                for (let at: Element | null = green; at;) {
-                  if (at.tagName === "C-PUBLISH-MENU") {
-                    kept = at;
-                    break;
-                  }
-                  const root = at.getRootNode();
-                  at =
-                    at.parentElement ??
-                    (root instanceof ShadowRoot ? root.host : null);
-                }
-                return [kept.getBoundingClientRect()];
-              }
-              return one instanceof SVGSVGElement
-                ? [one.getBoundingClientRect()]
-                : [...one.childNodes]
-                    .filter(
-                      (node) => node.nodeType === 3 && node.textContent?.trim()
-                    )
-                    .map((node) => {
-                      const range = document.createRange();
-                      range.selectNodeContents(node);
-                      return range.getBoundingClientRect();
-                    });
-            })
-            .filter((box) => box.width > 0);
-          return {
-            edit: !!part.querySelector(':scope > [data-id="edit-menu"]'),
-            left: Math.round(Math.min(...boxes.map((box) => box.left))),
-            right: Math.round(Math.max(...boxes.map((box) => box.right)))
-          };
-        })
-        .filter((one) => Number.isFinite(one.left));
-      const joined: { left: number; right: number }[] = [];
-      for (const one of all) {
-        const last = joined.at(-1);
-        if (one.edit && last) {
-          last.right = one.right;
-        } else {
-          joined.push({ left: one.left, right: one.right });
-        }
+        const root = at.getRootNode();
+        at =
+          at.parentElement ?? (root instanceof ShadowRoot ? root.host : null);
       }
-      return joined;
-    });
+      const box = one.getBoundingClientRect();
+      return box.width > 0 && box.height > 0;
+    };
+    /** What is drawn: words and icons, inside components too. */
+    const marks = (root: Element | ShadowRoot): Element[] =>
+      [...root.querySelectorAll("*")].flatMap((one) => [
+        ...(one.shadowRoot ? marks(one.shadowRoot) : []),
+        // What the page puts in the bar through a slot (the week and Publish).
+        ...(one instanceof HTMLSlotElement
+          ? one
+              .assignedElements({ flatten: true })
+              .flatMap((put) => [
+                ...(put.shadowRoot ? marks(put.shadowRoot) : []),
+                ...marks(put)
+              ])
+          : []),
+        ...((one instanceof SVGSVGElement ||
+          [...one.childNodes].some(
+            (node) => node.nodeType === 3 && node.textContent?.trim()
+          )) &&
+        !one.closest(".scheduler-rail-line")
+          ? [one]
+          : [])
+      ]);
+    // Every part in the bar, in order, wherever a page drew it (inside a place of its own too), and
+    // not inside another.
+    const all = [...bar.querySelectorAll(".bar-part")]
+      .filter(
+        (part) =>
+          !part.hasAttribute("hidden") &&
+          part.parentElement?.closest(".bar-part") == null &&
+          getComputedStyle(part).display !== "none"
+      )
+      .map((part) => {
+        // The words themselves (and icons), not the room round them.
+        const boxes = marks(part)
+          .filter(shown)
+          .flatMap((one) => {
+            // The green button is its fill and the room it keeps for a longer word ("Published",
+            // "Finalized"), so nothing moves.
+            const green = one.closest(".scheduler-item_primary");
+            if (green) {
+              // The room round it (Elective Seats' .primary-room, or Publish's menu, across its
+              // component's edge).
+              for (let at: Element | null = green; at;) {
+                if (
+                  at.tagName === "C-PUBLISH-MENU" ||
+                  at.classList.contains("primary-room")
+                ) {
+                  return [at.getBoundingClientRect()];
+                }
+                const root = at.getRootNode();
+                at =
+                  at.parentElement ??
+                  (root instanceof ShadowRoot ? root.host : null);
+              }
+              return [green.getBoundingClientRect()];
+            }
+            return one instanceof SVGSVGElement
+              ? [one.getBoundingClientRect()]
+              : [...one.childNodes]
+                  .filter(
+                    (node) => node.nodeType === 3 && node.textContent?.trim()
+                  )
+                  .map((node) => {
+                    const range = document.createRange();
+                    range.selectNodeContents(node);
+                    return range.getBoundingClientRect();
+                  });
+          })
+          .filter((box) => box.width > 0);
+        return {
+          edit: !!part.querySelector(':scope > [data-id="edit-menu"]'),
+          left: Math.round(Math.min(...boxes.map((box) => box.left))),
+          right: Math.round(Math.max(...boxes.map((box) => box.right)))
+        };
+      })
+      .filter((one) => Number.isFinite(one.left));
+    const joined: { left: number; right: number }[] = [];
+    for (const one of all) {
+      const last = joined.at(-1);
+      if (one.edit && last) {
+        last.right = one.right;
+      } else {
+        joined.push({ left: one.left, right: one.right });
+      }
+    }
+    return joined;
+  });
 
 const gapsOf = (all: readonly { left: number; right: number }[]): number[] =>
   all.slice(1).map((one, at) => one.left - (all[at]?.right ?? 0));
@@ -428,6 +436,52 @@ describe("a message in the bar's last gap, two lines (Greg, 2026-12-30: even gap
           JSON.stringify({ room, undo })
         );
         await picture(page, "message-button-1440");
+      },
+      { at: "try/medium/" }
+    ));
+});
+
+describe("Elective Seats' bar, spread as every schedule bar is", () => {
+  const chrome = useChrome();
+
+  it("shares the free width evenly between its groups, folded and open", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        // Seats need a built week.
+        await menuGo(page, "generatedSchedule");
+        await page.locator('[data-id="generate"]').click();
+        await page.locator('[data-id="publish-menu"]:visible').waitFor();
+        await page.waitForTimeout(900);
+        await menuGo(page, "electiveSeats");
+        await page.locator('[data-id="primary"]:visible').click();
+        await page
+          .locator('[data-id="status"]:visible')
+          .getByText(/^\d+ of \d+ placed\.$/)
+          .waitFor();
+        const rail = 'c-elective-seats [data-id="rail"]:visible';
+        for (const open of [false, true]) {
+          if (open) {
+            await page.locator('c-menu [data-id="menu-open"]').click();
+            await page.locator('c-menu [data-id="menu-fold"]').waitFor();
+          }
+          for (const width of [1440, 1280]) {
+            await page.setViewportSize({ width, height: 900 });
+            await page.waitForTimeout(500);
+            await picture(
+              page,
+              `seats-${open ? "open" : "folded"}-${String(width)}`
+            );
+            const all = await groups(page, rail);
+            const gaps = gapsOf(all);
+            const at = `${open ? "open" : "folded"} ${String(width)}: ${JSON.stringify(gaps)} ${JSON.stringify(all)}`;
+            assert.ok(all.length >= 4, at);
+            assert.ok(Math.max(...gaps) - Math.min(...gaps) <= 6, at);
+            if (!open && width === 1440) {
+              await picture(page, "seats-spread-1440");
+            }
+          }
+        }
       },
       { at: "try/medium/" }
     ));

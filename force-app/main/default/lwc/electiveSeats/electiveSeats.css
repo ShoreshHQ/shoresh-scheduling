@@ -543,7 +543,8 @@ table {
 .rail-word {
   align-self: center;
   color: var(--scheduler-text-2);
-  padding-left: var(--scheduler-s2);
+  /* The same room after it as before, as an item has, so the gaps either side of it match. */
+  padding: 0 var(--scheduler-s2);
 }
 
 /* Who has no seat: the names, bunks and times each start in line. */

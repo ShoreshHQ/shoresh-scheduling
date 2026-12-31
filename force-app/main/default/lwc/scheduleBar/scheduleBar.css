@@ -138,38 +138,46 @@
    message's place is the last gap, one share exactly, there with or without a message. Its basis is
    nothing, so a message coming or going moves nothing; one too long for it shows at the window's
    foot (c/barNote). Build and Edit are one group: Edit sits beside Build, with no line. */
-.bar:not([data-fold="3"]) > .bar-part {
-  flex: 1 1 auto;
+/* A part is found anywhere in the bar: a page may draw some of them inside a place of its own that
+   is not a box (display: contents; the web page's Elective Seats). Only a part that starts with a
+   line takes a share; the first and the last (no line) are as wide as they are. */
+.bar:not([data-fold="3"]) .bar-part {
+  flex: 0 0 auto;
   justify-content: flex-start;
   padding-right: 0;
 }
 
-.bar:not([data-fold="3"]) > .bar-part > .scheduler-rail-line {
+.bar:not([data-fold="3"]) .bar-part:has(> .scheduler-rail-line) {
+  flex: 1 1 auto;
+}
+
+.bar:not([data-fold="3"]) .bar-part > .scheduler-rail-line {
   margin: 0 auto;
 }
 
-.bar:not([data-fold="3"]) > .bar-part > .scheduler-rail-line + * {
+.bar:not([data-fold="3"]) .bar-part > .scheduler-rail-line + * {
   margin: 0;
 }
 
-.bar:not([data-fold="3"]) > .bar-part:first-child,
-.bar:not([data-fold="3"]) > .bar-part:last-child {
-  flex-grow: 0;
+/* The last group (Publish, and an empty place for Excel and Print beside it): no spacing for what is
+   not there. */
+.bar:not([data-fold="3"]) > .bar-part.bar-group:last-child {
+  gap: 0;
 }
 
-.bar:not([data-fold="3"]) > .bar-part_choice > .bar-choice {
+.bar:not([data-fold="3"]) .bar-part_choice > .bar-choice {
   flex: 0 0 auto;
 }
 
 .bar:not([data-fold="3"])
-  > .bar-part:not([hidden]):has(> [data-id="build-menu"])
+  .bar-part:not([hidden]):has(> [data-id="build-menu"])
   + .bar-part:has(> [data-id="edit-menu"]) {
   flex-grow: 0;
   margin-left: var(--bar-in-group);
 }
 
 .bar:not([data-fold="3"])
-  > .bar-part:not([hidden]):has(> [data-id="build-menu"])
+  .bar-part:not([hidden]):has(> [data-id="build-menu"])
   + .bar-part:has(> [data-id="edit-menu"])
   > .scheduler-rail-line {
   display: none;
@@ -189,8 +197,13 @@
   flex: 1 1 0;
   justify-content: center;
   min-width: 0;
-  /* An item's inset before its word, so this gap measures as the others do. */
-  padding: 0 0 0 var(--scheduler-bar-item-x, var(--scheduler-space-control-x));
+  /* An item's inset before its word and a group's own spacing, so this gap measures as the others
+     do. */
+  padding: 0 0 0
+    calc(
+      var(--scheduler-bar-item-x, var(--scheduler-space-control-x)) +
+        var(--bar-in-group)
+    );
 }
 
 /* No days or views on the bar (a week not built, a special day): the message has nearly all the

@@ -7,6 +7,8 @@ import type { Page } from "playwright-core";
  */
 export async function menuGo(page: Page, screen: string): Promise<void> {
   await page.locator("c-menu nav").first().waitFor();
+  // A window just widened folds a schedule screen's menu once the page hears of it: let it settle.
+  await page.waitForTimeout(300);
   const item = page.locator(`c-menu [data-screen="${screen}"]`);
   if ((await item.count()) === 0) {
     await page.locator('c-menu [data-id="menu-open"]').click();
