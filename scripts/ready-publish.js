@@ -90,6 +90,9 @@ function main(flag, root, { version, recordDir }) {
       "GitHub doesn't have this commit yet: npm run ready -- --push"
     );
   const first = known ? "" : `wip/ready-${sha.slice(0, 12)}`;
+  // Ctrl-C ends the command under way, which throws, so the throwaway branch still goes.
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"])
+    process.on(signal, () => {});
   try {
     if (first) push(`${sha}:refs/heads/${first}`);
     const description = record.describe(answer);

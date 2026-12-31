@@ -342,16 +342,23 @@ describe("CI-15: ready does here what the jobs it stands in for do", () => {
     });
   });
 
-  // The real runner, on a small app whose limit.ts (loaded round every test) is the test's own.
+  // The real runner, on a small app. Node files a group under the file that wrote it, here a helper.
+  const alone = 'import test from "node:test"; test("x", () => {});';
+  const grouped = (body, mine = 'it("mine", () => {});') =>
+    `import { it } from "node:test"; import { group } from "./group.ts"; group(() => { ${mine} }, () => { ${body} });`;
   it.each([
-    ["does nothing", "", true],
-    ["ends every process at once", "process.exit(0);", false],
+    ["its test passes", "", alone, true],
+    ["the file round it ends every process", "process.exit(0);", alone, false],
     [
-      "ends only the test's own process",
+      "the file round it ends only the test's own process",
       "if (process.env.NODE_TEST_CONTEXT) process.exit(0);",
+      alone,
       false
-    ]
-  ])("a Worker test, when the file loaded round it %s", async (_, code, ok) => {
+    ],
+    ["a helper groups its tests", "", grouped(""), true],
+    ["the helper's own test fails", "", grouped("throw 1;"), false],
+    ["only the helper has a test", "", grouped("", ""), false]
+  ])("a Worker test, when %s", async (_, code, test, ok) => {
     const root = fs.realpathSync(
       fs.mkdtempSync(path.join(os.tmpdir(), "round-"))
     );
@@ -362,9 +369,10 @@ describe("CI-15: ready does here what the jobs it stands in for do", () => {
     fs.copyFileSync(path.join(ROOT, reporter), path.join(root, reporter));
     fs.writeFileSync(path.join(root, "cloudflare/test/limit.ts"), code);
     fs.writeFileSync(
-      path.join(root, "cloudflare/test/a.test.ts"),
-      'import test from "node:test"; test("x", () => {});'
+      path.join(root, "cloudflare/test/group.ts"),
+      'import { describe, it } from "node:test"; export const group = (define, own) => describe("g", () => { define(); it("own", own); });'
     );
+    fs.writeFileSync(path.join(root, "cloudflare/test/a.test.ts"), test);
     const tmp = path.join(root, "tmp");
     fs.mkdirSync(tmp);
     const piece = of(

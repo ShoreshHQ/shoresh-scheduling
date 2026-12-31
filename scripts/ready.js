@@ -810,10 +810,12 @@ function pieces(ctx) {
       `--test-reporter-destination=${nodeReport(unit)}`,
       path.relative("cloudflare", unit)
     ]);
+  // Node files a group under the file that wrote it, so a shared helper may be named there too.
   const nodePassed = (units) =>
     units.filter((unit) => {
-      const files = Object.values(readJson(nodeReport(unit)).files || {});
-      return files.length === 1 && files[0].tests > 0 && files[0].failed === 0;
+      const files = readJson(nodeReport(unit)).files || {};
+      const own = files[path.join(fs.realpathSync(root), unit)];
+      return own?.tests > 0 && Object.values(files).every((f) => !f.failed);
     });
   check("WebAssembly loads and answers", core, {
     heavy: true,
