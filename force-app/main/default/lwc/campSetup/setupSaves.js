@@ -480,13 +480,11 @@ async function saveOneRow(page, detail, from) {
       // It may have been made (CORE-6.25): never offered to send again, and what is there is read.
       onUnknown();
       if (from.isHere()) {
-        try {
-          await page.readSaved(from);
-        } finally {
-          // The table gives the typed words back unless the row is there now.
-          if (onRead) {
-            onRead();
-          }
+        await page.readSaved(from);
+        // Told only once the list is read (a failed read throws, and shows why): the table then
+        // gives the typed words back unless the row is there now (CORE-6.25).
+        if (onRead) {
+          onRead();
         }
       }
     } else if (!answered) {

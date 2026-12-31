@@ -1798,7 +1798,7 @@ describe("c-editable-table", () => {
         addButton(element).click();
         await flush();
       };
-      /** Sent with no answer; then the screen's rows (none when its read failed), then told it read. */
+      /** Sent with no answer; then the screen's rows, then told they were read. */
       const unsure = async (name, { list, before } = {}) => {
         const element = render({ columns: COLUMNS, rows: ROWS });
         const sent = listen(element);
@@ -1849,8 +1849,22 @@ describe("c-editable-table", () => {
         expect(blankName(element)).toBe("Carpool");
       });
 
-      it("the read failed, so nothing shows it: its words come back", async () => {
-        expect(blankName(await unsure("Carpool"))).toBe("Carpool");
+      it("told nothing (the read failed): the blank row stays empty, so it isn't sent again", async () => {
+        const element = render({ columns: COLUMNS, rows: ROWS });
+        const sent = listen(element);
+        await flush();
+        await typeAndAdd(element, "Carpool");
+        sent[0].onUnknown();
+        sent[0].onDone();
+        await flush();
+        await flush();
+        expect(blankName(element)).toBe("");
+        // Leaving the blank row doesn't send it either.
+        field(element, 2, "Name").dispatchEvent(
+          new CustomEvent("focusout", { bubbles: true })
+        );
+        await flush();
+        expect(sent).toHaveLength(1);
       });
 
       it("rows given again before the read are not the read: the blank row stays empty", async () => {

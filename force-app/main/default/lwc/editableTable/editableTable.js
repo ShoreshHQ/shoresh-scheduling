@@ -67,6 +67,12 @@ const WEEK_WORDS = {
 };
 // A shared column's least room (rem), unless the column says (minWidth).
 const SHARED_MIN = 12;
+
+/** A name as Salesforce keeps it, compared without case: two names the same are one row. */
+function sameName(name) {
+  return `${name || ""}`.trim().toLowerCase();
+}
+
 /**
  * A table of records edited in place, saved as you go, like the desktop's setup tables (ADR
  * 0011; desktop DESIGN_STANDARD §6a "InlineAddRow"). The last row is always blank: typing there
@@ -184,11 +190,6 @@ const SHARED_MIN = 12;
  *   headingCount: the number beside the heading, when it is not how many rows show (a set's
  *     count is its confirmed, open offerings only, decision 53).
  */
-/** A name as Salesforce keeps it, compared without case: two names the same are one row. */
-function sameName(name) {
-  return `${name || ""}`.trim().toLowerCase();
-}
-
 export default class EditableTable extends LightningElement {
   @api title;
   @api objectApiName;

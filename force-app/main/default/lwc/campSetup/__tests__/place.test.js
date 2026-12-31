@@ -1264,6 +1264,21 @@ describe("CORE-6.39: other work never takes away what is said of work that wasn'
     expect(lines(page).join(" ")).toMatch(/can.t tell/i);
   });
 
+  it("CORE-6.25: a new row with no answer whose read fails too is still not given back to send", async () => {
+    const page = await open();
+    const rows = table(page, "locations");
+    const lost = slow(saveRow);
+    const gym = newRow("Gym");
+    await tell(rows, "save", gym);
+    getSeasonSetup.mockRejectedValue(new Error("Offline."));
+    await lost.fail(new Error("The request timed out."));
+    // Nothing read shows whether it was made: the table isn't told to give the words back.
+    expect(gym.onRead).not.toHaveBeenCalled();
+    expect(gym.onFailure).not.toHaveBeenCalled();
+    expect(gym.onDone).toHaveBeenCalled();
+    expect(lines(page).join(" ")).toMatch(/can.t tell/i);
+  });
+
   /** The season with two divisions, on Recurring Activities, or with none, on Bunks. */
   const typeIn = async (rows, name) => {
     const fields = [...rows.shadowRoot.querySelectorAll("[data-field]")];
