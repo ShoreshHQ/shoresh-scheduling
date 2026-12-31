@@ -6,16 +6,6 @@
 const fs = require("fs");
 const path = require("path");
 const { versionIn } = require("./common");
-// Also handed on from here: the Salesforce address of an action, and the camp read.
-const {
-  QUERY,
-  campOf,
-  salesforceOf,
-  salesforceSaid,
-  address,
-  webRequest
-} = require("./place-salesforce");
-
 /** "This copy of Shoresh's connector <can't do what>. Download it again from Settings in Shoresh." */
 function downloadAgain(what) {
   return `This copy of Shoresh's connector ${what}. Download it again from Settings in Shoresh.`;
@@ -82,21 +72,10 @@ function wanted(capability, input = {}) {
   return { api: capability.api, method: capability.method, fields };
 }
 
-/** The web request for one action at its Salesforce address. */
-function requestFor(capability, input, namespace = "") {
-  return webRequest(wanted(capability, input), namespace);
-}
-
 module.exports = {
-  QUERY,
   queryFields,
-  campOf,
-  salesforceOf,
-  salesforceSaid,
   notCampsOwn,
   ownVersion,
   downloadAgain,
-  address,
-  wanted,
-  requestFor
+  wanted
 };

@@ -176,28 +176,21 @@ function toolResult(said) {
 }
 
 /**
- * One action. When the place says the person is signed out (the answer's kind, never its words),
- * it is asked to sign them back in, once: it either throws what the person hears or has signed
- * them in, and the action is asked again. Still signed out then goes to the person as it is.
+ * One action, asked once. inChat: someone is there to answer, so the place may ask them to sign in
+ * (settings are its own: they go to it as they are).
  */
 async function act(
   name,
   input,
-  { org, callFn, mayRead, inScript = false, log = () => {}, ...signingIn }
+  { org, callFn, mayRead, inScript = false, ...settings }
 ) {
   // The Yes names the camp system (API-1.171); nobody is asked in a script, so it isn't read.
-  const asking = () =>
-    callFn(name, input, { org, mayRead, namesPlace: !inScript });
-  let done;
-  try {
-    done = await asking();
-  } catch (e) {
-    if (e.kind !== "signed-out") throw e;
-    await place.signBackIn(e, { org, log, ...signingIn });
-    done = await asking();
-  }
-  place.signBackIn.forget();
-  return done;
+  return callFn(name, input, {
+    org,
+    mayRead,
+    namesPlace: !inScript,
+    settings: { ...settings, inChat: true }
+  });
 }
 
 /**
@@ -308,8 +301,8 @@ async function handle(
     support = (name, e, { changed } = {}) =>
       supportFor(name, e, { org, changed }),
     now = Date.now,
-    // How the place signs the person back in (its signBackIn takes them as they are).
-    ...signingIn
+    // The place's own settings, or stand-ins for them.
+    ...settings
   } = {}
 ) {
   const { id, method, params } = message;
@@ -411,7 +404,7 @@ async function handle(
       });
     case "tools/call": {
       const options = {
-        ...signingIn,
+        ...settings,
         org,
         callFn,
         log,
@@ -478,11 +471,11 @@ function orgFrom(argv, env) {
 }
 
 /**
- * Answers MCP messages on standard input, one a line, as the person signed in to `org`. How they
- * are signed back in is the place's, from the environment (its signInSettings).
+ * Answers MCP messages on standard input, one a line, as the person signed in to `org`, with the
+ * place's settings read from env (place.js).
  */
 function serve(org, env = process.env) {
-  const options = { org, ...place.signInSettings(env) };
+  const options = { org, env };
   let buffered = "";
   process.stdin.setEncoding("utf8");
   process.stdin.on("data", (chunk) => {

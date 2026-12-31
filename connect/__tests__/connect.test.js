@@ -156,6 +156,22 @@ const learnedAnswering =
   };
 const LUNCH = "lunch is a fixed activity";
 
+// One request through the person's Salesforce place, with sf answering as given.
+const throughThePlace = (out, asked) =>
+  callAs(
+    "list_seasons",
+    {},
+    {
+      ...asked,
+      camp: async () => ({ namespace: "", version: null }),
+      run: async () => out
+    }
+  );
+const SEASONS = 'HTTP/1.1 200\n\n{"message":"Seasons"}';
+// A call made with no sign-in: what sf says then.
+const signedOut = (name, input, asked) =>
+  throughThePlace("Error (NamedOrgNotFound): No org found.", asked);
+
 describe("Shoresh for AI tools and the command line", () => {
   // API-1.6
   it("matchesTheApi: every API web address has its actions (a delete also its question, API-1.102), no more, no fewer", () => {
@@ -6898,12 +6914,8 @@ describe("Shoresh for AI tools and the command line", () => {
     const signedInto = [];
     let signedIn = false;
     let finish;
-    const callFn = async () => {
-      if (!signedIn)
-        throw Object.assign(
-          new Error('Couldn\'t reach Salesforce as "shoresh".'),
-          { kind: "signed-out" }
-        );
+    const callFn = async (name, input, asked) => {
+      if (!signedIn) return signedOut(name, input, asked);
       return { ok: true, text: "the schedule" };
     };
     const sf = {
@@ -7501,12 +7513,7 @@ describe("Shoresh for AI tools and the command line", () => {
       org: "shoresh",
       browserSignIn: true,
       host: "maple-grove.my.salesforce.com",
-      callFn: async () => {
-        throw Object.assign(
-          new Error('Couldn\'t reach Salesforce as "shoresh".'),
-          { kind: "signed-out" }
-        );
-      },
+      callFn: signedOut,
       sf,
       log: () => {}
     };
@@ -7547,12 +7554,10 @@ describe("Shoresh for AI tools and the command line", () => {
     // next time they are signed out, the page opens, with no old news.
     failWith = new Error(APP_NOT_INSTALLED);
     let signedIn = false;
-    options.callFn = async () => {
-      if (signedIn) return { ok: true, status: 200, text: "the schedule" };
-      throw Object.assign(
-        new Error('Couldn\'t reach Salesforce as "shoresh".'),
-        { kind: "signed-out" }
-      );
+    options.callFn = async (name, input, asked) => {
+      if (!signedIn) return signedOut(name, input, asked);
+      await throughThePlace(SEASONS, asked);
+      return { ok: true, status: 200, text: "the schedule" };
     };
     expect(await text()).toBe(opening);
     await settle();

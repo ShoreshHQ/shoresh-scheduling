@@ -6,16 +6,10 @@
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const {
-  QUERY,
-  campOf,
-  notCampsOwn,
-  ownVersion,
-  address,
-  requestFor
-} = require("../camp");
+const { notCampsOwn, ownVersion } = require("../camp");
+const { QUERY, campOf, address } = require("../place-salesforce");
 const { CAPABILITIES } = require("../capabilities");
-const { call, check } = require("../client");
+const { call, check, requestFor } = require("../client");
 
 /**
  * A stand-in for `sf api request rest --include` in a camp whose Shoresh has the given namespace

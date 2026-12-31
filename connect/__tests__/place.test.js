@@ -4,48 +4,51 @@
  */
 const fs = require("fs");
 const path = require("path");
-const { call, check } = require("../client");
+const { call, check, READ_TOO_BIG } = require("../client");
+const { main } = require("../cli");
 const { handle } = require("../mcp");
 const places = require("../place");
 const { TO } = require("../../scripts/build-connect");
 
 const SIGNED_OUT = "Error (NoDefaultEnv): No default environment found.";
+const http = (body, status = 200) =>
+  `HTTP/1.1 ${status}\ncontent-type: application/json\n\n${JSON.stringify(body)}`;
+const camp = async () => ({ namespace: "", version: null });
+
+/** Jest's stand-in for the Salesforce command line, as mcp.js hands a place's settings on. */
+const signInStandIn = (opened) => ({
+  installed: async () => true,
+  signIn: async (org, host) => opened.push([org, host])
+});
 
 describe("a place's kinds", () => {
-  it("signedOutIsAKind: the browser opens however the sign-in sentence is worded", async () => {
+  it("signsInInsideAsk: the refused request opens the browser and says so; a surface with no chat gets the sentence", async () => {
     const opened = [];
-    const said = await handle(
-      {
-        jsonrpc: "2.0",
-        id: 1,
-        method: "tools/call",
-        params: { name: "list_seasons", arguments: {} }
-      },
-      {
-        org: "kinds",
-        browserSignIn: true,
-        log: () => {},
-        sf: {
-          installed: async () => true,
-          signIn: async (org) => opened.push(org)
-        },
-        // The real client over an sf with no sign-in, its sentence reworded on the way up.
-        callFn: async (name, input, options) => {
-          try {
-            return await call(name, input, {
-              ...options,
-              run: async () => SIGNED_OUT
-            });
-          } catch (e) {
-            e.message = "Anything else at all.";
-            throw e;
-          }
-        }
-      }
-    );
-    expect(said.result.content[0].text).toMatch(/^Your browser has opened/);
+    const settings = {
+      browserSignIn: true,
+      host: "maple.my.salesforce.com",
+      sf: signInStandIn(opened)
+    };
+    const options = { org: "kinds", camp, run: async () => SIGNED_OUT };
+    await expect(
+      call("list_seasons", {}, { ...options, settings })
+    ).rejects.toMatchObject({
+      kind: "signed-out",
+      message: expect.stringMatching(/^Couldn't reach Salesforce/)
+    });
+    expect(opened).toEqual([]);
+    await expect(
+      call(
+        "list_seasons",
+        {},
+        { ...options, settings: { ...settings, inChat: true } }
+      )
+    ).rejects.toMatchObject({
+      kind: "signing-in",
+      message: expect.stringMatching(/^Your browser has opened/)
+    });
     await Promise.resolve();
-    expect(opened).toEqual(["kinds"]);
+    expect(opened).toEqual([["kinds", "maple.my.salesforce.com"]]);
   });
 
   it("theSentenceAloneIsNoKind: the old words without the kind open no browser", async () => {
@@ -157,33 +160,185 @@ describe("another place", () => {
     expect(place.asked).toEqual([["GET", "group_schedule", {}]]);
   });
 
-  it("signedBackInAsksOnceMore: a place that signs in on the spot is asked again, and still signed out goes to the person", async () => {
-    const real = places.signBackIn;
-    const signBackIn = jest.fn(async () => {});
-    signBackIn.forget = jest.fn();
-    places.signBackIn = signBackIn;
+  it("aSaveIsNeverAskedTwice: signed out on the read after a save, the person hears it and nothing is asked or sent again", async () => {
+    const sent = [];
+    let saved = false;
+    const place = {
+      ...madeUpPlace(),
+      ask: async ({ method, fields }) => {
+        sent.push([method, fields.confirm]);
+        if (method === "GET") {
+          if (saved) return { kind: "signed-out", said: "Sign in first." };
+          return {
+            kind: "answered",
+            status: 200,
+            body: JSON.stringify({
+              view: { run: { id: "r" }, revision: 1 },
+              labels: []
+            })
+          };
+        }
+        saved = Boolean(fields.confirm);
+        return {
+          kind: "answered",
+          status: 200,
+          body: JSON.stringify(
+            fields.confirm
+              ? { message: "Saved." }
+              : { message: "x", preview: "Assign?", confirm: "c1" }
+          )
+        };
+      }
+    };
+    const seats = async () => ({
+      buildTerms: () => ({ pIn: () => "seats" }),
+      setDayNaming: () => {},
+      planSeats: () => ({ seats: [], dropped: [], closedOfferingIds: [] })
+    });
+    const shown = [];
+    const done = await tool(
+      "assign_elective_seats",
+      { week: "Week 1", elective_set: "Chugim", seen: "r:1" },
+      {
+        callFn: (name, input, opts) =>
+          call(name, input, { ...opts, place, electives: seats }),
+        ask: async (words) => {
+          shown.push(words);
+          return "yes";
+        }
+      }
+    );
+    expect(done.content[0].text).toBe("Sign in first.");
+    expect(shown).toHaveLength(1);
+    expect(sent.filter(([, confirm]) => confirm)).toEqual([["POST", "c1"]]);
+    expect(sent).toHaveLength(4);
+  });
+
+  it("aPlaceNeedsOnlyItsOwnMembers: open, words and signInSettings finish a change", async () => {
+    expect(Object.keys(places).filter((k) => /signBack/i.test(k))).toEqual([]);
+    const done = await tool(
+      "publish_week",
+      { week: "Week 1" },
+      { callFn: async () => ({ ok: true, status: 200, text: "Published." }) }
+    );
+    expect(done.content[0].text).toBe("Published.");
+  });
+
+  it("everyWayInOpensThePlaceWithTheComputersSettings: code mode, the command line and the connection test", async () => {
+    const before = {
+      CONNECTOR_SIGN_IN: process.env.CONNECTOR_SIGN_IN,
+      CONNECTOR_SALESFORCE: process.env.CONNECTOR_SALESFORCE
+    };
+    process.env.CONNECTOR_SIGN_IN = "browser";
+    process.env.CONNECTOR_SALESFORCE =
+      "https://Maple.lightning.force.com/lightning/n/x";
+    const opened = jest.spyOn(require("../place-salesforce"), "open");
     try {
-      let asked = 0;
-      let signedInAt = 2;
-      const callFn = async () => {
-        asked += 1;
-        if (asked >= signedInAt) return { ok: true, status: 200, text: "In." };
-        throw Object.assign(new Error("Sign in first."), {
-          kind: "signed-out"
-        });
-      };
-      expect((await tool("list_seasons", {}, { callFn })).content[0].text).toBe(
-        "In."
+      const run = async () => http({ records: [] });
+      await require("../code").list_seasons({}, { run });
+      await check({ run });
+      const quiet = { write: () => {} };
+      await main(["list_seasons"], process.env, quiet, quiet, (n, i, o) =>
+        call(n, i, { ...o, run })
       );
-      expect([asked, signBackIn.mock.calls.length]).toEqual([2, 1]);
-      asked = 0;
-      signedInAt = 9;
-      const still = await tool("list_seasons", {}, { callFn });
-      expect(still.content[0].text).toBe("Sign in first.");
-      expect([asked, signBackIn.mock.calls.length]).toEqual([2, 2]);
+      expect(opened.mock.calls.length).toBeGreaterThanOrEqual(3);
+      for (const [given] of opened.mock.calls) {
+        expect(given).toMatchObject({
+          browserSignIn: true,
+          host: "maple.my.salesforce.com"
+        });
+      }
     } finally {
-      places.signBackIn = real;
+      opened.mockRestore();
+      for (const [name, value] of Object.entries(before)) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
     }
+  });
+
+  it("theConnectionTestSaysThePlacesOwnReason: a kind the connector doesn't know is said in the place's words", async () => {
+    const place = {
+      ...madeUpPlace(),
+      ask: async () => ({ kind: "locked", said: "Unlock the password store." })
+    };
+    expect(await check({ place })).toEqual({
+      ok: false,
+      text: "Unlock the password store."
+    });
+  });
+
+  it("theConnectionTestSaysSalesforcesOwnLimit: as Salesforce sent it", async () => {
+    const limit = "System.LimitException: Apex CPU time limit exceeded";
+    const run = async (args) =>
+      args[3].startsWith("/services/data/")
+        ? http({ records: [] })
+        : http([{ errorCode: "APEX_ERROR", message: limit }], 500);
+    expect(await check({ run })).toEqual({ ok: false, text: limit });
+  });
+
+  it("signedOutAtTheActionKeepsItsKind: with the camp already read", async () => {
+    await expect(
+      call(
+        "list_seasons",
+        {},
+        { org: "kinds", camp, run: async () => SIGNED_OUT }
+      )
+    ).rejects.toMatchObject({ kind: "signed-out" });
+  });
+
+  it("aTooBigCampReadSaysSoAndSendsNothingElse: never as no answer", async () => {
+    const { TOO_MUCH } = require("../sfProcess");
+    const sent = [];
+    await expect(
+      call(
+        "publish_week",
+        { week: "Week 1" },
+        {
+          org: "too-big",
+          run: async (args) => {
+            sent.push(args[3]);
+            return TOO_MUCH;
+          }
+        }
+      )
+    ).rejects.toMatchObject({ kind: "too-big", message: READ_TOO_BIG });
+    expect(sent).toHaveLength(1);
+  });
+
+  it("noDialogSaysWhereToSayYes: on Shoresh's own screen in Salesforce", async () => {
+    const done = await tool(
+      "delete_version",
+      { week: "Week 1", version: "Option 2" },
+      {
+        callFn: (n, i, o) => call(n, i, { ...o, place: madeUpPlace() }),
+        ask: async () => "unasked"
+      }
+    );
+    expect(done.content[0].text).toContain(
+      "so they can do it on Shoresh's own screen in Salesforce. It was:"
+    );
+  });
+
+  it("aLaterAnswerWithNoSeasonKeepsTheSeason: an empty one doesn't wipe it", async () => {
+    const place = {
+      ...madeUpPlace(),
+      ask: async ({ api }) => ({
+        kind: "answered",
+        status: 200,
+        body: JSON.stringify(
+          api === "week_view"
+            ? { season: "", programs: [] }
+            : { message: "Rows", season: "Summer 2026" }
+        )
+      })
+    };
+    const read = await call(
+      "read_group_schedule",
+      { week: "Week 1" },
+      { place }
+    );
+    expect(read.season).toBe("Summer 2026");
   });
 
   it("theBuiltCopyHoldsThePlace: place.js and place-salesforce.js ship beside the connector", () => {

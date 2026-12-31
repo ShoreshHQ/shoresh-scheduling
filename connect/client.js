@@ -14,7 +14,7 @@ const {
 const undoHeld = require("./undo");
 const { namesTwins, namedAsShown } = require("./scheduleViewsNamed");
 const { forAi } = require("./screenWords");
-const { notCampsOwn, wanted, requestFor } = require("./camp");
+const { notCampsOwn, wanted } = require("./camp");
 const places = require("./place");
 
 const { words: placeWords, open: placeFor } = places;
@@ -41,7 +41,7 @@ async function call(name, input, options = {}) {
   const done = await callOnce(name, input, {
     ...options,
     saw: (body) => {
-      season = seasonIn(body) ?? season;
+      season = seasonIn(body) || season;
     }
   });
   const said = withSeasonNamed(
@@ -134,6 +134,7 @@ async function callOnce(
     run,
     camp,
     place: given,
+    settings,
     folder,
     mayRead,
     namesPlace = false,
@@ -143,7 +144,7 @@ async function callOnce(
 ) {
   const capability = byName(name);
   if (!capability) throw new Error(`Shoresh has no action called "${name}".`);
-  const place = given ?? placeFor({ org, run, camp });
+  const place = given ?? placeFor({ org, run, camp, ...settings });
   // What a change's answer leaves for its Undo is held here, while the connector runs (undo.js);
   // a hand edit's is held with its runs back by editCells, which knows them.
   // Whether a change Shoresh did in this call answered done (its support code aside), so a script
@@ -370,7 +371,7 @@ function campUnread(response) {
 
 /**
  * The place's answer that isn't a status and body, as what the connector throws: its sentence (a
- * read's own, when nothing was changed) with its kind, which mcp.js goes by, never its words.
+ * read's own, when nothing was changed) with its kind, never to be told by its words.
  */
 function stopped(got, reading) {
   const e = new Error((reading && got.readSaid) || got.said);
@@ -482,7 +483,12 @@ function answerText(text, noAccess) {
  * sentence. Reading with no season reaches Shoresh's own checks (signed in, Shoresh there, the
  * person's permission) without needing a season's name.
  */
-async function check({ org, run, place = placeFor({ org, run }) } = {}) {
+async function check({
+  org,
+  run,
+  settings,
+  place = placeFor({ org, run, ...settings })
+} = {}) {
   const said = placeWords.check;
   const no = (text) => ({ ok: false, text });
   const where = await place.where({ fresh: true });
@@ -497,8 +503,11 @@ async function check({ org, run, place = placeFor({ org, run }) } = {}) {
     method: "GET",
     fields: {}
   });
-  if (got.kind === "not-allowed") return no(got.said);
   if (got.kind === "signed-out") return no(said.signedOut);
+  // Any other kind that is no answer: the place's own reason.
+  if (!["answered", "no-answer", "too-big"].includes(got.kind)) {
+    return no(got.said);
+  }
   const response = got.kind === "answered" ? (got.raw ?? got) : got.response;
   if (!response) return no(said.noAnswer);
   if (response.status === 403) {
@@ -509,6 +518,11 @@ async function check({ org, run, place = placeFor({ org, run }) } = {}) {
     return { ok: true, text: said.connected };
   }
   return no(answerText(response.body));
+}
+
+/** The web request for one action at its address in the person's camp. */
+function requestFor(capability, input, namespace) {
+  return places.webRequest(wanted(capability, input), namespace);
 }
 
 module.exports = {

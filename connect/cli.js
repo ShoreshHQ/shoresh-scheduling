@@ -122,7 +122,10 @@ async function main(
   oneCommandAtATime(true);
   try {
     const { name, input, org } = parse(argv);
-    let said = await callFn(name, input, { org: org ?? env.CONNECTOR_ORG });
+    let said = await callFn(name, input, {
+      org: org ?? env.CONNECTOR_ORG,
+      settings: { env }
+    });
     if (
       name === "undo_last_change" &&
       !said.ok &&

@@ -1,8 +1,9 @@
 /**
  * The camp's Salesforce as a place: everything that knows how to reach it. The connector asks a
- * place three things, where() (the camp), ask({ api, method, fields }) (one request as the person,
- * answered as a kind) and its words, and has it signBackIn() when an answer is "signed-out".
- * place.js chooses the place; another one is another file like this.
+ * place three things: where() (the camp), ask({ api, method, fields }) (one request as the person,
+ * answered as a kind) and its words. open() takes the place's settings (signInSettings); the person
+ * is signed back in inside ask, for the one request refused. place.js chooses the place; another
+ * one is another file like this.
  *
  * Each request is made by the Salesforce command line itself (`sf api request rest`, sfProcess.js),
  * signed in as the person through its own sign-in store (`sf org login web` once), so it has exactly
@@ -399,28 +400,18 @@ function signInSaid(e, log) {
 }
 
 /**
- * Signs the person back in after a "signed-out" answer (signedOut, what was thrown). Throws what
- * the person hears: that their browser has opened and to ask again (API-1.17), why it can't, or
- * signedOut itself where no browser is used. It returns only for a place that signed them in on
- * the spot (this one never does), and the connector then asks again, once. org, browserSignIn and
- * host: signInSettings'; sf stands in for the Salesforce command line in tests.
+ * What a signed-out answer becomes where the person can be asked to sign in (API-1.17): their
+ * browser opens at the sign-in page and the answer says to ask again ("signing-in"), or it says
+ * why not; without browserSignIn it stays as it was. sf stands in for the Salesforce command line
+ * in tests.
  */
-async function signBackIn(
-  signedOut,
-  {
-    org,
-    browserSignIn = false,
-    host,
-    sf = { installed: () => sfInstalled(), signIn },
-    log = () => {}
-  } = {}
-) {
-  if (!(await sf.installed())) throw new Error(NO_SF);
-  if (!browserSignIn) throw signedOut;
+async function signBackIn(signedOut, { org, browserSignIn, host, sf, log }) {
+  if (!(await sf.installed())) return { ...signedOut, said: NO_SF };
+  if (!browserSignIn) return signedOut;
   if (!signingIn && signInFailed) {
     const said = signInFailed;
     signInFailed = null;
-    throw new Error(said);
+    return { ...signedOut, said };
   }
   if (!signingIn) {
     signingIn = Promise.resolve()
@@ -432,13 +423,8 @@ async function signBackIn(
         signingIn = null;
       });
   }
-  throw new Error(SIGNING_IN);
+  return { kind: "signing-in", said: SIGNING_IN };
 }
-
-/** Signed in after all: an earlier failure is no longer news. */
-signBackIn.forget = () => {
-  signInFailed = null;
-};
 
 /** The My Domain host from what the person typed: a web address, or a Lightning page's. */
 function hostFrom(typed) {
@@ -475,7 +461,6 @@ const words = {
   ownScreen: "on Shoresh's own screen in Salesforce",
   whereSaid,
   ownRefusal,
-  noPermission: NO_PERMISSION_SET,
   notKept,
   withoutInsides,
   check: {
@@ -497,12 +482,30 @@ const STOPPED = Symbol("stopped");
  * The person's Salesforce, opened for one action. where() answers the camp: { kind: "answered",
  * version, prefix (its field names' and addresses' namespace), camp() (which Salesforce, read
  * fresh each time, or null) }, or { kind: "unread", response }, or the kind that stopped the read.
- * fresh: read now, not from what is kept. ask({ api, method, fields }) answers as ask above. run
- * and camp stand in for sf and the kept camp in tests.
+ * fresh: read now, not from what is kept. ask({ api, method, fields }) answers as ask above.
+ * browserSignIn and host: signInSettings'; inChat: someone is there to be asked to sign in (the AI
+ * connection; the command line, code mode and the connection test only say so). run, camp and sf
+ * stand in for the Salesforce command line and the kept camp in tests.
  */
-function open({ org, run = runSf, camp = campFor } = {}) {
+function open({
+  org,
+  run = runSf,
+  camp = campFor,
+  browserSignIn = false,
+  host,
+  inChat = false,
+  sf = { installed: () => sfInstalled(), signIn },
+  log = () => {}
+} = {}) {
   let namespace = "";
-  const sent = (request) => ask(request, org, run);
+  // Every request goes here, so only the one refused waits on a sign-in; none is sent twice.
+  const sent = async (request, signsIn = inChat) => {
+    const got = await ask(request, org, run);
+    // Signed in after all: an earlier sign-in's failure is no longer news.
+    if (got.kind === "answered") signInFailed = null;
+    if (got.kind !== "signed-out" || !signsIn) return got;
+    return signBackIn(got, { org, browserSignIn, host, sf, log });
+  };
   return {
     async where({ fresh = false } = {}) {
       let stopped = null;
@@ -537,14 +540,18 @@ function open({ org, run = runSf, camp = campFor } = {}) {
           })
       };
     },
-    ask: (wanted) => sent(webRequest(wanted, namespace))
+    // Keeping a support code never opens a sign-in page: it goes with an error already said.
+    ask: (wanted) =>
+      sent(
+        webRequest(wanted, namespace),
+        inChat && wanted.api !== "keep_support_code"
+      )
   };
 }
 
 module.exports = {
   open,
   words,
-  signBackIn,
   signInSettings,
   hostFrom,
   // This place's own, for those that reach Salesforce directly (the tests, scripts/).

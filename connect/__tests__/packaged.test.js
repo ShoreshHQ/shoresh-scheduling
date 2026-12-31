@@ -102,6 +102,10 @@ const say = (answer) =>
 process.stdin.on("end", () => {
   fs.appendFileSync(path.join(root, "sf.log"), JSON.stringify({ args, body }) + "\\n");
   if (args[0] === "--version") return process.stdout.write("@salesforce/cli/2.0.0\\n");
+  if (fs.existsSync(path.join(root, "signed-out"))) {
+    if (args[2] === "web") return process.stdout.write("Successfully authorized\\n");
+    return process.stdout.write("Error (NoDefaultEnv): No default environment found.\\n");
+  }
   const at = args[3];
   const camp = path.join(root, "versions.json");
   const versions = JSON.parse(fs.readFileSync(camp, "utf8"));
@@ -216,7 +220,7 @@ function start(installed) {
   const filled = (text) =>
     text
       .replace("${__dirname}", pack)
-      .replace("${user_config.salesforce_address}", "");
+      .replace("${user_config.salesforce_address}", installed.address ?? "");
   const child = spawn(
     server.mcp_config.command,
     ["-r", path.join(root, "fence.js"), ...server.mcp_config.args.map(filled)],
@@ -388,6 +392,41 @@ describe("the packaged connector, installed from nothing", () => {
         expect(camp.asked()).toEqual([question, question]);
         expect(camp.refused()).toEqual([]);
       }),
+    LIMIT
+  );
+
+  it(
+    "signedOutOpensTheBrowserAtTheTypedAddress: as the extension's settings say",
+    async () => {
+      const installed = install();
+      installed.address =
+        "https://Maple-Grove.lightning.force.com/lightning/n/Camp_Setup";
+      fs.writeFileSync(path.join(installed.root, "signed-out"), "");
+      const app = start(installed);
+      try {
+        await app.request("initialize", { protocolVersion: "2025-06-18" });
+        const read = await app.tool("list_versions", WEEK);
+        expect(read.text).toMatch(/^Your browser has opened/);
+        const login = () =>
+          installed.sfCalls().find((c) => c.args[2] === "web");
+        for (let i = 0; i < 200 && !login(); i++) {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        expect(login().args).toEqual([
+          "org",
+          "login",
+          "web",
+          "--alias",
+          "shoresh",
+          "--instance-url",
+          "https://maple-grove.my.salesforce.com"
+        ]);
+        expect(installed.refused()).toEqual([]);
+      } finally {
+        await app.stop();
+        remove(installed.root);
+      }
+    },
     LIMIT
   );
 
