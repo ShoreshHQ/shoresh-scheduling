@@ -95,6 +95,8 @@ describe("the app on a camp's own site, walked", () => {
         for (let time = 0; time < 2; time += 1) {
           await page.reload();
           await page.locator(BUILT_CELL).first().waitFor();
+          // As when the person comes back to the page: a day limit is looked at then too (tab.ts).
+          await page.evaluate(() => window.dispatchEvent(new Event("focus")));
           await page.waitForTimeout(1200);
           assert.deepEqual(
             await page.locator(BUILT_CELL).allInnerTexts(),
