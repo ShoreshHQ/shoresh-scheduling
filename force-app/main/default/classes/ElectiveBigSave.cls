@@ -168,7 +168,7 @@ public with sharing class ElectiveBigSave implements Database.Batchable<Object>,
       }
       Integer wrote = work.write(most);
       Integer now = done + wrote;
-      mark(runs, now, null);
+      ElectiveSaveMarks.count(runs, now);
       if (now >= work.total || work.usedUp(wrote, most)) {
         work.finish();
         finished = true;
@@ -203,66 +203,33 @@ public with sharing class ElectiveBigSave implements Database.Batchable<Object>,
    * this save's: a part died without a word, or another save took over.
    */
   private List<ElectiveRun__c> holdRuns() {
-    List<ElectiveRun__c> runs = readRuns();
+    List<ElectiveRun__c> runs = ElectiveSaveMarks.read(work.runIds);
     if (runs.isEmpty()) {
       stopped = true;
       undoStart();
       return null;
     }
     for (ElectiveRun__c run : runs) {
-      if (!asLeft(run)) {
+      if (!ElectiveSaveMarks.asLeft(run, asLeft())) {
         throw new SchedulingException(PART_LOST);
       }
     }
     return runs;
   }
 
-  private List<ElectiveRun__c> readRuns() {
-    return [
-      SELECT
-        Id,
-        SaveDone__c,
-        SaveTotal__c,
-        SaveProblem__c,
-        SaveJob__c,
-        Revision__c
-      FROM ElectiveRun__c
-      WHERE Id IN :work.runIds
-      WITH USER_MODE
-      FOR UPDATE
-    ];
-  }
-
-  private Boolean asLeft(ElectiveRun__c run) {
-    return run.SaveJob__c == job &&
-      run.SaveTotal__c == work.total &&
-      run.SaveDone__c == done &&
-      run.SaveProblem__c == null;
-  }
-
   private void stop(String why) {
     stopped = true;
     undoStart();
-    List<ElectiveRun__c> marks = new List<ElectiveRun__c>();
-    // Held as they are read, and only this save's own are marked.
-    for (ElectiveRun__c run : readRuns()) {
-      // Marked by another save since (finish() runs after the job reads Completed): not this one's.
-      if (run.SaveJob__c != job) {
-        continue;
-      }
-      // The rows written so far stay: the revision moves on, so a screen opened before can't
-      // save over them unseen (SeenSaves).
-      marks.add(
-        new ElectiveRun__c(
-          Id = run.Id,
-          SaveDone__c = done,
-          // Cut in the middle, so the support code at its end is kept (CORE-6.24).
-          SaveProblem__c = SupportCodeSentence.shortened(why, 255),
-          Revision__c = after(run.Revision__c)
-        )
-      );
-    }
-    Database.update(marks, AccessLevel.USER_MODE);
+    ElectiveSaveMarks.stop(work.runIds, asLeft(), why);
+  }
+
+  /** How this save's runs read while it goes: its job, its total and what it has written. */
+  private ElectiveRun__c asLeft() {
+    return new ElectiveRun__c(
+      SaveJob__c = job,
+      SaveTotal__c = work.total,
+      SaveDone__c = done
+    );
   }
 
   private void undoStart() {
@@ -274,35 +241,17 @@ public with sharing class ElectiveBigSave implements Database.Batchable<Object>,
     }
   }
 
-  private void mark(List<ElectiveRun__c> runs, Integer count, String problem) {
-    List<ElectiveRun__c> marks = new List<ElectiveRun__c>();
-    for (ElectiveRun__c run : runs) {
-      marks.add(
-        new ElectiveRun__c(
-          Id = run.Id,
-          SaveDone__c = count,
-          SaveProblem__c = problem
-        )
-      );
-    }
-    Database.update(marks, AccessLevel.USER_MODE);
-  }
-
   /**
    * The run moved on: saved with the changes given, its revision one past the one read, and a big
    * save's progress, or why it stopped, cleared. In user mode.
    */
   public static void endOn(ElectiveRun__c changes, Decimal revision) {
-    changes.Revision__c = after(revision);
+    changes.Revision__c = ElectiveSaveMarks.after(revision);
     changes.SaveDone__c = null;
     changes.SaveTotal__c = null;
     changes.SaveJob__c = null;
     changes.SaveProblem__c = null;
     Database.update(changes, AccessLevel.USER_MODE);
-  }
-
-  private static Decimal after(Decimal revision) {
-    return (revision ?? 0) + 1;
   }
 
   // ---------------------------------------------------------------- reading progress

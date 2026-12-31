@@ -638,7 +638,7 @@ describe("end-of-season Clear", () => {
       // often it is pressed; each time what is said changes, so a screen reader hears it.
       const stillUndrawn = `${PARTLY} Couldn't draw the season. Offline.`;
       const offline = { body: { message: "Offline." } };
-      for (let press = 0; press < 2; press++) {
+      const failAgain = async () => {
         let fail;
         clearPicture.mockReturnValueOnce(
           new Promise((resolve, reject) => {
@@ -657,7 +657,9 @@ describe("end-of-season Clear", () => {
         expect(pop2(element)).toBeNull();
         expect(element.shadowRoot.activeElement).toBe(cancel(element));
         expect(go(element).disabled).toBe(false);
-      }
+      };
+      await failAgain();
+      await failAgain();
       clearPicture.mockResolvedValue({ ...PICTURE, stamp: "next" });
       go(element).focus();
       go(element).click();
@@ -870,7 +872,12 @@ describe("end-of-season Clear", () => {
         go(element).click();
         await flush();
         jest.advanceTimersByTime(3000);
-        for (let i = 0; i < 6; i++) await flush();
+        await flush();
+        await flush();
+        await flush();
+        await flush();
+        await flush();
+        await flush();
         expect(go(element).disabled).toBe(false);
       } finally {
         jest.useRealTimers();
