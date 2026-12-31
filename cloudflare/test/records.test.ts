@@ -51,7 +51,7 @@ import {
 } from "./place.ts";
 import { plain, weekCases, weekFiles, workCounts } from "./rulebook.ts";
 
-/** The most a request may hold (src/records-door.ts). */
+/** The most a request may hold (src/requests/records-door.ts). */
 const MOST_BYTES = 2 * 1024 * 1024;
 
 let place: Place;
@@ -530,7 +530,7 @@ describe("the same save twice", () => {
     });
     assert.deepEqual(
       await local.records.save({ ...built, seen: first.seen, notes: null }),
-      { answer: { seen: first.seen, marksFound: [] } }
+      { answer: { seen: first.seen, marksFound: [], nothingWritten: true } }
     );
   });
 
@@ -540,7 +540,7 @@ describe("the same save twice", () => {
     const saved = await under.records.save(under.built(old, 1));
     await under.changeSetup();
     assert.deepEqual(await under.records.save(under.built(old, 1)), {
-      answer: { seen: old.seen, marksFound: [] }
+      answer: { seen: old.seen, marksFound: [], nothingWritten: true }
     });
     assert.ok("answer" in saved);
     const next = await under.records.save({

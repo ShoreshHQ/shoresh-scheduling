@@ -1,7 +1,7 @@
 /** What Cloudflare runs. */
-import { answering } from "./requests.ts";
+import { answering } from "./requests/requests.ts";
 
-export { Camp } from "./camp.ts";
+export { Camp } from "./storage/camp.ts";
 
 export default answering({
   ask: () => (url, init) => fetch(url, init),

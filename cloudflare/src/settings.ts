@@ -1,6 +1,6 @@
 /** What the camp's owner sets when installing (README.md, "What the camp's owner sets"). */
-import type { Camp } from "./camp.ts";
-import { emailOf } from "./people.ts";
+import type { Camp } from "./storage/camp.ts";
+import { emailOf } from "./access/people.ts";
 
 export interface Env {
   /** Set only by local/server.ts, when it starts the Worker on this computer. */

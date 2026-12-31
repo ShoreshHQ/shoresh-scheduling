@@ -554,8 +554,19 @@ export class SaveQueue {
   async #wasSaved(
     entry: Waiting,
     change: Change,
-    { seen, marksFound }: Saved
+    { seen, marksFound, nothingWritten }: Saved
   ): Promise<void> {
+    if ((entry.kind === "edit" || entry.kind === "redo") && nothingWritten) {
+      // An edit or Redo the week already held, made by someone else: its Undo would take off what
+      // they made (LOCK-5.2). Read, so it is on the screen and in the next save.
+      this.#drop(entry);
+      if (!(await this.#readAgain())) {
+        this.#tell(CHANGED_SINCE);
+      }
+      this.#showWaiting();
+      this.sayDone("Already done.", entry.note);
+      return;
+    }
     if (entry.kind === "edit" && marksFound.length > 0) {
       this.#noteMarks(entry, marksFound);
     }
@@ -685,6 +696,8 @@ export class SaveQueue {
       return;
     }
     if (plan.changes.length === 0) {
+      // Nothing of this edit was saved: an Undo of it would take the other person's change out (LOCK-5.2).
+      this.#drop(entry);
       this.sayDone("Already done.", entry.note);
       return;
     }

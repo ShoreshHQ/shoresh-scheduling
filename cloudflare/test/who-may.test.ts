@@ -10,7 +10,7 @@ import { localCamp, type LocalCamp } from "../local/camp.ts";
 import { benchCamp } from "../local/made-up.ts";
 import { OWNER, SCHEDULER } from "../local/server.ts";
 import type { Statement } from "../local/tables.ts";
-import { rightsOf, roleNamed } from "../src/roles.ts";
+import { rightsOf, roleNamed } from "../src/access/roles.ts";
 import { generated } from "./engine.ts";
 import { startPlace, weekOf, type Place } from "./place.ts";
 

@@ -816,18 +816,6 @@
     "reason": "the repository and npm package name"
   },
   {
-    "path": "prototypes/platform-checks/README.md",
-    "text": "projects/shoresh-scheduling-data-model.md",
-    "bucket": "D",
-    "reason": "a wiki page name (the venture's wiki, outside the product)"
-  },
-  {
-    "path": "prototypes/platform-checks/README.md",
-    "text": "shoresh-test",
-    "bucket": "D",
-    "reason": "the test org alias"
-  },
-  {
     "path": "README.md",
     "text": "projects/shoresh-scheduling-data-model",
     "bucket": "D",

@@ -741,7 +741,7 @@ export const cases: Readonly<
     const again = await camp.records.save(change);
     // Its own `seen` back: what is there now it hasn't read, whoever saved it.
     assert.deepEqual(again, {
-      answer: { seen: change.seen, marksFound: [] }
+      answer: { seen: change.seen, marksFound: [], nothingWritten: true }
     });
     assert.deepEqual(await open(camp), once);
   },
