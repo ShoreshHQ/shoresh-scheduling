@@ -7,10 +7,12 @@
  *   node scripts/run-tests.mjs <test files...> [--name "<pattern>"]
  *
  * Screens' tests (force-app/**\/__tests__/*.test.js, scripts/__tests__, connect/__tests__) run in
- * Jest with one worker; online tests (cloudflare/test, cloudflare/app/test) in node's test runner,
- * one file at a time, from cloudflare/. Each kind runs once, with all its files.
+ * Jest with one worker; online tests (cloudflare/test) in node's test runner from cloudflare/; the
+ * online app's walks (cloudflare/app/test) the same, after the app is built from the code as it is.
+ * One file at a time, each with its own line: every file named must exist and run a test.
  */
 import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import counts from "./run-tests-counts.js";
@@ -31,11 +33,24 @@ function commitLine() {
   return `${sha}${dirty ? " plus uncommitted changes" : ""}`;
 }
 
-function run(runner, files, name) {
+const BIG = 256 * 1024 * 1024;
+
+/** One test file, in its runner; Jest finds it by its path only, never as a pattern. */
+function run(runner, file, name) {
   if (runner === "jest") {
-    const args = ["sfdx-lwc-jest", "--", "--maxWorkers=1", ...files];
+    const args = [
+      "sfdx-lwc-jest",
+      "--",
+      "--maxWorkers=1",
+      "--runTestsByPath",
+      file
+    ];
     if (name) args.push("-t", name);
-    return spawnSync("npx", args, { cwd: ROOT, encoding: "utf8" });
+    return spawnSync("npx", args, {
+      cwd: ROOT,
+      encoding: "utf8",
+      maxBuffer: BIG
+    });
   }
   const cf = path.join(ROOT, "cloudflare");
   const args = [
@@ -49,12 +64,44 @@ function run(runner, files, name) {
     "--test-reporter-destination=stdout"
   ];
   if (name) args.push(`--test-name-pattern=${name}`);
-  args.push(...files.map((f) => path.relative(cf, path.resolve(f))));
-  return spawnSync("node", args, { cwd: cf, encoding: "utf8" });
+  args.push(path.relative(cf, file));
+  return spawnSync("node", args, { cwd: cf, encoding: "utf8", maxBuffer: BIG });
+}
+
+/** The online app, built from the code as it is now, as `npm run app:test` does before its walks. */
+function buildApp() {
+  return spawnSync("node", ["app/build.ts"], {
+    cwd: path.join(ROOT, "cloudflare"),
+    encoding: "utf8",
+    maxBuffer: BIG
+  });
+}
+
+/** Prints one line for a run, and the runner's last words when it isn't a pass. Whether it passed. */
+function report(label, runner, result) {
+  const output = `${result.stdout ?? ""}\n${result.stderr ?? ""}`;
+  const counts = countsIn(runner === "walk" ? "node" : runner, output);
+  const wrong =
+    verdictOf(counts) ??
+    (result.status === 0 ? null : `the runner exited ${result.status}`);
+  if (wrong) {
+    // The runner's own words, so the reason is seen, not guessed.
+    console.log(output.split("\n").slice(-40).join("\n"));
+  }
+  console.log(
+    `${label}: ${counts ? counts.line : "no summary"}${wrong ? `  NOT PASSED: ${wrong}` : ""}`
+  );
+  return !wrong;
 }
 
 function main() {
-  const args = readArgs(process.argv.slice(2));
+  let args;
+  try {
+    args = readArgs(process.argv.slice(2));
+  } catch (e) {
+    console.error(e.message);
+    process.exit(2);
+  }
   const { name } = args;
   // Named from wherever this is run; every runner gets them whole.
   const files = args.files.map((file) => path.resolve(file));
@@ -64,30 +111,40 @@ function main() {
     );
     process.exit(2);
   }
-  const byRunner = new Map();
-  for (const file of files) {
-    const runner = runnerOf(file);
-    byRunner.set(runner, [...(byRunner.get(runner) ?? []), file]);
-  }
-  console.log(`On ${commitLine()}`);
-  let failed = false;
-  for (const [runner, group] of byRunner) {
-    const result = run(runner, group, name);
-    const output = `${result.stdout ?? ""}\n${result.stderr ?? ""}`;
-    const counts = countsIn(runner, output);
-    const wrong =
-      verdictOf(counts) ??
-      (result.status === 0 ? null : `the runner exited ${result.status}`);
-    if (wrong) {
-      failed = true;
-      // The runner's own words, so the reason is seen, not guessed.
-      console.log(output.split("\n").slice(-40).join("\n"));
-    }
-    console.log(
-      `${runner}: ${counts ? counts.line : "no summary"}${wrong ? `  NOT PASSED: ${wrong}` : ""}`
+  const missing = files.filter((file) => !existsSync(file));
+  if (missing.length) {
+    console.error(
+      `No such test file: ${missing.map((f) => path.relative(ROOT, f)).join(", ")}`
     );
+    process.exit(2);
   }
-  process.exit(failed ? 1 : 0);
+  const runners = new Map(files.map((file) => [file, runnerOf(file)]));
+  console.log(`On ${commitLine()}`);
+  if ([...runners.values()].includes("walk")) {
+    const built = buildApp();
+    if (built.status !== 0) {
+      console.log(
+        `${built.stdout ?? ""}\n${built.stderr ?? ""}`
+          .split("\n")
+          .slice(-40)
+          .join("\n")
+      );
+      console.log(
+        "app build: NOT PASSED: the online app didn't build, so no walk ran"
+      );
+      process.exit(1);
+    }
+  }
+  // One file at a time: each must run a test of its own, so one that ran nothing can't hide
+  // behind another's count.
+  let passed = true;
+  for (const file of files) {
+    const runner = runners.get(file);
+    passed =
+      report(path.relative(ROOT, file), runner, run(runner, file, name)) &&
+      passed;
+  }
+  process.exit(passed ? 0 : 1);
 }
 
 if (

@@ -12,8 +12,15 @@ function readArgs(argv) {
   let name = null;
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === "--name") {
-      name = argv[i + 1] ?? null;
+      name = argv[i + 1] ?? "";
+      if (!name || name.startsWith("--")) {
+        throw new Error(
+          '--name needs the pattern after it: --name "CORE-6.25"'
+        );
+      }
       i += 1;
+    } else if (argv[i].startsWith("--")) {
+      throw new Error(`Not an option this knows: ${argv[i]}`);
     } else {
       files.push(argv[i]);
     }
@@ -21,15 +28,22 @@ function readArgs(argv) {
   return { files, name };
 }
 
-/** Which runner a test file belongs to. */
+/** Which runner a test file belongs to: "jest", "node", or "walk" (node, after the app is built). */
 function runnerOf(file) {
   const rel = path
     .relative(ROOT, path.resolve(ROOT, file))
     .split(path.sep)
     .join("/");
+  if (rel.startsWith("cloudflare/app/test/")) return "walk";
   if (rel.startsWith("cloudflare/")) return "node";
   if (/(^|\/)__tests__\//.test(rel) || rel.startsWith("jest/")) return "jest";
   throw new Error(`Not a test file this knows how to run: ${file}`);
+}
+
+/** The last line matching: the runner's own summary comes after anything a test printed. */
+function lastMatch(output, pattern) {
+  const all = [...output.matchAll(new RegExp(pattern.source, "gm"))];
+  return all.length ? all[all.length - 1] : null;
 }
 
 /**
@@ -38,7 +52,7 @@ function runnerOf(file) {
  */
 function countsIn(runner, output) {
   if (runner === "jest") {
-    const line = output.match(/^Tests:\s+(.*)$/m);
+    const line = lastMatch(output, /^Tests:\s+(.*)$/);
     if (!line) return null;
     const count = (word) =>
       Number((line[1].match(new RegExp(`(\\d+) ${word}`)) || [0, 0])[1]);
@@ -50,7 +64,7 @@ function countsIn(runner, output) {
     };
   }
   // scripts/run-tests-reporter.mjs: only tests that ran, never groups or skipped ones.
-  const line = output.match(/^ran (\d+), passed (\d+), failed (\d+)$/m);
+  const line = lastMatch(output, /^ran (\d+), passed (\d+), failed (\d+)$/);
   if (!line) return null;
   return {
     line: line[0],

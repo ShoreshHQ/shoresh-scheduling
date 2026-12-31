@@ -69,12 +69,55 @@ describe("run-tests: what a run proves", () => {
     expect(() => runnerOf("README.md")).toThrow(/Not a test file/);
   });
 
+  it("reads the runner's own count, after anything a test printed that looks like one", () => {
+    const faked =
+      "ran 5, passed 5, failed 0\nTests:       9 passed, 9 total\nran 0, passed 0, failed 0\n";
+    expect(proves("node", faked)).toMatch(/no test ran/);
+    const jestFaked = "Tests:       5 passed, 5 total\nTests:       0 total\n";
+    expect(proves("jest", jestFaked)).toMatch(/no test ran/);
+  });
+
+  it("a walk is a node run, after the app is built", () => {
+    expect(runnerOf("cloudflare/app/test/settings-walk.test.ts")).toBe("walk");
+  });
+
+  it("refuses --name with no pattern, and options it doesn't know", () => {
+    expect(() => readArgs(["a.test.js", "--name"])).toThrow(
+      /needs the pattern/
+    );
+    expect(() => readArgs(["a.test.js", "--name", "--x"])).toThrow(
+      /needs the pattern/
+    );
+    expect(() => readArgs(["a.test.js", "--name=CORE-6.25"])).toThrow(
+      /Not an option/
+    );
+  });
+
   it("reads the files and the name to run", () => {
     expect(readArgs(["a.test.js", "--name", "CORE-6.25", "b.test.js"])).toEqual(
       {
         files: ["a.test.js", "b.test.js"],
         name: "CORE-6.25"
       }
+    );
+  });
+});
+
+describe("run-tests: the command", () => {
+  const command = (...args) =>
+    spawnSync(
+      process.execPath,
+      [path.join(__dirname, "..", "run-tests.mjs"), ...args],
+      {
+        encoding: "utf8"
+      }
+    );
+
+  it("refuses a test file that isn't there, beside one that is, before running either", () => {
+    const run = command(__filename, path.join(__dirname, "nothere.test.js"));
+    expect(run.status).toBe(2);
+    expect(run.stderr).toMatch(
+      /No such test file: scripts\/__tests__\/nothere\.test\.js/
     );
   });
 });
@@ -95,6 +138,25 @@ describe("run-tests: node's reporter", () => {
 
   it("counts the tests that ran", () => {
     expect(run()).toBe("ran 1, passed 1, failed 0");
+  });
+
+  it("counts a real test named like the end of its file's name", () => {
+    const named = path.join(
+      __dirname,
+      "data",
+      "run-tests",
+      "named-ts.sample.ts"
+    );
+    const out = spawnSync(
+      process.execPath,
+      [
+        "--test",
+        `--test-reporter=${path.join(__dirname, "..", "run-tests-reporter.mjs")}`,
+        named
+      ],
+      { encoding: "utf8" }
+    ).stdout.trim();
+    expect(out).toBe("ran 1, passed 1, failed 0");
   });
 
   it("counts nothing when the name matches no test, though the file's own entry passed", () => {
