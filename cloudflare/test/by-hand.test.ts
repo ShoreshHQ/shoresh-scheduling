@@ -1056,6 +1056,25 @@ describe("a save done whose answer the page can't read", () => {
     assert.deepEqual(screen.can, ["reload"]);
   });
 
+  it("an edit behind a dropped Undo, refused on the week as read, is not asked about as another's (CORE-6.25)", async () => {
+    const screen = await opened();
+    screen.records.hold();
+    screen.records.next.push("unshown");
+    void screen.do(place(cell(0, 1), "Art"));
+    void screen.do(undo);
+    const last = screen.do(place(cell(0, 1), "Archery"));
+    screen.records.letGo(true);
+    await last;
+    assert.equal(screen.records.sent.length, 2);
+    assert.equal(screen.now.byHand?.question, null);
+    assert.equal(
+      screen.said,
+      `${DONE} Undo wasn't made. Your change wasn't made: Placed Archery · Bunk 1 · Monday · Period 2. The week is shown as it is now.`
+    );
+    assert.equal(screen.shows(0), "Swim, Art, Lunch, Hike, ^");
+    assert.deepEqual(screen.can, ["reload"]);
+  });
+
   it("an Undo or a Redo of it waiting behind it isn't sent, and that is said (CORE-6.25, LOCK-5.2)", async () => {
     const screen = await opened();
     screen.records.hold();

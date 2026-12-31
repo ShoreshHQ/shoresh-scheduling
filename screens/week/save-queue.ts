@@ -115,6 +115,11 @@ interface HandChange {
   readonly news: Promise<string | null>;
   readonly note: string | null;
   readonly sentAgain: number;
+  /**
+   * Made as if an Undo or Redo of these cells would be sent, and it wasn't: refused as changed, it
+   * may be the person's own save that stands in the way, so nobody is asked about it (CORE-6.25).
+   */
+  readonly behindUnsent?: boolean;
 }
 
 interface LockWaiting {
@@ -659,12 +664,21 @@ export class SaveQueue {
     const gone = this.#history.forgetUnsure(stepId, keys(changes), (step) =>
       keys(step.changes)
     );
-    const isGone = (one: Waiting): one is HandChange =>
+    const isGone = (one: Waiting): boolean =>
       (one.kind === "undo" || one.kind === "redo") && gone.has(one.stepId);
-    const unsent = new Set(
-      this.#waiting.filter(isGone).map(({ kind }) => kind)
+    const dropped = this.#waiting.filter(isGone);
+    const unsent = new Set(dropped.map(({ kind }) => kind));
+    const unsentCells = new Set(
+      dropped.flatMap((one) => (one.kind === "lock" ? [] : keys(one.changes)))
     );
-    this.#waiting = this.#waiting.filter((one) => !isGone(one));
+    this.#waiting = this.#waiting
+      .filter((one) => !isGone(one))
+      .map((one) =>
+        one.kind !== "lock" &&
+        keys(one.changes).some((key) => unsentCells.has(key))
+          ? { ...one, behindUnsent: true }
+          : one
+      );
     this.#showWaiting();
     for (const kind of unsent) {
       this.#tellOnce(`${kind === "undo" ? "Undo" : "Redo"} wasn't made.`);
@@ -823,6 +837,13 @@ export class SaveQueue {
       } else {
         this.#sendAgain(entry, plan);
       }
+      return;
+    }
+    if (entry.behindUnsent === true) {
+      this.#drop(entry);
+      this.#tell(
+        `Your change wasn't made: ${entry.label}. The ${this.#saved.words.oneIn("Week")} is shown as it is now.`
+      );
       return;
     }
     const rows = plan.clashes.map((clash) => {
