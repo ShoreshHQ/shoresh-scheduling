@@ -14,7 +14,8 @@
   font-size: var(--scheduler-font-size);
 }
 
-/* A problem too long for its place on the bar: whole, on a plate at the window's foot. */
+/* A problem, or a message with a button, not whole in its place on the bar: whole, with its
+   button, on a plate at the window's foot (WEEK-6.4). */
 :host([data-foot]) {
   position: fixed;
   z-index: 9000;

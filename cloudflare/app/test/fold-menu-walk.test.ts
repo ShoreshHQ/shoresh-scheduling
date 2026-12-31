@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Page } from "playwright-core";
-import { picture, useChrome } from "./chrome.ts";
+import { focused, picture, useChrome } from "./chrome.ts";
 import { menuGo } from "./menu-go.ts";
 
 const DESK = { width: 1440, height: 900 };
@@ -437,10 +437,34 @@ describe("a message in the bar's last gap, two lines (Greg, 2026-12-30: even gap
               box.x + box.width <= width &&
               box.y + box.height <= 900
           );
+          // Cut on the bar at these widths, so it is at the foot.
+          assert.equal(
+            await notice.getAttribute("data-foot"),
+            "",
+            `${String(width)}: at the foot`
+          );
           await picture(page, `message-button-${String(width)}`);
+          // Its button is next after Edit by key, as it is read.
+          await within
+            .locator('[data-id="edit-menu"] [data-id="button"]')
+            .focus();
+          await page.keyboard.press("Tab");
+          assert.match(await focused(page), /^BUTTON\s.*Undo$/, String(width));
+          // Scrolled to the end, no cell of the last row is under it.
+          await page.mouse.wheel(0, 5000);
+          await page.waitForTimeout(300);
+          const top = (await notice.boundingBox())?.y ?? 0;
+          const bottoms = await cells.evaluateAll((all) =>
+            all.map((cell) => cell.getBoundingClientRect().bottom)
+          );
+          assert.ok(
+            Math.max(...bottoms) <= top + 1,
+            `${String(width)}: ${String(Math.max(...bottoms))} under ${String(top)}`
+          );
+          await page.mouse.wheel(0, -5000);
           // Undo puts the day back, and the message goes.
           await notice.locator("button").click();
-          await notice.waitFor({ state: "detached" }).catch(() => undefined);
+          await notice.waitFor({ state: "detached" });
         }
         await page.setViewportSize(DESK);
       },

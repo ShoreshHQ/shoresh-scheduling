@@ -90,7 +90,8 @@ describe("c-bar-note", () => {
     [
       "a problem cut on the bar goes to the window's foot, whole",
       "alert",
-      true
+      true,
+      false
     ],
     // A message with a button: Undo is decided on from its words (Greg, 2026-12-30).
     [

@@ -58,6 +58,15 @@
   padding-bottom: max(var(--scheduler-space-pad), var(--scheduler-fit-12));
 }
 
+/* A message at the window's foot (c/barNote, WEEK-6.4): the page keeps that much room after the
+   week, so its last row can be scrolled clear of it and nothing is under it. */
+.schedules:has([data-foot]) .drawer-zone {
+  padding-bottom: calc(
+    max(var(--scheduler-space-pad), var(--scheduler-fit-12)) +
+      var(--scheduler-foot-clear)
+  );
+}
+
 /* Activity View's cards: the one raised look, on the grid's surface. */
 .cards {
   display: grid;

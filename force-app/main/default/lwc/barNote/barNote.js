@@ -133,6 +133,8 @@ export default class BarNote extends LightningElement {
       );
       this.cut = isCut();
       this.whole = this.whole && this.cut ? this.said : null;
+      // The window may have changed under the whole words shown.
+      this.keepTipInside();
     }
   }
   /** Its words, without its buttons. */
