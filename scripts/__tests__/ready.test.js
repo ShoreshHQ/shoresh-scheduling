@@ -375,16 +375,25 @@ describe("CI-13: when a pass is recorded", () => {
     let ctx;
     const make = () => (ctx = {
       tmp: fs.mkdtempSync(require("os").tmpdir() + "/d-"),
-      filters: {},
+      // Read once the steps are over: an edit that lands after the last of them.
+      get filters() {
+        if (mode === "late") fs.writeFileSync("late", "");
+        return {};
+      },
+      // A stand-in for the lock script, which writes down what it is asked.
+      lock: process.env.LOCKSTUB || undefined,
       ...ready.runner(process.cwd())
     });
     const node = (code) => ["node", ["-e", code]];
     // Marks are split in two, so the command's own echo can't stand in for its output.
-    const say = (what, code = "") => node("console.log('R' + 'AN " + what + "');" + code);
+    const say = (what, code = "") => node("console.log('R' + 'AN " + what + "');" +
+      "if (process.env.LOCKLOG) require('fs').appendFileSync(process.env.LOCKLOG, '" + what + "' + String.fromCharCode(10));" + code);
+    const heavy = (process.env.HEAVY || "").split(",");
     // A command with a child of its own, both waiting: the child's process id is left behind.
     const hang = "const c = require('child_process').spawn('sleep', ['60']);" +
       "require('fs').writeFileSync(process.env.PIDFILE, String(c.pid));console.log('HAN' + 'GING')";
-    const piece = (kind, more) => ({ kind, select: () => new Set([kind]), here: () => "", ...more });
+    const piece = (kind, more) => ({ kind, select: () => new Set([kind]), here: () => "",
+      ...more, heavy: more.heavy || heavy.includes(kind) });
     const second = {
       fail: say("second", "process.exit(1)"),
       stop: say("second", hang),
@@ -393,7 +402,10 @@ describe("CI-13: when a pass is recorded", () => {
     const work = () => [
       piece("first", { steps: () => [say("first")] }),
       piece("second", {
-        steps: () => [second],
+        steps: () => {
+          if (mode === "throw") throw new Error("broke");
+          return [second];
+        },
         heavy: mode === "stop" || mode === "queue",
         ...(mode === "cannot" ? { cannot: () => "no tool" } : {}),
         ...(mode === "missing" ? { here: () => "install it" } : {})
@@ -406,12 +418,6 @@ describe("CI-13: when a pass is recorded", () => {
       piece("files", {
         select: () => new Set(["x", "y"]),
         each: (u) => say("file-" + u, mode === "part" && u === "y" ? "process.exit(1)" : "")
-      }),
-      piece("late", {
-        select: () => {
-          if (mode === "late") fs.writeFileSync("late", "");
-          return new Set();
-        }
       })
     ];
     ready.main(process.argv.slice(4), process.cwd(), make, work).then((c) => process.exit(c));
@@ -440,8 +446,9 @@ describe("CI-13: when a pass is recorded", () => {
     HEAVY_LOCK: path.join(root, "heavy"),
     PIDFILE: path.join(root, "pid")
   });
-  const drive = (mode, ...argv) =>
-    spawnSync(
+  const drive = (mode, ...argv) => {
+    const more = typeof argv.at(-1) === "object" ? argv.pop().env : {};
+    return spawnSync(
       process.execPath,
       [
         path.join(root, "driver.js"),
@@ -451,17 +458,18 @@ describe("CI-13: when a pass is recorded", () => {
       ],
       {
         cwd: work,
-        env: own(),
+        env: { ...own(), ...more },
         encoding: "utf8",
         timeout: 60000
       }
     );
+  };
   /** Starts ready, sends SIGTERM once `seen` appears, and gives its exit code. */
-  const stopAt = async (mode, seen) => {
+  const stopAt = async (mode, seen, more = {}) => {
     const child = spawn(
       process.execPath,
       [path.join(root, "driver.js"), path.join(ROOT, "scripts/ready.js"), mode],
-      { cwd: work, env: own(), timeout: 30000 }
+      { cwd: work, env: { ...own(), ...more }, timeout: 30000 }
     );
     let out = "";
     let sent = false;
@@ -569,6 +577,28 @@ describe("CI-13: when a pass is recorded", () => {
     expect(record()).toBe(false);
   });
 
+  it("lets go through the lock script on a stop, during a step and during the wait", async () => {
+    const stub = path.join(root, "lock.sh");
+    const log = path.join(root, "log");
+    fs.writeFileSync(
+      stub,
+      'echo "$1" >>"$LOCKLOG"\n[ "$1" != wait ] || [ -z "$LINE" ] || { echo IN LINE; sleep 60; }\n'
+    );
+    const env = { LOCKSTUB: stub, LOCKLOG: log };
+    for (const [mode, seen, more, asked] of [
+      ["stop", "HANGING", {}, ["first", "wait", "second", "release"]],
+      ["queue", "IN LINE", { LINE: "1" }, ["first", "wait", "release"]]
+    ]) {
+      fs.rmSync(log, { force: true });
+      expect(await stopAt(mode, seen, { ...env, ...more })).toBe(130);
+      expect(fs.readFileSync(log, "utf8").trim().split("\n")).toEqual(asked);
+      fs.rmSync(path.join(work, ".git/ready"), {
+        recursive: true,
+        force: true
+      });
+    }
+  });
+
   it("stops while waiting in line, leaving the lock to its holder", async () => {
     const lock = path.join(ROOT, "skills/helper-brief/heavy-lock.sh");
     execFileSync("bash", [lock, "take", "other", "x"], { env: own() });
@@ -578,6 +608,90 @@ describe("CI-13: when a pass is recorded", () => {
     );
     expect(fs.existsSync(path.join(root, "heavy.queue"))).toBe(false);
     expect(record()).toBe(false);
+  });
+
+  describe("one turn on the Mac for all the heavy steps", () => {
+    // The lock script stood in for: it writes down what it was asked, among the steps' own marks.
+    const turn = (mode, heavy, more = {}, ...argv) => {
+      const stub = path.join(root, "lock.sh");
+      const log = path.join(root, "log");
+      fs.writeFileSync(
+        stub,
+        'echo "$1" >>"$LOCKLOG"\n[ "$1" != wait ] || exit "${REFUSE:-0}"\n'
+      );
+      fs.rmSync(log, { force: true });
+      const env = { LOCKSTUB: stub, LOCKLOG: log, HEAVY: heavy, ...more };
+      const out = drive(mode, ...argv, { env });
+      const said = fs.existsSync(log) ? fs.readFileSync(log, "utf8") : "";
+      return { ...out, log: said.split("\n").filter(Boolean) };
+    };
+
+    it("waits once, before the first, and lets go after the last", () => {
+      expect(turn("pass", "second,files").log).toEqual([
+        "first",
+        "wait",
+        "second",
+        "coverage",
+        "jest",
+        "file-x",
+        "file-y",
+        "release"
+      ]);
+      expect(turn("pass", "first").log).toEqual([]);
+    });
+
+    it("lets go as soon as the last heavy step is done", () => {
+      const { log } = turn("pass", "second");
+      expect(log.slice(0, 5)).toEqual([
+        "first",
+        "wait",
+        "second",
+        "release",
+        "coverage"
+      ]);
+    });
+
+    it("keeps the one turn past a failed step, and lets go at the end", () => {
+      const out = turn("fail", "second,files");
+      expect(out.status).toBe(1);
+      expect(out.log.filter((l) => l === "wait" || l === "release")).toEqual([
+        "wait",
+        "release"
+      ]);
+      expect(out.log.at(-1)).toBe("release");
+    });
+
+    it("runs no heavy step, and asks no second time, when the turn is refused", () => {
+      const out = turn("pass", "second,files", { REFUSE: "3" });
+      expect(out.status).toBe(1);
+      expect(out.log).toEqual(["first", "wait", "coverage", "jest"]);
+      expect(out.stdout).toContain(
+        "- files (2 files): the heavy lock wasn't got"
+      );
+      expect(record()).toBe(false);
+    });
+
+    it("lets go when a step throws", () => {
+      const out = turn("throw", "second,files");
+      expect(out.status).toBe(1);
+      expect(out.log.slice(-1)).toEqual(["release"]);
+    });
+
+    it("says first what will run and what each took, and asks for nothing already proved", () => {
+      const before = turn("part", "second,files");
+      expect(before.stdout).toContain("- second, heavy: not timed yet");
+      expect(before.stdout.indexOf("Will run:")).toBeLessThan(
+        before.stdout.indexOf("RAN first")
+      );
+      const again = turn("pass", "second,files");
+      expect(again.stdout).toContain("- files (1 files), heavy: not timed yet");
+      expect(again.stdout).not.toContain("- second, heavy");
+      expect(again.log).toEqual(["wait", "file-y", "release"]);
+      change("fix");
+      const after = turn("pass", "second,files");
+      expect(after.stdout).toMatch(/- second, heavy: last time \d+ s\n/);
+      expect(turn("pass", "second,files").log).toEqual([]);
+    });
   });
 
   it("reruns one check alone, which records no commit", () => {
