@@ -56,6 +56,8 @@ export function showToasts(page: Document): void {
     });
     one.append(words, close);
     all.append(one);
+    // Where messages scroll, in the room above an open question, the newest is the one in sight.
+    one.scrollIntoView({ block: "nearest" });
 
     if (mode === "sticky" || (isProblem && mode === undefined)) {
       return;
