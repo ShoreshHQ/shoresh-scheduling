@@ -168,6 +168,67 @@ it("stops a program that left the job's process group, when stopped", async () =
   expect(held()).toBe(false);
 }, 30000);
 
+it("never takes a stranger's programs for the job's once the job's id is another's", async () => {
+  // A stand-in `ps`: once armed, the job's id has a new start time and a stranger's program is its
+  // child, as when the job has ended and the system has given its id away.
+  const stranger = track(spawn("sleep", ["60"], { stdio: "ignore" }));
+  const bin = file("bin");
+  fs.mkdirSync(bin);
+  fs.writeFileSync(
+    path.join(bin, "ps"),
+    [
+      "#!/bin/bash",
+      `if [ "$1" = "-axo" ] && [ -f "${at}/armed" ]; then`,
+      `  job=$(cat "${at}/pid-job")`,
+      '  /bin/ps "$@" | awk -v job="$job" -v it=' +
+        `${stranger.child.pid}` +
+        ' \'$1 == job || $1 == it { next } { print } END { print job, 1, "Mon Jan 1 00:00:00 2001"; print it, job, "Mon Jan 1 00:00:01 2001" }\'',
+      `  echo >>"${at}/looked"`,
+      "  exit 0",
+      "fi",
+      'exec /bin/ps "$@"'
+    ].join("\n"),
+    { mode: 0o755 }
+  );
+  // The job ends and leaves a program of its own in its group, so the turn is kept.
+  const w = run(
+    "mine",
+    `echo $$ >"${at}/pid-job"; (while [ ! -f "${at}/go" ]; do sleep 0.05; done) & echo $! >"${at}/pid-left"; sleep 1`,
+    [],
+    { PATH: `${bin}:${process.env.PATH}` }
+  );
+  await until("it says they still run", () => w.err.includes("still run"));
+  fs.writeFileSync(file("armed"), "");
+  await until("it has looked", () => read("looked").length > 2);
+  w.child.kill("SIGTERM");
+  expect(await w.done).toBe(143);
+  expect(alive(stranger.child.pid)).toBe(true);
+}, 30000);
+
+it("doesn't take a noted id that now leads another group for a dead run's job", async () => {
+  const group = track(
+    spawn("sleep", ["60"], { stdio: "ignore", detached: true })
+  );
+  const gone = spawnSync("bash", ["-c", "echo $$"], { encoding: "utf8" });
+  const dead = `${gone.stdout.trim()}|Mon Jan  1 00:00:00 2001`;
+  const line = "dead (build, since 00:00)";
+  fs.mkdirSync(file("heavy.lock"));
+  fs.writeFileSync(file("heavy.owner"), `${line}\n`);
+  fs.writeFileSync(file("heavy.time"), `${line}\n\nrun\n`);
+  // The script, the job, and a program the job started: all gone; the last id leads a group now.
+  fs.writeFileSync(
+    file("heavy.who"),
+    `${line}\n${dead}\n${dead}\n${group.child.pid}|Mon Jan  1 00:00:00 2001\n`
+  );
+  const next = run("next", "true", [], {
+    HEAVY_NONAME_SECS: "1",
+    HEAVY_STALE_SECS: "600"
+  });
+  await until("it says it looks gone", () => next.ended);
+  expect(await next.done).toBe(3);
+  expect(next.err).toContain("looks gone");
+}, 30000);
+
 it("doesn't let a test through on the turn of a worktree whose name starts with its own", () => {
   const repo = file("look");
   const git = (...args) =>
