@@ -917,7 +917,7 @@ describe("Shoresh for AI tools and the command line", () => {
         ],
         ["GET", "/services/apexrest/HereComesThe/v1/electives_list"]
       ],
-      told: ["Changed."]
+      told: ['Changed. Choose how many seats "Swim" has.']
     });
   });
 
@@ -1022,7 +1022,7 @@ describe("Shoresh for AI tools and the command line", () => {
         ],
         ["GET", "/services/apexrest/HereComesThe/v1/linked_choices"]
       ],
-      told: ["Made it."]
+      told: ['Made the linked choice "x". Monday Period 1: Also in "X".']
     });
   });
 
@@ -1225,7 +1225,10 @@ describe("Shoresh for AI tools and the command line", () => {
           "/services/apexrest/HereComesThe/v1/week_checks?season=Summer+2026&week=Week+1"
         ]
       ],
-      told: ["Built Week 1.", "Season used: Summer 2026."]
+      told: [
+        "Built Week 1. 174 of 174 placed. To look at: Art: 1 group over; Bunk 6 · Wednesday · Period 5: Over its weekly limit. Notes: Nothing in setup needed a change, so everything was kept as it was.",
+        "Season used: Summer 2026."
+      ]
     });
   });
 

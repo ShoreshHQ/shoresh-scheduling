@@ -501,6 +501,8 @@ describe("Shoresh in an AI chat", () => {
         ["GET", "/services/apexrest/v1/week_view?week=Week+1"]
       ],
       told: [
+        // A CSV file holds no checks either: said beside it (API-1.27).
+        byName("read_group_schedule").about,
         'week,date,group,time_block,start_time,end_time,activity,division\nWeek 1,2026-06-29,"\'\nBunk 4 (Hilltop)",Period 1,09:00,09:45,Swim,Hilltop\nWeek 1,2026-06-29,"\'\nBunk 4 (Lakeside)",Period 1,09:00,09:45,Drama,Lakeside',
         "Season used: Summer 2026."
       ]
@@ -910,6 +912,8 @@ describe("Shoresh in an AI chat", () => {
           ["GET", "/services/apexrest/v1/week_view?week=Week+1"]
         ],
         told: [
+          // A CSV file holds no checks either: said beside it (API-1.27).
+          byName("read_activity_schedule").about,
           'week,date,activity,time_block,start_time,end_time,groups\nWeek 1,2026-06-30,Swim,Period 1,09:00,09:45,"\'\nCedar (Juniors), \nCedar (Seniors)"'
         ]
       });
