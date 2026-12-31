@@ -185,27 +185,14 @@ else is then refused, as if something broke. The sign-in tests use a made-up lis
 
 ### What the camp's owner sets
 
-For the go-live step; nothing can be put online yet. Screen names are from Cloudflare's own pages, read
-2026-12-24, and haven't been clicked through. In the Cloudflare dashboard:
-
-1. **Zero Trust**, **Settings**: note the team domain, `<team>.cloudflareaccess.com`.
-2. **Zero Trust**, **Access controls**, **Applications**, **Create new application**,
-   **Self-hosted and private**, **Add public hostname**: choose the domain. A real camp gets a hostname
-   of its own (`docs/conversion/cloudflare.md`, "Before a real camp uses it"); a path (`try`, for
-   `BASE_PATH` `/try`) is only for the open trial with made-up camps, never the real app.
-3. Under **Access policies**, a policy that allows the emails of the people who may use Shoresh.
-   Never "everyone". Choose a **Session Duration**, such as 24 hours, then **Create**.
-4. **Edit** the application, **Advanced settings**, **Cookie settings**: turn on **HttpOnly** and the
-   cookie's path, and set **SameSite** to **Lax**.
-5. In the same place, **Additional settings**: copy the Application Audience (AUD) tag, 64 letters
-   and numbers.
-6. **Workers & Pages**, the Worker, **Settings**, **Variables and Secrets**, **Add** each of these
-   three, then **Deploy**:
+Three settings, made in the Cloudflare dashboard. The clicks, and the Access application they come
+from, are in `../skills/install-cloudflare/sign-in.md`, which puts a made-up camp online for a
+rehearsal:
 
 | Setting              | What it is                                                              |
 | -------------------- | ----------------------------------------------------------------------- |
 | `ACCESS_TEAM_DOMAIN` | `https://<team>.cloudflareaccess.com`, with no `/` at the end           |
-| `ACCESS_AUD`         | The tag from step 5                                                     |
+| `ACCESS_AUD`         | The application's AUD tag                                               |
 | `OWNER_EMAIL`        | One whole email address: the owner's, as they sign in to Access with it |
 
 A missing or wrong one lets nobody in. None goes in this repository; `keep_vars` in `wrangler.jsonc`
@@ -250,20 +237,23 @@ kept, but would be the Worker's only outside code, for the part that matters mos
 
 ## It can't go online by accident
 
-Putting it online is Greg's decision, in a step of its own. Until then, three things stand in the
-way, and `not-online.test.ts` holds each:
+Putting it online is Greg's decision. There is one way up,
+`../skills/install-cloudflare/deploy-camp.sh`, which uploads only when told `go` with the code its
+look printed. Three things stop
+every other way, and `not-online.test.ts` holds each:
 
-1. **Wrangler's build stops**, and with it the upload, unless `local/server.ts` started it
-   (`local/only-local.ts`). That covers `deploy`, `versions upload` and any `wrangler dev` typed by
-   hand. `wrangler dev --remote`, which runs the code on Cloudflare, is one of those,
-   but it may sign in to Cloudflare first, so don't type it. The tests never run it, only plain
-   `wrangler dev`, which the stop can't tell from it.
-2. **The Worker refuses every request** (503) unless it was told it runs on this computer, which
-   only `local/server.ts` tells it.
-3. **It has no web address:** in `wrangler.jsonc`, `workers_dev` and `preview_urls` are off, there is
-   no route, and nothing is marked `remote`.
+1. **Wrangler's build stops**, and with it the upload, unless `local/server.ts` started a `dev` or the
+   deploy script started a `deploy` (`local/only-local.ts`). So `wrangler deploy`,
+   `versions upload` and any `wrangler dev` typed by hand stop. `wrangler dev --remote`, which runs
+   the code on Cloudflare, is one of those, but it may sign in to Cloudflare first, so don't type it.
+   The tests never run it, only plain `wrangler dev`, which the stop can't tell from it.
+2. **The Worker refuses every request** (503) unless it was told it runs on this computer (by
+   `local/server.ts`) or was put online by the deploy script.
+3. **It has no web address of its own:** in `wrangler.jsonc`, `workers_dev` and `preview_urls` are
+   off, there is no route, and nothing is marked `remote`. The deploy script names the address.
 
-These stop accidents, not someone who edits the files or turns it on in Cloudflare's dashboard.
+These stop accidents, not someone who edits the files, imitates the script or turns it on in
+Cloudflare's dashboard.
 
 `npm run dev`, `npm test` and `npm run measure` start wrangler with an empty home folder and without
 the computer's `CLOUDFLARE_` and `CF_` settings, so a login saved by `wrangler login` is not used.

@@ -3,7 +3,10 @@ import type { Camp } from "./storage/camp.ts";
 import { emailOf } from "./access/people.ts";
 
 export interface Env {
-  /** Set only by local/server.ts, when it starts the Worker on this computer. */
+  /**
+   * "this computer", set by local/server.ts, or "cloudflare", set by the upload
+   * skills/install-cloudflare/deploy-camp.sh makes. Anything else and every request is refused.
+   */
   readonly RUNS_ON?: string;
   /** Where on its site the Worker lives (wrangler.jsonc; base-path.ts). */
   readonly BASE_PATH: string;

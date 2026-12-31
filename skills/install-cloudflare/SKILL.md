@@ -1,0 +1,53 @@
+---
+name: install-cloudflare
+description: Install a made-up camp's signed-in Shoresh in a Cloudflare account, for a rehearsal of going online, check it, and shut it or delete it. Any agent with a shell can follow it from nothing. Use only when the person has asked for it and named the address. Never with real campers, families or staff.
+---
+
+# Install Shoresh in a camp's Cloudflare account (rehearsal)
+
+Made-up camps only. The Worker is `shoresh`; that name is lasting, because the records belong to it.
+
+## Rules for the agent
+
+- **The person's own steps**, never yours: passwords, cards, terms, one-time codes, signing in, and
+  choosing who gets in. Never ask to be told a password, card or token, and never write one down.
+- **Ask before anything that costs money or accepts terms.** An offer to upgrade, a price, new terms
+  or a card: stop there.
+- **Look, show, ask, then go.** `deploy-camp.sh` and `take-down.sh` first only look. Show the person
+  what they printed, all of it, and run `go <code>` only after their yes to that. The code works
+  once, for an hour, for that address, build and account as they were.
+- **What the code can't prove:** that a person said yes. You can read it and pass it straight back.
+  Not doing that is your rule to keep; nothing in the script can tell.
+- Every command ends **0** done, **1** stopped or **2** the person is needed, and says the next step.
+  A run that was cut off is safe to start again, from the look.
+
+## Steps
+
+1. **The code and the tools.** git, Node 22.19 or newer, Rust through `rustup` (it reads
+   `core/rust-toolchain.toml`), `curl` and `dig`. Ask before installing anything. Then:
+
+       git clone https://github.com/ShoreshHQ/shoresh-scheduling.git && cd shoresh-scheduling
+       npm ci && (cd cloudflare && npm ci)
+
+2. **The account and address** (the person): [account.md](account.md). It has the two places that
+   can cost money or ask for a card.
+3. **Sign wrangler in** (the person): in `cloudflare/`,
+   `node node_modules/wrangler/bin/wrangler.js login`. A browser asks them to allow it. With more
+   than one account, set `CLOUDFLARE_ACCOUNT_ID` too.
+4. **Install.** From the top folder, `sh skills/install-cloudflare/deploy-camp.sh <address>`, then,
+   after the person's yes, the command it printed.
+5. **Check it's shut.** `sh skills/install-cloudflare/check-camp.sh <address>` should say it lets
+   nobody in (2). A new address can take some minutes.
+6. **The sign-in** (the person): [sign-in.md](sign-in.md).
+7. **Check again**: `check-camp.sh` ends 0. Then the person opens `https://<address>/app/` in a
+   private window and signs in. The camp starts empty. Note what happens when the sign-in ends.
+
+The app keeps its camp in the browser tab for now, so this can't show how fast the account's records
+are.
+
+To shut it, delete it, or if something went wrong: [remove.md](remove.md).
+A newer Shoresh over this one: `deploy-camp.sh update`, the same way (address, settings and records
+stay).
+
+On the shared Mac, `go` builds, so it takes a turn: `bash skills/helper-brief/heavy-lock.sh run <name>
+"install" --minutes 15 -- <the command>`.

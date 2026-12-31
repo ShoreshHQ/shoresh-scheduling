@@ -21,13 +21,13 @@ is the plan (P, "The shape" and step 6), not drawn from built code.
   yet (CORE-6.15).
 - **The Worker's own refusals** have the core's shape (`{"failure":{"kind":"refused","problem":{"says":...}}}`):
 
-  | `says`          | Status | When                                                                 |
-  | --------------- | ------ | -------------------------------------------------------------------- |
-  | `unknownCall`   | 400    | The request names a call other than `generate`                       |
-  | `requestTooBig` | 413    | Over 1 MB                                                            |
-  | `noSuchAddress` | 404    | Any address it doesn't have, inside the base path                    |
-  | `wrongMethod`   | 405    | Another method than the address takes                                |
-  | `notOnlineYet`  | 503    | It wasn't started on this computer (going online is Greg's decision) |
+  | `says`          | Status | When                                                                  |
+  | --------------- | ------ | --------------------------------------------------------------------- |
+  | `unknownCall`   | 400    | The request names a call other than `generate`                        |
+  | `requestTooBig` | 413    | Over 1 MB                                                             |
+  | `noSuchAddress` | 404    | Any address it doesn't have, inside the base path                     |
+  | `wrongMethod`   | 405    | Another method than the address takes                                 |
+  | `notOnlineYet`  | 503    | It wasn't started on this computer or put online by the deploy script |
 
 - **It stays as the proof that the core runs in workerd**, byte for byte on every week in the shared
   rulebook. A camp's week is not built here (next).
@@ -484,9 +484,9 @@ until Greg has it put online. `cloudflare/README.md`, "The open trial", says how
 - **The settings for uploading it later** are a file of their own (`cloudflare/trial/wrangler.jsonc`):
   static files only, no web address of its own (`workers_dev` and `preview_urls` stay off), no routes,
   no `main`, bindings, `vars` or observability, no account, domain, address or secret (the repository
-  is public). It is the one settings file that may be put online, by Greg's decision: the real
-  Worker's settings keep their guard against every upload, and `test/trial-build.test.ts` holds both
-  facts and the trial's exact list of settings. Names in it and in the page's storage key carry no old
+  is public). It may be put online by Greg's decision. The real Worker's settings keep their guard
+  against every upload but the one `skills/install-cloudflare/deploy-camp.sh` makes, and
+  `test/trial-build.test.ts` holds that the guard is there and the trial's exact list of settings. Names in it and in the page's storage key carry no old
   name.
 - **Going online, when Greg decides** has one home, the skill `skills/put-trial-online/SKILL.md`, in
   working order: look first without changing anything, prepare, set, check straight after, take it down

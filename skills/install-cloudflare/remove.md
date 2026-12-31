@@ -1,0 +1,27 @@
+# Shut it, or delete it
+
+## Shut the door and keep the records
+
+First choice if something is wrong. The person, in the dashboard: **Workers & Pages**, `shoresh`,
+**Variables and Secrets**, delete `OWNER_EMAIL`, **Deploy**. Nobody gets in. Adding it again opens
+it.
+
+## Delete everything
+
+Records included; it cannot be undone.
+
+    sh skills/install-cloudflare/take-down.sh shoresh       # looks
+    # after the person's yes, the command it printed
+
+## After deleting (the person)
+
+1. **Zero Trust**, **Applications**: delete the application for the address.
+2. The domain's **DNS** records: none left for the address. **SSL/TLS**, **Edge Certificates**:
+   delete the address's certificate, which
+   [stays behind](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/).
+3. In `cloudflare/`: `node node_modules/wrangler/bin/wrangler.js logout`.
+
+## If it says it won't touch something
+
+The account has a `shoresh` that this skill did not put there, or whose uploads are no longer in the
+last ten. Nothing is changed. The person looks in the dashboard and decides.
