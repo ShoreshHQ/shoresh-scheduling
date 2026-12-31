@@ -535,3 +535,26 @@ describe("style-drift: this repository", () => {
     }
   });
 });
+
+describe("style-drift: a failure names the tokens for its kind", () => {
+  const said = (body) =>
+    judge(findDrift(`.a { ${body} }`, "x.css"), {}, ["x.css"]).problems.join(
+      "\n"
+    );
+
+  it.each([
+    ["gap: 8px", "--scheduler-space-in-group"],
+    ["font-size: 12px", "--scheduler-font-size-label"],
+    ["color: #333", "--scheduler-text-1"],
+    ["border-radius: 6px", "--scheduler-radius-piece"],
+    ["box-shadow: 0 2px 8px #000", "--scheduler-pop-shadow"],
+    ["top: 6px", "--scheduler-s1"],
+    ["color: var(--slds-g-color-neutral-base-50)", "never read"]
+  ])("%s", (body, token) => {
+    expect(said(`${body};`)).toContain(token);
+  });
+
+  it("only for the kinds it found", () => {
+    expect(said("gap: 8px;")).not.toContain("--scheduler-radius");
+  });
+});

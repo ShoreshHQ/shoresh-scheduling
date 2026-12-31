@@ -22,11 +22,23 @@ case "$1 $2" in
 esac
 `;
 
-function tryIt(env) {
+// A stand-in gh: one queued run using the org when $STATE/busy is there, else no runs.
+const FAKE_GH = `#!/usr/bin/env bash
+if [ ! -e "$STATE/busy" ]; then echo '[]'; exit 0; fi
+case "$1 $2" in
+  "run list") echo '[{"databaseId":1,"createdAt":"2026-01-01T00:00:00Z"}]' ;;
+  "run view") echo '{"jobs":[{"name":"Scratch org deploy and Apex tests","status":"in_progress"}]}' ;;
+  *) exit 99 ;;
+esac
+`;
+
+function tryIt(env, { ciBusy = false } = {}) {
   const state = fs.mkdtempSync(path.join(os.tmpdir(), "try-"));
   // Only sf is expected; any other program the script starts fails the test.
   const seal = createSeal();
   seal.expect("sf", FAKE_SF);
+  seal.expect("gh", FAKE_GH);
+  if (ciBusy) fs.writeFileSync(path.join(state, "busy"), "");
   try {
     const run = spawnSync("bash", [SCRIPT], {
       encoding: "utf8",
@@ -65,6 +77,14 @@ describe("try-in-test-org.sh", () => {
     expect(r.out).toContain("scripts/renew-test-org.sh");
     expect(r.opened).toBeNull();
     expect(r.calls.filter((c) => !c.startsWith("sf org display"))).toEqual([]);
+  });
+
+  it("puts nothing in the org while a CI run is using it", () => {
+    const r = tryIt({ NAMESPACE: "" }, { ciBusy: true });
+    expect(r.status).toBe(1);
+    expect(r.out).toContain("CI run is using the test org");
+    expect(r.calls.filter((c) => c.startsWith("sf project"))).toEqual([]);
+    expect(r.opened).toBeNull();
   });
 
   it("says so, opening nothing, when the namespace can't be read", () => {

@@ -8,7 +8,13 @@ const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { readPlant, planted, verdict, said } = require("../plant-rules.js");
+const {
+  readPlant,
+  planted,
+  verdict,
+  said,
+  holdIndex
+} = require("../plant-rules.js");
 
 const pass = {
   status: 0,
@@ -180,5 +186,34 @@ describe("plant: putting it in", () => {
       new: "b",
       expect: "w"
     });
+  });
+});
+
+describe("plant: nothing is committed while the mistake is in", () => {
+  const git = (cwd, ...args) =>
+    spawnSync("git", ["-c", "user.email=a@b.c", "-c", "user.name=t", ...args], {
+      cwd,
+      encoding: "utf8"
+    });
+
+  it("git refuses to commit until the file is put back", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "plant-held-"));
+    try {
+      const file = path.join(dir, "f.js");
+      git(dir, "init", "-q");
+      fs.writeFileSync(file, "right\n");
+      git(dir, "add", "f.js");
+      expect(git(dir, "commit", "-qm", "1", "--no-verify").status).toBe(0);
+      const release = holdIndex(file);
+      fs.writeFileSync(file, "planted\n");
+      const commit = git(dir, "commit", "-qam", "2", "--no-verify");
+      expect(commit.status).not.toBe(0);
+      expect(commit.stderr).toContain("index.lock");
+      expect(() => holdIndex(file)).toThrow(/git is busy/);
+      release();
+      expect(git(dir, "commit", "-qam", "3", "--no-verify").status).toBe(0);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

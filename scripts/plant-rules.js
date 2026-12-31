@@ -3,6 +3,10 @@
  * verdict. Kept apart so its tests can read it.
  */
 
+const { spawnSync } = require("child_process");
+const fs = require("fs");
+const path = require("path");
+
 /** The arguments; throws with what is wrong. */
 function readPlant(argv) {
   const take = {
@@ -103,4 +107,32 @@ function verdict(clean, withMistake, expect, built = null) {
   return null;
 }
 
-module.exports = { readPlant, planted, verdict, said };
+/**
+ * Takes git's index lock in the file's worktree, so nothing there can be staged or committed while
+ * the mistake is in. Returns what lets it go; throws when git already holds it. A file in no
+ * repository needs none.
+ */
+function holdIndex(file) {
+  const out = spawnSync("git", ["rev-parse", "--git-path", "index.lock"], {
+    cwd: path.dirname(file),
+    encoding: "utf8"
+  });
+  if (out.status !== 0) return () => {};
+  const lock = path.resolve(path.dirname(file), out.stdout.trim());
+  try {
+    fs.writeFileSync(lock, `scripts/plant.mjs: ${file} is planted\n`, {
+      flag: "wx"
+    });
+  } catch {
+    throw new Error(`Not planted: ${lock} is there (git is busy).`);
+  }
+  return () => fs.rmSync(lock, { force: true });
+}
+
+module.exports = {
+  holdIndex,
+  readPlant,
+  planted,
+  verdict,
+  said
+};
