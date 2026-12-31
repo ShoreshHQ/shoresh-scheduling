@@ -31,9 +31,9 @@ Lessons from real failures in this repo. They load when Apex files are touched.
   files for type 'StaticResource'" instead of shipping an empty connector. It runs
   no tests and changes nothing, but it is still a deployment: follow the test-org rule in
   `CLAUDE.md` and run it only when
-  no CI run is using the org (it needs no turn from the coordinator; deploying and running test
-  classes do, below) (during one it would wait on or hold up CI, and compile against that
-  branch's code). If the org is busy, push without it: CI's deploy step fails within minutes on a
+  no CI run is using the org (during one it would wait on or hold up CI, and compile against that
+  branch's code). It needs no turn from the coordinator; deploying and running test classes do,
+  below. If the org is busy, push without it: CI's deploy step fails within minutes on a
   compile error, while waiting only loses your place in the queue. It can't catch a clash with a class
   only `main` has deleted, since the org may still hold it. #46 and #48 were pushed with Apex that
   didn't compile.

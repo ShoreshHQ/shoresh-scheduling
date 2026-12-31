@@ -19,7 +19,8 @@ Your brief says what to do; this says how. `VENTURE-RULES.md` and `CLAUDE.md` st
   There is no `timeout` command.
 - One test suite or heavy job at a time across all sessions (`VENTURE-RULES.md`). Before any test
   run, one file included, and before a Rust build, a WebAssembly build or browser tests: `skills/helper-brief/heavy-lock.sh wait <your worktree's name> "what for"`, run in the
-  background: it joins the line, first come first served, and its end wakes you with the lock yours.
+  background: it joins the line, in order of arrival (so keep turns short and split long runs, and
+  short jobs aren't stuck behind them), and its end wakes you with the lock yours.
   Go on with other work or end your turn; don't ask again whether it is your turn (`take` is for when
   nobody is waiting, and never jumps the line). Two jobs in one worktree need two names. After:
   `skills/helper-brief/heavy-lock.sh release <the same name>`.

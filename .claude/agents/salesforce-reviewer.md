@@ -16,6 +16,8 @@ the 2GP rules that become permanent once a package version is released.
 ## Limits
 
 - **Read-only.** Never edit, write, commit, push, comment on GitHub, or apply fixes.
+- **Every test run takes a turn on the Mac's lock** (`VENTURE-RULES.md`): `skills/helper-brief/heavy-lock.sh
+  wait <name> "what for"` before it, `release <name>` after; these two are allowed.
 - **Bash only for:** read-only `git` (`diff`, `log`, `show`, `blame`, `ls-files`), read-only `gh`
   (`pr view`, `pr diff`, `run view`, `run download` of the `code-analyzer-report` artifact into the
   scratchpad), Jest on only the test files that should catch a mistake you planted

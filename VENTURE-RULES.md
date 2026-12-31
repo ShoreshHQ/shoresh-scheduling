@@ -55,8 +55,9 @@ camp or community organization runs today (step 3). The strategy lives in the wi
   test, picture or report phone sizes or touch, the online app included; 768 is the narrowest width.
 - Helpers are for build pieces, independent review, and noisy searches, split by what each
   needs to know, never by job title. Keep handoffs small: a brief or handover carries only what
-  the next piece needs, and points to files instead of retelling them (Greg, 2026-12-30). At most 2 to 4 at once run builds or long tests on this Mac;
-  helpers whose heavy work runs on GitHub, or who only read, don't count.
+  the next piece needs, and points to files instead of retelling them (Greg, 2026-12-30). At most 2 to 4 helpers whose work builds or tests on this Mac are
+  open at once, their runs still taking turns; those who only read, or whose heavy work runs on
+  GitHub, don't count.
 - **Pause to look at the architecture at set points** (Greg, 2026-12-24: "every now and again we need
   to pause and make sure that our architecture and the system around the code base and the way that
   the code is operating is working as expected and improving it"). Run `skills/architecture-check`

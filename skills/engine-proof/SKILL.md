@@ -200,7 +200,8 @@ cargo jobs and 2 test threads. Run from the repository root, with the Rust from
 
 ## Make a deliberate mistake
 
-1. Edit one line of Rust that a test should notice, then `git diff core/engine/src/FILE.rs > core/proof-patches/NAME.patch`.
+1. `mkdir -p core/proof-patches` (pass that folder as `patch_dir`). Edit one line of Rust that a
+   test should notice, then `git diff core/engine/src/FILE.rs > core/proof-patches/NAME.patch`.
 2. Put the file back with `git checkout -- core/engine/src/FILE.rs`. Patches are only files in the
    folder; they never change the source. Commit the patch.
 3. A patch goes stale when the code around it changes: "DID NOT APPLY" says so. Make it again.
