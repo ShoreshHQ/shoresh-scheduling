@@ -411,9 +411,7 @@ export function saveFailed(notDone, error, options = {}) {
 
 /** saveFailed() where the place it is shown already names what failed (refusedBecause). */
 export function saveRefusedBecause(notDone, error, options = {}) {
-  if (isDoneUnshown(error)) {
-    return doneButUnshown(error);
-  }
+  // A door's done-but-unshown answer is Shoresh's own words, so it is said alone (refusedBecause).
   return mayBeDone(error, options)
     ? cantTell(notDone, error, options)
     : refusedBecause(notDone, error);
