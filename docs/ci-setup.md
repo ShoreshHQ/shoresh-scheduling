@@ -24,18 +24,18 @@ deploy ignores change-tracking conflicts: the repository is always what should e
 ### Salesforce changes go in as batches (Greg, 2026-11-24 and 2026-12-24)
 
 Only a pull request from a `batch/` branch uses the test org. Any other pull request gets the
-quick checks, the Mac checks and its reviews, and its org check passes without touching the org. It says one of two things:
+quick checks, the Mac checks and its reviews, and its org check never touches the org. It says one of two things:
 
-- `docs`: it goes straight to `main`, and nothing the test org sees changed. This pull request merges by itself, with no batch,
+- `docs`, green: it goes straight to `main`, and nothing the test org sees changed. This pull request merges by itself, with no batch,
   once it contains current `main`, every check has passed on that commit and its review is done.
   Its changelog line and wiki edits go in the same pull request, and step 4 below says how it is
   merged. (2026-12-24: 14 such changes in a week had been tested a second time in a batch of one.)
-- `later`: the test org would see it, screens included, or it is stacked on another branch. It
+- `later`, red, since its tests were put off: the test org would see it, screens included, or it is stacked on another branch. It
   waits for a batch, or for a new run once it is based on `main` (push a commit to start one).
 
 Several ready changes may still share a batch, whatever they change. Before this, each pull request took its own 45-to-65-minute turn, and every merge sent the
 others back for another (2026-11-23: three tracks, most org time spent re-testing changes that had
-passed). Never merge a `later` pull request on its own.
+passed).
 
 A merge needs current `main` in the branch because GitHub tests a pull request against `main` as
 it was when the run started, and a re-run uses that same copy (2026-12-24: batch #829 was green,

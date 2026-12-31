@@ -85,7 +85,8 @@ camp or community organization runs today (step 3). The strategy lives in the wi
 - The AI-parity end test comes once every AI action is built: Claude drives ChatGPT through the
   Shoresh connector on a synthetic camp (Greg, 2026-12-05; Hermes is unused). Per-PR helpers skip
   synthetic live checks.
-- "Passed", "removed" or "done" quotes the command's own result line (2026-12-30); for Jest that is
+- "Passed", "removed" or "done" quotes the command's own result line (2026-12-30), and "live", "full" or
+  "abandoned" says what was opened to see it (Greg, 2026-12-31); for Jest that is
   `Test Suites:`, since a suite that fails to load shows no failing test. A test counts as cover only
   if it goes through the tool itself, and a failure is "load" only if the same test passes in CI. A
   long background job gets its own time limit and stops the processes it started.

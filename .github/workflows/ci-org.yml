@@ -160,7 +160,7 @@ jobs:
         run: |
           case "$CATEGORY" in
             docs)   what="No org check needed: nothing deployed, no Apex tests. It needs no batch." ;;
-            later)  what="Not tested on the org yet: it goes in through a batch, which is. Don't merge it on its own." ;;
+            later)  what="Not tested on the org yet: it goes in through a batch, which is. This is red so nobody takes it for a pass." ;;
             screen) what="Deploy to the test org, no Apex tests." ;;
             reused) what="Nothing deployed and no Apex test run again: an earlier run of this pull request stands (below)." ;;
             *)      case "$APEX_TESTS" in
@@ -180,6 +180,10 @@ jobs:
             echo
             echo "Apex tests: $APEX_REASON"
           } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$CATEGORY" = later ]; then
+            echo "::error::$what"
+            exit 1
+          fi
       - uses: actions/checkout@v7
         if: env.ORG == 'yes'
         with:
