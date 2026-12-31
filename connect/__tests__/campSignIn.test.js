@@ -38,7 +38,7 @@ const { execFile } = require("child_process");
 const { campSignIn, sharedFolder } = require("../places/online/sign-in");
 const { credentialStore } = require("../places/online/credential-store");
 const { openBrowser } = require("../places/online/browser");
-const { inTurn, NO_TURN } = require("../places/online/turns");
+const { inTurn, NO_TURN, NO_FOLDER } = require("../places/online/turns");
 const { standInAccess, TEAM } = require("./data/standInAccess");
 
 const MINUTE = 60 * 1000;
@@ -109,6 +109,22 @@ const keptNow = () =>
       )
     : [];
 const misbehave = (mode) => fs.writeFileSync(path.join(tools, "mode"), mode);
+/** Changes what the store keeps, as something else on the computer could. */
+const changeKept = (change) => {
+  const file = path.join(tools, "kept.json");
+  const all = JSON.parse(fs.readFileSync(file, "utf8"));
+  for (const key of Object.keys(all))
+    all[key] = `shoresh1.${Buffer.from(
+      JSON.stringify({ ...JSON.parse(keptNow()[0]), ...change })
+    ).toString("base64url")}`;
+  fs.writeFileSync(file, JSON.stringify(all));
+};
+/** What each request to Access carried, by its form's field: a token's place in `access.issued`. */
+const spent = (at, field) =>
+  askedOf(at)
+    .map((r) => new URLSearchParams(r.body).get(field))
+    .filter(Boolean)
+    .map((token) => access.issued.indexOf(token));
 const askedOf = (at) => access.requests.filter((r) => r.url.pathname === at);
 
 describe("signing in", () => {
@@ -209,6 +225,7 @@ describe("signing in", () => {
           back.replace("/answer", "//")
         ])
           turnedAway.push((await fetch(wrong)).status);
+        turnedAway.push((await fetch(back, { method: "POST" })).status);
         turnedAway.push(
           await new Promise((resolve) => {
             http.get(back, { headers: { Host: "evil.example" } }, (r) => {
@@ -222,7 +239,7 @@ describe("signing in", () => {
         return true;
       }
     }).signIn();
-    expect(turnedAway).toEqual([404, 404, 404, 404, 404, 404]);
+    expect(turnedAway).toEqual([404, 404, 404, 404, 404, 404, 404]);
     expect(ok).toBe(true);
   });
 
@@ -374,12 +391,140 @@ describe("staying signed in", () => {
       expect(said.ok).toBe(true);
       expect(said.text).toMatch(/until your AI app closes/);
       expect(keptNow()).toEqual([]);
-      if (mode === "locked") return; // a locked store is asked again, and says so
       clock += 16 * MINUTE;
       expect((await one.ask("/read")).status).toBe(200);
-      expect((await app({ store }).ask("/read")).reason).toBe("signed-out");
+      expect((await app({ store }).ask("/read")).reason).toBe(
+        mode === "locked" ? "locked" : "signed-out"
+      );
     }
   );
+
+  it("lockedWhileRenewing: the replaced renewal token, still in the store, is never sent again", async () => {
+    const real = access.fetch;
+    const one = app({
+      fetch: async (url, options) => {
+        const said = await real(url, options);
+        if (url.endsWith("/oauth/token")) misbehave("locked");
+        return said;
+      }
+    });
+    await app().signIn();
+    clock += 16 * MINUTE;
+    expect((await one.ask("/read")).status).toBe(200);
+    misbehave("");
+    clock += 16 * MINUTE;
+    expect((await one.ask("/read")).status).toBe(200);
+    expect(spent("/oauth/token", "refresh_token")).toEqual([1, 3]);
+  });
+
+  it("theNewestPersonWins: a sign-in the store wouldn't take is used before the older one it still holds", async () => {
+    await app().signIn();
+    misbehave("locked");
+    clock += MINUTE;
+    const two = app();
+    expect((await two.signIn()).ok).toBe(true);
+    misbehave("");
+    clock += 16 * MINUTE;
+    expect((await two.ask("/read")).status).toBe(200);
+    expect(spent("/oauth/token", "refresh_token")).toEqual([3]);
+  });
+
+  it("theNewestPersonWins: a later sign-in in another app is used before our own, which is ended", async () => {
+    misbehave("locked");
+    const one = app();
+    await one.signIn();
+    misbehave("");
+    clock += MINUTE;
+    await app().signIn();
+    clock += 16 * MINUTE;
+    expect((await one.ask("/read")).status).toBe(200);
+    expect(spent("/oauth/token", "refresh_token")).toEqual([3]);
+    expect(spent("/oauth/revoke", "token")).toEqual([1]);
+  });
+
+  it.each([
+    ["for another address", { token: "https://evil.example/token" }],
+    ["to end it elsewhere", { revoke: "https://evil.example/revoke" }],
+    ["for another camp", { camp: "https://other.example" }]
+  ])("notOurs: a kept sign-in %s is nothing", async (what, change) => {
+    await app().signIn();
+    changeKept({ ...change, until: 0 });
+    const before = access.requests.length;
+    expect((await app().ask("/read")).reason).toBe("signed-out");
+    expect(access.requests).toHaveLength(before);
+  });
+
+  it("aRenewalNamesTheCamp: the token asked for is for this camp alone (RFC 8707)", async () => {
+    const one = app();
+    await one.signIn();
+    clock += 16 * MINUTE;
+    await one.ask("/read");
+    const forms = askedOf("/oauth/token").map((r) =>
+      new URLSearchParams(r.body).get("resource")
+    );
+    expect(forms).toEqual(["https://camp.example", "https://camp.example"]);
+  });
+
+  it("tooMuch: an answer longer than an AI can be given is not read to its end", async () => {
+    const one = app({ most: 50 });
+    await one.signIn();
+    access.change["/read"] = { status: 200, headers: {}, body: "x".repeat(50) };
+    expect((await one.ask("/read")).ok).toBe(true);
+    access.change["/read"].body += "x";
+    expect(await one.ask("/read")).toMatchObject({
+      ok: false,
+      reason: "too-much"
+    });
+  });
+
+  it("aTurnOutlastsItsWork: the longest renewal, every step as slow as it may be, ends within its turn", async () => {
+    const kept = {}; // a store whose every call is counted, and may take `longest`
+    const calls = [];
+    let mode = "locked";
+    const store = {
+      longest: 100 * 1000,
+      async read(key) {
+        calls.push("read");
+        if (mode === "locked") return { state: "failed" };
+        return kept[key]
+          ? { state: "found", value: kept[key] }
+          : { state: "none" };
+      },
+      async write(key, value) {
+        calls.push("write");
+        if (mode !== "locked") kept[key] = value;
+        // It says no, and meanwhile somebody disconnects.
+        if (mode === "worst")
+          fs.writeFileSync(path.join(folder, `${key}.signed-out`), "gone");
+        return mode === "works";
+      },
+      async remove() {
+        calls.push("remove");
+        return true;
+      }
+    };
+    const timeout = 9000;
+    const one = app({ store, timeout });
+    await one.signIn(); // in memory only
+    mode = "works";
+    clock += MINUTE;
+    await app({ store }).signIn(); // a later one, which `one` finds
+    mode = "worst";
+    clock += 16 * MINUTE;
+    calls.length = 0;
+    written.length = 0;
+    const before = access.requests.length;
+    expect((await one.ask("/read")).reason).toBe("signed-out");
+    const requests = access.requests.length - before;
+    const until = Number(/\.(\d{13})\./.exec(written[0])[1]);
+    expect(until - Date.now()).toBeGreaterThan(
+      calls.length * store.longest + requests * timeout
+    );
+    // Those really were the longest way: every step of it.
+    expect([requests, ...calls]).toEqual([
+      ...[3, "read", "write", "write", "remove", "read", "remove"]
+    ]);
+  });
 });
 
 describe("Disconnect", () => {
@@ -400,11 +545,80 @@ describe("Disconnect", () => {
     expect((await one.disconnect()).ok).toBe(true); // again: nothing to remove
   });
 
-  it("saysWhenItCouldNot: a locked store still holds it", async () => {
+  it.each(["locked", "dismissed"])(
+    "saysWhenItCouldNot: a store that is %s still holds it",
+    async (mode) => {
+      const one = app();
+      await one.signIn();
+      misbehave(mode);
+      expect((await one.disconnect()).reason).toBe("not-removed");
+      expect(keptNow()).toHaveLength(1);
+    }
+  );
+
+  it("theLastingTokenIsEnded: what Access is told to end is the renewal token, not the short one", async () => {
     const one = app();
     await one.signIn();
-    misbehave("locked");
-    expect((await one.disconnect()).reason).toBe("not-removed");
+    await one.disconnect();
+    expect(spent("/oauth/revoke", "token")).toEqual([1]);
+  });
+
+  it("notConfirmed: when Access doesn't say it is over, that is said, and the next Disconnect asks again", async () => {
+    const one = app();
+    await one.signIn();
+    access.change["/oauth/revoke"] = { status: 503, headers: {}, body: "" };
+    expect((await one.disconnect()).reason).toBe("not-revoked");
+    expect(keptNow()).toEqual([]);
+    delete access.change["/oauth/revoke"];
+    expect((await one.disconnect()).ok).toBe(true);
+    expect(spent("/oauth/revoke", "token")).toEqual([1, 1]);
+  });
+
+  it("beatsALateRenewal: one that finishes after its turn ran out, a Disconnect done meanwhile, is taken out and ended", async () => {
+    const [one, other] = [app(), app()];
+    await one.signIn();
+    clock += 16 * MINUTE;
+    let answer;
+    const asked = new Promise((arrived) => {
+      access.change["/oauth/token"] = () => {
+        delete access.change["/oauth/token"];
+        arrived();
+        return new Promise((resolve) => {
+          answer = resolve;
+        });
+      };
+    });
+    const late = one.ask("/read");
+    await asked;
+    // The computer slept: the turn is over, though its work isn't.
+    for (const file of fs.readdirSync(folder))
+      if (file.endsWith(".turn")) fs.rmSync(path.join(folder, file));
+    expect((await other.disconnect()).ok).toBe(true);
+    access.issued.push("oauth:late", "oauth:late-renewal");
+    answer({
+      status: 200,
+      headers: {},
+      body: JSON.stringify({
+        access_token: "oauth:late",
+        refresh_token: "oauth:late-renewal",
+        token_type: "bearer",
+        expires_in: 900
+      })
+    });
+    expect((await late).reason).toBe("signed-out");
+    expect(keptNow()).toEqual([]);
+    expect(spent("/oauth/revoke", "token")).toEqual([1, 3]);
+  });
+
+  it("withNoTurn: where turns can't be had nobody is signed in, but a sign-in is still taken away", async () => {
+    const one = app();
+    await one.signIn();
+    fs.rmSync(folder, { recursive: true });
+    fs.writeFileSync(folder, "not a folder");
+    expect((await one.disconnect()).ok).toBe(true);
+    expect(keptNow()).toEqual([]);
+    expect((await one.signIn()).reason).toBe("no-folder");
+    expect(access.pages).toBe(1);
   });
 
   it("whileThePageIsOpen: finishing the page afterwards doesn't sign in again", async () => {
@@ -416,6 +630,8 @@ describe("Disconnect", () => {
     }).signIn();
     expect(said.reason).toBe("signed-out");
     expect(keptNow()).toEqual([]);
+    // Its tokens were given all the same, so they are ended.
+    expect(spent("/oauth/revoke", "token")).toEqual([1]);
   });
 });
 
@@ -555,6 +771,41 @@ describe("what is refused, each in its own sentence", () => {
     }).signIn();
     expect(said.reason).toBe("elsewhere");
     expect(askedOf("/oauth/token")).toHaveLength(0);
+  });
+
+  it.each([
+    ["two codes", {}, "&code=another", "refused"],
+    ["the right server's name twice", {}, "&iss=NAME&iss=NAME", "refused"],
+    [
+      "no name, though the server promised one",
+      { promised: true },
+      "",
+      "elsewhere"
+    ],
+    ["the promised name", { promised: true }, "&iss=NAME", undefined]
+  ])(
+    "oneOfEach: an answer with %s",
+    async (what, { promised }, more, reason) => {
+      if (promised)
+        access.about = { authorization_response_iss_parameter_supported: true };
+      const name = new URL(TEAM).host;
+      const said = await app({
+        openBrowser: async (page) => {
+          const r = await access.fetch(page, { redirect: "manual" });
+          access.visit(
+            r.headers.get("location") + more.replaceAll("NAME", name)
+          );
+          return true;
+        }
+      }).signIn();
+      expect(said.reason).toBe(reason);
+      expect(askedOf("/oauth/token")).toHaveLength(reason ? 0 : 1);
+    }
+  );
+
+  it("tooLongAnswer: a page about signing in that never ends is not believed", async () => {
+    access.about = { more: "x".repeat(64 * 1024) };
+    expect((await app().signIn()).reason).toBe("elsewhere");
   });
 
   it("eachFailureHasItsOwnPlainSentence", async () => {
@@ -723,6 +974,22 @@ describe("the credential store", () => {
     expect(await store.remove(key)).toBe(false);
   });
 
+  it.each(SYSTEMS)(
+    "aCampsNameIsOnlyAName: %s, nothing in it is read as a command",
+    async (platform) => {
+      const name = `x" -A -w "y'); evil #`;
+      expect(await storeOn(platform).write(key, "value", name)).toBe(true);
+      const given = fs.readFileSync(path.join(tools, "arguments.txt"), "utf8");
+      expect(given).not.toMatch(/-A |y'\)|evil #/);
+    }
+  );
+
+  it("staysOnThisComputer: Windows doesn't carry it to the person's other ones", async () => {
+    await storeOn("win32").write(key, "value", "camp.example");
+    const given = fs.readFileSync(path.join(tools, "arguments.txt"), "utf8");
+    expect(given).toContain("item.Persist = 2;"); // CRED_PERSIST_LOCAL_MACHINE
+  });
+
   it("theSystemsOwnTool: is started by its whole path, never looked for", async () => {
     for (const [platform, tool] of [
       ["darwin", "/usr/bin/security"],
@@ -795,7 +1062,7 @@ describe("turns", () => {
     fs.mkdirSync(folder, { recursive: true });
     const theirs = path.join(
       folder,
-      `camp.${Date.now() + MINUTE}.${process.pid}.bb.turn`
+      `camp.${Date.now() + MINUTE}.${MINUTE}.${process.pid}.bb.turn`
     );
     const write = fs.writeFileSync;
     jest.spyOn(fs, "writeFileSync").mockImplementationOnce((...args) => {
@@ -835,11 +1102,74 @@ describe("turns", () => {
     "aHolderThatHangs: while its program still runs, %s, so it is nobody's",
     async (why, left) => {
       fs.mkdirSync(folder, { recursive: true });
-      const file = `camp.${Date.now() + left}.${process.pid}.aa.turn`;
+      const file = `camp.${Date.now() + left}.${MINUTE}.${process.pid}.aa.turn`;
       fs.writeFileSync(path.join(folder, file), "");
       expect(
         await inTurn(folder, "camp", { hold: MINUTE, wait: 0 }, () => "mine")
       ).toBe("mine");
+    }
+  );
+
+  it("aFileThatWontGo: a turn that is over, and can't be cleared away, neither gives nor takes a turn", async () => {
+    // A real turn's file, as another program that has ended its turn left it.
+    await inTurn(folder, "camp", { hold: 1, wait: 0 }, () => {
+      const [file] = fs.readdirSync(folder);
+      fs.writeFileSync(
+        path.join(folder, file.replace(/\w+\.turn$/, "aa.turn")),
+        ""
+      );
+    });
+    await new Promise((r) => setTimeout(r, 5));
+    const rm = fs.rmSync;
+    jest.spyOn(fs, "rmSync").mockImplementation((file, options) => {
+      if (String(file).endsWith(".aa.turn"))
+        throw Object.assign(new Error("EPERM"), { code: "EPERM" });
+      return rm(file, options);
+    });
+    let inside = 0;
+    let most = 0;
+    const work = async () => {
+      most = Math.max(most, ++inside);
+      await new Promise((r) => setTimeout(r, 50));
+      inside--;
+    };
+    const said = await Promise.all(
+      [1, 2, 3].map(() => inTurn(folder, "camp", times, work))
+    );
+    expect([most, said]).toEqual([1, [undefined, undefined, undefined]]);
+  });
+
+  it("aFolderRefusedForAMoment: our own file isn't left behind, and the work waits for a real turn", async () => {
+    fs.mkdirSync(folder, { recursive: true });
+    const read = fs.readdirSync;
+    let looks = 0;
+    jest.spyOn(fs, "readdirSync").mockImplementation((...args) => {
+      if (++looks === 2) throw new Error("EPERM");
+      return read(...args);
+    });
+    const during = await inTurn(folder, "camp", times, () => read(folder));
+    expect(during).toHaveLength(1);
+    expect(read(folder)).toEqual([]);
+  });
+
+  it("noFolder: with no folder to take turns in, the work isn't done", async () => {
+    fs.writeFileSync(folder, "not a folder");
+    const work = jest.fn();
+    expect(await inTurn(folder, "camp", times, work)).toBe(NO_FOLDER);
+    expect(work).not.toHaveBeenCalled();
+  });
+
+  // Windows keeps a person's own folders to them in its own way, not by these numbers.
+  (process.platform === "win32" ? it.skip : it)(
+    "onlyThePersonsOwn: nobody else on the computer can look into the folder",
+    async () => {
+      await app().disconnect();
+      expect(fs.statSync(folder).mode & 0o077).toBe(0);
+      for (const file of fs.readdirSync(folder))
+        expect(fs.statSync(path.join(folder, file)).mode & 0o077).toBe(0);
+      const other = path.join(home, "other");
+      await inTurn(other, "camp", times, () => {});
+      expect(fs.statSync(other).mode & 0o077).toBe(0);
     }
   );
 

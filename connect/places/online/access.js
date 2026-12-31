@@ -63,8 +63,12 @@ function expected(text, address, team) {
   return !!url && (team ? url.origin === team : TEAM.test(url.host));
 }
 
-/** One request, never following a redirect. Answers its status, headers and whole body. */
-async function send(net, url, { headers, most = Infinity, ...rest } = {}) {
+/** One request, never following a redirect: its status, headers and whole body, up to `most`. */
+async function send(
+  net,
+  url,
+  { headers, most = MOST, tooMuch = "elsewhere", ...rest } = {}
+) {
   const named = new Headers(headers);
   named.set("User-Agent", PROGRAM);
   if (!named.has("Accept")) named.set("Accept", "application/json");
@@ -79,7 +83,7 @@ async function send(net, url, { headers, most = Infinity, ...rest } = {}) {
     let size = 0;
     for await (const part of said.body ?? []) {
       size += part.length;
-      if (size > most) throw new Failed("elsewhere");
+      if (size > most) throw new Failed(tooMuch);
       parts.push(part);
     }
     return {
@@ -118,7 +122,7 @@ function parsed(body) {
 }
 
 async function readJson(net, url) {
-  const said = await send(net, url, { most: MOST });
+  const said = await send(net, url);
   if (silent(said.status)) throw new Failed("no-answer");
   if (moved(said.status)) throw new Failed("elsewhere");
   if (said.status !== 200) throw new Failed("not-on");
@@ -134,7 +138,7 @@ function covers(resource, address) {
 
 /** Where this camp's sign-in is, every address in it checked. */
 async function findSignIn(net, address) {
-  const asked = await send(net, address, { most: MOST });
+  const asked = await send(net, address);
   if (silent(asked.status)) throw new Failed("no-answer");
   if (moved(asked.status)) throw new Failed(whyMoved(asked, address));
   const [, at] =
@@ -191,7 +195,6 @@ async function findSignIn(net, address) {
 async function register(net, signIn, answerAt) {
   const said = await send(net, signIn.register, {
     method: "POST",
-    most: MOST,
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       client_name: "Shoresh AI connector",
@@ -261,7 +264,6 @@ function codeIn(params, signIn) {
 async function askToken(net, url, form, turnedDown) {
   const said = await send(net, url, {
     method: "POST",
-    most: MOST,
     body: new URLSearchParams(form)
   });
   if (silent(said.status)) throw new Failed("no-answer");
@@ -318,20 +320,20 @@ const renew = (net, kept) =>
     "ended"
   );
 
-/** Tells Access the sign-in is over (RFC 7009), where it takes that. Its answer changes nothing. */
+/** Tells Access the sign-in is over (RFC 7009); answers whether Access said it is. */
 async function revoke(net, kept) {
-  if (!kept.revoke) return;
+  if (!kept.revoke) return false;
   try {
-    await send(net, kept.revoke, {
+    const said = await send(net, kept.revoke, {
       method: "POST",
-      most: MOST,
       body: new URLSearchParams({
         token: kept.refresh ?? kept.access,
         client_id: kept.client
       })
     });
+    return said.status === 200;
   } catch {
-    // removed from this computer all the same
+    return false;
   }
 }
 

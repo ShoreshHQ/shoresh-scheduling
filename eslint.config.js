@@ -191,7 +191,7 @@ module.exports = defineConfig([
   // arguments as a list (execFile), never a command line a shell reads; and it runs text as code
   // only in script.js's walled-off worker (API-1.119), so `vm` is refused everywhere else.
   {
-    files: ["connect/*.js"],
+    files: ["connect/*.js", "connect/places/**/*.js"],
     rules: {
       "no-eval": "error",
       "no-implied-eval": "error",

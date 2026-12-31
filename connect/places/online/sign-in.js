@@ -11,12 +11,12 @@ const os = require("os");
 const path = require("path");
 const access = require("./access");
 const { listenForAnswer } = require("./browser");
-const { inTurn, NO_TURN } = require("./turns");
+const { inTurn, NO_TURN, NO_FOLDER } = require("./turns");
 
 const { Failed } = access;
 const MINUTE = 60 * 1000;
-// What a renewal can take: the store asked a few times, and Access once.
-const RENEWAL = { hold: 3 * MINUTE, wait: 3 * MINUTE };
+// The most of the camp's own answer that is read, as on Salesforce (sfProcess.js).
+const MOST = 16 * 1024 * 1024;
 
 // Decision 6's words, on the page the person is left with.
 const NAMES =
@@ -51,6 +51,12 @@ const SAID = {
   busy: "Another AI app on this computer is still signing in to Shoresh: finish there, then try again.",
   "not-removed":
     "Shoresh couldn't take your sign-in out of this computer's password store: unlock it and try again, or delete the one named Shoresh there.",
+  "not-revoked":
+    "Your sign-in is off this computer, but your camp's Shoresh didn't confirm it is over: disconnect again when you're online, or ask the person who runs Shoresh at your camp to end it.",
+  "no-folder":
+    "Shoresh couldn't use its folder on this computer, so it can't sign you in safely: restart the computer, then try again.",
+  "too-much":
+    "Your camp's Shoresh answered with more than your AI can be given, so it can't tell whether that was done: look in Shoresh before trying again.",
   unexpected:
     "Something went wrong in Shoresh, and nothing was done: try again."
 };
@@ -97,6 +103,7 @@ function campSignIn({
   fetch = globalThis.fetch,
   timeout = 20 * 1000,
   limit = 5 * MINUTE,
+  most = MOST,
   now = Date.now
 }) {
   if (!store || !openBrowser)
@@ -116,10 +123,20 @@ function campSignIn({
   // Changed by each Disconnect, so every AI app sees it at its next request (what it says is chance).
   const markFile = path.join(folder, `${name}.signed-out`);
 
-  let held = null; // { access, at, until, ..., mark, stored }; `refresh` only when not stored
+  // The most a turn at the sign-in can take: every step of the longest way through it, a renewal
+  // that couldn't be stored and was disconnected meanwhile (renewed, keep). Tests count them.
+  const hold = 6 * store.longest + 3 * timeout + 5000;
+  const RENEWAL = { hold, wait: hold + 1000 };
+  // And at the sign-in page: the person's time, six requests, the browser, and two of those turns.
+  const pageHold = limit + 6 * timeout + 10 * 1000 + 2 * (hold + RENEWAL.wait);
+  const PAGE = { hold: pageHold, wait: pageHold + 1000 };
+
+  // { access, at, until, began, ..., mark, stored }; `refresh` only when it isn't in the store.
+  let held = null;
+  const owed = new Set(); // sign-ins that are over, but Access hasn't said so yet
   let renewing = null;
   let signingIn = null;
-  const dead = new Set(); // tokens the camp or Access refused: never tried again
+  const dead = new Set(); // tokens refused, or replaced by a newer one: never tried again
 
   function mark() {
     try {
@@ -138,7 +155,16 @@ function campSignIn({
   async function turn(what, times, work) {
     const done = await inTurn(folder, what, times, work);
     if (done === NO_TURN) throw new Failed("busy");
+    if (done === NO_FOLDER) throw new Failed("no-folder");
     return done;
+  }
+
+  /** Ends a sign-in at Access; one Access didn't confirm is asked again at the next Disconnect. */
+  async function end(kept) {
+    const ended = await access.revoke(net, kept);
+    if (ended) owed.delete(kept);
+    else owed.add(kept);
+    return ended;
   }
 
   /** What the store keeps for this camp, or null: anything unlike what we put there is nothing. */
@@ -159,21 +185,31 @@ function campSignIn({
     }
   }
 
-  /** Keeps a new sign-in, whole, or without its short-lived token where the store has little room. */
+  /**
+   * Keeps a new sign-in, whole, or without its short-lived token where the store has little room.
+   * A Disconnect since `since`, even one that finished while it was being saved, wins: the sign-in
+   * is taken out again and ended.
+   */
   async function keep(kept, since) {
-    const host = new URL(address).host;
-    const { access: token, at, until, ...lasting } = kept;
-    const isStored =
-      (await store.write(name, JSON.stringify(kept), host)) ||
-      (!!kept.refresh &&
-        (await store.write(name, JSON.stringify(lasting), host)));
-    if (isStored) {
-      const { refresh, ...rest } = kept;
-      held = { ...rest, mark: since, stored: true };
-    } else {
-      await store.remove(name); // what was there is spent
-      held = { ...kept, mark: since, stored: false };
+    let isStored = false;
+    if (mark() === since) {
+      const { host } = new URL(address);
+      const { access: token, at, until, ...rest } = kept;
+      isStored =
+        (await store.write(name, JSON.stringify(kept), host)) ||
+        (!!kept.refresh &&
+          (await store.write(name, JSON.stringify(rest), host)));
+      if (!isStored) await store.remove(name); // what was there is spent
     }
+    if (mark() !== since) {
+      held = null;
+      const there = await stored().catch(() => null);
+      if (there && there.refresh === kept.refresh) await store.remove(name);
+      await end(kept);
+      throw new Failed("signed-out");
+    }
+    const { refresh, ...rest } = kept;
+    held = { ...(isStored ? rest : kept), mark: since, stored: isStored };
     return held;
   }
 
@@ -185,34 +221,46 @@ function campSignIn({
     until: now() + Math.max(seconds - 30, seconds / 2) * 1000
   });
 
-  /** In its turn: what another AI app has renewed since, or else one renewal. */
+  /**
+   * In its turn: what another AI app has renewed since, or else one renewal. A sign-in only this
+   * program has, because the store wouldn't take it, is used before what the store still holds,
+   * unless that is from a later sign-in.
+   */
   async function renewed() {
     const since = mark();
-    const inStore = await stored();
-    const kept = inStore ?? (held && !held.stored ? held : null);
+    const was = held;
+    const own = held && !held.stored && held.mark === since ? held : null;
+    const inStore = await stored().catch((e) => {
+      if (own) return null; // locked, but not needed
+      throw e;
+    });
+    const ours = !!own && !(inStore?.began > own.began);
+    const kept = ours ? own : inStore;
     if (!kept) {
-      const was = held;
       held = null;
-      throw new Failed(was ? "ended" : "signed-out");
+      throw new Failed(was?.mark === since ? "ended" : "signed-out");
     }
+    if (own && !ours) await end(own);
     if (good(kept)) {
       const { refresh, ...rest } = kept;
-      held = inStore ? { ...rest, mark: since, stored: true } : kept;
+      held = ours ? kept : { ...rest, mark: since, stored: true };
       return held;
     }
+    let got;
     try {
       if (!kept.refresh) throw new Failed("ended");
-      const got = lasting(await access.renew(net, kept));
-      const { mark: m, stored: s, ...same } = kept;
-      return await keep({ ...same, ...got }, since);
+      got = lasting(await access.renew(net, kept));
     } catch (e) {
       if (e instanceof Failed && e.reason === "ended") {
         dead.add(kept.refresh ?? kept.access);
         held = null;
-        if (inStore) await store.remove(name);
+        if (!ours) await store.remove(name);
       }
       throw e;
     }
+    if (got.refresh && got.refresh !== kept.refresh) dead.add(kept.refresh);
+    const { mark: m, stored: s, ...same } = kept;
+    return keep({ ...same, ...got }, since);
   }
 
   /** The sign-in to use now, renewed when its time is up. */
@@ -266,20 +314,19 @@ function campSignIn({
           verifier,
           code
         });
-        await turn(name, RENEWAL, () => {
-          // Disconnected in another AI app while the page was open.
-          if (mark() !== since) throw new Failed("signed-out");
-          return keep(
-            {
-              camp: address,
-              client,
-              resource: signIn.resource,
-              token: signIn.token,
-              revoke: signIn.revoke,
-              ...lasting(got)
-            },
-            since
-          );
+        const fresh = {
+          camp: address,
+          client,
+          resource: signIn.resource,
+          token: signIn.token,
+          revoke: signIn.revoke,
+          began: now(),
+          ...lasting(got)
+        };
+        await turn(name, RENEWAL, () => keep(fresh, since)).catch(async (e) => {
+          // Given, but not to be used: keep ended it, unless its turn never came.
+          if (e.reason !== "signed-out") await end(fresh);
+          throw e;
         });
       } catch (e) {
         const { text } = sorry(e instanceof Failed ? e.reason : "unexpected");
@@ -297,12 +344,12 @@ function campSignIn({
 
   async function signInOnce() {
     if (!address) throw new Failed("address");
-    const times = { hold: limit + 3 * MINUTE, wait: limit + 3 * MINUTE };
-    await turn(`${name}-page`, times, async () => {
+    await turn(`${name}-page`, PAGE, async () => {
       try {
         await current(); // signed in already, here or by another AI app
       } catch (e) {
-        if (["no-answer", "clock", "busy"].includes(e.reason)) throw e;
+        if (["no-answer", "clock", "busy", "no-folder"].includes(e.reason))
+          throw e;
         await throughTheBrowser();
       }
     });
@@ -342,7 +389,9 @@ function campSignIn({
           const said = await access.send(net, href, {
             method,
             headers: named,
-            body
+            body,
+            most,
+            tooMuch: "too-much"
           });
           if (access.moved(said.status))
             throw new Failed(access.whyMoved(said, address));
@@ -354,23 +403,38 @@ function campSignIn({
       });
     },
 
-    /** Takes the sign-in off this computer, for every AI app on it, and tells Access it is over. */
+    /**
+     * Takes the sign-in off this computer, for every AI app on it, and ends it at Access. The mark
+     * comes first, so a renewal under way elsewhere sees it. It is done even where no turn can be
+     * had: taking a sign-in away must never wait on one that hangs.
+     */
     disconnect() {
       return answered(async () => {
         if (!address) throw new Failed("address");
-        const { was, removed } = await turn(name, RENEWAL, async () => {
-          const kept = (await stored().catch(() => null)) ?? held;
-          held = null;
+        const say = () => {
           try {
             fs.mkdirSync(folder, { recursive: true, mode: 0o700 });
             fs.writeFileSync(markFile, crypto.randomUUID(), { mode: 0o600 });
           } catch {
-            // another AI app then learns of it when its token runs out
+            // another AI app then learns of it from Access
           }
-          return { was: kept, removed: await store.remove(name) };
-        });
-        if (was) await access.revoke(net, was);
+        };
+        const takeAway = async () => {
+          const inStore = await stored().catch(() => null);
+          if (inStore) owed.add(inStore);
+          if (held && !(inStore && held.stored)) owed.add(held);
+          held = null;
+          say();
+          return store.remove(name);
+        };
+        say();
+        let removed = await inTurn(folder, name, RENEWAL, takeAway);
+        if (removed === NO_TURN || removed === NO_FOLDER)
+          removed = await takeAway();
+        let ended = true;
+        for (const kept of [...owed]) ended = (await end(kept)) && ended;
         if (!removed) throw new Failed("not-removed");
+        if (!ended) throw new Failed("not-revoked");
         return {
           ok: true,
           text: "Your AI is disconnected from your camp's Shoresh on this computer."

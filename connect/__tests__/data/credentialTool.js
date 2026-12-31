@@ -2,8 +2,9 @@
  * Stands in for a system's credential tool, never the real one: node credentialTool.js <system>
  * <folder> <the arguments the real tool would get>. What it keeps is in <folder>/kept.json; every
  * argument it was given is added to <folder>/arguments.txt. <folder>/mode makes it misbehave:
- * "locked" (every call fails), "forgets" (a write says it worked and keeps nothing) or "stuck" (nor does a
- * removal remove).
+ * "locked" (every call fails), "forgets" (a write says it worked and keeps nothing), "stuck" (nor does a
+ * removal remove) or "dismissed" (Linux: the person closed the question to unlock the store, and
+ * secret-tool ends with 1 saying nothing, though its search still finds what is kept).
  */
 const fs = require("fs");
 const path = require("path");
@@ -60,6 +61,11 @@ const systems = {
   },
   linux() {
     const key = after("camp");
+    if (args[0] === "search") {
+      if (kept[key] !== undefined) process.stdout.write("[/1]\nlabel = x\n");
+      return;
+    }
+    if (mode === "dismissed") process.exit(1);
     if (args[0] === "store") put(key, input());
     else if (args[0] === "lookup") get(key, 1);
     else if (args[0] === "clear") drop(key, 1);

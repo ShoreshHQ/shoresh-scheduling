@@ -12,6 +12,8 @@ const SERVICE = "Shoresh";
 const OURS = "shoresh1.";
 // Long enough for a person to unlock their store when the computer asks them to.
 const WAIT = 30 * 1000;
+// The most any one of read, write and remove can take: its own call, then two to read it back.
+const LONGEST = 3 * (WAIT + 1000);
 
 const KEY = /^[0-9a-f]+$/; // sign-in.js's name for a camp: safe in any tool's words
 
@@ -51,6 +53,7 @@ const onWindows = (call) => [
 /**
  * Each system's tool: where it is (its own folder, never the PATH, where another program could
  * stand in for it), what it is told, the longest secret it takes, and how it says "nothing kept".
+ * `lookAgain` asks once more where that answer can also mean the person wouldn't unlock the store.
  */
 const SYSTEMS = {
   darwin: {
@@ -100,18 +103,29 @@ const SYSTEMS = {
     }),
     read: (key) => ({ args: ["lookup", "service", SERVICE, "camp", key] }),
     remove: (key) => ({ args: ["clear", "service", SERVICE, "camp", key] }),
-    // It ends with 1 both when nothing is kept and when there is no store, but then it says so.
-    nothing: ({ code, complained }) => code === 1 && !complained
+    // It ends with 1 when nothing is kept, when there is no store (but then it says so), and,
+    // saying nothing, when the person closed the question to unlock it: search then still finds it.
+    nothing: ({ code, complained }) => code === 1 && !complained,
+    lookAgain: (key) => ({
+      args: ["search", "service", SERVICE, "camp", key]
+    })
   }
 };
 
 /** Runs the tool. What it says went wrong goes no further: only that it did. */
 function run([file, ...first], { args, input = "" }) {
   return new Promise((resolve) => {
+    // Whatever the tool left running, the wait for it ends.
+    setTimeout(() => resolve({ code: "stopped", out: "" }), WAIT + 500).unref();
     const child = execFile(
       file,
       [...first, ...args],
-      { timeout: WAIT, windowsHide: true, maxBuffer: 64 * 1024 },
+      {
+        timeout: WAIT,
+        killSignal: "SIGKILL",
+        windowsHide: true,
+        maxBuffer: 64 * 1024
+      },
       (error, stdout, stderr) =>
         resolve({
           code: error ? (error.code ?? "stopped") : 0,
@@ -128,6 +142,7 @@ function run([file, ...first], { args, input = "" }) {
  * The store: `read` answers { state: "found", value }, or the state "none" (nothing kept), "absent"
  * (this computer has no such store) or "failed" (it wouldn't answer). `write` and `remove` answer
  * whether it was done, by reading the store afterwards: security -i ends with 0 whatever happened.
+ * None takes longer than `longest`.
  * `tool`, a program and its first arguments, stands in for the system's own in tests.
  */
 function credentialStore({
@@ -141,7 +156,11 @@ function credentialStore({
     if (!system || !KEY.test(key)) return { state: "absent" };
     const said = await run(tool, system.read(key));
     if (said.code === "ENOENT") return { state: "absent" };
-    if (system.nothing(said)) return { state: "none" };
+    if (system.nothing(said)) {
+      if (!system.lookAgain) return { state: "none" };
+      const again = await run(tool, system.lookAgain(key));
+      return { state: again.code === 0 && !again.out ? "none" : "failed" };
+    }
     if (said.code !== 0) return { state: "failed" };
     if (said.out === "") return { state: "none" };
     if (!said.out.startsWith(OURS)) return { state: "failed" };
@@ -165,7 +184,7 @@ function credentialStore({
     return ["none", "absent"].includes((await read(key)).state);
   }
 
-  return { read, write, remove };
+  return { read, write, remove, longest: LONGEST };
 }
 
 module.exports = { credentialStore };
