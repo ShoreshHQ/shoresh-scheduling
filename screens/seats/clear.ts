@@ -22,6 +22,7 @@ export interface WeekPicture {
   readonly choices: number;
   readonly seats: number;
   readonly runs: number;
+  readonly finals: number;
   readonly lastFinalized: string | null;
   /** The names of its seats still being worked on, for which Clear is refused. */
   readonly working: readonly string[];
@@ -135,7 +136,7 @@ interface Row {
   readonly label: string;
   /** Inside a sentence. */
   readonly spoken: string;
-  readonly of: (week: WeekPicture, isGoing: boolean) => number | State;
+  readonly of: (week: WeekPicture, isGoing: boolean) => number | State | null;
   readonly stay?: (week: WeekPicture, isGoing: boolean) => number;
 }
 
@@ -176,10 +177,12 @@ function tableOf(
       key: "runs",
       label: "Draft / Final",
       spoken: seats,
-      of({ working, workingEarlier, lastFinalized }) {
+      of({ working, workingEarlier, finals, lastFinalized }) {
         if (working.length + workingEarlier.length > 0) {
           return { state: "Draft", more: "" };
         }
+        // Never assigned or finalized: nothing to say.
+        if (finals === 0) return null;
         // Its day never on two lines, in a narrow week.
         const more =
           lastFinalized === null
@@ -196,6 +199,9 @@ function tableOf(
     }
     const isGoing = going.has(week);
     const it = row.of(week, isGoing);
+    if (it === null) {
+      return { key, isGoing: false, says: null };
+    }
     const stay = row.stay?.(week, isGoing) ?? 0;
     const [said, count] =
       typeof it === "number"
@@ -213,8 +219,8 @@ function tableOf(
   };
   const setsName =
     words.p("ElectiveSet") === words.p("Elective")
-      ? `${words.s("Elective")} sets`
-      : words.pFirst("ElectiveSet");
+      ? `${words.s("Elective")} Sets`
+      : words.p("ElectiveSet");
   return {
     weeks: picture.weeks.map(({ weekId, name }) => ({ key: weekId, name })),
     // One that is 0 in every week is left out.
@@ -239,7 +245,7 @@ function tableOf(
       },
       {
         key: "linked",
-        label: words.pFirst("LinkedChoice"),
+        label: words.p("LinkedChoice"),
         names: picture.linked
       }
     ]
@@ -302,7 +308,8 @@ export interface ClearPlace {
     /** Null: the whole season. */
     readonly weekId: string | null;
     readonly stamp: string;
-  }) => Promise<{ readonly campers: number }>;
+    /** `campersLeft`: campers too many for one request; a further Clear takes them. */
+  }) => Promise<{ readonly campers: number; readonly campersLeft?: number }>;
 }
 export interface ClearPage {
   readonly words: () => SeatWords;
@@ -453,7 +460,12 @@ export function seatClear(
         }
       );
       await sent.then(
-        ({ campers }) => gone(campers),
+        ({ campers, campersLeft = 0 }) =>
+          campersLeft > 0
+            ? stays(
+                `Cleared ${grouped(campers)} of ${grouped(campers + campersLeft)} ${words.pIn("Camper")}. Press Clear again for the rest.`
+              )
+            : gone(campers),
         (error: unknown) => stays(failed(error))
       );
     } finally {

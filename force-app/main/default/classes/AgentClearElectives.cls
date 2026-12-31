@@ -19,6 +19,7 @@ global with sharing class AgentClearElectives implements AgentRequest.Change, Ag
   private Season__c season;
   private Id weekId;
   private String seen;
+  private ElectiveClear.Held held;
 
   @HttpPost
   global static void post() {
@@ -59,20 +60,20 @@ global with sharing class AgentClearElectives implements AgentRequest.Change, Ag
     }
     ElectiveClear.Result result;
     try {
-      // The screen's own Clear.
-      result = ElectiveSeatsController.clearElectives(
-        JSON.serialize(
-          new Map<String, Object>{
-            'seasonId' => season.Id,
-            'weekId' => weekId,
-            'stamp' => seen
-          }
-        )
-      );
+      // The screen's own Clear, of the season as held and read above.
+      ElectiveClear.ClearRequest request = new ElectiveClear.ClearRequest();
+      request.seasonId = season.Id;
+      request.weekId = weekId;
+      request.stamp = seen;
+      result = ElectiveSeatsController.clearHeld(held, request);
     } catch (Exception e) {
       throw AgentRefusal.wrapped('Nothing was cleared. ', e);
     }
-    if (ElectiveClearSaves.saveFor(result.picture, weekId) != null) {
+    // A picture comes back only with a Clear going on in the background.
+    if (
+      result.picture != null &&
+      ElectiveClearSaves.saveFor(result.picture, weekId) != null
+    ) {
       return 'Clearing these: ' + AgentSaveProgress.stillSaving();
     }
     // The screen's own words for it, in the camp's.
@@ -108,7 +109,8 @@ global with sharing class AgentClearElectives implements AgentRequest.Change, Ag
       body,
       'Send the seen read_electives_to_clear gave, so nothing is cleared unseen.'
     );
-    return holdAsSeen(season, seen);
+    held = holdAsSeen(season, seen);
+    return held.picture();
   }
 
   /** The week asked for; none (null) for the whole season. */
@@ -122,29 +124,19 @@ global with sharing class AgentClearElectives implements AgentRequest.Change, Ag
    * The season's runs held as the screen's Clear holds them, then refused (409) unless the
    * picture is still the one the agent read (its stamp).
    */
-  private static ElectiveClear.Picture holdAsSeen(
-    Season__c season,
-    String seen
-  ) {
-    Integer held = [
-        SELECT Id
-        FROM ElectiveRun__c
-        WHERE Season__c = :season.Id
-        WITH USER_MODE
-        FOR UPDATE
-      ]
-      .size();
-    ElectiveClear.Picture now = ElectiveSeatsController.clearPicture(season.Id);
+  private static ElectiveClear.Held holdAsSeen(Season__c season, String seen) {
+    ElectiveClear.Held result = ElectiveSeatsController.holdForClear(season.Id);
+    ElectiveClear.Picture now = result.picture();
     Integer drawn = 0;
     for (ElectiveClear.WeekCounts week : now.weeks) {
       drawn += week.runs;
     }
     // As the screen's Clear checks: the stamp, and no run outside what was drawn.
-    if (!SeenSaves.stamp(now.stamp, seen) || drawn != held) {
+    if (!SeenSaves.stamp(now.stamp, seen) || drawn != result.runs()) {
       throw new AgentWeeks.ConflictException(
         'Something changed since this was drawn, so nothing was cleared. Look again with read_electives_to_clear, then clear.'
       );
     }
-    return now;
+    return result;
   }
 }

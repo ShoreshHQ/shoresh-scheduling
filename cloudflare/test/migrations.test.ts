@@ -1,12 +1,12 @@
 /**
- * A camp's tables brought up to date (src/migrations.ts), from each earlier step and with a camp in
+ * A camp's tables brought up to date (src/storage/migrations.ts), from each earlier step and with a camp in
  * them, in the real Durable Object: nothing is lost, twice is the same as once, a step that fails is
  * put back whole, and an older Shoresh leaves a newer one's tables alone.
  */
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { after, before, describe, it } from "node:test";
-import { CampSetupRows } from "../src/camp-setup.ts";
+import { CampSetupRows } from "../src/storage/camp-setup.ts";
 import type { LocalCamp } from "../local/camp.ts";
 import { benchCamp } from "../local/made-up.ts";
 import { SCHEDULER } from "../local/server.ts";

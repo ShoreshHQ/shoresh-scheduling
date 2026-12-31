@@ -73,7 +73,7 @@ function closeWith({ camp, rows }: InTab, many: number): InTab {
 
 const press = (page: Page, name: string): Promise<void> =>
   page
-    .locator(`${id(name)} button`)
+    .locator(`${id(name)} > [data-id="button"]`)
     .first()
     .click();
 

@@ -373,6 +373,11 @@ export const Clearing = (Base) =>
         if (this.clearing) await this.readClear();
       };
 
+      // Too many campers for one request, and no run to carry a Clear in the background: these
+      // went, and Clear is pressed again for the rest.
+      const partly = ({ campers: gone, campersLeft }) =>
+        `Cleared ${count(gone)} of ${count(gone + campersLeft)} ${this.t.pIn("Camper")}. Press Clear again for the rest.`;
+
       let focusAfter;
       try {
         const result = await this.telling(
@@ -385,7 +390,10 @@ export const Clearing = (Base) =>
           }),
           {
             work: `clear seats ${season.Id} ${weekId}`,
-            done: `Cleared these ${this.t.pIn("Seats")}.`,
+            done: (answer) => {
+              if (answer?.campersLeft) return partly(answer);
+              return `Cleared these ${this.t.pIn("Seats")}.`;
+            },
             notDone: "Nothing was cleared.",
             options: { whether: cleared }
           }
@@ -403,18 +411,17 @@ export const Clearing = (Base) =>
           return;
         }
         if (result.campersLeft) {
-          // Too many campers for one request, and no run to carry a Clear in the background: these
-          // went, and Clear is pressed again for the rest.
-          const gone = result.campers;
-          const more = `Cleared ${count(gone)} of ${count(gone + result.campersLeft)} ${this.t.pIn("Camper")}. Press Clear again for the rest.`;
+          const more = partly(result);
+          if (!isLeft) {
+            // Said at once, and the season looked at again for what is left of it.
+            this.clearError = more;
+            this.clearData = null;
+            await this.readClear();
+          }
           if (isLeft) {
             sayLeft(more);
             focusAfter = await readLeft();
-          } else {
-            this.clearData = result.picture;
-            this.clearError = more;
-            focusAfter = again;
-          }
+          } else focusAfter = again;
           return;
         }
         sayDone(result.campers);

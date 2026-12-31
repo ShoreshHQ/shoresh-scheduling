@@ -929,8 +929,10 @@ screen, and other programs' electives.
       Finalize that stops deletes the version it kept, so no "Electives finalized" version stands
       for a run that isn't. Clear's picture takes a save in parts only from final runs (only
       Clear saves those), never an Assign or Finalize of a draft.
-    - **Clear in parts** deletes the runs' seats, then their choices, each part emptied from the
-      Recycle Bin at once, then the runs and campers as a small Clear does. Its picture counts
+    - **Clear in parts** deletes the runs' seats, then each camper together with their own
+      choices (so a Clear stopped partway never leaves a camper whose choices are gone, which is
+      how a week's own campers are told), then the choices of campers who stay, each part emptied
+      from the Recycle Bin at once, then the runs as a small Clear does. Its picture counts
       seats from each run (`SeatCount__c`, a roll-up), never reading them: a season of a large camp
       holds more seats than one request may read (50,000), which broke `ElectiveClearReading`.
     - **Assign again empties what it deletes** from the Recycle Bin too (plan §3, "Real

@@ -173,7 +173,7 @@ public with sharing class ElectiveClearEarlier {
     steps.add('finalize');
     steps.add('clear.');
     String fix = String.join(steps, ', then ');
-    return ElectiveClear.stillWorkedOn(
+    return ElectiveClearRefusals.stillWorkedOn(
       names,
       ', on an earlier published schedule.',
       fix.left(1).toUpperCase() + fix.substring(1)

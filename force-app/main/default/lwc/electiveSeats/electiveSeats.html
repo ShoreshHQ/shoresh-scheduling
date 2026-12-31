@@ -128,6 +128,7 @@
           </template>
           <!-- /where -->
         </template>
+        <!-- bar: its views, Build and Edit; a page of its own draws this (cloudflare/app/build.ts, CUT) -->
         <template lwc:if={showsBoard}>
           <div class="bar-part bar-views">
             <span class="scheduler-rail-line" role="presentation"></span>
@@ -162,7 +163,6 @@
             <span class="scheduler-rail-line" role="presentation"></span>
             <c-rail-pop
               label={buildMenu}
-              mark={buildMark}
               alternative-text={buildName}
               menu
               disabled={busy}
@@ -172,7 +172,6 @@
               <template lwc:if={hasPlacedLists}>
                 <c-rail-sub
                   label={placedWords}
-                  mark={hasNotPlaced}
                   data-pop-rows
                   data-rail-sub
                   data-id="placed"
@@ -224,7 +223,6 @@
               <template lwc:if={hasProblems}>
                 <c-rail-sub
                   label="Why"
-                  mark={buildMark}
                   data-pop-rows
                   data-rail-sub
                   data-id="why"
@@ -331,7 +329,9 @@
             </c-rail-pop>
           </div>
         </template>
+        <!-- /bar -->
         <div class="bar-messages"></div>
+        <!-- main: its one main button; a page of its own draws this (cloudflare/app/build.ts, CUT) -->
         <div class="bar-part">
           <!-- The room its widest word needs, so nothing before it moves as it changes. -->
           <span class="primary-room">
@@ -466,6 +466,7 @@
             </template>
           </span>
         </div>
+        <!-- /main -->
       </div>
     </template>
     <div class="scheduler-hairline" role="presentation"></div>
@@ -645,7 +646,6 @@
             <!-- Locks that no longer fit: shown, never dropped (desktop R6/R7). -->
             <template for:each={strayRows} for:item="stray">
               <p key={stray.key} class="notice" data-id="stray">
-                <span class="scheduler-look-mark" aria-hidden="true"></span>
                 <span>{stray.text}</span>
                 <template lwc:if={editable}>
                   <button
@@ -701,13 +701,6 @@
                             disabled={cell.offeredNot}
                             onclick={handleCell}
                           >
-                            <template lwc:if={cell.look}>
-                              <span
-                                class="scheduler-look-mark corner-mark"
-                                title={cell.lookWords}
-                                aria-hidden="true"
-                              ></span>
-                            </template>
                             <template lwc:if={cell.offered}>
                               <span>
                                 <b class="scheduler-num">{cell.countText}</b>
@@ -716,6 +709,7 @@
                                 </template>
                                 <template lwc:elseif={cell.of}>
                                   <!-- One line: the space before the number is part of what is read. -->
+                                  <!-- prettier-ignore -->
                                   <span class="of scheduler-num"> {cell.of}</span>
                                 </template>
                               </span>
@@ -772,13 +766,6 @@
                           aria-hidden="true"
                           >{section.count}</span
                         >
-                        <template lwc:if={section.noBunk}>
-                          <span
-                            class="scheduler-look-mark"
-                            title="Needs a look"
-                            aria-hidden="true"
-                          ></span>
-                        </template>
                       </th>
                     </tr>
                     <template for:each={section.rows} for:item="row">
@@ -818,11 +805,6 @@
                                   >{cell.unplacedName}</span
                                 >
                               </span>
-                              <span
-                                class="scheduler-look-mark corner-mark"
-                                title={cell.unplacedWords}
-                                aria-hidden="true"
-                              ></span>
                             </template>
                             <template lwc:else>
                               <span>{cell.text}</span
@@ -869,12 +851,14 @@
 
     <!-- On paper only, while it prints (c-roster-print, Print). -->
     <template lwc:if={printout}>
+      <!-- paper: the rosters, put on the page to print -->
       <c-roster-print
         data-id="roster-print"
         pages={printout.pages}
         header={printout.header}
         file={printout.file}
       ></c-roster-print>
+      <!-- /paper -->
     </template>
   </div>
 </template>

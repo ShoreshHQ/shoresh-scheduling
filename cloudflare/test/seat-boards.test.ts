@@ -221,8 +221,9 @@ const LOOKS = [
   "Dropped",
   "Not offered",
   "dot dot_on",
-  "Below its minimum",
-  "Over its ",
+  // Said in a cell's name, since no dot or title draws them (CORE-6.14).
+  ", below its minimum",
+  ", over its ",
   "time-groups",
   "no-times",
   "c-lock",
