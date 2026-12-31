@@ -300,3 +300,100 @@ describe("the folded menu's Update to Match Setup, and a phone", () => {
       { at: "try/medium/" }
     ));
 });
+
+describe("a message in the bar's last gap, two lines (Greg, 2026-12-30: even gaps)", () => {
+  const chrome = useChrome();
+
+  it("reads short ones whole, cuts a long one with its whole text a keyboard stop away, and keeps a button whole", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        await menuGo(page, "generatedSchedule");
+        await page.locator('[data-id="generate"]').click();
+        const within = page.locator('[data-id="generated-schedule"]:visible');
+        const cells = within.locator("c-schedule-grid [data-cell]");
+        await cells.first().waitFor();
+        await page.waitForTimeout(500);
+        const before = await groups(page);
+        const place = within.locator('[data-id="messages"]');
+        // Short: whole.
+        await cells.nth(12).focus();
+        await page.keyboard.press("ControlOrMeta+c");
+        const short = place
+          .locator('[data-id="words"]')
+          .filter({ hasText: /^Copied / })
+          .first();
+        await short.waitFor();
+        await page.waitForTimeout(300);
+        assert.equal(
+          await short.evaluate(
+            (one) =>
+              one.scrollWidth <= one.clientWidth &&
+              one.scrollHeight <= one.clientHeight + 1
+          ),
+          true,
+          "a short one is whole on its two lines"
+        );
+        assert.deepEqual(await groups(page), before);
+        await picture(page, "message-short-1440");
+        // The longest the week says: cut, its whole text on keyboard focus.
+        const long = "One moment: the week is being saved or restored.";
+        await within
+          .locator("c-week-editor")
+          .evaluate(
+            (editor: HTMLElement & { say(words: string): void }, words) => {
+              editor.say(words);
+            },
+            long
+          );
+        const words = place
+          .locator('[data-id="words"]')
+          .filter({ hasText: long })
+          .first();
+        await words.waitFor();
+        await page.waitForTimeout(300);
+        assert.deepEqual(await groups(page), before);
+        const cut = await words.evaluate(
+          (one) =>
+            one.scrollWidth > one.clientWidth ||
+            one.scrollHeight > one.clientHeight + 1
+        );
+        if (cut) {
+          assert.equal(await words.getAttribute("tabindex"), "0");
+          await words.focus();
+          const whole = place.locator('[data-id="whole"]');
+          await whole.waitFor();
+          assert.equal(await whole.textContent(), long);
+        }
+        await picture(page, "message-long-1440");
+        await page.keyboard.press("Escape");
+        // With a button (a rainy day's Undo): the button whole inside the place, the words give way.
+        await within
+          .locator('[data-id="build-menu"] [data-id="button"]')
+          .first()
+          .click();
+        await within
+          .locator('[data-id="build-menu"] [data-id="rainy-day"]')
+          .click();
+        await within
+          .locator('[data-id="build-menu"] [data-id^="rainy-day-"]')
+          .first()
+          .click();
+        const notice = within.locator('[data-id="tool-notice"]');
+        await notice.waitFor();
+        await page.waitForTimeout(500);
+        assert.deepEqual(await groups(page), before);
+        const room = await place.boundingBox();
+        const undo = await notice.locator("button").boundingBox();
+        assert.ok(
+          room &&
+            undo &&
+            undo.x >= room.x - 1 &&
+            undo.x + undo.width <= room.x + room.width + 1,
+          JSON.stringify({ room, undo })
+        );
+        await picture(page, "message-button-1440");
+      },
+      { at: "try/medium/" }
+    ));
+});

@@ -59,6 +59,11 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: var(--scheduler-note-wrap, nowrap);
+  /* A bar may give its words more than one line (c/scheduleBar): past them they end in "…". */
+  display: var(--scheduler-note-display, block);
+  -webkit-line-clamp: var(--scheduler-note-lines, none);
+  -webkit-box-orient: vertical;
+  line-height: var(--scheduler-note-leading, inherit);
 }
 
 .words:focus-visible {

@@ -622,6 +622,18 @@ describe("the bar above a schedule, walked", () => {
         // A message that comes by itself, as a save's does, while the keys are on this one's Undo:
         // the Undo stays until they leave it.
         await older.locator("button").focus();
+        // Its button is whole, inside the message's place: the words give way first.
+        const place = await within
+          .locator('[data-id="messages"]')
+          .boundingBox();
+        const undo = await older.locator("button").boundingBox();
+        assert.ok(
+          place &&
+            undo &&
+            undo.x >= place.x - 1 &&
+            undo.x + undo.width <= place.x + place.width + 1,
+          JSON.stringify({ place, undo })
+        );
         await within
           .locator("c-week-editor")
           .evaluate((editor: HTMLElement & { say(words: string): void }) => {
@@ -636,11 +648,26 @@ describe("the bar above a schedule, walked", () => {
         await newer.waitFor();
         await page.waitForTimeout(200);
         await picture(page, "two-messages");
-        const cut = (note: Locator): Promise<boolean> =>
-          note
-            .locator(".words")
-            .evaluate((words) => words.scrollWidth > words.clientWidth);
-        assert.equal(await cut(newer), false, "the newest is whole");
+        // Greg chose even gaps on 2026-12-30 ("A: even gaps"): the message's place is the bar's last
+        // gap, as wide as the others (fold-menu-walk checks that, and that nothing moves), on two
+        // lines. Words past them end in "…" and are whole on keyboard focus, on a tap and on hover.
+        const words = newer.locator('[data-id="words"]');
+        const cut = await words.evaluate(
+          (one) =>
+            one.scrollWidth > one.clientWidth ||
+            one.scrollHeight > one.clientHeight + 1
+        );
+        if (cut) {
+          assert.equal(
+            await words.getAttribute("tabindex"),
+            "0",
+            "cut words are a stop for the keys"
+          );
+          await words.focus();
+          const whole = newer.locator('[data-id="whole"]');
+          await whole.waitFor();
+          assert.match((await whole.textContent()) ?? "", /^Copied .+\.$/);
+        }
         const box = await older.boundingBox();
         assert.ok(box && box.width <= 1, "the older is only read out");
         assert.equal(await older.locator("button").isVisible(), false);

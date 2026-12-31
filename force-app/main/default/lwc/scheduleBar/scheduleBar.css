@@ -176,6 +176,12 @@
 }
 
 .bar:not([data-fold="3"]) > .bar-messages {
+  /* Two lines, held inside the bar's height; past them the words end in "…", whole on hover, on
+     keyboard focus and on a tap (c/barNote). Its button keeps its room: the words give way. */
+  --scheduler-note-wrap: normal;
+  --scheduler-note-display: -webkit-box;
+  --scheduler-note-lines: 2;
+  --scheduler-note-leading: 1.2;
   flex: 1 1 0;
   justify-content: center;
   min-width: 0;

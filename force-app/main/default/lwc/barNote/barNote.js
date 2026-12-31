@@ -2,7 +2,7 @@ import { LightningElement } from "lwc";
 
 /**
  * A message in the place a schedule's bar keeps for it (c/scheduleBar; Greg 2026-12-25). It is one
- * line: words that don't fit end in "…" and show whole on hover and on keyboard focus (a screen
+ * line, or the lines its bar gives it (two off a phone, Greg 2026-12-30): words that don't fit end in "…" and show whole on hover and on keyboard focus (a screen
  * reader always reads them whole). Its buttons (slot "action": Undo, Reload) are never cut; the
  * words give way to them. The words are its own content, so the screen gives it its role.
  * A problem (role alert) must be read without a hover: cut, it goes to the window's foot, whole, on
@@ -102,7 +102,10 @@ export default class BarNote extends LightningElement {
   measure() {
     const { words } = this;
     if (words) {
-      const isCut = () => words.scrollWidth > words.clientWidth;
+      // Cut across, or past the lines its bar gives it.
+      const isCut = () =>
+        words.scrollWidth > words.clientWidth ||
+        words.scrollHeight > words.clientHeight + 1;
       const { host } = this.template;
       host.toggleAttribute("data-foot", false);
       host.toggleAttribute("data-foot", this.note.alert && isCut());
