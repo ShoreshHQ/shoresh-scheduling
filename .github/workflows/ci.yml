@@ -461,7 +461,7 @@ jobs:
         run: |
           if [ "$CORE_RUN" = "no" ] \
             && files=$(git diff --name-only --no-renames "origin/$BASE_REF...HEAD") \
-            && ! grep -qE '^(force-app/|jest/|connect/|docs/(samples|licenses)/|skills/put-trial-online/|scripts/(build-connect\.js$|wording|style-drift|import-corpus/)|NOTICE$|LICENSE$|\.gitignore$)' <<< "$files"; then
+            && ! grep -qE '^(force-app/|jest/|connect/|docs/(samples|licenses)/|skills/put-trial-online/|skills/helper-brief/(heavy-lock\.sh|in-turn\.js)$|scripts/(build-connect\.js$|wording|style-drift|import-corpus/)|NOTICE$|LICENSE$|\.gitignore$)' <<< "$files"; then
             echo "Nothing the online app or its tests read changed."
             echo "run=no" | tee -a "$GITHUB_OUTPUT"
           else
@@ -794,7 +794,7 @@ jobs:
         run: |
           if [ "$CORE_RUN" = "no" ] \
             && files=$(git diff --name-only --no-renames "origin/$BASE_REF...HEAD") \
-            && ! grep -qE '^(force-app/|jest/|connect/|docs/licenses/|scripts/(build-connect\.js$|wording|style-drift)|NOTICE$|LICENSE$|\.github/workflows/walk-screens\.yml$)' <<< "$files"; then
+            && ! grep -qE '^(force-app/|jest/|connect/|docs/licenses/|skills/helper-brief/(heavy-lock\.sh|in-turn\.js)$|scripts/(build-connect\.js$|wording|style-drift)|NOTICE$|LICENSE$|\.github/workflows/walk-screens\.yml$)' <<< "$files"; then
             echo "No screen, and nothing a screen asks Salesforce for, changed."
             echo "run=no" | tee -a "$GITHUB_OUTPUT"
           else
