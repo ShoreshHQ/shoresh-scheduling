@@ -74,6 +74,14 @@ export const Clearing = (Base) =>
       return undrawn;
     }
 
+    /**
+     * The season read again. With none drawn, a look at it is owed, so this is that look: should it
+     * fail, Clear is left to look again, never held until Cancel.
+     */
+    async clearReadAgain() {
+      await (this.clearData ? this.readClear() : this.lookAgain());
+    }
+
     /** What a Clear left stopped in this scope says; it names its week only when one week has it. */
     clearStopped(picture, weekId) {
       const own = clearSave(picture, weekId);
@@ -249,6 +257,9 @@ export const Clearing = (Base) =>
     pickClearScope(key) {
       this.clearWeekId = key === "season" ? null : key;
       this.clearError = null;
+      // What a Clear that took only part said belongs to the scope it was said of: beside another,
+      // following it would clear more than was meant.
+      this.clearWent = null;
     }
 
     handleClearKey(event) {
@@ -289,7 +300,9 @@ export const Clearing = (Base) =>
         this.clearError = this.clearWent;
         this.focusAfter = '[data-id="clear-cancel"]';
         const undrawn = await this.lookAgain();
-        if (undrawn) this.clearError = `${this.clearWent} ${undrawn}`;
+        if (undrawn) {
+          this.clearError = [this.clearWent, undrawn].filter(Boolean).join(" ");
+        }
         return;
       }
       const { clearSeason: season, clearWeekId: weekId } = this;
@@ -345,7 +358,7 @@ export const Clearing = (Base) =>
           return this.focusAfter;
         }
         this.clearError = said;
-        await this.readClear();
+        await this.clearReadAgain();
         return again;
       };
       // Named, never "runs" (Greg's pick, 2026-11-12): these seats, and the campers that went.
@@ -403,7 +416,7 @@ export const Clearing = (Base) =>
         // Nothing may be left to draw by now.
         this.placeCursor();
         // A Clear opened since drew the season as it was.
-        if (this.clearing) await this.readClear();
+        if (this.clearing) await this.clearReadAgain();
       };
 
       // Too many campers for one request, and no run to carry a Clear in the background: these

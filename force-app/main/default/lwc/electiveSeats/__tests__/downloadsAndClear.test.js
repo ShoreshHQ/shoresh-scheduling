@@ -694,7 +694,7 @@ describe("end-of-season Clear", () => {
     });
 
     it.each([
-      ["answers", (look) => look.resolve(PICTURE)],
+      ["answers", (look) => look.resolve({ ...PICTURE, campers: 999 })],
       ["fails", (look) => look.reject(new Error("offline"))]
     ])(
       "ELECT-5.17: a second look overtaken, that %s late, changes nothing of the newer one",
@@ -716,6 +716,8 @@ describe("end-of-season Clear", () => {
         late(look);
         await flush();
         await flush();
+        // The old picture is never drawn.
+        expect(scopes(element)).not.toMatch(/999/);
         expect(go(element).disabled).toBe(false);
         expect(error(element)).toBe(PARTLY);
       }
@@ -739,6 +741,140 @@ describe("end-of-season Clear", () => {
       $(element, '[data-id="clear-cancel"]').click();
       await flush();
       expect(pop2(element)).toBeNull();
+    });
+
+    const pickScope = async (element, key) => {
+      $(element, `button[data-scope="${key}"]`).click();
+      await flush();
+    };
+    const reopen = async (element) => {
+      cancel(element).click();
+      await flush();
+      clearPicture.mockResolvedValueOnce(PICTURE);
+      $(element, '[data-id="clear-open"]').click();
+      await flush();
+    };
+    /** Week 1 cleared in part, its second look failed. */
+    const lookFailed = async () => {
+      const made = await clearedInPart();
+      made.look.reject(new Error("offline"));
+      await flush();
+      await flush();
+      return made;
+    };
+
+    it("ELECT-5.17: another scope picked after a failed look: what went for Week 1 is never said of it", async () => {
+      const { element } = await lookFailed();
+      await pickScope(element, "season");
+      expect(error(element)).toBeNull();
+      clearPicture.mockResolvedValueOnce(PICTURE);
+      go(element).click();
+      await flush();
+      await flush();
+      expect(scopes(element)).toMatch(/week/i);
+      expect(error(element)).toBeNull();
+      expect(clearElectives).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ["answers", (retry) => retry.resolve(PICTURE), null],
+      [
+        "fails",
+        (retry) => retry.reject({ body: { message: "Offline." } }),
+        "Couldn't draw the season. Offline."
+      ]
+    ])(
+      "ELECT-5.17: another scope picked while a retry is loading, which then %s: what went isn't said of it",
+      async (_, end, said) => {
+        const { element } = await lookFailed();
+        const retry = {};
+        clearPicture.mockReturnValueOnce(
+          new Promise((resolve, reject) => {
+            Object.assign(retry, { resolve, reject });
+          })
+        );
+        go(element).click();
+        await flush();
+        await pickScope(element, "season");
+        end(retry);
+        await flush();
+        await flush();
+        expect(error(element)).toBe(said);
+      }
+    );
+
+    it("ELECT-5.17: another scope picked after the second look: what went neither stays nor returns", async () => {
+      const { element, look } = await clearedInPart();
+      look.resolve(PICTURE);
+      await flush();
+      expect(error(element)).toBe(PARTLY);
+      await pickScope(element, "season");
+      expect(error(element)).toBeNull();
+      await pickScope(element, "w1");
+      expect(error(element)).toBeNull();
+    });
+
+    it("ELECT-5.17: a retry overtaken by Cancel and reopening, that then fails, says nothing", async () => {
+      const { element } = await lookFailed();
+      let fail;
+      clearPicture.mockReturnValueOnce(
+        new Promise((resolve, reject) => {
+          fail = reject;
+        })
+      );
+      go(element).click();
+      await flush();
+      await reopen(element);
+      fail(new Error("offline"));
+      await flush();
+      await flush();
+      expect(error(element)).toBeNull();
+      expect(scopes(element)).toMatch(/week/i);
+    });
+
+    it("ELECT-5.17: reopened after a failed look, the first Clear clears", async () => {
+      const { element } = await lookFailed();
+      await reopen(element);
+      await pickScope(element, "w1");
+      go(element).click();
+      await flush();
+      expect(clearElectives).toHaveBeenCalledTimes(2);
+    });
+
+    it("ELECT-5.17: a background Clear's end that overtakes a second look, and can't draw the season, leaves Clear to look again", async () => {
+      jest.useFakeTimers();
+      try {
+        const element = await open();
+        await pickScope(element, "w1");
+        clearElectives.mockResolvedValueOnce({
+          runs: 0,
+          campers: 0,
+          picture: withWeekOne({ done: 0, total: 9000 })
+        });
+        clearPicture.mockResolvedValue(withWeekOne({ done: 0, total: 9000 }));
+        go(element).click();
+        await flush();
+        await reopen(element);
+        await pickScope(element, "w1");
+        clearElectives.mockResolvedValueOnce({
+          runs: 0,
+          campers: 3000,
+          campersLeft: 1500
+        });
+        // The second look never comes back; the background Clear ends, and its own look fails.
+        clearPicture
+          .mockReset()
+          .mockReturnValueOnce(new Promise(() => {}))
+          .mockResolvedValueOnce({ ...PICTURE, weeks: [] })
+          .mockRejectedValue(new Error("offline"));
+        go(element).click();
+        await flush();
+        jest.advanceTimersByTime(3000);
+        for (let i = 0; i < 6; i++) await flush();
+        expect(go(element).disabled).toBe(false);
+      } finally {
+        jest.useRealTimers();
+      }
     });
 
     it("ELECT-5.17: too many campers for one go: those cleared are said, and Clear is pressed again for the rest, the last press saying it is done", async () => {

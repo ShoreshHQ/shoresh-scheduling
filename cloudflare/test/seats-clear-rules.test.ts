@@ -483,6 +483,16 @@ describe("ELECT-5.17: a Clear too large for one request, with no seats to carry 
     void at.clear.clear();
     assert.equal((at.next("clear").sent as { stamp: string }).stamp, "def");
   });
+  it("what went belongs to the scope it was said of: another picked, it neither stays nor returns", async () => {
+    const at = await clearing();
+    at.clear.pick("w1");
+    void at.clear.clear();
+    await at.next("clear").answer(PART);
+    at.clear.pick(SEASON);
+    assert.equal(at.panel()?.problem, null);
+    await at.next("picture").answer(PICTURE);
+    assert.equal(at.panel()?.problem, null);
+  });
   it("left meanwhile, the seats screen says it, by the season's name once elsewhere", async () => {
     const at = await clearing();
     void at.clear.clear();
