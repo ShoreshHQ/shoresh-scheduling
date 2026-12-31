@@ -3,7 +3,9 @@
  * Cloudflare keeps a history of the camp's object and restores the whole of it, the list of people
  * included, when the object next starts.
  *
- * The way to reverse a restore is kept first, in a second object that the restore doesn't touch.
+ * The way to reverse a restore is kept first, in a second object that the restore doesn't touch. The
+ * camp's object asks for the restore and restarts itself in one step (camp.ts), so no restore is ever
+ * left waiting for some later restart to do it.
  *
  * A restored camp can't be saved over from a page that saw something later: weeks and seasons have
  * revisions never repeated, and the whole camp's is at least the time of its save (kept-camp.ts). Once
@@ -24,10 +26,18 @@ export interface History {
   onNextSessionRestoreBookmark(bookmark: string): Promise<string>;
 }
 
-/** A way back that was kept: what to send as `undo`, and when it was asked for. */
-export interface Reverse {
+/** A way back as it is first kept, before the restore is asked for. */
+export interface Asked {
+  /** One request's own, so that two at the same moment are both kept. */
+  readonly id: string;
   readonly at: string;
+  /** What to send as `undo`. */
   readonly undo: string;
+}
+
+/** `done` once the history took the request; until then nobody knows whether the camp went back. */
+export interface Reverse extends Asked {
+  readonly done: boolean;
 }
 
 /** The parts of an object's storage that hold them. */
@@ -39,29 +49,81 @@ export interface Shelf {
 const REVERSES = "reverses";
 /** How many are kept: none is of use after 30 days, and nobody goes back this often. */
 const MOST_KEPT = 50;
+const UNDER_WAY = "underWay";
+/** A restore takes seconds. One that died lets the next through after this. */
+const HELD_FOR = 2 * 60 * 1000;
+
+interface Claim {
+  readonly id: string;
+  readonly until: number;
+}
+
+/**
+ * Takes the one turn at putting the camp back; false while another has it. An object takes nothing
+ * else in between reading its storage and writing it, so two can't both get it.
+ */
+export async function claim(
+  shelf: Shelf,
+  id: string,
+  now: number
+): Promise<boolean> {
+  const held = await shelf.get<Claim | null>(UNDER_WAY);
+  if (held && held.until > now) {
+    return false;
+  }
+  await shelf.put(UNDER_WAY, { id, until: now + HELD_FOR });
+  return true;
+}
+
+/** Lets the turn go, unless another has taken it since. */
+export async function release(shelf: Shelf, id: string): Promise<void> {
+  const held = await shelf.get<Claim | null>(UNDER_WAY);
+  if (held?.id === id) {
+    await shelf.put(UNDER_WAY, null);
+  }
+}
 
 /** The newest first. */
 export async function keptReverses(shelf: Shelf): Promise<Reverse[]> {
   return (await shelf.get<Reverse[]>(REVERSES)) ?? [];
 }
 
-/** One asked for at the same moment takes its place; no earlier one is written over. */
-export async function keepReverse(
-  shelf: Shelf,
-  reverse: Reverse
-): Promise<void> {
-  const others = (await keptReverses(shelf)).filter(
-    ({ at }) => at !== reverse.at
+export async function keepReverse(shelf: Shelf, asked: Asked): Promise<void> {
+  const earlier = await keptReverses(shelf);
+  await shelf.put(
+    REVERSES,
+    [{ ...asked, done: false }, ...earlier].slice(0, MOST_KEPT)
   );
-  await shelf.put(REVERSES, [reverse, ...others].slice(0, MOST_KEPT));
+}
+
+/** The history took it: `undo` is now the exact moment the camp will leave. */
+export async function reverseDone(
+  shelf: Shelf,
+  id: string,
+  undo: string
+): Promise<void> {
+  const all = await keptReverses(shelf);
+  await shelf.put(
+    REVERSES,
+    all.map((one) => (one.id === id ? { ...one, undo, done: true } : one))
+  );
+}
+
+/** The history refused it, so there is nothing to go back from: using it would only lose saves. */
+export async function forgetReverse(shelf: Shelf, id: string): Promise<void> {
+  const all = await keptReverses(shelf);
+  await shelf.put(
+    REVERSES,
+    all.filter((one) => one.id !== id)
+  );
 }
 
 export class WayBack {
   readonly #storage: DurableObjectStorage;
   readonly #history: () => History;
   readonly #stop: () => void;
-  /** A restore was asked for and this object hasn't started again since. */
-  #waiting = false;
+  /** A restore has been asked for, and this object must not answer anything else. */
+  #armed = false;
 
   constructor(
     storage: DurableObjectStorage,
@@ -89,21 +151,24 @@ export class WayBack {
     }
   }
 
-  /** Asks for the restore, and gives the bookmark that reverses it exactly; null when refused. */
-  async restore(target: string): Promise<string | null> {
+  /**
+   * Asks for the restore, and gives the bookmark that reverses it exactly; null when refused. The
+   * caller stops the object next, whichever it was: a restore asked for is done at the next start,
+   * however long off that is, and everything saved until then would go with it.
+   */
+  async arm(target: string): Promise<string | null> {
+    this.#armed = true;
     try {
-      const before = await this.#history().onNextSessionRestoreBookmark(target);
-      this.#waiting = true;
-      return before;
+      return await this.#history().onNextSessionRestoreBookmark(target);
     } catch (error) {
       logFailure("The camp's history could not be asked to go back", error);
       return null;
     }
   }
 
-  /** Stops an object still waiting for its restore, so that the call that asked fails. */
-  restartIfWaiting(): void {
-    if (this.#waiting) {
+  /** Restarts an armed object, so that the call that reached it fails instead of being answered. */
+  stopIfArmed(): void {
+    if (this.#armed) {
       this.#stop();
     }
   }

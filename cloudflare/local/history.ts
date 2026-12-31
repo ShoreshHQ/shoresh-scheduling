@@ -8,10 +8,26 @@
 
 import type { History } from "../src/storage/go-back.ts";
 
+/** An object's storage with what the stand-in needs of it beyond its tables. */
+type Records = DurableObjectStorage & {
+  readonly kv: {
+    list(): Iterable<[string, unknown]>;
+    put(key: string, value: unknown): void;
+    delete(key: string): boolean;
+  };
+  sync(): Promise<void>;
+};
+
 interface Kept {
   readonly name: string;
   readonly made: string;
   readonly rows: Record<string, SqlStorageValue>[];
+}
+
+/** An object's whole records: its tables, and what it keeps by key. */
+interface Copy {
+  readonly tables: Kept[];
+  readonly keyed: [string, unknown][];
 }
 
 function prepared(sql: SqlStorage): void {
@@ -22,8 +38,11 @@ function prepared(sql: SqlStorage): void {
   );
 }
 
-/** Ways an object can be made to fail: after its restore, or at keeping a way back. */
-export type Failing = "after-restore" | "keeping";
+/**
+ * Ways an object can be made to fail: after its restore; at keeping a way back, or at letting go of
+ * its claim; or by being slow to answer once asked for a restore.
+ */
+export type Failing = "after-restore" | "keeping" | "releasing" | "slow";
 
 /** Every table of the camp's, with how it was made. */
 function tablesOf(sql: SqlStorage): { name: string; made: string }[] {
@@ -35,21 +54,24 @@ function tablesOf(sql: SqlStorage): { name: string; made: string }[] {
     .toArray();
 }
 
-/** Keeps every table as it is now, and names that moment. */
-export function keepCopy(storage: DurableObjectStorage, at: number): string {
+/** Keeps every record as it is now, and names that moment. */
+export function keepCopy(storage: Records, at: number): string {
   const { sql } = storage;
   prepared(sql);
-  const tables: Kept[] = tablesOf(sql).map(({ name, made }) => ({
-    name,
-    made,
-    rows: sql.exec(`SELECT * FROM "${name}"`).toArray()
-  }));
+  const copy: Copy = {
+    tables: tablesOf(sql).map(({ name, made }) => ({
+      name,
+      made,
+      rows: sql.exec(`SELECT * FROM "${name}"`).toArray()
+    })),
+    keyed: [...storage.kv.list()]
+  };
   const bookmark = crypto.randomUUID();
   sql.exec(
     `INSERT INTO "standInCopy" VALUES (?, ?, ?)`,
     bookmark,
     at,
-    JSON.stringify(tables)
+    JSON.stringify(copy)
   );
   return bookmark;
 }
@@ -65,7 +87,7 @@ export function askedOfHistory(storage: DurableObjectStorage): string[] {
     .map(({ asked }) => asked);
 }
 
-export function standInHistory(storage: DurableObjectStorage): History {
+export function standInHistory(storage: Records): History {
   const { sql } = storage;
   prepared(sql);
   const note = (asked: string): void => {
@@ -96,13 +118,19 @@ export function standInHistory(storage: DurableObjectStorage): History {
       }
       const before = keepCopy(storage, Date.now());
       sql.exec(`INSERT INTO "standInNext" VALUES (?)`, bookmark);
-      return Promise.resolve(before);
+      // Written before the answer, so a stop right after can't lose what was asked.
+      return storage.sync().then(async () => {
+        if (fails(storage, "slow")) {
+          await new Promise((done) => setTimeout(done, 1500));
+        }
+        return before;
+      });
     }
   };
 }
 
 /** Does a restore that was asked for. Called as the camp starts, before anything reads it. */
-export function restoreWaiting(storage: DurableObjectStorage): boolean {
+export function restoreWaiting(storage: Records): boolean {
   const { sql } = storage;
   // No tables of its own in a camp nobody asked it about: a test counts the camp's tables.
   const asked = sql
@@ -118,13 +146,22 @@ export function restoreWaiting(storage: DurableObjectStorage): boolean {
     return false;
   }
   storage.transactionSync(() => {
-    const [copy] = sql
+    const [found] = sql
       .exec<{ tables: string }>(
         `SELECT "tables" FROM "standInCopy" WHERE "bookmark" = ?`,
         next.bookmark
       )
       .toArray();
-    const kept = JSON.parse(copy?.tables ?? "[]") as Kept[];
+    if (found === undefined) {
+      throw new Error("the copy to restore has gone");
+    }
+    const { tables: kept, keyed } = JSON.parse(found.tables) as Copy;
+    for (const [key] of [...storage.kv.list()]) {
+      storage.kv.delete(key);
+    }
+    for (const [key, value] of keyed) {
+      storage.kv.put(key, value);
+    }
     sql.exec("PRAGMA defer_foreign_keys = ON");
     const now = tablesOf(sql);
     // Emptied before any is dropped, so nothing is left pointing at a row that has gone.

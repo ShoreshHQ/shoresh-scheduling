@@ -17,7 +17,7 @@ import {
 } from "../../../screens/records/shape.ts";
 import type { Person } from "../access/people.ts";
 import { logFailure } from "../log.ts";
-import type { GoingTo, Reverse } from "../storage/go-back.ts";
+import type { Asked, GoingTo, Reverse } from "../storage/go-back.ts";
 import { bytesOf } from "./body.ts";
 import { HEADERS, refusal, refusalInWords } from "./replies.ts";
 
@@ -25,9 +25,12 @@ import { HEADERS, refusal, refusalInWords } from "./replies.ts";
 const MOST_BACK = 30 * 24 * 60 * 60 * 1000;
 /** A request is one time or one bookmark. */
 const MOST_BYTES = 1000;
-/** The first stops the camp; the next finds it put back. The rest are for one that didn't answer. */
+/** For a camp that doesn't answer while it restarts. */
 const TRIES = 4;
 
+/** What a restore undoes, said wherever one happened or may have. */
+const UNDONE =
+  "Everything saved since that time is gone. The list of people went back too: anyone removed since then can get in again, and anyone added since then can't.";
 /** A date and a time with its zone, such as `2026-07-06T14:30:00Z`: without one it could be any hour. */
 const moment: Shape<string> = (value, at) => {
   const read = matching(
@@ -81,14 +84,17 @@ function goingTo(body: string): GoingTo | "list" | Response {
 /** The camp's object, as this address reaches it (storage/camp.ts). */
 interface Reached {
   findPoint(to: GoingTo): Promise<{ target: string; now: string } | null>;
-  goBackTo(bookmark: string): Promise<string | null>;
+  /** Never returns: the object restarts, and the way back `id` names says what happened. */
+  goBackTo(bookmark: string, id: string): Promise<void>;
   /** False when the camp is back but this Shoresh can't read it. */
   finishGoingBack(person: Person): Promise<boolean>;
 }
 
 /** The object that holds the ways back (storage/camp.ts, `theWayBack`). */
 interface Ways {
-  keepReverse(reverse: Reverse): Promise<void>;
+  claim(id: string, now: number): Promise<boolean>;
+  release(id: string): Promise<void>;
+  keepReverse(asked: Asked): Promise<void>;
   keptReverses(): Promise<Reverse[]>;
 }
 
@@ -97,6 +103,7 @@ export interface Back {
   /** `GO_BACK` (settings.ts). */
   readonly setting: string | undefined;
   readonly owner: string;
+  readonly now: () => number;
   /** The camp anew each time: a stopped object's stub can't be used again. */
   readonly camp: () => Reached;
   readonly ways: () => Ways;
@@ -109,6 +116,98 @@ const cantGoThere = (): Response =>
     "Shoresh can't put the camp back to then. Nothing was changed."
   );
 
+const cantKeepWayBack = (error: unknown): Response => {
+  logFailure("A way back could not be kept", error);
+  return refusalInWords(
+    503,
+    "cantKeepWayBack",
+    "Shoresh couldn't keep a way back, so it changed nothing. Try again."
+  );
+};
+
+const cantTell = (undo: string): Response =>
+  Response.json(
+    {
+      failure: {
+        kind: "unexplained",
+        words: `Shoresh can't tell whether the camp was put back. Open it and look. If it was: ${UNDONE} Sending the reverse below takes it back.`
+      },
+      reverse: { undo }
+    },
+    { status: 500, headers: HEADERS }
+  );
+
+/** Puts the camp back, having the one turn at it. */
+async function putBack(
+  to: GoingTo,
+  id: string,
+  person: Person,
+  { now, camp, ways }: Back
+): Promise<Response> {
+  const found = await camp().findPoint(to);
+  if (found === null) {
+    return cantGoThere();
+  }
+  // Kept before anything is restored: if no answer ever reaches the owner, the way back is there.
+  try {
+    await ways().keepReverse({
+      id,
+      at: new Date(now()).toISOString(),
+      undo: found.now
+    });
+  } catch (error) {
+    return cantKeepWayBack(error);
+  }
+  let failed: unknown;
+  try {
+    await camp().goBackTo(found.target, id);
+  } catch (error) {
+    // The object stopping, as meant, or the call not getting there: the way back says which.
+    failed = error;
+  }
+  let kept: Reverse | undefined;
+  try {
+    kept = (await ways().keptReverses()).find((one) => one.id === id);
+  } catch (error) {
+    logFailure("What happened to a way back could not be read", error);
+    return cantTell(found.now);
+  }
+  if (kept === undefined) {
+    return cantGoThere();
+  }
+  // Tried even when nobody knows whether it went back: new revisions do no harm.
+  let read: boolean | undefined;
+  for (let tries = 0; read === undefined && tries < TRIES; tries++) {
+    try {
+      read = await camp().finishGoingBack(person);
+    } catch (error) {
+      failed = error;
+    }
+  }
+  if (!kept.done || read === undefined) {
+    logFailure("Whether the camp was put back can't be told", failed);
+    return cantTell(kept.undo);
+  }
+  console.warn("The camp was put back to an earlier moment");
+  const reverse = { undo: kept.undo };
+  return read
+    ? Response.json(
+        { answer: { reverse, words: `The camp was put back. ${UNDONE}` } },
+        { headers: HEADERS }
+      )
+    : Response.json(
+        {
+          failure: {
+            kind: "refused",
+            problem: { says: "stillCantRead" },
+            words: `The camp was put back, and this Shoresh still can't read it. ${UNDONE} Choose an earlier time.`
+          },
+          reverse
+        },
+        { status: 409, headers: HEADERS }
+      );
+}
+
 /**
  * `POST /camp/go-back`: `{"to": "2026-07-06T14:30:00Z"}`, the `reverse` an earlier one answered, or
  * `{"list": true}` for every way back that was kept, should an answer have been lost.
@@ -116,8 +215,9 @@ const cantGoThere = (): Response =>
 export async function goBack(
   request: Request,
   person: Person,
-  { setting, owner, camp, ways }: Back
+  back: Back
 ): Promise<Response> {
+  const { setting, owner, now, ways } = back;
   if (setting !== "on") {
     return refusalInWords(
       403,
@@ -141,72 +241,35 @@ export async function goBack(
     return to;
   }
   if (to === "list") {
+    const all = await ways().keptReverses();
     return Response.json(
-      { answer: { reverses: await ways().keptReverses() } },
+      {
+        answer: {
+          reverses: all.map(({ at, undo, done }) => ({ at, undo, done }))
+        }
+      },
       { headers: HEADERS }
     );
   }
-  const found = await camp().findPoint(to);
-  if (found === null) {
-    return cantGoThere();
-  }
-  // Kept before anything is restored: if no answer ever reaches the owner, the way back is there.
-  const at = new Date().toISOString();
+  const id = crypto.randomUUID();
   try {
-    await ways().keepReverse({ at, undo: found.now });
+    if (!(await ways().claim(id, now()))) {
+      return refusalInWords(
+        409,
+        "goingBackNow",
+        "The camp is already being put back. Wait two minutes, then open it and look."
+      );
+    }
   } catch (error) {
-    logFailure("A way back could not be kept", error);
-    return refusalInWords(
-      503,
-      "cantKeepWayBack",
-      "Shoresh couldn't keep a way back, so it changed nothing. Try again."
-    );
+    return cantKeepWayBack(error);
   }
-  const undo = await camp().goBackTo(found.target);
-  if (undo === null) {
-    return cantGoThere();
-  }
-  const reverse = { undo };
-  // The exact moment, in place of the one just before it.
   try {
-    await ways().keepReverse({ at, undo });
-  } catch (error) {
-    logFailure("The exact way back could not be kept", error);
-  }
-  let failed: unknown;
-  for (let tries = 0; tries < TRIES; tries++) {
+    return await putBack(to, id, person, back);
+  } finally {
     try {
-      const read = await camp().finishGoingBack(person);
-      console.warn("The camp was put back to an earlier moment");
-      return read
-        ? Response.json({ answer: { reverse } }, { headers: HEADERS })
-        : Response.json(
-            {
-              failure: {
-                kind: "refused",
-                problem: { says: "stillCantRead" },
-                words:
-                  "The camp was put back, and this Shoresh still can't read it. Choose an earlier time."
-              },
-              reverse
-            },
-            { status: 409, headers: HEADERS }
-          );
+      await ways().release(id);
     } catch (error) {
-      // The first is the object stopping, as meant.
-      failed = error;
+      logFailure("The turn at putting the camp back wasn't let go", error);
     }
   }
-  logFailure("The camp did not come back from being put back", failed);
-  return Response.json(
-    {
-      failure: {
-        kind: "unexplained",
-        words:
-          "Shoresh can't tell whether the camp was put back. Open it and look. Sending the reverse below takes it back."
-      },
-      reverse
-    },
-    { status: 500, headers: HEADERS }
-  );
 }

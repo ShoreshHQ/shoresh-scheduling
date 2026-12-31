@@ -28,7 +28,7 @@ import { migrate } from "../src/storage/migrations.ts";
 import type { Listed, Person } from "../src/access/people.ts";
 import { answering, ROUTES } from "../src/requests/requests.ts";
 import type { Env } from "../src/settings.ts";
-import type { GoingTo, History, Reverse } from "../src/storage/go-back.ts";
+import type { Asked, GoingTo, History } from "../src/storage/go-back.ts";
 import type { Statement } from "./tables.ts";
 
 class LocalCamp extends Camp {
@@ -53,11 +53,32 @@ class LocalCamp extends Camp {
     return super.finishGoingBack(person);
   }
 
-  override async keepReverse(reverse: Reverse): Promise<void> {
+  override async keepReverse(reverse: Asked): Promise<void> {
     if (fails(this.ctx.storage, "keeping")) {
       throw new Error("the way back can't be kept");
     }
     await super.keepReverse(reverse);
+  }
+
+  override async release(id: string): Promise<void> {
+    if (fails(this.ctx.storage, "releasing")) {
+      throw new Error("the claim is never let go");
+    }
+    await super.release(id);
+  }
+
+  /** Each made-up camp has its own second object, as the Worker's wrapper below names it. */
+  protected override ways(): DurableObjectStub<LocalCamp> {
+    const { CAMP } = this.env as LocalEnv;
+    return CAMP.getByName(`${this.ctx.id.name ?? ""}.way-back`);
+  }
+
+  kvPut(value: string): void {
+    this.ctx.storage.kv.put("kept-by-key", value);
+  }
+
+  kvGet(): string {
+    return String(this.ctx.storage.kv.get("kept-by-key"));
   }
 
   /** Stands in for Cloudflare's history (history.ts). */
@@ -197,6 +218,11 @@ async function local(
     case "start-at":
       await camp.startAt(Number(await request.text()));
       return new Response("done");
+    case "kv-put":
+      await camp.kvPut(await request.text());
+      return new Response("done");
+    case "kv-get":
+      return new Response(await camp.kvGet());
     case "keep-now":
       await camp.keepNow();
       return new Response("done");
@@ -216,30 +242,50 @@ async function local(
 
 /**
  * Stands in for the camp's binding: the made-up camp this request is about, under the one name the
- * Worker may ask for, with the made-up people in place of its list when there are some.
+ * Worker may ask for, with the made-up people in place of its list when there are some. `cut` loses
+ * the connection to the camp before or after it is asked to go back, for good; "the-ask" loses that
+ * one call alone.
  */
 function onlyThe(
   made: () => DurableObjectStub<LocalCamp>,
   madeWayBack: () => DurableObjectStub<LocalCamp>,
-  madeUp: string | undefined
+  madeUp: string | undefined,
+  cut: string | null
 ): LocalEnv["CAMP"] {
   const reached = (): unknown => {
     const camp = made();
-    return madeUp === undefined
-      ? camp
-      : {
-          read: (request: string) => camp.read(request),
-          save: (request: string, person: Person) => camp.save(request, person),
-          readWhole: (request: string) => camp.readWhole(request),
-          saveWhole: (request: string, person: Person) =>
-            camp.saveWhole(request, person),
-          setup: (action: SetupAction, request: string, person: Person) =>
-            camp.setup(action, request, person),
-          findPoint: (to: GoingTo) => camp.findPoint(to),
-          goBackTo: (bookmark: string) => camp.goBackTo(bookmark),
-          finishGoingBack: (person: Person) => camp.finishGoingBack(person),
-          people: () => Promise.resolve(JSON.parse(madeUp) as Listed[])
-        };
+    const lost = (): Promise<never> =>
+      Promise.reject(new Error("the connection to the camp was lost"));
+    return {
+      read: (request: string) => camp.read(request),
+      save: (request: string, person: Person) => camp.save(request, person),
+      readWhole: (request: string) => camp.readWhole(request),
+      saveWhole: (request: string, person: Person) =>
+        camp.saveWhole(request, person),
+      setup: (action: SetupAction, request: string, person: Person) =>
+        camp.setup(action, request, person),
+      findPoint: (to: GoingTo) => camp.findPoint(to),
+      goBackTo: async (bookmark: string, id: string) => {
+        if (cut === null) {
+          await camp.goBackTo(bookmark, id);
+          return;
+        }
+        if (cut === "after-arming") {
+          await Promise.resolve(camp.goBackTo(bookmark, id)).catch(
+            () => undefined
+          );
+        }
+        await lost();
+      },
+      finishGoingBack: (person: Person) =>
+        cut === null || cut === "the-ask"
+          ? camp.finishGoingBack(person)
+          : lost(),
+      people: () =>
+        madeUp === undefined
+          ? camp.people()
+          : Promise.resolve(JSON.parse(madeUp) as Listed[])
+    };
   };
   return {
     getByName: (name: string) => {
@@ -284,7 +330,8 @@ export default {
       CAMP: onlyThe(
         () => env.CAMP.getByName(named ?? "camp"),
         () => env.CAMP.getByName(`${named ?? "camp"}.way-back`),
-        env.LOCAL_PEOPLE
+        env.LOCAL_PEOPLE,
+        request.headers.get("x-local-cut")
       )
     });
   }

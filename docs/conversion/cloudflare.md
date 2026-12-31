@@ -208,23 +208,37 @@ owner named in the settings**, not other admins. Everything done since the chose
 
    A Shoresh that lives under a base path has it before `/camp/go-back`.
 
-3. The answer, `{"answer":{"reverse":{"undo":"…"}}}`, is how to take it back: sending `{"undo":"…"}` to the
-   same address puts back what was just taken away, within the same 30 days.
+3. The answer, `{"answer":{"reverse":{"undo":"…"},"words":"…"}}`, says in `words` what was undone and
+   holds how to take it back: sending `{"undo":"…"}` to the same address puts back what was just taken
+   away, within the same 30 days.
 4. A page opened before is refused at its next save, and has to read the camp again.
+
+One at a time: a second request made while one is under way is refused. One that died lets the next
+through after two minutes. A save or a read that arrives while the camp is going back fails, and has to be
+sent again.
 
 **If an answer is lost,** send `{"list": true}`. Before anything is restored, Shoresh keeps the way back in
 a second object, `way-back`, which no restore of the camp touches, and changes nothing if it can't. The
-list is newest first, each with when it was asked for (`at`) and its `undo`. It agrees with the upkeep
-design (`docs/conversion/ai-install.md`, section 6, on `design/ai-install`), whose note lives there too.
+list is newest first, each with when it was asked for (`at`), its `undo`, and `done`. A request Cloudflare
+refused is not listed. `done: false` means Shoresh never learned whether the camp went back: open it and
+look. **After a request that was sent twice, take the older entry**: the newer one leads back only to where
+the first had already put the camp. The list agrees with the upkeep design
+(`docs/conversion/ai-install.md`, section 6, on `design/ai-install`), whose note lives there too.
 
 What Cloudflare says, and what it means here:
 
 - The time must be within the last 30 days, and the bookmark it gives is for "approximately" that
   time ([storage API, point in time recovery](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/#pitr-point-in-time-recovery-api)).
-- The restore happens when the object next starts, so the Worker stops it (`ctx.abort()`), then asks
-  again with a new stub
-  ([abort](https://developers.cloudflare.com/durable-objects/api/state/#abort),
-  [a broken stub](https://developers.cloudflare.com/durable-objects/best-practices/error-handling/)).
+- The restore happens when the object next starts
+  ([storage API](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/#pitr-point-in-time-recovery-api)).
+  That page names no way to cancel one that has been asked for, and waiting for a later start would take
+  back everything saved until then. So the camp's object asks for it and restarts itself (`ctx.abort()`,
+  [abort](https://developers.cloudflare.com/durable-objects/api/state/#abort)) in one step, letting nothing
+  else reach it in between
+  ([blockConcurrencyWhile](https://developers.cloudflare.com/durable-objects/api/state/#blockconcurrencywhile)).
+  That call never returns, so the object first notes in `way-back` what happened; the Worker reads it there
+  and asks again with a new stub
+  ([a broken stub](https://developers.cloudflare.com/durable-objects/best-practices/error-handling/)).
   Only then does it give everything new revisions: written any earlier, they would go back too.
 - No page can save over a restored camp with something it saw later, whether or not that second call gets
   through: weeks and seasons have revisions never repeated, and the whole camp's revision is at least the

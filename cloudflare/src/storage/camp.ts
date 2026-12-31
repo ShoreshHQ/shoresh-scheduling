@@ -24,9 +24,14 @@ import {
 import { CampWeeks } from "./camp-week.ts";
 import { core } from "../core/engine.ts";
 import {
+  claim,
+  forgetReverse,
   keepReverse,
   keptReverses,
+  release,
+  reverseDone,
   WayBack,
+  type Asked,
   type GoingTo,
   type History,
   type Reverse
@@ -142,15 +147,36 @@ export class Camp extends DurableObject {
 
   /** The steps of putting the camp back (go-back.ts). None waits for its tables to be read. */
   findPoint(to: GoingTo): Promise<{ target: string; now: string } | null> {
+    this.#back.stopIfArmed();
     return this.#back.find(to);
   }
 
-  goBackTo(bookmark: string): Promise<string | null> {
-    return this.#back.restore(bookmark);
+  /**
+   * Asks for the restore and restarts, so the call never returns: the way back `id` names says what
+   * happened. Nothing else reaches the object in between.
+   */
+  async goBackTo(bookmark: string, id: string): Promise<void> {
+    await this.ctx.blockConcurrencyWhile(async () => {
+      const before = await this.#back.arm(bookmark);
+      try {
+        const ways = this.ways();
+        await (before === null
+          ? ways.forgetReverse(id)
+          : ways.reverseDone(id, before));
+      } catch (error) {
+        logFailure("What happened to a way back could not be kept", error);
+      }
+      this.#back.stopIfArmed();
+    });
+  }
+
+  /** The object that keeps the ways back; local/worker.ts has one for each made-up camp. */
+  protected ways(): DurableObjectStub<Camp> {
+    return theWayBack(this.env as { CAMP: DurableObjectNamespace<Camp> });
   }
 
   finishGoingBack(person: Person): boolean {
-    this.#back.restartIfWaiting();
+    this.#back.stopIfArmed();
     if (this.#state() !== "ready") {
       return false;
     }
@@ -159,8 +185,24 @@ export class Camp extends DurableObject {
   }
 
   /** For the second object alone (theWayBack): the ways back, where no restore of the camp reaches. */
-  keepReverse(reverse: Reverse): Promise<void> {
-    return keepReverse(this.ctx.storage, reverse);
+  claim(id: string, now: number): Promise<boolean> {
+    return claim(this.ctx.storage, id, now);
+  }
+
+  release(id: string): Promise<void> {
+    return release(this.ctx.storage, id);
+  }
+
+  keepReverse(asked: Asked): Promise<void> {
+    return keepReverse(this.ctx.storage, asked);
+  }
+
+  reverseDone(id: string, undo: string): Promise<void> {
+    return reverseDone(this.ctx.storage, id, undo);
+  }
+
+  forgetReverse(id: string): Promise<void> {
+    return forgetReverse(this.ctx.storage, id);
   }
 
   keptReverses(): Promise<Reverse[]> {
@@ -169,6 +211,7 @@ export class Camp extends DurableObject {
 
   /** Everyone on the camp's list; null when it can't be read. */
   people(): Listed[] | null {
+    this.#back.stopIfArmed();
     if (this.#state() !== "ready") {
       return null;
     }
@@ -197,6 +240,8 @@ export class Camp extends DurableObject {
     shape: Shape<T>,
     work: (asked: T) => Answer<object>
   ): string {
+    // A save that was still being worked out when a restore was asked for.
+    this.#back.stopIfArmed();
     const tables = this.#state();
     if (tables !== "ready") {
       return JSON.stringify(

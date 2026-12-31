@@ -233,6 +233,7 @@ async function respond<E extends Env>(
     back: {
       setting: env.GO_BACK,
       owner: settings.owner,
+      now: () => place.now(request),
       camp: () => theCamp(env),
       ways: () => theWayBack(env)
     }

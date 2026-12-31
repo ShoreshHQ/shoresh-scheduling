@@ -10,6 +10,11 @@ import { changeOf, put } from "../../screens/records/test/setup-cases.ts";
 import type { LocalCamp } from "../local/camp.ts";
 import { benchCamp } from "../local/made-up.ts";
 import { OWNER, SCHEDULER } from "../local/server.ts";
+import {
+  keepReverse,
+  keptReverses,
+  type Shelf
+} from "../src/storage/go-back.ts";
 import { generated } from "./engine.ts";
 import { startPlace, weekOf, type Place } from "./place.ts";
 
@@ -50,8 +55,24 @@ async function ask(
 const goBack = (
   local: LocalCamp,
   body: object,
-  email = OWNER
-): ReturnType<typeof ask> => ask(local, email, "/camp/go-back", body);
+  email = OWNER,
+  headers: Record<string, string> = {}
+): ReturnType<typeof ask> => ask(local, email, "/camp/go-back", body, headers);
+
+/** The connection to the camp is lost, before or after it is asked to go back (local/worker.ts). */
+const cut = (
+  local: LocalCamp,
+  body: object,
+  where: "before-arming" | "after-arming" | "the-ask"
+): ReturnType<typeof ask> =>
+  goBack(local, body, OWNER, { "x-local-cut": where });
+
+/** What was undone, as each answer that may have undone it says. */
+function saysWhatWasUndone(text: string): void {
+  assert.match(text, /[Ee]verything saved since that time is gone/);
+  assert.match(text, /anyone removed since then can get in again/);
+  assert.match(text, /anyone added since then can't/);
+}
 
 async function door(local: LocalCamp, action: string): Promise<string> {
   const response = await local.send(`${place.server().url}/local/${action}`, {
@@ -142,11 +163,13 @@ async function fails(local: LocalCamp, how: string): Promise<void> {
 }
 
 /** The ways back Shoresh has kept, the newest first. */
-async function kept(local: LocalCamp): Promise<{ undo: string }[]> {
+async function kept(
+  local: LocalCamp
+): Promise<{ undo: string; done: boolean }[]> {
   const got = await goBack(local, { list: true });
   assert.equal(got.status, 200, got.text);
   const { answer } = JSON.parse(got.text) as {
-    answer: { reverses: { undo: string }[] };
+    answer: { reverses: { undo: string; done: boolean }[] };
   };
   return answer.reverses;
 }
@@ -158,6 +181,7 @@ describe("putting a camp back to how it was", () => {
     const got = await goBack(local, { to: then });
     assert.equal(got.status, 200, got.text);
     const asked = await askedOfHistory(local);
+    saysWhatWasUndone(got.text);
     assert.equal(asked.length, 2);
     assert.equal(asked[0], `time ${then}`);
     assert.match(asked[1] ?? "", /^restore /);
@@ -188,8 +212,20 @@ describe("putting a camp back to how it was", () => {
     assert.deepEqual((await whole(local)).campers, ["one", "two"]);
   });
 
-  it("isn't there until the setting turns it on, for the owner too", async () => {
-    const off = await startPlace();
+  const unset: [string, Record<string, string>][] = [
+    ["isn't set", {}],
+    ["says off", { GO_BACK: "off" }]
+  ];
+  for (const [what, settings] of unset) {
+    it(`isn't there while the setting ${what}, for the owner too`, async () => {
+      await refusedToEveryone(settings);
+    });
+  }
+
+  async function refusedToEveryone(
+    settings: Record<string, string>
+  ): Promise<void> {
+    const off = await startPlace(undefined, settings);
     try {
       const local = off.camp();
       await local.run({
@@ -218,7 +254,7 @@ describe("putting a camp back to how it was", () => {
     } finally {
       await off.stop();
     }
-  });
+  }
 
   it("refuses a time over 30 days ago, one still to come, and anything it can't read", async () => {
     const { local } = await made();
@@ -290,6 +326,7 @@ describe("putting a camp back to how it was", () => {
     await fails(local, "after-restore");
     const got = await goBack(local, { to: then });
     assert.equal(got.status, 500, got.text);
+    saysWhatWasUndone(got.text);
     assert.deepEqual((await whole(local)).campers, ["one"]);
     for (const next of ["a", "b", "c", "d"]) {
       await save(local, next);
@@ -312,7 +349,10 @@ describe("putting a camp back to how it was", () => {
     // And the same request sent again, as someone who heard nothing would.
     await goBack(local, { to: then });
     const ways = await kept(local);
-    assert.equal(ways.length, 2);
+    assert.deepEqual(
+      ways.map(({ done }) => done),
+      [true, true]
+    );
     const first = ways.at(-1);
     assert.ok(first);
     reverseOf(await goBack(local, { undo: first.undo }));
@@ -331,6 +371,114 @@ describe("putting a camp back to how it was", () => {
     assert.deepEqual(await askedOfHistory(local), [`time ${then}`]);
     await local.restart();
     assert.deepEqual((await whole(local)).campers, ["one", "two"]);
+  });
+
+  it("cut off right after asking, loses nothing saved afterwards", async () => {
+    const { local, then } = await made();
+    await save(local, "two");
+    const got = await cut(local, { to: then }, "after-arming");
+    assert.equal(got.status, 500, got.text);
+    await save(local, "three");
+    await local.restart();
+    assert.deepEqual((await whole(local)).campers, ["one", "three"]);
+    saysWhatWasUndone(got.text);
+  });
+
+  it("never answers a save while going back and then loses it", async () => {
+    const { local, then } = await made();
+    await save(local, "two");
+    const { revision } = await whole(local);
+    await fails(local, "slow");
+    const going = goBack(local, { to: then });
+    await wait(500);
+    const during = await ask(
+      local,
+      OWNER,
+      "/camp/save",
+      camper(revision, "during")
+    );
+    await going;
+    await local.restart();
+    const { campers } = await whole(local);
+    assert.ok(
+      during.status !== 200 || campers.includes("during"),
+      `${String(during.status)} ${campers.join()}`
+    );
+  });
+
+  it("refuses a second while one is under way", async () => {
+    const { local, then } = await made();
+    await save(local, "two");
+    await fails(local, "slow");
+    const both = await Promise.all([
+      goBack(local, { to: then }),
+      goBack(local, { to: then })
+    ]);
+    assert.deepEqual(both.map(({ status }) => status).toSorted(), [200, 409]);
+    assert.ok(both.some(({ says }) => says === "goingBackNow"));
+    assert.equal((await kept(local)).length, 1);
+  });
+
+  it("isn't blocked for ever by one that died", async () => {
+    const local = place.campNamed("died");
+    await local.put(camp);
+    await save(local, "one");
+    const then = await keptNow(local);
+    await fails(place.campNamed("died.way-back"), "releasing");
+    reverseOf(await goBack(local, { to: then }));
+    assert.equal((await goBack(local, { to: then })).says, "goingBackNow");
+    reverseOf(
+      await goBack(local, { to: then }, OWNER, {
+        "x-local-seconds-later": "121"
+      })
+    );
+  });
+
+  it("keeps no way back from one the history refused, and doesn't say it was done", async () => {
+    const { local } = await made();
+    const got = await goBack(local, { undo: "no such bookmark" });
+    assert.equal(got.says, "cantGoBackThere", got.text);
+    assert.match(got.text, /Nothing was changed/);
+    assert.deepEqual(await kept(local), []);
+    await save(local, "two");
+    await local.restart();
+    assert.deepEqual((await whole(local)).campers, ["one", "two"]);
+  });
+
+  it("kept the way back to where the camp left, should the answer never come", async () => {
+    const { local, then } = await made();
+    await save(local, "two");
+    assert.equal((await cut(local, { to: then }, "before-arming")).status, 500);
+    const [way] = await kept(local);
+    assert.ok(way);
+    assert.equal(way.done, false);
+    await save(local, "three");
+    reverseOf(await goBack(local, { undo: way.undo }));
+    assert.deepEqual((await whole(local)).campers, ["one", "two"]);
+  });
+
+  it("says it can't tell when the asking gets no answer, though the camp answers", async () => {
+    const { local, then } = await made();
+    await save(local, "two");
+    const got = await cut(local, { to: then }, "the-ask");
+    assert.equal(got.status, 500, got.text);
+    assert.match(got.text, /can't tell/);
+    assert.match(got.text, /"reverse":\{"undo":"/);
+    saysWhatWasUndone(got.text);
+    assert.deepEqual((await whole(local)).campers, ["one", "two"]);
+    assert.equal((await kept(local))[0]?.done, false);
+  });
+
+  it("never moves a camp's revision back, whatever the clock says", async () => {
+    const { local } = await made();
+    const ahead = Date.now() + 365 * DAY;
+    await local.run({
+      query: `UPDATE "keptCamp" SET "revision" = ?`,
+      values: [ahead]
+    });
+    const then = await keptNow(local);
+    reverseOf(await goBack(local, { to: then }));
+    assert.ok((await whole(local)).revision > ahead);
   });
 
   it("does not do again a save it took back, when that save is sent again", async () => {
@@ -479,6 +627,42 @@ describe("putting back a camp that can't be read", () => {
     await local.restart();
     const got = await goBack(local, { to: await keptNow(local) });
     assert.equal(got.says, "stillCantRead", got.text);
+    saysWhatWasUndone(got.text);
     assert.match(got.text, /"reverse":\{"undo":"/);
   });
+});
+
+it("puts an object's key-value records back too, as Cloudflare does (the stand-in)", async () => {
+  const local = place.camp();
+  await local.put(camp);
+  const put = async (value: string): Promise<void> => {
+    const response = await local.send(`${place.server().url}/local/kv-put`, {
+      method: "POST",
+      body: value
+    });
+    assert.ok(response.ok);
+  };
+  await put("then");
+  const then = await keptNow(local);
+  await put("after");
+  reverseOf(await goBack(local, { to: then }));
+  assert.equal(await door(local, "kv-get"), "then");
+});
+
+it("never writes one way back over another, asked for at the same moment", async () => {
+  const held = new Map<string, unknown>();
+  const shelf: Shelf = {
+    get: <T>(key: string) => Promise.resolve(held.get(key) as T | undefined),
+    put: (key, value) => {
+      held.set(key, value);
+      return Promise.resolve();
+    }
+  };
+  const at = new Date().toISOString();
+  await keepReverse(shelf, { id: "first", at, undo: "a" });
+  await keepReverse(shelf, { id: "second", at, undo: "b" });
+  assert.deepEqual(
+    (await keptReverses(shelf)).map(({ undo }) => undo),
+    ["b", "a"]
+  );
 });
