@@ -1033,6 +1033,8 @@ describe("with every stop taken out of the scripts", () => {
     installed();
     run("take-down.sh", "anything", "go", "made-up");
     assert.ok(calls().some((call) => call.startsWith("wrangler deploy ")));
-    assert.ok(calls().includes("wrangler delete --name shoresh"));
+    assert.ok(
+      calls().includes("wrangler delete --name shoresh --config wrangler.jsonc")
+    );
   });
 });
