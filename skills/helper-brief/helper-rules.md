@@ -13,7 +13,7 @@ Your brief says what to do; this says how. `VENTURE-RULES.md` and `CLAUDE.md` st
 
 ## On this Mac
 
-- `source ~/.profile` first. Rust: `-j 2` on the command and `--test-threads=2`. Jest:
+- `source ~/.profile` first. Rust: cargo from `core/`, `-j 2` on the command and `--test-threads=2`. Jest:
   `--maxWorkers=2`. Node tests one file at a time, in `cloudflare/`:
   `node --test --import ./test/limit.ts --test-concurrency=1 <file>`. There is no `timeout` command.
 - Tests and heavy builds take turns (`VENTURE-RULES.md`): run each as
@@ -47,7 +47,7 @@ Your brief says what to do; this says how. `VENTURE-RULES.md` and `CLAUDE.md` st
   didn't think of while building: a time limit removed, a stale copy accepted, a name with markup in
   it, a list or lock count that would pass empty. Report each as caught (by which test) or survived.
 - Never a whole suite on the Mac by hand, unless a change really reaches everything: `npm run ready`
-  picks what yours reaches. Read the commit's own diff for anything planted before you push
+  picks what yours reaches. Read the commit's own diff for anything planted before you commit
   (2026-12-25, #839: a planted mistake was committed).
 - A reviewer doesn't rerun what the builder or GitHub ran. It reads their results and runs only its
   own planted mistakes, with the tests that should catch them.
@@ -55,38 +55,31 @@ Your brief says what to do; this says how. `VENTURE-RULES.md` and `CLAUDE.md` st
   pass or fail (2026-12-24, #828: Chrome was still writing to its folder, and the job hung for 30
   minutes).
 
-## Before every push
+## Checking a piece
 
-Greg, 2026-12-30: each check runs once, and nothing goes to GitHub that could fail there. GitHub
-confirms a change; it is not where we find out it is broken (`docs/ci-setup.md`, "Run once").
+Greg, 2026-12-30: each check runs once, and nothing goes to GitHub that could fail there.
 
-- Current `main` merged in, everything committed, then `npm run ready`. Push only when it says
-  Ready. It names what only GitHub can check; run a walk it names for your screen here.
+- Your piece stays a branch on this Mac; only a batch is pushed (`docs/ci-setup.md`, "Pieces stay on
+  this Mac"). Current `main` merged in and everything committed, check it with
+  `npm run ready -- --piece`. Run a walk it names for your screen here.
 - While building in `cloudflare/` or `screens/`, check types with `npm run types` (in `cloudflare/`):
   one `tsc -p` leaves out `screens/`.
 - It runs everything it picked and lists every failure at once, each with the command that reruns
-  it. Fix and rerun here until it passes; only then push. After three rounds on the same failure,
-  stop patching and find the cause.
-- In a stack, name the piece below once (`npm run ready -- --base <branch>`; this clone remembers
-  it) and only what is new above it is checked. The piece below must have passed on its tip and be
-  merged into yours. A fix low down is run there, then merged upward.
-- Never `git push --no-verify`. To save unfinished work, or for a throwaway branch, push to
-  `wip/<name>`. No pull request is ever opened from a `wip/` branch.
+  it. Fix and rerun until it passes. After three rounds on the same failure, stop patching and find
+  the cause.
+- Never `git push --no-verify`.
 - On a branch stacked on another, a clash in a file you didn't touch belongs to the branch below:
   take neither side whole, get that branch's own merge (2026-12-24: taking main's whole `ci.yml`,
   `docs/ci-setup.md` and `web.test.ts` dropped the branch below's additions without a clash)
 
 ## Finishing
 
-- A builder pushes its branch and reports at once. Pushing a branch with no pull request starts no
-  check. The pull request is opened after the review, with the findings fixed, so one run on GitHub
-  covers the final code. A single piece Salesforce would see goes on a `batch/` branch from the start.
+- A builder commits and reports its full sha at once.
 - Stacks, instead of joining pieces at the end: a piece may start from the tip of a finished,
-  unmerged piece instead of `main`. Each is reviewed alone, on its diff against the piece below, and
-  none has its own pull request. Independent pieces still run side by side and join the stack when
-  finished. At most four unmerged pieces in a stack. The coordinator runs
-  `npm run ready -- --base main` on the top and opens one pull request there (a `batch/` branch when
-  Salesforce can see any of it): the one full run.
+  unmerged piece instead of `main`. Each is reviewed alone, on its diff against the piece below.
+  Independent pieces still run side by side and join the stack when finished. At most four unmerged
+  pieces in a stack. The coordinator runs the full `npm run ready` on the top, pushes it as the batch
+  and opens one pull request there: the one full run.
 - After opening it, run `skills/helper-brief/wait-for-run.sh <pr number> <full sha>` in the
   background: it wakes you when every check on that commit has finished.
 - A check failed: read every failed job first. A real failure means `ready` missed something: fix
@@ -104,7 +97,7 @@ confirms a change; it is not where we find out it is broken (`docs/ci-setup.md`,
 - Edit the wiki pages your change makes untrue, and leave them uncommitted for the coordinator.
 - Nothing goes online, and no setting changes in any account.
 - A test of anything that can reach a live service (an account, a network, a deploy) runs with an empty home of its own and stand-ins first on its PATH that note the call and fail, so a planted mistake can't reach the service (2026-12-26: a planted mistake made a real upload).
-- Report twice at most: when the branch is pushed for review, and when it's done. In between, write
+- Report twice at most: when the piece is ready for review, and when it's done. In between, write
   only if the coordinator alone can unblock you, or a check is red and you can't fix it. A picture
   Greg has to see first is a report of its own. Waiting is not news: start the wait in the
   background and end your turn with one line saying what will wake you
@@ -115,6 +108,6 @@ confirms a change; it is not where we find out it is broken (`docs/ci-setup.md`,
   script gives it: the batch settles it once (2026-12-25: it clashed at every join; on a clash take
   main's two files and run `--bump` again).
 
-Report, most important first: the pull request and commit (copied from git's output); what a camp
+Report, most important first: the commit (copied from git's output); what a camp
 person can now do; what was planted and what caught it; choices someone should know about; what was
 not checked; and "Not done", which ends empty.

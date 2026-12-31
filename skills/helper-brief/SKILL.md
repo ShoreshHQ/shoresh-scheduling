@@ -48,10 +48,10 @@ Don't copy those rules into the brief.
      checks every one and says which it couldn't.
    - The answer wanted: PASS or NOT YET, then findings by harm to a camp, each with its fix, split
      into before merging and later.
-6. **Keep it moving.** The review starts when the branch is pushed. The pull request is opened after
-   the findings are fixed, so GitHub runs once, on what will merge. Several pieces are stacked (`helper-rules.md`,
-   "Finishing"), and one pull request at the top runs once. Findings go to the builder as each reviewer finishes; it pushes once, with all of
-   them fixed.
+6. **Keep it moving.** The review starts when the builder reports its commit. Pieces are stacked
+   (`helper-rules.md`, "Finishing") and pushed as one batch, after the findings are fixed, so GitHub
+   runs once, on what will merge. Findings go to the builder as each reviewer finishes; it fixes all
+   of them.
 
 Done when a stranger could start from the brief alone, and every line in it is about this piece.
 

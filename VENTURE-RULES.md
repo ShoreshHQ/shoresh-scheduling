@@ -41,8 +41,7 @@ camp or community organization runs today (step 3). The strategy lives in the wi
   independent reviewer reads every line and hunts where those runs are weakest, rather than
   repeating them. A rule a compiler or linter can enforce is moved there, so nobody checks it by hand.
 - One coordinator session talks and plans with Greg. Each build piece gets its own working
-  session, worktree and branch; a PR of its own, or one for its whole stack
-  (`skills/helper-brief`). The coordinator checks, merges, and builds no features itself
+  session, worktree and branch; only a batch is pushed (`docs/ci-setup.md`). The coordinator checks, merges, and builds no features itself
   (Greg, 2026-10-16, 2026-12-30).
 - **No agent comments on a pull request**, in any form: when something is wrong, fix it, or send
   it to whoever is fixing it (Greg, 2026-12-30).

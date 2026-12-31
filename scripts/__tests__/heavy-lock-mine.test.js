@@ -33,12 +33,13 @@ const startOf = (pid) =>
     encoding: "utf8"
   }).stdout.trim();
 /** The lock held by another session: what took it is a program that isn't above this test. */
-const othersTurn = () => {
+const othersTurn = (byRun) => {
   const child = spawn("sleep", ["60"], { stdio: "ignore" });
   started.push(child);
   const line = "other (build, since 00:00)";
   fs.mkdirSync(file("heavy.lock"));
   fs.writeFileSync(file("heavy.owner"), `${line}\n`);
+  if (byRun) fs.writeFileSync(file("heavy.time"), `${line}\n\nrun\n`);
   fs.writeFileSync(
     file("heavy.who"),
     `${line}\n${child.pid}|${startOf(child.pid)}\n`
@@ -67,6 +68,11 @@ describe("a test run outside a turn", () => {
 
   it("is refused while another session holds the lock", () => {
     othersTurn();
+    expect(load().status).toBe(1);
+  });
+
+  it("is refused while another session's `run` has the turn", () => {
+    othersTurn(true);
     expect(load().status).toBe(1);
   });
 
