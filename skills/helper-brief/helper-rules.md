@@ -73,6 +73,18 @@ Greg, 2026-12-30: each check runs once, and nothing goes to GitHub that could fa
   take neither side whole, get that branch's own merge (2026-12-24: taking main's whole `ci.yml`,
   `docs/ci-setup.md` and `web.test.ts` dropped the branch below's additions without a clash)
 
+## Slips that came back, and what stops each
+
+A slip seen twice gets a row; the middle column says what refuses it, and a row goes when its slip can't happen.
+
+| Slip                                                                                                                                  | What stops it                                                                                                | Left to you                                                               |
+| ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| A pipe hid a failed test's exit code (#935; 2026-12-31)                                                                               | `heavy-lock.sh run` refuses a pipe without `set -o pipefail`                                                 | Read the result line too                                                  |
+| Shipping waited behind other jobs (three times on 2026-12-31)                                                                         | `heavy-lock.sh`: a `ship-` name goes first                                                                   | Name a job `ship-` only when it is shipping                               |
+| A list kept by hand fell behind (the connector's version, `api.md`'s statements)                                                      | `npm run ready` names a stale version first; lint refuses `api.md`, and `protocol-index.js --write` fills it |                                                                           |
+| Copies of the lock script disagreed about whose turn it was, and the Mac stood idle (found in review 2026-12-30; happened 2026-12-31) | `heavy-lock-run.test.js` puts an older copy and the new one in one line                                      | Give a job priority in its ticket; leave the turn rule alone              |
+| A claim passed on unchecked: "the test still passes", "that job is hung", a count (five on 2026-12-31)                                | Nothing can                                                                                                  | Run the test, then commit; give the result line, or say you didn't run it |
+
 ## Finishing
 
 - A builder commits and reports its full sha at once.
