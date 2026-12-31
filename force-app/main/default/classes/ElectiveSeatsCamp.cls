@@ -16,6 +16,18 @@ public class ElectiveSeatsCamp {
   public Id runId;
   public List<Id> campers = new List<Id>();
 
+  /**
+   * The rest of a held big save as its job runs it: its items from the one given, then its end (a
+   * test can run one batch part only, so each is run by hand).
+   */
+  public static void runToTheEnd(ElectiveBigSave save, Integer first) {
+    List<Object> items = (List<Object>) save.start(null);
+    for (Integer i = first; i < items.size(); i++) {
+      save.execute(null, new List<Object>{ items[i] });
+    }
+    save.finish(null);
+  }
+
   public ElectiveSeatsCamp(Integer camperCount) {
     Camp__c camp = TestData.camp('Camp Willow');
     campId = camp.Id;

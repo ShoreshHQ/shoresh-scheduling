@@ -109,7 +109,7 @@ const campersGoing = (picture: SeasonPicture, scope: Named | null): number =>
 
 const grouped = (n: number): string => n.toLocaleString("en-US");
 const counted = (n: number, words: SeatWords, term: SeatTerm): string =>
-  `${String(n)} ${n === 1 ? words.sIn(term) : words.pIn(term)}`;
+  `${grouped(n)} ${n === 1 ? words.sIn(term) : words.pIn(term)}`;
 
 /** Seats still being worked on where Clear would go, in the words it would be refused with (API-1.181). */
 function whyNot(going: readonly WeekPicture[]): string | null {

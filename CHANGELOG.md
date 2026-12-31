@@ -139,6 +139,8 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Fixed
 
+- A large camp's Assign, Finalize or Clear that was just finishing is no longer shown as "stopped
+  before the end" (2026-12-30).
 - Clear on Elective Seats no longer says Final for a week whose seats were never assigned or
   finalized: its Draft / Final is left empty (2026-12-30).
 - In Clear on Elective Seats, the Elective Sets and Linked Choices labels capitalize each word; a

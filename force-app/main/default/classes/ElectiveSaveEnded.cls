@@ -2,7 +2,8 @@
  * Whether a save read as going has in fact ended (ELECT-5.9), for ElectiveBigSave.progressOf: its
  * background job was cancelled in Setup or stopped by a limit before it could say so, or it has no
  * job at all. Shown as stopped, so a run is never "still saving" for ever and the next save goes
- * ahead and clears it.
+ * ahead and clears it. A save finishes inside its job (ElectiveBigSave's last part), never after
+ * it, so a job that is over with its save still marked as going did not finish it.
  */
 public with sharing class ElectiveSaveEnded {
   // Salesforce's own word for a background job that is over, however it ended.

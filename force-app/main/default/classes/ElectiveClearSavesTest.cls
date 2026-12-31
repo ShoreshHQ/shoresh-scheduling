@@ -301,8 +301,10 @@ private class ElectiveClearSavesTest {
       save.execute(null, new List<Object>{ 0 });
       Integer left = [SELECT COUNT() FROM Camper__c WHERE Id IN :camp.campers];
       Integer before = Limits.getDmlRows();
-      save.finish(null);
+      // One part of rows, then the last part, which finishes.
+      save.execute(null, new List<Object>{ 1 });
       Integer finishRows = Limits.getDmlRows() - before;
+      save.finish(null);
       Test.stopTest();
 
       Assert.areEqual(
@@ -494,8 +496,7 @@ private class ElectiveClearSavesTest {
         runs(new List<Id>{ camp.runsOfWeek[1][0] }),
         AccessLevel.USER_MODE
       );
-      save.execute(null, new List<Object>{ 0 });
-      save.finish(null);
+      ElectiveSeatsCamp.runToTheEnd(save, 0);
       Test.stopTest();
 
       Assert.areEqual(
@@ -521,8 +522,7 @@ private class ElectiveClearSavesTest {
       Test.startTest();
       ElectiveBigSave save = begin(camp, runIds);
       Database.delete(runs(runIds), AccessLevel.USER_MODE);
-      save.execute(null, new List<Object>{ 0 });
-      save.finish(null);
+      ElectiveSeatsCamp.runToTheEnd(save, 0);
       Test.stopTest();
 
       ElectiveClear.Picture picture = camp.picture();

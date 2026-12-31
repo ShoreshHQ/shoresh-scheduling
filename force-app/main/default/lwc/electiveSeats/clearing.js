@@ -7,7 +7,6 @@ import clearElectives from "@salesforce/apex/ElectiveSeatsController.clearElecti
 import clearPicture from "@salesforce/apex/ElectiveSeatsController.clearPicture";
 import { doneButUnshown, failed, saveFailed } from "c/errors";
 import { gridMinWidth } from "c/scheduleViews";
-import { countOf } from "c/terms";
 import {
   campersGoing,
   clearBoard,
@@ -122,6 +121,10 @@ export const Clearing = (Base) =>
     get trashIcon() {
       return "M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 8.5h5.6l.7-8.5";
     }
+    /** "1,500 campers": grouped, as every count Clear says is. */
+    campersSaid(n) {
+      return `${count(n)} ${n === 1 ? this.t.sIn("Camper") : this.t.pIn("Camper")}`;
+    }
     get clearTitle() {
       return `Clear ${this.clearSeason.Name}`;
     }
@@ -146,7 +149,7 @@ export const Clearing = (Base) =>
           this.clearData,
           key === "season" ? null : key
         );
-        const what = [length, goes ? countOf(this.t, goes, "Camper") : null]
+        const what = [length, goes ? this.campersSaid(goes) : null]
           .filter(Boolean)
           .join(" · ");
         const on = key === this.clearScope;
@@ -347,9 +350,7 @@ export const Clearing = (Base) =>
       // Named, never "runs" (Greg's pick, 2026-11-12): these seats, and the campers that went.
       const sayDone = (gone) => {
         done = true;
-        const campers = gone
-          ? ` and ${gone} ${gone === 1 ? this.t.sIn("Camper") : this.t.pIn("Camper")}`
-          : "";
+        const campers = gone ? ` and ${this.campersSaid(gone)}` : "";
         this.status = named(`Cleared these ${this.t.pIn("Seats")}${campers}.`);
       };
 

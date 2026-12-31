@@ -328,6 +328,15 @@ describe("end-of-season Clear", () => {
     await expect(element).toBeAccessible();
   });
 
+  it("ELECT-5.17: thousands of campers are counted on the bar as the messages count them", async () => {
+    const element = await render(finalView());
+    clearPicture.mockResolvedValue({ ...PICTURE, campers: 6000 });
+    await choose(element, "build-menu", "clear");
+    expect(text($(element, '[data-id="clear-what"]'))).toBe(
+      "3 weeks · 6,000 campers"
+    );
+  });
+
   it("on a narrow bar, what to clear is picked from a menu", async () => {
     const element = await openClear();
     const picker = $(element, '[data-id="clear-scope"]');
@@ -757,7 +766,7 @@ describe("end-of-season Clear", () => {
         "next"
       );
       expect(text($(element, '[data-id="status"]'))).toBe(
-        "Cleared these seats and 1500 campers."
+        "Cleared these seats and 1,500 campers."
       );
     });
 

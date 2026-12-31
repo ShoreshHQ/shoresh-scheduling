@@ -1,6 +1,6 @@
 /**
  * A save of elective seats too big for one Salesforce request (more than its 10,000 rows): a
- * large camp's Assign, Assign again, Finalize or end-of-season Clear (repo ADR 0018 choice 59).
+ * large camp's Assign, Assign again, Finalize or end-of-season Clear (repo ADR 0018 choice 63).
  * Everything is checked first, in the request, exactly as a small save checks it; only the writing
  * goes on in the background, a part at a time (Batch Apex: a part is its own transaction with its
  * own limits, and there is no cap on how many parts, as chained jobs have on some orgs).
@@ -9,9 +9,12 @@
  * and every other save of the run waits until it is done (ElectiveRunState.refuseUnlessCurrent).
  * The rows are written in a fixed order, so the same save writes the same rows. A part that fails
  * stops the save: the run keeps how far it got and why (SaveProblem__c), shown to the person, and
- * nothing after it is written. A part that died without a word (a Salesforce limit can't be caught)
- * is undone whole, so the end finds fewer rows written than the save had and stops it the same
- * way; a job Salesforce ends outright is found when the run is read (progressOf). In user mode, as
+ * nothing after it is written. After the rows comes one more part, the last: it finishes the run,
+ * or, when a part died without a word (a Salesforce limit can't be caught, and it is undone whole)
+ * and so fewer rows are written than the save had, stops it the same way. The finishing is a part,
+ * and not the batch's finish(), because the job already reads Completed while finish() runs: a run
+ * read then would be taken for one Salesforce stopped. finish() only stops a save whose last part
+ * died. A job Salesforce ends outright is found when the run is read (progressOf). In user mode, as
  * the person who saved.
  *
  * Everything about a save's progress is here: reading it (progressOf), whether it is still saving,
@@ -37,6 +40,7 @@ public with sharing class ElectiveBigSave implements Database.Batchable<Object>,
   private Integer parts;
   private Integer done = 0;
   private Boolean stopped = false;
+  private Boolean finished = false;
 
   /** What a big save writes. Each method runs inside one part's transaction. */
   public abstract with sharing class Work {
@@ -48,7 +52,7 @@ public with sharing class ElectiveBigSave implements Database.Batchable<Object>,
     public Boolean emptiesRecycleBin = false;
     /** Writes up to most rows, the next in order; returns how many it wrote. */
     public abstract Integer write(Integer most);
-    /** After every row is written, in the last part: the run's own fields, the save cleared. */
+    /** After every row is written, in the job's last part: the run's own fields, the save cleared. */
     public abstract void finish();
     /** A part failed and the save stopped (best effort: undo what the start made). */
     public virtual void stopped() {
@@ -125,10 +129,13 @@ public with sharing class ElectiveBigSave implements Database.Batchable<Object>,
     return marks;
   }
 
-  /** One item per part: a part's rows are the next ones in order, whichever item it is. */
+  /**
+   * One item per part of rows, then one for the last part. A part's rows are the next ones in order,
+   * whichever item it is; the item past them all is the last part's.
+   */
   public Iterable<Object> start(Database.BatchableContext context) {
     List<Object> result = new List<Object>();
-    for (Integer i = 0; i < parts; i++) {
+    for (Integer i = 0; i <= parts; i++) {
       result.add(i);
     }
     return result;
@@ -144,22 +151,10 @@ public with sharing class ElectiveBigSave implements Database.Batchable<Object>,
       if (runs == null) {
         return;
       }
-      Integer now = done + work.write(most);
-      mark(runs, now, null);
-      done = now;
-    } catch (Exception e) {
-      Database.rollback(before);
-      stop(ScreenErrors.words(e));
-    }
-  }
-
-  public void finish(Database.BatchableContext context) {
-    if (stopped) {
-      return;
-    }
-    Savepoint before = Database.setSavepoint();
-    try {
-      if (holdRuns() == null) {
+      if ((Integer) scope[0] < parts) {
+        Integer now = done + work.write(most);
+        mark(runs, now, null);
+        done = now;
         return;
       }
       if (done < work.total) {
@@ -168,6 +163,35 @@ public with sharing class ElectiveBigSave implements Database.Batchable<Object>,
         throw new SchedulingException(PART_LOST);
       }
       work.finish();
+      finished = true;
+    } catch (Exception e) {
+      Database.rollback(before);
+      stop(ScreenErrors.words(e));
+    }
+  }
+
+  /**
+   * Only a save whose last part died is left to stop. Runs that no longer read as this save left
+   * them are another save's by now (this job already reads Completed): they are left as they are,
+   * and only what this save's start made is undone.
+   */
+  public void finish(Database.BatchableContext context) {
+    if (stopped || finished) {
+      return;
+    }
+    Savepoint before = Database.setSavepoint();
+    try {
+      List<ElectiveRun__c> runs = readRuns();
+      if (runs.isEmpty()) {
+        return;
+      }
+      for (ElectiveRun__c run : runs) {
+        if (!asLeft(run)) {
+          undoStart();
+          return;
+        }
+      }
+      stop(PART_LOST);
     } catch (Exception e) {
       Database.rollback(before);
       stop(ScreenErrors.words(e));
@@ -179,37 +203,38 @@ public with sharing class ElectiveBigSave implements Database.Batchable<Object>,
    * this save's: a part died without a word, or another save took over.
    */
   private List<ElectiveRun__c> holdRuns() {
-    List<ElectiveRun__c> runs = [
-      SELECT Id, SaveDone__c, SaveTotal__c, SaveProblem__c
-      FROM ElectiveRun__c
-      WHERE Id IN :work.runIds
-      WITH USER_MODE
-      FOR UPDATE
-    ];
+    List<ElectiveRun__c> runs = readRuns();
     if (runs.isEmpty()) {
       stopped = true;
       return null;
     }
     for (ElectiveRun__c run : runs) {
-      if (
-        run.SaveTotal__c != work.total ||
-        run.SaveDone__c != done ||
-        run.SaveProblem__c != null
-      ) {
+      if (!asLeft(run)) {
         throw new SchedulingException(PART_LOST);
       }
     }
     return runs;
   }
 
+  private List<ElectiveRun__c> readRuns() {
+    return [
+      SELECT Id, SaveDone__c, SaveTotal__c, SaveProblem__c
+      FROM ElectiveRun__c
+      WHERE Id IN :work.runIds
+      WITH USER_MODE
+      FOR UPDATE
+    ];
+  }
+
+  private Boolean asLeft(ElectiveRun__c run) {
+    return run.SaveTotal__c == work.total &&
+      run.SaveDone__c == done &&
+      run.SaveProblem__c == null;
+  }
+
   private void stop(String why) {
     stopped = true;
-    try {
-      work.stopped();
-    } catch (Exception e) {
-      // Undoing the start is a courtesy; the problem below is what the person needs to see.
-      ErrorCodes.keep(ErrorCodes.detailOf(e));
-    }
+    undoStart();
     List<ElectiveRun__c> runs = [
       SELECT Id, Revision__c
       FROM ElectiveRun__c
@@ -231,6 +256,15 @@ public with sharing class ElectiveBigSave implements Database.Batchable<Object>,
       );
     }
     Database.update(marks, AccessLevel.USER_MODE);
+  }
+
+  private void undoStart() {
+    try {
+      work.stopped();
+    } catch (Exception e) {
+      // Undoing the start is a courtesy; the run's problem is what the person needs to see.
+      ErrorCodes.keep(ErrorCodes.detailOf(e));
+    }
   }
 
   private void mark(List<ElectiveRun__c> runs, Integer count, String problem) {

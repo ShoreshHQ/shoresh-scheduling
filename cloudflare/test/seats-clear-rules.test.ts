@@ -106,7 +106,7 @@ describe("what Clear draws", () => {
     assert.deepEqual(
       now.scopes.map(({ key, label, isOn }) => [key, label, isOn]),
       [
-        [SEASON, "Whole Season · 3 week · 1050 camper", true],
+        [SEASON, "Whole Season · 3 week · 1,050 camper", true],
         ["w1", "Week 1 · 4 camper", false]
       ]
     );

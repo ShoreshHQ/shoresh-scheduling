@@ -432,10 +432,7 @@ private class ElectiveClearTest {
         ElectiveClearSaves.saveFor(picture, week2).done.intValue(),
         'Fifty gone, its own'
       );
-      for (Integer i = 1; i < 6; i++) {
-        save.execute(null, new List<Object>{ i });
-      }
-      save.finish(null);
+      ElectiveSeatsCamp.runToTheEnd(save, 1);
       Test.stopTest();
 
       picture = ElectiveSeatsController.clearPicture(camp.ids.get('Season'));
@@ -482,15 +479,9 @@ private class ElectiveClearTest {
         AccessLevel.USER_MODE
       );
       Assert.areEqual(10, own, 'Week 2 has 10 campers of its own');
-      ElectiveClear.Result again = camp.clear(week2, camp.stamp());
+      camp.clear(week2, camp.stamp());
       ElectiveBigSave second = ElectiveBigSave.held;
-      Integer parts = (Integer) Math.ceil(
-        again.picture.save.total.intValue() / 20.0
-      );
-      for (Integer i = 0; i < parts; i++) {
-        second.execute(null, new List<Object>{ i });
-      }
-      second.finish(null);
+      ElectiveSeatsCamp.runToTheEnd(second, 0);
       Test.stopTest();
 
       Assert.areEqual(
@@ -562,15 +553,9 @@ private class ElectiveClearTest {
       Database.update(stopped, AccessLevel.USER_MODE);
 
       Test.startTest();
-      ElectiveClear.Result again = camp.clear(week2, camp.stamp());
+      camp.clear(week2, camp.stamp());
       ElectiveBigSave second = ElectiveBigSave.held;
-      Integer parts = (Integer) Math.ceil(
-        again.picture.save.total.intValue() / 55.0
-      );
-      for (Integer i = 0; i < parts; i++) {
-        second.execute(null, new List<Object>{ i });
-      }
-      second.finish(null);
+      ElectiveSeatsCamp.runToTheEnd(second, 0);
       Test.stopTest();
 
       Assert.areEqual(
