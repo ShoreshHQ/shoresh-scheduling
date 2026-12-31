@@ -351,6 +351,12 @@ describe("a message in the bar's last gap, two lines (Greg, 2026-12-30: even gap
         const whole = place.locator('[data-id="whole"]');
         await whole.waitFor();
         assert.equal(await whole.textContent(), long);
+        // The whole words stay inside the window.
+        const tip = await whole.boundingBox();
+        assert.ok(
+          tip && tip.x >= 0 && tip.x + tip.width <= DESK.width,
+          JSON.stringify(tip)
+        );
         await picture(page, "message-long-1440");
         // Its two lines never make the bar taller, on a narrower window too.
         const rail = within.locator('[data-id="rail"]');
@@ -386,32 +392,57 @@ describe("a message in the bar's last gap, two lines (Greg, 2026-12-30: even gap
         await page.setViewportSize(DESK);
         await page.waitForTimeout(400);
         await page.keyboard.press("Escape");
-        // With a button (a rainy day's Undo): the button whole inside the place, the words give way.
-        await within
-          .locator('[data-id="build-menu"] [data-id="button"]')
-          .first()
-          .click();
-        await within
-          .locator('[data-id="build-menu"] [data-id="rainy-day"]')
-          .click();
-        await within
-          .locator('[data-id="build-menu"] [data-id^="rainy-day-"]')
-          .first()
-          .click();
-        const notice = within.locator('[data-id="tool-notice"]');
-        await notice.waitFor();
-        await page.waitForTimeout(500);
-        assert.deepEqual(await groups(page), before);
-        const room = await place.boundingBox();
-        const undo = await notice.locator("button").boundingBox();
-        assert.ok(
-          room &&
-            undo &&
-            undo.x >= room.x - 1 &&
-            undo.x + undo.width <= room.x + room.width + 1,
-          JSON.stringify({ room, undo })
-        );
-        await picture(page, "message-button-1440");
+        // With a button (a rainy day's Undo): whole in its place on two lines, or else whole at the
+        // window's foot with its button (WEEK-6.4; Greg, 2026-12-30); the bar never changes for it.
+        for (const width of [1440, 1024]) {
+          await page.setViewportSize({ width, height: 900 });
+          await page.waitForTimeout(400);
+          const was = await groups(page);
+          await within
+            .locator('[data-id="build-menu"] [data-id="button"]')
+            .first()
+            .click();
+          await within
+            .locator('[data-id="build-menu"] [data-id="rainy-day"]')
+            .click();
+          await within
+            .locator('[data-id="build-menu"] [data-id^="rainy-day-"]')
+            .first()
+            .click();
+          const notice = within.locator('[data-id="tool-notice"]');
+          await notice.waitFor();
+          await page.waitForTimeout(500);
+          assert.deepEqual(await groups(page), was, String(width));
+          const said = notice.locator('[data-id="words"]');
+          assert.equal(
+            await said.evaluate(
+              (one) =>
+                one.scrollWidth <= one.clientWidth &&
+                one.scrollHeight <= one.clientHeight + 1
+            ),
+            true,
+            `${String(width)}: its words are whole`
+          );
+          const box = await notice.boundingBox();
+          const undo = await notice.locator("button").boundingBox();
+          assert.ok(
+            box &&
+              undo &&
+              undo.x >= box.x - 1 &&
+              undo.x + undo.width <= box.x + box.width + 1,
+            `${String(width)}: its button whole`
+          );
+          assert.ok(
+            box.x >= 0 &&
+              box.x + box.width <= width &&
+              box.y + box.height <= 900
+          );
+          await picture(page, `message-button-${String(width)}`);
+          // Undo puts the day back, and the message goes.
+          await notice.locator("button").click();
+          await notice.waitFor({ state: "detached" }).catch(() => undefined);
+        }
+        await page.setViewportSize(DESK);
       },
       { at: "try/medium/" }
     ));

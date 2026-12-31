@@ -5,8 +5,8 @@ import { LightningElement } from "lwc";
  * line, or the lines its bar gives it (two off a phone, Greg 2026-12-30): words that don't fit end in "…" and show whole on hover and on keyboard focus (a screen
  * reader always reads them whole). Its buttons (slot "action": Undo, Reload) are never cut; the
  * words give way to them. The words are its own content, so the screen gives it its role.
- * A problem (role alert) must be read without a hover: cut, it goes to the window's foot, whole, on
- * as many lines as it needs (data-foot).
+ * A problem (role alert), or a message with a button, must be read without a hover: cut, it goes to
+ * the window's foot, whole, with its button, on as many lines as it needs (data-foot).
  * data-only-way: its button is the only way on from a problem, so no other message takes its place.
  * One shows at a time: behind another (c/barFit NotePlace) it is only read out, its buttons gone.
  */
@@ -58,6 +58,7 @@ export default class BarNote extends LightningElement {
   }
 
   renderedCallback() {
+    this.keepTipInside();
     if (!this.watched) {
       this.watched = true;
       this.sizes?.observe(this.words);
@@ -68,6 +69,21 @@ export default class BarNote extends LightningElement {
         this.sizes?.observe(screen);
       }
       this.measure();
+    }
+  }
+
+  /** The whole words, shown under cut ones, stay inside the window: moved left as far as they'd pass it. */
+  keepTipInside() {
+    const area = this.template.querySelector(".tip-area");
+    if (!area) {
+      return;
+    }
+    area.style.left = "";
+    const { right } = area.getBoundingClientRect();
+    const over =
+      right - (document.documentElement.clientWidth || window.innerWidth);
+    if (over > 0) {
+      area.style.left = `${-over}px`;
     }
   }
 
@@ -108,7 +124,13 @@ export default class BarNote extends LightningElement {
         words.scrollHeight > words.clientHeight + 1;
       const { host } = this.template;
       host.toggleAttribute("data-foot", false);
-      host.toggleAttribute("data-foot", this.note.alert && isCut());
+      // A problem, or a message with a button (Undo is decided on from its words), that isn't whole
+      // in its place shows whole at the window's foot (WEEK-6.4; Greg, 2026-12-30).
+      const hasButton = !!host.querySelector('[slot="action"]');
+      host.toggleAttribute(
+        "data-foot",
+        (this.note.alert || hasButton) && isCut()
+      );
       this.cut = isCut();
       this.whole = this.whole && this.cut ? this.said : null;
     }

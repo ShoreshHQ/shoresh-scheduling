@@ -647,17 +647,15 @@ describe("the bar above a schedule, walked", () => {
         // A message that comes by itself, as a save's does, while the keys are on this one's Undo:
         // the Undo stays until they leave it.
         await older.locator("button").focus();
-        // Its button is whole, inside the message's place: the words give way first.
-        const place = await within
-          .locator('[data-id="messages"]')
-          .boundingBox();
+        // Its button is whole, in the message's place or with it at the window's foot (WEEK-6.4).
+        const note = await older.boundingBox();
         const undo = await older.locator("button").boundingBox();
         assert.ok(
-          place &&
+          note &&
             undo &&
-            undo.x >= place.x - 1 &&
-            undo.x + undo.width <= place.x + place.width + 1,
-          JSON.stringify({ place, undo })
+            undo.x >= note.x - 1 &&
+            undo.x + undo.width <= note.x + note.width + 1,
+          JSON.stringify({ note, undo })
         );
         await within
           .locator("c-week-editor")

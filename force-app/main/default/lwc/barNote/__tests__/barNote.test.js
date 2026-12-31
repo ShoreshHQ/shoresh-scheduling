@@ -6,7 +6,13 @@ import { flush } from "test-support/flush";
 const SAID = "Locked: Bunk 3 · Monday · Period 2";
 
 /** One with these words, in a place too narrow for them or not (jest draws no layout). */
-async function render({ cut, heard, heardAs = null, wholeAtFoot }) {
+async function render({
+  cut,
+  heard,
+  heardAs = null,
+  wholeAtFoot,
+  withButton = true
+}) {
   jest
     .spyOn(HTMLElement.prototype, "scrollWidth", "get")
     .mockImplementation(function () {
@@ -19,6 +25,7 @@ async function render({ cut, heard, heardAs = null, wholeAtFoot }) {
   const page = createElement("c-bar-note-fixture", { is: BarNoteFixture });
   page.words = SAID;
   page.heardAs = heardAs;
+  page.withButton = withButton;
   document.body.appendChild(page);
   if (heard) {
     page.shadowRoot.addEventListener("barnote", heard);
@@ -85,8 +92,15 @@ describe("c-bar-note", () => {
       "alert",
       true
     ],
-    ["any other message stays on the bar, cut", null, false]
-  ])("%s", async (_, heardAs, atFoot) => {
+    // A message with a button: Undo is decided on from its words (Greg, 2026-12-30).
+    [
+      "a message with a button, cut on the bar, goes to the window's foot, whole",
+      null,
+      true,
+      true
+    ],
+    ["a message with no button stays on the bar, cut", null, false, false]
+  ])("%s", async (_, heardAs, atFoot, withButton = true) => {
     const resized = [];
     global.ResizeObserver = class {
       constructor(measure) {
@@ -97,7 +111,12 @@ describe("c-bar-note", () => {
       }
       disconnect() {}
     };
-    const element = await render({ cut: true, heardAs, wholeAtFoot: true });
+    const element = await render({
+      cut: true,
+      heardAs,
+      wholeAtFoot: true,
+      withButton
+    });
     delete global.ResizeObserver;
     expect(element.hasAttribute("data-foot")).toBe(atFoot);
     expect(part(element, "words").tabIndex).toBe(atFoot ? -1 : 0);
