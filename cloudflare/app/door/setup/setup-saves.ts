@@ -450,10 +450,13 @@ export async function saveRow(
           named: nameOf(record)
         }
       : { of: id, gone: gone(fields["Name"] ?? seen["Name"]) };
+  let weeksBefore: readonly { readonly id: string; readonly name: string }[] =
+    [];
   const { answer, weeksFollowed } = await changing<Saved>(
     camp,
     about,
     async (at) => {
+      weeksBefore = at.now.weeks;
       if (id !== null) {
         const there = found(at.now, id);
         if (there === null) {
@@ -494,11 +497,10 @@ export async function saveRow(
   if (kept === null || weeksFollowed === null) {
     return answer;
   }
-  return shownAfter(answer, async (saved) => {
-    const { weeks } = await camp.setup(kept);
+  const followedIn = (weeks: typeof weeksBefore): Saved => {
     const { said, ...followed } = weeksFollowed;
     return {
-      ...saved,
+      ...answer,
       weeksFollowed: {
         said,
         moved: ("moved" in followed ? followed.moved : []).map(
@@ -510,7 +512,11 @@ export async function saveRow(
         )
       }
     };
-  });
+  };
+  // A save of days renames no week, so the answer is whole without reading them back.
+  return shownAfter(followedIn(weeksBefore), async () =>
+    followedIn((await camp.setup(kept)).weeks)
+  );
 }
 
 /** New rows only, all or none: one already there is saved with what was seen of it (SeenRequired). */

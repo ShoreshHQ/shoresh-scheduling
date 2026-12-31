@@ -9,6 +9,7 @@ import type { RowChange } from "../../screens/records/setup.ts";
 import { campWithTimes } from "../app/camps.ts";
 import type { Door } from "../app/door/shared/calls.ts";
 import type { CampInTab } from "../app/door/shared/camp.ts";
+import { linkedChoicesOf } from "../app/door/shared/setup-rows.ts";
 import {
   answerWith,
   ask,
@@ -588,5 +589,68 @@ describe("CORE-6.25: every call of the door, by what it does when it can't read 
     );
     assert.ok(made);
     assert.equal(answer?.id, made.id);
+  });
+
+  /** What the save answers on a camp that can be read, and its done answer on one that can't. */
+  async function bothAnswers(name: string): Promise<[Any, unknown]> {
+    const setup = SAYS_DONE[name];
+    assert.ok(setup);
+    const read = await call(name, await setup());
+    camp = campInThisTab(fileOf(CAMP), tab());
+    answerWith(doorOver(camp));
+    const error = await failed(name, setup);
+    return [read, (error as { answer?: unknown }).answer];
+  }
+  it("CORE-6.25: a row's done answer is the row save's own, weeks followed and all", async () => {
+    const [read, answer] = await bothAnswers("SetupTablesController.saveRow");
+    assert.ok(read["weeksFollowed"]);
+    assert.deepEqual(answer, read);
+  });
+  it("CORE-6.25: an import's done answer says what it placed and left out", async () => {
+    const [read, answer] = await bothAnswers(
+      "SpecialScheduleController.importPlan"
+    );
+    assert.equal(read["placed"], 1);
+    // All but the schedule as read, which is what couldn't be.
+    assert.deepEqual(answer, { ...read, plan: null });
+  });
+  /** Asks with every read failing once it is kept: the answer all the same. */
+  const unread = async (name: string, sent: object): Promise<unknown> => {
+    const before = camp.saves();
+    answerWith(doorOver(readsFailingOnceKept()));
+    const answer = await ask(name, sent);
+    assert.notEqual(camp.saves(), before, "nothing was kept");
+    return answer;
+  };
+  it("CORE-6.25: a new row reads nothing back, so its Id is answered", async () => {
+    const answer = (await unread("SetupTablesController.saveRow", {
+      record: {
+        sobjectType: "SpecialDay__c",
+        Season__c: "season",
+        Name: "Sports Day"
+      }
+    })) as { id?: string };
+    const [made] = (await camp.setup(SEASON)).specialDays;
+    assert.ok(made);
+    assert.equal(answer.id, made.id);
+  });
+  it("CORE-6.25: a new linked choice reads nothing back, so its Id is answered", async () => {
+    const { offerings } = await camp.setup(SEASON);
+    const [offering] = offerings;
+    assert.ok(offering);
+    const { cells } = (await call(
+      "LinkedChoicesController.linkedChoicePlaces",
+      { electiveSetId: offering.electiveSet }
+    )) as { cells: { weekday: string; blockId: string }[] };
+    const periodsOn = cells.slice(0, 2);
+    const answer = await unread("LinkedChoicesController.saveLinkedChoice", {
+      edit: JSON.stringify({
+        offeringId: offering.id,
+        name: "Both halves",
+        periodsOn
+      })
+    });
+    const made = linkedChoicesOf(camp, (await camp.setup(SEASON)).electiveSets);
+    assert.ok(made.some(({ id }) => id === answer));
   });
 });
