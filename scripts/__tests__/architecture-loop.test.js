@@ -21,15 +21,17 @@ if (args[0] === "auth") process.exit(mode === "nologin" ? 1 : 0);
 fs.writeFileSync(log, JSON.stringify(args));
 fs.writeFileSync(log + ".env", JSON.stringify(process.env));
 const tools = process.env.STAND_TOOLS || "Glob,Grep,Read,Skill,Write";
-console.log(JSON.stringify({ type: "system", subtype: "init", tools: tools.split(",") }));
+const init = () => console.log(JSON.stringify({ type: "system", subtype: "init", tools: tools.split(",") }));
 const out = args[args.indexOf("--add-dir") + 1];
 fs.copyFileSync(path.join(out, "history.txt"), log + ".history");
 const write = (name, text) => fs.writeFileSync(path.join(out, name), text);
 if (mode === "hang" || process.env.STAND_TOOLS) {
   const child = spawn("sleep", ["60"], { stdio: "ignore" });
   fs.writeFileSync(log + ".pids", JSON.stringify([process.pid, child.pid]));
+  init();
   setInterval(() => {}, 1000);
 } else {
+  init();
   if (mode === "edit") fs.appendFileSync("area/code.js", "// changed\\n");
   if (mode === "commit") {
     require("child_process").execFileSync("git", ["commit", "-qm", "x", "--allow-empty"]);
@@ -215,7 +217,7 @@ describe("--due never guesses a module finished", () => {
     merge("one");
     expect(due()).toContain("not merged into origin/main: two");
     merge("two");
-    expect(due()).toContain("DUE area: npm run architecture:loop -- area");
+    expect(due()).toContain('DUE area: npm run architecture:loop -- "area"');
   });
 
   it("is never due while a piece's commit is not written", () => {
@@ -356,7 +358,7 @@ describe("one round", () => {
     ["a commit made meanwhile", '{"finds":[]}', "commit", "repository changed"],
     ["not JSON", "Here are the finds: none", "", "can't be read"],
     ["no finds list", "{}", "", 'no "finds" list'],
-    ["a find missing its proof", '{"finds":[{"title":"x"}]}', "", "proof"],
+    ["a find missing its proof", answer([{ title: "x" }]), "", "proof"],
     [
       "a strength of its own",
       answer([find("x", "strong")]),
