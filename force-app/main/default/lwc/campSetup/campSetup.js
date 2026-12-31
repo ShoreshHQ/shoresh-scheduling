@@ -2967,10 +2967,11 @@ export default class CampSetup extends SaysAndHolds(LightningElement) {
 
   /**
    * A save that failed, at the window's foot: notDone only when that is known, otherwise that
-   * Shoresh can't tell whether it was done (whether names it; CORE-6.25).
+   * Shoresh can't tell whether it was done (whether names it; look says where to look first, if
+   * not "Reload the page…"; CORE-6.25).
    */
-  showSaveError(e, notDone, whether, work = notDone) {
-    this.tellUndone(work, saveFailed(notDone, e, { whether }));
+  showSaveError(e, notDone, whether, work = notDone, look = undefined) {
+    this.tellUndone(work, saveFailed(notDone, e, { whether, look }));
     if (this.mode === "loading") {
       this.mode = "screens";
     }

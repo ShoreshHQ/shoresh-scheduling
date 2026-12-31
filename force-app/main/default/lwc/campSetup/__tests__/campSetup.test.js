@@ -937,6 +937,35 @@ describe("c-camp-setup", () => {
       );
     });
 
+    it("CORE-6.44: details that break on someone else's change, which saved nothing, are said as not saved, never Done", async () => {
+      jest.spyOn(console, "error").mockImplementation(() => {});
+      const element = await renderWith();
+      await openScreen(element, "activities");
+      saveWhenItRuns.mockResolvedValueOnce(
+        nsRecord({ theirOffTimes: [{ weekday: "Monday" }] })
+      );
+      q(element, "c-activity-details").dispatchEvent(
+        new CustomEvent("save", {
+          detail: {
+            activityId: "a1",
+            offTimes: [],
+            seen: () => [],
+            onSaved: () => {
+              throw new TypeError("broke");
+            },
+            onFailure: jest.fn(),
+            shown: () => true
+          }
+        })
+      );
+      await flush();
+      await flush();
+      console.error.mockRestore();
+      expect(q(element, '[data-id="error"]').textContent).toMatch(
+        /^Activity details not saved\. Try again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+      );
+    });
+
     it("an activity's field someone else changed since is asked about in its details, never overwritten", async () => {
       const element = await renderWith();
       await openScreen(element, "activities");
@@ -2636,6 +2665,25 @@ describe("c-camp-setup", () => {
       expect(q(element, '[data-error="season-name"]')).toBeNull();
     });
 
+    it("CORE-6.44: a season field done but not shown is not left to send again, and no Done line sits under it", async () => {
+      const element = await renderSeason();
+      saveRow.mockRejectedValueOnce({
+        body: {
+          message:
+            "Done, but the screen couldn't show it yet. Reload the page.",
+          exceptionType: "System.AuraHandledException"
+        }
+      });
+      typeSeason(element, "name", "Day camp 2026");
+      leaveSeason(element, "name");
+      await flush();
+      await flush();
+      expect(q(element, '[data-error="season-name"]')).toBeNull();
+      leaveSeason(element, "name");
+      await flush();
+      expect(saveRow).toHaveBeenCalledTimes(1);
+    });
+
     // CORE-6.30 (review of #648): a refusal that answers after another season is shown never
     // changes what that season's box compares with.
     it("CORE-6.30: a late refusal for one season doesn't change what the next season's box saw", async () => {
@@ -3628,7 +3676,10 @@ describe("c-camp-setup", () => {
         extras: { weeksOff: [], weeksBackOn: [] },
         ...fields,
         onSaved: note("saved"),
+        onDoneUnshown: note("doneUnshown"),
         onFailure: note("failure"),
+        onUnknown: note("unknown"),
+        onRead: note("read"),
         onDone: note("done")
       }
     };
@@ -3958,9 +4009,10 @@ describe("c-camp-setup", () => {
       );
       await flush();
       await flush();
-      expect(calls).toEqual(["failure", "done"]);
+      // A new row may have been made: the table isn't given it back to send again.
+      expect(calls).toEqual(["unknown", "read", "done"]);
       expect(q(element, '[data-id="error"]').textContent.trim()).toMatch(
-        /^Shoresh can't tell whether "Swim" was saved\. Reload the page to see whether it went through before trying again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+        /^Shoresh can't tell whether "Swim" was saved\. The list is read again: check it before adding it again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
       );
     } finally {
       console.error.mockRestore();
@@ -4774,6 +4826,87 @@ describe("c-camp-setup", () => {
       expect(JSON.parse(putWeeksBack.mock.calls[0][0].moved)).toEqual(moved);
       expect(q(element, '[data-id="weeks-followed"]').textContent.trim()).toBe(
         ""
+      );
+      saveRow.mockReset();
+    });
+
+    it("CORE-6.44: a program's days done but not shown count as done: never marked not saved, the season read again once", async () => {
+      const element = await renderWith();
+      const table = q(element, 'c-editable-table[data-id="programs"]');
+      saveRow.mockRejectedValueOnce({
+        body: {
+          message:
+            "Done, but the screen couldn't show it yet. Reload the page.",
+          exceptionType: "System.AuraHandledException"
+        }
+      });
+      const reads = getSeasonSetup.mock.calls.length;
+      const { detail, calls } = rowSave({
+        record: { sobjectType: "Program__c", Id: "p1", Saturday__c: true }
+      });
+      table.dispatchEvent(
+        new CustomEvent("save", { detail: nsRecord(detail) })
+      );
+      await flush();
+      await flush();
+      expect(calls).toEqual(["doneUnshown", "done"]);
+      expect(getSeasonSetup.mock.calls.length).toBe(reads + 1);
+      expect(q(element, '[data-id="error"]')).toBeNull();
+      saveRow.mockReset();
+    });
+
+    it("CORE-6.44: a table that breaks on someone else's change, which saved nothing, is never told Done", async () => {
+      jest.spyOn(console, "error").mockImplementation(() => {});
+      const element = await renderWith();
+      const table = q(element, 'c-editable-table[data-id="programs"]');
+      saveRow.mockResolvedValueOnce(
+        nsRecord({ id: null, changed: ["Name"], theirs: { Name: "Other" } })
+      );
+      const { detail } = rowSave({
+        record: { sobjectType: "Program__c", Id: "p1", Name: "A" }
+      });
+      detail.onSaved = () => {
+        throw new TypeError("broke");
+      };
+      table.dispatchEvent(
+        new CustomEvent("save", { detail: nsRecord(detail) })
+      );
+      await flush();
+      await flush();
+      console.error.mockRestore();
+      expect(q(element, '[data-id="error"]').textContent).toMatch(
+        /^Programs not saved\. Try again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+      );
+      saveRow.mockReset();
+    });
+
+    it("CORE-6.44: done but not shown whose read fails too keeps the Done line, and nothing is sent again", async () => {
+      const element = await renderWith();
+      const table = q(element, 'c-editable-table[data-id="programs"]');
+      saveRow.mockRejectedValueOnce({
+        body: {
+          message:
+            "Done, but the screen couldn't show it yet. Reload the page.",
+          exceptionType: "System.AuraHandledException"
+        }
+      });
+      getSeasonSetup.mockRejectedValueOnce({
+        body: { message: "Disconnected or Canceled" }
+      });
+      jest.spyOn(console, "error").mockImplementation(() => {});
+      const { detail, calls } = rowSave({
+        record: { sobjectType: "Program__c", Id: "p1", Saturday__c: true }
+      });
+      table.dispatchEvent(
+        new CustomEvent("save", { detail: nsRecord(detail) })
+      );
+      await flush();
+      await flush();
+      console.error.mockRestore();
+      expect(calls).toEqual(["doneUnshown", "done"]);
+      expect(saveRow).toHaveBeenCalledTimes(1);
+      expect(q(element, '[data-id="error"]').textContent).toMatch(
+        /^Done, but the screen couldn't show it yet\. Reload the page\./
       );
       saveRow.mockReset();
     });

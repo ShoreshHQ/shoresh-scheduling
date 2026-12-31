@@ -8,6 +8,7 @@ import {
   reasonOf,
   refusal,
   doneButUnshown,
+  isDoneUnshown,
   saidWithCode,
   saveFailed,
   saveRefusedBecause,
@@ -449,6 +450,33 @@ describe("saveFailed (CORE-6.25)", () => {
         ours('"Bunk 3": That name is already used. Pick another.')
       )
     ).toBe('"Bunk 3": That name is already used. Pick another.');
+  });
+});
+
+describe("done but not shown is never said as not done (CORE-6.44)", () => {
+  const DONE = {
+    body: {
+      message: "Done, but the screen couldn't show it yet. Reload the page.",
+      exceptionType: "System.AuraHandledException"
+    }
+  };
+  it("CORE-6.44: saveFailed and saveRefusedBecause say only the Done line", () => {
+    expect(saveFailed("Week 1 wasn't rebuilt.", DONE)).toBe(
+      "Done, but the screen couldn't show it yet. Reload the page."
+    );
+    expect(saveRefusedBecause("Week 1 wasn't rebuilt.", DONE)).toBe(
+      "Done, but the screen couldn't show it yet. Reload the page."
+    );
+  });
+  it("CORE-6.44: a refusal that only starts with Done, a camp's name, is a refusal", () => {
+    const named = {
+      body: {
+        message: "Done Day is already used. Pick another.",
+        exceptionType: "System.AuraHandledException"
+      }
+    };
+    expect(isDoneUnshown(named)).toBe(false);
+    expect(isDoneUnshown(DONE)).toBe(true);
   });
 });
 

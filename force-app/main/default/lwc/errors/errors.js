@@ -289,6 +289,8 @@ export function errorMessage(error) {
 
 // A subject that says the change was made (the screen only couldn't show it): never a refusal.
 const DONE = /^Done\b/;
+// The door's done-but-unshown answer (CORE-6.44), never a name that starts with "Done".
+const DONE_BUT = /^Done, but\b/;
 
 /**
  * What didn't happen, then why (word walk W4: never "Not saved. Nothing was
@@ -368,6 +370,17 @@ export function doneButUnshown(error, said = DONE_UNSHOWN) {
 }
 
 /**
+ * CORE-6.44: a save the online app's door answered done whose screen it couldn't read again: it
+ * comes back as Shoresh's own words that start "Done, but" (doneButUnshown's sentence; a camp's
+ * name such as "Done Day" in a refusal is not one). It was done,
+ * so it is never said as not saved, nor sent again (c/saveSender).
+ */
+export function isDoneUnshown(error) {
+  const own = ownWords(error);
+  return explain(error).kind === "own" && !!own && DONE_BUT.test(own);
+}
+
+/**
  * A plain statement of something that couldn't be done (not a save), with only the support code
  * after it, never "Try again." ("This camp's earlier answers couldn't be read…").
  */
@@ -388,6 +401,9 @@ export function saidWithCode(said, error) {
  * options: { whether, look, sent, accepted } (mayBeDone).
  */
 export function saveFailed(notDone, error, options = {}) {
+  if (isDoneUnshown(error)) {
+    return doneButUnshown(error);
+  }
   return mayBeDone(error, options)
     ? cantTell(notDone, error, options)
     : failed(notDone, error);
@@ -395,6 +411,7 @@ export function saveFailed(notDone, error, options = {}) {
 
 /** saveFailed() where the place it is shown already names what failed (refusedBecause). */
 export function saveRefusedBecause(notDone, error, options = {}) {
+  // A door's done-but-unshown answer is Shoresh's own words, so it is said alone (refusedBecause).
   return mayBeDone(error, options)
     ? cantTell(notDone, error, options)
     : refusedBecause(notDone, error);

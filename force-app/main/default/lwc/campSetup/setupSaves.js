@@ -10,7 +10,7 @@
  * Set: error, rowSaves, seededNote, weeksFollowed, activityDetailsFor, runs,
  * changedOnServer, deleting, merging, sameLocation, sameLocationError. Called: loadSeason(),
  * readSaved(from), seasonsChanged(from, lead), holdPickers(), run(work, what), askFirst(question),
- * notSaved(records, name), showError(e), showSaveError(e, notDone, whether, work), showDoneButUnshown(e),
+ * notSaved(records, name), showError(e), showSaveError(e, notDone, whether, work, look), showDoneButUnshown(e),
  * tellUndone(work, said), workAgain(work), toast(text).
  *
  * Each save takes the place it was made from (page.place.now(), CORE-6.39) before it waits for
@@ -30,6 +30,7 @@ import saveLinkedChoice from "@salesforce/apex/LinkedChoicesController.saveLinke
 import { WEEKDAYS } from "c/importEngine";
 import { turnOffQuestion } from "c/setupRules";
 import { failed, saveFailed, saveRefusedBecause } from "c/errors";
+import { sendSave } from "c/saveSender";
 import { wholeRequest } from "c/savingNow";
 import { seededLines } from "c/specialDetails";
 import { FIELD, OBJECT } from "c/schema";
@@ -45,11 +46,17 @@ function changedSince(error) {
   );
 }
 
-/** A save's answer that saved nothing: someone else changed the row since, so its table asks. */
+/**
+ * A save's answer that saved nothing: someone else changed it since, so its table or the activity's
+ * details ask (a row's fields or who; When it runs; Who leads it).
+ */
 function asksFirst(result) {
   return (
     !!result &&
-    ((!!result.changed && result.changed.length > 0) || !!result.theirWho)
+    ((!!result.changed && result.changed.length > 0) ||
+      !!result.theirWho ||
+      !!result.theirOffTimes ||
+      !!result.theirLeaders)
   );
 }
 
@@ -192,7 +199,7 @@ export function saveActivityField(page, event) {
  * choice 40): saved in turn with the rows, then the season is read again.
  */
 export function saveLinkedChoiceEdit(page, event) {
-  const { edit, onSaved, onFailure } = event.detail;
+  const { edit, onSaved, onDoneUnshown, onFailure, onUnknown } = event.detail;
   const from = page.place.now();
   return saveForm(page, {
     save: async () => {
@@ -210,7 +217,9 @@ export function saveLinkedChoiceEdit(page, event) {
     works: gestureOf(edit, page.seasonId),
     changed: `the ${page.terms.sIn("LinkedChoice")}`,
     onSaved,
-    onFailure
+    onDoneUnshown,
+    onFailure,
+    onUnknown
   });
 }
 
@@ -231,7 +240,9 @@ export function saveForm(
     works,
     changed,
     onSaved,
+    onDoneUnshown,
     onFailure,
+    onUnknown,
     reloadSeasons,
     shown,
     sameRecord
@@ -250,41 +261,69 @@ export function saveForm(
   const whether = changed
     ? `your change to ${changed} was saved`
     : "your change was saved";
+  // What failed, said where the director sees it.
+  const sayFailed = (e, tell) => {
+    if (tell) {
+      // CORE-6.25: "not saved" only when that is known; with no answer, can't tell.
+      tell(saveRefusedBecause(what, e, { whether }));
+      if (!stillShown()) {
+        // The row is gone, so the floating message names what failed.
+        page.tellUndone(works, saveFailed(what, e, { whether }));
+      }
+    } else {
+      page.showSaveError(e, what, whether, works);
+    }
+  };
+  const readSaved = () => page.readSaved(from);
   page.rowSaves = page.rowSaves
     .then(async () => {
-      let saved = false;
       if (from.isHere()) {
         page.error = null;
       }
       page.workAgain(works);
-      try {
-        // Each save says what was seen (CORE-6.26): none writes a saved record blind.
-        const result = await save();
-        if (!from.isHere() && asksFirst(result)) {
-          throw changedElsewhere();
-        }
-        saved = true;
-        if (onSaved) {
-          onSaved(result);
-        }
-        const readSaved = () => page.readSaved(from);
-        await (reloadSeasons
-          ? page.seasonsChanged(from, readSaved)
-          : readSaved());
-      } catch (e) {
-        if (saved) {
-          page.showDoneButUnshown(e);
-        } else if (onFailure) {
-          // CORE-6.25: "not saved" only when that is known; with no answer, can't tell.
-          onFailure(saveRefusedBecause(what, e, { whether }));
-          if (!stillShown()) {
-            // The row is gone, so the floating message names what failed.
-            page.tellUndone(works, saveFailed(what, e, { whether }));
+      await sendSave(
+        {
+          // Each save says what was seen (CORE-6.26): none writes a saved record blind.
+          save: async () => {
+            const result = await save();
+            if (!from.isHere() && asksFirst(result)) {
+              throw changedElsewhere();
+            }
+            return result;
+          },
+          answered: (result) => onSaved && onSaved(result),
+          nothingSaved: asksFirst,
+          readAgain: () => {
+            return reloadSeasons
+              ? page.seasonsChanged(from, readSaved)
+              : readSaved();
+          },
+          fallback: {
+            notDone: what,
+            show: (words) => page.tellUndone(works, words)
           }
-        } else {
-          page.showSaveError(e, what, whether, works);
+        },
+        {
+          saved: () => {},
+          // Done (CORE-6.44): the form holds nothing to send again; the Done line stays until a
+          // read shows it.
+          doneUnshown: async ({ error, read, result }) => {
+            if (result === undefined) {
+              const done = onDoneUnshown || onSaved;
+              if (done) {
+                done();
+              }
+            }
+            if (!(await read).ok) {
+              page.showDoneButUnshown(error);
+            }
+          },
+          // A save that makes something new is never offered again (onUnknown); a change to what
+          // is there may be, since it says what it saw.
+          cantTell: ({ error }) => sayFailed(error, onUnknown || onFailure),
+          refused: ({ error }) => sayFailed(error, onFailure)
         }
-      }
+      );
     })
     .catch((e) => page.showError(e));
   return page.rowSaves;
@@ -403,8 +442,22 @@ function requestWorks(request, seasonId) {
   return seasonId ? [wholeRequest("new row", request, seasonId)] : [];
 }
 
+/** Where to look first after a new row with no answer (CORE-6.25): the list is read again below. */
+const NEW_ROW_LOOK = "The list is read again: check it before adding it again.";
+
 async function saveOneRow(page, detail, from) {
-  const { record, seen, name, sentBefore, onSaved, onFailure, onDone } = detail;
+  const {
+    record,
+    seen,
+    name,
+    sentBefore,
+    onSaved,
+    onDoneUnshown,
+    onFailure,
+    onUnknown,
+    onRead,
+    onDone
+  } = detail;
   const request = {
     record,
     seen,
@@ -412,7 +465,6 @@ async function saveOneRow(page, detail, from) {
   };
   // A place's row with the cursor in it may leave its section once saved (its type changed).
   const held = from.isHere() ? focusedLocation(page) : null;
-  let answered = false;
   if (from.isHere()) {
     page.error = null;
   }
@@ -423,50 +475,91 @@ async function saveOneRow(page, detail, from) {
   const screen = page.screen;
   const markSaved = (saved) => from.isHere() && railSaved(page, screen, saved);
   markSaved(false);
+  // What didn't happen, then why, or, with no answer, that Shoresh can't tell (CORE-6.25).
+  const sayNotSaved = (e) =>
+    page.showSaveError(
+      e,
+      page.notSaved([record], name),
+      page.changeSaved([record]),
+      work,
+      // A new row: its list is read again, and reloading would lose the words given back.
+      record.Id ? undefined : NEW_ROW_LOOK
+    );
   try {
-    const result = await saveRow({
-      record: request.record,
-      seen: request.seen,
-      extras: request.extras
-    });
-    // Someone else changed the row: the table asks, and nothing is saved yet.
-    const asked = asksFirst(result);
-    if (asked && !from.isHere()) {
-      throw changedElsewhere();
-    }
-    answered = true;
-    onSaved(result);
-    if (result && result.seeded && from.isHere()) {
-      page.seededNote = seededLines(
-        result.seeded,
-        record.Name,
-        page.terms
-      ).join(" ");
-    }
-    if (!asked && from.isHere()) {
-      markSaved(true);
-      weeksFollowDays(page, record, result);
-    }
-    await page.readSaved(from);
-  } catch (e) {
-    // What didn't happen, then why (or, with no answer, that Shoresh can't tell: CORE-6.25); a
-    // row saved whose screen didn't refresh says so.
-    if (answered) {
-      page.showDoneButUnshown(e);
-    } else {
-      page.showSaveError(
-        e,
-        page.notSaved([record], name),
-        page.changeSaved([record]),
-        work
-      );
-    }
-  }
-  try {
-    if (!answered) {
-      // The table's blank row keeps what this was called, to say so when it is sent again.
-      onFailure(work);
-    }
+    await sendSave(
+      {
+        save: async () => {
+          const result = await saveRow({
+            record: request.record,
+            seen: request.seen,
+            extras: request.extras
+          });
+          // Someone else changed the row: the table asks, and nothing is saved yet.
+          if (asksFirst(result) && !from.isHere()) {
+            throw changedElsewhere();
+          }
+          return result;
+        },
+        answered: (result) => {
+          onSaved(result);
+          if (result && result.seeded && from.isHere()) {
+            page.seededNote = seededLines(
+              result.seeded,
+              record.Name,
+              page.terms
+            ).join(" ");
+          }
+          if (!asksFirst(result) && from.isHere()) {
+            markSaved(true);
+            weeksFollowDays(page, record, result);
+          }
+        },
+        readAgain: () => page.readSaved(from),
+        nothingSaved: asksFirst,
+        fallback: {
+          notDone: page.notSaved([record], name),
+          show: (words) => page.tellUndone(work, words)
+        }
+      },
+      {
+        saved: () => {},
+        // Done (CORE-6.44): the table holds nothing to send again; the Done line stays until a read
+        // shows it.
+        doneUnshown: async ({ error, read, result }) => {
+          if (result === undefined) {
+            if (onDoneUnshown) {
+              onDoneUnshown();
+            } else {
+              onSaved({});
+            }
+            markSaved(true);
+          }
+          if (!(await read).ok) {
+            page.showDoneButUnshown(error);
+          }
+        },
+        // It may have been made (CORE-6.25): never offered to send again, and what is there is
+        // read. The table is told only once the list is read: it then gives the typed words back
+        // unless the row is there now. A read that fails says why.
+        cantTell: async ({ error, read }) => {
+          sayNotSaved(error);
+          onUnknown();
+          const after = await read;
+          if (!after.ok) {
+            page.showError(after.error);
+            return;
+          }
+          if (from.isHere() && onRead) {
+            onRead();
+          }
+        },
+        // The table's blank row keeps what this was called, to say so when it is sent again.
+        refused: ({ error }) => {
+          sayNotSaved(error);
+          onFailure(work);
+        }
+      }
+    );
   } finally {
     // Always: the table may only send its next row once this one is done.
     onDone();

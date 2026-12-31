@@ -3,6 +3,7 @@ import { BuildScreen } from "c/buildScreen";
 import { BuildWeek, runsRefused, runsSaved } from "c/buildWeek";
 import { doneButUnshown, failed, saveFailed } from "c/errors";
 import { savingNow } from "c/savingNow";
+import { sendSave } from "c/saveSender";
 import { notesWithout, whyOf } from "c/engine";
 import {
   ACTION,
@@ -991,22 +992,32 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
       }
       // What the engine said about the week it built, kept with it for the Why list.
       sent = true;
-      const saved = await savingNow(
-        this,
-        saveWeek(loaded, {
-          action,
-          option,
-          days,
-          engineNotes: built ? built.notes : null
-        }),
-        {
-          work: `${action} ${week}`,
-          done: () =>
-            this.runDoneText(action, option) || "The open cells were filled.",
-          failed: (e) => saveFailed(notRun, e),
-          refused: (answer) => notSavedText(notRun, answer)
-        }
+      const saved = await this.sendWeek(
+        () =>
+          savingNow(
+            this,
+            saveWeek(loaded, {
+              action,
+              option,
+              days,
+              engineNotes: built ? built.notes : null
+            }),
+            {
+              work: `${action} ${week}`,
+              done: () =>
+                this.runDoneText(action, option) ||
+                "The open cells were filled.",
+              failed: (e) => saveFailed(notRun, e),
+              refused: (answer) => notSavedText(notRun, answer)
+            }
+          ),
+        notRun,
+        ticket,
+        () => this.tellSchedulesChanged(!loaded.scheduleId, week)
       );
+      if (!saved) {
+        return;
+      }
       if (ticket !== this.loadTicket) {
         // Saved, though the screen has moved on: the other screens still show it (WEEK-6.7).
         if (saved.status === SAVED) {
@@ -1063,14 +1074,9 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
             .filter(Boolean)
             .join(" ")
         );
-      } else if (saved.status === CONFLICT) {
-        // The box is an alert: it is read out once, there.
-        this.conflict = { message: statementOf(saved.message) };
       } else {
-        this.error = saveFailed(
-          this.runFailedText(action, option),
-          saved.error
-        );
+        // Someone else's change came first. The box is an alert: it is read out once, there.
+        this.conflict = { message: statementOf(saved.message) };
       }
     } catch (e) {
       if (ticket === this.loadTicket) {
@@ -1374,6 +1380,77 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
     }
   }
 
+  /**
+   * A save of the week, through the one sender (CORE-6.44): send() gives the data module's answer.
+   * Saved, or someone else's change came first: that answer. Otherwise null, said here: done but
+   * not shown reads the week again once and keeps the Done line while it can't; no answer says
+   * Shoresh can't tell (CORE-6.25) and reads it again too; a refusal says what didn't happen.
+   * whenDone(): what a done save tells beyond this screen, heard for done but not shown too. What
+   * a failed read leaves said is only said while the same week is shown.
+   */
+  async sendWeek(send, notDone, ticket, whenDone = () => {}) {
+    let answer = null;
+    const here = () => ticket === this.loadTicket;
+    // The read again takes a new ticket: after it, only the same week shown counts.
+    const week = this.loadedFor;
+    const sameWeek = () => this.loadedFor === week;
+    const said =
+      (words) =>
+      async ({ read }) => {
+        if (here()) {
+          this.error = words;
+        }
+        // A failed read says the week couldn't be opened: what happened to the save stays said.
+        if (read && !(await read).ok && sameWeek()) {
+          this.error = words;
+        }
+      };
+    await sendSave(
+      {
+        save: async () => {
+          const result = await send();
+          if (result.status !== SAVED && result.status !== CONFLICT) {
+            throw result.error;
+          }
+          return result;
+        },
+        answerShows: true,
+        readAgain: async () => {
+          if (!(await this.load(true))) {
+            throw new Error("The week couldn't be read again.");
+          }
+        },
+        fallback: {
+          notDone,
+          show: (words) => {
+            if (sameWeek()) {
+              this.error = words;
+            }
+          }
+        }
+      },
+      {
+        saved: (result) => {
+          answer = result;
+        },
+        doneUnshown: async ({ error, read }) => {
+          if (here()) {
+            this.error = null;
+          }
+          // Done: the other screens hear it, as after a save shown (WEEK-6.7).
+          whenDone();
+          if (!(await read).ok && sameWeek()) {
+            this.error = doneButUnshown(error);
+          }
+        },
+        cantTell: ({ error, read }) =>
+          said(saveFailed(notDone, error, { sent: true }))({ read }),
+        refused: ({ error }) => said(saveFailed(notDone, error))({})
+      }
+    );
+    return answer;
+  }
+
   /** Lock or Unlock what the menu named, on the server, then show the week as saved. */
   async handleLockSelect(event) {
     const choice = this.lockMenu.find((c) => c.value === event.detail.value);
@@ -1387,13 +1464,22 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
     this.errorFromRead = false;
     try {
       const notLocked = this.lockFailedText(choice);
-      const result = await savingNow(this, setLocks(loaded, [choice.change]), {
-        work: choice.keys.map((key) => `lock ${this.weekKey} ${key}`),
-        done: () => lockedText(choice),
-        failed: (e) => saveFailed(notLocked, e),
-        refused: (answer) => notSavedText(notLocked, answer)
-      });
+      const result = await this.sendWeek(
+        () =>
+          savingNow(this, setLocks(loaded, [choice.change]), {
+            work: choice.keys.map((key) => `lock ${this.weekKey} ${key}`),
+            done: () => lockedText(choice),
+            failed: (e) => saveFailed(notLocked, e),
+            refused: (answer) => notSavedText(notLocked, answer)
+          }),
+        notLocked,
+        ticket
+      );
       if (ticket !== this.loadTicket) {
+        return;
+      }
+      if (!result) {
+        this.focusAfterRender = { editMenu: true };
         return;
       }
       if (result.status === SAVED) {
@@ -1419,12 +1505,9 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
         this.focusAfterRender = this.lockMenu.length
           ? { editMenu: true }
           : { cellKey: this.focusedCellKey, grid: true };
-      } else if (result.status === CONFLICT) {
+      } else {
         this.conflict = { message: statementOf(result.message) };
         this.focusAfterRender = { selector: '[data-id="reload"]' };
-      } else {
-        this.error = saveFailed(notLocked, result.error);
-        this.focusAfterRender = { editMenu: true };
       }
     } finally {
       if (ticket === this.loadTicket) {

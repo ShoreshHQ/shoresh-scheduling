@@ -67,6 +67,13 @@ const WEEK_WORDS = {
 };
 // A shared column's least room (rem), unless the column says (minWidth).
 const SHARED_MIN = 12;
+
+/** A name as Salesforce keeps it, compared without case: two names the same are one row. */
+function sameName(name) {
+  // As Salesforce keeps it: spaces inside made one (normalizeSpace), and any case.
+  return `${name || ""}`.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
 /**
  * A table of records edited in place, saved as you go, like the desktop's setup tables (ADR
  * 0011; desktop DESIGN_STANDARD §6a "InlineAddRow"). The last row is always blank: typing there
@@ -146,14 +153,16 @@ const SHARED_MIN = 12;
  *   pendingnames { moved: { scope: [names] } } - with sameNameScope, whenever the saved rows
  *          switched to another scope (and not saved yet) change, so the screen can show those
  *          names to the other scopes' tables
- *   save   { record, seen, extras: { weeksOff, weeksBackOn, who }, seenWho, onSaved, onFailure,
- *          onDone } - one row: a new one with all its values, or a saved one with Id and changed
+ *   save   { record, seen, extras: { weeksOff, weeksBackOn, who }, seenWho, onSaved, onDoneUnshown, onFailure,
+ *          onUnknown, onRead, onDone } - one row: a new one with all its values, or a saved one with Id and changed
  *          fields only, and seen: those fields as the director saw them. weeksOff
  *          [{ target, week }, or { row: 0, week } for a new row], weeksBackOn [week exception
  *          Ids], who [{ target, targets }, or { row: 0, targets }]; seenWho: who it covered as
  *          seen, when who changed. The screen calls onSaved(result) with SetupTablesController
- *          .saveRow's answer, or onFailure() if it did not go through; then, once it has
- *          reloaded, onDone(), and the next row is sent.
+ *          .saveRow's answer, or onFailure() if it did not go through, or onUnknown() if no
+ *          answer came (CORE-6.25: a new row is then never handed back to send) and onRead() once
+ *          the list is read again after it; then, once it has reloaded, onDone(), and the next
+ *          row is sent.
  *   delete { recordId, name, onDeleted } - the screen calls onDeleted() once the row is deleted
  *          and the season read again; the table then says "Deleted <name>" and moves the
  *          cursor to the next row (else the one above, else the blank row)
@@ -274,6 +283,8 @@ export default class EditableTable extends LightningElement {
   sending = null;
   // Someone else changed a row being saved: the question shown.
   conflict = null;
+  // A new row sent with no answer, until the screen reads whether it was made (unsureRead).
+  unsureAdd = null;
   // Said once in the console when the screen names an object this table doesn't know.
   reportedUnknown = false;
   focusAddRow = false;
@@ -381,6 +392,31 @@ export default class EditableTable extends LightningElement {
   set rows(value) {
     this._rows = value || [];
     this.drafts = this.keepTyping(this._rows);
+  }
+
+  /**
+   * A new row with no answer, once the screen has read what is there (told only after a read that
+   * worked). Made after all, it shows as a row; not there, the words typed for it come back in the
+   * blank row, and are said to, unless something has been typed there since (CORE-6.25). Only rows that weren't there when it was sent count, by name as Salesforce keeps
+   * it (trimmed, any case).
+   */
+  unsureRead() {
+    const unsure = this.unsureAdd;
+    if (!unsure) {
+      return;
+    }
+    this.unsureAdd = null;
+    const name = sameName(this.nameOf(unsure.row.values));
+    const made = this._rows.some(
+      (record) =>
+        !unsure.ids.has(record.Id) && sameName(this.nameOf(record)) === name
+    );
+    if (!made && !this.addRow.dirty) {
+      this.addRow = { ...unsure.row, adding: false };
+      this.announce(
+        `${this.nameOf(unsure.row.values).trim()} isn't in the list: what you typed is back.`
+      );
+    }
   }
 
   // ---------- rows ----------
@@ -2163,7 +2199,11 @@ export default class EditableTable extends LightningElement {
           extras,
           seenWho,
           onSaved: (result) => this.saved(draft.key, sent, result),
+          onDoneUnshown: () => this.doneUnshown(draft.key, sent),
           onFailure: (work) => this.failed(draft.key, work),
+          onUnknown: () => this.unknown(draft.key),
+          // After onUnknown, once the screen has tried to read what is there.
+          onRead: () => Promise.resolve().then(() => this.unsureRead()),
           onDone: () => this.done()
         }
       })
@@ -2233,6 +2273,22 @@ export default class EditableTable extends LightningElement {
     this.refs.said?.say(text);
   }
 
+  /**
+   * Done, but the screen couldn't read it back (CORE-6.44): it was made or saved, so nothing is
+   * left to send. A new row has no Id to show it by, so no row is added for it (one edited would be
+   * sent as another new one): the blank row is emptied, and the screen's read shows the row.
+   */
+  doneUnshown(key, sent) {
+    if (key !== ADD) {
+      this.saved(key, sent, {});
+      return;
+    }
+    const draft = this.rowFor(key);
+    this.announce(`${this.nameOf(draft.values)} added`.trim());
+    this.focusAddRow = !!draft.pressed;
+    this.addRow = this.blankRow();
+  }
+
   failed(key, work) {
     if (key === ADD) {
       // Refused: open again, with the cursor back where it was (the field, or the Add button).
@@ -2251,6 +2307,26 @@ export default class EditableTable extends LightningElement {
       draft.refused = true;
       this.touch(draft);
     }
+  }
+
+  /**
+   * No answer came, so it may have been saved (CORE-6.25). A new row is never offered to send
+   * again, which could make it twice: the blank row is emptied until the screen has read what is
+   * there, and its words come back only if the row isn't. A change to a row may be sent again as it was (it says what it saw), so it is refused.
+   */
+  unknown(key) {
+    if (key === ADD) {
+      const pressed = !!this.addRow.pressed;
+      // Kept aside until the screen has read what is there (unsureRead), with the rows there now.
+      this.unsureAdd = {
+        row: this.addRow,
+        ids: new Set(this._rows.map((record) => record.Id))
+      };
+      this.addRow = this.blankRow();
+      this.focusAddRow = pressed;
+      return;
+    }
+    this.failed(key);
   }
 
   done() {

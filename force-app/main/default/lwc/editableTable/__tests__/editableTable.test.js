@@ -1771,6 +1771,157 @@ describe("c-editable-table", () => {
       expect(focused).toContain("add");
     });
 
+    it("CORE-6.25: a new row with no answer comes back empty, so it can't be sent twice", async () => {
+      const element = render({ columns: COLUMNS, rows: ROWS });
+      const sent = listen(element);
+      await flush();
+      change(field(element, 2, "Name"), "Carpool");
+      change(field(element, 2, "StartTime__c"), "09:00");
+      await flush();
+      allValid(element);
+      addButton(element).click();
+      await flush();
+      sent[0].onUnknown();
+      sent[0].onDone();
+      await flush();
+      expect(field(element, 2, "Name").value || "").toBe("");
+      addButton(element).click();
+      await flush();
+      expect(sent).toHaveLength(1);
+    });
+
+    it("CORE-6.44: a new row done but not shown adds no row without an Id, and the blank row is emptied", async () => {
+      const element = render({ columns: COLUMNS, rows: ROWS });
+      const sent = listen(element);
+      await flush();
+      change(field(element, 2, "Name"), "Carpool");
+      change(field(element, 2, "StartTime__c"), "09:00");
+      await flush();
+      allValid(element);
+      addButton(element).click();
+      await flush();
+      expect(typeof sent[0].onDoneUnshown).toBe("function");
+      sent[0].onDoneUnshown();
+      sent[0].onDone();
+      await flush();
+      // Only the rows there were, then the blank row, empty: nothing to edit into a second one.
+      expect(field(element, 2, "Name").value || "").toBe("");
+      expect(field(element, 3, "Name")).toBeUndefined();
+      addButton(element).click();
+      await flush();
+      expect(sent).toHaveLength(1);
+    });
+
+    describe("CORE-6.25: a new row with no answer, once the screen has read what is there", () => {
+      const typeAndAdd = async (element, name) => {
+        change(field(element, 2, "Name"), name);
+        change(field(element, 2, "StartTime__c"), "09:00");
+        await flush();
+        allValid(element);
+        addButton(element).click();
+        await flush();
+      };
+      /** Sent with no answer; then the screen's rows, then told they were read. */
+      const unsure = async (name, { list, before } = {}) => {
+        const element = render({ columns: COLUMNS, rows: ROWS });
+        const sent = listen(element);
+        await flush();
+        await typeAndAdd(element, name);
+        sent[0].onUnknown();
+        sent[0].onDone();
+        await flush();
+        if (before) await before(element);
+        if (list) element.rows = list;
+        sent[0].onRead();
+        await flush();
+        await flush();
+        return element;
+      };
+      const blankName = (element, row = 2) =>
+        field(element, row, "Name").value || "";
+
+      it("not there: its words come back, and that is said", async () => {
+        const element = await unsure("Carpool", { list: ROWS });
+        expect(blankName(element)).toBe("Carpool");
+        expect(
+          element.shadowRoot.querySelector('[data-id="announce"]').saying
+        ).toMatch(/Carpool isn't in the list: what you typed is back\./);
+      });
+
+      it("made after all: it is a row, and the blank row stays empty", async () => {
+        const list = [...ROWS, { ...ROWS[0], Id: "new1", Name: "Carpool" }];
+        expect(blankName(await unsure("Carpool", { list }), 3)).toBe("");
+      });
+
+      it("made, kept by Salesforce without the space typed after it", async () => {
+        const list = [...ROWS, { ...ROWS[0], Id: "new1", Name: "Carpool" }];
+        expect(blankName(await unsure("Carpool ", { list }), 3)).toBe("");
+      });
+
+      it("CORE-6.44: made, kept by Salesforce with the spaces inside it made one", async () => {
+        const list = [...ROWS, { ...ROWS[0], Id: "new1", Name: "Free Swim" }];
+        expect(blankName(await unsure("Free  Swim", { list }), 3)).toBe("");
+      });
+
+      it("a row of that name that was there before isn't it: its words come back", async () => {
+        const list = [{ ...ROWS[0], Name: "Carpool" }, ROWS[1]];
+        const element = render({ columns: COLUMNS, rows: list });
+        const sent = listen(element);
+        await flush();
+        await typeAndAdd(element, "Carpool");
+        sent[0].onUnknown();
+        sent[0].onDone();
+        await flush();
+        element.rows = list;
+        sent[0].onRead();
+        await flush();
+        await flush();
+        expect(blankName(element)).toBe("Carpool");
+      });
+
+      it("told nothing (the read failed): the blank row stays empty, so it isn't sent again", async () => {
+        const element = render({ columns: COLUMNS, rows: ROWS });
+        const sent = listen(element);
+        await flush();
+        await typeAndAdd(element, "Carpool");
+        sent[0].onUnknown();
+        sent[0].onDone();
+        await flush();
+        await flush();
+        expect(blankName(element)).toBe("");
+        // Leaving the blank row doesn't send it either.
+        field(element, 2, "Name").dispatchEvent(
+          new CustomEvent("focusout", { bubbles: true })
+        );
+        await flush();
+        expect(sent).toHaveLength(1);
+      });
+
+      it("rows given again before the read are not the read: the blank row stays empty", async () => {
+        const element = render({ columns: COLUMNS, rows: ROWS });
+        const sent = listen(element);
+        await flush();
+        await typeAndAdd(element, "Carpool");
+        sent[0].onUnknown();
+        sent[0].onDone();
+        await flush();
+        element.rows = [...ROWS];
+        await flush();
+        expect(blankName(element)).toBe("");
+      });
+
+      it("something typed in the blank row since stays", async () => {
+        const element = await unsure("Carpool", {
+          rows: ROWS,
+          before: async (el) => {
+            change(field(el, 2, "Name"), "Bus");
+            await flush();
+          }
+        });
+        expect(blankName(element)).toBe("Bus");
+      });
+    });
+
     it("keeps the row's week strip shown while the question is open (focus comes back to the tick)", async () => {
       let reply;
       const ask = jest.fn(
