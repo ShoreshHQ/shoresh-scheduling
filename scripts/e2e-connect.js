@@ -12,7 +12,7 @@
  * by scripts/apex/e2e-pinecrest-cleanup.apex. Every command names that camp's season, so no other
  * camp (Cedar Ridge, Hermes's) is ever read or changed. It holds the org lock
  * (/tmp/shoresh-test-org.lock) and refuses to start while a CI Scratch-org job is queued or
- * running. Files the downloads make in ~/Downloads are removed again. It prints a pass/fail table.
+ * running. The files its downloads make go in a temporary folder of its own. It prints a pass/fail table.
  * The built copy (made when this starts) must be the version the org holds (API-1.156): deploy this branch first, or every
  * step is refused as older or newer than the camp's Shoresh.
  *
@@ -27,6 +27,7 @@ const { spawnSync } = require("child_process");
 const { orgNamespace, withNamespace } = require("./org-namespace");
 const { ciUsingTheOrg } = require("./ci-busy");
 const { apex: runApex } = require("./org-session");
+const { command } = require("./e2e-connect-cli");
 
 const ROOT = path.join(__dirname, "..");
 const SHIPPED = path.join(
@@ -65,17 +66,11 @@ function apex(file) {
 
 // ---------- one command, and the rules every answer is held to ----------
 
-const DOWNLOADS = path.join(os.homedir(), "Downloads");
-const listDownloads = () =>
-  fs.existsSync(DOWNLOADS) ? new Set(fs.readdirSync(DOWNLOADS)) : new Set();
+/** Where the downloads go, made when the check starts and taken away at its end. */
+let folder;
 
 function cli(args) {
-  const run = spawnSync(
-    process.execPath,
-    [path.join(SHIPPED, "connector.js"), ...args, "--org", ORG],
-    { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }
-  );
-  return { code: run.status, out: run.stdout, err: run.stderr };
+  return command(SHIPPED, folder, [...args, "--org", ORG]);
 }
 
 const KIND = { 0: "done", 2: "refused", 3: "asks first", 1: "couldn't ask" };
@@ -1012,7 +1007,7 @@ function everyCommand() {
   const imports = step("read_last_imports", {}, "any");
   step("undo_import", { seen: said(imports, "seen") ?? "x" }, "any");
   step("read_failed_sends");
-  // Files (removed from ~/Downloads afterwards).
+  // Files.
   step("download_schedule", week, "any");
   step("download_special_schedule", { special: "Color war" }, "any");
   step("download_elective_files", week, "any");
@@ -1391,7 +1386,7 @@ async function run() {
     console.error(`Someone holds the org lock (${LOCK}); try again later.`);
     return 1;
   }
-  const before = listDownloads();
+  folder = fs.mkdtempSync(path.join(os.tmpdir(), "e2e-connect-"));
   try {
     apex("e2e-pinecrest-cleanup.apex");
     apex("e2e-pinecrest-seed.apex");
@@ -1406,9 +1401,7 @@ async function run() {
     } catch (e) {
       console.error(`Cleanup didn't finish: ${e.message}`);
     }
-    for (const f of listDownloads()) {
-      if (!before.has(f)) fs.rmSync(path.join(DOWNLOADS, f), { force: true });
-    }
+    fs.rmSync(folder, { recursive: true, force: true });
     fs.rmdirSync(LOCK);
   }
   const { text, failed } = table();
