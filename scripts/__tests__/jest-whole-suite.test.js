@@ -27,6 +27,7 @@ describe("a Jest run too big for the Mac", () => {
     expect(run({ changedSince: "origin/main" })).toBe("");
     expect(run({}, ["--config", "jest.differential.config.js"])).toBe("");
     expect(run({}, ["--testRegex", "x"])).toBe("");
+    expect(run({}, ["--testMatch=**/jest/fixtures/x.js"])).toBe("");
   });
 
   it("is never refused on GitHub", () => {

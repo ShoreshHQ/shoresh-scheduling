@@ -7,8 +7,8 @@ const { build } = require("../scripts/build-connect");
 
 /**
  * Why this run may not start on the shared Mac, or "". GitHub (CI set) is never refused. A run of
- * the whole suite is one that names no test path; the differential and harvest configs and
- * --testRegex name their own few files.
+ * the whole suite is one that names no test path; the differential and harvest configs,
+ * --testRegex and --testMatch name their own few files.
  */
 function refusal(config, argv = process.argv, env = process.env) {
   if (env.CI) return "";
@@ -22,7 +22,7 @@ function refusal(config, argv = process.argv, env = process.env) {
     config.onlyChanged ||
     config.changedSince ||
     argv.some((a) =>
-      /jest\.(differential|harvest)\.config|^--testRegex/.test(a)
+      /jest\.(differential|harvest)\.config|^--test(Regex|Match)/.test(a)
     );
   return named
     ? ""
