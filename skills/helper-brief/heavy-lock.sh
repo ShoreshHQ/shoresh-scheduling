@@ -463,8 +463,9 @@ case "$1" in
     [ "$interrupted" = 0 ] || exit "$interrupted"   # taken a moment ago: let go, nothing half-held
     if [ "$MODE" = wait ]; then
       # Kept only once it has been said: a reader that went away never learns it has the lock.
+      # Said in a subshell: bash 3.2 keeps what it couldn't print and puts it in the next `$(…)`.
       trap '' PIPE
-      echo "Yours: $NAME has the lock. Release it with: heavy-lock.sh release $NAME" || exit 1
+      (echo "Yours: $NAME has the lock. Release it with: heavy-lock.sh release $NAME") || exit 1
       keep=1
       exit 0
     fi
