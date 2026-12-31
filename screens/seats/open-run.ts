@@ -142,6 +142,10 @@ export function openRun<
   };
   const failed = (of: string | null, what: string, error: unknown): void => {
     const words = afterSave?.(error) ?? `${what} ${place.why(error)}`;
+    // What is on screen is from before that save: it goes, so nothing is offered on it again.
+    if (afterSave !== null && run?.is === "open") {
+      run = { is: "notRead", id: run.id };
+    }
     problem = { words, run: of };
     changed();
   };

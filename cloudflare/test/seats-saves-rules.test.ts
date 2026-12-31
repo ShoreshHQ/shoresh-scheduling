@@ -359,11 +359,20 @@ describe("CORE-6.25: a save the door kept and couldn't read back", () => {
       assert.deepEqual(at.news().at(-1), ["ended", true]);
     });
   }
+  it("CORE-6.25: the run can't be read again: the seats from before go, so nothing is offered on them again", async () => {
+    const at = await onWeekOne();
+    void at.saves.finalize();
+    await at.next("finalize").reject(unshown);
+    await at.next("runs").answer([ONE, TWO]);
+    await at.next("run").fail("No.");
+    assert.equal(at.shown(), null);
+  });
   it("CORE-6.25: read again fails too: still said as done, never Try again", async () => {
     const at = await onWeekOne();
     void at.saves.finalize();
     await at.next("finalize").reject(unshown);
     await at.next("runs").fail("No.");
+    assert.equal(at.shown(), null);
     const { state } = at.open;
     assert.equal(
       state.is === "open" ? state.problem?.words : "",
