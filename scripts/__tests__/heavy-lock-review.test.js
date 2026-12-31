@@ -212,7 +212,7 @@ it("never takes a stranger's programs for the job's once the job's id is another
 
 it("drops a noted program once its id is another's, and doesn't stop what has it now", async () => {
   // Once armed, the stand-in `ps` gives the noted program's id a new start time, as when it has
-  // ended and the system has given the id to a stranger.
+  // ended and the system has given the id to a stranger, which is no child of the job.
   const bin = file("bin");
   const now = "Mon Jan 1 00:00:01 2001";
   fs.mkdirSync(bin);
@@ -224,7 +224,7 @@ it("drops a noted program once its id is another's, and doesn't stop what has it
       `  it=$(cat "${at}/pid-left")`,
       `  if [ "$*" = "-o lstart= -p $it" ]; then echo "${now}"; exit 0; fi`,
       '  if [ "$1" = "-axo" ]; then',
-      `    /bin/ps "$@" | awk -v it="$it" '$1 == it { print it, $2, "${now}"; next } { print }'`,
+      `    /bin/ps "$@" | awk -v it="$it" '$1 == it { print it, 1, "${now}"; next } { print }'`,
       `    echo >>"${at}/looked"`,
       "    exit 0",
       "  fi",
