@@ -51,7 +51,10 @@ function withoutTests(code) {
   let out = "";
   let at = 0;
   for (;;) {
-    const mark = code.indexOf("#[cfg(test)]", at);
+    // At the start of a line, so a comment that names it isn't taken for it. Braces inside a
+    // string or comment are counted too: none of the engine's test code has an unmatched one.
+    const found = /^[ \t]*#\[cfg\(test\)\]/m.exec(code.slice(at));
+    const mark = found === null ? -1 : at + found.index;
     if (mark === -1) {
       return out + code.slice(at);
     }
@@ -160,6 +163,12 @@ describe("the product takes in no test, script, rulebook or build tool", () => {
     );
     expect(DATABASE.test("localStorage.getItem(k)")).toBe(false);
     expect(lwcRefusal("./../../rulebook/x.js")).not.toBeNull();
+    expect(
+      rustReadsOutsideTests(
+        "core/engine/src/x.rs",
+        '//! Its tests are under #[cfg(test)].\nfn a() { include_str!("../../../rulebook/x.json"); }'
+      )
+    ).toHaveLength(1);
     expect(
       rustReadsOutsideTests(
         "core/engine/src/x.rs",

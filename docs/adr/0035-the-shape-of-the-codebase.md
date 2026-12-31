@@ -114,7 +114,7 @@ Each is one run, so differences of a tenth mean nothing. Opening the app was not
      and never switches. That is the screen's structure, not a type.
 
    The seats screen (`screens/seats`) has none of these: its saves resolve or reject a view, carry a
-   bare revision number, and word failures through the Salesforce screens' `c/errors`. Its types come
+   bare revision number or nothing, and word failures through the Salesforce screens' `c/errors`. Its types come
    once it is free to change. Every incident behind these rules happened there or in the Salesforce
    screens' JavaScript. The Salesforce JavaScript is not type-checked, and is not made so now: the move
    to one engine and one set of screens comes first, and point 8 retires those screens or their engine.
@@ -125,7 +125,8 @@ Each is one run, so differences of a tenth mean nothing. Opening the app was not
 10. **What the product takes in, checked.** The Salesforce screens use only what Salesforce gives and
     their own files; the connector, the Rust engine outside its tests, and the online app's browser
     bundles take in no test, script, rulebook case, stand-in for this computer or build tool. (The
-    Worker is held by `cloudflare/test/uploaded.test.ts` and its lint rules.) Not checked: an import
+    Worker is held by `cloudflare/test/uploaded.test.ts` and its lint rules; the trial's choice page
+    and the core's worker by `pageScript`'s allowlist in `cloudflare/build/page.ts`.) Not checked: an import
     whose path is built at run time (a template string, `path.join`). Kept by
     `scripts/__tests__/product-imports.test.js` and `TESTS_AND_TOOLS` in `cloudflare/app/build.ts`,
     each shown refusing a planted mistake. The rulebook reads the JavaScript engines on purpose (it
