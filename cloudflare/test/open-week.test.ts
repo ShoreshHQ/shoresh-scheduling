@@ -5,7 +5,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
-  changedSince,
   refused,
   type Answer,
   type Failure
@@ -27,6 +26,7 @@ import {
 import { benchCamp } from "../local/made-up.ts";
 import { replyTo } from "./engine.ts";
 import { lockCell, weekOf } from "./place.ts";
+import { savedAsReal } from "./saved-as-real.ts";
 
 /** One camp's records, kept here: what every place that keeps them does (records.ts). */
 class KeptHere implements CampRecords {
@@ -35,7 +35,15 @@ class KeptHere implements CampRecords {
   /** What goes wrong next: before anything is done, or after it is, when the reply is lost. */
   next: { readonly failure: Failure } | "reply lost" | undefined;
   #setup = 0;
-  #last: string | undefined;
+  readonly #saved = savedAsReal({
+    week: () => this.week,
+    setup: () => this.#setup,
+    revision: () => this.saves,
+    keep: (week) => {
+      this.week = week;
+      this.saves += 1;
+    }
+  });
 
   constructor(week: CampWeek) {
     this.week = week;
@@ -57,48 +65,17 @@ class KeptHere implements CampRecords {
     );
   }
 
-  save(change: Change): Promise<Answer<Saved>> {
+  async save(change: Change): Promise<Answer<Saved>> {
     const { next } = this;
-    const reply =
-      this.#wrong(next !== "reply lost") ?? this.#save(structuredClone(change));
-    return Promise.resolve(
-      next === "reply lost" ? { failure: { kind: "noAnswer" } } : reply
-    );
+    const wrong = this.#wrong(next !== "reply lost");
+    const reply = wrong ?? (await this.#saved(structuredClone(change)));
+    return next === "reply lost" ? { failure: { kind: "noAnswer" } } : reply;
   }
 
   #wrong(whole = true): { readonly failure: Failure } | undefined {
     const { next } = this;
     this.next = undefined;
     return whole && next !== "reply lost" ? next : undefined;
-  }
-
-  #save(change: Change): Answer<Saved> {
-    assert.equal(change.what, "builtWeek");
-    const asText = JSON.stringify(change);
-    if (this.#last === asText) {
-      return {
-        answer: { seen: change.seen, marksFound: [], nothingWritten: true }
-      };
-    }
-    if (change.seen !== this.#seen) {
-      return change.seen.endsWith(`.${String(this.saves)}`)
-        ? changedSince("setupChangedSince", {})
-        : changedSince("weekChangedSince", {});
-    }
-    const { schedule } = this.week;
-    this.week = {
-      ...this.week,
-      schedule: {
-        option: change.option,
-        notes: change.notes,
-        days: schedule.days.map((day, d) => ({ ...day, ...change.days[d] }))
-      }
-    };
-    this.saves += 1;
-    this.#last = asText;
-    return {
-      answer: { seen: this.#seen, marksFound: [], nothingWritten: false }
-    };
   }
 }
 

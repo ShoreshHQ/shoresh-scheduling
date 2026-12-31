@@ -1,36 +1,17 @@
 /**
  * A made-up week to change by hand, small enough to read, and a stand-in for the records that keep
- * it. The stand-in keeps to what every place does (screens/records/test/by-hand-cases.ts holds it to
- * that too), and a test can hold its replies back, lose them, or change the week as someone else.
+ * it. The stand-in's saves are answered by the real records code (saved-as-real.ts), and a test can hold its replies back, lose them, or change the week as someone else.
  */
-import { isDeepStrictEqual } from "node:util";
-import {
-  lockedAt,
-  lockGateRequest,
-  savedByHand,
-  setupNameIn,
-  seenAfter
-} from "../../screens/records/edited.ts";
-import {
-  changedSince,
-  type Answer,
-  type Failure,
-  type Saving
-} from "../../screens/records/failure.ts";
-import {
-  change as changeShape,
-  type WholeWeekSave,
-  type CampRecords,
-  type CampWeek,
-  type Change,
-  type Day,
-  type HandEdit,
-  type Item,
-  type LockChange,
-  type OpenedWeek,
-  type Saved
+import type { Answer, Failure, Saving } from "../../screens/records/failure.ts";
+import type {
+  CampRecords,
+  CampWeek,
+  Change,
+  Day,
+  Item,
+  OpenedWeek,
+  Saved
 } from "../../screens/records/records.ts";
-import { readAs } from "../../screens/records/shape.ts";
 import {
   markOf,
   marksIn,
@@ -40,8 +21,9 @@ import {
 } from "../../screens/records/slots.ts";
 import type { CampUnderTest } from "../../screens/records/test/cases.ts";
 import { benchCamp } from "../local/made-up.ts";
-import { answerTo, generated } from "./engine.ts";
+import { generated } from "./engine.ts";
 import { weekOf } from "./place.ts";
+import { savedAsReal } from "./saved-as-real.ts";
 
 export const MONDAY = "2026-07-06";
 export const TUESDAY = "2026-07-07";
@@ -207,6 +189,15 @@ export class HandRecords implements CampRecords {
   #setup = 1;
   #revision = 1;
   #held: (() => void)[] | null = null;
+  readonly #saved = savedAsReal({
+    week: () => this.week,
+    setup: () => this.#setup,
+    revision: () => this.#revision,
+    keep: (week) => {
+      this.week = week;
+      this.#revision += 1;
+    }
+  });
 
   constructor(week: CampWeek = handCamp()) {
     this.week = week;
@@ -269,91 +260,11 @@ export class HandRecords implements CampRecords {
     if (wrong !== null && typeof wrong !== "string") {
       return wrong;
     }
-    const read = readAs(changeShape, structuredClone(sent));
-    if ("failure" in read) {
-      return read;
-    }
-    const { answer: change } = read;
-    const reply =
-      change.what === "handEdit" || change.what === "locks"
-        ? this.#save(change)
-        : this.#build(change);
+    const reply = await this.#saved(structuredClone(sent));
     if (wrong === null) {
       return reply;
     }
     return wrong === "reply lost" ? NO_ANSWER : { unshown: true };
-  }
-
-  #build(change: WholeWeekSave): Answer<Saved> {
-    const { days, notes, option, program, week, seen } = change;
-    const { schedule } = this.week;
-    const kept = schedule.days.map(({ date, items, rows }) => ({
-      date,
-      items,
-      rows
-    }));
-    if (
-      isDeepStrictEqual(
-        { option, notes, days },
-        { option: schedule.option, notes: schedule.notes, days: kept }
-      )
-    ) {
-      return { answer: { seen, marksFound: [], nothingWritten: true } };
-    }
-    if (seen !== this.seen) {
-      return changedSince("weekChangedSince", { program, week });
-    }
-    this.week = {
-      ...this.week,
-      schedule: {
-        option,
-        notes,
-        days: schedule.days.map((day, d) => ({ ...day, ...days[d] }))
-      }
-    };
-    this.#revision += 1;
-    return {
-      answer: { seen: this.seen, marksFound: [], nothingWritten: false }
-    };
-  }
-
-  #save(change: HandEdit | LockChange): Answer<Saved> {
-    const { schedule } = this.week;
-    const was = {
-      ...schedule,
-      setup: String(this.#setup),
-      revision: String(this.#revision),
-      setupName: setupNameIn(this.week)
-    };
-    const made = savedByHand(was, change);
-    if ("failure" in made) {
-      return made;
-    }
-    for (const row of made.gate) {
-      const { kept } = answerTo(lockGateRequest(row)) as {
-        kept: number | null;
-      };
-      if (kept !== null) {
-        return lockedAt(row, kept);
-      }
-    }
-    if (made.days === was.days) {
-      return {
-        answer: { seen: change.seen, marksFound: [], nothingWritten: true }
-      };
-    }
-    this.week = {
-      ...this.week,
-      schedule: { ...schedule, days: [...made.days], notes: made.notes }
-    };
-    this.#revision += 1;
-    return {
-      answer: {
-        seen: seenAfter(was, change.seen, String(this.#revision)),
-        marksFound: [...made.marksFound],
-        nothingWritten: false
-      }
-    };
   }
 }
 
