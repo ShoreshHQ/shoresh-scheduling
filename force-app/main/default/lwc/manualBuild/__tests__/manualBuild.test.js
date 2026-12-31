@@ -354,6 +354,46 @@ describe("c-manual-build", () => {
     expect(element.shadowRoot.textContent).not.toMatch(/Done, but/);
   });
 
+  it("CORE-6.44: a Start done but not shown whose read comes back after the week shown changes says nothing of it, and leaves the cursor be", async () => {
+    const twoWeeks = {
+      ...READY,
+      weeks: [
+        { Id: "w1", Name: "Week 1" },
+        { Id: "w2", Name: "Week 2" }
+      ]
+    };
+    getDraft.mockResolvedValue(null);
+    startBlankWeek.mockRejectedValueOnce({
+      body: {
+        message: "Done, but the screen couldn't show it yet. Reload the page.",
+        exceptionType: "System.AuraHandledException"
+      }
+    });
+    const element = await render(twoWeeks);
+    let answerRead;
+    getDraft.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answerRead = resolve;
+        })
+    );
+    q(element, '[data-id="start-week"]').click();
+    await flush();
+    getDraft.mockResolvedValue(null);
+    element.setup = nsRecord({
+      ...READY,
+      weeks: [{ Id: "w2", Name: "Week 2" }]
+    });
+    await flush();
+    answerRead(draft());
+    await flush();
+    await flush();
+    expect(element.shadowRoot.textContent).not.toMatch(/Started Week 1/);
+    expect(q(element, '[data-id="announce"]').textContent).not.toMatch(
+      /Started Week 1/
+    );
+  });
+
   it("Start a blank week names any fixed or recurring activity whose slot was taken", async () => {
     getDraft.mockResolvedValue(null);
     startBlankWeek.mockResolvedValue({

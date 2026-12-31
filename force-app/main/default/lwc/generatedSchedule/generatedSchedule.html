@@ -1,5 +1,9 @@
 <template>
-  <div class="schedules" data-id="generated-schedule">
+  <div
+    class="schedules"
+    data-id="generated-schedule"
+    data-focus-turn={focusTurn}
+  >
     <!-- One editor shell from the start, as in Manual Build: the week and program pickers sit in
          its rail before the week is generated too, so they never move when it is drawn. -->
     <c-week-editor

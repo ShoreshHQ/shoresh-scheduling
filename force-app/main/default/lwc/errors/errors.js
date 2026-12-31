@@ -55,6 +55,11 @@ function doorSaysDone(error) {
   return !!error && typeof error === "object" && error.doneUnshown === true;
 }
 
+// The door's done answer, with the support code of what stopped the read back, when it has one.
+function doorDone(error) {
+  return `${DONE_UNSHOWN}${error.cause ? codeOnly(error.cause) : ""}`;
+}
+
 // Quoted names (a bunk, an activity) are the camp's own words and may hold anything.
 const QUOTED = /"[^"]*"|“[^”]*”/g;
 
@@ -247,7 +252,7 @@ function withCode(error, { why, kind }) {
  */
 export function reasonOf(error) {
   if (doorSaysDone(error)) {
-    return DONE_UNSHOWN;
+    return doorDone(error);
   }
   return withCode(error, explain(error));
 }
@@ -294,7 +299,7 @@ export function outcomeKnown(error) {
  */
 export function errorMessage(error) {
   if (doorSaysDone(error)) {
-    return DONE_UNSHOWN;
+    return doorDone(error);
   }
   const found = explain(error);
   return found.kind === "unexplained"
@@ -316,7 +321,7 @@ const DONE_BUT = /^Done, but\b/;
  */
 export function failed(what, error) {
   if (doorSaysDone(error)) {
-    return DONE_UNSHOWN;
+    return doorDone(error);
   }
   return `${String(what || "")} ${reasonOf(error)}`;
 }

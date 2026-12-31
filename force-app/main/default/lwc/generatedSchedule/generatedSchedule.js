@@ -196,6 +196,9 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
   engineWhy = null;
   // The cells a counter lights up ("date|groupId|blockId"), generated route.
   focusAfterRender = null;
+  // Counted up to draw the screen once more, so a focusAfterRender set with nothing else changing
+  // still lands (the template shows it).
+  focusTurn = 0;
   // Where focus goes once a versions action is over (its control may be gone meanwhile).
   focusAfterVersions = null;
   // The last check and what it was worked out from (changed in place: never @track it).
@@ -1418,6 +1421,15 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
           this.error = words;
         }
       };
+    // Done but not shown, then read again: the cursor goes where a saved one's would, once the
+    // send is over and only on the week it was sent from, with a render that is sure to come.
+    let focusLater = null;
+    const shown = onceShown && {
+      say: onceShown.say,
+      focus: () => {
+        focusLater = onceShown.focus;
+      }
+    };
     await sendSave(
       {
         save: async () => {
@@ -1428,7 +1440,7 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
           return result;
         },
         answerShows: true,
-        onceShown,
+        onceShown: shown,
         readAgain: async () => {
           if (!(await this.load(true))) {
             throw new Error("The week couldn't be read again.");
@@ -1462,6 +1474,10 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
         refused: ({ error }) => said(saveFailed(notDone, error))({})
       }
     );
+    if (focusLater && sameWeek()) {
+      focusLater();
+      this.focusTurn += 1;
+    }
     return answer;
   }
 

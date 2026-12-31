@@ -500,9 +500,15 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
           answerShows: true,
           // Done, read again: said, and the cursor to the new week's first cell (WCAG 2.4.3).
           onceShown: {
-            say: () => this.announce(`Started ${name}.`),
+            say: () => {
+              if (sameWeek()) {
+                this.announce(`Started ${name}.`);
+              }
+            },
             focus: () => {
-              this.focusGridAfterStart = true;
+              if (sameWeek()) {
+                this.focusGridAfterStart = true;
+              }
             }
           },
           readAgain: async () => {
