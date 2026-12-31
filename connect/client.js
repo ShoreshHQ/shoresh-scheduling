@@ -77,6 +77,8 @@ function readResponse(stdout) {
  * and notPlaced: what its joined cells had no room for (INGEST-4.20), null likewise.
  */
 async function call(name, input, options = {}) {
+  const untaken = notTaken(byName(name), input);
+  if (untaken) return { ok: false, status: 400, text: untaken };
   // Which season Shoresh used (API-1.108): the last one any of the call's requests said.
   let season;
   const run = options.run ?? runSf;
@@ -95,6 +97,46 @@ async function call(name, input, options = {}) {
   );
   // Shoresh asked first and did nothing yet (API-1.106): never mistaken for done (API-1.115).
   return said?.ok && said.asks ? { ...said, asksFirst: true } : said;
+}
+
+/**
+ * An input the action doesn't take, said before anything is read or sent, or null (API-1.148): a
+ * request is built from the listed inputs only, so one more would be dropped without a word and a
+ * narrower ask ("this group only") done whole. Looked for one level down too, where the entry
+ * lists the names. confirm is Shoresh's own, sent back after the person's yes (yes.js, cli.js),
+ * on an action that may not list it. Wrong or missing values are Shoresh's to refuse.
+ */
+function notTaken(capability, input) {
+  if (!capability) return null;
+  const fields = capability.inputSchema.properties;
+  const said = (name, listed) => {
+    const takes = Object.keys(listed).filter((each) => each !== "confirm");
+    const list = takes.length
+      ? `It takes: ${takes.join(", ")}.`
+      : "It takes no inputs.";
+    return `"${capability.title}" doesn't take ${name}. ${list} Nothing was changed.`;
+  };
+  const quoted = (name) => `"${String(name).slice(0, 60)}"`;
+  for (const [name, value] of Object.entries(input ?? {})) {
+    if (name === "confirm" || value === undefined) continue;
+    if (!Object.hasOwn(fields, name)) return said(quoted(name), fields);
+    const { properties, items } = fields[name];
+    const listed =
+      properties ??
+      items?.properties ??
+      items?.anyOf?.find((each) => each.properties)?.properties;
+    if (!listed) continue;
+    for (const item of [value].flat()) {
+      if (!item || typeof item !== "object") continue;
+      const extra = Object.keys(item).find(
+        (each) => !Object.hasOwn(listed, each)
+      );
+      if (extra !== undefined) {
+        return said(`${quoted(extra)} in "${name}"`, listed);
+      }
+    }
+  }
+  return null;
 }
 
 /**

@@ -152,7 +152,11 @@ describe("Command line", () => {
     expect(said.code).toBe(0);
     expect(said.out).toBe("week,group\nWeek 1,Bunk 1\n");
     // Its week view can't be read here, so what had no room is said to be unread (INGEST-4.20).
-    expect(said.err).toBe(
+    // What the answer is, and is not, is said beside a CSV file too (API-1.27).
+    expect(said.err.split("\n")[0]).toMatch(
+      /holds no findings, checks, problems/
+    );
+    expect(said.err.replace(/^.*\n/, "")).toBe(
       "Season used: Summer 2027.\nWhether this week has anything not placed because its cell was taken couldn't be read this time: Shoresh's Schedules screen lists it.\n"
     );
   });

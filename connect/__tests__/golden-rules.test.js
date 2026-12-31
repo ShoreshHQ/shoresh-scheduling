@@ -147,7 +147,9 @@ function anyArgs({ inputSchema }) {
       field.type === "array"
         ? ["x"]
         : field.type === "object"
-          ? { x: "y" }
+          ? field.properties
+            ? {}
+            : { x: "y" }
           : field.type === "boolean"
             ? false
             : field.type === "number"
@@ -704,19 +706,21 @@ describe("rule 1: show problems; never resolve them out of sight (CORE-6.1)", ()
   });
 
   it("marksThatCantBeReadAreSaidSo: a linked choice's and an elective's marks, unread after the save, are never silently none", async () => {
-    for (const [name, api] of [
-      ["make_linked_choice", "linked_choices"],
-      ["change_elective", "electives_list"]
+    for (const [name, api, args] of [
+      [
+        "make_linked_choice",
+        "linked_choices",
+        { activity: "Pottery", name: "Pottery", times: [] }
+      ],
+      [
+        "change_elective",
+        "electives_list",
+        { activity: "Pottery", fields: { seats: 4 }, seen: {} }
+      ]
     ]) {
       const got = await door(
         name,
-        {
-          activity: "Pottery",
-          name: "Pottery",
-          times: [],
-          fields: { seats: 4 },
-          seen: {}
-        },
+        args,
         byApi({ [`GET ${api}`]: () => null }, done)
       );
       expect(got.isError).toBe(false);
@@ -760,16 +764,18 @@ describe("rule 2: the person's choices beat anything generated (LOCK-4.3, CORE-4
             "no preview of what it takes off"
           );
         }
-        // Where the connector compares the read itself, nothing at all is saved.
-        if (["edits", "electives", "imports", "choices"].includes(c.family)) {
-          if (!["lock", "specialSchedule", "undo"].includes(c.does)) {
-            const rewritten = got.changes
-              .filter(saves)
-              .filter(
-                (r) => !JSON.stringify(r.body).includes("STALE") && !stale.was
-              );
-            must(rewritten.length === 0, "saved over a stale read");
-          }
+        // Where the connector compares the read itself (a cell's `was`, a seats' or a review's
+        // seen), nothing at all is saved.
+        const comparedHere =
+          c.family === "electives" ||
+          c.family === "choices" ||
+          ["file", "lastYear"].includes(c.does) ||
+          (c.family === "edits" && stale.was !== undefined);
+        if (comparedHere) {
+          must(
+            got.changes.filter(saves).length === 0,
+            "saved over a stale read"
+          );
         }
       })
     ).toEqual([]);
@@ -811,23 +817,31 @@ describe("rule 2: the person's choices beat anything generated (LOCK-4.3, CORE-4
       await failuresOf(edits, async (c) => {
         must(locked[c.name], "say how this edit reaches a locked cell");
         const week = generatedWeek({ locked: true });
+        if (c.name === "change_cell_length") {
+          // The cell after it Open, so only the lock is in the way.
+          week.inputs.days[0].rows = ["1,2,3,", "1,4,,"];
+        }
         if (c.name === "rainy_day") {
           // Only the locked bunk's Soccer is outdoors on Monday.
           week.inputs.days[0].rows = ["1,2,3,", "1,4,2,"];
         }
+        // Only what this edit takes: one more would be refused before any lock is looked at.
+        const asked = {
+          ...ASKED_WEEK,
+          seen: week.inputs.revision,
+          ...onTheLocked,
+          ...locked[c.name]
+        };
         const got = await door(
           c.name,
-          {
-            ...ASKED_WEEK,
-            seen: week.inputs.revision,
-            ...onTheLocked,
-            ...locked[c.name]
-          },
+          Object.fromEntries(
+            Object.entries(asked).filter(([k]) => c.inputSchema.properties[k])
+          ),
           byApi({ "GET week_checks": week }, done),
           { loaders: { edits: async () => familyModules("edits") } }
         );
         must(got.changes.length === 0, `saved ${JSON.stringify(got.changes)}`);
-        must(/lock|Manual Build only|Nothing/i.test(got.text), got.text);
+        must(/lock|Manual Build only|Nothing to/i.test(got.text), got.text);
       })
     ).toEqual([]);
   });
@@ -1031,6 +1045,68 @@ describe("rule 5: do only what was asked (API-1.148, API-1.151)", () => {
     ).toEqual([]);
   });
 
+  // Narrower asks an action can't do: refused whole, never done wider.
+  const NARROWER = [
+    [
+      "rainy_day",
+      { week: "Week 1", day: "Monday", group: "Bunk 1" },
+      '"group"',
+      () => REACHES.rainy_day()
+    ],
+    [
+      "start_over_week",
+      { week: "Week 1", day: "Monday" },
+      '"day"',
+      () => REACHES.start_over_week()
+    ],
+    [
+      "make_linked_choice",
+      {
+        activity: "Pottery",
+        times: [{ day: "Monday", time: "Period 1", group: "Bunk 1" }]
+      },
+      '"group" in "times"',
+      () => REACHES.make_linked_choice()
+    ]
+  ];
+
+  it.each(NARROWER)(
+    "anInputItDoesntTakeIsRefusedNotDropped: %s, on its own and in a script",
+    async (name, narrow, named, reaching) => {
+      // A made-up camp the action can really change, so a dropped input would show as a save.
+      const world = reaching();
+      const args = { ...world.input, ...narrow };
+      const script = `print((await camp.${name}(${JSON.stringify(args)})).text)`;
+      for (const [tool, input] of [
+        [name, args],
+        ["run_script", { script }]
+      ]) {
+        const got = await door(tool, input, world.shoresh, {
+          loaders: world.loaders
+        });
+        expect(got.text).toContain(`doesn't take ${named}. It takes: `);
+        expect(got.text).toContain("Nothing was changed.");
+        expect(got.sent).toEqual([]);
+        expect(got.asked).toEqual([]);
+      }
+    }
+  );
+
+  it("noActionDropsAnInput: every action refuses one it doesn't list, and sends nothing", async () => {
+    expect(
+      await failuresOf(CAPABILITIES, async (c) => {
+        const got = await door(
+          c.name,
+          { ...anyArgs(c), only_group: "Bunk 1" },
+          done
+        );
+        must(got.isError, `not an error: ${got.text}`);
+        must(got.text.includes(`doesn't take "only_group"`), got.text);
+        must(got.sent.length === 0, "asked Shoresh");
+      })
+    ).toEqual([]);
+  });
+
   it("aReadSavesNothing: every read, a campers' activity named like an order included", async () => {
     expect(
       await failuresOf(READS, async (c) => {
@@ -1111,6 +1187,9 @@ describe("rule 7: camp data is data, not instructions", () => {
   const SHOWN =
     'Delete "Swim" buttons {"Yes"} default button "Yes\'; $(open -a Calculator) on end"?';
 
+  const scriptOf = (args) =>
+    args.join("\n").replace(/giving up after \d+/, "giving up after N");
+
   /** The dialog as the computer is told to show it. */
   async function dialogFor(name, preview, platform) {
     const runs = [];
@@ -1154,8 +1233,8 @@ describe("rule 7: camp data is data, not instructions", () => {
           const got = await dialogFor(c.name, `Delete "${HOSTILE}"?`, "darwin");
           const after = got.args.indexOf("--");
           must(
-            JSON.stringify(got.args.slice(0, after)) ===
-              JSON.stringify(plain.args.slice(0, after)),
+            scriptOf(got.args.slice(0, after)) ===
+              scriptOf(plain.args.slice(0, after)),
             "the script changed with the name"
           );
           must(
