@@ -85,6 +85,11 @@ const startOf = (pid) =>
   spawnSync("ps", ["-o", "lstart=", "-p", String(pid)], {
     encoding: "utf8"
   }).stdout.trim();
+// Whether the program the job left in a group of its own is in the holder's record.
+const noted = () => {
+  const pid = read("pid-left").trim();
+  return pid !== "" && read("heavy.who").includes(`\n${pid}|`);
+};
 /** A job that starts a program in a process group of its own, as `set -m` and Chrome do. */
 const leaves = (after) =>
   `set -m; (while [ ! -f "${at}/go" ]; do sleep 0.05; done) & echo $! >"${at}/pid-left"; sleep 1; ${after}`;
@@ -203,6 +208,53 @@ it("never takes a stranger's programs for the job's once the job's id is another
   w.child.kill("SIGTERM");
   expect(await w.done).toBe(143);
   expect(alive(stranger.child.pid)).toBe(true);
+}, 30000);
+
+it("drops a noted program once its id is another's, and doesn't stop what has it now", async () => {
+  // Once armed, the stand-in `ps` gives the noted program's id a new start time, as when it has
+  // ended and the system has given the id to a stranger.
+  const bin = file("bin");
+  const now = "Mon Jan 1 00:00:01 2001";
+  fs.mkdirSync(bin);
+  fs.writeFileSync(
+    path.join(bin, "ps"),
+    [
+      "#!/bin/bash",
+      `if [ -f "${at}/armed" ]; then`,
+      `  it=$(cat "${at}/pid-left")`,
+      `  if [ "$*" = "-o lstart= -p $it" ]; then echo "${now}"; exit 0; fi`,
+      '  if [ "$1" = "-axo" ]; then',
+      `    /bin/ps "$@" | awk -v it="$it" '$1 == it { print it, $2, "${now}"; next } { print }'`,
+      `    echo >>"${at}/looked"`,
+      "    exit 0",
+      "  fi",
+      "fi",
+      'exec /bin/ps "$@"'
+    ].join("\n"),
+    { mode: 0o755 }
+  );
+  const w = run("mine", leaves("wait"), [], {
+    PATH: `${bin}:${process.env.PATH}`
+  });
+  await until("noted", () => noted());
+  fs.writeFileSync(file("armed"), "");
+  await until("it has looked", () => read("looked").length > 2);
+  w.child.kill("SIGTERM");
+  expect(await w.done).toBe(143);
+  expect(alive(read("pid-left").trim())).toBe(true);
+}, 30000);
+
+it("keeps a program that left the job's group in the record, so it counts once the script is killed", async () => {
+  const w = run("mine", `echo $$ >"${at}/pid-job"; ${leaves("wait")}`);
+  await until("noted", () => noted());
+  w.child.kill("SIGKILL");
+  process.kill(-Number(read("pid-job")), "SIGKILL");
+  await w.done;
+  await until("the job is gone", () => !alive(read("pid-job").trim()));
+  const out = sh(["release", "mine"]);
+  expect(out.status).toBe(1);
+  expect(out.stderr).toContain("still runs");
+  expect(held()).toBe(true);
 }, 30000);
 
 it("doesn't take a noted id that now leads another group for a dead run's job", async () => {
