@@ -116,7 +116,7 @@ const keptText = record({
   camp: orNull(keptCamp),
   rows
 });
-/** Rows there can't be without a season, so never without the camp that has it. */
+/** Rows there can't be without a season, so never without the camp that has it, deleted ones too. */
 const NEEDS_CAMP: ReadonlySet<string> = new Set<KeptKind>([
   "campers",
   "electiveRuns",
@@ -133,8 +133,7 @@ const isWholeCamp = ({
   readonly rows: readonly KeptRow[];
 }): boolean =>
   file === null &&
-  (camp !== null ||
-    !rows.some(({ kind, row }) => row !== null && NEEDS_CAMP.has(kind)));
+  (camp !== null || !rows.some(({ kind }) => NEEDS_CAMP.has(kind)));
 /** A made-up camp's file: the camp, and the families' rows it starts with (its campers, say). */
 export const campFile = record({ camp: keptCamp, rows });
 
