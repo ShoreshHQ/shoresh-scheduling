@@ -11,7 +11,7 @@ here, on a commit that passed `npm run ready` and on which its walk passed on th
 only the walk files that changed). The whole walk runs once more on the batch, as its pull request's
 own check.
 
-`.github/workflows/walk-screens.yml` builds the browser's core and the app from a pushed branch and
+`.github/workflows/walk-screens.yml` builds both cores and the app from a pushed branch and
 runs `npm run app:test` in the runner's Chrome, on three machines that each take a third of the test
 files. Free for this public repository, no secrets, nothing goes online.
 

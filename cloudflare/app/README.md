@@ -6,7 +6,8 @@ page over the made-up camp in the tab. Nothing here goes online.
 - `npm run app` (from `cloudflare/`) builds it and gives it out on this computer. It needs `npm ci` in
   the repo's own folder too, and the browser's core: `core/build-wasm.sh --features live --target-dir target/live`.
 - `npm run app:test` builds it and walks it in Chrome by mouse, keyboard and touch; any console error
-  fails. `PICTURES=<folder>` keeps pictures. GitHub runs it for every change to a screen.
+  fails. It needs the plain core too (`core/build-wasm.sh`): the walk of a camp's own site starts the Worker.
+  `PICTURES=<folder>` keeps pictures. GitHub runs it for every change to a screen.
 
 `built/` has the open trial's own addresses, so it can go in the trial's place: `/try/` chooses a camp, with
 the trial's own page, `/try/small/` and `/try/medium/` open one, and `/try/blank/` starts one from blank. Each camp's file, week and changes are its

@@ -89,11 +89,18 @@ describe("the app on a camp's own site, walked", () => {
         assert.ok(cells.filter((one) => one.trim() !== "").length > 10);
         await picture(page, "signed-in-2-week");
 
-        // Still the tab's own records, this once: a reload has the same week.
-        await page.reload();
-        await page.locator(BUILT_CELL).first().waitFor();
-        await page.waitForTimeout(1200);
-        assert.deepEqual(await page.locator(BUILT_CELL).allInnerTexts(), cells);
+        // Still the tab's own records, this once: a reload has the same week. And two days on, at each
+        // of two reloads: it has no day limit, and nothing tidies it away.
+        await page.clock.setSystemTime(Date.now() + 2 * 24 * 60 * 60_000);
+        for (let time = 0; time < 2; time += 1) {
+          await page.reload();
+          await page.locator(BUILT_CELL).first().waitFor();
+          await page.waitForTimeout(1200);
+          assert.deepEqual(
+            await page.locator(BUILT_CELL).allInnerTexts(),
+            cells
+          );
+        }
       },
       // An activity of the camp's own, read from its workbook: its name, not Shoresh's words.
       { at, campWords: ["Gym games"] }
