@@ -4,7 +4,10 @@ import assert from "node:assert";
 import { describe, it, before } from "node:test";
 
 it("says its own words", () => assert.equal(1, 2, "covered at 1440"));
-it("bare assert", () => assert.ok(false && "covered at 1440"));
+it("bare assert", () => {
+  const shown = "";
+  assert.ok(shown === "covered at 1440");
+});
 describe("after a broken hook", () => {
   before(() => {
     throw new Error("hook broke");
