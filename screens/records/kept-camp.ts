@@ -55,7 +55,7 @@ export type KeptRowKind = (typeof KEPT_KINDS)[number];
  */
 export const BUNDLED_KINDS: readonly KeptRowKind[] = ["camperChoices", "seats"];
 
-/** The most one row, one season's setup or one week may come to: Cloudflare stores about 2 MB in one. */
+/** The most one row, one season's setup or one week may come to: under the 8 MB Cloudflare stores in one. */
 export const MOST_STORED = 1_500_000;
 
 export const bytesIn = (value: unknown): number =>
@@ -91,6 +91,11 @@ const keptRow = small((value, at) => {
   }
   if (read.row !== null && read.row["id"] !== read.id) {
     id(null, `${at}.row.id`);
+  }
+  if (read.row !== null && read.bundle !== null) {
+    if (read.row["run"] !== read.bundle) {
+      id(null, `${at}.row.run`);
+    }
   }
   return { format: KEPT_FORMAT, ...read };
 });

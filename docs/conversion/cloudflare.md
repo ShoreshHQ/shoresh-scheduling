@@ -382,10 +382,12 @@ in the app uses it yet: a week saved through `/records/` and one saved here are 
 they are made one, so no real camp may use it before then.
 
 - `POST /camp/read` (`seeCamp`) answers the camp's revision, the camp itself (its words, seasons' setup,
-  weeks) and every family's rows, each in the order first kept.
+  weeks) and every family's rows, each in the order first kept; one deleted and saved again (an Undo)
+  comes last. It is streamed from the object to the Worker, so a camp past 32 MiB still opens.
 - `POST /camp/save` (`changeCamp`) takes what changed, the revision it was made from and the save's own
   id. All or none. An older revision is refused (`campChangedSince`); the same id again is answered again
   and done once, for the last 50 saves, and after that refused as changed since. The sign-in says who saved.
+  A seat or choice must name its own run as its bundle, and is deleted only from the bundle it is in.
 - The tables are `keptCamp`, `keptSeason`, `keptWeek` and `keptRow` (`src/storage/kept-camp.ts`). Seats and
   campers' choices are stored a run at a time, so a 600-camper camp's Assign of 3,000 seats writes a few
   rows. No stored row passes 1.5 MB; a request is still at most 2 MB, which that Assign comes close to.

@@ -36,7 +36,7 @@ const which = {
 };
 const week = { ...which, rev: 1, option: 1, notes: null, days: [day] };
 
-/** A row as the page sends it. */
+/** A row as the page sends it. A seat or a choice says its run, which is its bundle. */
 const row = (
   kind: string,
   id: string,
@@ -47,7 +47,10 @@ const row = (
   kind,
   id,
   bundle,
-  row: more === null ? null : { id, ...more }
+  row:
+    more === null
+      ? null
+      : { id, ...(bundle === null ? {} : { run: bundle }), ...more }
 });
 
 const version = row("schedules", "version-1", {
@@ -207,6 +210,43 @@ describe("a whole camp kept", () => {
     ]);
   });
 
+  it("a week saved again is the new one, in the place it had", async () => {
+    const local = place.camp();
+    const second = { ...week, week: "another" };
+    await saved(local, saveOf(0, [], camp({ schedules: [week] })));
+    const changed = {
+      ...week,
+      rev: 2,
+      days: [{ ...day, date: "2026-07-20" }]
+    };
+    await saved(local, saveOf(1, [], camp({ schedules: [second, changed] })));
+    assert.deepEqual((await read(local)).camp?.["schedules"], [
+      changed,
+      second
+    ]);
+  });
+
+  it("taking away one program's week leaves another program's same week", async () => {
+    const local = place.camp();
+    const theirs = { ...week, program: "other-program" };
+    await saved(local, saveOf(0, [], camp({ schedules: [week, theirs] })));
+    await saved(local, saveOf(1, [], camp({ goneSchedules: [which] })));
+    assert.deepEqual((await read(local)).camp?.["schedules"], [theirs]);
+  });
+
+  it("a seat is taken away only from the run it is kept in", async () => {
+    const local = place.camp();
+    await saved(local, saveOf(0, [row("seats", "s1", {}, "run-1")]));
+    const before = await tables(local);
+    const reply = await ask(
+      local,
+      "save",
+      saveOf(1, [row("seats", "s1", null, "run-2")])
+    );
+    assert.equal(reply.failure?.problem?.["says"], "requestMissing");
+    assert.deepEqual(await tables(local), before);
+  });
+
   it("takes away a deleted row, a week, and a season with its weeks", async () => {
     const local = place.camp();
     const rows = [
@@ -316,35 +356,49 @@ describe("a whole camp kept", () => {
     assert.equal((await read(local)).revision, 51);
   });
 
-  it("records who saved, from the sign-in", async () => {
+  it("records who saved last, from the sign-in", async () => {
     const local = place.camp();
     await local.run({
       query: `INSERT INTO "person" ("email", "role") VALUES (?, 'scheduler')`,
       values: [SCHEDULER]
     });
+    const who = async (): Promise<unknown> => {
+      const ran = await local.run(
+        ...["keptCamp", "keptSeason", "keptWeek", "keptRow"].map((table) => ({
+          query: `SELECT "savedBy" FROM "${table}"`,
+          values: []
+        }))
+      );
+      return ran.map(({ rows }) => rows);
+    };
+    const all = (email: string): unknown =>
+      Array.from({ length: 4 }, () => [{ savedBy: email }]);
+    await saved(
+      local,
+      saveOf(
+        0,
+        [row("campers", "one")],
+        camp({ seasons: [season], schedules: [week] })
+      )
+    );
+    assert.deepEqual(await who(), all(OWNER));
     const { url, access } = place.server();
     const response = await local.send(`${url}/camp/save`, {
       method: "POST",
       headers: { "cf-access-jwt-assertion": access.signIn(SCHEDULER) },
       body: JSON.stringify(
         saveOf(
-          0,
-          [row("campers", "one")],
-          camp({ seasons: [season], schedules: [week] })
+          1,
+          [row("campers", "one", { n: 2 })],
+          camp({
+            seasons: [{ ...season, revision: "r2" }],
+            schedules: [{ ...week, rev: 2 }]
+          })
         )
       )
     });
     assert.equal(response.status, 200);
-    const who = await local.run(
-      ...["keptCamp", "keptSeason", "keptWeek", "keptRow"].map((table) => ({
-        query: `SELECT "savedBy" FROM "${table}"`,
-        values: []
-      }))
-    );
-    assert.deepEqual(
-      who.map(({ rows }) => rows),
-      Array.from({ length: 4 }, () => [{ savedBy: SCHEDULER }])
-    );
+    assert.deepEqual(await who(), all(SCHEDULER));
     assert.notEqual(SCHEDULER, OWNER);
   });
 });
@@ -380,6 +434,11 @@ describe("what a save may not hold", () => {
     ],
     ["a seat with no bundle", row("seats", "x"), "requestMissing"],
     [
+      "a seat in another run's bundle",
+      row("seats", "x", { run: "run-2" }, "run-1"),
+      "requestMissing"
+    ],
+    [
       "a camper in a bundle",
       row("campers", "x", {}, "run-1"),
       "requestMissing"
@@ -404,7 +463,53 @@ describe("what a save may not hold", () => {
     });
   }
 
+  /** Enough names to pass what one season, week or the words may come to, under a request's 2 MB. */
+  const many = Array.from({ length: 3000 }, (_, n) => ({
+    id: `many-${String(n)}`,
+    name: "é".repeat(250)
+  }));
+
   const parts: [string, object, string][] = [
+    [
+      "a season too big to store",
+      camp({
+        seasons: [
+          {
+            ...season,
+            setup: {
+              ...season.setup,
+              divisions: many.map((one) => ({
+                ...one,
+                noDivision: false,
+                sortOrder: null
+              }))
+            }
+          }
+        ]
+      }),
+      "requestTooBig"
+    ],
+    [
+      "a week too big to store",
+      camp({ schedules: [{ ...week, days: [{ ...day, groups: many }] }] }),
+      "requestTooBig"
+    ],
+    [
+      "camp words too big to store",
+      camp({
+        campWords: many.map(({ id }) => ({
+          term: id,
+          singular: "é".repeat(80),
+          plural: "é".repeat(80)
+        }))
+      }),
+      "requestTooBig"
+    ],
+    [
+      "a week of a season the same save takes away",
+      camp({ schedules: [week], goneSeasons: [which.season] }),
+      "sentTwice"
+    ],
     [
       "a season that isn't a season's setup",
       camp({ seasons: [{ setup: { season: made.season }, revision: "r" }] }),
@@ -538,5 +643,27 @@ describe("a large camp's Assign", () => {
       moved,
       ...seats.slice(1)
     ]);
+  });
+});
+
+describe("a camp that has saved a lot", () => {
+  it("over 33 MB, past what one call's answer may be, opens whole", async () => {
+    const local = place.camp();
+    const note = "a".repeat(1_400_000);
+    const ids = Array.from({ length: 25 }, (_, n) => `big-${String(n)}`);
+    for (const [from, id] of ids.entries()) {
+      await saved(local, saveOf(from, [row("campers", id, { note })]));
+    }
+    const response = await local.send(`${place.server().url}/camp/read`, {
+      method: "POST",
+      body: JSON.stringify({ what: "camp" })
+    });
+    assert.equal(response.status, 200);
+    const { answer } = (await response.json()) as Replied;
+    assert.equal(answer?.revision, 25);
+    assert.deepEqual(
+      answer.rows,
+      ids.map((id) => row("campers", id, { note }))
+    );
   });
 });

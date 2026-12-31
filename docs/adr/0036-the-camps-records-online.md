@@ -24,7 +24,9 @@ camp's program "keeps the records and checks what is saved". Cloudflare's free p
 4. **All or none, never over someone else's change.** A stale save is refused whole. The same save sent
    again is done once.
 5. **A run's seats and choices are stored together**, so an Assign writes a few rows, not thousands (the
-   free plan allows 100,000 written a day).
+   free plan allows 100,000 written a day). The page names the run as the bundle: the server refuses a
+   seat or choice whose own `run` isn't that, and a delete under a bundle that doesn't hold the row. A row
+   doesn't move between runs; a page that did that would have to delete it first.
 
 ## What follows
 
@@ -34,5 +36,7 @@ camp's program "keeps the records and checks what is saved". Cloudflare's free p
 - Two people saving at once: the second is refused and must read again. Anything finer comes later.
 - An archived season is refused by the app, not the server; a page that hasn't seen the archive is stale,
   and its save is refused for that.
+- The whole camp is streamed to the Worker, as one call's answer may be at most 32 MiB. The object still
+  builds the whole reply in memory; how large a camp that holds up to is not measured.
 - `/records/` and `/setup/` keep their own tables and their own checks. Until the two are made one, the same
   week can be kept twice, so no real camp may use this before then.

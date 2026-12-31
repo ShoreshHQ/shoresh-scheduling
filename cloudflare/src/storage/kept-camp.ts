@@ -4,7 +4,8 @@
  *
  * A stored row of `keptRow` holds a list of the families' rows: one for most kinds, and a whole bundle's
  * for seats and choices, split into parts so none grows too big to store. So a large camp's Assign writes
- * a few rows, not thousands. Each thing keeps the place it first had, which is the order it is read in.
+ * a few rows, not thousands. Each thing keeps the place it first had while it is kept, which is the order
+ * it is read in; one deleted and saved again is read last.
  */
 import {
   changedSince,
@@ -265,6 +266,12 @@ export class WholeCampRows {
       ({ season, program, week }) => [season, program, week],
       ({ week }) => ({ week })
     );
+    const gone = new Set(goneSeasons);
+    const left = schedules.find(({ season }) => gone.has(season));
+    if (left !== undefined) {
+      // Saved after its season's weeks are taken, it would be left with no season.
+      throw new Stop(refused("sentTwice", { week: left.week }));
+    }
     const { sql } = this.#storage;
     for (const season of goneSeasons) {
       sql.exec(`DELETE FROM "keptSeason" WHERE "id" = ?`, season);
@@ -360,7 +367,10 @@ export class WholeCampRows {
     );
     for (const { id, row, place } of changed) {
       if (row === null) {
-        entries.delete(id);
+        // Under another bundle it would stay, though the save was answered as done.
+        if (!entries.delete(id) && BUNDLED_KINDS.some((one) => one === kind)) {
+          throw new Stop(refused("requestMissing", { kind, id }));
+        }
       } else {
         entries.set(id, {
           place: entries.get(id)?.place ?? place,

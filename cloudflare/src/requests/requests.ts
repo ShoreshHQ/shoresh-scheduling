@@ -88,7 +88,10 @@ export const ROUTES: Routes = new Map<string, Route>([
       method: "POST",
       needs: "seeCamp",
       reply: (request, _person, { camp }) =>
-        answerRecords(request, (text) => camp.readWhole(text))
+        answerRecords(request, async (text) => {
+          using streamed = await camp.readWhole(text);
+          return await streamed.text();
+        })
     }
   ],
   [

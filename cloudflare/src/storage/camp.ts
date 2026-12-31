@@ -72,9 +72,14 @@ export class Camp extends DurableObject {
     );
   }
 
-  /** The whole camp (kept-camp.ts). */
-  readWhole(request: string): string {
-    return this.#reply(request, campToRead, () => this.#whole.read());
+  /**
+   * The whole camp (kept-camp.ts). A `Response`, so its text is streamed to the Worker: as one string
+   * it would stop at 32 MiB, the most one call's answer may be, which a camp can save past.
+   */
+  readWhole(request: string): Response {
+    return new Response(
+      this.#reply(request, campToRead, () => this.#whole.read())
+    );
   }
 
   async saveWhole(request: string, person: Person): Promise<string> {
