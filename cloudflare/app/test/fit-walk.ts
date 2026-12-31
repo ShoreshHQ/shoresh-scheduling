@@ -24,7 +24,7 @@ export const PICTURES = process.env["PICTURES"] ?? "";
  * What does not fit on the screen as it is, read from the page itself, as a person sees it: a
  * button beside its field level with it, its words in the middle; no button standing on its own
  * under 32 px (the bar's items are the compact ones); everything in a bar on one line, a lone
- * arrow level with its box; a message that says what was done or refused read whole, not cut; and
+ * arrow level with its box; a refusal read whole, not cut (a message of what was done may end in "…", WEEK-6.4); and
  * no page wider than its window. It also says what it saw to check (saw): a check that found
  * nothing to look at has checked nothing, so each state says what it must hold (Hold) and a
  * state missing one fails.
@@ -123,7 +123,7 @@ export const FITS = `(() => {
     const words = (note.shadowRoot || note).querySelector(".words");
     if (!words) {
       problems.push("a message has no words to read: " + named(note));
-    } else if (window.innerWidth <= ${String(NARROWEST.width)} && words.scrollWidth > words.clientWidth + 1) {
+    } else if (note.getAttribute("data-id") === "error" && words.scrollWidth > words.clientWidth + 1) {
       problems.push("a message is cut: " + named(note));
     }
   }

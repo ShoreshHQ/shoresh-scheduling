@@ -424,8 +424,9 @@ describe("electives, walked", () => {
           }
           // The narrowest's gives way only as far as it must.
           if (what === "two-schedules" && width === NARROWEST.width) {
+            // Measured 125 at 768; the margin of 33 is the one it had at 390 (93 against 60).
             const box = await schedule.boundingBox();
-            assert.ok((box?.width ?? 0) > 60, `${said}, the schedule`);
+            assert.ok((box?.width ?? 0) > 92, `${said}, the schedule`);
           }
           // Which week it is, and which view, are never cut to "Wee…"; a long set's name may be.
           for (const picker of ["week", "view-picker"]) {

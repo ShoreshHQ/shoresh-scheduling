@@ -180,10 +180,11 @@ describe("Clear on a season of eight weeks, walked", () => {
         );
 
         // The narrowest window: the weeks go sideways to the last one, and the labels stay where they are.
+        // Measured at 768: the counts from 507 to 524, the label from 186. Margins as at 390 before.
         const inView = async (): Promise<void> => {
           for (const count of await stays.locator(".clear-count").all()) {
             const box = await count.boundingBox();
-            assert.ok(box !== null && box.x > 130 && box.x + box.width < 748);
+            assert.ok(box !== null && box.x > 401 && box.x + box.width < 641);
           }
         };
         await inView();
@@ -200,7 +201,7 @@ describe("Clear on a season of eight weeks, walked", () => {
           await last.boundingBox()
         ];
         assert.ok(held !== null && end !== null);
-        assert.ok(held.x >= 0 && held.x < 40, `label at ${String(held.x)}`);
+        assert.ok(held.x > 165 && held.x < 205, `label at ${String(held.x)}`);
         assert.ok(end.x > held.x + held.width && end.x + end.width <= 768);
 
         await resize(page, DESK);
