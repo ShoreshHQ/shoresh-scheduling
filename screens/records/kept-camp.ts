@@ -24,7 +24,7 @@ import {
 /** The form a family's row and the camp's own part are written in; a newer one is never guessed at. */
 export const KEPT_FORMAT = 1;
 
-/** Every kind of row a family keeps: the list of cloudflare/app/door/kept-kinds.ts (a test compares). */
+/** Every kind of row a family keeps: the list of cloudflare/app/door/shared/kept-kinds.ts (a test compares). */
 export const KEPT_KINDS = [
   "schedules",
   "scheduleFacts",

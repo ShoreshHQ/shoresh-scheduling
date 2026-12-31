@@ -18,7 +18,7 @@ camp's program "keeps the records and checks what is saved". Cloudflare's free p
    was made from the camp as it is now (its revision); the shapes of a season's setup and of a week; and of
    a family's row only its envelope: a known form number, kind and id, one object, a size. It does not
    check a row's contents, any scheduling rule, or that rows point at rows that are there. The page checks
-   every row's shape at each write and read (`cloudflare/app/door/kept.ts`).
+   every row's shape at each write and read (`cloudflare/app/door/shared/kept.ts`).
 3. **One doorway for every kind.** A new kind of row is one line in `screens/records/kept-camp.ts` and no new
    table; a test compares that list with the app's.
 4. **All or none, never over someone else's change.** A stale save is refused whole. The same save sent
