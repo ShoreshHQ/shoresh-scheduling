@@ -405,7 +405,11 @@ export function openWeek(
           isUnshown ||
           (said.failure !== undefined && needsFreshPage(said.failure))
       },
-      can: (isLost || isUnshown) && !isReading ? ["reload"] : []
+      // After `unshown` Reload loads the whole page, so not while a change is still to be sent.
+      can:
+        (isUnshown ? queue.unsaved === 0 : isLost) && !isReading
+          ? ["reload"]
+          : []
     });
     if (isAnother) {
       checksByHand(now).then(

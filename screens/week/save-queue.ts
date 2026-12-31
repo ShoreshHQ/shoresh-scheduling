@@ -6,7 +6,8 @@
  *   when a save fails, or can't be told from one that didn't, are those after it not sent; that is
  *   said too, and the week is read again (CORE-6.25).
  * - A save answered as done is done, though its answer or the week can't be read: that is said, it is
- *   never sent again, and the changes behind it are sent (CORE-6.25).
+ *   never sent again, and the changes behind it are sent (CORE-6.25). One whose
+ *   answer can't be read isn't offered for Undo, as it may be someone else's too (LOCK-5.2).
  * - A cell someone else changed is asked about, never written over (LOCK-4.4). A cell they locked
  *   stays (LOCK-4.13).
  * - A Lock or Unlock is about cells the person sees, all at once. One that waited while someone
@@ -375,6 +376,12 @@ export class SaveQueue {
     );
   }
 
+  #tellOnce(words: string): void {
+    if (this.#said?.words.includes(words) !== true) {
+      this.#tell(words);
+    }
+  }
+
   /** Said once, however many of them there are. */
   #tellUnshown(): void {
     if (this.#said?.unshown !== true) {
@@ -642,8 +649,31 @@ export class SaveQueue {
   }
 
   /**
+   * An edit or Redo done, and not known to have written anything: someone else may have made the
+   * same, so it isn't offered for Undo, nor is what Undo would reach through it (LOCK-5.2).
+   */
+  #noUndoOf({ stepId, changes }: HandChange): void {
+    const keys = (of: readonly Stretch[]): string[] =>
+      of.flatMap(cellsOf).map(keyOf);
+    const cells = new Set(keys(changes));
+    const gone = this.#history.forgetUnsure(stepId, (step) =>
+      keys(step.changes).some((key) => cells.has(key))
+    );
+    const isGone = (one: Waiting): one is HandChange =>
+      (one.kind === "undo" || one.kind === "redo") && gone.has(one.stepId);
+    const unsent = new Set(
+      this.#waiting.filter(isGone).map(({ kind }) => kind)
+    );
+    this.#waiting = this.#waiting.filter((one) => !isGone(one));
+    this.#showWaiting();
+    for (const kind of unsent) {
+      this.#tellOnce(`${kind === "undo" ? "Undo" : "Redo"} wasn't made.`);
+    }
+  }
+
+  /**
    * Done, with an answer that says nothing this page can read: the week is taken to hold it, as sent,
-   * until it is read. Undo and Redo keep its step.
+   * until it is read.
    */
   async #wasUnshown(entry: Waiting): Promise<void> {
     const asSent = made(this.#saved, entry);
@@ -652,6 +682,12 @@ export class SaveQueue {
     await this.#readAfterDone(asSent);
     this.#showWaiting();
     this.#tellUnshown();
+    if (entry.kind === "edit" || entry.kind === "redo") {
+      this.#noUndoOf(entry);
+    }
+    if (entry.kind !== "lock" && entry.note !== null) {
+      this.#tellOnce(entry.note);
+    }
   }
 
   /** Something done is said, but never over a problem the person hasn't acted on. */

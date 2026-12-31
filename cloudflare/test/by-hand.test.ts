@@ -974,26 +974,43 @@ describe("a save done whose answer the page can't read", () => {
     assert.equal(screen.records.sent.length, 1);
     assert.equal(
       screen.said,
-      `${DONE} Bunk 1 · Monday · Period 2 wasn't locked. Reload the page and try again.`
+      `${DONE} Bunk 1 · Monday · Period 2 wasn't locked: the week couldn't be read again. Reload the page and try again.`
     );
   });
 
-  it("Undo counts it as done, and Redo (CORE-6.25, LOCK-5.2)", async () => {
-    const screen = await opened();
-    screen.records.next.push("unshown");
-    await screen.do(place(cell(0, 1), "Art"));
-    assert.equal(screen.said, DONE);
-    assert.equal(
-      screen.now.byHand?.undo,
-      "Placed Art · Bunk 1 · Monday · Period 2"
-    );
-    await screen.do(undo);
-    screen.is(0, "Swim, , Lunch, Hike, ^");
-    await screen.do(redo);
-    screen.is(0, "Swim, Art+, Lunch, Hike, ^");
-  });
+  const SWIM_BUNK_2 = "Placed Swim · Bunk 2 · Monday · Period 2";
 
-  it("an Undo waiting behind it is sent (CORE-6.25, LOCK-5.2)", async () => {
+  for (const whose of ["ours", "already made by someone else"]) {
+    it(`Undo doesn't offer a change so answered, ${whose}, nor an earlier one on its cell (CORE-6.25, LOCK-5.2)`, async () => {
+      const screen = await opened();
+      await screen.do(place(cell(0, 1), "Art"));
+      await screen.do(place(cell(1, 1), "Swim"));
+      if (whose !== "ours") {
+        screen.records.byAnother((days) =>
+          days.map((day, d) =>
+            d === 0
+              ? dayOf(day, [
+                  "Swim, Archery+, Lunch, Hike, ^",
+                  "Art, Swim+, Lunch, , ",
+                  "Chugim, , Lunch, , ",
+                  "Chugim, , Lunch, , "
+                ])
+              : day
+          )
+        );
+      }
+      screen.records.next.push("unshown");
+      await screen.do(place(cell(0, 1), "Archery"));
+      assert.equal(screen.said, DONE);
+      assert.equal(screen.now.byHand?.undo, SWIM_BUNK_2);
+      await screen.do(undo);
+      assert.equal(screen.now.byHand.undo, null);
+      screen.is(0, "Swim, Archery+, Lunch, Hike, ^");
+      screen.is(1, "Art, , Lunch, , ");
+    });
+  }
+
+  it("an Undo or a Redo of it waiting behind it isn't sent, and that is said (CORE-6.25, LOCK-5.2)", async () => {
     const screen = await opened();
     screen.records.hold();
     screen.records.next.push("unshown");
@@ -1002,10 +1019,63 @@ describe("a save done whose answer the page can't read", () => {
     const last = screen.do(undo);
     screen.records.letGo(true);
     await last;
-    assert.equal(screen.records.sent.length, 2);
-    screen.records.unreadable = false;
-    await screen.reload();
-    screen.is(0, "Swim, , Lunch, Hike, ^");
+    assert.equal(screen.records.sent.length, 1);
+    assert.equal(screen.said, `${DONE} Undo wasn't made.`);
+    assert.equal(screen.shows(0), "Swim, Art, Lunch, Hike, ^");
+  });
+
+  it("a Redo so answered isn't offered for Undo (CORE-6.25, LOCK-5.2)", async () => {
+    const screen = await opened();
+    await screen.do(place(cell(0, 1), "Art"));
+    await screen.do(undo);
+    screen.records.next.push("unshown");
+    await screen.do(redo);
+    assert.equal(screen.now.byHand?.undo, null);
+    assert.equal(screen.now.byHand.redo, null);
+    screen.is(0, "Swim, Art+, Lunch, Hike, ^");
+  });
+
+  it("Reload isn't offered until the changes behind it are sent: it loads the page again (CORE-6.25)", async () => {
+    const screen = await opened();
+    screen.records.hold();
+    screen.records.next.push("unshown");
+    screen.records.unreadable = true;
+    void screen.do(place(cell(0, 1), "Art"));
+    const last = screen.do(place(cell(1, 1), "Swim"));
+    screen.records.letGo();
+    await until(() => screen.records.sent.length === 2);
+    assert.equal(screen.said, DONE);
+    assert.deepEqual(screen.can, []);
+    screen.records.letGo(true);
+    await last;
+    assert.deepEqual(screen.can, ["reload"]);
+  });
+
+  it("a Redo that wasn't made is still said when Use yours is so answered (CORE-6.25, LOCK-5.2)", async () => {
+    const screen = await opened();
+    screen.records.byAnother((days) =>
+      days.map((day, d) =>
+        d === 0
+          ? dayOf(day, [
+              "Swim, Swim, Lunch, Hike, ^",
+              "Art, , Lunch, , ",
+              "Chugim, , Lunch, , ",
+              "Chugim, , Lunch, , "
+            ])
+          : day
+      )
+    );
+    screen.records.hold();
+    void screen.do(place(cell(0, 1), "Art"));
+    void screen.do(undo);
+    void screen.do(redo);
+    screen.records.letGo();
+    await until(() => screen.now.byHand?.question != null);
+    screen.records.next.push("unshown");
+    const answered = screen.do({ do: "useYours" });
+    screen.records.letGo(true);
+    await answered;
+    assert.equal(screen.said, `${DONE} Redo wasn't made.`);
   });
 
   it("Use yours so answered is saved, not asked or sent again (CORE-6.25)", async () => {

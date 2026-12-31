@@ -189,5 +189,5 @@ export function notLocked(choice: LockChoice, failure: Failure): string {
 /** A Lock or Unlock not sent: it waited behind a save after which the week couldn't be read. */
 export function notLockedUnread(choice: LockChoice): string {
   const done = choice.change.lock ? "locked" : "unlocked";
-  return `${choice.name} wasn't ${done}. Reload the page and try again.`;
+  return `${choice.name} wasn't ${done}: the week couldn't be read again. Reload the page and try again.`;
 }
