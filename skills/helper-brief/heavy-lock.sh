@@ -152,9 +152,9 @@ short() { [[ $1 =~ ^[0-9]+$ ]] && [ "$1" -le 3 ]; }
 # Whether a shell's command text $1 pipes with nothing to keep a failed first part's code. Comments
 # aren't looked at, nor what is in quotes (a pattern's |, but a command in there too), || or >|.
 hides_failure() {
-  local bare
-  bare=$(printf '%s' "$1" | sed -E 's/(^|[[:space:]])#.*$//' | tr '\n' ' ')
-  [[ $bare != *"-o pipefail"* ]] || return 1
+  local bare set_it='(^|[^+A-Za-z])-[A-Za-z]*o[[:space:]]+pipefail'
+  bare=$(printf '%s' "$1" | sed -E "s/'[^']*'|\"[^\"]*\"|(^|[[:space:]])#.*\$//g" | tr '\n' ' ')
+  [[ ! $bare =~ $set_it ]] || return 1
   bare=$(printf '%s' "$bare" | sed -e "s/'[^']*'//g" -e 's/"[^"]*"//g' -e 's/||//g' -e 's/>|//g')
   [[ $bare == *"|"* ]]
 }

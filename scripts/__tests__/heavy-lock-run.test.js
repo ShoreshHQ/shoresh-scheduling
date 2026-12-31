@@ -284,6 +284,8 @@ describe("heavy-lock.sh run", () => {
     "true && false\n| cat",
     "true # don't\nfalse | cat # can't",
     "false | cat # needs -o pipefail",
+    'echo "PR #12"; false | cat',
+    "set +o pipefail; false | cat",
     "false || true; false | cat"
   ])("refuses a pipe that would hide a failed test: %s", (script) => {
     const { status, stderr } = lock(
@@ -385,6 +387,8 @@ describe("heavy-lock.sh run", () => {
 
   it.each([
     ["set -o pipefail; false | cat", 1],
+    ["set -euo pipefail; false | cat", 1],
+    ["set -e -o pipefail\nfalse | cat", 1],
     ["test -f nothing || exit 3", 3],
     [`echo 'a|b' "c|d"`, 0]
   ])("runs what hides nothing: %s", (script, code) => {
