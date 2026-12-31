@@ -10,7 +10,7 @@
 #
 # It stops when: the address isn't a plain lower-case name under a domain; the working tree has
 # changes; a .env or .dev.vars file is under cloudflare/ (git ignores them, wrangler reads them); the
-# Worker isn't named `shoresh`; the account has a `shoresh` this skill didn't upload; on a first
+# Worker isn't named `shoresh`; the account has a `shoresh` without Shoresh's mark; on a first
 # install, the address has a DNS record or answers; on an update, there is no Worker; the code doesn't
 # fit; or any of that can't be told. Wrangler, run with no one at the keyboard, replaces another
 # Worker's address or a DNS record without asking, so a first install looks first; an update names no
@@ -76,7 +76,7 @@ else
 fi
 
 echo
-echo "Found:   $([ "$worker" = ours ] && echo "Shoresh's Worker ($name) is in this account" || echo "no Worker called $name in this account")"
+echo "Found:   $([ "$worker" = ours ] && echo "Shoresh's Worker ($name, install $id), running commit ${running:-unknown}" || echo "no Worker called $name in this account")"
 if [ "$update" -eq 1 ]; then
   echo "Will:    put this build over it. Its address, sign-in settings and records stay."
 else
@@ -95,8 +95,12 @@ echo "Building."
 (cd "$repo/core" && ./build-wasm.sh && ./build-wasm.sh --features live --target-dir target/live) || stop "the core didn't build, and nothing was uploaded." "fix what it says above (SKILL.md, step 1), then start again without 'go'."
 (cd "$app" && npm run page) || stop "the pages didn't build, and nothing was uploaded." "fix what it says above (SKILL.md, step 1), then start again without 'go'."
 
+[ -n "$id" ] || id="$(random_hex 16)"
+[ "${#id}" -eq 32 ] || stop "the install's id couldn't be made, and nothing was uploaded." "start again without 'go'."
+
 echo "Uploading."
-set -- deploy --config wrangler.jsonc --var RUNS_ON:cloudflare --message "$mark $commit"
+# `immediate`: the camp's storage takes the new code at once, not up to five minutes later.
+set -- deploy --config wrangler.jsonc --var RUNS_ON:cloudflare --var "$mark:$id" --var "SHORESH_COMMIT:$commit" --message "Shoresh $commit" --durable-objects-code-update-mode immediate
 [ "$update" -eq 1 ] || set -- "$@" --domain "$address"
 wrangle skills/install-cloudflare/deploy-camp.sh "$@" || stop "the upload failed, and part of it may be there." "run the same again without 'go': it looks afresh and says what it finds."
-echo "DONE: uploaded. Next: run check-camp.sh (SKILL.md, step 5)."
+echo "DONE: uploaded. Next: run 'sh $here/check-camp.sh <address> $commit' (SKILL.md, step 5)."

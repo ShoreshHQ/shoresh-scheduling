@@ -23,7 +23,7 @@ Made-up camps only. The Worker is `shoresh`; that name is lasting, because the r
 
 ## Steps
 
-1. **The code and the tools.** git, Node 22.19 or newer, Rust through `rustup` (it reads
+1. **The code and the tools**, on macOS or Linux. git, Node 22.19 or newer, Rust through `rustup` (it reads
    `core/rust-toolchain.toml`), `curl` and `dig`. Ask before installing anything. Then:
 
        git clone https://github.com/ShoreshHQ/shoresh-scheduling.git && cd shoresh-scheduling
@@ -36,18 +36,22 @@ Made-up camps only. The Worker is `shoresh`; that name is lasting, because the r
    than one account, set `CLOUDFLARE_ACCOUNT_ID` too.
 4. **Install.** From the top folder, `sh skills/install-cloudflare/deploy-camp.sh <address>`, then,
    after the person's yes, the command it printed.
-5. **Check it's shut.** `sh skills/install-cloudflare/check-camp.sh <address>` should say it lets
-   nobody in (2). A new address can take some minutes.
+5. **Check it's shut.** The upload prints the command,
+   `sh skills/install-cloudflare/check-camp.sh <address> <commit>`. It should say that commit answered
+   and lets nobody in (2). A new address can take some minutes.
 6. **The sign-in** (the person): [sign-in.md](sign-in.md).
-7. **Check again**: `check-camp.sh` ends 0. Then the person opens `https://<address>/app/` in a
+7. **Check again**: `check-camp.sh <address>` ends 0. Then the person opens `https://<address>/app/` in a
    private window and signs in. The camp starts empty. Note what happens when the sign-in ends.
 
 The app keeps its camp in the browser tab for now, so this can't show how fast the account's records
 are.
 
+Still to be found out on a real account: [to-settle.md](to-settle.md).
+
 To shut it, delete it, or if something went wrong: [remove.md](remove.md).
 A newer Shoresh over this one: `deploy-camp.sh update`, the same way (address, settings and records
-stay).
+stay; it takes effect at once). Behind the sign-in no script can see which version answers: after
+`check-camp.sh <address> <commit>` the person reads it, as it says.
 
 On the shared Mac, `go` builds, so it takes a turn: `bash skills/helper-brief/heavy-lock.sh run <name>
 "install" --minutes 15 -- <the command>`.

@@ -2,37 +2,45 @@
 # Asks a camp's address, as a stranger with no sign-in, for what only its people may have. It changes
 # nothing and needs no Cloudflare account.
 #
-#   sh check-camp.sh <address>
+#   sh check-camp.sh <address> [commit]   with a commit, it also proves which version answered
 #
 # Ends 0: every address sends a stranger to Cloudflare's sign-in. 2: a stranger is refused, but not
-# sent to the sign-in (the person still has it to set up). 1: a stranger got something, or it can't be
-# told.
+# sent to the sign-in (the person still has it to set up), or the version asked about can't be seen
+# from outside the sign-in. 1: a stranger got something, another version answered, or it can't be told.
 set -u
 
 # Where the app opens. The one place to change when it moves to the front.
 app_path=/app/
 
 stop() { echo "STOPPED: $1 Next: $2" >&2; exit 1; }
-[ $# -eq 1 ] || stop "those aren't words this knows." "run 'sh check-camp.sh <address>'."
+{ [ $# -eq 1 ] || [ $# -eq 2 ]; } || stop "those aren't words this knows." "run 'sh check-camp.sh <address> [commit]'."
 address="$1"
+commit="${2-}"
+case "$commit" in
+  *[!0-9a-f]*) stop "that isn't a commit." "give the whole commit the upload printed." ;;
+esac
+[ $# -eq 1 ] || [ "${#commit}" -eq 40 ] || stop "that isn't a commit." "give the whole commit the upload printed."
 case "$address" in
   "" | *[!a-z0-9.-]*) stop "that isn't an address alone." "give the bare name, such as camp.example.org." ;;
 esac
 
 bad=0
 open=0
+answered=0
 # $1 what it is, $2 the URL, the rest curl's own arguments.
 ask() {
   what="$1"
   url="$2"
   shift 2
-  got="$(curl -sS --max-time 20 -o /dev/null -w '%{http_code} %{redirect_url}' "$@" "$url" 2>/dev/null)" || {
+  got="$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}|%{redirect_url}|%header{shoresh-version}' "$@" "$url" 2>/dev/null)" || {
     echo "FAIL  $what: no answer, so it can't be told"
     bad=1
     return
   }
-  code="${got%% *}"
-  to="${got#* }"
+  code="${got%%|*}"
+  rest="${got#*|}"
+  to="${rest%%|*}"
+  said="${rest#*|}"
   host="${to#https://}"
   host="${host%%/*}"
   case "$code:$to" in
@@ -49,6 +57,15 @@ ask() {
     401:* | 403:* | 503:*)
       echo "SHUT  $what: refused ($code), but not sent to the sign-in"
       open=1
+      # Shoresh's own answer says which version gave it.
+      if [ -n "$commit" ]; then
+        if [ "$said" = "$commit" ]; then
+          answered=1
+        else
+          echo "FAIL  $what: answered by version '${said:-unsaid}', not the one asked about"
+          bad=1
+        fi
+      fi
       ;;
     2??:*)
       echo "FAIL  $what: a stranger was answered ($code)"
@@ -77,9 +94,14 @@ case "$plain" in
   *) echo "ok    plain http: nothing handed out" ;;
 esac
 
-[ "$bad" -eq 0 ] || stop "a stranger was answered, or it can't be told (FAIL above)." "shut it (remove.md) and tell the person; a new address may just need a few minutes."
+[ "$bad" -eq 0 ] || stop "a stranger was answered, another version answered, or it can't be told (FAIL above)." "shut it (remove.md) and tell the person; a new address may just need a few minutes."
 if [ "$open" -ne 0 ]; then
+  [ "$answered" -eq 0 ] || echo "ok    version: commit $commit answered"
   echo "NEEDS YOU: Shoresh is there and lets nobody in, and Cloudflare's sign-in is not in front of it. Next: the person sets it up (sign-in.md)." >&2
+  exit 2
+fi
+if [ -n "$commit" ]; then
+  echo "NEEDS YOU: every address sends a stranger to the sign-in, so which version answers can't be seen from outside. Next: the person signs in, opens https://$address/me and reads the 'shoresh-version' response header in the browser's developer tools; it should be $commit." >&2
   exit 2
 fi
 echo "DONE: every address sends a stranger to the sign-in."

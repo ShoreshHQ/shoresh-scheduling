@@ -21,7 +21,7 @@ if [ "$worker" = none ]; then
 fi
 
 echo
-echo "Found:   Shoresh's Worker ($name) is in this account"
+echo "Found:   Shoresh's Worker ($name, install $id) is in this account"
 echo "Will:    delete it, its address and every camp record it holds. This cannot be undone."
 if [ $# -eq 1 ]; then
   new_code take-down

@@ -23,5 +23,5 @@ Records included; it cannot be undone.
 
 ## If it says it won't touch something
 
-The account has a `shoresh` that this skill did not put there, or whose uploads are no longer in the
-last ten. Nothing is changed. The person looks in the dashboard and decides.
+The account has a `shoresh` without the `SHORESH_INSTALL` setting, which every upload of this skill
+carries. Nothing is changed. The person looks in the dashboard and decides.

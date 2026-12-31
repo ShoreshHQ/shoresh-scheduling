@@ -87,6 +87,12 @@ if (args[0] === "whoami") {
   console.log(there("signed-out") ? "You are not authenticated." : "Account: made-up");
   if (there("other-account")) console.log("Account: another");
 }
+const ID = "c".repeat(32);
+if (args[0] === "versions") {
+  const vars = [{ name: "SHORESH_COMMIT", text: "d".repeat(40), type: "plain_text" }];
+  if (!there("not-ours")) vars.push({ name: "SHORESH_INSTALL", text: ID, type: "plain_text" });
+  console.log(JSON.stringify({ id: args[2], resources: { bindings: vars } }, null, 2));
+}
 if (args[0] === "deployments") {
   if (there("account-fails")) {
     console.log("Authentication error [code: 10000]");
@@ -96,7 +102,7 @@ if (args[0] === "deployments") {
     console.log("This Worker does not exist on your account. [code: 10007]");
     process.exit(1);
   }
-  console.log("Message:  " + (there("not-ours") ? "-" : "shoresh-install " + "a".repeat(40)));
+  console.log(JSON.stringify({ versions: [{ version_id: "v1", percentage: 100 }] }, null, 2));
 }
 if (args[0] === "deploy") {
   appendFileSync(dir + "/deploy-env.log", JSON.stringify(process.env) + "\\n");
@@ -246,6 +252,12 @@ describe("the deploy script stops", () => {
     stopped(/this skill did not put there/, HOST, "go", "00000000");
   });
 
+  it("at a Worker named shoresh however it got there, without the mark", () => {
+    says("worker-exists");
+    says("not-ours");
+    stopped(/did not put there/, "update", "go", "00000000");
+  });
+
   it("after looking, needing the person, with nothing built or uploaded", () => {
     const { code, out } = run("deploy-camp.sh", HOST);
     assert.equal(code, 2, out);
@@ -347,7 +359,7 @@ describe("the deploy script stops", () => {
     says("dig-fails");
     stopped(/couldn't be read/, HOST);
     unsay("dig-fails");
-    says("answer", "200 ");
+    says("answer", "200||");
     stopped(/something already answers/, HOST);
     unsay("answer");
     standIn(path.join(dir, "bin/curl"), "exit 35");
@@ -395,7 +407,7 @@ describe("the deploy script uploads", () => {
     assert.match(
       uploadLine(),
       new RegExp(
-        `^wrangler deploy --config wrangler\\.jsonc --var RUNS_ON:cloudflare --message shoresh-install [0-9a-f]{40} --domain ${HOST}$`
+        `^wrangler deploy --config wrangler\\.jsonc --var RUNS_ON:cloudflare --var SHORESH_INSTALL:[0-9a-f]{32} --var SHORESH_COMMIT:[0-9a-f]{40} --message Shoresh [0-9a-f]{40} --durable-objects-code-update-mode immediate --domain ${HOST}$`
       )
     );
     const env = uploadedWith();
@@ -424,7 +436,12 @@ describe("the deploy script uploads", () => {
     says("worker-exists");
     const done = go("deploy-camp.sh", "update");
     assert.equal(done.code, 0, done.out);
-    assert.match(uploadLine(), /--message shoresh-install [0-9a-f]{40}$/);
+    // The mark it found is the mark it keeps, and the new code takes over at once.
+    assert.match(
+      uploadLine(),
+      new RegExp(`SHORESH_INSTALL:${"c".repeat(32)} `)
+    );
+    assert.match(uploadLine(), /--durable-objects-code-update-mode immediate$/);
   });
 
   it("with none of the computer's other settings", () => {
@@ -501,15 +518,35 @@ describe("taking it down", () => {
 
 describe("checking it from outside", () => {
   const SIGN_IN =
-    "302 https://team.cloudflareaccess.com/cdn-cgi/access/login/x";
+    "302|https://team.cloudflareaccess.com/cdn-cgi/access/login/x|";
   /** Plain http sends on to https, unless a test says otherwise. */
-  const answers = (https: string, http = "301 https://x/"): void => {
+  const answers = (https: string, http = "301|https://x/|"): void => {
     standIn(
       path.join(dir, "bin/curl"),
-      `${note("curl")}; for last; do :; done; case "$last" in http://*) printf %s "${http.split(" ")[0] ?? ""}" ;; *) printf %s "${https}" ;; esac`
+      `${note("curl")}; for last; do :; done; case "$last" in http://*) printf %s "${http.split("|")[0] ?? ""}" ;; *) printf %s '${https}' ;; esac`
     );
   };
   const check = (): { code: number; out: string } => run("check-camp.sh", HOST);
+
+  it("says which version answered, and never passes another", () => {
+    const commit = "d".repeat(40);
+    const about = (): { code: number; out: string } =>
+      run("check-camp.sh", HOST, commit);
+    answers(`503||${commit}`);
+    assert.match(about().out, new RegExp(`ok {4}version: commit ${commit}`));
+    assert.equal(about().code, 2);
+    for (const said of ["e".repeat(40), ""]) {
+      answers(`503||${said}`);
+      const { code, out } = about();
+      assert.equal(code, 1, out);
+      assert.match(out, /not the one asked about/);
+    }
+    answers(SIGN_IN);
+    const behind = about();
+    assert.equal(behind.code, 2, behind.out);
+    assert.match(behind.out, /can't be seen from outside/);
+    assert.equal(run("check-camp.sh", HOST, "abc").code, 1);
+  });
 
   it("passes only when a stranger is sent to Cloudflare's sign-in, the app among what is asked", () => {
     answers(SIGN_IN);
@@ -522,7 +559,7 @@ describe("checking it from outside", () => {
   });
 
   it("says shut, not set up, when Shoresh itself refuses", () => {
-    answers("503 ");
+    answers("503||");
     const { code, out } = check();
     assert.equal(code, 2, out);
     assert.match(out, /^NEEDS YOU: .+ Next: /m);
@@ -531,16 +568,16 @@ describe("checking it from outside", () => {
 
   it("fails when a stranger is answered, sent elsewhere, or it can't be told", () => {
     for (const answer of [
-      "200 ",
-      "302 https://example.net/team.cloudflareaccess.com/",
-      "302 https://team.cloudflareaccess.com.example.net/",
-      "404 ",
-      "500 "
+      "200||",
+      "302|https://example.net/team.cloudflareaccess.com/|",
+      "302|https://team.cloudflareaccess.com.example.net/|",
+      "404||",
+      "500||"
     ]) {
       answers(answer);
       assert.equal(check().code, 1, answer);
     }
-    answers(SIGN_IN, "200 ");
+    answers(SIGN_IN, "200||");
     assert.equal(check().code, 1, "plain http");
     standIn(path.join(dir, "bin/curl"), "exit 6");
     assert.match(check().out, /can't be told/);

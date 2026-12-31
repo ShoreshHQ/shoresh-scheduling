@@ -8,6 +8,8 @@ export interface Env {
    * skills/install-cloudflare/deploy-camp.sh makes. Anything else and every request is refused.
    */
   readonly RUNS_ON?: string;
+  /** The commit the upload was built from, set by deploy-camp.sh and said on every answer. */
+  readonly SHORESH_COMMIT?: string;
   /** Where on its site the Worker lives (wrangler.jsonc; base-path.ts). */
   readonly BASE_PATH: string;
   /** The camp's Cloudflare Access address, `https://<team>.cloudflareaccess.com`. */

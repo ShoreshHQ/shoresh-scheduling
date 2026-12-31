@@ -140,7 +140,11 @@ describe("not online by accident", () => {
       const server = await startLocal({
         minutes: 2,
         asUploaded: true,
-        settings: { RUNS_ON: runsOn, OWNER_EMAIL: undefined }
+        settings: {
+          RUNS_ON: runsOn,
+          OWNER_EMAIL: undefined,
+          SHORESH_COMMIT: "d".repeat(40)
+        }
       });
       try {
         const response = await fetch(`${server.url}/records/read`, {
@@ -150,6 +154,7 @@ describe("not online by accident", () => {
         });
         assert.equal(response.status, 503);
         assert.match(await response.text(), new RegExp(says));
+        assert.equal(response.headers.get("shoresh-version"), "d".repeat(40));
       } finally {
         await server.stop();
       }
