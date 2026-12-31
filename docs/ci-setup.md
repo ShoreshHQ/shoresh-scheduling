@@ -680,6 +680,14 @@ counts that as a line, so with no row such a class counts as not run. The script
 class's run itself, with the same call the CLI's `--synchronous` run makes; each class's line
 shows how many seconds it took.
 
+A request that got no answer (a dropped connection) does not cost the round (2026-12-31: a
+70-minute run was lost to one "fetch failed" with no test failing). The class is run again after
+all the others, up to twice, with a pause before each round, because the org may still be running
+the first try and two runs at once can meet each other's locked rows; for the same reason there is
+a pause before the next class. Its line says "ran again after no answer" and the summary names it.
+A class that never answers fails the run. A query with no answer is asked again the same way. A
+test that ran and failed is never run again, nor is a class that ran past the 10 minutes.
+
 ## Dependency updates (Dependabot)
 
 `.github/dependabot.yml` opens one pull request a week for the npm packages' minor and patch

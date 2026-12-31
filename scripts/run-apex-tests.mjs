@@ -25,6 +25,10 @@
  * (a class pinned lower in scripts/apex-coverage-floors.json: below its floor). Every class's
  * coverage is printed, lowest first. While the shared org is busy (another run or deploy) or
  * Salesforce answers with its maintenance page, a class waits and tries again, for up to 3 minutes.
+ * A class whose request got no answer (a dropped connection) is run again after the others, up to
+ * twice, with a pause before each round; only then has it not run. A query with no answer is asked
+ * again the same way. Anything the org did answer, a failed test above all, is never run again for
+ * this, and nor is a class that ran past the 10 minutes.
  */
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -133,11 +137,34 @@ function connect() {
     JSON.parse(readFileSync("sfdx-project.json", "utf8")).sourceApiVersion;
 }
 
+const NO_ANSWER_RETRIES = 2;
+
+/**
+ * Calls the org, asking again after a pause when a query got no answer (a query changes nothing,
+ * and one dropped connection at the end lost the whole run's coverage). A test run that got no
+ * answer comes back as it is, marked noAnswer: the org may still be running it.
+ */
+async function tooling(path, init = {}, retried = false, api = "tooling") {
+  let out = await ask(path, init, retried, api);
+  for (
+    let attempt = 1;
+    attempt <= NO_ANSWER_RETRIES && out.noAnswer && !init.method;
+    attempt++
+  ) {
+    console.log(
+      `      (no answer: ${out.body.message}; asking again in ${BUSY_WAIT_MS / 1000} seconds)`
+    );
+    await pause(BUSY_WAIT_MS);
+    out = await ask(path, init, retried, api);
+  }
+  return out;
+}
+
 /**
  * Calls the org's Tooling API (or, with api "data", its REST API). Returns { ok, body } (body
  * parsed from JSON when it is JSON). Logs in again once if the session has expired.
  */
-async function tooling(path, init = {}, retried = false, api = "tooling") {
+async function ask(path, init = {}, retried = false, api = "tooling") {
   const url = `${session.instanceUrl}/services/data/v${session.apiVersion}/${api === "tooling" ? "tooling/" : ""}${path}`;
   let response;
   let text;
@@ -155,6 +182,7 @@ async function tooling(path, init = {}, retried = false, api = "tooling") {
     const timedOut = e.name === "TimeoutError";
     return {
       ok: false,
+      noAnswer: !timedOut,
       body: {
         message: timedOut
           ? `took longer than ${CLASS_TIMEOUT_MS / 60000} minutes`
@@ -170,7 +198,7 @@ async function tooling(path, init = {}, retried = false, api = "tooling") {
   }
   if (response.status === 401 && !retried) {
     connect();
-    return tooling(path, init, true, api);
+    return ask(path, init, true, api);
   }
   if (!response.ok) {
     // Errors come back as [{ errorCode, message }].
@@ -328,6 +356,7 @@ function summarize(out) {
   if (!out.ok || typeof result.numTestsRun !== "number") {
     return {
       ok: false,
+      noAnswer: out.noAnswer,
       ran: 0,
       failed: 0,
       line: `could not run: ${result.message || "no result"}`,
@@ -628,17 +657,63 @@ console.log(`Running ${classes.length} Apex test classes, one at a time:\n`);
 let ran = 0;
 let failedTests = 0;
 let failedClasses = 0;
-for (const name of classes) {
-  const started = Date.now();
-  const r = await runClass(name);
-  const seconds = ((Date.now() - started) / 1000).toFixed(1);
+
+/** Prints a class's result line and adds it to the totals: once for each class. */
+function record(name, r, seconds, note = "") {
   console.log(
-    `${r.ok ? "PASS" : "FAIL"}  ${name.padEnd(36)} ${r.line.padEnd(22)} ${seconds.padStart(6)} s`
+    `${r.ok ? "PASS" : "FAIL"}  ${name.padEnd(36)} ${r.line.padEnd(22)} ${seconds.padStart(6)} s${note}`
   );
   r.failures.forEach((f) => console.log(f));
   ran += r.ran;
   failedTests += r.failed;
   failedClasses += r.ok ? 0 : 1;
+}
+
+// Requests in a row that got no answer. The org may still be running such a class, and a test
+// run beside it could meet its locked rows and fail. So the first of a row is followed by a pause
+// (only the first: a lost network mustn't pause for every class), and the unanswered classes run
+// again only after all the others, after another pause.
+let inARow = 0;
+
+async function timed(name) {
+  if (inARow === 1) {
+    await pause(BUSY_WAIT_MS);
+  }
+  const started = Date.now();
+  const r = await runClass(name);
+  inARow = r.noAnswer ? inARow + 1 : 0;
+  return { r, seconds: ((Date.now() - started) / 1000).toFixed(1) };
+}
+
+let unanswered = [];
+for (const name of classes) {
+  const { r, seconds } = await timed(name);
+  if (r.noAnswer) {
+    console.log(
+      `WAIT  ${name.padEnd(36)} no answer after ${seconds} s; will run again after the others`
+    );
+    unanswered.push(name);
+  } else {
+    record(name, r, seconds);
+  }
+}
+const ranAgain = [...unanswered];
+for (let round = 1; unanswered.length > 0; round++) {
+  await pause(BUSY_WAIT_MS);
+  inARow = 0;
+  const still = [];
+  for (const name of unanswered) {
+    const { r, seconds } = await timed(name);
+    if (r.noAnswer && round < NO_ANSWER_RETRIES) {
+      console.log(
+        `WAIT  ${name.padEnd(36)} no answer again after ${seconds} s`
+      );
+      still.push(name);
+    } else {
+      record(name, r, seconds, " (ran again after no answer)");
+    }
+  }
+  unanswered = still;
 }
 
 const {
@@ -664,6 +739,9 @@ console.log(
   `\nSummary: ${classes.length - failedClasses}/${classes.length} classes passed, ` +
     `${ran} tests ran, ${failedTests} failed.`
 );
+if (ranAgain.length > 0) {
+  console.log(`Ran again after no answer: ${ranAgain.join(", ")}.`);
+}
 console.log(
   `Coverage of this repository's Apex: ${percent.toFixed(0)}%` +
     (only ? " (some classes only; not checked)." : ` (needs ${MIN_COVERAGE}%).`)
