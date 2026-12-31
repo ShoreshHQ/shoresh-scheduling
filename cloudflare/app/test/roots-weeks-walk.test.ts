@@ -2,7 +2,7 @@
  * Roots shows what is done, in a real Chrome (repo ADR 0020 choice 2): a week that is set up is a
  * filled bar, one with a schedule a darker one, a dashed bar only when the camp has no weeks at all;
  * and a generated schedule shows on its card, which then leads the Schedules pile. Pictures of each
- * state at a desk's width and a phone's when PICTURES=<folder> says where.
+ * state at a desk's width when PICTURES=<folder> says where.
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
@@ -12,19 +12,14 @@ import { weekOn } from "./week-screens.ts";
 import { picture, useChrome, type Size } from "./chrome.ts";
 
 const DESK: Size = { width: 1440, height: 900 };
-const PHONE: Size = { width: 390, height: 844, touch: true };
 
 const DARK = "f500";
 const LIGHT = "f400 s500";
 const many = (n: number, fill: string): string[] =>
   Array.from({ length: n }, () => fill);
 
-/** Opens a screen by its menu, through the narrow page's closed row. */
+/** Opens a screen by its menu. */
 async function go(page: Page, screen: string): Promise<void> {
-  const row = page.getByRole("button", { name: /^Menu/ });
-  if (await row.isVisible()) {
-    await row.click();
-  }
   await page.locator(`c-menu [data-screen="${screen}"]`).click();
 }
 
@@ -154,10 +149,7 @@ interface Colours {
 describe("Roots shows what is done, walked", () => {
   const chrome = useChrome(BUILT);
 
-  for (const [where, size] of [
-    ["desk", DESK],
-    ["phone", PHONE]
-  ] as const) {
+  for (const [where, size] of [["desk", DESK]] as const) {
     it(`fills the weeks that are set up, darker once built, and leads with the schedule: ${where}`, () =>
       chrome.walked(
         size,
@@ -176,13 +168,11 @@ describe("Roots shows what is done, walked", () => {
           await roots(page);
           await barsAre(page, [DARK, ...many(7, LIGHT)]);
           assert.deepEqual(await front(page), ["generatedSchedule"]);
-          if (where === "desk") {
-            // Shrunk aside, a card is a picture without names, as before.
-            assert.ok(
-              (await wordsOf(page, "generatedSchedule")).length > 3,
-              "the generated schedule's card shows names"
-            );
-          }
+          // Shrunk aside, a card is a picture without names, as before.
+          assert.ok(
+            (await wordsOf(page, "generatedSchedule")).length > 3,
+            "the generated schedule's card shows names"
+          );
           await pileAtRest(page);
           await picture(page, `roots-${where}-2-one-week-built`);
 

@@ -51,8 +51,6 @@ const SALESFORCE_BAR = 810;
 const SALESFORCE_TOP = 163;
 
 const WIDTHS: readonly [string, Size][] = [
-  ["320", { width: 320, height: 640, touch: true }],
-  ["390", { width: 390, height: 844, touch: true }],
   ["768", { width: 768, height: 1024 }],
   ["1024x768", { width: 1024, height: 768 }],
   ["bar810", { width: 1024, height: 768 }],

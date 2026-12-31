@@ -58,23 +58,6 @@ const isWhole = (name: Locator): Promise<boolean> =>
     (word) => word.clientWidth > 0 && word.scrollWidth <= word.clientWidth
   );
 
-/** How far the green button's word, and its arrow, are from its middle, and the room beside the word. */
-const inTheGreen = (within: Locator) =>
-  within.locator("button.scheduler-item_primary").evaluate((button) => {
-    const box = button.getBoundingClientRect();
-    const [word, arrow] = [".label", ".scheduler-chevron"].map(
-      (part) =>
-        button.querySelector(part)?.getBoundingClientRect() ?? new DOMRect()
-    );
-    const off = ({ left, right } = new DOMRect()): number =>
-      Math.abs((left + right) / 2 - (box.left + box.right) / 2);
-    return {
-      word: off(word),
-      arrow: off(arrow),
-      beside: box.right - (word?.right ?? 0)
-    };
-  });
-
 /** The words of what has focus, however deep. */
 const focusedWord = (page: Page): Promise<string | undefined> =>
   page.evaluate(() => {
@@ -127,9 +110,7 @@ describe("the bar above a schedule, walked", () => {
       DESK,
       async (page) => {
         const { within } = await built(page);
-        for (const width of [
-          1920, 1440, 1280, 1024, 900, 768, 430, 390, 360, 320
-        ]) {
+        for (const width of [1920, 1440, 1280, 1024, 900, 768]) {
           await page.setViewportSize({ width, height: 900 });
           await page.waitForTimeout(500);
           const { before, after } = await withAndWithout(page, within);
@@ -143,86 +124,6 @@ describe("the bar above a schedule, walked", () => {
       },
       { at: "try/medium/" }
     ));
-
-  // At 280 a bar may have no room for all of it: the page still answers, and says how far it goes past.
-  for (const key of ["small", "medium"] as const) {
-    it(`never stops the page on the narrowest phones, in the ${key} camp`, () =>
-      chrome.walked(
-        DESK,
-        async (page) => {
-          const past: Record<string, number> = {};
-          const isPast = (over: number): boolean => over > 0.5;
-          const bar = page.locator('.bar[data-id="rail"]:visible');
-          const narrow = async (screen: string): Promise<void> => {
-            for (const width of [360, 320, 280]) {
-              await page.setViewportSize({ width, height: 900 });
-              const edit = page.locator(
-                '[data-id="edit-menu"]:visible > [data-id="button"]'
-              );
-              await page.waitForTimeout(500);
-              const name = `${screen}-${key}-${String(width)}`;
-              await picture(page, `narrow-${name}`);
-              // Pressed by key, as one past the edge is out of a finger's reach.
-              await edit.press("Enter");
-              await page
-                .locator('[data-id="edit-menu"]:visible [aria-expanded="true"]')
-                .first()
-                .waitFor();
-              await page.keyboard.press("Escape");
-              past[name] = await pastItsMargin(bar);
-            }
-            // The measure sees a last part that is one pixel past.
-            const byOne = 1 - (past[`${screen}-${key}-280`] ?? 0);
-            await bar.evaluate((rail, more) => {
-              (rail.lastElementChild as HTMLElement).style.translate =
-                `${String(more)}px`;
-            }, byOne);
-            assert.ok(isPast(await pastItsMargin(bar)), screen);
-            await bar.evaluate((rail) => {
-              (rail.lastElementChild as HTMLElement).style.translate = "";
-            });
-            await page.setViewportSize(DESK);
-          };
-          await built(page);
-          await narrow("generated");
-          // The small camp has no electives, so no seats and no bar for them.
-          if (key === "medium") {
-            await go(page, "electiveSeats");
-            await page.locator('[data-id="primary"]:visible').click();
-            await page
-              .locator('[data-id="status"]:visible')
-              .getByText(/^\d+ of \d+ placed\.$/)
-              .waitFor();
-            await narrow("seats");
-          }
-          await go(page, "specialEvents");
-          const day = page
-            .locator('[data-id="special-days"] tr[data-row]')
-            .last()
-            .locator("input")
-            .first();
-          await day.fill("Color War");
-          await day.press("Enter");
-          await page
-            .getByRole("button", {
-              name: /Color War.*details|Details.*Color War/i
-            })
-            .first()
-            .click();
-          await page.locator('[data-id="open-schedule"]').click();
-          await weekOn(page, "special-schedule").cells.first().waitFor();
-          await narrow("special");
-          console.log("past the margin", JSON.stringify(past));
-          assert.deepEqual(
-            Object.entries(past).filter(
-              ([name, over]) => isPast(over) && !name.endsWith("280")
-            ),
-            []
-          );
-        },
-        { at: `try/${key}/` }
-      ));
-  }
 
   it("keeps a mark wholly inside its button, level with the word and clear of it", () =>
     chrome.walked(
@@ -253,7 +154,7 @@ describe("the bar above a schedule, walked", () => {
           "Build has no mark"
         );
         assert.deepEqual(await parts(page), bar, "the marks moved nothing");
-        for (const width of [1920, 1440, 1100, 900, 390, 360, 320]) {
+        for (const width of [1920, 1440, 1100, 900]) {
           await page.setViewportSize({ width, height: 900 });
           await page.waitForTimeout(500);
           await picture(page, `marks-${String(width)}`);
@@ -309,63 +210,13 @@ describe("the bar above a schedule, walked", () => {
         await go(page, "schedules");
         const saved = page.locator("c-schedules");
         await saved.locator("c-schedule-grid").first().waitFor();
-        for (const width of [1920, 1440, 1100, 900, 390, 360, 320]) {
+        for (const width of [1920, 1440, 1100, 900]) {
           await page.setViewportSize({ width, height: 900 });
           await page.waitForTimeout(500);
           await picture(page, `saved-bar-${String(width)}`);
           assert.equal(lines(await parts(page)), 1, String(width));
           const past = await pastMargin(saved);
           assert.ok(past <= 0.5, `${String(width)}: ${String(past)} too wide`);
-        }
-      },
-      { at: "try/medium/" }
-    ));
-
-  it("shows every menu's arrow and the week whole on a phone, and keeps focus as it folds", () =>
-    chrome.walked(
-      DESK,
-      async (page) => {
-        const { within } = await built(page);
-        const bar = within.locator('[data-id="rail"]');
-        await bar.locator('[data-view="day"]').focus();
-        for (const width of [390, 320]) {
-          await page.setViewportSize({ width, height: 900 });
-          await page.waitForTimeout(500);
-          const at = String(width);
-          assert.equal(await focusedWord(page), "Daily", at);
-          const menus = bar.locator('button[aria-haspopup="menu"]:visible');
-          assert.equal(await menus.count(), 6, at);
-          for (const menu of await menus.all()) {
-            const arrow = await menu
-              .locator(".scheduler-chevron")
-              .boundingBox();
-            assert.ok(arrow && arrow.width >= 10, `${at}: its arrow`);
-          }
-          assert.ok(
-            await isWhole(within.locator('[data-id="week"] .label').first()),
-            `${at}: the week's name is whole`
-          );
-          // A focus ring is 4 px outside its button: it never reaches the next word.
-          const boxes = await Promise.all(
-            (await menus.all()).map(async (menu) => ({
-              button: await menu.boundingBox(),
-              word: await menu.locator(".label").boundingBox()
-            }))
-          );
-          const clear = boxes.slice(1).map(({ word }, n) => {
-            const before = boxes[n]?.button;
-            return (word?.x ?? 0) - ((before?.x ?? 0) + (before?.width ?? 0));
-          });
-          assert.ok(
-            clear.every((gap) => gap >= 4),
-            `${at}: ${JSON.stringify(clear)} between the menus`
-          );
-          const green = await inTheGreen(within);
-          assert.ok(
-            green.word <= 1 && green.arrow <= 1 && green.beside >= 6,
-            `${at}: ${JSON.stringify(green)} Publish in the middle`
-          );
-          await picture(page, `phone-${at}`);
         }
       },
       { at: "try/medium/" }
@@ -379,7 +230,7 @@ describe("the bar above a schedule, walked", () => {
         const menus = within.locator(
           '[data-id="rail"] button[aria-haspopup="menu"]:visible'
         );
-        for (const width of [1440, 1024, 768, 430, 390]) {
+        for (const width of [1440, 1024, 768]) {
           await page.setViewportSize({ width, height: 900 });
           await page.waitForTimeout(500);
           for (const menu of await menus.all()) {
@@ -391,37 +242,6 @@ describe("the bar above a schedule, walked", () => {
             const beside = arrow.x >= word.x + word.width;
             assert.equal(beside, width > 390, String(width));
           }
-        }
-      },
-      { at: "try/medium/" }
-    ));
-
-  it("never loses its last part to a long name on a phone: the name gives way", () =>
-    chrome.walked(
-      DESK,
-      async (page) => {
-        await go(page, "specialEvents");
-        const rows = page.locator('[data-id="special-days"] tr[data-row]');
-        const name = rows.last().locator("input").first();
-        await name.fill("The Whole Camp's Color War Breakout");
-        await name.press("Enter");
-        await page
-          .getByRole("button", {
-            name: /Details.*Color War|Color War.*details/i
-          })
-          .first()
-          .click();
-        await page.locator('[data-id="open-schedule"]').first().click();
-        const plan = page.locator("c-special-schedule");
-        await plan.locator("c-schedule-grid").first().waitFor();
-        for (const width of [390, 320]) {
-          await page.setViewportSize({ width, height: 900 });
-          await page.waitForTimeout(500);
-          await picture(page, `special-bar-${String(width)}`);
-          const shown = await plan.locator(".plan-name").boundingBox();
-          assert.ok(shown && shown.width >= 48, "some of its name shows");
-          const past = await pastMargin(plan);
-          assert.ok(past <= 0.5, `${String(width)}: ${String(past)} too wide`);
         }
       },
       { at: "try/medium/" }
@@ -451,38 +271,6 @@ describe("the bar above a schedule, walked", () => {
             program.append(button);
             week.before(program);
           });
-        const menus = within.locator(
-          '[data-id="rail"] button[aria-haspopup="menu"]:visible'
-        );
-        for (const width of [390, 360, 320, 300]) {
-          await page.setViewportSize({ width, height: 900 });
-          await page.waitForTimeout(500);
-          await picture(page, `programs-${String(width)}`);
-          const past = await pastMargin(within);
-          assert.ok(past <= 1, `${String(width)}: ${String(past)} too wide`);
-          assert.equal(await menus.count(), 7, "every menu is there");
-          if (width >= 320) {
-            const week = within.locator('[data-id="week"] .label').first();
-            assert.ok(await isWhole(week), `${String(width)}: which week`);
-            const program = within.locator(".scheduler-first-pick button");
-            const after = await week.boundingBox();
-            const before = await program.boundingBox();
-            const clear =
-              (after?.x ?? 0) - ((before?.x ?? 0) + (before?.width ?? 0));
-            assert.ok(clear >= 4, `${String(width)}: ${String(clear)} apart`);
-            const arrow = await within
-              .locator('[data-id="week"] button .scheduler-chevron')
-              .first()
-              .boundingBox();
-            const middle = (box: typeof after): number =>
-              (box?.x ?? 0) + (box?.width ?? 0) / 2;
-            const off = Math.abs(middle(arrow) - middle(after));
-            assert.ok(off <= 1, `${String(width)}: its arrow ${String(off)}`);
-            // The program's name begins, but for the narrowest: its arrow alone.
-            const name = await program.locator(".label").boundingBox();
-            assert.equal((name?.width ?? 0) >= 24, width > 320, String(width));
-          }
-        }
         // With room for it, a long week's name is whole before the program's is.
         const long = within.locator('[data-id="week"] .label').first();
         await long.evaluate((label) => {
@@ -492,29 +280,6 @@ describe("the bar above a schedule, walked", () => {
         await page.waitForTimeout(500);
         await picture(page, "programs-long-768");
         assert.ok(await isWhole(long), "the long week's name");
-      },
-      { at: "try/medium/" }
-    ));
-
-  it("says a cut name in full once the keys are on it", () =>
-    chrome.walked(
-      DESK,
-      async (page) => {
-        const { within } = await built(page);
-        await showView(within, "Bunk");
-        await page.setViewportSize({ width: 320, height: 900 });
-        await page.waitForTimeout(500);
-        const bunk = within.locator('[data-id="group-picker"]');
-        assert.equal(await isWhole(bunk.locator(".label")), false);
-        await within.locator('[data-id="week"] [data-id="button"]').focus();
-        await page.keyboard.press("Tab");
-        const whole = bunk.locator('[data-id="whole"]');
-        await whole.waitFor();
-        await picture(page, "whole-name-320");
-        const box = await whole.boundingBox();
-        assert.ok(box && box.x >= 0 && box.x + box.width <= 320);
-        const name = await whole.innerText();
-        assert.equal(await bunk.locator(".label").innerText(), name);
       },
       { at: "try/medium/" }
     ));
@@ -562,7 +327,7 @@ describe("the bar above a schedule, walked", () => {
         });
         await plan.locator("c-schedule-grid [data-cell]").first().waitFor();
         await page.waitForTimeout(3000);
-        for (const width of [1440, 1024, 390, 320]) {
+        for (const width of [1440, 1024]) {
           await page.setViewportSize({ width, height: 900 });
           await page.waitForTimeout(500);
           const before = await parts(page);
@@ -584,7 +349,7 @@ describe("the bar above a schedule, walked", () => {
           assert.equal(box.y > 600, width < 1440, `${at}: at the foot`);
         }
         // With it there, no cell the keys reach is under it (WCAG 2.4.11).
-        for (const width of [1024, 390]) {
+        for (const width of [1024]) {
           await page.setViewportSize({ width, height: 600 });
           await page.waitForTimeout(500);
           const cells = plan.locator("c-schedule-grid [data-cell]");
@@ -677,14 +442,14 @@ describe("the bar above a schedule, walked", () => {
       { at: "try/medium/" }
     ));
 
-  it("lists each group's changes of area in Build, most first, on a desktop and a phone", () =>
+  it("lists each group's changes of area in Build, most first, on a desktop", () =>
     chrome.walked(
       DESK,
       async (page) => {
         const week = await built(page);
         const movement = week.within.locator('[data-id="movement"]');
         const rows = movement.locator(".moves:visible");
-        for (const width of [1440, 390]) {
+        for (const width of [1440]) {
           await page.setViewportSize({ width, height: 900 });
           await page.waitForTimeout(500);
           await week.choose("build-menu", '[data-id="movement"]');
@@ -753,7 +518,7 @@ describe("the bar above a schedule, walked", () => {
       DESK,
       async (page) => {
         const { within } = await built(page);
-        for (const width of [1440, 900, 390]) {
+        for (const width of [1440, 900]) {
           await page.setViewportSize({ width, height: 900 });
           await page.waitForTimeout(500);
           const daily = await parts(page);

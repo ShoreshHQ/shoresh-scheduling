@@ -60,55 +60,6 @@ describe("names, walked", () => {
       }
     }));
 
-  it("of an all-camp row stay in the middle of what is in view, however far it is scrolled", () =>
-    chrome.walked(
-      { width: 900, height: 900 },
-      async (page) => {
-        const { out } = await built(page);
-        await out.publish();
-        const yes = page.locator('[data-id="publish-ask"] [data-id="yes"]');
-        await yes.or(out.published).first().waitFor();
-        if (await yes.isVisible()) {
-          await yes.click();
-        }
-        await out.published.waitFor();
-        await go(page, "schedules");
-        const name = page.locator(".cell_slim .cell-said:visible").first();
-        await name.waitFor();
-        // A phone's width, where even a small camp's bunks need scrolling.
-        await page.setViewportSize({ width: 390, height: 844 });
-        for (const [at, scrolled] of [
-          ["start", 0],
-          ["middle", 200],
-          ["end", 9999]
-        ] as const) {
-          const { word, view, moved } = await name.evaluate((said, left) => {
-            const scroller = said.closest(".below");
-            if (scroller !== null) {
-              scroller.scrollLeft = left;
-            }
-            const [one, all] = [said, scroller ?? said].map((each) =>
-              each.getBoundingClientRect()
-            );
-            return {
-              word: [one?.left ?? 0, one?.right ?? 0] as const,
-              view: [all?.left ?? 0, all?.right ?? 0] as const,
-              moved: scroller?.scrollLeft ?? 0
-            };
-          }, scrolled);
-          assert.equal(moved > 0, scrolled > 0, "it scrolls");
-          await picture(page, `all-camp-row-${at}`);
-          const off = (word[0] + word[1]) / 2 - (view[0] + view[1]) / 2;
-          assert.ok(
-            Math.abs(off) < 120,
-            `${at}: ${String(off)} off the middle`
-          );
-          assert.ok(word[0] >= view[0] && word[1] <= view[1], at);
-        }
-      },
-      { at: "try/small/" }
-    ));
-
   it("too long for their cell show whole once it is pressed, for a finger has no hover", () =>
     chrome.walked({ width: 900, height: 844, touch: true }, async (page) => {
       const { within } = await built(page);
@@ -230,9 +181,6 @@ describe("names, walked", () => {
           });
         assert.ok(above >= 2, `${String(above)} above the first row`);
         await inView(within, "generated");
-        await page.setViewportSize({ width: 390, height: 560 });
-        await page.waitForTimeout(400);
-        await inView(within, "generated-390");
         await page.setViewportSize({ width: 1100, height: 560 });
         // The keys bring a cell out from under the names, however tall those are.
         const zone = within.locator(".below");

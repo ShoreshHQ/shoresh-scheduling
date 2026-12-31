@@ -1,4 +1,4 @@
-/** The week screens, Settings and the dialogs at a desk's width and a phone's, and whether they fit (fit-walk.ts). */
+/** The week screens, Settings and the dialogs at a desk's width, and whether they fit (fit-walk.ts). */
 import { it } from "node:test";
 import {
   LEARNED,

@@ -1,4 +1,4 @@
-/** A special day's schedule at a desk's width and a phone's, and whether it fits (fit-walk.ts). */
+/** A special day's schedule at a desk's width, and whether it fits (fit-walk.ts). */
 import { it } from "node:test";
 import { FILE, fitWalk, openNew, shot, mustShow } from "./fit-walk.ts";
 

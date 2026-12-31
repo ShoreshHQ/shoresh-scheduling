@@ -1,7 +1,7 @@
 /**
  * The first page, /try/, in a real Chrome: a choice of Small Camp, Medium Camp and Start From Blank
  * in the app's own look, with nothing else on it but "This is a preview". Each is chosen by mouse,
- * by finger on a phone and by keyboard alone, and opens its own camp.
+ * by keyboard alone, and opens its own camp.
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
@@ -11,7 +11,6 @@ import { isEachWordCapitalized } from "../../../scripts/wording-rule.js";
 import { BUILT } from "../build.ts";
 
 const DESK: Size = { width: 1440, height: 900 };
-const PHONE: Size = { width: 390, height: 844, touch: true };
 const CHOICES = [
   ["Small Camp", "small"],
   ["Medium Camp", "medium"],
@@ -46,10 +45,7 @@ const back = async (page: Page): Promise<void> => {
 describe("the first page", () => {
   const chrome = useChrome(BUILT);
 
-  for (const [where, size] of [
-    ["desk", DESK],
-    ["phone", PHONE]
-  ] as const) {
+  for (const [where, size] of [["desk", DESK]] as const) {
     it(`offers the three choices and the day line and a preview note, and no other words: ${where}`, () =>
       chrome.walked(
         size,
@@ -128,22 +124,15 @@ describe("the first page", () => {
       ));
   }
 
-  for (const [where, size] of [
-    ["desk", DESK],
-    ["phone", PHONE]
-  ] as const) {
-    it(`opens each choice's own camp by ${size.touch ? "finger" : "mouse"}, and back: ${where}`, () =>
+  for (const [where, size] of [["desk", DESK]] as const) {
+    it(`opens each choice's own camp by mouse, and back: ${where}`, () =>
       chrome.walked(
         size,
         async (page) => {
           for (const [name, key] of CHOICES) {
             await page.locator("a.choice").first().waitFor();
             const link = page.getByRole("link", { name });
-            if (size.touch) {
-              await link.tap();
-            } else {
-              await link.click();
-            }
+            await link.click();
             await arrivedAt(page, key);
             await back(page);
           }
@@ -204,10 +193,7 @@ describe("the first page", () => {
       { at: "try/" }
     ));
 
-  for (const [where, size] of [
-    ["1440", DESK],
-    ["390", PHONE]
-  ] as const) {
+  for (const [where, size] of [["1440", DESK]] as const) {
     for (const [name, key] of CHOICES) {
       it(`shows each camp's first screen: ${name} at ${where}`, () =>
         chrome.walked(

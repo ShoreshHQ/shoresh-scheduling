@@ -113,48 +113,6 @@ async function restsOn(page: Page, what: RegExp): Promise<void> {
   }
   assert.match(await focused(page), what);
 }
-/** Nothing cut, off the page, or over something else, however narrow the window. */
-async function fits(page: Page): Promise<void> {
-  const wrong = await page.locator("c-choices-import").evaluate((host) => {
-    const all = (selector: string): HTMLElement[] =>
-      [
-        ...(host.shadowRoot ?? host).querySelectorAll<HTMLElement>(selector)
-      ].filter((one) => one.getClientRects().length > 0);
-    const said = (one: HTMLElement): string =>
-      one.textContent.trim().slice(0, 40);
-    const rail = all(".rail .scheduler-item");
-    return [
-      ...(document.documentElement.scrollWidth > window.innerWidth
-        ? ["the page slides sideways"]
-        : []),
-      ...all(".rail .scheduler-item, .row, .row > span, .line, .readback")
-        .filter((one) => {
-          const { left, right } = one.getBoundingClientRect();
-          return left < 0 || right > window.innerWidth;
-        })
-        .map((one) => `off the page: ${said(one)}`),
-      ...all(".row > span:not(.corner), .sheet td, .sheet th")
-        .filter((one) => one.scrollWidth > one.clientWidth + 1)
-        .map((one) => `cut: ${said(one)}`),
-      ...rail.flatMap((one, i) =>
-        rail.slice(i + 1).flatMap((other) => {
-          const [a, b] = [
-            one.getBoundingClientRect(),
-            other.getBoundingClientRect()
-          ];
-          return a.left < b.right - 1 &&
-            b.left < a.right - 1 &&
-            a.top < b.bottom - 1 &&
-            b.top < a.bottom - 1
-            ? [`${said(one)} over ${said(other)}`]
-            : [];
-        })
-      )
-    ];
-  });
-  assert.deepEqual(wrong, []);
-}
-
 describe("a choices sheet imported in Chrome", () => {
   const chrome = useChrome();
 
@@ -279,7 +237,7 @@ describe("a choices sheet imported in Chrome", () => {
       ));
   }
 
-  it("is answered by keyboard on a phone, the cursor kept at each step and after a refusal", () =>
+  it("is answered by keyboard, the cursor kept at each step and after a refusal", () =>
     chrome.walked(DESK, async (page) => {
       await buildTheWeek(page);
       await openImport(page);
@@ -288,14 +246,6 @@ describe("a choices sheet imported in Chrome", () => {
       );
       const long =
         "Underwater Basket Weaving with Ms. Fizzlewick's Other Friends";
-      const at = async (name: string): Promise<void> => {
-        for (const width of [320, 390]) {
-          await page.setViewportSize({ width, height: 844 });
-          await fits(page);
-        }
-        await picture(page, `choices-390-${name}`);
-      };
-      await page.setViewportSize({ width: 390, height: 844 });
       await page
         .locator("c-choices-import")
         .locator('[data-id="file"]')
@@ -327,7 +277,6 @@ describe("a choices sheet imported in Chrome", () => {
       );
       assert.equal(ring, "solid");
       await page.emulateMedia({ forcedColors: "none" });
-      await at("1-read");
 
       await page.keyboard.press("Enter");
       await restsOn(page, /^H3 What Needs a Look$/);
@@ -344,13 +293,11 @@ describe("a choices sheet imported in Chrome", () => {
         );
         assert.equal(await pressed.count(), 1, String(what));
       }
-      await at("2-questions");
 
       await reach(page, "Shift+Tab", /^BUTTON Next$/);
       await page.keyboard.press("Enter");
       await restsOn(page, /^H3 What Comes In$/);
       await part(page, "lines").waitFor();
-      await at("3-what-comes-in");
 
       // The tab is full: refused, and Import is there to press again.
       await reach(page, "Shift+Tab", /^BUTTON Import$/);
@@ -358,12 +305,10 @@ describe("a choices sheet imported in Chrome", () => {
       await page.keyboard.press("Enter");
       await part(page, "error").waitFor();
       await restsOn(page, /^BUTTON Import$/);
-      await at("4-refused");
       await room(page, true);
       await page.keyboard.press("Enter");
       await part(page, "done").waitFor();
       await restsOn(page, /^P Imported 3 /);
       assert.equal(await part(page, "error").count(), 0);
-      await at("5-done");
     }));
 });

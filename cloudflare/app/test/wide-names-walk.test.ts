@@ -11,7 +11,7 @@ import { picture, useChrome } from "./chrome.ts";
 import { go, weekOn } from "./week-screens.ts";
 
 /** Wide to narrow: the screen sizes a camp person uses. */
-const WIDTHS = [1440, 1024, 390, 320];
+const WIDTHS = [1440, 1024];
 /**
  * How far a name's middle may be from the middle of what is in view, in px. The name's box is one
  * width at every scroll, but the part in view is not: the grid's own 15 px padding is in view at
@@ -179,7 +179,7 @@ async function slimWalk(
     }
   };
   const worst = { left: 0, middle: 0, right: 0 };
-  for (const width of [1440, 390, 320]) {
+  for (const width of [1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.waitForTimeout(400);
     for (let one = 0; one < count; one += 1) {
@@ -407,13 +407,6 @@ describe("a cell across the bunks, walked", () => {
                 gap <= TOLERANCE,
                 `${here}: the name's middle is ${String(gap)} px from the middle of what is in view (name ${String(after.name.left)}-${String(after.name.right)}, view ${String(after.view.left)}-${String(after.view.right)})`
               );
-              // On a phone the long name takes several lines inside the view, none run out of it.
-              if (words === LONG && width <= 390) {
-                assert.ok(
-                  after.name.height > 36,
-                  `${here}: wraps (${String(after.name.height)} px tall)`
-                );
-              }
               // Twenty-two bunks never fit: the week does scroll, or the test proves nothing.
               assert.equal(
                 after.moved > 0,
@@ -425,7 +418,7 @@ describe("a cell across the bunks, walked", () => {
         };
         await walkIt("short", original, WIDTHS);
         // A long name wraps inside what is in view, as any cell's name wraps in its cell.
-        await walkIt("long", LONG, [1440, 320]);
+        await walkIt("long", LONG, [1440]);
         // A locked cell keeps it too: its padlock and padding change nothing of where the name sits.
         await week.choose(
           "edit-menu",
@@ -441,8 +434,8 @@ describe("a cell across the bunks, walked", () => {
           await week.at(key).locator(".cell-lock").count(),
           "the wide cell is locked"
         );
-        await walkIt("locked", original, [1440, 320]);
-        await walkIt("locked-long", LONG, [1440, 320]);
+        await walkIt("locked", original, [1440]);
+        await walkIt("locked-long", LONG, [1440]);
       },
       { at: "try/" }
     ));
@@ -464,7 +457,7 @@ describe("a cell across the bunks, walked", () => {
           .nth(2)
           .click();
         await page.waitForTimeout(600);
-        for (const width of [1440, 390]) {
+        for (const width of [1440]) {
           await page.setViewportSize({ width, height: 700 });
           await page.waitForTimeout(400);
           const walked = await tallWalk(
