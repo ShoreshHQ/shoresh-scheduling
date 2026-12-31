@@ -870,7 +870,14 @@ export default class SpecialSchedule extends LightningElement {
       {
         save,
         answerShows: true,
-        readAgain: () => this.load(false, true, true)
+        // Not once another schedule is asked for, or the screen has gone: what is read next is
+        // that one's (CORE-6.40).
+        readAgain: () => {
+          if (this.waiting || !this.isConnected) {
+            return null;
+          }
+          return this.load(false, true, true);
+        }
       },
       {
         saved,
