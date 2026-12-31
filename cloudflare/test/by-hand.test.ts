@@ -1075,6 +1075,29 @@ describe("a save done whose answer the page can't read", () => {
     assert.deepEqual(screen.can, ["reload"]);
   });
 
+  for (const when of ["before", "after"]) {
+    it(`what was moved on from its cell carries it: an edit of where it went, made ${when} the Undo was dropped, asks nobody either (CORE-6.25)`, async () => {
+      const screen = await opened();
+      screen.records.hold();
+      screen.records.next.push("unshown");
+      void screen.do(place(cell(0, 1), "Art"));
+      void screen.do(undo);
+      void screen.do(place(cell(0, 1), "Swim"));
+      void screen.do(move(cell(0, 1), cell(1, 1)));
+      if (when === "after") {
+        screen.records.letGo();
+        await until(() => screen.records.sent.length === 2);
+      }
+      const last = screen.do(place(cell(1, 1), "Art"));
+      screen.records.letGo(true);
+      await last;
+      assert.equal(screen.records.sent.length, 4);
+      assert.equal(screen.now.byHand?.question, null);
+      assert.equal(screen.said?.split("Your change wasn't made:").length, 4);
+      assert.equal(screen.shows(1), "Art, , Lunch, , ");
+    });
+  }
+
   it("an Undo or a Redo of it waiting behind it isn't sent, and that is said (CORE-6.25, LOCK-5.2)", async () => {
     const screen = await opened();
     screen.records.hold();

@@ -116,7 +116,7 @@ interface HandChange {
   readonly note: string | null;
   readonly sentAgain: number;
   /**
-   * Made as if an Undo or Redo of these cells would be sent, and it wasn't: refused as changed, it
+   * Made as if an Undo or Redo would be sent that wasn't, on its cells or on a change so made: refused as changed, it
    * may be the person's own save that stands in the way, so nobody is asked about it (CORE-6.25).
    */
   readonly behindUnsent?: boolean;
@@ -157,6 +157,18 @@ function markedCells(days: readonly Day[]): MarkedCells {
       )
     )
   );
+}
+
+const touched = ({ changes }: HandChange): string[] =>
+  changes.flatMap(cellsOf).map(keyOf);
+
+/** `one`, marked `behindUnsent` if it touches a cell `reached`, and its own cells reached then too. */
+function carried(one: Waiting, reached: Set<string>): Waiting {
+  if (one.kind === "lock" || !touched(one).some((key) => reached.has(key))) {
+    return one;
+  }
+  touched(one).forEach((key) => reached.add(key));
+  return { ...one, behindUnsent: true };
 }
 
 /** Whether two copies of a week hold the same in the same cells, locks too. */
@@ -517,11 +529,20 @@ export class SaveQueue {
   #add(entry: Waiting): void {
     const before = this.#shown;
     this.#shown = made(before, entry);
+    // Made on top of what is waiting, so it carries their mark.
+    const reached = new Set(
+      this.#waiting.flatMap((one) =>
+        one.kind !== "lock" && one.behindUnsent === true ? touched(one) : []
+      )
+    );
     this.#waiting = [
       ...this.#waiting,
-      entry.kind === "lock"
-        ? entry
-        : { ...entry, news: this.#needs.news(before, this.#shown) }
+      carried(
+        entry.kind === "lock"
+          ? entry
+          : { ...entry, news: this.#needs.news(before, this.#shown) },
+        reached
+      )
     ];
     this.#said = null;
     this.#needs.changed();
@@ -668,17 +689,12 @@ export class SaveQueue {
       (one.kind === "undo" || one.kind === "redo") && gone.has(one.stepId);
     const dropped = this.#waiting.filter(isGone);
     const unsent = new Set(dropped.map(({ kind }) => kind));
-    const unsentCells = new Set(
-      dropped.flatMap((one) => (one.kind === "lock" ? [] : keys(one.changes)))
+    const reached = new Set(
+      dropped.flatMap((one) => (one.kind === "lock" ? [] : touched(one)))
     );
     this.#waiting = this.#waiting
       .filter((one) => !isGone(one))
-      .map((one) =>
-        one.kind !== "lock" &&
-        keys(one.changes).some((key) => unsentCells.has(key))
-          ? { ...one, behindUnsent: true }
-          : one
-      );
+      .map((one) => carried(one, reached));
     this.#showWaiting();
     for (const kind of unsent) {
       this.#tellOnce(`${kind === "undo" ? "Undo" : "Redo"} wasn't made.`);
