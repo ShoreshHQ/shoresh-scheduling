@@ -5,7 +5,7 @@ import { KEPT_KINDS } from "../../screens/records/kept-camp.ts";
 // First: it says where the app's `c/` names are.
 import "./app-doors.ts";
 
-const { KINDS } = await import("../app/door/kept-kinds.ts");
+const { KINDS } = await import("../app/door/shared/kept-kinds.ts");
 
 it("knows every kind of row the app keeps, and no other", () => {
   assert.deepEqual([...KEPT_KINDS], Object.keys(KINDS));
