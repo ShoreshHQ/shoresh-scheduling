@@ -16,6 +16,8 @@ import {
   ownCampOver
 } from "./app-doors.ts";
 
+// After app-doors.ts, which says where the names it reads are.
+const { KeptInTab } = await import("../app/door/shared/kept.ts");
 const CAMP = campWithTimes("medium");
 const addressOf = (file: object): string =>
   `data:application/json,${encodeURIComponent(JSON.stringify(file))}`;
@@ -434,8 +436,22 @@ describe("what a camp of its own keeps", () => {
       ]) {
         assert.throws(touch, refused(UNREAD), what);
       }
+      // Whoever holds its records keeps nothing either, though it never asked what they are.
+      const held = new KeptInTab(
+        "own",
+        over,
+        () => [],
+        () => undefined
+      );
+      assert.throws(
+        () => {
+          held.keep(null, [gone("t3")]);
+        },
+        refused(UNREAD),
+        what
+      );
       assert.deepEqual([over.asked.length, over.isCleared], [0, false], what);
-      assert.equal(mock.callCount(), before + 1, what);
+      assert.equal(mock.callCount(), before + 2, what);
     }
   });
 
