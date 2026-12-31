@@ -275,7 +275,6 @@ export default class EditableTable extends LightningElement {
   // Someone else changed a row being saved: the question shown.
   conflict = null;
   // Said to screen readers after each save.
-  announcement = "";
   // Said once in the console when the screen names an object this table doesn't know.
   reportedUnknown = false;
   focusAddRow = false;
@@ -2230,12 +2229,9 @@ export default class EditableTable extends LightningElement {
     this.announce(`${draft ? this.nameOf(draft.values) : ""} saved`.trim());
   }
 
-  /** Said again even when it is the same words as last time, so screen readers repeat it. */
+  /** Read to a screen reader every time, the same words again included (c/said, CORE-6.42). */
   announce(text) {
-    // Every other time with a trailing non-breaking space: the words read the same, but the
-    // live region's text changes, so the same message is read again.
-    this.announced = !this.announced;
-    this.announcement = this.announced ? text : `${text}\u00a0`;
+    this.refs.said?.say(text);
   }
 
   failed(key, work) {
