@@ -1770,6 +1770,25 @@ describe("c-editable-table", () => {
       expect(focused).toContain("add");
     });
 
+    it("CORE-6.25: a new row with no answer comes back empty, so it can't be sent twice", async () => {
+      const element = render({ columns: COLUMNS, rows: ROWS });
+      const sent = listen(element);
+      await flush();
+      change(field(element, 2, "Name"), "Carpool");
+      change(field(element, 2, "StartTime__c"), "09:00");
+      await flush();
+      allValid(element);
+      addButton(element).click();
+      await flush();
+      sent[0].onUnknown();
+      sent[0].onDone();
+      await flush();
+      expect(field(element, 2, "Name").value || "").toBe("");
+      addButton(element).click();
+      await flush();
+      expect(sent).toHaveLength(1);
+    });
+
     it("keeps the row's week strip shown while the question is open (focus comes back to the tick)", async () => {
       let reply;
       const ask = jest.fn(

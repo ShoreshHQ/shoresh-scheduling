@@ -2166,6 +2166,7 @@ export default class EditableTable extends LightningElement {
           seenWho,
           onSaved: (result) => this.saved(draft.key, sent, result),
           onFailure: (work) => this.failed(draft.key, work),
+          onUnknown: () => this.unknown(draft.key),
           onDone: () => this.done()
         }
       })
@@ -2256,6 +2257,21 @@ export default class EditableTable extends LightningElement {
       draft.refused = true;
       this.touch(draft);
     }
+  }
+
+  /**
+   * No answer came, so it may have been saved (CORE-6.25). A new row is never offered to send
+   * again, which could make it twice: the blank row is emptied, and the screen reads what is
+   * there. A change to a row may be sent again as it was (it says what it saw), so it is refused.
+   */
+  unknown(key) {
+    if (key === ADD) {
+      const pressed = !!this.addRow.pressed;
+      this.addRow = this.blankRow();
+      this.focusAddRow = pressed;
+      return;
+    }
+    this.failed(key);
   }
 
   done() {

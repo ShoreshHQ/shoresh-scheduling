@@ -29,7 +29,7 @@ import saveWhoLeadsIt from "@salesforce/apex/ActivitiesController.saveWhoLeadsIt
 import saveLinkedChoice from "@salesforce/apex/LinkedChoicesController.saveLinkedChoice";
 import { WEEKDAYS } from "c/importEngine";
 import { turnOffQuestion } from "c/setupRules";
-import { failed, saveFailed, saveRefusedBecause } from "c/errors";
+import { failed, outcomeKnown, saveFailed, saveRefusedBecause } from "c/errors";
 import { wholeRequest } from "c/savingNow";
 import { seededLines } from "c/specialDetails";
 import { FIELD, OBJECT } from "c/schema";
@@ -404,7 +404,16 @@ function requestWorks(request, seasonId) {
 }
 
 async function saveOneRow(page, detail, from) {
-  const { record, seen, name, sentBefore, onSaved, onFailure, onDone } = detail;
+  const {
+    record,
+    seen,
+    name,
+    sentBefore,
+    onSaved,
+    onFailure,
+    onUnknown,
+    onDone
+  } = detail;
   const request = {
     record,
     seen,
@@ -413,6 +422,8 @@ async function saveOneRow(page, detail, from) {
   // A place's row with the cursor in it may leave its section once saved (its type changed).
   const held = from.isHere() ? focusedLocation(page) : null;
   let answered = false;
+  // No answer came: whether it was saved can't be told (CORE-6.25).
+  let unknown = false;
   if (from.isHere()) {
     page.error = null;
   }
@@ -454,6 +465,7 @@ async function saveOneRow(page, detail, from) {
     if (answered) {
       page.showDoneButUnshown(e);
     } else {
+      unknown = !outcomeKnown(e);
       page.showSaveError(
         e,
         page.notSaved([record], name),
@@ -463,7 +475,13 @@ async function saveOneRow(page, detail, from) {
     }
   }
   try {
-    if (!answered) {
+    if (!answered && unknown) {
+      // It may have been made (CORE-6.25): never offered to send again, and what is there is read.
+      onUnknown();
+      if (from.isHere()) {
+        await page.readSaved(from);
+      }
+    } else if (!answered) {
       // The table's blank row keeps what this was called, to say so when it is sent again.
       onFailure(work);
     }

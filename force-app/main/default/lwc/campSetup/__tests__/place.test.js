@@ -247,6 +247,7 @@ const rowOf = (record, more = {}) =>
     extras: {},
     onSaved: jest.fn(),
     onFailure: jest.fn(),
+    onUnknown: jest.fn(),
     onDone: jest.fn(),
     ...more
   });
@@ -1242,6 +1243,19 @@ describe("CORE-6.39: other work never takes away what is said of work that wasn'
     await saved.answer(nsRecord({ id: "x", changed: [] }));
     await settle(12);
     expect(lines(page)).toEqual([]);
+  });
+
+  it("CORE-6.25: a new row with no answer isn't offered to send again: it may have been made", async () => {
+    const page = await open();
+    const rows = table(page, "locations");
+    const lost = slow(saveRow);
+    const gym = newRow("Gym");
+    await tell(rows, "save", gym);
+    await lost.fail(new Error("The request timed out."));
+    // Sent again, it would make a second Gym if the first was made: the table isn't given it back.
+    expect(gym.onFailure).not.toHaveBeenCalled();
+    expect(gym.onDone).toHaveBeenCalled();
+    expect(lines(page).join(" ")).toMatch(/can.t tell/i);
   });
 
   /** The season with two divisions, on Recurring Activities, or with none, on Bunks. */
