@@ -67,7 +67,7 @@ look up. It stops when any of them no longer reads as it did.
 files, and stops the build at a notice or a library it has no licence for.
 
 **On a camp's own site** the app is one camp, at `/app/` in the Worker (`campSite` in `build.ts`, packed
-by `../build/page.ts`), given out only after sign-in, like every file of the Worker's. `page/camp.html` and
+by `../build/carried.ts`), given out only after sign-in, like every file of the Worker's. `page/camp.html` and
 `page/camp-start.ts` open it, `page/open-app.ts` is what they share with the preview's `page/start.ts`, and its
 files are in `/v/<build>/`. No choice of camps, no made-up camp and no day limit. Its records are still kept in
 the browser tab. `test/signed-in-walk.test.ts` walks it on the Worker on this computer.

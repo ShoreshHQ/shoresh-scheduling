@@ -687,7 +687,7 @@ const named = (
 /**
  * The app on a camp's own site, by its addresses inside the site: its one page at `/app/`, and in
  * `/v/<build>/` the files that page asks for. No choice of camps and no made-up camp's file. The
- * Worker carries these and gives each out only after sign-in (../build/page.ts).
+ * Worker carries these and gives each out only after sign-in (../build/carried.ts).
  */
 export async function campSite(): Promise<
   ReadonlyMap<string, string | Uint8Array>
