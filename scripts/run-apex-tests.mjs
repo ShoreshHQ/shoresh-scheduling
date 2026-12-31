@@ -26,7 +26,8 @@
  * coverage is printed, lowest first. While the shared org is busy (another run or deploy) or
  * Salesforce answers with its maintenance page, a class waits and tries again, for up to 3 minutes.
  * A class whose request got no answer (a dropped connection) is run again after the others, up to
- * twice, with a pause before each round; only then has it not run. A query with no answer is asked
+ * twice, with a pause before each round; only then has it not run. With more than 5 such classes
+ * none is run again. A query with no answer is asked
  * again the same way. Anything the org did answer, a failed test above all, is never run again for
  * this, and nor is a class that ran past the 5 minutes.
  */
@@ -141,6 +142,9 @@ function connect() {
 }
 
 const NO_ANSWER_RETRIES = 2;
+// More unanswered classes than this and the network or the org is down, not one connection: running
+// them all again (261 of them, twice) would outlast CI's job and lose the log's summary.
+const MOST_RUN_AGAIN = 5;
 
 /**
  * Calls the org, asking again after a pause when a query got no answer (a query changes nothing,
@@ -697,14 +701,20 @@ let unanswered = [];
 for (const name of classes) {
   const { r, seconds } = await timed(name);
   if (r.noAnswer) {
-    console.log(
-      `WAIT  ${name.padEnd(36)} no answer after ${seconds} s; will run again after the others`
-    );
-    unanswered.push(name);
+    console.log(`WAIT  ${name.padEnd(36)} no answer after ${seconds} s`);
+    unanswered.push({ name, r, seconds });
   } else {
     record(name, r, seconds);
   }
 }
+if (unanswered.length > MOST_RUN_AGAIN) {
+  console.log(
+    `\n${unanswered.length} classes got no answer, more than ${MOST_RUN_AGAIN}, so none is run again: the network or the org is down.`
+  );
+  unanswered.forEach(({ name, r, seconds }) => record(name, r, seconds));
+  unanswered = [];
+}
+unanswered = unanswered.map((u) => u.name);
 const ranAgain = [...unanswered];
 for (let round = 1; unanswered.length > 0; round++) {
   await pause(BUSY_WAIT_MS);

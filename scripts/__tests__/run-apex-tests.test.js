@@ -633,6 +633,53 @@ globalThis.fetch = async (url, init) => {
     expect(code).toBe(0);
   });
 
+  /** AlphaTest, BetaTest and `more` further test classes. */
+  const addClasses = (...more) =>
+    more.forEach((name) =>
+      fs.writeFileSync(
+        path.join(
+          work,
+          "force-app",
+          "main",
+          "default",
+          "classes",
+          `${name}.cls`
+        ),
+        `@IsTest\nprivate class ${name} {\n  @IsTest static void works() {}\n}\n`
+      )
+    );
+  /** Every class's first request gets no answer. */
+  const allUnansweredOnce = () => {
+    const seen = new Set();
+    return (name, res) => {
+      if (seen.has(name)) {
+        return reply(res, 200, passed(name));
+      }
+      seen.add(name);
+      return drop(res);
+    };
+  };
+
+  // A network that stays down: running 261 classes three times over would outlast CI's job.
+  it.each([
+    [5, 10, "5/5 classes passed", 0],
+    [6, 6, "0/6 classes passed", 1]
+  ])(
+    "with %i classes unanswered, sends %i requests in all",
+    async (count, requests, summary, exit) => {
+      addClasses(
+        ...["C", "D", "E", "F"].slice(0, count - 2).map((l) => `${l}Test`)
+      );
+      behave.run = allUnansweredOnce();
+      const { code, out } = await run({ WAIT_BUSY_MS: "5" });
+      expect(runCalls()).toHaveLength(requests);
+      expect(out).toContain(summary);
+      expect(out.includes("more than 5, so none is run again")).toBe(count > 5);
+      expect(out.includes("Ran again after no answer")).toBe(count <= 5);
+      expect(code).toBe(exit);
+    }
+  );
+
   it("fails the run when a class runs no tests", async () => {
     behave.run = (name, res) =>
       reply(res, 200, {
