@@ -931,14 +931,14 @@ export default class CampSetup extends SaysAndHolds(LightningElement) {
     const now = this.currentScreen;
     const left = this.shownScreen;
     this.shownScreen = now;
+    // The person's fold or open was for its screen: on any other screen it is forgotten, and back on
+    // that one the menu opens as the screen opens it. A form in the screen's place (New Season,
+    // Copy) is not a screen: its Cancel comes back to the menu as it was.
+    if (this.menuFoldChoice && now && now !== this.menuFoldChoice.screen) {
+      this.menuFoldChoice = null;
+    }
     if (!left || left === now) {
       return;
-    }
-    // The person's fold or open was for the screen left: back on it later, the menu opens as that
-    // screen opens it. A form in the screen's place (New Season, Copy) is not another screen: its
-    // Cancel comes back to the menu as it was, with the cursor on its season menu.
-    if (this.menuFoldChoice && now) {
-      this.menuFoldChoice = null;
     }
     this.template
       .querySelectorAll(

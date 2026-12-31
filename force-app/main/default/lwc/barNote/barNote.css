@@ -31,7 +31,15 @@
 }
 
 :host([data-foot]) .words {
+  display: block;
+  -webkit-line-clamp: none;
   white-space: normal;
+}
+
+/* Its button keeps its words on one line and its width: the words give way. */
+::slotted([slot="action"]) {
+  flex: none;
+  white-space: nowrap;
 }
 
 /* Behind another message: only read out. */

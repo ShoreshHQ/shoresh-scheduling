@@ -337,7 +337,10 @@ describe("a message in the bar's last gap, two lines (Greg, 2026-12-30: even gap
         assert.deepEqual(await groups(page), before);
         await picture(page, "message-short-1440");
         // The longest the week says: cut, its whole text on keyboard focus.
-        const long = "One moment: the week is being saved or restored.";
+        // A real sentence of the week's (a length changed past its bunk), with long names: more than
+        // two lines in the place.
+        const long =
+          "Arts & Crafts can only change length within Cardinals, Day 1.";
         await within
           .locator("c-week-editor")
           .evaluate(
@@ -358,14 +361,46 @@ describe("a message in the bar's last gap, two lines (Greg, 2026-12-30: even gap
             one.scrollWidth > one.clientWidth ||
             one.scrollHeight > one.clientHeight + 1
         );
-        if (cut) {
-          assert.equal(await words.getAttribute("tabindex"), "0");
-          await words.focus();
-          const whole = place.locator('[data-id="whole"]');
-          await whole.waitFor();
-          assert.equal(await whole.textContent(), long);
-        }
+        assert.equal(cut, true, "the long one is cut");
+        assert.equal(await words.getAttribute("tabindex"), "0");
+        await words.focus();
+        const whole = place.locator('[data-id="whole"]');
+        await whole.waitFor();
+        assert.equal(await whole.textContent(), long);
         await picture(page, "message-long-1440");
+        // Its two lines never make the bar taller, on a narrower window too.
+        const rail = within.locator('[data-id="rail"]');
+        for (const width of [1440, 1024]) {
+          await page.setViewportSize({ width, height: 900 });
+          await page.waitForTimeout(400);
+          const tall = await rail.evaluate(
+            (bar) => bar.getBoundingClientRect().height
+          );
+          await within
+            .locator("c-week-editor")
+            .evaluate((editor: HTMLElement & { clearNotice(): void }) => {
+              editor.clearNotice();
+            });
+          await page.waitForTimeout(300);
+          const without = await rail.evaluate(
+            (bar) => bar.getBoundingClientRect().height
+          );
+          assert.ok(
+            Math.abs(tall - without) < 0.5,
+            `${String(width)}: ${String(tall)} ${String(without)}`
+          );
+          await within
+            .locator("c-week-editor")
+            .evaluate(
+              (editor: HTMLElement & { say(words: string): void }, words) => {
+                editor.say(words);
+              },
+              long
+            );
+          await words.waitFor();
+        }
+        await page.setViewportSize(DESK);
+        await page.waitForTimeout(400);
         await page.keyboard.press("Escape");
         // With a button (a rainy day's Undo): the button whole inside the place, the words give way.
         await within

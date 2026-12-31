@@ -652,22 +652,16 @@ describe("the bar above a schedule, walked", () => {
         // gap, as wide as the others (fold-menu-walk checks that, and that nothing moves), on two
         // lines. Words past them end in "…" and are whole on keyboard focus, on a tap and on hover.
         const words = newer.locator('[data-id="words"]');
-        const cut = await words.evaluate(
-          (one) =>
-            one.scrollWidth > one.clientWidth ||
-            one.scrollHeight > one.clientHeight + 1
+        // "Copied ..." is whole on its two lines.
+        assert.equal(
+          await words.evaluate(
+            (one) =>
+              one.scrollWidth <= one.clientWidth &&
+              one.scrollHeight <= one.clientHeight + 1
+          ),
+          true,
+          "the newest is whole"
         );
-        if (cut) {
-          assert.equal(
-            await words.getAttribute("tabindex"),
-            "0",
-            "cut words are a stop for the keys"
-          );
-          await words.focus();
-          const whole = newer.locator('[data-id="whole"]');
-          await whole.waitFor();
-          assert.match((await whole.textContent()) ?? "", /^Copied .+\.$/);
-        }
         const box = await older.boundingBox();
         assert.ok(box && box.width <= 1, "the older is only read out");
         assert.equal(await older.locator("button").isVisible(), false);

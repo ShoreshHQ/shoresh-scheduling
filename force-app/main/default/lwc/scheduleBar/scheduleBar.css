@@ -182,6 +182,10 @@
   --scheduler-note-display: -webkit-box;
   --scheduler-note-lines: 2;
   --scheduler-note-leading: 1.2;
+  /* Its two lines may use the bar's own inset above and below, so the bar never grows for them,
+     whatever the window's width. */
+  align-self: stretch;
+  margin: calc(-1 * var(--scheduler-space-pad)) 0;
   flex: 1 1 0;
   justify-content: center;
   min-width: 0;

@@ -185,11 +185,11 @@ export default class Menu extends LightningElement {
     window.removeEventListener("keydown", this.onWindowKey);
   }
 
-  /** Escape puts away every name shown in the folded menu, the hovered one too. */
+  /** Escape puts away the name shown in the folded menu: the hovered or focused icon's. */
   handleFoldedKey(event) {
     if (event.key === "Escape" && this.folded) {
       this.template
-        .querySelectorAll(".fold-icon")
+        .querySelectorAll(".fold-icon:hover, .fold-icon:focus")
         .forEach((icon) => icon.classList.add("fold-icon_quiet"));
     }
   }
