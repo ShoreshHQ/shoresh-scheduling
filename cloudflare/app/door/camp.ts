@@ -12,7 +12,7 @@ import type { WhichWeek } from "../../../screens/records/in-browser.ts";
 import {
   day,
   MOST_DAYS,
-  type CampRecords,
+  type RecordsKeptHere,
   type Change,
   type Day,
   type DayCells
@@ -177,7 +177,7 @@ export interface CampInTab {
   ) => Promise<void>;
   /** The camp's weeks, opened and saved one at a time. */
   readonly records: {
-    readonly read: CampRecords["read"];
+    readonly read: RecordsKeptHere["read"];
     /**
      * Saves the week and keeps these rows of a family's own with it: both, or neither. `check` is given
      * the week and setup as they are when its turn comes, if the change was made from them, and throws
@@ -187,7 +187,7 @@ export interface CampInTab {
       change: Change,
       beside?: readonly KeptRow[],
       check?: (now: KeptWeek, setup: SeasonSetup) => void
-    ) => ReturnType<CampRecords["save"]>;
+    ) => ReturnType<RecordsKeptHere["save"]>;
     /**
      * The whole week as a person chose to have it, its locks, time blocks and groups too (Start over,
      * Restore, Apply to other weeks, Update to match setup): what the lock gate leaves to them

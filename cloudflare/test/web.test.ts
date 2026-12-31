@@ -14,8 +14,13 @@ import {
   whyOfBuilt,
   type BuiltWeek
 } from "../../screens/records/generate.ts";
+import type { SetupChange, WeekToStart } from "../../screens/records/setup.ts";
 import { OPEN_REASONS, type Change } from "../../screens/records/records.ts";
-import { recordsOnTheWeb, type Send } from "../../screens/records/web.ts";
+import {
+  recordsOnTheWeb,
+  setupOnTheWeb,
+  type Send
+} from "../../screens/records/web.ts";
 import { benchCamp } from "../local/made-up.ts";
 import { answerRecords } from "../src/requests/records-door.ts";
 
@@ -57,7 +62,7 @@ describe("a reply that isn't the camp's own", () => {
       { kind: "noAnswer" }
     ],
     [
-      "an answer in a shape this page doesn't know",
+      "an answer to a read in a shape this page doesn't know is a failed read (CORE-6.25)",
       () =>
         Response.json({
           answer: { seen: "1.2", marksFound: [], nothingWritten: false }
@@ -120,6 +125,51 @@ describe("a reply that isn't the camp's own", () => {
     );
     assert.ok(init.signal, "and never waits for ever");
   });
+});
+
+describe("what a save is answered with", () => {
+  const saves: [string, (send: Send) => Promise<unknown>][] = [
+    [
+      "a week",
+      (send) => recordsOnTheWeb("/try", send).save({} as unknown as Change)
+    ],
+    [
+      "setup",
+      (send) => setupOnTheWeb("/try", send).save({} as unknown as SetupChange)
+    ],
+    [
+      "a week started",
+      (send) =>
+        setupOnTheWeb("/try", send).startWeek({} as unknown as WeekToStart)
+    ]
+  ];
+  const sent =
+    (reply: Response): Send =>
+    () =>
+      Promise.resolve(reply);
+  for (const [name, save] of saves) {
+    it(`${name}: an answer this page can't read is done, never unsaved (CORE-6.25)`, async () => {
+      for (const answer of [{ more: "than this page knows" }, null, "saved"]) {
+        assert.deepEqual(await save(sent(Response.json({ answer }))), {
+          unshown: true
+        });
+      }
+    });
+
+    it(`${name}: neither an answer nor a refusal says nothing of whether it was saved (CORE-6.25)`, async () => {
+      for (const reply of [
+        {},
+        { done: true },
+        { failure: { kind: "new" } },
+        { failure: { kind: "refused" } },
+        null
+      ]) {
+        assert.deepEqual(await save(sent(Response.json(reply))), {
+          failure: { kind: "noAnswer" }
+        });
+      }
+    });
+  }
 });
 
 describe("the most and least an activity's numbers can be", () => {

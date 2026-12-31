@@ -8,6 +8,9 @@ import type { CampWords } from "./camp-words.ts";
 import type { LockChoice } from "./offers.ts";
 
 const TRY_AGAIN = "Try again.";
+/** A save that was done, and can't be shown (CORE-6.25). */
+export const DONE_UNSHOWN =
+  "Done, but the screen couldn't show it yet. Reload the page.";
 export const CHANGED_SINCE =
   "Someone else changed this schedule since you opened it.";
 
@@ -181,4 +184,10 @@ export function notLocked(choice: LockChoice, failure: Failure): string {
   return failure.kind === "noAnswer"
     ? `Shoresh can't tell whether ${choice.name} was ${done}. ${READ_AGAIN}`
     : `${choice.name} wasn't ${done}. ${whyNotChanged(failure)}`;
+}
+
+/** A Lock or Unlock not sent: it waited behind a save after which the week couldn't be read. */
+export function notLockedUnread(choice: LockChoice): string {
+  const done = choice.change.lock ? "locked" : "unlocked";
+  return `${choice.name} wasn't ${done}: the week couldn't be read again. Reload the page and try again.`;
 }
