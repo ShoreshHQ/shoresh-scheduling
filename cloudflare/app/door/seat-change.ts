@@ -14,12 +14,12 @@ import {
 } from "../../../screens/records/shape.ts";
 import { sayDay } from "../../../screens/setup/day-words.ts";
 import { weekdayOf } from "../../../screens/setup/weekdays.ts";
-import type { KeptRow } from "./camp.ts";
+import type { KeptRow } from "./shared/camp.ts";
 import type { ElectiveTime } from "../../../screens/seats/reading.ts";
-import type { Seat } from "./elective-rows.ts";
+import type { Seat } from "./shared/elective-rows.ts";
 import { heldAsLock, type RunNow } from "./elective-run.ts";
-import { refusalFromServer, type FromServer } from "./errors.ts";
-import type { Here } from "./here.ts";
+import { refusalFromServer, type FromServer } from "./shared/errors.ts";
+import type { Here } from "./shared/here.ts";
 import {
   activityOf,
   groupOf,
@@ -33,8 +33,8 @@ import {
   type CheckedSeat,
   type SentSeat
 } from "./seat-checks.ts";
-import { newId } from "./setup-edit.ts";
-import type { Words } from "./words.ts";
+import { newId } from "./shared/setup-edit.ts";
+import type { Words } from "./shared/words.ts";
 
 const change = record({
   runId: orNull(id),

@@ -487,7 +487,7 @@ Gates, not advice: until each is true, no real camp's data goes in.
   would bind every other page on a shared hostname too.
 - **A week brought over from Salesforce goes through the same join as an import** (INGEST-4.20), since
   an old week there can hold one time block or group twice. From then on, and from the first import here,
-  a Restore must list what had no room (`noRoomSaid` in `cloudflare/app/door/restore.ts` answers none).
+  a Restore must list what had no room (`noRoomSaid` in `cloudflare/app/door/published/restore.ts` answers none).
 - **Which limit a free account's object has is measured** ("What it costs"): 10 ms of processor time a request, or
   30 seconds. Cloudflare's pages say both. At 10 ms the largest weeks, and one hand edit of every cell, don't fit.
 

@@ -1,12 +1,12 @@
 /**
- * Manual Build's week started blank or from another week, on the app's page (app/door/manual-start.ts,
+ * Manual Build's week started blank or from another week, on the app's page (app/door/week/manual-start.ts,
  * copy-week.ts, week-sources.ts). What is expected is what ManualWeekStartTest expects.
  */
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
 import type { RowChange } from "../../screens/records/setup.ts";
 import { campWithTimes } from "../app/camps.ts";
-import type { CampInTab } from "../app/door/camp.ts";
+import type { CampInTab } from "../app/door/shared/camp.ts";
 import {
   ask,
   fileOf,

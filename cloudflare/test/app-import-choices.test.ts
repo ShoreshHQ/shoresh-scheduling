@@ -1,5 +1,5 @@
 /**
- * Campers' choices brought in from a sheet (app/door/choices-import.ts), asked as today's screen asks,
+ * Campers' choices brought in from a sheet (app/door/choices/choices-import.ts), asked as today's screen asks,
  * over the medium made-up camp. What is expected is what the Apex tests of the same calls expect
  * (ChoicesImportTest, ChoicesSameNameTest, CamperChoicesTest); the sentences are stated here by hand.
  */
@@ -8,8 +8,8 @@ import { readFileSync } from "node:fs";
 import { beforeEach, describe, it } from "node:test";
 import type { LIST_KINDS, RowChange } from "../../screens/records/setup.ts";
 import { campWithTimes, type Camp } from "../app/camps.ts";
-import type { CampInTab } from "../app/door/camp.ts";
-import { fold } from "../app/door/choices-merge.ts";
+import type { CampInTab } from "../app/door/shared/camp.ts";
+import { fold } from "../app/door/choices/choices-merge.ts";
 import {
   answerWith,
   ask,

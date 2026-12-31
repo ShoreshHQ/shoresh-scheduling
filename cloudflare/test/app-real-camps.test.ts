@@ -5,7 +5,7 @@ import { appCamps, testCamps } from "../app/camps.ts";
 import { WEEKS } from "../app/camps/made-up.ts";
 import { mediumCamp } from "../app/camps/medium.ts";
 import { smallCamp } from "../app/camps/small.ts";
-import type { CamperChoices } from "../app/door/elective-rows.ts";
+import type { CamperChoices } from "../app/door/shared/elective-rows.ts";
 import { ask, answerWith, campInThisTab, doorOver, tab } from "./app-doors.ts";
 import { appModules } from "./app-modules.ts";
 import { replyTo } from "./engine.ts";

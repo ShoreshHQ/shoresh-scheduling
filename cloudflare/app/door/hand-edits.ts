@@ -8,10 +8,14 @@ import { savedByHand, setupNameIn } from "../../../screens/records/edited.ts";
 import type { Failure } from "../../../screens/records/failure.ts";
 import type { MarkFound } from "../../../screens/records/records.ts";
 import { namedApart } from "../../../screens/week/names.ts";
-import { addActivity, removeAdded, type Added } from "./added-activities.ts";
-import type { Sent } from "./calls.ts";
+import {
+  addActivity,
+  removeAdded,
+  type Added
+} from "./week/added-activities.ts";
+import type { Sent } from "./shared/calls.ts";
 import type { Family } from "./door.ts";
-import { draftToEdit, keptSchedules, type Draft } from "./drafts.ts";
+import { draftToEdit, keptSchedules, type Draft } from "./shared/drafts.ts";
 import {
   CHANGED_SINCE,
   refusalFromServer,
@@ -19,15 +23,15 @@ import {
   thrown,
   UNREADABLE,
   type FromServer
-} from "./errors.ts";
-import type { Here, Row, Week } from "./here.ts";
-import { openSchedule } from "./open-schedule.ts";
-import { seenBy } from "./restore.ts";
-import { rainAfter, rainRow } from "./rain-marks.ts";
-import { editOf, editSent, type EditSent } from "./runs-sent.ts";
-import { scheduleRowOf } from "./version-rows.ts";
-import { isWeekOf } from "./whole-week.ts";
-import { inSentence } from "./words.ts";
+} from "./shared/errors.ts";
+import type { Here, Row, Week } from "./shared/here.ts";
+import { openSchedule } from "./published/open-schedule.ts";
+import { seenBy } from "./published/restore.ts";
+import { rainAfter, rainRow } from "./shared/rain-marks.ts";
+import { editOf, editSent, type EditSent } from "./week/runs-sent.ts";
+import { scheduleRowOf } from "./shared/version-rows.ts";
+import { isWeekOf } from "./shared/whole-week.ts";
+import { inSentence } from "./shared/words.ts";
 
 const LOCKS = new Map<unknown, boolean>([
   ["Lock", true],

@@ -42,7 +42,7 @@ const SHORT_PATH = {
 const outsideOwnFolder = (allowed) => ({
   regex: `^\\.\\./(?!\\.\\./)(?!(${allowed.join("|")})$)`,
   message:
-    "This folder may not use that part of src: see docs/adr/0035-the-shape-of-the-codebase.md."
+    "This folder may not use that file: see docs/adr/0035-the-shape-of-the-codebase.md."
 });
 // Only src/core loads the engine (docs/adr/0035-the-shape-of-the-codebase.md).
 const NO_ENGINE = {
@@ -54,7 +54,53 @@ const SCREENS_SHORT = {
   regex: "^(\\.\\./)+screens/",
   message: "Write the path the short way, so the folder rules can read it."
 };
+// The folders of app/door, one per feature. Each uses its own files and app/door/shared, and of the
+// others only the files named below, so they import one way with no circle. The files at the top of
+// app/door wire them together and have no rule.
+const DOOR_SHORT = {
+  regex: "^(\\.\\./)+(cloudflare/)?(app/)?door/",
+  message: "Write the path the short way, so the folder rules can read it."
+};
+const doorFolder = (...others) => [outsideOwnFolder(others), DOOR_SHORT];
+const DOOR_SHARED = "shared/[a-z-]+\\.ts";
+const DOOR = {
+  "app/door/shared/**": doorFolder(),
+  // The list of every kind of row a tab keeps names the shapes of the folders that keep them.
+  "app/door/shared/kept-kinds.ts": doorFolder(
+    "import/import-(files|log)\\.ts",
+    "learned/learned-book\\.ts"
+  ),
+  "app/door/learned/**": doorFolder(DOOR_SHARED),
+  "app/door/published/**": doorFolder(DOOR_SHARED),
+  "app/door/week/**": doorFolder(
+    DOOR_SHARED,
+    "published/(open-schedule|publish|published-changes|published-names|restore)\\.ts"
+  ),
+  "app/door/special/**": doorFolder(
+    DOOR_SHARED,
+    "week/(added-activities|manual-draft)\\.ts"
+  ),
+  // elective-run.ts and elective-uses.ts are elective seats' files, still at the top of app/door.
+  "app/door/import/**": doorFolder(
+    DOOR_SHARED,
+    "learned/learned-(book|changes|guesses)\\.ts",
+    "special/special-(placing|start)\\.ts",
+    "elective-run\\.ts"
+  ),
+  "app/door/setup/**": doorFolder(
+    DOOR_SHARED,
+    "import/(import-kinds|import-log|import-standing|season-contents)\\.ts",
+    "special/special-start\\.ts",
+    "elective-uses\\.ts"
+  ),
+  "app/door/choices/**": doorFolder(
+    DOOR_SHARED,
+    "import/import-(answers|lists)\\.ts",
+    "elective-run\\.ts"
+  )
+};
 const FOLDERS = {
+  ...DOOR,
   "src/access/**": [outsideOwnFolder(["settings\\.ts"]), NO_ENGINE],
   "src/storage/**": [
     outsideOwnFolder([

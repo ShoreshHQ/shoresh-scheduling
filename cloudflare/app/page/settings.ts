@@ -1,6 +1,6 @@
 /** What Settings leaves out here, because it isn't so on this page. page.css hides each. */
 import { AI_POLICY, SHORT_TERMS, TERMS_OF_USE } from "c/termsText";
-import { isAnswered } from "../door/calls.ts";
+import { isAnswered } from "../door/shared/calls.ts";
 
 /** A value still to be filled is written [LIKE THIS] (c/termsText). */
 const BLANK = /\[[^\]]*\]/;

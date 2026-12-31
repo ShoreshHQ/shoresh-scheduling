@@ -1,12 +1,16 @@
 /** What electives use of setup, and so what can't be deleted yet (Apex ElectivesInUse). */
-import type { CampInTab, KeptWeek } from "./camp.ts";
-import type { CamperChoices, ElectiveRun, Seat } from "./elective-rows.ts";
+import type { CampInTab, KeptWeek } from "./shared/camp.ts";
+import type {
+  CamperChoices,
+  ElectiveRun,
+  Seat
+} from "./shared/elective-rows.ts";
 import { runsOn } from "./elective-run.ts";
-import type { Term } from "./fields.ts";
-import { draftOf } from "./schedules.ts";
-import { quoted, thatOrThose, type Use } from "./in-use-words.ts";
-import type { FullSetup } from "./setup-rows.ts";
-import { andList, type Words } from "./words.ts";
+import type { Term } from "./shared/fields.ts";
+import { draftOf } from "./shared/schedules.ts";
+import { quoted, thatOrThose, type Use } from "./shared/in-use-words.ts";
+import type { FullSetup } from "./shared/setup-rows.ts";
+import { andList, type Words } from "./shared/words.ts";
 
 /** Every run on a schedule there is, each with its program, and the choices and seats in them. */
 export interface Runs {

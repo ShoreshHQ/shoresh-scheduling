@@ -191,3 +191,8 @@ export function notLockedUnread(choice: LockChoice): string {
   const done = choice.change.lock ? "locked" : "unlocked";
   return `${choice.name} wasn't ${done}: the week couldn't be read again. Reload the page and try again.`;
 }
+
+/** A change refused as changed since, on a week that couldn't be read after a done save. */
+export function notChangedUnread(label: string): string {
+  return `Your change wasn't saved: ${label}. Shoresh can't tell what the week holds now. Reload the page and try again.`;
+}

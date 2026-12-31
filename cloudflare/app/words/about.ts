@@ -1,6 +1,6 @@
 /** Settings' About and Legal on this page, in place of c/about's own words (build.ts). */
 import { LEGAL as TODAYS } from "todays/aboutText";
-import { STARTS_OVER } from "../door/tab.ts";
+import { STARTS_OVER } from "../door/shared/tab.ts";
 
 /** What the page hands out, put in by the build, from what licences.txt is made from. */
 declare const PARTS_OF_THIS_PAGE: readonly string[];

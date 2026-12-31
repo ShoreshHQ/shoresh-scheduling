@@ -5,41 +5,45 @@ import {
   refuseTheRest,
   thrown,
   UNREADABLE
-} from "./errors.ts";
+} from "./shared/errors.ts";
 import {
   daysFrom,
   glimpse,
   notesFrom,
   scheduleRow,
   weekInputs
-} from "./translate.ts";
-import { builtWeeksOf, holdsPlaced } from "./placed.ts";
-import { refuseBySetup } from "./built-by-setup.ts";
+} from "./shared/translate.ts";
+import { builtWeeksOf, holdsPlaced } from "./week/placed.ts";
+import { refuseBySetup } from "./week/built-by-setup.ts";
 import { isKeptCell, lockedWords } from "./hand-edits.ts";
-import { draftToEdit, generatedDraft } from "./drafts.ts";
-import { draftOf, textOr } from "./here.ts";
-import { manualDraftOf, openManualDraft } from "./manual-draft.ts";
-import { noRoomSaid, restoreInto, seenBy } from "./restore.ts";
-import { changedSince, setupNow, type SetupThen } from "./since.ts";
-import { KEPT_FIRST, newSchedule } from "./version-rows.ts";
-import { startBlankWeek, startFromWeek } from "./manual-start.ts";
-import { acceptedLines, acceptLine, noneAccepted } from "./week-accepts.ts";
-import { applyToWeek, previewApply } from "./week-apply.ts";
-import { setupChanges, updateToMatchSetup } from "./setup-match.ts";
-import { weekSources } from "./week-sources.ts";
-import { startOver } from "./whole-week.ts";
+import { draftToEdit, generatedDraft } from "./shared/drafts.ts";
+import { draftOf, textOr } from "./shared/here.ts";
+import { manualDraftOf, openManualDraft } from "./week/manual-draft.ts";
+import { noRoomSaid, restoreInto, seenBy } from "./published/restore.ts";
+import { changedSince, setupNow, type SetupThen } from "./week/since.ts";
+import { KEPT_FIRST, newSchedule } from "./shared/version-rows.ts";
+import { startBlankWeek, startFromWeek } from "./week/manual-start.ts";
+import {
+  acceptedLines,
+  acceptLine,
+  noneAccepted
+} from "./week/week-accepts.ts";
+import { applyToWeek, previewApply } from "./week/week-apply.ts";
+import { setupChanges, updateToMatchSetup } from "./week/setup-match.ts";
+import { weekSources } from "./week/week-sources.ts";
+import { startOver } from "./shared/whole-week.ts";
 import { replacedIn } from "../../../screens/setup/special-items.ts";
-import { inSentence } from "./words.ts";
+import { inSentence } from "./shared/words.ts";
 import {
   changedSince as changedSinceFailure,
   type Answer
 } from "../../../screens/records/failure.ts";
 import type { BuiltWeekSave, Saved } from "../../../screens/records/records.ts";
-import { seasonOrOpen, type KeptRow } from "./camp.ts";
+import { seasonOrOpen, type KeptRow } from "./shared/camp.ts";
 import type { SeasonSetup } from "../../../screens/records/setup.ts";
-import type { Sent } from "./calls.ts";
+import type { Sent } from "./shared/calls.ts";
 import type { Family } from "./door.ts";
-import type { Here, Row } from "./here.ts";
+import type { Here, Row } from "./shared/here.ts";
 
 /** All a build sends: with its days, the time blocks and groups they were started with. */
 const REQUEST = [

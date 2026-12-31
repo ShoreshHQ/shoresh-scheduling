@@ -1,17 +1,17 @@
 /** What Shoresh learned: the remembered answers, their history, and guesses said to be right. */
 import { list, record, typed } from "../../../screens/records/shape.ts";
 import type { SeasonSetup } from "../../../screens/records/setup.ts";
-import { refusalFromServer } from "./errors.ts";
-import type { Door } from "./calls.ts";
+import { refusalFromServer } from "./shared/errors.ts";
+import type { Door } from "./shared/calls.ts";
 import type { Family } from "./door.ts";
-import type { CampInTab } from "./camp.ts";
-import type { Here } from "./here.ts";
+import type { CampInTab } from "./shared/camp.ts";
+import type { Here } from "./shared/here.ts";
 import {
   bookOf,
   newestFirst,
   type Answer,
   type Event
-} from "./learned-book.ts";
+} from "./learned/learned-book.ts";
 import {
   change,
   CANNOT,
@@ -22,8 +22,8 @@ import {
   restore,
   undoChange,
   type Changes
-} from "./learned-changes.ts";
-import { answered, askerOf, namesOf, part } from "./learned-core.ts";
+} from "./learned/learned-changes.ts";
+import { answered, askerOf, namesOf, part } from "./shared/learned-core.ts";
 import {
   aboutOf,
   forgottenBy,
@@ -35,10 +35,14 @@ import {
   PREFIX,
   questionOf,
   standingOf
-} from "./learned-guesses.ts";
-import { keptAnswer, keptEvent } from "./learned-book.ts";
-import { fullSetup, knownToCamp, linkedChoicesOf } from "./setup-rows.ts";
-import { CAMP } from "./translate.ts";
+} from "./learned/learned-guesses.ts";
+import { keptAnswer, keptEvent } from "./learned/learned-book.ts";
+import {
+  fullSetup,
+  knownToCamp,
+  linkedChoicesOf
+} from "./shared/setup-rows.ts";
+import { CAMP } from "./shared/translate.ts";
 
 /** LearnedGuesses.MAX_ROWS and LearnedEvents.forCamp's limit. */
 const MOST = 5000;

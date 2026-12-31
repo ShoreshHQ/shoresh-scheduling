@@ -1,5 +1,5 @@
 /** Elective seats and linked choices. */
-import { refuseTheRest } from "./errors.ts";
+import { refuseTheRest, shownAfter } from "./shared/errors.ts";
 import { clearElectives, clearPicture } from "./elective-clear.ts";
 import { runDownload } from "./elective-download.ts";
 import { finalizeRun, startNewVersion } from "./elective-finish.ts";
@@ -7,10 +7,10 @@ import { runView, situation } from "./elective-run.ts";
 import { changeSeat } from "./seat-change.ts";
 import { assignSeats } from "./seat-saves.ts";
 import { placesOf, saveLinkedChoice } from "./linked-choices.ts";
-import { linkedChoicesOf } from "./setup-rows.ts";
-import { electiveRows, linkedChoiceRows } from "./translate.ts";
+import { linkedChoicesOf } from "./shared/setup-rows.ts";
+import { electiveRows, linkedChoiceRows } from "./shared/translate.ts";
 import type { Family } from "./door.ts";
-import type { Here } from "./here.ts";
+import type { Here } from "./shared/here.ts";
 
 export const electives = (here: Here): Family => ({
   parts: {
@@ -28,13 +28,15 @@ export const electives = (here: Here): Family => ({
       situation(here, seasonId),
     "ElectiveSeatsController.openRun": ({ runId }) => runView(here, runId),
     "ElectiveSeatsController.assignSeats": async ({ request }) =>
-      runView(here, await assignSeats(here, request)),
+      shownAfter(await assignSeats(here, request), (id) => runView(here, id)),
     "ElectiveSeatsController.changeSeat": async ({ request }) =>
-      runView(here, await changeSeat(here, request)),
+      shownAfter(await changeSeat(here, request), (id) => runView(here, id)),
     "ElectiveSeatsController.finalizeRun": async ({ runId, revision }) =>
-      runView(here, await finalizeRun(here, String(runId), revision)),
+      shownAfter(await finalizeRun(here, String(runId), revision), (id) =>
+        runView(here, id)
+      ),
     "ElectiveSeatsController.startNewVersion": async ({ runId }) =>
-      runView(here, await startNewVersion(here, runId)),
+      shownAfter(await startNewVersion(here, runId), (id) => runView(here, id)),
     "ElectiveSeatsController.runDownload": ({ runId }) =>
       runDownload(here, runId),
     "ElectiveSeatsController.clearPicture": ({ seasonId }) =>

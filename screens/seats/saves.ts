@@ -6,6 +6,7 @@
  * changes nothing there, and a failure is said by those seats' own name. What was done is never said as
  * not done (CORE-6.25). One at a time is the page's to hold: Clear waits for it too.
  */
+import { isDoneUnshown } from "../records/failure.ts";
 import {
   seating,
   type AskedView,
@@ -86,6 +87,8 @@ export interface SavesPage<Info, View> {
   ) => string;
   /** That it was done, and couldn't be shown. */
   readonly unshown: (error: unknown) => string;
+  /** Whether what failed is known not to have been done: not so while it may still be on its way. */
+  readonly known: (error: unknown) => boolean;
   readonly counted: (view: View) => {
     readonly placed: number;
     readonly total: number;
@@ -202,9 +205,19 @@ export function seatSaves<Info extends RunInfo, View extends SavedView<Info>>(
       }
       save.after?.(view);
     } catch (error) {
+      if (isDoneUnshown(error)) {
+        // Done, with nothing to show of it: the seats are read again, and what was done by hand is let go.
+        isDone = true;
+        history.clear();
+        if (isHere()) {
+          await open.read(page.unshown);
+        }
+      }
       const words = isDone
         ? page.unshown(error)
-        : ((await save.refused?.()) ??
+        : // Why is asked only of what was refused: asked while it may still be on its way, setup
+          // could seem to say it wasn't done (CORE-6.25).
+          ((page.known(error) ? await save.refused?.() : null) ??
           page.failed(notDone, error, { sent, whether }));
       page.problem(
         isHere()

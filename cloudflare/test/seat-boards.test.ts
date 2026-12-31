@@ -14,7 +14,7 @@ import {
   type AskedView
 } from "../../screens/seats/asking.ts";
 import { readRun, type RunView } from "../../screens/seats/reading.ts";
-import type { Door } from "../app/door/calls.ts";
+import type { Door } from "../app/door/shared/calls.ts";
 import { limitOf } from "../app/door/elective-core.ts";
 import { answerTo, replyTo } from "./engine.ts";
 import {
