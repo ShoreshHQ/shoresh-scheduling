@@ -9,13 +9,14 @@ const {
   requestFor,
   sfArgs,
   readResponse,
-  call: callAs,
   check,
   signIn,
   importModules,
   TOO_BIG,
-  PERSON_DECIDES
+  PERSON_DECIDES,
+  call: callAs
 } = require("../client");
+const { frontDoor, door, DECIDES } = require("./helpers/front-door");
 const { sfPath, sfCommand, sfEnv } = require("../sfProcess");
 // A camp without a namespace (an org deployed without it); namespaces are camp.test.js's.
 // A packaged camp: the namespace Salesforce says, handed to the screens' modules.
@@ -23,11 +24,9 @@ const packaged = async () => ({ namespace: "HereComesThe", version: null });
 // What sf prints when the sign-in named isn't there.
 const SIGNED_OUT =
   "Error (NamedOrgNotFoundError): Parsing --target-org\n\tNo authorization information found for nobody.";
-const call = (name, input, options) =>
-  callAs(name, input, {
-    camp: async () => ({ namespace: "", version: null }),
-    ...options
-  });
+const call = frontDoor({
+  camp: async () => ({ namespace: "", version: null })
+});
 const { tools, handle, orgFrom, hostFrom, WEEK_VIEW } = require("../mcp");
 const { parse, main } = require("../cli");
 
@@ -107,7 +106,14 @@ const callTool = (name, args, run) =>
       method: "tools/call",
       params: { name, arguments: args }
     },
-    { callFn: (n, input, opts) => call(n, input, { ...opts, run }) }
+    {
+      callFn: (n, input, opts) =>
+        callAs(n, input, {
+          camp: async () => ({ namespace: "", version: null }),
+          ...opts,
+          run
+        })
+    }
   );
 
 /** What Shoresh has learned's own modules, as the connector runs them. */
@@ -7858,7 +7864,8 @@ describe("both MCP revisions are answered (API-1.161)", () => {
       },
       {
         callFn: (n, input, opts) =>
-          call(n, input, {
+          callAs(n, input, {
+            camp: async () => ({ namespace: "", version: null }),
             ...opts,
             run: sfAnswering(200, '{"text":"Summer 2026 (now)."}')
           })
@@ -8045,5 +8052,131 @@ describe("before the camp accepts Shoresh's terms", () => {
     expect(change).toEqual({ ok: false, status: 400, text: words });
     expect(seen.length).toBeGreaterThan(0);
     expect(tools().filter((t) => /terms/i.test(t.name))).toEqual([]);
+  });
+});
+
+/** A camp's answers in turn, as sf prints them. */
+const answering = (...answers) => {
+  const queue = answers.map(
+    ([status, body]) => `HTTP/1.1 ${status}\n\n${JSON.stringify(body)}`
+  );
+  return async () => queue.shift();
+};
+/** Shoresh asking first (API-1.106), then doing it on the confirm. */
+const PREVIEWED = (words) => [
+  200,
+  {
+    message: `Nothing has been done yet. ${words}`,
+    preview: words,
+    confirm: "t1"
+  }
+];
+const SAID_NO = (words) =>
+  `Nothing was done: the person said no on their screen to: ${words} ${DECIDES}`;
+const YES_ASKED = (words) => `In Salesforce: Pine Hollow (made up)\n\n${words}`;
+
+/** An ask-first action clicked No, then clicked Yes; `done` is Shoresh's answer to the confirm. */
+async function bothClicks(name, input, words, done) {
+  await call(name, input, {
+    answer: "no",
+    run: answering(PREVIEWED(words))
+  });
+  await call(name, input, {
+    answer: "yes",
+    run: answering(PREVIEWED(words), [200, { message: done }])
+  });
+}
+
+/** What door.shows expects of those two clicks. */
+function clicked(api, body, words, done, season = []) {
+  const save = (sent) => ["POST", `/services/apexrest/v1/${api}`, sent];
+  return {
+    no: {
+      sent: [save(body)],
+      told: [SAID_NO(words)],
+      asked: YES_ASKED(words)
+    },
+    yes: {
+      sent: [save(body), save({ ...body, confirm: "t1" })],
+      told: [done, ...season],
+      asked: YES_ASKED(words)
+    }
+  };
+}
+
+describe("a camp's seasons and its removals, through the connector", () => {
+  const saved = (api, body) => ({
+    sent: [["POST", `/services/apexrest/v1/${api}`, body]],
+    told: [`Done: ${api}.`]
+  });
+  const once = (api, body) =>
+    call(api, body, { run: answering([200, { message: `Done: ${api}.` }]) });
+
+  // API-1.139
+  it("aCampIsMadeByItsName", async () => {
+    await once("create_camp", { name: "Maple Grove" });
+    door.shows("create_camp", saved("create_camp", { name: "Maple Grove" }));
+  });
+
+  // API-1.140
+  it("aSeasonIsMadeWithItsDates", async () => {
+    const season = {
+      camp: "Maple Grove",
+      name: "Summer 2027",
+      start_date: "2027-06-21",
+      end_date: "2027-08-13"
+    };
+    await once("create_season", season);
+    door.shows("create_season", saved("create_season", season));
+  });
+
+  // API-1.141
+  it("aSeasonIsDeletedOnlyOnTheYes", async () => {
+    const words = "Delete Summer 2025 and everything in it?";
+    const body = { season: "Summer 2025" };
+    await bothClicks("delete_season", body, words, "Deleted Summer 2025.");
+    door.shows(
+      "delete_season",
+      clicked("delete_season", body, words, "Deleted Summer 2025.", [
+        "Season used: Summer 2025."
+      ])
+    );
+  });
+
+  // API-1.145
+  it("aSeasonIsArchivedAndBroughtBack", async () => {
+    for (const api of ["archive_season", "bring_back_season"]) {
+      const body = { season: "Summer 2025" };
+      await once(api, body);
+      const expected = saved(api, body);
+      expected.told.push("Season used: Summer 2025.");
+      door.shows(api, expected);
+    }
+  });
+
+  it("anElectiveIsDeletedOnlyOnTheYes", async () => {
+    const words = 'Delete "Pottery" from Chugim?';
+    const body = { elective_set: "Chugim", activity: "Pottery" };
+    await bothClicks("delete_elective", body, words, "Deleted Pottery.");
+    door.shows(
+      "delete_elective",
+      clicked("delete_elective", body, words, "Deleted Pottery.")
+    );
+  });
+
+  it("aLinkedChoiceIsDeletedOnlyOnTheYes", async () => {
+    const words = 'Delete the linked choice "Pots"?';
+    const body = { elective_set: "Chugim", name: "Pots" };
+    await bothClicks("delete_linked_choice", body, words, "Deleted Pots.");
+    door.shows(
+      "delete_linked_choice",
+      clicked("delete_linked_choice", body, words, "Deleted Pots.")
+    );
+  });
+
+  it("aWeekIsStartedByHandFromAnother", async () => {
+    const body = { week: "Week 2", program: "Main", from_week: "Week 1" };
+    await once("start_manual_week", body);
+    door.shows("start_manual_week", saved("start_manual_week", body));
   });
 });

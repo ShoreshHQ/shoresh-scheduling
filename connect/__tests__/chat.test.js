@@ -7,12 +7,11 @@ const fs = require("fs");
 const path = require("path");
 const { CAPABILITIES, byName } = require("../capabilities");
 const { call: callAs, PERSON_DECIDES } = require("../client");
+const { frontDoor, door } = require("./helpers/front-door");
 // A camp without a namespace (an org deployed without it); namespaces are camp.test.js's.
-const call = (name, input, options) =>
-  callAs(name, input, {
-    camp: async () => ({ namespace: "", version: null }),
-    ...options
-  });
+const call = frontDoor({
+  camp: async () => ({ namespace: "", version: null })
+});
 const { tools, handle, WEEK_VIEW } = require("../mcp");
 
 /** A stand-in sf: answers by web address, and records each one asked. */
@@ -35,7 +34,14 @@ const callTool = (name, args, run) =>
       method: "tools/call",
       params: { name, arguments: args }
     },
-    { callFn: (n, input, opts) => call(n, input, { ...opts, run }) }
+    {
+      callFn: (n, input, opts) =>
+        callAs(n, input, {
+          camp: async () => ({ namespace: "", version: null }),
+          ...opts,
+          run
+        })
+    }
   );
 
 const V1 = "/services/apexrest/v1/";
@@ -454,7 +460,7 @@ describe("Shoresh in an AI chat", () => {
     ];
     const twins = JSON.parse(await read(rows, twinsWeek));
     expect(twins.season).toBe("Summer 2026");
-    expect(twins.records.map((r) => [r.group, r.division])).toEqual(expected);
+    expect(twins.rows.map((r) => [r.group, r.division])).toEqual(expected);
     // The CSV form names them the same way; every other cell is as Shoresh wrote it.
     expect(await read(rows, twinsWeek, true)).toBe(
       csvOf(rows.map((r, i) => ({ ...r, group: expected[i][0] }))).trim()
@@ -465,8 +471,8 @@ describe("Shoresh in an AI chat", () => {
       ...twinsWeek,
       programs: [{ program: "Main", view: opened() }]
     };
-    expect(JSON.parse(await read(rows, plainWeek)).records).toEqual(rows);
-    expect(JSON.parse(await read(rows, null)).records).toEqual(rows);
+    expect(JSON.parse(await read(rows, plainWeek)).rows).toEqual(rows);
+    expect(JSON.parse(await read(rows, null)).rows).toEqual(rows);
     expect(await read(rows, null, true)).toBe(csvOf(rows).trim());
     // API-6.8: a name starting with a line feed goes out kept as text ('), and is named with its
     // division keeping it.
@@ -603,9 +609,9 @@ describe("Shoresh in an AI chat", () => {
       ).text;
     const twins = JSON.parse(await read(rows, twinsWeek));
     expect(twins.season).toBe("Summer 2026");
-    expect(twins.records.map((r) => r.groups)).toEqual(expected);
+    expect(twins.rows.map((r) => r.groups)).toEqual(expected);
     // Every other cell is as Shoresh sent it.
-    expect(twins.records).toEqual(
+    expect(twins.rows).toEqual(
       rows.map((r, i) => ({ ...r, groups: expected[i] }))
     );
     // The CSV form names them the same way.
@@ -616,15 +622,15 @@ describe("Shoresh in an AI chat", () => {
     const off = [
       row("2026-06-29", "Swim", "Period 1", "09:00", "10:45", "Oak, Cedar")
     ];
-    expect(JSON.parse(await read(off, twinsWeek)).records).toEqual(off);
+    expect(JSON.parse(await read(off, twinsWeek)).rows).toEqual(off);
     // Counter-cases: no two groups of one name, or no week view, so every row is as Shoresh sent
     // it (as it goes out to a camp's other systems).
     const plainWeek = {
       ...twinsWeek,
       programs: [{ program: "Main", view: opened() }]
     };
-    expect(JSON.parse(await read(rows, plainWeek)).records).toEqual(rows);
-    expect(JSON.parse(await read(rows, null)).records).toEqual(rows);
+    expect(JSON.parse(await read(rows, plainWeek)).rows).toEqual(rows);
+    expect(JSON.parse(await read(rows, null)).rows).toEqual(rows);
     expect(await read(rows, null, true)).toBe(csvOf(rows).trim());
     // API-6.8: a name starting with a line feed goes out kept as text ('), and is named with its
     // division keeping it.
@@ -714,7 +720,7 @@ describe("Shoresh in an AI chat", () => {
         )
       ).text;
     const groupsOf = async (records, week) =>
-      JSON.parse(await read("activity_schedule", records, week)).records.map(
+      JSON.parse(await read("activity_schedule", records, week)).rows.map(
         (r) => r.groups
       );
 
@@ -903,8 +909,7 @@ describe("Shoresh in an AI chat", () => {
         "09:45",
         "Cedar, Cedar"
       );
-      const asSent = (records) =>
-        JSON.stringify({ season: "Summer 2026", records });
+      const asSent = (rows) => JSON.stringify({ season: "Summer 2026", rows });
       expect(await read("activity_schedule", [null, swim], week)).toBe(
         asSent([null, swim])
       );

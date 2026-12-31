@@ -9,13 +9,12 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { byName } = require("../capabilities");
-const { call: callAs, exportModules } = require("../client");
+const { exportModules } = require("../client");
+const { frontDoor, door, DECIDES } = require("./helpers/front-door");
 // A camp without a namespace (an org deployed without it); namespaces are camp.test.js's.
-const call = (name, input, options) =>
-  callAs(name, input, {
-    camp: async () => ({ namespace: "", version: null }),
-    ...options
-  });
+const call = frontDoor({
+  camp: async () => ({ namespace: "", version: null })
+});
 const { downloadsFolder } = require("../exports");
 
 const LWC = path.resolve(__dirname, "../../force-app/main/default/lwc");
@@ -254,7 +253,7 @@ describe("the screens' files, made on this computer", () => {
     );
     expect(unknown.done.ok).toBe(false);
     expect(unknown.done.text).toBe(
-      'There is no Bunk called "Cedar" to choose. The Bunks: Bunk 1, Bunk 2.'
+      `There is no Bunk called "Cedar" to choose. The Bunks: Bunk 1, Bunk 2. ${DECIDES}`
     );
     expect(unknown.saved).toEqual([]);
     // API-1.182: two of one name are asked about in the server's words, nothing saved.
@@ -429,7 +428,7 @@ describe("the screens' files, made on this computer", () => {
       { ...read, setup: { ...setup, staff: [] } }
     );
     expect(none.done.text).toBe(
-      `This ${t.sIn("Week")} has no staff to choose.`
+      `This ${t.sIn("Week")} has no staff to choose. ${DECIDES}`
     );
     expect(none.saved).toEqual([]);
   });
@@ -720,7 +719,7 @@ Promise.all([
     );
     expect(bug.ok).toBe(false);
     expect(bug.text).toMatch(
-      /^That didn't work\. Try again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+      /^That didn't work\. Try again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\. Nothing else was changed\. This is for the person to decide: tell them, and don't change anything to work around it\.$/
     );
     expect(sent.some((s) => /keep_support_code$/.test(s.path))).toBe(true);
     const words = await call(
