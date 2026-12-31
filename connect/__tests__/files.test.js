@@ -10,7 +10,12 @@ const os = require("os");
 const path = require("path");
 const { byName } = require("../capabilities");
 const { exportModules } = require("../client");
-const { frontDoor, door, DECIDES } = require("./helpers/front-door");
+const {
+  frontDoor,
+  door,
+  DECIDES,
+  DECIDES_ONLY
+} = require("./helpers/front-door");
 // A camp without a namespace (an org deployed without it); namespaces are camp.test.js's.
 const call = frontDoor({
   camp: async () => ({ namespace: "", version: null })
@@ -270,7 +275,7 @@ describe("the screens' files, made on this computer", () => {
       { ...read, opened: twin(opened()) }
     );
     expect(twins.done.text).toBe(
-      'There are 2 Bunks called "Bunk 1", so Shoresh can\'t tell which you mean. Nothing was changed.'
+      `There are 2 Bunks called "Bunk 1", so Shoresh can't tell which you mean. Nothing was changed. ${DECIDES_ONLY}`
     );
     expect(twins.saved).toEqual([]);
     // A name said exactly wins over another that only starts with it.
@@ -356,7 +361,7 @@ describe("the screens' files, made on this computer", () => {
     expect(empty.done).toEqual({
       ok: false,
       status: 400,
-      text: `This ${t.sIn("Version")} has no days saved.`
+      text: `This ${t.sIn("Version")} has no days saved. ${DECIDES}`
     });
     expect(empty.saved).toEqual([]);
 

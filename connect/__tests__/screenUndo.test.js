@@ -236,7 +236,7 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
     });
     expect(unknown.status).toBe(400);
     expect(unknown.text).toBe(
-      'There is no activity or elective set called "Archery" in this season. The activities and elective sets: Art, Soccer, Swim.'
+      `There is no activity or elective set called "Archery" in this season. The activities and elective sets: Art, Soccer, Swim. ${DECIDES}`
     );
   });
 

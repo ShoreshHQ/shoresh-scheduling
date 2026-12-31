@@ -1,3 +1,4 @@
+/* eslint jest/expect-expect: ["error", { "assertFunctionNames": ["expect", "door.shows*"] }] */
 /**
  * Shoresh for AI tools (MCP) and the command line: connect/*.js (docs/protocol/api.md,
  * API-1.6 to API-1.10). No Salesforce here: the sf command line is a stand-in.
@@ -16,7 +17,12 @@ const {
   PERSON_DECIDES,
   call: callAs
 } = require("../client");
-const { frontDoor, door, DECIDES } = require("./helpers/front-door");
+const {
+  frontDoor,
+  door,
+  DECIDES,
+  DECIDES_ONLY
+} = require("./helpers/front-door");
 const { sfPath, sfCommand, sfEnv } = require("../sfProcess");
 // A camp without a namespace (an org deployed without it); namespaces are camp.test.js's.
 // A packaged camp: the namespace Salesforce says, handed to the screens' modules.
@@ -774,7 +780,7 @@ describe("Shoresh for AI tools and the command line", () => {
       { run: runOf(seenRead), offerings, camp: packaged }
     );
     expect(seenRead[0].args[3]).toContain("/HereComesThe/v1/electives_list");
-    expect(JSON.parse(said.text).offerings[0].activity).toBe("Swim");
+    expect(JSON.parse(said.text).electives[0].activity).toBe("Swim");
     const none = await call(
       "read_electives_list",
       { activity: "Nope" },
@@ -1031,7 +1037,7 @@ describe("Shoresh for AI tools and the command line", () => {
       }
     );
     expect(refused.text).toBe(
-      'There is no week called "Week 9" that you can see.'
+      `There is no week called "Week 9" that you can see. ${DECIDES}`
     );
     const cannot = [];
     expect(
@@ -1048,7 +1054,11 @@ describe("Shoresh for AI tools and the command line", () => {
           })
         }
       )
-    ).toEqual({ ok: false, status: 400, text: "That option can't be built." });
+    ).toEqual({
+      ok: false,
+      status: 400,
+      text: `That option can't be built. ${DECIDES}`
+    });
     expect(cannot).toHaveLength(1);
   });
 
@@ -1166,7 +1176,7 @@ describe("Shoresh for AI tools and the command line", () => {
       );
       expect(refused.ok).toBe(false);
       expect(refused.text).toMatch(
-        /The lines that can be accepted: Swim: 2 of 4\.$/
+        /The lines that can be accepted: Swim: 2 of 4\. Nothing else was changed\./
       );
     }
     expect(seen.every((s) => s.args.includes("GET"))).toBe(true);
@@ -1467,7 +1477,7 @@ describe("Shoresh for AI tools and the command line", () => {
     });
     expect(conflict.ok).toBe(false);
     expect(conflict.text).toBe(
-      "Someone else published or unpublished this week at the same moment, so nothing was unpublished."
+      `Someone else published or unpublished this week at the same moment, so nothing was unpublished. ${DECIDES}`
     );
   });
 
@@ -1896,7 +1906,7 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(locked.done).toEqual({
       ok: false,
       status: 400,
-      text: "Locked: Bunk 2 · Monday · Period 2"
+      text: `Locked: Bunk 2 · Monday · Period 2 ${DECIDES}`
     });
     expect(locked.seen).toHaveLength(1);
     const changed = await send("take_out_cell", {
@@ -1907,7 +1917,7 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(changed.done).toEqual({
       ok: false,
       status: 409,
-      text: "Changed by someone else: Bunk 1 · Monday · Period 1 holds Swim now. Nothing was changed."
+      text: `Changed by someone else: Bunk 1 · Monday · Period 1 holds Swim now. Nothing was changed. ${DECIDES_ONLY}`
     });
     const unknown = await send("take_out_cell", {
       ...monday,
@@ -1916,7 +1926,7 @@ describe("Shoresh for AI tools and the command line", () => {
       was: "Swim"
     });
     expect(unknown.done.text).toBe(
-      'There is no group called "Bunk 9" on that day. The groups: Bunk 1, Bunk 2.'
+      `There is no group called "Bunk 9" on that day. The groups: Bunk 1, Bunk 2. ${DECIDES}`
     );
     // API-1.143: Generated Schedule has no Clear day or Clear week; nothing is sent.
     const noClear = await send("clear_day", { ...monday });
@@ -2054,7 +2064,7 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(done).toEqual({
       ok: false,
       status: 400,
-      text: "Locked: Bunk 2 · Monday · Period 2"
+      text: `Locked: Bunk 2 · Monday · Period 2 ${DECIDES}`
     });
     // Only the week was read: nothing was sent to be saved.
     expect(seen).toHaveLength(1);
@@ -2216,7 +2226,7 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(locked.done).toEqual({
       ok: false,
       status: 400,
-      text: "Locked: Bunk 2 · Monday · Period 2"
+      text: `Locked: Bunk 2 · Monday · Period 2 ${DECIDES}`
     });
     expect(locked.seen).toHaveLength(1);
     const unknown = await send({
@@ -2231,7 +2241,9 @@ describe("Shoresh for AI tools and the command line", () => {
       groups: [],
       time: "Period 1"
     });
-    expect(none.done.text).toBe("Say which groups (groups), like Group 3.");
+    expect(none.done.text).toBe(
+      `Say which groups (groups), like Group 3. ${DECIDES}`
+    );
     expect(unknown.done.text).toBe(
       'There is no special event called "Carnival" in this season. The special events: Color War.'
     );
@@ -2371,7 +2383,7 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(locked.done).toEqual({
       ok: false,
       status: 400,
-      text: "Locked: Bunk 2 · Monday · Period 2"
+      text: `Locked: Bunk 2 · Monday · Period 2 ${DECIDES}`
     });
     expect(locked.seen).toHaveLength(1);
   });
@@ -2464,7 +2476,6 @@ describe("Shoresh for AI tools and the command line", () => {
       preview: WORDS,
       confirm: "t1"
     };
-    const PREVIEW = `Nothing has been done yet. ${WORDS} Show the person exactly this and ask. Only if they say yes, send the same request again with confirm: "t1".`;
     const assign = async (
       seen,
       more = {},
@@ -2472,9 +2483,14 @@ describe("Shoresh for AI tools and the command line", () => {
       said = "Seats assigned in Chugim in Week 1."
     ) => {
       const seen_ = [];
+      // A confirm in `more` is the person's Yes: Shoresh reads and asks, then reads and saves.
+      const reads = `HTTP/1.1 200\n\n${JSON.stringify({ view, labels: [] })}`;
+      const preview = `HTTP/1.1 200\n\n${JSON.stringify(ASKS)}`;
       const queue = [
-        `HTTP/1.1 200\n\n${JSON.stringify({ view, labels: [] })}`,
-        `HTTP/1.1 200\n\n${JSON.stringify(more.confirm ? { message: said } : ASKS)}`,
+        reads,
+        preview,
+        reads,
+        `HTTP/1.1 200\n\n${JSON.stringify({ message: said })}`,
         `HTTP/1.1 200\n\n${JSON.stringify({ view: after, labels: [] })}`
       ];
       const done = await call(
@@ -2485,7 +2501,8 @@ describe("Shoresh for AI tools and the command line", () => {
             seen_.push({ args, stdin });
             return queue.shift();
           },
-          electives
+          electives,
+          answer: more.confirm ? "yes" : "no"
         }
       );
       return { done, sent: seen_ };
@@ -2493,7 +2510,10 @@ describe("Shoresh for AI tools and the command line", () => {
     // Shoresh asks first (API-1.106): its preview comes back as it is, nothing more read.
     const previewed = await assign("r1:1");
     expect(previewed.done).toEqual(
-      expect.objectContaining({ ok: true, asksFirst: true, text: PREVIEW })
+      expect.objectContaining({
+        ok: false,
+        text: `Nothing was done: the person said no on their screen to: ${WORDS} ${DECIDES}`
+      })
     );
     expect(previewed.sent).toHaveLength(2);
     expect(JSON.parse(previewed.sent[1].stdin).confirm).toBeUndefined();
@@ -2501,7 +2521,7 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(done.sent[0].args[3]).toBe(
       "/services/apexrest/v1/assign_elective_seats?season=Summer+2026&week=Week+1&elective_set=Chugim"
     );
-    const body = JSON.parse(done.sent[1].stdin);
+    const body = JSON.parse(done.sent[3].stdin);
     // The screen's own request, worked out by its own modules.
     const m = await electives();
     const run = m.readRun(view);
@@ -2666,6 +2686,8 @@ describe("Shoresh for AI tools and the command line", () => {
     const seen = `${view.run.id}:${view.revision}`;
     const queue = [
       `HTTP/1.1 200\n\n${JSON.stringify({ view, labels: [] })}`,
+      `HTTP/1.1 200\n\n${JSON.stringify({ message: "Nothing has been done yet.", preview: "Assign seats.", confirm: "t1" })}`,
+      `HTTP/1.1 200\n\n${JSON.stringify({ view, labels: [] })}`,
       `HTTP/1.1 200\n\n${JSON.stringify({ message: "Seats assigned in Chugim in Week 1." })}`,
       `HTTP/1.1 200\n\n${JSON.stringify({ view: { ...view, revision: 2 }, labels: [] })}`
     ];
@@ -2678,10 +2700,11 @@ describe("Shoresh for AI tools and the command line", () => {
           sent.push(stdin);
           return queue.shift();
         },
-        electives: async () => familyModules("electives")
+        electives: async () => familyModules("electives"),
+        answer: "yes"
       }
     );
-    const body = JSON.parse(sent[1]);
+    const body = JSON.parse(sent[3]);
     const fieldsOf = (source, cls) => {
       const block = new RegExp(`class ${cls} \\{([\\s\\S]*?)\\n  \\}`).exec(
         source
@@ -3329,32 +3352,32 @@ describe("Shoresh for AI tools and the command line", () => {
     });
     const answering = (message, sent) => async (args, stdin) => {
       sent.push({ args, stdin });
+      // What Shoresh says once confirmed; before that it asks (`message` as an object).
+      const said = stdin && JSON.parse(stdin).confirm ? message.done : message;
       const body = /read_learned_answers/.test(args[3])
         ? learnedNow
-        : JSON.stringify(typeof message === "string" ? { message } : message);
+        : JSON.stringify(said);
       return `HTTP/1.1 200\ncontent-type: application/json\n\n${body}`;
     };
     const input = { season: "Summer 2031", line: LUNCH, seen: "fixed" };
     const sent = [];
+    const preview = {
+      message:
+        'Nothing has been done yet. This forgets the remembered answer "fixed": the next import asks that question again.',
+      preview:
+        'This forgets the remembered answer "fixed": the next import asks that question again.',
+      confirm: "abc"
+    };
     const asked = await call("forget_learned_answer", input, {
-      run: answering(
-        {
-          message:
-            'Nothing has been done yet. This forgets the remembered answer "fixed": the next import asks that question again.',
-          preview:
-            'This forgets the remembered answer "fixed": the next import asks that question again.',
-          confirm: "abc"
-        },
-        sent
-      ),
+      run: answering(preview, sent),
+      answer: "no",
       learned: modules
     });
     expect(asked.text).toBe(
-      'Nothing has been done yet. This forgets "lunch is a fixed activity": the next import asks that question again. Show the person exactly this and ask. Only if they say yes, send the same request again with confirm: "abc".'
+      `Nothing was done: the person said no on their screen to: This forgets "lunch is a fixed activity": the next import asks that question again. ${DECIDES}`
     );
-    expect(asked.asksFirst).toBe(true);
     // The person's dialog shows the preview, naming the line too.
-    expect(asked.asks.preview).toBe(
+    expect(door.calls()[0].asked[0]).toContain(
       'This forgets "lunch is a fixed activity": the next import asks that question again.'
     );
     // Read first (once forgotten, its line is gone), then the forget as asked.
@@ -3374,10 +3397,17 @@ describe("Shoresh for AI tools and the command line", () => {
       { ...input, confirm: "abc" },
       {
         run: answering(
-          'Forgot "fixed": the next import asks that question again. To undo it, use undo_learned_answer with undo "forget:a01".',
+          {
+            ...preview,
+            done: {
+              message:
+                'Forgot "fixed": the next import asks that question again. To undo it, use undo_learned_answer with undo "forget:a01".'
+            }
+          },
           []
         ),
-        learned: modules
+        learned: modules,
+        answer: "yes"
       }
     );
     expect(done.text).toMatch(
@@ -3537,8 +3567,7 @@ describe("Shoresh for AI tools and the command line", () => {
   });
 
   it("learnedUndoLastsWhileTheConnectorRuns: only a change or forget made while this connector runs can be undone, each once; anything else is nothing to undo, with nothing asked", async () => {
-    const nothing =
-      "There's nothing to undo: Undo on What Shoresh Has Learned is only for a change, forget or forget pattern made through your AI, and lasts until the AI app is closed, as the screen offers Undo only while its page is open. Nothing was changed.";
+    const nothing = `There's nothing to undo: Undo on What Shoresh Has Learned is only for a change, forget or forget pattern made through your AI, and lasts until the AI app is closed, as the screen offers Undo only while its page is open. Nothing was changed. ${DECIDES_ONLY}`;
     // An undo the connector didn't give (made before it started): refused, nothing sent.
     const before = [];
     const earlier = await call(
@@ -3680,6 +3709,7 @@ describe("Shoresh for AI tools and the command line", () => {
       { season: "Summer 2031", pattern: line.pattern, seen: "none" },
       {
         learned: learnedModules,
+        answer: "no",
         run: async (args, stdin) => {
           sent.push({ args, stdin });
           const body = /read_learned_answers/.test(args[3])
@@ -3693,7 +3723,7 @@ describe("Shoresh for AI tools and the command line", () => {
         }
       }
     );
-    expect(asked.asks.preview).toBe(
+    expect(door.calls()[0].asked[0]).toContain(
       `This forgets the pattern "${line.title}": the answers saved until now no longer count toward it.`
     );
     expect(asked.text).toContain(`This forgets the pattern "${line.title}"`);
@@ -3735,7 +3765,7 @@ describe("Shoresh for AI tools and the command line", () => {
         {
           ok: false,
           status: 400,
-          text: `${field} isn't JSON Shoresh can read, so nothing was imported.`
+          text: `${field} isn't JSON Shoresh can read, so nothing was imported. ${DECIDES}`
         }
       ]);
       expect(
@@ -3774,7 +3804,7 @@ describe("Shoresh for AI tools and the command line", () => {
       });
       expect([name, done.text]).toEqual([
         name,
-        `${field} isn't JSON Shoresh can read, so nothing was imported.`
+        `${field} isn't JSON Shoresh can read, so nothing was imported. ${DECIDES}`
       ]);
       expect(
         seen.filter((s) => s.args[3].startsWith("/services/apexrest/"))
@@ -3810,7 +3840,7 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(said).toEqual({
       ok: false,
       status: 400,
-      text: 'There is no pattern called "none" on What Shoresh Has Learned now. There are no patterns there yet.'
+      text: `There is no pattern called "none" on What Shoresh Has Learned now. There are no patterns there yet. ${DECIDES}`
     });
   });
 
@@ -3925,7 +3955,7 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(neitherWeek).toMatchObject({
       ok: false,
       status: 400,
-      text: '"Week 2" and "week 2" are both weeks with that name, so Shoresh can\'t tell which you mean. Nothing was changed.'
+      text: `"Week 2" and "week 2" are both weeks with that name, so Shoresh can't tell which you mean. Nothing was changed. ${DECIDES_ONLY}`
     });
 
     // A name Shoresh doesn't have: the review says what the screen starts it at, for the AI to
@@ -4084,7 +4114,7 @@ describe("Shoresh for AI tools and the command line", () => {
     });
     expect(unbuilt).toMatchObject({
       ok: false,
-      text: "Build Week 2 first. Nothing was imported."
+      text: `Build Week 2 first. Nothing was imported. ${DECIDES}`
     });
     // ELECT-2.5: a saved version (last year's imported one) is never the week's schedule: the
     // refusal says to restore it or build the week, and nothing is offered to pick.
@@ -5000,15 +5030,29 @@ describe("Shoresh for AI tools and the command line", () => {
         confirm: "abc123"
       },
       {
-        run: sfAnswering(
-          200,
-          JSON.stringify({ message: "Imported" }),
-          replacing
-        ),
+        run: async (args, stdin) => {
+          replacing.push({ args, stdin });
+          return `HTTP/1.1 200\n\n${JSON.stringify(
+            JSON.parse(stdin).confirm
+              ? { message: "Imported" }
+              : {
+                  message: "Nothing has been done yet.",
+                  preview: "This replaces what you changed.",
+                  confirm: "abc123"
+                }
+          )}`;
+        },
+        answer: "yes",
         imports
       }
     );
+    // Asked first without the AI's confirm; the person's Yes sends Shoresh's, once.
+    expect(replacing).toHaveLength(2);
     expect(JSON.parse(replacing[0].stdin)).toEqual({
+      ...JSON.parse(special[0].stdin),
+      replace_edited: true
+    });
+    expect(JSON.parse(replacing[1].stdin)).toEqual({
       ...JSON.parse(special[0].stdin),
       replace_edited: true,
       confirm: "abc123"
@@ -5185,7 +5229,7 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(refused).toEqual({
       ok: false,
       status: 400,
-      text: "Not finalized. No seats are assigned yet."
+      text: `Not finalized. No seats are assigned yet. ${DECIDES}`
     });
   });
 
@@ -5295,7 +5339,11 @@ describe("Shoresh for AI tools and the command line", () => {
       ])
     );
     const done = await call("undo_import", { season: "Summer 2026" }, { run });
-    expect(done).toEqual({ ok: false, status: 500, text: TOO_BIG });
+    expect(done).toEqual({
+      ok: false,
+      status: 500,
+      text: `${TOO_BIG} ${DECIDES}`
+    });
     expect(TOO_BIG).toBe(
       require("../../force-app/main/default/lwc/errors/errors.js").TOO_BIG
     );
@@ -6893,11 +6941,11 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(both.rows).toHaveLength(4);
     expect(await narrowed({ day: "Sunday" })).toMatchObject({
       ok: false,
-      text: 'Week 1 has no day "Sunday" in its schedule. The days: Monday, Tuesday.'
+      text: `Week 1 has no day "Sunday" in its schedule. The days: Monday, Tuesday. ${DECIDES}`
     });
     expect(await narrowed({ group: "Bunk 9" })).toMatchObject({
       ok: false,
-      text: 'There is no group called "Bunk 9" on Week 1. The groups: Bunk 1, Bunk 2.'
+      text: `There is no group called "Bunk 9" on Week 1. The groups: Bunk 1, Bunk 2. ${DECIDES}`
     });
     // API-1.182: two groups one name finds on a day are named, as a cell edit names them.
     const twins = {
@@ -7074,7 +7122,7 @@ describe("Shoresh for AI tools and the command line", () => {
     });
     expect(refused).toMatchObject({
       ok: false,
-      text: "Week 1 hasn't been built for Main yet, so it has no draft."
+      text: `Week 1 hasn't been built for Main yet, so it has no draft. ${DECIDES}`
     });
   });
 
@@ -7129,7 +7177,7 @@ describe("Shoresh for AI tools and the command line", () => {
     ]);
     expect(await draftAnswer(twoBunkOnes, { group: "bunk 1" })).toMatchObject({
       ok: false,
-      text: 'There are 2 groups called "Bunk 1", so Shoresh can\'t tell which you mean. Nothing was changed.'
+      text: `There are 2 groups called "Bunk 1", so Shoresh can't tell which you mean. Nothing was changed. ${DECIDES_ONLY}`
     });
   });
 
@@ -7195,7 +7243,7 @@ describe("Shoresh for AI tools and the command line", () => {
     ]);
     expect(await read({ group: "Bunk 1" })).toMatchObject({
       ok: false,
-      text: '"Bunk 1 (Juniors)" and "Bunk 1 (Seniors)" are both groups with that name, so Shoresh can\'t tell which you mean. Nothing was changed.'
+      text: `"Bunk 1 (Juniors)" and "Bunk 1 (Seniors)" are both groups with that name, so Shoresh can't tell which you mean. Nothing was changed. ${DECIDES_ONLY}`
     });
     expect(await read({ group: "Bunk 9" })).toMatchObject({
       ok: false,
@@ -7429,14 +7477,14 @@ describe("Shoresh for AI tools and the command line", () => {
       },
       {
         run: async () =>
-          `HTTP/1.1 400\n\n${JSON.stringify({ message: "Week 1 hasn't been built for Main yet, so it has no checks." })}`,
+          `HTTP/1.1 400\n\n${JSON.stringify({ message: `Week 1 hasn't been built for Main yet, so it has no checks.` })}`,
         checks,
         edits: async () => familyModules("edits")
       }
     );
     expect(refused).toMatchObject({
       ok: false,
-      text: "Week 1 hasn't been built for Main yet, so it has no checks."
+      text: `Week 1 hasn't been built for Main yet, so it has no checks. ${DECIDES}`
     });
   });
 
@@ -7649,12 +7697,27 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(dayBody.preview.length).toBeGreaterThan(1);
     expect(dayBody.confirm).toBeUndefined();
     const yesSent = [];
+    // Shoresh asks, the person says Yes: the week is read again and its confirm sent, once.
+    const askingFirst = async (args, stdin) => {
+      yesSent.push({ args, stdin });
+      if (!stdin) return `HTTP/1.1 200\n\n${JSON.stringify(read)}`;
+      return `HTTP/1.1 200\n\n${JSON.stringify(
+        JSON.parse(stdin).confirm
+          ? { message: "Done." }
+          : {
+              message: "Nothing has been done yet.",
+              preview: "Clear Monday.",
+              confirm: "ticket"
+            }
+      )}`;
+    };
     await call(
       "clear_day",
       { ...asked, day: "Monday", confirm: "ticket" },
-      { run: answering(yesSent), edits }
+      { run: askingFirst, edits, answer: "yes" }
     );
-    expect(JSON.parse(yesSent[1].stdin).confirm).toBe("ticket");
+    expect(JSON.parse(yesSent[1].stdin).confirm).toBeUndefined();
+    expect(JSON.parse(yesSent[3].stdin).confirm).toBe("ticket");
     expect(dayBody.runs).toEqual(
       asTheScreen({
         kind: "clear",
@@ -8038,7 +8101,11 @@ describe("before the camp accepts Shoresh's terms", () => {
       {},
       { run: sfAnswering(400, JSON.stringify({ message: words })) }
     );
-    expect(read).toEqual({ ok: false, status: 400, text: words });
+    expect(read).toEqual({
+      ok: false,
+      status: 400,
+      text: `${words} ${DECIDES}`
+    });
     const seen = [];
     const change = await call(
       "lock_cells",
