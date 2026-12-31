@@ -1260,6 +1260,20 @@ describe("c-generated-schedule", () => {
     );
   });
 
+  it("CORE-6.44: a rebuild done but not shown, read again, puts the cursor where a rebuilt one does", async () => {
+    const element = await render();
+    await generate(element);
+    saveWeekOnServer.mockRejectedValueOnce({
+      body: {
+        message: "Done, but the screen couldn't show it yet. Reload the page.",
+        exceptionType: "System.AuraHandledException"
+      }
+    });
+    action(element, "Rebuild").click();
+    await settle(element);
+    expect(editorRoot(element).activeElement).toBe(buildMenu(element));
+  });
+
   it("CORE-6.44: a rebuild done but not shown tells the other screens, and reads the versions, as a done one does", async () => {
     const element = await render();
     await generate(element);

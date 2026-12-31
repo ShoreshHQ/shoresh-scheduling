@@ -1,11 +1,16 @@
 import { mayHaveMade, sendSave, OUTCOMES } from "c/saveSender";
 
 const shown = [];
+const said = [];
 /** sendSave with the screen's fallback: what it would show when its own handler breaks. */
 const send = (options, on) =>
   sendSave(
     {
       fallback: { notDone: "Drama wasn't added.", show: (w) => shown.push(w) },
+      onceShown: {
+        say: () => said.push("say"),
+        focus: () => said.push("focus")
+      },
       ...options
     },
     on
@@ -144,6 +149,18 @@ describe("sendSave (CORE-6.44)", () => {
     });
   });
 
+  it("CORE-6.44: the online door's flagged answer is done but not shown", async () => {
+    const on = handlers();
+    const door = {
+      doneUnshown: true,
+      cause: { body: { message: "Disconnected or Canceled" } }
+    };
+    expect(await send({ save: () => Promise.reject(door) }, on)).toBe(
+      "doneUnshown"
+    );
+    onlyHeard(on, "doneUnshown");
+  });
+
   it("CORE-6.44: no answer is can't tell: heard before the one read, never refused", async () => {
     const order = [];
     const on = handlers();
@@ -236,9 +253,61 @@ describe("sendSave (CORE-6.44)", () => {
     expect(mayHaveMade(null)).toBe(false);
   });
 
+  it("CORE-6.44: refuses, before sending, a screen that would say nothing or send the cursor nowhere once shown", async () => {
+    const save = jest.fn(() => Promise.resolve(1));
+    const fallback = { notDone: "x", show: () => {} };
+    await expect(sendSave({ save, fallback }, handlers())).rejects.toThrow(
+      /onceShown/
+    );
+    await expect(
+      sendSave({ save, fallback, onceShown: { say: () => {} } }, handlers())
+    ).rejects.toThrow(/onceShown/);
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("CORE-6.44: done but not shown, then read again: the screen says its done words and places the cursor", async () => {
+    said.length = 0;
+    await send(
+      {
+        save: () =>
+          Promise.reject({
+            body: {
+              message:
+                "Done, but the screen couldn't show it yet. Reload the page.",
+              exceptionType: "System.AuraHandledException"
+            }
+          }),
+        readAgain: () => Promise.resolve()
+      },
+      handlers()
+    );
+    expect(said).toEqual(["say", "focus"]);
+    said.length = 0;
+    await send(
+      {
+        save: () =>
+          Promise.reject({
+            body: {
+              message:
+                "Done, but the screen couldn't show it yet. Reload the page.",
+              exceptionType: "System.AuraHandledException"
+            }
+          }),
+        readAgain: () => Promise.reject(new Error("no"))
+      },
+      handlers()
+    );
+    expect(said).toEqual([]);
+  });
+
   it("CORE-6.44: refuses, before sending, a screen with no fallback for its own handler breaking", async () => {
     const save = jest.fn(() => Promise.resolve(1));
-    await expect(sendSave({ save }, handlers())).rejects.toThrow(/fallback/);
+    await expect(
+      sendSave(
+        { save, onceShown: { say: () => {}, focus: () => {} } },
+        handlers()
+      )
+    ).rejects.toThrow(/fallback/);
     expect(save).not.toHaveBeenCalled();
   });
 

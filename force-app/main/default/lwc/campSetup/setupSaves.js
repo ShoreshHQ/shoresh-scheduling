@@ -38,6 +38,12 @@ import { FIELD, OBJECT } from "c/schema";
 const LOCATION = FIELD.Location;
 const ACTIVITY = FIELD.Activity;
 
+/**
+ * Where the cursor goes once a field's save, done but not shown, is read again: nowhere new. The
+ * director has left the field, and the cursor is wherever they put it since (CORE-6.44).
+ */
+const CURSOR_STAYS = () => {};
+
 /** A save refused because someone else changed it since it was shown (CORE-6.26). */
 function changedSince(error) {
   const body = error && error.body;
@@ -188,6 +194,7 @@ export function saveActivityField(page, event) {
     what: `${page.terms.sFirst("Activity")} details not saved.`,
     works: detailWorks(event.detail),
     changed: `the ${page.terms.sIn("Activity")}'s details`,
+    onceShown: { say: () => page.toast("Saved."), focus: CURSOR_STAYS },
     onSaved,
     onFailure,
     sameRecord: shown
@@ -199,7 +206,8 @@ export function saveActivityField(page, event) {
  * choice 40): saved in turn with the rows, then the season is read again.
  */
 export function saveLinkedChoiceEdit(page, event) {
-  const { edit, onSaved, onDoneUnshown, onFailure, onUnknown } = event.detail;
+  const { edit, onSaved, onDoneUnshown, onFailure, onUnknown, onceShown } =
+    event.detail;
   const from = page.place.now();
   return saveForm(page, {
     save: async () => {
@@ -219,7 +227,8 @@ export function saveLinkedChoiceEdit(page, event) {
     onSaved,
     onDoneUnshown,
     onFailure,
-    onUnknown
+    onUnknown,
+    onceShown
   });
 }
 
@@ -243,6 +252,7 @@ export function saveForm(
     onDoneUnshown,
     onFailure,
     onUnknown,
+    onceShown,
     reloadSeasons,
     shown,
     sameRecord
@@ -293,6 +303,7 @@ export function saveForm(
           },
           answered: (result) => onSaved && onSaved(result),
           nothingSaved: asksFirst,
+          onceShown,
           readAgain: () => {
             return reloadSeasons
               ? page.seasonsChanged(from, readSaved)
@@ -352,7 +363,8 @@ export function saveProblemFix(page, problem, chosen) {
     what: page.notSaved([record], problem.name),
     works: rowWorks({ record }),
     changed: `"${problem.name}"`,
-    onSaved: () => page.toast("Saved.")
+    onSaved: () => page.toast("Saved."),
+    onceShown: { say: () => page.toast("Saved."), focus: CURSOR_STAYS }
   });
 }
 
@@ -443,7 +455,7 @@ function requestWorks(request, seasonId) {
 }
 
 /** Where to look first after a new row with no answer (CORE-6.25): the list is read again below. */
-const NEW_ROW_LOOK = "The list is read again: check it before adding it again.";
+const NEW_ROW_LOOK = "Check the list before adding it again.";
 
 async function saveOneRow(page, detail, from) {
   const {
@@ -516,6 +528,9 @@ async function saveOneRow(page, detail, from) {
         },
         readAgain: () => page.readSaved(from),
         nothingSaved: asksFirst,
+        // The table says it ("Cedar saved") and keeps the cursor on the row or its blank row when
+        // told (onDoneUnshown); here the rail's quiet Saved comes back.
+        onceShown: { say: () => markSaved(true), focus: CURSOR_STAYS },
         fallback: {
           notDone: page.notSaved([record], name),
           show: (words) => page.tellUndone(work, words)

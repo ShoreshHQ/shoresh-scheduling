@@ -475,6 +475,9 @@ describe("c-special-schedule", () => {
     expect(openPlan.mock.calls.length).toBe(reads + 1);
     expect(q(element, '[data-id="error"]')).toBeNull();
     expect(heard.changed).toBe(1);
+    expect(q(element, '[data-id="announce"]').textContent).toBe(
+      "Color War cleared"
+    );
   });
 
   it("CORE-6.44: an import done but not shown never says it wasn't imported, and the schedule is read again", async () => {
@@ -614,6 +617,23 @@ describe("c-special-schedule", () => {
       await flush();
       await flush();
       expect(q(element, '[data-id="form-name"]').value).toBe("Relays");
+    });
+
+    it("CORE-6.44: made after all: the cursor goes to + Period, once it can take it", async () => {
+      const { element } = await render(emptyEvent());
+      changeFrame.mockRejectedValue(NO_ANSWER);
+      const made = emptyEvent();
+      made.schedule.days[0].blocks = [block("b9", "Relays", "09:50", "11:20")];
+      openPlan.mockResolvedValue(made);
+      q(element, '[data-id="add-block"]').click();
+      await flush();
+      typeRelays(element);
+      q(element, '[data-id="form-save"]').click();
+      await flush();
+      await flush();
+      expect(element.shadowRoot.activeElement).toBe(
+        q(element, '[data-id="add-block"]')
+      );
     });
 
     it("CORE-6.44: the read failed too: the words are not given back to send again", async () => {

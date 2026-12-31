@@ -162,6 +162,16 @@ export function saveSeasonField(page, input) {
   saveForm(page, {
     save: seasonSave(page, record, seen, current),
     what: `${page.terms.sFirst("Season")} not saved.`,
+    // Said with the quiet "✓ Saved" beside the season; the cursor stays where the director put it.
+    onceShown: {
+      say: () => {
+        const mark = page.template.querySelector('[data-id="season-saved"]');
+        if (mark) {
+          mark.saved();
+        }
+      },
+      focus: () => {}
+    },
     changed: `the ${page.terms.sIn("Season")}`,
     onSaved: () => {
       if (!current()) {
@@ -217,6 +227,16 @@ export function saveSeasonChoice(page, field, value, errorKey) {
       current
     ),
     what: `${page.terms.sFirst("Season")} not saved.`,
+    // Said with the quiet "✓ Saved" beside the season; the cursor stays where the director put it.
+    onceShown: {
+      say: () => {
+        const mark = page.template.querySelector('[data-id="season-saved"]');
+        if (mark) {
+          mark.saved();
+        }
+      },
+      focus: () => {}
+    },
     changed: `the ${page.terms.sIn("Season")}`,
     onSaved: () => {
       if (current()) {
