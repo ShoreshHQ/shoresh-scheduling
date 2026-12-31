@@ -11,6 +11,7 @@ import forgetLearnedPattern from "@salesforce/apex/LearnedController.forgetLearn
 import installedVersion from "@salesforce/apex/AppVersion.installedVersion";
 import { savesTold } from "test-support/saves-told";
 import { flush } from "test-support/flush";
+import { press } from "test-support/press";
 
 jest.mock(
   "@salesforce/apex/AppVersion.installedVersion",
@@ -228,8 +229,7 @@ describe("c-learned: one row per answer", () => {
       "2"
     );
     serve([], [deleted, forgotten]);
-    $(element, '[data-id="forget"]').click();
-    await flush();
+    await press($(element, '[data-id="forget"]'));
     expect(forgetLearned).toHaveBeenCalledWith({
       campId: "a00",
       answerId: "2"
@@ -259,8 +259,7 @@ describe("c-learned: one row per answer", () => {
         })
       ]
     );
-    $(element, '[data-id="undo"]').click();
-    await flush();
+    await press($(element, '[data-id="undo"]'));
     expect(restoreLearned).toHaveBeenCalledWith({
       campId: "a00",
       answerId: "2"
@@ -321,8 +320,7 @@ describe("c-learned: one row per answer", () => {
       ],
       [answered, changed]
     );
-    $(element, '[data-id="save"]').click();
-    await flush();
+    await press($(element, '[data-id="save"]'));
     expect(changeLearned).toHaveBeenCalledWith({
       campId: "a00",
       answerId: "1",
@@ -349,8 +347,7 @@ describe("c-learned: one row per answer", () => {
         })
       ]
     );
-    $(element, '[data-id="undo"]').click();
-    await flush();
+    await press($(element, '[data-id="undo"]'));
     expect(undoChangeLearned).toHaveBeenCalledWith({
       campId: "a00",
       newId: "7",
@@ -375,8 +372,7 @@ describe("c-learned: one row per answer", () => {
       [],
       [event("e1", "forgotten", "kind|Lunch", "fixed", "2026-10-28", "1")]
     );
-    $(element, '[data-id="forget"]').click();
-    await flush();
+    await press($(element, '[data-id="forget"]'));
     expect($(element, '[data-id="undo"]')).not.toBeNull();
     element.active = false;
     element.active = true;
@@ -398,8 +394,7 @@ describe("c-learned: one row per answer", () => {
     await flush();
     changeLearnedIn.mockResolvedValue("7");
     serve([answer("7", "kind|Lunch", "fixed")], []);
-    $(element, '[data-id="save"]').click();
-    await flush();
+    await press($(element, '[data-id="save"]'));
     expect(changeLearnedIn).toHaveBeenCalledWith({
       seasonId: "s00",
       answerId: "1",
@@ -420,12 +415,10 @@ describe("c-learned: one row per answer", () => {
       [answer("7", "kind|Lunch", "fixed")],
       [event("e1", "changed", "kind|Lunch", "fixed", "2026-10-26", "7")]
     );
-    $(element, '[data-id="save"]').click();
-    await flush();
+    await press($(element, '[data-id="save"]'));
     undoChangeLearned.mockResolvedValue(false);
     serve([answer("8", "kind|Lunch", "recurring", "2026-10-27")]);
-    $(element, '[data-id="undo"]').click();
-    await flush();
+    await press($(element, '[data-id="undo"]'));
     expect($(element, '[data-id="said"]').textContent.trim()).toBe(
       "Someone else changed this just now. Showing the latest."
     );
@@ -440,12 +433,10 @@ describe("c-learned: one row per answer", () => {
       [],
       [event("e1", "forgotten", "kind|Lunch", "fixed", "2026-10-26", "1")]
     );
-    $(element, '[data-id="forget"]').click();
-    await flush();
+    await press($(element, '[data-id="forget"]'));
     restoreLearned.mockResolvedValue(false);
     serve([answer("5", "kind|Lunch", "activity", "2026-10-27")]);
-    $(element, '[data-id="undo"]').click();
-    await flush();
+    await press($(element, '[data-id="undo"]'));
     expect($(element, '[data-id="said"]').textContent.trim()).toBe(
       "Someone else changed this just now. Showing the latest."
     );
@@ -485,8 +476,7 @@ describe("c-learned: one row per answer", () => {
   it("keeps a refused Forget on the line with Try again", async () => {
     const element = await mount([answer("1", "kind|Lunch", "fixed")]);
     forgetLearned.mockRejectedValueOnce({ body: { message: "No access." } });
-    $(element, '[data-id="forget"]').click();
-    await flush();
+    await press($(element, '[data-id="forget"]'));
     expect($(element, '[data-id="row-error"]').textContent).toContain(
       "Couldn't save that. No access."
     );
@@ -495,8 +485,7 @@ describe("c-learned: one row per answer", () => {
       [],
       [event("e1", "forgotten", "kind|Lunch", "fixed", "2026-10-28", "1")]
     );
-    $(element, '[data-id="retry"]').click();
-    await flush();
+    await press($(element, '[data-id="retry"]'));
     expect(text(line(element), "how")).toBe("Asks first");
     // The screen-reader line says what forgetting really does.
     expect($(element, '[data-id="said"]').textContent.trim()).toBe(
@@ -504,12 +493,99 @@ describe("c-learned: one row per answer", () => {
     );
   });
 
+  // The kind first seen on Elective Seats' Clear (2026-12-30): Try again pressed again and refused
+  // again left the cursor on nothing, its Try again having been taken away while it ran.
+  it("CORE-6.43: a Forget refused, Try again pressed and refused again: the cursor is on the new Try again each time", async () => {
+    const element = await mount([answer("1", "kind|Lunch", "fixed")]);
+    forgetLearned.mockRejectedValue({ body: { message: "No access." } });
+    let at = await press($(element, '[data-id="forget"]'));
+    expect(at.dataset.id).toBe("retry");
+    at = await press(at);
+    expect(at.dataset.id).toBe("retry");
+    at = await press(at);
+    expect(at.dataset.id).toBe("retry");
+    expect(forgetLearned).toHaveBeenCalledTimes(3);
+    forgetLearned.mockResolvedValue(true);
+    serve(
+      [],
+      [event("e1", "forgotten", "kind|Lunch", "fixed", "2026-10-28", "1")]
+    );
+    at = await press(at);
+    expect(at.dataset.id).toBe("undo");
+  });
+
+  it("CORE-6.43: a Change refused keeps the editor, with the cursor on its Try again", async () => {
+    const element = await mount([answer("1", "kind|Lunch", "activity")]);
+    $(element, '[data-id="change"]').click();
+    await flush();
+    $$(element, '[data-id="choice"]')[0].click();
+    await flush();
+    changeLearned.mockRejectedValue({ body: { message: "No access." } });
+    let at = await press($(element, '[data-id="save"]'));
+    expect(at.dataset.id).toBe("retry");
+    at = await press(at);
+    expect(at.dataset.id).toBe("retry");
+    expect(changeLearned).toHaveBeenLastCalledWith({
+      campId: "a00",
+      answerId: "1",
+      answer: "fixed"
+    });
+  });
+
+  it("CORE-6.43: Forget keeps the cursor while it works, says Forgetting..., and ignores a second press", async () => {
+    const element = mount([answer("1", "kind|Lunch", "fixed")]);
+    const shown = await element;
+    let finish;
+    forgetLearned.mockReturnValueOnce(new Promise((r) => (finish = r)));
+    const forget = $(shown, '[data-id="forget"]');
+    forget.focus();
+    forget.click();
+    await flush();
+    expect(shown.shadowRoot.activeElement).toBe(forget);
+    expect(forget.disabled).toBe(false);
+    expect(forget.getAttribute("aria-disabled")).toBe("true");
+    expect(forget.textContent.trim()).toBe("Forgetting...");
+    forget.click();
+    await flush();
+    expect(forgetLearned).toHaveBeenCalledTimes(1);
+    serve(
+      [],
+      [event("e1", "forgotten", "kind|Lunch", "fixed", "2026-10-28", "1")]
+    );
+    finish(true);
+    await flush();
+    expect(shown.shadowRoot.activeElement.dataset.id).toBe("undo");
+  });
+
+  it("CORE-6.43: while one write on a line runs, its other buttons stay pressable but send nothing", async () => {
+    const element = await mount([answer("1", "kind|Lunch", "activity")]);
+    $(element, '[data-id="change"]').click();
+    await flush();
+    $$(element, '[data-id="choice"]')[0].click();
+    await flush();
+    changeLearned.mockResolvedValue("7");
+    serve(
+      [answer("7", "kind|Lunch", "fixed", "2026-10-26", { byYou: true })],
+      [event("e1", "changed", "kind|Lunch", "fixed", "2026-10-26", "7")]
+    );
+    await press($(element, '[data-id="save"]'));
+    undoChangeLearned.mockReturnValueOnce(new Promise(() => {}));
+    const undo = $(element, '[data-id="undo"]');
+    undo.focus();
+    undo.click();
+    await flush();
+    const forget = $(element, '[data-id="forget"]');
+    expect(forget.disabled).toBe(false);
+    forget.click();
+    await flush();
+    expect(forgetLearned).not.toHaveBeenCalled();
+  });
+
   it("CORE-6.39: a write is told to the page, with what to say if this screen goes", async () => {
     const element = await mount([answer("1", "kind|Lunch", "fixed")]);
     const told = savesTold(element);
     forgetLearned.mockReturnValueOnce(new Promise(() => {}));
-    $(element, '[data-id="forget"]').click();
-    await flush();
+    await press($(element, '[data-id="forget"]'));
     const [save] = told;
     expect(save.done(true)).toBe("Forgotten.");
     expect(save.failed({ body: { message: "Offline." } })).toBe(
@@ -531,8 +607,7 @@ describe("c-learned: one row per answer", () => {
         body: { message: "Disconnected or Canceled" }
       });
       const reads = getLearned.mock.calls.length;
-      $(element, '[data-id="forget"]').click();
-      await flush();
+      await press($(element, '[data-id="forget"]'));
       expect($(element, '[data-id="notice"]').textContent.trim()).toMatch(
         /^Shoresh can't tell whether your change was saved\. The list shows what Shoresh knows now: look at it before trying again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
       );
@@ -549,8 +624,7 @@ describe("c-learned: one row per answer", () => {
     const element = await mount([answer("1", "kind|Lunch", "fixed")]);
     forgetLearned.mockResolvedValue(false);
     serve([]);
-    $(element, '[data-id="forget"]').click();
-    await flush();
+    await press($(element, '[data-id="forget"]'));
     expect($(element, '[data-id="said"]').textContent.trim()).toBe(
       "Someone else changed this just now. Showing the latest."
     ); // The line it was on is gone: the cursor goes to the heading, not lost.
@@ -776,8 +850,7 @@ describe("patterns, and what Shoresh already knew", () => {
         li.dataset.line.startsWith("p:pattern:numbered") &&
         li.querySelector('[data-id="forget"]')
     );
-    numbered.querySelector('[data-id="forget"]').click();
-    await flush();
+    await press(numbered.querySelector('[data-id="forget"]'));
     expect(forgetLearnedPattern).toHaveBeenCalledWith({
       campId: "a00",
       template: "numbered",
@@ -797,8 +870,7 @@ describe("patterns, and what Shoresh already knew", () => {
     expect(element.shadowRoot.activeElement.dataset.id).toBe("undo");
     forgetLearned.mockResolvedValue(true);
     serve(lunches());
-    $(element, '[data-id="undo"]').click();
-    await flush();
+    await press($(element, '[data-id="undo"]'));
     expect(forgetLearned).toHaveBeenCalledWith({
       campId: "a00",
       answerId: "m1"
@@ -836,8 +908,7 @@ describe("patterns, and what Shoresh already knew", () => {
       .click();
     await flush();
     undoChangeLearned.mockResolvedValue(true);
-    $(element, '[data-id="undo"]').click();
-    await flush();
+    await press($(element, '[data-id="undo"]'));
     expect(undoChangeLearned).toHaveBeenCalledWith({
       campId: "a00",
       newId: "m2",

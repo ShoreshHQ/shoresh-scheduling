@@ -89,10 +89,11 @@
                   type="button"
                   class="scheduler-item link"
                   data-line={line.key}
+                  aria-busy={line.busy}
                   data-id="retry"
                   onclick={handleRetry}
                 >
-                  Try Again
+                  {line.retryText}
                 </button>
               </p>
             </template>
@@ -124,7 +125,6 @@
                       class="scheduler-item link"
                       aria-label={line.undoLabel}
                       aria-busy={line.busy}
-                      disabled={line.busy}
                       data-line={line.key}
                       data-id="undo"
                       onclick={handleUndo}
@@ -150,7 +150,6 @@
                       class="scheduler-item link"
                       aria-label={line.forgetLabel}
                       aria-busy={line.busy}
-                      disabled={line.busy}
                       data-line={line.key}
                       data-id="forget"
                       onclick={handleForget}
@@ -193,7 +192,6 @@
                       type="button"
                       class="scheduler-item scheduler-item_primary"
                       aria-busy={line.busy}
-                      disabled={line.busy}
                       data-line={line.key}
                       data-id="save"
                       onclick={handleSave}
