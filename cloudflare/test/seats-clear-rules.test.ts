@@ -13,7 +13,15 @@ import {
   type WeekPicture
 } from "../../screens/seats/clear.ts";
 import type { SeatWords } from "../../screens/seats/words.ts";
-import { heard, info, ONE, onWeekOne, TWO, words } from "./seats-saves-page.ts";
+import {
+  heard,
+  info,
+  ONE,
+  onWeekOne,
+  TWO,
+  viewOf,
+  words
+} from "./seats-saves-page.ts";
 
 const SUMMER = { id: "se1", name: "Summer 2027" };
 const [W1, W2] = [
@@ -273,6 +281,7 @@ async function clearing() {
       season: () => season,
       notDrawn: (error) => `Not drawn. ${String(error)}`,
       failed: (what, error, whether) => `${what} [${whether}] ${String(error)}`,
+      unshown: () => "Done, not shown.",
       sends: (sent, { work, done, failed }) => {
         elsewhere.push([work, done, failed("no")]);
         return sent;
@@ -552,4 +561,63 @@ describe("the season's picture", () => {
     await at.next("runs").answer([ONE, info("three", "w1")]);
     assert.deepEqual(at.panel()?.week, W1);
   });
+});
+
+describe("CORE-6.25: a Clear that was done, or may have been, is never said as not done", () => {
+  const unshown = { doneUnshown: true, cause: new Error("The read failed.") };
+  const spoken = (at: Awaited<ReturnType<typeof clearing>>) =>
+    JSON.stringify([at.told(), at.open.state]);
+
+  it("CORE-6.25: cleared, and the runs can't be read again: said as done, with no Try again", async () => {
+    const at = await clearing();
+    void at.clear.clear();
+    await at.next("clear").answer({ campers: 4 });
+    at.told();
+    await at.next("runs").fail("No.");
+    const { state } = at.open;
+    assert.equal(
+      state.is === "open" ? state.problem?.words : "",
+      "Done, not shown."
+    );
+  });
+  it("CORE-6.25: cleared, and the run shown next can't be read: said as done", async () => {
+    const at = await clearing();
+    void at.clear.clear();
+    await at.next("clear").answer({ campers: 4 });
+    await at.next("runs").answer([ONE]);
+    await at.next("run").fail("No.");
+    assert.ok(!spoken(at).includes("Couldn't open"), spoken(at));
+  });
+  it("CORE-6.25: the door says done, unshown: the panel closes and it is not offered again", async () => {
+    const at = await clearing();
+    void at.clear.clear();
+    at.told();
+    await at.next("clear").reject(unshown);
+    assert.equal(at.panel(), null);
+    assert.equal(at.shown(), null);
+    await at.next("runs").answer([TWO]);
+    for (const call of at.calls.splice(0)) {
+      await call.answer(viewOf(TWO));
+    }
+    const told = JSON.stringify(at.told());
+    assert.match(told, /Done, not shown\./);
+    assert.match(told, /"isDone":true/);
+    assert.doesNotMatch(told, /Nothing was cleared/);
+  });
+  for (const [name, answer] of [
+    ["nothing", null],
+    ["no counts", {}],
+    ["a word", "ok"]
+  ] as const) {
+    it(`CORE-6.25: an answer that can't be read (${name}): it says it can't tell, never nothing`, async () => {
+      const at = await clearing();
+      void at.clear.clear();
+      at.told();
+      await at.next("clear").answer(answer);
+      assert.match(
+        at.panel()?.problem ?? "",
+        /^Nothing was cleared\. \[these spots were cleared\] TypeError/
+      );
+    });
+  }
 });

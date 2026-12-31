@@ -45,3 +45,16 @@ export function changedSince(
 ): { readonly failure: Failure } {
   return { failure: { kind: "changedSince", problem: { ...about, says } } };
 }
+
+/**
+ * A save that was kept, whose screen then couldn't be read (CORE-6.25): the answer in place of what the
+ * screen would have shown. It is done, never a failure to make it, so it has no `kind` and no words.
+ */
+export type DoneUnshown = Readonly<{
+  doneUnshown: true;
+  /** What the read threw, for the console. */
+  cause: unknown;
+}>;
+
+export const isDoneUnshown = (answer: unknown): answer is DoneUnshown =>
+  typeof answer === "object" && answer !== null && "doneUnshown" in answer;
