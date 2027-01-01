@@ -39,15 +39,12 @@ Your brief says what to do; this says how. `VENTURE-RULES.md` and `CLAUDE.md` st
   one may run on GitHub.
 - When a change alters what another open branch's walk expects, walk the two joined before you say
   READY, and name the changed step in your report.
-- Plant mistakes only in a clean copy, one at a time, never in working files. Make the
-  copy with `mktemp -d`, never in a folder with a fixed name: helpers share one scratch folder. Run the
-  tests on the unplanted copy first; until they pass there, a "caught" proves nothing (2026-12-25: a
-  helper overwrote another's copy, and both had to plant again). Include kinds you
-  didn't think of while building: a time limit removed, a stale copy accepted, a name with markup in
-  it, a list or lock count that would pass empty. Report each as caught (by which test) or survived.
+- Plant by hand with `scripts/plant.mjs` (`--list` for several) and report its last line, which counts
+  them; Rust as `skills/engine-proof` says. Include kinds you didn't think of while building: a time
+  limit removed, a stale copy accepted, a name with markup in it, a list or lock count that would pass
+  empty.
 - Never a whole suite on the Mac by hand, unless a change really reaches everything: `npm run ready`
-  picks what yours reaches. Read the commit's own diff for anything planted before you commit
-  (2026-12-25, #839: a planted mistake was committed).
+  picks what yours reaches.
 - A reviewer doesn't rerun what the builder or GitHub ran. It reads their results and runs only its
   own planted mistakes, with the tests that should catch them.
 - A test that starts a program has a time limit, and stops the program before deleting its files,
@@ -72,13 +69,19 @@ Greg, 2026-12-30: each check runs once, and nothing goes to GitHub that could fa
 
 A slip seen twice gets a row; the middle column says what refuses it, and a row goes when its slip can't happen.
 
-| Slip                                                                                                                                  | What stops it                                                                                                | Left to you                                                               |
-| ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
-| A pipe hid a failed test's exit code (2026-12-31)                                                                                     | `heavy-lock.sh run` refuses a pipe without `set -o pipefail`                                                 | Read the result line too                                                  |
-| Shipping waited behind other jobs (three times on 2026-12-31)                                                                         | `heavy-lock.sh`: a `ship-` name goes first (`npm run ready` has its own name, so it does not)                | Name a job `ship-` only when it is shipping                               |
-| A list kept by hand fell behind (the connector's version, `api.md`'s statements)                                                      | `npm run ready` names a stale version first; lint refuses `api.md`, and `protocol-index.js --write` fills it |                                                                           |
-| Copies of the lock script disagreed about whose turn it was, and the Mac stood idle (found in review 2026-12-30; happened 2026-12-31) | `heavy-lock-run.test.js` puts an older copy and the new one in one line                                      | Give a job priority in its ticket; leave the turn rule alone              |
-| A claim passed on unchecked: "the test still passes", "that job is hung", a count (five on 2026-12-31)                                | Nothing can                                                                                                  | Run the test, then commit; give the result line, or say you didn't run it |
+| Slip                                                                                                                                  | What stops it                                                                                                                    | Left to you                                                                                               |
+| ------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| A pipe hid a failed test's exit code (2026-12-31)                                                                                     | `heavy-lock.sh run` refuses a pipe without `set -o pipefail`                                                                     | Read the result line too                                                                                  |
+| Shipping waited behind other jobs (three times on 2026-12-31)                                                                         | `heavy-lock.sh`: a `ship-` name goes first (`npm run ready` has its own name, so it does not)                                    | Name a job `ship-` only when it is shipping                                                               |
+| A list kept by hand fell behind (the connector's version, `api.md`'s statements)                                                      | `npm run ready` names a stale version first; lint refuses `api.md`, and `protocol-index.js --write` fills it                     |                                                                                                           |
+| Copies of the lock script disagreed about whose turn it was, and the Mac stood idle (found in review 2026-12-30; happened 2026-12-31) | `heavy-lock-run.test.js` puts an older copy and the new one in one line                                                          | Give a job priority in its ticket; leave the turn rule alone                                              |
+| Tests that can't fail: planted mistakes got past them in most reviews of 2026-12-31                                                   | `npm run ready -- --piece` tries machine-made ones and names each your tests miss; a test file whose tests are all skipped fails | For each it names: a test, or why no camp could tell                                                      |
+| A count of planted mistakes was wrong (four on 2026-12-31)                                                                            | `plant.mjs --list` and the machine-made run count their own                                                                      |                                                                                                           |
+| Only GitHub refused it (2027-01-01: tests filed under a helper, a proof Windows skips)                                                | `ready` holds the Worker's tests to GitHub's own proof (`ci-split.js`); `frontDoor.js` refuses a proof one system would skip     | What only Windows itself does                                                                             |
+| A second job under one name was refused in the background and noticed late (twice on 2027-01-01)                                      | `heavy-lock.sh run` queues it behind the first                                                                                   |                                                                                                           |
+| A test broke when only the wording changed                                                                                            | Lint (`held-words.js`) refuses a sentence held by two tests                                                                      | A short piece of one: check the kind or code of an answer instead                                         |
+| A new check had an easy way round (seven reviews, 2026-12-31 and 2027-01-01)                                                          | Nothing can                                                                                                                      | Before review, write the slip three other ways. Prefer one way in, a type, or the real proof to a pattern |
+| A claim passed on unchecked: "the test still passes", "that job is hung", a count (five on 2026-12-31)                                | Nothing can                                                                                                                      | Run the test, then commit; give the result line, or say you didn't run it                                 |
 
 ## Finishing
 
