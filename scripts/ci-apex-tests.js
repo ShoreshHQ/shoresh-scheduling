@@ -27,6 +27,8 @@ const { seenByApex } = require("./ci-pr-category");
 
 const CLASSES_DIR = "force-app/main/default/classes";
 const TRIGGERS_DIR = "force-app/main/default/triggers";
+// Past this a change is wide, and only a run of every class holds the coverage limits.
+const MAX_SELECTED = 40;
 
 // The Apex class that repeats each screen's rules (ci-pr-category.js lists the same screens; a test keeps them so).
 const MIRRORED_SCREENS = {
@@ -196,6 +198,11 @@ function select(files, classes, triggers = {}) {
   if (unreached) {
     return all(
       `no test class reaches ${unreached}, so it would be tested nowhere`
+    );
+  }
+  if (tests.length > MAX_SELECTED) {
+    return all(
+      `${tests.length} test classes reach the change (more than ${MAX_SELECTED})`
     );
   }
   return {
