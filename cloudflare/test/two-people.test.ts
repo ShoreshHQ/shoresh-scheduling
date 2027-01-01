@@ -787,6 +787,9 @@ describe("a camp put back under an open page", () => {
     await goBack("after-arming");
     await assert.rejects(old.rename(1, "Also mine"), isRefusedAsPutBack);
     assert.notEqual((await (await page()).groups())[1]?.name, "Also mine");
+    // Stopped for good: a save made since raises the revision past the old page's again.
+    await (await page()).rename(2, "Since");
+    await assert.rejects(old.rename(1, "Also mine"), isRefusedAsPutBack);
   });
 
   it("lets Undo last import take a special day away though the camp was put back since", async () => {
