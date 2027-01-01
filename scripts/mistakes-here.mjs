@@ -7,7 +7,7 @@
  *   node scripts/mistakes-here.mjs <base commit> [--most 20] [--minutes 12]
  *
  *   CAUGHT     a test failed twice with the mistake in, and passes without it
- *   SURVIVED   every test that reaches the line passed: add a test, or say in your report why no
+ *   SURVIVED   every quick test that loads or names the file passed: add a test, or say in your report why no
  *              camp could tell the difference
  *   TIMED OUT, NO VERDICT (failed only once)  nobody knows
  *
@@ -42,6 +42,7 @@ import {
 } from "./machine-mistakes.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ready = createRequire(import.meta.url)("./ready.js");
 const CODE = /\.(ts|[cm]?js)$/;
 const NOT_TRIED =
   /\.d\.ts$|(^|\/)(test|tests|__tests__|data|fixtures|node_modules)\/|^jest\/|\.config\.[cm]?js$/;
@@ -69,8 +70,7 @@ const TIMES = Object.assign(
     JSON.parse(readFileSync(path.join(HERE, "ci-test-times.json"), "utf8"))
   )
 );
-const secondsOf = (file, times) =>
-  times[file] ?? times[`cloudflare/${file}`] ?? 20;
+const secondsOf = (file, times) => times[file] ?? times[whole(file)] ?? 20;
 
 /** Test files in two groups, a minute's worth of the quickest first: most mistakes end there. */
 export function inTwo(files, times = TIMES) {
@@ -122,6 +122,8 @@ const git = (root, ...args) => {
   return ran.stdout;
 };
 
+const whole = (test) => `cloudflare/${test}`;
+
 /** The quick tests that reach a file: { runner, files }. */
 function reach(root, ts) {
   const worker = loadedByEach(ts, root);
@@ -133,10 +135,22 @@ function reach(root, ts) {
   );
   return (file) => {
     if (file.endsWith(".ts")) {
-      const files = [...worker]
-        .filter(([test, loads]) => loads.has(file) && !/strict/.test(test))
+      const loading = [...worker]
+        .filter(([, loads]) => loads.has(file))
         .map(([test]) => test);
-      return { runner: "node", files };
+      // The Worker's own code runs in a Worker, which no import shows: ready's pick for a piece.
+      const naming = ready
+        .pieceWorkerUnits([file], {
+          root,
+          tests: [...worker.keys()].map(whole)
+        })
+        .values()
+        .map((test) => path.posix.relative("cloudflare", test));
+      const files = [...new Set([...loading, ...naming])];
+      return {
+        runner: "node",
+        files: files.filter((test) => !/strict/.test(test))
+      };
     }
     const listed = spawnSync(
       path.join(root, "node_modules/.bin/jest"),
@@ -221,6 +235,10 @@ function sealedRun(cwd, folder, command, limit) {
           HOME: path.join(folder, "home"),
           // The turn was asked for above; from inside the sandbox its holder can't be seen.
           CI: "1",
+          // The Rust packages' licences are read from here; nothing can be written.
+          CARGO_HOME:
+            process.env.CARGO_HOME ??
+            path.join(process.env.HOME ?? "", ".cargo"),
           TZ: "UTC",
           LANG: "en_US.UTF-8"
         }
