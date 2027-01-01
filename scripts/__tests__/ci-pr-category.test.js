@@ -292,6 +292,8 @@ describe("ci-pr-category", () => {
       "jest.config.js.cls",
       "force-app/main/default/classes/__tests__/x.cls",
       "scripts.js",
+      "scripts/ci-once.js",
+      "scripts/apex-coverage-floors.json",
       ".github/pull_request_template.md"
     ]) {
       expect([f, category([f])]).toEqual([f, "full"]);

@@ -7,8 +7,9 @@
  *             those, so the check deploys to prove the source deploys, and runs no Apex tests.
  *             Except the screens in MIRRORED_SCREENS, whose rules Apex repeats, and the shared
  *             examples in APEX_READ_RESOURCES, which Apex tests read: those are `full`.
- * - `full`:   anything else (Apex, objects, fields, permission sets, CI, scripts, project
- *             config, or any path not listed below): deploy and every Apex test, as on main.
+ * - `full`:   anything else (Apex, objects, fields, permission sets, the org job's own files,
+ *             project config, or any path not listed below): deploy, and the Apex tests
+ *             ci-apex-tests.js picks, every one when in doubt.
  * When in doubt it says `full`: an unknown path, an empty file list, or a failed `git diff`.
  *
  * Usage: node scripts/ci-pr-category.js <base-ref>

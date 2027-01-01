@@ -228,6 +228,17 @@ describe("ci-apex-tests", () => {
     expect(select([], CLASSES).tests).toBe("all");
   });
 
+  it("more than 40 test classes runs everything", () => {
+    const many = { Core: "public class Core { }" };
+    for (let i = 0; i < 41; i++) {
+      many[`T${i}Test`] =
+        `@IsTest private class T${i}Test { @IsTest static void t() { Core c; } }`;
+    }
+    const r = select([`${DIR}/Core.cls`], many);
+    expect(r.tests).toBe("all");
+    expect(r.reason).toContain("41 test classes");
+  });
+
   // 2026-12-28: a batch with one class and the online app beside it ran all 261.
   it.each([
     "cloudflare/src/worker.ts",
