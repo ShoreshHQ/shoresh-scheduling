@@ -5,7 +5,7 @@ page over the made-up camp in the tab. Nothing here goes online.
 
 - `npm run app` (from `cloudflare/`) builds it and gives it out on this computer. It needs `npm ci` in
   the repo's own folder too, and the browser's core: `core/build-wasm.sh --features live --target-dir target/live`.
-- `npm run app:test` builds it and walks it in Chrome by mouse, keyboard and touch; any console error
+- `npm run app:test` builds it and walks it in Chrome by mouse and keyboard; any console error
   fails. `PICTURES=<folder>` keeps pictures. GitHub runs it for every change to a screen.
 
 `built/` has the open trial's own addresses, so it can go in the trial's place: `/try/` chooses a camp, with
@@ -45,8 +45,8 @@ What Salesforce would supply, and who does here:
   `../page/core-in-background.ts`), then it is stopped, and the next question gets a fresh one.
 - **Roots** shows its table at once and its elective seats when the core has counted them, or says on their card
   that they couldn't be read (`page/roots-seats.ts`, in the place of `roots/seats.js`).
-- **Dragging by finger:** `page/touch-drag.ts` makes a mouse's drag events, so no screen knows. No walk
-  drives it: walks are desktop only, no phones (Greg, 2026-11-10, 2026-12-30); 768 is the narrowest.
+- **Dragging by finger:** `page/touch-drag.ts` makes a mouse's drag events, so no screen knows. It serves
+  touch-screen laptops: `test/finger-walk.test.ts` (walks are desktop only; 768 is the narrowest).
 - **The oldest browsers it needs:** Chrome or Edge 117, Firefox 125, or Safari 17.4 (`Map.groupBy` and `popover`, the
   newest things we found it uses; MDN's tables, read 2026-12-25; not tried in ones that old).
 - **A narrow page:** the menu is closed to one row (`page/menu-row.ts`), so the screen comes first.
