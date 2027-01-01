@@ -438,6 +438,11 @@ describe("last year's schedules in Chrome", () => {
       );
       await resize(page, Zoom400);
       await picture(page, "narrow-answers");
+      const fileName = screen(page).locator('[data-id="file-name"]');
+      assert.ok(
+        await fileName.evaluate((one) => one.scrollWidth <= one.clientWidth),
+        "the file's name is cut"
+      );
       const answers = await screen(page)
         .locator(".options button.choice")
         .evaluateAll((all) =>

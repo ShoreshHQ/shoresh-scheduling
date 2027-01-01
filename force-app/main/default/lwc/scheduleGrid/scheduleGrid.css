@@ -361,8 +361,9 @@
       left: auto;
     }
 
-    /* In a sliver too narrow for them the words are cut at the cell's edge, never over the next. */
-    .cell_across:not(.cell_whole) .cell-inner {
+    /* In a sliver too narrow for them the words are cut at the cell's edge, never over the next.
+       Not while a cell pulses: the ring grows a little past it. */
+    .cell_across:not(.cell_whole, .cell_pulse, .cell_pulse2) .cell-inner {
       overflow-x: clip;
     }
   }

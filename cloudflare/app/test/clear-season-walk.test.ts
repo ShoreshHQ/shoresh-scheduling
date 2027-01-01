@@ -196,7 +196,6 @@ describe("Clear on a season of eight weeks, walked", () => {
             assert.ok(box !== null && box.x > name.x + name.width);
             assert.ok(box.x + box.width < area.x + area.width);
             const off = box.x + box.width / 2 - middle;
-            console.log("count off the middle", off);
             assert.ok(Math.abs(off) <= 8, `${String(off)} off the middle`);
           }
         };

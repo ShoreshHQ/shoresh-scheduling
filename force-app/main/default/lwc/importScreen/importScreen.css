@@ -190,6 +190,19 @@
     grid-template-columns: minmax(0, 1fr);
     row-gap: var(--scheduler-s1);
   }
+
+  .side_left {
+    flex-wrap: wrap;
+    flex-basis: 100%;
+  }
+
+  .file-name {
+    max-width: 100%;
+    height: auto;
+    line-height: 1.25;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }
 
 .n {
