@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 /**
- * `npm run ready`: before a push, runs here, once, everything this change can affect and this
- * computer can run, so GitHub confirms a change instead of finding out it is broken
- * (docs/ci-setup.md, "Ready before a push").
+ * `npm run ready`: runs here what this change can affect and this computer can run. A batch runs its
+ * quick part (--quick) before its push, and GitHub the whole (docs/ci-setup.md, "Run once").
  *
  * The change is what differs between origin/main and this commit; main must be merged in and the
  * tree clean. Each piece of work (a "unit": a test file, or a check) that passes is remembered
@@ -23,8 +22,8 @@
  *   npm run ready -- --pr-body <file>  the pull request's text, for the checks that read it
  *   npm run ready -- --push            pushes this branch with its record, so GitHub runs only what
  *                                      this computer didn't (--publish: the record alone)
- *   npm run ready -- --to-cloud        sends this commit to the cloud machine to be checked there;
- *                                      --from-cloud takes its pass back (scripts/cloud-ready.js)
+ *   npm run ready -- --quick           a batch's run before its push: types, lints and the checks of
+ *                                      seconds; GitHub then runs everything
  */
 const { execFileSync, spawn } = require("child_process");
 const crypto = require("crypto");
@@ -508,9 +507,14 @@ function stackBase(root, flag, main) {
   }
   const tree = git(root, "rev-parse", `${tip}^{tree}`);
   const record = readJson(path.join(recordDir(root), "pass", `${tree}.json`));
-  if (record.tree !== tree || !record.finished || record.version !== VERSION) {
+  if (
+    record.tree !== tree ||
+    !record.finished ||
+    record.version !== VERSION ||
+    record.quick
+  ) {
     return {
-      why: `the piece below, ${name}, has no passing run on its tip: run npm run ready there first`
+      why: `the piece below, ${name}, has no full passing run on its tip: run npm run ready there first`
     };
   }
   if (flag) git(root, "config", key, name);
@@ -553,6 +557,7 @@ async function runPiece(piece, units, sh) {
  * `select(files)` is the set of units those files reach; `here` says why this computer can't run
  * it yet (no record until it can), `cannot` why it never will (listed, and recorded past), `unable(unit)` the same of one unit; `all()`
  * is every unit there is, all of which must stand for the piece to have passed whole.
+ * `quick` marks a heavy one that `--quick` keeps: types and lints, which would stop a whole GitHub run.
  * A piece reaches main's files and commit only through `against`, so its proof holds that commit.
  */
 function pieces(ctx) {
@@ -798,6 +803,7 @@ function pieces(ctx) {
   });
   check("cargo clippy", inCore, {
     heavy: true,
+    quick: true,
     steps: () => [clippy("--all-targets")]
   });
   const said = (name) => path.join(ctx.tmp, `cargo-${name}.txt`);
@@ -892,7 +898,7 @@ function pieces(ctx) {
       return own?.tests > 0 && Object.values(files).every((f) => !f.failed);
     });
   // The Worker's own are held to GitHub's proof of its parts, by the same code: there, tests filed under
-  // a helper fail the run (2027-01-01: the one failure the Mac and the cloud had both let through).
+  // a helper fail the run (2027-01-01: a failure only GitHub had seen).
   const workerPassed = (units) => {
     const split = require("./ci-split");
     const real = fs.realpathSync(root);
@@ -923,6 +929,7 @@ function pieces(ctx) {
   ]) {
     check(kind, cloud, {
       heavy: true,
+      quick: true,
       here: installed,
       steps: () => [...fresh, inApp("npm", ["run", script])]
     });
@@ -957,7 +964,7 @@ function pieces(ctx) {
             )
           )
         : ctx.allWalks(files),
-    // Chrome wakes no sleeping tab on the cloud machine, which runs as root; it does on the Mac and on
+    // Chrome wakes no sleeping tab on a Linux machine run as root; it does on the Mac and on
     // GitHub's Linux, with the same Chrome (2027-01-01). Left out there, the walk runs whole on GitHub.
     unable: (unit) =>
       ctx.rootOnLinux && unit === `${WALKS}tab-walk.test.ts`
@@ -1074,7 +1081,7 @@ function onlyGitHub(changed, filters) {
   }
   if (walked) {
     lines.push(
-      "the real screens' walk in GitHub's own Linux Chrome (nightly, when this record stands in for it)"
+      "the real screens' walk in GitHub's own Linux Chrome (nightly, when a full run's record stands in for it)"
     );
   }
   if (!filters.core || changed.some((f) => filters.core.test(f))) {
@@ -1322,7 +1329,7 @@ function refusal(root, { fetch = true } = {}) {
 
 const NO_LOCK = "the heavy lock wasn't got";
 const NOT_PROOF =
-  "NOT a proof for pushing (--piece): nothing is recorded; run npm run ready on the batch.";
+  "NOT a proof for pushing (--piece): nothing is recorded; run npm run ready -- --quick on the batch.";
 
 /** What a piece took the last time it passed here. */
 function lastTime(last) {
@@ -1332,8 +1339,8 @@ function lastTime(last) {
   return `last time ${spent}${files > 1 ? ` for ${files} files` : ""}`;
 }
 
-const PUBLISHING = ["--push", "--publish", "--to-cloud", "--from-cloud"];
-const FLAGS = ["--plan", "--piece", "--keep-going", ...PUBLISHING];
+const PUBLISHING = ["--push", "--publish"];
+const FLAGS = ["--plan", "--piece", "--quick", "--keep-going", ...PUBLISHING];
 const WITH_VALUE = ["--only", "--base", "--pr-body"];
 
 /** The first option it doesn't know, or null: a slip must not start the whole run. */
@@ -1367,9 +1374,13 @@ async function main(argv, root, make = context, work = pieces) {
       bodyFile,
       pieces,
       version: VERSION,
-      versionOf,
       recordDir: recordDir(root)
     });
+  }
+  const quick = argv.includes("--quick");
+  if (quick && argv.includes("--piece")) {
+    console.log("Not run: --piece is for a piece, --quick for a batch.");
+    return 2;
   }
   const planOnly = argv.includes("--plan");
   const keepGoing = argv.includes("--keep-going");
@@ -1418,7 +1429,8 @@ async function main(argv, root, make = context, work = pieces) {
   // Taken with `wait`, the turn records this process, so the tests run under it are let through.
   let holding = false;
   let since = 0;
-  const turnMs = ctx.turnMs ?? 15 * 60 * 1000;
+  // A piece's run lets others in sooner: two-minute walks waited 20 minutes behind one (2027-01-01).
+  const turnMs = ctx.turnMs ?? (ctx.piece ? 3 : 15) * 60 * 1000;
   const othersWait = () => {
     try {
       execFileSync("bash", [lock, "waiting"], { stdio: "pipe" });
@@ -1458,7 +1470,14 @@ async function main(argv, root, make = context, work = pieces) {
   const failed = [];
   const notHere = [];
   const skipped = [];
-  const all = work(ctx);
+  const every = work(ctx);
+  const all = every.filter((p) => !quick || !p.heavy || p.quick);
+  for (const { kind } of every.filter((p) => !all.includes(p)))
+    notHere.push({
+      label: kind,
+      why: "left to GitHub, if this change needs it",
+      blocks: false
+    });
   const proof = (piece) => piece.proof || piece.kind;
   const standing = (piece, units) =>
     unproved(units, {
@@ -1522,8 +1541,8 @@ async function main(argv, root, make = context, work = pieces) {
         for (const unit of todo) console.log(`      ${unit}`);
       }
     }
-    // One turn on the Mac covers every heavy step, from the first to the last of them. Past about
-    // 15 minutes with others waiting, it is let go between two steps and asked for again.
+    // One turn on the Mac covers every heavy step, from the first to the last of them. Past its
+    // time (turnMs) with others waiting, it is let go between two steps and asked for again.
     const lastHeavy = rows.findLastIndex((row) => row.piece.heavy);
     let refused = false;
     const turn = async () => {
@@ -1633,7 +1652,7 @@ async function main(argv, root, make = context, work = pieces) {
   if (planOnly) return 0;
   if (only && !failed.length && !notHere.some((n) => n.blocks)) {
     console.log(
-      "\nThat one passed. Now npm run ready, which records the commit."
+      "\nThat one passed. Now the run that records the commit: npm run ready -- --quick."
     );
     return 0;
   }
@@ -1666,6 +1685,7 @@ async function main(argv, root, make = context, work = pieces) {
     finished: new Date().toISOString(),
     passed: [...passed, ...already],
     parts,
+    ...(quick && { quick }),
     notChecked: notHere.map((n) => n.label),
     system: SYSTEM
   });

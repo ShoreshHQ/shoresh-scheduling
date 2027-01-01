@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Runs every Apex test class in force-app, one class at a time and directly (synchronously),
+ * Runs every Apex test class in force-app, each on its own and directly (synchronously), one at a
+ * time or several side by side (--lanes <n>) (a class that doesn't pass beside others is run again alone),
  * then prints one line per class (with its seconds), a summary, and the code coverage of the
  * classes and triggers in force-app, read from the org's running totals after the last class.
  * Running every class, it first clears those totals (ApexCodeCoverageAggregate), so lines only an
@@ -17,7 +18,7 @@
  * test org, so a busy day used it up and every queued run failed. Direct single-class runs do
  * not count against it. See docs/ci-setup.md.
  *
- * Usage: node scripts/run-apex-tests.mjs [--target-org <alias>] [--class-names <A,B,...>]
+ * Usage: node scripts/run-apex-tests.mjs [--target-org <alias>] [--class-names <A,B,...>] [--lanes <n>]
  * --class-names runs only those classes (a pull request's pick, scripts/ci-apex-tests.js); then
  * coverage is shown but not required, since the classes not run count as 0%.
  * Exits 1 if no test class is found, any class fails, cannot run, or takes longer than 5
@@ -28,8 +29,9 @@
  * A class whose request got no answer (a dropped connection) is run again after the others, up to
  * twice, with a pause before each round; only then has it not run. With more than 5 such classes
  * none is run again. A query with no answer is asked
- * again the same way. Anything the org did answer, a failed test above all, is never run again for
- * this, and nor is a class that ran past the 5 minutes.
+ * again the same way. Anything the org did answer is never run again for this, and nor is a class
+ * that ran past the 5 minutes. Side by side, a class with a failed test is run once more, alone,
+ * after a pause, unless more than 10 failed.
  */
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -57,6 +59,10 @@ const orgArgs = orgIndex >= 0 ? ["--target-org", args[orgIndex + 1]] : [];
 const namesIndex = args.indexOf("--class-names");
 const only =
   namesIndex >= 0 ? args[namesIndex + 1].split(",").filter(Boolean) : null;
+
+const lanesIndex = args.indexOf("--lanes");
+const LANES =
+  lanesIndex >= 0 ? Math.max(1, Number(args[lanesIndex + 1]) || 1) : 1;
 
 /** Every file under a folder with one of the extensions. */
 function files(dir, extensions) {
@@ -669,7 +675,9 @@ await readNamespace();
 if (!only) {
   await clearCoverageTotals();
 }
-console.log(`Running ${classes.length} Apex test classes, one at a time:\n`);
+console.log(
+  `Running ${classes.length} Apex test classes, ${LANES > 1 ? `${LANES} side by side` : "one at a time"}:\n`
+);
 let ran = 0;
 let failedTests = 0;
 let failedClasses = 0;
@@ -714,12 +722,12 @@ function printFailed(others) {
 
 // Requests in a row that got no answer. The org may still be running such a class, and a test
 // run beside it could meet its locked rows and fail. So the first of a row is followed by a pause
-// (only the first: a lost network mustn't pause for every class), and the unanswered classes run
+// (only the first, or one per lane: a lost network mustn't pause for every class), and the unanswered classes run
 // again only after all the others, after another pause.
 let inARow = 0;
 
 async function timed(name) {
-  if (inARow === 1) {
+  if (inARow >= 1 && inARow <= LANES) {
     await pause(BUSY_WAIT_MS);
   }
   const started = Date.now();
@@ -729,13 +737,42 @@ async function timed(name) {
 }
 
 let unanswered = [];
-for (const name of classes) {
-  const { r, seconds } = await timed(name);
-  if (r.noAnswer) {
-    console.log(`WAIT  ${name.padEnd(36)} no answer after ${seconds} s`);
-    unanswered.push({ name, r, seconds });
-  } else {
-    record(name, r, seconds);
+// Classes with a failed test beside others: two at once can meet each other's locked rows. Each is run
+// again alone, and that result is the one that counts.
+const notAlone = [];
+const waiting = [...classes];
+async function lane() {
+  while (waiting.length > 0) {
+    const name = waiting.shift();
+    const { r, seconds } = await timed(name);
+    if (r.noAnswer) {
+      console.log(`WAIT  ${name.padEnd(36)} no answer after ${seconds} s`);
+      unanswered.push({ name, r, seconds });
+    } else if (r.failures.length > 0 && LANES > 1) {
+      console.log(
+        `ALONE ${name.padEnd(36)} ${r.line.padEnd(22)} ${seconds.padStart(6)} s, beside others: to be run again alone`
+      );
+      r.failures.forEach((f) => console.log(f));
+      notAlone.push({ name, r, seconds });
+    } else {
+      record(name, r, seconds);
+    }
+  }
+}
+await Promise.all(Array.from({ length: LANES }, lane));
+// More than these and it is the change, not the company: they stand as failed.
+const MOST_ALONE = 10;
+const passedAlone = [];
+if (notAlone.length > MOST_ALONE) {
+  notAlone.forEach(({ name, r, seconds }) => record(name, r, seconds));
+} else if (notAlone.length > 0) {
+  await pause(BUSY_WAIT_MS);
+  inARow = 0;
+  for (const { name } of notAlone) {
+    const { r, seconds } = await timed(name);
+    if (r.noAnswer) unanswered.push({ name, r, seconds });
+    else record(name, r, seconds, ", alone");
+    if (r.ok) passedAlone.push(name);
   }
 }
 if (unanswered.length > MOST_RUN_AGAIN) {
@@ -788,6 +825,9 @@ console.log(
   `\nSummary: ${classes.length - failedClasses}/${classes.length} classes passed, ` +
     `${ran} tests ran, ${failedTests} failed.`
 );
+if (passedAlone.length > 0) {
+  console.log(`Failed beside others, passed alone: ${passedAlone.join(", ")}.`);
+}
 if (ranAgain.length > 0) {
   console.log(`Ran again after no answer: ${ranAgain.join(", ")}.`);
 }

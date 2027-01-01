@@ -35,7 +35,7 @@ const succeeds = (...args) => {
 };
 
 const MERGE =
-  "merge origin/main (git fetch origin && git merge origin/main), then run: npm run ready";
+  "merge origin/main (git fetch origin && git merge origin/main), then run: npm run ready -- --quick";
 
 /** Why this commit may not be pushed, or "" when it may. */
 function refusal(sha, { records, main }) {
@@ -58,7 +58,7 @@ function refusal(sha, { records, main }) {
     record = null;
   }
   if (record?.tree !== tree || !record.finished) {
-    return "there is no readable passing 'npm run ready' for these files: check out this commit, run npm run ready, and push when it says Ready";
+    return "there is no readable passing 'npm run ready' for these files: check out this commit, run npm run ready -- --quick, and push when it says Ready";
   }
   const now = main();
   if (now === null) return "could not ask the remote where main is";

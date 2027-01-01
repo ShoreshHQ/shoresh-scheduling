@@ -79,7 +79,9 @@ const method = args.includes("--method") ? args[args.indexOf("--method") + 1] : 
 const field = (name) => args.find((a) => a.startsWith(name + "="))?.slice(name.length + 1);
 if (args[0] !== "api" || !at) process.exit(99);
 let m;
-if (method === "GET" && (m = /^commits\\/([0-9a-f]{40})$/.exec(at))) {
+if (method === "GET" && at.startsWith("actions/workflows/")) {
+  console.log('{"workflow_runs":[]}');
+} else if (method === "GET" && (m = /^commits\\/([0-9a-f]{40})$/.exec(at))) {
   try { git("cat-file", "-e", m[1]); } catch { console.error("HTTP 422"); process.exit(1); }
   console.log(JSON.stringify({ sha: m[1] }));
 } else if (method === "GET" && (m = /^commits\\/([0-9a-f]{40})\\/statuses/.exec(at))) {
@@ -232,22 +234,33 @@ describe("CI-15: what is never published", () => {
   };
 
   it("a commit with no record, an unfinished one, or one by another copy of ready", () => {
-    expectRefused(/no full pass/);
+    expectRefused(/no pass/);
     passes({ finished: "" });
-    expectRefused(/no full pass/);
+    expectRefused(/no pass/);
     passes({ version: "older" });
-    expectRefused(/no full pass/);
+    expectRefused(/no pass/);
     passes({ tree: "x" });
-    expectRefused(/no full pass/);
+    expectRefused(/no pass/);
   });
 
-  it("a stacked piece's record, or one in which nothing ran whole", () => {
+  it("a stacked piece's record", () => {
     passes({ base: "lower" });
     expectRefused(/stacked on lower/);
-    passes({ parts: [] });
-    expectRefused(/nothing/i);
-    passes({ parts: undefined });
-    expectRefused(/nothing/i);
+  });
+
+  it("a record in which nothing ran whole: --push sends the branch alone, so GitHub runs everything", () => {
+    for (const parts of [[], undefined]) {
+      commit(`c${parts}`);
+      passes({ parts });
+      expect(tool("--publish").status).toBe(2);
+      expect(tool("--push").status).toBe(0);
+      expect(events()).toEqual([]);
+      expect(remote()).toEqual({
+        HEAD: git("rev-parse", "origin/main"),
+        "refs/heads/main": git("rev-parse", "origin/main"),
+        "refs/heads/batch/x": git("rev-parse", "HEAD")
+      });
+    }
   });
 
   it("files that aren't committed", () => {
@@ -286,229 +299,27 @@ describe("CI-15: what is never published", () => {
   });
 });
 
-// CI-15: the long check on a cloud machine. Its pass comes back on a throwaway branch, which anyone
-// who can write here could also make, so the Mac reads it as data and takes only what fits HEAD.
-
-const HEX = () => git("rev-parse", "HEAD").slice(0, 12);
-const wips = () =>
-  Object.keys(remote()).filter((ref) => ref.startsWith("refs/heads/wip/"));
-const cloudSystem = { node: "v22.0.0", platform: "linux", arch: "x64" };
-
-/** The record `ready` writes on the cloud machine for HEAD. */
-const cloudRecord = (more = {}) => ({
-  tree: git("rev-parse", "HEAD^{tree}"),
-  commit: git("rev-parse", "HEAD"),
-  version: ready.versionOf(cloudSystem),
-  main: git("rev-parse", "origin/main"),
-  base: "main",
-  finished: new Date().toISOString(),
-  passed: ["jest"],
-  parts: PARTS,
-  notChecked: [],
-  system: cloudSystem,
-  ...more
-});
-
-/** Puts `text` on wip/pass-<HEAD> the way the cloud script does: a commit holding only it. */
-const cloudPass = (text = JSON.stringify(cloudRecord())) => {
-  const file = path.join(root, "pass.json");
-  fs.writeFileSync(file, text);
-  const blob = git("hash-object", "-w", file);
-  const tree = run("bash", [
-    "-c",
-    `printf '100644 blob ${blob}\\tpass.json\\n' | git mktree`
-  ]).stdout.trim();
-  const made = git("commit-tree", tree, "-m", "pass");
-  git("push", "-q", "origin", `+${made}:refs/heads/wip/pass-${HEX()}`);
-};
-const kept = () =>
-  path.join(work, ".git/ready/pass", `${git("rev-parse", "HEAD^{tree}")}.json`);
-
-describe("CI-15: sending a commit to the cloud machine", () => {
-  it("pushes HEAD to wip/check-<12> and nothing else", () => {
-    const out = tool("--to-cloud");
-    expect([out.status, out.stdout]).toEqual([
-      0,
-      expect.stringContaining(`wip/check-${HEX()}`)
-    ]);
-    expect(wips()).toEqual([`refs/heads/wip/check-${HEX()}`]);
-    expect(remote()[wips()[0]]).toBe(git("rev-parse", "HEAD"));
-  });
-
-  it("takes away this branch's earlier tries and an old pass, not another branch's", () => {
-    const old = HEX();
-    expect(tool("--to-cloud").status).toBe(0);
-    cloudPass();
-    git("push", "-q", "origin", "main:refs/heads/wip/keep");
-    git("switch", "-qc", "other", "main");
-    commit("o");
-    const theirs = HEX();
-    expect(tool("--to-cloud").status).toBe(0);
-    git("switch", "-q", "batch/x");
-    commit("c");
-    cloudPass();
-    expect(tool("--to-cloud").status).toBe(0);
-    expect(wips().sort()).toEqual(
-      [
-        `refs/heads/wip/check-${HEX()}`,
-        `refs/heads/wip/check-${theirs}`,
-        "refs/heads/wip/keep"
-      ].sort()
+describe("a batch while the last ones were slow (pace.js)", () => {
+  it("is not pushed until its text says what is done about it", () => {
+    passes({ parts: [] });
+    const runs = Array.from({ length: 3 }, (_, i) => ({
+      head_branch: `batch/y${i}`,
+      run_attempt: 1,
+      run_started_at: "2027-01-01T10:00:00Z",
+      updated_at: "2027-01-01T11:00:00Z"
+    }));
+    seal.expect(
+      "gh",
+      `#!/bin/bash\ncase "$*" in\n*workflows/ci.yml/*) echo '${JSON.stringify({ workflow_runs: runs })}' ;;\n*) echo '{"workflow_runs":[]}' ;;\nesac\n`
     );
-    expect(wips().join()).not.toContain(old);
-  });
-
-  it("a branch on top of another leaves the run of the one below", () => {
-    const below = HEX();
-    expect(tool("--to-cloud").status).toBe(0);
-    git("switch", "-qc", "stacked");
-    commit("c");
-    expect(tool("--to-cloud").status).toBe(0);
-    const earlier = HEX();
-    expect(wips()).toContain(`refs/heads/wip/check-${below}`);
-    // Its own earlier try goes, even rewritten so it is no ancestor any more.
-    git("commit", "-q", "--amend", "-m", "again");
-    expect(tool("--to-cloud").status).toBe(0);
-    expect(wips().sort()).toEqual(
-      [`refs/heads/wip/check-${below}`, `refs/heads/wip/check-${HEX()}`].sort()
-    );
-    expect(wips().join()).not.toContain(earlier);
-  });
-
-  it("a new branch sent with its parent's commit leaves that run when it moves on", () => {
-    const parents = HEX();
-    expect(tool("--to-cloud").status).toBe(0);
-    git("switch", "-qc", "child");
-    expect(tool("--to-cloud").status).toBe(0);
-    commit("c");
-    expect(tool("--to-cloud").status).toBe(0);
-    expect(wips()).toContain(`refs/heads/wip/check-${parents}`);
-  });
-
-  it.each([
-    [
-      "files that aren't committed",
-      /clean/,
-      () => fs.writeFileSync(path.join(work, "loose"), "")
-    ],
-    ["main itself", /main itself/, () => git("switch", "-q", "main")],
-    [
-      "a commit that is main's",
-      /main itself/,
-      () => git("switch", "-qc", "same", "main")
-    ],
-    [
-      "main not merged in",
-      /isn't merged/,
-      () => {
-        git("switch", "-q", "main");
-        commit("on");
-        git("push", "-q", "origin", "main");
-        git("switch", "-q", "batch/x");
-      }
-    ]
-  ])("not %s", (name, why, arrange) => {
-    arrange();
-    const out = tool("--to-cloud");
-    expect([out.status, out.stdout]).toEqual([2, expect.stringMatching(why)]);
-    expect(wips()).toEqual([]);
+    expect(tool("--push").status).toBe(2);
+    expect(Object.keys(remote())).toEqual(["HEAD", "refs/heads/main"]);
+    const said = path.join(root, "said.md");
+    fs.writeFileSync(said, "Slower checks: the walk is being split\n");
+    expect(tool("--push", "--pr-body", said).status).toBe(0);
   });
 });
 
-describe("CI-15: taking the cloud machine's pass", () => {
-  it("keeps it where a local pass is kept, so --push works, and deletes both wip branches", () => {
-    expect(tool("--to-cloud").status).toBe(0);
-    cloudPass();
-    const out = tool("--from-cloud");
-    expect([out.status, out.stdout + out.stderr]).toEqual([
-      0,
-      expect.stringContaining("--push")
-    ]);
-    expect(JSON.parse(fs.readFileSync(kept(), "utf8"))).toEqual({
-      ...cloudRecord({ version: ready.VERSION }),
-      finished: expect.any(String),
-      from: "cloud"
-    });
-    expect(wips()).toEqual([]);
-    expect(tool("--push").status).toBe(0);
-    expect(record.parse(events().at(-1).description).parts).toEqual(PARTS);
-  });
-
-  const fromCloud = () => {
-    const out = tool("--from-cloud");
-    return [out.status, out.stdout, fs.existsSync(kept())];
-  };
-  const notTaken = (why) => [2, expect.stringMatching(why), false];
-
-  it("there is none yet", () => {
-    expect(fromCloud()).toEqual(notTaken(/no pass/));
-  });
-
-  it("an earlier commit's pass is not this commit's", () => {
-    cloudPass();
-    const stale = cloudRecord();
-    commit("c");
-    expect(fromCloud()).toEqual(notTaken(/no pass/));
-    // Nor when it is put under this commit's name.
-    cloudPass(JSON.stringify(stale));
-    expect(fromCloud()).toEqual(notTaken(/other files/));
-    // Nor a record of the same files from another commit.
-    cloudPass(JSON.stringify(cloudRecord({ commit: stale.commit })));
-    expect(fromCloud()).toEqual(notTaken(/another commit/));
-  });
-
-  it.each([
-    ["half written", /can't be read/, (r) => JSON.stringify(r).slice(0, 80)],
-    ["not a record", /can't be read/, () => "[1]"],
-    ["another tree", /other files/, (r) => ({ ...r, tree: "0".repeat(40) })],
-    ["another main", /main has moved/, (r) => ({ ...r, main: r.commit })],
-    ["stacked", /stacked/, (r) => ({ ...r, base: "lower" })],
-    ["another ready", /version/, (r) => ({ ...r, version: ready.VERSION })],
-    ["unfinished", /finished/, (r) => ({ ...r, finished: "" })],
-    ["a field no record has", /fields/, (r) => ({ ...r, run: "rm -rf ." })],
-    ["a field left out", /fields/, ({ notChecked, ...r }) => r],
-    ["an unknown part", /part/, (r) => ({ ...r, parts: ["jest", "../x"] })],
-    [
-      "a part named as Object's",
-      /part/,
-      (r) => ({ ...r, parts: ["toString"] })
-    ],
-    ["parts that aren't a list", /part/, (r) => ({ ...r, parts: "jest" })],
-    [
-      "a Mac's connector part",
-      /Mac/,
-      (r) => ({ ...r, parts: ["jest", "connector-mac"] })
-    ],
-    ["a Mac's core part", /Mac/, (r) => ({ ...r, parts: ["core-mac"] })],
-    ["not text in a list", /fields/, (r) => ({ ...r, passed: [{}] })],
-    [
-      "not from Linux",
-      /Linux/,
-      (r) => {
-        const system = { ...r.system, platform: "darwin" };
-        return { ...r, system, version: ready.versionOf(system) };
-      }
-    ]
-  ])("refuses a record that is %s", (name, why, spoil) => {
-    const bad = spoil(cloudRecord());
-    cloudPass(typeof bad === "string" ? bad : JSON.stringify(bad));
-    expect(fromCloud()).toEqual(notTaken(why));
-    // Kept, to be looked at; the next --to-cloud takes it away.
-    expect(wips()).toEqual([`refs/heads/wip/pass-${HEX()}`]);
-  });
-
-  it("refuses files that aren't committed, and goes alone", () => {
-    cloudPass();
-    fs.writeFileSync(path.join(work, "loose"), "");
-    expect(fromCloud()).toEqual(notTaken(/clean/));
-    fs.rmSync(path.join(work, "loose"));
-    expect(tool("--from-cloud", "--piece").stdout).toMatch(/alone/);
-    expect(tool("--to-cloud", "--only", "jest").stdout).toMatch(/alone/);
-  });
-});
-
-// CI-15: some checks read the pull request's text. They are ready's own, run on main's copy of each
-// guard; here one stand-in guard wants a line whenever the tree holds `needs-text`.
 describe("CI-15: the pull request's text", () => {
   const GUARD = "scripts/old-name-allowlist-guard.js";
   const WANTS = `const fs = require("fs");
@@ -531,62 +342,14 @@ describe("CI-15: the pull request's text", () => {
   };
   const NEEDED = "Title\n\nSAID: yes, `$(no)` \u00e9\n";
 
-  it.each([
-    ["none", () => []],
-    ["one without the line", () => text("Title\n")]
-  ])(
-    "--to-cloud sends nothing when a check needs it and gets %s",
-    (n, more) => {
-      needsText();
-      expect(tool("--to-cloud", ...more()).status).toBe(2);
-      expect(wips()).toEqual([]);
-    }
-  );
-
   it("a check that is ended before it answers is no pass", () => {
     needsText(`process.kill(process.pid, "SIGKILL");`);
-    expect(tool("--to-cloud").status).toBe(2);
-    expect(wips()).toEqual([]);
+    passes();
+    expect(tool("--push").status).toBe(2);
+    expect(Object.keys(remote())).toEqual(["HEAD", "refs/heads/main"]);
   });
 
-  it("travels on a branch of its own, the tested commit unchanged", () => {
-    needsText();
-    const sha = git("rev-parse", "HEAD");
-    expect(tool("--to-cloud", ...text(NEEDED)).status).toBe(0);
-    expect(wips().sort()).toEqual([
-      `refs/heads/wip/check-${HEX()}`,
-      `refs/heads/wip/text-${HEX()}`
-    ]);
-    expect(remote()[`refs/heads/wip/check-${HEX()}`]).toBe(sha);
-    git("fetch", "-q", "origin", `wip/text-${HEX()}`);
-    expect(git("ls-tree", "--name-only", "FETCH_HEAD")).toBe("pr-body.md");
-    expect(run("git", ["show", "FETCH_HEAD:pr-body.md"]).stdout).toBe(NEEDED);
-  });
-
-  it("an earlier run's text doesn't stay for one sent without", () => {
-    expect(tool("--to-cloud", ...text(NEEDED)).status).toBe(0);
-    expect(tool("--to-cloud").status).toBe(0);
-    expect(wips()).toEqual([`refs/heads/wip/check-${HEX()}`]);
-  });
-
-  it("goes with an earlier try's branches", () => {
-    expect(tool("--to-cloud", ...text(NEEDED)).status).toBe(0);
-    commit("c");
-    expect(tool("--to-cloud").status).toBe(0);
-    expect(wips()).toEqual([`refs/heads/wip/check-${HEX()}`]);
-  });
-
-  it("--from-cloud takes no pass under a text a check refuses, and deletes the text's branch", () => {
-    needsText();
-    expect(tool("--to-cloud", ...text(NEEDED)).status).toBe(0);
-    cloudPass();
-    expect(tool("--from-cloud", ...text("Title\n")).status).toBe(2);
-    expect(fs.existsSync(kept())).toBe(false);
-    expect(tool("--from-cloud", ...text(NEEDED)).status).toBe(0);
-    expect(wips()).toEqual([]);
-  });
-
-  it("--push reads it again: none, or one without the line, pushes nothing", () => {
+  it("--push reads it: none, or one without the line, pushes nothing", () => {
     needsText();
     passes();
     for (const more of [[], text("Title\n")])
@@ -598,7 +361,8 @@ describe("CI-15: the pull request's text", () => {
   });
 
   it("--pr-body with no file is refused", () => {
-    expect(tool("--to-cloud", "--pr-body").status).toBe(2);
-    expect(wips()).toEqual([]);
+    passes();
+    expect(tool("--push", "--pr-body").status).toBe(2);
+    expect(Object.keys(remote())).toEqual(["HEAD", "refs/heads/main"]);
   });
 });

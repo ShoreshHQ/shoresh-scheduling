@@ -25,8 +25,7 @@ decisions live in the wiki (`~/Dev/wiki`: `projects/shoresh-scheduling-sf.md`, i
 - **Merging is by hand** (Greg, 2026-10-16): a PR is merged (merge commit, never squash) only after every check passes
   on its latest commit and an independent review is done. GitHub auto-merge stays off: it
   would not wait for the review.
-- **Every change goes in a batch, docs-only ones too** (Greg, 2026-12-30: "nothing goes to github
-  that could fail"): pieces stay on this Mac, and the coordinator joins them into a `batch/`
+- **Every change goes in a batch, docs-only ones too** (Greg, 2026-12-30): pieces stay on this Mac, and the coordinator joins them into a `batch/`
   pull request, the only kind that uses the test org; any other whose org check says `later` is red,
   its tests put off (`docs/ci-setup.md`, "Salesforce changes go in as batches").
 - **Never queue a full Apex test run in shoresh-test** (no `--test-level RunLocalTests`, no

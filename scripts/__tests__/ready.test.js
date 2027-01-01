@@ -633,6 +633,16 @@ describe("CI-13: before a push, whole suites, as GitHub runs them (2026-12-31)",
     ]);
   });
 
+  it("--quick keeps the types and lints, and no long suite", () => {
+    runs(false, "jest", "docs/x.md");
+    const kept = kinds[0].filter((p) => p.heavy && p.quick).map((p) => p.kind);
+    expect(kept).toEqual([
+      "cargo clippy",
+      "cloudflare types",
+      "cloudflare lint"
+    ]);
+  });
+
   it("leaves out the walk of sleeping tabs only on Linux as root, and no other walk", () => {
     const left = (rootOnLinux) => {
       const ctx = ready.context(ROOT, "HEAD", "");
@@ -721,6 +731,7 @@ describe("CI-13: an option it doesn't know", () => {
       [],
       ["--plan"],
       ["--piece"],
+      ["--quick"],
       ["--keep-going"],
       ["--only", "jest"],
       ["--base", "ci/once-only"],
@@ -752,6 +763,20 @@ describe("CI-13: when a pass is recorded", () => {
       turnMs: process.env.TURN_MS ? Number(process.env.TURN_MS) : undefined,
       ...ready.runner(process.cwd())
     });
+    // Every command seems to have taken this many minutes.
+    const realNow = Date.now, realSh = (...a) => ctx.realSh(...a);
+    let passedBy = 0;
+    Date.now = () => realNow() + passedBy;
+    const timed = (root, main, prBody) => {
+      make(root, main, prBody);
+      ctx.realSh = ctx.sh;
+      ctx.sh = async (...a) => {
+        const ok = await realSh(...a);
+        passedBy += Number(process.env.STEP_MINUTES || 0) * 60000;
+        return ok;
+      };
+      return ctx;
+    };
     const node = (code) => ["node", ["-e", code]];
     // Marks are split in two, so the command's own echo can't stand in for its output.
     const say = (what, code = "") => node("console.log('R' + 'AN " + what + "');" +
@@ -777,7 +802,7 @@ describe("CI-13: when a pass is recorded", () => {
         unable: (u) => mode === "parts-unable" && u === "w2" ? "no such tab" : "",
         each: (u) => say("walk-" + u, mode === "parts-fail" && u === "w2" ? "process.exit(1)" : "") }),
       piece("cargo fmt", { all: () => new Set(["cargo fmt"]) }),
-      piece("cargo clippy", { all: () => new Set(["cargo clippy"]) }),
+      piece("cargo clippy", { quick: true, all: () => new Set(["cargo clippy"]) }),
       ...(chosen("CARGO").length ? [piece("cargo test", { all: () => new Set(["cargo test"]) })] : [])
     ];
     // The real check of the coverage floors, in a small repository that holds what it reads.
@@ -816,7 +841,7 @@ describe("CI-13: when a pass is recorded", () => {
         each: (u) => say("file-" + u, mode === "part" && u === "y" ? "process.exit(1)" : "")
       })
     ];
-    ready.main(process.argv.slice(4), process.cwd(), make, work).then((c) => process.exit(c));
+    ready.main(process.argv.slice(4), process.cwd(), timed, work).then((c) => process.exit(c));
   `;
   let root;
   let work;
@@ -942,6 +967,33 @@ describe("CI-13: when a pass is recorded", () => {
       arch: process.arch
     });
     expect(saved.version).toBe(ready.versionOf(saved.system));
+  });
+
+  it("--quick leaves the long groups to GitHub, and its record claims none of them", () => {
+    const more = {
+      PICKED: "w1,w2",
+      CARGO: "yes",
+      HEAVY: "walk,cargo clippy,cargo test"
+    };
+    const out = drive("parts", "--quick", { env: more });
+    expect(out.status).toBe(0);
+    expect(out.stdout).not.toContain("RAN walk");
+    const file = path.join(
+      work,
+      ".git/ready/pass",
+      `${git("rev-parse", "HEAD^{tree}")}.json`
+    );
+    const saved = JSON.parse(fs.readFileSync(file, "utf8"));
+    expect([saved.passed, saved.parts, saved.notChecked]).toEqual([
+      ["cargo fmt", "cargo clippy"],
+      [],
+      ["walk", "cargo test"]
+    ]);
+  });
+
+  it("--quick isn't taken for a piece's run", () => {
+    expect(drive("parts", "--quick", "--piece").status).toBe(2);
+    expect(record()).toBe(false);
   });
 
   it("lists one walk this machine can't do, and leaves the whole walk to GitHub", () => {
@@ -1242,6 +1294,26 @@ describe("CI-13: when a pass is recorded", () => {
       ]);
     });
 
+    it("a piece's run lets a waiting job in after 4 minutes, a batch's doesn't yet", () => {
+      const joinedAgain = (...argv) => {
+        const { log } = turn(
+          "pass",
+          "second,files",
+          { STEP_MINUTES: "4" },
+          ...argv
+        );
+        fs.rmSync(path.join(work, ".git/ready"), {
+          recursive: true,
+          force: true
+        });
+        return log
+          .slice(log.indexOf("second"), log.indexOf("file-x"))
+          .includes("wait");
+      };
+      expect(joinedAgain("--piece")).toBe(true);
+      expect(joinedAgain()).toBe(false);
+    });
+
     it("past its time, keeps the turn while nobody waits", () => {
       const { log } = turn("pass", "second,files", {
         TURN_MS: "0",
@@ -1488,6 +1560,11 @@ describe("CI-13: when a pass is recorded", () => {
     const before = drive("pass", "--base", "lower");
     expect(before.status).toBe(2);
     expect(before.stdout).toContain("run npm run ready there first");
+    // A quick run below leaves its long suites to GitHub, so nothing may stand on it.
+    git("switch", "-q", "lower");
+    expect(drive("pass", "--quick").status).toBe(0);
+    git("switch", "-q", "upper");
+    expect(drive("pass", "--base", "lower").status).toBe(2);
     git("switch", "-q", "lower");
     expect(drive("pass").status).toBe(0);
     git("switch", "-q", "upper");
