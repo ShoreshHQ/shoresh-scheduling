@@ -8,6 +8,7 @@ const os = require("os");
 const path = require("path");
 
 const SCRIPT = path.join(__dirname, "..", "mistakes-here.mjs");
+const LOCK = path.join(__dirname, "../../skills/helper-brief/heavy-lock.sh");
 const PACKAGES = fs.realpathSync(path.join(__dirname, "../../node_modules"));
 const onMac = process.platform === "darwin" ? describe : describe.skip;
 
@@ -78,11 +79,16 @@ onMac("machine-made mistakes on this Mac", () => {
       "connect/a.js": big,
       "connect/__tests__/a.test.js": asks("big(6)", "!big(5)"),
       "connect/__tests__/b.test.js":
-        'require("../a");\nit("always", () => { throw new Error("no"); });\n'
+        'require("../a");\nit("always", () => { throw "the odd reason"; });\n',
+      "connect/__tests__/c.test.js": `require("../a");\nit("needs a turn", () => {
+  require("child_process").execFileSync("bash", [${JSON.stringify(LOCK)}, "mine"]);\n});\n`
     });
     const did = go();
     expect(did.stdout).toContain("tried 3 of the 3 possible: CAUGHT 3.");
-    expect(did.stdout).toMatch(/NOT ASKED {2}connect\/__tests__\/b\.test\.js/);
+    expect(did.stdout).toMatch(
+      /NOT ASKED {2}connect\/__tests__\/b\.test\.js.*without a mistake: \S/
+    );
+    expect(did.stdout).not.toMatch(/NOT ASKED {2}connect\/__tests__\/c/);
   }, 90000);
 
   it("asks the tests that start a script by its name, and names a file no test reaches", () => {

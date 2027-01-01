@@ -160,6 +160,8 @@ function sealedRun(cwd, folder, command, limit) {
           PATH: process.env.PATH,
           TMPDIR: process.env.TMPDIR ?? "/tmp",
           HOME: path.join(folder, "home"),
+          // The turn was asked for above; from inside the sandbox its holder can't be seen.
+          CI: "1",
           TZ: "UTC",
           LANG: "en_US.UTF-8"
         }
@@ -240,15 +242,14 @@ async function askAll(folder, { runner, files }, limit, first) {
 }
 
 /** What a failure said, as either runner writes it, on one line. */
-const whyIn = (said) =>
-  (
-    said.match(
-      /^.*(Error\b|expect\(|Expected|Received|EPERM|not permitted).*$/gm
-    ) ?? []
-  )
-    .slice(0, 3)
-    .map((line) => line.trim())
-    .join("; ");
+const whyIn = (said) => {
+  const lines = said.split("\n").map((line) => line.trim());
+  const telling = lines.filter((line) =>
+    /Error\b|expect\(|Expected|Received|EPERM|not permitted/.test(line)
+  );
+  const last = lines.filter(Boolean).slice(-1);
+  return (telling.length ? telling : last).slice(0, 3).join("; ");
+};
 
 async function main(argv, root = process.cwd()) {
   const { base, most, minutes } = readArgs(argv);
