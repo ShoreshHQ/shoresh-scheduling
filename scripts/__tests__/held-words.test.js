@@ -174,6 +174,109 @@ describe("held words", () => {
     expect(run(files)).toEqual([]);
   });
 
+  const two = (top, use) => ({
+    "app/__tests__/a.test.js": `${top}\n${testWith(use, use)}`
+  });
+
+  it.each([
+    ["an arrow at the top", "const said = () => W;"],
+    [
+      "a function expression at the top",
+      "const said = function () { return W; };"
+    ],
+    ["a function at the top", "function said() { return W; }"],
+    ["a getter", "const o = { get said() { return W; } };"],
+    ["a method on the words", "const said = () => W.trim();"],
+    ["a function returning a constant", "const S = W;\nconst said = () => S;"],
+    [
+      "a function returning another's answer",
+      "function one() { return W; }\nconst said = () => one();"
+    ],
+    ["a function returning one of two", "const said = (n) => (n ? W : null);"],
+    [
+      "a function inside a describe",
+      'describe("d", () => { const said = () => W; });'
+    ]
+  ])("counts the tests that get words from %s", (name, top) => {
+    const use = name === "a getter" ? "f(o.said);" : "f(said());";
+    const source = two(top.replaceAll("W", words), use);
+    if (name.includes("describe")) {
+      const inside = `describe("d", () => { const said = () => ${words};\n${testWith(use, use)} });`;
+      source["app/__tests__/a.test.js"] = inside;
+    }
+    expect(run(source)).toHaveLength(1);
+  });
+
+  it.each([
+    ["an arrow", "export const said = () => W;"],
+    ["a function", "export function said() { return W; }"]
+  ])(
+    "counts two test files that get words from a shared %s",
+    (name, helper) => {
+      const test = `import { said } from "./h.js";\n${testWith("f(said());")}`;
+      const files = {
+        "app/__tests__/h.js": helper.replace("W", words),
+        "app/__tests__/a.test.js": test,
+        "app/__tests__/b.test.js": test
+      };
+      expect(run(files)).toHaveLength(1);
+    }
+  );
+
+  it("counts a CommonJS object's method that returns words", () => {
+    const test = `const h = require("./h.js");\n${testWith("f(h.said());")}`;
+    const files = {
+      "app/__tests__/h.js": `module.exports = { said() { return ${words}; } };`,
+      "app/__tests__/a.test.js": test,
+      "app/__tests__/b.test.js": test
+    };
+    expect(run(files)).toHaveLength(1);
+  });
+
+  it.each([
+    ["a choice", "static String said(Boolean b) { return b ? W : null; }"],
+    ["a join", "static String said(String p) { return p + W; }"],
+    ["a property", "static String said { get { return W; } }"]
+  ])("counts an Apex return through %s", (name, helper) => {
+    const use = name === "a property" ? "f(said);" : "f(said(true));";
+    const method = (m) => `\n@IsTest static void ${m}() { ${use} }\n`;
+    const body = helper.replace("W", `'${said}'`);
+    const source = `@IsTest class TTest {\n${body}${method("a")}${method("b")}}`;
+    expect(run({ "c/TTest.cls": source })).toHaveLength(1);
+  });
+
+  it("counts a stand-in's data once its answer is compared", () => {
+    const helper = `export function serve() { return { says: ${words} }; }`;
+    const test = (body) => `import { serve } from "./h.js";\n${testWith(body)}`;
+    const files = (body) => ({
+      "app/__tests__/h.js": helper,
+      "app/__tests__/a.test.js": test(body),
+      "app/__tests__/b.test.js": test(body)
+    });
+    expect(run(files("expect(x).toBe(serve().says);"))).toHaveLength(1);
+    expect(run(files("expect(serve).toBeDefined; serve();"))).toHaveLength(1);
+    expect(run(files("mock.mockReturnValue(serve());"))).toEqual([]);
+  });
+
+  it("counts an Apex method's returned words for each method that calls it", () => {
+    const method = (name) => `\n@IsTest static void ${name}() { f(said()); }\n`;
+    const helper = `\nstatic String said() { return '${said}'; }\n`;
+    const source = `@IsTest class TTest {${helper}${method("a")}${method("b")}}`;
+    expect(run({ "c/TTest.cls": source })).toHaveLength(1);
+  });
+
+  it("counts each entry of a table for the tests that take that entry", () => {
+    const other = ["The barn", "is open", "all week."].join(" ");
+    const top = `const T = { a: ${words}, b: ${JSON.stringify(other)} };`;
+    const source = (one, two) => ({
+      "app/errors.js": `const c = [${words}, ${JSON.stringify(other)}];`,
+      "app/__tests__/a.test.js": `${top}\n${testWith(one, two)}`
+    });
+    expect(run(source("f(T.a);", 'f(T["b"]);'))).toEqual([]);
+    expect(run(source("f(T.a);", "f(T.a);"))).toHaveLength(1);
+    expect(run(source("f(T.a);", "f(T);"))).toHaveLength(1);
+  });
+
   it("takes no property name for a use of a constant", () => {
     const source =
       `const message = ${words};\n` +

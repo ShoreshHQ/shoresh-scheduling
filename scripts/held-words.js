@@ -10,10 +10,10 @@
  * assertion compares it, or anywhere else when the product says it (a table of expected sentences, a
  * stand-in's copy of a refusal). Test names and assertions' own failure messages are not read.
  * A sentence in a constant, wherever it is declared (a describe, a test helper file, an Apex
- * field), or compared inside a helper, is held by every test that uses it, directly or through
- * another. Any other sentence in a helper at the top of a file is held by the tests in that file
- * that name the helper: a stand-in's own words don't count every test that runs it. Words imported
- * from the product's own code are not a test's words, and pass.
+ * field), returned by a function or getter, or compared inside a helper, is held by every test that
+ * uses it, directly or through another. A stand-in that only puts words inside pretend data doesn't
+ * count every test that runs it, until its answer is compared in an assertion. Words imported from
+ * the product's own code are not a test's words, and pass.
  *
  * scripts/held-words-list.json lists the sentences that more tests held when the check came in,
  * with how many. It only shrinks: a new sentence or one more test fails, and so does a number
@@ -24,8 +24,10 @@
  * A part of a sentence counts with the whole when it is itself four words or more, and a last full
  * stop makes no difference.
  *
- * Not found: a part of a sentence shorter than four words ("nothing was changed"), a regular expression with a pattern in it, a sentence compared with
- * its parts built apart (expect(text).toContain(name) then the rest), and Rust's tests.
+ * Not found: a part of a sentence shorter than four words ("nothing was changed"), a regular
+ * expression with a pattern in it, a sentence built from parts held apart, words a function hands on
+ * other than by returning them (a callback, an argument, data compared only after it is kept in a
+ * variable), and Rust's tests.
  *
  * Usage: node scripts/held-words.js            (fails on any offender)
  *        node scripts/held-words.js --list     (every sentence more than one test holds, as JSON)
@@ -138,7 +140,9 @@ function roleOf(node, above) {
  */
 function graph() {
   const modules = new Map();
-  const declared = () => ({ tests: new Set(), users: new Set() });
+  // `compared`: the tests and helpers that put what this gives into an assertion.
+  const uses = () => ({ tests: new Set(), users: new Set() });
+  const declared = () => ({ ...uses(), compared: uses() });
   const at = (file, name) => {
     if (!modules.has(file)) modules.set(file, new Map());
     const names = modules.get(file);
@@ -176,6 +180,15 @@ function testsUsing(binding, seen = new Set(), tests = new Set()) {
   seen.add(binding);
   for (const t of binding.tests) tests.add(t);
   for (const user of binding.users) testsUsing(user, seen, tests);
+  return tests;
+}
+
+/** Who compares what a declaration gives, there or through what passes it on. */
+function testsComparing(binding, seen = new Set(), tests = new Set()) {
+  if (seen.has(binding)) return tests;
+  seen.add(binding);
+  for (const t of testsUsing(binding.compared)) tests.add(t);
+  for (const user of binding.users) testsComparing(user, seen, tests);
   return tests;
 }
 
@@ -235,6 +248,58 @@ function commonExport(n) {
   return object ? nameOf(n.property) : null;
 }
 
+/** A value that is handed on as it is by what is around it. */
+const HANDS_ON =
+  /^(TemplateLiteral|ConditionalExpression|LogicalExpression|AwaitExpression|ParenthesizedExpression|TS(As|Satisfies|NonNull)Expression)$/;
+
+/**
+ * Is the last node of the path what its function returns? Itself, a part of it, or what calling
+ * it or a method on it gives (`() => one()`, `() => TABLE.key`, `() => "…".trim()`).
+ */
+function returned(path_) {
+  for (let i = path_.length - 1; i > 0; i--) {
+    const child = path_[i];
+    const parent = path_[i - 1];
+    if (parent.type === "ReturnStatement") return true;
+    if (parent.type === "ArrowFunctionExpression") return parent.body === child;
+    const passes =
+      (HANDS_ON.test(parent.type) && parent.test !== child) ||
+      isJoin(parent) ||
+      parent.callee === child ||
+      parent.object === child;
+    if (!passes) return false;
+  }
+  return false;
+}
+
+/** Is what the last node gives put into an assertion itself, not handed to something else first? */
+function compares(path_) {
+  for (let i = path_.length - 1; i > 0; i--) {
+    const child = path_[i];
+    const parent = path_[i - 1];
+    if (parent.type === "CallExpression" && parent.callee !== child) {
+      return /^(assert(\.\w+)*$|expect(\(\))?(\.|$))/.test(
+        calleeName(parent.callee)
+      );
+    }
+    const passes =
+      HANDS_ON.test(parent.type) ||
+      parent.callee === child ||
+      parent.object === child ||
+      /^(BinaryExpression|ObjectExpression|ObjectProperty|ArrayExpression|SpreadElement)$/.test(
+        parent.type
+      );
+    if (!passes) return false;
+  }
+  return false;
+}
+
+/** A key written out in the code, or null. */
+const keyWritten = (key, computed) =>
+  key.type === "StringLiteral" || (!computed && key.type === "Identifier")
+    ? nameOf(key)
+    : null;
+
 /** An identifier that reads a name, not one that only spells it (a property, a declaration). */
 function isUse(n, parent) {
   if (/Member(Expression)?$/.test(parent.type)) {
@@ -283,6 +348,20 @@ function scriptSentences(source, file, g, has) {
             declare(where, id, g.at(target, nameOf(p.key)));
           }
         }
+      } else if (
+        n.id.type === "Identifier" &&
+        n.init?.type === "ObjectExpression"
+      ) {
+        // A table: each entry is used by whoever takes it, or takes the whole.
+        const table = { ...g.declared(), entries: new Map() };
+        for (const p of n.init.properties) {
+          const key = p.key && keyWritten(p.key, p.computed);
+          if (key === null || key === undefined) continue;
+          const entry = g.declared();
+          entry.users.add(table);
+          table.entries.set(key, entry);
+        }
+        declare(where, n.id, table);
       } else {
         for (const id of idsIn(n.id)) declare(where, id, g.declared());
       }
@@ -311,38 +390,52 @@ function scriptSentences(source, file, g, has) {
 
   /**
    * The declarations a position is part of, each with whether every user of it, however far, uses
-   * what is there: so for a constant's value and for words a helper compares. For anything else in
-   * a function, only the tests that name the declaration at the top of this file do.
+   * what is there (`deep`): so for a constant's value, what a function returns and what a helper
+   * compares. Else it is a stand-in's own words: see `testsHolding`.
    */
   const ownersAt = (node, above) => {
     const path_ = [...above, node];
     const compared = roleOf(node, above) === "assert";
-    const top = above[1]?.type?.startsWith("Export") ? 2 : 1;
     const owners = [];
     path_.forEach((a, i) => {
       const outer = path_.slice(0, i);
-      const deep = compared || !path_.slice(i).some(isFunction);
-      if (!deep && i !== top) return;
-      const before = owners.length;
+      // Every function from the declaration down hands it on by returning it.
+      const functions = path_.flatMap((f, k) =>
+        k >= i && isFunction(f) ? [k] : []
+      );
+      const given = functions.every((k, at) => {
+        const inner = functions[at + 1];
+        return returned(inner ? path_.slice(0, inner + 1) : path_);
+      });
+      const deep = compared || given;
+      const add = (binding) => {
+        if (binding) owners.push({ binding, deep });
+      };
       if (a.type === "VariableDeclarator") {
-        for (const id of idsIn(a.id)) owners.push(resolve(id.name, path_));
+        const table = a.id.name && resolve(a.id.name, path_);
+        const property = path_[i + 2];
+        const key =
+          property?.key && keyWritten(property.key, property.computed);
+        const entry = table?.entries?.get(key);
+        if (entry) add(entry);
+        else for (const id of idsIn(a.id)) add(resolve(id.name, path_));
       } else if (a.id && /^(Function|Class)Declaration$/.test(a.type)) {
-        owners.push(resolve(a.id.name, outer));
+        add(resolve(a.id.name, outer));
       } else if (a.type === "ExportDefaultDeclaration") {
-        owners.push(g.at(file, "default"));
+        add(g.at(file, "default"));
       } else if (a.type === "AssignmentExpression") {
         const name = commonExport(a.left);
         const property = path_[i + 2];
-        if (name === "module" && property?.type === "ObjectProperty") {
-          owners.push(g.at(file, nameOf(property.key)));
-        } else if (name) owners.push(g.at(file, name));
-        else owners.push(resolve(a.left.name, path_));
-      }
-      for (let at = before; at < owners.length; at++) {
-        owners[at] = owners[at] && { binding: owners[at], deep };
+        if (
+          name === "module" &&
+          /^Object(Property|Method)$/.test(property?.type)
+        ) {
+          add(g.at(file, nameOf(property.key)));
+        } else if (name) add(g.at(file, name));
+        else add(resolve(a.left.name, path_));
       }
     });
-    return owners.filter(Boolean);
+    return owners;
   };
 
   /** What this file exports, and under what name. */
@@ -405,10 +498,23 @@ function scriptSentences(source, file, g, has) {
         const member = parent.object === n ? nameOf(parent.property) : null;
         binding = g.at(binding.namespace, member ?? "*");
       }
-      if (binding && test) binding.tests.add(test);
-      else if (binding) {
-        for (const { binding: user, deep } of ownersAt(n, above)) {
-          if (deep && user !== binding) binding.users.add(user);
+      const parent = above.at(-1);
+      if (binding?.entries && parent.object === n) {
+        const key = keyWritten(parent.property, parent.computed);
+        binding = binding.entries.get(key) ?? binding;
+      }
+      if (binding) {
+        const asserted =
+          roleOf(n, above) === "assert" && compares([...above, n]);
+        if (test) {
+          binding.tests.add(test);
+          if (asserted) binding.compared.tests.add(test);
+        } else {
+          for (const { binding: user, deep } of ownersAt(n, above)) {
+            if (user === binding) continue;
+            if (deep) binding.users.add(user);
+            if (asserted) binding.compared.users.add(user);
+          }
         }
       }
     }
@@ -439,6 +545,7 @@ function apexSentences(source, file, g, classes) {
   let previous = "";
   let isTestMethod = false;
   let joined = false;
+  let isReturn = false; // in a `return` statement, short of any `new` (data)
   for (const match of source.matchAll(tokens)) {
     const token = match[0];
     if (token.startsWith("//") || token.startsWith("/*")) continue;
@@ -447,8 +554,12 @@ function apexSentences(source, file, g, classes) {
       isTestMethod = true;
     }
     const names = !member && depth === 1 && !open.length;
+    if (/^return$/i.test(token)) isReturn = true;
+    else if (token === ";" || /^new$/i.test(token)) isReturn = false;
     if (names && /^[(=;{]$/.test(token) && !previous.startsWith("@")) {
-      member = { name: previous.toLowerCase(), field: token !== "(" };
+      // `property` has accessors: it ends at its closing brace, as a method does.
+      const property = token === "{";
+      member = { name: previous.toLowerCase(), field: token !== "(", property };
       if (token === "(" && isTestMethod) member.test = `${file}:${line()}`;
     }
     if (token === "(") open.push({ name: previous, argument: 0 });
@@ -459,7 +570,8 @@ function apexSentences(source, file, g, classes) {
     const ended =
       depth === 1 &&
       !open.length &&
-      (token === ";" || (token === "}" && member && !member.field));
+      (token === ";" ||
+        (token === "}" && member && (!member.field || member.property)));
     if (ended || (token === "{" && depth === 1)) {
       member = null;
       isTestMethod = false;
@@ -470,10 +582,16 @@ function apexSentences(source, file, g, classes) {
       const inner = outer || parts[0] === "this" ? parts[1] : parts[0];
       const used = g.at(`apex:${outer ? parts[0] : own}`, inner);
       const here = g.at(`apex:${own}`, member.name);
-      const compared = open.some((c) => /assert/i.test(c.name));
-      if (member.test) used.tests.add(member.test);
-      else if (used !== here && (member.field || compared)) {
-        used.users.add(here);
+      const compared = /assert/i.test(open.at(-1)?.name ?? "");
+      // `return NAME;` or `return name();`, not something read off a local of the same name.
+      const given =
+        isReturn && parts.length === (outer || parts[0] === "this" ? 2 : 1);
+      if (member.test) {
+        used.tests.add(member.test);
+        if (compared) used.compared.tests.add(member.test);
+      } else if (used !== here) {
+        if (member.field || compared || given) used.users.add(here);
+        if (compared) used.compared.users.add(here);
       }
     }
     if (token.startsWith("'")) {
@@ -490,9 +608,10 @@ function apexSentences(source, file, g, classes) {
           role = "message";
         }
         // As in a script: a field's value and a helper's comparison reach every user.
+        const deep = member?.field || role === "assert" || isReturn;
         const owners =
-          member && !member.test && (member.field || role === "assert")
-            ? [{ binding: g.at(`apex:${own}`, member.name), deep: true }]
+          member && !member.test
+            ? [{ binding: g.at(`apex:${own}`, member.name), deep }]
             : [];
         const test = member?.test;
         found.push({ file, line: line(), text, role, test, owners });
@@ -505,6 +624,10 @@ function apexSentences(source, file, g, classes) {
     .map((f) => ({ ...f, text: norm(f.text) }))
     .filter((f) => f.role !== "message" && isSentence(f.text));
 }
+
+/** The tests a declaration's words count for: all its users, or only those comparing them. */
+const testsHolding = ({ binding, deep }) =>
+  deep ? testsUsing(binding) : testsComparing(binding);
 
 /** Every sentence the tests and their helpers hold, each with the tests that hold it. */
 function heldIn(files, read) {
@@ -523,13 +646,7 @@ function heldIn(files, read) {
   return found.map(({ file, line, text, role, test, owners }) => {
     const users = test
       ? [test]
-      : [
-          ...new Set(
-            owners.flatMap((o) => [
-              ...(o.deep ? testsUsing(o.binding) : o.binding.tests)
-            ])
-          )
-        ];
+      : [...new Set(owners.flatMap((o) => [...testsHolding(o)]))];
     const units = users.length ? users : [`${file}:${line}`];
     return { file, line, text, role, units };
   });
