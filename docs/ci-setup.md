@@ -91,9 +91,7 @@ waits its turn for the test org like any pull request, and tests `main` as it is
 comes, not as it was when the run was created (below, rule CI-8).
 
 A failed nightly run shows as a red run in the repository's **Actions** tab (filter by event
-"schedule"); GitHub also emails whoever last changed the schedule. The coordinator session
-checks the latest nightly run of all three workflows each morning:
-`gh run list --repo ShoreshHQ/shoresh-scheduling --event schedule --limit 3`.
+"schedule"), and no batch is pushed meanwhile (`scripts/pace.js`).
 
 To start a full run by hand (for example right after a risky merge): **Actions** tab → **Salesforce test org** →
 **Run workflow** → branch `main` → **Run workflow**, or
@@ -197,7 +195,8 @@ names one, or is in `scripts/__tests__` or `jest/__tests__` (they read other fil
 Worker test or a walk counts as any other change, and the engines' coverage reruns after every test edit.
 
 **Kept fast (Greg, 2027-01-01: "How can we enforce this so drifting doesn't happen?").** `--push` refuses a
-batch while the last three took longer than `scripts/pace.json` allows (`scripts/pace.js`), and
+batch while the last three took longer than `scripts/pace.json` allows, while it allows far more than they
+take now, or while main's nightly run is red (`scripts/pace.js`), and
 lint refuses a file nobody has said Salesforce sees or doesn't (`scripts/ci-pr-category.js --unplaced`).
 
 **Stacks** (`skills/helper-brief/helper-rules.md`). `npm run ready -- --base <branch>` checks only what

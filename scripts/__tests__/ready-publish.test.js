@@ -80,7 +80,8 @@ const field = (name) => args.find((a) => a.startsWith(name + "="))?.slice(name.l
 if (args[0] !== "api" || !at) process.exit(99);
 let m;
 if (method === "GET" && at.startsWith("actions/workflows/")) {
-  console.log('{"workflow_runs":[]}');
+  const night = { conclusion: "success", created_at: new Date().toISOString() };
+  console.log(JSON.stringify({ workflow_runs: at.includes("branch=main") ? [night] : [] }));
 } else if (method === "GET" && (m = /^commits\\/([0-9a-f]{40})$/.exec(at))) {
   try { git("cat-file", "-e", m[1]); } catch { console.error("HTTP 422"); process.exit(1); }
   console.log(JSON.stringify({ sha: m[1] }));
@@ -299,23 +300,38 @@ describe("CI-15: what is never published", () => {
   });
 });
 
-describe("a batch while the last ones were slow (pace.js)", () => {
-  it("is not pushed until its text says what is done about it", () => {
-    passes({ parts: [] });
-    const runs = Array.from({ length: 3 }, (_, i) => ({
-      head_branch: `batch/y${i}`,
+describe("a batch while GitHub's last runs were bad (pace.js)", () => {
+  const answers = ({ took, night }) => {
+    const runs = Array.from({ length: 3 }, (_, id) => ({
+      id,
+      head_branch: `batch/y${id}`,
       run_attempt: 1,
       run_started_at: "2027-01-01T10:00:00Z",
-      updated_at: "2027-01-01T11:00:00Z"
+      updated_at: `2027-01-01T10:${took}:00Z`
     }));
+    const nights = [
+      { conclusion: night, created_at: new Date().toISOString(), html_url: "u" }
+    ];
+    const say = (value) => `echo '${JSON.stringify(value)}'`;
     seal.expect(
       "gh",
-      `#!/bin/bash\ncase "$*" in\n*workflows/ci.yml/*) echo '${JSON.stringify({ workflow_runs: runs })}' ;;\n*) echo '{"workflow_runs":[]}' ;;\nesac\n`
+      `#!/bin/bash\ncase "$*" in\n*branch=main*) ${say({ workflow_runs: nights })} ;;\n*workflows/ci.yml/*) ${say({ workflow_runs: runs })} ;;\n*/jobs*) ${say({ jobs: [{ conclusion: "success", steps: [] }] })} ;;\n*) ${say({ workflow_runs: [] })} ;;\nesac\n`
     );
+  };
+  it.each([
+    [
+      "slow",
+      { took: 59, night: "success" },
+      "Slower checks: it is being split"
+    ],
+    ["red at night", { took: 18, night: "failure" }, "Nightly run: fixed here"]
+  ])("%s: is not pushed until its text says what is done", (_, bad, line) => {
+    passes({ parts: [] });
+    answers(bad);
     expect(tool("--push").status).toBe(2);
     expect(Object.keys(remote())).toEqual(["HEAD", "refs/heads/main"]);
     const said = path.join(root, "said.md");
-    fs.writeFileSync(said, "Slower checks: the walk is being split\n");
+    fs.writeFileSync(said, `${line}\n`);
     expect(tool("--push", "--pr-body", said).status).toBe(0);
   });
 });

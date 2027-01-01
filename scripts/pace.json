@@ -1,1 +1,5 @@
-{ "GitHub's checks": 20, "Salesforce's tests": 80 }
+{
+  "GitHub's checks": 20,
+  "GitHub's Mac checks": 10,
+  "Salesforce's tests": 80
+}

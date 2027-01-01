@@ -14,7 +14,7 @@
  *
  * Some checks read the pull request's text (--pr-body <file>). --push and --publish run them here
  * first, in seconds, and refuse if one fails. So does --push for a batch while GitHub's last
- * batches were slow (pace.js).
+ * batches were slow or main's nightly run is red (pace.js).
  */
 const { execFileSync, spawnSync } = require("child_process");
 const fs = require("fs");
@@ -123,15 +123,18 @@ function main(flag, root, options) {
   const unsaid = readText(answer.main);
   if (unsaid) return refuse(unsaid);
   if (branch.startsWith("batch/")) {
-    let slow = "";
-    try {
-      slow = require("./pace").tooSlow((at) => gh(at), prBody);
-    } catch (e) {
-      console.log(
-        `Couldn't ask how long the last batches took: ${e.message.split("\n")[0]}`
-      );
+    const { tooSlow, redNight } = require("./pace");
+    for (const ask of [tooSlow, redNight]) {
+      let why = "";
+      try {
+        why = ask((at) => gh(at), prBody);
+      } catch (e) {
+        console.log(
+          `Couldn't ask GitHub about its last runs (${ask.name}): ${e.message.split("\n")[0]}`
+        );
+      }
+      if (why) return refuse(why);
     }
-    if (slow) return refuse(slow);
   }
   if (!answer.parts.length) {
     push(`${sha}:refs/heads/${branch}`);
