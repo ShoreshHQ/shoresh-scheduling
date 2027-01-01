@@ -10,7 +10,13 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import type { Page } from "playwright-core";
-import { OWNER, startLocal, type LocalServer } from "../../local/server.ts";
+import { localCamp } from "../../local/camp.ts";
+import {
+  OWNER,
+  SCHEDULER,
+  startLocal,
+  type LocalServer
+} from "../../local/server.ts";
 import {
   NARROWEST,
   picture,
@@ -132,6 +138,8 @@ describe("signing out of a camp's own site, walked", () => {
       { at, start: signedInAs(OWNER) }
     ));
 
+  // This holds that a signed-out page is refused. Chrome here keeps no copy of a page to go back to, so
+  // that the browser keeps none is held by test/files.test.ts ("no-store") and test/app-front.test.ts.
   it("shows nothing of the camp with the Back button after signing out", () =>
     chrome.walked(
       DESK,
@@ -151,6 +159,47 @@ describe("signing out of a camp's own site, walked", () => {
       },
       // The browser's own line for the page refused.
       { at, allowed: [/403/], start: signedInAs(OWNER) }
+    ));
+
+  it("has both for a scheduler too, and names whoever signed in since", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        await atSettings(page);
+        await signedIn(page).getByText(SCHEDULER, { exact: true }).waitFor();
+        await signedIn(page).locator(signOut(page)).waitFor();
+        await signedInAs(OWNER)(page);
+        await menuGo(page, "programs");
+        await menuGo(page, "learned");
+        await signedIn(page).getByText(OWNER, { exact: true }).waitFor();
+      },
+      {
+        at,
+        start: async (page) => {
+          await localCamp(server, "camp").run({
+            query: `INSERT OR IGNORE INTO "person" ("email", "role") VALUES (?, ?)`,
+            values: [SCHEDULER, "scheduler"]
+          });
+          await signedInAs(SCHEDULER)(page);
+        }
+      }
+    ));
+
+  it("names nobody in Settings when it can't tell who is signed in now", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        await atSettings(page);
+        const who = signedIn(page).getByText(OWNER, { exact: true });
+        await who.waitFor();
+        await page.route("**/me", (route) => route.fulfill({ status: 503 }));
+        await menuGo(page, "programs");
+        await menuGo(page, "learned");
+        await who.waitFor({ state: "detached" });
+        await signedIn(page).locator(signOut(page)).waitFor();
+      },
+      // The browser's own line for the answer that didn't come.
+      { at, allowed: [/503/], start: signedInAs(OWNER) }
     ));
 
   it("offers Sign Out to someone signed in who isn't on the list", () =>

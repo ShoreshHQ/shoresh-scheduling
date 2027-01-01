@@ -64,9 +64,8 @@ export function signedInSettings(page: Document): void {
   new IntersectionObserver((seen) => {
     if (seen.some((one) => one.isIntersecting)) {
       void emailNow().then((now) => {
-        if (now !== null) {
-          email.textContent = now;
-        }
+        // Nobody, rather than whoever it was the last time, when it can't be told.
+        email.textContent = now ?? "";
       });
     }
   }).observe(card);
