@@ -1,5 +1,5 @@
 /**
- * End-of-season Clear on a season of a real size: the trial's medium camp, its eight weeks built, seated
+ * End-of-season Clear on a season of a real size: the preview's medium camp, its eight weeks built, seated
  * and finalized, then laid beside Generated Schedule gap by gap.
  */
 import assert from "node:assert/strict";

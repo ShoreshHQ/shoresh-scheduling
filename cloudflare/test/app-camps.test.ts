@@ -1,5 +1,5 @@
 /**
- * When the app's camps' set times meet (app/camps/) against the trial's own weeks, which have them
+ * When the app's camps' set times meet (app/camps/) against the preview's own weeks, which have them
  * placed: Setup would otherwise say one thing and the schedule another.
  */
 import assert from "node:assert/strict";

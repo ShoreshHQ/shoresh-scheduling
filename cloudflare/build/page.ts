@@ -1,7 +1,7 @@
 /**
  * Packs what the Worker carries into its one file, page/built/page.bin, which src/page/page.ts reads:
  * the app (carried.ts), and the page a refusal is. `npm run page` runs it; `npm run dev`, the tests
- * and the measuring do it themselves. Also makes the parts the open trial's own page and the app are
+ * and the measuring do it themselves. Also makes the parts the preview's choice of camp and the app are
  * built from (trial.ts, ../app/build.ts).
  *
  * How a page looks has one source, today's screens: their tokens, their styles for the grid, the
@@ -40,11 +40,6 @@ export const BUILT = path.join(PAGE, "built/page.bin");
 const STYLES: readonly (readonly [file: string, host: string])[] = [
   ["tokens", ":root"],
   ["scheduleScreen", ".week-editor"],
-  ["weekEditor", ".week-editor"],
-  ["generatedSchedule", ".week-editor"],
-  ["scheduleGrid", ".week-grid"],
-  ["railPop", ".rail-pop"],
-  ["weekChecks", ".week-checks"],
   // The blank state, and the living dot field it sits on (page/dot-field.ts).
   ["emptyState", ".empty-state"],
   ["dotField", ".field"]
@@ -92,24 +87,17 @@ async function small(css: string): Promise<string> {
 /**
  * What may be in a script of the page's: its own files, the doorway to the core, and what screens
  * share. Everything else stays out of a browser, this computer's stand-ins (local/) above all, and
- * so does what keeps a camp's records in a visitor's browser (the open trial's, build/trial.ts).
+ * so does what keeps a camp's records in a visitor's browser (screens/records/in-browser.ts).
  */
 const ALLOWED =
   /^(page\/[\w-]+\.ts|\.\.\/force-app\/main\/default\/lwc\/dotField\/field\.js|src\/core\/core\.ts|\.\.\/screens\/(records\/(?!in-browser\.)|week\/)[\w-]+\.ts)$/;
 /** What esbuild calls the code it is given here. */
 const GIVEN = "<stdin>";
 
-/** What else makes a script of the page: another set that may be in it, and files put in place of others. */
-export interface Variant {
-  readonly allowed: RegExp;
-  /** An import, as written in the page's files, and the file that stands in for it. */
-  readonly instead: Readonly<Record<string, string>>;
-}
-
 /** A script for the page, made from this code, which is read as if it were in page/. */
 export async function pageScript(
   code: string,
-  { allowed, instead }: Variant = { allowed: ALLOWED, instead: {} }
+  allowed = ALLOWED
 ): Promise<Uint8Array> {
   const { metafile, outputFiles } = await build({
     absWorkingDir: FOLDER,
@@ -119,29 +107,7 @@ export async function pageScript(
     format: "iife",
     target: "es2024",
     minify: true,
-    write: false,
-    plugins: [
-      {
-        name: "instead",
-        setup: (host) => {
-          host.onResolve(
-            { filter: /^\.\/[\w-]+\.ts$/ },
-            ({ path: asked, importer }) => {
-              const stands =
-                instead[
-                  path.relative(
-                    FOLDER,
-                    path.resolve(path.dirname(importer), asked)
-                  )
-                ];
-              return stands === undefined
-                ? undefined
-                : { path: path.join(FOLDER, stands) };
-            }
-          );
-        }
-      }
-    ]
+    write: false
   });
   const others = Object.keys(metafile.inputs).filter(
     (file) => file !== GIVEN && !allowed.test(file)

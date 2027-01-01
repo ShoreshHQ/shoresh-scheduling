@@ -5,7 +5,7 @@
  */
 const FONT_MS = 3000;
 
-export const fontFor = (words: string): Promise<unknown> =>
+const fontFor = (words: string): Promise<unknown> =>
   Promise.allSettled(
     [400, 500, 600].map((weight) =>
       document.fonts.load(`${String(weight)} 1em Inter`, words)

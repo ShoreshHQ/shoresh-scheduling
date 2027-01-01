@@ -6,14 +6,9 @@
  * `RUNS_ON` below, and README.md, "It can't go online by accident".
  */
 import { insideBase } from "./base-path.ts";
-import {
-  theCamp,
-  theWayBack,
-  type Camp,
-  type SetupAction
-} from "../storage/camp.ts";
+import { theCamp, theWayBack, type Camp } from "../storage/camp.ts";
 import type { Ask } from "../access/keys.ts";
-import { logFailure } from "../log.ts";
+import { isPastTheDay, logFailure } from "../log.ts";
 import { fromOwnPage } from "../access/own-page.ts";
 import { opensPage, PAGE_FILES, refusalPage } from "../page/page.ts";
 import {
@@ -24,12 +19,13 @@ import {
   type Person
 } from "../access/people.ts";
 import { goBack, type Back } from "./go-back.ts";
-import { answerRecords } from "./records-door.ts";
+import { changePeople } from "./people.ts";
+import { answerRecords, pastTheDay } from "./records-door.ts";
+import { MOST_SAVE_BYTES } from "../../../screens/records/kept-camp.ts";
 import { answer, refusal, refusalInWords, unexplained } from "./replies.ts";
 import { rightsOf, type Action } from "../access/roles.ts";
 import { settingsOf, type Env } from "../settings.ts";
 import { SignIn } from "../access/sign-in.ts";
-import { buildWeek } from "./week.ts";
 
 /** What differs between a camp's Shoresh and one on a developer's computer. */
 export interface Place<E extends Env> {
@@ -48,6 +44,7 @@ interface Route {
     kept: {
       readonly people: People;
       readonly camp: DurableObjectStub<Camp>;
+      readonly owner: string;
       readonly back: Back;
     }
   ) => Response | Promise<Response>;
@@ -55,15 +52,13 @@ interface Route {
 
 type Routes = ReadonlyMap<string | null, Route>;
 
-/** All POSTs, as `/records/read` is. */
-function setupRoute(action: SetupAction, needs: Action): Route {
-  return {
-    method: "POST",
-    needs,
-    reply: (request, person, { camp }) =>
-      answerRecords(request, (text) => camp.setup(action, text, person))
-  };
-}
+/** One change to the list of people (./people.ts), for an admin alone. */
+const listChange = (to: Parameters<typeof changePeople>[0]): Route => ({
+  method: "POST",
+  needs: "choosePeople",
+  reply: (request, _person, { camp, owner }) =>
+    changePeople(to, request, owner, camp)
+});
 
 /** Every address there is (test/who-may.test.ts lists them again, with what each needs). */
 export const ROUTES: Routes = new Map<string, Route>([
@@ -73,34 +68,15 @@ export const ROUTES: Routes = new Map<string, Route>([
     { method: "GET", needs: "seeCamp", reply }
   ]),
   [
-    // A POST, though it changes nothing: what to open is told in its body.
-    "/records/read",
-    {
-      method: "POST",
-      needs: "seeCamp",
-      reply: (request, _person, { camp }) =>
-        answerRecords(request, (text) => camp.read(text))
-    }
-  ],
-  [
-    "/records/save",
-    {
-      method: "POST",
-      needs: "changeCamp",
-      reply: (request, person, { camp }) =>
-        answerRecords(request, (text) => camp.save(text, person))
-    }
-  ],
-  [
-    // The whole camp: a POST, though it changes nothing, as `/records/read` is.
+    // The whole camp: a POST, though it changes nothing: what to read is told in its body.
     "/camp/read",
     {
       method: "POST",
       needs: "seeCamp",
       reply: (request, _person, { camp }) =>
-        answerRecords(request, async (text) => {
-          using streamed = await camp.readWhole(text);
-          return await streamed.text();
+        answerRecords(request, async (sent) => {
+          using streamed = await camp.readWhole(new TextDecoder().decode(sent));
+          return await streamed.arrayBuffer();
         })
     }
   ],
@@ -110,7 +86,11 @@ export const ROUTES: Routes = new Map<string, Route>([
       method: "POST",
       needs: "changeCamp",
       reply: (request, person, { camp }) =>
-        answerRecords(request, (text) => camp.saveWhole(text, person))
+        answerRecords(
+          request,
+          (sent) => camp.saveWhole(sent, person),
+          MOST_SAVE_BYTES
+        )
     }
   ],
   [
@@ -120,18 +100,6 @@ export const ROUTES: Routes = new Map<string, Route>([
       method: "POST",
       needs: "choosePeople",
       reply: (request, person, { back }) => goBack(request, person, back)
-    }
-  ],
-  ["/setup/read", setupRoute("read", "seeCamp")],
-  ["/setup/uses", setupRoute("uses", "seeCamp")],
-  ["/setup/save", setupRoute("save", "changeCamp")],
-  ["/setup/start-week", setupRoute("start-week", "changeCamp")],
-  [
-    "/week",
-    {
-      method: "POST",
-      needs: "changeCamp",
-      reply: (request) => buildWeek(request)
     }
   ],
   [
@@ -154,7 +122,10 @@ export const ROUTES: Routes = new Map<string, Route>([
         return answer(all.map(({ email, role }) => ({ email, role })));
       }
     }
-  ]
+  ],
+  ["/people/add", listChange("add")],
+  ["/people/role", listChange("setRole")],
+  ["/people/remove", listChange("remove")]
 ]);
 
 const ASK = "Ask whoever looks after Shoresh at your camp";
@@ -230,6 +201,7 @@ async function respond<E extends Env>(
   return route.reply(request, person, {
     people: withOwner(settings.owner, listed),
     camp,
+    owner: settings.owner,
     back: {
       setting: env.GO_BACK,
       owner: settings.owner,
@@ -267,6 +239,10 @@ export function answering<E extends Env>(
           : response;
       } catch (error) {
         logFailure("A request failed", error);
+        if (isPastTheDay(error)) {
+          const response = pastTheDay();
+          return opensPage(request) ? await shown(response) : response;
+        }
         return opensPage(request)
           ? refusalPage(500, "Something went wrong. Try again.")
           : unexplained();

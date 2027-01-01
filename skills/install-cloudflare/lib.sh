@@ -8,12 +8,15 @@ needs_you() { echo "NEEDS YOU: $1 Next: $2" >&2; exit 2; }
 # `wrangle` below would wipe it, and what the script starts would be handed its value.
 unset name mark here repo app wrangler go_file cf_token chosen account_id after one started_by \
   who asked signed accounts line account_name version id running recorded status live worker state \
-  code given kept agreed usage code_given update address commit named label taken kind reply built before
+  code given kept agreed usage code_given update address commit named label taken kind reply built before \
+  resolver unlooked
 
 name=camp-scheduling
 # The lasting mark: a setting every upload carries, with a random id made at the first. It is how a
 # Worker is known to be Shoresh's own, however many uploads and dashboard changes came after.
 mark=SCHEDULER_INSTALL
+# Cloudflare's public resolver, asked about a new name in place of this computer's.
+resolver=1.1.1.1
 
 here="$(cd "$(dirname "$0")" && pwd -P)" || exit 1
 repo="$(cd "$here/../.." && pwd -P)" || exit 1

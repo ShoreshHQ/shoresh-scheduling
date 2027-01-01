@@ -1,4 +1,4 @@
-/* The page someone sees who isn't let in: nothing on it but why (src/page/page.ts). */
+/* The page someone sees who isn't let in: why, and Sign Out (src/page/page.ts). */
 body {
   margin: 0;
   background: var(--scheduler-surface-page);
@@ -18,4 +18,8 @@ h1 {
   margin: 0;
   font-size: 16px;
   font-weight: 600;
+}
+
+a {
+  color: inherit;
 }

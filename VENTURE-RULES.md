@@ -3,8 +3,8 @@
 Loaded for every session under `~/Dev/Shoresh`: `~/Dev/Shoresh/CLAUDE.md` imports this file
 (change it here, in a PR). Each repo adds its own `CLAUDE.md`.
 
-Shoresh is Greg's venture for camps and community organizations: a free camp-scheduling app on
-the Salesforce AppExchange (step 1), then a freemium operations app (step 2), then a
+Shoresh is Greg's venture for camps and community organizations: a camp-scheduling app that
+a camp pays for once, at install, and then owns (free only on Salesforce's AppExchange; step 1), then a freemium operations app (step 2), then a
 Person Relationship Management platform that replaces the stack of separate SaaS tools a
 camp or community organization runs today (step 3). The strategy lives in the wiki
 (`~/Dev/wiki`, start at `index.md`; the build log is `projects/shoresh-scheduling-sf.md`).

@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { Core, startEngine, type Engine } from "../src/core/core.ts";
 import { statusOf } from "../src/requests/status.ts";
+import { wasm } from "./engine.ts";
 
 const REQUEST = new TextEncoder().encode("{}");
 
@@ -141,5 +142,85 @@ describe("the doorway to the core", () => {
       new Uint8Array([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0])
     );
     assert.throws(() => startEngine(empty), /does not have the core's exports/);
+  });
+});
+
+function refused(says: string, field?: string): string {
+  const problem = field === undefined ? { says } : { field, says };
+  return JSON.stringify({ failure: { kind: "refused", problem } });
+}
+
+describe("what the core itself refuses", () => {
+  const core = new Core(() => startEngine(wasm()));
+  const send = (body: string | Uint8Array): string =>
+    new TextDecoder().decode(
+      core.ask(typeof body === "string" ? new TextEncoder().encode(body) : body)
+        .json
+    );
+
+  const ofTheCore: [string, string | Uint8Array<ArrayBuffer>, string][] = [
+    ["nothing", "", refused("requestNotJson")],
+    ["text that is not JSON", "not json", refused("requestNotJson")],
+    ["JSON cut short", '{"call":"generate"', refused("requestNotJson")],
+    [
+      "bytes that are not text",
+      new Uint8Array([0x7b, 0xff, 0xfe, 0x7d]),
+      refused("requestNotJson")
+    ],
+    [
+      "JSON nested very deep",
+      `{"call":"generate","camp":${"[".repeat(100_000)}${"]".repeat(100_000)}}`,
+      refused("requestNotJson")
+    ],
+    ["a list", "[]", refused("requestHasNoCall", "call")],
+    ["null", "null", refused("requestHasNoCall", "call")],
+    ["no call", '{"camp":{}}', refused("requestHasNoCall", "call")],
+    [
+      "a call that is a number",
+      '{"call":1}',
+      refused("requestHasNoCall", "call")
+    ],
+    ["no camp", '{"call":"generate"}', refused("requestMissing", "camp")],
+    [
+      "a camp that is a list",
+      '{"call":"generate","camp":[]}',
+      refused("requestMissing", "camp")
+    ],
+    [
+      "an id that is a number",
+      '{"call":"generate","camp":{"groups":[{"id":1}]}}',
+      refused("idNotText", "id")
+    ],
+    [
+      "two groups with one id",
+      '{"call":"generate","camp":{"groups":[{"id":"g1"},{"id":"g1"}]}}',
+      refused("idTwice", "groups")
+    ]
+  ];
+  for (const [name, body, want] of ofTheCore) {
+    it(name, () => {
+      assert.equal(send(body), want);
+    });
+  }
+
+  it("the calls it doesn't know", () => {
+    for (const call of ["nonsense", ""]) {
+      assert.equal(
+        send(JSON.stringify({ call, camp: {} })),
+        refused("unknownCall", "call")
+      );
+    }
+  });
+
+  it("a call named twice is judged by the last one it reads", () => {
+    const last = send('{"call":"cell","slot":"","call":"generate"}');
+    assert.equal(last, refused("requestMissing", "camp"));
+  });
+
+  it("a camp with nothing in it is answered", () => {
+    assert.match(
+      send('{"call":"generate","camp":{}}'),
+      /^\{"answer":\{.*"ok":false/
+    );
   });
 });

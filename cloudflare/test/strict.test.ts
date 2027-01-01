@@ -17,9 +17,8 @@ const ONE_EACH = [
   "src/worker.ts",
   "test/ai-shared.ts",
   "local/camp.ts",
-  "bench/measure.ts",
   "build/page.ts",
-  "page/page.ts"
+  "page/dom.ts"
 ];
 
 const LINT: [string, string][] = [
@@ -187,7 +186,7 @@ describe("each lint rule catches its mistake", () => {
     for (const file of [
       "test/app-front.test.ts",
       "test/place.ts",
-      "bench/measure.ts"
+      "local/made-up.ts"
     ]) {
       for (const code of starts) {
         const rules = await rulesFor(code, path.join(FOLDER, file));
@@ -201,6 +200,27 @@ describe("each lint rule catches its mistake", () => {
     const own = path.join(FOLDER, "local/server.ts");
     const [spawns = ""] = starts;
     assert.ok((await rulesFor(spawns, own)).includes("no-restricted-imports"));
+  });
+
+  it("the camp's storage is reached only through the way in that looks for a restore", async () => {
+    const at = path.join(FOLDER, "src/storage/camp.ts");
+    const inCamp = (code: string) =>
+      rulesFor(
+        `export class A { ctx = { storage: 1, blockConcurrencyWhile: 1 }; #b: unknown; a(): unknown { ${code} } }`,
+        at
+      );
+    for (const code of [
+      "return this.ctx.storage;",
+      'return this.ctx["storage"];',
+      "const { storage } = this.ctx; return storage;",
+      "const { ctx } = this; return ctx.storage;",
+      "const { ctx: { storage } } = this; return storage;",
+      "return this.#b as DurableObjectStorage;"
+    ]) {
+      assert.ok((await inCamp(code)).includes("no-restricted-syntax"), code);
+    }
+    const allowed = await inCamp("return this.ctx.blockConcurrencyWhile;");
+    assert.ok(!allowed.includes("no-restricted-syntax"));
   });
 
   it("a test is defined only in a test file, where it is counted", async () => {
@@ -246,13 +266,13 @@ describe("each lint rule catches its mistake", () => {
       ["src/storage/camp.ts", "../requests/requests.ts", false, eslint],
       ["src/storage/camp.ts", "./../requests/requests.ts", false, eslint],
       ["src/storage/camp.ts", "../../src/requests/requests.ts", false, eslint],
-      ["src/storage/camp.ts", "../core/core.ts", true, eslint],
+      ["src/storage/camp.ts", "../core/core.ts", false, eslint],
       ["src/access/keys.ts", "../storage/camp.ts", false, eslint],
       ["src/page/page.ts", "../../local/server.ts", false, eslint],
       ["src/page/page.ts", "../../../screens/week/grid.ts", false, eslint],
       ["src/page/page.ts", "../../page/built/page.bin", true, eslint],
       ["src/core/core.ts", "../../../screens/week/grid.ts", false, eslint],
-      ["src/core/core.ts", "../../../core/target/engine.wasm", true, eslint],
+      ["src/core/core.ts", "../../../core/target/engine.wasm", false, eslint],
       ["app/ai/week.ts", "../door/door.ts", true, eslint],
       ["app/ai/week.ts", "../door/shared/here.ts", true, eslint],
       ["app/ai/week.ts", "../door/../core/core.ts", false, eslint],

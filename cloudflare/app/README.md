@@ -9,9 +9,8 @@ page over the made-up camp in the tab. Nothing here goes online.
   fails. It needs the plain core too (`core/build-wasm.sh`): the walk of a camp's own site starts the Worker.
   `PICTURES=<folder>` keeps pictures. GitHub runs it for every change to a screen.
 
-`built/` has the open trial's own addresses, so it can go in the trial's place: `/try/` chooses a camp, with
-the trial's own page, `/try/small/` and `/try/medium/` open one, and `/try/blank/` starts one from blank. Each camp's file, week and changes are its
-own. `trial/wrangler.jsonc` still gives out the trial; putting this there is a step of its own.
+`built/` is laid out under `/try`: `/try/` chooses a camp, `/try/small/` and `/try/medium/` open one, and `/try/blank/` starts one from blank. Each camp's file, week and changes are its
+own. `trial/wrangler.app.jsonc` is what gives it out online (`skills/put-trial-online`).
 
 What Salesforce would supply, and who does here:
 
@@ -26,7 +25,7 @@ What Salesforce would supply, and who does here:
   (`../../screens/records/camp-in-browser.ts`), which has every rule and refusal. A visitor's camps are the size of
   real ones, about 150 and 300 campers a week for 8 weeks: a short table each (`camps/small.ts`,
   `camps/medium.ts`), with campers per bunk and the number of weeks at the top of `camps/made-up.ts`. The tests'
-  camps are the trial's own, small enough to say every cell of; `camps.ts` makes their files with when their set
+  camps are the preview's own, small enough to say every cell of; `camps.ts` makes their files with when their set
   times meet. The build writes both: `built/` for a visitor, and `built-for-walks/`, the same app at the same
   addresses with the tests' camps (one of them has two programs, and is never offered or put online), which every
   walk opens unless it asks for `BUILT`. `npm run app:online` writes only a visitor's, at the root of its own address
@@ -56,7 +55,7 @@ What Salesforce would supply, and who does here:
 - **A narrow page:** the menu is closed to one row (`page/menu-row.ts`), so the screen comes first.
 - **Before the app is up:** `page/index.html` is ordinary text, with its look in attributes alone, so it can be
   read whichever file never came, in high contrast too.
-- **Headers:** the trial's own (`build/trial.ts`). `no-transform` is on the pages alone, so Cloudflare squeezes
+- **Headers:** the preview's own (`build/trial.ts`). `no-transform` is on the pages alone, so Cloudflare squeezes
   every other file; `serve.ts` does the same here.
 - **Settings:** `words/` has this page's own words for About and Getting started, and `page/settings.ts`
   leaves out the terms, because today's are about the app in Salesforce. A
@@ -76,13 +75,21 @@ by `../build/carried.ts`), given out only after sign-in, like every file of the 
 files are in `v/<build>/` beside it (the build swaps their address, which is
 written from a preview camp's page, one folder in). No choice of camps, no made-up camp and no day limit. Its records are kept by the camp's
 own object, not in the tab: `door/web-shelf.ts` reads the whole camp as the page opens and saves only the seasons,
-weeks and rows that changed, made from the camp's revision, so a save over another page's is refused and the page
-says to reload. A save that gets no answer is sent once more, the same, which the server does once; still none,
+weeks and rows that changed, made from the camp's revision, so a save over another page's is refused whole. The page
+then reads the camp again and does the action again where that is safe (`door/shared/again.ts`), so the app's own
+"changed since" checks decide; any other says it wasn't saved and works the next time, with no reload. Coming back
+to the page asks too whether someone else saved. Since an old screen can then act on a newer camp, a delete
+is held to the question it showed (`door/setup/setup-deletes.ts`) and a saved version's rename to the name it listed.
+A camp put back to an earlier time is another matter: a page opened before does nothing more until it is reloaded. A save that gets no answer is sent once more, the same, which the server does once; still none,
 and the camp is read again before anything else is done. A sign-in that ended keeps the save on the page, asks for a
 sign-in in another tab, and then finishes it (`page/sign-in-again.ts`). About there
 doesn't say the camp is made up (`words/made-up.ts`). A camp saved before whose record is missing is said to be unreadable, never shown as new.
 `test/signed-in-walk.test.ts`, `test/camp-comes-back-walk.test.ts` and `test/sign-in-ends-walk.test.ts` walk it on the
 Worker on this computer.
+An admin has one thing more there, the People card first in Settings (`page/people.ts`), which the page puts on
+the app's own Settings screen. Above it, for everyone, are the email signed in with and Sign Out
+(`page/signed-in.ts`, Cloudflare Access's own `/cdn-cgi/access/logout`); the page for someone not let in has the
+same link (`../page/refusal.html`). `test/own-site-walk.test.ts` walks both; only online does the address answer.
 
 **Checking types:** from `cloudflare/`, run `npm run types`. `tsc -p .` skips part of the tests.
 

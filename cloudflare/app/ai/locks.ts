@@ -15,8 +15,8 @@ import { textIn, type Body, type Opened } from "./opened.ts";
 import { changedSince, Refused, whyNot } from "./refused.ts";
 import { leftForUndo } from "./undo-held.ts";
 import {
-  refuseUnlessAsSeen,
-  ticketIn,
+  seenIn,
+  seenOut,
   WEEK_FIELDS,
   weekAsked,
   type WeekAsked
@@ -201,8 +201,7 @@ async function locked(
       "Manual Build has no locks: only Generated Schedule's cells are locked, to keep them when the week is built again."
     );
   }
-  const seen = ticketIn(body, "seen");
-  await refuseUnlessAsSeen(on, asked, seen);
+  const seen = await seenIn(on, asked, body, "seen");
   const { change, place } = scopeOf(
     body,
     asked,
@@ -235,7 +234,11 @@ async function locked(
   const label = `${isLock ? "Locked " : "Unlocked "}${place}`;
   return {
     message: `${label}.`,
-    undo: leftForUndo("lock", { schedule: draft, label, seen: now }, change)
+    undo: leftForUndo(
+      "lock",
+      { schedule: draft, label, seen: seenOut(on, now) },
+      change
+    )
   };
 }
 

@@ -39,14 +39,15 @@ const ask = (code) => {
 describe("machine-made mistakes", () => {
   it("reads the changed lines of each file from the diff", () => {
     const diff =
-      "+++ b/a.ts\n@@ -1 +2,2 @@\n+x\n+y\n@@ -9,2 +8,0 @@\n+++ b/b.ts\n@@ -0,0 +1 @@\n+z";
+      "+++ b/a.ts\n@@ -1 +2,2 @@\n+x\n+y\n@@ -9,2 +8,0 @@\n+++ b/b.ts\n@@ -0,0 +1 @@\n+z\n+++ b/two words.ts\t\n@@ -0,0 +1 @@\n+z";
     expect(
       ask(
         `[...m.changedLines(${JSON.stringify(diff)})].map(([f, l]) => [f, [...l]])`
       )
     ).toEqual([
       ["a.ts", [2, 3]],
-      ["b.ts", [1]]
+      ["b.ts", [1]],
+      ["two words.ts", [1]]
     ]);
   });
 

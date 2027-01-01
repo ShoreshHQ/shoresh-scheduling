@@ -6,6 +6,10 @@
  * for seats and choices, split into parts so none grows too big to store. So a large camp's Assign writes
  * a few rows, not thousands. Each thing keeps the place it first had while it is kept, which is the order
  * it is read in; one deleted and saved again is read last.
+ *
+ * A camp of several summers is more than the object's memory holds at once, so a read gives it in pieces,
+ * each from one query and all at one revision: a save in between, and the page starts again. Only the
+ * families' rows are in pieces: every season and week comes whole with the first (docs/adr/0036).
  */
 import {
   changedSince,
@@ -20,13 +24,18 @@ import {
   KEPT_KINDS,
   MOST_STORED,
   type CampSave,
+  type CampToRead,
   type KeptCampRow,
+  type NextPiece,
   type WholeCamp
 } from "../../../screens/records/kept-camp.ts";
 import type { Person } from "../access/people.ts";
+import { lastPutBack } from "./go-back.ts";
 
 /** The most a part holds, unless one row alone is bigger. */
 const PART_BYTES = 1_000_000;
+/** A piece of a read stops before it passes this many characters of stored rows, unless it has none yet. */
+const PIECE_CHARS = 4 * 1024 * 1024;
 /** How many of the last saves are known again when sent again. One older is refused as changed since. */
 const SAVES_KNOWN = 50;
 
@@ -125,37 +134,93 @@ export class WholeCampRows {
     this.#storage = storage;
   }
 
-  read(): Answer<WholeCamp> {
+  /** `same`: nothing was saved, and the camp wasn't put back, since the page read what it holds. */
+  read({
+    held,
+    next
+  }: Pick<CampToRead, "held" | "next">): Answer<
+    WholeCamp | { readonly same: true }
+  > {
     return this.#atOnce(() => {
       const head = this.#head();
-      /** Each with the place it is read in. */
-      const rows: [number, KeptCampRow][] = [];
-      for (const { kind, name, entries } of this.#storage.sql.exec<{
-        kind: string;
-        name: string;
-        entries: string;
-      }>(`SELECT "kind", "name", "entries" FROM "keptRow"`)) {
-        for (const { place, id, row } of entriesOf(kind, entries)) {
-          const known = kind as KeptCampRow["kind"];
-          rows.push([
-            place,
-            {
-              format: KEPT_FORMAT,
-              kind: known,
-              id,
-              bundle: BUNDLED_KINDS.includes(known) ? name : null,
-              row: row as Record<string, unknown>
-            }
-          ]);
-        }
+      const putBack = lastPutBack(this.#storage)?.mark;
+      if (
+        held?.revision === head.revision &&
+        held.putBack === (putBack ?? null)
+      ) {
+        return { same: true };
       }
-      rows.sort(([a], [b]) => a - b);
+      if (next !== null && next.revision !== head.revision) {
+        throw new Stop(changedSince("campChangedSince", {}));
+      }
+      const camp =
+        next !== null || head.words === null ? null : this.#camp(head.words);
+      const piece = this.#piece(
+        next?.after ?? null,
+        camp === null ? 0 : JSON.stringify(camp).length
+      );
+      const isWhole = next === null && piece.after === null;
       return {
         revision: head.revision,
-        camp: head.words === null ? null : this.#camp(head.words),
-        rows: rows.map(([, row]) => row)
+        ...(putBack !== undefined && { putBack }),
+        camp,
+        rows: piece.rows.map(([, row]) => row),
+        ...(!isWhole && { places: piece.rows.map(([place]) => place) }),
+        ...(piece.after !== null && {
+          next: { revision: head.revision, after: piece.after }
+        })
       };
     });
+  }
+
+  /**
+   * The families' rows from `from` on, as many as a piece holds, `size` of it being taken already; each
+   * with the place it is read in, and in that order. `after` is where the next piece starts, or null.
+   */
+  #piece(
+    from: NextPiece["after"] | null,
+    size: number
+  ): {
+    readonly rows: [number, KeptCampRow][];
+    readonly after: NextPiece["after"] | null;
+  } {
+    const rows: [number, KeptCampRow][] = [];
+    let last: NextPiece["after"] | null = null;
+    let after: NextPiece["after"] | null = null;
+    for (const { kind, name, part, entries } of this.#storage.sql.exec<{
+      kind: string;
+      name: string;
+      part: number;
+      entries: string;
+    }>(
+      `SELECT "kind", "name", "part", "entries" FROM "keptRow"
+       WHERE ("kind", "name", "part") > (?, ?, ?) ORDER BY "kind", "name", "part"`,
+      from?.kind ?? "",
+      from?.name ?? "",
+      from?.part ?? -1
+    )) {
+      size += entries.length;
+      if (rows.length > 0 && size > PIECE_CHARS) {
+        after = last;
+        break;
+      }
+      for (const { place, id, row } of entriesOf(kind, entries)) {
+        const known = kind as KeptCampRow["kind"];
+        rows.push([
+          place,
+          {
+            format: KEPT_FORMAT,
+            kind: known,
+            id,
+            bundle: BUNDLED_KINDS.includes(known) ? name : null,
+            row: row as Record<string, unknown>
+          }
+        ]);
+      }
+      last = { kind, name, part };
+    }
+    rows.sort(([a], [b]) => a - b);
+    return { rows, after };
   }
 
   /** `print` is `printOf` the request as it came. All of it is written, or none. */

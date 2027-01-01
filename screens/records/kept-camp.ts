@@ -55,8 +55,18 @@ export type KeptRowKind = (typeof KEPT_KINDS)[number];
  */
 export const BUNDLED_KINDS: readonly KeptRowKind[] = ["camperChoices", "seats"];
 
-/** The most one row, one season's setup or one week may come to: under the 8 MB Cloudflare stores in one. */
+/**
+ * The most one row, one season's setup or one week may come to. Cloudflare says it stores 8 MB in one
+ * (its limits page, read 2027-01-01; it said 2 MB before), and this is under either.
+ */
 export const MOST_STORED = 1_500_000;
+
+/**
+ * The most one save of the camp may come to, which the page looks at before it sends one and the Worker
+ * holds to as it arrives. A 600-camper, 8-week camp with everything assigned and final is about 10 MB in
+ * one save (cloudflare/bench/kept-camp.ts). Under the 32 MiB one call to the camp's object takes.
+ */
+export const MOST_SAVE_BYTES = 16 * 1024 * 1024;
 
 export const bytesIn = (value: unknown): number =>
   new TextEncoder().encode(JSON.stringify(value)).length;
@@ -143,7 +153,31 @@ const campChange = ofFormat(
   })
 );
 
-export const campToRead = record({ what: oneOf("camp") });
+/**
+ * Where the next piece of a camp too big for one reply starts: after this stored row, while the camp is
+ * still at this revision (src/storage/kept-camp.ts).
+ */
+const nextPiece = record({
+  revision: whole(0, Number.MAX_SAFE_INTEGER),
+  after: record({
+    kind: text(100),
+    name: text(100),
+    part: whole(0, MANY)
+  })
+});
+export type NextPiece = Of<typeof nextPiece>;
+
+/** What a page that has read the camp holds: with nothing newer, the answer is `{ "same": true }`. */
+const heldByPage = record({
+  revision: whole(0, Number.MAX_SAFE_INTEGER),
+  putBack: orNull(text(100))
+});
+export const campToRead = record({
+  what: oneOf("camp"),
+  held: (value, at) => (value === undefined ? null : heldByPage(value, at)),
+  next: (value, at) => (value === undefined ? null : nextPiece(value, at))
+});
+export type CampToRead = Of<typeof campToRead>;
 
 export const campSave = record({
   /** The camp's revision this was made from. */
@@ -158,6 +192,11 @@ export type CampSave = Of<typeof campSave>;
 
 export interface WholeCamp {
   readonly revision: number;
+  /**
+   * A mark made anew each time the camp is put back to an earlier time, and absent until it first is. A
+   * page that opened with another must be reloaded: what it counts by may come round again.
+   */
+  readonly putBack?: string;
   /** Null until anything of the camp itself was saved. */
   readonly camp: {
     readonly format: typeof KEPT_FORMAT;
@@ -166,6 +205,13 @@ export interface WholeCamp {
     readonly seasons: readonly KeptCampSeason[];
     readonly schedules: readonly KeptCampWeek[];
   } | null;
-  /** Every family's rows, in the order first kept. */
+  /** Every family's rows, in the order first kept. In a piece, that piece's. */
   readonly rows: readonly KeptCampRow[];
+  /**
+   * Both only when the camp is too big for one reply, and is given in pieces: where each row of this
+   * piece comes among all of them, and, but for the last, where the next piece starts. The camp itself
+   * comes with the first.
+   */
+  readonly places?: readonly number[];
+  readonly next?: NextPiece;
 }

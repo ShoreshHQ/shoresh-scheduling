@@ -1,37 +1,39 @@
 /**
- * Who may open and save the camp's records, with the list of people the camp keeps in its own
+ * Who may open and save the camp, with the list of people the camp keeps in its own
  * Durable Object: through the real Worker, signed in by the made-up Access (local/access.ts).
  */
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
-import { asSent } from "../../screens/records/sent.ts";
-import { localCamp, type LocalCamp } from "../local/camp.ts";
-import { benchCamp } from "../local/made-up.ts";
+import { localCamp, MADE_BY_NEWER, type LocalCamp } from "../local/camp.ts";
 import { OWNER, SCHEDULER } from "../local/server.ts";
 import { onTheList as list } from "../local/tables.ts";
 import { rightsOf, roleNamed } from "../src/access/roles.ts";
-import { generated } from "./engine.ts";
-import { startPlace, weekOf, type Place } from "./place.ts";
+import { startPlace, type Place } from "./place.ts";
 
 const ADMIN = "admin@camp.example";
-const camp = benchCamp("small");
-const week = weekOf(camp);
-
 let place: Place;
 before(async () => {
   place = await startPlace();
 });
 after(() => place.stop());
 
-/** A camp with an admin and a scheduler on its list, and a week built from it, not saved yet. */
-async function made(): Promise<{ local: LocalCamp; change: object }> {
+/** A save that would keep something: one camper's row. */
+const SAVE = {
+  from: 0,
+  saveId: "one",
+  camp: null,
+  rows: [
+    { format: 1, kind: "campers", id: "c", bundle: null, row: { id: "c" } }
+  ]
+};
+const READ = { what: "camp" };
+
+/** A camp with an admin and a scheduler on its list. */
+async function made(): Promise<LocalCamp> {
   const local = place.camp();
-  await local.put(camp);
   await local.run(list(ADMIN, "admin"), list(SCHEDULER, "scheduler"));
-  const read = await local.records.read(week);
-  assert.ok("answer" in read);
-  return { local, change: asSent(generated(read.answer, 1)) };
+  return local;
 }
 
 type Headers = Record<string, string>;
@@ -64,37 +66,13 @@ async function ask(
   };
 }
 
-/** The camp's whole week as kept, and who saved it. */
-async function kept(local: LocalCamp): Promise<unknown> {
-  return local.run(
-    { query: `SELECT * FROM "schedule"`, values: [] },
-    { query: `SELECT * FROM "scheduleDay"`, values: [] }
-  );
-}
-
-/** The whole camp's two addresses, and a save that would keep something. */
-const WHOLE = [
-  ["/camp/read", { what: "camp" }],
-  [
-    "/camp/save",
-    {
-      from: 0,
-      saveId: "one",
-      camp: null,
-      rows: [
-        {
-          format: 1,
-          kind: "campers",
-          id: "c",
-          bundle: null,
-          row: { id: "c" }
-        }
-      ]
-    }
-  ]
+/** The two addresses of the camp itself, and what each is sent. */
+const CAMP = [
+  ["/camp/read", READ],
+  ["/camp/save", SAVE]
 ] as const;
 
-async function keptWhole(local: LocalCamp): Promise<unknown> {
+async function kept(local: LocalCamp): Promise<unknown> {
   return local.run(
     { query: `SELECT * FROM "keptCamp"`, values: [] },
     { query: `SELECT * FROM "keptRow"`, values: [] }
@@ -103,25 +81,25 @@ async function keptWhole(local: LocalCamp): Promise<unknown> {
 
 async function savedBy(local: LocalCamp): Promise<unknown> {
   const [ran] = await local.run({
-    query: `SELECT "savedBy" FROM "schedule"`,
+    query: `SELECT "savedBy" FROM "keptCamp"`,
     values: []
   });
   return ran?.rows[0]?.["savedBy"];
 }
 
-describe("who may open and save the camp's records", () => {
+describe("who may open and save the camp", () => {
   for (const [who, email] of [
     ["a scheduler", SCHEDULER],
     ["an admin", ADMIN],
     ["the owner, who isn't on the list", OWNER],
     ["a scheduler, in other capitals", "Scheduler@Camp.Example"]
   ] as const) {
-    it(`${who}: both, and the week says who saved it`, async () => {
-      const { local, change } = await made();
-      const read = await ask(local, "/records/read", week, as(email));
+    it(`${who}: both, and the camp says who saved it`, async () => {
+      const local = await made();
+      const read = await ask(local, "/camp/read", READ, as(email));
       assert.equal(read.status, 200);
-      assert.match(read.text, /^\{"answer":\{"seen":/);
-      const save = await ask(local, "/records/save", change, as(email));
+      assert.match(read.text, /^\{"answer":\{"revision":/);
+      const save = await ask(local, "/camp/save", SAVE, as(email));
       assert.equal(save.status, 200, save.text);
       assert.equal(await savedBy(local), email.toLowerCase());
     });
@@ -153,33 +131,20 @@ describe("who may open and save the camp's records", () => {
   ];
   for (const [who, headers, says] of refused) {
     it(`${who}: neither, and nothing is written or told`, async () => {
-      const { local, change } = await made();
-      const before = [await kept(local), await keptWhole(local)];
-      for (const [address, body] of [
-        ["/records/read", week],
-        ["/records/save", change],
-        ...WHOLE
-      ] as const) {
+      const local = await made();
+      const before = await kept(local);
+      for (const [address, body] of CAMP) {
         const got = await ask(local, address, body, headers());
         assert.equal(got.says, says, address);
         assert.equal(got.status, 403);
         assert.doesNotMatch(got.text, /answer/);
       }
-      assert.deepEqual([await kept(local), await keptWhole(local)], before);
+      assert.deepEqual(await kept(local), before);
     });
   }
 
-  it("a scheduler reads and saves the whole camp", async () => {
-    const { local } = await made();
-    for (const [address, body] of WHOLE) {
-      const got = await ask(local, address, body, as(SCHEDULER));
-      assert.equal(got.status, 200, got.text);
-    }
-  });
-
   it("the log holds no camper and no email, whether the whole camp's save is refused or kept", async () => {
-    const { local } = await made();
-    const [read, [, save]] = WHOLE;
+    const local = await made();
     const row = {
       id: "c",
       season: "s",
@@ -188,7 +153,7 @@ describe("who may open and save the camp's records", () => {
       comment: "Write to parent@home.example",
       withdrawn: false
     };
-    const body = { ...save, rows: [{ ...save.rows[0], row }] };
+    const body = { ...SAVE, rows: [{ ...SAVE.rows[0], row }] };
     for (const [email, saveId, status] of [
       ["stranger@camp.example", "one", 403],
       [SCHEDULER, "one", 200],
@@ -199,19 +164,19 @@ describe("who may open and save the camp's records", () => {
       const got = await ask(local, "/camp/save", sent, as(email));
       assert.equal(got.status, status, got.text);
     }
-    const kept = await ask(local, ...read, as(SCHEDULER));
-    assert.match(kept.text, /Quackenbush/);
+    const read = await ask(local, "/camp/read", READ, as(SCHEDULER));
+    assert.match(read.text, /Quackenbush/);
     await wait(500);
     assert.doesNotMatch(place.server().log(), /Zelda|Quackenbush|@home|@camp/);
   });
 
   it("what the browser says about who is asking is never believed", async () => {
-    const { local, change } = await made();
+    const local = await made();
     const claims = {
       "cf-access-authenticated-user-email": OWNER,
       "x-person": OWNER
     };
-    const save = await ask(local, "/records/save", change, {
+    const save = await ask(local, "/camp/save", SAVE, {
       ...as(SCHEDULER),
       ...claims
     });
@@ -220,8 +185,8 @@ describe("who may open and save the camp's records", () => {
     for (const name of ["person", "savedBy", "email", "role"]) {
       const got = await ask(
         local,
-        "/records/save",
-        { ...change, [name]: OWNER },
+        "/camp/save",
+        { ...SAVE, saveId: "two", [name]: OWNER },
         as(SCHEDULER)
       );
       assert.equal(got.says, "unknownField");
@@ -232,9 +197,9 @@ describe("who may open and save the camp's records", () => {
 
 describe("the camp's list of people", () => {
   it("someone taken off it is refused at the next request, someone put on let in", async () => {
-    const { local, change } = await made();
+    const local = await made();
     const read = (email: string): ReturnType<typeof ask> =>
-      ask(local, "/records/read", week, as(email));
+      ask(local, "/camp/read", READ, as(email));
     assert.equal((await read(SCHEDULER)).status, 200);
     await local.run({
       query: `DELETE FROM "person" WHERE "email" = ?`,
@@ -242,7 +207,7 @@ describe("the camp's list of people", () => {
     });
     const before = await kept(local);
     assert.equal((await read(SCHEDULER)).says, "notOnTheList");
-    const save = await ask(local, "/records/save", change, as(SCHEDULER));
+    const save = await ask(local, "/camp/save", SAVE, as(SCHEDULER));
     assert.equal(save.says, "notOnTheList");
     assert.deepEqual(await kept(local), before);
     await local.run(list("new@camp.example", "scheduler"));
@@ -250,7 +215,7 @@ describe("the camp's list of people", () => {
   });
 
   it("a role changed on it counts at the next request", async () => {
-    const { local } = await made();
+    const local = await made();
     const people = (): ReturnType<typeof ask> =>
       ask(local, "/people", null, as(ADMIN));
     assert.deepEqual(JSON.parse((await people()).text), {
@@ -268,7 +233,7 @@ describe("the camp's list of people", () => {
   });
 
   it("the owner is an admin whatever it says", async () => {
-    const { local } = await made();
+    const local = await made();
     await local.run(list("Owner@Camp.Example", "scheduler"));
     const me = await ask(local, "/me", null, as(OWNER));
     assert.match(me.text, /"email":"owner@camp\.example","role":"admin"/);
@@ -276,13 +241,13 @@ describe("the camp's list of people", () => {
   });
 
   it("can't be read: the owner still gets in, nobody else does, and the log names no one", async () => {
-    const { local } = await made();
+    const local = await made();
     await local.run({
       query: `ALTER TABLE "person" RENAME TO "away"`,
       values: []
     });
     const read = (email: string): ReturnType<typeof ask> =>
-      ask(local, "/records/read", week, as(email));
+      ask(local, "/camp/read", READ, as(email));
     assert.equal((await read(OWNER)).status, 200);
     const got = await read(SCHEDULER);
     assert.equal(got.status, 500);
@@ -294,7 +259,7 @@ describe("the camp's list of people", () => {
   });
 
   it("holds a person once, whatever the capitals, with a role Shoresh knows", async () => {
-    const { local } = await made();
+    const local = await made();
     await assert.rejects(
       local.run(list("SCHEDULER@camp.example", "admin")),
       /UNIQUE/
@@ -307,6 +272,205 @@ describe("the camp's list of people", () => {
       assert.equal(roleNamed(role), role);
       assert.ok(rightsOf(role).seeCamp);
     }
+  });
+});
+
+describe("an admin changes the list", () => {
+  const NEW = "new@camp.example";
+  const send = (
+    local: LocalCamp,
+    address: string,
+    body: object,
+    who: string = ADMIN
+  ): ReturnType<typeof ask> => ask(local, address, body, as(who));
+  const add = (
+    local: LocalCamp,
+    email: string,
+    role = "scheduler"
+  ): ReturnType<typeof ask> => send(local, "/people/add", { email, role });
+  const listed = async (local: LocalCamp): Promise<unknown> => {
+    const [ran] = await local.run({
+      query: `SELECT * FROM "person" ORDER BY "email"`,
+      values: []
+    });
+    return ran?.rows.map(({ email, role }) => [email, role]);
+  };
+  const AS_MADE = [
+    [ADMIN, "admin"],
+    [SCHEDULER, "scheduler"]
+  ];
+  const mayRead = async (local: LocalCamp, who: string): Promise<string> => {
+    const got = await send(local, "/camp/read", READ, who);
+    return got.status === 200 ? "in" : got.says;
+  };
+
+  it("adds a scheduler, who then gets in", async () => {
+    const local = await made();
+    assert.equal(await mayRead(local, NEW), "notOnTheList");
+    const got = await add(local, "New@Camp.Example");
+    assert.equal(got.status, 200, got.text);
+    assert.equal(await mayRead(local, NEW), "in");
+    assert.deepEqual(await listed(local), [
+      [ADMIN, "admin"],
+      [NEW, "scheduler"],
+      [SCHEDULER, "scheduler"]
+    ]);
+  });
+
+  it("changes a role, which counts at that person's next request", async () => {
+    const local = await made();
+    const got = await send(local, "/people/role", {
+      email: SCHEDULER,
+      role: "admin"
+    });
+    assert.equal(got.status, 200, got.text);
+    const added = await send(
+      local,
+      "/people/add",
+      { email: NEW, role: "scheduler" },
+      SCHEDULER
+    );
+    assert.equal(added.status, 200, added.text);
+  });
+
+  it("removes someone, who is refused at their next request", async () => {
+    const local = await made();
+    assert.equal(await mayRead(local, SCHEDULER), "in");
+    const got = await send(local, "/people/remove", {
+      email: "SCHEDULER@camp.example"
+    });
+    assert.equal(got.status, 200, got.text);
+    // The role taken off, as the camp kept it: what Undo puts back.
+    assert.deepEqual(JSON.parse(got.text), { answer: { role: "scheduler" } });
+    assert.equal(await mayRead(local, SCHEDULER), "notOnTheList");
+  });
+
+  it("is refused a request too big to be one change", async () => {
+    const local = await made();
+    const got = await add(local, "a".repeat(2000));
+    assert.deepEqual([got.status, got.says], [413, "requestTooBig"]);
+    assert.deepEqual(await listed(local), AS_MADE);
+  });
+
+  it("changes nothing in tables a newer Shoresh made", async () => {
+    const local = await made();
+    await local.run(MADE_BY_NEWER);
+    await local.restart();
+    const got = await send(
+      local,
+      "/people/add",
+      { email: NEW, role: "admin" },
+      OWNER
+    );
+    assert.equal(got.status, 500, got.text);
+    assert.deepEqual(await listed(local), AS_MADE);
+  });
+
+  it("is refused a second time for one person, whatever the capitals", async () => {
+    const local = await made();
+    for (const email of [SCHEDULER, "Scheduler@Camp.Example", OWNER]) {
+      const got = await add(local, email, "admin");
+      assert.deepEqual([got.status, got.says], [409, "alreadyListed"], email);
+    }
+    assert.deepEqual(await listed(local), AS_MADE);
+  });
+
+  it("takes one whole email and a role Shoresh knows", async () => {
+    const local = await made();
+    const refused: [object, string][] = [
+      [{ email: "camp.example", role: "scheduler" }, "notAnEmail"],
+      [{ email: "*@camp.example", role: "scheduler" }, "notAnEmail"],
+      [{ email: "a@b.example, c@d.example", role: "admin" }, "notAnEmail"],
+      [{ email: ` ${NEW}`, role: "admin" }, "notAnEmail"],
+      [{ email: NEW, role: "owner" }, "notARole"]
+    ];
+    for (const [body, says] of refused) {
+      const got = await send(local, "/people/add", body);
+      assert.deepEqual([got.status, got.says], [400, says], got.text);
+    }
+    for (const body of [
+      { email: NEW },
+      { email: NEW, role: "admin", more: 1 },
+      { email: `${"a".repeat(250)}@camp.example`, role: "admin" }
+    ]) {
+      const got = await send(local, "/people/add", body);
+      assert.equal(got.status, 400, got.text);
+    }
+    assert.deepEqual(await listed(local), AS_MADE);
+  });
+
+  it("never removes or lowers the owner, listed or not", async () => {
+    const local = await made();
+    for (const withTheirRow of [false, true]) {
+      if (withTheirRow) {
+        await local.run(list("Owner@Camp.Example", "admin"));
+      }
+      const before = await listed(local);
+      for (const [address, body] of [
+        ["/people/remove", { email: OWNER }],
+        ["/people/remove", { email: "Owner@Camp.Example" }],
+        ["/people/role", { email: OWNER, role: "scheduler" }]
+      ] as const) {
+        const got = await send(local, address, body);
+        assert.deepEqual([got.status, got.says], [409, "ownerStays"], address);
+      }
+      assert.deepEqual(await listed(local), before);
+    }
+  });
+
+  it("says so when the person isn't on it", async () => {
+    const local = await made();
+    for (const [address, body] of [
+      ["/people/remove", { email: NEW }],
+      ["/people/role", { email: NEW, role: "admin" }]
+    ] as const) {
+      const got = await send(local, address, body);
+      assert.deepEqual([got.status, got.says], [404, "notListed"], address);
+    }
+    assert.deepEqual(await listed(local), AS_MADE);
+  });
+
+  const changes = [
+    ["/people/add", { email: NEW, role: "admin" }],
+    ["/people/role", { email: SCHEDULER, role: "admin" }],
+    ["/people/remove", { email: ADMIN }]
+  ] as const;
+
+  it("is for admins alone, from Shoresh's own page", async () => {
+    const local = await made();
+    for (const [address, body] of changes) {
+      const scheduler = await send(local, address, body, SCHEDULER);
+      assert.equal(scheduler.says, "notAllowed", address);
+      assert.equal(scheduler.status, 403);
+      const elsewhere = await ask(local, address, body, {
+        ...as(ADMIN),
+        origin: "https://elsewhere.example"
+      });
+      assert.equal(elsewhere.says, "fromAnotherSite", address);
+      const stranger = await send(local, address, body, NEW);
+      assert.equal(stranger.says, "notOnTheList", address);
+    }
+    assert.deepEqual(await listed(local), AS_MADE);
+  });
+
+  it("the log names no one when the list can't be changed", async () => {
+    const local = await made();
+    await local.run({
+      query: `ALTER TABLE "person" RENAME TO "away"`,
+      values: []
+    });
+    const got = await add(local, NEW);
+    assert.notEqual(got.status, 200);
+    const owner = await send(
+      local,
+      "/people/add",
+      { email: NEW, role: "admin" },
+      OWNER
+    );
+    assert.equal(owner.status, 500);
+    assert.equal(owner.text, '{"failure":{"kind":"unexplained"}}');
+    await wait(500);
+    assert.doesNotMatch(place.server().log(), /@camp|no such table|eyJ/);
   });
 });
 
@@ -329,18 +493,14 @@ describe("every address there is", () => {
     );
     assert.deepEqual(rest, [
       ["/", "GET", "seeCamp"],
-      ["/records/read", "POST", "seeCamp"],
-      ["/records/save", "POST", "changeCamp"],
       ["/camp/read", "POST", "seeCamp"],
       ["/camp/save", "POST", "changeCamp"],
       ["/camp/go-back", "POST", "choosePeople"],
-      ["/setup/read", "POST", "seeCamp"],
-      ["/setup/uses", "POST", "seeCamp"],
-      ["/setup/save", "POST", "changeCamp"],
-      ["/setup/start-week", "POST", "changeCamp"],
-      ["/week", "POST", "changeCamp"],
       ["/me", "GET", "seeCamp"],
-      ["/people", "GET", "choosePeople"]
+      ["/people", "GET", "choosePeople"],
+      ["/people/add", "POST", "choosePeople"],
+      ["/people/role", "POST", "choosePeople"],
+      ["/people/remove", "POST", "choosePeople"]
     ]);
   });
 });

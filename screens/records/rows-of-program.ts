@@ -5,14 +5,6 @@
  */
 import type { SeasonSetup } from "./setup.ts";
 
-/** The kinds a program has its own of. A group is its division's. */
-export const PROGRAMS_OWN = [
-  "divisions",
-  "timeBlocks",
-  "fixedActivities",
-  "recurringActivities"
-] as const;
-
 export function rowsOfProgram(
   setup: SeasonSetup,
   program: string

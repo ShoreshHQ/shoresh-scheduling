@@ -6,7 +6,6 @@ import { once } from "node:events";
 import { createServer, type Server } from "node:net";
 import path from "node:path";
 import { buildCarried } from "../build/carried.ts";
-import { buildTrial } from "../build/trial.ts";
 import { startAccess, type LocalAccess } from "./access.ts";
 import { startProgram } from "./program.ts";
 
@@ -46,7 +45,7 @@ export const QUIET_ENV: NodeJS.ProcessEnv = {
 
 export interface LocalServer {
   readonly url: string;
-  /** Where workerd's inspector listens (bench/measure.ts reads the memory in use there). */
+  /** Where workerd's inspector listens (on this computer only). */
   readonly inspectorPort: number;
   readonly pid: number;
   /** The stand-in for Cloudflare Access in front of it. */
@@ -270,61 +269,4 @@ async function startOn(
     log,
     stop
   };
-}
-
-export interface TrialServer {
-  readonly url: string;
-  readonly inspectorPort: number;
-  /** Everything wrangler has logged so far. */
-  readonly log: () => string;
-  readonly stop: () => Promise<void>;
-}
-
-export const TRIAL_SETTINGS = "trial/wrangler.jsonc";
-
-/**
- * The open trial's files (build/trial.ts) given out as Cloudflare gives out static files, with no
- * Worker of ours: the same program, wrangler's local mode, and its own `_headers` and addresses.
- * `base` is where on its site it lives.
- */
-export async function startTrial(options: {
-  readonly minutes: number;
-  readonly base?: string;
-  readonly port?: number;
-}): Promise<TrialServer> {
-  await buildTrial(options.base);
-  // As for the Worker: wrangler listens only after the ports are let go, so another program may
-  // take one first.
-  for (let tries = 1; ; tries++) {
-    try {
-      const [first, second] = await freePorts();
-      const port = options.port ?? first;
-      const inspectorPort = second === port ? first : second;
-      const { stop, log } = await wrangler(
-        [
-          ...["-c", TRIAL_SETTINGS, "--local"],
-          ...["--ip", "127.0.0.1", "--port", String(port)],
-          ...["--inspector-ip", "127.0.0.1"],
-          ...["--inspector-port", String(inspectorPort)],
-          "--show-interactive-dev-session=false"
-        ],
-        options.minutes,
-        () => undefined
-      );
-      return {
-        url: `http://127.0.0.1:${String(port)}`,
-        inspectorPort,
-        log,
-        stop
-      };
-    } catch (error) {
-      if (
-        options.port !== undefined ||
-        tries === TRIES ||
-        !String(error).includes("Address already in use")
-      ) {
-        throw error;
-      }
-    }
-  }
 }

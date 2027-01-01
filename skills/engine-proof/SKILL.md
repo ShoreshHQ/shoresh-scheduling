@@ -106,6 +106,9 @@ A builder's own mistakes test what the builder already thought of. This makes th
 lines instead, for `core/` (`cargo-mutants`) and for `cloudflare/src/`, `screens/` and what the tests
 load of `cloudflare/app/` (`scripts/machine-mistakes.mjs`), in `.github/workflows/machine-mistakes.yml`.
 
+`npm run ready -- --piece` tries a few on the Mac first, with only the quick tests that reach the line
+(`scripts/mistakes-here.mjs`).
+
 Run it once, on the final code, for changes to camp records or other code in `cloudflare/src/`,
 `screens/` and `cloudflare/app/`, and for new behaviour in `core/`. Skip it for a `core/` change that only moves code: the
 rulebook's recorded answers cover that (trial, with the old build beside the new, 2026-12-24: 5 of

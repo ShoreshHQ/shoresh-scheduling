@@ -425,10 +425,12 @@ Locally, on the shared Mac: `source ~/.profile`, then in `core/` every cargo bui
 
 The Worker in `cloudflare/` (`cloudflare/README.md`) runs on the CI machine itself, in workerd, the
 program Cloudflare runs Workers in. The job builds the core's WebAssembly, then checks strict
-TypeScript and strict lint, plays every week case in the shared rulebook through the Worker byte for
-byte, saves and reads back every one camp records can hold, brings a camp's tables up to date from
-each earlier version, opens the page in the machine's own Chrome (generate, reload, changed since, no answer, signed out, keyboard, the narrowest window), sends it bad requests and bad sign-ins (with keys made on the spot), proves each strict rule catches a deliberate mistake, and prints what
-each week costs beside Cloudflare's limits (it fails on memory or on rows written, never on time). It has no
+TypeScript and strict lint, builds every week case in the shared rulebook with the core as the
+browser loads it, byte for byte, and again through camp records kept in the tab, saves a whole camp
+to the Worker and reads it back, brings a camp's tables up to date from each earlier version, opens
+the preview's choice of camp in the machine's own Chrome, sends the Worker bad requests and bad
+sign-ins (with keys made on the spot), proves each strict rule catches a deliberate mistake, and
+holds how many rows a large camp's Assign may write. It has no
 Cloudflare sign-in and no secret, and uploads nothing. It runs in parts (below). It runs when the core jobs run (above), and also
 when anything else its tests read changes ("Whether this change needs the online app's checks",
 `worker-changes`; `scripts/__tests__/ci-worker-filter.test.js` holds that list to what they read),

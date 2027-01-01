@@ -153,20 +153,17 @@ describe("the Worker that would be uploaded", () => {
     assert.equal(config.main, "src/worker.ts");
   });
 
-  it("has nothing in it but src/, what a screen asks, the core, and the page", () => {
+  it("has nothing in it but src/, what a screen asks and the page: no core", () => {
     const inside = Object.keys(bundle.metafile.inputs);
     assert.ok(inside.includes("src/requests/requests.ts"));
     assert.deepEqual(
       inside.filter(
         (file) =>
-          !/^(?:src(?:\/(?:storage|access|page|core|requests))?|\.\.\/screens\/(?:records|setup))\/[\w-]+\.ts$/.test(
+          !/^(?:src(?:\/(?:storage|access|page|requests))?|\.\.\/screens\/(?:records|setup))\/[\w-]+\.ts$/.test(
             file
           )
       ),
-      [
-        "../core/target/wasm32-unknown-unknown/release/engine.wasm",
-        "page/built/page.bin"
-      ]
+      ["page/built/page.bin"]
     );
   });
 
@@ -249,36 +246,38 @@ describe("the Worker that would be uploaded", () => {
   });
 
   it("asks the camp's own records, once signed in", async () => {
-    const week = { what: "week", season: "s", program: "p", week: "w" };
     const page = { origin: SITE, "content-type": "application/json" };
     const read = (token: string): ReturnType<typeof send> =>
-      send("/records/read", token, page, JSON.stringify(week));
-    assert.match((await read(access.signIn(OWNER))).text, /"noSuchWeek"/);
+      send("/camp/read", token, page, '{"what":"camp"}');
+    assert.match((await read(access.signIn(OWNER))).text, /"revision":0/);
     const stranger = await read(access.signIn("stranger@camp.example"));
     assert.match(stranger.text, /"notOnTheList"/);
     const door = await send("/local/run", access.signIn(OWNER), page, "[]");
     assert.equal(door.status, 404);
   });
 
-  it("keeps everything in the one object called camp, whatever a request says", async () => {
-    const week = { what: "week", season: "s", program: "p", week: "w" };
+  it("reaches the camp's object and its ways back alone, whatever a request says", async () => {
     for (const [query, header] of [
       ["", {}],
       ["?camp=other", {}],
       ["?camp=other", { "x-local-camp": "other", "x-camp": "other" }]
     ] as const) {
       const got = await send(
-        `/records/read${query}`,
+        `/camp/read${query}`,
         access.signIn(OWNER),
         { origin: SITE, "content-type": "application/json", ...header },
-        JSON.stringify({ ...week, week: "other" })
+        '{"what":"camp"}'
       );
-      assert.match(got.text, /"noSuchWeek"/);
+      assert.match(got.text, /"revision":0/);
     }
     const objects = await worker.getDurableObjectNamespace("CAMP");
-    assert.deepEqual(await worker.listDurableObjectIds("Camp"), [
-      objects.idFromName("camp").toString()
-    ]);
+    // The second holds the ways back from a restore, and is asked as the camp starts (storage/camp.ts).
+    assert.deepEqual(
+      (await worker.listDurableObjectIds("Camp")).toSorted(),
+      ["camp", "way-back"]
+        .map((name) => objects.idFromName(name).toString())
+        .toSorted()
+    );
   });
 
   it("refuses everyone else, and a sign-in Access didn't make", async () => {
@@ -323,16 +322,22 @@ describe("the Worker that would be uploaded", () => {
   for (const [name, origin, own] of origins) {
     it(`a change from ${name} is ${own ? "taken" : "refused"}`, async () => {
       const headers = { origin, "content-type": "application/json" };
-      const got = await send("/week", access.signIn(OWNER), headers, "{}");
-      assert.match(got.text, own ? /requestHasNoCall/ : /fromAnotherSite/);
-      const request = new Request(`${SITE}/week`, { method: "POST", headers });
+      const got = await send("/camp/read", access.signIn(OWNER), headers, "{}");
+      assert.match(got.text, own ? /"kind":"refused"/ : /fromAnotherSite/);
+      if (own) {
+        assert.doesNotMatch(got.text, /fromAnotherSite/);
+      }
+      const request = new Request(`${SITE}/camp/read`, {
+        method: "POST",
+        headers
+      });
       assert.equal(fromOwnPage(request), own);
     });
   }
 
   it("http is told from https the other way round too", () => {
     const headers = { origin: SITE, "content-type": "application/json" };
-    const url = `${SITE.replace("https", "http")}/week`;
+    const url = `${SITE.replace("https", "http")}/camp/read`;
     assert.equal(fromOwnPage(new Request(url, { headers })), false);
   });
 });

@@ -181,7 +181,7 @@ describe("CI-15: the status's words", () => {
       ...["core/engine/Cargo.toml", "core/rust-toolchain.toml"],
       ...["core/clippy.toml", ".cargo/config.toml", ".github/workflows/ci.yml"],
       ...["skills/helper-brief/heavy-lock.sh", "scripts/wording.js"],
-      ...["cloudflare/bench/measure.ts", "sfdx-project.json"],
+      ...["cloudflare/local/server.ts", "sfdx-project.json"],
       ...["scripts/old-name-allowlist.json", "scripts/ready.js"],
       ...[
         "scripts/ci-once.js",
@@ -205,7 +205,7 @@ describe("CI-15: the status's words", () => {
       "core/engine/tests/rulebook.rs",
       "cloudflare/src/page/page.ts",
       "cloudflare/app/test/walk.test.ts",
-      "cloudflare/test/records.test.ts",
+      "cloudflare/test/kept-camp.test.ts",
       "docs/samples/import/x.xlsx",
       "docs/ci-setup.md",
       "skills/helper-brief/helper-rules.md",
@@ -331,7 +331,13 @@ describe("CI-15: ready does here what the jobs it stands in for do", () => {
       fs.writeFileSync(
         out.slice("--outputFile=".length),
         JSON.stringify({
-          testResults: [{ name: path.join(ROOT, units[0]), status: "passed" }]
+          testResults: [
+            {
+              name: path.join(ROOT, units[0]),
+              status: "passed",
+              assertionResults: [{ status: "passed" }]
+            }
+          ]
         })
       );
       return true;
@@ -355,39 +361,62 @@ describe("CI-15: ready does here what the jobs it stands in for do", () => {
       alone,
       false
     ],
-    ["a helper groups its tests", "", grouped(""), true],
-    ["the helper's own test fails", "", grouped("throw 1;"), false],
-    ["only the helper has a test", "", grouped("", ""), false]
-  ])("a Worker test, when %s", async (_, code, test, ok) => {
-    const root = fs.realpathSync(
-      fs.mkdtempSync(path.join(os.tmpdir(), "round-"))
-    );
-    made.push(root);
-    const reporter = "scripts/ci-node-test-reporter.mjs";
-    for (const dir of ["scripts", "cloudflare/test"])
-      fs.mkdirSync(path.join(root, dir), { recursive: true });
-    fs.copyFileSync(path.join(ROOT, reporter), path.join(root, reporter));
-    fs.writeFileSync(path.join(root, "cloudflare/test/limit.ts"), code);
-    fs.writeFileSync(
-      path.join(root, "cloudflare/test/group.ts"),
-      'import { describe, it } from "node:test"; export const group = (define, own) => describe("g", () => { define(); it("own", own); });'
-    );
-    fs.writeFileSync(path.join(root, "cloudflare/test/a.test.ts"), test);
-    const tmp = path.join(root, "tmp");
-    fs.mkdirSync(tmp);
-    const piece = of(
-      ready.pieces({ root, tmp, seconds: [], filters: {} }),
-      "worker"
-    );
-    const unit = "cloudflare/test/a.test.ts";
-    const { sh } = ready.runner(root);
-    const answer = await ready.runPiece(
-      { ...piece, steps: () => [] },
-      [unit],
-      sh
-    );
-    expect(answer).toEqual({ ok, passed: ok ? [unit] : [] });
-  });
+    // GitHub's proof names a helper's tests as a file it doesn't know; the walks have no such proof.
+    ["a helper groups its tests", "", grouped(""), false],
+    ["a helper groups a walk's tests", "", grouped(""), true, "walk"],
+    ["the helper's own test fails", "", grouped("throw 1;"), false, "walk"],
+    ["only the helper has a test", "", grouped("", ""), false, "walk"],
+    [
+      "its only test is skipped",
+      "",
+      alone.replace('"x",', '"x", { skip: "why" },'),
+      false
+    ],
+    [
+      "its only test is still to do",
+      "",
+      alone.replace('"x",', '"x", { todo: true },'),
+      false
+    ],
+    [
+      "one of its tests is skipped",
+      "",
+      `${alone} test.skip("y", () => {});`,
+      true
+    ]
+  ])(
+    "a test of the online app, when %s",
+    async (_, code, test, ok, kind = "worker") => {
+      const root = fs.realpathSync(
+        fs.mkdtempSync(path.join(os.tmpdir(), "round-"))
+      );
+      made.push(root);
+      const reporter = "scripts/ci-node-test-reporter.mjs";
+      for (const dir of ["scripts", "cloudflare/test"])
+        fs.mkdirSync(path.join(root, dir), { recursive: true });
+      fs.copyFileSync(path.join(ROOT, reporter), path.join(root, reporter));
+      fs.writeFileSync(path.join(root, "cloudflare/test/limit.ts"), code);
+      fs.writeFileSync(
+        path.join(root, "cloudflare/test/group.ts"),
+        'import { describe, it } from "node:test"; export const group = (define, own) => describe("g", () => { define(); it("own", own); });'
+      );
+      fs.writeFileSync(path.join(root, "cloudflare/test/a.test.ts"), test);
+      const tmp = path.join(root, "tmp");
+      fs.mkdirSync(tmp);
+      const piece = of(
+        ready.pieces({ root, tmp, seconds: [], filters: {} }),
+        kind
+      );
+      const unit = "cloudflare/test/a.test.ts";
+      const { sh } = ready.runner(root);
+      const answer = await ready.runPiece(
+        { ...piece, steps: () => [] },
+        [unit],
+        sh
+      );
+      expect(answer).toEqual({ ok, passed: ok ? [unit] : [] });
+    }
+  );
 
   it("cargo's tests count when as many passed as it lists, and some are", () => {
     const list = "a::b: test\nc: test\n\n2 tests, 0 benchmarks\n";
@@ -435,8 +464,7 @@ describe("CI-15: ready does here what the jobs it stands in for do", () => {
       "worker",
       "walk",
       "cloudflare types",
-      "cloudflare lint",
-      "what a week costs"
+      "cloudflare lint"
     ]) {
       const [cmd, args] = of(all, kind).steps(["x"])[0];
       expect([kind, cmd, args.slice(0, 2)]).toEqual([
@@ -595,7 +623,7 @@ describe("CI-15: ready does here what the jobs it stands in for do", () => {
 describe("CI-15: a step that changes what it runs is noticed", () => {
   // Only names are listed, so a step could keep its name and do more. When this fails: make
   // ready.js do what the changed step now does (or move the job to STAYS), then put the new value.
-  const SEEN = "175f6eea3d4bf78c";
+  const SEEN = "a274bd133c4aa96b";
 
   it("holds the covered steps, and the scripts they call, as last compared with ready.js", () => {
     const steps = covered.map(([, file, id]) => {

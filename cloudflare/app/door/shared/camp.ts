@@ -241,7 +241,10 @@ export interface CampInTab {
   /** Every row of a family's own kind that is there, in the order they were first kept. */
   readonly kept: <K extends KeptKind>(kind: K) => KeptAs<K>[];
   /** Does what answers a screen, and gives the answer once all it kept, or read, is written (kept.ts). */
-  readonly whole: <T>(work: () => Promise<T>) => Promise<T>;
+  readonly whole: <T>(
+    work: () => Promise<T>,
+    isSafeAgain?: boolean
+  ) => Promise<T>;
   /** How many times anything of this camp was kept: the same after a wait, and nothing changed in it. */
   readonly saves: () => number;
   /**
@@ -933,7 +936,7 @@ export function campInThisTab(
       kept.keep(kept.camp, rows);
     },
     kept: keptOf,
-    whole: (work) => kept.whole(work),
+    whole: (work, isSafeAgain) => kept.whole(work, isSafeAgain),
     saves: () => kept.saves,
     copied: () => {
       const { saves, asHeld } = kept;

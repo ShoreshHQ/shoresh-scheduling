@@ -10,8 +10,8 @@ import { textIn, type Body, type Opened } from "./opened.ts";
 import { changedSince, Refused } from "./refused.ts";
 import { leftForUndo } from "./undo-held.ts";
 import {
-  refuseUnlessAsSeen,
-  ticketIn,
+  seenIn,
+  seenOut,
   WEEK_FIELDS,
   weekAsked,
   type WeekAsked
@@ -22,11 +22,12 @@ const UNREADABLE =
 
 /** One edit to the screen's own save, whole or not at all; null: a cell isn't as it was seen. */
 export async function saveEdit(
-  { call }: Opened,
+  on: Opened,
   { isManual, draft }: WeekAsked,
   seen: string,
   edit: Row
 ): Promise<{ readonly seen: unknown; readonly marksFound: unknown } | null> {
+  const { call } = on;
   const edits = [edit];
   const saved = isManual
     ? await call("ManualBuildController.saveSlots", {
@@ -38,7 +39,10 @@ export async function saveEdit(
       });
   return rowsSent(saved["conflicts"]).length > 0
     ? null
-    : { seen: saved["revision"], marksFound: saved["marksFound"] };
+    : {
+        seen: seenOut(on, saved["revision"]),
+        marksFound: saved["marksFound"]
+      };
 }
 
 /** A version the edit's week was kept as first, as its answer and its Undo say. */
@@ -63,10 +67,7 @@ async function edited(
   ) {
     throw new Refused(UNREADABLE);
   }
-  const seen = week.isManual ? "" : ticketIn(body, "revision");
-  if (!week.isManual) {
-    await refuseUnlessAsSeen(on, week, seen);
-  }
+  const seen = week.isManual ? "" : await seenIn(on, week, body, "revision");
   const theirs = `Changed by someone else since you read the week: ${change}. Nothing was changed.`;
   const kept = await keepFirst?.(week, change);
   const before = on.here.camp.saves();
@@ -165,7 +166,7 @@ export const clearCells: Change = {
     const { name } = week.week;
     return {
       question: `This clears ${what === name ? what : `${what} in ${name}`} (${week.program.name}, ${week.screen}):\n${sentencesIn(body["preview"])}`,
-      state: (await on.here.ofSchedule(week.draft)).seen
+      state: seenOut(on, (await on.here.ofSchedule(week.draft)).seen) ?? ""
     };
   },
   run: (on, body) =>

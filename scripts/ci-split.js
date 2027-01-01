@@ -145,7 +145,9 @@ function parseResults(suite, results, root = ROOT) {
   if (suite === "jest") {
     for (const r of results.testResults) {
       const id = toId(r.name, root);
-      const tests = r.assertionResults.length;
+      const tests = r.assertionResults.filter((a) =>
+        ["passed", "failed"].includes(a.status)
+      ).length;
       const failed =
         r.assertionResults.filter((a) => a.status === "failed").length +
         (r.status === "failed" && tests === 0 ? 1 : 0);
@@ -205,6 +207,10 @@ function problems(suite, existing, proofs) {
     for (const file of ran) {
       if (!p.assigned.includes(file))
         found.push(`${file} ran in part ${p.part}, which was not given it.`);
+      if (!p.files[file].tests && !p.files[file].failed)
+        found.push(
+          `${file} ran no test: every one is skipped, or none is there.`
+        );
     }
   }
   const there = new Set(existing);

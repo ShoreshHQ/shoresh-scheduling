@@ -5,12 +5,13 @@
  */
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
+import { setTimeout as wait } from "node:timers/promises";
 import { asFile, campWithTimes } from "../app/camps.ts";
 import type { FromServer } from "../app/door/shared/errors.ts";
 import type { Shelf } from "../app/door/shared/shelf.ts";
-import { SCHEDULER } from "../local/server.ts";
+import { OWNER, SCHEDULER } from "../local/server.ts";
 import { onTheList } from "../local/tables.ts";
-import { theyPut } from "./ai-camps.ts";
+import { theyBuild, theyPut } from "./ai-camps.ts";
 import { aiOnOwn } from "./ai-door.ts";
 import { different, heldIn } from "./ai-kept.ts";
 import { ask, ownCampOver } from "./app-doors.ts";
@@ -24,7 +25,7 @@ const { NEWER, openWebShelf, UNREACHED } =
 
 let place: Place;
 before(async () => {
-  place = await startPlace();
+  place = await startPlace(undefined, { GO_BACK: "on" });
 });
 after(() => place.stop());
 
@@ -179,6 +180,66 @@ describe("an AI on a camp of its own", () => {
       assert.equal(isRefused, true);
       assert.ok(said.includes(ABOUT_THE_PERSON["notOnTheList"] ?? "?"), said);
     }
+  });
+
+  it("is refused a change, a lock and an Undo from before the camp was put back, though the week counts the same", async () => {
+    const { ai, local } = await campOn("ai-put-back");
+    await theyBuild();
+    const built = { week, schedule: "Generated Schedule" };
+    const seenNow = async (): Promise<string> => {
+      const { said } = await ai.does("read_week_draft", built);
+      return /"seen":\s*"([^"]+)"/.exec(said)?.[1] ?? "";
+    };
+    const put = { ...PUT_ARCHERY, ...built };
+    const first = await ai.does("change_schedule_cell", {
+      ...put,
+      seen: await seenNow()
+    });
+    assert.equal(first.isRefused, false, first.said);
+    const seen = await seenNow();
+    const { url, access } = place.server();
+    await local.send(`${url}/local/keep-now`, { method: "POST" });
+    await wait(5);
+    const to = new Date().toISOString();
+    await wait(5);
+    const goBack = async (): Promise<void> => {
+      const back = await local.send(`${url}/camp/go-back`, {
+        method: "POST",
+        headers: { "cf-access-jwt-assertion": access.signIn(OWNER) },
+        body: JSON.stringify({ to })
+      });
+      assert.equal(back.status, 200, await back.text());
+    };
+    await goBack();
+    const countIn = (one: string): string | undefined => one.split(".").at(-1);
+    const fresh = await seenNow();
+    assert.equal(countIn(fresh), countIn(seen));
+    const lock = {
+      ...built,
+      group: "Badgers",
+      day: "Day 1",
+      time: "Period 1"
+    };
+    const refusedAsChanged = async (name: string, input: object) => {
+      const { said } = await ai.does(name, input, () => "yes");
+      assert.equal(ai.answers.at(-1)?.status, 409, `${name}: ${said}`);
+    };
+    await refusedAsChanged("lock_cells", { ...lock, seen });
+    await refusedAsChanged("change_schedule_cell", {
+      ...put,
+      was: "Archery",
+      activity: "Music",
+      seen
+    });
+    await refusedAsChanged("undo_last_change", built);
+    // One from between two put-backs is no better.
+    await goBack();
+    await refusedAsChanged("lock_cells", { ...lock, seen: fresh });
+    const again = await ai.does("lock_cells", {
+      ...lock,
+      seen: await seenNow()
+    });
+    assert.equal(again.isRefused, false, again.said);
   });
 
   it("is told why when the camp can't be opened, with no page to reload", async () => {

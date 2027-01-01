@@ -461,13 +461,13 @@ describe("people and roles", () => {
     it(`${email} is a ${role}, and may do just what the table says`, async () => {
       const me = await send(server, "/me", as(email));
       assert.deepEqual(JSON.parse(me.text), { answer: { email, role, may } });
-      const week = await send(
+      const camp = await send(
         server,
-        "/week",
+        "/camp/read",
         as(email),
-        '{"call":"generate"}'
+        '{"what":"camp"}'
       );
-      assert.match(week.text, /requestMissing/);
+      assert.match(camp.text, /^\{"answer":\{"revision":/);
       const people = await send(server, "/people", as(email));
       if (may["choosePeople"]) {
         assert.equal(people.status, 200);
@@ -505,11 +505,11 @@ describe("people and roles", () => {
       [403, "/me", {}],
       [403, "/me", as("stranger@camp.example")],
       [403, "/people", as(SCHEDULER)],
-      [403, "/week", token(server.access.signIn(OWNER)), "{}"],
+      [403, "/camp/read", token(server.access.signIn(OWNER)), "{}"],
       [404, "/nowhere", signedIn],
       [405, "/me", signedIn, "{}"],
-      [400, "/week", signedIn, "{}"],
-      [400, "/week", signedIn, '{"call":"other"}']
+      [400, "/camp/read", signedIn, "{}"],
+      [400, "/camp/read", signedIn, '{"what":"other"}']
     ];
     for (const [status, address, headers, body] of kinds) {
       const got = await send(server, address, headers, body);
@@ -575,8 +575,8 @@ describe("people and roles", () => {
         assert.equal(got.text, no("notOnTheList"), address);
         assert.equal(got.status, 403);
       }
-      const week = await send(server, "/week", as(email), "{}");
-      assert.equal(week.text, no("notOnTheList"));
+      const camp = await send(server, "/camp/read", as(email), "{}");
+      assert.equal(camp.text, no("notOnTheList"));
     });
   }
 
@@ -613,7 +613,7 @@ describe("people and roles", () => {
     for (const [name, changes] of cases) {
       it(`refused: ${name}`, async () => {
         const headers = { ...as(OWNER), ...changes() };
-        const got = await send(server, "/week", headers, "{}");
+        const got = await send(server, "/camp/read", headers, "{}");
         assert.equal(got.text, no("fromAnotherSite"));
         assert.equal(got.status, 403);
       });
@@ -624,21 +624,22 @@ describe("people and roles", () => {
         ...token(server.access.signIn(OWNER)),
         "content-type": "application/json"
       };
-      const got = await send(server, "/week", headers, "{}");
+      const got = await send(server, "/camp/read", headers, "{}");
       assert.equal(got.text, no("fromAnotherSite"));
     });
 
     it("is let in when its JSON names its letters too", async () => {
       const type = { "content-type": "application/json; charset=utf-8" };
-      const got = await send(server, "/week", { ...as(OWNER), ...type }, "{}");
-      assert.match(got.text, /requestHasNoCall/);
+      const headers = { ...as(OWNER), ...type };
+      const got = await send(server, "/camp/read", headers, '{"what":"camp"}');
+      assert.match(got.text, /^\{"answer":/);
     });
 
     it("no answer lets another site read it or ask first", async () => {
       const elsewhere = { ...as(OWNER), origin: "https://elsewhere.example" };
       const got = await send(server, "/me", elsewhere);
       assert.equal(got.headers.get("access-control-allow-origin"), null);
-      const ask = await fetch(`${server.url}/week`, {
+      const ask = await fetch(`${server.url}/camp/read`, {
         method: "OPTIONS",
         headers: elsewhere
       });

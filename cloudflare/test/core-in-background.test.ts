@@ -194,6 +194,16 @@ describe("a build is cancelled while a save waits for the core", () => {
     assert.deepEqual(await read(), before);
   });
 
+  it("its file sent to the sign-in page says the sign-in ended, not that nothing answered", async (t) => {
+    t.mock.method(globalThis, "fetch", () =>
+      Promise.resolve(new Response(null, { status: 302 }))
+    );
+    const core = coreInBackground("engine.wasm", "core-worker.js");
+    await assert.rejects(core.forBuilds.ask("{}"), {
+      failure: { kind: "refused", problem: { says: "signInNeeded" } }
+    });
+  });
+
   it("a save stopped while the core's file is still coming is asked once it is there", async () => {
     const { promise, resolve } = Promise.withResolvers<object>();
     coming = promise;

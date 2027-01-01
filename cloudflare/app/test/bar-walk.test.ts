@@ -414,7 +414,7 @@ describe("the bar above a schedule, walked", () => {
       DESK,
       async (page) => {
         const { within } = await built(page);
-        // The trial copy can't open a week of two programs yet, so a second picker is stood in for:
+        // The preview can't open a week of two programs yet, so a second picker is stood in for:
         // the week's own button, with a program's name.
         await within
           .locator('c-rail-picker[data-id="week"]')

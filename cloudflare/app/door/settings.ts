@@ -8,7 +8,7 @@ export const settings = ({ camp }: Here): Family => {
   const saveWords = savingWords(camp);
   return {
     answers: {
-      // The trial has no terms to accept (Greg's to settle): the page opens. They are read in Settings.
+      // The preview has no terms to accept (Greg's to settle): the page opens. They are read in Settings.
       "TermsGate.state": () =>
         Promise.resolve({ version: "", accepted: true, mayAccept: false }),
       "SeasonSetupController.getLabels": async () =>

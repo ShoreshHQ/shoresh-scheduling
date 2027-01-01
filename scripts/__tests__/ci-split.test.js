@@ -412,14 +412,12 @@ describe("ci.yml: the jobs that gather the parts can't pass over a part that did
     expect(JSON.stringify(CI)).not.toMatch(/branches[^"]*[0-9]/);
   });
 
-  it("runs types, lint and the cost measure once, outside the test parts", () => {
+  it("runs types and lint once, outside the test parts", () => {
     const runs = (job) => job.steps.map((s) => s.run || "").join("\n");
     expect(runs(CI["cloudflare-checks"])).toMatch(
-      /npm run types[\s\S]*npm run lint[\s\S]*npm run measure/
+      /npm run types[\s\S]*npm run lint/
     );
-    expect(runs(CI["cloudflare-tests"])).not.toMatch(
-      /npm run (types|lint|measure)/
-    );
+    expect(runs(CI["cloudflare-tests"])).not.toMatch(/npm run (types|lint)/);
   });
 });
 
@@ -511,6 +509,28 @@ describe("a splitter that loses files cannot agree with itself", () => {
       "z is listed by ci-split.js but is not in the folder."
     ]);
     expect(disagreements(["a"], [])).toHaveLength(1);
+  });
+
+  it("fails a file whose tests are all skipped: it proved nothing", () => {
+    const files = parseResults(
+      "jest",
+      {
+        testResults: ["pending", "passed"].map((status, i) => ({
+          name: `/r/${i}.test.js`,
+          status: "passed",
+          startTime: 0,
+          endTime: 0,
+          assertionResults: [{ status }]
+        }))
+      },
+      "/r"
+    );
+    const all = Object.keys(files);
+    expect(
+      problems("jest", all, [
+        { suite: "jest", part: 1, of: 1, assigned: all, files }
+      ])
+    ).toEqual([expect.stringContaining("0.test.js ran no test")]);
   });
 
   it("fails when the reporter says nothing ran", () => {

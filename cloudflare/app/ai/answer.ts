@@ -77,8 +77,9 @@ async function change(
   { confirm, ...body }: Body
 ): Promise<Answered> {
   for (let tries = 0; tries < 2; tries += 1) {
-    const { camp, keep } = await (await latest()).copy();
-    const on = opened(camp, uses);
+    const { putBack, copy } = await latest();
+    const { camp, keep } = await copy();
+    const on = opened({ camp, putBack }, uses);
     const asked = (await asks?.(on, body)) ?? null;
     const done = await run(on, body);
     if (asked !== null) {
@@ -141,7 +142,7 @@ export async function answer(
       "read" in action
         ? {
             status: 200,
-            body: await action.read(opened((await latest()).camp, uses), body)
+            body: await action.read(opened(await latest(), uses), body)
           }
         : await change(latest, uses, api, action, body);
     return { status, body: { ...used, ...said } };

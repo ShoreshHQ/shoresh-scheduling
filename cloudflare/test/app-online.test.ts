@@ -87,16 +87,6 @@ describe("the app, built to be given out at /try/", () => {
       settings,
       /^\s*"(main|routes|route|vars|kv_namespaces|account_id)"/m
     );
-    // The present trial's own settings stay as they were, and serve another folder.
-    assert.notEqual(
-      /"name":\s*"([^"]+)"/.exec(
-        readFileSync(
-          path.resolve(import.meta.dirname, "../trial/wrangler.jsonc"),
-          "utf8"
-        )
-      )?.[1],
-      "open-preview"
-    );
   });
 
   it("is given out at the root of an address of its own, the same build, with the same strict rules", async () => {
@@ -254,11 +244,11 @@ describe("the app, built to be given out at /try/", () => {
     );
   });
 
-  it("have the trial's strict headers on everything, and a year's keeping only for what a build named", () => {
+  it("have the preview's strict headers on everything, and a year's keeping only for what a build named", () => {
     const text = read("_headers");
     assert.equal(text, headersFor("/try", keys, id));
     const [every = "", kept = "", ...pages] = text.trimEnd().split("\n\n");
-    // The strict rule is the trial's own, word for word.
+    // The strict rule is the preview's own, word for word.
     assert.equal(every, headersFor("/try", []).trimEnd().split("\n\n")[0]);
     assert.equal(
       kept,

@@ -6,7 +6,7 @@ import type { Sent } from "../shared/calls.ts";
 import { seasonOrOpen, type CampInTab } from "../shared/camp.ts";
 import { refusalFromServer } from "../shared/errors.ts";
 import type { Row } from "../shared/fields.ts";
-import { cantSave, Edit, newId } from "../shared/setup-edit.ts";
+import { Edit, newId } from "../shared/setup-edit.ts";
 import { CAMP, seasonRow } from "../shared/translate.ts";
 import { setupWordsOf } from "../shared/words.ts";
 
@@ -28,7 +28,10 @@ export function nameCamp(camp: CampInTab, sent: unknown): string {
     throw refusalFromServer(REQUIRED_BLANK);
   }
   if (camp.kept(NAMED).length > 0) {
-    throw cantSave();
+    // Also what a second person is told, whose save is done again over the camp the first named.
+    throw refusalFromServer(
+      "Your camp already has a name. Reload the page to see it."
+    );
   }
   camp.keep([{ kind: NAMED, id: CAMP, row: { id: CAMP, name: typed } }]);
   return CAMP;

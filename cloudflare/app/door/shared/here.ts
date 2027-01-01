@@ -127,6 +127,25 @@ export async function daysOf(
   return { program: found.program, days: daysNamed(found.days, setup) };
 }
 
+/** Every schedule there is, of these weeks and those kept. */
+export const schedulesNow = (
+  camp: Pick<CampInTab, "kept">,
+  weeks: Awaited<ReturnType<CampInTab["weeks"]>>
+): Built[] => [
+  ...weeks.map(({ program, week, option, notes, days }) => ({
+    id: draftOf(program, week),
+    program,
+    week,
+    status: "Draft" as const,
+    origin: "Generated" as const,
+    name: null,
+    option,
+    notes,
+    days
+  })),
+  ...camp.kept(SCHEDULES)
+];
+
 export function hereIn(
   camp: CampInTab,
   whole: Here["whole"] = () => Promise.resolve({})
@@ -160,20 +179,8 @@ export function hereIn(
     });
   };
 
-  const schedules = async (): Promise<Built[]> => [
-    ...(await camp.weeks()).map(({ program, week, option, notes, days }) => ({
-      id: draftOf(program, week),
-      program,
-      week,
-      status: "Draft" as const,
-      origin: "Generated" as const,
-      name: null,
-      option,
-      notes,
-      days
-    })),
-    ...camp.kept(SCHEDULES)
-  ];
+  const schedules = async (): Promise<Built[]> =>
+    schedulesNow(camp, await camp.weeks());
 
   const ofSchedule = async (scheduleId: unknown): Promise<Week> => {
     const kept = camp.kept(SCHEDULES).find((one) => one.id === scheduleId);

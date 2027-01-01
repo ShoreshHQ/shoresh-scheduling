@@ -1,0 +1,89 @@
+/*
+ * Settings' People card (people.ts), in the grammar of Settings' other sections: the title, then
+ * one running list of quiet rows, a rule between them. The sizes and colours are the app's own
+ * (c/tokens), which reach it from the screen it stands on.
+ */
+.people {
+  padding: var(--scheduler-space-pad);
+  border-bottom: 1px solid var(--scheduler-rule);
+  color: var(--scheduler-text-1);
+  line-height: 1.25;
+}
+
+/* A button's own style would show one that is hidden. */
+.people [hidden] {
+  display: none;
+}
+
+.people-title {
+  margin: 0;
+  padding: 0 var(--scheduler-space-control-x);
+  font-size: var(--scheduler-font-size);
+  font-weight: 600;
+  line-height: var(--scheduler-control-h);
+}
+
+.people-add,
+.people-row,
+.people-said {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--scheduler-s2);
+  margin: 0;
+  padding: var(--scheduler-s2) var(--scheduler-space-control-x);
+}
+
+/* An empty box is known by its edge alone, so that is 3:1 or more. */
+.people-well {
+  height: var(--scheduler-touch-h);
+  padding: 0 var(--scheduler-space-control-x);
+  border: 1px solid var(--scheduler-color-primary-700);
+  border-radius: var(--scheduler-radius);
+  background: var(--scheduler-color-primary-50);
+}
+
+.people-well:focus-visible {
+  outline: 2px solid var(--scheduler-color-highlight);
+  outline-offset: calc(-1 * var(--scheduler-fit-1));
+}
+
+.people-email {
+  flex: 1 1 16em;
+  max-width: 24em;
+  min-width: 0;
+}
+
+.people-rows {
+  max-width: 48em;
+}
+
+.people-row {
+  border-bottom: 1px solid var(--scheduler-rule);
+}
+
+.people-row:hover,
+.people-row:focus-within {
+  background: var(--scheduler-surface-hover);
+}
+
+.people-who {
+  flex: 1;
+  min-width: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.people-fixed {
+  color: var(--scheduler-text-2);
+}
+
+.people-said:has(span:empty) {
+  padding-block: 0;
+}
+
+.people-refused {
+  margin: 0;
+  padding: 0 var(--scheduler-space-control-x);
+  color: var(--scheduler-danger-text);
+}

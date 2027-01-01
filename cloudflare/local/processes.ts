@@ -1,7 +1,5 @@
-/** The programs a local server started, and the processor time they use. */
+/** The programs a local server started. */
 import { execFileSync, spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
-import type { LocalServer } from "./server.ts";
 
 interface Running {
   readonly pid: number;
@@ -61,51 +59,13 @@ export function workerdsOf(wrangler: number): number[] {
     .map(({ pid }) => pid);
 }
 
-/** The processor time a program has used, in ms, to the nearest 10 (as the system counts it). */
-function cpuMs(pid: number): number {
-  if (process.platform === "linux") {
-    const stat = readFileSync(`/proc/${String(pid)}/stat`, "utf8");
-    const fields = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
-    return (Number(fields[11]) + Number(fields[12])) * 10;
-  }
-  const time = execFileSync("ps", ["-o", "time=", "-p", String(pid)], {
+/** The memory these programs hold now, in bytes, as the system counts it. */
+export function memoryOf(pids: readonly number[]): number {
+  const { stdout } = spawnSync("ps", ["-o", "rss=", "-p", pids.join(",")], {
     encoding: "utf8"
   });
-  return time
+  return stdout
     .trim()
-    .split(":")
-    .reduce((total, part) => total * 60 + Number(part) * 1000, 0);
-}
-
-/** A Worker's first request, its processor time, and the workerd that did it: the Worker's own. */
-export async function firstRequest(
-  server: LocalServer,
-  send: () => Promise<void>
-): Promise<{ pid: number; first: number }> {
-  const before = workerdsOf(server.pid).map((pid) => ({ pid, ms: cpuMs(pid) }));
-  await send();
-  const [most] = before
-    .map(({ pid, ms }) => ({ pid, first: cpuMs(pid) - ms }))
-    .sort((a, b) => b.first - a.first);
-  if (most === undefined) {
-    throw new Error("no workerd found");
-  }
-  return most;
-}
-
-/** A request's processor time: the mean over enough of them to outweigh the 10 ms steps. */
-export async function meanCpuMs(
-  pid: number,
-  send: () => Promise<void>
-): Promise<number> {
-  const from = cpuMs(pid);
-  let used = 0;
-  let sent = 0;
-  while (used < 200 && sent < 100) {
-    for (let i = 0; i < 5; i++, sent++) {
-      await send();
-    }
-    used = cpuMs(pid) - from;
-  }
-  return used / sent;
+    .split("\n")
+    .reduce((sum, kilobytes) => sum + Number(kilobytes) * 1024, 0);
 }

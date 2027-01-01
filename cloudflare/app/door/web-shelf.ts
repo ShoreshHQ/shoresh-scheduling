@@ -7,46 +7,77 @@
  * the camp is read again before anything else is done with it. A sign-in that ended keeps the save until
  * they have signed in again.
  *
+ * A camp too big for one reply comes in pieces, all at one revision: saved in between, and it is read from
+ * the start again.
+ *
+ * Someone else's save is taken in the same way: after one of this page's is refused for it, and when
+ * `look` finds one, as the person comes back to the page (two people, or two tabs, in one camp).
+ *
+ * A camp put back to an earlier time isn't taken in: its weeks and special schedules count from where
+ * they were, so what an old screen saw could pass for what is there now. The page does nothing more
+ * until it is reloaded.
+ *
  * Nothing here takes a camp away: one whose record is missing is lost, never a camp not begun.
  */
 import {
   BUNDLED_KINDS,
+  bytesIn,
   KEPT_FORMAT,
+  MOST_SAVE_BYTES,
+  MOST_STORED,
   type CampSave
 } from "../../../screens/records/kept-camp.ts";
-import type { Failure } from "../../../screens/records/failure.ts";
+import { refused, type Failure } from "../../../screens/records/failure.ts";
 import type { KeptCamp } from "../../../screens/records/setup-in-memory.ts";
 import {
+  anything,
   list,
   orNull,
   readAs,
   record,
   text,
-  whole
+  whole,
+  yes
 } from "../../../screens/records/shape.ts";
-import { NO_ANSWER } from "../../../screens/records/not-sent.ts";
+import { dayLimitSays, NO_ANSWER } from "../../../screens/records/not-sent.ts";
 import { asking, type Send } from "../../../screens/records/web.ts";
 import { ABOUT_THE_PERSON } from "../../../screens/week/failures.ts";
-import { refusalFromServer, thrown, type FromServer } from "./shared/errors.ts";
+import {
+  changedFromServer,
+  refusalFromServer,
+  thrown,
+  type FromServer
+} from "./shared/errors.ts";
 import { isSaid, type KeptRow } from "./shared/kept.ts";
 import { NewerCamp, type Save, type Shelf } from "./shared/shelf.ts";
 
-const asIs = (value: unknown): unknown => value;
+const mark = text(100);
 /** What a read answers. The camp and each row are checked as the app opens them (kept.ts). */
 const wholeCamp = record({
   revision: whole(0, Number.MAX_SAFE_INTEGER),
-  camp: orNull(asIs),
+  putBack: (value, at) => (value === undefined ? null : mark(value, at)),
+  camp: orNull(anything),
   rows: list(
     record({
-      format: asIs,
+      format: anything,
       kind: text(100),
       id: text(200),
       bundle: orNull(text(200)),
-      row: asIs
+      row: anything
     }),
     Infinity
-  )
+  ),
+  /** Of a piece alone: where its rows come among all of them, and what asks for the next. */
+  places: (value, at) =>
+    value === undefined
+      ? null
+      : list(whole(0, Number.MAX_SAFE_INTEGER), Infinity)(value, at),
+  next: (value) => value ?? null
 });
+/** How often a camp is read from the start again while it keeps being saved between its pieces. */
+const READS = 3;
+/** What a read answers a page that has all there is. */
+const same = record({ same: yes });
 const saved = record({ revision: whole(1, Number.MAX_SAFE_INTEGER) });
 
 /**
@@ -68,6 +99,25 @@ export const UNREACHED =
 /** Said of a save refused as changed since, after one of this page's own got no answer. */
 export const ARRIVED_LATE =
   "Your camp has changed, perhaps by your own last change arriving late, so this wasn't saved. Reload the page to see it.";
+
+/** Said of a save made over someone else's that isn't done again (shared/again.ts). */
+export const CHANGED_MEANWHILE =
+  "Someone else changed your camp just now, so this wasn't saved. Try again.";
+
+/** Said of one item too big to keep, which no other way of saving it would change. */
+export const FILE_TOO_BIG =
+  "The imported file is too big to keep, so nothing was changed. Split it into smaller files and import them one at a time.";
+export const ITEM_TOO_BIG =
+  "One part of that change is too big to keep, so nothing was changed.";
+
+/** Said of a save too big to take, and of a camp that won't stand still long enough to be opened. */
+export const TOO_MUCH_AT_ONCE =
+  "That's more than can be saved at once, so nothing was changed.";
+export const CHANGING_NOW =
+  "Your camp is being changed right now. Reload the page.";
+
+export const PUT_BACK =
+  "Your camp was put back to an earlier time, so nothing was changed. Reload the page to see it.";
 
 /** A camp with nothing in it: what the first save writes when it says nothing of the camp itself. */
 const EMPTY: KeptCamp = {
@@ -153,16 +203,33 @@ const bundleOf = ({ kind, row }: KeptRow): string | null =>
     ? (row as { readonly run: string }).run
     : null;
 
-/** Why, in the words a screen shows. No reply keeps its own shape: the screens can't tell then. */
-function whyNot(failure: Failure): FromServer {
+/**
+ * Why, in the words a screen shows. No reply keeps its own shape: the screens can't tell then. `sent`:
+ * the rows of the save refused.
+ */
+function whyNot(failure: Failure, sent: CampSave["rows"] = []): FromServer {
+  // The camp is read again before anything else, so there is nothing to reload.
+  if (failure.kind === "changedSince") {
+    return changedFromServer(CHANGED_MEANWHILE);
+  }
   const says = failure.kind === "refused" ? failure.problem.says : null;
   if (says === "savedByNewerVersion") {
     return refusalFromServer(NEWER);
   }
   if (says === "requestTooBig") {
+    const field = failure.kind === "refused" ? failure.problem.field : "";
+    const at = /^rows\[(\d+)\]$/.exec(field ?? "")?.[1];
+    const item = at === undefined ? undefined : sent[Number(at)];
     return refusalFromServer(
-      "That's more than can be saved at once, so nothing was changed."
+      item === undefined
+        ? TOO_MUCH_AT_ONCE
+        : item.kind === "importFiles"
+          ? FILE_TOO_BIG
+          : ITEM_TOO_BIG
     );
+  }
+  if (says === "dayLimit") {
+    return refusalFromServer(dayLimitSays(Date.now()));
   }
   const aboutThem = says === null ? undefined : ABOUT_THE_PERSON[says];
   return aboutThem === undefined
@@ -170,9 +237,21 @@ function whyNot(failure: Failure): FromServer {
     : refusalFromServer(aboutThem);
 }
 
+/** Why a camp couldn't be opened: the person saved nothing, so nothing is said of that. */
+function whyNotOpened(failure: Failure): FromServer {
+  if (failure.kind === "changedSince") {
+    return changedFromServer(CHANGING_NOW);
+  }
+  return failure.kind === "refused" && failure.problem.says === "dayLimit"
+    ? refusalFromServer(dayLimitSays(Date.now(), true))
+    : whyNot(failure);
+}
+
 type Reply = Awaited<ReturnType<ReturnType<typeof asking>>>;
 const isUnanswered = (reply: Reply): boolean =>
   "failure" in reply && reply.failure.kind === "noAnswer";
+const isSame = (reply: Reply): boolean =>
+  "answered" in reply && "answer" in readAs(same, reply.answered);
 const isSignedOut = (reply: Reply): boolean =>
   "failure" in reply &&
   reply.failure.kind === "refused" &&
@@ -200,7 +279,7 @@ export async function openWebShelf(
   };
 
   /** The camp as it is there now; throws what the screen then says. */
-  const readCamp = (reply: Reply) => {
+  const readCamp = (reply: Reply, no = whyNot) => {
     if ("failure" in reply) {
       if (
         reply.failure.kind === "refused" &&
@@ -210,7 +289,7 @@ export async function openWebShelf(
       }
       // A no says why. No answer at all is the connection's, which the page says itself.
       if (reply.failure.kind !== "noAnswer") {
-        throw whyNot(reply.failure);
+        throw no(reply.failure);
       }
       throw new Error("the camp didn't come");
     }
@@ -221,6 +300,7 @@ export async function openWebShelf(
     return {
       camp: read.answer.camp as KeptCamp | null,
       revision: read.answer.revision,
+      putBack: read.answer.putBack,
       rows: read.answer.rows
     };
   };
@@ -252,13 +332,77 @@ export async function openWebShelf(
       isLost: camp === null && (revision > 0 || read.rows.length > 0)
     };
   };
-  const readWhole = (): Promise<Reply> => ask("camp/read", { what: "camp" });
-  const first = take(readCamp(await readWhole()));
+  /** The camp in one reply, however many pieces it came in. */
+  const readWhole = async (has?: object): Promise<Reply> => {
+    const asked = { what: "camp", ...(has !== undefined && { held: has }) };
+    let reply = await ask("camp/read", asked);
+    for (let reads = 1; ; reads++) {
+      const first =
+        "answered" in reply ? readAs(wholeCamp, reply.answered) : null;
+      // Not in pieces: taken as it is.
+      if (first === null || "failure" in first || first.answer.next === null) {
+        return reply;
+      }
+      const pieces = [first.answer];
+      let next: unknown = first.answer.next;
+      let failed: Reply | null = null;
+      while (next !== null && failed === null) {
+        const one = await ask("camp/read", { what: "camp", next });
+        const piece =
+          "answered" in one ? readAs(wholeCamp, one.answered) : null;
+        if (piece === null || "failure" in piece) {
+          failed = "failure" in one ? one : NO_ANSWER;
+        } else {
+          pieces.push(piece.answer);
+          next = piece.answer.next;
+        }
+      }
+      if (failed === null) {
+        const rows = pieces
+          .flatMap((piece) =>
+            piece.rows.map((row, i) => [piece.places?.[i] ?? 0, row] as const)
+          )
+          .sort(([a], [b]) => a - b)
+          .map(([, row]) => row);
+        const { revision, putBack, camp } = first.answer;
+        return {
+          answered: {
+            revision,
+            ...(putBack !== null && { putBack }),
+            camp,
+            rows
+          }
+        };
+      }
+      const isSaved =
+        "failure" in failed && failed.failure.kind === "changedSince";
+      if (!isSaved || reads === READS) {
+        return failed;
+      }
+      reply = await ask("camp/read", asked);
+    }
+  };
+  const opening = readCamp(await readWhole(), whyNotOpened);
+  const first = take(opening);
 
   /** A save got no answer, and the camp hasn't been read since. */
   let isInDoubt = false;
   /** One got none, and none has been saved since: it may yet arrive. */
   let mayArrive = false;
+  /** A save was refused for someone else's, which isn't taken in yet. */
+  let isBehind = false;
+  /** Their camp as `look` found it, not yet taken in. */
+  let newer: ReturnType<typeof readCamp> | null = null;
+  /** The camp was put back since this page opened: it does nothing more. */
+  let isPutBack = false;
+
+  /**
+   * Whether the camp was put back before this read. A revision lower than the one here says so too,
+   * where nothing could be done to the camp after it went back; 0 is a camp whose record is missing.
+   */
+  const wentBack = (read: ReturnType<typeof readCamp>): boolean =>
+    read.putBack !== opening.putBack ||
+    (read.revision > 0 && read.revision < revision);
 
   const readAgain = async (): Promise<Pick<Shelf, "had" | "isLost">> => {
     let read: ReturnType<typeof readCamp>;
@@ -270,8 +414,53 @@ export async function openWebShelf(
       }
       throw isSaid(error) ? error : refusalFromServer(UNREACHED);
     }
+    if (wentBack(read)) {
+      isPutBack = true;
+      throw refusalFromServer(PUT_BACK);
+    }
     isInDoubt = false;
+    isBehind = false;
     return take(read);
+  };
+
+  /** No sign-in is asked for and nothing is said: whatever is done next says why it can't be. */
+  const look = async (): Promise<boolean> => {
+    // Reading after a save of its own may ask for a sign-in: that waits for what they do next.
+    if (isInDoubt || isBehind) {
+      return false;
+    }
+    try {
+      const reply = await readWhole({ revision, putBack: opening.putBack });
+      if (!isSame(reply)) {
+        const read = readCamp(reply);
+        // A put-back raises it too.
+        if (read.revision > revision) {
+          newer = read;
+        }
+      }
+    } catch {
+      // Left as it is: a save made over theirs is refused all the same.
+    }
+    return newer !== null;
+  };
+
+  /** What is to be taken in before anything else is done, or null when this page is up to date. */
+  const behind = (): ReturnType<NonNullable<Shelf["readAgain"]>> => {
+    isPutBack ||= newer !== null && newer.putBack !== opening.putBack;
+    if (isPutBack) {
+      return Promise.resolve().then(() => {
+        throw refusalFromServer(PUT_BACK);
+      });
+    }
+    if (isInDoubt || isBehind) {
+      return readAgain();
+    }
+    const found = newer;
+    newer = null;
+    // One saved from here since is past it.
+    return found !== null && found.revision > revision
+      ? Promise.resolve(take(found))
+      : null;
   };
 
   /**
@@ -332,6 +521,13 @@ export async function openWebShelf(
       camp: part === null ? null : changeOf(held, part),
       rows: sent
     };
+    // Measured here first: far over the limit, the server's no can be lost on the way, and the person
+    // would be told it can't be known whether this was saved.
+    const big = sent.findIndex((one) => bytesIn(one) > MOST_STORED);
+    if (big >= 0 || bytesIn(body) > MOST_SAVE_BYTES) {
+      const where = big >= 0 ? { field: `rows[${String(big)}]` } : {};
+      throw whyNot(refused("requestTooBig", where).failure, sent);
+    }
     const answer = await sendSave(body);
     const done = "failure" in answer ? null : readAs(saved, answer.answered);
     if (done === null || "failure" in done) {
@@ -341,10 +537,11 @@ export async function openWebShelf(
         isInDoubt = true;
         mayArrive = true;
       }
+      isBehind ||= failure.kind === "changedSince";
       if (failure.kind === "changedSince" && mayArrive) {
         throw refusalFromServer(ARRIVED_LATE);
       }
-      throw whyNot(failure);
+      throw whyNot(failure, sent);
     }
     mayArrive = false;
     revision = done.answer.revision;
@@ -362,10 +559,12 @@ export async function openWebShelf(
 
   return {
     ...first,
+    putBack: opening.putBack,
     isForgetful: false,
     started: Date.now(),
     keep,
-    readAgain: () => (isInDoubt ? readAgain() : null),
+    readAgain: behind,
+    look,
     clear: () =>
       Promise.reject(new Error("A camp of its own is never cleared."))
   };

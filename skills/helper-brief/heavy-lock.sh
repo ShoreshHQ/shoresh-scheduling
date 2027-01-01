@@ -10,7 +10,8 @@
 #   Refused: a `bash -c` command with a pipe and no `set -o pipefail`: its last part's code would hide
 #   a failed test.
 #   A job over its time (its N, or else 15 minutes with others waiting) is reported, never stopped:
-#   split a longer job, or give its minutes. NAME is one word, yours alone: your worktree's name.
+#   split a longer job, or give its minutes. NAME is one word, your worktree's name. Two `run` jobs may
+#   share it: each waits its own turn, a short one first, so never rely on their order.
 #   heavy-lock.sh mine [command...]
 #       Refuses, saying how, unless this process is inside the current turn (test runners ask; CI is
 #       never refused). heavy-lock.sh waiting: exit 0 when somebody is in line.
@@ -148,6 +149,8 @@ sweep() {
   done
 }
 
+# Whether the ticket $1 is a `run`'s, by its process's own command line.
+waits_to_run() { [[ $(ps -o args= -p "$(sed -n 1p "$1")" 2>/dev/null) == *heavy-lock*.sh\ run\ * ]]; }
 short() { [[ $1 =~ ^[0-9]+$ ]] && [ "$1" -le 3 ]; }
 # Whether a shell's command text $1 pipes with nothing to keep a failed first part's code. Comments
 # aren't looked at, nor what is in quotes (a pattern's |, but a command in there too), || or >|.
@@ -314,7 +317,8 @@ case "$1" in
       [ $# -eq 3 ] || usage
     fi
     # Inside a turn already (`ready` under `run`): waiting would never end.
-    if [ "${HEAVY_INSIDE:-}" = "$LOCK" ] && [ -d "$LOCK.lock" ]; then
+    # Asked of the processes too: a command may have been started with none of the settings.
+    if { [ "${HEAVY_INSIDE:-}" = "$LOCK" ] && [ -d "$LOCK.lock" ]; } || { run_holds "$(holder)" && in_turn; }; then
       say "Not joining: this is already inside a turn. Run it on its own: ready takes its own turns."
       exit 1
     fi
@@ -375,20 +379,25 @@ case "$1" in
       exit 1
     }
 
-    # Already holding it under this name: waiting would never end.
-    if [ -d "$LOCK.lock" ] && [ "$(holder | cut -d' ' -f1)" = "$NAME" ]; then
+    # Already held under this name by `wait` or `take`, which the same session has to let go: waiting
+    # could never end. A `run` lets go by itself, so another `run` waits behind it (twice within an
+    # hour on 2027-01-01, a background job was refused here, and noticed late).
+    # Read once, and refused only if it is still the holder: a `run` may be ending right now.
+    now=$(holder)
+    if [ -d "$LOCK.lock" ] && [ "${now%% *}" = "$NAME" ] && { [ "$MODE" != run ] || { ! run_holds "$now" && [ "$(holder)" = "$now" ]; }; }; then
       say "Not joining: $NAME already holds the lock. Use another name, or let that job end."
       exit 1
     fi
     join
     sweep
-    # Two in line under one name: the one that came first stays, the other is refused.
+    # Two in line under one name: the one that came first stays, the other is refused, unless both are
+    # `run`.
     # An older copy's shipping ticket came first though it sorts after this one.
     past=0
     for f in ${LIVE[@]+"${LIVE[@]}"}; do
       [ "$f" != "$MINE" ] || { past=1; continue; }
       [ "$past" = 0 ] || { [[ $NAME == ship-* ]] && [[ ${f##*/} != 000000000000-* ]]; } || continue
-      if [ "$(sed -n 3p "$f")" = "$NAME" ]; then
+      if [ "$(sed -n 3p "$f")" = "$NAME" ] && { [ "$MODE" != run ] || ! waits_to_run "$f"; }; then
         echo "Not joining: $NAME is already in line (process $(sed -n 1p "$f"))." >&2
         exit 1
       fi
@@ -429,18 +438,20 @@ case "$1" in
       if [ "$(next_ticket)" = "$MINE" ] && mkdir "$LOCK.lock" 2>/dev/null; then
         taken=1
         line="$NAME ($WHAT, since $(date +%H:%M))"
-        if ! echo "$line" >"$LOCK.owner"; then
-          rmdir "$LOCK.lock"
-          taken=0
-          exit 1
-        fi
+        # A `run` says it is one before its name can be read: a second of that name may look right now.
         if [ "$MODE" = run ]; then
           printf '%s\n%s\nrun\n' "$line" "$MINUTES" >"$TIME"
           printf '%s\n%s|%s\n' "$line" "$$" "$(started "$$")" >"$WHO"
         else
           rm -f "$TIME"
-          record_who "$line"
         fi
+        if ! echo "$line" >"$LOCK.owner"; then
+          rm -f "$TIME" "$WHO"
+          rmdir "$LOCK.lock"
+          taken=0
+          exit 1
+        fi
+        [ "$MODE" = run ] || record_who "$line"
         break
       fi
       # Someone else's lock stays theirs, however abandoned it looks: only say so, and stop. A holder

@@ -22,6 +22,25 @@ function isProblem(value: unknown): value is Problem {
   );
 }
 
+/** Whether this is Cloudflare's own page once the free account's requests for the day are used up. */
+export const isOutOfRequests = (said: string): boolean =>
+  /^\s*error code: 1027\b/.test(said);
+
+/**
+ * What a page says once a day's limit of the free account is reached: it ends at midnight UTC, said in
+ * the person's own time. `isOnlyRead`: nothing was to be changed, so nothing is said of that.
+ */
+export function dayLimitSays(now: number, isOnlyRead = false): string {
+  const day = 86_400_000;
+  const again = new Date((Math.floor(now / day) + 1) * day);
+  const at = again.toLocaleTimeString([], {
+    hour: "numeric",
+    minute: "2-digit"
+  });
+  const unchanged = isOnlyRead ? "" : ", so nothing was changed";
+  return `Your camp has reached today's limit on Cloudflare's free account${unchanged}. It works again at ${at}.`;
+}
+
 /** A reply's failure, or null when what came isn't one of Shoresh's: a gateway's own page. */
 export function failureIn(reply: Record<string, unknown>): Failure | null {
   const failure = reply["failure"];
@@ -44,12 +63,8 @@ export function isSentToSignIn({ status, type }: Response): boolean {
 }
 
 /** Why one of Shoresh's own files didn't come, from the reply that came instead of it. */
-export async function whyNotSent(
-  response: Response,
-  hasSignIn = true
-): Promise<Failure> {
-  // Where there is no sign-in (the open trial), a redirect is only a reply that isn't ours.
-  if (hasSignIn && isSentToSignIn(response)) {
+export async function whyNotSent(response: Response): Promise<Failure> {
+  if (isSentToSignIn(response)) {
     return refused("signInNeeded").failure;
   }
   const reply: unknown = await response.json().catch(() => null);

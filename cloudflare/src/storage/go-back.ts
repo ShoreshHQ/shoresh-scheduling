@@ -7,13 +7,14 @@
  * camp's object asks for the restore and restarts itself in one step (camp.ts), so no restore is ever
  * left waiting for some later restart to do it.
  *
- * A restored camp can't be saved over from a page that saw something later: weeks and seasons have
- * revisions never repeated, and the whole camp's is at least the time of its save (kept-camp.ts). Once
- * the camp is back it is given new ones all the same, so that a save the restore took back, sent again
- * because its reply was lost, isn't done again.
+ * A restored camp can't be saved over from a page that saw something later: its revision is at least
+ * the time of its save (kept-camp.ts). Once the camp is back it is given a new one all the same, so that
+ * a save the restore took back, sent again because its reply was lost, isn't done again, and a new mark,
+ * so that a page opened before it is reloaded before it does anything more (kept-camp.ts, `putBack`).
+ * That waits for no later call: a camp that starts looks at the ways back before its first read or save
+ * (camp.ts), and one it isn't marked for has happened since.
  */
 import { KEPT_FORMAT } from "../../../screens/records/kept-camp.ts";
-import type { Person } from "../access/people.ts";
 import { logFailure } from "../log.ts";
 
 /** Where to go: a moment, or the bookmark that reverses a restore. */
@@ -31,6 +32,8 @@ export interface Asked {
   /** One request's own, so that two at the same moment are both kept. */
   readonly id: string;
   readonly at: string;
+  /** Whose request it was, by email. */
+  readonly by: string;
   /** What to send as `undo`. */
   readonly undo: string;
 }
@@ -45,6 +48,25 @@ export interface Shelf {
   get<T>(key: string): Promise<T | undefined>;
   put(key: string, value: unknown): Promise<void>;
 }
+
+/** The key a `PutBack` is kept by. */
+const PUT_BACK_KEY = "putBack";
+
+/** The last put-back the camp knows of. */
+export interface PutBack {
+  /** The way back kept for it (`Asked.id`). */
+  readonly of: string;
+  /** `WholeCamp.putBack`. Never `of`, which a camp read between the asking and the restore has too. */
+  readonly mark: string;
+}
+
+export function lastPutBack({ kv }: DurableObjectStorage): PutBack | undefined {
+  const last: unknown = kv.get(PUT_BACK_KEY);
+  return last as PutBack | undefined;
+}
+
+/** The camp itself with nothing in it, as its first save writes it (kept-camp.ts). */
+const NO_WORDS = JSON.stringify({ campWords: [], saves: [] });
 
 const REVERSES = "reverses";
 /** How many are kept: none is of use after 30 days, and nobody goes back this often. */
@@ -173,23 +195,35 @@ export class WayBack {
     }
   }
 
-  /** New revisions on everything, so nothing read before the restore is saved from again. */
-  renew(by: Person): void {
-    const { sql } = this.#storage;
+  /**
+   * Marks the camp as put back, unless it is marked for this one, the newest way back there is: a restore
+   * takes back the camp's own mark of it. A new revision too, so nothing read before is saved from again.
+   * One put back to before its first save is an empty camp, not one whose record is missing.
+   * One kept before `by` was leaves no name, which `savedBy` must have: it is kept empty, never made up.
+   */
+  renew(
+    newest: (Pick<Asked, "id"> & Partial<Pick<Asked, "by">>) | undefined
+  ): void {
+    const { sql, kv } = this.#storage;
+    if (newest === undefined || lastPutBack(this.#storage)?.of === newest.id) {
+      return;
+    }
     const now = new Date();
     this.#storage.transactionSync(() => {
-      sql.exec(`UPDATE "season" SET "revision" = ?`, crypto.randomUUID());
-      sql.exec(`UPDATE "schedule" SET "revision" = ?`, crypto.randomUUID());
+      // A page still open counts weeks and special schedules, which the restore takes back too.
+      const marked: PutBack = { of: newest.id, mark: crypto.randomUUID() };
+      kv.put(PUT_BACK_KEY, marked);
       sql.exec(
         `INSERT INTO "keptCamp"
            ("one", "revision", "nextPlace", "format", "words", "done", "savedBy", "savedAt")
-         VALUES (1, ?, 1, ?, NULL, '[]', ?, ?)
+         VALUES (1, ?, 1, ?, ?, '[]', ?, ?)
          ON CONFLICT ("one") DO UPDATE SET
            "revision" = max("revision" + 1, excluded."revision"),
            "savedBy" = excluded."savedBy", "savedAt" = excluded."savedAt"`,
         now.getTime(),
         KEPT_FORMAT,
-        by.email,
+        NO_WORDS,
+        newest.by ?? "",
         now.toISOString()
       );
     });

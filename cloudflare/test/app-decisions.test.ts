@@ -66,7 +66,7 @@ describe("the first page", () => {
         built.indexOf(STARTS_OVER) < built.indexOf("<footer"),
       "after the choices, before the footer"
     );
-    // A page of the trial has nothing to add, and another page says only the preview line.
+    // The choice's page alone has nothing to add, and another page says only the preview line.
     assert.ok(!choicePage(appCamps(), "v/x/").includes(STARTS_OVER));
   });
 

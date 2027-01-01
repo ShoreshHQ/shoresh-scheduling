@@ -130,7 +130,7 @@ for (const basePath of ["/", "/try"]) {
         [{}, "/", 403, "Sign in to use Shoresh."],
         [as("stranger@camp.example"), "/?week=w", 403, "you don&#39;t|don't"],
         [server.headers, "/nowhere", 404, "nothing at this address"],
-        [server.headers, "/week", 405, "can't be used here"]
+        [server.headers, "/camp/read", 405, "can't be used here"]
       ] as const) {
         const got = await get(address, { ...headers, ...html });
         const text = await got.text();
@@ -179,7 +179,7 @@ for (const basePath of ["/", "/try"]) {
 describe("what goes in the page's scripts", () => {
   it("only the page's own code, the core's doorway and the screens'", async () => {
     for (const theirs of [
-      "./page.ts",
+      "./font.ts",
       "../src/core/core.ts",
       "../../screens/week/open-week.ts"
     ]) {

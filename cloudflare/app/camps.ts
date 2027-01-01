@@ -1,5 +1,5 @@
 /**
- * A made-up camp as this page is given it, in the shape a tab keeps one (door/shared/kept.ts): the trial's
+ * A made-up camp as this page is given it, in the shape a tab keeps one (door/shared/kept.ts): the preview's
  * own file, and beside it when its set times meet, where they fit, who they are for, and its campers with
  * what they chose (camps/). One with no time given stops the build.
  */
@@ -69,9 +69,9 @@ export const setTimes = record({
     }),
     MANY
   ),
-  /** How many fit where a set time meets, when the trial's file leaves it blank: that is one (docs/engine/protocol.md 1.6). */
+  /** How many fit where a set time meets, when the preview's file leaves it blank: that is one (docs/engine/protocol.md 1.6). */
   places: list(record({ id, groupsThatFit: whole(1, 1000) }), MANY),
-  /** Activities the trial's file leaves out: one never built (0 times a week), for a rainy day to switch to. */
+  /** Activities the preview's file leaves out: one never built (0 times a week), for a rainy day to switch to. */
   activities: list(rowKinds.activities, MANY),
   /** Who one is for: a division or a group. None: everyone. */
   coverages: list(rowKinds.whoRows, MANY),

@@ -14,7 +14,7 @@ week, and `CampSetup` for a season's setup:
 | `web.ts`                | Camp records behind a web address: what a browser uses to reach the camp's own Worker                                                                         |
 | `kept-camp.ts`          | A whole camp's read and save on Cloudflare: their shapes (`/camp/read`, `/camp/save`)                                                                         |
 | `not-sent.ts`           | What a request that wasn't answered says, in the person's words (shared by `web.ts` and the page)                                                             |
-| `in-browser.ts`         | A week kept in the visitor's own browser tab, of a camp that comes from a file (the open trial): same answers, changes by hand and locks too                  |
+| `in-browser.ts`         | A week kept in the visitor's own browser tab, of a camp that comes from a file (the preview): same answers, changes by hand and locks too                     |
 | `camp-in-browser.ts`    | A whole camp kept in the tab: `CampSetup` and `CampRecords` from one place                                                                                    |
 | `one-at-a-time.ts`      | A tab's saves, of weeks and of setup, each waiting for the one before                                                                                         |
 | `slots.ts`              | What one cell holds, as a change by hand names it: an activity, a set time, one carrying on, Open. The one reader of a row's cells                            |
@@ -131,7 +131,7 @@ draws it on Cloudflare is `cloudflare/page/`.
 
 **Another place** (a Salesforce adapter) writes its own `CampRecords`, makes a `CampUnderTest` from
 its test data, and runs `test/cases.ts` and `test/by-hand-cases.ts` on it, as
-`cloudflare/test/records.test.ts` and `by-hand-records.test.ts` do. For setup it writes a `SetupKept`
+`cloudflare/test/records-in-browser.test.ts` does. For setup it writes a `SetupKept`
 and runs `test/setup-cases.ts` and `test/clash-cases.ts`, as `cloudflare/test/setup-store.test.ts` does.
 
 Checked with the Cloudflare part (`cloudflare/README.md`, "Check it"): strict types against only what

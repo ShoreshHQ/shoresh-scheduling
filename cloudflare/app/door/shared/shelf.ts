@@ -43,14 +43,24 @@ export interface Shelf {
   readonly isForgetful: boolean;
   /** When the camp was chosen. */
   readonly started: number;
+  /**
+   * Only where the camp is kept elsewhere: the mark of its last put-back to an earlier time, or null. What
+   * was seen of the camp under another mark may count the same and be another camp's.
+   */
+  readonly putBack?: string | null;
   /** Answers once it is written, all of it; else throws, and nothing of it is. One at a time. */
   readonly keep: (save: Save) => Promise<void>;
   /**
-   * Only where a save can go unanswered. Null unless one did and the camp hasn't been read since; then
-   * the camp as it is there now, which is taken before anything else is done with it. Rejects, in words
-   * a screen shows, while it can't be read.
+   * Only where the camp is kept elsewhere. Null unless a save went unanswered, or someone else's save is
+   * known of, and the camp hasn't been read since; then the camp as it is there now, which is taken
+   * before anything else is done with it. Rejects, in words a screen shows, while it can't be read.
    */
   readonly readAgain?: () => Promise<Pick<Shelf, "had" | "isLost">> | null;
+  /**
+   * Finds out whether someone else saved the camp: true when `readAgain` now has theirs to give without
+   * asking anything. Never rejects.
+   */
+  readonly look?: () => Promise<boolean>;
   /** Takes away all that was kept here. */
   readonly clear: () => Promise<void>;
 }

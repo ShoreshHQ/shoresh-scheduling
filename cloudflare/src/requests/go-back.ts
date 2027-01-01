@@ -87,7 +87,7 @@ interface Reached {
   /** Never returns: the object restarts, and the way back `id` names says what happened. */
   goBackTo(bookmark: string, id: string): Promise<void>;
   /** False when the camp is back but this Shoresh can't read it. */
-  finishGoingBack(person: Person): Promise<boolean>;
+  finishGoingBack(): Promise<boolean>;
 }
 
 /** The object that holds the ways back (storage/camp.ts, `theWayBack`). */
@@ -153,6 +153,7 @@ async function putBack(
     await ways().keepReverse({
       id,
       at: new Date(now()).toISOString(),
+      by: person.email,
       undo: found.now
     });
   } catch (error) {
@@ -175,11 +176,11 @@ async function putBack(
   if (kept === undefined) {
     return cantGoThere();
   }
-  // Tried even when nobody knows whether it went back: new revisions do no harm.
+  // Asked even when nobody knows whether it went back.
   let read: boolean | undefined;
   for (let tries = 0; read === undefined && tries < TRIES; tries++) {
     try {
-      read = await camp().finishGoingBack(person);
+      read = await camp().finishGoingBack();
     } catch (error) {
       failed = error;
     }

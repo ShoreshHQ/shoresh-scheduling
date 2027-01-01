@@ -1,31 +1,29 @@
 /**
- * Camp records kept behind a web address: how a browser reaches the camp's own Worker. Any place
- * that answers `<base>/records/...` and `<base>/setup/...` alike can be reached with it.
+ * How a browser reaches the camp's own Worker: posts to one of its addresses, and what comes back.
  */
+import { refused, type Failure } from "./failure.ts";
 import {
-  refused,
-  type Answer,
-  type Done,
-  type Failure,
-  type Saving
-} from "./failure.ts";
-import { failureIn, isFields, isSentToSignIn, NO_ANSWER } from "./not-sent.ts";
-import { openedWeek, saved, type CampRecords } from "./records.ts";
-import {
-  openedSetup,
-  setupSaved,
-  uses,
-  weekStarted,
-  type CampSetup
-} from "./setup.ts";
-import { asSent } from "./sent.ts";
-import { readAs, type Shape } from "./shape.ts";
+  failureIn,
+  isFields,
+  isOutOfRequests,
+  isSentToSignIn,
+  NO_ANSWER
+} from "./not-sent.ts";
 
 /** The browser's own `fetch`, or a test's. */
 export type Send = (url: string, init: RequestInit) => Promise<Response>;
 
-/** Longer than any reply should take; past it, whether it was done can't be known. */
-const WAIT_MS = 30_000;
+/**
+ * Longer than any reply should take to something small; past it, whether it was done can't be known.
+ * Something large is given the time to send it as well (`waitFor`).
+ */
+export const WAIT_MS = 30_000;
+/** What a slow line sends in a second: half a megabit. */
+const SLOW_LINE_BYTES = 62_500;
+/** The most one save may be (kept-camp.ts) is waited for under five minutes. */
+const waitFor = (sent: string): number =>
+  WAIT_MS +
+  Math.floor(new TextEncoder().encode(sent).length / SLOW_LINE_BYTES) * 1000;
 
 /** A reply of the camp's own: what it answered, not yet read, or why not. */
 type Reply = { readonly answered: unknown } | { readonly failure: Failure };
@@ -37,17 +35,22 @@ export function asking(base: string, send: Send = browserSends) {
   return async (address: string, body: object): Promise<Reply> => {
     let reply: unknown;
     try {
+      const sent = JSON.stringify(body);
       const response = await send(`${base}/${address}`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(body),
+        body: sent,
         redirect: "manual",
-        signal: AbortSignal.timeout(WAIT_MS)
+        signal: AbortSignal.timeout(waitFor(sent))
       });
       if (isSentToSignIn(response)) {
         return refused("signInNeeded");
       }
-      reply = await response.json();
+      const said = await response.text();
+      if (isOutOfRequests(said)) {
+        return refused("dayLimit");
+      }
+      reply = JSON.parse(said);
     } catch {
       return NO_ANSWER;
     }
@@ -59,51 +62,5 @@ export function asking(base: string, send: Send = browserSends) {
     }
     const failure = failureIn(reply);
     return failure === null ? NO_ANSWER : { failure };
-  };
-}
-
-/** A read's answer. One in a shape this page doesn't know is a read that failed. */
-function asRead<T>(shape: Shape<T>, reply: Reply): Answer<T> {
-  if ("failure" in reply) {
-    return reply;
-  }
-  const read = readAs(shape, reply.answered);
-  return "answer" in read ? read : { failure: { kind: "unexplained" } };
-}
-
-/** What was answered to a save was done, whether or not this page can read it: `Done` has no failure. */
-function done<T>(shape: Shape<T>, answered: unknown): Done<T> {
-  const read = readAs(shape, answered);
-  return "answer" in read ? read : { unshown: true };
-}
-
-function asSaved<T>(shape: Shape<T>, reply: Reply): Saving<T> {
-  return "failure" in reply ? reply : done(shape, reply.answered);
-}
-
-export function recordsOnTheWeb(
-  base: string,
-  send: Send = browserSends
-): CampRecords {
-  const ask = asking(base, send);
-  return {
-    read: async (what) => asRead(openedWeek, await ask("records/read", what)),
-    save: async (change) =>
-      asSaved(saved, await ask("records/save", asSent(change)))
-  };
-}
-
-export function setupOnTheWeb(
-  base: string,
-  send: Send = browserSends
-): CampSetup {
-  const ask = asking(base, send);
-  return {
-    read: async (what) => asRead(openedSetup, await ask("setup/read", what)),
-    uses: async (of) => asRead(uses, await ask("setup/uses", of)),
-    save: async (change) =>
-      asSaved(setupSaved, await ask("setup/save", change)),
-    startWeek: async (week) =>
-      asSaved(weekStarted, await ask("setup/start-week", week))
   };
 }

@@ -1,7 +1,7 @@
 /**
- * The open trial's made-up camps (trial/camps/*.json), whichever files are there: each is a camp
+ * The preview's made-up camps (trial/camps/*.json), whichever files are there: each is a camp
  * the records can hold, with no broken link, not built yet, small enough to save, built by the Rust
- * core exactly as today's JavaScript engine builds it, kept and opened again by the trial's records;
+ * core exactly as today's JavaScript engine builds it, kept and opened again by a tab's records;
  * and between them they use every kind of setup the records hold.
  */
 import assert from "node:assert/strict";

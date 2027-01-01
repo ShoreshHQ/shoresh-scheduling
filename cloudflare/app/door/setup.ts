@@ -1,5 +1,5 @@
 /** Every call that reads or changes setup: the camp, its seasons, and each season's rows. */
-import { deletePreview, deleteRecord } from "./setup/setup-deletes.ts";
+import { deletes } from "./setup/setup-deletes.ts";
 import {
   saveActivityDetails,
   saveWhenItRuns,
@@ -18,6 +18,7 @@ import type { Here } from "./shared/here.ts";
 
 export function setup(here: Here): Family {
   const { camp, whole } = here;
+  const deleting = deletes(here);
   return {
     parts: {
       seasonSetup: async (now) =>
@@ -33,9 +34,8 @@ export function setup(here: Here): Family {
       "SeasonSetupController.getSeasonSetupInCamp": async (sent) =>
         whole("seasonSetup", await seasonSetupOf(camp, sent)),
       "SeasonSetupController.saveRecords": (sent) => saveRecords(camp, sent),
-      "SeasonSetupController.deletePreview": (sent) =>
-        deletePreview(here, sent),
-      "SeasonSetupController.deleteRecord": (sent) => deleteRecord(camp, sent),
+      "SeasonSetupController.deletePreview": deleting.preview,
+      "SeasonSetupController.deleteRecord": deleting.remove,
       "SeasonSetupController.addWeeksFromSeasonDates": (sent) =>
         addWeeksFromSeasonDates(camp, sent),
       "SeasonSetupController.previewCopy": (sent) => previewCopy(camp, sent),

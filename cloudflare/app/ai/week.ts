@@ -131,44 +131,57 @@ export async function weekAsked(
 const SAY_SEEN =
   "Say what the week was when you read it (seen), as read_week_checks gives it, so a change someone made since isn't undone.";
 
-/** The week as the AI read it: left out it is asked for, never read here in its place (AgentSeen). */
-export function ticketIn(body: Body, field: string): string {
-  const seen = textIn(body, field);
-  if (seen === "") {
+/** The start of each `seen` of a camp that was put back: a week's count starts over there. */
+const markOf = ({ putBack }: Opened): string =>
+  putBack === null ? "" : `${putBack}.`;
+
+/** A week's `seen` as an AI is given it. */
+export const seenOut = (on: Opened, seen: unknown): string | null =>
+  typeof seen === "string" ? `${markOf(on)}${seen}` : null;
+
+/**
+ * The week as the AI read it, as its screen's own save takes it. Left out it is asked for, never read here in
+ * its place (AgentSeen). Refused when someone saved the week, or the camp was put back, since; the save
+ * itself looks again.
+ */
+export async function seenIn(
+  on: Opened,
+  { draft }: WeekAsked,
+  body: Body,
+  field: string
+): Promise<string> {
+  const given = textIn(body, field);
+  if (given === "") {
     throw new Refused(SAY_SEEN);
+  }
+  const mark = markOf(on);
+  const seen = given.slice(mark.length);
+  if (
+    !given.startsWith(mark) ||
+    !asSeen(await on.here.ofSchedule(draft), seen)
+  ) {
+    throw changedSince();
   }
   return seen;
 }
 
-/** Refuses a change to a built week someone saved since it was read. The save itself looks again. */
-export async function refuseUnlessAsSeen(
-  { here }: Opened,
-  { draft }: WeekAsked,
-  seen: string
-): Promise<void> {
-  if (!asSeen(await here.ofSchedule(draft), seen)) {
-    throw changedSince();
-  }
-}
-
 /** What the week's screen reads: its schedule, its setup, what setup changed since, and the lines accepted. */
-export async function readWeek(
-  { call }: Opened,
-  asked: WeekAsked
-): Promise<object> {
+export async function readWeek(on: Opened, asked: WeekAsked): Promise<object> {
+  const { call } = on;
   const { setup, week, program, isManual, draft } = asked;
   const which = { programId: program.id, weekId: week.id };
   const sent = { scheduleId: draft };
+  const inputs = isManual
+    ? null
+    : await call("GeneratedScheduleController.getInputs", which);
   return {
     setup: await call("SeasonSetupController.getSeasonSetupInCamp", {
       seasonId: setup.season.id
     }),
     labels: await call("SeasonSetupController.getLabels", {}),
-    ...(isManual
+    ...(inputs === null
       ? { draft: await call("ManualBuildController.getDraft", which) }
-      : {
-          inputs: await call("GeneratedScheduleController.getInputs", which)
-        }),
+      : { inputs: { ...inputs, revision: seenOut(on, inputs["revision"]) } }),
     setup_changes: await call("SetupMatchController.getSetupChanges", sent),
     accepted: await call("WeekAccepts.accepted", sent),
     week_name: week.name

@@ -8,31 +8,20 @@ import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
-import { describe, it } from "node:test";
+import { describe, it, type TestContext } from "node:test";
 import {
   campDays,
   whyOfBuilt,
   type BuiltWeek
 } from "../../screens/records/generate.ts";
-import type { SetupChange, WeekToStart } from "../../screens/records/setup.ts";
-import { OPEN_REASONS, type Change } from "../../screens/records/records.ts";
-import {
-  recordsOnTheWeb,
-  setupOnTheWeb,
-  type Send
-} from "../../screens/records/web.ts";
+import { campWeek, OPEN_REASONS } from "../../screens/records/records.ts";
+import { readAs } from "../../screens/records/shape.ts";
+import { asking, type Send } from "../../screens/records/web.ts";
 import { benchCamp } from "../local/made-up.ts";
 import { answerRecords } from "../src/requests/records-door.ts";
 
-const WEEK = {
-  what: "week",
-  season: "s",
-  program: "p",
-  week: "w"
-} as const;
-
 const readBack = (send: Send): Promise<unknown> =>
-  recordsOnTheWeb("/try", send).read(WEEK);
+  asking("/try", send)("camp/read", { what: "camp" });
 
 describe("a reply that isn't the camp's own", () => {
   const replies: [string, () => Response, object][] = [
@@ -60,14 +49,6 @@ describe("a reply that isn't the camp's own", () => {
       "a failure of a kind Shoresh doesn't have",
       () => Response.json({ failure: { kind: "new" } }, { status: 500 }),
       { kind: "noAnswer" }
-    ],
-    [
-      "an answer to a read in a shape this page doesn't know is a failed read (CORE-6.25)",
-      () =>
-        Response.json({
-          answer: { seen: "1.2", marksFound: [], nothingWritten: false }
-        }),
-      { kind: "unexplained" }
     ],
     [
       "a support code",
@@ -101,7 +82,9 @@ describe("a reply that isn't the camp's own", () => {
     try {
       const { port } = access.address() as AddressInfo;
       assert.deepEqual(
-        await recordsOnTheWeb(`http://127.0.0.1:${String(port)}`).read(WEEK),
+        await readBack((_url, init) =>
+          fetch(`http://127.0.0.1:${String(port)}/camp/read`, init)
+        ),
         { failure: { kind: "refused", problem: { says: "signInNeeded" } } }
       );
     } finally {
@@ -118,7 +101,7 @@ describe("a reply that isn't the camp's own", () => {
     });
     assert.ok(asked);
     const [url, init] = asked;
-    assert.equal(url, "/try/records/read");
+    assert.equal(url, "/try/camp/read");
     assert.equal(
       new Headers(init.headers).get("content-type"),
       "application/json"
@@ -127,49 +110,30 @@ describe("a reply that isn't the camp's own", () => {
   });
 });
 
-describe("what a save is answered with", () => {
-  const saves: [string, (send: Send) => Promise<unknown>][] = [
-    [
-      "a week",
-      (send) => recordsOnTheWeb("/try", send).save({} as unknown as Change)
-    ],
-    [
-      "setup",
-      (send) => setupOnTheWeb("/try", send).save({} as unknown as SetupChange)
-    ],
-    [
-      "a week started",
-      (send) =>
-        setupOnTheWeb("/try", send).startWeek({} as unknown as WeekToStart)
-    ]
-  ];
-  const sent =
-    (reply: Response): Send =>
-    () =>
-      Promise.resolve(reply);
-  for (const [name, save] of saves) {
-    it(`${name}: an answer this page can't read is done, never unsaved (CORE-6.25)`, async () => {
-      for (const answer of [{ more: "than this page knows" }, null, "saved"]) {
-        assert.deepEqual(await save(sent(Response.json({ answer }))), {
-          unshown: true
-        });
-      }
-    });
+describe("a reply of the camp's own", () => {
+  it("an answer is handed on as it came", async () => {
+    for (const answer of [{ more: "than this page knows" }, null, "saved"]) {
+      assert.deepEqual(
+        await readBack(() => Promise.resolve(Response.json({ answer }))),
+        { answered: answer }
+      );
+    }
+  });
 
-    it(`${name}: neither an answer nor a refusal says nothing of whether it was saved (CORE-6.25)`, async () => {
-      for (const reply of [
-        {},
-        { done: true },
-        { failure: { kind: "new" } },
-        { failure: { kind: "refused" } },
-        null
-      ]) {
-        assert.deepEqual(await save(sent(Response.json(reply))), {
-          failure: { kind: "noAnswer" }
-        });
-      }
-    });
-  }
+  it("neither an answer nor a refusal says nothing of what was done (CORE-6.25)", async () => {
+    for (const reply of [
+      {},
+      { done: true },
+      { failure: { kind: "new" } },
+      { failure: { kind: "refused" } },
+      null
+    ]) {
+      assert.deepEqual(
+        await readBack(() => Promise.resolve(Response.json(reply))),
+        { failure: { kind: "noAnswer" } }
+      );
+    }
+  });
 });
 
 describe("the most and least an activity's numbers can be", () => {
@@ -182,25 +146,16 @@ describe("the most and least an activity's numbers can be", () => {
   ] as const;
   const camp = benchCamp("small");
   /** Whether a week is read when its first activity has this number. */
-  const isRead = async (field: string, value: number): Promise<boolean> => {
+  const isRead = (field: string, value: number): boolean => {
     const activities = camp.activities.map((one, a) =>
       a === 0 ? { ...one, [field]: value } : one
     );
-    const read = await readBack(() =>
-      Promise.resolve(
-        Response.json({ answer: { ...camp, activities, seen: "1.2" } })
-      )
-    );
-    return "answer" in (read as object);
+    return "answer" in readAs(campWeek, { ...camp, activities });
   };
   for (const [field, least, most] of limits) {
-    it(`${field}: ${String(least)} to ${String(most)}, and nothing past either`, async () => {
+    it(`${field}: ${String(least)} to ${String(most)}, and nothing past either`, () => {
       assert.deepEqual(
-        await Promise.all(
-          [least - 1, least, most, most + 1].map((value) =>
-            isRead(field, value)
-          )
-        ),
+        [least - 1, least, most, most + 1].map((value) => isRead(field, value)),
         [false, true, true, false]
       );
     });
@@ -219,23 +174,14 @@ describe("a save the camp's records never finished, told by the Worker", () => {
       statuses.push(response.status);
       return response;
     };
-  const change: Change = {
-    ...WEEK,
-    what: "builtWeek",
-    seen: "1.2",
-    option: 1,
-    days: [],
-    notes: null
-  };
-
   it("no reply from them: 502 with nothing in it, which is no answer", async () => {
     const statuses: number[] = [];
     const send = through(() => Promise.reject(new Error("gone")), statuses);
-    assert.deepEqual(await recordsOnTheWeb("", send).save(change), {
+    assert.deepEqual(await asking("", send)("camp/save", {}), {
       failure: { kind: "noAnswer" }
     });
     assert.deepEqual(statuses, [502]);
-    const reply = await send("/records/save", { method: "POST", body: "{}" });
+    const reply = await send("/camp/save", { method: "POST", body: "{}" });
     assert.equal(await reply.text(), "");
     assert.equal(reply.headers.get("cache-control"), "no-store");
     assert.equal(reply.headers.get("x-content-type-options"), "nosniff");
@@ -248,7 +194,7 @@ describe("a save the camp's records never finished, told by the Worker", () => {
       () => Promise.resolve(JSON.stringify({ failure })),
       statuses
     );
-    assert.deepEqual(await recordsOnTheWeb("", send).save(change), { failure });
+    assert.deepEqual(await asking("", send)("camp/save", {}), { failure });
     assert.deepEqual(statuses, [500]);
   });
 });
@@ -308,24 +254,50 @@ describe("the days a camp runs (WEEK-1.2)", () => {
   }
 });
 
-it("nobody waits longer than 30 seconds to hear", async (t) => {
+/** How long each thing `asks` sends is waited for, with a server that never answers. */
+async function waitsOf(
+  t: TestContext,
+  asks: (send: Send) => Promise<unknown>
+): Promise<number[]> {
   const limits: number[] = [];
-  const over = new AbortController();
   t.mock.method(AbortSignal, "timeout", (ms: number) => {
     limits.push(ms);
-    return over.signal;
+    return AbortSignal.abort(new DOMException("timed out", "TimeoutError"));
   });
-  // A server that never answers, given up on as a browser does.
+  // Given up on as a browser does.
   const never: Send = (_address, { signal }) =>
-    new Promise((_resolve, reject) => {
-      signal?.addEventListener("abort", () => {
-        reject(new DOMException("timed out", "TimeoutError"));
-      });
-    });
-  const reply = readBack(never);
-  over.abort();
-  assert.deepEqual(await reply, { failure: { kind: "noAnswer" } });
-  assert.deepEqual(limits, [30_000]);
+    Promise.reject(signal?.reason as DOMException);
+  assert.deepEqual(await asks(never), { failure: { kind: "noAnswer" } });
+  return limits;
+}
+
+it("nobody waits longer than 30 seconds to hear of something small", async (t) => {
+  assert.deepEqual(await waitsOf(t, readBack), [30_000]);
+  assert.deepEqual(
+    await waitsOf(t, (send) =>
+      asking("/try", send)("camp/save", { note: "a".repeat(50_000) })
+    ),
+    [30_000]
+  );
+});
+
+it("a large save is given the time a slow line needs to send it, by its bytes", async (t) => {
+  const waitFor = async (note: string): Promise<number> => {
+    const [wait = 0] = await waitsOf(t, (send) =>
+      asking("/try", send)("camp/save", { note })
+    );
+    return wait;
+  };
+  // Half a megabit a second: the most one save may be takes 268 seconds, a large Import (5.3 MB) 85.
+  const most = await waitFor("a".repeat(16 * 1024 * 1024));
+  assert.ok(most >= 268_000 && most <= 330_000, String(most));
+  const anImport = await waitFor("a".repeat(5_300_000));
+  assert.ok(anImport >= 85_000 && anImport <= 130_000, String(anImport));
+  // A Hebrew letter is two bytes.
+  assert.equal(
+    await waitFor("ש".repeat(1_000_000)),
+    await waitFor("a".repeat(2_000_000))
+  );
 });
 
 describe("the placements a build is told the person locked", () => {
