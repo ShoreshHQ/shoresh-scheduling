@@ -87,7 +87,9 @@ doesn't say the camp is made up (`words/made-up.ts`). A camp saved before whose 
 `test/signed-in-walk.test.ts`, `test/camp-comes-back-walk.test.ts` and `test/sign-in-ends-walk.test.ts` walk it on the
 Worker on this computer.
 An admin has one thing more there, the People card first in Settings (`page/people.ts`), which the page puts on
-the app's own Settings screen.
+the app's own Settings screen. Above it, for everyone, are the email signed in with and Sign Out
+(`page/signed-in.ts`, Cloudflare Access's own `/cdn-cgi/access/logout`); the page for someone not let in has the
+same link (`../page/refusal.html`). `test/own-site-walk.test.ts` walks both; only online does the address answer.
 
 **Checking types:** from `cloudflare/`, run `npm run types`. `tsc -p .` skips part of the tests.
 
