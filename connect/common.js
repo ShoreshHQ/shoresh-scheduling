@@ -144,7 +144,35 @@ function oneNamed(
   };
 }
 
+/** The connector version a text names ("1.0.48"), or null. */
+function versionIn(text) {
+  const found = /\b\d+\.\d+\.\d+\b/.exec(text || "");
+  return found ? found[0] : null;
+}
+
+/**
+ * Whether an error is the connector's own script failing (a bug), or Node's own failure (a file or
+ * a module it couldn't open, MODULE_NOT_FOUND's require stack included: its message names this
+ * computer's folders), not a refusal it says in
+ * words on purpose: those are thrown as Error (or cells.js Refused) with their sentence.
+ */
+function scriptError(e) {
+  return (
+    typeof e?.syscall === "string" ||
+    /^ERR_|^MODULE_NOT_FOUND$/.test(String(e?.code ?? "")) ||
+    e instanceof TypeError ||
+    e instanceof ReferenceError ||
+    e instanceof RangeError ||
+    e instanceof SyntaxError ||
+    e instanceof EvalError ||
+    e instanceof URIError ||
+    !(e instanceof Error)
+  );
+}
+
 module.exports = {
+  versionIn,
+  scriptError,
   changedSince,
   refused,
   asTheScreenReads,

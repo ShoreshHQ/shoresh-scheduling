@@ -4,7 +4,7 @@
  * screen opens it (API-1.123), the Lock menu's save (API-1.37) and the Versions panel's list
  * (API-1.32). Each answer is said with the `answer` the caller hands in (client.js).
  */
-const { requestFor } = require("./camp");
+const { wanted } = require("./camp");
 const { Refused, lockedCells, draftOf, lockKeysOf } = require("./cells");
 const { oneNamed, refused } = require("./common");
 const undoHeld = require("./undo");
@@ -15,19 +15,17 @@ const undoHeld = require("./undo");
  * are known (lockKeysOf): an Undo of an earlier step leaves them as chosen, and goes on past the
  * Lock, as the screen's does (API-1.14).
  */
-async function lockCells(request, input, { read, asked, org, load, answer }) {
+async function lockCells(request, input, { extra, asked, org, load, answer }) {
   if (undoHeld.nothingHeld(org)) return answer(await asked(request));
   const fields = {};
   for (const field of ["season", "week", "program", "schedule"]) {
     if (input[field] !== undefined) fields[field] = input[field];
   }
-  let before = null;
-  try {
+  // Unread, no Undo is risked past the Lock; the Lock below says for itself why it failed.
+  const before = await extra(null, async ({ read }) => {
     const got = await read("week_checks", fields);
-    if (got.status === 200) before = JSON.parse(got.body);
-  } catch {
-    // Read below as the answer says; without it no Undo is risked past the Lock.
-  }
+    return got.status === 200 ? JSON.parse(got.body) : null;
+  });
   const done = await asked(request);
   if (done.undo && done.undo.kind === "lock") {
     let keys = null;
@@ -59,7 +57,7 @@ async function lockCells(request, input, { read, asked, org, load, answer }) {
  * the screen's buildMenu.js, and ends with the count the screen says.
  */
 async function build(capability, input, at, engine, checks) {
-  const fields = JSON.parse(requestFor(capability, input).body);
+  const { fields } = wanted(capability, input);
   const query = {};
   for (const field of ["season", "week", "program"]) {
     if (fields[field] !== undefined) query[field] = fields[field];
@@ -104,10 +102,11 @@ async function counterAfter(fields, at, checks) {
     if (fields[field] !== undefined) query[field] = fields[field];
   }
   // The week is saved by now: nothing here may make it look as if the build failed (an AI would
-  // build it again), so any trouble reading the counter adds nothing.
-  try {
-    const got = await at.read("week_checks", query);
-    if (!got || got.status !== 200) return "";
+  // build it again), so trouble reading the counter only says the checks weren't read: a bare
+  // "Built" could be taken for "no problems".
+  return at.extra(CHECKS_UNREAD, async ({ read }) => {
+    const got = await read("week_checks", query);
+    if (!got || got.status !== 200) return CHECKS_UNREAD;
     const m = await checks();
     const { measure, accepted, groupWords, activity, setupChanged, byHand } =
       counterOf(m, JSON.parse(got.body));
@@ -135,10 +134,11 @@ async function counterAfter(fields, at, checks) {
       (look.length ? ` To look at: ${look.join("; ")}.` : "") +
       (notes.length ? ` Notes: ${notes.join("; ")}.` : "")
     );
-  } catch {
-    return "";
-  }
+  });
 }
+
+const CHECKS_UNREAD =
+  " The week's checks couldn't be read this time: read_week_checks reads them.";
 
 /**
  * read_week_checks and accept_line (API-1.30, API-1.31, API-1.44): reads what Generated

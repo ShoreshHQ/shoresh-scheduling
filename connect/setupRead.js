@@ -32,8 +32,10 @@ function needsLookWords(problems, t, m) {
 }
 
 /** The season's Needs a Look, in words; or that it couldn't be read this time. */
-async function needsLook(season, { read, load }) {
-  try {
+async function needsLook(season, { extra, load }) {
+  const unread =
+    "What needs a look in this season's setup couldn't be read this time: Roots shows it.";
+  return extra(unread, async ({ read }) => {
     const got = await read("import_list", season ? { season } : {});
     if (got.status !== 200) throw new Error("not read");
     const setup = asTheScreenReads(JSON.parse(got.body)).setup;
@@ -42,9 +44,7 @@ async function needsLook(season, { read, load }) {
     m.nameDaysFor(setup);
     const t = m.buildTerms(setup.labels || []);
     return needsLookWords(m.setupProblems(setup, t), t, m);
-  } catch {
-    return "What needs a look in this season's setup couldn't be read this time: Roots shows it.";
-  }
+  });
 }
 
 async function readFromSetup(capability, input, { at, asked, request, load }) {
@@ -52,7 +52,7 @@ async function readFromSetup(capability, input, { at, asked, request, load }) {
   const done = at.answer(got);
   if (!done.ok || done.asks) return done;
   const season = seasonOf(got.body) ?? input.season;
-  const look = await needsLook(season, { read: at.read, load });
+  const look = await needsLook(season, { extra: at.extra, load });
   return {
     ...done,
     about: capability.about,

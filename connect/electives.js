@@ -8,15 +8,20 @@
  * read it (seen). Shoresh asks first (API-1.106): sent without confirm, nothing is saved and its
  * preview comes back as it is; the person's yes sends the same seats again with that confirm. The
  * answer is then the screen's own line, counted with its own board, or, while a large camp's
- * seats are still being written, Shoresh's own words saying so.
+ * seats are still being written, Shoresh's own words saying so. The read behind that count is an
+ * extra: where it can't be made, Shoresh's saved words say the count couldn't be read.
  */
 
 const { changedSince } = require("./common");
 
+// The seats are saved; only the count of them is missing.
+const COUNT_UNREAD =
+  "How many were placed couldn't be read this time: read_elective_seats_now shows the seats.";
+
 async function assignElectiveSeats(
   capability,
   input,
-  { read, send, answer, load }
+  { read, send, extra, answer, load }
 ) {
   const fields = {};
   for (const field of ["season", "week", "elective_set"]) {
@@ -58,9 +63,15 @@ async function assignElectiveSeats(
   // Without confirm Shoresh saved nothing: its preview, to show the person.
   if (saved.status !== 200 || input.confirm === undefined) return answer(saved);
   // The screen's own line once saved: "Seats assigned: 18 of 20 placed."
-  const again = await readRun();
-  if (again.status !== 200) return answer(saved);
-  const after = JSON.parse(again.body);
+  // An extra: the seats are saved, whatever becomes of this read.
+  const after = await extra(null, async (at) => {
+    const again = await at.read(capability.api, fields);
+    return again.status === 200 ? JSON.parse(again.body) : null;
+  });
+  if (!after) {
+    const done = answer(saved);
+    return { ...done, text: `${done.text} ${COUNT_UNREAD}` };
+  }
   // A large camp's seats are still being written (ADR 0018 choice 59): Shoresh's own words.
   if (after.view.save != null) return answer(saved);
   const board = m.buildBoard(m.readRun(after.view), t);

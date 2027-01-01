@@ -47,7 +47,7 @@ Shoresh's tools (start with `list_seasons` or `read_camp_words`), never by searc
 or other apps: the camp's schedule lives in its Salesforce, and only Shoresh reads it.
 
 1. **Show problems; never resolve them out of sight** (CORE-6.1). A refusal is for the person to
-   decide on, not a puzzle for you to work around. Pass it on in Shoresh's words.
+   decide on, not a puzzle for you to work around (one that says when to send it again aside). Pass it on in Shoresh's words.
 2. **The person's choices beat anything generated:** locks, hand edits and their answers stay
    (LOCK-4.3, CORE-4.8).
 3. **The yes is the person's, asked once.** When Shoresh asks first over the connector (MCP), it

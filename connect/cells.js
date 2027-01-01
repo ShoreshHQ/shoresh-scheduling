@@ -570,7 +570,7 @@ const EDITS = {
 
 /**
  * The edit, made as the person: read, worked out here, saved through the screen's own save.
- * read(api, fields) and send(api, body) answer Salesforce's { status, body }; load() the screens' modules.
+ * read(api, fields) and send(api, body) answer the camp's { status, body }; load() the screens' modules.
  */
 async function editCells(
   capability,

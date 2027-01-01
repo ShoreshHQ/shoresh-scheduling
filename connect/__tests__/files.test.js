@@ -9,13 +9,12 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { byName } = require("../capabilities");
-const { call: callAs, exportModules } = require("../client");
+const { exportModules } = require("../client");
+const { frontDoor, door, DECIDES, DECIDES_ONLY } = require("./data/frontDoor");
 // A camp without a namespace (an org deployed without it); namespaces are camp.test.js's.
-const call = (name, input, options) =>
-  callAs(name, input, {
-    camp: async () => ({ namespace: "", version: null }),
-    ...options
-  });
+const call = frontDoor({
+  camp: async () => ({ namespace: "", version: null })
+});
 const { downloadsFolder } = require("../exports");
 
 const LWC = path.resolve(__dirname, "../../force-app/main/default/lwc");
@@ -254,7 +253,7 @@ describe("the screens' files, made on this computer", () => {
     );
     expect(unknown.done.ok).toBe(false);
     expect(unknown.done.text).toBe(
-      'There is no Bunk called "Cedar" to choose. The Bunks: Bunk 1, Bunk 2.'
+      `There is no Bunk called "Cedar" to choose. The Bunks: Bunk 1, Bunk 2. ${DECIDES}`
     );
     expect(unknown.saved).toEqual([]);
     // API-1.182: two of one name are asked about in the server's words, nothing saved.
@@ -271,7 +270,7 @@ describe("the screens' files, made on this computer", () => {
       { ...read, opened: twin(opened()) }
     );
     expect(twins.done.text).toBe(
-      'There are 2 Bunks called "Bunk 1", so Shoresh can\'t tell which you mean. Nothing was changed.'
+      `There are 2 Bunks called "Bunk 1", so Shoresh can't tell which you mean. Nothing was changed. ${DECIDES_ONLY}`
     );
     expect(twins.saved).toEqual([]);
     // A name said exactly wins over another that only starts with it.
@@ -357,7 +356,7 @@ describe("the screens' files, made on this computer", () => {
     expect(empty.done).toEqual({
       ok: false,
       status: 400,
-      text: `This ${t.sIn("Version")} has no days saved.`
+      text: `This ${t.sIn("Version")} has no days saved. ${DECIDES}`
     });
     expect(empty.saved).toEqual([]);
 
@@ -370,9 +369,18 @@ describe("the screens' files, made on this computer", () => {
     expect(refused.done).toEqual({
       ok: false,
       status: 400,
-      text: 'There is no week called "Week 9".'
+      text: `There is no week called "Week 9". ${DECIDES}`
     });
     expect(refused.saved).toEqual([]);
+    door.shows("download_schedule", {
+      sent: [["GET", "/services/apexrest/v1/schedule_file?week=Week+1"]],
+      told: [
+        "The file was made on this computer exactly as the Schedules screen makes it and saved in its Downloads folder; nothing else was changed or sent.",
+        expect.stringMatching(
+          /^\{\n {2}"saved": "Saved Week 1 - Imported from sample-week\.xlsx\.xlsx in the Downloads folder on this computer\.",\n {2}"file_name": "Week 1 - Imported from sample-week\.xlsx\.xlsx",\n {2}"path": ".+connector-files-\w+\/Week 1 - Imported from sample-week\.xlsx\.xlsx"\n\}$/
+        )
+      ]
+    });
   });
 
   // PUB-6.13, PUB-6.14
@@ -429,7 +437,7 @@ describe("the screens' files, made on this computer", () => {
       { ...read, setup: { ...setup, staff: [] } }
     );
     expect(none.done.text).toBe(
-      `This ${t.sIn("Week")} has no staff to choose.`
+      `This ${t.sIn("Week")} has no staff to choose. ${DECIDES}`
     );
     expect(none.saved).toEqual([]);
   });
@@ -474,6 +482,17 @@ describe("the screens' files, made on this computer", () => {
     );
     expect(none.done.ok).toBe(false);
     expect(none.saved).toEqual([]);
+    door.shows("download_special_schedule", {
+      sent: [
+        ["GET", "/services/apexrest/v1/special_schedule_file?special=color+war"]
+      ],
+      told: [
+        "The file was made on this computer exactly as its page makes it and saved in its Downloads folder; nothing else was changed or sent.",
+        expect.stringMatching(
+          /^\{\n {2}"saved": "Saved Color War\.xlsx in the Downloads folder on this computer\.",\n {2}"file_name": "Color War\.xlsx",\n {2}"path": ".+connector-files-\w+\/Color War\.xlsx"\n\}$/
+        )
+      ]
+    });
   });
 
   // API-1.88
@@ -523,6 +542,20 @@ describe("the screens' files, made on this computer", () => {
     expect(printed.sent[0].args[3]).toBe(
       "/services/apexrest/v1/elective_file?week=Week+1"
     );
+    door.shows("download_elective_files", {
+      sent: [
+        [
+          "GET",
+          "/services/apexrest/v1/elective_file?week=Week+1&elective_set=Chugim"
+        ]
+      ],
+      told: [
+        "The file was made on this computer exactly as the Elective Seats screen makes it and saved in its Downloads folder; nothing else was changed or sent.",
+        expect.stringMatching(
+          /^\{\n {2}"saved": "Saved Chugim Week 1 campers\.xlsx in the Downloads folder on this computer\.",\n {2}"file_name": "Chugim Week 1 campers\.xlsx",\n {2}"path": ".+connector-files-\w+\/Chugim Week 1 campers\.xlsx"\n\}$/
+        )
+      ]
+    });
   });
 
   // API-1.89, API-1.99
@@ -597,6 +630,15 @@ describe("the screens' files, made on this computer", () => {
     const unknown = await make("download_setup", { list: "bunks" }, { setup });
     expect(unknown.done.ok).toBe(false);
     expect(unknown.saved).toEqual([]);
+    door.shows("download_setup", {
+      sent: [["GET", "/services/apexrest/v1/setup_file"]],
+      told: [
+        "The file was made on this computer exactly as Camp Setup or Roots makes it and saved in its Downloads folder; nothing else was changed or sent.",
+        expect.stringMatching(
+          /^\{\n {2}"saved": "Saved Bunks - Summer 2026\.xlsx in the Downloads folder on this computer\.",\n {2}"file_name": "Bunks - Summer 2026\.xlsx",\n {2}"path": ".+connector-files-\w+\/Bunks - Summer 2026\.xlsx"\n\}$/
+        )
+      ]
+    });
   });
 
   // API-1.90
@@ -720,7 +762,7 @@ Promise.all([
     );
     expect(bug.ok).toBe(false);
     expect(bug.text).toMatch(
-      /^That didn't work\. Try again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+      /^That didn't work\. Try again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\. Nothing else was changed\. This is for the person to decide: tell them, and don't change anything to work around it\.$/
     );
     expect(sent.some((s) => /keep_support_code$/.test(s.path))).toBe(true);
     const words = await call(
