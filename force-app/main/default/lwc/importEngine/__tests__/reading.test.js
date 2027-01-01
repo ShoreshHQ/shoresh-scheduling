@@ -17,6 +17,7 @@ import {
 import { parseCsv, sheetToPages, distinctName, sharedPrefix } from "../sheets";
 import { filesToPages } from "c/importEngine";
 import { csv, samples, terms, findSamplesFrom } from "./data/samples";
+import { LEAVE_OUT_ANSWER } from "../questions";
 
 findSamplesFrom(__dirname);
 
@@ -1663,7 +1664,7 @@ describe("times the review found misread (PR 15 review, finding 4)", () => {
     expect(card.options.map((o) => o.label)).toEqual([
       "In the morning (6:00\u20136:30 AM)",
       "In the evening (6:00\u20136:30 PM)",
-      "Leave it out for now"
+      LEAVE_OUT_ANSWER
     ]);
     const evening = buildProposal({
       files,

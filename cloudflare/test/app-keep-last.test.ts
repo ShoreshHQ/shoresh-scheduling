@@ -26,7 +26,11 @@ import {
   MOST_FILES,
   Refusal,
   remember,
-  stage
+  stage,
+  NOT_KEPT_COPY,
+  NOT_THOSE_FILES,
+  ONE_BUILD,
+  OTHER_RULES
 } from "../app/keep-last.ts";
 import { headersFor } from "../build/trial.ts";
 import { CAMPS, makeBuild } from "./keep-build.ts";
@@ -227,12 +231,12 @@ describe("a kept copy that can't be trusted stops the update, with a sentence, a
 
   it("lacks a file", () => {
     unlinkSync(path.join(kept, "v", oldId, "licences.txt"));
-    stops(/not the files that build was made of/);
+    stops(new RegExp(NOT_THOSE_FILES));
   });
 
   it("has a file more", () => {
     writeFileSync(path.join(kept, "v", oldId, "extra.js"), "x");
-    stops(/not the files that build was made of/);
+    stops(new RegExp(NOT_THOSE_FILES));
   });
 
   it("has a file renamed", () => {
@@ -241,14 +245,14 @@ describe("a kept copy that can't be trusted stops the update, with a sentence, a
       path.join(kept, "v", oldId, "other.css")
     );
     unlinkSync(path.join(kept, "v", oldId, "app.css"));
-    stops(/not the files that build was made of/);
+    stops(new RegExp(NOT_THOSE_FILES));
   });
 
   it("holds two builds", () => {
     cpSync(path.join(upload, "v", newId), path.join(kept, "v", newId), {
       recursive: true
     });
-    stops(/exactly one build's folder/);
+    stops(new RegExp(ONE_BUILD));
   });
 
   it("has pages that name another build", () => {
@@ -274,16 +278,16 @@ describe("the folder of the kept copy is only ever used when it is for one", () 
 
   it("is never emptied when it holds anything else: a stray file is a refusal, and nothing is deleted", () => {
     const folder = precious();
-    refuses(/precious\.txt.*which is not part of a kept copy/, () => {
+    refuses(new RegExp(`precious\\.txt.*which is ${NOT_KEPT_COPY}`), () => {
       remember(upload, folder);
     });
     refuses(/precious\.txt/, () => keptPath(folder));
     stillThere(folder);
     // A kept copy with something stray added is not used either, for an update or for the next keeping.
     writeFileSync(path.join(kept, "precious.txt"), "keep me");
-    refuses(/not part of a kept copy/, () => checkedKept(kept));
-    refuses(/not part of a kept copy/, () => stage(upload, kept, out, "new"));
-    refuses(/not part of a kept copy/, () => {
+    refuses(new RegExp(NOT_KEPT_COPY), () => checkedKept(kept));
+    refuses(new RegExp(NOT_KEPT_COPY), () => stage(upload, kept, out, "new"));
+    refuses(new RegExp(NOT_KEPT_COPY), () => {
       remember(upload, kept);
     });
     stillThere(kept);
@@ -343,8 +347,8 @@ describe("the folder of the kept copy is only ever used when it is for one", () 
         remember(upload, site);
       }
     );
-    refuses(/not part of a kept copy/, () => keptPath(site));
-    refuses(/not part of a kept copy/, () => checkedKept(site));
+    refuses(new RegExp(NOT_KEPT_COPY), () => keptPath(site));
+    refuses(new RegExp(NOT_KEPT_COPY), () => checkedKept(site));
     assert.equal(
       readFileSync(path.join(site, "index.html"), "utf8"),
       "<html>mine</html>"
@@ -353,7 +357,7 @@ describe("the folder of the kept copy is only ever used when it is for one", () 
     // The same for the copy left aside, but a copy still being made may have less.
     renameSyncOver(site, `${kept}.old`);
     rmSync(kept, { recursive: true });
-    refuses(/not part of a kept copy/, () => keptPath(kept));
+    refuses(new RegExp(NOT_KEPT_COPY), () => keptPath(kept));
     rmSync(`${kept}.old`, { recursive: true });
     mkdirSync(`${kept}.next/small`, { recursive: true });
     writeFileSync(`${kept}.next/index.html`, "half");
@@ -461,9 +465,7 @@ describe("what the kept copy is allowed to have changed since", () => {
       path.join(upload, "_headers"),
       `${headersFor("", CAMPS, newId)}\n/extra/*\n  x: y\n`
     );
-    refuses(/_headers are not the rules for its one build/, () =>
-      stage(upload, kept, out, "new")
-    );
+    refuses(new RegExp(OTHER_RULES), () => stage(upload, kept, out, "new"));
   });
 });
 

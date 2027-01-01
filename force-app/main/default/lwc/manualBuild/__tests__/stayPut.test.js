@@ -19,6 +19,7 @@ import {
   draft,
   schedule
 } from "../../weekEditor/__tests__/data/draftFixture";
+import { STILL_SAVING } from "c/savingNow";
 
 const SETUP = {
   season: { Id: "se1", Name: "Summer 2026" },
@@ -33,7 +34,7 @@ const SETUP = {
   activities: [],
   locations: []
 };
-const WHY = "One moment: a change is still being saved.";
+const WHY = STILL_SAVING;
 const SWIM_ROWS = ["1,2,", "1,,"];
 
 /** The Teen week or Week 2: the same days, another schedule. */

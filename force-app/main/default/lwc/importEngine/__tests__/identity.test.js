@@ -9,6 +9,7 @@ import {
 } from "./data/engine";
 import { nsRecord } from "test-support/namespace";
 import { csv, existingSetup, program, terms } from "./data/samples";
+import { LEAVE_OUT_ANSWER } from "../questions";
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 const BLOCKS = ["9:00-9:45", "9:50-10:35", "12:00-12:45"];
@@ -247,7 +248,7 @@ describe("moving a group to the division the file shows (Greg)", () => {
       "Move Bunk 3 from Juniors to Seniors",
       "Keep it in Juniors",
       "Add a new Bunk 3 to Seniors",
-      "Leave it out for now"
+      LEAVE_OUT_ANSWER
     ]);
   });
 

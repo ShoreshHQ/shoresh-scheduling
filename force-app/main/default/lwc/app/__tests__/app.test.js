@@ -7,7 +7,7 @@
 import Menu from "c/menu";
 import EditableTable from "c/editableTable";
 import CampSetup from "c/campSetup";
-import { partName } from "c/app";
+import { partName, SOME_PART } from "c/app";
 import keepFromScreen from "@salesforce/apex/ErrorCodes.keepFromScreen";
 import { flush } from "test-support/flush";
 import { createElement } from "lwc";
@@ -438,13 +438,9 @@ describe("c-app: the part's name", () => {
     expect(
       partName(thrownIn(...onPage, "c-generated-schedule", "c-week-editor"))
     ).toBe("The schedule grid");
-    expect(partName(thrownIn(...onPage, "c-saved-mark"))).toBe(
-      "Part of this screen"
-    );
+    expect(partName(thrownIn(...onPage, "c-saved-mark"))).toBe(SOME_PART);
     // A frozen error carries no components.
-    expect(partName(Object.freeze(new Error("bug")))).toBe(
-      "Part of this screen"
-    );
+    expect(partName(Object.freeze(new Error("bug")))).toBe(SOME_PART);
   });
 });
 

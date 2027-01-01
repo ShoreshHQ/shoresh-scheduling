@@ -1,6 +1,7 @@
 import { createElement } from "lwc";
 import ElectiveTime from "c/electiveTime";
 import { nameHoldsWhatIsSeen } from "test-support/label-in-name";
+import { CHOSE_ELSEWHERE_LABEL } from "c/electiveTime";
 
 // ELECT-6.8: one elective at one time, to work in (Greg, 2026-12-25).
 const person = (camperId, name, at, more) => ({
@@ -193,10 +194,7 @@ describe("its lists", () => {
       ["Placed Elsewhere", ["Dee Maple"]]
     ]);
     await search(view, "  ");
-    expect(view.lists()[2]).toEqual([
-      "Chose It, Placed Elsewhere",
-      ["Cal Birch"]
-    ]);
+    expect(view.lists()[2]).toEqual([CHOSE_ELSEWHERE_LABEL, ["Cal Birch"]]);
   });
 
   it("a search starts from the first list, however far down the names were", async () => {

@@ -9,7 +9,8 @@ import {
   CHANGED_SINCE,
   SETUP_CHANGED,
   runsRefused,
-  savedRuns
+  savedRuns,
+  EDIT_STILL_SAVING
 } from "c/buildWeek";
 import { buildTerms } from "c/terms";
 import { flush } from "test-support/flush";
@@ -529,7 +530,7 @@ describe("c/buildWeek: Publish and Unpublish", () => {
       expect(said).toEqual([]);
       screen.editBusy = true;
       await week.publish();
-      expect(said).toEqual(["One moment: an edit is still saving."]);
+      expect(said).toEqual([EDIT_STILL_SAVING]);
       expect(adapter.previewPublish).not.toHaveBeenCalled();
       expect(screen.publishing).toBe(false);
     });
@@ -1257,7 +1258,7 @@ describe("c/buildWeek: Versions", () => {
       const { week, screen, adapter, said } = listed();
       screen.versionsBusy = true;
       await week.restoreVersion("v1");
-      expect(said).toEqual(["One moment: an edit is still saving."]);
+      expect(said).toEqual([EDIT_STILL_SAVING]);
       expect(adapter.restoreVersion).not.toHaveBeenCalled();
     });
 

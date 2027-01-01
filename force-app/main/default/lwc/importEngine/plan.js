@@ -579,7 +579,7 @@ export function foundLists(proposal, t) {
   return lists.filter((list) => list.items.length > 0);
 }
 
-const UNPLACED_WHY = {
+export const UNPLACED_WHY = {
   leftOut: () => "left out for now",
   deleted: () => "deleted before; not brought back",
   groupDeleted: (t) =>

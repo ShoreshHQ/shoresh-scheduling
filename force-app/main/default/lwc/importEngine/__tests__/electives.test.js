@@ -11,6 +11,7 @@ import {
   unplacedLines
 } from "./data/engine";
 import { electiveRecords, listShape, readElectives } from "../electives";
+import { UNPLACED_WHY } from "../plan";
 import { byGroupFiles, existingSetup, terms } from "./data/samples";
 import { buildTerms } from "c/terms";
 
@@ -373,7 +374,7 @@ describe("a list Shoresh isn't sure of is asked once", () => {
     const out = propose(unsure, { "list|Arts/Crafts": LEAVE_OUT });
     expect(
       unplacedLines(out, terms).find((l) => l.name === "Arts/Crafts")
-    ).toMatchObject({ count: 1, why: "left out for now" });
+    ).toMatchObject({ count: 1, why: UNPLACED_WHY.leftOut() });
   });
 
   it("a name with no list in it is never asked about", () => {
@@ -466,7 +467,7 @@ describe("the camp's sets, and things deleted stay deleted", () => {
     });
     expect(
       unplacedLines(p, terms).find((l) => l.name === "Chugim")
-    ).toMatchObject({ count: 4, why: "deleted before; not brought back" });
+    ).toMatchObject({ count: 4, why: UNPLACED_WHY.deleted() });
     expect(p.asks.some((a) => a.id.startsWith("kind|Chugim"))).toBe(false);
     const back = propose(week, { [key]: "back" });
     expect(setNamed(back, "Chugim")).toBeDefined();

@@ -28,7 +28,7 @@ const PART_NAMES = {
   "print-menu": "A menu",
   versions: "Versions"
 };
-const SOME_PART = "Part of this screen";
+export const SOME_PART = "Part of this screen";
 
 /**
  * A component's name in the stack without our namespace: `c-menu` (or `herecomesthe-menu` once
