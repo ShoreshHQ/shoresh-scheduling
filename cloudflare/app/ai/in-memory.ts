@@ -14,6 +14,8 @@ import { refusedAs } from "./refused.ts";
 
 export interface Camps {
   readonly camp: CampInTab;
+  /** `Shelf.putBack` of where it is kept. */
+  readonly putBack: string | null;
   /**
    * Another that is as `camp` is now. `keep` is false, and keeps nothing, when the camp was changed since,
    * here or where it is kept.
@@ -48,6 +50,7 @@ export function campInMemory(
   const camp = campInThisTab(keeping, shelf, askCore);
   return {
     camp,
+    putBack: shelf.putBack ?? null,
     copy: () => {
       const { had, keep } = camp.copied();
       let made: MadeOfACopy = { camp: null, rows: [] };

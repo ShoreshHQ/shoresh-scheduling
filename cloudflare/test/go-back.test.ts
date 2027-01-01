@@ -511,6 +511,46 @@ describe("putting a camp back to how it was", () => {
     assert.notEqual(await mark(), first);
   });
 
+  it("answers a page that says what it has with the whole camp once it was put back", async () => {
+    const { local, then } = await made();
+    const read = async (held?: object): Promise<Record<string, unknown>> => {
+      const got = await ask(local, OWNER, "/camp/read", {
+        what: "camp",
+        ...(held && { held })
+      });
+      assert.equal(got.status, 200, got.text);
+      return (JSON.parse(got.text) as { answer: Record<string, unknown> })
+        .answer;
+    };
+    const { revision } = await read();
+    assert.deepEqual(await read({ revision, putBack: null }), { same: true });
+    reverseOf(await goBack(local, { to: then }));
+    const now = await read({ revision, putBack: null });
+    assert.ok(now["rows"]);
+    const held = { revision: now["revision"], putBack: now["putBack"] };
+    assert.deepEqual(await read(held), { same: true });
+    // Either one alone isn't enough.
+    assert.ok((await read({ ...held, putBack: null }))["rows"]);
+    assert.ok((await read({ ...held, putBack: "another" }))["rows"]);
+    assert.ok((await read({ ...held, revision }))["rows"]);
+  });
+
+  it("answers no read or save until it can tell whether it was put back", async () => {
+    const local = place.campNamed("untold");
+    await save(local, "one");
+    const { revision } = await whole(local);
+    const wayBack = place.campNamed("untold.way-back");
+    await fails(wayBack, "listing");
+    await local.restart();
+    const read = await ask(local, OWNER, "/camp/read", { what: "camp" });
+    assert.equal(read.status, 502, read.text);
+    const two = camper(revision, "two");
+    assert.equal((await ask(local, OWNER, "/camp/save", two)).status, 502);
+    await wayBack.run({ query: `DELETE FROM "standInFails"`, values: [] });
+    assert.deepEqual((await whole(local)).campers, ["one"]);
+    await save(local, "three");
+  });
+
   it("puts the list of people back too, and the owner still gets in", async () => {
     const { local, then } = await made();
     await local.run({
@@ -625,8 +665,8 @@ it("never writes one way back over another, asked for at the same moment", async
     }
   };
   const at = new Date().toISOString();
-  await keepReverse(shelf, { id: "first", at, undo: "a" });
-  await keepReverse(shelf, { id: "second", at, undo: "b" });
+  await keepReverse(shelf, { id: "first", at, by: OWNER, undo: "a" });
+  await keepReverse(shelf, { id: "second", at, by: OWNER, undo: "b" });
   assert.deepEqual(
     (await keptReverses(shelf)).map(({ undo }) => undo),
     ["b", "a"]

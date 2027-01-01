@@ -34,6 +34,8 @@ export class Camp extends DurableObject {
   readonly #back: WayBack;
   /** Whether its tables are the ones this code reads (migrations.ts). */
   #tables: "ready" | "newer" | "broken";
+  /** Looked at once each time the camp starts, which is when a restore happens; null until then. */
+  #looked: Promise<void> | null = null;
 
   constructor(state: DurableObjectState, env: object) {
     super(state, env);
@@ -65,13 +67,15 @@ export class Camp extends DurableObject {
    * The whole camp (kept-camp.ts). A `Response`, so its text is streamed to the Worker: as one string
    * it would stop at 32 MiB, the most one call's answer may be, which a camp can save past.
    */
-  readWhole(request: string): Response {
+  async readWhole(request: string): Promise<Response> {
+    await this.#markedIfPutBack();
     return new Response(
-      this.#reply(request, campToRead, () => this.#whole.read())
+      this.#reply(request, campToRead, (asked) => this.#whole.read(asked))
     );
   }
 
   async saveWhole(request: string, person: Person): Promise<string> {
+    await this.#markedIfPutBack();
     // Worked out first: from here on nothing else runs until the reply is ready.
     const print = await printOf(request);
     return this.#reply(request, campSave, (save) =>
@@ -114,13 +118,31 @@ export class Camp extends DurableObject {
     return theWayBack(this.env as { CAMP: DurableObjectNamespace<Camp> });
   }
 
-  finishGoingBack(person: Person): boolean {
+  async finishGoingBack(): Promise<boolean> {
+    await this.#markedIfPutBack();
     this.#back.stopIfArmed();
+    return this.#state() === "ready";
+  }
+
+  /**
+   * Marks the camp when it was put back since it last ran (go-back.ts). Throws while the ways back can't be
+   * read: what would be answered then might be taken for the camp it was before.
+   */
+  async #markedIfPutBack(): Promise<void> {
     if (this.#state() !== "ready") {
-      return false;
+      return;
     }
-    this.#back.renew(person);
-    return true;
+    this.#looked ??= Promise.resolve(this.ways().keptReverses()).then(
+      ([newest]) => {
+        this.#back.renew(newest);
+      }
+    );
+    try {
+      await this.#looked;
+    } catch (error) {
+      this.#looked = null;
+      throw error;
+    }
   }
 
   /** For the second object alone (theWayBack): the ways back, where no restore of the camp reaches. */

@@ -43,6 +43,11 @@ export interface Shelf {
   readonly isForgetful: boolean;
   /** When the camp was chosen. */
   readonly started: number;
+  /**
+   * Only where the camp is kept elsewhere: the mark of its last put-back to an earlier time, or null. What
+   * was seen of the camp under another mark may count the same and be another camp's.
+   */
+  readonly putBack?: string | null;
   /** Answers once it is written, all of it; else throws, and nothing of it is. One at a time. */
   readonly keep: (save: Save) => Promise<void>;
   /**

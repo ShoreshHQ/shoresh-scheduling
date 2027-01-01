@@ -29,7 +29,8 @@ import {
   readAs,
   record,
   text,
-  whole
+  whole,
+  yes
 } from "../../../screens/records/shape.ts";
 import { NO_ANSWER } from "../../../screens/records/not-sent.ts";
 import { asking, type Send } from "../../../screens/records/web.ts";
@@ -61,6 +62,8 @@ const wholeCamp = record({
     Infinity
   )
 });
+/** What a read answers a page that has all there is. */
+const same = record({ same: yes });
 const saved = record({ revision: whole(1, Number.MAX_SAFE_INTEGER) });
 
 /**
@@ -198,6 +201,8 @@ function whyNot(failure: Failure): FromServer {
 type Reply = Awaited<ReturnType<ReturnType<typeof asking>>>;
 const isUnanswered = (reply: Reply): boolean =>
   "failure" in reply && reply.failure.kind === "noAnswer";
+const isSame = (reply: Reply): boolean =>
+  "answered" in reply && "answer" in readAs(same, reply.answered);
 const isSignedOut = (reply: Reply): boolean =>
   "failure" in reply &&
   reply.failure.kind === "refused" &&
@@ -327,9 +332,16 @@ export async function openWebShelf(
       return false;
     }
     try {
-      const read = readCamp(await readWhole());
-      if (read.revision > revision || read.putBack !== opening.putBack) {
-        newer = read;
+      const reply = await ask("camp/read", {
+        what: "camp",
+        held: { revision, putBack: opening.putBack }
+      });
+      if (!isSame(reply)) {
+        const read = readCamp(reply);
+        // A put-back raises it too.
+        if (read.revision > revision) {
+          newer = read;
+        }
       }
     } catch {
       // Left as it is: a save made over theirs is refused all the same.
@@ -445,6 +457,7 @@ export async function openWebShelf(
 
   return {
     ...first,
+    putBack: opening.putBack,
     isForgetful: false,
     started: Date.now(),
     keep,

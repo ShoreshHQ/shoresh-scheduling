@@ -39,10 +39,11 @@ function prepared(sql: SqlStorage): void {
 }
 
 /**
- * Ways an object can be made to fail: after its restore; at keeping a way back, or at letting go of
- * its claim; or by being slow to answer once asked for a restore.
+ * Ways an object can be made to fail: after its restore; at keeping a way back, at listing them, or at
+ * letting go of its claim; or by being slow to answer once asked for a restore.
  */
-export type Failing = "after-restore" | "keeping" | "releasing" | "slow";
+export type Failing =
+  "after-restore" | "keeping" | "listing" | "releasing" | "slow";
 
 /** Every table of the camp's, with how it was made. */
 function tablesOf(sql: SqlStorage): { name: string; made: string }[] {

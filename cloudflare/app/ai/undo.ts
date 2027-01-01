@@ -8,12 +8,7 @@ import { saveEdit } from "./cells.ts";
 import { textIn } from "./opened.ts";
 import { changedSince, Refused } from "./refused.ts";
 import { heldFor, leftForUndo, madeSaid } from "./undo-held.ts";
-import {
-  refuseUnlessAsSeen,
-  ticketIn,
-  WEEK_FIELDS,
-  weekAsked
-} from "./week.ts";
+import { seenIn, WEEK_FIELDS, weekAsked } from "./week.ts";
 
 const isEdit = (held: ReturnType<typeof heldFor>): boolean =>
   held?.["kind"] === "edit";
@@ -45,10 +40,7 @@ export const undoLastChange: Change = {
         `The screen has no Undo for "${label}", so nothing was undone. It kept no version of ${week.name} before it; Versions has the versions there are, and restore_version brings one back.`
       );
     }
-    const seen = isManual ? "" : ticketIn(held, "seen");
-    if (!isManual) {
-      await refuseUnlessAsSeen(on, asked, seen);
-    }
+    const seen = isManual ? "" : await seenIn(on, asked, held, "seen");
     const saved = await saveEdit(on, asked, seen, { runs: held["runs"] });
     if (saved === null) {
       throw changedSince();

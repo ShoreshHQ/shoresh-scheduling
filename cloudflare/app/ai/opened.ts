@@ -1,13 +1,15 @@
 /** The camp as one request works on it: what the page's own screens read and save it by. */
 import { isDoneUnshown } from "../../../screens/records/failure.ts";
-import type { CampInTab } from "../door/shared/camp.ts";
 import type { Sent } from "../door/shared/calls.ts";
 import { doorOver } from "../door/door.ts";
 import { hereIn, type Here, type Row } from "../door/shared/here.ts";
+import type { Camps } from "./in-memory.ts";
 import { Refused } from "./refused.ts";
 
 export interface Opened {
   readonly here: Here;
+  /** `Shelf.putBack`: what an AI saw is held to it (week.ts). */
+  readonly putBack: string | null;
   /** One of the screens' own calls, answered as a screen is answered. */
   readonly call: (name: string, sent: Sent) => Promise<Row>;
   /** Told the season this request is about, so its answer says which (API-1.108). */
@@ -15,12 +17,13 @@ export interface Opened {
 }
 
 export function opened(
-  camp: CampInTab,
+  { camp, putBack }: Pick<Camps, "camp" | "putBack">,
   uses: Opened["uses"] = () => undefined
 ): Opened {
   const door = doorOver(camp);
   return {
     here: hereIn(camp),
+    putBack,
     uses,
     call: async (name, sent) => {
       const answer = door[name];

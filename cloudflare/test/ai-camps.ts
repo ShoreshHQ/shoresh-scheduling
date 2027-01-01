@@ -70,9 +70,8 @@ const generatedNow = () =>
     days: { dateValue: string }[];
   }>;
 
-/** The camp with its week built as setup has it, and begun blank on Manual Build too. */
-export async function openedCamp(name: CampName = "Medium Camp"): Promise<Ai> {
-  const ai = aiOn(CAMPS[name].file);
+/** Someone at the page's own screen builds the week as setup has it. */
+export async function theyBuild(): Promise<void> {
   const { revision, days } = await generatedNow();
   await ask("GeneratedScheduleController.saveWeek", {
     request: {
@@ -85,6 +84,12 @@ export async function openedCamp(name: CampName = "Medium Camp"): Promise<Ai> {
       engineNotes: null
     }
   });
+}
+
+/** The camp with its week built as setup has it, and begun blank on Manual Build too. */
+export async function openedCamp(name: CampName = "Medium Camp"): Promise<Ai> {
+  const ai = aiOn(CAMPS[name].file);
+  await theyBuild();
   await ask("ManualBuildController.startBlankWeek", IDS);
   if (name === "Pine Hollow") {
     await ask("SeasonSetupController.copySeason", {

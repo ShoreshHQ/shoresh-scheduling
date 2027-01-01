@@ -143,7 +143,16 @@ const campChange = ofFormat(
   })
 );
 
-export const campToRead = record({ what: oneOf("camp") });
+/** What a page that has read the camp holds: with nothing newer, the answer is `{ "same": true }`. */
+const heldByPage = record({
+  revision: whole(0, Number.MAX_SAFE_INTEGER),
+  putBack: orNull(text(100))
+});
+export const campToRead = record({
+  what: oneOf("camp"),
+  held: (value, at) => (value === undefined ? null : heldByPage(value, at))
+});
+export type CampToRead = Of<typeof campToRead>;
 
 export const campSave = record({
   /** The camp's revision this was made from. */

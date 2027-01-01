@@ -13,6 +13,9 @@ interface SqlStorage {
 
 interface DurableObjectStorage {
   readonly sql: SqlStorage;
-  readonly kv: { put(key: string, value: unknown): void };
+  readonly kv: {
+    get<T>(key: string): T | undefined;
+    put(key: string, value: unknown): void;
+  };
   transactionSync<T>(work: () => T): T;
 }

@@ -20,11 +20,12 @@ import {
   KEPT_KINDS,
   MOST_STORED,
   type CampSave,
+  type CampToRead,
   type KeptCampRow,
   type WholeCamp
 } from "../../../screens/records/kept-camp.ts";
 import type { Person } from "../access/people.ts";
-import { PUT_BACK_KEY } from "./go-back.ts";
+import { PUT_BACK_KEY, type PutBack } from "./go-back.ts";
 
 /** The most a part holds, unless one row alone is bigger. */
 const PART_BYTES = 1_000_000;
@@ -126,9 +127,19 @@ export class WholeCampRows {
     this.#storage = storage;
   }
 
-  read(): Answer<WholeCamp> {
+  /** `same`: nothing was saved, and the camp wasn't put back, since the page read what it holds. */
+  read({
+    held
+  }: Pick<CampToRead, "held">): Answer<WholeCamp | { readonly same: true }> {
     return this.#atOnce(() => {
       const head = this.#head();
+      const putBack = this.#storage.kv.get<PutBack>(PUT_BACK_KEY)?.mark;
+      if (
+        held?.revision === head.revision &&
+        held.putBack === (putBack ?? null)
+      ) {
+        return { same: true };
+      }
       /** Each with the place it is read in. */
       const rows: [number, KeptCampRow][] = [];
       for (const { kind, name, entries } of this.#storage.sql.exec<{
@@ -151,7 +162,6 @@ export class WholeCampRows {
         }
       }
       rows.sort(([a], [b]) => a - b);
-      const putBack = this.#storage.kv.get<string>(PUT_BACK_KEY);
       return {
         revision: head.revision,
         ...(putBack !== undefined && { putBack }),

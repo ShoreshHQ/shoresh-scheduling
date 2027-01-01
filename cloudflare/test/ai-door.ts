@@ -124,8 +124,9 @@ export const aiOnOwn = async (open: () => Promise<Shelf>): Promise<Ai> =>
 function aiOver(camps: Camps, latest: Latest): Ai {
   forgetAll();
   answerWith(doorOver(camps.camp));
-  const watched = ({ camp: read, copy }: Camps): Camps => ({
+  const watched = ({ camp: read, putBack, copy }: Camps): Camps => ({
     camp: read,
+    putBack,
     copy: async () => {
       await ai.fetching();
       const { camp, keep } = await copy();

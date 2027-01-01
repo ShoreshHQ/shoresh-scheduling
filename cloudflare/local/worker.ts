@@ -24,7 +24,12 @@ import type { Listed, Person } from "../src/access/people.ts";
 import type { Change } from "../src/storage/people.ts";
 import { answering, ROUTES } from "../src/requests/requests.ts";
 import type { Env } from "../src/settings.ts";
-import type { Asked, GoingTo, History } from "../src/storage/go-back.ts";
+import type {
+  Asked,
+  GoingTo,
+  History,
+  Reverse
+} from "../src/storage/go-back.ts";
 import type { Statement } from "./tables.ts";
 
 class LocalCamp extends Camp {
@@ -42,11 +47,11 @@ class LocalCamp extends Camp {
     fail(this.ctx.storage, how);
   }
 
-  override finishGoingBack(person: Person): boolean {
+  override async finishGoingBack(): Promise<boolean> {
     if (this.#restored && fails(this.ctx.storage, "after-restore")) {
       throw new Error("the camp is not answering");
     }
-    return super.finishGoingBack(person);
+    return super.finishGoingBack();
   }
 
   override async keepReverse(reverse: Asked): Promise<void> {
@@ -54,6 +59,13 @@ class LocalCamp extends Camp {
       throw new Error("the way back can't be kept");
     }
     await super.keepReverse(reverse);
+  }
+
+  override async keptReverses(): Promise<Reverse[]> {
+    if (fails(this.ctx.storage, "listing")) {
+      throw new Error("the ways back can't be read");
+    }
+    return super.keptReverses();
   }
 
   override async release(id: string): Promise<void> {
@@ -256,10 +268,8 @@ function onlyThe(
         }
         await lost();
       },
-      finishGoingBack: (person: Person) =>
-        cut === null || cut === "the-ask"
-          ? camp.finishGoingBack(person)
-          : lost(),
+      finishGoingBack: () =>
+        cut === null || cut === "the-ask" ? camp.finishGoingBack() : lost(),
       people: () =>
         madeUp === undefined
           ? camp.people()

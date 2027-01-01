@@ -328,6 +328,22 @@ describe("two people in one camp", () => {
     assert.equal((await two.groups())[0]?.name, "First's");
   });
 
+  it("is told only that nothing changed, when the person comes back and nobody saved", async () => {
+    const { page, local } = await campOn("nothing-new");
+    const replies: number[] = [];
+    const shelf = await openWebShelf(place.server().url, async (at, init) => {
+      const reply = await local.send(at, init);
+      replies.push((await reply.clone().text()).length);
+      return reply;
+    });
+    assert.equal(await shelf.look?.(), false);
+    const [whole = 0, looked = 0] = replies;
+    assert.ok(whole > 10_000);
+    assert.ok(looked < 100, `${String(looked)} letters`);
+    await (await page()).rename(0, "Theirs");
+    assert.equal(await shelf.look?.(), true);
+  });
+
   it("doesn't take theirs in under work that may still save what it was made from", async () => {
     const { page } = await campOn("under-work");
     const [one, two] = [await page(), await page()];
@@ -790,6 +806,79 @@ describe("a camp put back under an open page", () => {
     // Stopped for good: a save made since raises the revision past the old page's again.
     await (await page()).rename(2, "Since");
     await assert.rejects(old.rename(1, "Also mine"), isRefusedAsPutBack);
+  });
+
+  it("says a camp whose record went missing can't be read, not that it was put back", async () => {
+    const { page, local } = await campOn("back-missing");
+    let isMissing = false;
+    const shelf = await openWebShelf(
+      place.server().url,
+      async (address, init) => {
+        const reply = await local.send(address, init);
+        if (!isMissing || !address.endsWith("/camp/read")) {
+          return reply;
+        }
+        const { answer } = (await reply.json()) as { answer: object };
+        const rows = [
+          { kind: "campers", id: "left", bundle: null, row: { id: "left" } }
+        ];
+        return Response.json({
+          answer: { ...answer, revision: 0, camp: null, rows }
+        });
+      }
+    );
+    const own = ownCampOver(shelf);
+    await (await page()).rename(0, "Theirs");
+    isMissing = true;
+    // Refused for theirs, so the camp is read again before anything else.
+    const { had } = shelf;
+    assert.ok(had);
+    await assert.rejects(
+      shelf.keep({
+        camp: had.camp as never,
+        isCampNew: true,
+        rows: [],
+        file: null,
+        all: () => []
+      })
+    );
+    await assert.rejects(
+      own.whole(() => Promise.resolve()),
+      (error: unknown) => {
+        assert.equal(
+          (error as { body: { message: string } }).body.message,
+          "This camp's records can't be read, so nothing was changed."
+        );
+        return true;
+      }
+    );
+  });
+
+  it("stops an old page though someone else saved first, after a put-back that was never finished", async () => {
+    const { page, local } = await campOn("back-then-saved");
+    const goBack = await markOf(local);
+    const old = await page();
+    await old.rename(0, "Mine");
+    await goBack("after-arming");
+    await (await page()).rename(2, "Since");
+    await assert.rejects(old.rename(1, "Also mine"), isRefusedAsPutBack);
+    assert.notEqual((await (await page()).groups())[1]?.name, "Also mine");
+  });
+
+  it("opens as an empty camp, put back to before its first save", async () => {
+    const local = place.campNamed("back-before");
+    const goBack = await markOf(local);
+    const { page } = await campOn("back-before");
+    const old = await page();
+    await goBack();
+    const fresh = await page();
+    assert.deepEqual(await fresh.own.seasons(), []);
+    await assert.rejects(old.rename(0, "Late"), isRefusedAsPutBack);
+    // It can be begun again.
+    const { rows, camp } = asFile(campWithTimes("medium"));
+    const all = (): typeof rows => rows;
+    await fresh.shelf.keep({ camp, isCampNew: true, rows, file: null, all });
+    assert.ok((await (await page()).groups()).length > 0);
   });
 
   it("lets Undo last import take a special day away though the camp was put back since", async () => {
