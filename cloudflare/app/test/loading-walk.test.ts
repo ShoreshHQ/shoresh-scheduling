@@ -208,6 +208,19 @@ describe("a save on a camp's own site, walked", () => {
         await saying.waitFor();
         assert.equal(await wouldAsk(page), true);
         await saying.click({ force: true });
+        // Even where a screen leaves its button on, the press reaches nothing.
+        assert.equal(
+          await saying.evaluate((button: HTMLButtonElement) => {
+            let presses = 0;
+            button.addEventListener("click", () => presses++);
+            const was = button.disabled;
+            button.disabled = false;
+            button.click();
+            button.disabled = was;
+            return presses;
+          }),
+          0
+        );
         await page.waitForTimeout(200);
         await picture(page, "loading-save-first-1440");
         save.letGo();
