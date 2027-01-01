@@ -307,7 +307,7 @@ describe("ci-pr-category", () => {
       "jest.config.js.cls",
       "force-app/main/default/classes/__tests__/x.cls",
       "scripts.js",
-      ".github/pull_request_template.md"
+      ".github/pull_request_template.cls"
     ]) {
       expect([f, category([f])]).toEqual([f, "full"]);
     }

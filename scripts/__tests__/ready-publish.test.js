@@ -79,7 +79,9 @@ const method = args.includes("--method") ? args[args.indexOf("--method") + 1] : 
 const field = (name) => args.find((a) => a.startsWith(name + "="))?.slice(name.length + 1);
 if (args[0] !== "api" || !at) process.exit(99);
 let m;
-if (method === "GET" && (m = /^commits\\/([0-9a-f]{40})$/.exec(at))) {
+if (method === "GET" && at.startsWith("actions/workflows/")) {
+  console.log('{"workflow_runs":[]}');
+} else if (method === "GET" && (m = /^commits\\/([0-9a-f]{40})$/.exec(at))) {
   try { git("cat-file", "-e", m[1]); } catch { console.error("HTTP 422"); process.exit(1); }
   console.log(JSON.stringify({ sha: m[1] }));
 } else if (method === "GET" && (m = /^commits\\/([0-9a-f]{40})\\/statuses/.exec(at))) {
