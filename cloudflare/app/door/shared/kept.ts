@@ -154,7 +154,8 @@ const notKept = (error: unknown): FromServer => {
   );
 };
 
-const UNREAD = "This camp's records can't be read, so nothing was changed.";
+export const UNREAD =
+  "This camp's records can't be read, so nothing was changed.";
 
 interface Held {
   readonly camp: KeptCamp | null;

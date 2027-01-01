@@ -8737,13 +8737,13 @@ describe("Shoresh for AI tools and the command line", () => {
     // A week never built: Shoresh's own sentence, passed on.
     const refused = await call("read_week_draft", asked, {
       run: async () =>
-        `HTTP/1.1 400\n\n${JSON.stringify({ message: "Week 1 hasn't been built for Main yet, so it has no draft." })}`,
+        `HTTP/1.1 400\n\n${JSON.stringify({ message: "Week 1 hasn't been built for Juniors yet, so it has no draft." })}`,
       checks,
       edits
     });
     expect(refused).toMatchObject({
       ok: false,
-      text: `Week 1 hasn't been built for Main yet, so it has no draft. ${DECIDES}`
+      text: `Week 1 hasn't been built for Juniors yet, so it has no draft. ${DECIDES}`
     });
   });
 
@@ -9142,14 +9142,14 @@ describe("Shoresh for AI tools and the command line", () => {
       },
       {
         run: async () =>
-          `HTTP/1.1 400\n\n${JSON.stringify({ message: `Week 1 hasn't been built for Main yet, so it has no checks.` })}`,
+          `HTTP/1.1 400\n\n${JSON.stringify({ message: `Week 1 hasn't been built for Seniors yet, so it has no checks.` })}`,
         checks,
         edits: async () => familyModules("edits")
       }
     );
     expect(refused).toMatchObject({
       ok: false,
-      text: `Week 1 hasn't been built for Main yet, so it has no checks. ${DECIDES}`
+      text: `Week 1 hasn't been built for Seniors yet, so it has no checks. ${DECIDES}`
     });
   });
 

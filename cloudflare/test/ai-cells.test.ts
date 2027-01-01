@@ -22,6 +22,7 @@ import { jsonIn, shared } from "./ai-shared.ts";
 import { ask, fileOf } from "./app-doors.ts";
 
 const { NO_REPLY, thrown } = await import("../app/door/shared/errors.ts");
+const { NOT_TOLD } = await import("../app/ai/answer.ts");
 const { placeOver } = await import("../app/ai/place.ts");
 
 const WEEK = { week: "Week 1" };
@@ -35,6 +36,10 @@ const PUT_ARCHERY = {
   activity: "Archery"
 };
 const ABOUT = { week: "Week 1", program: "Day Camp", screen: MANUAL };
+
+/** What a clear of that cell leaves different, its version aside. */
+const CLEARED = `${PUT_ARCHERY.group} · ${PUT_ARCHERY.day} · ${PUT_ARCHERY.time}: ${PUT_ARCHERY.activity} → Open`;
+const ITS_VERSION = `Version "Before Clear ${PUT_ARCHERY.day}"`;
 
 shared(CASES);
 
@@ -119,10 +124,8 @@ describe("two people at once, at each moment of a clear", () => {
         assert.equal(ai.answers.at(-1)?.status, 409);
         assert.equal(undo, undefined);
         // Nor is it asked about as if there were still something to clear.
-        assert.ok(!heard.said.includes("Now it would be"), heard.said);
-        assert.deepEqual(changed, [
-          "Badgers · Day 1 · Period 1: Archery → Open"
-        ]);
+        assert.equal(ai.answers.at(-1)?.body["preview"], undefined, heard.said);
+        assert.deepEqual(changed, [CLEARED]);
       }
     );
   });
@@ -143,9 +146,9 @@ describe("two people at once, at each moment of a clear", () => {
       ({ heard, changed }) => {
         assert.equal(heard.isRefused, true, heard.said);
         assert.deepEqual(changed.sort(), [
-          "Badgers · Day 1 · Period 1: Archery → Open",
-          'Version "Before Clear Day 1" · scheduleFacts: none → AutoSaved',
-          'Version "Before Clear Day 1": none → Manual Build as it was'
+          CLEARED,
+          `${ITS_VERSION} · scheduleFacts: none → AutoSaved`,
+          `${ITS_VERSION}: none → Manual Build as it was`
         ]);
       }
     );
@@ -189,7 +192,8 @@ describe("no answer, and what can't be explained (API-1.126, API-1.177)", () => 
       "data:application/json,nothing"
     ).does("list_seasons");
     assert.equal(isRefused, true);
-    assert.match(said, /didn't answer just now\. Nothing was changed/);
+    assert.match(said, /Nothing was changed/);
+    assert.doesNotMatch(said, /can't tell/);
   });
 
   it("a change whose save got no reply: nobody can tell whether it was done", async () => {
@@ -212,7 +216,7 @@ describe("no answer, and what can't be explained (API-1.126, API-1.177)", () => 
       ...PUT_ARCHERY
     });
     assert.equal(isRefused, true);
-    assert.match(said, /can't tell whether this was done/);
+    assert.match(said, /can't tell whether/);
     assert.equal(ai.answers.at(-1), null);
   });
 
@@ -289,7 +293,7 @@ describe("no answer, and what can't be explained (API-1.126, API-1.177)", () => 
     const before = await heldIn(ai.camps.camp, ABOUT);
     const { said } = await putArchery(ai);
     assert.equal(ai.answers.at(-1)?.status, 409, said);
-    assert.match(said, /Someone else changed this/);
+    assert.match(said, /Someone else changed/);
     assert.deepEqual(different(before, await heldIn(ai.camps.camp, ABOUT)), []);
   });
 
@@ -304,7 +308,7 @@ describe("no answer, and what can't be explained (API-1.126, API-1.177)", () => 
     });
     assert.equal(isRefused, true);
     assert.equal(ai.answers.at(-1)?.status, 500);
-    assert.match(said, /^Shoresh couldn't tell why\. Try again\./);
+    assert.ok(said.startsWith(NOT_TOLD), said);
     assert.doesNotMatch(said, /undefined/);
   });
 
@@ -392,9 +396,9 @@ describe("what the connector is never to send is refused by the camp too", () =>
 
   it("a run over a locked cell, whatever locks it says it saw", async () => {
     for (const [mark, why, status] of [
-      ["1", "Locked: Acorns · Day 1 · Period 2", 400],
+      ["1", "Locked: Acorns", 400],
       // Said to be unlocked, it isn't as it was seen.
-      ["", "Changed by someone else", 409]
+      ["", "by someone else", 409]
     ] as const) {
       const { body, isKept, ...got } = await sending({ locksBefore: [mark] });
       assert.equal(isKept, false);

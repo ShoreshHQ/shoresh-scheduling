@@ -978,18 +978,6 @@
     "reason": "the shared Mac's heavy-job lock folder in /tmp (a machine rule, outside the product)"
   },
   {
-    "path": "cloudflare/app/page/camp.html",
-    "text": "<title>Shoresh</title>",
-    "bucket": "C1",
-    "reason": "the tab's title"
-  },
-  {
-    "path": "cloudflare/app/test/signed-in-walk.test.ts",
-    "text": "\"Shoresh\"",
-    "bucket": "C1",
-    "reason": "the title of the tab, as people see it"
-  },
-  {
     "path": "connect/__tests__/packaged.test.js",
     "text": "\"shoresh\"",
     "bucket": "C1",

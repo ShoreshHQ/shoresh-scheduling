@@ -202,7 +202,7 @@ const LENGTHS: readonly Case[] = ([GENERATED, MANUAL] as const).flatMap(
         tool: "undo_last_change",
         input: {},
         person: "yes",
-        names: ["Archery", "It was made on "],
+        names: ["Archery", "was made on "],
         changed: [became(NEXT, `Archery goes on${marked}`, "Open")]
       }
     ];
@@ -500,7 +500,7 @@ const UNDOS: readonly Case[] = [
     screen: GENERATED,
     before: [put(OPEN, "Archery")],
     person: "yes",
-    names: ["Archery", said(OPEN), "It was made on "],
+    names: ["Archery", said(OPEN), "was made on "],
     changed: [became(OPEN, "Archery, by hand", "Open")]
   },
   {

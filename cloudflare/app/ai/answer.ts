@@ -40,7 +40,7 @@ export interface Answered {
 
 const NOT_YET = "Nothing has been done yet.";
 /** ScreenErrors.COULD_NOT_SAVE. */
-const NOT_TOLD = "Shoresh couldn't tell why. Try again.";
+export const NOT_TOLD = "Shoresh couldn't tell why. Try again.";
 
 /** Every record's fields in one order, so the order they come in never changes the ticket. */
 const inOrder = (value: unknown): string =>

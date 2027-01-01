@@ -15,7 +15,7 @@ export const CHANGED_SINCE =
   "Someone else changed this schedule since you opened it.";
 
 /** Why, when it is about the person or the camp's Shoresh and not this week. */
-const ABOUT_THE_PERSON: Readonly<Record<string, string>> = {
+export const ABOUT_THE_PERSON: Readonly<Record<string, string>> = {
   signInNeeded: "Sign in to use Shoresh. If you just did, reload the page.",
   cantCheckSignIn:
     "Shoresh can't check your sign-in right now. Try again in a minute.",

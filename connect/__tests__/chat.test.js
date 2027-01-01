@@ -80,7 +80,7 @@ describe("Shoresh in an AI chat", () => {
   // API-1.25
   it("unknownNamesComeBackWithTheNamesThatExist: Shoresh's sentence naming them reaches the AI as it is", async () => {
     const sentence =
-      'There is no week called "Week 9" in Summer 2026. Its weeks: Week 1, Week 2.';
+      'There is no week called "Week 9" in Fall 2031. Its weeks: Week 1, Week 2.';
     const answer = await callTool(
       "read_group_schedule",
       { week: "Week 9" },

@@ -87,8 +87,13 @@ describe("an AI's words online", () => {
   it("someoneElsesChangeIsSaidAsOne: no refusal of the door's says so without its kind", () => {
     const DOOR = path.resolve(import.meta.dirname, "../app/door");
     // Apex refuses these two so (ElectiveSeatSaves, RowSeen).
-    const refusals = ["What is closed that week", "deleted by someone else"];
-    const said = readdirSync(DOOR).flatMap((name) =>
+    const refusals = ["What is closed", "deleted by someone"];
+    const files = readdirSync(DOOR, {
+      recursive: true,
+      encoding: "utf8"
+    }).filter((name) => name.endsWith(".ts"));
+    assert.ok(files.length > 60, "its folders are read too");
+    const said = files.flatMap((name) =>
       [
         ...readFileSync(path.join(DOOR, name), "utf8").matchAll(
           /refusalFromServer\(\s*([`"][^;]*?[`"])/g

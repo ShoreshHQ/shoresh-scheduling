@@ -8,6 +8,7 @@ import { KEPT_KINDS } from "../../screens/records/kept-camp.ts";
 import type { KeptCamp } from "../../screens/records/setup-in-memory.ts";
 import { LIST_KINDS } from "../../screens/records/setup.ts";
 import type { Send } from "../../screens/records/web.ts";
+import type { FromServer } from "../app/door/shared/errors.ts";
 import type { KeptRow } from "../app/door/shared/kept.ts";
 import type { KeptAs, KeptKind } from "../app/door/shared/kept-kinds.ts";
 import type { Save, Shelf } from "../app/door/shared/shelf.ts";
@@ -19,7 +20,9 @@ import { startPlace, type Place } from "./place.ts";
 const { KeptInTab } = await import("../app/door/shared/kept.ts");
 const { KINDS } = await import("../app/door/shared/kept-kinds.ts");
 const { NewerCamp } = await import("../app/door/shared/shelf.ts");
-const { openWebShelf } = await import("../app/door/web-shelf.ts");
+const { ARRIVED_LATE, NEWER, openWebShelf, UNREACHED } =
+  await import("../app/door/web-shelf.ts");
+const { ABOUT_THE_PERSON } = await import("../../screens/week/failures.ts");
 type SignInFor = import("../app/door/web-shelf.ts").SignInFor;
 
 let place: Place;
@@ -284,8 +287,18 @@ const weekOf = (season: string): KeptCamp["schedules"][number] => ({
 });
 
 /** What a failed save says, in Apex's shape. */
-const saysNo = (words: RegExp) => (error: unknown) => {
-  assert.match((error as { body: { message: string } }).body.message, words);
+const saysNo = (words: RegExp | string) => (error: unknown) => {
+  const said = (error as FromServer).body.message;
+  if (typeof words === "string") {
+    assert.equal(said, words);
+  } else {
+    assert.match(said, words);
+  }
+  return true;
+};
+/** Which kind of failure it is, for a test that isn't about its words. */
+const isNo = (kind: FromServer["kind"]) => (error: unknown) => {
+  assert.equal((error as FromServer).kind, kind);
   return true;
 };
 
@@ -365,19 +378,29 @@ describe("a camp's own shelf", () => {
   it("keeps what one page goes on changing of the camp itself", async () => {
     const { open } = site("goes-on");
     const shelf = await open();
+    // The same week of two programs is two weeks.
+    const secondProgram = { ...weekOf("season-1"), program: "program-2" };
     const word = { term: "Group", singular: "Bunk", plural: "Bunks" };
     await shelf.keep(
       save([], {
         ...nothing,
         seasons: [seasonNamed("season-1"), seasonNamed("season-2")],
-        schedules: [weekOf("season-1")]
+        schedules: [weekOf("season-1"), secondProgram]
       })
     );
     const now: KeptCamp = {
       ...nothing,
       campWords: [word],
       seasons: [seasonNamed("season-1")],
-      schedules: [{ ...weekOf("season-1"), rev: 2 }]
+      schedules: [{ ...weekOf("season-1"), rev: 2 }, secondProgram],
+      saves: [
+        {
+          season: "season-1",
+          from: "r0",
+          print: "print-1",
+          answer: { seen: null, weeksFollowed: null }
+        }
+      ]
     };
     await shelf.keep(save([], now));
     assert.deepEqual((await open()).had?.camp, now);
@@ -478,11 +501,11 @@ describe("a camp's own shelf", () => {
       openWebShelf(place.server().url, () => Promise.resolve(response()));
     await assert.rejects(
       opening(() => new Response(null, { status: 302 })),
-      saysNo(/^Sign in to use Shoresh\./)
+      saysNo(ABOUT_THE_PERSON["signInNeeded"] ?? "")
     );
     await assert.rejects(
       opening(() => Response.json({ failure: { kind: "unexplained" } })),
-      saysNo(/^That didn't work\. Try again\./)
+      isNo("unexplained")
     );
     // No answer at all: the page's own words, about the connection.
     await assert.rejects(
@@ -491,6 +514,31 @@ describe("a camp's own shelf", () => {
       }),
       (error: unknown) => !Object.hasOwn(error as object, "body")
     );
+  });
+
+  it("says so to someone taken off the camp's list, as the page opens and as it saves", async () => {
+    const { local } = site("taken-off");
+    let isOff = true;
+    const { access } = place.server();
+    const send: Send = (address, init) =>
+      local.send(address, {
+        ...init,
+        headers: {
+          ...(init.headers as Record<string, string>),
+          ...(isOff && {
+            "cf-access-jwt-assertion": access.signIn("was@camp.example")
+          })
+        }
+      });
+    const open = () => openWebShelf(place.server().url, send);
+    const saysTheServers = saysNo(
+      /^You're signed in, but you don't have access to Shoresh\. Ask whoever looks after Shoresh at your camp to add you\.$/
+    );
+    await assert.rejects(open(), saysTheServers);
+    isOff = false;
+    const shelf = await open();
+    isOff = true;
+    await assert.rejects(shelf.keep(save(everyRow)), saysTheServers);
   });
 
   it("says a camp kept by a newer Shoresh is, and a save too big", async () => {
@@ -578,15 +626,9 @@ describe("a camp's own shelf", () => {
     const { open } = site("fails");
     const stale = await open();
     await (await open()).keep(save(everyRow));
-    await assert.rejects(
-      stale.keep(save(everyRow)),
-      saysNo(/^Someone else changed this since you opened it\. Reload/)
-    );
+    await assert.rejects(stale.keep(save(everyRow)), isNo("changedSince"));
     // And each time after: trying again must never put it over theirs.
-    await assert.rejects(
-      stale.keep(save(everyRow)),
-      saysNo(/^Someone else changed/)
-    );
+    await assert.rejects(stale.keep(save(everyRow)), isNo("changedSince"));
     const answers = (response: () => Response): Send => {
       let isOpen = false;
       return async (address, init) => {
@@ -605,7 +647,7 @@ describe("a camp's own shelf", () => {
     );
     await assert.rejects(
       signedOut.keep(save(everyRow)),
-      saysNo(/^Sign in to use Shoresh\./)
+      saysNo(ABOUT_THE_PERSON["signInNeeded"] ?? "")
     );
     // No answer: it may be saved, so the screens are told there was none (errors.ts, NO_REPLY).
     const cut = await openWebShelf(
@@ -642,7 +684,7 @@ describe("a camp's own shelf", () => {
     await keep("Maple Grove");
     // Another page saves, so this one's next is from a camp that has moved on.
     await (await open()).keep(save([name("Pine Hill")]));
-    await assert.rejects(keep("Cedar Hill"), saysNo(/^Someone else changed/));
+    await assert.rejects(keep("Cedar Hill"), isNo("changedSince"));
     assert.deepEqual(kept.rows, [name("Maple Grove")]);
   });
 });
@@ -777,7 +819,7 @@ describe("a save that got no answer", () => {
         isWorked = true;
         return Promise.resolve();
       }),
-      saysNo(/^Shoresh can't reach your camp, so nothing was changed\./)
+      saysNo(UNREACHED)
     );
     assert.equal(isWorked, false);
     isCut = false;
@@ -795,12 +837,7 @@ describe("a save that got no answer", () => {
     // Read again, without it; then it gets there, both times it was sent.
     await one.kept.whole(() => Promise.resolve());
     await line.arrive();
-    await assert.rejects(
-      one.save(campName("Next")),
-      saysNo(
-        /^Your camp has changed, perhaps by your own last change arriving late, so this wasn't saved\. Reload the page to see it\.$/
-      )
-    );
+    await assert.rejects(one.save(campName("Next")), saysNo(ARRIVED_LATE));
     assert.deepEqual(await readBack(line.open), [campName("Late")]);
   });
 
@@ -828,12 +865,7 @@ describe("a save that got no answer", () => {
       query: `UPDATE "keptCamp" SET "format" = 2`,
       values: []
     });
-    await assert.rejects(
-      one.save(holder("second")),
-      saysNo(
-        /^Your camp was saved by a newer Shoresh, so nothing was changed\. Reload the page\.$/
-      )
-    );
+    await assert.rejects(one.save(holder("second")), saysNo(NEWER));
   });
 });
 
@@ -846,12 +878,7 @@ describe("a save to a camp a newer Shoresh has saved", () => {
       query: `UPDATE "keptCamp" SET "format" = 2`,
       values: []
     });
-    await assert.rejects(
-      one.save(holder("second")),
-      saysNo(
-        /^Your camp was saved by a newer Shoresh, so nothing was changed\. Reload the page\.$/
-      )
-    );
+    await assert.rejects(one.save(holder("second")), saysNo(NEWER));
     assert.deepEqual(one.kept.rows, [holder("first")]);
   });
 });
@@ -903,7 +930,7 @@ describe("a save when the sign-in has ended", () => {
     const one = await page(line.send, them.signIn);
     await assert.rejects(
       one.save(holder("first")),
-      saysNo(/^Sign in to use Shoresh\./)
+      saysNo(ABOUT_THE_PERSON["signInNeeded"] ?? "")
     );
     assert.deepEqual(one.kept.rows, []);
     assert.deepEqual(await readBack(line.open), []);
@@ -1003,7 +1030,7 @@ describe("saves over a bad connection, many times over", () => {
           } else {
             refused.add(n);
             seen.no += 1;
-            if (said.includes("Reload the page to see it")) {
+            if (said.includes("to see it")) {
               isCalm = true;
               one = await page(line.send, signIn);
               isCalm = false;
@@ -1094,8 +1121,8 @@ describe("a camp read again", () => {
   it("is still asked for after a read that failed", async () => {
     const one = await unsure("still-asked", "lost", "lost");
     const look = (): Promise<void> => one.kept.whole(() => Promise.resolve());
-    await assert.rejects(look(), saysNo(/^Shoresh can't reach your camp/));
-    await assert.rejects(look(), saysNo(/^Shoresh can't reach your camp/));
+    await assert.rejects(look(), saysNo(UNREACHED));
+    await assert.rejects(look(), saysNo(UNREACHED));
     await look();
     assert.deepEqual(one.kept.rows, [holder("before"), holder("first")]);
   });

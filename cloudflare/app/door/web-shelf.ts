@@ -26,6 +26,7 @@ import {
 } from "../../../screens/records/shape.ts";
 import { NO_ANSWER } from "../../../screens/records/not-sent.ts";
 import { asking, type Send } from "../../../screens/records/web.ts";
+import { ABOUT_THE_PERSON } from "../../../screens/week/failures.ts";
 import { refusalFromServer, thrown, type FromServer } from "./shared/errors.ts";
 import { isSaid, type KeptRow } from "./shared/kept.ts";
 import { NewerCamp, type Save, type Shelf } from "./shared/shelf.ts";
@@ -60,12 +61,12 @@ export type SignInFor = "unsaved" | "unsure" | "read";
  */
 export type SignIn = (isStillOut: boolean, of: SignInFor) => Promise<boolean>;
 
-const NEWER =
+export const NEWER =
   "Your camp was saved by a newer Shoresh, so nothing was changed. Reload the page.";
-const UNREACHED =
+export const UNREACHED =
   "Shoresh can't reach your camp, so nothing was changed. Check your connection, then try again.";
 /** Said of a save refused as changed since, after one of this page's own got no answer. */
-const ARRIVED_LATE =
+export const ARRIVED_LATE =
   "Your camp has changed, perhaps by your own last change arriving late, so this wasn't saved. Reload the page to see it.";
 
 /** A camp with nothing in it: what the first save writes when it says nothing of the camp itself. */
@@ -158,17 +159,15 @@ function whyNot(failure: Failure): FromServer {
   if (says === "savedByNewerVersion") {
     return refusalFromServer(NEWER);
   }
-  if (says === "signInNeeded") {
-    return refusalFromServer(
-      "Sign in to use Shoresh. If you just did, reload the page."
-    );
-  }
   if (says === "requestTooBig") {
     return refusalFromServer(
       "That's more than can be saved at once, so nothing was changed."
     );
   }
-  return thrown(failure);
+  const aboutThem = says === null ? undefined : ABOUT_THE_PERSON[says];
+  return aboutThem === undefined
+    ? thrown(failure)
+    : refusalFromServer(aboutThem);
 }
 
 type Reply = Awaited<ReturnType<ReturnType<typeof asking>>>;
