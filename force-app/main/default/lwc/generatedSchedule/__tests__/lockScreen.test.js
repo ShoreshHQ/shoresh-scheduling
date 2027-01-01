@@ -256,6 +256,150 @@ describe("locks on the Generated Schedule screen", () => {
     );
   });
 
+  it("CORE-6.44: a Lock done but not shown never says it wasn't locked, and the week is read again once", async () => {
+    const element = await render(savedWeek());
+    setLocksOnServer.mockRejectedValue({
+      body: {
+        message: "Done, but the screen couldn't show it yet. Reload the page.",
+        exceptionType: "System.AuraHandledException"
+      }
+    });
+    const reads = getInputs.mock.calls.length;
+    await choose(element, "Lock Monday");
+    await flush();
+    expect(getInputs.mock.calls.length).toBe(reads + 1);
+    const error = q(element, '[data-id="build-error"]');
+    expect(error ? error.textContent : "").not.toMatch(/wasn't locked/);
+  });
+
+  it("CORE-6.44: a Lock done but not shown, read again, says it was locked", async () => {
+    const element = await render(savedWeek());
+    setLocksOnServer.mockRejectedValue({
+      body: {
+        message: "Done, but the screen couldn't show it yet. Reload the page.",
+        exceptionType: "System.AuraHandledException"
+      }
+    });
+    await choose(element, "Lock Monday");
+    await flush();
+    expect(q(element, '[data-id="announce"]').textContent).toContain("Locked");
+  });
+
+  it("CORE-6.44: a Lock done but not shown, read again, puts the cursor back on the Edit menu", async () => {
+    const element = await render(savedWeek());
+    setLocksOnServer.mockRejectedValue({
+      body: {
+        message: "Done, but the screen couldn't show it yet. Reload the page.",
+        exceptionType: "System.AuraHandledException"
+      }
+    });
+    await choose(element, "Lock Monday");
+    await flush();
+    expect(editorRoot(element).activeElement).toBe(editMenu(element));
+  });
+
+  it("CORE-6.44: a Lock kept with the save's own answer, read again, says it was locked and goes back to the Edit menu", async () => {
+    const element = await render(savedWeek());
+    setLocksOnServer.mockRejectedValue({
+      doneUnshown: true,
+      cause: { body: { message: "Disconnected or Canceled" } },
+      answer: {
+        conflict: false,
+        revision: "2026-06-29:2|2026-06-30:1",
+        schedule: { days: savedWeek().days }
+      }
+    });
+    await choose(element, "Lock Monday");
+    await flush();
+    expect(q(element, '[data-id="announce"]').textContent).toContain("Locked");
+    expect(editorRoot(element).activeElement).toBe(editMenu(element));
+  });
+
+  it("CORE-6.44: a Lock done but not shown whose read fails too keeps the Done line", async () => {
+    const element = await render(savedWeek());
+    setLocksOnServer.mockRejectedValue({
+      body: {
+        message: "Done, but the screen couldn't show it yet. Reload the page.",
+        exceptionType: "System.AuraHandledException"
+      }
+    });
+    getInputs.mockRejectedValue({
+      body: { message: "Disconnected or Canceled" }
+    });
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    await choose(element, "Lock Monday");
+    await flush();
+    console.error.mockRestore();
+    expect(q(element, '[data-id="build-error"]').textContent.trim()).toMatch(
+      /^Done, but the screen couldn't show it yet\. Reload the page\./
+    );
+  });
+
+  it("CORE-6.44: a Lock done but not shown whose read fails after another week is opened says nothing over that week", async () => {
+    const element = await render(savedWeek());
+    element.setup = nsRecord({
+      ...SETUP,
+      weeks: [...SETUP.weeks, { Id: "a0W000000000002AAA", Name: "Week 2" }]
+    });
+    await flush();
+    setLocksOnServer.mockRejectedValue({
+      body: {
+        message: "Done, but the screen couldn't show it yet. Reload the page.",
+        exceptionType: "System.AuraHandledException"
+      }
+    });
+    let failRead;
+    getInputs.mockImplementationOnce(
+      () =>
+        new Promise((resolve, reject) => {
+          failRead = reject;
+        })
+    );
+    await choose(element, "Lock Monday");
+    element.openWeek("a0W000000000002AAA");
+    await flush();
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    failRead({ body: { message: "Disconnected or Canceled" } });
+    await flush();
+    console.error.mockRestore();
+    const error = q(element, '[data-id="build-error"]');
+    expect(error ? error.textContent : "").not.toMatch(/^Done, but/);
+  });
+
+  it("CORE-6.44: a Lock done but not shown after another week is opened says nothing of it there, though that week reads well", async () => {
+    const element = await render(savedWeek());
+    element.setup = nsRecord({
+      ...SETUP,
+      weeks: [...SETUP.weeks, { Id: "a0W000000000002AAA", Name: "Week 2" }]
+    });
+    await flush();
+    let answer;
+    setLocksOnServer.mockImplementation(
+      () =>
+        new Promise((resolve, reject) => {
+          answer = reject;
+        })
+    );
+    await choose(element, "Lock Monday");
+    // The picker is held while the Lock is on its way; another season's setup still moves it.
+    element.setup = nsRecord({
+      ...SETUP,
+      weeks: [{ Id: "a0W000000000002AAA", Name: "Week 2" }]
+    });
+    await flush();
+    answer({
+      body: {
+        message: "Done, but the screen couldn't show it yet. Reload the page.",
+        exceptionType: "System.AuraHandledException"
+      }
+    });
+    await flush();
+    await flush();
+    expect(q(element, '[data-id="announce"]').textContent).not.toMatch(
+      /Locked/
+    );
+  });
+
   // GEN-10.12 (Greg 2026-11-12): Rebuild keeps the week as a version first, so it asks nothing.
   it("Rebuild with locks asks nothing: it goes at once", async () => {
     const element = await render(savedWeek([[",1,,", ",,,"]]));

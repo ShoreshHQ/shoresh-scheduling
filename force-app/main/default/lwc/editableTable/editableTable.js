@@ -70,7 +70,8 @@ const SHARED_MIN = 12;
 
 /** A name as Salesforce keeps it, compared without case: two names the same are one row. */
 function sameName(name) {
-  return `${name || ""}`.trim().toLowerCase();
+  // As Salesforce keeps it: spaces inside made one (normalizeSpace), and any case.
+  return `${name || ""}`.trim().replace(/\s+/g, " ").toLowerCase();
 }
 
 /**
@@ -152,7 +153,7 @@ function sameName(name) {
  *   pendingnames { moved: { scope: [names] } } - with sameNameScope, whenever the saved rows
  *          switched to another scope (and not saved yet) change, so the screen can show those
  *          names to the other scopes' tables
- *   save   { record, seen, extras: { weeksOff, weeksBackOn, who }, seenWho, onSaved, onFailure,
+ *   save   { record, seen, extras: { weeksOff, weeksBackOn, who }, seenWho, onSaved, onDoneUnshown, onFailure,
  *          onUnknown, onRead, onDone } - one row: a new one with all its values, or a saved one with Id and changed
  *          fields only, and seen: those fields as the director saw them. weeksOff
  *          [{ target, week }, or { row: 0, week } for a new row], weeksBackOn [week exception
@@ -2198,6 +2199,7 @@ export default class EditableTable extends LightningElement {
           extras,
           seenWho,
           onSaved: (result) => this.saved(draft.key, sent, result),
+          onDoneUnshown: () => this.doneUnshown(draft.key, sent),
           onFailure: (work) => this.failed(draft.key, work),
           onUnknown: () => this.unknown(draft.key),
           // After onUnknown, once the screen has tried to read what is there.
@@ -2244,7 +2246,10 @@ export default class EditableTable extends LightningElement {
       // Who it covers, as sent, so its section keeps showing it until the reload says so.
       added.savedWho = [...draft.who];
       added.who = [...draft.who];
-      this.drafts = [...this.drafts, added];
+      // Read again before this answer came (a kept save, CORE-6.44): it is listed already.
+      if (!this.drafts.some((row) => row.values.Id === answer.id)) {
+        this.drafts = [...this.drafts, added];
+      }
       this.announce(`${this.nameOf(draft.values)} added`.trim());
       // Its fields were locked while it was added, so nothing typed since is lost.
       this.addRow = this.blankRow();
@@ -2269,6 +2274,22 @@ export default class EditableTable extends LightningElement {
   /** Read to a screen reader every time, the same words again included (c/said, CORE-6.42). */
   announce(text) {
     this.refs.said?.say(text);
+  }
+
+  /**
+   * Done, but the screen couldn't read it back (CORE-6.44): it was made or saved, so nothing is
+   * left to send. A new row has no Id to show it by, so no row is added for it (one edited would be
+   * sent as another new one): the blank row is emptied, and the screen's read shows the row.
+   */
+  doneUnshown(key, sent) {
+    if (key !== ADD) {
+      this.saved(key, sent, {});
+      return;
+    }
+    const draft = this.rowFor(key);
+    this.announce(`${this.nameOf(draft.values)} added`.trim());
+    this.focusAddRow = !!draft.pressed;
+    this.addRow = this.blankRow();
   }
 
   failed(key, work) {

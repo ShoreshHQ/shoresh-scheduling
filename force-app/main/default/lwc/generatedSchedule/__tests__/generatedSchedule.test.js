@@ -537,6 +537,43 @@ describe("c-generated-schedule", () => {
       ).toEqual(asSent(sent(1)));
     });
 
+    it("CORE-6.44: a rebuild kept whose read again has none of the notes sent says so, as a saved one does", async () => {
+      const spec = {
+        ...SMALL,
+        activities: [{ name: "Hike", min: 0, max: 5, atOnce: 2, length: 2 }]
+      };
+      const blankAtOnce = (inputs) => {
+        const atOnce = Object.keys(inputs.activities[0]).find((k) =>
+          /GroupsAtOnce__c$/.test(k)
+        );
+        inputs.activities = inputs.activities.map((a) => ({
+          ...a,
+          [atOnce]: null
+        }));
+        return inputs;
+      };
+      const element = await render(blankAtOnce({ ...camp(spec), ...ids }));
+      saveWeekOnServer.mockImplementationOnce(keeping(savedAnswer()));
+      q(element, '[data-id="generate"]').click();
+      await settle(element);
+      saveWeekOnServer.mockRejectedValueOnce({
+        doneUnshown: true,
+        cause: { body: { message: "Disconnected or Canceled" } },
+        answer: { versionId: "v9" }
+      });
+      getInputs.mockResolvedValueOnce(blankAtOnce(reloaded(spec, null)));
+      action(element, "Rebuild").click();
+      await settle(element);
+      await until(
+        () =>
+          q(element, '[data-id="notice"]').textContent ===
+          "Week 1 was saved without the reasons for how it was built."
+      );
+      expect(q(element, '[data-id="notice"]').textContent).toBe(
+        "Week 1 was saved without the reasons for how it was built."
+      );
+    });
+
     it("notes the server dropped: the Why list is the one a reload shows, and the quiet line says so", async () => {
       // Hike's groups at once is blank: a note only the engine makes.
       const spec = {
@@ -1235,6 +1272,141 @@ describe("c-generated-schedule", () => {
       /^Shoresh can't tell whether Week 1 was rebuilt\. Reload the page to see whether it went through before trying again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
     );
     console.error.mockRestore();
+  });
+
+  it("CORE-6.44: a rebuild done but not shown never says it wasn't rebuilt; read again once, the Done line stays when that fails too", async () => {
+    const element = await render();
+    await generate(element);
+    saveWeekOnServer.mockRejectedValueOnce({
+      body: {
+        message: "Done, but the screen couldn't show it yet. Reload the page.",
+        exceptionType: "System.AuraHandledException"
+      }
+    });
+    const reads = getInputs.mock.calls.length;
+    getInputs.mockRejectedValueOnce({
+      body: { message: "Disconnected or Canceled" }
+    });
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    action(element, "Rebuild").click();
+    await settle(element);
+    console.error.mockRestore();
+    expect(getInputs.mock.calls.length).toBe(reads + 1);
+    expect(q(element, '[data-id="build-error"]').textContent.trim()).toMatch(
+      /^Done, but the screen couldn't show it yet\. Reload the page\./
+    );
+  });
+
+  it("CORE-6.44: a rebuild done but not shown, read again, puts the cursor where a rebuilt one does", async () => {
+    const element = await render();
+    await generate(element);
+    saveWeekOnServer.mockRejectedValueOnce({
+      body: {
+        message: "Done, but the screen couldn't show it yet. Reload the page.",
+        exceptionType: "System.AuraHandledException"
+      }
+    });
+    action(element, "Rebuild").click();
+    await settle(element);
+    expect(editorRoot(element).activeElement).toBe(buildMenu(element));
+  });
+
+  it("CORE-6.44: a rebuild done but not shown tells the other screens, and reads the versions, as a done one does", async () => {
+    const element = await render();
+    await generate(element);
+    const told = [];
+    element.addEventListener("scheduleschanged", (e) => told.push(e.detail));
+    saveWeekOnServer.mockRejectedValueOnce({
+      body: {
+        message: "Done, but the screen couldn't show it yet. Reload the page.",
+        exceptionType: "System.AuraHandledException"
+      }
+    });
+    action(element, "Rebuild").click();
+    await settle(element);
+    expect(told).toHaveLength(1);
+  });
+
+  it("CORE-6.44: a rebuild kept with the save's own answer, read again, is a rebuilt one: said, and the other screens told", async () => {
+    const element = await render();
+    await generate(element);
+    const told = [];
+    element.addEventListener("scheduleschanged", (e) => told.push(e.detail));
+    saveWeekOnServer.mockRejectedValueOnce({
+      doneUnshown: true,
+      cause: { body: { message: "Disconnected or Canceled" } },
+      answer: { conflict: false, scheduleId: SCHEDULE, versionId: "v9" }
+    });
+    action(element, "Rebuild").click();
+    await settle(element);
+    expect(told).toHaveLength(1);
+    expect(q(element, '[data-id="build-error"]')).toBeNull();
+    expect(q(element, '[data-id="announce"]').textContent).toMatch(/placed/);
+  });
+
+  it("CORE-6.44: a rebuild kept with only its version in the answer offers Undo, the rest taken from the read again", async () => {
+    const element = await render();
+    await generate(element);
+    saveWeekOnServer.mockRejectedValueOnce({
+      doneUnshown: true,
+      cause: { body: { message: "Disconnected or Canceled" } },
+      answer: { versionId: "v9" }
+    });
+    action(element, "Rebuild").click();
+    await settle(element);
+    expect(q(element, '[data-id="build-error"]')).toBeNull();
+    expect(q(element, '[data-id="started-over"]').textContent).toContain(
+      "Rebuilt Week 1"
+    );
+  });
+
+  [
+    ["Rebuild", "Rebuilt Week 1"],
+    ["StartOver", "Started Week 1 over"]
+  ].forEach(([name, line]) =>
+    it(`CORE-6.44: a ${name} kept goes on from the read again, not the answer's own revision: Undo still offered`, async () => {
+      const element = await render();
+      await generate(element);
+      saveWeekOnServer.mockRejectedValueOnce({
+        doneUnshown: true,
+        cause: { body: { message: "Disconnected or Canceled" } },
+        answer: { scheduleId: "a0Xstale", revision: "stale", versionId: "v9" }
+      });
+      action(element, name).click();
+      await settle(element);
+      expect(q(element, '[data-id="build-error"]')).toBeNull();
+      expect(q(element, '[data-id="started-over"]').textContent).toContain(
+        line
+      );
+    })
+  );
+
+  it("CORE-6.44: a Try another kept with a version in its answer offers no Undo: only Rebuild and Start over do", async () => {
+    const element = await render();
+    await generate(element);
+    saveWeekOnServer.mockRejectedValueOnce({
+      doneUnshown: true,
+      cause: { body: { message: "Disconnected or Canceled" } },
+      answer: { scheduleId: SCHEDULE, revision: "r2", versionId: "v9" }
+    });
+    action(element, "TryAnother").click();
+    await settle(element);
+    expect(q(element, '[data-id="build-error"]')).toBeNull();
+    expect(q(element, '[data-id="started-over"]')).toBeNull();
+  });
+
+  it("CORE-6.44: a rebuild kept with no answer of its own keeps the Done line, so no Undo is taken as offered", async () => {
+    const element = await render();
+    await generate(element);
+    saveWeekOnServer.mockRejectedValueOnce({
+      doneUnshown: true,
+      cause: { body: { message: "Disconnected or Canceled" } }
+    });
+    action(element, "Rebuild").click();
+    await settle(element);
+    expect(q(element, '[data-id="build-error"]').textContent.trim()).toMatch(
+      /^Done, but the screen couldn't show it yet\. Reload the page\./
+    );
   });
 
   it("CORE-6.25: a rebuild Salesforce's limit stopped says it wasn't rebuilt", async () => {
