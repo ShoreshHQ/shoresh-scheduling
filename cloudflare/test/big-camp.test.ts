@@ -49,6 +49,13 @@ async function saved(local: LocalCamp, body: object): Promise<number> {
 
 const open = (send: Send): Promise<Shelf> =>
   web.openWebShelf(place.server().url, send);
+/** Opened, and every run's seats and choices looked at: the rows as they are then. */
+async function wholeOf(shelf: Shelf): Promise<unknown[]> {
+  const came = await shelf.bring?.(shelf.had?.apart ?? []);
+  return [...rowsOf(shelf), ...(came ?? [])];
+}
+const isInRun = ({ kind }: { readonly kind: string }): boolean =>
+  kind === "seats" || kind === "camperChoices";
 
 /** What the page opened holds of each row. */
 const rowsOf = (shelf: Shelf): unknown[] =>
@@ -63,6 +70,14 @@ const asHeld = (rows: readonly KeptCampRow[]): unknown[] =>
 const byKey = (rows: unknown[]): string[] =>
   rows.map((row) => JSON.stringify(row)).sort();
 
+/** A camp's weeks, campers and versions fill a reply only after six summers: these files do sooner. */
+const files = (n: number): KeptCampRow[] =>
+  ["a", "b"].map((half) => {
+    const id = `file-${String(n)}-${half}`;
+    const row = { id, text: "x".repeat(1_300_000) };
+    return { format: 1, kind: "importFiles", id, bundle: null, row };
+  });
+
 describe("a large camp", () => {
   it("one save that carries a whole 600-camper camp, 8 weeks of choices included, is kept and read back", async () => {
     const local = place.camp();
@@ -73,13 +88,19 @@ describe("a large camp", () => {
     assert.ok(Buffer.byteLength(JSON.stringify(body)) > 8 * 1024 * 1024);
     await saved(local, body);
     const shelf = await open(local.send);
-    assert.deepEqual(byKey(rowsOf(shelf)), byKey(asHeld(wholeRows(one))));
+    assert.deepEqual(
+      byKey(await wholeOf(shelf)),
+      byKey(asHeld(wholeRows(one)))
+    );
     assert.deepEqual((shelf.had?.camp as KeptCamp).schedules, one.weeks);
   });
 
   it("several summers are opened in pieces, in the order first kept, and from the start again when saved meanwhile", async () => {
     const local = place.camp();
-    const summers = [one, summer(2), summer(3, true)];
+    const summers = [one, summer(2), summer(3, true)].map((each, n) => ({
+      ...each,
+      finalized: [...each.finalized, ...files(n)]
+    }));
     let from = 0;
     for (const each of summers) {
       from = await saved(local, wholeSave(from, each));
@@ -97,8 +118,11 @@ describe("a large camp", () => {
       return response;
     };
     const shelf = await open(send);
-    const all = summers.flatMap((each) => asHeld(wholeRows(each)));
+    assert.ok(replies.length > 1, String(replies.length));
+    const every = summers.flatMap((each) => asHeld(wholeRows(each)));
+    const all = (every as KeptCampRow[]).filter((row) => !isInRun(row));
     assert.deepEqual(byKey(rowsOf(shelf)), byKey(all));
+    assert.deepEqual(byKey(await wholeOf(shelf)), byKey(every));
     assert.equal((shelf.had?.camp as KeptCamp).schedules.length, 24);
     assert.ok(replies.length > 4, String(replies.length));
     // No reply holds the camp whole.
@@ -395,7 +419,8 @@ describe("a day's limit on the free account", () => {
 
   it("a camp saved between its pieces every time it is opened asks for a reload", async () => {
     const local = place.camp();
-    let from = await saved(local, wholeSave(0, one));
+    const large = { ...one, finalized: [...files(1), ...files(2)] };
+    let from = await saved(local, wholeSave(0, large));
     let saves = 0;
     await assert.rejects(
       open(async (address, init) => {
@@ -436,7 +461,7 @@ describe("a camp that comes in pieces", () => {
       choices(`choices-${String(n)}`, 1_400_000)
     );
     await saved(local, { ...wholeSave(0, one), rows });
-    assert.deepEqual(rowsOf(await open(local.send)), asHeld(rows));
+    assert.deepEqual(await wholeOf(await open(local.send)), asHeld(rows));
   });
 
   /** A camp of two pieces, its second answered by `second`; `asked` gets each request. */

@@ -156,6 +156,8 @@ export async function heldIn(
       )
     );
   }
+  // A camp of its own opens without its runs' seats and choices.
+  await camp.bring(camp.kept("electiveRuns").map(({ id }) => id));
   // Every other kind there is, so none is left out unsaid; the schedules themselves are above.
   for (const kind of Object.keys(KINDS) as KeptKind[]) {
     for (const { id, ...row } of kind === "schedules" ? [] : camp.kept(kind)) {

@@ -72,8 +72,13 @@ const wholeCamp = record({
     value === undefined
       ? null
       : list(whole(0, Number.MAX_SAFE_INTEGER), Infinity)(value, at),
-  next: (value) => value ?? null
+  next: (value) => value ?? null,
+  /** Of the first alone: the runs whose seats and choices were left out of it, to be asked for. */
+  apart: (value, at) =>
+    value === undefined ? [] : list(text(200), Infinity)(value, at)
 });
+/** How many runs' seats are asked for at once: a browser opens six ways to one place. */
+const AT_ONCE = 4;
 /** How often a camp is read from the start again while it keeps being saved between its pieces. */
 const READS = 3;
 /** What a read answers a page that has all there is. */
@@ -301,7 +306,8 @@ export async function openWebShelf(
       camp: read.answer.camp as KeptCamp | null,
       revision: read.answer.revision,
       putBack: read.answer.putBack,
-      rows: read.answer.rows
+      rows: read.answer.rows,
+      apart: read.answer.apart
     };
   };
 
@@ -309,6 +315,8 @@ export async function openWebShelf(
   let held = heldOf(EMPTY);
   /** Each row the server holds, with the run it is stored under. */
   let rows = new Map<string, string | null>();
+  /** The runs it holds seats or choices of that this page hasn't read. */
+  let apart = new Set<string>();
   /** Takes what was read as what the server holds, and gives it as a shelf has it. */
   const take = (
     read: ReturnType<typeof readCamp>
@@ -319,6 +327,7 @@ export async function openWebShelf(
     rows = new Map(
       read.rows.map(({ kind, id, bundle }) => [keyOf(kind, id), bundle])
     );
+    apart = new Set(read.apart);
     return {
       had:
         camp === null
@@ -326,15 +335,23 @@ export async function openWebShelf(
           : {
               file: null,
               camp,
-              rows: read.rows.map(({ kind, id, row }) => ({ kind, id, row }))
+              rows: read.rows.map(({ kind, id, row }) => ({ kind, id, row })),
+              apart: read.apart
             },
       // Every camp saved has its record, from its first save (`keep`).
       isLost: camp === null && (revision > 0 || read.rows.length > 0)
     };
   };
-  /** The camp in one reply, however many pieces it came in. */
-  const readWhole = async (has?: object): Promise<Reply> => {
-    const asked = { what: "camp", ...(has !== undefined && { held: has }) };
+  /** What was asked for in one reply, however many pieces it came in: the camp but its runs' seats, or a run's. */
+  const readPieces = async (
+    of: { readonly apart: true } | { readonly run: object },
+    has?: object
+  ): Promise<Reply> => {
+    const asked = {
+      what: "camp",
+      ...of,
+      ...(has !== undefined && { held: has })
+    };
     let reply = await ask("camp/read", asked);
     for (let reads = 1; ; reads++) {
       const first =
@@ -347,7 +364,7 @@ export async function openWebShelf(
       let next: unknown = first.answer.next;
       let failed: Reply | null = null;
       while (next !== null && failed === null) {
-        const one = await ask("camp/read", { what: "camp", next });
+        const one = await ask("camp/read", { what: "camp", ...of, next });
         const piece =
           "answered" in one ? readAs(wholeCamp, one.answered) : null;
         if (piece === null || "failure" in piece) {
@@ -364,10 +381,11 @@ export async function openWebShelf(
           )
           .sort(([a], [b]) => a - b)
           .map(([, row]) => row);
-        const { revision, putBack, camp } = first.answer;
+        const { revision, putBack, camp, apart } = first.answer;
         return {
           answered: {
             revision,
+            apart,
             ...(putBack !== null && { putBack }),
             camp,
             rows
@@ -376,12 +394,15 @@ export async function openWebShelf(
       }
       const isSaved =
         "failure" in failed && failed.failure.kind === "changedSince";
-      if (!isSaved || reads === READS) {
+      // Of a run, it is the whole camp that is to be read again.
+      if (!isSaved || "run" in of || reads === READS) {
         return failed;
       }
       reply = await ask("camp/read", asked);
     }
   };
+  const readWhole = (has?: object): Promise<Reply> =>
+    readPieces({ apart: true }, has);
   const opening = readCamp(await readWhole(), whyNotOpened);
   const first = take(opening);
 
@@ -421,6 +442,50 @@ export async function openWebShelf(
     isInDoubt = false;
     isBehind = false;
     return take(read);
+  };
+
+  /** One run's seats and choices, of the camp at this page's own revision. */
+  const bringOne = async (name: string) => {
+    const reply = await signedIn(
+      () => readPieces({ run: { revision, name } }),
+      () => "read"
+    );
+    if ("failure" in reply && reply.failure.kind === "changedSince") {
+      isBehind = true;
+      throw changedFromServer(CHANGED_MEANWHILE);
+    }
+    let read: ReturnType<typeof readCamp>;
+    try {
+      read = readCamp(reply);
+    } catch (error) {
+      if (error instanceof NewerCamp) {
+        throw refusalFromServer(NEWER);
+      }
+      throw isSaid(error) ? error : refusalFromServer(UNREACHED);
+    }
+    if (wentBack(read)) {
+      isPutBack = true;
+      throw refusalFromServer(PUT_BACK);
+    }
+    return read.rows;
+  };
+  const bring = async (wanted: readonly string[]) => {
+    // Each that is asked for, even one read before: what it was asked for again for isn't this page's to say.
+    const left = [...wanted];
+    const came = new Map<string, Awaited<ReturnType<typeof bringOne>>>();
+    await Promise.all(
+      Array.from({ length: AT_ONCE }, async () => {
+        for (let run = left.shift(); run !== undefined; run = left.shift()) {
+          came.set(run, await bringOne(run));
+        }
+      })
+    );
+    const all = wanted.flatMap((run) => came.get(run) ?? []);
+    for (const { kind, id, bundle } of all) {
+      rows.set(keyOf(kind, id), bundle);
+    }
+    apart = new Set([...apart].filter((run) => !came.has(run)));
+    return all.map(({ kind, id, row }) => ({ kind, id, row }));
   };
 
   /** No sign-in is asked for and nothing is said: whatever is done next says why it can't be. */
@@ -497,6 +562,11 @@ export async function openWebShelf(
         continue;
       }
       const bundle = row === null ? (under ?? null) : bundleOf(one);
+      if (bundle !== null && apart.has(bundle)) {
+        // This page hasn't seen what is there, so it can't say what it is to be.
+        console.error(`Not kept: ${key} is in a run that isn't here`);
+        throw refusalFromServer("That didn't work, and nothing was changed.");
+      }
       if (under !== undefined && under !== bundle) {
         // Kept under another run too, it would be read back twice.
         console.error(`Not kept: ${key} moved to another run`);
@@ -563,6 +633,7 @@ export async function openWebShelf(
     isForgetful: false,
     started: Date.now(),
     keep,
+    bring,
     readAgain: behind,
     look,
     clear: () =>

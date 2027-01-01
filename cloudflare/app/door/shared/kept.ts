@@ -33,7 +33,7 @@ import {
   type Shape
 } from "../../../../screens/records/shape.ts";
 import { refusalFromServer, type FromServer } from "./errors.ts";
-import { shapeOf, type KeptKind } from "./kept-kinds.ts";
+import { isInRuns, shapeOf, type KeptKind } from "./kept-kinds.ts";
 import type { Shelf } from "./shelf.ts";
 
 /** How a camp is kept: said by whoever opens it. */
@@ -116,8 +116,13 @@ const rows = list(keptRow, Infinity);
 const keptText = record({
   file: orNull(text(100)),
   camp: orNull(keptCamp),
-  rows
+  rows,
+  apart: (value: unknown, at: string): readonly string[] =>
+    value === undefined ? [] : list(id, Infinity)(value, at)
 });
+/** A row that is kept with its run, and may be apart. */
+const runOf = ({ kind, row }: KeptRow): string | null =>
+  isInRuns(kind) && row !== null ? (row as { readonly run: string }).run : null;
 /** Rows there can't be without a season, so never without the camp that has it, deleted ones too. */
 const NEEDS_CAMP: ReadonlySet<string> = new Set<KeptKind>([
   "campers",
@@ -160,10 +165,22 @@ export const UNREAD =
 
 interface Held {
   readonly camp: KeptCamp | null;
+  /** The runs whose seats and choices there are but aren't here yet: never read, or kept to, as none. */
+  readonly apart: ReadonlySet<string>;
   /** What was made of rows here: added, changed or deleted. */
   readonly made: ReadonlyMap<string, KeptRow>;
 }
-const NOTHING: Held = { camp: null, made: new Map() };
+const NOTHING: Held = { camp: null, made: new Map(), apart: new Set() };
+/** With the rows of these runs, which were apart: nothing was made of them here. */
+const withRuns = (
+  { camp, made, apart }: Held,
+  runs: readonly string[],
+  rows: readonly KeptRow[]
+): Held => ({
+  camp,
+  made: new Map([...made, ...byKey(rows)]),
+  apart: new Set([...apart].filter((run) => !runs.includes(run)))
+});
 const byKey = (rows: readonly KeptRow[]): Map<string, KeptRow> =>
   new Map(rows.map((one) => [keyOf(one), one]));
 
@@ -241,8 +258,8 @@ export class KeptInTab {
     }
     this.#howLost = shelf.isLost ? "unread" : null;
     if (read !== null && "answer" in read) {
-      const { file, camp, rows } = read.answer;
-      this.#now = { camp, made: byKey(rows) };
+      const { file, camp, rows, apart } = read.answer;
+      this.#now = { camp, made: byKey(rows), apart: new Set(apart) };
       this.#written = this.#now;
       this.#rows = this.#now.made;
       this.#file = file;
@@ -286,16 +303,70 @@ export class KeptInTab {
     return this.#now.camp;
   }
 
+  /** Every row here: not the seats and choices of a run that is apart (`isApart`). */
   get rows(): readonly KeptRow[] {
     this.#refuseIfStopped();
     return [...this.#rows.values()];
   }
 
+  isApart(run: string): boolean {
+    return this.#now.apart.has(run);
+  }
+  get isAnyApart(): boolean {
+    return this.#now.apart.size > 0;
+  }
+
+  /**
+   * Has the seats and choices of these runs here, asking the shelf for those that are apart. Between two
+   * saves, so that what comes is of the camp as it was last written. Someone else's save first, and what
+   * is being worked on can't stand, as when a save is refused for it.
+   */
+  async bring(runs: readonly string[]): Promise<void> {
+    this.#refuseIfStopped();
+    if (!runs.some((run) => this.isApart(run))) {
+      return;
+    }
+    const coming = this.#writing.then(async () => {
+      const wanted = runs.filter((run) => this.isApart(run));
+      if (wanted.length === 0) {
+        return;
+      }
+      try {
+        const came = readAs(rows, await this.#shelf.bring?.(wanted));
+        if (
+          "failure" in came ||
+          !came.answer.every((one) => wanted.includes(runOf(one) ?? ""))
+        ) {
+          console.error("Some of this camp's seats can't be read.");
+          throw refusalFromServer(UNREAD);
+        }
+        this.#now = withRuns(this.#now, wanted, came.answer);
+        this.#written = withRuns(this.#written, wanted, came.answer);
+        this.#rows = this.#withStart(this.#now);
+      } catch (error) {
+        const why = notKept(error);
+        if (why.kind === "changedSince") {
+          for (const one of this.#under) {
+            one.why ??= why;
+          }
+        }
+        throw why;
+      }
+    });
+    this.#writing = coming.catch(() => undefined);
+    await coming;
+  }
+
   /** All of it, as a shelf would have it. */
   get asHeld(): NonNullable<Shelf["had"]> {
     this.#refuseIfStopped();
-    const { camp, made } = this.#now;
-    return { file: this.#file, camp, rows: [...made.values()] };
+    const { camp, made, apart } = this.#now;
+    return {
+      file: this.#file,
+      camp,
+      rows: [...made.values()],
+      apart: [...apart]
+    };
   }
 
   /** How many times anything changed here: the same twice, and nothing has changed between. */
@@ -335,7 +406,7 @@ export class KeptInTab {
       }
     }
     for (const one of changed) {
-      const wrong = whatIsWrong(one);
+      const wrong = whatIsWrong(one) ?? this.#whatIsApart(one);
       if (wrong !== null) {
         console.error(`Not kept: ${keyOf(one)}: ${wrong}`);
         throw refusalFromServer(
@@ -347,7 +418,8 @@ export class KeptInTab {
     const rows = new Map([...this.#rows, ...byKey(changed)]);
     const given = [...changed, ...this.#follows(camp, [...rows.values()])];
     const here = byKey(given);
-    const next = { camp, made: new Map([...this.#now.made, ...here]) };
+    const { apart } = this.#now;
+    const next = { camp, made: new Map([...this.#now.made, ...here]), apart };
     this.#rows = new Map([...rows, ...here]);
     this.#now = next;
     this.#saves += 1;
@@ -355,6 +427,16 @@ export class KeptInTab {
     this.#writing = this.#writing.then(() =>
       failed === this.#failed ? this.#write(next, given) : undefined
     );
+  }
+
+  /** A seat or choice made, changed or deleted in a run nobody here has looked at. */
+  #whatIsApart(one: KeptRow): string | null {
+    const run = runOf(one);
+    const isUnseen =
+      run === null
+        ? one.row === null && isInRuns(one.kind) && !this.#rows.has(keyOf(one))
+        : this.isApart(run);
+    return isUnseen && this.isAnyApart ? "its run isn't here" : null;
   }
 
   /**

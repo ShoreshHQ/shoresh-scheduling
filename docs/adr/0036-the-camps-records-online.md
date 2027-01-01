@@ -42,8 +42,49 @@ Cloudflare's pages that day:
 
 The last is what choice 4 rests on. D1 would need every check written into the SQL of one batch.
 
-After the online rehearsal shows real speeds, the browser will load only what the current summer needs (Greg,
-2027-01-01). Until then it loads the whole camp.
+## What the browser loads, and what it sends
+
+Greg asked on 2027-01-01 for the large camp to open and save in half the time. Measured first (`npm run
+camp:speed`, in `cloudflare/`), a summer's seats and campers' choices were 9.3 of its 9.9 MB, and on a camp's
+internet most of a save was the sending.
+
+1. **A camp opens without any run's seats and choices**, this summer's or an older one's. A run is one elective
+   set's seats in one week. Everything else of every summer comes at once, about 0.7 MB a summer before it is
+   compressed. The reply names the runs it left out, and a run's are asked for when something first looks at
+   them: Roots asks for the shown week's, Clear and a delete for the whole season's.
+   Finer than the "only the current summer" first planned: most weeks of a summer aren't looked at either.
+2. **What isn't here is never taken as none.** Reading or keeping to a run that wasn't brought fails out loud
+   (`cloudflare/app/door/shared/camp.ts`, `inRuns`; lint refuses the old way in the app), and the page refuses a
+   save that touches one before it is sent. A run is brought at the page's own revision: saved since by someone
+   else, and theirs is taken in first; put back since, and the page must be reloaded.
+3. **A save over 20 KB is sent packed (gzip).** The browser packs it and the camp's object unpacks it, not the
+   Worker in front, whose 10 ms is the hard limit. The 16 MB a save may be is counted as it unpacks. The object
+   already spent far longer than unpacking takes on reading and checking a save; whether the free plan allows it
+   that is still the rehearsal's to say (`docs/conversion/cloudflare.md`).
+4. **Replies aren't packed by us.** Cloudflare's page says its edge compresses JSON on its way
+   ([compression](https://developers.cloudflare.com/speed/optimization/content/compression/), read 2027-01-01);
+   it doesn't say so of a Worker's replies, so the rehearsal must look.
+
+Measured on one Mac, 2027-01-01, five runs each, the middle one, with five summers of 616 campers and 8 weeks. The
+line is a stand-in: 10 megabits down and 3 up, or 100 and 20; replies compressed as Cloudflare's page says.
+
+|                                             | Before, 10/3 | After, 10/3 | Before, 100/20 | After, 100/20 |
+| ------------------------------------------- | ------------ | ----------- | -------------- | ------------- |
+| Open in Chrome, coming back, to Roots ready | 3.60 s       | 1.10 s      | 2.10 s         | 0.95 s        |
+| The same, with one summer                   | 1.44 s       | 0.96 s      | 1.12 s         | 0.94 s        |
+| Lock a cell                                 | 0.27 s       | 0.10 s      | 0.17 s         | 0.07 s        |
+| Assign a week                               | 1.70 s       | 0.21 s      | 0.35 s         | 0.09 s        |
+| Finalize a week                             | 1.84 s       | 0.23 s      | 0.38 s         | 0.09 s        |
+| Save an Import of a summer's choices        | 15.16 s      | 0.67 s      | 2.52 s         | 0.30 s        |
+| Open a week's seats, the first time         | 0.03 s       | 0.12 s      | 0.03 s         | 0.08 s        |
+
+The made-up Import packs better than a real one: with random ids it is about 390 KB, not 150, so nearer 1.3 s than
+0.67 on the slower line (worked out, not timed).
+
+**One summer doesn't open in half the time.** About 0.8 s of it is the browser drawing the screens, whatever the
+camp's size: every screen is drawn as the app opens, Generated Schedule's hidden week and its checks among them.
+Those screens are the ones in Salesforce too (`force-app`), so drawing them later is its own change, with the
+Salesforce tests and review.
 
 ## What follows
 
@@ -52,7 +93,7 @@ After the online rehearsal shows real speeds, the browser will load only what th
   it. They could as easily do it by hand, having the same rights.
 - Two people saving at once: the server refuses the second. Its page reads the camp again by itself and,
   where the action holds each change to what the person saw (`cloudflare/app/door/shared/again.ts`), does it
-  again; otherwise the person is told it wasn't saved, and it works the next time. The read is the whole camp;
+  again; otherwise the person is told it wasn't saved, and it works the next time. The read is the camp as it opens;
   one made on coming back to the page, with nothing new, answers only that.
 - A camp put back to an earlier time: a page opened before does nothing more until it is reloaded. Each
   put-back makes a new mark, given with each read. What a page counts weeks and special schedules by goes back
@@ -67,8 +108,8 @@ After the online rehearsal shows real speeds, the browser will load only what th
   over refusing saves past what opens in one piece, which would have stopped a large camp within a few
   summers. Only the families' rows are in pieces: every season and built week comes whole with the first,
   about 0.3 MB a summer, so a camp can still save more than can be opened. Measured in review on a computer
-  with the heap held to 120 MB: 100 summers of weeks (25 MB) opened, 150 ran out. The browser still holds
-  the whole camp. A save takes 16 MB, and goes to the object as bytes (one call takes 32 MiB); the page
+  with the heap held to 120 MB: 100 summers of weeks (25 MB) opened, 150 ran out. The browser holds
+  every summer's setup, weeks and versions, and the seats it has looked at. A save takes 16 MB, and goes to the object as bytes (one call takes 32 MiB); the page
   measures a save first, so one too big is refused in words before it is sent. The largest single action
   measured is an Import, 5.3 MB: if the rehearsal shows memory errors, the limit can come down toward 12 MB,
   which still takes a whole summer. Whether this fits Cloudflare's 128 MB and the free plan's processor time is still to be

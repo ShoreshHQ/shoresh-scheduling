@@ -22,6 +22,7 @@ import { isMarked, itemOf } from "./import-marks.ts";
 import { filesKept } from "./import-files.ts";
 import { Versions } from "./import-versions.ts";
 import { putBackWords } from "./import-words.ts";
+import { runsOfSeason } from "../elective-run.ts";
 import { usedBy } from "./import-uses.ts";
 import {
   hasWho,
@@ -457,7 +458,9 @@ export async function undoImport(
     const { answer } = await changing(
       camp,
       { of: season, gone: NOT_THERE },
-      ({ now, weeks, words, edit }) => {
+      async ({ now, weeks, words, edit }) => {
+        // A schedule is of one season, so its seats are in that season's runs.
+        await camp.bring(runsOfSeason(camp, season));
         const done = lastOf(camp, importId);
         const draft = new Draft(now);
         const undone = new Undone();

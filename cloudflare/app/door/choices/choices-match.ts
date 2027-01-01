@@ -5,7 +5,7 @@
  */
 import type { CampInTab } from "../shared/camp.ts";
 import type { Camper } from "../shared/elective-rows.ts";
-import { byText } from "../elective-run.ts";
+import { byText, runsOfSeason } from "../elective-run.ts";
 import { refusalFromServer } from "../shared/errors.ts";
 import { rowWords, type SheetCamper } from "./choices-sheet.ts";
 import { isBlank } from "./choices-merge.ts";
@@ -149,17 +149,19 @@ function picksOf(
 }
 
 /** Each camper's group in the choices they made last (ChoicesWhichCamper). */
-function bunksOf(
-  camp: Pick<CampInTab, "kept">,
-  { groups }: Pick<FullSetup, "groups">
-): Map<string, string> {
+async function bunksOf(
+  camp: Pick<CampInTab, "kept" | "inRuns" | "bring">,
+  { groups, season }: Pick<FullSetup, "groups" | "season">
+): Promise<Map<string, string>> {
+  const runs = runsOfSeason(camp, season.id);
+  await camp.bring(runs);
   const madeAt = new Map(
     camp.kept("electiveRuns").map(({ id, createdAt }) => [id, createdAt])
   );
   const nameOf = new Map(groups.map(({ id, name }) => [id, name]));
   return new Map(
     byText(
-      camp.kept("camperChoices"),
+      camp.inRuns("camperChoices", runs),
       ({ run, id }) => `${madeAt.get(run) ?? ""} ${id}`
     ).flatMap(({ camper, group }) => {
       const name = group === null ? undefined : nameOf.get(group);
@@ -169,12 +171,15 @@ function bunksOf(
 }
 
 /** "Which camper is row 7?" for each row it is asked of, answered or not, so an answer can be changed. */
-export function questions(
-  camp: Pick<CampInTab, "kept">,
-  now: Pick<FullSetup, "groups">,
+export async function questions(
+  camp: Pick<CampInTab, "kept" | "inRuns" | "bring">,
+  now: Pick<FullSetup, "groups" | "season">,
   matches: readonly Match[]
-): object[] {
-  const bunkOf = bunksOf(camp, now);
+): Promise<object[]> {
+  if (matches.every(({ asked }) => asked === null)) {
+    return [];
+  }
+  const bunkOf = await bunksOf(camp, now);
   // Every row of one name is asked about the same campers, so they are written once.
   const picks = new Map<readonly Camper[], object[]>();
   return matches.flatMap(({ row, asked }, index) => {
