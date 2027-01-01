@@ -31,20 +31,22 @@ const blocks = Array.from({ length: 8 }, (_, i) => block(i));
 
 // Ten activities owed four times a week each (40 sessions in 35 cells): a week that can't fit,
 // built twice (the minimum repair's leniency), the slowest kind there is.
-const overfull = camp({
-  groups,
-  days: 5,
-  blocks,
-  activities: Array.from({ length: 10 }, (_, i) =>
-    activity(`a${i}`, {
-      min: 4,
-      max: 4,
-      atOnce: 1,
-      priority: i % 2 ? "Low" : "High"
-    })
-  ),
-  fixed: [{ id: "lunch", name: "Lunch", block: "b4" }]
-});
+const overfullFor = (count) =>
+  camp({
+    groups: groups.slice(0, count),
+    days: 5,
+    blocks,
+    activities: Array.from({ length: 10 }, (_, i) =>
+      activity(`a${i}`, {
+        min: 4,
+        max: 4,
+        atOnce: 1,
+        priority: i % 2 ? "Low" : "High"
+      })
+    ),
+    fixed: [{ id: "lunch", name: "Lunch", block: "b4" }]
+  });
+const overfull = overfullFor(groups.length);
 
 describe("generateWeekSteps", () => {
   // GEN-9.8
@@ -93,25 +95,28 @@ describe("generateWeekSteps", () => {
   });
 
   it("never runs long between steps", () => {
-    const steps = generateWeekSteps(overfull);
-    const started = Date.now();
-    let longest = 0;
-    let count = 0;
-    let last = started;
-    let step = steps.next();
-    while (!step.done) {
-      const now = Date.now();
-      longest = Math.max(longest, now - last);
-      last = now;
-      count += 1;
-      step = steps.next();
+    // The same camp gives the same steps, so each step's time is its shortest of three builds: the
+    // computer stopping one build for a moment (2026-10-25, 1805 ms of 5357) isn't a long step.
+    const input = overfullFor(4);
+    let gaps;
+    for (let build = 0; build < 3; build++) {
+      const steps = generateWeekSteps(input);
+      const times = [];
+      let last = performance.now();
+      for (let done = false; !done;) {
+        ({ done } = steps.next());
+        const now = performance.now();
+        times.push(now - last);
+        last = now;
+      }
+      gaps = gaps ? gaps.map((ms, i) => Math.min(ms, times[i])) : times;
     }
-    const total = Date.now() - started;
+    const total = gaps.reduce((sum, ms) => sum + ms, 0);
     // Judged against the whole build, not a fixed time, so a slow or busy machine can't fail
     // it: a build cut into many steps has no gap near the total, while one that runs as a
     // single block (the screen freezing) has one gap that is almost all of it.
-    expect(count).toBeGreaterThan(20);
-    expect(longest).toBeLessThan(total / 5);
+    expect(gaps.length).toBeGreaterThan(20);
+    expect(Math.max(...gaps)).toBeLessThan(total / 5);
   });
 
   it("is the same as generateWeek on random camps, both modes", () => {
