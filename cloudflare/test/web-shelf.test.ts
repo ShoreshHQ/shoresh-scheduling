@@ -717,21 +717,29 @@ const inOrder = (...fates: Fate[]): (() => Fate) => {
 
 describe("a save that got no answer", () => {
   it("has the camp read again before the next save, which is then made", async () => {
-    // The read, then the save done twice over with neither answer coming.
+    // The read and a save; then one done twice over with neither answer coming.
     const line = wire(
       "reads-again",
-      inOrder("fine", "answer lost", "answer lost")
+      inOrder("fine", "fine", "answer lost", "answer lost")
     );
     const one = await page(line.send);
+    await one.save(holder("before"));
     await assert.rejects(one.save(holder("first")), saysNo(/^Disconnected/));
     await one.save(holder("second"));
     assert.deepEqual(
       line.sent.map(({ address }) => address.split("/").slice(-2).join("/")),
-      ["camp/read", "camp/save", "camp/save", "camp/read", "camp/save"]
+      [
+        "camp/read",
+        "camp/save",
+        "camp/save",
+        "camp/save",
+        "camp/read",
+        "camp/save"
+      ]
     );
-    const both = [holder("first"), holder("second")];
-    assert.deepEqual(await readBack(line.open), both);
-    assert.deepEqual(byKind(one.kept.rows), both);
+    const all = [holder("before"), holder("first"), holder("second")];
+    assert.deepEqual(await readBack(line.open), all);
+    assert.deepEqual(byKind(one.kept.rows), all);
   });
 
   it("changes nothing while the camp can't be read again", async () => {
@@ -804,6 +812,25 @@ describe("a save that got no answer", () => {
         /^Your camp was saved by a newer Shoresh, so nothing was changed\. Reload the page\.$/
       )
     );
+  });
+});
+
+describe("a save to a camp a newer Shoresh has saved", () => {
+  it("is refused in plain words, with nothing overwritten", async () => {
+    const line = wire("newer-save", () => "fine");
+    const one = await page(line.send);
+    await one.save(holder("first"));
+    await line.local.run({
+      query: `UPDATE "keptCamp" SET "format" = 2`,
+      values: []
+    });
+    await assert.rejects(
+      one.save(holder("second")),
+      saysNo(
+        /^Your camp was saved by a newer Shoresh, so nothing was changed\. Reload the page\.$/
+      )
+    );
+    assert.deepEqual(one.kept.rows, [holder("first")]);
   });
 });
 

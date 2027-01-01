@@ -219,12 +219,8 @@ export class KeptInTab {
     this.#take(shelf);
   }
 
-  /** All that is here is what the shelf has, checked. */
+  /** What is here is what the shelf has, checked: as it opens, and each time it is read again. */
   #take(shelf: Pick<Shelf, "had" | "isLost">): void {
-    this.#now = NOTHING;
-    this.#written = NOTHING;
-    this.#rows = new Map();
-    this.#stopped = null;
     const kind = this.#kind;
     const read = shelf.had === null ? null : readAs(keptText, shelf.had);
     const isWhole =
