@@ -30,12 +30,17 @@
       width="100%"
       height="12"
       display="block"
+      overflow="visible"
       color="#1f6651"
       aria-hidden="true"
     >
-      <rect data-part="filled" width="0%" height="3" fill="currentColor" />
-      <rect data-part="waiting" width="0" height="3" fill="currentColor" />
+      <!-- Edge to edge: past the page's own 12px at each side. -->
+      <svg x="-12" width="calc(100% + 24px)" height="3">
+        <rect data-part="filled" width="0%" height="3" fill="currentColor" />
+        <rect data-part="waiting" width="0" height="3" fill="currentColor" />
+      </svg>
     </svg>
+    <noscript>Shoresh needs JavaScript turned on in this browser.</noscript>
     <!-- Goes when the app is up: the first screen in outline, its words, and above all a bar for what has
          come. Every look is in attributes, so it needs no other file and can be read whichever never came,
          in high contrast too. The outline
@@ -47,363 +52,148 @@
         display="block"
         overflow="visible"
       >
-        <g data-part="outline" aria-hidden="true" opacity="0">
-          <g
-            fill="currentColor"
-            fill-opacity="0.015"
-            stroke="currentColor"
-            stroke-opacity="0.16"
-          >
-            <rect
-              x="calc(3 * max(3px, min(100vw / 360, 5px)))"
-              y="calc(3 * max(3px, min(100vw / 360, 5px)))"
-              width="calc(52 * max(3px, min(100vw / 360, 5px)))"
-              height="100%"
-              rx="12"
-            />
-            <rect
-              x="calc(58 * max(3px, min(100vw / 360, 5px)))"
-              y="calc(3 * max(3px, min(100vw / 360, 5px)))"
-              width="calc(100% - 61 * max(3px, min(100vw / 360, 5px)))"
-              height="calc(100vh - 36px)"
-              rx="12"
-            />
-            <rect
-              x="calc(58 * max(3px, min(100vw / 360, 5px)) + (100% - 61 * max(3px, min(100vw / 360, 5px))) * 0.173 - clamp(161px, 33.2vw - 94px, 287px) / 2 + 12px)"
-              y="calc(46vh - 59px - 0.72 * clamp(161px, 33.2vw - 94px, 287px) / 2 - 0.35 * 0.72 * clamp(161px, 33.2vw - 94px, 287px))"
-              width="calc(clamp(161px, 33.2vw - 94px, 287px) - 24px)"
-              height="8"
-              rx="4"
-            />
-            <rect
-              x="calc(58 * max(3px, min(100vw / 360, 5px)) + (100% - 61 * max(3px, min(100vw / 360, 5px))) * 0.173 - clamp(161px, 33.2vw - 94px, 287px) / 2 + 12px)"
-              y="calc(46vh - 59px - 0.72 * clamp(161px, 33.2vw - 94px, 287px) / 2 - 0.18 * 0.72 * clamp(161px, 33.2vw - 94px, 287px))"
-              width="calc(clamp(161px, 33.2vw - 94px, 287px) - 24px)"
-              height="8"
-              rx="4"
-            />
-            <rect
-              x="calc(58 * max(3px, min(100vw / 360, 5px)) + (100% - 61 * max(3px, min(100vw / 360, 5px))) * 0.173 - clamp(161px, 33.2vw - 94px, 287px) / 2)"
-              y="calc(46vh - 59px - 0.72 * clamp(161px, 33.2vw - 94px, 287px) / 2 - 0 * 0.72 * clamp(161px, 33.2vw - 94px, 287px))"
-              width="calc(clamp(161px, 33.2vw - 94px, 287px))"
-              height="calc(0.72 * clamp(161px, 33.2vw - 94px, 287px))"
-              rx="12"
-            />
-            <rect
-              x="calc(58 * max(3px, min(100vw / 360, 5px)) + (100% - 61 * max(3px, min(100vw / 360, 5px))) * 0.5 - clamp(161px, 33.2vw - 94px, 287px) / 2 + 12px)"
-              y="calc(46vh - 59px - 0.72 * clamp(161px, 33.2vw - 94px, 287px) / 2 - 0.35 * 0.72 * clamp(161px, 33.2vw - 94px, 287px))"
-              width="calc(clamp(161px, 33.2vw - 94px, 287px) - 24px)"
-              height="8"
-              rx="4"
-            />
-            <rect
-              x="calc(58 * max(3px, min(100vw / 360, 5px)) + (100% - 61 * max(3px, min(100vw / 360, 5px))) * 0.5 - clamp(161px, 33.2vw - 94px, 287px) / 2 + 12px)"
-              y="calc(46vh - 59px - 0.72 * clamp(161px, 33.2vw - 94px, 287px) / 2 - 0.18 * 0.72 * clamp(161px, 33.2vw - 94px, 287px))"
-              width="calc(clamp(161px, 33.2vw - 94px, 287px) - 24px)"
-              height="8"
-              rx="4"
-            />
-            <rect
-              x="calc(58 * max(3px, min(100vw / 360, 5px)) + (100% - 61 * max(3px, min(100vw / 360, 5px))) * 0.5 - clamp(161px, 33.2vw - 94px, 287px) / 2)"
-              y="calc(46vh - 59px - 0.72 * clamp(161px, 33.2vw - 94px, 287px) / 2 - 0 * 0.72 * clamp(161px, 33.2vw - 94px, 287px))"
-              width="calc(clamp(161px, 33.2vw - 94px, 287px))"
-              height="calc(0.72 * clamp(161px, 33.2vw - 94px, 287px))"
-              rx="12"
-            />
-            <rect
-              x="calc(58 * max(3px, min(100vw / 360, 5px)) + (100% - 61 * max(3px, min(100vw / 360, 5px))) * 0.827 - clamp(161px, 33.2vw - 94px, 287px) / 2 + 12px)"
-              y="calc(46vh - 59px - 0.72 * clamp(161px, 33.2vw - 94px, 287px) / 2 - 0.35 * 0.72 * clamp(161px, 33.2vw - 94px, 287px))"
-              width="calc(clamp(161px, 33.2vw - 94px, 287px) - 24px)"
-              height="8"
-              rx="4"
-            />
-            <rect
-              x="calc(58 * max(3px, min(100vw / 360, 5px)) + (100% - 61 * max(3px, min(100vw / 360, 5px))) * 0.827 - clamp(161px, 33.2vw - 94px, 287px) / 2 + 12px)"
-              y="calc(46vh - 59px - 0.72 * clamp(161px, 33.2vw - 94px, 287px) / 2 - 0.18 * 0.72 * clamp(161px, 33.2vw - 94px, 287px))"
-              width="calc(clamp(161px, 33.2vw - 94px, 287px) - 24px)"
-              height="8"
-              rx="4"
-            />
-            <rect
-              x="calc(58 * max(3px, min(100vw / 360, 5px)) + (100% - 61 * max(3px, min(100vw / 360, 5px))) * 0.827 - clamp(161px, 33.2vw - 94px, 287px) / 2)"
-              y="calc(46vh - 59px - 0.72 * clamp(161px, 33.2vw - 94px, 287px) / 2 - 0 * 0.72 * clamp(161px, 33.2vw - 94px, 287px))"
-              width="calc(clamp(161px, 33.2vw - 94px, 287px))"
-              height="calc(0.72 * clamp(161px, 33.2vw - 94px, 287px))"
-              rx="12"
-            />
-            <rect
-              x="calc(58 * max(3px, min(100vw / 360, 5px)) + 12px)"
-              y="calc(100vh - 67px)"
-              width="192"
-              height="32"
-              rx="8"
-            />
-            <rect
-              x="calc(58 * max(3px, min(100vw / 360, 5px)) + 209px)"
-              y="calc(100vh - 67px)"
-              width="170"
-              height="32"
-              rx="8"
-            />
-          </g>
-          <g fill="currentColor" fill-opacity="0.11">
-            <rect
+        <g data-part="outline" aria-hidden="true" opacity="0"><g fill="currentColor" fill-opacity="0.015" stroke="currentColor" stroke-opacity="0.16"><rect data-part="menu" x="calc(3 * max(3px, min(100vw / 360, 5px)))" y="calc(3 * max(3px, min(100vw / 360, 5px)))" width="calc(52 * max(3px, min(100vw / 360, 5px)))" height="100%" rx="12" /><rect data-part="main" x="calc(58 * max(3px, min(100vw / 360, 5px)))" y="calc(3 * max(3px, min(100vw / 360, 5px)))" width="calc(100% - 61 * max(3px, min(100vw / 360, 5px)))" height="calc(100vh - 24px - 3 * max(3px, min(100vw / 360, 5px)))" rx="12" /><svg data-part="behind" x="calc(61 * max(3px, min(100vw / 360, 5px)) + (100% - 67 * max(3px, min(100vw / 360, 5px))) * 0.1667 - min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px) / 2 + 2px)" y="calc(50vh - 36.5px - 0.33 * (0.72 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px)) - 2 * max(0.17 * (0.72 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px)), 25px))" width="calc(min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px))" height="calc(max(0.17 * (0.72 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px)), 25px))"><rect x="0.5" y="0.5" width="calc(100% - 1px)" height="calc((0.72 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px)))" rx="12" /></svg><svg data-part="behind" x="calc(61 * max(3px, min(100vw / 360, 5px)) + (100% - 67 * max(3px, min(100vw / 360, 5px))) * 0.1667 - min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px) / 2 - 3px)" y="calc(50vh - 36.5px - 0.33 * (0.72 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px)) - 1 * max(0.17 * (0.72 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px)), 25px))" width="calc(min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px))" height="calc(max(0.17 * (0.72 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px)), 25px))"><rect x="0.5" y="0.5" width="calc(100% - 1px)" height="calc((0.72 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px)))" rx="12" /></svg><rect data-part="front" x="calc(61 * max(3px, min(100vw / 360, 5px)) + (100% - 67 * max(3px, min(100vw / 360, 5px))) * 0.1667 - min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px) / 2)" y="calc(50vh - 36.5px - 0.33 * (0.72 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px)))" width="calc(min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px))" height="calc((0.72 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px)))" rx="12" /><svg data-part="behind" x="calc(61 * max(3px, min(100vw / 360, 5px)) + (100% - 67 * max(3px, min(100vw / 360, 5px))) * 0.5000 - min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px) / 2 + 2px)" y="calc(50vh - 36.5px - 0.33 * (0.72 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px)) - 2 * max(0.17 * (0.72 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px)), 25px))" width="calc(min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px))" height="calc(max(0.17 * (0.72 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px)), 25px))"><rect x="0.5" y="0.5" width="calc(100% - 1px)" height="calc((0.72 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px)))" rx="12" /></svg><svg data-part="behind" x="calc(61 * max(3px, min(100vw / 360, 5px)) + (100% - 67 * max(3px, min(100vw / 360, 5px))) * 0.5000 - min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px) / 2 - 3px)" y="calc(50vh - 36.5px - 0.33 * (0.72 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px)) - 1 * max(0.17 * (0.72 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px)), 25px))" width="calc(min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px))" height="calc(max(0.17 * (0.72 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px)), 25px))"><rect x="0.5" y="0.5" width="calc(100% - 1px)" height="calc((0.72 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px)))" rx="12" /></svg><rect data-part="front" x="calc(61 * max(3px, min(100vw / 360, 5px)) + (100% - 67 * max(3px, min(100vw / 360, 5px))) * 0.5000 - min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px) / 2)" y="calc(50vh - 36.5px - 0.33 * (0.72 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px)))" width="calc(min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px))" height="calc((0.72 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px)))" rx="12" /><svg data-part="behind" x="calc(61 * max(3px, min(100vw / 360, 5px)) + (100% - 67 * max(3px, min(100vw / 360, 5px))) * 0.8333 - min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px) / 2 + 2px)" y="calc(50vh - 36.5px - 0.33 * (0.72 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px)) - 2 * max(0.17 * (0.72 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px)), 25px))" width="calc(min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px))" height="calc(max(0.17 * (0.72 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px)), 25px))"><rect x="0.5" y="0.5" width="calc(100% - 1px)" height="calc((0.72 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px)))" rx="12" /></svg><svg data-part="behind" x="calc(61 * max(3px, min(100vw / 360, 5px)) + (100% - 67 * max(3px, min(100vw / 360, 5px))) * 0.8333 - min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px) / 2 - 3px)" y="calc(50vh - 36.5px - 0.33 * (0.72 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px)) - 1 * max(0.17 * (0.72 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px)), 25px))" width="calc(min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px))" height="calc(max(0.17 * (0.72 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px)), 25px))"><rect x="0.5" y="0.5" width="calc(100% - 1px)" height="calc((0.72 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px)))" rx="12" /></svg><rect data-part="front" x="calc(61 * max(3px, min(100vw / 360, 5px)) + (100% - 67 * max(3px, min(100vw / 360, 5px))) * 0.8333 - min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px) / 2)" y="calc(50vh - 36.5px - 0.33 * (0.72 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px)))" width="calc(min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px))" height="calc((0.72 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px)))" rx="12" /><rect data-part="tool" x="calc(61 * max(3px, min(100vw / 360, 5px)) + 0px)" y="calc(100vh - 56px - 3 * max(3px, min(100vw / 360, 5px)))" width="192" height="32" rx="8" /><rect data-part="tool" x="calc(61 * max(3px, min(100vw / 360, 5px)) + 196px)" y="calc(100vh - 56px - 3 * max(3px, min(100vw / 360, 5px)))" width="171" height="32" rx="8" /></g><g fill="currentColor" fill-opacity="0.11"><rect
               x="calc(8 * max(3px, min(100vw / 360, 5px)))"
               y="calc(3 * max(3px, min(100vw / 360, 5px)) + 20px)"
               width="calc(26 * max(3px, min(100vw / 360, 5px)))"
               height="12"
               rx="4"
-            />
-            <rect
+            /><rect
               x="calc(8 * max(3px, min(100vw / 360, 5px)))"
               y="calc(3 * max(3px, min(100vw / 360, 5px)) + 52px)"
               width="calc(20 * max(3px, min(100vw / 360, 5px)))"
               height="8"
               rx="4"
-            />
-            <rect
+            /><rect
               x="calc(6 * max(3px, min(100vw / 360, 5px)))"
               y="calc(28 * max(3px, min(100vw / 360, 5px)) + 0px)"
               width="calc(46 * max(3px, min(100vw / 360, 5px)))"
               height="calc(8 * max(3px, min(100vw / 360, 5px)))"
               rx="8"
-            />
-            <rect
+            /><rect
               x="calc(8 * max(3px, min(100vw / 360, 5px)))"
               y="calc(43 * max(3px, min(100vw / 360, 5px)) - 3px)"
               width="calc(7 * max(3px, min(100vw / 360, 5px)))"
               height="6"
               rx="4"
-            />
-            <rect
+            /><rect
               x="calc(14 * max(3px, min(100vw / 360, 5px)))"
               y="calc(50 * max(3px, min(100vw / 360, 5px)) - 4px)"
               width="calc(14 * max(3px, min(100vw / 360, 5px)))"
               height="8"
               rx="4"
-            />
-            <rect
+            /><rect
               x="calc(14 * max(3px, min(100vw / 360, 5px)))"
               y="calc(58 * max(3px, min(100vw / 360, 5px)) - 4px)"
               width="calc(16 * max(3px, min(100vw / 360, 5px)))"
               height="8"
               rx="4"
-            />
-            <rect
+            /><rect
               x="calc(14 * max(3px, min(100vw / 360, 5px)))"
               y="calc(66 * max(3px, min(100vw / 360, 5px)) - 4px)"
               width="calc(14 * max(3px, min(100vw / 360, 5px)))"
               height="8"
               rx="4"
-            />
-            <rect
+            /><rect
               x="calc(14 * max(3px, min(100vw / 360, 5px)))"
               y="calc(74 * max(3px, min(100vw / 360, 5px)) - 4px)"
               width="calc(10 * max(3px, min(100vw / 360, 5px)))"
               height="8"
               rx="4"
-            />
-            <rect
+            /><rect
               x="calc(14 * max(3px, min(100vw / 360, 5px)))"
               y="calc(82 * max(3px, min(100vw / 360, 5px)) - 4px)"
               width="calc(20 * max(3px, min(100vw / 360, 5px)))"
               height="8"
               rx="4"
-            />
-            <rect
+            /><rect
               x="calc(14 * max(3px, min(100vw / 360, 5px)))"
               y="calc(90 * max(3px, min(100vw / 360, 5px)) - 4px)"
               width="calc(17 * max(3px, min(100vw / 360, 5px)))"
               height="8"
               rx="4"
-            />
-            <rect
+            /><rect
               x="calc(14 * max(3px, min(100vw / 360, 5px)))"
               y="calc(98 * max(3px, min(100vw / 360, 5px)) - 4px)"
               width="calc(23 * max(3px, min(100vw / 360, 5px)))"
               height="8"
               rx="4"
-            />
-            <rect
+            /><rect
               x="calc(14 * max(3px, min(100vw / 360, 5px)))"
               y="calc(106 * max(3px, min(100vw / 360, 5px)) - 4px)"
               width="calc(20 * max(3px, min(100vw / 360, 5px)))"
               height="8"
               rx="4"
-            />
-            <rect
+            /><rect
               x="calc(8 * max(3px, min(100vw / 360, 5px)))"
               y="calc(116 * max(3px, min(100vw / 360, 5px)) - 3px)"
               width="calc(30 * max(3px, min(100vw / 360, 5px)))"
               height="6"
               rx="4"
-            />
-            <rect
+            /><rect
               x="calc(14 * max(3px, min(100vw / 360, 5px)))"
               y="calc(124 * max(3px, min(100vw / 360, 5px)) - 4px)"
               width="calc(16 * max(3px, min(100vw / 360, 5px)))"
               height="8"
               rx="4"
-            />
-            <rect
+            /><rect
               x="calc(14 * max(3px, min(100vw / 360, 5px)))"
               y="calc(132 * max(3px, min(100vw / 360, 5px)) - 4px)"
               width="calc(23 * max(3px, min(100vw / 360, 5px)))"
               height="8"
               rx="4"
-            />
-            <rect
+            /><rect
               x="calc(14 * max(3px, min(100vw / 360, 5px)))"
               y="calc(140 * max(3px, min(100vw / 360, 5px)) - 4px)"
               width="calc(30 * max(3px, min(100vw / 360, 5px)))"
               height="8"
               rx="4"
-            />
-            <rect
+            /><rect
               x="calc(14 * max(3px, min(100vw / 360, 5px)))"
               y="calc(148 * max(3px, min(100vw / 360, 5px)) - 4px)"
               width="calc(22 * max(3px, min(100vw / 360, 5px)))"
               height="8"
               rx="4"
-            />
-            <rect
+            /><rect
               x="calc(14 * max(3px, min(100vw / 360, 5px)))"
               y="calc(156 * max(3px, min(100vw / 360, 5px)) - 4px)"
               width="calc(13 * max(3px, min(100vw / 360, 5px)))"
               height="8"
               rx="4"
-            />
-            <rect
+            /><rect
               x="calc(8 * max(3px, min(100vw / 360, 5px)))"
               y="calc(167 * max(3px, min(100vw / 360, 5px)) - 3px)"
               width="calc(15 * max(3px, min(100vw / 360, 5px)))"
               height="6"
               rx="4"
-            />
-            <rect
+            /><rect
               x="calc(14 * max(3px, min(100vw / 360, 5px)))"
               y="calc(174 * max(3px, min(100vw / 360, 5px)) - 4px)"
               width="calc(31 * max(3px, min(100vw / 360, 5px)))"
               height="8"
               rx="4"
-            />
-            <rect
+            /><rect
               x="calc(14 * max(3px, min(100vw / 360, 5px)))"
               y="calc(182 * max(3px, min(100vw / 360, 5px)) - 4px)"
               width="calc(22 * max(3px, min(100vw / 360, 5px)))"
               height="8"
               rx="4"
-            />
-            <rect
+            /><rect
               x="calc(14 * max(3px, min(100vw / 360, 5px)))"
               y="calc(190 * max(3px, min(100vw / 360, 5px)) - 4px)"
               width="calc(22 * max(3px, min(100vw / 360, 5px)))"
               height="8"
               rx="4"
-            />
-            <rect
+            /><rect
               x="calc(14 * max(3px, min(100vw / 360, 5px)))"
               y="calc(198 * max(3px, min(100vw / 360, 5px)) - 4px)"
               width="calc(24 * max(3px, min(100vw / 360, 5px)))"
               height="8"
               rx="4"
-            />
-            <rect
-              x="calc(58 * max(3px, min(100vw / 360, 5px)) + (100% - 61 * max(3px, min(100vw / 360, 5px))) * 0.173 - 30px)"
-              y="calc(46vh - 59px - 0.72 * clamp(161px, 33.2vw - 94px, 287px) / 2 - 0.35 * 0.72 * clamp(161px, 33.2vw - 94px, 287px) - 30px)"
-              width="60px"
-              height="8"
-              rx="4"
-            />
-            <rect
-              x="calc(58 * max(3px, min(100vw / 360, 5px)) + (100% - 61 * max(3px, min(100vw / 360, 5px))) * 0.173 - clamp(161px, 33.2vw - 94px, 287px) / 2 + 12px)"
-              y="calc(46vh - 59px - 0.72 * clamp(161px, 33.2vw - 94px, 287px) / 2 + 14px)"
-              width="calc(0.4 * clamp(161px, 33.2vw - 94px, 287px))"
-              height="8"
-              rx="4"
-            />
-            <rect
-              x="calc(58 * max(3px, min(100vw / 360, 5px)) + (100% - 61 * max(3px, min(100vw / 360, 5px))) * 0.173 - clamp(161px, 33.2vw - 94px, 287px) / 2 + 12px)"
-              y="calc(46vh - 59px - 0.72 * clamp(161px, 33.2vw - 94px, 287px) / 2 + 44px)"
-              width="calc(0.75 * clamp(161px, 33.2vw - 94px, 287px))"
-              height="8"
-              rx="4"
-            />
-            <rect
-              x="calc(58 * max(3px, min(100vw / 360, 5px)) + (100% - 61 * max(3px, min(100vw / 360, 5px))) * 0.173 - clamp(161px, 33.2vw - 94px, 287px) / 2 + 12px)"
-              y="calc(46vh - 59px - 0.72 * clamp(161px, 33.2vw - 94px, 287px) / 2 + 70px)"
-              width="calc(0.6 * clamp(161px, 33.2vw - 94px, 287px))"
-              height="8"
-              rx="4"
-            />
-            <rect
-              x="calc(58 * max(3px, min(100vw / 360, 5px)) + (100% - 61 * max(3px, min(100vw / 360, 5px))) * 0.5 - 30px)"
-              y="calc(46vh - 59px - 0.72 * clamp(161px, 33.2vw - 94px, 287px) / 2 - 0.35 * 0.72 * clamp(161px, 33.2vw - 94px, 287px) - 30px)"
-              width="60px"
-              height="8"
-              rx="4"
-            />
-            <rect
-              x="calc(58 * max(3px, min(100vw / 360, 5px)) + (100% - 61 * max(3px, min(100vw / 360, 5px))) * 0.5 - clamp(161px, 33.2vw - 94px, 287px) / 2 + 12px)"
-              y="calc(46vh - 59px - 0.72 * clamp(161px, 33.2vw - 94px, 287px) / 2 + 14px)"
-              width="calc(0.4 * clamp(161px, 33.2vw - 94px, 287px))"
-              height="8"
-              rx="4"
-            />
-            <rect
-              x="calc(58 * max(3px, min(100vw / 360, 5px)) + (100% - 61 * max(3px, min(100vw / 360, 5px))) * 0.5 - clamp(161px, 33.2vw - 94px, 287px) / 2 + 12px)"
-              y="calc(46vh - 59px - 0.72 * clamp(161px, 33.2vw - 94px, 287px) / 2 + 44px)"
-              width="calc(0.75 * clamp(161px, 33.2vw - 94px, 287px))"
-              height="8"
-              rx="4"
-            />
-            <rect
-              x="calc(58 * max(3px, min(100vw / 360, 5px)) + (100% - 61 * max(3px, min(100vw / 360, 5px))) * 0.5 - clamp(161px, 33.2vw - 94px, 287px) / 2 + 12px)"
-              y="calc(46vh - 59px - 0.72 * clamp(161px, 33.2vw - 94px, 287px) / 2 + 70px)"
-              width="calc(0.6 * clamp(161px, 33.2vw - 94px, 287px))"
-              height="8"
-              rx="4"
-            />
-            <rect
-              x="calc(58 * max(3px, min(100vw / 360, 5px)) + (100% - 61 * max(3px, min(100vw / 360, 5px))) * 0.827 - 30px)"
-              y="calc(46vh - 59px - 0.72 * clamp(161px, 33.2vw - 94px, 287px) / 2 - 0.35 * 0.72 * clamp(161px, 33.2vw - 94px, 287px) - 30px)"
-              width="60px"
-              height="8"
-              rx="4"
-            />
-            <rect
-              x="calc(58 * max(3px, min(100vw / 360, 5px)) + (100% - 61 * max(3px, min(100vw / 360, 5px))) * 0.827 - clamp(161px, 33.2vw - 94px, 287px) / 2 + 12px)"
-              y="calc(46vh - 59px - 0.72 * clamp(161px, 33.2vw - 94px, 287px) / 2 + 14px)"
-              width="calc(0.4 * clamp(161px, 33.2vw - 94px, 287px))"
-              height="8"
-              rx="4"
-            />
-            <rect
-              x="calc(58 * max(3px, min(100vw / 360, 5px)) + (100% - 61 * max(3px, min(100vw / 360, 5px))) * 0.827 - clamp(161px, 33.2vw - 94px, 287px) / 2 + 12px)"
-              y="calc(46vh - 59px - 0.72 * clamp(161px, 33.2vw - 94px, 287px) / 2 + 44px)"
-              width="calc(0.75 * clamp(161px, 33.2vw - 94px, 287px))"
-              height="8"
-              rx="4"
-            />
-            <rect
-              x="calc(58 * max(3px, min(100vw / 360, 5px)) + (100% - 61 * max(3px, min(100vw / 360, 5px))) * 0.827 - clamp(161px, 33.2vw - 94px, 287px) / 2 + 12px)"
-              y="calc(46vh - 59px - 0.72 * clamp(161px, 33.2vw - 94px, 287px) / 2 + 70px)"
-              width="calc(0.6 * clamp(161px, 33.2vw - 94px, 287px))"
-              height="8"
-              rx="4"
-            />
-            <rect
-              x="calc(58 * max(3px, min(100vw / 360, 5px)))"
-              y="calc(100vh - 79px)"
-              width="calc(100% - 61 * max(3px, min(100vw / 360, 5px)))"
-              height="1"
-            />
-          </g>
-        </g>
-        <foreignObject
+            /><rect data-part="label" x="calc(61 * max(3px, min(100vw / 360, 5px)) + (100% - 67 * max(3px, min(100vw / 360, 5px))) * 0.1667 - 30px)" y="calc(50vh - 36.5px - 0.33 * (0.72 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px)) - 2 * max(0.17 * (0.72 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px)), 25px) - 26px)" width="60" height="8" rx="4" /><rect x="calc(61 * max(3px, min(100vw / 360, 5px)) + (100% - 67 * max(3px, min(100vw / 360, 5px))) * 0.1667 - min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px) / 2 + 12px)" y="calc(50vh - 36.5px - 0.33 * (0.72 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px)) + 14px)" width="calc(0.4 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px))" height="8" rx="4" /><rect x="calc(61 * max(3px, min(100vw / 360, 5px)) + (100% - 67 * max(3px, min(100vw / 360, 5px))) * 0.1667 - min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px) / 2 + 12px)" y="calc(50vh - 36.5px - 0.33 * (0.72 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px)) + 44px)" width="calc(0.75 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px))" height="8" rx="4" /><rect x="calc(61 * max(3px, min(100vw / 360, 5px)) + (100% - 67 * max(3px, min(100vw / 360, 5px))) * 0.1667 - min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px) / 2 + 12px)" y="calc(50vh - 36.5px - 0.33 * (0.72 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px)) + 70px)" width="calc(0.6 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px))" height="8" rx="4" /><rect data-part="label" x="calc(61 * max(3px, min(100vw / 360, 5px)) + (100% - 67 * max(3px, min(100vw / 360, 5px))) * 0.5000 - 30px)" y="calc(50vh - 36.5px - 0.33 * (0.72 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px)) - 2 * max(0.17 * (0.72 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px)), 25px) - 26px)" width="60" height="8" rx="4" /><rect x="calc(61 * max(3px, min(100vw / 360, 5px)) + (100% - 67 * max(3px, min(100vw / 360, 5px))) * 0.5000 - min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px) / 2 + 12px)" y="calc(50vh - 36.5px - 0.33 * (0.72 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px)) + 14px)" width="calc(0.4 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px))" height="8" rx="4" /><rect x="calc(61 * max(3px, min(100vw / 360, 5px)) + (100% - 67 * max(3px, min(100vw / 360, 5px))) * 0.5000 - min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px) / 2 + 12px)" y="calc(50vh - 36.5px - 0.33 * (0.72 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px)) + 44px)" width="calc(0.75 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px))" height="8" rx="4" /><rect x="calc(61 * max(3px, min(100vw / 360, 5px)) + (100% - 67 * max(3px, min(100vw / 360, 5px))) * 0.5000 - min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px) / 2 + 12px)" y="calc(50vh - 36.5px - 0.33 * (0.72 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px)) + 70px)" width="calc(0.6 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px))" height="8" rx="4" /><rect data-part="label" x="calc(61 * max(3px, min(100vw / 360, 5px)) + (100% - 67 * max(3px, min(100vw / 360, 5px))) * 0.8333 - 30px)" y="calc(50vh - 36.5px - 0.33 * (0.72 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px)) - 2 * max(0.17 * (0.72 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px)), 25px) - 26px)" width="60" height="8" rx="4" /><rect x="calc(61 * max(3px, min(100vw / 360, 5px)) + (100% - 67 * max(3px, min(100vw / 360, 5px))) * 0.8333 - min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px) / 2 + 12px)" y="calc(50vh - 36.5px - 0.33 * (0.72 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px)) + 14px)" width="calc(0.4 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px))" height="8" rx="4" /><rect x="calc(61 * max(3px, min(100vw / 360, 5px)) + (100% - 67 * max(3px, min(100vw / 360, 5px))) * 0.8333 - min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px) / 2 + 12px)" y="calc(50vh - 36.5px - 0.33 * (0.72 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px)) + 44px)" width="calc(0.75 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px))" height="8" rx="4" /><rect x="calc(61 * max(3px, min(100vw / 360, 5px)) + (100% - 67 * max(3px, min(100vw / 360, 5px))) * 0.8333 - min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px) / 2 + 12px)" y="calc(50vh - 36.5px - 0.33 * (0.72 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px)) + 70px)" width="calc(0.6 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px))" height="8" rx="4" /><rect x="calc(58 * max(3px, min(100vw / 360, 5px)))" y="calc(100vh - 57px - 6 * max(3px, min(100vw / 360, 5px)))" width="calc(100% - 61 * max(3px, min(100vw / 360, 5px)))" height="1" /></g></g><foreignObject
           data-part="words"
           x="calc(58 * max(3px, min(100vw / 360, 5px)))"
-          y="calc(46vh - 59px + 0.36 * clamp(161px, 33.2vw - 94px, 287px) + 24px)"
+          y="calc(50vh - 36.5px - 0.33 * (0.72 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px)) + (0.72 * min(clamp(248px, 0.25 * (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))), 300px), (100vw - 24px - 67 * max(3px, min(100vw / 360, 5px))) / 3 - 20px)) + 24px)"
           width="calc(100% - 61 * max(3px, min(100vw / 360, 5px)))"
           height="200"
         >
@@ -423,7 +213,6 @@
         </foreignObject>
       </svg>
     </div>
-    <noscript>Shoresh needs JavaScript turned on in this browser.</noscript>
     <link rel="stylesheet" href="v/build-id-here/app.css" />
   </body>
 </html>

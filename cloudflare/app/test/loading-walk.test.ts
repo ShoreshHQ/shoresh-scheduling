@@ -51,6 +51,125 @@ const heading = (page: Page) => opening(page).locator('[data-part="title"]');
 const how = (page: Page) => opening(page).locator('[data-part="how"]');
 const outline = (page: Page) => opening(page).locator('[data-part="outline"]');
 
+type Box = readonly [x: number, y: number, width: number, height: number];
+interface First {
+  readonly front: readonly Box[];
+  readonly behind: readonly Box[];
+  readonly menu: readonly Box[];
+  readonly main: readonly Box[];
+  readonly tool: readonly Box[];
+}
+
+/** Notes where the real page puts things at the first frame that has Roots' cards, before it moves. */
+const notesTheFirstPaint = (page: Page): Promise<void> =>
+  page.addInitScript(() => {
+    const within = (root: Document | ShadowRoot, said: string): Element[] =>
+      [...root.querySelectorAll("*")].flatMap((one) => [
+        ...(one.matches(said) ? [one] : []),
+        ...(one.shadowRoot ? within(one.shadowRoot, said) : [])
+      ]);
+    const boxes = (said: string) =>
+      within(document, said).flatMap((one) => {
+        const { x, y, width, height } = one.getBoundingClientRect();
+        return height > 0 ? [[x, y, width, height]] : [];
+      });
+    const take = (): void => {
+      const front = boxes(".card[data-front]");
+      if (front.length < 3) {
+        requestAnimationFrame(take);
+        return;
+      }
+      Object.assign(window, {
+        first: {
+          front,
+          behind: boxes(".card:not([data-front]):not([data-gone])"),
+          menu: boxes("c-menu"),
+          main: boxes(".roots"),
+          tool: boxes(".tools button")
+        }
+      });
+    };
+    requestAnimationFrame(take);
+  });
+
+/** The outline stands, within a few px, where the page that takes its place first puts the same. */
+async function outlineIsThePage(
+  page: Page,
+  release: () => void
+): Promise<void> {
+  await outline(page).waitFor({ state: "attached" });
+  const drawn = await page.evaluate(() => {
+    const of = (part: string) =>
+      [...document.querySelectorAll(`#opening [data-part="${part}"]`)].map(
+        (one) => {
+          const { x, y, width, height } = one.getBoundingClientRect();
+          return [x, y, width, height];
+        }
+      );
+    return {
+      front: of("front"),
+      behind: of("behind"),
+      menu: of("menu"),
+      main: of("main"),
+      tool: of("tool")
+    };
+  });
+  assert.deepEqual([drawn.front.length, drawn.behind.length], [3, 6]);
+  release();
+  const real = (await (
+    await page.waitForFunction(() => (window as { first?: unknown }).first)
+  ).jsonValue()) as First;
+  const near = (
+    part: string,
+    one: number,
+    other: number | undefined,
+    within: number
+  ): void => {
+    assert.ok(
+      other !== undefined && Math.abs(one - other) <= within,
+      `${part}: drawn at ${String(Math.round(one))}, really at ${String(other && Math.round(other))}`
+    );
+  };
+  const off: string[] = [];
+  const check = (work: () => void): void => {
+    try {
+      work();
+    } catch (error) {
+      off.push((error as Error).message);
+    }
+  };
+  drawn.front.forEach(([x = 0, y = 0, width = 0, height = 0], at) => {
+    const is = real.front[at];
+    check(() => near(`card ${String(at)} x`, x, is?.[0], 4));
+    check(() => near(`card ${String(at)} y`, y, is?.[1], 4));
+    check(() => near(`card ${String(at)} width`, width, is?.[2], 4));
+    check(() => near(`card ${String(at)} height`, height, is?.[3], 4));
+  });
+  // The farthest card behind is the highest of them all.
+  const highest = (all: readonly (readonly number[])[]): number =>
+    Math.min(...all.map(([, y = 0]) => y));
+  check(() =>
+    near("the cards behind", highest(drawn.behind), highest(real.behind), 6)
+  );
+  for (const [part, sides] of [
+    ["menu", [0, 1, 2]],
+    ["main", [0, 1, 2, 3]],
+    ["tool", [0, 1, 2, 3]]
+  ] as const) {
+    for (const side of sides) {
+      check(() =>
+        near(
+          `${part} side ${String(side)}`,
+          drawn[part][0]?.[side] ?? NaN,
+          real[part][0]?.[side],
+          4
+        )
+      );
+    }
+  }
+  assert.deepEqual(off, []);
+}
+
 describe("a camp opening, walked", () => {
   const chrome = useChrome();
 
@@ -67,6 +186,11 @@ describe("a camp opening, walked", () => {
             .locator('#opening-bar [data-part="filled"][width="67%"]')
             .waitFor({ state: "attached" });
           await outline(page).waitFor();
+          const filled = await page
+            .locator('#opening-bar [data-part="filled"]')
+            .boundingBox();
+          assert.equal(filled?.x, 0);
+          assert.ok(Math.abs((filled?.width ?? 0) - size.width * 0.67) < 2);
           await page.waitForTimeout(600);
           await picture(page, `loading-opening-halfway-${width}`);
           camp.letGo();
@@ -80,6 +204,29 @@ describe("a camp opening, walked", () => {
           await picture(page, `loading-after-outline-${width}`);
         },
         { start: (page) => page.route("**/camps/medium.json", camp.route) }
+      );
+    });
+
+    it(`draws the outline where the preview's page first puts things: ${width}`, () => {
+      const app = held();
+      return chrome.walked(
+        size,
+        async (page) => {
+          await outlineIsThePage(page, app.letGo);
+          await page.locator('c-roots [data-card="weeks"]').waitFor();
+          assert.equal(
+            await page
+              .locator('#opening-bar [data-part="filled"]')
+              .count(),
+            0
+          );
+        },
+        {
+          start: async (page) => {
+            await notesTheFirstPaint(page);
+            await page.route("**/app.js", app.route);
+          }
+        }
       );
     });
 
@@ -251,15 +398,20 @@ describe("a save on a camp's own site, walked", () => {
       async (page) => {
         await begun(page);
         await menuGo(page, "programs");
-        const name = page.locator(
-          '[data-screen="programs"]:visible tr[data-row] input'
-        );
-        await name.first().waitFor();
-        // Pressed a moment before, and saves nothing.
+        const name = page
+          .locator('[data-screen="programs"]:visible')
+          .last()
+          .locator("tr[data-row]")
+          .last()
+          .locator("input")
+          .first();
+        await name.waitFor();
+        // Pressed a moment before, stays where it is, and saves nothing.
         await page.getByText("Download This List").first().click();
+        await page.waitForTimeout(700);
         isHolding = true;
-        await name.last().fill("Day Camp");
-        await name.last().press("Enter");
+        await name.fill("Day Camp");
+        await name.press("Enter");
         await page.locator(".saving-bar").waitFor({ state: "attached" });
         assert.equal(await page.locator("[data-saying]").count(), 0);
         save.letGo();
@@ -447,8 +599,8 @@ describe("seats still coming, walked", () => {
       },
       {
         at: "",
-        // The reads refused on purpose: the board's and then Clear's.
-        allowed: Array.from({ length: 6 }, () => /status of 503/),
+        // The reads refused on purpose: one for each opening that waited on the run, then Clear's.
+        allowed: Array.from({ length: 8 }, () => /status of 503/),
         start: async (page) => {
           await filled();
           await signedIn(page);
@@ -467,6 +619,27 @@ describe("seats still coming, walked", () => {
       }
     );
   });
+
+  for (const size of WIDTHS) {
+    it(`draws the outline where a camp's own page first puts things: ${String(size.width)}`, () => {
+      const app = held();
+      return chrome.walked(
+        size,
+        async (page) => {
+          await outlineIsThePage(page, app.letGo);
+        },
+        {
+          at: "",
+          start: async (page) => {
+            await filled();
+            await signedIn(page);
+            await notesTheFirstPaint(page);
+            await page.route("**/app.js", app.route);
+          }
+        }
+      );
+    });
+  }
 
   for (const size of WIDTHS) {
     it(`keep their room, so nothing moves when they come: ${String(size.width)}`, () => {
