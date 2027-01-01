@@ -78,8 +78,10 @@ export const wouldAsk = (page: Page): Promise<boolean> =>
 /** A camp named, with its first season, by whichever walk came first. */
 export async function begun(page: Page): Promise<void> {
   const name = page.locator('[data-id="camp-name"] input');
+  // After an import Roots also has cards out of sight: any one in sight will do.
   await page
     .locator('[data-id="camp-name"] input, c-roots [data-card="weeks"]')
+    .locator("visible=true")
     .first()
     .waitFor();
   if (await name.isVisible()) {

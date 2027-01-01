@@ -116,63 +116,6 @@ describe("a save on a camp's own site, walked", () => {
     );
   });
 
-  it("on a slowed line, fills the Import button only as far as has really been sent", () =>
-    chrome.walked(
-      DESK,
-      async (page) => {
-        await begun(page);
-        await menuGo(page, "programs");
-        await page
-          .locator('[data-id="programs-list-import"] [data-id="open"]')
-          .click();
-        const panel = page.locator('[data-id="list-import"]:visible');
-        await panel.locator('[data-id="file"]').setInputFiles({
-          name: "list.csv",
-          mimeType: "text/csv",
-          // Names that hardly pack, so that sending them takes a while.
-          buffer: Buffer.from(
-            [
-              "Program,Days",
-              ...Array.from(
-                { length: 900 },
-                () => `Program ${randomUUID()},Monday`
-              )
-            ].join("\r\n")
-          )
-        });
-        const press = panel.locator('[data-id="save"]');
-        await press.waitFor({ timeout: 60_000 });
-        await slowedTo(page, { down: 400_000, up: 15_000 });
-        await press.click();
-        const button = page.locator("[data-saying]");
-        const sent = (): Promise<string> =>
-          button.evaluate((one) => {
-            const { style } = one as HTMLElement;
-            return `${one.getAttribute("data-sent") ?? ""} ${style.getPropertyValue("--sent")}`;
-          });
-        await button.waitFor({ timeout: 60_000 });
-        let last = "";
-        const shares: number[] = [];
-        while (shares.every((one) => one < 0.4)) {
-          await page.waitForTimeout(200);
-          last = await sent();
-          const [how, share] = last.split(" ");
-          assert.equal(how, "part", last);
-          shares.push(Number(share));
-        }
-        assert.ok((shares.at(-1) ?? 1) < 1, String(shares));
-        assert.deepEqual(
-          shares,
-          [...shares].sort((a, b) => a - b)
-        );
-        await picture(page, "loading-import-sending-1440");
-        await slowedTo(page, { down: -1, up: -1 });
-        await panel.locator('[data-id="saved"]').waitFor({ timeout: 90_000 });
-        assert.equal(await page.locator("[data-saying]").count(), 0);
-      },
-      { at: "", start: signedIn }
-    ));
-
   for (const size of WIDTHS) {
     const width = String(size.width);
     it(`says it is importing while an Import is sent: ${width}`, () => {
@@ -229,4 +172,62 @@ describe("a save on a camp's own site, walked", () => {
       );
     });
   }
+
+  // Last: its 900 programs stay in the camp, which is then slow to open.
+  it("on a slowed line, fills the Import button only as far as has really been sent", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        await begun(page);
+        await menuGo(page, "programs");
+        await page
+          .locator('[data-id="programs-list-import"] [data-id="open"]')
+          .click();
+        const panel = page.locator('[data-id="list-import"]:visible');
+        await panel.locator('[data-id="file"]').setInputFiles({
+          name: "list.csv",
+          mimeType: "text/csv",
+          // Names that hardly pack, so that sending them takes a while.
+          buffer: Buffer.from(
+            [
+              "Program,Days",
+              ...Array.from(
+                { length: 900 },
+                () => `Program ${randomUUID()},Monday`
+              )
+            ].join("\r\n")
+          )
+        });
+        const press = panel.locator('[data-id="save"]');
+        await press.waitFor({ timeout: 60_000 });
+        await slowedTo(page, { down: 400_000, up: 15_000 });
+        await press.click();
+        const button = page.locator("[data-saying]");
+        const sent = (): Promise<string> =>
+          button.evaluate((one) => {
+            const { style } = one as HTMLElement;
+            return `${one.getAttribute("data-sent") ?? ""} ${style.getPropertyValue("--sent")}`;
+          });
+        await button.waitFor({ timeout: 60_000 });
+        let last = "";
+        const shares: number[] = [];
+        while (shares.every((one) => one < 0.4)) {
+          await page.waitForTimeout(200);
+          last = await sent();
+          const [how, share] = last.split(" ");
+          assert.equal(how, "part", last);
+          shares.push(Number(share));
+        }
+        assert.ok((shares.at(-1) ?? 1) < 1, String(shares));
+        assert.deepEqual(
+          shares,
+          [...shares].sort((a, b) => a - b)
+        );
+        await picture(page, "loading-import-sending-1440");
+        await slowedTo(page, { down: -1, up: -1 });
+        await panel.locator('[data-id="saved"]').waitFor({ timeout: 90_000 });
+        assert.equal(await page.locator("[data-saying]").count(), 0);
+      },
+      { at: "", start: signedIn }
+    ));
 });
