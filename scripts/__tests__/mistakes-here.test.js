@@ -180,6 +180,18 @@ it("is held in", async () => {
     expect(fs.existsSync(outside)).toBe(false);
   }, 90000);
 
+  it("names the tests it couldn't ask beside one that survived", () => {
+    change({
+      "connect/a.js": big,
+      "connect/__tests__/a.test.js": asks("big(7)"),
+      "connect/__tests__/b.test.js":
+        'require("../a");\nit("never", () => { throw new Error("no"); });\n'
+    });
+    expect(go().stdout).toMatch(
+      /SURVIVED {2}connect\/a\.js:1.*not asked: connect\/__tests__\/b\.test\.js/
+    );
+  }, 90000);
+
   it("starts each mistake from a clean copy, and stops what a test left running", () => {
     change({
       // Its mistakes leave a file, which alone would fail the next one's test.

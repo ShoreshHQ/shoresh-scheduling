@@ -32,6 +32,7 @@ import {
   writeFileSync
 } from "node:fs";
 import { createRequire } from "node:module";
+import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
@@ -235,10 +236,6 @@ function sealedRun(cwd, folder, command, limit) {
           HOME: path.join(folder, "home"),
           // The turn was asked for above; from inside the sandbox its holder can't be seen.
           CI: "1",
-          // The Rust packages' licences are read from here; nothing can be written.
-          CARGO_HOME:
-            process.env.CARGO_HOME ??
-            path.join(process.env.HOME ?? "", ".cargo"),
           TZ: "UTC",
           LANG: "en_US.UTF-8"
         }
@@ -360,10 +357,10 @@ async function judge(
   } finally {
     reset(copy);
   }
-  return {
-    verdict: files.every((f) => broken.has(f)) ? "" : "SURVIVED",
-    by: ""
-  };
+  const unasked = files.filter((f) => broken.has(f));
+  if (unasked.length === files.length) return { verdict: "", by: "" };
+  const by = unasked.length ? `not asked: ${unasked.join(", ")}` : "";
+  return { verdict: "SURVIVED", by };
 }
 
 /** What a failure said, as either runner writes it, on one line. */
@@ -446,6 +443,11 @@ async function main(argv, root = process.cwd()) {
   const left = () => stopAt - Date.now();
   try {
     for (const made of ["home", "t"]) mkdirSync(path.join(folder, made));
+    // The Rust packages' licences are read from these; nothing can be written there.
+    for (const rust of [".cargo", ".rustup"]) {
+      const real = path.join(homedir(), rust);
+      if (existsSync(real)) symlinkSync(real, path.join(folder, "home", rust));
+    }
     if (mine.length) copyOf(root, folder);
     for (const mistake of mine) {
       if (tried === most) break;
@@ -466,8 +468,9 @@ async function main(argv, root = process.cwd()) {
       tried += 1;
       answered.add(file);
       count(verdict);
-      const line = `${verdict}  ${file}:${mistake.line}  ${mistake.what}`;
-      console.log(by ? `${line}  (${by})` : line);
+      const which = `${verdict}  ${file}:${mistake.line}  ${mistake.what}`;
+      const line = by ? `${which}  (${by})` : which;
+      console.log(line);
       if (verdict === "SURVIVED") survived.push(line);
     }
   } finally {
