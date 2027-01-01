@@ -230,6 +230,16 @@ describe("each lint rule catches its mistake", () => {
       ["src/page/page.ts", "../../page/built/page.bin", true, eslint],
       ["src/core/core.ts", "../../../screens/week/grid.ts", false, eslint],
       ["src/core/core.ts", "../../../core/target/engine.wasm", true, eslint],
+      ["app/ai/week.ts", "../door/door.ts", true, eslint],
+      ["app/ai/week.ts", "../door/shared/here.ts", true, eslint],
+      ["app/ai/week.ts", "../door/../core/core.ts", false, eslint],
+      ["app/ai/week.ts", "../../../screens/week/names.ts", true, eslint],
+      ["app/ai/week.ts", "./answer.ts", true, eslint],
+      ["app/ai/week.ts", "../core/core.ts", false, eslint],
+      ["app/ai/week.ts", "../../src/core/core.ts", false, eslint],
+      ["app/ai/week.ts", "../../../core/target/engine.wasm", false, eslint],
+      ["app/ai/week.ts", "../../../connect/common.js", false, eslint],
+      ["app/ai/week.ts", "c/schema", false, eslint],
       ["../screens/setup/setup.ts", "../week/grid.ts", false, screensEslint],
       ["../screens/setup/setup.ts", "../records/web.ts", false, screensEslint],
       [
@@ -444,6 +454,16 @@ describe("each lint rule catches its mistake", () => {
       // A file the lint can't read reports no rule at all, which would pass as allowed.
       assert.ok(!rules.includes(null), `${file} was read`);
       assert.equal(!rules.includes(REFUSED), allowed, `${file} uses ${from}`);
+    }
+  });
+
+  it("app/ai asks for nothing while running, nor for a type round the rule on imports", async () => {
+    for (const code of [
+      'export const a = await import("../core/core.ts");',
+      'export type A = typeof import("../core/core.ts");'
+    ]) {
+      const rules = await rulesFor(code, path.join(FOLDER, "app/ai/week.ts"));
+      assert.ok(rules.includes("no-restricted-syntax"), code);
     }
   });
 

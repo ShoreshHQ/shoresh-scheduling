@@ -7,7 +7,7 @@ import type { Sheet, SheetCamper } from "./choices-sheet.ts";
 import { cut, isBlank } from "./choices-merge.ts";
 import type { ElectiveRun } from "../shared/elective-rows.ts";
 import { FINAL, runsOn } from "../elective-run.ts";
-import { refusalFromServer } from "../shared/errors.ts";
+import { changedFromServer, refusalFromServer } from "../shared/errors.ts";
 import { draftOf, SCHEDULES, type Schedule } from "../shared/schedules.ts";
 import type { FullSetup } from "../shared/setup-rows.ts";
 import { newId } from "../shared/setup-edit.ts";
@@ -155,7 +155,7 @@ export function refuseUnlessOpen(
     );
   }
   if ((run?.revision ?? null) !== runRevision) {
-    throw refusalFromServer(
+    throw changedFromServer(
       "These seats have changed since you started. Choose the file again to see them."
     );
   }

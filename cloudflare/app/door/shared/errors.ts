@@ -6,6 +6,8 @@ import type {
 
 export interface FromServer {
   readonly ok: false;
+  /** What kind of failure it is (Apex FailureKind), for who answers anything but a screen: a screen reads the rest. */
+  readonly kind: Failure["kind"];
   readonly status: number;
   readonly statusText: string;
   readonly headers: object;
@@ -21,8 +23,13 @@ export interface FromServer {
  * Shoresh's own no, in its own words: the request threw, so nothing was done. `where`: for whoever
  * looks into it, never shown.
  */
-export const refusalFromServer = (message: string, where = ""): FromServer => ({
+export const refusalFromServer = (
+  message: string,
+  where = "",
+  kind: FromServer["kind"] = "refused"
+): FromServer => ({
   ok: false,
+  kind,
   status: 500,
   statusText: "Server Error",
   headers: {},
@@ -42,6 +49,9 @@ export const stillUsed = (): FromServer =>
 /** ScheduleDaySaves.CHANGED_SINCE. */
 export const CHANGED_SINCE =
   "Someone else changed this schedule since you opened it. Open it again to see their changes, then make yours.";
+/** Someone else's change since a person looked (Apex ChangedSinceException): nothing was done. */
+export const changedFromServer = (message: string = CHANGED_SINCE) =>
+  refusalFromServer(message, "", "changedSince");
 /** GeneratedFrames.unreadable. */
 export const UNREADABLE =
   "That change could not be read. Reload the page and try again.";
@@ -75,6 +85,7 @@ export function refuseTheRest(
 /** No reply came: it may or may not have been done, so there is no exception to name. */
 export const NO_REPLY: FromServer = {
   ok: false,
+  kind: "noAnswer",
   status: 0,
   statusText: "",
   headers: {},
@@ -92,11 +103,15 @@ export function thrown(failure: Failure): FromServer {
         [failure.problem.says, failure.problem.field ?? ""].join(" ")
       );
     case "changedSince":
-      return refusalFromServer(
+      return changedFromServer(
         "Someone else changed this since you opened it. Reload the page to see it."
       );
     case "unexplained":
-      return refusalFromServer("That didn't work. Try again.");
+      return refusalFromServer(
+        "That didn't work. Try again.",
+        failure.code ?? "",
+        "unexplained"
+      );
     case "noAnswer":
       return NO_REPLY;
   }

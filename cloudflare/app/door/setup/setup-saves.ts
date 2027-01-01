@@ -7,7 +7,11 @@ import { setupKind } from "c/setupKinds";
 import { locationTypeRefusal } from "../../../../screens/setup/locations.ts";
 import type { Sent } from "../shared/calls.ts";
 import type { CampInTab } from "../shared/camp.ts";
-import { refusalFromServer, refuseTheRest } from "../shared/errors.ts";
+import {
+  changedFromServer,
+  refusalFromServer,
+  refuseTheRest
+} from "../shared/errors.ts";
 import { nameCamp, newSeason } from "./seasons.ts";
 import {
   asRecord,
@@ -302,7 +306,7 @@ function splitAround(
       item.timeBlock !== (first.seenTimeBlock ?? null) ||
       (item.length ?? 1) !== first.seenLength
     ) {
-      throw refusalFromServer(
+      throw changedFromServer(
         `"${item.name}" was changed by someone else since you saw it. Nothing was saved. Reload the page.`
       );
     }

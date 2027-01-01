@@ -9,7 +9,7 @@ import type {
   SeasonSetup
 } from "../../../../screens/records/setup.ts";
 import { OPEN_SEASON, type CampInTab } from "./camp.ts";
-import { refusalFromServer, thrown } from "./errors.ts";
+import { changedFromServer, refusalFromServer, thrown } from "./errors.ts";
 import { askerOf, type Ask } from "./learned-core.ts";
 import { labelsOf, TERMS } from "./words.ts";
 
@@ -50,7 +50,7 @@ function changedSentence(moved: readonly Moved[]): string {
 function refusal(failure: Failure): never {
   const { problem } = failure;
   if (failure.kind === "changedSince" && Array.isArray(problem?.["words"])) {
-    throw refusalFromServer(changedSentence(problem["words"] as Moved[]));
+    throw changedFromServer(changedSentence(problem["words"] as Moved[]));
   }
   if (problem?.says === "bothWords") {
     const term = String(problem["term"]);

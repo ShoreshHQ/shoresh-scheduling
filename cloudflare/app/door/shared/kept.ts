@@ -138,7 +138,7 @@ const isWholeCamp = ({
 /** A made-up camp's file: the camp, and the families' rows it starts with (its campers, say). */
 export const campFile = record({ camp: keptCamp, rows });
 
-/** A shelf that knows why says so itself (web-shelf.ts). */
+/** A shelf that knows why says so itself (web-shelf.ts): no reply came, or someone saved first. */
 export const isSaid = (error: unknown): error is FromServer =>
   typeof error === "object" && error !== null && "body" in error;
 
@@ -281,6 +281,13 @@ export class KeptInTab {
   get rows(): readonly KeptRow[] {
     this.#refuseIfStopped();
     return [...this.#rows.values()];
+  }
+
+  /** All of it, as a shelf would have it. */
+  get asHeld(): NonNullable<Shelf["had"]> {
+    this.#refuseIfStopped();
+    const { camp, made } = this.#now;
+    return { file: this.#file, camp, rows: [...made.values()] };
   }
 
   /** How many times anything changed here: the same twice, and nothing has changed between. */

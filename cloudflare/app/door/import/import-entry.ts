@@ -5,7 +5,11 @@
  */
 import { FIELD } from "c/schema";
 import { WEEKDAYS } from "../../../../screens/setup/weekdays.ts";
-import { refusalFromServer, type FromServer } from "../shared/errors.ts";
+import {
+  changedFromServer,
+  type FromServer,
+  refusalFromServer
+} from "../shared/errors.ts";
 import {
   asRecord,
   changesIn,
@@ -28,7 +32,7 @@ import type { Words } from "../shared/words.ts";
 
 /** ImportSeen.CHANGED: the screen knows it by its first words, and reads the setup again. */
 export const changedSince = (): FromServer =>
-  refusalFromServer(
+  changedFromServer(
     "Changed by someone else since you opened the file: the review now shows the setup as it is. Look it over and save again."
   );
 

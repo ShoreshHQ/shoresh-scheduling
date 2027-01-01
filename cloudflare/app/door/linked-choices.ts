@@ -20,7 +20,12 @@ import {
   type Period
 } from "./shared/elective-rows.ts";
 import { byText } from "./elective-run.ts";
-import { refusalFromServer, thrown, type FromServer } from "./shared/errors.ts";
+import {
+  changedFromServer,
+  type FromServer,
+  refusalFromServer,
+  thrown
+} from "./shared/errors.ts";
 import type { Here, Row } from "./shared/here.ts";
 import { notSent, refuseArchived } from "./seat-checks.ts";
 import { newId } from "./shared/setup-edit.ts";
@@ -218,7 +223,7 @@ function refuseChanged(edit: Edit, choice: LinkedChoice): void {
       : [])
   ];
   if (now.length > 0) {
-    throw refusalFromServer(
+    throw changedFromServer(
       `Changed by someone else since you opened it: ${now.join("; ")}.`
     );
   }

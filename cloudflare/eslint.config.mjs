@@ -161,6 +161,15 @@ const FOLDERS = {
     SCREENS_SHORT
   ],
   "screens/seats/**": [SCREENS_SHORT],
+  // An AI's way in finds, asks and answers; every rule of scheduling is behind the door it calls.
+  "app/ai/**": [
+    {
+      regex:
+        "^(?!\\./[^/]+$|\\.\\./door/([^/.]+/)?[^/]+$|(\\.\\./){3}screens/)",
+      message:
+        "app/ai uses only app/door and screens: it holds no rule of its own."
+    }
+  ],
   "src/log.ts": [
     { regex: "^\\./", message: "log.ts uses nothing else in src." },
     NO_ENGINE
@@ -319,6 +328,13 @@ export default defineConfig([
     files: ["app/test/last-year.test.ts"],
     rules: {
       "no-restricted-syntax": ["error", LATE_START, ...PHONE_WAYS]
+    }
+  },
+  {
+    // Nor by asking for it while running, or naming its types another way round the rule on imports.
+    files: ["app/ai/**"],
+    rules: {
+      "no-restricted-syntax": ["error", "ImportExpression", "TSImportType"]
     }
   },
   ...Object.entries(FOLDERS).map(([files, rule]) => ({

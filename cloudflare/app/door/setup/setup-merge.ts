@@ -2,7 +2,11 @@
 import { FIELD } from "c/schema";
 import type { Sent } from "../shared/calls.ts";
 import type { CampInTab } from "../shared/camp.ts";
-import { refusalFromServer, refuseTheRest } from "../shared/errors.ts";
+import {
+  changedFromServer,
+  refusalFromServer,
+  refuseTheRest
+} from "../shared/errors.ts";
 import { asRecord, comparable, named, type Row } from "../shared/fields.ts";
 import { cantSave, changing } from "../shared/setup-edit.ts";
 import { setupWordsOf, type Words } from "../shared/words.ts";
@@ -53,7 +57,7 @@ export async function mergeLocations(
         });
       });
       if (changed.length > 0) {
-        throw refusalFromServer(
+        throw changedFromServer(
           `Changed by someone else since you opened it: ${changed.map(({ name }) => `"${name}"`).join(", ")}. These ${words.pIn("Location")} show as they are now.`
         );
       }

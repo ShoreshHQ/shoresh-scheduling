@@ -10,7 +10,11 @@ import type { CampInTab, KeptRow } from "./shared/camp.ts";
 import { answerOf } from "./elective-core.ts";
 import { byText, FINAL, runsOn, sha256 } from "./elective-run.ts";
 import type { ElectiveRun } from "./shared/elective-rows.ts";
-import { refusalFromServer, shownAfter } from "./shared/errors.ts";
+import {
+  changedFromServer,
+  refusalFromServer,
+  shownAfter
+} from "./shared/errors.ts";
 import type { Built, Here, Row } from "./shared/here.ts";
 import { goingWith } from "./shared/kept-kinds.ts";
 import { by } from "./shared/order.ts";
@@ -269,7 +273,7 @@ export async function clearElectives(
   await keepLooked(camp, async () => {
     const now = await readSeason(here, seasonId);
     if (now.stamp !== stamp) {
-      throw refusalFromServer(
+      throw changedFromServer(
         "Something changed since this was drawn. Look again, then clear."
       );
     }

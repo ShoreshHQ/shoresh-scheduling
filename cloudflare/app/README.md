@@ -19,6 +19,9 @@ What Salesforce would supply, and who does here:
   answer a call, add it to its file. What those files use is in `door/`'s folders, one per feature, and
   `door/shared/`; the elective seats' own files are still at the top. One not answered yet says "That isn't here yet.", and its name is in
   the console.
+- **A person's own AI:** `ai/`, used by tests alone so far: the AI connector's addresses (`connect/`) answered over
+  a camp through the same `door/`. To answer another, give it a file and a line in `ai/place.ts`, and a case
+  and a refusal in `../test/ai-cases.ts`.
 - **The camp:** `door/shared/camp.ts` keeps it in the tab, in the store every camp uses
   (`../../screens/records/camp-in-browser.ts`), which has every rule and refusal. A visitor's camps are the size of
   real ones, about 150 and 300 campers a week for 8 weeks: a short table each (`camps/small.ts`,
@@ -276,7 +279,7 @@ A season holds at most 10 weeks here (`PREVIEW_WEEKS` in `door/shared/camp.ts`, 
 
 ## A camp of its own
 
-Whoever opens a camp says how it is kept (`Keeping`, `door/shared/kept.ts`). No page opens one of its own yet. Such a camp starts with no season and asks for no camp file, has no week limit, and when any of its records can't be read it refuses every call ("This camp's records can't be read, so nothing was changed.") and writes and clears nothing. The preview does as before: its file, 10 weeks, and it starts again. The tab's own shelf (`door/shared/shelf.ts`) is the preview's: it replaces what it can't decrypt, so a camp of its own needs a shelf that leaves that where it is and says `isLost`. A shelf that keeps nothing (`isForgetful`) is refused as the camp is opened. Records that hold campers, elective runs or schedules but no camp count as unreadable; a shelf that loses a camp record with no such rows beside it can't be told from a new camp here, so it has to say `isLost` itself.
+Whoever opens a camp says how it is kept (`Keeping`, `door/shared/kept.ts`). A camp's own site opens one of its own (`page/camp-start.ts`), and so does an AI's copy of it (`ai/in-memory.ts`). Such a camp starts with no season and asks for no camp file, has no week limit, and when any of its records can't be read it refuses every call ("This camp's records can't be read, so nothing was changed.") and writes and clears nothing. The preview does as before: its file, 10 weeks, and it starts again. The tab's own shelf (`door/shared/shelf.ts`) is the preview's: it replaces what it can't decrypt, so a camp of its own needs a shelf that leaves that where it is and says `isLost`. A shelf that keeps nothing (`isForgetful`) is refused as the camp is opened. Records that hold campers, elective runs or schedules but no camp count as unreadable; a shelf that loses a camp record with no such rows beside it can't be told from a new camp here, so it has to say `isLost` itself.
 
 ## Buttons that still lead nowhere
 

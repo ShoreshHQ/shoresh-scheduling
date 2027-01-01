@@ -2,7 +2,11 @@
 import { weeksToFill } from "../../../../screens/setup/weeks.ts";
 import type { Sent } from "../shared/calls.ts";
 import type { CampInTab } from "../shared/camp.ts";
-import { refusalFromServer, refuseTheRest } from "../shared/errors.ts";
+import {
+  changedFromServer,
+  refusalFromServer,
+  refuseTheRest
+} from "../shared/errors.ts";
 import { changing, newId } from "../shared/setup-edit.ts";
 
 /** SeasonWeeks.fillFromSeasonDates */
@@ -73,7 +77,7 @@ export async function putWeeksBack(camp: CampInTab, sent: Sent): Promise<null> {
       }
     }
     if (changed.length > 0) {
-      throw refusalFromServer(
+      throw changedFromServer(
         `Changed by someone else since you opened it: ${changed.join("; ")}. Nothing was put back.`
       );
     }
