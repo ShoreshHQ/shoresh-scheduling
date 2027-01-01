@@ -302,8 +302,9 @@ describe("CI-15: what is never published", () => {
 describe("a batch while the last ones were slow (pace.js)", () => {
   it("is not pushed until its text says what is done about it", () => {
     passes({ parts: [] });
-    const runs = Array.from({ length: 3 }, () => ({
-      head_branch: "batch/y",
+    const runs = Array.from({ length: 3 }, (_, i) => ({
+      head_branch: `batch/y${i}`,
+      run_attempt: 1,
       run_started_at: "2027-01-01T10:00:00Z",
       updated_at: "2027-01-01T11:00:00Z"
     }));
