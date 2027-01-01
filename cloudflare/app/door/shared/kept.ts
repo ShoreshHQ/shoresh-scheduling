@@ -548,8 +548,9 @@ export class KeptInTab {
     } catch (error) {
       const why = notKept(error);
       for (const one of this.#under) {
-        // Something of it may be written and this may be its own too: neither done nor not done is true.
-        one.why = one.hasWritten ? NO_REPLY : why;
+        const isItsOwn = by.length === 1 && by[0] === one;
+        // Something of it may be written and this may be another's: neither done nor not done is known.
+        one.why = one.hasWritten && !isItsOwn ? NO_REPLY : why;
       }
       this.#now = this.#written;
       this.#rows = this.#withStart(this.#now);

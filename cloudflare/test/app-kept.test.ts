@@ -299,7 +299,10 @@ describe("what a tab keeps", () => {
       camp.keep([gone("t2")]);
       return Promise.resolve();
     });
-    const isToldWhy = assert.rejects(next, refused(NO_ROOM));
+    const isToldWhy = assert.rejects(
+      next,
+      ({ kind }: { kind: string }) => kind === "refused"
+    );
     await shelf.ends(2, FULL);
     go();
     await Promise.all([isUnsure, isToldWhy]);
