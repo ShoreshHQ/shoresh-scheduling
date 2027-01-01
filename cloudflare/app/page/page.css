@@ -793,21 +793,23 @@ body:has(.slds-modal) .toasts {
   background: currentcolor;
 }
 
-/* All sent, or an amount that can't be told: a short piece goes to and fro and claims none. */
+/* All sent, or an amount that can't be told: stripes along the whole edge move and claim none. */
 :is([data-saying], .saving-bar):is(
     [data-sent="all"],
     [data-sent="some"]
   )::before {
-  width: 30%;
-  animation: saving-waits 1.2s ease-in-out infinite alternate;
+  width: 100%;
+  background: repeating-linear-gradient(
+    90deg,
+    currentcolor 0 8px,
+    transparent 8px 16px
+  );
+  animation: saving-waits 0.8s linear infinite;
 }
 
 @keyframes saving-waits {
-  from {
-    left: 0;
-  }
   to {
-    left: 70%;
+    background-position-x: 16px;
   }
 }
 
@@ -885,13 +887,7 @@ body[data-seats="coming"] c-roots [data-card="electiveSeats"] svg {
       [data-sent="all"],
       [data-sent="some"]
     )::before {
-    width: 100%;
     animation: none;
-    background: repeating-linear-gradient(
-      90deg,
-      currentcolor 0 8px,
-      transparent 8px 16px
-    );
   }
 }
 

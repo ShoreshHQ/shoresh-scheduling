@@ -4,7 +4,7 @@
  * Times and memory are `npm run camp:measure`'s.
  */
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+import { after, before, describe, it, type TestContext } from "node:test";
 import type { KeptCampRow } from "../../screens/records/kept-camp.ts";
 import type { KeptCamp } from "../../screens/records/setup-in-memory.ts";
 import { dayLimitSays } from "../../screens/records/not-sent.ts";
@@ -19,6 +19,7 @@ import { SCHEDULER } from "../local/server.ts";
 import { startPlace, type Place } from "./place.ts";
 
 const web = await import("../app/door/web-shelf.ts");
+const { NO_REPLY } = await import("../app/door/shared/errors.ts");
 
 let place: Place;
 before(async () => {
@@ -486,6 +487,151 @@ describe("what the page is told while a camp in pieces opens", () => {
     );
     assert.equal(shares.at(-1), 1);
     assert.ok(came >= shares.length, String(came));
+  });
+});
+
+/**
+ * A browser's sending of a large save: it arrives, its answer is lost, and the sign-in has ended by
+ * then, so that everything after is sent on to it.
+ */
+function losesThenSignedOut(t: TestContext, local: LocalCamp) {
+  const browser = { isOut: false, sends: 0, arrivedAs: "" };
+  class Loses extends EventTarget {
+    readonly upload = new EventTarget();
+    responseURL = "";
+    responseText = "";
+    status = 0;
+    #to = "";
+    open(_method: string, to: string): void {
+      this.#to = to;
+    }
+    setRequestHeader(): void {}
+    abort(): void {}
+    /** The first answer is lost; signed in again, what is sent is answered. */
+    send(body: Uint8Array<ArrayBuffer>): void {
+      browser.sends += 1;
+      const isLost = browser.sends === 1;
+      browser.isOut ||= isLost;
+      void local
+        .send(this.#to, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body
+        })
+        .then(async (response) => {
+          const text = await response.text();
+          browser.arrivedAs ||= text;
+          Object.assign(this, {
+            responseURL: this.#to,
+            responseText: text,
+            status: response.status
+          });
+          this.dispatchEvent(new Event(isLost ? "error" : "load"));
+        });
+    }
+  }
+  Object.assign(globalThis, {
+    XMLHttpRequest: Loses,
+    location: new URL(place.server().url)
+  });
+  t.after(() => {
+    Reflect.deleteProperty(globalThis, "XMLHttpRequest");
+    Reflect.deleteProperty(globalThis, "location");
+  });
+  const real = globalThis.fetch;
+  t.mock.method(globalThis, "fetch", (url: string, init?: RequestInit) => {
+    // What `local.send` asks of the server itself.
+    if (new Headers(init?.headers).has("x-local-camp")) {
+      return real(url, init);
+    }
+    return browser.isOut
+      ? Promise.resolve({ type: "opaqueredirect", status: 0 })
+      : local.send(url, init);
+  });
+  return browser;
+}
+
+describe("a large save whose answer was lost as the sign-in ended", () => {
+  const text = (): string =>
+    Array.from({ length: 5000 }, () => crypto.randomUUID()).join("");
+  const opened = async (
+    t: TestContext,
+    signsIn: boolean
+  ): Promise<{
+    shelf: Shelf;
+    local: LocalCamp;
+    asked: string[];
+    browser: { readonly arrivedAs: string };
+    save: () => Promise<void>;
+  }> => {
+    const local = place.camp();
+    const browser = losesThenSignedOut(t, local);
+    const asked: string[] = [];
+    const shelf = await web.openWebShelf(
+      place.server().url,
+      undefined,
+      (_isStillOut, of) => {
+        asked.push(of);
+        browser.isOut = !signsIn;
+        return Promise.resolve(signsIn);
+      },
+      {
+        arrived: () => undefined,
+        part: () => undefined,
+        named: () => undefined,
+        saving: () => ({ sent: () => undefined, done: () => undefined })
+      }
+    );
+    const row = { id: "import-1", text: text() };
+    return {
+      shelf,
+      local,
+      asked,
+      browser,
+      save: () =>
+        shelf.keep({
+          camp: null,
+          isCampNew: false,
+          rows: [{ kind: "importFiles", id: row.id, row }],
+          file: null,
+          all: () => []
+        })
+    };
+  };
+  /** The camp is as that first sending left it: arrived, and done once. */
+  const isThereOnce = async (
+    local: LocalCamp,
+    arrivedAs: string
+  ): Promise<void> => {
+    const reply = await local.send(`${place.server().url}/camp/read`, {
+      method: "POST",
+      body: JSON.stringify({ what: "camp" })
+    });
+    const { answer } = (await reply.json()) as {
+      answer: { revision: number; rows: { id: string }[] };
+    };
+    const first = JSON.parse(arrivedAs) as { answer: { revision: number } };
+    assert.equal(answer.revision, first.answer.revision);
+    assert.equal(answer.rows.filter(({ id }) => id === "import-1").length, 1);
+  };
+
+  it("is never said not to be saved, and once signed in is there once", async (t) => {
+    const { local, asked, browser, save: keep } = await opened(t, true);
+    await keep();
+    assert.deepEqual(asked, ["unsure"]);
+    await isThereOnce(local, browser.arrivedAs);
+  });
+
+  it("is said not to be known when they won't sign in, and is there", async (t) => {
+    const { local, asked, browser, save: keep } = await opened(t, false);
+    await assert.rejects(keep(), (error) => {
+      // The shape every screen words as "can't tell whether it was saved".
+      assert.equal((error as FromServer).body.message, NO_REPLY.body.message);
+      return true;
+    });
+    assert.deepEqual(asked, ["unsure"]);
+    t.mock.restoreAll();
+    await isThereOnce(local, browser.arrivedAs);
   });
 });
 

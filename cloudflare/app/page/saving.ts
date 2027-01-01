@@ -75,6 +75,19 @@ export function savingOn(page: Document): () => Saving {
     },
     true
   );
+  // Anything done since a press, and that press isn't what started the next save: Enter in a field
+  // saves by itself. A key that presses a button does so after this.
+  const since = (event: Event): void => {
+    const onButton = event
+      .composedPath()
+      .some((one) => one instanceof HTMLButtonElement);
+    if (event.type !== "click" || !onButton) {
+      pressed = null;
+    }
+  };
+  for (const type of ["keydown", "input", "click"]) {
+    page.addEventListener(type, since, true);
+  }
 
   /** Shows it on the button, or along the top of the window when the button has gone. */
   function show(by: Pressed | null): {

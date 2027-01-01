@@ -624,7 +624,9 @@ export async function openWebShelf(
           return one;
         }
         sent.wasUnanswered = true;
-        return ask("camp/save", body, told);
+        // Sent again without being watched go, so that a sign-in that ended is seen (web.ts).
+        saving?.sent(null, 0);
+        return ask("camp/save", body);
       },
       () => (sent.wasUnanswered ? "unsure" : "unsaved")
     );

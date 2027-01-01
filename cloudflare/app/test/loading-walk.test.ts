@@ -243,6 +243,44 @@ describe("a save on a camp's own site, walked", () => {
     );
   });
 
+  it("shows on no button a save that no button started", () => {
+    const save = held();
+    let isHolding = false;
+    return chrome.walked(
+      DESK,
+      async (page) => {
+        await begun(page);
+        await menuGo(page, "programs");
+        const name = page.locator(
+          '[data-screen="programs"]:visible tr[data-row] input'
+        );
+        await name.first().waitFor();
+        // Pressed a moment before, and saves nothing.
+        await page.getByText("Download This List").first().click();
+        isHolding = true;
+        await name.last().fill("Day Camp");
+        await name.last().press("Enter");
+        await page.locator(".saving-bar").waitFor({ state: "attached" });
+        assert.equal(await page.locator("[data-saying]").count(), 0);
+        save.letGo();
+        await page.locator(".saving-bar").waitFor({ state: "detached" });
+      },
+      {
+        at: "",
+        start: async (page) => {
+          await signedIn(page);
+          await page.route("**/camp/save", async (route) => {
+            if (isHolding) {
+              await save.route(route);
+            } else {
+              await route.continue();
+            }
+          });
+        }
+      }
+    );
+  });
+
   for (const size of WIDTHS) {
     const width = String(size.width);
     it(`says it is importing while an Import is sent: ${width}`, () => {

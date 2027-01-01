@@ -117,13 +117,11 @@ async function asItComes(
   }
 }
 
-/** How long is given to tell a sign-in that ended from a line that dropped. */
-const PROBE_MS = 10_000;
-
 /**
  * Sends as `fetch` can't: telling how much has gone. It can't tell of a sign-in that ended, as `fetch`
- * can, since it follows the redirect and fails at the sign-in's own site: so when it fails, the camp is
- * asked who is signed in, and the answer to that says.
+ * can: it follows the redirect and fails at the sign-in's own site, as it does when the line drops. So
+ * a failure here is no answer, whatever the reason, and what was sent may have arrived. The same save
+ * sent again goes by `fetch` (web-shelf.ts), which sees the redirect itself.
  */
 function sendsTelling(
   url: string,
@@ -164,22 +162,7 @@ function sendsTelling(
     });
     request.addEventListener("error", () => {
       done();
-      const lost = new TypeError("the camp wasn't reached");
-      fetch(new URL("../me", new URL(url, location.href)), {
-        redirect: "manual",
-        signal: AbortSignal.timeout(PROBE_MS)
-      }).then(
-        (probe) => {
-          if (isSentToSignIn(probe)) {
-            resolve(sentAway);
-          } else {
-            reject(lost);
-          }
-        },
-        () => {
-          reject(lost);
-        }
-      );
+      reject(new TypeError("the camp wasn't reached"));
     });
     signal?.addEventListener("abort", stop);
     request.send((init.body ?? null) as XMLHttpRequestBodyInit | null);
@@ -213,7 +196,8 @@ export function asking(base: string, send: Send = browserSends) {
           redirect: "manual",
           signal: quiet?.signal ?? AbortSignal.timeout(waitFor(asText))
         },
-        onSent
+        // Only what takes more than a second on a slow line is watched going.
+        sent.length > SLOW_LINE_BYTES ? onSent : undefined
       );
       if (isSentToSignIn(response)) {
         return refused("signInNeeded");
