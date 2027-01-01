@@ -420,6 +420,37 @@ const itsOwnCamp: Plugin = {
     id === "./made-up.ts" ? path.join(HERE, "words/not-made-up.ts") : null
 };
 
+/**
+ * A camp's own page is at its site's front, where a preview camp's page is one folder in: so its files
+ * and the camp's addresses are beside it. One folder up would leave a site that lives under a path.
+ */
+const BESIDE_THE_PAGE: readonly (readonly [string, string, string])[] = [
+  [path.join(HERE, "page/assets.ts"), "`../v/", "`v/"],
+  [
+    path.join(HERE, "page/camp-start.ts"),
+    'openWebShelf("..")',
+    'openWebShelf(".")'
+  ]
+];
+const fromTheFront: Plugin = {
+  name: "from the front",
+  transform(code, id) {
+    // Salesforce's resources, whose addresses are made as the build runs.
+    if (id.startsWith("\0@salesforce/resourceUrl/")) {
+      return code.replace(ASSETS, `v/${BUILD_ID}/`);
+    }
+    const swap = BESIDE_THE_PAGE.find(([file]) => file === id);
+    if (swap === undefined) {
+      return null;
+    }
+    const [, from, to] = swap;
+    if (code.split(from).length !== 2) {
+      this.error(`${id} no longer has, once: ${from}`);
+    }
+    return code.replace(from, to);
+  }
+};
+
 /** The html of a screen, without the parts this page draws itself. */
 export function cutFrom(file: string, html: string): string {
   return CUT.filter((cut) => cut.html === file).reduce((now, { mark, by }) => {
@@ -701,18 +732,18 @@ const named = (
     : content;
 
 /**
- * The app on a camp's own site, by its addresses inside the site: its one page at `/app/`, and in
+ * The app on a camp's own site, by its addresses inside the site: its one page at `/`, and in
  * `/v/<build>/` the files that page asks for. No choice of camps and no made-up camp's file. The
  * Worker carries these and gives each out only after sign-in (../build/carried.ts).
  */
 export async function campSite(): Promise<
   ReadonlyMap<string, string | Uint8Array>
 > {
-  const { kept } = await appFiles("camp-start.ts", [itsOwnCamp]);
+  const { kept } = await appFiles("camp-start.ts", [itsOwnCamp, fromTheFront]);
   const id = nameOf(kept);
   const page = text(path.join(HERE, "page/camp.html"));
   return new Map([
-    ["/app/", named(page, "index.html", id)],
+    ["/", named(page, "index.html", id)],
     ...[...kept].map(([file, content]): [string, string | Uint8Array] => [
       `/v/${id}/${file.split(path.sep).join("/")}`,
       named(content, file, id)

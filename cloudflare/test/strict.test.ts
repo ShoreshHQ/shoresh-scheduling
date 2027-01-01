@@ -185,9 +185,9 @@ describe("each lint rule catches its mistake", () => {
       'export const a = await import("../local/program.ts");'
     ];
     for (const file of [
-      "test/page.test.ts",
+      "test/app-front.test.ts",
       "test/place.ts",
-      "bench/page.ts"
+      "bench/measure.ts"
     ]) {
       for (const code of starts) {
         const rules = await rulesFor(code, path.join(FOLDER, file));

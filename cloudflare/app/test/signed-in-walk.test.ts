@@ -56,7 +56,7 @@ async function begin(page: Page): Promise<void> {
 
 describe("the app on a camp's own site, walked", () => {
   const chrome = useChrome(signedIn);
-  const at = "app/";
+  const at = "";
 
   it("opens Roots, reads a workbook and builds a week", () =>
     chrome.walked(
@@ -112,7 +112,7 @@ describe("the app on a camp's own site, walked", () => {
 // A server of its own: its camp is not begun, whatever the walk above made.
 describe("a camp's own site whose record is missing, walked", () => {
   const chrome = useChrome(signedIn);
-  const at = "app/";
+  const at = "";
 
   it("at its narrowest, says it can't read its records rather than start again", () =>
     chrome.walked(
@@ -168,5 +168,36 @@ describe("a camp's own site whose record is missing, walked", () => {
           () => "This camp's records can't be read. They are left as is."
         )
       }
+    ));
+});
+
+// A server of its own, for a camp named with what a page could take for its own markup.
+describe("a camp's own site with markup in a name, walked", () => {
+  const chrome = useChrome(signedIn);
+  const name = "<img src=x onerror=ran()><b>Maple</b>&amp;";
+
+  it("shows the name just as typed, and makes none of it part of the page", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        await notBegun(page);
+        await page.locator('[data-id="camp-name"] input').fill(name);
+        await page.getByRole("button", { name: "Create camp" }).click();
+        await page.locator('[data-field="name"] input').fill("Summer 2026");
+        await page.locator('[data-field="start"] input').fill("2026-06-22");
+        await page.locator('[data-field="end"] input').fill("2026-07-03");
+        await page.getByRole("button", { name: /^Create/ }).click();
+        await page.locator('c-roots [data-screen="import"]').first().waitFor();
+        // Read back from the camp's own records, as the next person meets it.
+        await page.reload();
+        await page.locator('c-roots [data-screen="import"]').first().waitFor();
+        assert.equal(
+          await page.locator('span[data-id="camp-name"]').innerText(),
+          name
+        );
+        assert.equal(await page.locator('img[src="x"]').count(), 0);
+        assert.equal(await page.locator("b", { hasText: "Maple" }).count(), 0);
+      },
+      { at: "", campWords: [name, "Maple"] }
     ));
 });

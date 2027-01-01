@@ -30,7 +30,7 @@ function replyWith(file: PageFile): (request: Request) => Response {
   return (request) => {
     const { pathname, search } = new URL(request.url);
     if (isPage(file.address) && !pathname.endsWith("/")) {
-      // At /try or /app the page's own files would be looked for beside it, not inside it.
+      // At /try the page's own files would be looked for beside it, not inside it.
       return new Response(null, {
         status: 302,
         headers: {

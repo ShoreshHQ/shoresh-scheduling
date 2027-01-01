@@ -22,17 +22,7 @@ const OTHERS = {
   "permissions-policy":
     "camera=(), geolocation=(), microphone=(), payment=(), usb=()"
 };
-const TYPES: Readonly<Record<string, string>> = {
-  "/": "text/html; charset=utf-8",
-  "/page.css": "text/css; charset=utf-8",
-  "/page.js": "text/javascript; charset=utf-8",
-  "/core-worker.js": "text/javascript; charset=utf-8",
-  "/engine.wasm": "application/wasm",
-  "/files/OFL-Inter.txt": "text/plain; charset=utf-8",
-  "/files/OFL-JetBrainsMono.txt": "text/plain; charset=utf-8"
-};
-
-/** The whole app's files (/app/, /v/<build>/), by how their names end. */
+/** The page is at /, its files in /v/<build>/: what each is, by how its address ends. */
 const BY_END: Readonly<Record<string, string>> = {
   "/": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -45,9 +35,6 @@ const BY_END: Readonly<Record<string, string>> = {
 };
 
 function typeOf(address: string): string {
-  if (!/^\/(?:app\/$|v\/)/.test(address)) {
-    return TYPES[address] ?? "font/woff2";
-  }
   return BY_END[/(?:\/|\.\w+)$/.exec(address)?.[0] ?? ""] ?? "no such kind";
 }
 
@@ -83,7 +70,7 @@ for (const basePath of ["/", "/try"]) {
     };
 
     it("each comes whole, with its type and the policy; the page is never kept, its files only to be asked about again", async () => {
-      assert.ok(files().length > Object.keys(TYPES).length);
+      assert.ok(files().length > 10);
       for (const { address, body } of files()) {
         const got = await get(address, as("scheduler@camp.example"));
         assert.equal(got.status, 200, address);
@@ -162,7 +149,10 @@ for (const basePath of ["/", "/try"]) {
     });
 
     it("can only be asked for, never sent to", async () => {
-      const got = await fetch(`${server.url}${base}/page.js`, {
+      const [script = ""] = files()
+        .map(({ address }) => address)
+        .filter((address) => address.endsWith(".js"));
+      const got = await fetch(`${server.url}${base}${script}`, {
         method: "POST",
         headers: server.headers,
         body: "{}"
@@ -171,24 +161,18 @@ for (const basePath of ["/", "/try"]) {
       assert.equal(got.headers.get("allow"), "GET");
     });
 
-    it("the address without its last / goes to the one with it, once signed in", async () => {
-      if (base === "") {
-        const app = await get("/app?week=w", server.headers);
-        assert.equal(app.status, 302);
-        assert.equal(app.headers.get("location"), "/app/?week=w");
-        assert.equal((await get("/app")).status, 403);
-        return;
+    it(
+      "the address without its last / goes to the one with it, once signed in",
+      { skip: base === "" && "a site's own / has no such address" },
+      async () => {
+        const out = await get("?week=w");
+        assert.equal(out.status, 403);
+        const got = await get("?week=w", server.headers);
+        assert.equal(got.status, 302);
+        assert.equal(got.headers.get("location"), "/try/?week=w");
+        assert.equal(got.headers.get("cache-control"), "no-store");
       }
-      const app = await get("/app?week=w", server.headers);
-      assert.equal(app.status, 302);
-      assert.equal(app.headers.get("location"), "/try/app/?week=w");
-      const out = await get("?week=w");
-      assert.equal(out.status, 403);
-      const got = await get("?week=w", server.headers);
-      assert.equal(got.status, 302);
-      assert.equal(got.headers.get("location"), "/try/?week=w");
-      assert.equal(got.headers.get("cache-control"), "no-store");
-    });
+    );
   });
 }
 
