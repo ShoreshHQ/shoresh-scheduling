@@ -241,16 +241,21 @@ describe("CI-13: which files of a failed Jest run passed", () => {
           ["a.test.js", "passed", "passed"],
           ["b.test.js", "failed", "passed"],
           // Every test in it is skipped.
-          ["c.test.js", "passed", "pending"]
-        ].map(([name, status, one]) => ({
+          ["c.test.js", "passed", "pending"],
+          // One of them is.
+          ["d.test.js", "passed", "pending", "passed"]
+        ].map(([name, status, ...all]) => ({
           name: path.join(real, name),
           status,
-          assertionResults: [{ status: one }]
+          assertionResults: all.map((one) => ({ status: one }))
         }))
       })
     );
-    const units = ["a.test.js", "b.test.js", "c.test.js"];
-    expect(ready.jestPassed(report, units, root)).toEqual(["a.test.js"]);
+    const units = ["a.test.js", "b.test.js", "c.test.js", "d.test.js"];
+    expect(ready.jestPassed(report, units, root)).toEqual([
+      "a.test.js",
+      "d.test.js"
+    ]);
     expect(ready.jestPassed(path.join(root, "no"), units, root)).toEqual([]);
   });
 });
@@ -795,6 +800,7 @@ describe("CI-13: when a pass is recorded", () => {
       piece("files", { steps: () => [say("files")] })
     ];
     const work = () => mode === "none-passed" ? nonePassed() : mode === "tests" ? tests() : mode === "floors" ? real("coverage floors only go up")
+      : mode === "mistakes" ? real("machine-made mistakes")
       : mode.startsWith("parts") ? standIns() : [
       piece("first", { steps: () => [say("first")] }),
       piece("second", {
@@ -962,6 +968,23 @@ describe("CI-13: when a pass is recorded", () => {
     );
     expect([saved.parts, saved.notChecked]).toEqual([[], ["w2"]]);
   });
+
+  const onMac = process.platform === "darwin" ? it : it.skip;
+  onMac(
+    "tries machine-made mistakes on all a piece changed, and not on a batch",
+    () => {
+      const base = git("rev-parse", "HEAD");
+      fs.mkdirSync(path.join(work, "scripts"));
+      fs.writeFileSync(
+        path.join(work, "scripts/mistakes-here.mjs"),
+        'console.log("SINCE " + process.argv[2]);'
+      );
+      change("one.js");
+      change("two");
+      expect(drive("mistakes", "--piece").stdout).toContain(`SINCE ${base}`);
+      expect(drive("mistakes").stdout).not.toContain("SINCE");
+    }
+  );
 
   it("says which parts passed whole here, and no part that only partly did", () => {
     const parts = (mode, more, ...argv) => {

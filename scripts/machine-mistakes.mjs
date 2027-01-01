@@ -59,7 +59,8 @@ export function changedLines(diff) {
   for (const line of diff.split("\n")) {
     if (line.startsWith("+++ ")) {
       lines = new Set();
-      files.set(line.replace("+++ b/", ""), lines);
+      // Git ends a name that has a space with a tab.
+      files.set(line.replace("+++ b/", "").replace(/\t$/, ""), lines);
     }
     const hunk = /^@@ -\S+ \+(\d+)(?:,(\d+))? @@/.exec(line);
     if (hunk) {

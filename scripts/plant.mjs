@@ -47,6 +47,7 @@ import rules from "./plant-rules.js";
 const {
   readPlant,
   readList,
+  lastVerdict,
   tally,
   planted,
   verdict,
@@ -136,7 +137,7 @@ function plantAll(file) {
       maxBuffer: 256 * 1024 * 1024
     });
     console.log(`${ran.stdout}${ran.stderr}`.trim());
-    const last = ran.stdout.trim().split("\n").at(-1);
+    const last = lastVerdict(ran.stdout);
     // Its own word and its exit code must agree.
     return ran.status === 0 && !last.startsWith("CAUGHT") ? "" : last;
   });

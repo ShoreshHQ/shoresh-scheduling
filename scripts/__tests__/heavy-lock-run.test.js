@@ -551,6 +551,9 @@ describe("heavy-lock.sh run", () => {
     const w = run("outer", `bash "${SCRIPT}" wait inner build`);
     expect(await w.done).toBe(1);
     expect(w.err).toContain("already inside a turn");
+    // Started with none of the settings that say so, under the name that holds it.
+    const bare = `env -i PATH="$PATH" HEAVY_LOCK="$HEAVY_LOCK" bash "${SCRIPT}" run outer build -- true`;
+    expect(await run("outer", bare).done).toBe(1);
     expect(held()).toBe(false);
   }, 20000);
 });

@@ -11,7 +11,7 @@
 #   a failed test.
 #   A job over its time (its N, or else 15 minutes with others waiting) is reported, never stopped:
 #   split a longer job, or give its minutes. NAME is one word, your worktree's name. Two `run` jobs may
-#   share it: the second waits its turn behind the first.
+#   share it: each waits its own turn, a short one first, so never rely on their order.
 #   heavy-lock.sh mine [command...]
 #       Refuses, saying how, unless this process is inside the current turn (test runners ask; CI is
 #       never refused). heavy-lock.sh waiting: exit 0 when somebody is in line.
@@ -317,7 +317,8 @@ case "$1" in
       [ $# -eq 3 ] || usage
     fi
     # Inside a turn already (`ready` under `run`): waiting would never end.
-    if [ "${HEAVY_INSIDE:-}" = "$LOCK" ] && [ -d "$LOCK.lock" ]; then
+    # Asked of the processes too: a command may have been started with none of the settings.
+    if { [ "${HEAVY_INSIDE:-}" = "$LOCK" ] && [ -d "$LOCK.lock" ]; } || { run_holds "$(holder)" && in_turn; }; then
       say "Not joining: this is already inside a turn. Run it on its own: ready takes its own turns."
       exit 1
     fi
@@ -381,7 +382,9 @@ case "$1" in
     # Already held under this name by `wait` or `take`, which the same session has to let go: waiting
     # could never end. A `run` lets go by itself, so another `run` waits behind it (twice within an
     # hour on 2027-01-01, a background job was refused here, and noticed late).
-    if [ -d "$LOCK.lock" ] && [ "$(holder | cut -d' ' -f1)" = "$NAME" ] && { [ "$MODE" != run ] || ! run_holds "$(holder)"; }; then
+    # Read once, and refused only if it is still the holder: a `run` may be ending right now.
+    now=$(holder)
+    if [ -d "$LOCK.lock" ] && [ "${now%% *}" = "$NAME" ] && { [ "$MODE" != run ] || { ! run_holds "$now" && [ "$(holder)" = "$now" ]; }; }; then
       say "Not joining: $NAME already holds the lock. Use another name, or let that job end."
       exit 1
     fi

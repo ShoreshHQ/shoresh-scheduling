@@ -373,6 +373,12 @@ describe("CI-15: ready does here what the jobs it stands in for do", () => {
       false
     ],
     [
+      "its only test is still to do",
+      "",
+      alone.replace('"x",', '"x", { todo: true },'),
+      false
+    ],
+    [
       "one of its tests is skipped",
       "",
       `${alone} test.skip("y", () => {});`,

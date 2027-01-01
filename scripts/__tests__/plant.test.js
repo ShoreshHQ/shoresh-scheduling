@@ -11,6 +11,7 @@ const path = require("node:path");
 const {
   readPlant,
   readList,
+  lastVerdict,
   tally,
   planted,
   verdict,
@@ -272,6 +273,13 @@ describe("plant: a list, and its count (four counts by hand were wrong in one da
     expect(
       tally(["CAUGHT: a", "SURVIVED: b", "PROVED NOTHING: c", "", "CAUGHT: d"])
     ).toBe("Planted 5: CAUGHT 2, SURVIVED 1, PROVED NOTHING 2.");
+  });
+
+  it("reads the verdict though its words run over several lines", () => {
+    expect(lastVerdict('x\nCAUGHT: with "one\ntwo" with it\n')).toMatch(
+      /^CAUGHT/
+    );
+    expect(lastVerdict("it broke")).toBe("");
   });
 
   it("runs every one of a list, and fails unless all were caught", () => {

@@ -3,6 +3,7 @@
  * mistake can't reach anything outside its copy.
  */
 const { execFileSync, spawnSync } = require("child_process");
+const { pathToFileURL } = require("url");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -10,7 +11,48 @@ const path = require("path");
 const SCRIPT = path.join(__dirname, "..", "mistakes-here.mjs");
 const LOCK = path.join(__dirname, "../../skills/helper-brief/heavy-lock.sh");
 const PACKAGES = fs.realpathSync(path.join(__dirname, "../../node_modules"));
+/** What an expression on the script, `m`, comes to. */
+const asked = (code) =>
+  JSON.parse(
+    execFileSync(
+      process.execPath,
+      [
+        ...["--input-type=module", "-e"],
+        `import * as m from ${JSON.stringify(pathToFileURL(SCRIPT).href)}; console.log(JSON.stringify(${code}));`
+      ],
+      { encoding: "utf8" }
+    )
+  );
 const onMac = process.platform === "darwin" ? describe : describe.skip;
+
+describe("what machine-made mistakes ask", () => {
+  it("refuses a slip in its options", () => {
+    for (const wrong of [
+      ["x", "--mots", "3"],
+      ["x", "--most", "0"],
+      ["x", "y"],
+      []
+    ])
+      expect(() => asked(`m.readArgs(${JSON.stringify(wrong)})`)).toThrow();
+    expect(asked('m.readArgs(["x", "--most", "3"]).most')).toBe(3);
+  });
+
+  it("asks a minute's worth of the quickest first, then the rest, and leaves none out", () => {
+    const times = '{ "a": 50, "b": 200, "c": 5 }';
+    expect(asked(`m.inTwo(["a", "b", "c", "new"], ${times})`)).toEqual([
+      ["c", "new"],
+      ["a", "b"]
+    ]);
+    expect(asked(`m.inTwo(["b"], ${times})`)).toEqual([["b"]]);
+  });
+
+  it("gives a test that never ends a limit, and never more than the run has left", () => {
+    const limit = (left) => asked(`m.limitFor(["a"], ${left}, { "a": 10 })`);
+    expect(limit(1e9)).toBeLessThan(5 * 60_000);
+    expect(limit(1e9)).toBeGreaterThan(10_000);
+    expect(limit(500)).toBe(500);
+  });
+});
 
 onMac("machine-made mistakes on this Mac", () => {
   let dir;
@@ -70,6 +112,10 @@ onMac("machine-made mistakes on this Mac", () => {
     );
     expect(did.stdout).toContain("tried 3 of the 3 possible");
     expect(did.stdout).toMatch(/SURVIVED 2\b/);
+    // Once as it happens, once in the list at the end.
+    expect(
+      did.stdout.match(/SURVIVED {2}connect\/a\.js:1 {2}> {2}->/g)
+    ).toHaveLength(2);
     expect(did.stdout).toMatch(/CAUGHT 1\b/);
     expect(fs.readFileSync(path.join(dir, "connect/a.js"), "utf8")).toBe(big);
   }, 90000);
@@ -134,10 +180,32 @@ it("is held in", async () => {
     expect(fs.existsSync(outside)).toBe(false);
   }, 90000);
 
-  it("refuses work that isn't committed, and a slip in its options", () => {
+  it("starts each mistake from a clean copy, and stops what a test left running", () => {
+    change({
+      // Its mistakes leave a file, which alone would fail the next one's test.
+      "connect/a.js":
+        'const fs = require("fs");\nif (fs.existsSync("left")) throw new Error("left");\nexports.big = (n) => n > 5;\n',
+      "connect/two words.js": "exports.two = 1 + 1;\n",
+      "connect/__tests__/a.test.js": `const fs = require("fs");
+const { big } = require("../a");
+it("big", () => {
+  const child = require("child_process").spawn("sleep", ["987"], { detached: true, stdio: "ignore" });
+  child.unref();
+  const right = () => { try { return big(6) === true && big(5) === false; } catch { return false; } };
+  if (!right()) fs.writeFileSync("left", "");
+});
+`
+    });
+    const did = go("--most", "50");
+    expect(did.stdout).toMatch(/SURVIVED {2}connect\/a\.js:3/);
+    expect(did.stdout).not.toMatch(/CAUGHT {2}connect\/a\.js:3/);
+    expect(did.stdout).toMatch(/NOT TRIED {2}connect\/two words\.js/);
+    const { stdout } = spawnSync("ps", ["-axo", "args="], { encoding: "utf8" });
+    expect(stdout.split("\n")).not.toContain("sleep 987");
+  }, 120000);
+
+  it("refuses work that isn't committed", () => {
     change({ "connect/a.js": big });
-    expect(go("--mots", "3").status).toBe(1);
-    expect(go("--most", "0").status).toBe(1);
     put("connect/a.js", "exports.big = 1;\n");
     expect(go().status).toBe(1);
   }, 30000);

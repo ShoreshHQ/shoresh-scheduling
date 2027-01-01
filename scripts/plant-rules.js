@@ -58,6 +58,13 @@ function readList(text) {
   });
 }
 
+/** The verdict a plant's run ended with, whose last line may be the rest of a long --expect. */
+const lastVerdict = (output) =>
+  output
+    .split("\n")
+    .filter((line) => /^(CAUGHT|SURVIVED|PROVED NOTHING)\b/.test(line))
+    .at(-1) ?? "";
+
 /** How many plants ended how, from each one's own last line. */
 function tally(verdicts) {
   const kinds = ["CAUGHT", "SURVIVED", "PROVED NOTHING"];
@@ -262,6 +269,7 @@ module.exports = {
   restorePlant,
   readPlant,
   readList,
+  lastVerdict,
   tally,
   planted,
   verdict,
