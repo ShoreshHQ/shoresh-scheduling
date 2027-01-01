@@ -3,6 +3,10 @@
  * whole when the page opens, and at each save only the seasons, weeks and rows that changed. A save is
  * made from the camp's revision, so one made over another page's is refused, all of it.
  *
+ * A save that gets no answer is sent again, the very same, and the server does it once. Still none, and
+ * the camp is read again before anything else is done with it. A sign-in that ended keeps the save until
+ * they have signed in again.
+ *
  * Nothing here takes a camp away: one whose record is missing is lost, never a camp not begun.
  */
 import {
@@ -20,9 +24,10 @@ import {
   text,
   whole
 } from "../../../screens/records/shape.ts";
+import { NO_ANSWER } from "../../../screens/records/not-sent.ts";
 import { asking, type Send } from "../../../screens/records/web.ts";
 import { refusalFromServer, thrown, type FromServer } from "./shared/errors.ts";
-import type { KeptRow } from "./shared/kept.ts";
+import { isSaid, type KeptRow } from "./shared/kept.ts";
 import { NewerCamp, type Save, type Shelf } from "./shared/shelf.ts";
 
 const asIs = (value: unknown): unknown => value;
@@ -42,6 +47,26 @@ const wholeCamp = record({
   )
 });
 const saved = record({ revision: whole(1, Number.MAX_SAFE_INTEGER) });
+
+/**
+ * What a sign-in is asked for, as far as the page can tell: to save a change the server said no to, to
+ * finish one whose sending got no answer and may be saved, or to read the camp again.
+ */
+export type SignInFor = "unsaved" | "unsure" | "read";
+
+/**
+ * Asks the person to sign in again, in another tab: true to try again, false when they won't.
+ * `isStillOut`: they were asked, and still aren't signed in.
+ */
+export type SignIn = (isStillOut: boolean, of: SignInFor) => Promise<boolean>;
+
+const NEWER =
+  "Your camp was saved by a newer Shoresh, so nothing was changed. Reload the page.";
+const UNREACHED =
+  "Shoresh can't reach your camp, so nothing was changed. Check your connection, then try again.";
+/** Said of a save refused as changed since, after one of this page's own got no answer. */
+const ARRIVED_LATE =
+  "Your camp has changed, perhaps by your own last change arriving late, so this wasn't saved. Reload the page to see it.";
 
 /** A camp with nothing in it: what the first save writes when it says nothing of the camp itself. */
 const EMPTY: KeptCamp = {
@@ -130,6 +155,9 @@ const bundleOf = ({ kind, row }: KeptRow): string | null =>
 /** Why, in the words a screen shows. No reply keeps its own shape: the screens can't tell then. */
 function whyNot(failure: Failure): FromServer {
   const says = failure.kind === "refused" ? failure.problem.says : null;
+  if (says === "savedByNewerVersion") {
+    return refusalFromServer(NEWER);
+  }
   if (says === "signInNeeded") {
     return refusalFromServer(
       "Sign in to use Shoresh. If you just did, reload the page."
@@ -143,36 +171,129 @@ function whyNot(failure: Failure): FromServer {
   return thrown(failure);
 }
 
+type Reply = Awaited<ReturnType<ReturnType<typeof asking>>>;
+const isUnanswered = (reply: Reply): boolean =>
+  "failure" in reply && reply.failure.kind === "noAnswer";
+const isSignedOut = (reply: Reply): boolean =>
+  "failure" in reply &&
+  reply.failure.kind === "refused" &&
+  reply.failure.problem.says === "signInNeeded";
+
 /** `base`: where the camp's Shoresh is, from the page ("..", from /app/). */
-export async function openWebShelf(base: string, send?: Send): Promise<Shelf> {
+export async function openWebShelf(
+  base: string,
+  send?: Send,
+  signIn: SignIn = () => Promise.resolve(false)
+): Promise<Shelf> {
   const ask = asking(base, send);
-  const reply = await ask("camp/read", { what: "camp" });
-  if ("failure" in reply) {
-    if (
-      reply.failure.kind === "refused" &&
-      reply.failure.problem.says === "savedByNewerVersion"
-    ) {
-      throw new NewerCamp("kept by a newer version");
+  /** `asked` again for as long as the sign-in has ended and they go on to sign in. */
+  const signedIn = async (
+    asked: () => Promise<Reply>,
+    of: () => SignInFor
+  ): Promise<Reply> => {
+    let reply = await asked();
+    let isStillOut = false;
+    while (isSignedOut(reply) && (await signIn(isStillOut, of()))) {
+      isStillOut = true;
+      reply = await asked();
     }
-    // A no says why. No answer at all is the connection's, which the page says itself.
-    if (reply.failure.kind !== "noAnswer") {
-      throw whyNot(reply.failure);
+    return reply;
+  };
+
+  /** The camp as it is there now; throws what the screen then says. */
+  const readCamp = (reply: Reply) => {
+    if ("failure" in reply) {
+      if (
+        reply.failure.kind === "refused" &&
+        reply.failure.problem.says === "savedByNewerVersion"
+      ) {
+        throw new NewerCamp("kept by a newer version");
+      }
+      // A no says why. No answer at all is the connection's, which the page says itself.
+      if (reply.failure.kind !== "noAnswer") {
+        throw whyNot(reply.failure);
+      }
+      throw new Error("the camp didn't come");
     }
-    throw new Error("the camp didn't come");
-  }
-  const read = readAs(wholeCamp, reply.answered);
-  if ("failure" in read) {
-    throw new Error("the camp didn't come");
-  }
-  const camp = read.answer.camp as KeptCamp | null;
-  let { revision } = read.answer;
-  // Every camp saved has its record, from its first save (`keep`).
-  const isLost = camp === null && (revision > 0 || read.answer.rows.length > 0);
-  let held = heldOf(camp ?? EMPTY);
+    const read = readAs(wholeCamp, reply.answered);
+    if ("failure" in read) {
+      throw new Error("the camp didn't come");
+    }
+    return {
+      camp: read.answer.camp as KeptCamp | null,
+      revision: read.answer.revision,
+      rows: read.answer.rows
+    };
+  };
+
+  let revision = 0;
+  let held = heldOf(EMPTY);
   /** Each row the server holds, with the run it is stored under. */
-  const rows = new Map(
-    read.answer.rows.map(({ kind, id, bundle }) => [keyOf(kind, id), bundle])
-  );
+  let rows = new Map<string, string | null>();
+  /** Takes what was read as what the server holds, and gives it as a shelf has it. */
+  const take = (
+    read: ReturnType<typeof readCamp>
+  ): Pick<Shelf, "had" | "isLost"> => {
+    const { camp } = read;
+    revision = read.revision;
+    held = heldOf(camp ?? EMPTY);
+    rows = new Map(
+      read.rows.map(({ kind, id, bundle }) => [keyOf(kind, id), bundle])
+    );
+    return {
+      had:
+        camp === null
+          ? null
+          : {
+              file: null,
+              camp,
+              rows: read.rows.map(({ kind, id, row }) => ({ kind, id, row }))
+            },
+      // Every camp saved has its record, from its first save (`keep`).
+      isLost: camp === null && (revision > 0 || read.rows.length > 0)
+    };
+  };
+  const readWhole = (): Promise<Reply> => ask("camp/read", { what: "camp" });
+  const first = take(readCamp(await readWhole()));
+
+  /** A save got no answer, and the camp hasn't been read since. */
+  let isInDoubt = false;
+  /** One got none, and none has been saved since: it may yet arrive. */
+  let mayArrive = false;
+
+  const readAgain = async (): Promise<Pick<Shelf, "had" | "isLost">> => {
+    let read: ReturnType<typeof readCamp>;
+    try {
+      read = readCamp(await signedIn(readWhole, () => "read"));
+    } catch (error) {
+      if (error instanceof NewerCamp) {
+        throw refusalFromServer(NEWER);
+      }
+      throw isSaid(error) ? error : refusalFromServer(UNREACHED);
+    }
+    isInDoubt = false;
+    return take(read);
+  };
+
+  /**
+   * Sends a save, once more when it gets no answer: the very same save, which the server does once
+   * (ADR 0036, choice 4). After one got no answer only a yes counts: a no says nothing of the first.
+   */
+  const sendSave = async (body: object): Promise<Reply> => {
+    const sent = { wasUnanswered: false };
+    const reply = await signedIn(
+      async () => {
+        const one = await ask("camp/save", body);
+        if (!isUnanswered(one)) {
+          return one;
+        }
+        sent.wasUnanswered = true;
+        return ask("camp/save", body);
+      },
+      () => (sent.wasUnanswered ? "unsure" : "unsaved")
+    );
+    return sent.wasUnanswered && "failure" in reply ? NO_ANSWER : reply;
+  };
 
   const keep = async (save: Save): Promise<void> => {
     // The last of each: the server refuses a save that names one twice.
@@ -212,20 +333,21 @@ export async function openWebShelf(base: string, send?: Send): Promise<Shelf> {
       camp: part === null ? null : changeOf(held, part),
       rows: sent
     };
-    let answer = await ask("camp/save", body);
-    if ("failure" in answer && answer.failure.kind === "noAnswer") {
-      // Once more, the very same save: the server does it once (ADR 0036, choice 4). Only its
-      // answer counts: a second no says nothing of the first.
-      const again = await ask("camp/save", body);
-      answer = "answered" in again ? again : answer;
+    const answer = await sendSave(body);
+    const done = "failure" in answer ? null : readAs(saved, answer.answered);
+    if (done === null || "failure" in done) {
+      const failure: Failure =
+        "failure" in answer ? answer.failure : { kind: "noAnswer" };
+      if (failure.kind === "noAnswer") {
+        isInDoubt = true;
+        mayArrive = true;
+      }
+      if (failure.kind === "changedSince" && mayArrive) {
+        throw refusalFromServer(ARRIVED_LATE);
+      }
+      throw whyNot(failure);
     }
-    if ("failure" in answer) {
-      throw whyNot(answer.failure);
-    }
-    const done = readAs(saved, answer.answered);
-    if ("failure" in done) {
-      throw thrown({ kind: "noAnswer" });
-    }
+    mayArrive = false;
     revision = done.answer.revision;
     if (part !== null) {
       held = heldOf(part);
@@ -240,22 +362,11 @@ export async function openWebShelf(base: string, send?: Send): Promise<Shelf> {
   };
 
   return {
-    had:
-      camp === null
-        ? null
-        : {
-            file: null,
-            camp,
-            rows: read.answer.rows.map(({ kind, id, row }) => ({
-              kind,
-              id,
-              row
-            }))
-          },
-    isLost,
+    ...first,
     isForgetful: false,
     started: Date.now(),
     keep,
+    readAgain: () => (isInDoubt ? readAgain() : null),
     clear: () =>
       Promise.reject(new Error("A camp of its own is never cleared."))
   };

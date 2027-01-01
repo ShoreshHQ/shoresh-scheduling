@@ -20,6 +20,7 @@ const { KeptInTab } = await import("../app/door/shared/kept.ts");
 const { KINDS } = await import("../app/door/shared/kept-kinds.ts");
 const { NewerCamp } = await import("../app/door/shared/shelf.ts");
 const { openWebShelf } = await import("../app/door/web-shelf.ts");
+type SignInFor = import("../app/door/web-shelf.ts").SignInFor;
 
 let place: Place;
 before(async () => {
@@ -451,6 +452,27 @@ describe("a camp's own shelf", () => {
     }
   });
 
+  it("can't tell, when a save is answered as done in a shape the page can't read", async () => {
+    const { local } = site("unreadable-yes");
+    let isOdd = false;
+    const line: string[] = [];
+    const shelf = await openWebShelf(place.server().url, (address, init) => {
+      line.push(address.split("/").slice(-2).join("/"));
+      if (isOdd && address.endsWith("camp/save")) {
+        isOdd = false;
+        return Promise.resolve(Response.json({ answer: {} }));
+      }
+      return local.send(address, init);
+    });
+    isOdd = true;
+    await assert.rejects(
+      shelf.keep(save(everyRow)),
+      saysNo(/^Disconnected or Canceled$/)
+    );
+    await shelf.readAgain?.();
+    assert.deepEqual(line, ["camp/read", "camp/save", "camp/read"]);
+  });
+
   it("says why a camp didn't open, when it isn't the connection", async () => {
     const opening = (response: () => Response): Promise<Shelf> =>
       openWebShelf(place.server().url, () => Promise.resolve(response()));
@@ -622,5 +644,459 @@ describe("a camp's own shelf", () => {
     await (await open()).keep(save([name("Pine Hill")]));
     await assert.rejects(keep("Cedar Hill"), saysNo(/^Someone else changed/));
     assert.deepEqual(kept.rows, [name("Maple Grove")]);
+  });
+});
+
+/** What becomes of one request on its way: see `wire`. */
+type Fate =
+  /** Done and answered. */
+  | "fine"
+  /** Done, and the answer never comes. */
+  | "answer lost"
+  /** Never gets there, and never will. */
+  | "lost"
+  /** Gets no answer now, and gets there later (`arrive`), whatever was done meanwhile. */
+  | "late"
+  /** The camp's sign-in answers in Shoresh's place. */
+  | "signed out";
+
+/** A connection to one made-up camp that does to each request what `next` says. */
+function wire(name: string, next: () => Fate) {
+  const { local, open } = site(name);
+  const late: (() => Promise<unknown>)[] = [];
+  const sent: { address: string; body: string }[] = [];
+  const send: Send = async (address, init) => {
+    sent.push({ address, body: init.body as string });
+    const fate = next();
+    if (fate === "signed out") {
+      return new Response(null, { status: 302 });
+    }
+    if (fate === "late") {
+      late.push(async () => (await local.send(address, init)).arrayBuffer());
+    }
+    if (fate === "fine" || fate === "answer lost") {
+      const response = await local.send(address, init);
+      if (fate === "fine") {
+        return response;
+      }
+      await response.arrayBuffer();
+    }
+    throw new TypeError("Failed to fetch");
+  };
+  return {
+    open,
+    local,
+    sent,
+    send,
+    late,
+    /** Every request held back gets there now, the last sent first. */
+    arrive: async (): Promise<void> => {
+      for (const one of late.splice(0).reverse()) {
+        await one();
+      }
+    }
+  };
+}
+
+/** One page: the camp as the app holds it, over a connection. */
+async function page(
+  send: Send,
+  signIn?: (isStillOut: boolean, of: SignInFor) => Promise<boolean>
+) {
+  const kept = new KeptInTab(
+    "own",
+    await openWebShelf(place.server().url, send, signIn),
+    () => [],
+    () => undefined
+  );
+  return {
+    kept,
+    save: (...rows: KeptRow[]): Promise<void> =>
+      kept.whole(() => {
+        kept.keep(null, rows);
+        return Promise.resolve();
+      })
+  };
+}
+const holder = (id: string): KeptRow => ({
+  kind: "goneHolders",
+  id,
+  row: { id }
+});
+const campName = (to: string): KeptRow => ({
+  kind: "campNamed",
+  id: "camp",
+  row: { id: "camp", name: to }
+});
+const saidBy = (error: unknown): string =>
+  (error as { body: { message: string } }).body.message;
+const CANT_TELL = "Disconnected or Canceled";
+
+/** The fates in order, then all is well. */
+const inOrder = (...fates: Fate[]): (() => Fate) => {
+  return () => fates.shift() ?? "fine";
+};
+
+describe("a save that got no answer", () => {
+  it("has the camp read again before the next save, which is then made", async () => {
+    // The read and a save; then one done twice over with neither answer coming.
+    const line = wire(
+      "reads-again",
+      inOrder("fine", "fine", "answer lost", "answer lost")
+    );
+    const one = await page(line.send);
+    await one.save(holder("before"));
+    await assert.rejects(one.save(holder("first")), saysNo(/^Disconnected/));
+    await one.save(holder("second"));
+    assert.deepEqual(
+      line.sent.map(({ address }) => address.split("/").slice(-2).join("/")),
+      [
+        "camp/read",
+        "camp/save",
+        "camp/save",
+        "camp/save",
+        "camp/read",
+        "camp/save"
+      ]
+    );
+    const all = [holder("before"), holder("first"), holder("second")];
+    assert.deepEqual(await readBack(line.open), all);
+    assert.deepEqual(byKind(one.kept.rows), all);
+  });
+
+  it("changes nothing while the camp can't be read again", async () => {
+    let isCut = false;
+    const line = wire("cant-read-again", () => (isCut ? "lost" : "fine"));
+    const one = await page(line.send);
+    await one.save(holder("first"));
+    isCut = true;
+    await assert.rejects(one.save(holder("second")), saysNo(/^Disconnected/));
+    let isWorked = false;
+    await assert.rejects(
+      one.kept.whole(() => {
+        isWorked = true;
+        return Promise.resolve();
+      }),
+      saysNo(/^Shoresh can't reach your camp, so nothing was changed\./)
+    );
+    assert.equal(isWorked, false);
+    isCut = false;
+    await one.save(holder("third"));
+    assert.deepEqual(await readBack(line.open), [
+      holder("first"),
+      holder("third")
+    ]);
+  });
+
+  it("is done once if it arrives after the camp was read again, and the next save puts nothing over it", async () => {
+    const line = wire("arrives-late", inOrder("fine", "late", "late"));
+    const one = await page(line.send);
+    await assert.rejects(one.save(campName("Late")), saysNo(/^Disconnected/));
+    // Read again, without it; then it gets there, both times it was sent.
+    await one.kept.whole(() => Promise.resolve());
+    await line.arrive();
+    await assert.rejects(
+      one.save(campName("Next")),
+      saysNo(
+        /^Your camp has changed, perhaps by your own last change arriving late, so this wasn't saved\. Reload the page to see it\.$/
+      )
+    );
+    assert.deepEqual(await readBack(line.open), [campName("Late")]);
+  });
+
+  it("is not done again when another copy of it arrives after later saves", async () => {
+    const line = wire("copy-late", inOrder("fine", "answer lost", "lost"));
+    const one = await page(line.send);
+    await assert.rejects(one.save(campName("First")), saysNo(/^Disconnected/));
+    await one.save(campName("Second"));
+    const copy = line.sent[1] ?? assert.fail("no save was sent");
+    const again = await line.local.send(copy.address, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: copy.body
+    });
+    assert.deepEqual(await again.json(), { answer: { revision: 1 } });
+    assert.deepEqual(await readBack(line.open), [campName("Second")]);
+  });
+
+  it("says a camp read again was saved by a newer Shoresh, and changes nothing", async () => {
+    const line = wire("newer-again", inOrder("fine", "lost", "lost"));
+    const one = await page(line.send);
+    await assert.rejects(one.save(holder("first")), saysNo(/^Disconnected/));
+    await (await line.open()).keep(save([holder("theirs")]));
+    await line.local.run({
+      query: `UPDATE "keptCamp" SET "format" = 2`,
+      values: []
+    });
+    await assert.rejects(
+      one.save(holder("second")),
+      saysNo(
+        /^Your camp was saved by a newer Shoresh, so nothing was changed\. Reload the page\.$/
+      )
+    );
+  });
+});
+
+describe("a save to a camp a newer Shoresh has saved", () => {
+  it("is refused in plain words, with nothing overwritten", async () => {
+    const line = wire("newer-save", () => "fine");
+    const one = await page(line.send);
+    await one.save(holder("first"));
+    await line.local.run({
+      query: `UPDATE "keptCamp" SET "format" = 2`,
+      values: []
+    });
+    await assert.rejects(
+      one.save(holder("second")),
+      saysNo(
+        /^Your camp was saved by a newer Shoresh, so nothing was changed\. Reload the page\.$/
+      )
+    );
+    assert.deepEqual(one.kept.rows, [holder("first")]);
+  });
+});
+
+describe("a save when the sign-in has ended", () => {
+  /** Answers as the person would, and counts what was asked. */
+  function person(...answers: boolean[]) {
+    const asked: boolean[] = [];
+    /** What each asking was for, which the question on the screen says. */
+    const about: string[] = [];
+    return {
+      asked,
+      about,
+      signIn: (isStillOut: boolean, of: SignInFor): Promise<boolean> => {
+        asked.push(isStillOut);
+        about.push(of);
+        return Promise.resolve(answers.shift() ?? false);
+      }
+    };
+  }
+
+  it("keeps the change, and finishes it once they have signed in", async () => {
+    const line = wire(
+      "signs-in",
+      inOrder("fine", "signed out", "signed out", "fine")
+    );
+    const them = person(true, true);
+    const one = await page(line.send, them.signIn);
+    const first = one.save(holder("first"));
+    // Waiting behind it, and made too.
+    const second = one.save(holder("second"));
+    await first;
+    await second;
+    assert.deepEqual(them.asked, [false, true]);
+    assert.deepEqual(them.about, ["unsaved", "unsaved"]);
+    const both = [holder("first"), holder("second")];
+    assert.deepEqual(await readBack(line.open), both);
+    assert.deepEqual(byKind(one.kept.rows), both);
+    // The very same save each time.
+    assert.equal(
+      new Set(line.sent.slice(1, 4).map(({ body }) => body)).size,
+      1
+    );
+  });
+
+  it("is not saved when they choose not to sign in, and says so", async () => {
+    const line = wire("stays-out", inOrder("fine", "signed out"));
+    const them = person(false);
+    const one = await page(line.send, them.signIn);
+    await assert.rejects(
+      one.save(holder("first")),
+      saysNo(/^Sign in to use Shoresh\./)
+    );
+    assert.deepEqual(one.kept.rows, []);
+    assert.deepEqual(await readBack(line.open), []);
+  });
+
+  it("is saved once when no answer came before the sign-in ended", async () => {
+    const line = wire(
+      "lost-then-out",
+      inOrder("fine", "answer lost", "signed out")
+    );
+    const them = person(true);
+    const one = await page(line.send, them.signIn);
+    await one.save(campName("Once"));
+    // The first sending may have been done, so "not saved" wouldn't be true.
+    assert.deepEqual(them.about, ["unsure"]);
+    await one.save(holder("next"));
+    assert.deepEqual(await readBack(line.open), [
+      campName("Once"),
+      holder("next")
+    ]);
+  });
+
+  it("can't tell, when no answer came and they don't sign in", async () => {
+    const line = wire(
+      "lost-and-out",
+      inOrder("fine", "answer lost", "signed out")
+    );
+    const one = await page(line.send, person(false).signIn);
+    await assert.rejects(
+      one.save(campName("Maybe")),
+      saysNo(/^Disconnected or Canceled$/)
+    );
+  });
+
+  it("asks for a sign-in to read the camp again, before the next change is worked out", async () => {
+    const line = wire(
+      "out-to-read",
+      inOrder("fine", "answer lost", "answer lost", "signed out")
+    );
+    const them = person(true);
+    const one = await page(line.send, them.signIn);
+    await assert.rejects(one.save(holder("first")), saysNo(/^Disconnected/));
+    await one.save(holder("second"));
+    assert.deepEqual(them.asked, [false]);
+    // Nothing waits on the page: the unanswered change was already put back.
+    assert.deepEqual(them.about, ["read"]);
+    assert.deepEqual(await readBack(line.open), [
+      holder("first"),
+      holder("second")
+    ]);
+  });
+});
+
+describe("saves over a bad connection, many times over", () => {
+  /** The same numbers for the same seed (mulberry32). */
+  function random(seed: number): () => number {
+    let a = seed;
+    return () => {
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const FATES: readonly Fate[] = [
+    "fine",
+    "fine",
+    "fine",
+    "answer lost",
+    "lost",
+    "late",
+    "signed out"
+  ];
+
+  it("keeps what it said was saved, once, and never puts an older save over a newer", async () => {
+    const seen = { saved: 0, unsure: 0, no: 0 };
+    for (let seed = 1; seed <= 60; seed += 1) {
+      const next = random(seed);
+      let isCalm = true;
+      const line = wire(`bad-line-${String(seed)}`, () =>
+        isCalm ? "fine" : (FATES[Math.floor(next() * FATES.length)] ?? "fine")
+      );
+      const signIn = (): Promise<boolean> => Promise.resolve(next() < 0.7);
+      let one = await page(line.send, signIn);
+      isCalm = false;
+      const done = new Set<number>();
+      const refused = new Set<number>();
+      for (let n = 1; n <= 12; n += 1) {
+        try {
+          await one.save(holder(`h${String(n)}`), campName(String(n)));
+          done.add(n);
+          seen.saved += 1;
+        } catch (error) {
+          const said = saidBy(error);
+          if (said === CANT_TELL) {
+            seen.unsure += 1;
+          } else {
+            refused.add(n);
+            seen.no += 1;
+            if (said.includes("Reload the page to see it")) {
+              isCalm = true;
+              one = await page(line.send, signIn);
+              isCalm = false;
+            }
+          }
+        }
+        if (next() < 0.25) {
+          await line.arrive();
+        }
+      }
+      await line.arrive();
+      const rows = await readBack(line.open);
+      const there = rows
+        .filter(({ kind }) => kind === "goneHolders")
+        .map(({ id }) => Number(id.slice(1)));
+      const why = `seed ${String(seed)}`;
+      for (const n of done) {
+        assert.ok(there.includes(n), `${why}: ${String(n)} was lost`);
+      }
+      for (const n of refused) {
+        assert.ok(!there.includes(n), `${why}: ${String(n)} was refused`);
+      }
+      const name = rows.find(({ kind }) => kind === "campNamed");
+      assert.equal(
+        (name?.row as { name: string } | undefined)?.name,
+        there.length === 0 ? undefined : String(Math.max(...there)),
+        why
+      );
+    }
+    // All three happened, or this proved less than it says.
+    assert.ok(
+      seen.saved > 100 && seen.unsure > 20 && seen.no > 20,
+      JSON.stringify(seen)
+    );
+  });
+});
+
+describe("a camp read again", () => {
+  /** A page with one save made and one done but unanswered, and how often it was told to start over. */
+  async function unsure(name: string, ...then: Fate[]) {
+    const line = wire(
+      name,
+      inOrder("fine", "fine", "answer lost", "answer lost", ...then)
+    );
+    let undone = 0;
+    const kept = new KeptInTab(
+      "own",
+      await openWebShelf(place.server().url, line.send),
+      () => [],
+      () => {
+        undone += 1;
+      }
+    );
+    const save = (row: KeptRow): Promise<void> =>
+      kept.whole(() => {
+        kept.keep(null, [row]);
+        return Promise.resolve();
+      });
+    await save(holder("before"));
+    await assert.rejects(save(holder("first")), saysNo(/^Disconnected/));
+    return { line, kept, save, undone: () => undone };
+  }
+
+  it("is read once for two changes made at once, and both are kept", async () => {
+    const one = await unsure("read-once");
+    await Promise.all([one.save(holder("second")), one.save(holder("third"))]);
+    const all = ["before", "first", "second", "third"].map(holder);
+    assert.deepEqual(await readBack(one.line.open), all);
+    assert.deepEqual(byKind(one.kept.rows), all);
+  });
+
+  it("is what a refused save goes back to", async () => {
+    const one = await unsure("goes-back-to-read", "fine", "signed out");
+    await assert.rejects(one.save(holder("second")), saysNo(/^Sign in/));
+    assert.deepEqual(one.kept.rows, [holder("before"), holder("first")]);
+  });
+
+  it("is told as a change, so nothing made from the camp before is used", async () => {
+    const one = await unsure("told");
+    const before = [one.kept.saves, one.undone()];
+    await one.kept.whole(() => Promise.resolve());
+    assert.deepEqual(
+      [one.kept.saves, one.undone()],
+      before.map((n) => n + 1)
+    );
+  });
+
+  it("is still asked for after a read that failed", async () => {
+    const one = await unsure("still-asked", "lost", "lost");
+    const look = (): Promise<void> => one.kept.whole(() => Promise.resolve());
+    await assert.rejects(look(), saysNo(/^Shoresh can't reach your camp/));
+    await assert.rejects(look(), saysNo(/^Shoresh can't reach your camp/));
+    await look();
+    assert.deepEqual(one.kept.rows, [holder("before"), holder("first")]);
   });
 });

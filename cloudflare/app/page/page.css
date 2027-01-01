@@ -692,6 +692,26 @@ c-about .notes-rule:has(+ .notes:empty) {
   text-align: center;
 }
 
+/* ---------- the sign-in ended (sign-in-again.ts): a question, over anything else open ---------- */
+.sign-in-again {
+  padding: 0;
+  border: 0;
+  color: inherit;
+}
+
+.sign-in-again::backdrop {
+  background: var(--scheduler-shade);
+  opacity: 0.6;
+}
+
+.sign-in-again .slds-modal__title {
+  margin: 0;
+}
+
+.sign-in-again a {
+  text-decoration: none;
+}
+
 /* ---------- a word in passing (toast.ts) ---------- */
 .toasts {
   position: fixed;

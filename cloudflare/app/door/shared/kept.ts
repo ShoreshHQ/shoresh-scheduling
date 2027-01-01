@@ -8,7 +8,8 @@
  * only what was added, changed or deleted here, with a print of the file. A camp of its own has no file.
  *
  * A change is here at once, so the next one starts from it, and is written after. So whoever answers
- * a screen does its work in `whole`, which answers only once all of it is written.
+ * a screen does its work in `whole`, which answers only once all of it is written. After a save that may
+ * or may not have been done, `whole` first takes the camp as its shelf reads it again.
  */
 import {
   campWord,
@@ -168,6 +169,7 @@ const byKey = (rows: readonly KeptRow[]): Map<string, KeptRow> =>
 export type HowLost = "unread" | "updated";
 
 export class KeptInTab {
+  readonly #kind: Keeping["kind"];
   readonly #shelf: Shelf;
   readonly #follows: (
     camp: KeptCamp | null,
@@ -188,6 +190,8 @@ export class KeptInTab {
   /** The answers being worked on, each with why it can't stand once a write failed under it. */
   readonly #under = new Set<{ why: FromServer | null }>();
   #howLost: HowLost | null = null;
+  /** The camp being read again; null when it isn't. */
+  #reading: Promise<void> | null = null;
   /** Why a camp of its own answers and keeps nothing: what it kept can't be read. */
   #stopped: FromServer | null = null;
 
@@ -208,9 +212,16 @@ export class KeptInTab {
     if (kind === "own" && shelf.isForgetful) {
       throw new Error("A camp of its own needs a shelf that keeps it.");
     }
+    this.#kind = kind;
     this.#shelf = shelf;
     this.#follows = follows;
     this.#undone = undone;
+    this.#take(shelf);
+  }
+
+  /** What is here is what the shelf has, checked: as it opens, and each time it is read again. */
+  #take(shelf: Pick<Shelf, "had" | "isLost">): void {
+    const kind = this.#kind;
     const read = shelf.had === null ? null : readAs(keptText, shelf.had);
     const isWhole =
       read === null || ("answer" in read && isWholeCamp(read.answer));
@@ -331,11 +342,34 @@ export class KeptInTab {
     );
   }
 
+  /** Null unless a save may or may not have been done: then the camp as it is there now is taken. */
+  #readAgain(): Promise<void> | null {
+    if (this.#reading === null) {
+      const read = this.#shelf.readAgain?.() ?? null;
+      if (read !== null) {
+        this.#reading = read
+          .then((shelf) => {
+            this.#take(shelf);
+            this.#saves += 1;
+            this.#undone();
+          })
+          .finally(() => {
+            this.#reading = null;
+          });
+      }
+    }
+    return this.#reading;
+  }
+
   /**
    * Does what answers a screen, and gives the answer once all that is kept by then is written. When a
    * write failed meanwhile it refuses instead, even one that only read: it may have read what is gone.
    */
   async whole<T>(work: () => Promise<T>): Promise<T> {
+    const reading = this.#readAgain();
+    if (reading !== null) {
+      await reading;
+    }
     this.#refuseIfStopped();
     const mine: { why: FromServer | null } = { why: null };
     this.#under.add(mine);
