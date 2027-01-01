@@ -18,6 +18,12 @@ const SAFE: ReadonlySet<string> = new Set([
   "SeasonSetupController.getLabels",
   "SeasonSetupController.getSeasonSetupInCamp",
   "SeasonSetupController.getSeasons",
+  // Reads that may ask for a run's seats, and find the camp saved since (kept.ts, `bring`).
+  "ChoicesImportController.checkChoices",
+  "ElectiveSeatsController.clearPicture",
+  "ElectiveSeatsController.openRun",
+  "ElectiveSeatsController.runDownload",
+  "SeasonSetupController.deletePreview",
   // Held to the values seen.
   "ActivitiesController.saveActivityDetails",
   "ActivitiesController.saveWhenItRuns",

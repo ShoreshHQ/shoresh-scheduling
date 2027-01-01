@@ -165,6 +165,22 @@ describe("an AI on a camp of its own", () => {
     assert.equal(held.get(OUR_CELL), "Open");
   });
 
+  it("tries a change whose save got no answer only once, as it may have been done", async () => {
+    const { ai, begin, heldThere, line } = await campOn("ai-no-answer-once");
+    await begin();
+    let times = 0;
+    ai.fetching = () => {
+      times += 1;
+      return Promise.resolve();
+    };
+    line.isCut = true;
+    const { said } = await ai.does("change_schedule_cell", PUT_ARCHERY);
+    line.isCut = false;
+    assert.equal(ai.answers.at(-1), null, said);
+    assert.equal(times, 1);
+    assert.equal((await heldThere()).get(OUR_CELL), "Archery");
+  });
+
   it("is refused at its next read once its person is taken off the camp's list", async () => {
     const { ai, begin, local } = await campOn("ai-taken-off");
     await begin();

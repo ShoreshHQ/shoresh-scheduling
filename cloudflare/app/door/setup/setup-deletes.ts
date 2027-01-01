@@ -20,7 +20,7 @@ import type { Term } from "../shared/fields.ts";
 import { schedulesNow, type Built, type Here } from "../shared/here.ts";
 import { listed, type Listed } from "../shared/version-rows.ts";
 import { changing, found, type Whole } from "../shared/setup-edit.ts";
-import { runsIn } from "../elective-uses.ts";
+import { runsIn, runsOfSeason } from "../elective-uses.ts";
 import { isWhoASetIsFor, whyInUse } from "./setup-in-use.ts";
 import {
   fullSetup,
@@ -197,7 +197,7 @@ function previewOf(
   const { term, row } = toDelete(now, recordId);
   const refusal = camp.isArchived(now.season.id)
     ? `${archivedRefusal(now.season.name)} ${BRING_IT_BACK}`
-    : whyInUse(now, words, term, row.id, runsIn(camp, all));
+    : whyInUse(now, words, term, row.id, runsIn(camp, all, now.season.id));
   const asked = (label: string, confirmLabel: string, happens: string) => ({
     refusal,
     label,
@@ -280,6 +280,7 @@ export function deletes(here: Here): {
       refuseTheRest(sent, ["recordId"]);
       const id = sent["recordId"];
       const setup = await camp.setup(knownToCamp(camp, id), gone());
+      await camp.bring(runsOfSeason(camp, setup.season.id));
       const answer = previewOf(
         camp,
         fullSetup(setup, camp),
@@ -306,13 +307,14 @@ async function deleteRecord(
 ): Promise<null> {
   refuseTheRest(sent, ["recordId"]);
   const about = { of: sent["recordId"], gone: gone(), named: "" };
-  await changing(camp, about, ({ now, words, weeks, edit }) => {
+  await changing(camp, about, async ({ now, words, weeks, edit }) => {
+    await camp.bring(runsOfSeason(camp, now.season.id));
     const { term, row } = toDelete(now, sent["recordId"]);
     // Asked in the change's own turn, so nothing is built or published in between. The question
     // before it doesn't say so of a program or a week: today only the delete does.
     const all = schedulesNow(camp, weeks);
     const why =
-      whyInUse(now, words, term, row.id, runsIn(camp, all)) ??
+      whyInUse(now, words, term, row.id, runsIn(camp, all, now.season.id)) ??
       whyKept(words, term, row, schedulesOf(now, term, row.id, listed(camp)));
     if (why !== null) {
       throw refusalFromServer(why);

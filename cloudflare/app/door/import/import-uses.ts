@@ -53,24 +53,23 @@ export function plansIn(
 }
 
 /** What the elective seats on these schedules, and the choices for them, name: what they are in is the set's. */
-function inRuns(camp: CampInTab, schedules: readonly Used[]): unknown[] {
+function inRuns(
+  camp: CampInTab,
+  schedules: readonly Used[],
+  season: string
+): unknown[] {
   const runs = runsOn(
     camp,
     schedules.map(({ id, program, week }) => ({
       id: id ?? draftOf(program, week)
     }))
-  );
-  const isIts = ({ run }: { readonly run: string }): boolean =>
-    runs.some(({ id }) => id === run);
+  ).filter((run) => run.season === season);
+  const ids = runs.map(({ id }) => id);
   return [
     ...runs.flatMap(({ electiveSet, week }) => [electiveSet, week]),
+    ...camp.inRuns("camperChoices", ids).map(({ group }) => group),
     ...camp
-      .kept("camperChoices")
-      .filter(isIts)
-      .map(({ group }) => group),
-    ...camp
-      .kept("seats")
-      .filter(isIts)
+      .inRuns("seats", ids)
       .flatMap(({ group, timeBlock }) => [group, timeBlock])
   ];
 }
@@ -107,7 +106,7 @@ export function usedBy(
       add(draft.row("Activity", id)?.["location"], whose);
     }
   }
-  inRuns(camp, all).forEach((id) => {
+  inRuns(camp, all, draft.now.season.id).forEach((id) => {
     add(id);
   });
   // Its campers are in the season itself.

@@ -33,7 +33,13 @@ import {
 } from "../../../../screens/setup/season.ts";
 import { refusalFromServer, thrown, type FromServer } from "./errors.ts";
 import type { LinkedChoice } from "./elective-rows.ts";
-import { goingWith, type KeptAs, type KeptKind } from "./kept-kinds.ts";
+import {
+  goingWith,
+  isInRuns,
+  type KeptAs,
+  type KeptKind,
+  type KindInRuns
+} from "./kept-kinds.ts";
 import {
   campFile,
   isSaid,
@@ -238,8 +244,21 @@ export interface CampInTab {
   ) => void;
   /** What the families keep along with a change to setup that isn't a save of it (a linked choice's). */
   readonly alongside: (save: SetupDone) => readonly KeptRow[];
-  /** Every row of a family's own kind that is there, in the order they were first kept. */
+  /**
+   * Every row of a family's own kind that is there, in the order they were first kept. Seats and choices
+   * are `inRuns`'s: asked for here while any run's are apart, it throws rather than leave those out.
+   */
   readonly kept: <K extends KeptKind>(kind: K) => KeptAs<K>[];
+  /**
+   * The seats or choices of these runs, a run after another. A camp of several summers opens without them,
+   * so they are brought first (`bring`): any still apart, and this throws, never answers that there are none.
+   */
+  readonly inRuns: <K extends KindInRuns>(
+    kind: K,
+    runs: Iterable<string>
+  ) => KeptAs<K>[];
+  /** Has the seats and choices of these runs here, from where the camp is kept if need be. */
+  readonly bring: (runs: Iterable<string>) => Promise<void>;
   /** Does what answers a screen, and gives the answer once all it kept, or read, is written (kept.ts). */
   readonly whole: <T>(
     work: () => Promise<T>,
@@ -254,6 +273,7 @@ export interface CampInTab {
    */
   readonly copied: () => {
     readonly had: NonNullable<Shelf["had"]>;
+    readonly bring: NonNullable<Shelf["bring"]>;
     readonly keep: (made: MadeOfACopy) => Promise<boolean>;
   };
   /** Every row of the season `of` is that isn't as the file has it. */
@@ -286,6 +306,16 @@ const NOT_BEGUN: KeptCamp = {
 /** A week no one has built or changed: it is worked out again from setup, never kept. */
 const touched = ({ schedules }: KeptCamp): KeptWeek[] =>
   schedules.filter(({ rev, option }) => rev > 0 || option !== null);
+
+/** The kinds of setup whose delete can take seats or choices along, itself or by what goes with it. */
+const TAKES_SEATS: ReadonlySet<RowChange["kind"]> = new Set([
+  "seasons",
+  "programs",
+  "divisions",
+  "groups",
+  "weeks",
+  "electiveSets"
+] as const);
 
 /** Every id a camp has in its setup. */
 const idsIn = (camp: KeptCamp): Set<string> =>
@@ -417,8 +447,38 @@ export function campInThisTab(
     store = undefined;
   });
   // Each was held to its kind's shape as it was kept, or as this page opened.
-  const keptOf = <K extends KeptKind>(kind: K): KeptAs<K>[] =>
-    rowsOf(kept.rows, kind);
+  const keptOf = <K extends KeptKind>(kind: K): KeptAs<K>[] => {
+    if (isInRuns(kind) && kept.isAnyApart) {
+      throw new Error(`Not every run's ${kind} are here.`);
+    }
+    return rowsOf(kept.rows, kind);
+  };
+  const inRuns = <K extends KindInRuns>(
+    kind: K,
+    runs: Iterable<string>
+  ): KeptAs<K>[] => {
+    const asked = [...new Set(runs)];
+    const apart = asked.find((run) => kept.isApart(run));
+    if (apart !== undefined) {
+      throw new Error(`The ${kind} of ${apart} aren't here.`);
+    }
+    const byRun = Map.groupBy(rowsOf(kept.rows, kind), ({ run }) => run);
+    return asked.flatMap((run) => byRun.get(run) ?? []);
+  };
+  /** The runs whose seats or choices a change to setup that takes these ids away would take too. */
+  const runsLosing = (camp: KeptCamp, gone: ReadonlySet<string>): string[] => {
+    const inGroup = new Set(
+      camp.seasons.flatMap(({ setup }) =>
+        setup.groups.some(({ id }) => gone.has(id)) ? [setup.season.id] : []
+      )
+    );
+    return keptOf("electiveRuns").flatMap((run) =>
+      inGroup.has(run.season) ||
+      [run.season, run.week, run.electiveSet].some((id) => gone.has(id))
+        ? [run.id]
+        : []
+    );
+  };
 
   /** With the days each event is on, by every draft there is now. */
   const seasonsIn = (camp: KeptCamp): SeasonSetup[] =>
@@ -522,6 +582,13 @@ export function campInThisTab(
           const there = idsIn(next);
           const gone = [...idsIn(camp)].filter((id) => !there.has(id));
           try {
+            const apart = runsLosing(camp, new Set(gone)).find((run) =>
+              kept.isApart(run)
+            );
+            if (apart !== undefined) {
+              // What goes with it would stay: saveSetup brings them first.
+              throw new Error(`The seats of ${apart} go too, and aren't here.`);
+            }
             kept.keep({ ...next, schedules: touched(next) }, [
               ...beside,
               ...alongOf(next),
@@ -757,6 +824,14 @@ export function campInThisTab(
     if (keeping.kind === "preview" && added && weeksNow.size > PREVIEW_WEEKS) {
       throw refusalFromServer(PREVIEW_WEEKS_REFUSAL);
     }
+    const going = rows.filter((one) => one.do === "delete");
+    if (going.some(({ kind }) => TAKES_SEATS.has(kind))) {
+      await kept.bring(
+        keptOf("electiveRuns").flatMap((run) =>
+          run.season === season ? [run.id] : []
+        )
+      );
+    }
     if (rows.length === 0) {
       if (more.length > 0) {
         kept.keep(kept.camp, more);
@@ -936,12 +1011,24 @@ export function campInThisTab(
       kept.keep(kept.camp, rows);
     },
     kept: keptOf,
+    inRuns,
+    bring: (runs) => kept.bring([...new Set(runs)]),
     whole: (work, isSafeAgain) => kept.whole(work, isSafeAgain),
     saves: () => kept.saves,
     copied: () => {
       const { saves, asHeld } = kept;
       return {
         had: asHeld,
+        bring: async (runs) => {
+          await kept.bring(runs);
+          const asked = new Set(runs);
+          return kept.rows.filter(
+            ({ kind, row }) =>
+              isInRuns(kind) &&
+              row !== null &&
+              asked.has((row as { readonly run: string }).run)
+          );
+        },
         // In its turn: a save under way would otherwise write the camp it began from over this one.
         keep: ({ camp, rows }) =>
           inTurn(() => {

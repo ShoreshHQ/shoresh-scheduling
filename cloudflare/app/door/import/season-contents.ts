@@ -21,29 +21,25 @@ const placed = (words: Words, count: number): string =>
  * Its campers, how many of them there are choices of, and its seats: a final run's once, not again in
  * the new version started from it.
  */
-function seatsIn({ season }: FullSetup, camp: Pick<CampInTab, "kept">) {
+function seatsIn(
+  { season }: FullSetup,
+  camp: Pick<CampInTab, "kept" | "inRuns">
+) {
   const runs = camp
     .kept("electiveRuns")
     .filter((run) => run.season === season.id);
   const replaced = new Set(runs.map(({ newVersionOf }) => newVersionOf));
-  const inRuns = (
-    of: readonly (typeof runs)[number][]
-  ): ((row: { readonly run: string }) => boolean) => {
-    const ids = new Set(of.map(({ id }) => id));
-    return ({ run }) => ids.has(run);
-  };
+  const ids = runs.map(({ id }) => id);
   return {
     campers: camp.kept("campers").filter((one) => one.season === season.id)
       .length,
     chose: new Set(
-      camp
-        .kept("camperChoices")
-        .filter(inRuns(runs))
-        .map(({ camper }) => camper)
+      camp.inRuns("camperChoices", ids).map(({ camper }) => camper)
     ).size,
-    seats: camp
-      .kept("seats")
-      .filter(inRuns(runs.filter(({ id }) => !replaced.has(id)))).length
+    seats: camp.inRuns(
+      "seats",
+      ids.filter((id) => !replaced.has(id))
+    ).length
   };
 }
 
@@ -52,7 +48,7 @@ export function inSeason(
   now: FullSetup,
   words: Words,
   schedules: number,
-  camp: Pick<CampInTab, "kept">
+  camp: Pick<CampInTab, "kept" | "inRuns">
 ): string[] {
   const seats = seatsIn(now, camp);
   const counts: readonly (readonly [term: string, count: number])[] = [

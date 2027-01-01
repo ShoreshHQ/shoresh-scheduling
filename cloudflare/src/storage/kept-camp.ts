@@ -39,6 +39,9 @@ const PIECE_CHARS = 4 * 1024 * 1024;
 /** How many of the last saves are known again when sent again. One older is refused as changed since. */
 const SAVES_KNOWN = 50;
 
+/** The stored rows that are a run's. */
+const IN_RUNS = `"kind" IN (${BUNDLED_KINDS.map((kind) => `'${kind}'`).join(", ")})`;
+
 interface Done {
   readonly id: string;
   readonly print: string;
@@ -137,10 +140,10 @@ export class WholeCampRows {
   /** `same`: nothing was saved, and the camp wasn't put back, since the page read what it holds. */
   read({
     held,
-    next
-  }: Pick<CampToRead, "held" | "next">): Answer<
-    WholeCamp | { readonly same: true }
-  > {
+    next,
+    apart,
+    run
+  }: Omit<CampToRead, "what">): Answer<WholeCamp | { readonly same: true }> {
     return this.#atOnce(() => {
       const head = this.#head();
       const putBack = lastPutBack(this.#storage)?.mark;
@@ -150,12 +153,18 @@ export class WholeCampRows {
       ) {
         return { same: true };
       }
-      if (next !== null && next.revision !== head.revision) {
+      if (
+        [next, run].some(
+          (asked) => asked !== null && asked.revision !== head.revision
+        )
+      ) {
         throw new Stop(changedSince("campChangedSince", {}));
       }
+      const isFirst = next === null && run === null;
       const camp =
-        next !== null || head.words === null ? null : this.#camp(head.words);
+        !isFirst || head.words === null ? null : this.#camp(head.words);
       const piece = this.#piece(
+        run !== null ? { run: run.name } : apart ? "but the runs'" : "all",
         next?.after ?? null,
         camp === null ? 0 : JSON.stringify(camp).length
       );
@@ -165,6 +174,7 @@ export class WholeCampRows {
         ...(putBack !== undefined && { putBack }),
         camp,
         rows: piece.rows.map(([, row]) => row),
+        ...(isFirst && apart && { apart: this.#runs() }),
         ...(!isWhole && { places: piece.rows.map(([place]) => place) }),
         ...(piece.after !== null && {
           next: { revision: head.revision, after: piece.after }
@@ -173,11 +183,22 @@ export class WholeCampRows {
     });
   }
 
+  /** Every run whose seats or choices are kept. */
+  #runs(): string[] {
+    return this.#storage.sql
+      .exec<{ name: string }>(
+        `SELECT DISTINCT "name" FROM "keptRow" WHERE ${IN_RUNS} ORDER BY "name"`
+      )
+      .toArray()
+      .map(({ name }) => name);
+  }
+
   /**
    * The families' rows from `from` on, as many as a piece holds, `size` of it being taken already; each
    * with the place it is read in, and in that order. `after` is where the next piece starts, or null.
    */
   #piece(
+    which: "all" | "but the runs'" | { readonly run: string },
     from: NextPiece["after"] | null,
     size: number
   ): {
@@ -187,6 +208,12 @@ export class WholeCampRows {
     const rows: [number, KeptCampRow][] = [];
     let last: NextPiece["after"] | null = null;
     let after: NextPiece["after"] | null = null;
+    const only =
+      which === "all"
+        ? ""
+        : typeof which === "string"
+          ? `AND NOT ${IN_RUNS}`
+          : `AND ${IN_RUNS} AND "name" = ?`;
     for (const { kind, name, part, entries } of this.#storage.sql.exec<{
       kind: string;
       name: string;
@@ -194,10 +221,11 @@ export class WholeCampRows {
       entries: string;
     }>(
       `SELECT "kind", "name", "part", "entries" FROM "keptRow"
-       WHERE ("kind", "name", "part") > (?, ?, ?) ORDER BY "kind", "name", "part"`,
+       WHERE ("kind", "name", "part") > (?, ?, ?) ${only} ORDER BY "kind", "name", "part"`,
       from?.kind ?? "",
       from?.name ?? "",
-      from?.part ?? -1
+      from?.part ?? -1,
+      ...(typeof which === "string" ? [] : [which.run])
     )) {
       size += entries.length;
       if (rows.length > 0 && size > PIECE_CHARS) {

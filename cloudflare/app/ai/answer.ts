@@ -4,6 +4,7 @@
  * refused for the same way.
  */
 import type { Row } from "../door/shared/here.ts";
+import { isSaid } from "../door/shared/kept.ts";
 import type { Latest } from "./in-memory.ts";
 import { opened, type Body, type Opened } from "./opened.ts";
 import { changedSince, Refused, whyNot } from "./refused.ts";
@@ -64,10 +65,33 @@ async function ticketFor(...of: readonly unknown[]): Promise<string> {
 }
 
 /**
+ * Done again, once, from the camp as it is by then, when someone else saved it while this was worked on:
+ * it couldn't be kept (null), or what it still had to read of the camp is theirs by now.
+ */
+async function startingAgain<T>(work: () => Promise<T | null>): Promise<T> {
+  for (let tries = 1; ; tries += 1) {
+    const isLast = tries === 2;
+    try {
+      const done = await work();
+      if (done !== null) {
+        return done;
+      }
+    } catch (error) {
+      if (isLast || !isSaid(error) || error.kind !== "changedSince") {
+        throw error;
+      }
+    }
+    if (isLast) {
+      throw changedSince();
+    }
+  }
+}
+
+/**
  * Done, or asked first. Either way it is made whole on a copy of the camp as it is now, so what it is refused
  * for is said before anyone is asked (API-1.181). Only with the Yes to the very question it asks now, or with
- * none to ask, is that kept: in one step, and only while the camp is still as it was copied. Changed
- * meanwhile, it starts again once, and asks again when the question is another.
+ * none to ask, is that kept: in one step, and only while the camp is still as it was copied. Null when it
+ * was changed meanwhile; started again, it asks again when the question is another.
  */
 async function change(
   latest: Latest,
@@ -75,25 +99,20 @@ async function change(
   api: string,
   { asks, run }: Change,
   { confirm, ...body }: Body
-): Promise<Answered> {
-  for (let tries = 0; tries < 2; tries += 1) {
-    const { putBack, copy } = await latest();
-    const { camp, keep } = await copy();
-    const on = opened({ camp, putBack }, uses);
-    const asked = (await asks?.(on, body)) ?? null;
-    const done = await run(on, body);
-    if (asked !== null) {
-      const { question, state } = asked;
-      const ticket = await ticketFor(api, body, question, state);
-      if (confirm !== ticket) {
-        return askedFirst(question, ticket, (confirm ?? "") !== "");
-      }
-    }
-    if (await keep()) {
-      return { status: 200, body: done };
+): Promise<Answered | null> {
+  const { putBack, copy } = await latest();
+  const { camp, keep } = await copy();
+  const on = opened({ camp, putBack }, uses);
+  const asked = (await asks?.(on, body)) ?? null;
+  const done = await run(on, body);
+  if (asked !== null) {
+    const { question, state } = asked;
+    const ticket = await ticketFor(api, body, question, state);
+    if (confirm !== ticket) {
+      return askedFirst(question, ticket, (confirm ?? "") !== "");
     }
   }
-  throw changedSince();
+  return (await keep()) ? { status: 200, body: done } : null;
 }
 
 /** The question; `isAgain`: it was asked before, and this is another. */
@@ -138,13 +157,14 @@ export async function answer(
   };
   try {
     refuseUnknown(body, action);
-    const { status, body: said } =
+    const { status, body: said } = await startingAgain(async () =>
       "read" in action
         ? {
             status: 200,
             body: await action.read(opened(await latest(), uses), body)
           }
-        : await change(latest, uses, api, action, body);
+        : change(latest, uses, api, action, body)
+    );
     return { status, body: { ...used, ...said } };
   } catch (error) {
     const why = whyNot(error);
