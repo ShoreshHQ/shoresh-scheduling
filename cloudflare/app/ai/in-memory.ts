@@ -1,41 +1,58 @@
-/** A camp opened through the page's own door that is kept in memory alone, and can be copied as it is. */
-import { campInThisTab, type CampInTab } from "../door/camp.ts";
+/**
+ * A camp an AI's requests work on, opened through the page's own door, and a copy of it for each change: the
+ * change is made there whole, and kept here in one step, or not at all.
+ */
+import {
+  campInThisTab,
+  type CampInTab,
+  type MadeOfACopy
+} from "../door/camp.ts";
 import type { Shelf } from "../door/shelf.ts";
-import type { Camps } from "./answer.ts";
 
-interface Held {
-  readonly shelf: Shelf;
-  /** What another camp opens with to be as this one is now. */
-  readonly now: () => Shelf["had"];
-}
-
-function inMemory(had: Shelf["had"]): Held {
-  let now = had;
-  return {
-    now: () => now,
-    shelf: {
-      had,
-      isLost: false,
-      isForgetful: true,
-      started: 0,
-      keep: ({ file, camp, all }) => {
-        now = { file, camp, rows: all() };
-        return Promise.resolve();
-      },
-      clear: () => {
-        now = null;
-        return Promise.resolve();
-      }
-    }
+export interface Camps {
+  readonly camp: CampInTab;
+  /** Another that is as the camp is now; `keep` is false, and keeps nothing, when the camp was changed since. */
+  readonly copy: () => {
+    readonly camp: CampInTab;
+    readonly keep: () => Promise<boolean>;
   };
 }
 
-/** `file`: the camp's file. */
+const keptNowhere = (
+  had: Shelf["had"],
+  keep: Shelf["keep"] = () => Promise.resolve()
+): Shelf => ({
+  had,
+  isLost: false,
+  isForgetful: true,
+  started: 0,
+  keep,
+  clear: () => Promise.resolve()
+});
+
+/** `file`: the camp's file. `shelf`: where it is kept; in memory alone unless one is given. */
 export function campInMemory(
   file: string,
-  askCore: (request: string) => Promise<string>
+  askCore: (request: string) => Promise<string>,
+  shelf: Shelf = keptNowhere(null)
 ): Camps {
-  const { shelf, now } = inMemory(null);
-  const over = (one: Shelf): CampInTab => campInThisTab(file, one, askCore);
-  return { camp: over(shelf), copy: () => over(inMemory(now()).shelf) };
+  const camp = campInThisTab(file, shelf, askCore);
+  return {
+    camp,
+    copy: () => {
+      const { had, keep } = camp.copied();
+      let made: MadeOfACopy = { camp: null, rows: [] };
+      const itsShelf = keptNowhere(had, (save) => {
+        made = {
+          camp: save.isCampNew ? save.camp : made.camp,
+          rows: [...made.rows, ...save.rows]
+        };
+        return Promise.resolve();
+      });
+      return {
+        camp: campInThisTab(file, itsShelf, askCore),
+        keep: () => keep(made)
+      };
+    }
+  };
 }

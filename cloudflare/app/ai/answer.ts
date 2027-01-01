@@ -3,10 +3,10 @@
  * change is done and answers a sentence, or is asked about first. What any action is refused for, it is
  * refused for the same way.
  */
-import type { CampInTab } from "../door/camp.ts";
 import type { Row } from "../door/here.ts";
+import type { Camps } from "./in-memory.ts";
 import { opened, type Body, type Opened } from "./opened.ts";
-import { Refused, refusalIn } from "./refused.ts";
+import { changedSince, Refused, whyNot } from "./refused.ts";
 
 export interface Done {
   readonly message: string;
@@ -33,18 +33,14 @@ export interface Change {
   readonly run: (on: Opened, body: Body) => Promise<Done>;
 }
 
-/** The camp, and another that is as it is now and keeps nothing: what a change is tried on before it is asked. */
-export interface Camps {
-  readonly camp: CampInTab;
-  readonly copy: () => CampInTab;
-}
-
 export interface Answered {
   readonly status: number;
   readonly body: object;
 }
 
 const NOT_YET = "Nothing has been done yet.";
+/** ScreenErrors.COULD_NOT_SAVE. */
+const NOT_TOLD = "Shoresh couldn't tell why. Try again.";
 
 /** Every record's fields in one order, so the order they come in never changes the ticket. */
 const inOrder = (value: unknown): string =>
@@ -68,37 +64,53 @@ async function ticketFor(...of: readonly unknown[]): Promise<string> {
 }
 
 /**
- * Done, or asked first. Without the Yes to the very question it would ask now, the change is made on a copy:
- * what that is refused for is said at once (API-1.181), and otherwise the question is asked, again if it
- * was asked before. With it, it is made on the camp as it is now.
+ * Done, or asked first. Either way it is made whole on a copy of the camp as it is now, so what it is refused
+ * for is said before anyone is asked (API-1.181). Only with the Yes to the very question it asks now, or with
+ * none to ask, is that kept: in one step, and only while the camp is still as it was copied. Changed
+ * meanwhile, it starts again once, and asks again when the question is another.
  */
 async function change(
-  on: Opened,
   copy: Camps["copy"],
+  uses: Opened["uses"],
   api: string,
   { asks, run }: Change,
   { confirm, ...body }: Body
 ): Promise<Answered> {
-  const asked = (await asks?.(on, body)) ?? null;
-  if (asked === null) {
-    return { status: 200, body: await run(on, body) };
+  for (let tries = 0; tries < 2; tries += 1) {
+    const { camp, keep } = copy();
+    const on = opened(camp, uses);
+    const asked = (await asks?.(on, body)) ?? null;
+    const done = await run(on, body);
+    if (asked !== null) {
+      const { question, state } = asked;
+      const ticket = await ticketFor(api, body, question, state);
+      if (confirm !== ticket) {
+        return askedFirst(question, ticket, (confirm ?? "") !== "");
+      }
+    }
+    if (await keep()) {
+      return { status: 200, body: done };
+    }
   }
-  const { question, state } = asked;
-  const ticket = await ticketFor(api, body, question, state);
-  if (confirm === ticket) {
-    return { status: 200, body: await run(on, body) };
-  }
-  await run(opened(copy()), body);
+  throw changedSince();
+}
+
+/** The question; `isAgain`: it was asked before, and this is another. */
+function askedFirst(
+  question: string,
+  ticket: string,
+  isAgain: boolean
+): Answered {
   const parts = { preview: question, confirm: ticket };
-  return (confirm ?? "") === ""
-    ? { status: 200, body: { message: `${NOT_YET} ${question}`, ...parts } }
-    : {
+  return isAgain
+    ? {
         status: 409,
         body: {
           message: `Nothing was done: confirm is not the one for this, or something changed since it was shown. Now it would be: ${question}`,
           ...parts
         }
-      };
+      }
+    : { status: 200, body: { message: `${NOT_YET} ${question}`, ...parts } };
 }
 
 /** Nothing sent is dropped unsaid: done without it, more might be changed than was asked. */
@@ -112,27 +124,32 @@ function refuseUnknown(body: Body, { fields, ...its }: Read | Change): void {
   }
 }
 
+/** Null when no answer came from where the camp is kept, so whether it was done can't be told. */
 export async function answer(
-  camps: Camps,
+  { camp, copy }: Camps,
   api: string,
   action: Read | Change,
   body: Body
-): Promise<Answered> {
+): Promise<Answered | null> {
   let used: { readonly season?: string } = {};
-  const on = opened(camps.camp, (season) => {
+  const uses = (season: string): void => {
     used = { season };
-  });
+  };
   try {
     refuseUnknown(body, action);
     const { status, body: said } =
       "read" in action
-        ? { status: 200, body: await action.read(on, body) }
-        : await change(on, camps.copy, api, action, body);
+        ? { status: 200, body: await action.read(opened(camp, uses), body) }
+        : await change(copy, uses, api, action, body);
     return { status, body: { ...used, ...said } };
   } catch (error) {
-    const why = refusalIn(error);
-    if (why === null) {
-      throw error;
+    const why = whyNot(error);
+    if (why === "noAnswer") {
+      return null;
+    }
+    if (why === "unexplained") {
+      console.error(error);
+      return { status: 500, body: { ...used, message: NOT_TOLD } };
     }
     return { status: why.status, body: { ...used, message: why.message } };
   }

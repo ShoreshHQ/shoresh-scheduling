@@ -3,7 +3,7 @@ import type { SeasonSetup } from "../../../screens/records/setup.ts";
 import type { CampInTab } from "../door/camp.ts";
 import { campRows } from "../door/seasons.ts";
 import { setupWordsOf } from "../door/words.ts";
-import { foundByName, sameNameSaid } from "./names.ts";
+import { foundByName, notNamed, sameNameSaid } from "./names.ts";
 import type { Opened } from "./opened.ts";
 import { Refused } from "./refused.ts";
 
@@ -83,9 +83,12 @@ export async function seasonCalled(
   }
   const [found, ...more] = await seasonsNamed(camp, seasons, asked);
   if (found === undefined) {
-    throw new Refused(
-      `There is no season called "${asked.slice(0, 80)}" that you can see. ${seasonsSaid(camp, seasons)}`
-    );
+    throw notNamed(asked, [], {
+      one: "season",
+      things: "seasons",
+      where: " that you can see",
+      there: seasonsSaid(camp, seasons)
+    });
   }
   if (more.length > 0) {
     const { pIn } = setupWordsOf(await camp.campWords());

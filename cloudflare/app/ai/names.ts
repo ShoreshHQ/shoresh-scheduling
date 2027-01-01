@@ -31,31 +31,47 @@ export function sameNameSaid(names: readonly string[], things: string): string {
     : `${quoted.slice(0, -1).join(", ")} and ${last}${quoted.length === 2 ? " are both " : " are all "}${things} with that name${unsure}`;
 }
 
-export const namesSaid = (things: string, names: readonly string[]): string =>
+/** What is there to name, said after a name that finds nothing. */
+const namesSaid = (things: string, names: readonly string[]): string =>
   names.length === 0
     ? `There are no ${things} yet.`
-    : `The ${things}: ${names.join(", ")}.`;
+    : `The ${things}: ${[...new Set(names)].join(", ")}.`;
 
-/** The one row a name finds; two or more are asked about, never one picked, and none is `none`'s to say. */
+/** What is looked for, in the camp's words. */
+export interface Sought {
+  readonly one: string;
+  readonly things: string;
+  /** Where it was looked for, after its name: " on that day". */
+  readonly where?: string;
+  /** What there is instead, when that isn't just every name. */
+  readonly there?: string;
+}
+
+/** A name that finds nothing, said one way (API-1.182). */
+export const notNamed = (
+  asked: string,
+  names: readonly string[],
+  { one, things, where = "", there = namesSaid(things, names) }: Sought
+): Refused =>
+  new Refused(
+    `There is no ${one} called "${asked.slice(0, 80)}"${where}. ${there}`
+  );
+
+/** The one row a name finds; two or more are asked about, never one picked. */
 export function oneNamed<T>(
   rows: readonly T[],
   asked: string,
-  {
-    nameOf,
-    things,
-    none
-  }: {
-    readonly nameOf: (row: T) => string;
-    readonly things: string;
-    readonly none: () => string;
-  }
+  nameOf: (row: T) => string,
+  sought: Sought
 ): T {
   const [found, ...more] = foundByName(rows, asked, nameOf);
   if (found === undefined) {
-    throw new Refused(none());
+    throw notNamed(asked, rows.map(nameOf), sought);
   }
   if (more.length > 0) {
-    throw new Refused(sameNameSaid([found, ...more].map(nameOf), things));
+    throw new Refused(
+      sameNameSaid([found, ...more].map(nameOf), sought.things)
+    );
   }
   return found;
 }

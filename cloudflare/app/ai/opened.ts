@@ -1,5 +1,5 @@
 /** The camp as one request works on it: what the page's own screens read and save it by. */
-import type { CampInTab, KeptRow } from "../door/camp.ts";
+import type { CampInTab } from "../door/camp.ts";
 import type { Sent } from "../door/calls.ts";
 import { doorOver } from "../door/door.ts";
 import { hereIn, type Here, type Row } from "../door/here.ts";
@@ -30,23 +30,6 @@ export function opened(
     }
   };
 }
-
-/**
- * The same, where whatever one call next keeps, `rows` keeps with it: both, or neither. `rows` is asked at
- * that moment, and throws instead when they no longer hold.
- */
-export const keepingToo = (
-  { here: { camp } }: Opened,
-  rows: () => readonly KeptRow[]
-): Opened =>
-  opened({
-    ...camp,
-    // What goes along with a save of setup stays the camp's own.
-    alongSetup: () => undefined,
-    keep: (its) => {
-      camp.keep([...rows(), ...its]);
-    }
-  });
 
 export type Body = Readonly<Record<string, unknown>>;
 

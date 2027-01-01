@@ -16,16 +16,27 @@ export const changedSince = (said: string = CHANGED_SINCE): Refused =>
 /** What a screen is told to do next; an AI has no page, and takes advice as an order (AgentRefusal). */
 const ADVICE = / (?:Reload the page\b[^.]*|Bring it back first)\./g;
 
-/** The door's own no as an AI's; null for anything that isn't one (no reply came, or a mistake of ours). */
-export function refusalIn(error: unknown): Refused | null {
+const isFromServer = (error: unknown): error is FromServer =>
+  typeof error === "object" && error !== null && "kind" in error;
+
+/**
+ * Why a request came to nothing, by its kind alone (API-1.177): a refusal, in its words; that no reply came,
+ * so nobody can tell whether it was done; or what Shoresh can't explain, whose words are ours and never said.
+ */
+export function whyNot(error: unknown): Refused | "noAnswer" | "unexplained" {
   if (error instanceof Refused) {
     return error;
   }
-  const { ok, status, body } = error as Partial<FromServer>;
-  if (ok !== false || status === 0 || body === undefined) {
-    return null;
+  if (!isFromServer(error)) {
+    return "unexplained";
   }
-  return body.message === CHANGED_SINCE
-    ? changedSince()
-    : new Refused(body.message.replace(ADVICE, ""));
+  switch (error.kind) {
+    case "refused":
+      return new Refused(error.body.message.replace(ADVICE, ""));
+    case "changedSince":
+      return changedSince(error.body.message.replace(ADVICE, ""));
+    case "noAnswer":
+    case "unexplained":
+      return error.kind;
+  }
 }

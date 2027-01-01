@@ -8,7 +8,7 @@ import { draftOf } from "../door/here.ts";
 import { manualDraftOf } from "../door/manual-draft.ts";
 import { asSeen } from "../door/restore.ts";
 import { setupWordsOf, type Words } from "../door/words.ts";
-import { namesSaid, oneNamed } from "./names.ts";
+import { notNamed, oneNamed } from "./names.ts";
 import { textIn, type Body, type Opened } from "./opened.ts";
 import { changedSince, Refused } from "./refused.ts";
 import { seasonCalled } from "./seasons.ts";
@@ -40,15 +40,15 @@ function weekIn(
   if (asked === "") {
     throw new Refused("Say which week (week).");
   }
-  return oneNamed(weeks, asked, {
-    nameOf,
-    things: pIn("Week"),
-    none: () =>
-      `There is no ${sIn("Week")} called "${asked.slice(0, 80)}" in ${season.name}. ${
-        weeks.length === 0
-          ? `It has no ${pIn("Week")} yet.`
-          : `Its ${pIn("Week")}: ${weeks.map(nameOf).join(", ")}.`
-      }`
+  const things = pIn("Week");
+  return oneNamed(weeks, asked, nameOf, {
+    one: sIn("Week"),
+    things,
+    where: ` in ${season.name}`,
+    there:
+      weeks.length === 0
+        ? `It has no ${things} yet.`
+        : `Its ${things}: ${weeks.map(nameOf).join(", ")}.`
   });
 }
 
@@ -59,11 +59,10 @@ function programIn(
 ): WeekAsked["program"] {
   const [only, ...more] = programs;
   if (asked !== "") {
-    return oneNamed(programs, asked, {
-      nameOf,
+    return oneNamed(programs, asked, nameOf, {
+      one: sIn("Program"),
       things: pIn("Program"),
-      none: () =>
-        `There is no ${sIn("Program")} called "${asked.slice(0, 80)}" that you can see. ${namesSaid(pIn("Program"), programs.map(nameOf))}`
+      where: " that you can see"
     });
   }
   if (only !== undefined && more.length === 0) {
@@ -83,9 +82,11 @@ function isManualAsked(asked: string): boolean | null {
   }
   const isManual = fold(asked) === fold(MANUAL);
   if (!isManual && fold(asked) !== fold(GENERATED)) {
-    throw new Refused(
-      `There is no schedule called "${asked.slice(0, 80)}". Say ${GENERATED} or ${MANUAL} (schedule).`
-    );
+    throw notNamed(asked, [], {
+      one: "schedule",
+      things: "schedules",
+      there: `Say ${GENERATED} or ${MANUAL} (schedule).`
+    });
   }
   return isManual;
 }

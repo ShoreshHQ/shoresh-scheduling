@@ -3,11 +3,10 @@
  * with the week editor's own modules, and sends the runs the screen would send; here they go to the
  * screen's own save, which has every rule and refusal.
  */
-import { draftToEdit, keptSchedules } from "../door/drafts.ts";
-import type { Row } from "../door/here.ts";
-import { NAME_LIMIT, newSchedule } from "../door/version-rows.ts";
+import { rowsSent, type Row } from "../door/here.ts";
+import { SCHEDULES } from "../door/schedules.ts";
 import type { Change, Done } from "./answer.ts";
-import { keepingToo, textIn, type Body, type Opened } from "./opened.ts";
+import { textIn, type Body, type Opened } from "./opened.ts";
 import { changedSince, Refused } from "./refused.ts";
 import { leftForUndo } from "./undo-held.ts";
 import {
@@ -20,9 +19,6 @@ import {
 
 const UNREADABLE =
   "That change could not be read. Download Shoresh's connector again from Settings in Shoresh.";
-
-const rowsIn = (value: unknown): readonly Row[] =>
-  Array.isArray(value) ? (value as Row[]) : [];
 
 /** One edit to the screen's own save, whole or not at all; null: a cell isn't as it was seen. */
 export async function saveEdit(
@@ -40,14 +36,13 @@ export async function saveEdit(
     : await call("GeneratedScheduleController.saveSlots", {
         request: { scheduleId: draft, revision: seen, edits, engineNotes: null }
       });
-  return rowsIn(saved["conflicts"]).length > 0
+  return rowsSent(saved["conflicts"]).length > 0
     ? null
     : { seen: saved["revision"], marksFound: saved["marksFound"] };
 }
 
-/** A version kept in the same step as the edit, and what the answer says of it. */
+/** A version the edit's week was kept as first, as its answer and its Undo say. */
 interface KeptFirst {
-  readonly on: Opened;
   readonly version: string;
   readonly name: string;
 }
@@ -55,11 +50,11 @@ interface KeptFirst {
 async function edited(
   on: Opened,
   body: Body,
-  keptFirst?: (week: WeekAsked, change: string) => Promise<KeptFirst>
+  keepFirst?: (week: WeekAsked, change: string) => Promise<KeptFirst>
 ): Promise<Done> {
   const week = await weekAsked(on, body);
   const change = textIn(body, "change");
-  const runs = rowsIn(body["runs"]);
+  const runs = rowsSent(body["runs"]);
   // Only an Undo says which locks to leave: a change that did would pass the lock gate as one (LOCK-4.13).
   if (
     change === "" ||
@@ -72,12 +67,16 @@ async function edited(
   if (!week.isManual) {
     await refuseUnlessAsSeen(on, week, seen);
   }
-  const kept = await keptFirst?.(week, change);
-  const saved = await saveEdit(kept?.on ?? on, week, seen, { runs });
-  if (saved === null) {
-    throw changedSince(
-      `Changed by someone else since you read the week: ${change}. Nothing was changed.`
-    );
+  const theirs = `Changed by someone else since you read the week: ${change}. Nothing was changed.`;
+  const kept = await keepFirst?.(week, change);
+  const before = on.here.camp.saves();
+  const saved = await saveEdit(on, week, seen, { runs });
+  // Every cell is already as a clear would leave it: someone else cleared them.
+  if (
+    saved === null ||
+    (kept !== undefined && on.here.camp.saves() === before)
+  ) {
+    throw changedSince(theirs);
   }
   const said = textIn(body, "said");
   return {
@@ -92,7 +91,7 @@ async function edited(
       "edit",
       { schedule: week.draft, label: change, seen: saved.seen },
       {
-        ...(rowsIn(saved.marksFound).length > 0 && {
+        ...(rowsSent(saved.marksFound).length > 0 && {
           marks_found: saved.marksFound
         }),
         ...(kept !== undefined && {
@@ -125,30 +124,21 @@ function clearedIn({ isManual }: WeekAsked, change: string): string {
   return change.slice(CLEARED.length);
 }
 
-/** The week as it was, named for what is cleared and shortened to fit (WEEK-6.14), kept with the clear. */
+/** The week as it was, named for what is cleared, as the screen's Clear keeps it (WEEK-6.14). */
 async function beforeClear(
-  on: Opened,
+  { here: { camp }, call }: Opened,
   week: WeekAsked,
   change: string
 ): Promise<KeptFirst> {
-  const { here } = on;
-  const full = `Before Clear ${clearedIn(week, change)}`;
-  const name =
-    full.length > NAME_LIMIT ? `${full.slice(0, NAME_LIMIT - 3)}...` : full;
-  const now = await draftToEdit(here, week.draft, "Manual");
-  const { id, rows } = newSchedule(now, { name, reason: "AutoSaved" });
-  return {
-    version: id,
-    name,
-    on: keepingToo(on, () => {
-      // Another cell changed meanwhile: the version would not be the week as it was.
-      const kept = keptSchedules(here).find((one) => one.id === week.draft);
-      if (String(kept?.revision) !== now.week.seen) {
-        throw changedSince();
-      }
-      return rows;
-    })
-  };
+  const version = (await call("RainyDayController.keepManualWeek", {
+    scheduleId: week.draft,
+    name: `Before Clear ${clearedIn(week, change)}`
+  })) as unknown;
+  const kept = camp.kept(SCHEDULES).find(({ id }) => id === version);
+  if (kept?.name === undefined || kept.name === null) {
+    throw new Error("The week wasn't kept first.");
+  }
+  return { version: kept.id, name: kept.name };
 }
 
 /** The screen's own preview, a sentence each, as the connector worked it out. */

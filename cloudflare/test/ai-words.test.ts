@@ -4,6 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { describe, it } from "node:test";
 import ts from "typescript";
@@ -14,7 +15,7 @@ const { foundByName, sameNameSaid } = await import("../app/ai/names.ts");
 const AI = path.resolve(import.meta.dirname, "../app/ai");
 const FORCE = path.resolve(import.meta.dirname, "../../force-app/main/default");
 const OWNERS =
-  /^(Agent\w+|OutgoingRows|SeasonsNamed|SeasonToOpen|FoundByName|ManualDrafts|GeneratedDrafts)\.cls$/;
+  /^(Agent\w+|ScreenErrors|OutgoingRows|SeasonsNamed|SeasonToOpen|FoundByName|ManualDrafts|GeneratedDrafts)\.cls$/;
 
 /** The Apex's own text, with a sentence written over several lines as one. */
 const apex = readdirSync(path.join(FORCE, "classes"))
@@ -70,11 +71,49 @@ describe("an AI's words online", () => {
     );
     assert.ok(all.length > 40, "the sentences were found");
     // A mistake of ours, never said to anyone.
-    const ours = ["The door has no "];
+    const ours = ["The door has no ", "The week wasn't kept first."];
     assert.deepEqual(
-      all.filter(({ text }) => !ours.includes(text) && !isApexs(text)),
+      all.filter(
+        ({ text }) =>
+          !ours.includes(text) &&
+          // Held to the connector's own, below.
+          !text.startsWith("The camp's Shoresh didn't answer") &&
+          !isApexs(text)
+      ),
       []
     );
+  });
+
+  it("someoneElsesChangeIsSaidAsOne: no refusal of the door's says so without its kind", () => {
+    const DOOR = path.resolve(import.meta.dirname, "../app/door");
+    // Apex refuses these two so (ElectiveSeatSaves, RowSeen).
+    const refusals = ["What is closed that week", "deleted by someone else"];
+    const said = readdirSync(DOOR).flatMap((name) =>
+      [
+        ...readFileSync(path.join(DOOR, name), "utf8").matchAll(
+          /refusalFromServer\(\s*([`"][^;]*?[`"])/g
+        )
+      ].flatMap(([, text = ""]) =>
+        /by someone else|since you|Someone else changed/.test(text) &&
+        !refusals.some((one) => text.includes(one))
+          ? [`${name}: ${text}`]
+          : []
+      )
+    );
+    assert.deepEqual(said, []);
+  });
+
+  it("noAnswerIsSaidAsOfSalesforce", () => {
+    const { NO_ANSWER, READ_NO_ANSWER } = createRequire(import.meta.url)(
+      "../../connect/place-salesforce.js"
+    ) as Readonly<Record<string, string>>;
+    const place = readFileSync(path.join(AI, "place.ts"), "utf8");
+    for (const said of [NO_ANSWER, READ_NO_ANSWER]) {
+      assert.ok(said);
+      assert.ok(
+        place.includes(said.replace("Salesforce", "The camp's Shoresh"))
+      );
+    }
   });
 
   it("aNameFindsWhatItFindsOnSalesforce", () => {

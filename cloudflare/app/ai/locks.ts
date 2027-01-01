@@ -10,11 +10,17 @@ import { fold } from "../door/choices-merge.ts";
 import type { Week } from "../door/here.ts";
 import { asSeen } from "../door/restore.ts";
 import type { Change } from "./answer.ts";
-import { foundByName, namesSaid, oneNamed, sameNameSaid } from "./names.ts";
+import { foundByName, notNamed, oneNamed, sameNameSaid } from "./names.ts";
 import { textIn, type Body, type Opened } from "./opened.ts";
-import { changedSince, Refused, refusalIn } from "./refused.ts";
+import { changedSince, Refused, whyNot } from "./refused.ts";
 import { leftForUndo } from "./undo-held.ts";
-import { ticketIn, WEEK_FIELDS, weekAsked, type WeekAsked } from "./week.ts";
+import {
+  refuseUnlessAsSeen,
+  ticketIn,
+  WEEK_FIELDS,
+  weekAsked,
+  type WeekAsked
+} from "./week.ts";
 
 type Action = "Lock" | "Unlock";
 
@@ -90,8 +96,10 @@ function groupIn(
       return one;
     }
   }
-  throw new Refused(
-    `There is no ${sIn("Group")} called "${asked.slice(0, 80)}" in this schedule. ${namesSaid(pIn("Group"), [...new Set(days.flat().map(({ shown }) => shown))])}`
+  throw notNamed(
+    asked,
+    days.flat().map(({ shown }) => shown),
+    { one: sIn("Group"), things: pIn("Group"), where: " in this schedule" }
   );
 }
 
@@ -101,18 +109,15 @@ function blockIn(
   asked: string,
   { words: { sIn, pIn } }: WeekAsked
 ): Day["blocks"][number] {
-  const things = pIn("TimeBlock");
-  const startOf = ({ startTime }: Day["blocks"][number]): string =>
-    startTime.slice(0, 5);
-  const byName = foundByName(blocks, asked, ({ name }) => name).length > 0;
-  return oneNamed(blocks, asked, {
-    nameOf: byName ? ({ name }) => name : startOf,
-    things,
-    none: () =>
-      `There is no ${sIn("TimeBlock")} called "${asked.slice(0, 80)}" on that day. ${namesSaid(
-        things,
-        blocks.map(({ name }) => name)
-      )}`
+  type Block = Day["blocks"][number];
+  const startOf = ({ startTime }: Block): string => startTime.slice(0, 5);
+  const isStart =
+    blocks.some((one) => startOf(one) === asked) &&
+    !blocks.some(({ name }) => fold(name) === fold(asked));
+  return oneNamed(blocks, asked, isStart ? startOf : ({ name }) => name, {
+    one: sIn("TimeBlock"),
+    things: pIn("TimeBlock"),
+    where: " on that day"
   });
 }
 
@@ -197,6 +202,7 @@ async function locked(
     );
   }
   const seen = ticketIn(body, "seen");
+  await refuseUnlessAsSeen(on, asked, seen);
   const { change, place } = scopeOf(
     body,
     asked,
@@ -211,13 +217,13 @@ async function locked(
       revision: seen
     })
     .catch((error: unknown) => {
-      const why = refusalIn(error);
-      throw why === null
-        ? error
-        : new Refused(
+      const why = whyNot(error);
+      throw why instanceof Refused
+        ? new Refused(
             `${place} wasn't ${isLock ? "locked" : "unlocked"}. ${why.message}`,
             why.status
-          );
+          )
+        : error;
     });
   if (saved["conflict"] === true) {
     throw changedSince(String(saved["message"]));

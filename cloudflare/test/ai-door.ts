@@ -8,7 +8,8 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import type { Camps } from "../app/ai/answer.ts";
+import type { Camps } from "../app/ai/in-memory.ts";
+import type { Shelf } from "../app/door/shelf.ts";
 import { answerWith, doorOver } from "./app-doors.ts";
 import { replyTo } from "./engine.ts";
 
@@ -17,6 +18,7 @@ const { placeOver } = await import("../app/ai/place.ts");
 
 type Modules = Readonly<Record<string, unknown>>;
 type Place = ReturnType<typeof placeOver>;
+type Asked = Parameters<Place["ask"]>[0];
 interface Said {
   readonly content: readonly { readonly text: string }[];
   readonly isError: boolean;
@@ -28,6 +30,14 @@ const { handle } = load("../../connect/mcp.js") as {
   handle: (message: object, options: object) => Promise<{ result: Said }>;
 };
 const { call } = load("../../connect/client.js") as { call: Call };
+/** Every action there is, by the address it is asked at. */
+export const { CAPABILITIES } = load("../../connect/capabilities.js") as {
+  CAPABILITIES: readonly {
+    readonly name: string;
+    readonly api: string;
+    readonly method: "GET" | "POST";
+  }[];
+};
 const { FAMILIES } = load("../../connect/families.js") as {
   FAMILIES: Readonly<Record<string, { readonly modules: readonly string[] }>>;
 };
@@ -74,6 +84,15 @@ export interface Ai {
   readonly camps: Camps;
   /** Every address asked, as "POST move_cell". */
   readonly sent: string[];
+  /** What the camp itself answered, in turn; null where no answer came. */
+  readonly answers: ({
+    readonly status: number;
+    readonly body: Readonly<Record<string, unknown>>;
+  } | null)[];
+  /** Done each time a change reads the camp, and as it is about to be kept: what someone else does meanwhile. */
+  meanwhile: (isKept: boolean) => Promise<void>;
+  /** Done with each request before it is asked: what a harness tries first. */
+  first: (ask: Place["ask"], asked: Asked) => Promise<void>;
   /** How long the camp itself took to answer, added up. */
   readonly spent: { ms: number };
   /** One action; `person` answers Shoresh's question, and is never asked when it isn't given. */
@@ -85,29 +104,74 @@ export interface Ai {
 }
 
 /** An AI app just opened on this camp. The page (`ask`, app-doors.ts) is open on it too, as someone else's. */
-export function aiOn(file: string): Ai {
+export function aiOn(file: string, shelf?: Shelf): Ai {
   forgetAll();
-  const camps = campInMemory(file, (request) =>
-    Promise.resolve(replyTo(request))
+  const camps = campInMemory(
+    file,
+    (request) => Promise.resolve(replyTo(request)),
+    shelf
   );
   answerWith(doorOver(camps.camp));
-  const over = placeOver(camps);
+  const over = placeOver({
+    ...camps,
+    copy: () => {
+      const { camp, keep } = camps.copy();
+      const { records, asSetUp } = camp;
+      return {
+        camp: {
+          ...camp,
+          records: {
+            ...records,
+            read: async (what) => {
+              await ai.meanwhile(false);
+              return records.read(what);
+            }
+          },
+          asSetUp: async (...of) => {
+            const made = await asSetUp(...of);
+            await ai.meanwhile(false);
+            return made;
+          }
+        },
+        keep: async () => {
+          await ai.meanwhile(true);
+          return keep();
+        }
+      };
+    }
+  });
+  const answers: Ai["answers"] = [];
   const sent: string[] = [];
   const spent = { ms: 0 };
   const place: Place = {
     ...over,
     ask: async (asked) => {
+      await ai.first(over.ask, asked);
       sent.push(`${asked.method} ${asked.api}`);
       const from = performance.now();
       try {
-        return await over.ask(asked);
+        const got = await over.ask(asked);
+        answers.push(
+          got.kind === "answered"
+            ? {
+                status: got.status,
+                body: JSON.parse(got.body) as object as Readonly<
+                  Record<string, unknown>
+                >
+              }
+            : null
+        );
+        return got;
       } finally {
         spent.ms += performance.now() - from;
       }
     }
   };
-  return {
+  const ai: Ai = {
     camps,
+    meanwhile: () => Promise.resolve(),
+    first: () => Promise.resolve(),
+    answers,
     sent,
     spent,
     does: async (name, input = {}, person) => {
@@ -143,4 +207,5 @@ export function aiOn(file: string): Ai {
       };
     }
   };
+  return ai;
 }
