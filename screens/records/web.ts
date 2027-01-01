@@ -30,7 +30,12 @@ export function asking(base: string, send: Send = browserSends) {
       if (isSentToSignIn(response)) {
         return refused("signInNeeded");
       }
-      reply = await response.json();
+      const said = await response.text();
+      // Cloudflare's own page once the free account's requests for the day are used up.
+      if (/^\s*error code: 1027\b/.test(said)) {
+        return refused("dayLimit");
+      }
+      reply = JSON.parse(said);
     } catch {
       return NO_ANSWER;
     }

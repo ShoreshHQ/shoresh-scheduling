@@ -8,6 +8,7 @@
   },
   "include": [
     "test",
+    "bench",
     "local",
     "build",
     "app/build.ts",

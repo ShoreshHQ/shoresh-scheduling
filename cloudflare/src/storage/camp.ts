@@ -21,7 +21,7 @@ import {
   type Reverse
 } from "./go-back.ts";
 import { WholeCampRows } from "./kept-camp.ts";
-import { logFailure } from "../log.ts";
+import { isPastTheDay, logFailure } from "../log.ts";
 import { migrate } from "./migrations.ts";
 import type { Listed, Person } from "../access/people.ts";
 import { changeList, everyone, type Change, type Changed } from "./people.ts";
@@ -76,8 +76,10 @@ export class Camp extends DurableObject {
     );
   }
 
-  async saveWhole(request: string, person: Person): Promise<string> {
+  /** As bytes: a call takes 32 MiB of them, and a text with one Hebrew letter would be twice its size. */
+  async saveWhole(sent: Uint8Array, person: Person): Promise<string> {
     const tables = await this.#markedIfPutBack();
+    const request = new TextDecoder().decode(sent);
     // Worked out first: from here on nothing else runs until the reply is ready.
     const print = await printOf(request);
     return this.#reply(tables, request, campSave, (save) =>
@@ -186,6 +188,10 @@ export class Camp extends DurableObject {
     try {
       return everyone(this.#storage.sql);
     } catch (error) {
+      // Said as what it is (requests.ts), not as a list that can't be read.
+      if (isPastTheDay(error)) {
+        throw error;
+      }
       logFailure("The camp's list of people could not be read", error);
       return null;
     }
@@ -238,7 +244,9 @@ export class Camp extends DurableObject {
     } catch (error) {
       // Nothing was written.
       logFailure("A camp records request failed", error);
-      return JSON.stringify(UNEXPLAINED);
+      return JSON.stringify(
+        isPastTheDay(error) ? refused("dayLimit") : UNEXPLAINED
+      );
     }
   }
 }

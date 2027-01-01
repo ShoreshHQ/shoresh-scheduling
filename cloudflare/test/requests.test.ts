@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { request as httpRequest } from "node:http";
 import { after, before, describe, it } from "node:test";
 import { startLocal, type LocalServer } from "../local/server.ts";
-import { MOST_BYTES } from "../src/requests/records-door.ts";
+import { MOST_BYTES, MOST_SAVE_BYTES } from "../src/requests/records-door.ts";
 
 function refused(says: string, field?: string): string {
   const problem = field === undefined ? { says } : { field, says };
@@ -55,7 +55,7 @@ describe("requests the Worker refuses", () => {
         }
       );
       request.on("error", reject);
-      request.write(" ".repeat(MOST_BYTES));
+      request.write(" ".repeat(MOST_SAVE_BYTES));
       request.end(" ");
     });
     assert.equal(status, 413);

@@ -14,6 +14,8 @@ import {
   fail,
   fails,
   keepCopy,
+  mend,
+  PAST_THE_DAY,
   restoreWaiting,
   standInHistory,
   type Failing
@@ -59,8 +61,30 @@ class LocalCamp extends Camp {
     this.#restored = restored;
   }
 
-  fail(how: Failing): void {
-    fail(this.ctx.storage, how);
+  fail(how: Failing | ""): void {
+    if (how === "") {
+      mend(this.ctx.storage);
+    } else {
+      fail(this.ctx.storage, how);
+    }
+  }
+
+  override async saveWhole(sent: Uint8Array, person: Person): Promise<string> {
+    const { storage } = this.ctx;
+    const real = storage.transactionSync.bind(storage);
+    if (fails(storage, "rows-written")) {
+      // Thrown once the rows are written, so the test sees them taken back.
+      storage.transactionSync = <T>(work: () => T): T =>
+        real(() => {
+          work();
+          throw new Error(PAST_THE_DAY);
+        });
+    }
+    try {
+      return await super.saveWhole(sent, person);
+    } finally {
+      storage.transactionSync = real;
+    }
   }
 
   override async finishGoingBack(): Promise<boolean> {
@@ -244,7 +268,7 @@ async function local(
       await camp.keepNow();
       return new Response("done");
     case "fail":
-      await camp.fail((await request.text()) as Failing);
+      await camp.fail((await request.text()) as Failing | "");
       return new Response("done");
     case "history":
       return Response.json(await camp.askedOfHistory());
@@ -261,7 +285,7 @@ async function local(
  * Stands in for the camp's binding: the made-up camp this request is about, under the one name the
  * Worker may ask for, with the made-up people in place of its list when there are some. `cut` loses
  * the connection to the camp before or after it is asked to go back, for good; "the-ask" loses that
- * one call alone.
+ * one call alone. "day-limit" refuses every call, as an object that can't be started for the day does.
  */
 function onlyThe(
   made: () => DurableObjectStub<LocalCamp>,
@@ -270,13 +294,18 @@ function onlyThe(
   cut: string | null
 ): LocalEnv["CAMP"] {
   const reached = (): unknown => {
+    if (cut === "day-limit") {
+      const spent = (): Promise<never> =>
+        Promise.reject(new Error(PAST_THE_DAY));
+      return { readWhole: spent, saveWhole: spent, people: spent };
+    }
     const camp = made();
     const lost = (): Promise<never> =>
       Promise.reject(new Error("the connection to the camp was lost"));
     return {
       readWhole: (request: string) => camp.readWhole(request),
-      saveWhole: (request: string, person: Person) =>
-        camp.saveWhole(request, person),
+      saveWhole: (sent: Uint8Array, person: Person) =>
+        camp.saveWhole(sent, person),
       findPoint: (to: GoingTo) => camp.findPoint(to),
       goBackTo: async (bookmark: string, id: string) => {
         if (cut === null) {

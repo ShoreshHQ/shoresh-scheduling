@@ -55,7 +55,10 @@ export type KeptRowKind = (typeof KEPT_KINDS)[number];
  */
 export const BUNDLED_KINDS: readonly KeptRowKind[] = ["camperChoices", "seats"];
 
-/** The most one row, one season's setup or one week may come to: under the 8 MB Cloudflare stores in one. */
+/**
+ * The most one row, one season's setup or one week may come to. Cloudflare says it stores 8 MB in one
+ * (its limits page, read 2027-01-01; it said 2 MB before), and this is under either.
+ */
 export const MOST_STORED = 1_500_000;
 
 export const bytesIn = (value: unknown): number =>
@@ -143,6 +146,20 @@ const campChange = ofFormat(
   })
 );
 
+/**
+ * Where the next piece of a camp too big for one reply starts: after this stored row, while the camp is
+ * still at this revision (src/storage/kept-camp.ts).
+ */
+const nextPiece = record({
+  revision: whole(0, Number.MAX_SAFE_INTEGER),
+  after: record({
+    kind: text(100),
+    name: text(100),
+    part: whole(0, MANY)
+  })
+});
+export type NextPiece = Of<typeof nextPiece>;
+
 /** What a page that has read the camp holds: with nothing newer, the answer is `{ "same": true }`. */
 const heldByPage = record({
   revision: whole(0, Number.MAX_SAFE_INTEGER),
@@ -150,7 +167,8 @@ const heldByPage = record({
 });
 export const campToRead = record({
   what: oneOf("camp"),
-  held: (value, at) => (value === undefined ? null : heldByPage(value, at))
+  held: (value, at) => (value === undefined ? null : heldByPage(value, at)),
+  next: (value, at) => (value === undefined ? null : nextPiece(value, at))
 });
 export type CampToRead = Of<typeof campToRead>;
 
@@ -180,6 +198,13 @@ export interface WholeCamp {
     readonly seasons: readonly KeptCampSeason[];
     readonly schedules: readonly KeptCampWeek[];
   } | null;
-  /** Every family's rows, in the order first kept. */
+  /** Every family's rows, in the order first kept. In a piece, that piece's. */
   readonly rows: readonly KeptCampRow[];
+  /**
+   * Both only when the camp is too big for one reply, and is given in pieces: where each row of this
+   * piece comes among all of them, and, but for the last, where the next piece starts. The camp itself
+   * comes with the first.
+   */
+  readonly places?: readonly number[];
+  readonly next?: NextPiece;
 }
