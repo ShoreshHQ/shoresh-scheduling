@@ -529,6 +529,10 @@ describe("CI-13: what only test files changed can reach", () => {
     ]) {
       expect([kind, since(kind, script)]).toEqual([kind, []]);
     }
+    const named = `${LWC}/setupRules/__tests__/setupCases.test.js`;
+    expect(since("worker", named)).toContain(
+      "cloudflare/test/setup-rules.test.ts"
+    );
     expect(since("coverage:engine", screen)).toEqual([]);
     expect(
       since("coverage:engine", `${LWC}/engine/__tests__/search.test.js`)
@@ -1223,9 +1227,10 @@ describe("CI-13: when a pass is recorded", () => {
 
     it("takes no turn at all when a quick group failed before the first long one", () => {
       const lock = stub();
-      const out = drive("fail", { env: { ...lock.env, HEAVY: "files" } });
+      // Neither of the two long ones after it, not only the first.
+      const out = drive("fail", { env: { ...lock.env, HEAVY: "jest,files" } });
       expect(out.status).toBe(1);
-      expect(out.stdout).not.toMatch(/RAN file-/);
+      expect(out.stdout).not.toMatch(/RAN (jest|file-)/);
       expect(lock.log()).not.toContain("wait");
     });
 
@@ -1299,6 +1304,14 @@ describe("CI-13: when a pass is recorded", () => {
       edit(A, B);
       expect(ran({ env: { FAILS: A } })).toEqual([[A, B], 1]);
       edit(B);
+      expect(ran()).toEqual([[A, B], 0]);
+    });
+
+    it("the change as a whole still needs every test, though it only edits tests", () => {
+      edit(A, B);
+      git("push", "-q", "--no-verify", "origin", "main");
+      edit(A);
+      // Nothing has passed yet: B runs too.
       expect(ran()).toEqual([[A, B], 0]);
     });
 
