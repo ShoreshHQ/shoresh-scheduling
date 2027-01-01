@@ -135,6 +135,7 @@ describe("a speed-up is kept", () => {
     expect(tooSlow(github([10, 11, 12]), "", { "GitHub's checks": 17 })).toBe(
       ""
     );
+    expect(tooSlow(github([], [50, 52, 56]), "", { [ORG]: 80 })).toBe("");
   });
 
   it("a run that left something out lowers nothing", () => {
