@@ -43,7 +43,7 @@ import {
   type KeptRow
 } from "./kept.ts";
 import type { Shelf } from "./shelf.ts";
-import { inOrder } from "./order.ts";
+import { by, inOrder } from "./order.ts";
 import { RAIN, rainRow, standing } from "./rain-marks.ts";
 import { draftOf, SCHEDULES } from "./schedules.ts";
 import { askedOf, startedWeek, type Started } from "./start-week.ts";
@@ -301,20 +301,21 @@ const isSameRow = (one: object, other: object): boolean => {
   return said(one) === said(other);
 };
 
-/** Every season, the last to start first (SeasonSetupController.getSeasons). */
+/** Every season, the last to start first (SeasonSetupController.getSeasons); two that start together, by name. */
 const seasonsOf = (
   camp: KeptCamp,
   drafts: readonly { readonly week: string; readonly days: readonly Day[] }[]
 ): SeasonSetup[] =>
-  camp.seasons
-    .map(({ setup }) =>
+  by(
+    camp.seasons.map(({ setup }) =>
       inOrder({
         ...setup,
         campWords: camp.campWords,
         specialDates: [...setup.specialDates, ...eventDates(setup, drafts)]
       })
-    )
-    .sort((a, b) => b.season.startDate.localeCompare(a.season.startDate));
+    ),
+    ({ season: { name, id } }) => [name.toLowerCase(), id]
+  ).sort((a, b) => b.season.startDate.localeCompare(a.season.startDate));
 
 /** The row this is, in whichever list of the season's it is. */
 const rowIn = (setup: SeasonSetup, id: unknown): object | undefined =>

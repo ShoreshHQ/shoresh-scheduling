@@ -410,7 +410,7 @@ const FILE: File = {
       {
         ...SEASON_ROW,
         setup: another(
-          { ...setup, season: { ...setup.season, name: "Last Year" } },
+          { ...setup, season: { ...setup.season, name: "Teen Summer" } },
           IDS
         )
       }

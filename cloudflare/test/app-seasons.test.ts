@@ -7,13 +7,16 @@ import { beforeEach, describe, it } from "node:test";
 import { asKept, campWithTimes } from "../app/camps.ts";
 import { trialCamps } from "../build/trial-camps.ts";
 import type { CampInTab } from "../app/door/shared/camp.ts";
+import type { Shelf } from "../app/door/shared/shelf.ts";
 import type { KeptCamp } from "../../screens/records/setup-in-memory.ts";
 import {
   ask,
+  campOver,
   fileOf,
   hereIn,
   tab,
   OPEN_SEASON,
+  ownCampOver,
   withoutSeats,
   refusedWith,
   openCamp
@@ -117,6 +120,51 @@ const NOT_FOUND = "That was not found, or you do not have access to it.";
 beforeEach(() => {
   storage = tab();
   open(MEDIUM);
+});
+
+describe("two seasons that start on the same day", () => {
+  const [one] = asKept(CAMP).seasons;
+  assert.ok(one);
+  const named = (id: string, name: string) => ({
+    ...one,
+    setup: {
+      ...one.setup,
+      season: { ...one.setup.season, id, name }
+    }
+  });
+  const both = [named("s1", "teens"), named("s2", "Day Camp")];
+  const shelf = (had: object | null): Shelf => ({
+    had: had as Shelf["had"],
+    isLost: false,
+    isForgetful: false,
+    started: 0,
+    keep: () => Promise.resolve(),
+    clear: () => Promise.resolve()
+  });
+
+  for (const [order, seasons] of [
+    ["as made", both],
+    ["the other way", [...both].reverse()]
+  ] as const) {
+    const held = { ...BLANK, seasons };
+    const file = `data:application/json,${encodeURIComponent(JSON.stringify({ camp: held, rows: [] }))}`;
+    for (const [whose, over] of [
+      ["the preview's", () => campOver(file, shelf(null))],
+      [
+        "a camp's own",
+        () => ownCampOver(shelf({ file: null, camp: held, rows: [] }))
+      ]
+    ] as const) {
+      it(`are listed and opened by name, in ${whose}, kept ${order}`, async () => {
+        const its = over();
+        assert.deepEqual(
+          (await its.seasons()).map(({ season }) => season.name),
+          ["Day Camp", "teens"]
+        );
+        assert.equal((await its.setup(OPEN_SEASON)).season.name, "Day Camp");
+      });
+    }
+  }
 });
 
 describe("a camp begun from blank", () => {
