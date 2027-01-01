@@ -425,7 +425,7 @@ describe("electives, walked", () => {
           }
           // The narrowest's gives way only as far as it must.
           if (what === "two-schedules" && width === NARROWEST.width) {
-            // Measured 125 at 768; the margin of 33 is the one it had at 390 (93 against 60).
+            // Measured 125 at 768: a margin of 33.
             const box = await schedule.boundingBox();
             assert.ok((box?.width ?? 0) > 92, `${said}, the schedule`);
           }

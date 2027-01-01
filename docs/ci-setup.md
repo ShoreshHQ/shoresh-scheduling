@@ -479,9 +479,9 @@ Recommended:Security`), and fails on moderate (3) or worse. A second step runs t
   not read at all (`connect/view`, `cloudflare/page`, `cloudflare/trial`, the app's stand-ins in
   `cloudflare/app/lwc`), or how a screen is laid out (overlap, cut words, a sideways page, a
   message that moves the grid). Only the kinds of value above, and the colours, are read. Whether a screen looks right is judged
-  from pictures at 1440 and 390 wide, beside Generated Schedule.
+  from pictures at 1440 and 768 wide, beside Generated Schedule.
   The real-screen walk `cloudflare/app/test/fit-walk.ts` (its states are in `fit-walk-*.test.ts`) reads some of what the style check
-  cannot, from the page as drawn, at 1440 and 390: a button beside its field level with it and its
+  cannot, from the page as drawn, at 1440 and 768: a button beside its field level with it and its
   words in the middle, no button on its own under 32 px (only the bar's items are compact),
   everything in a bar on one line and a lone arrow level with its box, a refusal or an import's
   message read whole, and no page wider than its window. It keeps a picture of each state when
@@ -682,7 +682,7 @@ The Worker in `cloudflare/` (`cloudflare/README.md`) runs on the CI machine itse
 program Cloudflare runs Workers in. The job builds the core's WebAssembly, then checks strict
 TypeScript and strict lint, plays every week case in the shared rulebook through the Worker byte for
 byte, saves and reads back every one camp records can hold, brings a camp's tables up to date from
-each earlier version, opens the page in the machine's own Chrome (generate, reload, changed since, no answer, signed out, keyboard, phone width), sends it bad requests and bad sign-ins (with keys made on the spot), proves each strict rule catches a deliberate mistake, and prints what
+each earlier version, opens the page in the machine's own Chrome (generate, reload, changed since, no answer, signed out, keyboard, the narrowest window), sends it bad requests and bad sign-ins (with keys made on the spot), proves each strict rule catches a deliberate mistake, and prints what
 each week costs beside Cloudflare's limits (it fails on memory or on rows written, never on time). It has no
 Cloudflare sign-in and no secret, and uploads nothing. It runs in parts (below). It runs when the core jobs run (above), and also
 when anything else its tests read changes ("Whether this change needs the online app's checks",
@@ -693,7 +693,7 @@ and counts in "LWC Jest and Code Analyzer" the same way. Salesforce's package an
 ## The real screens on a plain page ("The real screens, walked")
 
 `cloudflare/app/README.md`. The job builds today's Lightning components as a plain web page, then uses
-it in the machine's own Chrome by mouse, by keyboard alone and by touch: rename a group, generate a
+it in the machine's own Chrome by mouse and by keyboard alone: rename a group, generate a
 week, reload. It passes only if the browser complains of nothing, under the page's own strict policy.
 The build itself stops when Salesforce's engine no longer has the three lines it swaps, or when a
 part of others' work has no licence to ship. Each test file, and the job, has a time limit. The

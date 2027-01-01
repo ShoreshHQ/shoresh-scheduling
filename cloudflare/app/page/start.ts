@@ -65,7 +65,7 @@ addEventListener("pageshow", ({ persisted }) => {
 });
 // The core's file and its worker's script start coming now, beside the camp's own small file: the first
 // screen (Roots asks the engine about seats at once) and a person's first save find them on the way
-// instead of starting the download then, which on a slow phone line would count against the save's time.
+// instead of starting the download then, which on a slow line would count against the save's time.
 core.warm();
 const opened = endDay().includes(name) ? leaves() : openShelf(name);
 holdAll();

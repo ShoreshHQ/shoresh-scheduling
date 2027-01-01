@@ -1,7 +1,7 @@
 /**
  * What a first visit costs: the bytes it loads and the seconds until a camp can be used, on a fast
- * line and on a slow phone line, in Chrome's own throttling (the DevTools "Slow 4G" and a phone's
- * processor, four times slower). Every visit starts with nothing kept, as a first one does.
+ * line and on a slow line with a slow computer, in Chrome's own throttling (the DevTools "Slow 4G",
+ * and a processor four times slower). Every visit starts with nothing kept, as a first one does.
  *
  *   node app/measure.ts            the app as built now, given out as the Worker would (app/serve.ts)
  *   node app/measure.ts 5          five visits for each, the middle one reported
@@ -29,9 +29,9 @@ interface Line {
 }
 const LINES: readonly Line[] = [
   { name: "fast line", network: null, slowdown: 1 },
-  // DevTools' "Slow 4G": 1.6 Mbit/s down, 150 ms; and a mid-range phone's processor.
+  // DevTools' "Slow 4G": 1.6 Mbit/s down, 150 ms; and a processor four times slower.
   {
-    name: "slow phone line",
+    name: "slow line",
     network: { bytes: (1.6 * 1024 * 1024) / 8, ms: 150 },
     slowdown: 4
   }
@@ -62,7 +62,7 @@ async function visit(
   const browser = await chromium.launch({ channel: "chrome" });
   try {
     const context = await browser.newContext({
-      // Wide enough for the menu to be open: the line and the processor are what make it a phone's.
+      // Wide enough for the menu to be open: only the line and the processor are slow.
       viewport: { width: 1280, height: 800 }
     });
     const page: Page = await context.newPage();
