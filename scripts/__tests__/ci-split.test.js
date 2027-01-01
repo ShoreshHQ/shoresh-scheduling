@@ -697,6 +697,13 @@ describe("a splitter that loses files cannot agree with itself", () => {
   });
 });
 
+// Taken out of the lint command, each of these would go quiet with every test green.
+it("npm run lint asks what nothing runs and what nobody placed", () => {
+  const { lint } = require("../../package.json").scripts;
+  expect(lint).toContain("scripts/ci-split.js homeless");
+  expect(lint).toContain("scripts/ci-pr-category.js --unplaced");
+});
+
 describe("a negative coverage limit", () => {
   it("means at most that many unmet, as in Jest", () => {
     const map = libCoverage.createCoverageMap({});

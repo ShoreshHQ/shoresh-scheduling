@@ -17,6 +17,8 @@ const says = (body, what) =>
 const LAST = 3;
 /** The minutes may stand this much above the slowest of the last whole runs: machines vary. */
 const ROOM = 1.25;
+/** And this much above that before it is asked to come down, so it isn't asked a minute at a time. */
+const slack = (enough) => Math.max(2, enough * 0.15);
 const DAY = 24 * 60 * 60 * 1000;
 const TESTED = "Apex tests"; // the step of ci-org.yml that runs them
 const ALL_TESTED = "Every Apex test ran"; // its step that runs only after every class
@@ -124,7 +126,7 @@ function tooSlow(gh, prBody, { budget = BUDGET, note = console.log } = {}) {
       .slice(0, LAST)
       .map((run) => run.took);
     const enough = Math.ceil(Math.max(...whole) * ROOM);
-    if (whole.length === LAST && most > enough)
+    if (whole.length === LAST && most - enough > slack(enough))
       loose.push(
         `${name} took ${whole.map(Math.round).join(", ")} minutes: put ${enough}, not ${most}`
       );
@@ -145,13 +147,19 @@ function redNight(gh, prBody, now = Date.now()) {
       .flatMap((event) =>
         runsOf(gh, workflow, `event=${event}&branch=main&per_page=10`)
       )
-      .filter((run) => ["success", "failure"].includes(run.conclusion))
+      // The night's own run is good only when it passed: one stopped by a time limit ends
+      // "cancelled" (2026-12-26). A person may stop their own, which says nothing.
+      .filter((run) =>
+        run.event === "schedule"
+          ? run.conclusion
+          : ["success", "failure"].includes(run.conclusion)
+      )
       .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
     if (!newest || now - Date.parse(newest.created_at) > 3 * DAY)
       return [`${workflow} has had no whole run on main for three days`];
-    return newest.conclusion === "failure"
-      ? [`${workflow} failed (${newest.html_url})`]
-      : [];
+    return newest.conclusion === "success"
+      ? []
+      : [`${workflow} ended ${newest.conclusion} (${newest.html_url})`];
   });
   return bad.length
     ? `main's own nightly run isn't good: ${bad.join("; ")}. Fix it, or start it again by hand (gh workflow run <file> --ref main), or say in the pull request's text "Nightly run: <what is being done about it>" (--pr-body <file>)`

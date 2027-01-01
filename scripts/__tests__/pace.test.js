@@ -132,6 +132,9 @@ describe("a speed-up is kept", () => {
     expect(
       tooSlow(github([10, 11, 12]), "", { "GitHub's checks": 20 })
     ).toContain("put 15, not 20");
+    expect(tooSlow(github([10, 11, 12]), "", { "GitHub's checks": 17 })).toBe(
+      ""
+    );
   });
 
   it("a run that left something out lowers nothing", () => {
@@ -171,23 +174,26 @@ describe("a batch waits while main's nightly run is red", () => {
     redNight(
       (at) => {
         expect(at).toContain("branch=main");
-        const list = !at.includes("ci-org.yml")
-          ? [good]
-          : at.includes("event=schedule")
-            ? org
-            : byHand;
-        return JSON.stringify({ workflow_runs: list });
+        const event = /event=(\w+)/.exec(at)[1];
+        const nights = at.includes("ci-org.yml") ? org : [good];
+        const list = event === "schedule" ? nights : byHand;
+        return JSON.stringify({
+          workflow_runs: list.map((run) => ({ ...run, event }))
+        });
       },
       body,
       now
     );
 
-  it("names the red one; a cancelled one says nothing", () => {
+  it("names the red one; the night's own stopped one is no pass, a person's says nothing", () => {
     expect(night([good, red])).toBe("");
     expect(night([red, good])).toContain("THE-RUN");
-    expect(night([{ ...good, conclusion: "cancelled" }, red])).toContain(
-      "THE-RUN"
-    );
+    const stopped = { ...good, conclusion: "cancelled" };
+    const before = { ...good, created_at: "2026-12-31T08:00:00Z" };
+    expect(night([stopped, before])).toContain("cancelled");
+    expect(night([{ ...good, conclusion: null }, before])).toBe("");
+    const later = { ...stopped, created_at: "2027-01-02T11:00:00Z" };
+    expect(night([good], { byHand: [later] })).toBe("");
   });
 
   it("until a whole run by hand passes, or the text says what is being done", () => {
