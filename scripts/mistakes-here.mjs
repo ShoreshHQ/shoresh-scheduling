@@ -493,10 +493,10 @@ async function main(argv, root = process.cwd()) {
     end();
   }
   for (const file of tests.keys())
-    if (unasked.has(file))
+    if (answered.has(file)) continue;
+    else if (unasked.has(file))
       untried.push([file, "none of its tests can be asked here (NOT ASKED)"]);
-    else if (!answered.has(file))
-      untried.push([file, "its turn never came (--most, --minutes)"]);
+    else untried.push([file, "its turn never came (--most, --minutes)"]);
 
   if (survived.length)
     console.log(

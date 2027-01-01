@@ -231,6 +231,7 @@ test("one", async () => {
     const did = go();
     expect(did.stdout).toMatch(/SURVIVED {2}cloudflare\/src\/door\.ts:1/);
     expect(did.stdout).not.toContain("CAUGHT");
+    expect(did.stdout).not.toMatch(/NOT (ASKED|TRIED)/);
   }, 90000);
 
   it("fails when its minutes end with no answer, and names what it didn't try", () => {
