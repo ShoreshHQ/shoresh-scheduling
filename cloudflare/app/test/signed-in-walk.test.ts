@@ -89,8 +89,8 @@ describe("the app on a camp's own site, walked", () => {
         assert.ok(cells.filter((one) => one.trim() !== "").length > 10);
         await picture(page, "signed-in-2-week");
 
-        // Still the tab's own records, this once: a reload has the same week. And two days on, at each
-        // of two reloads: it has no day limit, and nothing tidies it away.
+        // The camp's own records: a reload has the same week. And two days on, at each of two
+        // reloads: it has no day limit, and nothing tidies it away.
         await page.clock.setSystemTime(Date.now() + 2 * 24 * 60 * 60_000);
         for (let time = 0; time < 2; time += 1) {
           await page.reload();
@@ -113,13 +113,12 @@ describe("the app on a camp's own site, walked", () => {
       TABLET,
       async (page) => {
         await begin(page);
-        const theirs = await page.evaluate(() =>
-          sessionStorage.getItem("app-kept own")
+        // The camp as a server that lost its record would answer: saved before, and nothing there.
+        await page.route("**/camp/read", (route) =>
+          route.fulfill({
+            json: { answer: { revision: 3, camp: null, rows: [] } }
+          })
         );
-        assert.ok(theirs);
-        await page.evaluate(() => {
-          sessionStorage.setItem("app-kept own", "not a key");
-        });
         // And again: a second reload must not find a camp not begun.
         for (const time of ["first", "second"]) {
           await page.reload();
@@ -131,10 +130,8 @@ describe("the app on a camp's own site, walked", () => {
             .catch(() => assert.fail(`not said at the ${time} reload`));
           await picture(page, `signed-in-unread-${time}`);
         }
-        // Nothing was changed: with its key again, the camp is all there.
-        await page.evaluate((key) => {
-          sessionStorage.setItem("app-kept own", key);
-        }, theirs);
+        // Nothing was changed: answered whole again, the camp is all there.
+        await page.unroute("**/camp/read");
         await page.reload();
         await page.locator('c-roots [data-screen="import"]').first().waitFor();
         assert.equal(
@@ -145,10 +142,9 @@ describe("the app on a camp's own site, walked", () => {
       {
         at,
         // Said in the console at each of the two reloads.
-        allowed: [1, 2].flatMap(() => [
-          "What this tab kept can't be read, so it isn't used.",
-          "This camp's records can't be read. They are left as is."
-        ])
+        allowed: [1, 2].map(
+          () => "This camp's records can't be read. They are left as is."
+        )
       }
     ));
 });
