@@ -10,7 +10,8 @@
 #   Refused: a `bash -c` command with a pipe and no `set -o pipefail`: its last part's code would hide
 #   a failed test.
 #   A job over its time (its N, or else 15 minutes with others waiting) is reported, never stopped:
-#   split a longer job, or give its minutes. NAME is one word, yours alone: your worktree's name.
+#   split a longer job, or give its minutes. NAME is one word, your worktree's name. Two `run` jobs may
+#   share it: the second waits its turn behind the first.
 #   heavy-lock.sh mine [command...]
 #       Refuses, saying how, unless this process is inside the current turn (test runners ask; CI is
 #       never refused). heavy-lock.sh waiting: exit 0 when somebody is in line.
@@ -148,6 +149,8 @@ sweep() {
   done
 }
 
+# Whether the ticket $1 is a `run`'s, by its process's own command line.
+waits_to_run() { [[ $(ps -o args= -p "$(sed -n 1p "$1")" 2>/dev/null) == *heavy-lock*.sh\ run\ * ]]; }
 short() { [[ $1 =~ ^[0-9]+$ ]] && [ "$1" -le 3 ]; }
 # Whether a shell's command text $1 pipes with nothing to keep a failed first part's code. Comments
 # aren't looked at, nor what is in quotes (a pattern's |, but a command in there too), || or >|.
@@ -375,20 +378,23 @@ case "$1" in
       exit 1
     }
 
-    # Already holding it under this name: waiting would never end.
-    if [ -d "$LOCK.lock" ] && [ "$(holder | cut -d' ' -f1)" = "$NAME" ]; then
+    # Already held under this name by `wait` or `take`, which the same session has to let go: waiting
+    # could never end. A `run` lets go by itself, so another `run` waits behind it (2026-12-31 and
+    # 2027-01-01: two background jobs were refused here, and noticed late).
+    if [ -d "$LOCK.lock" ] && [ "$(holder | cut -d' ' -f1)" = "$NAME" ] && { [ "$MODE" != run ] || ! run_holds "$(holder)"; }; then
       say "Not joining: $NAME already holds the lock. Use another name, or let that job end."
       exit 1
     fi
     join
     sweep
-    # Two in line under one name: the one that came first stays, the other is refused.
+    # Two in line under one name: the one that came first stays, the other is refused, unless both are
+    # `run`.
     # An older copy's shipping ticket came first though it sorts after this one.
     past=0
     for f in ${LIVE[@]+"${LIVE[@]}"}; do
       [ "$f" != "$MINE" ] || { past=1; continue; }
       [ "$past" = 0 ] || { [[ $NAME == ship-* ]] && [[ ${f##*/} != 000000000000-* ]]; } || continue
-      if [ "$(sed -n 3p "$f")" = "$NAME" ]; then
+      if [ "$(sed -n 3p "$f")" = "$NAME" ] && { [ "$MODE" != run ] || ! waits_to_run "$f"; }; then
         echo "Not joining: $NAME is already in line (process $(sed -n 1p "$f"))." >&2
         exit 1
       fi

@@ -364,14 +364,50 @@ describe("heavy-lock.sh run", () => {
     expect(turns.indexOf("long")).toBeLessThan(4);
   }, 40000);
 
-  it("refuses a second shipping job of one name, an older copy's too", async () => {
+  it("refuses a second place for shipping under one name, an older copy's too, unless both only run", async () => {
     lock("take", "holder", "build");
     const first = run("ship-one", "true", { copy: OLDER });
     await until("in line", () => tickets().length === 1);
-    const second = run("ship-one", "true");
-    expect(await second.done).toBe(1);
+    const second = lock("wait", "ship-one", "build");
+    expect(second.status).toBe(1);
     lock("release", "holder");
     expect(await first.done).toBe(0);
+  }, 20000);
+
+  // 2026-12-31 and 2027-01-01: the second was refused, in the background, and noticed late.
+  it("runs every job started under one name, one after another", async () => {
+    const first = run("same", gated("first"));
+    await until("the first runs", () => order().length === 1);
+    const rest = ["second", "third"].map((n) =>
+      run("same", `echo ${n} >>"${at}/order"`)
+    );
+    await until("both in line", () => tickets().length === 2);
+    expect(order()).toEqual(["first"]);
+    go("first");
+    expect(await Promise.all([first, ...rest].map((w) => w.done))).toEqual([
+      0, 0, 0
+    ]);
+    expect(order().slice().sort()).toEqual(["first", "second", "third"]);
+    expect(held()).toBe(false);
+  }, 30000);
+
+  it("refuses a job under a name its own session holds, or waits to hold: that could never end", async () => {
+    lock("take", "same", "build");
+    const behind = run("same", "true");
+    expect(await behind.done).toBe(1);
+    lock("release", "same");
+    lock("take", "holder", "build");
+    const waiting = track(
+      spawn("bash", [SCRIPT, "wait", "same", "build"], {
+        env: env(),
+        stdio: ["ignore", "pipe", "pipe"]
+      })
+    );
+    await until("in line", () => tickets().length === 1);
+    expect(await run("same", "true").done).toBe(1);
+    lock("release", "holder");
+    expect(await waiting.done).toBe(0);
+    lock("release", "same");
   }, 20000);
 
   it("says a shipping job's own minutes when it is over them", async () => {
