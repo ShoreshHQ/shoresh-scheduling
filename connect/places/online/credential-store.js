@@ -77,12 +77,13 @@ const SYSTEMS = {
       `${env.SystemRoot || env.SYSTEMROOT || "C:\\Windows"}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`
     ],
     longest: 2560, // CRED_MAX_CREDENTIAL_BLOB_SIZE
+    // Windows shows a person this name and no label, and sign-in.js tells them to look for Shoresh.
     write: (key, secret, label) => ({
-      args: onWindows(`Put('${SERVICE}:${key}', '${label}')`),
+      args: onWindows(`Put('Shoresh:${key}', '${label}')`),
       input: secret
     }),
-    read: (key) => ({ args: onWindows(`Get('${SERVICE}:${key}')`) }),
-    remove: (key) => ({ args: onWindows(`Drop('${SERVICE}:${key}')`) }),
+    read: (key) => ({ args: onWindows(`Get('Shoresh:${key}')`) }),
+    remove: (key) => ({ args: onWindows(`Drop('Shoresh:${key}')`) }),
     nothing: ({ code }) => code === 44
   },
   linux: {
