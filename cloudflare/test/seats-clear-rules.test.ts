@@ -621,3 +621,37 @@ describe("CORE-6.25: a Clear that was done, or may have been, is never said as n
     });
   }
 });
+
+describe("a season Clear couldn't read", () => {
+  it("is read again when a scope is picked, never left waiting on nothing", async () => {
+    const at = await onWeekOne();
+    let panel: ClearPanel | null = null;
+    const clear = seatClear(
+      at.open,
+      { picture: at.asks("picture"), clear: at.asks("clear") },
+      {
+        words: () => words,
+        season: () => SUMMER,
+        notDrawn: () => "Not drawn.",
+        failed: () => "",
+        unshown: () => "",
+        sends: (sent) => sent,
+        changed: (now) => {
+          panel = now;
+        },
+        started: () => undefined,
+        says: () => undefined,
+        cleared: () => undefined,
+        problem: () => undefined,
+        ended: () => undefined
+      }
+    );
+    void clear.open();
+    await at.next("picture").fail("No.");
+    for (const scope of ["w1", SEASON]) {
+      clear.pick(scope);
+      await at.next("picture").fail("No.");
+      assert.equal((panel as ClearPanel | null)?.problem, "Not drawn.", scope);
+    }
+  });
+});

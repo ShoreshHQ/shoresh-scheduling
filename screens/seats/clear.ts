@@ -526,7 +526,12 @@ export function seatClear(
       }
     },
     pick(scope) {
+      const wasNotRead = panel?.picture === null && panel.problem !== null;
       change({ isOneWeek: scope !== SEASON, problem: null });
+      // A season that couldn't be read is read again: nothing else would end the wait.
+      if (wasNotRead && panel !== null) {
+        void read(panel.season);
+      }
     },
     async readAgain() {
       if (panel?.picture === null) {
