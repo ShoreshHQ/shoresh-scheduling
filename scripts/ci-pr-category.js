@@ -16,6 +16,11 @@
  */
 const { execFileSync } = require("child_process");
 
+// The scripts the org job runs or is judged by, said once for both lists below (a test follows what
+// the job loads).
+const ORG_SCRIPTS =
+  "(build-connect|run-apex-tests|ci-busy|ci-apex-tests|ci-pr-category|ci-once|apex-coverage-floors(-guard)?)\\.";
+
 // Paths CI never deploys and the org check never runs. They only affect the
 // "LWC Jest and Code Analyzer" and Mac checks, which always run.
 const NO_ORG_EFFECT = [
@@ -45,8 +50,7 @@ const NO_ORG_EFFECT = [
   // named here, ci-org.yml first of all, stays full.
   /^package(-lock)?\.json$/,
   /^\.github\/(dependabot|workflows\/(ci|ci-mac|ci-mac-retry|engine-proof|machine-mistakes|walk-screens))\.yml$/,
-  // Our own scripts, but for what the org job runs or is judged by (a test follows what it loads).
-  /^scripts\/(?!(build-connect|run-apex-tests|ci-busy|ci-apex-tests|ci-pr-category|ci-once|apex-coverage-floors(-guard)?)\.)/,
+  new RegExp(`^scripts/(?!${ORG_SCRIPTS})`),
   // Tests of the screens and the connector: .forceignore and the connector's build leave them out.
   /^force-app\/main\/default\/lwc\/\w+\/__tests__\//,
   /^connect\/__tests__\//,
@@ -110,7 +114,7 @@ const SEEN = [
   /^config\//,
   /^(\.forceignore|sfdx-project\.json)$/,
   /^\.github\/workflows\/ci-org\.yml$/,
-  /^scripts\/(build-connect|run-apex-tests|ci-busy|ci-apex-tests|ci-pr-category|ci-once|apex-coverage-floors(-guard)?)\./
+  new RegExp(`^scripts/${ORG_SCRIPTS}`)
 ];
 
 const unplaced = (files) =>
