@@ -18,6 +18,22 @@ const say = (name: string, words: string): void => {
   }
 };
 
+/** Cancelled first: an endless animation runs on after its piece is gone, and slows what comes after. */
+function dropWaiting(): void {
+  const waiting = part("waiting");
+  for (const one of waiting?.getAnimations() ?? []) {
+    one.cancel();
+  }
+  waiting?.remove();
+}
+
+/** The bar's job is done: it goes, with the room the page kept for it. */
+export function dropBar(): void {
+  dropWaiting();
+  document.getElementById("opening-bar")?.remove();
+  delete document.body.dataset["openingBar"];
+}
+
 export const isOpening = (): boolean => box()?.dataset["state"] === "opening";
 
 /** Reload is a way on, not something to do while all is well. */
@@ -41,7 +57,7 @@ export function sayItDidntOpen(
   offerReload();
   // An outline of what is coming says it is still coming: it goes.
   part("outline")?.setAttribute("display", "none");
-  part("waiting")?.remove();
+  dropWaiting();
   part("filled")?.setAttribute("width", "0");
   // The words take the middle of the window, as nothing is beside them now.
   part("words")?.setAttribute("x", "0");
@@ -99,7 +115,7 @@ export function came(piece: (typeof PIECES)[number], share = 1): void {
   const all =
     PIECES.reduce((sum, one) => sum + Number(at.dataset[one] ?? 0), 0) /
     PIECES.length;
-  part("waiting")?.remove();
+  dropWaiting();
   part("filled")?.setAttribute("width", `${String(Math.round(all * 100))}%`);
   heard();
 }

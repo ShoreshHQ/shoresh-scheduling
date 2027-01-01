@@ -203,6 +203,53 @@ describe("a camp opening, walked", () => {
     );
   });
 
+  it("leaves no animation running once the camp is open", () => {
+    const app = held();
+    return chrome.walked(
+      DESK,
+      async (page) => {
+        const states = (): Promise<string[]> =>
+          page.evaluate(() =>
+            (window as unknown as { started: Animation[] }).started.map(
+              (one) => one.playState
+            )
+          );
+        await opening(page).waitFor();
+        await page.waitForTimeout(500);
+        assert.ok((await states()).includes("running"));
+        app.letGo();
+        await page.locator('c-roots [data-card="weeks"]').waitFor();
+        // Also those on a piece that has gone, which the document no longer lists.
+        assert.deepEqual(
+          (await states()).filter((one) => one === "running"),
+          []
+        );
+      },
+      {
+        start: async (page) => {
+          await page.addInitScript(() => {
+            const started: Animation[] = [];
+            Object.assign(window, { started });
+            const animate = Reflect.get<Element, "animate">(
+              Element.prototype,
+              "animate"
+            );
+            Element.prototype.animate = function (
+              this: Element,
+              ...said: Parameters<Element["animate"]>
+            ) {
+              const one = animate.apply(this, said);
+              started.push(one);
+              return one;
+            };
+          });
+          // None of its files comes yet, so the bar is still moving.
+          await page.route(/\/(app\.js|app\.css|medium\.json)$/, app.route);
+        }
+      }
+    );
+  });
+
   it("keeps still for someone who asked for less motion, claiming no amount", () => {
     const app = held();
     return chrome.walked(

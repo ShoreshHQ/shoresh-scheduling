@@ -18,6 +18,9 @@
  * - raw-offset: a length in top, right, bottom, left, inset or outline-offset;
  * - raw-shadow: a shadow that is not a token and not a hairline (see HAIRLINE);
  * - old-palette: a colour from before the restyle (OLD_PALETTE);
+ * - page-has: a :has() on the page itself (html, body, :root, *, or nothing before it): the browser
+ *   looks through the whole page again at every change, which more than doubled how long a big camp
+ *   took to open (2027-01-01). Set a class or data- attribute on the page instead;
  * - salesforce-read: our style reading Salesforce's own colour (var(--slds-...) or --lwc-...).
  *   Setting a Salesforce styling hook to one of our tokens is the right way and is not read.
  *
@@ -386,12 +389,48 @@ function focusShadowOnly(root, file, lineOffset) {
   return out;
 }
 
+/** A selector's first compound: up to the first space or combinator outside brackets. */
+function firstCompound(selector) {
+  let depth = 0;
+  for (let i = 0; i < selector.length; i++) {
+    const c = selector[i];
+    if (c === "(" || c === "[") depth++;
+    else if (c === ")" || c === "]") depth--;
+    else if (depth === 0 && /[\s>+~]/.test(c)) return selector.slice(0, i);
+  }
+  return selector;
+}
+
+/** :has() asked of the whole page. */
+function pageHas(root, file, lineOffset) {
+  const out = [];
+  root.walkRules((rule) => {
+    for (const sel of rule.selectors.map((x) =>
+      x.replace(/\s+/g, " ").trim()
+    )) {
+      const first = firstCompound(sel);
+      if (!first.includes(":has(")) continue;
+      if (!/^(:|\*|&)|(^|\(|,)\s*(html|body)\b/i.test(first)) continue;
+      out.push({
+        file,
+        line: rule.source.start.line + lineOffset,
+        kind: "page-has",
+        property: "selector",
+        value: sel,
+        text: sel
+      });
+    }
+  });
+  return out;
+}
+
 /** Findings of one stylesheet: { file, line, kind, property, value, text }. */
 function findDrift(text, file, lineOffset = 0) {
   const inTokens = file === TOKENS;
   const out = [];
   const root = postcss.parse(text, { from: file });
   out.push(...focusShadowOnly(root, file, lineOffset));
+  out.push(...pageHas(root, file, lineOffset));
   root.walkDecls((decl) => {
     const value = decl.value.replace(/\s+/g, " ").trim();
     for (const kind of kindsOf(decl.prop.toLowerCase(), value, inTokens)) {
@@ -556,7 +595,8 @@ const HINTS = {
     "--scheduler-radius (an item), --scheduler-radius-piece (a piece)",
   "raw-shadow": SHADOWS,
   "focus-outline-none": "outline: 2px solid transparent",
-  "focus-shadow-only": "outline: 2px solid transparent beside the shadow"
+  "focus-shadow-only": "outline: 2px solid transparent beside the shadow",
+  "page-has": "a class or data- attribute set on the page"
 };
 
 /** The failing lines, then what to use for each kind among them. */

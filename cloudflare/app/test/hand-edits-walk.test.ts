@@ -90,8 +90,6 @@ describe("a week changed by hand, walked", () => {
           const cleared = { [one]: "Open" };
           await week.shows(built, cleared);
 
-          // The screen shows it about a frame before the tab has it written.
-          await page.waitForTimeout(200);
           await page.reload();
           await week.cells.first().waitFor();
           await page.waitForTimeout(1200);

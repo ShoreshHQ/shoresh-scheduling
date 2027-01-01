@@ -263,6 +263,102 @@
       "value": "12mm",
       "count": 1,
       "reason": "The print sheet for the page itself: white paper and a margin in millimetres (@page), which a printer measures, not the screen's steps."
+    },
+    {
+      "file": "cloudflare/app/page/page.css",
+      "kind": "page-has",
+      "property": "selector",
+      "value": "body:has(c-menu) .menu-row",
+      "count": 1,
+      "reason": "There before the check (2027-01-01): what the menu and an open panel do to the page around them."
+    },
+    {
+      "file": "cloudflare/app/page/page.css",
+      "kind": "page-has",
+      "property": "selector",
+      "value": "body:has(c-menu) .way-back",
+      "count": 1,
+      "reason": "There before the check (2027-01-01): what the menu and an open panel do to the page around them."
+    },
+    {
+      "file": "cloudflare/app/page/page.css",
+      "kind": "page-has",
+      "property": "selector",
+      "value": "body:has(c-menu) .way-back a",
+      "count": 1,
+      "reason": "There before the check (2027-01-01): what the menu and an open panel do to the page around them."
+    },
+    {
+      "file": "cloudflare/app/page/page.css",
+      "kind": "page-has",
+      "property": "selector",
+      "value": "body:has(c-menu) c-app",
+      "count": 1,
+      "reason": "There before the check (2027-01-01): what the menu and an open panel do to the page around them."
+    },
+    {
+      "file": "cloudflare/app/page/page.css",
+      "kind": "page-has",
+      "property": "selector",
+      "value": "body:has(c-menu) .menu-row[aria-expanded=\"false\"] ~ c-app .menu-col",
+      "count": 1,
+      "reason": "There before the check (2027-01-01): what the menu and an open panel do to the page around them."
+    },
+    {
+      "file": "cloudflare/app/page/page.css",
+      "kind": "page-has",
+      "property": "selector",
+      "value": "body:has(c-menu [data-mark=\"needed\"]) .menu-row-mark_needed",
+      "count": 1,
+      "reason": "There before the check (2027-01-01): what the menu and an open panel do to the page around them."
+    },
+    {
+      "file": "cloudflare/app/page/page.css",
+      "kind": "page-has",
+      "property": "selector",
+      "value": "body:has(c-menu [data-mark=\"changed\"]) .menu-row-mark_changed",
+      "count": 1,
+      "reason": "There before the check (2027-01-01): what the menu and an open panel do to the page around them."
+    },
+    {
+      "file": "cloudflare/app/page/page.css",
+      "kind": "page-has",
+      "property": "selector",
+      "value": "body:has(.slds-modal) .toasts",
+      "count": 1,
+      "reason": "There before the check (2027-01-01): what the menu and an open panel do to the page around them."
+    },
+    {
+      "file": "force-app/main/default/staticresources/Print.css",
+      "kind": "page-has",
+      "property": "selector",
+      "value": "body:has(.herecomesthe-print) *:not(.herecomesthe-print):not(.herecomesthe-print *):not(:has(.herecomesthe-print))",
+      "count": 1,
+      "reason": "The printed page: hides all but what is being printed, and works only while printing."
+    },
+    {
+      "file": "force-app/main/default/staticresources/Print.css",
+      "kind": "page-has",
+      "property": "selector",
+      "value": "body:has(.herecomesthe-print)",
+      "count": 1,
+      "reason": "The printed page: hides all but what is being printed, and works only while printing."
+    },
+    {
+      "file": "force-app/main/default/staticresources/Print.css",
+      "kind": "page-has",
+      "property": "selector",
+      "value": "body:has(.herecomesthe-print) *:has(.herecomesthe-print)",
+      "count": 1,
+      "reason": "The printed page: hides all but what is being printed, and works only while printing."
+    },
+    {
+      "file": "force-app/main/default/staticresources/Print.css",
+      "kind": "page-has",
+      "property": "selector",
+      "value": "body:has(.herecomesthe-print) .herecomesthe-print .page",
+      "count": 1,
+      "reason": "The printed page: hides all but what is being printed, and works only while printing."
     }
   ],
   "stillToRestyle": {

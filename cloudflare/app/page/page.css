@@ -916,7 +916,7 @@ body[data-seats="coming"] c-roots [data-card="electiveSeats"] svg {
 }
 
 /* Before the app is up its bar is the top edge of the window; it holds the page's own space there. */
-body:has(#opening-bar) {
+body[data-opening-bar] {
   padding-top: 0;
 }
 
