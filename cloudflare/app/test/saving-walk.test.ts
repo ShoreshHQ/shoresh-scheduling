@@ -18,6 +18,8 @@ import {
   begun,
   season
 } from "./loading-steps.ts";
+import { typeACamp } from "./typed-camp.ts";
+import { go, twoOf, weekOn } from "./week-screens.ts";
 
 describe("a save on a camp's own site, walked", () => {
   const chrome = useChrome(ownCamp);
@@ -230,4 +232,57 @@ describe("a save on a camp's own site, walked", () => {
       },
       { at: "", start: signedIn }
     ));
+});
+
+describe("a save a drag started, walked", () => {
+  // A camp of its own: the typed one starts from nothing.
+  const chrome = useChrome(ownCamp);
+
+  it("shows on no button a save that a drag started", () => {
+    const save = held();
+    let isHolding = false;
+    return chrome.walked(
+      DESK,
+      async (page) => {
+        await typeACamp(page);
+        await go(page, "generatedSchedule");
+        await page.locator('[data-id="generate"]').click();
+        const week = weekOn(page, "generated-schedule");
+        await week.cells.first().waitFor();
+        await page.waitForTimeout(1200);
+        const { one, other } = twoOf(await week.all());
+        // A menu opened and shut again: the last press, and it saves nothing.
+        const edit = week.within
+          .locator('[data-id="edit-menu"] [data-id="button"]')
+          .first();
+        await edit.click();
+        await edit.click();
+        isHolding = true;
+        await week.drag(week.at(one), week.at(other));
+        const bar = page.locator(".saving-bar");
+        await bar.waitFor({ state: "attached" });
+        assert.equal(await page.locator("[data-saying]").count(), 0);
+        // In the highlight's own colour, outside the app as it is.
+        assert.equal(
+          await bar.evaluate((one) => getComputedStyle(one, "::before").color),
+          "rgb(31, 102, 81)"
+        );
+        save.letGo();
+        await bar.waitFor({ state: "detached" });
+      },
+      {
+        at: "",
+        start: async (page) => {
+          await signedIn(page);
+          await page.route("**/camp/save", async (route) => {
+            if (isHolding) {
+              await save.route(route);
+            } else {
+              await route.continue();
+            }
+          });
+        }
+      }
+    );
+  });
 });

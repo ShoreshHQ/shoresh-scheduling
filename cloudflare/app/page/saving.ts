@@ -76,7 +76,7 @@ export function savingOn(page: Document): () => Saving {
     true
   );
   // Anything done since a press, and that press isn't what started the next save: Enter in a field
-  // saves by itself. A key that presses a button does so after this.
+  // saves by itself, and so does a drag. A key that presses a button does so after this.
   const since = (event: Event): void => {
     const onButton = event
       .composedPath()
@@ -85,7 +85,7 @@ export function savingOn(page: Document): () => Saving {
       pressed = null;
     }
   };
-  for (const type of ["keydown", "input", "click"]) {
+  for (const type of ["keydown", "input", "click", "dragstart"]) {
     page.addEventListener(type, since, true);
   }
 
@@ -100,8 +100,15 @@ export function savingOn(page: Document): () => Saving {
       const bar = page.createElement("div");
       bar.className = "saving-bar";
       bar.setAttribute("aria-hidden", "true");
-      // The highlight's own colour: the top of the window is outside the app, where its names are.
-      bar.style.setProperty("--saying-color", "#1f6651");
+      // The top of the window is outside the app, where the highlight's name is: asked of the app.
+      const app = page.querySelector("c-app");
+      const highlight =
+        app &&
+        getComputedStyle(app).getPropertyValue("--scheduler-color-highlight");
+      bar.style.setProperty(
+        "--saying-color",
+        highlight === null || highlight === "" ? "currentColor" : highlight
+      );
       page.body.append(bar);
       return {
         at: bar,
