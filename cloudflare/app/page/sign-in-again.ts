@@ -13,11 +13,6 @@ const made = <K extends keyof HTMLElementTagNameMap>(
   return one;
 };
 
-/** Leaving the page now would lose the change. */
-const stay = (event: BeforeUnloadEvent): void => {
-  event.preventDefault();
-};
-
 export function askToSignIn(isStillOut: boolean): Promise<boolean> {
   const box = made("dialog", "", "slds-modal__container sign-in-again");
   const title = made("h2", "Sign In Again", "slds-modal__title");
@@ -52,12 +47,10 @@ export function askToSignIn(isStillOut: boolean): Promise<boolean> {
   box.append(head, buttons);
   // Inside the app, where its colours and sizes are (c/tokens).
   (document.querySelector("c-app") ?? document.body).append(box);
-  addEventListener("beforeunload", stay);
   return new Promise((resolve) => {
     let isAnswered = false;
     const answer = (again: boolean): void => {
       isAnswered = true;
-      removeEventListener("beforeunload", stay);
       box.close();
       box.remove();
       resolve(again);
