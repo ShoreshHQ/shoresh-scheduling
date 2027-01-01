@@ -95,6 +95,8 @@ describe("two people at once, at each moment of a clear", () => {
         assert.equal(heard.isRefused, true, heard.said);
         assert.equal(ai.answers.at(-1)?.status, 409);
         assert.equal(undo, undefined);
+        // Nor is it asked about as if there were still something to clear.
+        assert.ok(!heard.said.includes("Now it would be"), heard.said);
         assert.deepEqual(changed, [
           "Badgers · Day 1 · Period 1: Archery → Open"
         ]);
