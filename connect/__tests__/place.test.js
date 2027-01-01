@@ -160,60 +160,72 @@ describe("another place", () => {
     expect(place.asked).toEqual([["GET", "group_schedule", {}]]);
   });
 
-  it("aSaveIsNeverAskedTwice: signed out on the read after a save, the person hears it and nothing is asked or sent again", async () => {
-    const sent = [];
-    let saved = false;
-    const place = {
-      ...madeUpPlace(),
-      ask: async ({ method, fields }) => {
-        sent.push([method, fields.confirm]);
-        if (method === "GET") {
-          if (saved) return { kind: "signed-out", said: "Sign in first." };
+  const READ_BACKS = [
+    ["signed out", { kind: "signed-out", said: "Sign in first." }],
+    ["no answer", { kind: "no-answer", said: "No answer." }],
+    ["an error", { kind: "answered", status: 500, body: "{}" }]
+  ];
+  it.each(READ_BACKS)(
+    "aSaveIsNeverAskedTwice: %s on the read after a save, the saved words are said and nothing is sent again",
+    async (what, readBack) => {
+      const sent = [];
+      let saved = false;
+      const place = {
+        ...madeUpPlace(),
+        ask: async ({ method, fields, extra }) => {
+          sent.push([method, fields.confirm, extra === true]);
+          if (method === "GET") {
+            if (saved) return readBack;
+            return {
+              kind: "answered",
+              status: 200,
+              body: JSON.stringify({
+                view: { run: { id: "r" }, revision: 1 },
+                labels: []
+              })
+            };
+          }
+          saved = Boolean(fields.confirm);
           return {
             kind: "answered",
             status: 200,
-            body: JSON.stringify({
-              view: { run: { id: "r" }, revision: 1 },
-              labels: []
-            })
+            body: JSON.stringify(
+              fields.confirm
+                ? { message: "Saved." }
+                : { message: "x", preview: "Assign?", confirm: "c1" }
+            )
           };
         }
-        saved = Boolean(fields.confirm);
-        return {
-          kind: "answered",
-          status: 200,
-          body: JSON.stringify(
-            fields.confirm
-              ? { message: "Saved." }
-              : { message: "x", preview: "Assign?", confirm: "c1" }
-          )
-        };
-      }
-    };
-    const seats = async () => ({
-      buildTerms: () => ({ pIn: () => "seats" }),
-      setDayNaming: () => {},
-      planSeats: () => ({ seats: [], dropped: [], closedOfferingIds: [] })
-    });
-    const shown = [];
-    const done = await tool(
-      "assign_elective_seats",
-      { week: "Week 1", elective_set: "Chugim", seen: "r:1" },
-      {
-        callFn: (name, input, opts) =>
-          call(name, input, { ...opts, place, electives: seats }),
-        ask: async (words) => {
-          shown.push(words);
-          return "yes";
+      };
+      const seats = async () => ({
+        buildTerms: () => ({ pIn: () => "seats" }),
+        setDayNaming: () => {},
+        planSeats: () => ({ seats: [], dropped: [], closedOfferingIds: [] })
+      });
+      const shown = [];
+      const done = await tool(
+        "assign_elective_seats",
+        { week: "Week 1", elective_set: "Chugim", seen: "r:1" },
+        {
+          callFn: (name, input, opts) =>
+            call(name, input, { ...opts, place, electives: seats }),
+          ask: async (words) => {
+            shown.push(words);
+            return "yes";
+          }
         }
-      }
-    );
-    expect(done.content[0].text).toBe("Sign in first.");
-    expect(shown).toHaveLength(1);
-    expect(sent.filter(([, confirm]) => confirm)).toEqual([["POST", "c1"]]);
-    // Read and ask, then read, save and read again: nothing after the refused read.
-    expect(sent).toHaveLength(5);
-  });
+      );
+      expect(done.content[0].text).toMatch(/^Saved\. /);
+      expect(done.content[0].text).toContain("read_elective_seats_now");
+      expect(shown).toHaveLength(1);
+      expect(sent.filter(([, confirm]) => confirm)).toEqual([
+        ["POST", "c1", false]
+      ]);
+      // Read and ask, then read, save and read again: nothing after the read back.
+      expect(sent).toHaveLength(5);
+      expect(sent[4]).toEqual(["GET", undefined, true]);
+    }
+  );
 
   it("aPlaceNeedsOnlyItsOwnMembers: open, words and signInSettings finish a change", async () => {
     const rest = Object.entries(places).filter(

@@ -56,17 +56,21 @@ const files = ["Bunk 1", "Bunk 2"].map((g) => ({
  * One call, Salesforce answering with what the screen reads, and the keep door with `kept`'s
  * status; what was sent is kept.
  */
-async function send(input, kept = 200) {
+async function send(input, kept = 200, options = {}) {
   const sent = [];
   const done = await callAs("import_last_year", input, {
     camp: async () => ({ namespace: "", version: null }),
     run: async (args, stdin) => {
       sent.push({ args, stdin });
+      if (kept === "signed-out" && /keep_support_code$/.test(args[3])) {
+        return "Error (NoDefaultEnv): No default environment found.";
+      }
       return /keep_support_code$/.test(args[3])
         ? `HTTP/1.1 ${kept}\n\n${JSON.stringify({ message: "Kept." })}`
         : `HTTP/1.1 200\n\n${read}`;
     },
-    imports
+    imports,
+    ...options
   });
   return { done, sent };
 }
@@ -125,6 +129,35 @@ describe("import_last_year: a plan that can't be made", () => {
       "/services/apexrest/v1/import_last_year?season=Summer+2026",
       "/services/apexrest/v1/keep_support_code"
     ]);
+  });
+
+  // API-1.17, API-1.166
+  it("aCodeKeptSignedOutOpensNoBrowser: in a chat, the review and a save say why with no code", async () => {
+    const opened = [];
+    const settings = {
+      browserSignIn: true,
+      inChat: true,
+      sf: {
+        installed: async () => true,
+        signIn: async () => opened.push("browser")
+      }
+    };
+    for (const input of [{}, { save: true, seen: "s1" }]) {
+      const got = await send(
+        { season: "Summer 2026", files, ...input },
+        "signed-out",
+        { org: "codes", settings }
+      );
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(got.sent.some((s) => /keep_support_code$/.test(s.args[3]))).toBe(
+        true
+      );
+      expect(opened).toEqual([]);
+      expect(got.done.text).toMatch(
+        /This file can't be added yet\. Try again\./
+      );
+      expect(got.done.text).not.toMatch(/For support/);
+    }
   });
 
   // API-1.84, API-1.166, CORE-6.15

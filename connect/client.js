@@ -173,8 +173,8 @@ async function callOnce(
   };
   // Where a support code is kept: through the camp's Shoresh once it is known (API-1.166).
   // Before then, by a place that reads the camp itself: the camp read may be what failed.
-  let keep = (api, body) =>
-    keepThrough(given ?? placeFor({ org, run }), api, body);
+  let keep = (api, body, mark) =>
+    keepThrough(given ?? placeFor({ org, run }), api, body, mark);
   try {
     // The camp read sends nothing: the place not answering it, or answering with a page of its
     // own, is said as nothing changed (API-1.155), not as can't tell.
@@ -186,19 +186,19 @@ async function callOnce(
     if (old) return { ok: false, status: 400, text: old };
     const at = {
       read: (api, fields = {}) => asked({ api, method: "GET", fields }),
-      send: (api, fields) => asked({ api, method: "POST", fields }),
+      send: (api, fields, mark) =>
+        asked({ api, method: "POST", fields, ...mark }),
       // As extra() above, with this action's own read and send.
       extra: (missing, use) =>
         extra(asked, missing, (ask) =>
           use({
             ask,
-            read: (api, fields = {}) => ask({ api, method: "GET", fields }),
-            send: (api, fields) => ask({ api, method: "POST", fields })
+            read: (api, fields = {}) => ask({ api, method: "GET", fields })
           })
         ),
       answer
     };
-    keep = (api, body) => at.extra(null, ({ send }) => send(api, body));
+    keep = at.send;
     const done = await actAs(capability, input, {
       at,
       asked,
@@ -248,17 +248,11 @@ async function extra(ask, missing, use) {
 }
 
 /** A support code kept through the camp's Shoresh (API-1.166), or null where it can't be. */
-function keepThrough(place, api, body) {
-  return extra(
-    (request) => place.ask(request),
-    null,
-    async (ask) => {
-      const where = await place.where();
-      if (where.kind !== "answered") return null;
-      const got = await ask({ api, method: "POST", fields: body });
-      return got.kind === "answered" ? got : null;
-    }
-  );
+async function keepThrough(place, api, body, mark) {
+  const where = await place.where();
+  if (where.kind !== "answered") return null;
+  const got = await place.ask({ api, method: "POST", fields: body, ...mark });
+  return got.kind === "answered" ? got : null;
 }
 
 /** One action done as the person, once where Shoresh is (its namespace) is known. */
@@ -377,7 +371,7 @@ async function supportFor(
   return supportSaid(
     changed ? CANT_TELL : NOTHING_HAPPENED,
     scriptDetail(String(name), e),
-    { send: (api, body) => keepThrough(place, api, body) }
+    { send: (api, body, mark) => keepThrough(place, api, body, mark) }
   );
 }
 

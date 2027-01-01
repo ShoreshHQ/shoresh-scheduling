@@ -62,7 +62,7 @@ const toLog = (line) => process.stderr.write(`${line}\n`);
 /**
  * The one way the connector says a problem only it met: `words` (a code the screens' own module
  * already put in them is used again, so its line in the log matches; it was never kept), kept
- * with `detail` through the door as the person (`send(api, body)`, client.js), and said with
+ * with `detail` through the door as the person (`send(api, body, mark)`, client.js), and said with
  * "For support: <code>." only when kept. Never throws.
  */
 async function supportSaid(words, detail, { send, log = toLog }) {
@@ -73,7 +73,9 @@ async function supportSaid(words, detail, { send, log = toLog }) {
   log(`Shoresh ${code}: ${kept}`);
   let response = null;
   try {
-    response = await send(KEEP, { code, detail: kept });
+    // Every code is kept here, as an extra: it goes with an error already said, so it never opens
+    // a sign-in. send(api, body, mark) puts the mark on its request.
+    response = await send(KEEP, { code, detail: kept }, { extra: true });
   } catch {
     response = null;
   }
