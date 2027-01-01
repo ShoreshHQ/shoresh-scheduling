@@ -13,10 +13,11 @@ import type { ElectiveTime } from "../../../screens/seats/reading.ts";
 import type { ElectiveRun, Seat } from "./elective-rows.ts";
 import { FINAL, runNow, type RunNow } from "./elective-run.ts";
 import {
+  changedFromServer,
+  type FromServer,
   NO_REPLY,
   refusalFromServer,
-  thrown,
-  type FromServer
+  thrown
 } from "./errors.ts";
 import type { Here } from "./here.ts";
 import { setupWordsOf, type Words } from "./words.ts";
@@ -69,7 +70,7 @@ function refuseUnlessCurrent(
     );
   }
   if (run.revision !== seen) {
-    throw refusalFromServer(
+    throw changedFromServer(
       `These ${seats} have changed since you opened them. Reload the page to see them.`
     );
   }

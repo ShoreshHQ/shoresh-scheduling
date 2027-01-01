@@ -129,6 +129,12 @@ export interface WeekReplaced {
   readonly beside?: readonly KeptRow[];
 }
 
+/** All that was kept in a copy of a camp; no `camp` when that came out as it was. */
+export interface MadeOfACopy {
+  readonly camp: KeptCamp | null;
+  readonly rows: readonly KeptRow[];
+}
+
 export interface CampInTab {
   /** Whether what this tab kept couldn't be read when the page opened, so the camp is as its file has it. */
   readonly isLost: boolean;
@@ -227,6 +233,15 @@ export interface CampInTab {
   readonly whole: <T>(work: () => Promise<T>) => Promise<T>;
   /** How many times anything of this camp was kept: the same after a wait, and nothing changed in it. */
   readonly saves: () => number;
+  /**
+   * The camp as it is now, for another to open with, and the one step that keeps here all that one kept
+   * since: false, and nothing is, when anything was kept here meanwhile. So what takes several saves is
+   * worked out on a copy, and is kept whole or not at all. No screen asks for it.
+   */
+  readonly copied: () => {
+    readonly had: NonNullable<Shelf["had"]>;
+    readonly keep: (made: MadeOfACopy) => Promise<boolean>;
+  };
   /** Every row of the season `of` is that isn't as the file has it. */
   readonly changes: (of: unknown) => Promise<readonly ChangedRow[]>;
 }
@@ -899,6 +914,23 @@ export function campInThisTab(
     kept: keptOf,
     whole: (work) => kept.whole(work),
     saves: () => kept.saves,
+    copied: () => {
+      const { saves, asHeld } = kept;
+      return {
+        had: asHeld,
+        // In its turn: a save under way would otherwise write the camp it began from over this one.
+        keep: ({ camp, rows }) =>
+          inTurn(() => {
+            const isAsItWas = kept.saves === saves;
+            if (isAsItWas && (camp !== null || rows.length > 0)) {
+              kept.keep(camp ?? kept.camp, rows);
+              started = [];
+              store = undefined;
+            }
+            return Promise.resolve(isAsItWas);
+          })
+      };
+    },
     changes: async (of) => {
       const now = setupOf(await campNow(), of);
       const was = seasonsOf(await asItCame(), []).find(

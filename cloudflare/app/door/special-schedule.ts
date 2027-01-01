@@ -13,7 +13,12 @@ import {
 import { activityNamed, checkedName, tidy } from "./added-activities.ts";
 import type { Sent } from "./calls.ts";
 import type { CampInTab } from "./camp.ts";
-import { refusalFromServer, refuseTheRest, UNREADABLE } from "./errors.ts";
+import {
+  changedFromServer,
+  refusalFromServer,
+  refuseTheRest,
+  UNREADABLE
+} from "./errors.ts";
 import { rowsSent, textOr, type Here, type Row } from "./here.ts";
 import { activityOptions } from "./manual-draft.ts";
 import { notThere } from "./special-placing.ts";
@@ -133,7 +138,7 @@ export async function openPlan(here: Here, { itemId }: Sent): Promise<Row> {
 }
 
 export const changedByOther = ({ words }: Now, { term }: Owner) =>
-  refusalFromServer(
+  changedFromServer(
     `Someone else changed this ${words.sIn(term)} since you opened it. Open it again to see their changes, then make yours.`
   );
 
@@ -328,7 +333,7 @@ const placeOf = (
 ): number => {
   const at = rows.findIndex(({ id }) => id === targetId);
   if (at === -1) {
-    throw refusalFromServer(
+    throw changedFromServer(
       "That was changed by someone else since. Reload the page."
     );
   }

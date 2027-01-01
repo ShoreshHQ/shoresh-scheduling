@@ -16,7 +16,12 @@ import type { CampInTab } from "./camp.ts";
 import { asked, electiveTimes } from "./elective-core.ts";
 import { APPLIES_TO, type LinkedChoice, type Period } from "./elective-rows.ts";
 import { byText } from "./elective-run.ts";
-import { refusalFromServer, thrown, type FromServer } from "./errors.ts";
+import {
+  changedFromServer,
+  type FromServer,
+  refusalFromServer,
+  thrown
+} from "./errors.ts";
 import type { Here, Row } from "./here.ts";
 import { notSent, refuseArchived } from "./seat-checks.ts";
 import { newId } from "./setup-edit.ts";
@@ -214,7 +219,7 @@ function refuseChanged(edit: Edit, choice: LinkedChoice): void {
       : [])
   ];
   if (now.length > 0) {
-    throw refusalFromServer(
+    throw changedFromServer(
       `Changed by someone else since you opened it: ${now.join("; ")}.`
     );
   }

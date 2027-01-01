@@ -8,7 +8,7 @@ import {
   weeksFollow,
   weeksFollowedSays
 } from "../../../screens/setup/weeks-follow.ts";
-import { refusalFromServer } from "./errors.ts";
+import { changedFromServer, refusalFromServer } from "./errors.ts";
 import type { WeekToFill } from "./import-plan.ts";
 import type { Saving, Writer } from "./import-writer.ts";
 import { newId } from "./setup-edit.ts";
@@ -79,7 +79,7 @@ export function fillWeeks(
   }
   const { season, weeks, programs } = draft.now;
   if (weeks.length > 0) {
-    throw refusalFromServer(
+    throw changedFromServer(
       `The ${words.pIn("Week")} changed since you chose the file. Choose it again.`
     );
   }

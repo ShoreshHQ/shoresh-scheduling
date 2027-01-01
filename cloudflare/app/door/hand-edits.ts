@@ -14,11 +14,12 @@ import type { Family } from "./door.ts";
 import { draftToEdit, keptSchedules, type Draft } from "./drafts.ts";
 import {
   CHANGED_SINCE,
+  changedFromServer,
+  type FromServer,
   refusalFromServer,
   refuseTheRest,
   thrown,
-  UNREADABLE,
-  type FromServer
+  UNREADABLE
 } from "./errors.ts";
 import type { Here, Row, Week } from "./here.ts";
 import { openSchedule } from "./open-schedule.ts";
@@ -181,7 +182,7 @@ async function saveManual(here: Here, sent: Sent): Promise<Row> {
   // Read and kept with nothing waited for between them, so no other save comes in the middle.
   const now = keptSchedules(here).find((one) => one.id === id);
   if (now === undefined) {
-    throw refusalFromServer(CHANGED_SINCE);
+    throw changedFromServer();
   }
   const marks = rainAfter(rain, week.rain, now.days);
   const edit = editOf(runs, week, { days: now.days, hasLocks: false });

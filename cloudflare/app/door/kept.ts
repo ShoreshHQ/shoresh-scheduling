@@ -27,7 +27,7 @@ import {
   whole,
   type Shape
 } from "../../../screens/records/shape.ts";
-import { refusalFromServer, type FromServer } from "./errors.ts";
+import { NO_REPLY, refusalFromServer, type FromServer } from "./errors.ts";
 import { shapeOf, type KeptKind } from "./kept-kinds.ts";
 import type { Shelf } from "./shelf.ts";
 
@@ -103,13 +103,15 @@ const keptText = record({
 /** A made-up camp's file: the camp, and the families' rows it starts with (its campers, say). */
 export const campFile = record({ camp: keptCamp, rows });
 
-/** Known, so never "can't tell whether". */
+/** Known, so never "can't tell whether", unless where it is kept says that no reply came. */
 const notKept = (error: unknown): FromServer =>
-  refusalFromServer(
-    error instanceof DOMException && error.name === "QuotaExceededError"
-      ? "This browser didn't keep it. Make some room on this device, then try again."
-      : "This browser didn't keep it. Try again."
-  );
+  error === NO_REPLY
+    ? NO_REPLY
+    : refusalFromServer(
+        error instanceof DOMException && error.name === "QuotaExceededError"
+          ? "This browser didn't keep it. Make some room on this device, then try again."
+          : "This browser didn't keep it. Try again."
+      );
 
 interface Held {
   readonly camp: KeptCamp | null;
@@ -203,6 +205,12 @@ export class KeptInTab {
 
   get rows(): readonly KeptRow[] {
     return [...this.#rows.values()];
+  }
+
+  /** All of it, as a shelf would have it. */
+  get asHeld(): NonNullable<Shelf["had"]> {
+    const { camp, made } = this.#now;
+    return { file: this.#file, camp, rows: [...made.values()] };
   }
 
   /** How many times anything changed here: the same twice, and nothing has changed between. */
