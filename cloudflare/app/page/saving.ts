@@ -138,7 +138,8 @@ export function savingOn(page: Document): () => Saving {
       addEventListener("beforeunload", ask);
     }
     let shown: ReturnType<typeof show> | null = null;
-    let last: readonly [number | null, number] = [0, 0];
+    // Until the browser says how much has gone, no amount is claimed.
+    let last: readonly [number | null, number] = [null, 0];
     const draw = (): void => {
       if (shown === null) {
         return;

@@ -281,7 +281,8 @@ export interface CampInTab {
   readonly changes: (of: unknown) => Promise<readonly ChangedRow[]>;
 }
 
-const LONGEST_WAIT = 15_000;
+/** The camp's file is given up on only once nothing of it has come for this long. */
+const LONGEST_WAIT = 30_000;
 /** The same for the same text, and no other's. */
 async function printOf(text: string): Promise<string> {
   const print = await crypto.subtle.digest(

@@ -1,0 +1,376 @@
+/**
+ * Something is always seen to be happening while a camp opens or saves, walked in a real Chrome: the
+ * page's outline and its bar, a slow line, a file that failed, a save on its way (on the Worker on this
+ * computer, as a camp's own site), leaving meanwhile, and seats that are still coming.
+ */
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { describe, it } from "node:test";
+import type { Page, Route } from "playwright-core";
+import { summer, wholeSave } from "../../bench/big-camp.ts";
+import { atTheSet } from "../../bench/lines.ts";
+import { localCamp } from "../../local/camp.ts";
+import { OWNER, startLocal, type LocalServer } from "../../local/server.ts";
+import {
+  focused,
+  NARROWEST,
+  picture,
+  resize,
+  useChrome,
+  type Served,
+  type Size
+} from "./chrome.ts";
+import { menuGo } from "./menu-go.ts";
+
+const DESK: Size = { width: 1440, height: 900 };
+const MIDDLE: Size = { width: 1024, height: 768 };
+const WIDTHS = [DESK, MIDDLE, NARROWEST] as const;
+
+/** Held until it is let go, so that what shows meanwhile can be looked at. */
+function held() {
+  let letGo = (): void => undefined;
+  const gate = new Promise<void>((open) => {
+    letGo = open;
+  });
+  return {
+    letGo: (): void => {
+      letGo();
+    },
+    route: async (route: Route): Promise<void> => {
+      await gate;
+      await route.continue();
+    }
+  };
+}
+
+const opening = (page: Page) => page.locator("#opening");
+const heading = (page: Page) => opening(page).locator('[data-part="title"]');
+const how = (page: Page) => opening(page).locator('[data-part="how"]');
+const filled = (page: Page): Promise<string | null> =>
+  opening(page).locator('[data-part="filled"]').getAttribute("width");
+const outline = (page: Page) => opening(page).locator('[data-part="outline"]');
+
+describe("a camp opening, walked", () => {
+  const chrome = useChrome();
+
+  for (const size of WIDTHS) {
+    const width = String(size.width);
+    it(`shows the page in outline and fills its bar as its files arrive: ${width}`, () => {
+      const camp = held();
+      return chrome.walked(
+        size,
+        async (page) => {
+          await heading(page).getByText("Opening Medium Camp").waitFor();
+          // The styles and the app have come, two of three, and the camp's file hasn't.
+          await opening(page)
+            .locator('[data-part="filled"][width="67%"]')
+            .waitFor({ state: "attached" });
+          await outline(page).waitFor();
+          await page.waitForTimeout(600);
+          await picture(page, `loading-opening-halfway-${width}`);
+          camp.letGo();
+          await page.locator('c-roots [data-card="weeks"]').waitFor();
+          assert.equal(await opening(page).count(), 0);
+          // The keyboard is on the screen's heading, not lost with the outline.
+          await page.waitForFunction(
+            () => document.activeElement !== document.body
+          );
+          assert.match(await focused(page), /Roots/);
+          await picture(page, `loading-after-outline-${width}`);
+        },
+        { start: (page) => page.route("**/camps/medium.json", camp.route) }
+      );
+    });
+
+    it(`says a quiet line is slow, and still tries: ${width}`, () => {
+      const app = held();
+      return chrome.walked(
+        size,
+        async (page) => {
+          await how(page)
+            .getByText("Slow connection. Still trying.")
+            .waitFor({ timeout: 25_000 });
+          await opening(page).getByRole("link", { name: "Reload" }).waitFor();
+          await heading(page).getByText("Opening Medium Camp").waitFor();
+          await picture(page, `loading-slow-connection-${width}`);
+          app.letGo();
+          await page.locator('c-roots [data-card="weeks"]').waitFor();
+        },
+        { start: (page) => page.route("**/app.js", app.route) }
+      );
+    });
+
+    it(`says it didn't open once a file has failed, with no outline left: ${width}`, () =>
+      chrome.walked(
+        size,
+        async (page) => {
+          await heading(page).getByText("Shoresh didn't open").waitFor();
+          await opening(page).getByRole("link", { name: "Reload" }).waitFor();
+          await outline(page).waitFor({ state: "hidden" });
+          await picture(page, `loading-did-not-open-${width}`);
+        },
+        {
+          allowed: [/Failed to load resource/],
+          start: (page) => page.route("**/app.js", (route) => route.abort())
+        }
+      ));
+  }
+
+  it("shows nothing of the outline at first, so a quick opening doesn't flash", () => {
+    const app = held();
+    return chrome.walked(
+      DESK,
+      async (page) => {
+        const seen = (): Promise<string> =>
+          outline(page).evaluate((one) => getComputedStyle(one).opacity);
+        await outline(page).waitFor({ state: "attached" });
+        assert.equal(await seen(), "0");
+        await page.waitForTimeout(800);
+        assert.equal(await seen(), "1");
+        app.letGo();
+        await page.locator('c-roots [data-card="weeks"]').waitFor();
+      },
+      { start: (page) => page.route("**/app.js", app.route) }
+    );
+  });
+
+  it("keeps still for someone who asked for less motion, claiming no amount", () => {
+    const app = held();
+    return chrome.walked(
+      DESK,
+      async (page) => {
+        await opening(page).waitFor();
+        await page.waitForTimeout(500);
+        assert.equal(await opening(page).locator("animate").count(), 0);
+        app.letGo();
+        await page.locator('c-roots [data-card="weeks"]').waitFor();
+      },
+      {
+        start: async (page) => {
+          await page.emulateMedia({ reducedMotion: "reduce" });
+          await page.route("**/app.js", app.route);
+        }
+      }
+    );
+  });
+});
+
+let server: LocalServer;
+
+/** The Worker on this computer as a camp's own site. */
+async function ownCamp(): Promise<Served> {
+  const recordsIn = mkdtempSync(path.join(tmpdir(), "loading-"));
+  server = await startLocal({
+    minutes: 5,
+    recordsIn,
+    settings: { LOCAL_PEOPLE: undefined }
+  });
+  return {
+    url: `${server.url}/`,
+    stop: async () => {
+      await server.stop();
+      rmSync(recordsIn, { recursive: true, force: true });
+    }
+  };
+}
+
+const signedIn = async (page: Page): Promise<void> => {
+  await page.setExtraHTTPHeaders({
+    "cf-access-jwt-assertion": server.access.signIn(OWNER)
+  });
+};
+
+const wouldAsk = (page: Page): Promise<boolean> =>
+  page.evaluate(() => {
+    const leaving = new Event("beforeunload", { cancelable: true });
+    dispatchEvent(leaving);
+    return leaving.defaultPrevented;
+  });
+
+describe("a save on a camp's own site, walked", () => {
+  const chrome = useChrome(ownCamp);
+
+  it("shows on the button pressed, asks before leaving, and takes no second press", () => {
+    const save = held();
+    let sent = 0;
+    return chrome.walked(
+      DESK,
+      async (page) => {
+        await page.locator('[data-id="camp-name"] input').fill("Maple Grove");
+        assert.equal(await wouldAsk(page), false);
+        const create = page.getByRole("button", { name: /^Creat/ });
+        await create.click();
+        // Nothing new for a save that may yet be quick.
+        assert.equal(await page.locator("[data-saying]").count(), 0);
+        const saying = page.locator('[data-saying="Creating"]');
+        await saying.waitFor();
+        assert.equal(await wouldAsk(page), true);
+        await saying.click({ force: true });
+        await page.waitForTimeout(200);
+        await picture(page, "loading-save-first-1440");
+        save.letGo();
+        await saying.waitFor({ state: "detached" });
+        await page.locator('[data-field="name"] input').waitFor();
+        assert.equal(await wouldAsk(page), false);
+        assert.equal(sent, 1);
+      },
+      {
+        at: "",
+        start: async (page) => {
+          await signedIn(page);
+          await page.route("**/camp/save", async (route) => {
+            sent += 1;
+            await save.route(route);
+          });
+        }
+      }
+    );
+  });
+
+  for (const size of WIDTHS) {
+    const width = String(size.width);
+    it(`says it is importing while an Import is sent: ${width}`, () => {
+      const save = held();
+      let isHolding = false;
+      return chrome.walked(
+        size,
+        async (page) => {
+          await begun(page);
+          await menuGo(page, "programs");
+          await page
+            .locator('[data-id="programs-list-import"] [data-id="open"]')
+            .click();
+          const panel = page.locator('[data-id="list-import"]:visible');
+          await panel.locator('[data-id="file"]').setInputFiles({
+            name: "list.csv",
+            mimeType: "text/csv",
+            buffer: Buffer.from(
+              [
+                "Program,Days",
+                ...Array.from(
+                  { length: 40 },
+                  (_, n) => `Program ${width} ${String(n)},Monday`
+                )
+              ].join("\r\n")
+            )
+          });
+          const press = panel.locator('[data-id="save"]');
+          await press.waitFor();
+          isHolding = true;
+          await press.click();
+          await page.locator("[data-saying]").waitFor();
+          await page.waitForTimeout(300);
+          await picture(page, `loading-import-sending-${width}`);
+          save.letGo();
+          await panel.locator('[data-id="saved"]').waitFor();
+          assert.equal(await page.locator("[data-saying]").count(), 0);
+        },
+        {
+          at: "",
+          start: async (page) => {
+            await signedIn(page);
+            await page.route("**/camp/save", async (route) => {
+              if (isHolding) {
+                await save.route(route);
+              } else {
+                await route.continue();
+              }
+            });
+          }
+        }
+      );
+    });
+  }
+});
+
+/** A camp named, with its first season, by whichever walk came first. */
+async function begun(page: Page): Promise<void> {
+  const name = page.locator('[data-id="camp-name"] input');
+  await name.or(page.locator("c-roots")).first().waitFor();
+  if (await name.isVisible()) {
+    await name.fill("Maple Grove");
+    await page.getByRole("button", { name: /^Create camp/i }).click();
+    await page.locator('[data-field="name"] input').fill("Summer 2026");
+    await page.locator('[data-field="start"] input').fill("2026-06-22");
+    await page.locator('[data-field="end"] input').fill("2026-07-03");
+    await page.getByRole("button", { name: /^Create/ }).click();
+    await page.locator("c-roots").first().waitFor();
+  }
+}
+
+/** A made-up summer with seats assigned, saved to the camp before the page opens. */
+async function withSeats(): Promise<void> {
+  const one = atTheSet(summer(1));
+  const reply = await localCamp(server, "camp").send(
+    `${server.url}/camp/save`,
+    { method: "POST", body: JSON.stringify(wholeSave(0, one)) }
+  );
+  assert.equal(reply.status, 200, await reply.text());
+}
+
+const isOfARun = (route: Route): boolean =>
+  (route.request().postData() ?? "").includes('"run"');
+
+describe("seats still coming, walked", () => {
+  const chrome = useChrome(ownCamp);
+
+  it("are grey where they will be, say so when they can't be read, and come on Try Again", () => {
+    let mode: "hold" | "fail" | "go" = "go";
+    let filledCamp = false;
+    const first = held();
+    return chrome.walked(
+      DESK,
+      async (page) => {
+        await page.locator('c-roots [data-card="weeks"]').waitFor();
+        mode = "hold";
+        await menuGo(page, "electiveSeats");
+        const grey = page.locator('[data-id="board"] [data-id="waiting"]');
+        await grey.waitFor();
+        // The menu keeps working while it waits.
+        await menuGo(page, "roots");
+        await menuGo(page, "electiveSeats");
+        await grey.waitFor();
+        for (const size of WIDTHS) {
+          await resize(page, size);
+          await page.waitForTimeout(300);
+          await picture(page, `loading-seats-waiting-${String(size.width)}`);
+        }
+        await resize(page, DESK);
+        mode = "fail";
+        first.letGo();
+        const again = page.locator('[data-id="board"] [data-id="try-again"]');
+        await again.waitFor();
+        await picture(page, "loading-seats-not-read-1440");
+        mode = "go";
+        await again.click();
+        await page.locator('[data-id="by-offering"]').waitFor();
+        assert.equal(await grey.count(), 0);
+        assert.notEqual(await focused(page), "");
+      },
+      {
+        at: "",
+        allowed: filledCamp ? [] : [/503|Failed to load resource/],
+        start: async (page) => {
+          if (!filledCamp) {
+            filledCamp = true;
+            await withSeats();
+          }
+          await signedIn(page);
+          await page.route("**/camp/read", async (route) => {
+            if (!isOfARun(route) || mode === "go") {
+              await route.continue();
+              return;
+            }
+            if (mode === "hold") {
+              await first.route(route);
+              return;
+            }
+            await route.fulfill({ status: 503, body: "gone" });
+          });
+        }
+      }
+    );
+  });
+});

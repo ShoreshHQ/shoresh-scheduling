@@ -446,6 +446,47 @@ describe("a day's limit on the free account", () => {
   });
 });
 
+describe("what the page is told while a camp in pieces opens", () => {
+  it("how much of it has come, never going back and ending whole, and its name from the first piece", async () => {
+    const local = place.camp();
+    const camp = { id: "camp", name: "Maple Grove" };
+    await saved(
+      local,
+      wholeSave(0, {
+        ...one,
+        finalized: [
+          ...one.finalized,
+          { format: 1, kind: "campNamed", id: "camp", bundle: null, row: camp },
+          ...files(0),
+          ...files(1),
+          ...files(2)
+        ]
+      })
+    );
+    const told: (number | string)[] = [];
+    let came = 0;
+    await web.openWebShelf(place.server().url, local.send, undefined, {
+      arrived: () => {
+        came += 1;
+      },
+      part: (share) => {
+        told.push(share);
+      },
+      named: (name) => {
+        told.push(name);
+      },
+      saving: () => assert.fail("nothing is saved by opening")
+    });
+    assert.equal(told[0], "Maple Grove");
+    const shares = told.filter((one) => typeof one === "number");
+    assert.ok(shares.length > 1, String(shares));
+    assert.ok((shares[0] ?? 1) < 1, String(shares));
+    assert.deepEqual(shares, [...shares].sort((a, b) => a - b));
+    assert.equal(shares.at(-1), 1);
+    assert.ok(came >= shares.length, String(came));
+  });
+});
+
 describe("a camp that comes in pieces", () => {
   const choices = (id: string, letters: number): KeptCampRow => ({
     format: 1,

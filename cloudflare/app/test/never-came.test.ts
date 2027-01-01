@@ -1,4 +1,7 @@
-/** What the page does when one of its first files never comes. Each waits the page's own 15 seconds. */
+/**
+ * What the page does when one of its first files never comes. A file that hangs hasn't failed: the
+ * page says the connection is slow, after 15 seconds. The camp's file is given up on after 30.
+ */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Locator, Page } from "playwright-core";
@@ -42,15 +45,16 @@ describe("the app, when a file never comes", () => {
     }
   }
 
+  const SLOW = "Slow connection. Still trying.";
   /** The page says so, and its Reload opens it. */
-  for (const [files, words, size] of [
-    ["app.js", "Shoresh didn't open", DESK],
-    ["app.js", "Shoresh didn't open", NARROWEST],
-    ["app.css", "Shoresh didn't open", DESK],
-    ["medium.json", "Your camp didn't open", DESK],
+  for (const [files, heading, line, size] of [
+    ["app.js", "Opening Medium Camp", SLOW, DESK],
+    ["app.js", "Opening Medium Camp", SLOW, NARROWEST],
+    ["app.css", "Opening Medium Camp", SLOW, DESK],
+    ["medium.json", "Your camp didn't open", "Check your connection.", DESK],
     // The page alone: nothing can change its words, and its way on is there.
-    ["*.*", "Opening Shoresh", DESK],
-    ["*.*", "Opening Shoresh", NARROWEST]
+    ["*.*", "Opening Medium Camp", "", DESK],
+    ["*.*", "Opening Medium Camp", "", NARROWEST]
   ] as const) {
     const name = `${files === "*.*" ? "any-file" : files}-${String(size.width)}`;
     it(`has a way on when it never comes: ${name}`, () => {
@@ -58,7 +62,12 @@ describe("the app, when a file never comes", () => {
       return chrome.walked(
         size,
         async (page) => {
-          await page.getByRole("heading", { name: words }).waitFor();
+          await page.getByRole("heading", { name: heading }).waitFor();
+          if (line !== "") {
+            await page
+              .getByText(line, { exact: true })
+              .waitFor({ timeout: 45_000 });
+          }
           const reload = page.getByRole("link", { name: "Reload" });
           await reload.waitFor();
           await looksRight(page);
@@ -139,7 +148,7 @@ describe("the app, when a file never comes", () => {
     chrome.walked(
       DESK,
       async (page) => {
-        await page.getByRole("heading", { name: "Opening Shoresh" }).waitFor();
+        await page.getByRole("heading", { name: "Opening Medium Camp" }).waitFor();
         await page
           .getByRole("link", { name: "Reload" })
           .waitFor({ state: "hidden" });
