@@ -633,6 +633,16 @@ describe("CI-13: before a push, whole suites, as GitHub runs them (2026-12-31)",
     ]);
   });
 
+  it("--quick keeps the types and lints, and no long suite", () => {
+    runs(false, "jest", "docs/x.md");
+    const kept = kinds[0].filter((p) => p.heavy && p.quick).map((p) => p.kind);
+    expect(kept).toEqual([
+      "cargo clippy",
+      "cloudflare types",
+      "cloudflare lint"
+    ]);
+  });
+
   it("leaves out the walk of sleeping tabs only on Linux as root, and no other walk", () => {
     const left = (rootOnLinux) => {
       const ctx = ready.context(ROOT, "HEAD", "");
@@ -721,6 +731,7 @@ describe("CI-13: an option it doesn't know", () => {
       [],
       ["--plan"],
       ["--piece"],
+      ["--quick"],
       ["--keep-going"],
       ["--only", "jest"],
       ["--base", "ci/once-only"],
@@ -791,7 +802,7 @@ describe("CI-13: when a pass is recorded", () => {
         unable: (u) => mode === "parts-unable" && u === "w2" ? "no such tab" : "",
         each: (u) => say("walk-" + u, mode === "parts-fail" && u === "w2" ? "process.exit(1)" : "") }),
       piece("cargo fmt", { all: () => new Set(["cargo fmt"]) }),
-      piece("cargo clippy", { all: () => new Set(["cargo clippy"]) }),
+      piece("cargo clippy", { quick: true, all: () => new Set(["cargo clippy"]) }),
       ...(chosen("CARGO").length ? [piece("cargo test", { all: () => new Set(["cargo test"]) })] : [])
     ];
     // The real check of the coverage floors, in a small repository that holds what it reads.
@@ -956,6 +967,32 @@ describe("CI-13: when a pass is recorded", () => {
       arch: process.arch
     });
     expect(saved.version).toBe(ready.versionOf(saved.system));
+  });
+
+  it("--quick leaves the long groups to GitHub, and its record claims none of them", () => {
+    const more = {
+      PICKED: "w1,w2",
+      CARGO: "yes",
+      HEAVY: "walk,cargo clippy,cargo test"
+    };
+    const out = drive("parts", "--quick", { env: more });
+    expect(out.status).toBe(0);
+    expect(out.stdout).not.toContain("RAN walk");
+    const file = path.join(
+      work,
+      ".git/ready/pass",
+      `${git("rev-parse", "HEAD^{tree}")}.json`
+    );
+    const saved = JSON.parse(fs.readFileSync(file, "utf8"));
+    expect([saved.passed, saved.parts]).toEqual([
+      ["cargo fmt", "cargo clippy"],
+      []
+    ]);
+  });
+
+  it("--quick isn't taken for a piece's run", () => {
+    expect(drive("parts", "--quick", "--piece").status).toBe(2);
+    expect(record()).toBe(false);
   });
 
   it("lists one walk this machine can't do, and leaves the whole walk to GitHub", () => {

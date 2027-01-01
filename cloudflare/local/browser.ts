@@ -16,8 +16,8 @@ export const CHROMES = [
 ];
 
 /**
- * Chrome won't start as root with its sandbox on, and the cloud machine runs as root (CI-15). On
- * the Mac and on GitHub's runners it keeps its sandbox. scripts/cloud-ready.js checks the same way.
+ * Chrome won't start as root with its sandbox on. On the Mac and on GitHub's runners, which don't
+ * run as root, it keeps its sandbox.
  */
 export const sandboxFlags = (): string[] =>
   process.platform === "linux" && process.getuid?.() === 0
