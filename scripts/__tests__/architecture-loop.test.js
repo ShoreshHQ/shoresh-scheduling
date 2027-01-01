@@ -177,10 +177,12 @@ beforeEach(() => {
   fs.mkdirSync(bin);
   fs.mkdirSync(path.join(at, "tmp"));
   fs.writeFileSync(path.join(bin, "claude"), STAND_IN, { mode: 0o755 });
+  fs.symlinkSync(process.execPath, path.join(bin, "node"));
   env = {
     HOME: at,
     TMPDIR: path.join(at, "tmp"),
-    PATH: [bin, path.dirname(process.execPath), "/usr/bin", "/bin"].join(":"),
+    // Not node's own folder: a computer may keep its real claude there too.
+    PATH: [bin, "/usr/bin", "/bin"].join(":"),
     CLAUDE_CODE_EXECPATH: path.join(bin, "claude"),
     STAND_LOG: path.join(at, "asked.json"),
     GIT_AUTHOR_NAME: "t",

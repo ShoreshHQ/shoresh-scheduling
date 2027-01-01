@@ -19,9 +19,11 @@
  *   npm run ready -- --plan            only list it
  *   npm run ready -- --keep-going      runs the long groups after a failure too (without it, a
  *                                      failed group is finished and no long one starts after it)
- *   npm run ready -- --pr-body <file>  the pull request's text, for the old-name allowlist guard
+ *   npm run ready -- --pr-body <file>  the pull request's text, for the checks that read it
  *   npm run ready -- --push            pushes this branch with its record, so GitHub runs only what
  *                                      this computer didn't (--publish: the record alone)
+ *   npm run ready -- --to-cloud        sends this commit to the cloud machine to be checked there;
+ *                                      --from-cloud takes its pass back (scripts/cloud-ready.js)
  */
 const { execFileSync, spawn } = require("child_process");
 const crypto = require("crypto");
@@ -335,21 +337,28 @@ function walkAdvice(root) {
 // ---------------------------------------------------------------------------- the record
 
 /** Which `ready` made a pass: one made by another copy of it, of what it runs by, or of Node, is dropped. */
-const VERSION = crypto
-  .createHash("sha256")
-  .update(
-    [
-      __filename,
-      path.join(__dirname, "ci-split.js"),
-      path.join(__dirname, "ready-record.js"),
-      path.join(__dirname, "../skills/helper-brief/heavy-lock.sh")
-    ]
-      .map(read)
-      .concat(process.version, process.platform, process.arch)
-      .join("\0")
-  )
-  .digest("hex")
-  .slice(0, 16);
+const versionOf = ({ node, platform, arch }) =>
+  crypto
+    .createHash("sha256")
+    .update(
+      [
+        __filename,
+        path.join(__dirname, "ci-split.js"),
+        path.join(__dirname, "ready-record.js"),
+        path.join(__dirname, "../skills/helper-brief/heavy-lock.sh")
+      ]
+        .map(read)
+        .concat(node, platform, arch)
+        .join("\0")
+    )
+    .digest("hex")
+    .slice(0, 16);
+const SYSTEM = {
+  node: process.version,
+  platform: process.platform,
+  arch: process.arch
+};
+const VERSION = versionOf(SYSTEM);
 
 /** Where passes are kept: shared by every worktree of this clone, never in git. */
 const recordDir = (root) =>
@@ -1290,7 +1299,7 @@ function lastTime(last) {
   return `last time ${spent}${files > 1 ? ` for ${files} files` : ""}`;
 }
 
-const PUBLISHING = ["--push", "--publish"];
+const PUBLISHING = ["--push", "--publish", "--to-cloud", "--from-cloud"];
 const FLAGS = ["--plan", "--piece", "--keep-going", ...PUBLISHING];
 const WITH_VALUE = ["--only", "--base", "--pr-body"];
 
@@ -1312,12 +1321,20 @@ async function main(argv, root, make = context, work = pieces) {
     return 2;
   }
   if (argv.some((arg) => PUBLISHING.includes(arg))) {
-    if (argv.length > 1) {
-      console.log(`Not done: ${PUBLISHING.join(" and ")} go alone.`);
+    const at = argv.indexOf("--pr-body");
+    const bodyFile = at >= 0 ? argv[at + 1] : "";
+    const rest = at >= 0 ? argv.toSpliced(at, 2) : argv;
+    if (rest.length > 1 || bodyFile === undefined) {
+      console.log(
+        `Not done: ${PUBLISHING.join(", ")} each go alone, but for --pr-body <file>.`
+      );
       return 2;
     }
-    return require("./ready-publish").main(argv[0], root, {
+    return require("./ready-publish").main(rest[0], root, {
+      bodyFile,
+      pieces,
       version: VERSION,
+      versionOf,
       recordDir: recordDir(root)
     });
   }
@@ -1611,7 +1628,8 @@ async function main(argv, root, make = context, work = pieces) {
     finished: new Date().toISOString(),
     passed: [...passed, ...already],
     parts,
-    notChecked: notHere.map((n) => n.label)
+    notChecked: notHere.map((n) => n.label),
+    system: SYSTEM
   });
   console.log(
     `\nReady: ${commit} is recorded as passed. Push it with: npm run ready -- --push`
@@ -1631,6 +1649,7 @@ if (require.main === module) {
 
 module.exports = {
   VERSION,
+  versionOf,
   jestUnits,
   editedTests,
   workerUnits,

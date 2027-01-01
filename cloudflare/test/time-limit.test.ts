@@ -6,7 +6,6 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { once } from "node:events";
 import {
-  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -220,18 +219,24 @@ it("a program that won't end when asked is made to, with a program of its own", 
 it("what can't be deleted keeps no program running, nor any other folder", () => {
   const folder = mkdtempSync(path.join(tmpdir(), "at-the-end-"));
   try {
-    // Two programs, the first with files that can't be deleted, left for the end to stop.
+    // Two programs, the first with a folder that can't be deleted, left for the end to stop. The
+    // deleting itself fails: a read-only folder stops nobody who runs the tests as root.
     const file = path.join(folder, "leaves-two.mjs");
     writeFileSync(
       file,
       `
-      import { mkdirSync, chmodSync, writeFileSync } from "node:fs";
-      import { startProgram, temporaryFolder } from ${at("local/program.ts")};
+      import fs, { writeFileSync } from "node:fs";
+      import { syncBuiltinESMExports } from "node:module";
+      const { rmSync } = fs;
+      fs.rmSync = (folder, options) => {
+        if (String(folder).includes("kept-")) throw new Error("it can't be deleted");
+        rmSync(folder, options);
+      };
+      syncBuiltinESMExports();
+      const { startProgram, temporaryFolder } = await import(${at("local/program.ts")});
       const started = ["kept", "goes"].map((name) => {
         const own = temporaryFolder(name);
-        mkdirSync(own + "/in");
-        writeFileSync(own + "/in/file", "");
-        if (name === "kept") chmodSync(own + "/in", 0o500);
+        writeFileSync(own + "/file", "");
         const { child } = startProgram(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" }, "SIGTERM", own);
         return { own, pid: child.pid };
       });
@@ -250,12 +255,6 @@ it("what can't be deleted keeps no program running, nor any other folder", () =>
     assert.equal(existsSync(kept.own), true, "it was to be undeletable");
     assert.equal(existsSync(goes.own), false);
   } finally {
-    // Whatever failed above, or deleting would fail too and hide it.
-    for (const one of readdirSync(folder)) {
-      if (one.startsWith("kept-")) {
-        chmodSync(path.join(folder, one, "in"), 0o700);
-      }
-    }
     rmSync(folder, { recursive: true, force: true, maxRetries: 10 });
   }
 });

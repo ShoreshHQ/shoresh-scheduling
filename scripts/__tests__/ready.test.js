@@ -893,6 +893,30 @@ describe("CI-13: when a pass is recorded", () => {
     git("commit", "-qm", file);
   };
 
+  it("on Linux claims no Mac part, and says in the record what it ran on", () => {
+    const linux = path.join(root, "linux.js");
+    fs.writeFileSync(
+      linux,
+      'Object.defineProperty(process, "platform", { value: "linux" });'
+    );
+    const more = { PICKED: "w1,w2", CARGO: "yes" };
+    const env = { ...more, NODE_OPTIONS: `--require ${linux}` };
+    expect(drive("parts", { env }).status).toBe(0);
+    const file = path.join(
+      work,
+      ".git/ready/pass",
+      `${git("rev-parse", "HEAD^{tree}")}.json`
+    );
+    const saved = JSON.parse(fs.readFileSync(file, "utf8"));
+    expect(saved.parts).toEqual(["walk"]);
+    expect(saved.system).toEqual({
+      node: process.version,
+      platform: "linux",
+      arch: process.arch
+    });
+    expect(saved.version).toBe(ready.versionOf(saved.system));
+  });
+
   it("says which parts passed whole here, and no part that only partly did", () => {
     const parts = (mode, more, ...argv) => {
       const out = drive(mode, ...argv, { env: more });
