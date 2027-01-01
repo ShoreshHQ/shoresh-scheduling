@@ -15,7 +15,8 @@
  *
  *   npm run ready                      run what is not yet proved
  *   npm run ready -- --piece           a piece's quick run on this Mac: no weekly cost, only the
- *                                      Worker tests that name what changed; records no pass
+ *                                      Worker tests that name what changed, then machine-made
+ *                                      mistakes (scripts/mistakes-here.mjs); records no pass
  *   npm run ready -- --plan            only list it
  *   npm run ready -- --keep-going      runs the long groups after a failure too (without it, a
  *                                      failed group is finished and no long one starts after it)
@@ -1044,6 +1045,15 @@ function pieces(ctx) {
       ]
     ]
   });
+  // Before a review: what the piece's own tests let through is named, not refused (some mistakes change
+  // nothing). GitHub has its own run for the Worker and Rust (machine-mistakes.yml).
+  if (ctx.piece)
+    check("machine-made mistakes", (f) => /\.(ts|[cm]?js)$/.test(f), {
+      heavy: true,
+      cannot: () =>
+        process.platform === "darwin" ? "" : "only a Mac seals them off",
+      steps: () => [["node", ["scripts/mistakes-here.mjs", ctx.base]]]
+    });
   // Quick ones first: a failure ends the long ones, and every quick slip is said before any wait.
   return list.sort((a, b) => Boolean(a.heavy) - Boolean(b.heavy));
 }
@@ -1390,6 +1400,7 @@ async function main(argv, root, make = context, work = pieces) {
   const changed = diffNames(root, base.commit, "HEAD");
   const ctx = make(root, mainSha, prBody);
   ctx.changed = changed;
+  ctx.base = base.commit;
   ctx.piece = argv.includes("--piece");
   if (ctx.piece) console.log(NOT_PROOF);
   const dir = recordDir(root);
