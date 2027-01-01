@@ -89,6 +89,8 @@ export interface Ai {
     readonly status: number;
     readonly body: Readonly<Record<string, unknown>>;
   } | null)[];
+  /** Waited for as each copy of the camp is made: what fetching the latest brings. */
+  fetching: () => Promise<void>;
   /** Done each time a change reads the camp, and as it is about to be kept: what someone else does meanwhile. */
   meanwhile: (isKept: boolean) => Promise<void>;
   /** Done with each request before it is asked: what a harness tries first. */
@@ -114,8 +116,9 @@ export function aiOn(file: string, shelf?: Shelf): Ai {
   answerWith(doorOver(camps.camp));
   const over = placeOver({
     ...camps,
-    copy: () => {
-      const { camp, keep } = camps.copy();
+    copy: async () => {
+      await ai.fetching();
+      const { camp, keep } = await camps.copy();
       const { records, asSetUp } = camp;
       return {
         camp: {
@@ -169,6 +172,7 @@ export function aiOn(file: string, shelf?: Shelf): Ai {
   };
   const ai: Ai = {
     camps,
+    fetching: () => Promise.resolve(),
     meanwhile: () => Promise.resolve(),
     first: () => Promise.resolve(),
     answers,

@@ -11,11 +11,14 @@ import type { Shelf } from "../door/shelf.ts";
 
 export interface Camps {
   readonly camp: CampInTab;
-  /** Another that is as the camp is now; `keep` is false, and keeps nothing, when the camp was changed since. */
-  readonly copy: () => {
+  /**
+   * Another that is as the camp is now, waited for: a camp kept elsewhere is fetched first. `keep` is false,
+   * and keeps nothing, when the camp was changed since, here or where it is kept.
+   */
+  readonly copy: () => Promise<{
     readonly camp: CampInTab;
     readonly keep: () => Promise<boolean>;
-  };
+  }>;
 }
 
 const keptNowhere = (
@@ -49,10 +52,10 @@ export function campInMemory(
         };
         return Promise.resolve();
       });
-      return {
+      return Promise.resolve({
         camp: campInThisTab(file, itsShelf, askCore),
         keep: () => keep(made)
-      };
+      });
     }
   };
 }

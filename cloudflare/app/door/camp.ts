@@ -33,7 +33,13 @@ import {
 import { refusalFromServer, thrown, type FromServer } from "./errors.ts";
 import type { LinkedChoice } from "./elective-rows.ts";
 import { goingWith, type KeptAs, type KeptKind } from "./kept-kinds.ts";
-import { campFile, KeptInTab, type HowLost, type KeptRow } from "./kept.ts";
+import {
+  campFile,
+  isSaid,
+  KeptInTab,
+  type HowLost,
+  type KeptRow
+} from "./kept.ts";
 import type { Shelf } from "./shelf.ts";
 import { inOrder } from "./order.ts";
 import { RAIN, rainRow, standing } from "./rain-marks.ts";
@@ -235,8 +241,8 @@ export interface CampInTab {
   readonly saves: () => number;
   /**
    * The camp as it is now, for another to open with, and the one step that keeps here all that one kept
-   * since: false, and nothing is, when anything was kept here meanwhile. So what takes several saves is
-   * worked out on a copy, and is kept whole or not at all. No screen asks for it.
+   * since: false, and nothing is, when anything was kept meanwhile, here or where it is stored. So what
+   * takes several saves is worked out on a copy, and is kept whole or not at all. No screen asks for it.
    */
   readonly copied: () => {
     readonly had: NonNullable<Shelf["had"]>;
@@ -928,6 +934,12 @@ export function campInThisTab(
               store = undefined;
             }
             return Promise.resolve(isAsItWas);
+          }).catch((error: unknown) => {
+            // Someone else's save came first where it is kept: as one kept here meanwhile.
+            if (isSaid(error) && error.kind === "changedSince") {
+              return false;
+            }
+            throw error;
           })
       };
     },

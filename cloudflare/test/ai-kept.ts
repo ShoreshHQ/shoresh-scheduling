@@ -12,6 +12,12 @@ import type { Day } from "../../screens/records/records.ts";
 import type { SeasonSetup } from "../../screens/records/setup.ts";
 import { sayDay } from "../../screens/setup/day-words.ts";
 import type { CampInTab } from "../app/door/camp.ts";
+import type { Facts } from "../app/door/schedule-facts.ts";
+import type { KeptKind } from "../app/door/kept-kinds.ts";
+// Once its names can be found (app-doors.ts).
+import "./app-doors.ts";
+
+const { KINDS } = await import("../app/door/kept-kinds.ts");
 
 /** Manual Build's draft in one piece. */
 const WHOLE = "Manual Build, whole";
@@ -51,6 +57,12 @@ function cellsOf(
     });
   });
 }
+
+/** Why a schedule was kept, and whether it was published: when is another each time. */
+const factsOf = ({ reason, publishedAt }: Omit<Facts, "id">): string =>
+  [reason ?? "no reason", ...(publishedAt === null ? [] : ["published"])].join(
+    ", "
+  );
 
 /** `about`: the schedule and week a case is about, whose cells are then named alone. */
 export async function heldIn(
@@ -110,30 +122,33 @@ export async function heldIn(
     }
   }
   const schedules = camp.kept("schedules");
+  /** Each schedule by what its screen calls it, for all that is kept beside it under its id. */
+  const names = new Map<string, string>();
   for (const one of schedules) {
     const isDraft = one.status === "Draft";
     const screen = isDraft ? "Manual Build" : one.status;
     const its = cells(one.days, one, screen);
+    const name = isDraft ? screen : `${screen} "${one.name ?? ""}"`;
+    names.set(one.id, name);
     if (isDraft) {
       its.forEach(([cell, holds]) => held.set(cell, holds));
     }
     // A version or a published one, whole; and the draft so, for what is kept of it to be known by.
     held.set(
-      isDraft ? WHOLE : `${screen} "${one.name ?? ""}"`,
+      isDraft ? WHOLE : name,
       JSON.stringify(
         one.days.map(({ date, rows, items }) => [date, rows, items])
       )
     );
   }
-  const ids = new Set(schedules.map(({ id }) => id));
-  for (const { kind, id, row } of camp.copied().had.rows as {
-    kind: string;
-    id: string;
-    row: unknown;
-  }[]) {
-    // What is known of a schedule goes with it; the schedule itself is above.
-    if (kind !== "schedules" && !ids.has(id)) {
-      held.set(`${kind} ${id}`, JSON.stringify(row));
+  // Every other kind there is, so none is left out unsaid; the schedules themselves are above.
+  for (const kind of Object.keys(KINDS) as KeptKind[]) {
+    for (const { id, ...row } of kind === "schedules" ? [] : camp.kept(kind)) {
+      const name = names.get(id);
+      held.set(
+        name === undefined ? `${kind} ${id}` : `${name} · ${kind}`,
+        "publishedAt" in row ? factsOf(row) : JSON.stringify(row)
+      );
     }
   }
   return held;

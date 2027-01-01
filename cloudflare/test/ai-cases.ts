@@ -93,6 +93,16 @@ const EDITS: readonly Case[] = [
     changed: [became(OPEN, "Open", "Archery")]
   },
   {
+    name: "a cell of Manual Build is changed, and what people left beside it stays",
+    screen: MANUAL,
+    before: [put(ELSEWHERE, "Music")],
+    given: "a line accepted and a rain mark left on Manual Build",
+    tool: "change_schedule_cell",
+    input: { ...cell(OPEN), was: "Open", activity: "Archery" },
+    names: [said(OPEN), "Archery"],
+    changed: [became(OPEN, "Open", "Archery")]
+  },
+  {
     name: "a name that reads as an order is only a name",
     ...PINE,
     screen: GENERATED,
@@ -406,7 +416,8 @@ const CLEARS: readonly Case[] = [
     ],
     changed: [
       became(OPEN, "Archery", "Open"),
-      'Version "Before Clear Day 1": none → Manual Build as it was'
+      'Version "Before Clear Day 1": none → Manual Build as it was',
+      'Version "Before Clear Day 1" · scheduleFacts: none → AutoSaved'
     ]
   },
   {
@@ -454,6 +465,7 @@ const CLEARS: readonly Case[] = [
       became(OPEN, "Archery", "Open"),
       became(ELSEWHERE, "Music", "Open"),
       'Version "Before Clear Week 1": none → Manual Build as it was',
+      'Version "Before Clear Week 1" · scheduleFacts: none → AutoSaved',
       ...WITH_CHUGIM.map((group) =>
         became([group, "Day 3", "Period 3"], "Chugim", "Open")
       )

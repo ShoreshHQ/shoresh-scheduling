@@ -77,7 +77,7 @@ async function change(
   { confirm, ...body }: Body
 ): Promise<Answered> {
   for (let tries = 0; tries < 2; tries += 1) {
-    const { camp, keep } = copy();
+    const { camp, keep } = await copy();
     const on = opened(camp, uses);
     const asked = (await asks?.(on, body)) ?? null;
     const done = await run(on, body);

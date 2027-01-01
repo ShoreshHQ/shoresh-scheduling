@@ -1,4 +1,5 @@
 /** The made-up camps an AI's cases are asked of, and what people did in them first, each at a page's own screen. */
+import assert from "node:assert/strict";
 import { marksIn, slotsIn } from "../../screens/records/slots.ts";
 import { asFile, campWithTimes } from "../app/camps.ts";
 import { TEEN_ROWS, withRows } from "../app/camps/two-programs.ts";
@@ -145,6 +146,28 @@ export async function theyPut(
   }
 }
 
+/** A line of the counter, said to be fine on that schedule's screen. */
+async function acceptALine(ai: Ai, schedule: Screen): Promise<void> {
+  const week = { week: "Week 1", schedule };
+  const { said } = await ai.does("read_week_checks", week);
+  const line = /"line": ("(?:[^"\\]|\\.)*")/.exec(said)?.[1];
+  // The connector sends the line as the counter keeps it; the page's own counter keeps that.
+  const { first } = ai;
+  ai.first = async (_ask, { api, fields }) => {
+    if (api === "accept_line") {
+      await ask("WeekAccepts.accept", {
+        scheduleId: schedule === "Manual Build" ? MANUAL : BUILT,
+        line: JSON.stringify(fields?.["line"])
+      });
+    }
+  };
+  await ai.does("accept_line", {
+    ...week,
+    line: JSON.parse(line ?? '""') as string
+  });
+  ai.first = first;
+}
+
 /** What people may have done before the AI is asked, by what a case says of it. */
 export const GIVEN = {
   "the season archived": async () => {
@@ -167,25 +190,23 @@ export const GIVEN = {
       { of: "season" }
     );
   },
-  "a line of the counter accepted": async (ai: Ai) => {
-    const week = { week: "Week 1", schedule: "Generated Schedule" };
-    const { said } = await ai.does("read_week_checks", week);
-    const line = /"line": ("(?:[^"\\]|\\.)*")/.exec(said)?.[1];
-    // The connector sends the line as the counter keeps it; the page's own counter keeps that.
-    const { first } = ai;
-    ai.first = async (_ask, { api, fields }) => {
-      if (api === "accept_line") {
-        await ask("WeekAccepts.accept", {
-          scheduleId: BUILT,
-          line: JSON.stringify(fields?.["line"])
-        });
-      }
-    };
-    await ai.does("accept_line", {
-      ...week,
-      line: JSON.parse(line ?? '""') as string
+  "a line of the counter accepted": (ai: Ai) =>
+    acceptALine(ai, "Generated Schedule"),
+  "a line accepted and a rain mark left on Manual Build": async (ai: Ai) => {
+    await acceptALine(ai, "Manual Build");
+    const { camp } = ai.camps;
+    const day = camp.kept("schedules").find(({ id }) => id === MANUAL)?.days[1];
+    const g = day?.groups.findIndex(({ name }) => name === "Badgers") ?? -1;
+    const music = (await camp.setup(OPEN_SEASON)).activities.find(
+      ({ name }) => name === "Music"
+    );
+    const mark = [day?.groups[g]?.id, day?.blocks[2]?.id, music?.id].join("|");
+    await ask("ManualBuildController.saveSlots", {
+      scheduleId: MANUAL,
+      edits: [{ runs: [], rain: [{ day: day?.date, cells: [mark] }] }]
     });
-    ai.first = first;
+    assert.equal(camp.kept("rainMarks").length, 1);
+    assert.equal(camp.kept("acceptedLines").length, 1);
   },
   "a week added and not built": async ({ camps: { camp } }: Ai) => {
     await camp.changeSetup(

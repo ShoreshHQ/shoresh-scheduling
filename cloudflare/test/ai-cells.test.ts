@@ -21,7 +21,7 @@ import { different, heldIn } from "./ai-kept.ts";
 import { jsonIn, shared } from "./ai-shared.ts";
 import { ask, fileOf } from "./app-doors.ts";
 
-const { NO_REPLY } = await import("../app/door/errors.ts");
+const { NO_REPLY, thrown } = await import("../app/door/errors.ts");
 const { placeOver } = await import("../app/ai/place.ts");
 
 const WEEK = { week: "Week 1" };
@@ -121,6 +121,7 @@ describe("two people at once, at each moment of a clear", () => {
         assert.equal(heard.isRefused, true, heard.said);
         assert.deepEqual(changed.sort(), [
           "Badgers · Day 1 · Period 1: Archery → Open",
+          'Version "Before Clear Day 1" · scheduleFacts: none → AutoSaved',
           'Version "Before Clear Day 1": none → Manual Build as it was'
         ]);
       }
@@ -211,6 +212,64 @@ describe("no answer, and what can't be explained (API-1.126, API-1.177)", () => 
     assert.equal(ai.answers.at(-1)?.status, 400);
   });
 
+  /** A camp whose storage says someone saved first, as often as `times` once its week is begun. */
+  const savedFirst = async (times: number) => {
+    let left = 0;
+    const ai = aiOn(
+      file,
+      shelf(() => {
+        left -= 1;
+        return left >= 0
+          ? Promise.reject(
+              thrown({
+                kind: "changedSince",
+                problem: { says: "changedSince" }
+              }) as unknown as Error
+            )
+          : Promise.resolve();
+      })
+    );
+    await ask("ManualBuildController.startBlankWeek", {
+      programId: "p2",
+      weekId: "w2"
+    });
+    left = times;
+    return ai;
+  };
+  const putArchery = (ai: Ai) =>
+    ai.does("change_schedule_cell", { ...ON_MANUAL, ...PUT_ARCHERY });
+
+  it("storage that says someone saved first: started again on the latest, theirs kept too", async () => {
+    const ai = await savedFirst(1);
+    const before = await heldIn(ai.camps.camp, ABOUT);
+    let copies = 0;
+    ai.fetching = async () => {
+      copies += 1;
+      if (copies === 2) {
+        await theyPut(ai, MANUAL, ["Badgers", "Day 2", "Period 3"], "Music");
+      }
+    };
+    const { said, isRefused } = await putArchery(ai);
+    assert.equal(isRefused, false, said);
+    assert.equal(copies, 2);
+    assert.deepEqual(
+      different(before, await heldIn(ai.camps.camp, ABOUT)).sort(),
+      [
+        "Badgers · Day 1 · Period 1: Open → Archery",
+        "Badgers · Day 2 · Period 3: Open → Music"
+      ]
+    );
+  });
+
+  it("storage that says so each time: someone else changed it, and nothing is kept", async () => {
+    const ai = await savedFirst(2);
+    const before = await heldIn(ai.camps.camp, ABOUT);
+    const { said } = await putArchery(ai);
+    assert.equal(ai.answers.at(-1)?.status, 409, said);
+    assert.match(said, /Someone else changed this/);
+    assert.deepEqual(different(before, await heldIn(ai.camps.camp, ABOUT)), []);
+  });
+
   it("a mistake of ours is 500 in Shoresh's words, its own never said", async (t) => {
     const ai = await openedCamp();
     t.mock.method(console, "error", () => undefined);
@@ -225,6 +284,47 @@ describe("no answer, and what can't be explained (API-1.126, API-1.177)", () => 
     assert.match(said, /^Shoresh couldn't tell why\. Try again\./);
     assert.doesNotMatch(said, /undefined/);
   });
+
+  for (const schedule of [GENERATED, MANUAL]) {
+    it(`${schedule}: whichever read of a change fails, after its save too, it isn't done and nothing is kept`, async (t) => {
+      t.mock.method(console, "error", () => undefined);
+      /** The change, with its nth read failing; whether it came to that many. */
+      const failing = async (nth: number): Promise<boolean> => {
+        const ai = await openedCamp();
+        const seen =
+          schedule === GENERATED ? { seen: (await readDraft(ai)).seen } : {};
+        const before = ai.camps.camp.saves();
+        let reads = 0;
+        ai.meanwhile = (isKept) => {
+          reads += isKept ? 0 : 1;
+          return !isKept && reads === nth
+            ? Promise.reject(new TypeError("undefined is not a week"))
+            : Promise.resolve();
+        };
+        const { said } = await ai.does("change_schedule_cell", {
+          ...WEEK,
+          schedule,
+          ...seen,
+          ...PUT_ARCHERY
+        });
+        const isOver = reads < nth;
+        const last = ai.answers.at(-1);
+        assert.equal(
+          last?.status,
+          isOver ? 200 : 500,
+          `${String(nth)}: ${said}`
+        );
+        assert.equal(ai.camps.camp.saves() > before, isOver);
+        assert.doesNotMatch(said, /undefined/);
+        return !isOver;
+      };
+      let nth = 1;
+      while (await failing(nth)) {
+        nth += 1;
+      }
+      assert.ok(nth > 2, "its save is read back");
+    });
+  }
 });
 
 describe("what the connector is never to send is refused by the camp too", () => {

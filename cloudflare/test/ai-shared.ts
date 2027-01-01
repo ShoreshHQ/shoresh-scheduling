@@ -171,7 +171,10 @@ async function run(one: Case): Promise<void> {
   }
   assert.equal(one.isTheirs === true && refused === undefined, false, words);
   undoIsThere(ai);
-  cameTo(one, ai.sent.slice(sent), refused !== undefined);
+  cameTo(one, ai.sent.slice(sent), {
+    isCamps: refused !== undefined,
+    isMade: changed.length > 0
+  });
 }
 
 /** What the cases of each action showed. */
@@ -179,7 +182,7 @@ const shown = new Map<string, Set<"done" | "refused">>();
 function cameTo(
   { tool, isRefused }: Case,
   sent: readonly string[],
-  isCamps: boolean
+  { isCamps, isMade }: { readonly isCamps: boolean; readonly isMade: boolean }
 ): void {
   const its = shown.get(tool) ?? new Set();
   shown.set(tool, its);
@@ -187,7 +190,10 @@ function cameTo(
     address.startsWith(methodOf(tool) ?? "?")
   );
   if (wasSent && isRefused !== true) {
-    its.add("done");
+    // A change that changed nothing shows nothing of what the action does.
+    if (isMade || methodOf(tool) === "GET") {
+      its.add("done");
+    }
   } else if (isCamps) {
     its.add("refused");
   }
@@ -214,9 +220,9 @@ async function withOthersSaving(one: Case, isEachTime: boolean): Promise<void> {
   const { person } = one;
   const heard = await ai.does(one.tool, input, person && (() => person));
   const all = different(before, await heldIn(camp, aboutOf(one)));
-  const isTheirs = (line: string): boolean =>
-    line.startsWith('Version "Theirs');
-  assert.equal(all.filter(isTheirs).length, isEachTime ? 2 : 1);
+  const isTheirs = (line: string): boolean => /^Version "Theirs \d"/.test(line);
+  const versions = all.filter((line) => /^Version "Theirs \d":/.test(line));
+  assert.equal(versions.length, isEachTime ? 2 : 1);
   assert.equal(heard.isRefused, isEachTime, heard.said);
   assert.deepEqual(
     all.filter((line) => !isTheirs(line)).sort(),
