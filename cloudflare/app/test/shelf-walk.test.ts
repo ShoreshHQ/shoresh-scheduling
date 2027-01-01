@@ -8,7 +8,7 @@ import { describe, it } from "node:test";
 import type { Page } from "playwright-core";
 import type { KeptRow } from "../door/shared/kept.ts";
 import type { Shelf } from "../door/shared/shelf.ts";
-import { useChrome } from "./chrome.ts";
+import { useChrome, type Size } from "./chrome.ts";
 import {
   EMPTY_PAGE,
   keptAsFormat,
@@ -19,7 +19,7 @@ import {
 } from "./kept-in-tab.ts";
 import { menuGo } from "./menu-go.ts";
 
-const DESK = { width: 1200, height: 800 };
+const DESK: Size = { width: 1200, height: 800 };
 const WHERE = "app-kept medium";
 
 /** What a page of these tests has of its own: this tab's shelf, and short ways to use it. */
@@ -502,7 +502,7 @@ describe("where a camp is kept", () => {
       await save(page, ["a", "Kept"]);
       const browser = await page.context().newCDPSession(page);
       const origin = new URL(page.url()).origin;
-      // As on a phone with little left.
+      // As on a computer with little disk left.
       await browser.send("Storage.overrideQuotaForOrigin", {
         origin,
         quotaSize: 4_000_000

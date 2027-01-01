@@ -7,11 +7,11 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Locator, Page } from "playwright-core";
 import { BUILT } from "../build.ts";
-import { picture, useChrome } from "./chrome.ts";
+import { picture, useChrome, resize, type Width } from "./chrome.ts";
 import { go, weekOn } from "./week-screens.ts";
 
 /** Wide to narrow: the screen sizes a camp person uses. */
-const WIDTHS = [1440, 1024, 390, 320];
+const WIDTHS = [1440, 1024, 768] as const;
 /**
  * How far a name's middle may be from the middle of what is in view, in px. The name's box is one
  * width at every scroll, but the part in view is not: the grid's own 15 px padding is in view at
@@ -22,6 +22,11 @@ const WIDTHS = [1440, 1024, 390, 320];
  */
 const TOLERANCE = 4.1;
 const AT = ["left", "middle", "right"] as const;
+/**
+ * Less of a cell than this in view has no room for any of a name: its words are inset 6 px from each
+ * side (measured at 768, where Color War's sliver was 0.64 px).
+ */
+const LEAST_SEEN = 12;
 
 interface Box {
   readonly left: number;
@@ -29,9 +34,9 @@ interface Box {
   readonly height: number;
 }
 
-/** A name of 81 characters: at the smallest window it needs many lines, and none may run out of view. */
+/** A name of 163 characters: at the narrowest window it needs lines, and none may run out of view. */
 const LONG =
-  "Electives for every bunk at once, fourteen offered, each bunk picks its own today";
+  "Electives for every bunk at once, fourteen offered, each bunk picks its own today, and those who came late choose again at lunch with their counselor by the flagpole";
 
 /** Where the week scrolls, and what of its width is in view and not under the times. */
 async function inView(
@@ -43,10 +48,12 @@ async function inView(
   readonly view: Box;
   readonly moved: number;
   readonly partial: boolean;
+  /** The height of one line of the name. */
+  readonly line: number;
   readonly detail: string;
 }> {
   return cell.evaluate(
-    (each, { where, words }) => {
+    async (each, { where, words }) => {
       const box = (element: Element): Box => {
         const { left, right, height } = element.getBoundingClientRect();
         return { left, right, height };
@@ -73,6 +80,11 @@ async function inView(
       const room = holder.scrollWidth - holder.clientWidth;
       holder.scrollLeft =
         where === "left" ? 0 : where === "right" ? room : room / 2;
+      // Read what a person sees: a style that follows the scroll (c/scheduleGrid's across cells)
+      // catches up with the next frame drawn, not in the instant the scroll is set.
+      await new Promise((drawn) =>
+        requestAnimationFrame(() => requestAnimationFrame(drawn))
+      );
       const times = grid?.querySelector(".row-head");
       // The scroller's own area: its scrollbar is not part of what is in view.
       const area = holder.getBoundingClientRect();
@@ -143,6 +155,7 @@ async function inView(
         view: { left: left, right: right, height: 0 },
         moved: holder.scrollLeft,
         partial,
+        line: Number.parseFloat(getComputedStyle(name ?? each).lineHeight),
         detail: `cell ${JSON.stringify(box(each))} scroll ${String(holder.scrollLeft)}/${String(room)} up ${[said?.parentElement, said?.parentElement?.parentElement].map((one) => (one ? `${one.className} ${JSON.stringify(box(one))}` : "-")).join(" > ")}; holder ${JSON.stringify(box(holder))} client ${String(holder.clientWidth)} times ${JSON.stringify(times ? box(times) : null)}; said ${JSON.stringify(said === null ? null : box(said))}; ${[...(said?.children ?? [])].map((one) => `${one.tagName}.${one.className} ${JSON.stringify(box(one))}`).join(" | ")}`
       };
     },
@@ -179,8 +192,10 @@ async function slimWalk(
     }
   };
   const worst = { left: 0, middle: 0, right: 0 };
-  for (const width of [1440, 390, 320]) {
-    await page.setViewportSize({ width, height: 900 });
+  /** Each width and scroll at which some cell was in view to be read. */
+  const seen: Record<string, boolean> = {};
+  for (const width of [1440, 768] as const) {
+    await resize(page, { width, height: 900 });
     await page.waitForTimeout(400);
     for (let one = 0; one < count; one += 1) {
       for (const at of AT) {
@@ -190,6 +205,10 @@ async function slimWalk(
         if (one === 0) {
           await picture(page, `slim-name-${label}-${String(width)}-${at}`);
         }
+        if (after.view.right - after.view.left < LEAST_SEEN) {
+          continue;
+        }
+        seen[`${String(width)} ${at}`] = true;
         // A cell over a few bunks, partly scrolled out of view: its name slides inside the visible
         // part of the cell, whenever that part can hold it (the name cannot leave the cell).
         if (after.partial) {
@@ -223,6 +242,11 @@ async function slimWalk(
     }
   }
   assert.deepEqual(problems, [], `${label}: names off`);
+  assert.equal(
+    Object.keys(seen).length,
+    2 * AT.length,
+    `${label}: cells seen only at ${Object.keys(seen).join()}`
+  );
   assert.ok(
     partials >= leastPartial,
     `${label}: ${String(partials)} partly scrolled cells checked, wanted ${String(leastPartial)}`
@@ -248,7 +272,7 @@ async function tallWalk(
     for (const at of AT) {
       for (const down of [0.25, 0.5, 0.75, 1]) {
         const got = await tall.nth(one).evaluate(
-          (each, { where, fraction }) => {
+          async (each, { where, fraction }) => {
             const up = (element: Element): Element | null => {
               const root = element.getRootNode();
               return (
@@ -279,6 +303,10 @@ async function tallWalk(
               ?.getBoundingClientRect().bottom;
             scroller.scrollTop +=
               cell.top - (header ?? area.top) + fraction * (cell.height - 30);
+            // Read what a person sees, as above: after the next frame is drawn.
+            await new Promise((drawn) =>
+              requestAnimationFrame(() => requestAnimationFrame(drawn))
+            );
             const grid = each.closest("[data-id=schedule-grid]");
             const times = grid?.querySelector(".row-head");
             const names = grid?.querySelector(".grid_header");
@@ -380,10 +408,10 @@ describe("a cell across the bunks, walked", () => {
         const walkIt = async (
           label: string,
           words: string,
-          widths: readonly number[]
+          widths: readonly Width[]
         ): Promise<void> => {
           for (const width of widths) {
-            await page.setViewportSize({ width, height: 900 });
+            await resize(page, { width, height: 900 });
             await page.waitForTimeout(400);
             for (const at of AT) {
               await inView(wide, at, words);
@@ -407,11 +435,11 @@ describe("a cell across the bunks, walked", () => {
                 gap <= TOLERANCE,
                 `${here}: the name's middle is ${String(gap)} px from the middle of what is in view (name ${String(after.name.left)}-${String(after.name.right)}, view ${String(after.view.left)}-${String(after.view.right)})`
               );
-              // On a phone the long name takes several lines inside the view, none run out of it.
-              if (words === LONG && width <= 390) {
+              // In the narrowest window the long name takes several lines inside the view, none run out of it.
+              if (words === LONG && width === 768) {
                 assert.ok(
-                  after.name.height > 36,
-                  `${here}: wraps (${String(after.name.height)} px tall)`
+                  after.name.height > 1.5 * after.line,
+                  `${here}: wraps (${String(after.name.height)} px tall, a line ${String(after.line)})`
                 );
               }
               // Twenty-two bunks never fit: the week does scroll, or the test proves nothing.
@@ -425,7 +453,7 @@ describe("a cell across the bunks, walked", () => {
         };
         await walkIt("short", original, WIDTHS);
         // A long name wraps inside what is in view, as any cell's name wraps in its cell.
-        await walkIt("long", LONG, [1440, 320]);
+        await walkIt("long", LONG, [1440, 768]);
         // A locked cell keeps it too: its padlock and padding change nothing of where the name sits.
         await week.choose(
           "edit-menu",
@@ -441,8 +469,8 @@ describe("a cell across the bunks, walked", () => {
           await week.at(key).locator(".cell-lock").count(),
           "the wide cell is locked"
         );
-        await walkIt("locked", original, [1440, 320]);
-        await walkIt("locked-long", LONG, [1440, 320]);
+        await walkIt("locked", original, [1440, 768]);
+        await walkIt("locked-long", LONG, [1440, 768]);
       },
       { at: "try/" }
     ));
@@ -464,8 +492,8 @@ describe("a cell across the bunks, walked", () => {
           .nth(2)
           .click();
         await page.waitForTimeout(600);
-        for (const width of [1440, 390]) {
-          await page.setViewportSize({ width, height: 700 });
+        for (const width of [1440, 768] as const) {
+          await resize(page, { width, height: 700 });
           await page.waitForTimeout(400);
           const walked = await tallWalk(
             page,
@@ -475,7 +503,7 @@ describe("a cell across the bunks, walked", () => {
           assert.ok(walked >= 1, `${String(width)}: a cell across and down`);
         }
         // Print: the name is where it was, inside its cell.
-        await page.setViewportSize({ width: 1440, height: 900 });
+        await resize(page, { width: 1440, height: 900 });
         await page.emulateMedia({ media: "print" });
         await page.waitForTimeout(300);
         const printed = await week.within
@@ -601,7 +629,7 @@ describe("a cell across the bunks, walked", () => {
             undefined,
             partly
           );
-          await page.setViewportSize({ width: 1440, height: 900 });
+          await resize(page, { width: 1440, height: 900 });
           await week.out.publish();
           const yes = page.locator('[data-id="publish-ask"] [data-id="yes"]');
           await yes.or(week.out.published).first().waitFor();

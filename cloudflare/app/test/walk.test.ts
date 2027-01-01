@@ -1,28 +1,24 @@
 /**
  * The app's one whole path in a real Chrome: Roots, rename a group, generate the week, reload, by
- * mouse, by keyboard alone and by touch, under the page's own policy. It stops at the first thing
+ * mouse and by keyboard alone, under the page's own policy. It stops at the first thing
  * that isn't so, and at anything the browser complains about (chrome.ts).
  */
 import assert from "node:assert/strict";
 import type { KeptCamp } from "../../../screens/records/setup-in-memory.ts";
 import { describe, it } from "node:test";
 import type { Locator, Page } from "playwright-core";
-import { focused, picture, useChrome } from "./chrome.ts";
+import { focused, picture, useChrome, NARROWEST } from "./chrome.ts";
 import { dragTo } from "./gestures.ts";
 import { keptIn, room } from "./kept-in-tab.ts";
 import {
   BUILT_CELL,
-  row,
   menu,
-  goByTouch,
   saved,
   opened,
   cellsOf,
   keptWeek,
   built,
   DESK,
-  TABLET,
-  PHONE,
   GENERATE
 } from "./walk-steps.ts";
 import { twoOf, weekOn } from "./week-screens.ts";
@@ -147,29 +143,6 @@ describe("the app, walked", () => {
       assert.notEqual(await focused(page), "", "the cursor was lost");
       await keptAfterReload(page, cells);
     }));
-
-  for (const [name, size] of [
-    ["1024", TABLET],
-    ["390", PHONE]
-  ] as const) {
-    it(`by touch, ${name} wide`, () =>
-      chrome.walked(size, async (page) => {
-        await opened(page);
-        await page.waitForTimeout(2500);
-        await picture(page, `6-roots-${name}`);
-        await goByTouch(page, "groups");
-        const field = page.locator(FIRST_GROUP).first();
-        await field.tap();
-        await field.fill("Acorn Owls");
-        await field.press("Enter");
-        await saved(page).waitFor();
-        await picture(page, `7-groups-${name}`);
-        await goByTouch(page, "generatedSchedule");
-        await page.locator(GENERATE).tap();
-        const cells = await built(page);
-        await keptAfterReload(page, cells);
-      }));
-  }
 
   it("stops a build when told to, and changes nothing", () =>
     chrome.walked(DESK, async (page) => {
@@ -589,7 +562,7 @@ describe("the app, walked", () => {
 
   for (const [where, size] of [
     ["desk", DESK],
-    ["phone", PHONE]
+    ["narrowest", NARROWEST]
   ] as const) {
     it(`says it is a preview, and has a way back to the choice: ${where}`, () =>
       chrome.walked(size, async (page) => {
@@ -855,88 +828,15 @@ describe("the app, walked", () => {
       }
     }));
 
-  it("shows the screen first on a phone, its menu closed to one row", () =>
-    chrome.walked(PHONE, async (page) => {
+  it("shows the menu beside the screen at a desk's width, with no one-row menu", () =>
+    chrome.walked(DESK, async (page) => {
       await opened(page);
-      const says = () => row(page).getAttribute("aria-expanded");
-      const roots = page.locator("c-roots");
-      assert.equal(await says(), "false");
-      assert.equal(await page.locator("c-menu").isVisible(), false);
-      assert.ok(((await roots.boundingBox())?.y ?? 999) < 100);
-      await row(page).tap();
-      assert.equal(await says(), "true");
-      assert.ok(await menu(page, "roots").isVisible());
-      await picture(page, "13-menu-open-390");
-      await row(page).tap();
-      assert.equal(await says(), "false");
-
-      // Choosing a screen, here by key, closes it, and the cursor is on that screen.
-      await row(page).focus();
-      await page.keyboard.press("Enter");
-      await tabTo(page, /^A Bunks/);
-      await page.keyboard.press("Enter");
-      await page.locator(FIRST_GROUP).first().waitFor();
-      assert.equal(await says(), "false");
-      assert.equal(await page.locator("c-menu").isVisible(), false);
-      await page.waitForTimeout(900);
-      assert.match(await focused(page), /^H2 Bunks/);
-
-      // Wide, the menu is beside the screen as ever, with no row.
-      await page.setViewportSize(DESK);
       assert.ok(await page.locator("c-menu").isVisible());
-      assert.equal(await row(page).isVisible(), false);
+      assert.equal(
+        await page.getByRole("button", { name: /^Menu/ }).isVisible(),
+        false
+      );
     }));
-
-  it("shows the form for a new season first on a phone, and for a copy", () =>
-    chrome.walked(PHONE, async (page) => {
-      await opened(page);
-      for (const [choice, form] of [
-        ["new-season", '[data-field="name"] input'],
-        ["copy-season", "c-copy-season input"]
-      ] as const) {
-        await row(page).tap();
-        await page.locator('[data-id="season-menu"]').tap();
-        await page.locator(`[data-id="${choice}"]`).waitFor();
-        await mustKeepTheWordingRule(page);
-        await page.locator(`[data-id="${choice}"]`).tap();
-        const first = page.locator(form).first();
-        await first.waitFor();
-        assert.equal(await row(page).getAttribute("aria-expanded"), "false");
-        assert.ok(((await first.boundingBox())?.y ?? 999) < 400, choice);
-        await picture(page, `33-${choice}-390`);
-        await page.getByRole("button", { name: "Cancel" }).tap();
-      }
-    }));
-
-  it("says on the closed menu that something in it needs a look", () =>
-    chrome.walked(
-      PHONE,
-      async (page) => {
-        await opened(page);
-        await page
-          .getByRole("button", { name: "Menu Needs a look", exact: true })
-          .waitFor();
-      },
-      {
-        start: (page) =>
-          page.route("**/medium.json", async (route) => {
-            const { camp, rows } = (await (await route.fetch()).json()) as {
-              camp: KeptCamp;
-              rows: object[];
-            };
-            const seasons = camp.seasons.map(({ setup, ...season }) => ({
-              ...season,
-              setup: {
-                ...setup,
-                programs: setup.programs.map((one) => ({ ...one, days: [] }))
-              }
-            }));
-            await route.fulfill({
-              json: { camp: { ...camp, seasons }, rows }
-            });
-          })
-      }
-    ));
 
   it("offers no support code when something fails that it can't explain", () =>
     chrome.walked(

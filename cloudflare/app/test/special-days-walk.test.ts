@@ -2,11 +2,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Page } from "playwright-core";
-import { picture, useChrome } from "./chrome.ts";
+import { picture, useChrome, type Size } from "./chrome.ts";
 import { publishMenu } from "./week-screens.ts";
 import { menuGo } from "./menu-go.ts";
 
-const DESK = { width: 1440, height: 900 };
+const DESK: Size = { width: 1440, height: 900 };
 const go = (page: Page, screen: string): Promise<void> => menuGo(page, screen);
 
 /** Adds one in the blank row of its table: `special-days` or `special-events`. */

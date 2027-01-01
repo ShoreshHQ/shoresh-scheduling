@@ -16,7 +16,7 @@ are in `scripts/style-drift-lists.json`. The look to match is Generated Schedule
 4. A print sheet's black and points may be an "exception" in the lists: one entry per value, with its
    reason, and its `Limit loosened:` line.
 5. Run `npx sfdx-lwc-jest -- --maxWorkers=2` on the screen's own tests, then look at the screen at
-   1440 and 1024 wide (desktop only), beside Generated Schedule.
+   1440 and 768 wide, beside Generated Schedule. Desktop only, no phones (Greg, 2026-11-10, 2026-12-30); 768 is the narrowest.
 
 What the check does not see: widths, heights, minimum and maximum sizes, line heights, border widths,
 `z-index`, animation times, a transform's nudge, and layout (overlap, cut words, a message that

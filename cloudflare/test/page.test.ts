@@ -1117,12 +1117,12 @@ describe("everyone can use it", () => {
     it(`nothing to press moves under a finger when the page's font ${when}`, async () => {
       const { open } = await put(benchCamp("small"));
       const page = await open();
-      await page.size(320, 640);
-      // A stand-in so wide that the heading wraps in it, and not in the page's own.
+      await page.size(768, 1024);
+      // A stand-in so wide (half as big again) that the heading wraps in it, and not in the page's own.
       await page.first(`window.tops = [];
         addEventListener("DOMContentLoaded", () => {
           const wide = new CSSStyleSheet();
-          wide.replaceSync("body, button { font-family: Inter, 'Courier New', monospace } .empty-title { font-size: 16px !important }");
+          wide.replaceSync("@font-face { font-family: wide-stand-in; src: local('Courier New'), local('Liberation Mono'), local('DejaVu Sans Mono'); size-adjust: 150% } body, button { font-family: Inter, 'Courier New', monospace } .empty-title { font-family: Inter, wide-stand-in !important; font-size: 16px !important }");
           document.adoptedStyleSheets = [wide];
         });
         // Not by frames: a tab that Chrome takes for hidden draws none.
@@ -1158,7 +1158,7 @@ describe("everyone can use it", () => {
   it("a font that arrives after the wait is over moves nothing: the page has the system's by then", async () => {
     const { open } = await put(benchCamp("small"));
     const page = await open();
-    await page.size(320, 640);
+    await page.size(768, 1024);
     await page.first(`window.boxes = [];
       setInterval(() => {
         const one = document.querySelector("${GENERATE}");
@@ -1203,7 +1203,7 @@ describe("everyone can use it", () => {
     await assert.rejects(page.click(GENERATE), /landed on .*id=.*cover/);
   });
 
-  it("the longest names a camp can have wrap, on the smallest screen", async () => {
+  it("the longest names a camp can have wrap, on the narrowest screen", async () => {
     const camp = benchCamp("small");
     const { open } = await put({
       ...camp,
@@ -1212,7 +1212,7 @@ describe("everyone can use it", () => {
       week: { ...camp.week, name: "W".repeat(255) }
     });
     const page = await open();
-    await page.size(320, 640);
+    await page.size(768, 1024);
     await page.until(`document.querySelector("${GENERATE}") !== null`);
     assert.deepEqual(await page.run(PROBLEMS), []);
     await generate(page);
@@ -1228,8 +1228,7 @@ describe("everyone can use it", () => {
 
   for (const [name, width, height] of [
     ["a desk", 1280, 800],
-    ["a phone", 375, 812],
-    ["a small phone, or 400% zoom", 320, 640]
+    ["the narrowest screen", 768, 1024]
   ] as const) {
     it(`on ${name}: nothing cut off, big enough to press, dark enough to read, and named`, async () => {
       const { open } = await put(campToTry());
@@ -1245,7 +1244,7 @@ describe("everyone can use it", () => {
       await page.click(".week-checks button");
       await check();
       await page.press("Escape");
-      // The last group can be scrolled to, with the times still in sight on a phone.
+      // The last group can be scrolled to, with the times still in sight.
       const [times, last] = (await page.run(`(() => {
         const scroll = document.querySelector(".frame-scroll");
         scroll.scrollLeft = scroll.scrollWidth;
@@ -1254,9 +1253,7 @@ describe("everyone can use it", () => {
         return [left(".row-head").left, heads[heads.length - 1].getBoundingClientRect().right];
       })()`)) as [number, number];
       assert.ok(last <= width, "the last group is in sight");
-      if (width <= 640) {
-        assert.ok(times >= 0, "the times are in sight");
-      }
+      assert.ok(times >= 0, "the times are in sight");
     });
   }
 });

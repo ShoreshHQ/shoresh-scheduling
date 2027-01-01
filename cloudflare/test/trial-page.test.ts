@@ -1,8 +1,8 @@
 /**
  * The open trial in a real browser, served as Cloudflare serves static files (local/server.ts,
  * `startTrial`): the choice of camp, each camp at its own address, a built week kept through a
- * reload and a trip to the choice and back, keyboard alone, a browser that keeps nothing, a phone,
- * high contrast, and that nothing asks for anything outside its own path. With `TRIAL_PICTURES`
+ * reload and a trip to the choice and back, keyboard alone, a browser that keeps nothing, the
+ * narrowest screen, high contrast, and that nothing asks for anything outside its own path. With `TRIAL_PICTURES`
  * set to a folder it also saves pictures of the screens there.
  */
 import assert from "node:assert/strict";
@@ -302,31 +302,26 @@ describe("a browser that keeps nothing", () => {
   }
 });
 
-describe("on a phone, and in high contrast", () => {
-  for (const [name, width, height] of [
-    ["a phone", 375, 812],
-    ["a small phone, or 400% zoom", 320, 640]
-  ] as const) {
-    it(`on ${name}: nothing cut off, big enough to press, dark enough to read, and named`, async () => {
-      const page = await visit();
-      await page.size(width, height);
-      assert.deepEqual(await page.run(PROBLEMS), []);
-      // Big to tap: the choices are tall and as wide as the screen allows.
-      const [tall, wide] = (await page.run(`(() => {
-        const { height, width } = document.querySelector(".choice").getBoundingClientRect();
-        return [height, width];
-      })()`)) as [number, number];
-      assert.ok(
-        tall >= 44 && wide >= width / 2,
-        `${String(tall)} by ${String(wide)}`
-      );
-      await page.click(`a[href='${LAST}/']`);
-      await generate(page);
-      assert.deepEqual(await page.run(PROBLEMS), []);
-      await isPreview(page);
-      await page.close();
-    });
-  }
+describe("at the narrowest screen, and in high contrast", () => {
+  it("at the narrowest screen: nothing cut off, big enough to press, dark enough to read, and named", async () => {
+    const page = await visit();
+    await page.size(768, 1024);
+    assert.deepEqual(await page.run(PROBLEMS), []);
+    // Big to press: the choices are tall and wide.
+    const [tall, wide] = (await page.run(`(() => {
+      const { height, width } = document.querySelector(".choice").getBoundingClientRect();
+      return [height, width];
+    })()`)) as [number, number];
+    assert.ok(
+      tall >= 44 && wide >= 768 / 2,
+      `${String(tall)} by ${String(wide)}`
+    );
+    await page.click(`a[href='${LAST}/']`);
+    await generate(page);
+    assert.deepEqual(await page.run(PROBLEMS), []);
+    await isPreview(page);
+    await page.close();
+  });
 
   it("by keyboard, the card in focus has the design system's focus ring, and the others don't", async () => {
     const page = await visit();
@@ -517,11 +512,11 @@ describe("the dot field", () => {
   });
 });
 
-describe("a cell of several groups, on a phone", () => {
+describe("a cell of several groups, at the narrowest screen", () => {
   for (const { name, key } of CAMPS) {
     it(`${name}: its words are whole in view at some scroll, and never half out of view where they fit`, async () => {
       const page = await visit(`${key}/`);
-      await page.size(320, 640);
+      await page.size(768, 1024);
       await generate(page);
       let wide = 0;
       const days = (await page.run(
@@ -689,7 +684,7 @@ describe("a slow font", () => {
       : [false]) {
       it(`${name}: a font that arrives after the wait is over moves nothing, and the page has the system's by then${slowScript ? ", though the page's script came late" : ""}`, async () => {
         const page = await browser.page();
-        await page.size(320, 640);
+        await page.size(768, 1024);
         await page.first(`window.boxes = [];
         setInterval(() => {
           const one = document.querySelector("${pressable}");
@@ -740,14 +735,14 @@ describe("a slow font", () => {
       ["never comes", "waits for ever"],
       ["fails outright", "never gets there"]
     ] as const) {
-      it(`${name}: nothing to press moves under a finger when the page's font ${when}, at 320 wide`, async () => {
+      it(`${name}: nothing to press moves under a finger when the page's font ${when}, at the narrowest screen`, async () => {
         const page = await browser.page();
-        await page.size(320, 640);
-        // A stand-in so wide that a heading wraps in it, and not in the page's own.
+        await page.size(768, 1024);
+        // A stand-in so wide (half as big again) that a heading wraps in it, and not in the page's own.
         await page.first(`window.tops = [];
           addEventListener("DOMContentLoaded", () => {
             const wide = new CSSStyleSheet();
-            wide.replaceSync("body, button, a { font-family: Inter, 'Courier New', monospace } .empty-title { font-size: 16px !important }");
+            wide.replaceSync("@font-face { font-family: wide-stand-in; src: local('Courier New'), local('Liberation Mono'), local('DejaVu Sans Mono'); size-adjust: 150% } body, button, a { font-family: Inter, 'Courier New', monospace } .empty-title { font-family: Inter, wide-stand-in !important; font-size: 16px !important }");
             document.adoptedStyleSheets = [wide];
           });
           // Not by frames: a tab that Chrome takes for hidden draws none.
@@ -792,7 +787,7 @@ describe(
       mkdirSync(folder, { recursive: true });
       for (const [size, width, height] of [
         ["desktop", 1280, 800],
-        ["phone", 375, 812]
+        ["narrowest", 768, 1024]
       ] as const) {
         const page = await visit();
         await page.size(width, height);

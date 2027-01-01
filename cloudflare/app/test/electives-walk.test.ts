@@ -8,7 +8,14 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
 import type { Locator, Page, Route } from "playwright-core";
-import { focused, picture, useChrome } from "./chrome.ts";
+import {
+  focused,
+  picture,
+  useChrome,
+  NARROWEST,
+  resize,
+  type Size
+} from "./chrome.ts";
 import { changeKept, EMPTY_PAGE, keepFirst, keptIn } from "./kept-in-tab.ts";
 import { measures } from "./measures.ts";
 import { weekOn } from "./week-screens.ts";
@@ -16,8 +23,7 @@ import { downloaded } from "./workbook.ts";
 import { menuGo } from "./menu-go.ts";
 
 const PICTURE_FOLDER = process.env["PICTURES"];
-const DESK = { width: 1440, height: 900 };
-const PHONE = { width: 390, height: 844, touch: true };
+const DESK: Size = { width: 1440, height: 900 };
 
 /** A name with room for two lines or more, in the place of the camp's Nature Walk. */
 const LONG_NAME =
@@ -31,14 +37,10 @@ const renameNature = async (route: Route): Promise<void> => {
 };
 
 const go = (page: Page, screen: string): Promise<void> => menuGo(page, screen);
-/** The same on a phone, whose menu is one row until it is opened. */
+/** The same, once the app is up after a load. */
 async function goAnywhere(page: Page, screen: string): Promise<void> {
   await page.locator("c-roots").waitFor({ state: "attached" });
   await page.waitForTimeout(900);
-  const row = page.getByRole("button", { name: /^Menu/ });
-  if (await row.isVisible()) {
-    await row.tap();
-  }
   await go(page, screen);
 }
 const id = (name: string): string => `[data-id="${name}"]:visible`;
@@ -286,97 +288,61 @@ describe("electives, walked", () => {
     }));
 
   // Lower Camp has only Nature Walk then, and two campers without a seat.
-  for (const [how, size] of [
-    ["by key", DESK],
-    ["by tap, on a phone", PHONE]
-  ] as const) {
-    it(`places a camper in the only elective there is, ${how}`, () =>
-      chrome.walked(size, async (page) => {
-        const press = (at: Locator): Promise<void> =>
-          size === DESK ? at.press("Enter") : at.tap();
-        await goAnywhere(page, "generatedSchedule");
-        await page.locator('[data-id="generate"]').click();
-        await page.locator('[data-id="publish-menu"]:visible').waitFor();
-        await page.waitForTimeout(900);
-        await goAnywhere(page, "electiveSeats");
-        await page.locator(id("primary")).click();
-        const says = page.locator(id("status"));
-        await says.getByText(/^\d+ of 37 placed\.$/).waitFor();
-        await press(
-          page.locator('tr[data-offering="of3"] button[data-cell]').first()
+  it("places a camper in the only elective there is, by key", () =>
+    chrome.walked(DESK, async (page) => {
+      const press = (at: Locator): Promise<void> => at.press("Enter");
+      await goAnywhere(page, "generatedSchedule");
+      await page.locator('[data-id="generate"]').click();
+      await page.locator('[data-id="publish-menu"]:visible').waitFor();
+      await page.waitForTimeout(900);
+      await goAnywhere(page, "electiveSeats");
+      await page.locator(id("primary")).click();
+      const says = page.locator(id("status"));
+      await says.getByText(/^\d+ of 37 placed\.$/).waitFor();
+      await press(
+        page.locator('tr[data-offering="of3"] button[data-cell]').first()
+      );
+      const left = page
+        .locator('[data-group="none"] [data-id="name"]:visible')
+        .first();
+      await left.waitFor();
+      assert.equal(await page.locator(id("tiles")).count(), 0);
+      const camper = String(await left.getAttribute("data-camper"));
+      await press(left);
+      await press(page.locator(id("move")));
+      const only = page.locator(id("tile"));
+      await only.waitFor();
+      assert.equal(await only.count(), 1);
+      await picture(page, "9-only-one-desk");
+      assert.match(
+        await focused(page),
+        /^BUTTON Nature Walk [^,]*, move .* to it /
+      );
+      await page.keyboard.press("Enter");
+      await says.getByText(/^Moved .* to Nature Walk, locked\.$/).waitFor();
+      await page
+        .locator(
+          `[data-group="here"] [data-id="lock"][data-camper="${camper}"][aria-pressed="true"]`
+        )
+        .waitFor();
+      assert.equal(await page.locator(id("tiles")).count(), 0);
+      // High contrast, which draws no fill: what is typed in and pressed has an edge.
+      await page.locator(id("close")).click();
+      await page.emulateMedia({ forcedColors: "active" });
+      await page
+        .locator('tr[data-offering="of1"] button[data-cell]')
+        .last()
+        .click();
+      for (const part of ["search", "tile"]) {
+        const at = page.locator(id(part)).first();
+        await at.waitFor();
+        const edge = await at.evaluate(
+          (one) => getComputedStyle(one).borderTopWidth
         );
-        const left = page
-          .locator('[data-group="none"] [data-id="name"]:visible')
-          .first();
-        await left.waitFor();
-        assert.equal(await page.locator(id("tiles")).count(), 0);
-        const camper = String(await left.getAttribute("data-camper"));
-        await press(left);
-        await press(page.locator(id("move")));
-        const only = page.locator(id("tile"));
-        await only.waitFor();
-        assert.equal(await only.count(), 1);
-        await picture(page, `9-only-one-${size === DESK ? "desk" : "phone"}`);
-        if (size === DESK) {
-          assert.match(
-            await focused(page),
-            /^BUTTON Nature Walk [^,]*, move .* to it /
-          );
-          await page.keyboard.press("Enter");
-        } else {
-          await only.tap();
-        }
-        await says.getByText(/^Moved .* to Nature Walk, locked\.$/).waitFor();
-        await page
-          .locator(
-            `[data-group="here"] [data-id="lock"][data-camper="${camper}"][aria-pressed="true"]`
-          )
-          .waitFor();
-        assert.equal(await page.locator(id("tiles")).count(), 0);
-        if (size === PHONE) {
-          // Along the bottom, a name that has room is on one line.
-          await page.locator(id("close")).tap();
-          await page
-            .locator('tr[data-offering="of1"] button[data-cell]')
-            .last()
-            .tap();
-          const names = page.locator(`${id("tile")} .tile-name`);
-          await names.first().waitFor();
-          await picture(page, "9-tiles-phone");
-          const heights = await names.evaluateAll((all) =>
-            all.map((one) => one.getBoundingClientRect().height)
-          );
-          assert.ok(
-            heights.every((height) => height < 30),
-            String(heights)
-          );
-          const widths = await page
-            .locator(id("tile"))
-            .evaluateAll((all) =>
-              all.map((one) => Math.round(one.getBoundingClientRect().width))
-            );
-          assert.equal(new Set(widths).size, 1, String(widths));
-          assert.ok((widths[0] ?? 0) > PHONE.width / 2 - 20, String(widths));
-          return;
-        }
-        // High contrast, which draws no fill: what is typed in and pressed has an edge.
-        await page.locator(id("close")).click();
-        await page.emulateMedia({ forcedColors: "active" });
-        await page
-          .locator('tr[data-offering="of1"] button[data-cell]')
-          .last()
-          .click();
-        for (const part of ["search", "tile"]) {
-          const at = page.locator(id(part)).first();
-          await at.waitFor();
-          const edge = await at.evaluate(
-            (one) => getComputedStyle(one).borderTopWidth
-          );
-          assert.equal(edge, "1px", part);
-        }
-        await picture(page, "9-high-contrast");
-      }));
-  }
+        assert.equal(edge, "1px", part);
+      }
+      await picture(page, "9-high-contrast");
+    }));
 
   it("keeps the seats' bar on one line at every width, with two elective sets", () =>
     chrome.walked(DESK, async (page) => {
@@ -418,8 +384,8 @@ describe("electives, walked", () => {
       assert.ok(((await heading.boundingBox())?.width ?? 9) <= 1);
       /** How far the bar's last part goes past its margin, and how many lines it is on. */
       const measured = async (what: string): Promise<void> => {
-        for (const width of [1920, 1440, 1100, 900, 390, 375, 360, 320]) {
-          await page.setViewportSize({ width, height: 900 });
+        for (const width of [1920, 1440, 1100, 900, 768] as const) {
+          await resize(page, { width, height: 900 });
           await page.waitForTimeout(500);
           await picture(page, `bar-${what}-${String(width)}`);
           const { past, lines } = await bar.evaluate((rail) => {
@@ -457,10 +423,11 @@ describe("electives, walked", () => {
             );
             assert.ok(isWhole, `${said}, the schedule is cut`);
           }
-          // A phone's gives way only as far as it must.
-          if (what === "two-schedules" && width === 390) {
+          // The narrowest's gives way only as far as it must.
+          if (what === "two-schedules" && width === NARROWEST.width) {
+            // Measured 125 at 768: a margin of 33.
             const box = await schedule.boundingBox();
-            assert.ok((box?.width ?? 0) > 60, `${said}, the schedule`);
+            assert.ok((box?.width ?? 0) > 92, `${said}, the schedule`);
           }
           // Which week it is, and which view, are never cut to "Wee…"; a long set's name may be.
           for (const picker of ["week", "view-picker"]) {
@@ -481,7 +448,7 @@ describe("electives, walked", () => {
             assert.deepEqual(cut, [], `${said}, ${picker}`);
           }
         }
-        await page.setViewportSize(DESK);
+        await resize(page, DESK);
       };
       await measured("before");
       await page.locator(id("primary")).click();
@@ -627,8 +594,8 @@ describe("electives, walked", () => {
         await buildTheWeek(page);
         // Generated Schedule, to lay Clear beside.
         const beside: Record<number, Record<string, string>> = {};
-        for (const width of [1440, 390]) {
-          await page.setViewportSize({ width, height: 844 });
+        for (const width of [1440, 768] as const) {
+          await resize(page, { width, height: 844 });
           await page.waitForTimeout(500);
           beside[width] = await measures(page, ".bar", {
             week: ".grid_header .head:not(.corner)",
@@ -638,7 +605,7 @@ describe("electives, walked", () => {
           });
           await picture(page, `14-beside-${String(width)}`);
         }
-        await page.setViewportSize(DESK);
+        await resize(page, DESK);
         await go(page, "electiveSeats");
         const says = page.locator(id("status"));
         const primary = page.locator(id("primary"));
@@ -807,11 +774,9 @@ describe("electives, walked", () => {
         const laid: [string, object, object][] = [];
         for (const [name, width] of [
           ["14-clear", 1440],
-          ["14-clear-768", 768],
-          ["14-clear-phone", 390],
-          ["14-clear-320", 320]
+          ["14-clear-768", 768]
         ] as const) {
-          await page.setViewportSize({ width, height: 844 });
+          await resize(page, { width, height: 844 });
           await page.waitForTimeout(300);
           const bar = page.locator(id("clear-rail"));
           const { height, over } = await bar.evaluate((one) => ({
@@ -875,7 +840,7 @@ describe("electives, walked", () => {
             };
             const { "labels' width": labelled, ...drawnAs } = drawn;
             const { "labels' width": least, ...asThere } = wanted;
-            if (width === PHONE.width) {
+            if (width === NARROWEST.width) {
               // The line under the bar comes first, the schedule's cells go on past the edge, and
               // its names take two lines.
               for (const one of [
@@ -909,7 +874,7 @@ describe("electives, walked", () => {
             .click();
           await scope.locator(".label", { hasText: row }).first().waitFor();
         }
-        await page.setViewportSize(DESK);
+        await resize(page, DESK);
         await page.locator(id("clear-go")).click();
         await says
           .getByText(/^Cleared these seats and 38 campers\.$/)
@@ -1052,8 +1017,8 @@ describe("electives, walked", () => {
           .getByText(/^\d+ of 37 placed\.$/)
           .waitFor();
         assert.equal(await page.locator(id("error")).count(), 0);
-        for (const width of [1024, 390]) {
-          await page.setViewportSize({ width, height: 844 });
+        for (const width of [1024, 768] as const) {
+          await resize(page, { width, height: 844 });
           await page.waitForTimeout(400);
           await page
             .locator(`${id("build-menu")} > [data-id="button"]`)
@@ -1210,8 +1175,8 @@ describe("electives, walked", () => {
         const tiles = page.locator(id("tile"));
         await tiles.first().waitFor();
         assert.ok((await tiles.count()) >= 2);
-        for (const width of [320, 390, 1024, 1440]) {
-          await page.setViewportSize({ width, height: 900 });
+        for (const width of [768, 1024, 1440] as const) {
+          await resize(page, { width, height: 900 });
           await page.waitForTimeout(400);
           await picture(page, `tile-names-${String(width)}`);
           // Room for "10 of 12" beside or under the longest name.
@@ -1271,34 +1236,26 @@ describe("electives, walked", () => {
       { start: (page) => page.route("**/camps/medium.json", renameNature) }
     ));
   // The org's look: Season actions was a 20 px target (WCAG 2.5.8 asks 24).
-  for (const width of [320, 390, 1024, 1440]) {
+  for (const width of [768, 1024, 1440] as const) {
     it(`makes Season actions a 24 px target, ${String(width)} wide`, () =>
-      chrome.walked(
-        { width, height: 844, touch: width < 800 },
-        async (page) => {
-          await page.locator('c-roots [data-card="weeks"]').waitFor();
-          // On a phone the menu is one row until it is opened, and Season actions is in it.
-          const row = page.getByRole("button", { name: /^Menu/ });
-          if (await row.isVisible()) {
-            await row.tap();
-          }
-          const button = page.locator(
-            '[data-id="season-menu"] [data-id="button"]'
-          );
-          await button.first().waitFor();
-          const box = await button.first().boundingBox();
-          assert.ok(
-            (box?.width ?? 0) >= 24 && (box?.height ?? 0) >= 24,
-            JSON.stringify(box)
-          );
-        }
-      ));
+      chrome.walked({ width, height: 844 }, async (page) => {
+        await page.locator('c-roots [data-card="weeks"]').waitFor();
+        const button = page.locator(
+          '[data-id="season-menu"] [data-id="button"]'
+        );
+        await button.first().waitFor();
+        const box = await button.first().boundingBox();
+        assert.ok(
+          (box?.width ?? 0) >= 24 && (box?.height ?? 0) >= 24,
+          JSON.stringify(box)
+        );
+      }));
   }
-  // A short phone with many long-named tiles: the row scrolls, its last tile is reached by key, and
+  // A short, narrow window with many long-named tiles: the row scrolls, its last tile is reached by key, and
   // the campers are still there above it.
-  it("keeps campers in view above a scrolling row of long-named tiles, on a short phone", () =>
+  it("keeps campers in view above a scrolling row of long-named tiles, in a short window", () =>
     chrome.walked(
-      { width: 320, height: 568, touch: true },
+      { width: 768, height: 568 },
       async (page) => {
         await openedWithTiles(page);
         const done = await page.evaluate(() => {
@@ -1368,7 +1325,7 @@ describe("electives, walked", () => {
             campers: campers.length
           };
         });
-        await picture(page, "tiles-short-phone");
+        await picture(page, "tiles-short-window");
         assert.ok(state.scrolls, JSON.stringify(state));
         assert.ok(state.reached, JSON.stringify(state));
         assert.ok(state.campers >= 3, JSON.stringify(state));

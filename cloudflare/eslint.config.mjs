@@ -174,6 +174,28 @@ const FOLDERS = {
   ]
 };
 
+// No program is started by one asked for while running.
+const LATE_START =
+  "ImportExpression[source.value=/^(node:)?(child_process|cluster)$|^(miniflare|wrangler)$|program\\.ts$/]";
+// Desktop only, no phones (Greg, 2026-11-10, 2026-12-30): a walk's window is set only through
+// app/test/chrome.ts, and a test page's only by its size() (local/browser.ts). Both types refuse under 768.
+const PHONE_WAYS = [
+  "MemberExpression[property.name='setViewportSize']",
+  "MemberExpression[property.value='setViewportSize']",
+  "Property[key.name=/^(hasTouch|isMobile|viewport)$/]",
+  "Literal[value=/DeviceMetrics/]"
+].map((selector) => ({
+  selector,
+  message:
+    "Desktop only, no phones: set a walk's window with walked or resize (app/test/chrome.ts)."
+}));
+
+// The 400% zoom window (320 wide) is for the one proof that holds WCAG 1.4.10, in last-year.test.ts.
+const ZOOM = {
+  selector: "[source.value=/zoom-400/]",
+  message: "Only last-year.test.ts holds the 400% zoom proof (WCAG 1.4.10)."
+};
+
 const startsNothing = (but = [], folderRules = []) => ({
   "no-restricted-imports": [
     "error",
@@ -240,10 +262,7 @@ export default defineConfig([
     rules: {
       ...startsNothing(),
       // The same, asked for while running.
-      "no-restricted-syntax": [
-        "error",
-        "ImportExpression[source.value=/^(node:)?(child_process|cluster)$|^(miniflare|wrangler)$|program\\.ts$/]"
-      ],
+      "no-restricted-syntax": ["error", LATE_START],
       // Every kind handled by name; a `default` can't hide a kind added later.
       "@typescript-eslint/switch-exhaustiveness-check": [
         "error",
@@ -282,6 +301,25 @@ export default defineConfig([
     // The screens read a refusal in Salesforce's own shape, which is not an Error.
     files: ["app/door/**"],
     rules: { "@typescript-eslint/only-throw-error": "off" }
+  },
+  {
+    files: ["test/**"],
+    rules: {
+      "no-restricted-syntax": ["error", LATE_START, ...PHONE_WAYS, ZOOM]
+    }
+  },
+  {
+    files: ["app/test/**"],
+    ignores: ["app/test/chrome.ts"],
+    rules: {
+      "no-restricted-syntax": ["error", LATE_START, ...PHONE_WAYS, ZOOM]
+    }
+  },
+  {
+    files: ["app/test/last-year.test.ts"],
+    rules: {
+      "no-restricted-syntax": ["error", LATE_START, ...PHONE_WAYS]
+    }
   },
   ...Object.entries(FOLDERS).map(([files, rule]) => ({
     files: [files],

@@ -69,7 +69,7 @@ and look again before taking anything down.
    site's own setting: that doesn't stop going live, and turning them off is Greg's choice.
 5. The page source has no script except ours, the browser console shows no errors, and every request
    stays under `/try/`.
-6. On a computer: choose a camp, Generate, reload, go Back.
+6. On a computer: choose a camp, Generate, reload, go Back. Desktop only, no phones (Greg, 2026-11-10, 2026-12-30); 768 is the narrowest.
 7. The other site's home page and `/tryouts` match what was saved in A6. `/try` and `/tryouts` are
    already empty 404s, so tell them apart by our strict policy header: `/try/nothing-here` has it,
    `/tryouts` doesn't.
@@ -191,7 +191,9 @@ target/live`, so a stale core can't be shipped), then `npm run app:online` in `c
      nosniff, also on a 404 and on a slash redirect, one build everywhere, `/v/` files kept a year and squeezed,
      404s, redirects, http to https, only our scripts and nothing put in by Cloudflare, no cookie). It answers
      WRONG for http that doesn't go to https and for any script that isn't ours: fix the rule, not the check.
-     Then, in a private window, on a computer: choose a camp, Generate, reload, go
+     Desktop only, no phones (Greg, 2026-11-10, 2026-12-30); 768 is the narrowest.
+     Then, in a private window on a computer, and once at 768 wide (the browser's responsive
+     mode): choose a camp, Generate, reload, go
      Back; the console shows no errors; no request leaves `$PREVIEW_HOST`; no `Cookie` header is sent with a
      request (a cookie of the main site set for all its subdomains would be).
      After it is live: `$MAIN_HOST` itself is unchanged (its home page and other pages look and answer as

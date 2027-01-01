@@ -2,11 +2,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { BUILT } from "../build.ts";
-import { picture, useChrome } from "./chrome.ts";
+import { picture, useChrome, NARROWEST, type Size } from "./chrome.ts";
 import { go, weekOn } from "./week-screens.ts";
 
-const DESK = { width: 1440, height: 900 };
-const PHONE = { width: 390, height: 844, touch: true };
+const DESK: Size = { width: 1440, height: 900 };
 
 describe("the camps of a real size, walked", () => {
   const chrome = useChrome(BUILT);
@@ -98,7 +97,7 @@ describe("the camps' trips and Color War, met by a visitor", () => {
   for (const { key, name, trip, wars } of MEETS) {
     for (const [size, wide] of [
       [DESK, 1440],
-      [PHONE, 390]
+      [NARROWEST, 768]
     ] as const) {
       it(`the ${name} at ${String(wide)}: Generate on Week 1 keeps its ${trip.name}, and Color War is on its day`, () =>
         chrome.walked(
@@ -106,16 +105,14 @@ describe("the camps' trips and Color War, met by a visitor", () => {
           async (page) => {
             await page.getByRole("link", { name }).click();
             await page.waitForURL(`**/try/${key}/`);
-            // A narrow page keeps its menu closed to one row.
-            if (size.width < 500) {
-              await page.locator("button.menu-row").click();
-            }
             await go(page, "generatedSchedule");
             const week = weekOn(page, "generated-schedule");
             const days = week.within.locator('[data-id="day-pills"] button');
             const day = async (at: number): Promise<void> => {
-              if (size.width < 500) {
-                // A narrow page picks the day from a menu in the bar.
+              if (await days.nth(at).isVisible()) {
+                await days.nth(at).click();
+              } else {
+                // A narrow bar folds the days into a menu.
                 await week.within
                   .locator('[data-id="day-picker"] [data-id="button"]')
                   .click();
@@ -123,8 +120,6 @@ describe("the camps' trips and Color War, met by a visitor", () => {
                   .locator('[data-id="day-picker"] [role="menuitemradio"]')
                   .nth(at)
                   .click();
-              } else {
-                await days.nth(at).click();
               }
               await page.waitForTimeout(500);
             };

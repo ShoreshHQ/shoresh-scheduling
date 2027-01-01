@@ -5,10 +5,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Page } from "playwright-core";
-import { focused, picture, useChrome } from "./chrome.ts";
+import { focused, picture, resize, useChrome, type Size } from "./chrome.ts";
 import { menuGo } from "./menu-go.ts";
 
-const DESK = { width: 1440, height: 900 };
+const DESK: Size = { width: 1440, height: 900 };
 
 describe("the left menu, folded on a schedule screen", () => {
   const chrome = useChrome();
@@ -213,8 +213,8 @@ describe("the bar above a schedule, spread (Greg, 2026-12-30)", () => {
             await page.locator('c-menu [data-id="menu-open"]').click();
             await page.locator('c-menu [data-id="menu-fold"]').waitFor();
           }
-          for (const width of [1440, 1280]) {
-            await page.setViewportSize({ width, height: 900 });
+          for (const width of [1440, 1280] as const) {
+            await resize(page, { width, height: 900 });
             await page.waitForTimeout(500);
             const before = await groups(page);
             const gaps = gapsOf(before);
@@ -360,8 +360,8 @@ describe("a message in the bar's last gap, two lines (Greg, 2026-12-30: even gap
         await picture(page, "message-long-1440");
         // Its two lines never make the bar taller, on a narrower window too.
         const rail = within.locator('[data-id="rail"]');
-        for (const width of [1440, 1024]) {
-          await page.setViewportSize({ width, height: 900 });
+        for (const width of [1440, 1024] as const) {
+          await resize(page, { width, height: 900 });
           await page.waitForTimeout(400);
           const tall = await rail.evaluate(
             (bar) => bar.getBoundingClientRect().height
@@ -389,13 +389,13 @@ describe("a message in the bar's last gap, two lines (Greg, 2026-12-30: even gap
             );
           await words.waitFor();
         }
-        await page.setViewportSize(DESK);
+        await resize(page, DESK);
         await page.waitForTimeout(400);
         await page.keyboard.press("Escape");
         // With a button (a rainy day's Undo): whole in its place on two lines, or else whole at the
         // window's foot with its button (WEEK-6.4; Greg, 2026-12-30); the bar never changes for it.
-        for (const width of [1440, 1024]) {
-          await page.setViewportSize({ width, height: 900 });
+        for (const width of [1440, 1024] as const) {
+          await resize(page, { width, height: 900 });
           await page.waitForTimeout(400);
           const was = await groups(page);
           await within
@@ -466,7 +466,7 @@ describe("a message in the bar's last gap, two lines (Greg, 2026-12-30: even gap
           await notice.locator("button").click();
           await notice.waitFor({ state: "detached" });
         }
-        await page.setViewportSize(DESK);
+        await resize(page, DESK);
       },
       { at: "try/medium/" }
     ));
@@ -496,8 +496,8 @@ describe("Elective Seats' bar, spread as every schedule bar is", () => {
             await page.locator('c-menu [data-id="menu-open"]').click();
             await page.locator('c-menu [data-id="menu-fold"]').waitFor();
           }
-          for (const width of [1440, 1280]) {
-            await page.setViewportSize({ width, height: 900 });
+          for (const width of [1440, 1280] as const) {
+            await resize(page, { width, height: 900 });
             await page.waitForTimeout(500);
             await picture(
               page,

@@ -5,10 +5,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Locator, Page } from "playwright-core";
-import { focused, picture, useChrome } from "./chrome.ts";
+import { focused, picture, useChrome, resize, type Size } from "./chrome.ts";
 import { menuGo } from "./menu-go.ts";
 
-const DESK = { width: 1440, height: 900 };
+const DESK: Size = { width: 1440, height: 900 };
 const id = (name: string): string => `[data-id="${name}"]:visible`;
 
 async function assigned(page: Page): Promise<void> {
@@ -101,13 +101,9 @@ describe("the seats board, walked", () => {
       await page.locator('[data-view="camper"]').click();
       const padlock = page.locator(`${id("by-camper")} .cell-lock svg`);
       assert.equal(await padlock.count(), 1);
-      await page.setViewportSize(DESK);
+      await resize(page, DESK);
       await padlock.scrollIntoViewIfNeeded();
       await picture(page, "board-by-camper");
-      await page.setViewportSize({ width: 390, height: 844 });
-      // A picture taken at once is part of each size.
-      await page.waitForTimeout(300);
-      await picture(page, "board-phone-by-camper");
     }));
 
   it("looks as today's own styles say", () =>

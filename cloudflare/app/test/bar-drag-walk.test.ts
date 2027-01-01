@@ -6,12 +6,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Locator, Page } from "playwright-core";
-import { picture, useChrome } from "./chrome.ts";
-import { dragTo, finger, hand, type At } from "./gestures.ts";
+import { picture, useChrome, type Size } from "./chrome.ts";
+import { hand, type At } from "./gestures.ts";
 import { go, weekOn } from "./week-screens.ts";
 
 /** Low enough that the week and its bar scroll in their zone. */
-const LOW = { width: 1024, height: 560 };
+const LOW: Size = { width: 1024, height: 560 };
 
 type Week = ReturnType<typeof weekOn>;
 
@@ -278,9 +278,9 @@ describe("placing things from the bar, walked", () => {
     ));
 
   // LOCK-4.14
-  it("let go between two cells it goes in the nearer, by mouse, by finger and from cell to cell", () =>
+  it("let go between two cells it goes in the nearer, by mouse and from cell to cell", () =>
     chrome.walked(
-      { width: 1024, height: 768, touch: true },
+      { width: 1024, height: 768 },
       async (page) => {
         const week = await blank(page);
         const mouse = await hand(page);
@@ -288,7 +288,7 @@ describe("placing things from the bar, walked", () => {
           .filter(([, name]) => name === "Open")
           .map(([key]) => key);
         // The cells with another beside them on the right, one of each row.
-        const [one = "", two = "", three = ""] = [
+        const [one = "", two = ""] = [
           ...new Map(
             open
               .filter((key) => {
@@ -301,7 +301,7 @@ describe("placing things from the bar, walked", () => {
               .map((key) => [key.split("-")[1], key])
           ).values()
         ];
-        assert.ok(three);
+        assert.ok(two);
         const tile = tiles(week).nth(0);
         const name = (await tile.innerText()).split("\n")[0]?.trim();
         const beside = async (key: string): Promise<At> => {
@@ -316,21 +316,6 @@ describe("placing things from the bar, walked", () => {
         await page.waitForTimeout(500);
         const moved = await week.all();
         assert.deepEqual([moved[one], moved[two]], ["Open", name], "a cell");
-
-        const touch = await finger(page);
-        const [from, to] = [await point(tile), await beside(three)];
-        await touch.down(from);
-        await page.waitForTimeout(600);
-        for (let n = 1; n <= 12; n++) {
-          await touch.move({
-            x: from.x + ((to.x - from.x) * n) / 12,
-            y: from.y + ((to.y - from.y) * n) / 12
-          });
-          await page.waitForTimeout(25);
-        }
-        await touch.up();
-        await page.waitForTimeout(500);
-        assert.equal((await week.all())[three], name, "by finger");
       },
       { at: "try/small/" }
     ));
@@ -373,84 +358,6 @@ describe("placing things from the bar, walked", () => {
         });
         await page.waitForTimeout(500);
         await week.shows(was, { [shows]: "Swim", [from]: "Open" });
-      },
-      { at: "try/small/" }
-    ));
-
-  // LOCK-4.14, LOCK-4.15, LOCK-4.17
-  it("a finger's tap and drags move nothing on the screen either", () =>
-    chrome.walked(
-      { ...LOW, touch: true },
-      async (page) => {
-        const week = await generated(page);
-        await toTheBar(week);
-        const was = await places(week);
-        const touch = await finger(page);
-        const tile = tiles(week).nth(0);
-        // A tap, and a hold let go without having moved: both hold it.
-        for (const wait of [30, 600]) {
-          await touch.down(await point(tile));
-          await page.waitForTimeout(wait);
-          await touch.up();
-          await page.waitForTimeout(400);
-          assert.equal(await held(week), 1, `held after ${String(wait)} ms`);
-          assert.deepEqual(await places(week), was);
-          await touch.down(await point(tile));
-          await touch.up();
-          await page.waitForTimeout(400);
-          assert.equal(await held(week), 0);
-        }
-        for (const [n, key] of (await inView(week)).slice(0, 4).entries()) {
-          const from = tiles(week).nth(n % 3);
-          const name = (await from.locator(".tile-name").innerText()).trim();
-          await dragTo(page, from, week.at(key), { byFinger: true });
-          await page.waitForTimeout(400);
-          assert.equal((await week.all())[key]?.replace("*", ""), name);
-          assert.equal(await held(week), 0);
-          assert.deepEqual(await places(week), was, `drag ${String(n + 1)}`);
-        }
-      },
-      { at: "try/small/" }
-    ));
-
-  // LOCK-4.14
-  it("a finger's slow press is a tap: it takes the tile it is on, and puts it in the cell it is on", () =>
-    chrome.walked(
-      { ...LOW, touch: true },
-      async (page) => {
-        const week = await generated(page);
-        await toTheBar(week);
-        const touch = await finger(page);
-        const press = async (at: Locator, ms: number): Promise<void> => {
-          await touch.down(await point(at));
-          await page.waitForTimeout(ms);
-          await touch.up();
-          await page.waitForTimeout(400);
-        };
-        const holds = (): Promise<string[]> =>
-          week.within
-            .locator("c-build-palette .tile_held .tile-name")
-            .allInnerTexts();
-        const [a, b] = [tiles(week).nth(0), tiles(week).nth(1)];
-        const [nameA, nameB] = [
-          await a.locator(".tile-name").innerText(),
-          await b.locator(".tile-name").innerText()
-        ];
-        const cells = await inView(week);
-        for (const [n, ms] of [30, 600].entries()) {
-          await press(a, ms);
-          assert.deepEqual(await holds(), [nameA]);
-          await press(b, 600);
-          assert.deepEqual(await holds(), [nameB], "not the tile pressed");
-          // Onto a filled cell, as a quick tap does.
-          const key = cells[n] ?? "";
-          await press(week.at(key), 600);
-          assert.equal((await week.all())[key]?.replace("*", ""), nameB.trim());
-          assert.deepEqual(await holds(), []);
-          await press(a, ms);
-          await press(a, 600);
-          assert.deepEqual(await holds(), [], "a second press lets go");
-        }
       },
       { at: "try/small/" }
     ));
@@ -582,7 +489,7 @@ describe("placing things from the bar, walked", () => {
     ));
 
   // LOCK-6.4
-  for (const width of [1024, 1440]) {
+  for (const width of [1024, 1440] as const) {
     it(`a lock leaves its row as tall, and its padlock off the name, at ${String(width)}`, () =>
       chrome.walked(
         { width, height: 900 },

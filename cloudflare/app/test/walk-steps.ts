@@ -7,23 +7,8 @@ import { keptIn } from "./kept-in-tab.ts";
 
 export const BUILT_CELL = "c-schedule-grid [data-cell]";
 
-/** A narrow page's one row over the app. */
-export const row = (page: Page) => page.getByRole("button", { name: /^Menu/ });
-
 export const menu = (page: Page, screen: string) =>
   page.locator(`c-menu [data-screen="${screen}"]`);
-
-/** By finger to a screen, through the closed menu where the page is narrow. */
-export async function goByTouch(page: Page, screen: string): Promise<void> {
-  if (await row(page).isVisible()) {
-    await row(page).tap();
-  }
-  // A schedule screen's menu is folded to its icons: a screen it has none for is behind its arrow.
-  if ((await menu(page, screen).count()) === 0) {
-    await page.locator('c-menu [data-id="menu-open"]').tap();
-  }
-  await menu(page, screen).tap();
-}
 
 export const saved = (page: Page) =>
   page.locator('[data-id="saved"]:visible', { hasText: "Saved" }).first();
@@ -58,8 +43,6 @@ export async function built(page: Page, camp = "medium"): Promise<string[]> {
 }
 
 export const DESK: Size = { width: 1440, height: 900 };
-export const TABLET: Size = { width: 1024, height: 768, touch: true };
-export const PHONE: Size = { width: 390, height: 844, touch: true };
 export const GENERATE = '[data-id="generate"]';
 
 /** What Settings asks that this page can't answer yet. */

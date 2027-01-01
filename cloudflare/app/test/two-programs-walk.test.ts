@@ -1,17 +1,17 @@
 /**
- * A season with two programs in a real Chrome, at a desk and on a phone: each program's week built,
+ * A season with two programs in a real Chrome, in a wide window and the narrowest: each program's week built,
  * changed by hand, repeated and published, with only its own bunks and time blocks on every screen, and
  * kept out of the pool the Teens fill on Mondays (camps/two-programs.ts).
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Page } from "playwright-core";
-import { picture, useChrome, type Size } from "./chrome.ts";
-import { go as chosen, weekOn } from "./week-screens.ts";
+import { picture, useChrome, type Size, NARROWEST } from "./chrome.ts";
+import { go, weekOn } from "./week-screens.ts";
 
 const SIZES: readonly (readonly [string, Size])[] = [
   ["1440", { width: 1440, height: 900 }],
-  ["390", { width: 390, height: 844, touch: true }]
+  ["768", NARROWEST]
 ];
 /** What is at the Pool. */
 const SWIM = "Swim Lessons";
@@ -23,14 +23,6 @@ const DUCKLINGS = "1-2";
 type Cells = Readonly<Record<string, string>>;
 const inPlace = (cells: Cells, at: 0 | 1): number =>
   new Set(Object.keys(cells).map((key) => key.split("-")[at])).size;
-
-/** To a screen by the menu, opened first where it is folded away. */
-async function go(page: Page, screen: string): Promise<void> {
-  if (!(await page.locator("c-menu").isVisible())) {
-    await page.getByRole("button", { name: /^Menu/ }).tap();
-  }
-  await chosen(page, screen);
-}
 
 /** The week's lines to look at that name the Teens' swim. */
 async function besideTeens(

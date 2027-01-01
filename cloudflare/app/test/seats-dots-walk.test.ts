@@ -1,17 +1,16 @@
 /**
  * Elective Seats draws no dot but the green button's (CORE-6.14; Greg, 2026-12-28), in a real Chrome in the
  * medium made-up camp, with a cell over its seats, one below its minimum and campers not placed: the board,
- * the Build menu and what it opens to, on a computer and on a phone. Every problem is still said, in words.
+ * the Build menu and what it opens to, in a wide window and the narrowest. Every problem is still said, in words.
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Page } from "playwright-core";
-import { picture, useChrome } from "./chrome.ts";
+import { picture, useChrome, type Size, NARROWEST } from "./chrome.ts";
 import { changeKept } from "./kept-in-tab.ts";
 import { troubled } from "./seats-troubled.ts";
 
-const DESK = { width: 1440, height: 900 };
-const PHONE = { width: 390, height: 844, touch: true };
+const DESK: Size = { width: 1440, height: 900 };
 const id = (name: string): string => `[data-id="${name}"]:visible`;
 
 /** Every mark on the page, each by the menu or heading it is drawn in, looking inside components. */
@@ -52,14 +51,10 @@ const marks = (page: Page): Promise<string[]> =>
 describe("Elective Seats' dots, walked", () => {
   const chrome = useChrome();
 
-  for (const size of [DESK, PHONE]) {
+  for (const size of [DESK, NARROWEST]) {
     it(`has none but the green button's, at ${String(size.width)}, with the trouble said in words`, () =>
       chrome.walked(size, async (page) => {
         const go = async (screen: string): Promise<void> => {
-          const row = page.getByRole("button", { name: /^Menu/ });
-          if (await row.isVisible()) {
-            await row.tap();
-          }
           await page.locator(`c-menu [data-screen="${screen}"]`).click();
         };
         await page.locator('c-roots [data-card="weeks"]').waitFor();

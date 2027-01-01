@@ -6,11 +6,10 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Page } from "playwright-core";
 import type { KeptCamp } from "../../../screens/records/setup-in-memory.ts";
-import { focused, picture, useChrome } from "./chrome.ts";
+import { focused, picture, useChrome, type Size } from "./chrome.ts";
 import { go, twoOf, weekOn } from "./week-screens.ts";
 
-const DESK = { width: 1440, height: 900 };
-const TABLET = { width: 1024, height: 768, touch: true };
+const DESK: Size = { width: 1440, height: 900 };
 
 const opened = (page: Page): Promise<void> =>
   page.locator('c-roots [data-card="weeks"]').waitFor();
@@ -274,20 +273,6 @@ describe("a week changed by hand, walked", () => {
       await page.keyboard.press("ControlOrMeta+Shift+z");
       await page.keyboard.press("ControlOrMeta+Shift+z");
       await week.shows(built, both);
-    }));
-
-  it("by finger, as by mouse", () =>
-    chrome.walked(TABLET, async (page) => {
-      await opened(page);
-      const week = await generated(page);
-      const built = await week.all();
-      const { one, other } = twoOf(built);
-      await week.drag(week.at(one), week.at(other), true);
-      await week.shows(built, {
-        [one]: built[other] ?? "",
-        [other]: built[one] ?? ""
-      });
-      await picture(page, "25-swapped-by-finger");
     }));
 
   it("fills what is open around what is changed by hand", () =>

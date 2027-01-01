@@ -1,16 +1,16 @@
 /**
  * Whom Assign moved because their elective closed (ELECT-4.13), in the medium made-up camp: nobody, one
- * camper and thirty, in the list "212 of 214 placed" opens to, on a computer and on a phone.
+ * camper and thirty, in the list "212 of 214 placed" opens to, in a wide window and the narrowest.
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Locator, Page } from "playwright-core";
 import { BUILT } from "../build.ts";
-import { picture, useChrome } from "./chrome.ts";
+import { picture, useChrome, resize, type Size } from "./chrome.ts";
 import { changeKept, type InTab } from "./kept-in-tab.ts";
 import { go, weekOn } from "./week-screens.ts";
 
-const DESK = { width: 1440, height: 900 };
+const DESK: Size = { width: 1440, height: 900 };
 const id = (name: string): string => `[data-id="${name}"]:visible`;
 
 interface Seat {
@@ -106,8 +106,8 @@ describe("who moved, walked", () => {
           await said.waitFor();
 
           const moved: Locator = page.locator('[data-list="moved"] button');
-          for (const width of [1440, 390]) {
-            await page.setViewportSize({ width, height: 900 });
+          for (const width of [1440, 768] as const) {
+            await resize(page, { width, height: 900 });
             await page.waitForTimeout(500);
             await press(page, "build-menu");
             if (many === 0) {

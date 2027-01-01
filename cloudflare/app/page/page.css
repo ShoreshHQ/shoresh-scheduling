@@ -30,7 +30,7 @@ body {
   line-height: 1.5;
 }
 
-/* The narrowest window (a phone at 320, or 1280 at 400%): the width goes to the schedule. */
+/* 400% zoom (1280 wide is 320 then): the width goes to the schedule. */
 @media (max-width: 22em) {
   body {
     padding: 12px 4px;

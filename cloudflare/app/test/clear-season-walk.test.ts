@@ -6,13 +6,13 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Page } from "playwright-core";
 import { BUILT } from "../build.ts";
-import { picture, useChrome } from "./chrome.ts";
+import { picture, useChrome, resize, type Size } from "./chrome.ts";
 import { measures } from "./measures.ts";
 import { go, weekOn } from "./week-screens.ts";
 
 const WEEKS = 8;
-const WIDTHS = [1440, 768, 390] as const;
-const DESK = { width: 1440, height: 900 };
+const WIDTHS = [1440, 768] as const;
+const DESK: Size = { width: 1440, height: 900 };
 const id = (name: string): string => `[data-id="${name}"]:visible`;
 
 async function pickWeek(page: Page, nth: number): Promise<void> {
@@ -66,7 +66,7 @@ describe("Clear on a season of eight weeks, walked", () => {
         const beside: Record<number, Record<string, string>> = {};
         const tray: Record<number, number> = {};
         for (const width of WIDTHS) {
-          await page.setViewportSize({ width, height: 844 });
+          await resize(page, { width, height: 844 });
           await page.waitForTimeout(500);
           beside[width] = await measures(page, ".bar", {
             week: ".grid_header .head:not(.corner)",
@@ -81,7 +81,7 @@ describe("Clear on a season of eight weeks, walked", () => {
           );
           await picture(page, `16-season-schedule-${String(width)}`);
         }
-        await page.setViewportSize(DESK);
+        await resize(page, DESK);
 
         await go(page, "electiveSeats");
         const says = page.locator(id("status"));
@@ -114,7 +114,7 @@ describe("Clear on a season of eight weeks, walked", () => {
 
         const laid: [number, object, object][] = [];
         for (const width of WIDTHS) {
-          await page.setViewportSize({ width, height: 844 });
+          await resize(page, { width, height: 844 });
           await page.waitForTimeout(500);
           await picture(page, `16-season-clear-${String(width)}`);
           const cut = await table
@@ -179,31 +179,48 @@ describe("Clear on a season of eight weeks, walked", () => {
           laid.map(([width, , there]) => [width, there])
         );
 
-        // A phone: the weeks go sideways to the last one, and the labels stay where they are.
+        // The narrowest window: the weeks go sideways to the last one, and the labels stay where they are.
+        // Measured from the weeks' own edges, so the menu beside them can be open or folded.
+        const label = table.locator(".clear-label").first();
+        const weeks = page.locator(id("clear-scroll"));
         const inView = async (): Promise<void> => {
+          const [area, name] = [
+            await weeks.boundingBox(),
+            await label.boundingBox()
+          ];
+          assert.ok(area !== null && name !== null);
+          // A count across the season is in the middle of the weeks in view: what is right of the labels.
+          const middle = (name.x + name.width + area.x + area.width) / 2;
           for (const count of await stays.locator(".clear-count").all()) {
             const box = await count.boundingBox();
-            assert.ok(box !== null && box.x > 130 && box.x + box.width < 370);
+            assert.ok(box !== null && box.x > name.x + name.width);
+            assert.ok(box.x + box.width < area.x + area.width);
+            const off = box.x + box.width / 2 - middle;
+            assert.ok(Math.abs(off) <= 8, `${String(off)} off the middle`);
           }
         };
         await inView();
-        const label = table.locator(".clear-label").first();
         const last = table.locator(".clear-week").last();
-        await page.locator(id("clear-scroll")).evaluate((one) => {
+        await weeks.evaluate((one) => {
           one.scrollLeft = one.scrollWidth;
         });
         await page.waitForTimeout(300);
-        await picture(page, "16-season-clear-390-last-week");
+        await picture(page, "16-season-clear-768-last-week");
         await inView();
-        const [held, end] = [
+        const [area, held, end] = [
+          await weeks.boundingBox(),
           await label.boundingBox(),
           await last.boundingBox()
         ];
-        assert.ok(held !== null && end !== null);
-        assert.ok(held.x >= 0 && held.x < 40, `label at ${String(held.x)}`);
-        assert.ok(end.x > held.x + held.width && end.x + end.width <= 390);
+        assert.ok(area !== null && held !== null && end !== null);
+        const off = held.x - area.x;
+        assert.ok(off >= 0 && off < 20, `label ${String(off)} past the edge`);
+        assert.ok(
+          end.x > held.x + held.width &&
+            end.x + end.width <= area.x + area.width
+        );
 
-        await page.setViewportSize(DESK);
+        await resize(page, DESK);
         await page.locator(id("clear-go")).click();
         await says.getByText(/^Cleared .+ campers\.$/).waitFor();
       },
