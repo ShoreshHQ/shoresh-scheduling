@@ -263,7 +263,9 @@ Don't take the lock yourself before running it. A pass is
 remembered for each check with the tree it passed on and which `ready` made it (in `.git/ready/`,
 never committed); after a fix to anything but words, the suites run whole again, except that when
 only test files were edited, a test that already passed stands unless it is one of them, names one,
-or is in `scripts/__tests__` or `jest/__tests__` (they read other files as text). Only a full run where
+or is in `scripts/__tests__` or `jest/__tests__` (they read other files as text). "Test files" here
+means existing `__tests__/*.test.js`: a fix to a Worker test or a walk counts as any other change,
+and the engines' coverage reruns after every test edit. Only a full run where
 everything passed records the commit, and tests count only as the runner's own report shows them; a check against
 `main` counts only for that `main`. It never counts as passed what it can't run: Windows and Linux,
 the Apex compile and tests, the walks in GitHub's own Chrome, and the core's long random camps and speed guard. It names whole only a part

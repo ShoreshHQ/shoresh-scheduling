@@ -7,7 +7,7 @@
  * The change is what differs between origin/main and this commit; main must be merged in and the
  * tree clean. Each piece of work (a "unit": a test file, or a check) that passes is remembered
  * with the tree it passed on, so it runs again only when something that can affect it has changed
- * since. The Worker's tests run all or none; when a change can't be placed, a whole suite runs.
+ * since. When a change can't be placed, a whole suite runs.
  *
  * Only a run where everything passed leaves the record the pre-push hook asks for
  * (scripts/pre-push-ready.js). Exit 0: recorded; 1: something failed or could not be run here;
@@ -174,8 +174,9 @@ function naming(edited, root) {
 }
 
 /**
- * The Worker's tests: all of them or none. Choosing files by what they import saved little and
- * missed moved files and files read as text. `filter` is CI's own: what the Worker's jobs run for.
+ * The Worker's tests a change needs: all of them or none. Choosing files by what they import saved
+ * little and missed moved files and files read as text. `filter` is CI's own: what the Worker's jobs
+ * run for.
  */
 function workerUnits(changed, { tests, filter }) {
   return new Set(changed.some((f) => !filter || filter.test(f)) ? tests : []);
@@ -694,13 +695,6 @@ function pieces(ctx) {
       heavy: true,
       // What it runs is proved for "jest" too, once it has passed.
       covers: tests,
-      since: (edited) =>
-        new Set(
-          edited.some((f) => f.startsWith(folder)) ||
-            tests().some(naming(edited, root))
-            ? [`coverage:${engine}`]
-            : []
-        ),
       passed: (units, ended) =>
         ended && jestPassed(report, tests(), root).length === tests().length
           ? units
@@ -1497,6 +1491,12 @@ async function main(argv, root, make = context, work = pieces) {
         const { ok, passed: good } = await runPiece(piece, todo, sh);
         if (!unchanged()) {
           failed.push(`${label(todo)}: the tree changed while it ran`);
+          for (const rest of doing.slice(at + 1))
+            notHere.push({
+              label: rest.name(rest.left()),
+              why: "the tree had changed",
+              blocks: true
+            });
           break;
         }
         const units = readPasses();

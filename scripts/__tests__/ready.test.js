@@ -520,23 +520,46 @@ describe("CI-13: what only test files changed can reach", () => {
     expect(jest.length).toBeLessThan(ctx.allJest().size / 2);
     expect(since("jest as if namespaced", screen)).toContain(screen);
     const script = "scripts/__tests__/heavy-lock-holder.test.js";
-    for (const kind of [
-      "jest as if namespaced",
-      "coverage:engine",
-      "coverage:electiveEngine",
-      "coverage:importEngine",
-      "walk"
-    ]) {
+    for (const kind of ["jest as if namespaced", "walk"]) {
       expect([kind, since(kind, script)]).toEqual([kind, []]);
     }
     const named = `${LWC}/setupRules/__tests__/setupCases.test.js`;
     expect(since("worker", named)).toContain(
       "cloudflare/test/setup-rules.test.ts"
     );
-    expect(since("coverage:engine", screen)).toEqual([]);
-    expect(
-      since("coverage:engine", `${LWC}/engine/__tests__/search.test.js`)
-    ).toEqual(["coverage:engine"]);
+  });
+
+  // A test that no longer imports an engine isn't "related" to it any more, yet it ran it before.
+  it("is never the engines' coverage: a test that dropped its engine import reruns it", () => {
+    const all = ready.pieces({
+      root: ROOT,
+      tmp: made_({}),
+      seconds: [],
+      filters: {},
+      related: () => [],
+      relevant: (files) => files
+    });
+    const dropped = [`${LWC}/setupRules/__tests__/setupCases.test.js`];
+    for (const engine of ["engine", "electiveEngine", "importEngine"]) {
+      const piece = all.find((p) => p.kind === `coverage:${engine}`);
+      const again = (piece.since || piece.select)(dropped);
+      expect([engine, again.size]).toEqual([engine, 1]);
+    }
+  });
+
+  it("is, of the walks, those that name an edited test", () => {
+    const W = "cloudflare/app/test/w.test.ts";
+    const walks = [W, "cloudflare/app/test/other.test.ts"];
+    const walk = ready
+      .pieces({
+        root: made_({ [W]: "// as a.test does", [walks[1]]: "" }),
+        tmp: made_({}),
+        seconds: [],
+        filters: {},
+        everyWalk: () => new Set(walks)
+      })
+      .find((p) => p.kind === "walk");
+    expect([...walk.since(["x/__tests__/a.test.js"])]).toEqual([W]);
   });
 });
 
@@ -726,7 +749,11 @@ describe("CI-13: when a pass is recorded", () => {
       since: (edited) => new Set(edited),
       each: (u) => say("unit-" + u, u === process.env.FAILS ? "process.exit(1)" : "")
     })];
-    const work = () => mode === "tests" ? tests() : mode === "floors" ? real("coverage floors only go up")
+    const nonePassed = () => [
+      piece("first", { steps: () => [say("first", "process.exit(1)")] }),
+      piece("files", { steps: () => [say("files")] })
+    ];
+    const work = () => mode === "none-passed" ? nonePassed() : mode === "tests" ? tests() : mode === "floors" ? real("coverage floors only go up")
       : mode.startsWith("parts") ? standIns() : [
       piece("first", { steps: () => [say("first")] }),
       piece("second", {
@@ -971,6 +998,10 @@ describe("CI-13: when a pass is recorded", () => {
     for (const mode of ["edit", "late"]) {
       const out = drive(mode);
       expect([mode, out.status, record()]).toEqual([mode, 1, false]);
+      if (mode === "edit") {
+        expect(out.stdout).toContain("- coverage: the tree had changed");
+        expect(out.stdout).toContain("- files (2 files): the tree had changed");
+      }
       // Nor is the piece that ran while the file changed kept as proved.
       const units = path.join(work, ".git/ready/units.json");
       expect(
@@ -1231,7 +1262,15 @@ describe("CI-13: when a pass is recorded", () => {
       const out = drive("fail", { env: { ...lock.env, HEAVY: "jest,files" } });
       expect(out.status).toBe(1);
       expect(out.stdout).not.toMatch(/RAN (jest|file-)/);
+      expect(out.stdout).toMatch(/- jest \(1 files\)\n\s+- files \(2 files\)/);
       expect(lock.log()).not.toContain("wait");
+    });
+
+    it("stops when nothing had passed yet", () => {
+      const out = drive("none-passed", { env: stub().env });
+      expect(out.status).toBe(1);
+      expect(out.stdout).not.toContain("RAN files");
+      expect(out.stdout).toContain("- files");
     });
 
     it("stops a piece's run too", () => {
@@ -1312,6 +1351,14 @@ describe("CI-13: when a pass is recorded", () => {
       git("push", "-q", "--no-verify", "origin", "main");
       edit(A);
       // Nothing has passed yet: B runs too.
+      expect(ran()).toEqual([[A, B], 0]);
+    });
+
+    it("compares with the tree that passed, not with the commit before", () => {
+      edit(A, B);
+      ran();
+      edit("x/a.js");
+      edit(A);
       expect(ran()).toEqual([[A, B], 0]);
     });
 
