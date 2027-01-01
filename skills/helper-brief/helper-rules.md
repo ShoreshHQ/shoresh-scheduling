@@ -77,7 +77,8 @@ Greg, 2026-12-30: each check runs once, and nothing goes to GitHub that could fa
   with `npm run ready -- --push` and opens one pull request there: the one full run.
 - After opening it, run `skills/helper-brief/wait-for-run.sh <pr number> <full sha>` in the
   background: it wakes you when every check on that commit has finished.
-- A check failed: read every failed job first. A real failure means `ready` missed something: fix
+- A check failed: read every failed job first. An org check that says its tests were put off
+  (`later`) is red until its batch: leave it. A real failure means `ready` missed something: fix
   them all together, get `ready` to pass, push once, and teach `scripts/ready.js` that kind of failure
   where it can be taught. GitHub's own fault or a timing flake, with no code to change (a Mac job
   cancelled with no steps is GitHub's shortage): rerun only the failed jobs on the same commit
@@ -98,7 +99,8 @@ Greg, 2026-12-30: each check runs once, and nothing goes to GitHub that could fa
 - Report twice at most: when the piece is ready for review, and when it's done. In between, write
   only if the coordinator alone can unblock you, or a check is red and you can't fix it. A picture
   Greg has to see first is a report of its own. Waiting is not news: start the wait in the
-  background and end your turn with one line saying what will wake you
+  background and end your turn with one line saying what will wake you; a timer that finds nothing
+  new is set again without a message. Hand-off notes go in the decision log, not a loose file
   (2026-12-25: 148 of 348 notices to the coordinator said only "still waiting").
 - The connector's copy is built, not committed. Run `node scripts/build-connect.js --bump` only when
   `connect/__tests__/build.test.js` says its version is behind, in one last commit of its own (it

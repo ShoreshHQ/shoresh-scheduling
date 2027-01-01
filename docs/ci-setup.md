@@ -25,11 +25,11 @@ deploy ignores change-tracking conflicts: the repository is always what should e
 
 Only a pull request from a `batch/` branch uses the test org, and every change goes in through one,
 docs-only ones too (Greg, 2026-12-30: "nothing goes to github that could fail"). Any other pull
-request's org check passes without touching the org and says `docs` (nothing the org sees changed) or
-`later` (it would).
+request's org check never touches the org and says `docs`, green (nothing the org sees changed), or
+`later`, red, since its tests were put off (the org would see it, or it is stacked on another branch).
 
-Never merge a `later` pull request on its own. Before batches, each pull request took its own
-45-to-65-minute turn, and every merge sent the others back for another (2026-11-23).
+Before batches, each pull request took its own 45-to-65-minute turn, and every merge sent the others
+back for another (2026-11-23).
 
 A merge needs current `main` in the branch because GitHub tests a pull request against `main` as
 it was when the run started, and a re-run uses that same copy (2026-12-24: batch #829 was green,
@@ -70,8 +70,9 @@ at a time.
 ### How much of the test org a pull request needs
 
 `scripts/ci-pr-category.js` picks `docs`, `screen` (deploy, no Apex tests), `full` or `reused`
-(CI-14), and `scripts/ci-apex-tests.js` picks which Apex classes a `full` pull request runs; both
-headers say how, the check's summary says which it chose and why, and in doubt it runs everything.
+(CI-14), and outside a `batch/` branch `screen` and `full` become `later` (red, put off).
+`scripts/ci-apex-tests.js` picks which Apex classes a `full` pull request runs; both headers say how,
+the check's summary says which it chose and why, and in doubt it runs everything.
 The org job installs the npm packages only to build the connector's copy.
 
 ### The nightly full run on main (the safety net)

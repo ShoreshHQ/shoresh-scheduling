@@ -27,8 +27,8 @@ decisions live in the wiki (`~/Dev/wiki`: `projects/shoresh-scheduling-sf.md`, i
   would not wait for the review.
 - **Every change goes in a batch, docs-only ones too** (Greg, 2026-12-30: "nothing goes to github
   that could fail"): pieces stay on this Mac, and the coordinator joins them into a `batch/`
-  pull request, the only kind that uses the test org (`docs/ci-setup.md`, "Salesforce changes go in
-  as batches").
+  pull request, the only kind that uses the test org; any other whose org check says `later` is red,
+  its tests put off (`docs/ci-setup.md`, "Salesforce changes go in as batches").
 - **Never queue a full Apex test run in shoresh-test** (no `--test-level RunLocalTests`, no
   `sf apex run test` without `--synchronous`). The org allows 500 queued test-class runs per rolling
   24 hours, and past that every queued run fails at once. Run tests one class at a time with

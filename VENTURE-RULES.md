@@ -32,13 +32,23 @@ camp or community organization runs today (step 3). The strategy lives in the wi
 - **Work in short, quick rounds that each move the product forward** ("we should be moving using an
   agile approach. We should be able to do rapid and quick iterations and testing that move the
   needle forward", Greg, 2026-12-24). Small pieces, merged as soon as they pass. Independent pieces
-  run side by side, not in a queue: agents, workflows, or sessions started and archived when done,
+  run side by side, not in a queue: agents, workflows or sessions, started
   without asking first. If a check or a way of working is slow, find a better one and switch, saying
   what changed. Quicker never means less proof or less safety: every rule here still holds.
 - **Prove each thing once, in the right place.** Builders run the quick checks as they go; the long
   random-camp and deliberate-mistake runs happen once, on the final code, on GitHub's machines. The
   independent reviewer reads every line and hunts where those runs are weakest, rather than
   repeating them. A rule a compiler or linter can enforce is moved there, so nobody checks it by hand.
+- Before asking Greg for a yes, check that you can do it, and say what it is, what it costs and what it
+  touches. A yes covers only what that question showed (Greg, 2026-12-31).
+- What Greg rules in or out holds on every screen of both apps, unless they name one. A plan says what
+  it leaves out (Greg, 2026-12-31). (Both apps: the Salesforce one and the online one.)
+- Before you stop to wait, check that something will wake you: your place in line, a running job, or a
+  timer of 30 minutes at most. Keep hand-off notes as you go, not at the end (Greg, 2026-12-31).
+- **A nested session does one task, then closes** (Greg, 2026-12-31). Its brief says what ends it. Once
+  that is done (a build's includes its review fixes and join), the coordinator checks its work is committed
+  and archives it in the same turn, and only then takes over any runs or merge left (unfinished building
+  goes to a new helper): until then its helper can wake and stop your jobs. No notes to a finished session.
 - One coordinator session talks and plans with Greg. Each build piece gets its own working
   session, worktree and branch; only a batch is pushed (`docs/ci-setup.md`). The coordinator checks, merges, and builds no features itself
   (Greg, 2026-10-16, 2026-12-30).
@@ -89,7 +99,8 @@ line>`. A one-off outside our control (GitHub down) is only noted
 - The AI-parity end test comes once every AI action is built: Claude drives ChatGPT through the
   Shoresh connector on a synthetic camp (Greg, 2026-12-05; Hermes is unused). Per-PR helpers skip
   synthetic live checks.
-- "Passed", "removed" or "done" quotes the command's own result line (2026-12-30); for Jest that is
+- "Passed", "removed" or "done" quotes the command's own result line (2026-12-30), and "live", "full" or
+  "abandoned" says what was opened to see it (Greg, 2026-12-31); for Jest that is
   `Test Suites:`, since a suite that fails to load shows no failing test. A test counts as cover only
   if it goes through the tool itself, and a failure is "load" only if the same test passes in CI. A
   long background job gets its own time limit and stops the processes it started.

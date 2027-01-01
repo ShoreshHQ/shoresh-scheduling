@@ -1,4 +1,6 @@
+const { spawnSync } = require("child_process");
 const fs = require("fs");
+const os = require("os");
 const path = require("path");
 const yaml = require("js-yaml");
 
@@ -38,6 +40,34 @@ describe("CI-8: the org job", () => {
     // Nothing after the login reads the variable: it works from sf's saved login.
     const later = JOB.steps.slice(at(/org login sfdx-url/) + 1);
     expect(JSON.stringify(later)).not.toMatch(/SFDX_AUTH_URL_CI/);
+  });
+
+  // Green meant "passed" to whoever read it (2026-12-25: a 4-second run told to Greg as the full tests).
+  it("is red when the org's tests were put off, and green when nothing was", () => {
+    const step = JOB.steps.find((s) => s.name === "What this change needs");
+    const at = fs.mkdtempSync(path.join(os.tmpdir(), "ci-org-"));
+    const exit = (CATEGORY) =>
+      spawnSync("bash", ["-e", "-c", step.run], {
+        env: {
+          PATH: process.env.PATH,
+          CATEGORY,
+          APEX_TESTS: "all",
+          GITHUB_STEP_SUMMARY: path.join(at, "summary")
+        }
+      }).status;
+    try {
+      expect(exit("later")).toBe(1);
+      expect(["docs", "screen", "reused", "full"].map(exit)).toEqual([
+        0, 0, 0, 0
+      ]);
+    } finally {
+      fs.rmSync(at, { recursive: true, force: true });
+    }
+    // A step or job skipped for `later` would count as passed.
+    expect(step.if).toBeUndefined();
+    expect(JOB.if).toBe("${{ !cancelled() }}");
+    expect(step["continue-on-error"]).toBeUndefined();
+    expect(JOB["continue-on-error"]).toBeUndefined();
   });
 
   it("queues behind others in one shared group and never cancels one", () => {
