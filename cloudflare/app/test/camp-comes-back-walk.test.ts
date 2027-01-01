@@ -106,13 +106,18 @@ async function typeACamp(page: Page): Promise<void> {
   });
 }
 
-/** The generated week's cells on the screen, each by its place. */
-const shown = async (page: Page): Promise<Readonly<Record<string, string>>> => {
+/** The generated week's Tuesday, the swim's day: each cell by its place. */
+async function tuesday(page: Page) {
   const week = weekOn(page, "generated-schedule");
+  await week.within.getByText("Tue", { exact: true }).first().click();
   await week.within.locator("c-schedule-grid [data-cell]").first().waitFor();
   await page.waitForTimeout(1200);
-  return week.all();
-};
+  const cells = await week.all();
+  const names = Object.values(cells).join();
+  assert.match(names, /Lunch/);
+  assert.match(names, /Swim/);
+  return cells;
+}
 
 describe("a camp of its own, come back to", () => {
   it("is all there after the Worker and the browser are both started again", async () => {
@@ -126,9 +131,7 @@ describe("a camp of its own, come back to", () => {
           await typeACamp(page);
           await menuGo(page, "generatedSchedule");
           await page.locator(GENERATE).click();
-          cells = await shown(page);
-          const names = Object.values(cells);
-          assert.ok(names.includes("Lunch"), names.join());
+          cells = await tuesday(page);
           const out = publishMenu(weekOn(page, "generated-schedule").within);
           await out.publish();
           // A first publish asks only of what is open or marked.
@@ -164,7 +167,7 @@ describe("a camp of its own, come back to", () => {
             "Swim"
           ]);
           await menuGo(page, "generatedSchedule");
-          assert.deepEqual(await shown(page), cells);
+          assert.deepEqual(await tuesday(page), cells);
           await publishMenu(
             weekOn(page, "generated-schedule").within
           ).published.waitFor();
