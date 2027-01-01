@@ -45,8 +45,11 @@ const NO_ORG_EFFECT = [
   // named here, ci-org.yml first of all, stays full.
   /^package(-lock)?\.json$/,
   /^\.github\/(dependabot|workflows\/(ci|ci-mac|ci-mac-retry|engine-proof|machine-mistakes|walk-screens))\.yml$/,
-  /^scripts\/(engine-[^/]+|old-name[^/]*|ci-mac-retry\.js|machine-mistakes\.mjs)$/,
-  /^scripts\/__tests__\//,
+  // Our own scripts, but for what the org job runs or is judged by (a test follows what it loads).
+  /^scripts\/(?!(build-connect|run-apex-tests|ci-busy|ci-apex-tests|ci-pr-category|ci-once|apex-coverage-floors(-guard)?)\.)/,
+  // Tests of the screens and the connector: .forceignore and the connector's build leave them out.
+  /^force-app\/main\/default\/lwc\/\w+\/__tests__\//,
+  /^connect\/__tests__\//,
   /^(NOTICE|\.gitignore|\.gitleaksignore|\.prettierrc|\.prettierignore|eslint\.config\.js|code-analyzer\.yml|jest\.(config|namespaced\.config|harvest\.config|differential\.config)\.js)$/
 ];
 
@@ -55,9 +58,8 @@ const NO_ORG_EFFECT = [
 const SCREEN_ONLY = [
   /^force-app\/main\/default\/lwc\//,
   /^force-app\/main\/default\/staticresources\//,
-  // The connector's version, which the Connector static resource carries (connect/extension/
-  // version.json, and the manifest it is built with): the copy itself is built at deploy time.
-  /^connect\/extension\//
+  // The connector and its version: only the Connector static resource, built at deploy time.
+  /^connect\//
 ];
 
 // Screens whose rules the Agent* Apex classes repeat word for word, promising to act as the screen
@@ -99,6 +101,15 @@ const APEX_READ_PATHS = APEX_READ_RESOURCES.map(
   (name) => new RegExp(`^force-app/main/default/staticresources/${name}[./]`)
 );
 
+const unseen = (f) => NO_ORG_EFFECT.some((r) => r.test(f));
+
+/** Whether an Apex test could tell that this file changed. */
+const seenByApex = (f) =>
+  !unseen(f) &&
+  (MIRRORED_PATHS.some((r) => r.test(f)) ||
+    APEX_READ_PATHS.some((r) => r.test(f)) ||
+    !SCREEN_ONLY.some((r) => r.test(f)));
+
 function categorize(files) {
   if (files.length === 0) {
     return {
@@ -106,13 +117,7 @@ function categorize(files) {
       reason: "no changed files found, so running everything"
     };
   }
-  const other = files.filter(
-    (f) =>
-      MIRRORED_PATHS.some((r) => r.test(f)) ||
-      APEX_READ_PATHS.some((r) => r.test(f)) ||
-      (!NO_ORG_EFFECT.some((r) => r.test(f)) &&
-        !SCREEN_ONLY.some((r) => r.test(f)))
-  );
+  const other = files.filter(seenByApex);
   if (other.length > 0) {
     const shown =
       other.slice(0, 5).join(", ") +
@@ -122,7 +127,7 @@ function categorize(files) {
       reason: `changes that can affect Apex tests: ${shown}`
     };
   }
-  const screens = files.filter((f) => SCREEN_ONLY.some((r) => r.test(f)));
+  const screens = files.filter((f) => !unseen(f));
   if (screens.length > 0) {
     return {
       category: "screen",
@@ -159,4 +164,9 @@ if (require.main === module) {
   console.log(`reason=${result.reason.replace(/[\r\n]/g, " ")}`);
 }
 
-module.exports = { categorize, MIRRORED_SCREENS, APEX_READ_RESOURCES };
+module.exports = {
+  categorize,
+  seenByApex,
+  MIRRORED_SCREENS,
+  APEX_READ_RESOURCES
+};

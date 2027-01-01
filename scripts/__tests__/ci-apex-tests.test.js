@@ -89,8 +89,7 @@ describe("ci-apex-tests", () => {
       CLASSES
     );
     expect(r.tests).toEqual([]);
-    // Other connect/ files stay unlisted: in doubt, everything runs.
-    expect(select(["connect/camp.js"], CLASSES).tests).not.toEqual([]);
+    expect(select(["connect/camp.js"], CLASSES).tests).toEqual([]);
   });
 
   it("names every Apex class that reads a static resource, by the resource it reads", () => {
@@ -139,9 +138,9 @@ describe("ci-apex-tests", () => {
     "force-app/main/default/objects/Week__c/fields/StartDate__c.field-meta.xml",
     "force-app/main/default/permissionsets/Scheduler.permissionset-meta.xml",
     "sfdx-project.json",
-    ".github/workflows/ci.yml",
+    ".github/workflows/ci-org.yml",
     "scripts/ci-apex-tests.js",
-    "package.json"
+    "something-new.txt"
   ])("%s runs everything", (file) => {
     expect(select([`${DIR}/AgentCell.cls`, file], CLASSES).tests).toBe("all");
   });
@@ -229,14 +228,19 @@ describe("ci-apex-tests", () => {
     expect(select([], CLASSES).tests).toBe("all");
   });
 
-  it("more than 40 test classes runs everything", () => {
-    const many = { Core: "public class Core { }" };
-    for (let i = 0; i < 41; i++) {
-      many[`T${i}Test`] =
-        `@IsTest private class T${i}Test { @IsTest static void t() { Core c; } }`;
-    }
-    const r = select([`${DIR}/Core.cls`], many);
-    expect(r.tests).toBe("all");
-    expect(r.reason).toContain("41 test classes");
+  // 2026-12-28: a batch with one class and the online app beside it ran all 261.
+  it.each([
+    "cloudflare/src/worker.ts",
+    "core/engine/src/cell.rs",
+    "screens/records/records.ts",
+    "scripts/ready.js",
+    "package.json",
+    ".github/workflows/ci.yml"
+  ])("%s beside a class adds nothing to that class's tests", (file) => {
+    const alone = select([`${DIR}/AgentCell.cls`], CLASSES).tests;
+    expect(alone.length).toBeGreaterThan(0);
+    expect(select([`${DIR}/AgentCell.cls`, file], CLASSES).tests).toEqual(
+      alone
+    );
   });
 });

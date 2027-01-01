@@ -112,6 +112,18 @@ describe("ci-pr-category", () => {
     );
   });
 
+  it("docs: our own scripts and the screens' and connector's tests, which the org never sees", () => {
+    for (const f of [
+      "scripts/ready.js",
+      "scripts/ci-test-times.json",
+      "scripts/renew-test-org.sh",
+      "connect/__tests__/camp.test.js",
+      "force-app/main/default/lwc/about/__tests__/about.test.js",
+      "force-app/main/default/lwc/weekEditor/__tests__/weekEditor.test.js"
+    ])
+      expect([f, category([f])]).toEqual([f, "docs"]);
+  });
+
   it("docs: cargo's settings, which nothing deploys", () => {
     expect(category([".cargo/config.toml"])).toBe("docs");
   });
@@ -137,11 +149,9 @@ describe("ci-pr-category", () => {
       "screen"
     );
     expect(
-      category([
-        "force-app/main/default/lwc/about/__tests__/about.test.js",
-        "docs/a.md"
-      ])
+      category(["force-app/main/default/lwc/about/about.css", "docs/a.md"])
     ).toBe("screen");
+    expect(category(["connect/camp.js"])).toBe("screen");
     expect(
       category([
         "force-app/main/default/staticresources/SheetJS.resource-meta.xml"
@@ -262,8 +272,8 @@ describe("ci-pr-category", () => {
   });
 
   it("names what made it full", () => {
-    expect(categorize(["docs/a.md", "scripts/x.js"]).reason).toContain(
-      "scripts/x.js"
+    expect(categorize(["docs/a.md", "scripts/ci-busy.js"]).reason).toContain(
+      "scripts/ci-busy.js"
     );
   });
 
@@ -278,11 +288,10 @@ describe("ci-pr-category", () => {
       "force-app/main/default/classes/jest/X.cls",
       "force-app/main/default/classes/NOTICE",
       "force-app/prototypes/X.cls",
-      "scripts/jest.config.js",
       "NOTICE.cls",
       "jest.config.js.cls",
-      "scripts/.claude/x.js",
-      "scripts/x.md.js",
+      "force-app/main/default/classes/__tests__/x.cls",
+      "scripts.js",
       ".github/pull_request_template.md"
     ]) {
       expect([f, category([f])]).toEqual([f, "full"]);

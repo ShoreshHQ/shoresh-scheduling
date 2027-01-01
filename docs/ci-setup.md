@@ -17,7 +17,8 @@ deploys to the existing test org instead of creating one.
 The "Scratch org deploy and Apex tests" check logs in to the test org with the encrypted secret
 `SFDX_AUTH_URL_CI`, deploys, and runs the Apex tests needed, but only for a `batch/` pull request,
 the nightly run on main and a run started by hand (all below). One check at a time, so two
-pull requests never deploy over each other. Tests run one class at a time (see below). Because
+pull requests never deploy over each other. Inside it four test classes run side by side; one that doesn't
+pass so is run again alone, and that result counts. Because
 the test org is also used by hand, the
 deploy ignores change-tracking conflicts: the repository is always what should end up in the org.
 
@@ -71,7 +72,8 @@ at a time.
 `scripts/ci-pr-category.js` picks `docs`, `screen` (deploy, no Apex tests), `full` or `reused`
 (CI-14), and outside a `batch/` branch `screen` and `full` become `later` (red, put off).
 `scripts/ci-apex-tests.js` picks which Apex classes a `full` pull request runs; both headers say how,
-the check's summary says which it chose and why, and in doubt it runs everything.
+the check's summary says which it chose and why, and in doubt it runs everything. Our own scripts count
+only when the org job runs them (Greg, 2027-01-01: a batch spent an hour there for nine the org never sees).
 The org job installs the npm packages only to build the connector's copy.
 
 ### The nightly full run on main (the safety net)
@@ -464,7 +466,7 @@ adds a program card and deletes it again. Each run first deletes what an earlier
 deleted after, and Import choices from Elective seats' Build menu; `--only electives` runs just that step, `--only lists` just Import a list on Groups, Programs and Electives, `--only seats` just Elective Seats, `--only roots` just Roots' axe check and the season form with its date pickers, and `--only publish` just Manual Build opened and started, then Publish and Unpublish. `--headed` shows the browser; screenshots of failures go to a temporary folder
 (`--shots <dir>` to choose).
 
-## Running Apex tests: one class at a time
+## Running Apex tests: each class on its own
 
 Run Apex tests with `npm run test:apex` (`node scripts/run-apex-tests.mjs`; add
 `-- --target-org shoresh-test` when the test org is not your default org). It runs each test
@@ -475,7 +477,7 @@ when that check came in (2026-11-25) are pinned at their coverage then in
 `scripts/apex-coverage-floors.json` (rounded down): each must stay at or above its floor. A floor
 may only go up and a class leaves the file once it reaches 90%; the run names any floor that can
 be raised, and a pull request that lowers a floor or adds a class fails (rule CI-2 below). CI
-uses the same script. Add `--class-names A,B` to run only those classes (coverage is
+uses the same script with `--lanes 4`: four classes side by side, and one that fails so is run again alone. Add `--class-names A,B` to run only those classes (coverage is
 then shown, not required).
 
 Why: a queued run (`sf apex run test --test-level RunLocalTests`) counts every test class
