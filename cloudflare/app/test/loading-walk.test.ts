@@ -23,6 +23,7 @@ import {
   type Size
 } from "./chrome.ts";
 import { menuGo } from "./menu-go.ts";
+import { NOT_OPENED, SLOW } from "../page/opening-words.ts";
 
 const DESK: Size = { width: 1440, height: 900 };
 const MIDDLE: Size = { width: 1024, height: 768 };
@@ -48,8 +49,6 @@ function held() {
 const opening = (page: Page) => page.locator("#opening");
 const heading = (page: Page) => opening(page).locator('[data-part="title"]');
 const how = (page: Page) => opening(page).locator('[data-part="how"]');
-const filled = (page: Page): Promise<string | null> =>
-  opening(page).locator('[data-part="filled"]').getAttribute("width");
 const outline = (page: Page) => opening(page).locator('[data-part="outline"]');
 
 describe("a camp opening, walked", () => {
@@ -64,8 +63,8 @@ describe("a camp opening, walked", () => {
         async (page) => {
           await heading(page).getByText("Opening Medium Camp").waitFor();
           // The styles and the app have come, two of three, and the camp's file hasn't.
-          await opening(page)
-            .locator('[data-part="filled"][width="67%"]')
+          await page
+            .locator('#opening-bar [data-part="filled"][width="67%"]')
             .waitFor({ state: "attached" });
           await outline(page).waitFor();
           await page.waitForTimeout(600);
@@ -89,9 +88,7 @@ describe("a camp opening, walked", () => {
       return chrome.walked(
         size,
         async (page) => {
-          await how(page)
-            .getByText("Slow connection. Still trying.")
-            .waitFor({ timeout: 25_000 });
+          await how(page).getByText(SLOW).waitFor({ timeout: 25_000 });
           await opening(page).getByRole("link", { name: "Reload" }).waitFor();
           await heading(page).getByText("Opening Medium Camp").waitFor();
           await picture(page, `loading-slow-connection-${width}`);
@@ -106,7 +103,7 @@ describe("a camp opening, walked", () => {
       chrome.walked(
         size,
         async (page) => {
-          await heading(page).getByText("Shoresh didn't open").waitFor();
+          await heading(page).getByText(NOT_OPENED).waitFor();
           await opening(page).getByRole("link", { name: "Reload" }).waitFor();
           await outline(page).waitFor({ state: "hidden" });
           await picture(page, `loading-did-not-open-${width}`);
@@ -143,7 +140,10 @@ describe("a camp opening, walked", () => {
       async (page) => {
         await opening(page).waitFor();
         await page.waitForTimeout(500);
-        assert.equal(await opening(page).locator("animate").count(), 0);
+        assert.equal(
+          await page.evaluate(() => document.getAnimations().length),
+          0
+        );
         app.letGo();
         await page.locator('c-roots [data-card="weeks"]').waitFor();
       },
@@ -215,6 +215,7 @@ describe("a save on a camp's own site, walked", () => {
         await page.locator('[data-field="name"] input').waitFor();
         assert.equal(await wouldAsk(page), false);
         assert.equal(sent, 1);
+        await season(page);
       },
       {
         at: "",
@@ -288,26 +289,50 @@ describe("a save on a camp's own site, walked", () => {
 /** A camp named, with its first season, by whichever walk came first. */
 async function begun(page: Page): Promise<void> {
   const name = page.locator('[data-id="camp-name"] input');
-  await name.or(page.locator("c-roots")).first().waitFor();
+  await page
+    .locator('[data-id="camp-name"] input, c-roots [data-card="weeks"]')
+    .first()
+    .waitFor();
   if (await name.isVisible()) {
     await name.fill("Maple Grove");
     await page.getByRole("button", { name: /^Create camp/i }).click();
-    await page.locator('[data-field="name"] input').fill("Summer 2026");
-    await page.locator('[data-field="start"] input').fill("2026-06-22");
-    await page.locator('[data-field="end"] input').fill("2026-07-03");
-    await page.getByRole("button", { name: /^Create/ }).click();
-    await page.locator("c-roots").first().waitFor();
+    await season(page);
   }
+}
+
+async function season(page: Page): Promise<void> {
+  await page.locator('[data-field="name"] input').fill("Summer 2026");
+  await page.locator('[data-field="start"] input').fill("2026-06-22");
+  await page.locator('[data-field="end"] input').fill("2026-07-03");
+  await page.getByRole("button", { name: /^Create/ }).click();
+  await page.locator('c-roots [data-card="weeks"]').waitFor();
 }
 
 /** A made-up summer with seats assigned, saved to the camp before the page opens. */
 async function withSeats(): Promise<void> {
   const one = atTheSet(summer(1));
+  const camp = { id: "camp", name: "Maple Grove" };
+  const named = {
+    format: 1,
+    kind: "campNamed",
+    id: "camp",
+    bundle: null,
+    row: camp
+  };
   const reply = await localCamp(server, "camp").send(
     `${server.url}/camp/save`,
-    { method: "POST", body: JSON.stringify(wholeSave(0, one)) }
+    {
+      method: "POST",
+      body: JSON.stringify(
+        wholeSave(0, {
+          ...one,
+          finalized: [...one.finalized, named as (typeof one.finalized)[number]]
+        })
+      )
+    }
   );
-  assert.equal(reply.status, 200, await reply.text());
+  const said = await reply.text();
+  assert.match(said, /"revision"/);
 }
 
 const isOfARun = (route: Route): boolean =>
@@ -315,10 +340,17 @@ const isOfARun = (route: Route): boolean =>
 
 describe("seats still coming, walked", () => {
   const chrome = useChrome(ownCamp);
+  let isFilled = false;
+  /** Once for this camp, by whichever walk comes first. */
+  const filled = async (): Promise<void> => {
+    if (!isFilled) {
+      isFilled = true;
+      await withSeats();
+    }
+  };
 
   it("are grey where they will be, say so when they can't be read, and come on Try Again", () => {
     let mode: "hold" | "fail" | "go" = "go";
-    let filledCamp = false;
     const first = held();
     return chrome.walked(
       DESK,
@@ -343,6 +375,21 @@ describe("seats still coming, walked", () => {
         const again = page.locator('[data-id="board"] [data-id="try-again"]');
         await again.waitFor();
         await picture(page, "loading-seats-not-read-1440");
+        // Clear reads them too: the same words where its table would be, and the same way on.
+        await page
+          .locator('[data-id="build-menu"] > [data-id="button"]:visible')
+          .first()
+          .click();
+        await page.locator('[data-id="clear-open"]').click();
+        const clearAgain = page.locator(
+          '[data-id="clear"] [data-id="try-again"]'
+        );
+        await clearAgain.waitFor();
+        mode = "go";
+        await clearAgain.click();
+        await page.locator('[data-id="clear-table"]').waitFor();
+        await page.keyboard.press("Escape");
+        mode = "fail";
         mode = "go";
         await again.click();
         await page.locator('[data-id="by-offering"]').waitFor();
@@ -351,12 +398,10 @@ describe("seats still coming, walked", () => {
       },
       {
         at: "",
-        allowed: filledCamp ? [] : [/503|Failed to load resource/],
+        // The reads refused on purpose: the board's and then Clear's.
+        allowed: Array.from({ length: 6 }, () => /status of 503/),
         start: async (page) => {
-          if (!filledCamp) {
-            filledCamp = true;
-            await withSeats();
-          }
+          await filled();
           await signedIn(page);
           await page.route("**/camp/read", async (route) => {
             if (!isOfARun(route) || mode === "go") {
@@ -368,6 +413,43 @@ describe("seats still coming, walked", () => {
               return;
             }
             await route.fulfill({ status: 503, body: "gone" });
+          });
+        }
+      }
+    );
+  });
+
+  it("leave Roots' elective picture grey until they come", () => {
+    const first = held();
+    return chrome.walked(
+      DESK,
+      async (page) => {
+        const art = page
+          .locator('c-roots [data-card="electiveSeats"] svg')
+          .first();
+        await page.waitForFunction(
+          () => document.body.dataset["seats"] === "coming"
+        );
+        const seen = (): Promise<string> =>
+          art.evaluate((one) => getComputedStyle(one).opacity);
+        assert.equal(await seen(), "0.25");
+        first.letGo();
+        await page.waitForFunction(
+          () => document.body.dataset["seats"] === undefined
+        );
+        assert.equal(await seen(), "1");
+      },
+      {
+        at: "",
+        start: async (page) => {
+          await filled();
+          await signedIn(page);
+          await page.route("**/camp/read", async (route) => {
+            if (isOfARun(route)) {
+              await first.route(route);
+              return;
+            }
+            await route.continue();
           });
         }
       }

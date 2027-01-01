@@ -458,8 +458,7 @@ describe("what the page is told while a camp in pieces opens", () => {
           ...one.finalized,
           { format: 1, kind: "campNamed", id: "camp", bundle: null, row: camp },
           ...files(0),
-          ...files(1),
-          ...files(2)
+          ...files(1)
         ]
       })
     );
@@ -481,7 +480,10 @@ describe("what the page is told while a camp in pieces opens", () => {
     const shares = told.filter((one) => typeof one === "number");
     assert.ok(shares.length > 1, String(shares));
     assert.ok((shares[0] ?? 1) < 1, String(shares));
-    assert.deepEqual(shares, [...shares].sort((a, b) => a - b));
+    assert.deepEqual(
+      shares,
+      [...shares].sort((a, b) => a - b)
+    );
     assert.equal(shares.at(-1), 1);
     assert.ok(came >= shares.length, String(came));
   });

@@ -111,10 +111,12 @@ describe("a sign-in that ends mid-build", () => {
           at: "",
           campWords,
           start: signInAtStart,
-          // In order: the lost sending and the refused one, what the app logs of the two it couldn't
-          // make, then one refusal for each question.
+          // In order: the lost sending, the page asking who is signed in because a sending failed, the
+          // refused one, what the app logs of the two it couldn't make, then one refusal for each
+          // question.
           allowed: [
             LOST,
+            REFUSED,
             REFUSED,
             LOGGED,
             REFUSED,

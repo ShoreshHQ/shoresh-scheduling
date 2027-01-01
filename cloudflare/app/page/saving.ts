@@ -87,6 +87,8 @@ export function savingOn(page: Document): () => Saving {
       const bar = page.createElement("div");
       bar.className = "saving-bar";
       bar.setAttribute("aria-hidden", "true");
+      // The highlight's own colour: the top of the window is outside the app, where its names are.
+      bar.style.setProperty("--saying-color", "#1f6651");
       page.body.append(bar);
       return {
         at: bar,
@@ -155,9 +157,7 @@ export function savingOn(page: Document): () => Saving {
       shown.at.dataset["sent"] = how;
       shown.at.style.setProperty(
         "--sent",
-        how === "part" && total > 0
-          ? String((loaded ?? 0) / total)
-          : "0"
+        how === "part" && total > 0 ? String((loaded ?? 0) / total) : "0"
       );
     };
     const timer = setTimeout(() => {

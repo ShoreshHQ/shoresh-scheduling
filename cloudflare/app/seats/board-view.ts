@@ -101,6 +101,8 @@ const Drawn = (Base: new () => Screen) =>
         )?.focus();
         void asked.finally(() => {
           this.#isAsking = false;
+          // Nothing it draws from may have changed since the answer came: this has it drawn again.
+          this.reading = true;
           this.reading = comingOf(this.open.state).isWaiting;
         });
       },

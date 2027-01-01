@@ -7,6 +7,7 @@ import {
   came,
   heard,
   isOpening,
+  NOT_OPENED,
   sayItDidntOpen,
   saySlow,
   waitWithoutReload
@@ -18,35 +19,38 @@ const QUIET = 15_000;
 /** The app never started, though the browser has done with every file: one of them failed. */
 const failedIfNotStarted = (): void => {
   if (isOpening() && document.documentElement.dataset["app"] !== "started") {
-    sayItDidntOpen("Shoresh didn't open");
+    sayItDidntOpen(NOT_OPENED);
   }
 };
 
 /** A bar that moves claims no amount: there until the first thing arrives. */
 function showWaiting(): void {
-  const bar = document.querySelector('#opening [data-part="waiting"]');
+  const bar = document.querySelector('#opening-bar [data-part="waiting"]');
   if (bar === null || matchMedia("(prefers-reduced-motion: reduce)").matches) {
     return;
   }
-  const move = document.createElementNS(
-    "http://www.w3.org/2000/svg",
-    "animate"
-  );
-  for (const [name, value] of Object.entries({
-    attributeName: "x",
-    values: "-25%;100%",
-    dur: "1.6s",
-    repeatCount: "indefinite"
-  })) {
-    move.setAttribute(name, value);
-  }
   bar.setAttribute("width", "25%");
-  bar.append(move);
+  // Script, not the page's own markup: an SVG animation waits for every file, and these are the files.
+  bar.animate([{ x: "-25%" }, { x: "100%" }], {
+    duration: 1600,
+    iterations: Infinity
+  });
 }
+
+/** An opening done sooner than this shows no outline, so it doesn't flash. */
+const OUTLINE_AFTER = 300;
 
 if (isOpening()) {
   waitWithoutReload();
   showWaiting();
+  setTimeout(
+    () => {
+      document
+        .querySelector('#opening [data-part="outline"]')
+        ?.removeAttribute("opacity");
+    },
+    Math.max(0, OUTLINE_AFTER - performance.now())
+  );
   heard();
   new PerformanceObserver((list) => {
     for (const entry of list.getEntries() as PerformanceResourceTiming[]) {

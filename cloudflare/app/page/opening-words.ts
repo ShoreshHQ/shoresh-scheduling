@@ -6,7 +6,9 @@
 const box = (): HTMLElement | null => document.getElementById("opening");
 
 const part = (name: string): Element | null =>
-  document.querySelector(`#opening [data-part="${name}"]`);
+  document.querySelector(
+    `#opening [data-part="${name}"], #opening-bar [data-part="${name}"]`
+  );
 
 const say = (name: string, words: string): void => {
   const at = part(name);
@@ -37,10 +39,15 @@ export function sayItDidntOpen(
   say("title", title);
   say("how", why);
   offerReload();
-  // An outline of what is coming says it is still coming.
-  for (const name of ["outline", "bar"]) {
-    part(name)?.setAttribute("display", "none");
-  }
+  // An outline of what is coming says it is still coming: it goes.
+  part("outline")?.setAttribute("display", "none");
+  part("waiting")?.remove();
+  part("filled")?.setAttribute("width", "0");
+  // The words take the middle of the window, as nothing is beside them now.
+  part("words")?.setAttribute("x", "0");
+  part("words")?.setAttribute("width", "100%");
+  // No taller than its words need, so what stands under them is on the screen again.
+  part("words")?.closest("svg")?.setAttribute("height", "calc(100vh - 130px)");
 }
 
 /** Something of the page or the camp came just now. */
@@ -57,6 +64,10 @@ export function heard(): void {
   }
 }
 
+export const SLOW = "Slow connection. Still trying.";
+export const NOT_OPENED = "Shoresh Didn't Open";
+export const CAMP_NOT_OPENED = "Your Camp Didn't Open";
+
 /** Nothing has come for a while, and nothing has failed. */
 export function saySlow(): void {
   const at = box();
@@ -64,7 +75,7 @@ export function saySlow(): void {
     return;
   }
   at.dataset["slow"] = "";
-  say("how", "Slow connection. Still trying.");
+  say("how", SLOW);
   offerReload();
 }
 

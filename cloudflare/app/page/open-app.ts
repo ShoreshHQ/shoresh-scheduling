@@ -18,7 +18,7 @@ import { isSaid, type HowLost, type Keeping } from "../door/shared/kept.ts";
 import { NewerCamp, TooSlow, type Shelf } from "../door/shared/shelf.ts";
 import { menuInARow } from "./menu-row.ts";
 import { placeKeyboardOnRoots } from "./ready.ts";
-import { sayItDidntOpen } from "./opening-words.ts";
+import { CAMP_NOT_OPENED, sayItDidntOpen } from "./opening-words.ts";
 import { rootsSeatsFrom } from "./roots-seats.ts";
 import { leaveOutWhatIsntSo } from "./settings.ts";
 import { showToasts } from "./toast.ts";
@@ -130,6 +130,7 @@ export function openApp(
     opening.then(
       (found) => {
         menuInARow(document);
+        document.getElementById("opening-bar")?.remove();
         document
           .getElementById("opening")
           ?.replaceWith(createElement("c-app", { is: App }));
@@ -138,10 +139,7 @@ export function openApp(
       },
       (error: unknown) => {
         // What the tab keeps is still there, so Reload may well open it.
-        sayItDidntOpen(
-          "Your camp didn't open",
-          whyNot(error, camp, shelf, keeping)
-        );
+        sayItDidntOpen(CAMP_NOT_OPENED, whyNot(error, camp, shelf, keeping));
       }
     );
   });

@@ -727,7 +727,7 @@ export function laidOut(
   for (const { key, name, file } of camps) {
     pages.set(
       `${key}/index.html`,
-      page.replace("CAMP_KEY", key).replace("CAMP_NAME", () => escaped(name))
+      page.replace("CAMP_KEY", key).replaceAll("CAMP_NAME", () => escaped(name))
     );
     kept.set(`camps/${key}.json`, JSON.stringify(file));
   }
