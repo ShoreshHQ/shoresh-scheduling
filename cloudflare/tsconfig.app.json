@@ -3,6 +3,7 @@
   "extends": "./tsconfig.page.json",
   "include": [
     "app/page",
+    "app/ai",
     "app/door",
     "app/core",
     "app/seats",

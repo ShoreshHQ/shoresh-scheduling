@@ -6,6 +6,8 @@ import { refusalFromServer } from "./errors.ts";
 
 export type Sent = Readonly<Record<string, unknown>>;
 export type Door = Readonly<Record<string, (sent: Sent) => Promise<unknown>>>;
+/** Said of anything this copy doesn't answer. */
+export const NOT_HERE_YET = "That isn't here yet.";
 let door: Door = {};
 export function answerWith(answers: Door): void {
   door = answers;
@@ -25,7 +27,7 @@ export function apexCall(name: string): unknown {
     const answer = isAnswered(name) ? door[name] : undefined;
     if (answer === undefined) {
       console.error(`Not answered here yet: ${name}`);
-      throw refusalFromServer("That isn't here yet.", name);
+      throw refusalFromServer(NOT_HERE_YET, name);
     }
     const back = await answer(given as Sent);
     return back === undefined ? undefined : JSON.parse(JSON.stringify(back));

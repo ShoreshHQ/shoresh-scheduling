@@ -1,0 +1,139 @@
+/**
+ * One request of an AI's, start to end (Apex AgentRequest, AgentAskFirst): a read answers what it read; a
+ * change is done and answers a sentence, or is asked about first. What any action is refused for, it is
+ * refused for the same way.
+ */
+import type { CampInTab } from "../door/camp.ts";
+import type { Row } from "../door/here.ts";
+import { opened, type Body, type Opened } from "./opened.ts";
+import { Refused, refusalIn } from "./refused.ts";
+
+export interface Done {
+  readonly message: string;
+  /** What its Undo needs, for the connector to hold. */
+  readonly undo?: Row;
+}
+
+export interface Read {
+  readonly fields: readonly string[];
+  readonly read: (on: Opened, body: Body) => Promise<object>;
+}
+
+export interface Change {
+  /** What it takes, `confirm` aside. */
+  readonly fields: readonly string[];
+  /**
+   * What the person is asked before it is done, and what that was read from, unsaid; null when this takes
+   * nothing away. An action that has this is never run without their Yes to these words.
+   */
+  readonly asks?: (
+    on: Opened,
+    body: Body
+  ) => Promise<{ readonly question: string; readonly state: string } | null>;
+  readonly run: (on: Opened, body: Body) => Promise<Done>;
+}
+
+/** The camp, and another that is as it is now and keeps nothing: what a change is tried on before it is asked. */
+export interface Camps {
+  readonly camp: CampInTab;
+  readonly copy: () => CampInTab;
+}
+
+export interface Answered {
+  readonly status: number;
+  readonly body: object;
+}
+
+const NOT_YET = "Nothing has been done yet.";
+
+/** Every record's fields in one order, so the order they come in never changes the ticket. */
+const inOrder = (value: unknown): string =>
+  JSON.stringify(value, (_key, held: unknown) =>
+    typeof held === "object" && held !== null && !Array.isArray(held)
+      ? Object.fromEntries(
+          Object.entries(held).sort(([a], [b]) => (a < b ? -1 : 1))
+        )
+      : held
+  );
+
+/** What the person's Yes is a Yes to: this address, this request, these words, over the camp as it was read. */
+async function ticketFor(...of: readonly unknown[]): Promise<string> {
+  const print = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(inOrder(of))
+  );
+  return [...new Uint8Array(print).slice(0, 6)]
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+/**
+ * Done, or asked first. Without the Yes to the very question it would ask now, the change is made on a copy:
+ * what that is refused for is said at once (API-1.181), and otherwise the question is asked, again if it
+ * was asked before. With it, it is made on the camp as it is now.
+ */
+async function change(
+  on: Opened,
+  copy: Camps["copy"],
+  api: string,
+  { asks, run }: Change,
+  { confirm, ...body }: Body
+): Promise<Answered> {
+  const asked = (await asks?.(on, body)) ?? null;
+  if (asked === null) {
+    return { status: 200, body: await run(on, body) };
+  }
+  const { question, state } = asked;
+  const ticket = await ticketFor(api, body, question, state);
+  if (confirm === ticket) {
+    return { status: 200, body: await run(on, body) };
+  }
+  await run(opened(copy()), body);
+  const parts = { preview: question, confirm: ticket };
+  return (confirm ?? "") === ""
+    ? { status: 200, body: { message: `${NOT_YET} ${question}`, ...parts } }
+    : {
+        status: 409,
+        body: {
+          message: `Nothing was done: confirm is not the one for this, or something changed since it was shown. Now it would be: ${question}`,
+          ...parts
+        }
+      };
+}
+
+/** Nothing sent is dropped unsaid: done without it, more might be changed than was asked. */
+function refuseUnknown(body: Body, { fields, ...its }: Read | Change): void {
+  const takes = [...fields, ...("asks" in its ? ["confirm"] : [])];
+  const unknown = Object.keys(body).find((name) => !takes.includes(name));
+  if (unknown !== undefined) {
+    throw new Refused(
+      `Shoresh doesn't know the field "${unknown.slice(0, 40)}". The fields are: ${[...fields].sort().join(", ")}.`
+    );
+  }
+}
+
+export async function answer(
+  camps: Camps,
+  api: string,
+  action: Read | Change,
+  body: Body
+): Promise<Answered> {
+  let used: { readonly season?: string } = {};
+  const on = opened(camps.camp, (season) => {
+    used = { season };
+  });
+  try {
+    refuseUnknown(body, action);
+    const { status, body: said } =
+      "read" in action
+        ? { status: 200, body: await action.read(on, body) }
+        : await change(on, camps.copy, api, action, body);
+    return { status, body: { ...used, ...said } };
+  } catch (error) {
+    const why = refusalIn(error);
+    if (why === null) {
+      throw error;
+    }
+    return { status: why.status, body: { ...used, message: why.message } };
+  }
+}

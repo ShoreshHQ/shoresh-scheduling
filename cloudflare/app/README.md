@@ -17,6 +17,9 @@ What Salesforce would supply, and who does here:
 - **Apex calls:** `door/`, one file per family of calls. `door/table.ts` says which file is whose. To
   answer a call, add it to its file. One not answered yet says "That isn't here yet.", and its name is in
   the console.
+- **A person's own AI:** `ai/`, used by tests alone so far: the AI connector's addresses (`connect/`) answered over
+  a camp through the same `door/`. To answer another, give it a file and a line in `ai/place.ts`, and a case
+  and a refusal in `../test/ai-cases.ts`.
 - **The camp:** `door/camp.ts` keeps it in the tab, in the store every camp uses
   (`../../screens/records/camp-in-browser.ts`), which has every rule and refusal. A visitor's camps are the size of
   real ones, about 150 and 300 campers a week for 8 weeks: a short table each (`camps/small.ts`,
