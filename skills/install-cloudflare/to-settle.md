@@ -9,7 +9,24 @@ Nothing on a computer can answer these. Try each on the real account and write d
 5. After a change of address in the dashboard ([SKILL.md](SKILL.md), "A new address"), are the records
    there, and does the next update leave the new address as it is?
 
-Also: how a sign-in ends (step 7).
+## Signing in
+
+- How a sign-in ends, with both clocks short ([sign-in.md](sign-in.md), "To see a sign-in end"): is a
+  half-made change kept, and saved once?
+- Renewal: when only the application's session runs out, is a save made at once, or does the page ask
+  to sign in again? Does a reload need a code?
+- Sign Out: which Cloudflare page shows, is a code asked for next time, and are other tabs and
+  browsers signed out too?
+- The issuer: is Access's token from exactly the address in `ACCESS_TEAM_DOMAIN`? If not, nobody gets
+  in and the Worker's log says `Refused: from another team`.
+- Signing in twice: the same person in two browsers, and with a capital letter in the email, is one
+  person who sees the same camp.
+
+## Size
+
+- A large camp: how long it takes to save and to open, and whether the free plan's processor time or
+  memory ever stops it.
+- The largest row Cloudflare takes: its page says 8 MB, and it was 2 MB before. Which is it?
 
 ## From bringing records back
 

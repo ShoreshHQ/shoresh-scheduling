@@ -15,8 +15,12 @@ usage="run 'sh take-down.sh $name', and add 'go <code>' only after the person's 
 { [ $# -eq 1 ] || { [ $# -eq 3 ] && [ "$2" = go ] && [ -n "$3" ]; }; } && [ "$1" = "$name" ] || stop "those aren't words this knows." "$usage"
 check_settings
 look_at_account
+# Only the Worker is looked at: wrangler can't list what records are left, and an address asked right
+# after a delete may be answered from memory.
+unlooked="Not checked: the camp's records (Durable Objects), the address's DNS record and certificate, and the sign-in's application and policy. Look at each by hand (remove.md, 'After deleting')."
 if [ "$worker" = none ]; then
-  echo "DONE: the account $account_name has no Worker called $name, so there is nothing to take down."
+  echo "DONE: the account $account_name has no Worker called $name, so there is no Worker to take down."
+  echo "$unlooked"
   exit 0
 fi
 
@@ -39,4 +43,5 @@ wrangle looking delete --name "$name"
 after="the delete"
 look_at_account
 [ "$worker" = none ] || stop "the Worker is still there: it was not deleted." "the person looks in the Cloudflare dashboard at why, then run this again without 'go'."
-echo "DONE: deleted. Next: the person does what remove.md says under 'After deleting'."
+echo "DONE: deleted. The Worker $name is gone."
+echo "$unlooked"

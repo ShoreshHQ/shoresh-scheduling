@@ -4,9 +4,10 @@
 #
 #   sh check-camp.sh <address> [commit]   with a commit, it also proves which version answered
 #
-# Ends 0: every address sends a stranger to Cloudflare's sign-in. 2: a stranger is refused, but not
-# sent to the sign-in (the person still has it to set up), or the version asked about can't be seen
-# from outside the sign-in. 1: a stranger got something, another version answered, or it can't be told.
+# Ends 0: every address sends a stranger to Cloudflare's sign-in, which says nothing about what is
+# behind it. 2: a stranger is refused, but not sent to the sign-in (the person still has it to set
+# up), or the version asked about can't be seen from outside the sign-in. 1: a stranger got something,
+# another version answered, or it can't be told.
 set -u
 # Its own names, cleared: one the person's shell had exported would be handed on to what it starts.
 unset address commit bad open answered unread readable major minor format what url got code \
@@ -105,7 +106,7 @@ case "$plain" in
   *) echo "ok    plain http: nothing handed out" ;;
 esac
 
-[ "$bad" -eq 0 ] || stop "a stranger was answered, another version answered, or it can't be told (FAIL above)." "shut it (remove.md) and tell the person; a new address may just need a few minutes."
+[ "$bad" -eq 0 ] || stop "a stranger was answered, another version answered, or it can't be told (FAIL above)." "if the only FAIL lines say 'no answer', wait up to 30 minutes and check again; if it still fails, or anything else failed, shut the site as remove.md says and tell the person."
 [ "$unread" -eq 0 ] || echo "NEEDS YOU: this computer's curl is too old to read which version answered (7.84 is needed). Next: run this on one with a newer curl." >&2
 if [ "$open" -ne 0 ]; then
   [ "$answered" -eq 0 ] || echo "ok    version: commit $commit answered"
@@ -118,3 +119,4 @@ if [ -n "$commit" ]; then
   exit 2
 fi
 echo "DONE: every address sends a stranger to the sign-in."
+echo "Not seen: Shoresh's own settings behind the sign-in, who the sign-in lets in, and whether anyone gets in at all. Next: the person opens https://$address/ in a private window and signs in."
