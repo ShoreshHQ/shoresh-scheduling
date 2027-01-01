@@ -96,7 +96,11 @@ describe("the app on a camp's own site, walked", () => {
           await page.reload();
           await page.locator(BUILT_CELL).first().waitFor();
           // As when the person comes back to the page: a day limit is looked at then too (tab.ts).
-          await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+          // And the camp is asked whether someone else saved it meanwhile (two people, one camp).
+          await Promise.all([
+            page.waitForRequest(/\/camp\/read$/),
+            page.evaluate(() => window.dispatchEvent(new Event("focus")))
+          ]);
           await page.waitForTimeout(1200);
           assert.deepEqual(
             await page.locator(BUILT_CELL).allInnerTexts(),

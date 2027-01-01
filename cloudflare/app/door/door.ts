@@ -3,6 +3,7 @@
  * of calls has a file of its own, and table.ts says which file is whose. A call nobody answers yet
  * is refused (calls.ts), never answered with something made up.
  */
+import { isSafeAgain } from "./shared/again.ts";
 import type { Door } from "./shared/calls.ts";
 import type { CampInTab } from "./shared/camp.ts";
 import { hereIn, type Here, type Row, type Wholes } from "./shared/here.ts";
@@ -76,7 +77,7 @@ export function doorOver(
   return Object.fromEntries(
     Object.entries(answers).map(([name, answer]) => [
       name,
-      (sent) => camp.whole(() => answer(sent))
+      (sent) => camp.whole(() => answer(sent), isSafeAgain(name, sent))
     ])
   );
 }

@@ -75,7 +75,7 @@ describe("an AI on a camp of its own", () => {
     ]);
   });
 
-  it("keeps nothing over what someone else saved first, and says so", async () => {
+  it("takes in what someone else saved first, and makes the change beside theirs", async () => {
     const { ai, begin, open, heldThere } = await campOn("ai-second");
     await begin();
     await (
@@ -90,9 +90,15 @@ describe("an AI on a camp of its own", () => {
       all: () => []
     });
     const theirs = await heldThere();
-    const { said } = await ai.does("change_schedule_cell", PUT_ARCHERY);
-    assert.equal(ai.answers.at(-1)?.status, 409, said);
-    assert.deepEqual(different(theirs, await heldThere()), []);
+    const { said, isRefused } = await ai.does(
+      "change_schedule_cell",
+      PUT_ARCHERY
+    );
+    assert.equal(isRefused, false, said);
+    const { group, day, time, was: had, activity } = PUT_ARCHERY;
+    assert.deepEqual(different(theirs, await heldThere()), [
+      `${group} · ${day} · ${time}: ${had} → ${activity}`
+    ]);
   });
 
   it("reads the camp again first, after a save on the same page got no answer", async () => {

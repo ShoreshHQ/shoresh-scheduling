@@ -34,7 +34,9 @@ camp's program "keeps the records and checks what is saved". Cloudflare's free p
 - Someone signed in and let in could, with a page of their own making or through a mistake in ours, save a
   well-formed row that breaks a rule (two groups in one place, a camper in a full seat). The server will keep
   it. They could as easily do it by hand, having the same rights.
-- Two people saving at once: the second is refused and must read again. Anything finer comes later.
+- Two people saving at once: the server refuses the second. Its page reads the camp again by itself and,
+  where the action holds each change to what the person saw (`cloudflare/app/door/shared/again.ts`), does it
+  again; otherwise the person is told it wasn't saved, and it works the next time. The read is the whole camp.
 - An archived season is refused by the app, not the server; a page that hasn't seen the archive is stale,
   and its save is refused for that.
 - A delete of a seat or choice the server doesn't hold refuses the whole save. A page that joins several

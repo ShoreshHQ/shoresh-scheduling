@@ -70,13 +70,15 @@ async function ticketFor(...of: readonly unknown[]): Promise<string> {
  * meanwhile, it starts again once, and asks again when the question is another.
  */
 async function change(
-  copy: Camps["copy"],
+  { camp: kept, copy }: Camps,
   uses: Opened["uses"],
   api: string,
   { asks, run }: Change,
   { confirm, ...body }: Body
 ): Promise<Answered> {
   for (let tries = 0; tries < 2; tries += 1) {
+    // Someone else's save came first: theirs is taken before another copy is made (kept.ts).
+    await kept.whole(() => Promise.resolve());
     const { camp, keep } = await copy();
     const on = opened(camp, uses);
     const asked = (await asks?.(on, body)) ?? null;
@@ -126,23 +128,25 @@ function refuseUnknown(body: Body, { fields, ...its }: Read | Change): void {
 
 /** Null when no answer came from where the camp is kept, so whether it was done can't be told. */
 export async function answer(
-  { camp, copy }: Camps,
+  camps: Camps,
   api: string,
   action: Read | Change,
   body: Body
 ): Promise<Answered | null> {
+  const { camp } = camps;
   let used: { readonly season?: string } = {};
   const uses = (season: string): void => {
     used = { season };
   };
   try {
     refuseUnknown(body, action);
-    // After a save here that got no answer, the camp is read again before anything is said of it (kept.ts).
+    // After a save here that got no answer, or one refused for someone else's, the camp is read again
+    // before anything is said of it (kept.ts).
     await camp.whole(() => Promise.resolve());
     const { status, body: said } =
       "read" in action
         ? { status: 200, body: await action.read(opened(camp, uses), body) }
-        : await change(copy, uses, api, action, body);
+        : await change(camps, uses, api, action, body);
     return { status, body: { ...used, ...said } };
   } catch (error) {
     const why = whyNot(error);

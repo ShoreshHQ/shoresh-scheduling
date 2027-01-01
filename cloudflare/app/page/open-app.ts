@@ -104,6 +104,22 @@ export function openApp(
   });
   dragByTouch(document);
   showToasts(document);
+  // Back on this page, from another tab or window: someone else may have saved meanwhile.
+  let looking: Promise<void> | null = null;
+  const look = (): void => {
+    if (document.visibilityState !== "visible") {
+      return;
+    }
+    looking ??= (shelf?.look?.() ?? Promise.resolve())
+      .then(() => camp?.whole(() => Promise.resolve()))
+      // Whatever is done next says why the camp can't be read.
+      .catch(() => undefined)
+      .finally(() => {
+        looking = null;
+      });
+  };
+  addEventListener("focus", look);
+  document.addEventListener("visibilitychange", look);
   return new Promise((drawn) => {
     opening.then(
       (found) => {

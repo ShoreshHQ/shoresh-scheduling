@@ -46,6 +46,9 @@ export interface Shelf {
   put(key: string, value: unknown): Promise<void>;
 }
 
+/** Counts a restored week's revisions from, in seconds: later than any a page reached by saving. */
+const REVISIONS_FROM = Date.UTC(2026, 0, 1);
+
 const REVERSES = "reverses";
 /** How many are kept: none is of use after 30 days, and nobody goes back this often. */
 const MOST_KEPT = 50;
@@ -180,6 +183,17 @@ export class WayBack {
     this.#storage.transactionSync(() => {
       sql.exec(`UPDATE "season" SET "revision" = ?`, crypto.randomUUID());
       sql.exec(`UPDATE "schedule" SET "revision" = ?`, crypto.randomUUID());
+      // And on the camp kept whole: a page takes the restored camp in and goes on (door/web-shelf.ts),
+      // so a week it saw must not have the same number again.
+      sql.exec(
+        `UPDATE "keptSeason" SET "kept" = json_set("kept", '$.revision', ?)`,
+        crypto.randomUUID()
+      );
+      sql.exec(
+        `UPDATE "keptWeek" SET "kept" =
+           json_set("kept", '$.rev', max(json_extract("kept", '$.rev') + 1, ?))`,
+        Math.floor((now.getTime() - REVISIONS_FROM) / 1000)
+      );
       sql.exec(
         `INSERT INTO "keptCamp"
            ("one", "revision", "nextPlace", "format", "words", "done", "savedBy", "savedAt")

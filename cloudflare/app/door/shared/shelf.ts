@@ -46,11 +46,13 @@ export interface Shelf {
   /** Answers once it is written, all of it; else throws, and nothing of it is. One at a time. */
   readonly keep: (save: Save) => Promise<void>;
   /**
-   * Only where a save can go unanswered. Null unless one did and the camp hasn't been read since; then
-   * the camp as it is there now, which is taken before anything else is done with it. Rejects, in words
-   * a screen shows, while it can't be read.
+   * Only where the camp is kept elsewhere. Null unless a save went unanswered, or someone else's save is
+   * known of, and the camp hasn't been read since; then the camp as it is there now, which is taken
+   * before anything else is done with it. Rejects, in words a screen shows, while it can't be read.
    */
   readonly readAgain?: () => Promise<Pick<Shelf, "had" | "isLost">> | null;
+  /** Finds out whether someone else saved the camp; if so `readAgain` then gives theirs. Never rejects. */
+  readonly look?: () => Promise<void>;
   /** Takes away all that was kept here. */
   readonly clear: () => Promise<void>;
 }

@@ -9,7 +9,8 @@
  *
  * A change is here at once, so the next one starts from it, and is written after. So whoever answers
  * a screen does its work in `whole`, which answers only once all of it is written. After a save that may
- * or may not have been done, `whole` first takes the camp as its shelf reads it again.
+ * or may not have been done, or one refused for someone else's, `whole` first takes the camp as its
+ * shelf reads it again.
  */
 import {
   campWord,
@@ -166,6 +167,9 @@ const NOTHING: Held = { camp: null, made: new Map() };
 const byKey = (rows: readonly KeptRow[]): Map<string, KeptRow> =>
   new Map(rows.map((one) => [keyOf(one), one]));
 
+/** How often work is done in all while someone else's save keeps coming first. */
+const TRIES = 3;
+
 /** Why what a tab kept isn't used: it can't be read, or the camp's own file was updated since. */
 export type HowLost = "unread" | "updated";
 
@@ -188,8 +192,11 @@ export class KeptInTab {
   #saves = 0;
   /** How many writes failed: what was to be written after one goes with it. */
   #failed = 0;
-  /** The answers being worked on, each with why it can't stand once a write failed under it. */
-  readonly #under = new Set<{ why: FromServer | null }>();
+  /**
+   * The answers being worked on, each with why it can't stand once a write failed under it, and
+   * whether anything was written while it was worked on.
+   */
+  readonly #under = new Set<{ why: FromServer | null; hasWritten: boolean }>();
   #howLost: HowLost | null = null;
   /** The camp being read again; null when it isn't. */
   #reading: Promise<void> | null = null;
@@ -350,9 +357,15 @@ export class KeptInTab {
     );
   }
 
-  /** Null unless a save may or may not have been done: then the camp as it is there now is taken. */
+  /**
+   * Null unless the shelf has a newer camp than this: then it is taken. Never under work that can still
+   * keep, which would put what it was made from over what is taken.
+   */
   #readAgain(): Promise<void> | null {
-    if (this.#reading === null) {
+    if (
+      this.#reading === null &&
+      [...this.#under].every(({ why }) => why !== null)
+    ) {
       const read = this.#shelf.readAgain?.() ?? null;
       if (read !== null) {
         this.#reading = read
@@ -372,14 +385,47 @@ export class KeptInTab {
   /**
    * Does what answers a screen, and gives the answer once all that is kept by then is written. When a
    * write failed meanwhile it refuses instead, even one that only read: it may have read what is gone.
+   *
+   * `isSafeAgain`: work that may be done over on a newer camp (again.ts). When someone else's save came
+   * first, theirs is taken and it is done again, unless anything of it was already written.
    */
-  async whole<T>(work: () => Promise<T>): Promise<T> {
+  async whole<T>(work: () => Promise<T>, isSafeAgain = false): Promise<T> {
+    for (let tries = 1; ; tries += 1) {
+      const done = await this.#once(work);
+      if ("answer" in done) {
+        return done.answer;
+      }
+      const { error, mine } = done;
+      if (
+        !isSafeAgain ||
+        tries === TRIES ||
+        mine.hasWritten ||
+        mine.why?.kind !== "changedSince"
+      ) {
+        throw error;
+      }
+    }
+  }
+
+  async #once<T>(work: () => Promise<T>): Promise<
+    | { readonly answer: T }
+    | {
+        readonly error: unknown;
+        readonly mine: {
+          readonly why: FromServer | null;
+          readonly hasWritten: boolean;
+        };
+      }
+  > {
     const reading = this.#readAgain();
     if (reading !== null) {
       await reading;
     }
     this.#refuseIfStopped();
-    const mine: { why: FromServer | null } = { why: null };
+    const mine: { why: FromServer | null; hasWritten: boolean } = {
+      why: null,
+      hasWritten: false
+    };
     this.#under.add(mine);
     try {
       const answer = await work();
@@ -387,7 +433,9 @@ export class KeptInTab {
       if (mine.why !== null) {
         throw mine.why;
       }
-      return answer;
+      return { answer };
+    } catch (error) {
+      return { error, mine };
     } finally {
       this.#under.delete(mine);
     }
@@ -403,6 +451,9 @@ export class KeptInTab {
         file: this.#file
       });
       this.#written = next;
+      for (const one of this.#under) {
+        one.hasWritten = true;
+      }
     } catch (error) {
       const why = notKept(error);
       for (const one of this.#under) {
