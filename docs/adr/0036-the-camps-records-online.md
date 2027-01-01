@@ -29,6 +29,22 @@ camp's program "keeps the records and checks what is saved". Cloudflare's free p
    doesn't move between runs; a page that did that would have to delete it in an earlier save (both in one
    save is refused as sent twice).
 
+## Why a Durable Object and not D1
+
+Greg asked, and accepted this on 2027-01-01. Cloudflare's other database, D1, is SQLite too. On the free plan, by
+Cloudflare's pages that day:
+
+|                      | The camp's object                                                                                                                                                    | D1                                                                                                                                    |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Room                 | [5 GB for the account](https://developers.cloudflare.com/durable-objects/platform/limits/); for one object the same page says 1 GB in one place and 10 GB in another | [500 MB a database](https://developers.cloudflare.com/d1/platform/limits/), and 5 GB for the account                                  |
+| Put back to any time | [the last 30 days](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/)                                                                        | [the last 7 days](https://developers.cloudflare.com/d1/platform/limits/)                                                              |
+| Saves at once        | our code looks at the revision, decides and writes with nothing in between                                                                                           | [one query at a time](https://developers.cloudflare.com/d1/platform/limits/), so another save can come between our look and our write |
+
+The last is what choice 4 rests on. D1 would need every check written into the SQL of one batch.
+
+After the online rehearsal shows real speeds, the browser will load only what the current summer needs (Greg,
+2027-01-01). Until then it loads the whole camp.
+
 ## What follows
 
 - Someone signed in and let in could, with a page of their own making or through a mistake in ours, save a
