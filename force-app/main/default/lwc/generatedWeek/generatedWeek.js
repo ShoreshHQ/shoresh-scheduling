@@ -4,7 +4,7 @@ import saveSlots from "@salesforce/apex/GeneratedScheduleController.saveSlots";
 import setLocksOnServer from "@salesforce/apex/GeneratedScheduleController.setLocks";
 import addActivityOnServer from "@salesforce/apex/GeneratedScheduleController.addActivity";
 import removeAddedOnServer from "@salesforce/apex/AddedActivityController.removeFromGenerated";
-import { reasonOf } from "c/errors";
+import { answerIfDone, reasonOf } from "c/errors";
 import { notesText, readNotes } from "c/engine";
 import { LOCKED } from "c/scheduleViews";
 import { loadedOf, lockFor, locksOf, saveRequestOf } from "./build";
@@ -57,6 +57,14 @@ export async function loadWeek(programId, weekId) {
 }
 
 /**
+ * Whether notes were sent with a week (sent) and the week as kept has none (kept: the server's
+ * engineNotes, from its reply or a read again): Why then has no reasons for it (GEN-10.11).
+ */
+export function notesDropped(sent, kept) {
+  return !!sent && !kept;
+}
+
+/**
  * Saves the week the engine built (its result's days) over what was loaded, with what the engine
  * said about it (engineNotes: notesOf of its result; null for Start over, which builds nothing).
  * Resolves to one of
@@ -97,7 +105,7 @@ export async function saveWeek(
     revision: result.revision,
     versionId: result.versionId || null,
     published: result.published || null,
-    notesDropped: !!engineNotes && !result.engineNotes,
+    notesDropped: notesDropped(engineNotes, result.engineNotes),
     // The week to go on with: what was built, at the new revision, with the locks the server
     // kept (none after Start over), replaced together.
     loaded: {
@@ -206,7 +214,7 @@ export async function saveEdits(loaded, edits, engineNotes) {
  * ManualBuildController's ActivityOption), or rejects with the server's reason.
  */
 export function addActivity({ scheduleId, name }) {
-  return addActivityOnServer({ scheduleId, name });
+  return addActivityOnServer({ scheduleId, name }).catch(answerIfDone);
 }
 
 /** Undo of "Add <name>": the activity taken off again while unused (LOCK-5.5); whether it was. */

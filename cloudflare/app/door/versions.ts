@@ -8,7 +8,7 @@ import {
   NOT_FOUND,
   type Screen
 } from "./shared/drafts.ts";
-import { refusalFromServer } from "./shared/errors.ts";
+import { refusalFromServer, shownAfter } from "./shared/errors.ts";
 import type { Here, Row } from "./shared/here.ts";
 import { CHANGED_SINCE, openManualDraft } from "./week/manual-draft.ts";
 import { openSchedule, versionRow } from "./published/open-schedule.ts";
@@ -148,13 +148,17 @@ export const versions = (here: Here): Family => {
       "RainyDayController.keepGeneratedWeek": generated.keepAsItIs,
       "RainyDayController.keepManualWeek": manual.keepAsItIs,
       "ManualBuildController.restoreVersion": async (sent) => {
-        const isRestored = await manual.restore(sent);
-        const draft = keptSchedules(here).find(
-          ({ id }) => id === sent["scheduleId"]
-        );
-        return isRestored && draft !== undefined
-          ? openManualDraft(here, draft)
-          : CHANGED_SINCE;
+        if (!(await manual.restore(sent))) {
+          return CHANGED_SINCE;
+        }
+        return shownAfter(undefined, async () => {
+          const draft = keptSchedules(here).find(
+            ({ id }) => id === sent["scheduleId"]
+          );
+          return draft === undefined
+            ? CHANGED_SINCE
+            : openManualDraft(here, draft);
+        });
       },
       "ManualBuildController.deleteVersion": manual.deleteVersion,
       "ManualBuildController.previewPublish": manual.previewPublish,

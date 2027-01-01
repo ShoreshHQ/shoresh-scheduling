@@ -314,6 +314,20 @@ describe("CORE-6.40: another special schedule opens once this one is settled", (
     expectGala(element);
   });
 
+  it("CORE-6.25: an add done but not read back is placed all the same", async () => {
+    const { element } = await render();
+    addActivity.mockRejectedValueOnce({
+      doneUnshown: true,
+      cause: new Error("The read failed."),
+      answer: { ...RELAY, id: "a9", name: "Archery" }
+    });
+    saveCells.mockResolvedValue(savedWar(["2,", ","]));
+    await typeIn(element, "0-0", "Archery");
+    await flush();
+    expect(saveCells).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(saveCells.mock.calls[0][0])).toContain("a9");
+  });
+
   it("asked back before it was let go, it never left", async () => {
     const { element } = await render();
     const save = later();

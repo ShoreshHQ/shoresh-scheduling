@@ -14,8 +14,10 @@ import {
 import {
   refusalFromServer,
   refuseTheRest,
-  type FromServer
+  type FromServer,
+  shownAfter
 } from "../shared/errors.ts";
+import type { DoneUnshown } from "../../../../screens/records/failure.ts";
 import type { Here, Row } from "../shared/here.ts";
 import { openManualDraft } from "./manual-draft.ts";
 import { namedTogether } from "./manual-start.ts";
@@ -154,7 +156,10 @@ async function save(
 }
 
 /** Makes the changes chosen, by their keys; nothing when the week or a chosen change is no longer as shown. */
-export async function updateToMatchSetup(here: Here, sent: Sent): Promise<Row> {
+export async function updateToMatchSetup(
+  here: Here,
+  sent: Sent
+): Promise<Row | DoneUnshown> {
   refuseTheRest(sent, ["scheduleId", "ask"]);
   const ask = (sent["ask"] ?? {}) as Sent;
   refuseTheRest(ask, ["keys", "seenRevisions", "versionKept"]);
@@ -200,11 +205,13 @@ export async function updateToMatchSetup(here: Here, sent: Sent): Promise<Row> {
   if (!isSaved) {
     return refused("changedSince");
   }
-  const now = keptSchedules(here).find(({ id }) => id === draft.id);
-  return {
-    refused: null,
-    // Generated Schedule's screen reads its week again.
-    view: now === undefined ? null : await openManualDraft(here, now),
-    kept
-  };
+  return shownAfter(undefined, async () => {
+    const now = keptSchedules(here).find(({ id }) => id === draft.id);
+    return {
+      refused: null,
+      kept,
+      // Generated Schedule's screen reads its week again.
+      view: now === undefined ? null : await openManualDraft(here, now)
+    };
+  });
 }

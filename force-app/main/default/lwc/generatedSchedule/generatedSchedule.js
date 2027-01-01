@@ -3,6 +3,7 @@ import { BuildScreen } from "c/buildScreen";
 import { BuildWeek, runsRefused, runsSaved } from "c/buildWeek";
 import { doneButUnshown, failed, saveFailed } from "c/errors";
 import { savingNow } from "c/savingNow";
+import { sendSave } from "c/saveSender";
 import { notesWithout, whyOf } from "c/engine";
 import {
   ACTION,
@@ -14,6 +15,7 @@ import {
   removeAddedActivity,
   builtWeekOf,
   loadWeek,
+  notesDropped,
   saveEdits,
   saveWeek,
   setLocks
@@ -344,6 +346,26 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
     if (this.focusOn && !this.publishDisabled) {
       this.focusBack();
     }
+    this.placeFocus();
+  }
+
+  /** This week still shown, with no build or Lock started since. */
+  isStill(week) {
+    return week === this.loadedFor && !this.busy && !this.locking;
+  }
+
+  /** Focus after a read that may have drawn already, so no redraw can be waited for: only if it was
+   *  lost, never from where the director has put it meanwhile. */
+  focusAfterRead(where) {
+    Promise.resolve().then(() => {
+      if (this.focusIsLost()) {
+        this.focusAfterRender = where;
+        this.placeFocus();
+      }
+    });
+  }
+
+  placeFocus() {
     if (!this.focusAfterRender) {
       return;
     }
@@ -896,7 +918,7 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
     // window) is set aside when it answers, so it can't put back the week this replaces.
     this.loadTicket += 1;
     this.weekTicket += 1;
-    const ticket = this.loadTicket;
+    let ticket = this.loadTicket;
     this.reading = false;
     this.loading = false;
     const loaded = this.loaded;
@@ -991,22 +1013,47 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
       }
       // What the engine said about the week it built, kept with it for the Why list.
       sent = true;
-      const saved = await savingNow(
-        this,
-        saveWeek(loaded, {
-          action,
-          option,
-          days,
-          engineNotes: built ? built.notes : null
-        }),
+      const saved = await this.sendWeek(
+        () =>
+          savingNow(
+            this,
+            saveWeek(loaded, {
+              action,
+              option,
+              days,
+              engineNotes: built ? built.notes : null
+            }),
+            {
+              work: `${action} ${week}`,
+              done: () =>
+                this.runDoneText(action, option) ||
+                "The open cells were filled.",
+              failed: (e) => saveFailed(notRun, e),
+              refused: (answer) => notSavedText(notRun, answer)
+            }
+          ),
+        notRun,
+        ticket,
         {
-          work: `${action} ${week}`,
-          done: () =>
-            this.runDoneText(action, option) || "The open cells were filled.",
-          failed: (e) => saveFailed(notRun, e),
-          refused: (answer) => notSavedText(notRun, answer)
+          whenDone: () => this.tellSchedulesChanged(!loaded.scheduleId, week),
+          // Rebuild and Start over offer Undo from their own reply: with none, Done but not shown.
+          needsAnswer: UNDOABLE.has(action),
+          notesSent: built ? built.notes : null
         }
       );
+      if (!saved) {
+        // No answer, or done and not read: where the read that followed took the ticket, the
+        // finally below is passed over, so the same week's cursor goes back here (CORE-6.43).
+        if (ticket !== this.loadTicket && this.isStill(week)) {
+          this.showSavedOption();
+          this.focusAfterRead({ selector: this.focusAfterRun(action) });
+        }
+        return;
+      }
+      // Done but not shown, then read again: a saved one, on the week its read showed.
+      if (saved.reread) {
+        ticket = saved.reread;
+      }
       if (ticket !== this.loadTicket) {
         // Saved, though the screen has moved on: the other screens still show it (WEEK-6.7).
         if (saved.status === SAVED) {
@@ -1063,14 +1110,9 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
             .filter(Boolean)
             .join(" ")
         );
-      } else if (saved.status === CONFLICT) {
-        // The box is an alert: it is read out once, there.
-        this.conflict = { message: statementOf(saved.message) };
       } else {
-        this.error = saveFailed(
-          this.runFailedText(action, option),
-          saved.error
-        );
+        // Someone else's change came first. The box is an alert: it is read out once, there.
+        this.conflict = { message: statementOf(saved.message) };
       }
     } catch (e) {
       if (ticket === this.loadTicket) {
@@ -1374,26 +1416,153 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
     }
   }
 
+  /**
+   * A save of the week, through the one sender (CORE-6.44): send() gives the data module's answer.
+   * Saved, or someone else's change came first: that answer. Otherwise null, said here: done but
+   * not shown reads the week again once and keeps the Done line while it can't; no answer says
+   * Shoresh can't tell (CORE-6.25) and reads it again too; a refusal says what didn't happen.
+   * Done but not shown and read again on the same week, it is a saved one: the answer is the week
+   * as read, with reread, the read's ticket, for the caller to go on with.
+   * whenDone(): what a done save tells beyond this screen, heard for done but not shown too. What
+   * a failed read leaves said is only said while the same week is shown.
+   */
+  async sendWeek(
+    send,
+    notDone,
+    ticket,
+    { whenDone = () => {}, needsAnswer = false, notesSent = null } = {}
+  ) {
+    let answer = null;
+    // The week as read again after a kept save: what the screen goes on from, never the raw reply.
+    let reread = null;
+    const here = () => ticket === this.loadTicket;
+    // The read again takes a new ticket: after it, only the same week shown counts.
+    const week = this.loadedFor;
+    const sameWeek = () => this.loadedFor === week;
+    const said =
+      (words) =>
+      async ({ read }) => {
+        if (here()) {
+          this.error = words;
+        }
+        // A failed read says the week couldn't be opened: what happened to the save stays said.
+        if (read && !(await read).ok && sameWeek()) {
+          this.error = words;
+        }
+      };
+    await sendSave(
+      {
+        save: async () => {
+          const result = await send();
+          if (result.status !== SAVED && result.status !== CONFLICT) {
+            throw result.error;
+          }
+          return result;
+        },
+        answerShows: true,
+        needsAnswer,
+        readAgain: async () => {
+          if (!(await this.load(true))) {
+            throw new Error("The week couldn't be read again.");
+          }
+          if (!sameWeek()) {
+            throw new Error("Another week is shown now.");
+          }
+          reread = {
+            status: SAVED,
+            scheduleId: this.loaded.scheduleId,
+            revision: this.loaded.revision,
+            loaded: this.loaded,
+            published: this.publishState,
+            // As saveWeek says it: notes sent, and the week as kept has none.
+            notesDropped: notesDropped(notesSent, this.loaded.engineNotes),
+            reread: this.loadTicket
+          };
+          return reread;
+        },
+        fallback: {
+          notDone,
+          show: (words) => {
+            if (sameWeek()) {
+              this.error = words;
+            }
+          }
+        }
+      },
+      {
+        saved: (result) => {
+          if (!reread || result === reread) {
+            answer = result;
+            return;
+          }
+          // Read again: the week as read, with only what the save's own reply alone holds: the
+          // version kept first, for Undo. None when the week read isn't at the revision saved:
+          // someone wrote since, and Undo would lay the old week over theirs.
+          const isWrittenSince =
+            !!result &&
+            !!result.revision &&
+            result.revision !== reread.revision;
+          answer = {
+            ...reread,
+            versionId: (!isWrittenSince && result && result.versionId) || null
+          };
+        },
+        doneUnshown: async ({ error, read }) => {
+          if (here()) {
+            this.error = null;
+          }
+          // Done: the other screens hear it, as after a save shown (WEEK-6.7).
+          whenDone();
+          if (!(await read).ok && sameWeek()) {
+            this.error = doneButUnshown(error);
+          }
+        },
+        cantTell: ({ error, read }) =>
+          said(saveFailed(notDone, error, { sent: true }))({ read }),
+        refused: ({ error }) => said(saveFailed(notDone, error))({})
+      }
+    );
+    return answer;
+  }
+
   /** Lock or Unlock what the menu named, on the server, then show the week as saved. */
   async handleLockSelect(event) {
     const choice = this.lockMenu.find((c) => c.value === event.detail.value);
     if (!choice || this.lockDisabled) {
       return;
     }
-    const ticket = this.loadTicket;
+    let ticket = this.loadTicket;
     const loaded = this.loaded;
+    const week = this.loadedFor;
     this.locking = true;
     this.error = null;
     this.errorFromRead = false;
     try {
       const notLocked = this.lockFailedText(choice);
-      const result = await savingNow(this, setLocks(loaded, [choice.change]), {
-        work: choice.keys.map((key) => `lock ${this.weekKey} ${key}`),
-        done: () => lockedText(choice),
-        failed: (e) => saveFailed(notLocked, e),
-        refused: (answer) => notSavedText(notLocked, answer)
-      });
+      const result = await this.sendWeek(
+        () =>
+          savingNow(this, setLocks(loaded, [choice.change]), {
+            work: choice.keys.map((key) => `lock ${this.weekKey} ${key}`),
+            done: () => lockedText(choice),
+            failed: (e) => saveFailed(notLocked, e),
+            refused: (answer) => notSavedText(notLocked, answer)
+          }),
+        notLocked,
+        ticket
+      );
+      // Done but not shown, then read again: a saved one, on the week its read showed.
+      if (result && result.reread) {
+        ticket = result.reread;
+      }
       if (ticket !== this.loadTicket) {
+        // No answer, or done and not read: the read that followed took the ticket (CORE-6.43).
+        if (!result && this.isStill(week)) {
+          this.focusAfterRead({ editMenu: true });
+        }
+        return;
+      }
+      if (!result) {
+        this.focusAfterRender = { editMenu: true };
         return;
       }
       if (result.status === SAVED) {
@@ -1419,12 +1588,9 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
         this.focusAfterRender = this.lockMenu.length
           ? { editMenu: true }
           : { cellKey: this.focusedCellKey, grid: true };
-      } else if (result.status === CONFLICT) {
+      } else {
         this.conflict = { message: statementOf(result.message) };
         this.focusAfterRender = { selector: '[data-id="reload"]' };
-      } else {
-        this.error = saveFailed(notLocked, result.error);
-        this.focusAfterRender = { editMenu: true };
       }
     } finally {
       if (ticket === this.loadTicket) {

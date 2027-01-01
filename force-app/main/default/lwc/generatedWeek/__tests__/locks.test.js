@@ -405,3 +405,15 @@ describe("c/generatedWeek locks", () => {
     });
   });
 });
+
+it("CORE-6.25: an add done but not read back gives the activity the door says it added", async () => {
+  const added = { id: SWIM, name: "Swim", created: true };
+  addActivityOnServer.mockRejectedValue({
+    doneUnshown: true,
+    cause: new Error("The read failed."),
+    answer: added
+  });
+  await expect(
+    addActivity({ scheduleId: "a0S", name: "Swim" })
+  ).resolves.toEqual(added);
+});

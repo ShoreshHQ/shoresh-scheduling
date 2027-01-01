@@ -34,7 +34,9 @@ module.exports = {
     ...(jestConfig.setupFiles || []),
     "<rootDir>/jest/no-finalizers.js",
     // Before LWC loads: its hot-reload WeakRefs must not keep every old page (see the file).
-    "<rootDir>/jest/no-weak-refs.js"
+    "<rootDir>/jest/no-weak-refs.js",
+    // Before LWC loads: its lwc:dom="manual" observer must not keep every old page (see the file).
+    "<rootDir>/jest/manual-dom.js"
   ],
   // Accessibility checks in tests: toBeAccessible() (jest/sa11y-setup.js).
   setupFilesAfterEnv: [
@@ -51,7 +53,8 @@ module.exports = {
     // Old pages are let go between tests: slots' observers and nwsapi's kept results (see the
     // files; campSetup's tests reached 4 GB without them, review 2026-11-29).
     "<rootDir>/jest/slot-change.js",
-    "<rootDir>/jest/selector-results.js"
+    "<rootDir>/jest/selector-results.js",
+    "<rootDir>/jest/manual-dom-release.js"
   ],
   // CI's shared runners run these tests four to seven times slower than a Mac, more while
   // several runs share them: Generated Schedule's builds (up to about 3 s here) and, before

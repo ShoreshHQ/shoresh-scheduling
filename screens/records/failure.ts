@@ -54,6 +54,8 @@ export type DoneUnshown = Readonly<{
   doneUnshown: true;
   /** What the read threw, for the console. */
   cause: unknown;
+  /** What the save itself answered (a new record's Id among it); left out when it answers nothing. */
+  answer?: unknown;
 }>;
 
 export const isDoneUnshown = (answer: unknown): answer is DoneUnshown =>

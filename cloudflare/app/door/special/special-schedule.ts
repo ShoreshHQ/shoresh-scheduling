@@ -17,8 +17,10 @@ import {
   changedFromServer,
   refusalFromServer,
   refuseTheRest,
-  UNREADABLE
+  UNREADABLE,
+  shownAfter
 } from "../shared/errors.ts";
+import type { DoneUnshown } from "../../../../screens/records/failure.ts";
 import { rowsSent, textOr, type Here, type Row } from "../shared/here.ts";
 import { activityOptions } from "../week/manual-draft.ts";
 import { notThere } from "./special-placing.ts";
@@ -247,7 +249,10 @@ function editMade(shape: Shape, runs: readonly Run[]): Shape | null {
 }
 
 /** Cell edits, each made only if its cells still hold what the person saw. */
-export async function saveCells(here: Here, sent: Sent): Promise<Row> {
+export async function saveCells(
+  here: Here,
+  sent: Sent
+): Promise<Row | DoneUnshown> {
   const { itemId } = sent;
   const edits = rowsSent(sent["edits"]).map((edit) => {
     refuseTheRest(edit, ["runs"]);
@@ -293,8 +298,14 @@ export async function saveCells(here: Here, sent: Sent): Promise<Row> {
       return notMade;
     }
   );
-  const { schedule, revision } = await reread(here, itemId);
-  return { conflicts, schedule, revision: String(revision) };
+  const show = async (done: { readonly conflicts: number[] }): Promise<Row> => {
+    const { schedule, revision } = await reread(here, itemId);
+    return { ...done, schedule, revision: String(revision) };
+  };
+  // Nothing made: nothing was kept, so a failed read is not said as done.
+  return conflicts.length === edits.length
+    ? show({ conflicts })
+    : shownAfter(undefined, () => show({ conflicts }));
 }
 
 /** "9:05", "09:05" or a time field's "09:05:00.000" as "09:05"; null when it isn't a time. */
@@ -428,7 +439,10 @@ function changeStations(
 }
 
 /** A time block or station added, changed, moved or taken out, or every cell cleared. */
-export async function changeFrame(here: Here, sent: Sent): Promise<Row> {
+export async function changeFrame(
+  here: Here,
+  sent: Sent
+): Promise<Row | DoneUnshown> {
   const { itemId, revision } = sent;
   const change = (sent["change"] ?? {}) as Row;
   const action = textOr(change["action"], "");
@@ -449,21 +463,35 @@ export async function changeFrame(here: Here, sent: Sent): Promise<Row> {
     }
     keepPlan(at, owner, planOf(shape));
   });
-  return reread(here, itemId);
+  return shownAfter(undefined, () => reread(here, itemId));
 }
 
+type Activity = Parameters<typeof activityOptions>[0]["activities"][number];
+
 /** "Add <name>" from a cell: the season's activity of that name, or a new one. */
-export async function addToPlan(here: Here, sent: Sent): Promise<Row> {
+export async function addToPlan(
+  here: Here,
+  sent: Sent
+): Promise<Row | DoneUnshown> {
   const { itemId } = sent;
   const wanted = checkedName(sent["name"]);
   const about = { of: itemId, gone: notThere() };
-  const { answer } = await changing(here.camp, about, (at) => {
+  const { answer: row } = await changing(here.camp, about, (at) => {
     ownerIn(at.now, itemId);
-    return activityNamed(at, wanted).row.id;
+    return activityNamed(at, wanted).row;
   });
-  const now = await here.setup(itemId);
-  return (
-    activityOptions({ ...now, groups: [] }).find(({ id }) => id === answer) ??
-    {}
-  );
+  // No group is left out of a special schedule's activity, so the row says all of its option.
+  const [option = {}] = activityOptions({
+    activities: [row as unknown as Activity],
+    eligibilities: [],
+    divisions: [],
+    groups: []
+  });
+  return shownAfter(option, async () => {
+    const now = await here.setup(itemId);
+    return (
+      activityOptions({ ...now, groups: [] }).find(({ id }) => id === row.id) ??
+      {}
+    );
+  });
 }

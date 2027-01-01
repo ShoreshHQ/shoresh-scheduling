@@ -76,6 +76,28 @@ describe("c-week-editor", () => {
     }
   });
 
+  // CORE-6.42: a screen reader reads a write, so the same words again must be written again.
+  it("CORE-6.42: the same words announced twice are written to the live line twice", async () => {
+    const { element } = await render(jest.fn());
+    const line = q(element, '[data-id="announce"]');
+    const written = [];
+    const observer = new MutationObserver((records) =>
+      records.forEach((record) =>
+        record.addedNodes.forEach((node) => written.push(node.textContent))
+      )
+    );
+    observer.observe(line, { childList: true });
+    element.announce("Locked.");
+    await flush();
+    element.announce("Locked.");
+    await flush();
+    observer.disconnect();
+    expect(written.filter((text) => text !== "")).toEqual([
+      "Locked.",
+      "Locked."
+    ]);
+  });
+
   it("draws the week it is shown, with the view buttons, Undo and Redo", async () => {
     const { element } = await render(jest.fn());
     expect(grid(element).editable).toBe(true);

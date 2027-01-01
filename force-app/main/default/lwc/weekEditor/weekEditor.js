@@ -3210,6 +3210,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   }
 
   renderedCallback() {
+    this.writeAnnouncement();
     this.fitBar();
     this.tellOut();
     this.endShortOnly();
@@ -3313,10 +3314,20 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   /** Said by screen readers; the same words twice in a row are still said again. */
   @api
   announce(text) {
-    this.announcement = "";
+    const line = this.template.querySelector('[data-id="announce"]');
+    if (line) {
+      line.textContent = "";
+    }
+    this.announcement = text;
+    // Of two said at once, only the last is written, once.
+    Promise.resolve().then(() => this.writeAnnouncement());
+  }
 
-    Promise.resolve().then(() => {
-      this.announcement = text;
-    });
+  /** The live region's words, written only when they change. It is there while a week is. */
+  writeAnnouncement() {
+    const line = this.template.querySelector('[data-id="announce"]');
+    if (line && line.textContent !== this.announcement) {
+      line.textContent = this.announcement;
+    }
   }
 }

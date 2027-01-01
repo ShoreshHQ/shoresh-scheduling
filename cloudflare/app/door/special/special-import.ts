@@ -15,7 +15,12 @@ import {
   tidy
 } from "../week/added-activities.ts";
 import type { Sent } from "../shared/calls.ts";
-import { refusalFromServer, refuseTheRest } from "../shared/errors.ts";
+import {
+  refusalFromServer,
+  refuseTheRest,
+  shownAfter
+} from "../shared/errors.ts";
+import type { DoneUnshown } from "../../../../screens/records/failure.ts";
 import { rowsSent, type Here, type Row } from "../shared/here.ts";
 import { changing, type Now } from "../shared/setup-edit.ts";
 import { notThere } from "./special-placing.ts";
@@ -299,7 +304,10 @@ const NOTHING = {
   unreadable: null
 };
 
-export async function importPlan(here: Here, sent: Sent): Promise<Row> {
+export async function importPlan(
+  here: Here,
+  sent: Sent
+): Promise<Row | DoneUnshown> {
   const { itemId, revision } = sent;
   const imported = (sent["imported"] ?? {}) as Row;
   refuseTheRest(imported, [
@@ -361,7 +369,12 @@ export async function importPlan(here: Here, sent: Sent): Promise<Row> {
       placed: startsIn(next).length
     };
   });
-  return outcome.asks
-    ? outcome
-    : { ...outcome, plan: await reread(here, itemId) };
+  if (outcome.asks) {
+    return outcome;
+  }
+  const { placed, added, notGroups, replaced, frame } = outcome;
+  return shownAfter(
+    { placed, added, notGroups, replaced, frame },
+    async () => ({ ...outcome, plan: await reread(here, itemId) })
+  );
 }

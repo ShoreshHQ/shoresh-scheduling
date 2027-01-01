@@ -1,4 +1,5 @@
 /** The camp as one request works on it: what the page's own screens read and save it by. */
+import { isDoneUnshown } from "../../../screens/records/failure.ts";
 import type { CampInTab } from "../door/shared/camp.ts";
 import type { Sent } from "../door/shared/calls.ts";
 import { doorOver } from "../door/door.ts";
@@ -26,7 +27,14 @@ export function opened(
       if (answer === undefined) {
         throw new Error(`The door has no ${name}.`);
       }
-      return (await answer(sent)) as Row;
+      const got = await answer(sent);
+      // It was kept on the copy alone, which is now let go: "not done" is true.
+      if (isDoneUnshown(got)) {
+        throw new Error("The copy's save couldn't be read back.", {
+          cause: got.cause
+        });
+      }
+      return got as Row;
     }
   };
 }

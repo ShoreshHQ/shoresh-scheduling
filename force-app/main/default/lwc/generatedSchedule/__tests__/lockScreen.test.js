@@ -5,6 +5,7 @@
  */
 import { createElement } from "lwc";
 import GeneratedSchedule from "c/generatedSchedule";
+import { DONE_UNSHOWN } from "c/errors";
 import {
   chooseLock,
   placedText,
@@ -256,6 +257,193 @@ describe("locks on the Generated Schedule screen", () => {
     );
   });
 
+  it("CORE-6.44: a Lock done but not shown never says it wasn't locked, and the week is read again once", async () => {
+    const element = await render(savedWeek());
+    setLocksOnServer.mockRejectedValue({
+      body: {
+        message: DONE_UNSHOWN,
+        exceptionType: "System.AuraHandledException"
+      }
+    });
+    const reads = getInputs.mock.calls.length;
+    await choose(element, "Lock Monday");
+    await flush();
+    expect(getInputs.mock.calls.length).toBe(reads + 1);
+    const error = q(element, '[data-id="build-error"]');
+    expect(error ? error.textContent : "").not.toMatch(/wasn't locked/);
+  });
+
+  it("CORE-6.44: a Lock done but not shown, read again, says it was locked", async () => {
+    const element = await render(savedWeek());
+    setLocksOnServer.mockRejectedValue({
+      body: {
+        message: DONE_UNSHOWN,
+        exceptionType: "System.AuraHandledException"
+      }
+    });
+    await choose(element, "Lock Monday");
+    await flush();
+    expect(q(element, '[data-id="announce"]').textContent).toContain("Locked");
+  });
+
+  it("CORE-6.25: a Lock the online app kept but couldn't show, read again, shows on its cell and is said once", async () => {
+    const element = await render(savedWeek());
+    await focusCell(element, "0-1");
+    // The door's answer: the schedule it would answer can only come from the read that failed.
+    setLocksOnServer.mockRejectedValue({
+      doneUnshown: true,
+      cause: new Error("The read failed.")
+    });
+    getInputs.mockResolvedValue(savedWeek([[",1,,", ",,,"]]));
+    const said = q(element, '[data-id="announce"]');
+    // Every write of the live line, the same words again too: a screen reader may read each.
+    const records = [];
+    const observer = new MutationObserver((some) => records.push(...some));
+    observer.observe(said, {
+      childList: true,
+      characterData: true,
+      characterDataOldValue: true,
+      subtree: true
+    });
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    await choose(element, "Lock Bunk 1 · Monday · Period 1");
+    await flush();
+    console.error.mockRestore();
+    records.push(...observer.takeRecords());
+    observer.disconnect();
+    // What a write wrote is what the next one of the same node found there.
+    const written = records.flatMap((record, i) => {
+      if (record.type === "childList") {
+        return [...record.addedNodes].map((node) => node.textContent);
+      }
+      const next = records
+        .slice(i + 1)
+        .find((other) => other.target === record.target);
+      return [next ? next.oldValue : record.target.data];
+    });
+    expect(cellAt(element, "0-1").querySelector(".cell-lock")).not.toBeNull();
+    expect(q(element, '[data-id="announce"]')).toBe(said);
+    expect(
+      written.map((text) => text.trim()).filter((text) => text !== "")
+    ).toEqual(["Locked Bunk 1, Monday, Period 1."]);
+    expect(q(element, '[data-id="build-error"]')).toBeNull();
+  });
+
+  it("CORE-6.44: a Lock done but not shown, read again, puts the cursor back on the Edit menu", async () => {
+    const element = await render(savedWeek());
+    setLocksOnServer.mockRejectedValue({
+      body: {
+        message: DONE_UNSHOWN,
+        exceptionType: "System.AuraHandledException"
+      }
+    });
+    await choose(element, "Lock Monday");
+    await flush();
+    expect(editorRoot(element).activeElement).toBe(editMenu(element));
+  });
+
+  it("CORE-6.44: a Lock kept with the save's own answer, read again, says it was locked and goes back to the Edit menu", async () => {
+    const element = await render(savedWeek());
+    setLocksOnServer.mockRejectedValue({
+      doneUnshown: true,
+      cause: { body: { message: "Disconnected or Canceled" } },
+      answer: {
+        conflict: false,
+        revision: "2026-06-29:2|2026-06-30:1",
+        schedule: { days: savedWeek().days }
+      }
+    });
+    await choose(element, "Lock Monday");
+    await flush();
+    expect(q(element, '[data-id="announce"]').textContent).toContain("Locked");
+    expect(editorRoot(element).activeElement).toBe(editMenu(element));
+  });
+
+  it("CORE-6.44: a Lock done but not shown whose read fails too keeps the Done line", async () => {
+    const element = await render(savedWeek());
+    setLocksOnServer.mockRejectedValue({
+      body: {
+        message: DONE_UNSHOWN,
+        exceptionType: "System.AuraHandledException"
+      }
+    });
+    getInputs.mockRejectedValue({
+      body: { message: "Disconnected or Canceled" }
+    });
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    await choose(element, "Lock Monday");
+    await flush();
+    console.error.mockRestore();
+    expect(q(element, '[data-id="build-error"]').textContent.trim()).toMatch(
+      /^Done, but the screen couldn't show it yet\. Reload the page\./
+    );
+  });
+
+  it("CORE-6.44: a Lock done but not shown whose read fails after another week is opened says nothing over that week", async () => {
+    const element = await render(savedWeek());
+    element.setup = nsRecord({
+      ...SETUP,
+      weeks: [...SETUP.weeks, { Id: "a0W000000000002AAA", Name: "Week 2" }]
+    });
+    await flush();
+    setLocksOnServer.mockRejectedValue({
+      body: {
+        message: DONE_UNSHOWN,
+        exceptionType: "System.AuraHandledException"
+      }
+    });
+    let failRead;
+    getInputs.mockImplementationOnce(
+      () =>
+        new Promise((resolve, reject) => {
+          failRead = reject;
+        })
+    );
+    await choose(element, "Lock Monday");
+    element.openWeek("a0W000000000002AAA");
+    await flush();
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    failRead({ body: { message: "Disconnected or Canceled" } });
+    await flush();
+    console.error.mockRestore();
+    const error = q(element, '[data-id="build-error"]');
+    expect(error ? error.textContent : "").not.toMatch(/^Done, but/);
+  });
+
+  it("CORE-6.44: a Lock done but not shown after another week is opened says nothing of it there, though that week reads well", async () => {
+    const element = await render(savedWeek());
+    element.setup = nsRecord({
+      ...SETUP,
+      weeks: [...SETUP.weeks, { Id: "a0W000000000002AAA", Name: "Week 2" }]
+    });
+    await flush();
+    let answer;
+    setLocksOnServer.mockImplementation(
+      () =>
+        new Promise((resolve, reject) => {
+          answer = reject;
+        })
+    );
+    await choose(element, "Lock Monday");
+    // The picker is held while the Lock is on its way; another season's setup still moves it.
+    element.setup = nsRecord({
+      ...SETUP,
+      weeks: [{ Id: "a0W000000000002AAA", Name: "Week 2" }]
+    });
+    await flush();
+    answer({
+      body: {
+        message: DONE_UNSHOWN,
+        exceptionType: "System.AuraHandledException"
+      }
+    });
+    await flush();
+    await flush();
+    expect(q(element, '[data-id="announce"]').textContent).not.toMatch(
+      /Locked/
+    );
+  });
+
   // GEN-10.12 (Greg 2026-11-12): Rebuild keeps the week as a version first, so it asks nothing.
   it("Rebuild with locks asks nothing: it goes at once", async () => {
     const element = await render(savedWeek([[",1,,", ",,,"]]));
@@ -344,6 +532,46 @@ describe("locks on the Generated Schedule screen", () => {
     expect(sent.action).toBe("FillOpen");
     // The cell the lock held empty is filled now (the server cleared the lock).
     expect(sent.days[0].rows[0].split(",")[2]).not.toBe("");
+  });
+
+  it("CORE-6.43: a Lock with no answer puts the cursor back on the Edit menu, after the week is read again", async () => {
+    const element = await render(savedWeek());
+    setLocksOnServer.mockRejectedValueOnce({
+      body: { message: "Disconnected or Canceled" }
+    });
+    const reads = getInputs.mock.calls.length;
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    await focusCell(element, "0-1");
+    await choose(element, "Lock Bunk 1 · Monday · Period 1");
+    await flush();
+    console.error.mockRestore();
+    expect(getInputs.mock.calls.length).toBe(reads + 1);
+    expect(editorRoot(element).activeElement).toBe(editMenu(element));
+  });
+
+  it("CORE-6.43: a Lock with no answer leaves the cursor where it was moved while the week was read again", async () => {
+    const element = await render(savedWeek());
+    setLocksOnServer.mockRejectedValueOnce({
+      body: { message: "Disconnected or Canceled" }
+    });
+    let answer;
+    getInputs.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      })
+    );
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    await focusCell(element, "0-1");
+    await choose(element, "Lock Bunk 1 · Monday · Period 1");
+    await flush();
+    const outside = document.createElement("button");
+    document.body.appendChild(outside);
+    outside.focus();
+    answer(savedWeek());
+    await flush();
+    console.error.mockRestore();
+    expect(document.activeElement).toBe(outside);
+    outside.remove();
   });
 
   it("after a Lock is saved, focus is back on the Edit menu", async () => {

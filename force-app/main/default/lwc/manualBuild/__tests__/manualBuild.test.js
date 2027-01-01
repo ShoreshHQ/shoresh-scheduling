@@ -1,5 +1,6 @@
 import { createElement } from "lwc";
 import ManualBuild from "c/manualBuild";
+import { DONE_UNSHOWN } from "c/errors";
 import getDraft from "@salesforce/apex/ManualBuildController.getDraft";
 import startBlankWeek from "@salesforce/apex/ManualBuildController.startBlankWeek";
 import saveSlots from "@salesforce/apex/ManualBuildController.saveSlots";
@@ -167,6 +168,23 @@ describe("c-manual-build", () => {
     expect(focusedCellKey(element)).toBe("0-0");
   });
 
+  // The read after no answer finds the week started, so Start is gone from under the cursor.
+  it("CORE-6.43: a Start with no answer whose read again finds the week started puts focus on its first cell", async () => {
+    getDraft.mockResolvedValue(null);
+    startBlankWeek.mockRejectedValueOnce({
+      body: { message: "Disconnected or Canceled" }
+    });
+    const element = await render(READY);
+    getDraft.mockResolvedValue(draft());
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    q(element, '[data-id="start-week"]').click();
+    await flush();
+    await flush();
+    console.error.mockRestore();
+    expect(q(element, '[data-id="start-week"]')).toBeNull();
+    expect(focusedCellKey(element)).toBe("0-0");
+  });
+
   it("after a start, focus the director put somewhere else stays there", async () => {
     getDraft.mockResolvedValue(null);
     const started = later();
@@ -249,6 +267,148 @@ describe("c-manual-build", () => {
     expect(getDraft).not.toHaveBeenCalled();
     expect(q(element, '[data-id="still-needed"]').textContent).toBe(
       "2 things still needed before you can build the schedule: Weeks and Programs."
+    );
+  });
+
+  it("CORE-6.44: a Start done but not shown reads the week again and opens it; Start is not left to press into someone else's week", async () => {
+    getDraft.mockResolvedValue(null);
+    startBlankWeek.mockRejectedValueOnce({
+      body: {
+        message: DONE_UNSHOWN,
+        exceptionType: "System.AuraHandledException"
+      }
+    });
+    const element = await render(READY);
+    getDraft.mockResolvedValue(draft());
+    q(element, '[data-id="start-week"]').click();
+    await flush();
+    await flush();
+    expect(getDraft).toHaveBeenCalledTimes(2);
+    expect(q(element, '[data-id="start-week"]')).toBeNull();
+    expect(grid(element).editable).toBe(true);
+    expect(element.shadowRoot.textContent).not.toMatch(
+      /not started|Someone else started/
+    );
+  });
+
+  it("CORE-6.44: a Start done but not shown whose read fails too keeps the Done line and no Start", async () => {
+    getDraft.mockResolvedValue(null);
+    startBlankWeek.mockRejectedValueOnce({
+      body: {
+        message: DONE_UNSHOWN,
+        exceptionType: "System.AuraHandledException"
+      }
+    });
+    const element = await render(READY);
+    getDraft.mockRejectedValue({
+      body: { message: "Disconnected or Canceled" }
+    });
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    q(element, '[data-id="start-week"]').click();
+    await flush();
+    await flush();
+    console.error.mockRestore();
+    expect(element.shadowRoot.textContent).toMatch(
+      /Done, but the screen couldn't show it yet\. Reload the page\./
+    );
+    expect(element.shadowRoot.textContent).not.toMatch(/not started/);
+    expect(q(element, '[data-id="start-week"]')).toBeNull();
+  });
+
+  it("CORE-6.44: a Start done but not shown, read again, says it started", async () => {
+    getDraft.mockResolvedValue(null);
+    startBlankWeek.mockRejectedValueOnce({
+      body: {
+        message: DONE_UNSHOWN,
+        exceptionType: "System.AuraHandledException"
+      }
+    });
+    const element = await render(READY);
+    getDraft.mockResolvedValue(draft());
+    q(element, '[data-id="start-week"]').click();
+    await flush();
+    await flush();
+    expect(q(element, '[data-id="announce"]').textContent).toContain(
+      "Started Week 1."
+    );
+  });
+
+  it("CORE-6.44: a Start done but not shown whose read fails after the week shown changes says nothing over that week", async () => {
+    const twoWeeks = {
+      ...READY,
+      weeks: [
+        { Id: "w1", Name: "Week 1" },
+        { Id: "w2", Name: "Week 2" }
+      ]
+    };
+    getDraft.mockResolvedValue(null);
+    startBlankWeek.mockRejectedValueOnce({
+      body: {
+        message: DONE_UNSHOWN,
+        exceptionType: "System.AuraHandledException"
+      }
+    });
+    const element = await render(twoWeeks);
+    let failRead;
+    getDraft.mockImplementationOnce(
+      () =>
+        new Promise((resolve, reject) => {
+          failRead = reject;
+        })
+    );
+    q(element, '[data-id="start-week"]').click();
+    await flush();
+    getDraft.mockResolvedValue(null);
+    // The picker is held while the start is on its way; another season's setup still moves it.
+    element.setup = nsRecord({
+      ...READY,
+      weeks: [{ Id: "w2", Name: "Week 2" }]
+    });
+    await flush();
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    failRead({ body: { message: "Disconnected or Canceled" } });
+    await flush();
+    console.error.mockRestore();
+    expect(element.shadowRoot.textContent).not.toMatch(/Done, but/);
+  });
+
+  it("CORE-6.44: a Start done but not shown whose read comes back after the week shown changes says nothing of it, and leaves the cursor be", async () => {
+    const twoWeeks = {
+      ...READY,
+      weeks: [
+        { Id: "w1", Name: "Week 1" },
+        { Id: "w2", Name: "Week 2" }
+      ]
+    };
+    getDraft.mockResolvedValue(null);
+    startBlankWeek.mockRejectedValueOnce({
+      body: {
+        message: DONE_UNSHOWN,
+        exceptionType: "System.AuraHandledException"
+      }
+    });
+    const element = await render(twoWeeks);
+    let answerRead;
+    getDraft.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answerRead = resolve;
+        })
+    );
+    q(element, '[data-id="start-week"]').click();
+    await flush();
+    getDraft.mockResolvedValue(null);
+    element.setup = nsRecord({
+      ...READY,
+      weeks: [{ Id: "w2", Name: "Week 2" }]
+    });
+    await flush();
+    answerRead(draft());
+    await flush();
+    await flush();
+    expect(element.shadowRoot.textContent).not.toMatch(/Started Week 1/);
+    expect(q(element, '[data-id="announce"]').textContent).not.toMatch(
+      /Started Week 1/
     );
   });
 

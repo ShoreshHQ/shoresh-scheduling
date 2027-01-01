@@ -71,7 +71,11 @@ describe("an AI's words online", () => {
     );
     assert.ok(all.length > 40, "the sentences were found");
     // A mistake of ours, never said to anyone.
-    const ours = ["The door has no ", "The week wasn't kept first."];
+    const ours = [
+      "The door has no ",
+      "The week wasn't kept first.",
+      "The copy's save couldn't be read back."
+    ];
     assert.deepEqual(
       all.filter(
         ({ text }) =>

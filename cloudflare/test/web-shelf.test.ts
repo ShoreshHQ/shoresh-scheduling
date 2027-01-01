@@ -852,7 +852,10 @@ describe("a save that got no answer", () => {
       headers: { "content-type": "application/json" },
       body: copy.body
     });
-    assert.deepEqual(await again.json(), { answer: { revision: 1 } });
+    // Answered as it was the first time: the revision the next save was made from.
+    const next = JSON.parse(line.sent.at(-1)?.body ?? "") as { from: number };
+    assert.ok(next.from > 0);
+    assert.deepEqual(await again.json(), { answer: { revision: next.from } });
     assert.deepEqual(await readBack(line.open), [campName("Second")]);
   });
 

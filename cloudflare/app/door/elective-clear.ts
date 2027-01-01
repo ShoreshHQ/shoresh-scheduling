@@ -305,8 +305,8 @@ export async function clearElectives(
     };
     return goingRows(camp, [...runs.map(({ id }) => id), ...campers]);
   });
-  return shownAfter(cleared, async (went) => ({
-    ...went,
+  return shownAfter(undefined, async () => ({
+    ...cleared,
     picture: await clearPicture(here, seasonId)
   }));
 }

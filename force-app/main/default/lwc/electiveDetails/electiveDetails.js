@@ -551,7 +551,7 @@ export default class ElectiveDetails extends LightningElement {
   // ---------- gestures ----------
 
   /** Sends one gesture; it shows at once and stays until the season is read again. */
-  send(choiceId, edit, { onSaved, onFailure } = {}) {
+  send(choiceId, edit, { onSaved, onFailure, onMade } = {}) {
     const entry = { seq: ++this.seq, choiceId, edit, saved: false };
     if (choiceId !== DRAFT) {
       this.pending = [...this.pending, entry];
@@ -570,7 +570,17 @@ export default class ElectiveDetails extends LightningElement {
             this.pending = this.pending.filter((p) => p !== entry);
             this.error = message;
             if (onFailure) onFailure(message);
-          }
+          },
+          // A save that makes one (CORE-6.44) needs its own answer (the new Id): done but not
+          // shown with none, or no answer, it may be there now, so it is never offered to send
+          // again; the season read again shows it.
+          ...(onMade
+            ? {
+                needsAnswer: true,
+                onDoneUnshown: () => onMade(null),
+                onUnknown: (message) => onMade(message)
+              }
+            : {})
         }
       })
     );
@@ -635,12 +645,19 @@ export default class ElectiveDetails extends LightningElement {
       },
       {
         onSaved: (id) => {
-          this.draft = { ...this.draft, createdId: id };
+          // Read again before its Id came (a kept save, CORE-6.44): already listed, it is made.
+          this.draft = this.savedChoices.some((c) => c.id === id)
+            ? null
+            : { ...this.draft, createdId: id };
           // The cursor stays on the period picked, now in the saved linked choice.
           this.focusAfter = `[data-cell="${id}|${periodKey(period.weekday, period.blockId)}"]`;
         },
         onFailure: () => {
           this.draft = { ...this.draft, sending: false };
+        },
+        onMade: (message) => {
+          this.draft = null;
+          this.error = message;
         }
       }
     );

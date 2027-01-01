@@ -1092,4 +1092,25 @@ describe("Publish on the Generated Schedule screen", () => {
     await flush();
     expect(unpublishAsk(element)).toBeNull();
   });
+
+  ["Rebuild", "StartOver"].forEach((name) =>
+    it(`CORE-6.44: a ${name} kept and not shown takes the published line from the week read again`, async () => {
+      const element = await render(cleanWeek({ published: PUBLISHED }));
+      // Someone else published meanwhile: only the read again holds that. The answer's own copy
+      // is the older one.
+      getInputs.mockResolvedValue(
+        cleanWeek({
+          published: { ...PUBLISHED, publishedBy: "Sam", changedSince: true }
+        })
+      );
+      saveWeekOnServer.mockRejectedValueOnce({
+        doneUnshown: true,
+        cause: { body: { message: "Disconnected or Canceled" } },
+        answer: { versionId: "v9", published: PUBLISHED }
+      });
+      action(element, name).click();
+      await until(() => q(element, '[data-id="started-over"]'));
+      expect(publishedLine(element).textContent).toContain(" by Sam");
+    })
+  );
 });
