@@ -34,6 +34,7 @@ import {
   type SeatsOnThePage,
   type Shown
 } from "./todays-seats.ts";
+import { withoutComing } from "./seats-coming-drawn.ts";
 
 const RUNS = Number(process.env["SEAT_BOARDS"] ?? 300);
 const FROM = Number(process.env["SEAT_BOARDS_FROM"] ?? 1);
@@ -253,7 +254,11 @@ it(`draws and says ${String(RUNS)} made-up runs as it did before, from ${String(
     const { view, words, naming } = await answered(now, seed, isSilent);
     const was = before.shown(asToday(view), words, naming);
     const is = now.shown(view, words, naming);
-    assert.equal(firstDifference(was, is), null, `run ${String(seed)}`);
+    assert.equal(
+      firstDifference(was, withoutComing(is)),
+      null,
+      `run ${String(seed)}`
+    );
     if (isSilent) {
       assert.equal(is.needsLook, true);
     } else {
@@ -297,7 +302,7 @@ it(`draws and says ${String(RUNS)} made-up runs as it did before, from ${String(
       [asItDid, asNow].map((by) => drawnBy(by, { view, words, naming }, seed))
     );
     assert.equal(
-      firstDifference(...pair(drawn)),
+      firstDifference(pair(drawn)[0], withoutComing(pair(drawn)[1])),
       null,
       `drawn ${String(seed)}`
     );

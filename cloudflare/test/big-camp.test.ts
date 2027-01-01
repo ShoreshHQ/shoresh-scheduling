@@ -505,8 +505,8 @@ function losesThenSignedOut(t: TestContext, local: LocalCamp) {
     open(_method: string, to: string): void {
       this.#to = to;
     }
-    setRequestHeader(): void {}
-    abort(): void {}
+    setRequestHeader = (): undefined => undefined;
+    abort = (): undefined => undefined;
     /** The first answer is lost; signed in again, what is sent is answered. */
     send(body: Uint8Array<ArrayBuffer>): void {
       browser.sends += 1;
@@ -546,7 +546,7 @@ function losesThenSignedOut(t: TestContext, local: LocalCamp) {
     }
     return browser.isOut
       ? Promise.resolve({ type: "opaqueredirect", status: 0 })
-      : local.send(url, init);
+      : local.send(url, init ?? {});
   });
   return browser;
 }

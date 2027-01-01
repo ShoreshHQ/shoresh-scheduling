@@ -107,8 +107,11 @@ const choice = (text: string, value: string, id: string): Part =>
 const head = (text: string, attributes: Record<string, string> = {}): Part =>
   part("div", "scheduler-pop-row scheduler-pop-head", [text], attributes);
 
+/** Its views, shown but not yet to be pressed while what they would show is read. */
+export type Views = NonNullable<Bar["views"]> & { readonly isHeld?: boolean };
+
 const views = (
-  { keys, chosen }: NonNullable<Bar["views"]>,
+  { keys, chosen, isHeld = false }: Views,
   presses: Presses
 ): Part =>
   part("div", "bar-part bar-views", [
@@ -126,7 +129,8 @@ const views = (
               type: "button",
               "aria-pressed": String(isOn),
               "data-view": key,
-              "data-word": label
+              "data-word": label,
+              ...(isHeld && { disabled: "" })
             }
           ),
           on: {
@@ -140,6 +144,8 @@ const views = (
     ),
     {
       is: () => createElement("c-rail-picker", { is: RailPicker }),
+      // Held, it is another element: what a part no longer has would stay on the same one.
+      ...(isHeld && { key: "held" }),
       attributes: { class: "bar-folded", "data-id": "view-picker" },
       has: {
         label: "View",
@@ -148,7 +154,8 @@ const views = (
           value: key,
           label: label.replace("By ", "")
         })),
-        steady: true
+        steady: true,
+        ...(isHeld && { disabled: true })
       },
       on: {
         change: (event) => {

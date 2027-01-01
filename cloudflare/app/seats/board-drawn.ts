@@ -39,6 +39,8 @@ export interface Now {
   readonly isWaiting: boolean;
   /** They couldn't be. */
   readonly isLost: boolean;
+  /** Try Again was pressed here, and the cursor is on the board's place. */
+  readonly holdsCursor: boolean;
   /** How many rows it will have. */
   readonly rows: number;
   /** What is said while they come, in the camp's words. */
@@ -361,10 +363,10 @@ export function boardParts(
       isByCamper ? "work work_campers" : "work",
       [...holds(), saysWaiting(now.isWaiting ? now.waiting : "")],
       {
-        "aria-busy": String(now.isReading || now.isWaiting),
+        "aria-busy": String(now.isReading),
         "data-id": "work",
-        // The cursor comes here when Try Again goes.
-        tabindex: "-1"
+        // The cursor comes here when Try Again goes, and stays when the board is there.
+        ...((now.isLost || now.holdsCursor) && { tabindex: "-1" })
       }
     )
   ];

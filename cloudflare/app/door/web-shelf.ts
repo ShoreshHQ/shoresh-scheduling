@@ -391,7 +391,11 @@ export async function openWebShelf(
     for (let reads = 1; ; reads++) {
       const first =
         "answered" in reply ? readAs(wholeCamp, reply.answered) : null;
-      const named = ({ rows }: Pick<WholeCamp, "rows">): void => {
+      const named = ({
+        rows
+      }: {
+        rows: readonly { readonly kind: string; readonly row: unknown }[];
+      }): void => {
         const name = rows.find(({ kind }) => kind === "campNamed")?.row;
         if (isFields(name) && typeof name["name"] === "string") {
           shows?.named(name["name"]);

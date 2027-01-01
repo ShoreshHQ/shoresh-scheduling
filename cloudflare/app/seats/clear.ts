@@ -114,8 +114,14 @@ export const Clearing = (Base: new () => Screen) =>
         }
       }
     );
+    /**
+     * The season couldn't be read. Picking another scope takes the words of it away and reads nothing, so
+     * this holds Try Again there until the season is asked for again.
+     */
+    #isLost = false;
     readonly #presses: Presses = {
       again: () => {
+        this.#isLost = false;
         // The cursor goes with the button that was pressed.
         this.focusAfter = '[data-id="clear-heading"]';
         void this.#clear.readAgain();
@@ -145,16 +151,24 @@ export const Clearing = (Base: new () => Screen) =>
       const bar = this.template.querySelector('[data-id="clear-rail"]');
       const body = this.template.querySelector('[data-id="clear"]');
       const [shown, isBusy] = [this.#shown, this.#isBusy];
+      if (shown?.table !== null) {
+        this.#isLost = false;
+      } else if (shown.problem !== null) {
+        this.#isLost = true;
+      }
       if (shown === null || bar === null || body === null) {
         this.#drawn = null;
         return super.whereShown();
       }
-      const is = JSON.stringify([shown, isBusy]);
+      const is = JSON.stringify([shown, isBusy, this.#isLost]);
       if (this.#drawn?.bar !== bar || this.#drawn.is !== is) {
         redraw(bar, barParts(shown, isBusy, this.#presses));
         redraw(
           body,
-          bodyParts(shown, this.#presses, `Loading ${this.t.pIn("Seats")}`)
+          bodyParts(shown, this.#presses, {
+            waiting: `Loading ${this.t.pIn("Seats")}`,
+            isLost: this.#isLost
+          })
         );
         // What is new there has its looks a moment later, still before anything is seen.
         void Promise.resolve().then(() => {

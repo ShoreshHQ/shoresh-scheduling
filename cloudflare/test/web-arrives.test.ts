@@ -96,9 +96,9 @@ class Sending extends EventTarget {
     super();
     Sending.last = this;
   }
-  open(): void {}
-  setRequestHeader(): void {}
-  send(): void {}
+  open = (): undefined => undefined;
+  setRequestHeader = (): undefined => undefined;
+  send = (): undefined => undefined;
   abort(): void {
     this.isAborted = true;
     this.dispatchEvent(new Event("abort"));

@@ -18,9 +18,15 @@ import {
 } from "../../../screens/seats/bar.ts";
 import type { Board } from "../../../screens/seats/board.ts";
 import type { Run } from "../../../screens/seats/reading.ts";
+import { whyNone } from "../../../screens/seats/shown.ts";
 import { redraw } from "../../page/redraw.ts";
 import type { AnsweredView, Chosen } from "../core/chosen.ts";
-import { mainParts, middleParts, type Presses } from "./bar-drawn.ts";
+import {
+  mainParts,
+  middleParts,
+  type Presses,
+  type Views
+} from "./bar-drawn.ts";
 import { placeCursor, type Room as CursorRoom } from "./cursor.ts";
 import type { Room } from "./heading.ts";
 
@@ -53,6 +59,8 @@ export const BarView = (Base: new () => Screen) =>
     declare readonly barFit: { readonly fit: () => void };
     declare readonly view: Opened | null;
     declare readonly reading: boolean;
+    declare readonly openNow: Parameters<typeof whyNone>[0];
+    declare readonly hasNoTimes: boolean;
     declare readonly run: Run<AnsweredView> | null;
     declare readonly board: (Board & { readonly chosen: Chosen }) | null;
     declare readonly hasCampers: boolean;
@@ -164,14 +172,21 @@ export const BarView = (Base: new () => Screen) =>
       });
       // While the run on screen is read, what is already known of it keeps its place on the bar.
       const coming =
-        view === null && this.reading
+        view === null &&
+        this.reading &&
+        // Not where the screen says why there is no board.
+        whyNone(this.openNow, this.hasNoTimes) === null
           ? this.runsHere.find(({ id }) => id === this.runId)
           : undefined;
       if (coming !== undefined) {
         const held = { isDisabled: true, title: "", keys: this.undoKeys };
+        const views: Views = {
+          ...viewsOf(this.t, this.viewMode),
+          isHeld: true
+        };
         this.#bar = {
           ...this.#bar,
-          views: viewsOf(this.t, this.viewMode),
+          views,
           edit:
             coming.status === "Committed" && !this.readOnly
               ? { undo: held, redo: held }

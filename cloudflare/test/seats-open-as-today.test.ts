@@ -22,6 +22,7 @@ import {
   type Visit
 } from "./seats-open-run.ts";
 import type { Drawn } from "./todays-html.ts";
+import { screenWithoutComing } from "./seats-coming-drawn.ts";
 
 const VISITS = Number(process.env["SEAT_OPENS"] ?? 300);
 const FROM = Number(process.env["SEAT_OPENS_FROM"] ?? 1);
@@ -289,7 +290,7 @@ class Both {
     assert.deepEqual(is.events, was.events, `told: ${steps}`);
     const [before, now] = [was.drawn(), is.drawn()];
     assert.equal(
-      firstDifference(seen(before), seen(now), "drawn"),
+      firstDifference(seen(before), screenWithoutComing(seen(now)), "drawn"),
       null,
       steps
     );

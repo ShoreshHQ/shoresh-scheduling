@@ -266,7 +266,7 @@ function tablePart(
 export function bodyParts(
   { title, scopes, problem, why, table }: ClearShown,
   presses: Presses,
-  waiting: string
+  { waiting, isLost }: { readonly waiting: string; readonly isLost: boolean }
 ): readonly Part[] {
   const what = scopes.find(({ isOn }) => isOn)?.what ?? "";
   const message = (
@@ -304,9 +304,9 @@ export function bodyParts(
         : []),
     ...(table !== null
       ? [keyed("table", tablePart(title, table))]
-      : problem === null
-        ? [keyed("waiting", waitingBlocks("seats-waiting_grid", 24))]
-        : [couldNotRead(presses.again)]),
-    saysWaiting(table === null && problem === null ? waiting : "")
+      : isLost
+        ? [couldNotRead(presses.again)]
+        : [keyed("waiting", waitingBlocks("seats-waiting_grid", 24))]),
+    saysWaiting(table === null && !isLost ? waiting : "")
   ];
 }

@@ -772,7 +772,7 @@ describe("a run's seats asked for", () => {
       letGo = go;
     });
     const { camp, ask } = await opened(async (url, sent) => {
-      if (String(sent?.body).includes('"run"')) {
+      if ((sent.body as string).includes('"run"')) {
         await gate;
       }
       return local.send(url, sent);

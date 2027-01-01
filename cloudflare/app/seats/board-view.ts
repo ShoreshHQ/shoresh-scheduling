@@ -46,6 +46,7 @@ const NOTHING_YET: Now = {
   isWaiting: false,
   isLost: false,
   rows: 0,
+  holdsCursor: false,
   waiting: "",
   isReading: false,
   canUnlock: false,
@@ -87,6 +88,8 @@ const Drawn = (Base: new () => Screen) =>
     #drawn: readonly unknown[] = [];
     /** Asked again by hand: the place waits until it is answered. */
     #isAsking = false;
+    /** Once asked by hand, the place can go on holding the cursor. */
+    #hasAsked = false;
     readonly #presses: Presses = {
       again: () => {
         const { state } = this.open;
@@ -100,6 +103,7 @@ const Drawn = (Base: new () => Screen) =>
           return;
         }
         this.#isAsking = true;
+        this.#hasAsked = true;
         this.reading = true;
         const board = this.template.querySelector('[data-id="board"]');
         (
@@ -142,11 +146,12 @@ const Drawn = (Base: new () => Screen) =>
     override render(): unknown {
       const { board, run, viewMode, isCommitted, openAsked } = this;
       const none = whyNone(this.openNow, this.hasNoTimes);
-      // Before there is a season there is nothing to wait for.
-      const coming = this._setup?.season
-        ? comingOf(this.open.state)
-        : { isWaiting: false, isLost: false };
-      const isWaiting = coming.isWaiting || this.#isAsking;
+      // Before there is a season, or where the screen says why there is no board, there is nothing to wait for.
+      const coming =
+        this._setup?.season && none === null
+          ? comingOf(this.open.state)
+          : { isWaiting: false, isLost: false };
+      const isWaiting = coming.isWaiting || (this.#isAsking && none === null);
       const isLost = coming.isLost && !this.#isAsking;
       const of = [none?.words, board, viewMode, isCommitted, openAsked];
       if (!isSame(of, this.#of)) {
@@ -169,6 +174,7 @@ const Drawn = (Base: new () => Screen) =>
       }
       this.#isByCamper = viewMode === "camper";
       this.#now = {
+        holdsCursor: this.#hasAsked,
         isWaiting,
         isLost,
         waiting: `Loading ${this.t.pIn("Seats")}`,
@@ -191,6 +197,7 @@ const Drawn = (Base: new () => Screen) =>
       const { isWaiting, isLost, isReading, canUnlock, isBusy, asked } = now;
       const drawn = [
         now.rows,
+        now.holdsCursor,
         isWaiting,
         isLost,
         at,
