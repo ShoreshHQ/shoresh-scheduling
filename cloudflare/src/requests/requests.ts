@@ -19,6 +19,7 @@ import {
   type Person
 } from "../access/people.ts";
 import { goBack, type Back } from "./go-back.ts";
+import { changePeople } from "./people.ts";
 import { answerRecords } from "./records-door.ts";
 import { answer, refusal, refusalInWords, unexplained } from "./replies.ts";
 import { rightsOf, type Action } from "../access/roles.ts";
@@ -42,12 +43,21 @@ interface Route {
     kept: {
       readonly people: People;
       readonly camp: DurableObjectStub<Camp>;
+      readonly owner: string;
       readonly back: Back;
     }
   ) => Response | Promise<Response>;
 }
 
 type Routes = ReadonlyMap<string | null, Route>;
+
+/** One change to the list of people (./people.ts), for an admin alone. */
+const listChange = (to: Parameters<typeof changePeople>[0]): Route => ({
+  method: "POST",
+  needs: "choosePeople",
+  reply: (request, _person, { camp, owner }) =>
+    changePeople(to, request, owner, camp)
+});
 
 /** Every address there is (test/who-may.test.ts lists them again, with what each needs). */
 export const ROUTES: Routes = new Map<string, Route>([
@@ -107,7 +117,10 @@ export const ROUTES: Routes = new Map<string, Route>([
         return answer(all.map(({ email, role }) => ({ email, role })));
       }
     }
-  ]
+  ],
+  ["/people/add", listChange("add")],
+  ["/people/role", listChange("setRole")],
+  ["/people/remove", listChange("remove")]
 ]);
 
 const ASK = "Ask whoever looks after Shoresh at your camp";
@@ -183,6 +196,7 @@ async function respond<E extends Env>(
   return route.reply(request, person, {
     people: withOwner(settings.owner, listed),
     camp,
+    owner: settings.owner,
     back: {
       setting: env.GO_BACK,
       owner: settings.owner,

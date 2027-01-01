@@ -24,6 +24,7 @@ import { WholeCampRows } from "./kept-camp.ts";
 import { logFailure } from "../log.ts";
 import { migrate } from "./migrations.ts";
 import type { Listed, Person } from "../access/people.ts";
+import { changeList, everyone, type Change, type Changed } from "./people.ts";
 
 const UNEXPLAINED = { failure: { kind: "unexplained" } };
 
@@ -154,13 +155,23 @@ export class Camp extends DurableObject {
       return null;
     }
     try {
-      return this.#storage.sql
-        .exec<{ email: string; role: string }>(
-          `SELECT "email", "role" FROM "person" ORDER BY "email"`
-        )
-        .toArray();
+      return everyone(this.#storage.sql);
     } catch (error) {
       logFailure("The camp's list of people could not be read", error);
+      return null;
+    }
+  }
+
+  /** Makes one change to the list of people; null when it can't be. */
+  changePeople(change: Change): Changed | null {
+    this.#back.stopIfArmed();
+    if (this.#state() !== "ready") {
+      return null;
+    }
+    try {
+      return changeList(this.#storage.sql, change);
+    } catch (error) {
+      logFailure("The camp's list of people could not be changed", error);
       return null;
     }
   }

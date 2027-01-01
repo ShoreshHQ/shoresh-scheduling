@@ -628,7 +628,8 @@ async function appFiles(
   put(
     "app.css",
     text(path.join(HERE, "page/page.css")) +
-      text(path.join(HERE, "seats/paper.css"))
+      text(path.join(HERE, "seats/paper.css")) +
+      text(path.join(HERE, "page/people.css"))
   );
   for (const name of fonts().files) {
     put(name, contents(name));

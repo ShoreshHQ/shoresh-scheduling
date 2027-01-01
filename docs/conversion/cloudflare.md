@@ -43,8 +43,9 @@ threats. What is only true there:
 
 - **Every request** carries Cloudflare Access's signed token, checked before anything else, the
   address included: someone not signed in can't learn which addresses exist.
-- **Two addresses about people:** `GET /me` (who is asking, their role, what it allows) and
-  `GET /people` (the camp's list, admins only). Answers are `{"answer":...}`.
+- **Addresses about people:** `GET /me` (who is asking, their role, what it allows), `GET /people` (the
+  camp's list, the owner first) and, to change it, `POST /people/add` and `/people/role` (`{email, role}`)
+  and `/people/remove` (`{email}`). All but `/me` are for admins only. Answers are `{"answer":...}`.
 - **A change** (any POST) must send `Origin` as Shoresh's own site and `Content-Type: application/json`.
 - **These refusals carry their sentence** (`words`, beside `problem`), and a browser opening a page gets it as a plain page:
 
@@ -58,7 +59,9 @@ threats. What is only true there:
   | `fromAnotherSite` | 403    | A change that didn't come from Shoresh's own page           |
 
 - **The camp's list of people** is a table beside its records (step 3 of the tables), empty in a new camp.
-  Only the owner setting gets in until someone is on it. Nothing changes it yet.
+  Only the owner setting gets in until someone is on it. An admin changes it in Settings, People; the
+  owner can't be removed or lowered. Cloudflare Access must let the person in too
+  (`skills/install-cloudflare/sign-in.md`).
 - **Not there yet:** outside systems and the AI connector. A program's own Access sign-in (a service
   token) is refused.
 
@@ -421,7 +424,6 @@ Gates, not advice: until each is true, no real camp's data goes in.
   answers saved, and the camp then lasts only until the page is reloaded.
 - **The rest of the records:** setup's screens, versions, publishing, imports
   and special days, through the same doorway.
-- **Changing the list of people:** a screen and an address for an admin. The list is kept already.
 - **Saving and opening a camp file.**
 - **The connector** reaching it through the same seam (`at`) the families use today (S:96).
 - **Status on the menu:** Part, until the protocol says it is Full. A camp may pick it while it is

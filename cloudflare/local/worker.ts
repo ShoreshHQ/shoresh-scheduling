@@ -21,6 +21,7 @@ import {
 import { WholeCampRows } from "../src/storage/kept-camp.ts";
 import { migrate } from "../src/storage/migrations.ts";
 import type { Listed, Person } from "../src/access/people.ts";
+import type { Change } from "../src/storage/people.ts";
 import { answering, ROUTES } from "../src/requests/requests.ts";
 import type { Env } from "../src/settings.ts";
 import type { Asked, GoingTo, History } from "../src/storage/go-back.ts";
@@ -262,7 +263,8 @@ function onlyThe(
       people: () =>
         madeUp === undefined
           ? camp.people()
-          : Promise.resolve(JSON.parse(madeUp) as Listed[])
+          : Promise.resolve(JSON.parse(madeUp) as Listed[]),
+      changePeople: (change: Change) => camp.changePeople(change)
     };
   };
   return {

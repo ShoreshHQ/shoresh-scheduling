@@ -253,6 +253,182 @@ describe("the camp's list of people", () => {
   });
 });
 
+describe("an admin changes the list", () => {
+  const NEW = "new@camp.example";
+  const send = (
+    local: LocalCamp,
+    address: string,
+    body: object,
+    who: string = ADMIN
+  ): ReturnType<typeof ask> => ask(local, address, body, as(who));
+  const add = (
+    local: LocalCamp,
+    email: string,
+    role = "scheduler"
+  ): ReturnType<typeof ask> => send(local, "/people/add", { email, role });
+  const listed = async (local: LocalCamp): Promise<unknown> => {
+    const [ran] = await local.run({
+      query: `SELECT * FROM "person" ORDER BY "email"`,
+      values: []
+    });
+    return ran?.rows.map(({ email, role }) => [email, role]);
+  };
+  const AS_MADE = [
+    [ADMIN, "admin"],
+    [SCHEDULER, "scheduler"]
+  ];
+  const mayRead = async (local: LocalCamp, who: string): Promise<string> => {
+    const got = await send(local, "/camp/read", READ, who);
+    return got.status === 200 ? "in" : got.says;
+  };
+
+  it("adds a scheduler, who then gets in", async () => {
+    const local = await made();
+    assert.equal(await mayRead(local, NEW), "notOnTheList");
+    const got = await add(local, "New@Camp.Example");
+    assert.equal(got.status, 200, got.text);
+    assert.equal(await mayRead(local, NEW), "in");
+    assert.deepEqual(await listed(local), [
+      [ADMIN, "admin"],
+      [NEW, "scheduler"],
+      [SCHEDULER, "scheduler"]
+    ]);
+  });
+
+  it("changes a role, which counts at that person's next request", async () => {
+    const local = await made();
+    const got = await send(local, "/people/role", {
+      email: SCHEDULER,
+      role: "admin"
+    });
+    assert.equal(got.status, 200, got.text);
+    const added = await send(
+      local,
+      "/people/add",
+      { email: NEW, role: "scheduler" },
+      SCHEDULER
+    );
+    assert.equal(added.status, 200, added.text);
+  });
+
+  it("removes someone, who is refused at their next request", async () => {
+    const local = await made();
+    assert.equal(await mayRead(local, SCHEDULER), "in");
+    const got = await send(local, "/people/remove", {
+      email: "SCHEDULER@camp.example"
+    });
+    assert.equal(got.status, 200, got.text);
+    assert.equal(await mayRead(local, SCHEDULER), "notOnTheList");
+  });
+
+  it("is refused a second time for one person, whatever the capitals", async () => {
+    const local = await made();
+    for (const email of [SCHEDULER, "Scheduler@Camp.Example", OWNER]) {
+      const got = await add(local, email, "admin");
+      assert.deepEqual([got.status, got.says], [409, "alreadyListed"], email);
+    }
+    assert.deepEqual(await listed(local), AS_MADE);
+  });
+
+  it("takes one whole email and a role Shoresh knows", async () => {
+    const local = await made();
+    const refused: [object, string][] = [
+      [{ email: "camp.example", role: "scheduler" }, "notAnEmail"],
+      [{ email: "*@camp.example", role: "scheduler" }, "notAnEmail"],
+      [{ email: "a@b.example, c@d.example", role: "admin" }, "notAnEmail"],
+      [{ email: ` ${NEW}`, role: "admin" }, "notAnEmail"],
+      [{ email: NEW, role: "owner" }, "notARole"]
+    ];
+    for (const [body, says] of refused) {
+      const got = await send(local, "/people/add", body);
+      assert.deepEqual([got.status, got.says], [400, says], got.text);
+    }
+    for (const body of [
+      { email: NEW },
+      { email: NEW, role: "admin", more: 1 },
+      { email: `${"a".repeat(250)}@camp.example`, role: "admin" }
+    ]) {
+      const got = await send(local, "/people/add", body);
+      assert.equal(got.status, 400, got.text);
+    }
+    assert.deepEqual(await listed(local), AS_MADE);
+  });
+
+  it("never removes or lowers the owner, listed or not", async () => {
+    const local = await made();
+    for (const withTheirRow of [false, true]) {
+      if (withTheirRow) {
+        await local.run(list("Owner@Camp.Example", "admin"));
+      }
+      const before = await listed(local);
+      for (const [address, body] of [
+        ["/people/remove", { email: OWNER }],
+        ["/people/remove", { email: "Owner@Camp.Example" }],
+        ["/people/role", { email: OWNER, role: "scheduler" }]
+      ] as const) {
+        const got = await send(local, address, body);
+        assert.deepEqual([got.status, got.says], [409, "ownerStays"], address);
+      }
+      assert.deepEqual(await listed(local), before);
+    }
+  });
+
+  it("says so when the person isn't on it", async () => {
+    const local = await made();
+    for (const [address, body] of [
+      ["/people/remove", { email: NEW }],
+      ["/people/role", { email: NEW, role: "admin" }]
+    ] as const) {
+      const got = await send(local, address, body);
+      assert.deepEqual([got.status, got.says], [404, "notListed"], address);
+    }
+    assert.deepEqual(await listed(local), AS_MADE);
+  });
+
+  const changes = [
+    ["/people/add", { email: NEW, role: "admin" }],
+    ["/people/role", { email: SCHEDULER, role: "admin" }],
+    ["/people/remove", { email: ADMIN }]
+  ] as const;
+
+  it("is for admins alone, from Shoresh's own page", async () => {
+    const local = await made();
+    for (const [address, body] of changes) {
+      const scheduler = await send(local, address, body, SCHEDULER);
+      assert.equal(scheduler.says, "notAllowed", address);
+      assert.equal(scheduler.status, 403);
+      const elsewhere = await ask(local, address, body, {
+        ...as(ADMIN),
+        origin: "https://elsewhere.example"
+      });
+      assert.equal(elsewhere.says, "fromAnotherSite", address);
+      const stranger = await send(local, address, body, NEW);
+      assert.equal(stranger.says, "notOnTheList", address);
+    }
+    assert.deepEqual(await listed(local), AS_MADE);
+  });
+
+  it("the log names no one when the list can't be changed", async () => {
+    const local = await made();
+    await local.run({
+      query: `ALTER TABLE "person" RENAME TO "away"`,
+      values: []
+    });
+    const got = await add(local, NEW);
+    assert.notEqual(got.status, 200);
+    const owner = await send(
+      local,
+      "/people/add",
+      { email: NEW, role: "admin" },
+      OWNER
+    );
+    assert.equal(owner.status, 500);
+    assert.equal(owner.text, '{"failure":{"kind":"unexplained"}}');
+    await wait(500);
+    assert.doesNotMatch(place.server().log(), /@camp|no such table|eyJ/);
+  });
+});
+
 describe("every address there is", () => {
   it("takes this method and needs this", async () => {
     const local = place.camp();
@@ -276,7 +452,10 @@ describe("every address there is", () => {
       ["/camp/save", "POST", "changeCamp"],
       ["/camp/go-back", "POST", "choosePeople"],
       ["/me", "GET", "seeCamp"],
-      ["/people", "GET", "choosePeople"]
+      ["/people", "GET", "choosePeople"],
+      ["/people/add", "POST", "choosePeople"],
+      ["/people/role", "POST", "choosePeople"],
+      ["/people/remove", "POST", "choosePeople"]
     ]);
   });
 });

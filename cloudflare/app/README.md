@@ -82,6 +82,8 @@ sign-in in another tab, and then finishes it (`page/sign-in-again.ts`). About th
 doesn't say the camp is made up (`words/made-up.ts`). A camp saved before whose record is missing is said to be unreadable, never shown as new.
 `test/signed-in-walk.test.ts`, `test/camp-comes-back-walk.test.ts` and `test/sign-in-ends-walk.test.ts` walk it on the
 Worker on this computer.
+An admin has one thing more there, the People card first in Settings (`page/people.ts`), which the page puts on
+the app's own Settings screen.
 
 **Checking types:** from `cloudflare/`, run `npm run types`. `tsc -p .` skips part of the tests.
 

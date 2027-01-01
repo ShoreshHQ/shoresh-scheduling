@@ -130,21 +130,22 @@ that says who it is. The Worker lets a request in only when all of these are tru
 
 Anything else is refused in one plain sentence. Why goes to the Worker's own log, with no names.
 
-| May                                           | Admin | Scheduler |
-| --------------------------------------------- | ----- | --------- |
-| See the camp and its schedules (`seeCamp`)    | Yes   | Yes       |
-| Set up, build, change, publish (`changeCamp`) | Yes   | Yes       |
-| Accept Shoresh's terms (`acceptTerms`)        | Yes   | No        |
-| See who may use Shoresh (`choosePeople`)      | Yes   | No        |
+| May                                            | Admin | Scheduler |
+| ---------------------------------------------- | ----- | --------- |
+| See the camp and its schedules (`seeCamp`)     | Yes   | Yes       |
+| Set up, build, change, publish (`changeCamp`)  | Yes   | Yes       |
+| Accept Shoresh's terms (`acceptTerms`)         | Yes   | No        |
+| See and change who may use it (`choosePeople`) | Yes   | No        |
 
 These are today's roles for people on Salesforce: the admin, and the Shoresh Scheduler permission set
 (`docs/conversion/core.md`, section 5). `src/access/roles.ts` is the only table, and every address in
-`src/requests/requests.ts` must name what it needs. Nothing accepts terms or changes the list yet.
+`src/requests/requests.ts` must name what it needs. Nothing accepts terms yet.
 
 **The camp keeps its list of people with its records**, in the Durable Object (`person`,
 `src/storage/migrations.ts`). It is read afresh for every request and never held on to: someone taken off it
-is refused at their next request. A camp starts with nobody on it. **No screen or address changes it
-yet; that comes later.**
+is refused at their next request. A camp starts with nobody on it. An admin adds, changes and removes
+people in Settings, People (`src/requests/people.ts`, `app/page/people.ts`); the owner can't be removed or
+lowered.
 
 The owner setting stays an admin whatever the list says, and is known without reading it, so whoever
 holds the camp's Cloudflare account can always get back in, even when the list can't be read. Anyone
