@@ -297,6 +297,26 @@ describe("CI-15: what is never published", () => {
   });
 });
 
+describe("a batch while the last ones were slow (pace.js)", () => {
+  it("is not pushed until its text says what is done about it", () => {
+    passes({ parts: [] });
+    const runs = Array.from({ length: 3 }, () => ({
+      head_branch: "batch/y",
+      run_started_at: "2027-01-01T10:00:00Z",
+      updated_at: "2027-01-01T11:00:00Z"
+    }));
+    seal.expect(
+      "gh",
+      `#!/bin/bash\ncase "$*" in\n*workflows/ci.yml/*) echo '${JSON.stringify({ workflow_runs: runs })}' ;;\n*) echo '{"workflow_runs":[]}' ;;\nesac\n`
+    );
+    expect(tool("--push").status).toBe(2);
+    expect(Object.keys(remote())).toEqual(["HEAD", "refs/heads/main"]);
+    const said = path.join(root, "said.md");
+    fs.writeFileSync(said, "Slower checks: the walk is being split\n");
+    expect(tool("--push", "--pr-body", said).status).toBe(0);
+  });
+});
+
 describe("CI-15: the pull request's text", () => {
   const GUARD = "scripts/old-name-allowlist-guard.js";
   const WANTS = `const fs = require("fs");

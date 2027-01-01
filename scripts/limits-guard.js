@@ -163,6 +163,7 @@ const LIMITS = {
     ["allow", keys]
   ],
   "scripts/lwc-file-size.js": [["ceiling", fileSize]],
+  "scripts/pace.json": [["ceiling", json]],
   "scripts/style-drift-lists.json": [
     ["allow", styleLists],
     ["allow", keys]

@@ -6,6 +6,7 @@ const yaml = require("js-yaml");
 const { createSeal } = require("./data/sealed-run");
 const {
   categorize,
+  unplaced,
   MIRRORED_SCREENS,
   APEX_READ_RESOURCES
 } = require("../ci-pr-category");
@@ -269,6 +270,20 @@ describe("ci-pr-category", () => {
     expect(category(["something-new.txt"])).toBe("full");
     expect(category(["force-app/main/default/lwc.cls"])).toBe("full");
     expect(category([])).toBe("full");
+  });
+
+  it("a new folder or file nobody placed is refused by lint, until it is placed", () => {
+    expect(
+      unplaced([
+        "docs/a.md",
+        "scripts/new.js",
+        "connect/a.js",
+        "force-app/main/default/flows/X.flow-meta.xml",
+        "phone/app.ts",
+        "deno.json",
+        ".github/workflows/new.yml"
+      ])
+    ).toEqual(["phone/app.ts", "deno.json", ".github/workflows/new.yml"]);
   });
 
   it("names what made it full", () => {

@@ -50,7 +50,8 @@ const NO_ORG_EFFECT = [
   // Tests of the screens and the connector: .forceignore and the connector's build leave them out.
   /^force-app\/main\/default\/lwc\/\w+\/__tests__\//,
   /^connect\/__tests__\//,
-  /^(NOTICE|\.gitignore|\.gitleaksignore|\.prettierrc|\.prettierignore|eslint\.config\.js|code-analyzer\.yml|jest\.(config|namespaced\.config|harvest\.config|differential\.config)\.js)$/
+  /^\.github\/pull_request_template\.md$/,
+  /^(NOTICE|LICENSE|\.gitignore|\.gitleaksignore|\.gitleaks\.toml|\.prettierrc|\.prettierignore|eslint\.config\.js|code-analyzer\.yml|jest\.(config|full\.config|namespaced\.config|harvest\.config|differential\.config)\.js)$/
 ];
 
 // Metadata no Apex test can read: LWC bundles (their Jest tests live in __tests__, which
@@ -101,6 +102,22 @@ const APEX_READ_PATHS = APEX_READ_RESOURCES.map(
   (name) => new RegExp(`^force-app/main/default/staticresources/${name}[./]`)
 );
 
+// What Salesforce does see, or the org job runs or is judged by. Anything in no list here is in doubt
+// and runs everything; `--unplaced` (npm run lint) refuses such a file, so a new folder or script is
+// placed when it is added (one left in doubt costs every batch it is in an hour: 2026-12-24 to 2027-01-01).
+const SEEN = [
+  /^force-app\//,
+  /^config\//,
+  /^(\.forceignore|sfdx-project\.json)$/,
+  /^\.github\/workflows\/ci-org\.yml$/,
+  /^scripts\/(build-connect|run-apex-tests|ci-busy|ci-apex-tests|ci-pr-category|ci-once|apex-coverage-floors(-guard)?)\./
+];
+
+const unplaced = (files) =>
+  files.filter(
+    (f) => ![...NO_ORG_EFFECT, ...SCREEN_ONLY, ...SEEN].some((r) => r.test(f))
+  );
+
 const unseen = (f) => NO_ORG_EFFECT.some((r) => r.test(f));
 
 /** Whether an Apex test could tell that this file changed. */
@@ -150,7 +167,21 @@ function changedFiles(baseRef) {
   return out.split("\n").filter(Boolean);
 }
 
-if (require.main === module) {
+if (require.main === module && process.argv[2] === "--unplaced") {
+  const files = execFileSync("git", ["ls-files"], {
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024
+  });
+  const found = unplaced(files.split("\n").filter(Boolean));
+  for (const file of found)
+    console.log(
+      `${file}: does Salesforce see it? Add it to NO_ORG_EFFECT or SEEN in scripts/ci-pr-category.js.`
+    );
+  console.log(
+    `Salesforce's view check ${found.length ? `failed: ${found.length} file(s) in doubt` : "passed: every file has its place"}.`
+  );
+  process.exitCode = found.length ? 1 : 0;
+} else if (require.main === module) {
   let result;
   try {
     result = categorize(changedFiles(process.argv[2]));
@@ -167,6 +198,7 @@ if (require.main === module) {
 module.exports = {
   categorize,
   seenByApex,
+  unplaced,
   MIRRORED_SCREENS,
   APEX_READ_RESOURCES
 };

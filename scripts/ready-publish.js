@@ -13,7 +13,8 @@
  * GitHub runs everything.
  *
  * Some checks read the pull request's text (--pr-body <file>). --push and --publish run them here
- * first, in seconds, and refuse if one fails.
+ * first, in seconds, and refuse if one fails. So does --push for a batch while GitHub's last
+ * batches were slow (pace.js).
  */
 const { execFileSync, spawnSync } = require("child_process");
 const fs = require("fs");
@@ -120,6 +121,17 @@ function main(flag, root, options) {
   if (answer.why) return refuse(answer.why);
   const unsaid = readText(answer.main);
   if (unsaid) return refuse(unsaid);
+  if (branch.startsWith("batch/")) {
+    let slow = "";
+    try {
+      slow = require("./pace").tooSlow((at) => gh(at), prBody);
+    } catch (e) {
+      console.log(
+        `Couldn't ask how long the last batches took: ${e.message.split("\n")[0]}`
+      );
+    }
+    if (slow) return refuse(slow);
+  }
   if (!answer.parts.length) {
     push(`${sha}:refs/heads/${branch}`);
     console.log(

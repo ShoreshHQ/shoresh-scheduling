@@ -196,6 +196,10 @@ them all). After a fix to anything but words the suites run whole again, except 
 names one, or is in `scripts/__tests__` or `jest/__tests__` (they read other files as text). A fix to a
 Worker test or a walk counts as any other change, and the engines' coverage reruns after every test edit.
 
+**Kept fast (Greg, 2027-01-01: "How can we enforce this so drifting doesn't happen?").** `--push` refuses a
+batch while the middle one of the last three took longer than `scripts/pace.json` allows (`scripts/pace.js`), and
+lint refuses a file nobody has said Salesforce sees or doesn't (`scripts/ci-pr-category.js --unplaced`).
+
 **Stacks** (`skills/helper-brief/helper-rules.md`). `npm run ready -- --base <branch>` checks only what
 is new above a piece that has a full pass on its tip (`--base main` clears it).
 
