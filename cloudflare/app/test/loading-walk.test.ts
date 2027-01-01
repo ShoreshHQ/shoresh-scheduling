@@ -4,6 +4,7 @@
  * computer, as a camp's own site), leaving meanwhile, and seats that are still coming.
  */
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -170,6 +171,40 @@ async function outlineIsThePage(
   assert.deepEqual(off, []);
 }
 
+/** The browser's own slowing of its line, in bytes a second. */
+async function slowedTo(
+  page: Page,
+  { down, up }: { readonly down: number; readonly up: number }
+): Promise<void> {
+  const chrome = await page.context().newCDPSession(page);
+  await chrome.send("Network.enable");
+  await chrome.send("Network.emulateNetworkConditions", {
+    offline: false,
+    latency: 100,
+    downloadThroughput: down,
+    uploadThroughput: up
+  });
+}
+
+/** What the bar has said it holds, each time it said something new. */
+const notesTheBar = (page: Page): Promise<void> =>
+  page.addInitScript(() => {
+    const said: number[] = [];
+    Object.assign(window, { barSaid: said });
+    const look = (): void => {
+      const width = Number.parseFloat(
+        document
+          .querySelector('#opening-bar [data-part="filled"]')
+          ?.getAttribute("width") ?? ""
+      );
+      if (Number.isFinite(width) && width !== said.at(-1)) {
+        said.push(width);
+      }
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+
 describe("a camp opening, walked", () => {
   const chrome = useChrome();
 
@@ -261,6 +296,33 @@ describe("a camp opening, walked", () => {
         }
       ));
   }
+
+  it("on a slowed line, fills its bar only forward as the files really arrive", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        await page.locator('c-roots [data-card="weeks"]').waitFor({
+          timeout: 60_000
+        });
+        const said = await page.evaluate(
+          () => (window as unknown as { barSaid: number[] }).barSaid
+        );
+        assert.ok(
+          said.filter((one) => one > 0 && one < 100).length > 0,
+          String(said)
+        );
+        assert.deepEqual(
+          said,
+          [...said].sort((a, b) => a - b)
+        );
+      },
+      {
+        start: async (page) => {
+          await notesTheBar(page);
+          await slowedTo(page, { down: 400_000, up: 400_000 });
+        }
+      }
+    ));
 
   it("shows nothing of the outline at first, so a quick opening doesn't flash", () => {
     const app = held();
@@ -433,6 +495,63 @@ describe("a save on a camp's own site, walked", () => {
     );
   });
 
+  it("on a slowed line, fills the Import button only as far as has really been sent", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        await begun(page);
+        await menuGo(page, "programs");
+        await page
+          .locator('[data-id="programs-list-import"] [data-id="open"]')
+          .click();
+        const panel = page.locator('[data-id="list-import"]:visible');
+        await panel.locator('[data-id="file"]').setInputFiles({
+          name: "list.csv",
+          mimeType: "text/csv",
+          // Names that hardly pack, so that sending them takes a while.
+          buffer: Buffer.from(
+            [
+              "Program,Days",
+              ...Array.from(
+                { length: 900 },
+                () => `Program ${randomUUID()},Monday`
+              )
+            ].join("\r\n")
+          )
+        });
+        const press = panel.locator('[data-id="save"]');
+        await press.waitFor({ timeout: 60_000 });
+        await slowedTo(page, { down: 400_000, up: 15_000 });
+        await press.click();
+        const button = page.locator("[data-saying]");
+        const sent = (): Promise<string> =>
+          button.evaluate((one) => {
+            const { style } = one as HTMLElement;
+            return `${one.getAttribute("data-sent") ?? ""} ${style.getPropertyValue("--sent")}`;
+          });
+        await button.waitFor({ timeout: 60_000 });
+        let last = "";
+        const shares: number[] = [];
+        while (shares.every((one) => one < 0.4)) {
+          await page.waitForTimeout(200);
+          last = await sent();
+          const [how, share] = last.split(" ");
+          assert.equal(how, "part", last);
+          shares.push(Number(share));
+        }
+        assert.ok((shares.at(-1) ?? 1) < 1, String(shares));
+        assert.deepEqual(
+          shares,
+          [...shares].sort((a, b) => a - b)
+        );
+        await picture(page, "loading-import-sending-1440");
+        await slowedTo(page, { down: -1, up: -1 });
+        await panel.locator('[data-id="saved"]').waitFor({ timeout: 90_000 });
+        assert.equal(await page.locator("[data-saying]").count(), 0);
+      },
+      { at: "", start: signedIn }
+    ));
+
   for (const size of WIDTHS) {
     const width = String(size.width);
     it(`says it is importing while an Import is sent: ${width}`, () => {
@@ -466,7 +585,9 @@ describe("a save on a camp's own site, walked", () => {
           await press.click();
           await page.locator("[data-saying]").waitFor();
           await page.waitForTimeout(300);
-          await picture(page, `loading-import-sending-${width}`);
+          if (size !== DESK) {
+            await picture(page, `loading-import-sending-${width}`);
+          }
           save.letGo();
           await panel.locator('[data-id="saved"]').waitFor();
           assert.equal(await page.locator("[data-saying]").count(), 0);
