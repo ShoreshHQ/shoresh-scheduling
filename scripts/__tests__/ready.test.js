@@ -306,6 +306,20 @@ describe("CI-13: a piece's commands", () => {
     expect(pick(true)).toEqual([false, "some"]);
   });
 
+  it("asks a batch's run, not a piece's, what stops a fix coming back", () => {
+    const has = (piece) =>
+      ready
+        .pieces({
+          root: ROOT,
+          tmp: made_({}),
+          seconds: [],
+          filters: {},
+          piece
+        })
+        .some((p) => p.kind === "stops recurrence said");
+    expect([has(false), has(true)]).toEqual([true, false]);
+  });
+
   it("removes an old Jest report before a run, so it can't be read as this one's", async () => {
     const test = "scripts/__tests__/ready.test.js";
     const tmp = made_({

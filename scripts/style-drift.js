@@ -539,6 +539,37 @@ function scanAll(root = ROOT) {
   return { found, scanned: [...styles, ...templates, ...scripts] };
 }
 
+// The tokens for each kind of job, said with the failure. Choose by the job, as Generated Schedule
+// does, not by the nearest number.
+const COLOURS =
+  "--scheduler-text-1 and -2 for words, --scheduler-color-highlight (never the old navy), --scheduler-edge and --scheduler-rule for lines, the --scheduler-surface-... tokens for backgrounds";
+const SHADOWS =
+  "--scheduler-raise, --scheduler-well-in, --scheduler-pop-shadow, --scheduler-focus-ring";
+const HINTS = {
+  "raw-spacing":
+    "--scheduler-space-in-group (a gap inside a group), --scheduler-space-cell-gap (between cells or rows), --scheduler-space-pad (inside a zone), --scheduler-space-control-x (an item's sides), otherwise --scheduler-s1 to s6",
+  "raw-offset": "--scheduler-s1 to s6",
+  "raw-size":
+    "--scheduler-font-size (words), --scheduler-font-size-title, --scheduler-font-size-label; the mono font is for times and section labels only; --scheduler-tracking-... for letter spacing",
+  "raw-colour": COLOURS,
+  "old-palette": COLOURS,
+  "salesforce-read": `Salesforce's colours are never read (its --slds-* hooks may be set to our tokens in tokens.css): ${COLOURS}`,
+  "raw-corner":
+    "--scheduler-radius (an item), --scheduler-radius-piece (a piece)",
+  "raw-shadow": SHADOWS,
+  "focus-outline-none": "outline: 2px solid transparent",
+  "focus-shadow-only": "outline: 2px solid transparent beside the shadow"
+};
+
+/** The failing lines, then what to use for each kind among them. */
+function explained(list) {
+  const kinds = [...new Set(list.map((f) => f.kind))];
+  return [
+    ...list.map((f) => `    line ${f.line}: ${f.kind}: ${f.text}`),
+    ...kinds.map((k) => `    for ${k} use ${HINTS[k]}`)
+  ].join("\n");
+}
+
 /**
  * Judge findings against the two lists. Returns { problems, counts }, counts being each file's
  * findings that no exception covers.
@@ -603,9 +634,7 @@ function judge(found, lists, scanned) {
     if (listed === undefined) {
       problems.push(
         `${file}: ${now[file].length} raw or old style value(s), and the file is not on the still-to-restyle list. Use the tokens:\n` +
-          now[file]
-            .map((f) => `    line ${f.line}: ${f.kind}: ${f.text}`)
-            .join("\n")
+          explained(now[file])
       );
       continue;
     }
@@ -620,9 +649,7 @@ function judge(found, lists, scanned) {
     if (fresh.length) {
       problems.push(
         `${file}: a value that is not on the still-to-restyle list (new, or changed):\n` +
-          fresh
-            .map((f) => `    line ${f.line}: ${f.kind}: ${f.text}`)
-            .join("\n")
+          explained(fresh)
       );
     }
     if (left.length) {

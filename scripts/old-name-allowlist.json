@@ -984,12 +984,6 @@
     "reason": "a wiki page name (the venture's wiki, outside the product)"
   },
   {
-    "path": "VENTURE-RULES.md",
-    "text": "shoresh-test",
-    "bucket": "D",
-    "reason": "the test org alias"
-  },
-  {
     "path": "skills/helper-brief/heavy-lock.sh",
     "text": "shoresh-heavy",
     "bucket": "D",

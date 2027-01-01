@@ -36,7 +36,7 @@ first job, and every job checks out exactly that commit; every summary prints it
      -f tangled_dense_seeds=1000 -f tangled_dense_from=1000000 \
      -f tangled_tight_seeds=10000 -f tangled_tight_from=2000000 -f tangled_shards=4 \
      -f floor_seeds=5000 -f floor_from=1 -f debug_seeds=30 \
-     -f patch_dir=core/proof-patches -f test_filter= \
+     -f patch_dir= -f test_filter= \
      -f mutant_seeds=1000 -f allow_untried=0
    ```
 
@@ -55,7 +55,7 @@ first job, and every job checks out exactly that commit; every summary prints it
      - dense: seeds 1,000,000 to 1,999,999 (default 1,000,000 to 1,000,999)
      - tight: seeds 2,000,000 and up (default 2,000,000 to 2,009,999)
 
-     A range that strays outside its kind is refused. `0` skips a kind. The summary says how many of
+     `0` skips a kind. The summary says how many of
      each kind ran.
 
    - Imported weeks: seeds `floor_from` to `floor_from + floor_seeds - 1`, split over up to
@@ -82,11 +82,12 @@ first job, and every job checks out exactly that commit; every summary prints it
      verdict; by default any of those fails it. A run where every patch went untried fails either
      way: put a mistake a test should catch beside ones the compiler should refuse.
 
-3. Find the run and wait for it in the background:
+3. Find the run, then wait for it in the background with `wait-for-run.sh` as the last command
+   (0: passed; 1: failed; never `gh run watch`):
 
    ```sh
    gh run list --workflow engine-proof.yml --limit 3
-   gh run watch RUN_ID --interval 60 --exit-status
+   skills/helper-brief/wait-for-run.sh RUN_ID
    ```
 
 4. Read the result: the job "Engine proof, totals" must be green. Its summary states the commit,
@@ -147,21 +148,6 @@ at most; give any other mistakes run a `max-parallel` too.
 
 The reviewer still hunts for mistakes of their own; this doesn't replace that.
 
-## What fails the run
-
-- Zero camps ran, or a shard ran a different number than it was asked, or its test filter did not
-  match exactly one test.
-- The tests fail on the clean copy (then no verdict on any mistake would mean anything), or the
-  filter matches no test, or the tangled test ran fewer than its default sweep.
-- No patch file in `patch_dir`, a file there that is no patch by its name, or a folder name that is
-  not plain.
-- A patch did not apply, did not compile or got no verdict (unless `allow_untried=1`), or every
-  patch did.
-- A mistake survived and `changes-nothing.txt` doesn't say why, or that file gives no reason, names
-  a patch that isn't there, or names one that a test caught.
-- A camp breaks a rule (the shard's log names the seeds and the rule).
-- A number written with leading zeros (`010`) is refused, not read as eight.
-
 ## Run it by hand (a person, or the Mac)
 
 A run by hand proves the committed HEAD of the repository, not the files on disk: commit first,
@@ -199,7 +185,8 @@ cargo jobs and 2 test threads. Run from the repository root, with the Rust from
 
 ## Make a deliberate mistake
 
-1. Edit one line of Rust that a test should notice, then `git diff core/engine/src/FILE.rs > core/proof-patches/NAME.patch`.
+1. `mkdir -p core/proof-patches` (pass that folder as `patch_dir`). Edit one line of Rust that a
+   test should notice, then `git diff core/engine/src/FILE.rs > core/proof-patches/NAME.patch`.
 2. Put the file back with `git checkout -- core/engine/src/FILE.rs`. Patches are only files in the
    folder; they never change the source. Commit the patch.
 3. A patch goes stale when the code around it changes: "DID NOT APPLY" says so. Make it again.

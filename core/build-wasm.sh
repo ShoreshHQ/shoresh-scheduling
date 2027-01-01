@@ -11,6 +11,8 @@
 # adds -D warnings: the flags set here replace the RUSTFLAGS the job would otherwise have.
 set -eu
 cd "$(dirname "$0")"
+# A heavy build takes a turn on the Mac, like a test run (never refused on GitHub).
+bash ../skills/helper-brief/heavy-lock.sh mine
 cargo_home="${CARGO_HOME:-$HOME/.cargo}"
 sysroot="$(rustc --print sysroot)"
 here="$(pwd -P)"

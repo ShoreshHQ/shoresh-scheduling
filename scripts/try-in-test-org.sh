@@ -9,6 +9,11 @@ if ! sf org display --target-org "$ALIAS" >/dev/null 2>&1; then
   echo "The test org is missing or expired. Run scripts/renew-test-org.sh first."
   exit 1
 fi
+# CI runs take turns with each other in the org, but not with this script.
+if ! node -e 'process.exit(require("./scripts/ci-busy").ciUsingTheOrg().busy ? 1 : 0)'; then
+  echo "A CI run is using the test org, or GitHub couldn't be asked, so nothing was put there. Try again when it has finished."
+  exit 1
+fi
 # The AI connector's copy (the Connector static resource) is not kept in git: it is built here, from
 # connect/ and the screens, and without it the deploy below would fail or ship an old one.
 if ! node scripts/build-connect.js > /dev/null; then

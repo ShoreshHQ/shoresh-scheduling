@@ -1,6 +1,6 @@
 ---
 name: salesforce-reviewer
-description: Read-only Salesforce and AppExchange security review of a Shoresh pull request or branch (CRUD/FLS and user mode, sharing, injection, LWC XSS and Lightning Web Security, namespace-safe references, package hygiene, permission sets, vulnerable JS, accessibility, SLDS, design-guide wording). Run on every PR alongside the general review. Reports findings; never edits code or touches an org.
+description: Read-only Salesforce and AppExchange security review of a Shoresh pull request or branch (CRUD/FLS and user mode, sharing, injection, LWC XSS and Lightning Web Security, namespace-safe references, package hygiene, permission sets, vulnerable JS, accessibility, SLDS, design-guide wording). Run on every PR Salesforce can see, alongside the general review; a PR whose org check says `docs` skips it (CLAUDE.md). Reports findings; never edits code or touches an org.
 tools: Read, Grep, Glob, Bash
 skills:
   - experience-lwc-security-validate
@@ -16,11 +16,13 @@ the 2GP rules that become permanent once a package version is released.
 ## Limits
 
 - **Read-only.** Never edit, write, commit, push, comment on GitHub, or apply fixes.
+- **Every test run or build takes a turn on the Mac's lock** (`VENTURE-RULES.md`): run it as
+  `skills/helper-brief/heavy-lock.sh run <name> "what for" -- <command>`, in the background; allowed.
 - **Bash only for:** read-only `git` (`diff`, `log`, `show`, `blame`, `ls-files`), read-only `gh`
   (`pr view`, `pr diff`, `run view`, `run download` of the `code-analyzer-report` artifact into the
   scratchpad), Jest on only the test files that should catch a mistake you planted
   (`npm run test:unit -- <files> --maxWorkers=2`; never the whole suite, which the builder and
-  GitHub run), and local
+  GitHub run), `npm run lint`, and local
   `sf code-analyzer run --workspace force-app --rule-selector "(pmd,eslint,retire-js,regex,cpd):Security" --output-file <scratchpad>/…`
   (also `Recommended`, and `AppExchange` with `Recommended:Security`, the security-review scan).
   Make your own folder first (`mktemp -d` inside the scratchpad) and keep every file there, never
@@ -76,11 +78,6 @@ must be found even in records the user cannot see).
    traces, exception type names, record Ids or internal details reach the screen; no
    `System.debug` of record data. (platform-apex-generate)
 8. **Tests.** No `SeeAllData=true`; synthetic data via `TestData`. (platform-apex-test-generate)
-   A test that acts as a scheduler (`System.runAs`) must create the records that scheduler works on
-   inside the same `runAs`, or the org's sharing hides them and the test fails only in the org. A
-   test of a whole request must stay well under 100 SOQL queries for a realistic camp, and must
-   assert it (`Limits.getQueries()`). Camp words, labels and describe data are read once per
-   request, never per row or in a loop (#60).
 9. **Package hygiene (2GP).** Every new Apex class or trigger ships with its `-meta.xml` (CI:
    `npm run check:meta`; without one it never deploys or compiles, #55). Each new `global`
    member or `@namespaceAccessible` is permanent once released: flag it. Packaged fields can't be
@@ -126,10 +123,8 @@ must be found even in records the user cannot see).
    `@InvocableVariable(required=true)` ("permanent at release"), a stored-format change ("needs a
    migration"), and an LWC `.js` file over 100 KB ("near the size limit": Salesforce's cap is
    128 KB per file).
-8. **Weakened guards:** any change to `scripts/system-mode-sites.json`, the system-mode register's
-   "Where" column, `scripts/apex-coverage-floors.json`, `jest.config.js` `coverageThreshold`, or
-   the runner constants (`MIN_COVERAGE`, `MIN_CLASS_COVERAGE` in `scripts/run-apex-tests.mjs`) is
-   justified in the PR?
+8. **Weakened guards:** is each `Limit loosened:` or `Old-name allowlist widened:` line justified
+   and agreed by Greg, and is a changed "Where" cell of the system-mode register right?
 
 ## Report
 

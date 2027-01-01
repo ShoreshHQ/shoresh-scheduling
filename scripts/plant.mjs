@@ -18,6 +18,11 @@
  *
  * Verdicts: CAUGHT (exit 0); SURVIVED, the tests passed with the mistake in (exit 1); PROVED
  * NOTHING, with why (exit 1). The file is always put back, and it says "restored" once it is.
+ *
+ * While the mistake is in, it holds git's index lock in the file's worktree, so nothing can be
+ * staged or committed there (2026-12-25, #839: a planted mistake was committed). A run killed
+ * outright leaves a pre-commit block that names the planted file; `node scripts/plant.mjs
+ * --restore`, run in that worktree, puts it back.
  */
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -36,7 +41,7 @@ import { fileURLToPath } from "node:url";
 import counts from "./run-tests-counts.js";
 import rules from "./plant-rules.js";
 
-const { readPlant, planted, verdict } = rules;
+const { readPlant, planted, verdict, holdIndex, restorePlant } = rules;
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const RUN_TESTS = path.join(ROOT, "scripts", "run-tests.mjs");
@@ -104,6 +109,15 @@ const lastLines = (output) =>
     .join("\n");
 
 function main() {
+  if (process.argv[2] === "--restore") {
+    try {
+      console.log(restorePlant(process.cwd()));
+      process.exit(0);
+    } catch (e) {
+      console.error(e.message);
+      process.exit(1);
+    }
+  }
   let plan;
   try {
     plan = readPlant(process.argv.slice(2));
@@ -128,6 +142,7 @@ function main() {
   const walks = plan.tests.some(
     (t) => counts.runnerOf(path.resolve(t)) === "walk"
   );
+  let release = () => {};
   const restore = () => {
     writeFileSync(target, original);
     if (!readFileSync(target).equals(original)) {
@@ -136,6 +151,7 @@ function main() {
       );
       process.exit(3);
     }
+    release();
     console.log(`restored ${path.relative(ROOT, target)}`);
   };
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
@@ -152,6 +168,12 @@ function main() {
   let withMistake = { status: 1, output: "", failures: [] };
   let builtAfter = null;
   if (clean.status === 0) {
+    try {
+      release = holdIndex(target, withMistakeText);
+    } catch (e) {
+      console.error(e.message);
+      process.exit(2);
+    }
     try {
       writeFileSync(target, withMistakeText);
       console.log("With the mistake:");

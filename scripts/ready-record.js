@@ -77,6 +77,8 @@ const PARTS = {
           "No old name in internal names": "check:old-name",
           "The old-name allowlist only shrinks":
             "old-name allowlist only shrinks",
+          "No limit is loosened unsaid": "no limit loosened unsaid",
+          "A fix says what stops it coming back": "stops recurrence said",
           "No Apex test expects words the rulebook has changed":
             "check:old-words",
           "The connector's version only goes up with what it ships":

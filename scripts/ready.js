@@ -536,8 +536,7 @@ function pieces(ctx) {
   /** What a check against main reads: its commit, a file of its own, a guard by its own copy (ci.yml). */
   function mains() {
     const { main } = ctx;
-    const theirs = (file) => {
-      const to = path.join(ctx.tmp, path.basename(file));
+    const show = (file, to) => {
       try {
         fs.writeFileSync(to, git(root, "show", `${main}:${file}`) + "\n");
       } catch {
@@ -545,12 +544,28 @@ function pieces(ctx) {
       }
       return to;
     };
+    const theirs = (file) =>
+      show(file, path.join(ctx.tmp, path.basename(file)));
     const guard = (script, args, env) => {
       const copy = theirs(script);
       return ["node", [fs.existsSync(copy) ? copy : script, ...args], { env }];
     };
-    return { main, theirs, guard };
+    return { main, show, theirs, guard };
   }
+  // Passed on the pull request's text, it is another check: GitHub must read the real text itself.
+  const onText = (kind) => (ctx.prBody ? `${kind}, but for its text` : kind);
+  check(onText("no limit loosened unsaid"), any, {
+    against: ({ show, guard }) => {
+      const base = path.join(ctx.tmp, "base-limits");
+      for (const file of Object.keys(require("./limits-guard").LIMITS)) {
+        fs.mkdirSync(path.join(base, path.dirname(file)), { recursive: true });
+        show(file, path.join(base, file));
+      }
+      return [
+        guard("scripts/limits-guard.js", [base], { PR_BODY: ctx.prBody })
+      ];
+    }
+  });
   check("coverage floors only go up", any, {
     against: ({ main, theirs, guard }) => [
       guard(
@@ -565,9 +580,7 @@ function pieces(ctx) {
       )
     ]
   });
-  // Passed on the pull request's text, it is another check: GitHub must read the real text itself.
-  const allowlist = "old-name allowlist only shrinks";
-  check(ctx.prBody ? `${allowlist}, but for its text` : allowlist, any, {
+  check(onText("old-name allowlist only shrinks"), any, {
     against: ({ theirs, guard }) => [
       guard(
         "scripts/old-name-allowlist-guard.js",
@@ -579,6 +592,17 @@ function pieces(ctx) {
       )
     ]
   });
+  // The batch's run, not a piece's: only the batch has a description to say it in.
+  if (!ctx.piece)
+    check(onText("stops recurrence said"), any, {
+      against: ({ main }) => [
+        [
+          "node",
+          ["scripts/stops-recurrence.js", main],
+          { env: { PR_BODY: ctx.prBody } }
+        ]
+      ]
+    });
   check("connector version", any, {
     against: ({ theirs, guard }) => [
       guard("scripts/connector-version-guard.js", [
