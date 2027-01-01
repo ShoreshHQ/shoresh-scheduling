@@ -379,8 +379,8 @@ case "$1" in
     }
 
     # Already held under this name by `wait` or `take`, which the same session has to let go: waiting
-    # could never end. A `run` lets go by itself, so another `run` waits behind it (2026-12-31 and
-    # 2027-01-01: two background jobs were refused here, and noticed late).
+    # could never end. A `run` lets go by itself, so another `run` waits behind it (twice within an
+    # hour on 2027-01-01, a background job was refused here, and noticed late).
     if [ -d "$LOCK.lock" ] && [ "$(holder | cut -d' ' -f1)" = "$NAME" ] && { [ "$MODE" != run ] || ! run_holds "$(holder)"; }; then
       say "Not joining: $NAME already holds the lock. Use another name, or let that job end."
       exit 1

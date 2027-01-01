@@ -374,7 +374,7 @@ describe("heavy-lock.sh run", () => {
     expect(await first.done).toBe(0);
   }, 20000);
 
-  // 2026-12-31 and 2027-01-01: the second was refused, in the background, and noticed late.
+  // Twice on 2027-01-01 the second was refused, in the background, and noticed late.
   it("runs every job started under one name, one after another", async () => {
     const first = run("same", gated("first"));
     await until("the first runs", () => order().length === 1);
