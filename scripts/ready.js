@@ -1473,7 +1473,11 @@ async function main(argv, root, make = context, work = pieces) {
   const every = work(ctx);
   const all = every.filter((p) => !quick || !p.heavy || p.quick);
   for (const { kind } of every.filter((p) => !all.includes(p)))
-    notHere.push({ label: kind, why: "GitHub runs it", blocks: false });
+    notHere.push({
+      label: kind,
+      why: "left to GitHub, if this change needs it",
+      blocks: false
+    });
   const proof = (piece) => piece.proof || piece.kind;
   const standing = (piece, units) =>
     unproved(units, {
