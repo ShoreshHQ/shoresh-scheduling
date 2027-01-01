@@ -25,7 +25,7 @@ Don't copy those rules into the brief.
 3. **Write the brief**, in this order:
    - First line: "Read `skills/helper-brief/helper-rules.md` in full and follow it", with the path
      in a checkout that has it (a worktree made from an older commit may not).
-   - The goal, and what done looks like to the person using it.
+   - The goal, what done looks like to the person using it, and what ends the helper's task.
    - The exact commit to start from or review, copied from git's output, and the worktree and branch name.
    - What to read, as paths, and what is already decided or ruled out.
    - Which skills, at most three, from the table below.
