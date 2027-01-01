@@ -49,10 +49,16 @@ const wholeCamp = record({
 const saved = record({ revision: whole(1, Number.MAX_SAFE_INTEGER) });
 
 /**
+ * What a sign-in is asked for, as far as the page can tell: to save a change the server said no to, to
+ * finish one whose sending got no answer and may be saved, or to read the camp again.
+ */
+export type SignInFor = "unsaved" | "unsure" | "read";
+
+/**
  * Asks the person to sign in again, in another tab: true to try again, false when they won't.
  * `isStillOut`: they were asked, and still aren't signed in.
  */
-export type SignIn = (isStillOut: boolean) => Promise<boolean>;
+export type SignIn = (isStillOut: boolean, of: SignInFor) => Promise<boolean>;
 
 const NEWER =
   "Your camp was saved by a newer Shoresh, so nothing was changed. Reload the page.";
@@ -181,10 +187,13 @@ export async function openWebShelf(
 ): Promise<Shelf> {
   const ask = asking(base, send);
   /** `asked` again for as long as the sign-in has ended and they go on to sign in. */
-  const signedIn = async (asked: () => Promise<Reply>): Promise<Reply> => {
+  const signedIn = async (
+    asked: () => Promise<Reply>,
+    of: () => SignInFor
+  ): Promise<Reply> => {
     let reply = await asked();
     let isStillOut = false;
-    while (isSignedOut(reply) && (await signIn(isStillOut))) {
+    while (isSignedOut(reply) && (await signIn(isStillOut, of()))) {
       isStillOut = true;
       reply = await asked();
     }
@@ -255,7 +264,7 @@ export async function openWebShelf(
   const readAgain = async (): Promise<Pick<Shelf, "had" | "isLost">> => {
     let read: ReturnType<typeof readCamp>;
     try {
-      read = readCamp(await signedIn(readWhole));
+      read = readCamp(await signedIn(readWhole, () => "read"));
     } catch (error) {
       if (error instanceof NewerCamp) {
         throw refusalFromServer(NEWER);
@@ -272,14 +281,17 @@ export async function openWebShelf(
    */
   const sendSave = async (body: object): Promise<Reply> => {
     const sent = { wasUnanswered: false };
-    const reply = await signedIn(async () => {
-      const one = await ask("camp/save", body);
-      if (!isUnanswered(one)) {
-        return one;
-      }
-      sent.wasUnanswered = true;
-      return ask("camp/save", body);
-    });
+    const reply = await signedIn(
+      async () => {
+        const one = await ask("camp/save", body);
+        if (!isUnanswered(one)) {
+          return one;
+        }
+        sent.wasUnanswered = true;
+        return ask("camp/save", body);
+      },
+      () => (sent.wasUnanswered ? "unsure" : "unsaved")
+    );
     return sent.wasUnanswered && "failure" in reply ? NO_ANSWER : reply;
   };
 

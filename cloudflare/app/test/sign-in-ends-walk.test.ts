@@ -1,7 +1,8 @@
 /**
  * The sign-in ends mid-build: a small camp is typed on the Worker on this computer, the stand-in
  * sign-in stops being sent, and the week is generated. The page says so and keeps the week; the
- * person signs in in another tab, and the week is saved.
+ * person signs in in another tab, and the week is saved. Before that: a save whose first sending got no
+ * answer, and the camp read again after it, each asked in its own words; and Don't Save.
  */
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -20,6 +21,8 @@ after(() => {
 });
 
 const REFUSED = /status of 403/;
+const LOST = /net::ERR_FAILED/;
+const LOGGED = /^Shoresh [A-Z0-9]{3}-[A-Z0-9]{3}: /;
 
 describe("a sign-in that ends mid-build", () => {
   it("keeps the week, and saves it once they sign in in another tab", async () => {
@@ -39,9 +42,41 @@ describe("a sign-in that ends mid-build", () => {
         async (page) => {
           await typeACamp(page);
           await menuGo(page, "generatedSchedule");
+          const ask = page.getByRole("dialog", { name: "Sign In Again" });
+          const button = (name: string) => ask.getByRole("button", { name });
+
+          // The first sending gets no answer and the second meets the ended sign-in.
+          await signedIn(page, false);
+          let isLost = true;
+          await page.route("**/camp/save", (route) => {
+            const lose = isLost;
+            isLost = false;
+            return lose ? route.abort() : route.continue();
+          });
+          await page.locator(GENERATE).click();
+          await ask
+            .getByText("Shoresh can't tell yet whether it was saved.")
+            .waitFor();
+          await button("Cancel").click();
+          await page.unroute("**/camp/save");
+          // The screen reads again at once. Nothing waits on the page, so no change is spoken of.
+          await ask
+            .getByText("Your sign-in ended. Sign in again to go on.")
+            .waitFor();
+          assert.doesNotMatch(await ask.innerText(), /change|sav/i);
+          await picture(page, "sign-in-ends-0-read");
+          await signedIn(page, true);
+          await button("Continue").click();
+          await ask.waitFor({ state: "detached" });
+
+          // Don't Save drops the change, and the question goes.
           await signedIn(page, false);
           await page.locator(GENERATE).click();
-          const ask = page.getByRole("dialog", { name: "Sign In Again" });
+          await button("Don't Save").click();
+          await ask.waitFor({ state: "detached" });
+          await page.getByText("Sign in to use Shoresh.").first().waitFor();
+
+          await page.locator(GENERATE).click();
           await ask.waitFor();
           // Painted as the app's own questions are, not see-through.
           assert.equal(
@@ -76,7 +111,18 @@ describe("a sign-in that ends mid-build", () => {
           at: "app/",
           campWords,
           start: signInAtStart,
-          allowed: [REFUSED, REFUSED]
+          // In order: the lost sending and the refused one, what the app logs of the two it couldn't
+          // make, then one refusal for each question.
+          allowed: [
+            LOST,
+            REFUSED,
+            LOGGED,
+            REFUSED,
+            LOGGED,
+            REFUSED,
+            REFUSED,
+            REFUSED
+          ]
         }
       );
     } finally {

@@ -20,6 +20,7 @@ const { KeptInTab } = await import("../app/door/shared/kept.ts");
 const { KINDS } = await import("../app/door/shared/kept-kinds.ts");
 const { NewerCamp } = await import("../app/door/shared/shelf.ts");
 const { openWebShelf } = await import("../app/door/web-shelf.ts");
+type SignInFor = import("../app/door/web-shelf.ts").SignInFor;
 
 let place: Place;
 before(async () => {
@@ -451,6 +452,27 @@ describe("a camp's own shelf", () => {
     }
   });
 
+  it("can't tell, when a save is answered as done in a shape the page can't read", async () => {
+    const { local } = site("unreadable-yes");
+    let isOdd = false;
+    const line: string[] = [];
+    const shelf = await openWebShelf(place.server().url, (address, init) => {
+      line.push(address.split("/").slice(-2).join("/"));
+      if (isOdd && address.endsWith("camp/save")) {
+        isOdd = false;
+        return Promise.resolve(Response.json({ answer: {} }));
+      }
+      return local.send(address, init);
+    });
+    isOdd = true;
+    await assert.rejects(
+      shelf.keep(save(everyRow)),
+      saysNo(/^Disconnected or Canceled$/)
+    );
+    await shelf.readAgain?.();
+    assert.deepEqual(line, ["camp/read", "camp/save", "camp/read"]);
+  });
+
   it("says why a camp didn't open, when it isn't the connection", async () => {
     const opening = (response: () => Response): Promise<Shelf> =>
       openWebShelf(place.server().url, () => Promise.resolve(response()));
@@ -679,7 +701,7 @@ function wire(name: string, next: () => Fate) {
 /** One page: the camp as the app holds it, over a connection. */
 async function page(
   send: Send,
-  signIn?: (isStillOut: boolean) => Promise<boolean>
+  signIn?: (isStillOut: boolean, of: SignInFor) => Promise<boolean>
 ) {
   const kept = new KeptInTab(
     "own",
@@ -838,10 +860,14 @@ describe("a save when the sign-in has ended", () => {
   /** Answers as the person would, and counts what was asked. */
   function person(...answers: boolean[]) {
     const asked: boolean[] = [];
+    /** What each asking was for, which the question on the screen says. */
+    const about: string[] = [];
     return {
       asked,
-      signIn: (isStillOut: boolean): Promise<boolean> => {
+      about,
+      signIn: (isStillOut: boolean, of: SignInFor): Promise<boolean> => {
         asked.push(isStillOut);
+        about.push(of);
         return Promise.resolve(answers.shift() ?? false);
       }
     };
@@ -860,6 +886,7 @@ describe("a save when the sign-in has ended", () => {
     await first;
     await second;
     assert.deepEqual(them.asked, [false, true]);
+    assert.deepEqual(them.about, ["unsaved", "unsaved"]);
     const both = [holder("first"), holder("second")];
     assert.deepEqual(await readBack(line.open), both);
     assert.deepEqual(byKind(one.kept.rows), both);
@@ -887,8 +914,11 @@ describe("a save when the sign-in has ended", () => {
       "lost-then-out",
       inOrder("fine", "answer lost", "signed out")
     );
-    const one = await page(line.send, person(true).signIn);
+    const them = person(true);
+    const one = await page(line.send, them.signIn);
     await one.save(campName("Once"));
+    // The first sending may have been done, so "not saved" wouldn't be true.
+    assert.deepEqual(them.about, ["unsure"]);
     await one.save(holder("next"));
     assert.deepEqual(await readBack(line.open), [
       campName("Once"),
@@ -918,6 +948,8 @@ describe("a save when the sign-in has ended", () => {
     await assert.rejects(one.save(holder("first")), saysNo(/^Disconnected/));
     await one.save(holder("second"));
     assert.deepEqual(them.asked, [false]);
+    // Nothing waits on the page: the unanswered change was already put back.
+    assert.deepEqual(them.about, ["read"]);
     assert.deepEqual(await readBack(line.open), [
       holder("first"),
       holder("second")
@@ -1006,5 +1038,65 @@ describe("saves over a bad connection, many times over", () => {
       seen.saved > 100 && seen.unsure > 20 && seen.no > 20,
       JSON.stringify(seen)
     );
+  });
+});
+
+describe("a camp read again", () => {
+  /** A page with one save made and one done but unanswered, and how often it was told to start over. */
+  async function unsure(name: string, ...then: Fate[]) {
+    const line = wire(
+      name,
+      inOrder("fine", "fine", "answer lost", "answer lost", ...then)
+    );
+    let undone = 0;
+    const kept = new KeptInTab(
+      "own",
+      await openWebShelf(place.server().url, line.send),
+      () => [],
+      () => {
+        undone += 1;
+      }
+    );
+    const save = (row: KeptRow): Promise<void> =>
+      kept.whole(() => {
+        kept.keep(null, [row]);
+        return Promise.resolve();
+      });
+    await save(holder("before"));
+    await assert.rejects(save(holder("first")), saysNo(/^Disconnected/));
+    return { line, kept, save, undone: () => undone };
+  }
+
+  it("is read once for two changes made at once, and both are kept", async () => {
+    const one = await unsure("read-once");
+    await Promise.all([one.save(holder("second")), one.save(holder("third"))]);
+    const all = ["before", "first", "second", "third"].map(holder);
+    assert.deepEqual(await readBack(one.line.open), all);
+    assert.deepEqual(byKind(one.kept.rows), all);
+  });
+
+  it("is what a refused save goes back to", async () => {
+    const one = await unsure("goes-back-to-read", "fine", "signed out");
+    await assert.rejects(one.save(holder("second")), saysNo(/^Sign in/));
+    assert.deepEqual(one.kept.rows, [holder("before"), holder("first")]);
+  });
+
+  it("is told as a change, so nothing made from the camp before is used", async () => {
+    const one = await unsure("told");
+    const before = [one.kept.saves, one.undone()];
+    await one.kept.whole(() => Promise.resolve());
+    assert.deepEqual(
+      [one.kept.saves, one.undone()],
+      before.map((n) => n + 1)
+    );
+  });
+
+  it("is still asked for after a read that failed", async () => {
+    const one = await unsure("still-asked", "lost", "lost");
+    const look = (): Promise<void> => one.kept.whole(() => Promise.resolve());
+    await assert.rejects(look(), saysNo(/^Shoresh can't reach your camp/));
+    await assert.rejects(look(), saysNo(/^Shoresh can't reach your camp/));
+    await look();
+    assert.deepEqual(one.kept.rows, [holder("before"), holder("first")]);
   });
 });
