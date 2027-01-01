@@ -10,8 +10,9 @@
  *                                      (MOST_HOURS) is ended by this call, and one the machine's own
  *                                      restart stopped goes on, without what it had already proved
  *
- * Only a full pass puts a record on wip/pass-<12>, for `npm run ready -- --from-cloud` on the Mac.
- * A later run of the same commit first puts an empty one over it (the machine may not delete).
+ * Only a full pass puts a record on wip/pass-<12>, for `npm run ready -- --from-cloud` on the Mac,
+ * and a `status` that says FAILED puts its first line on wip/fail-<12>. A later run of the same
+ * commit first puts an empty file over each (the machine may not delete).
  */
 const { execFileSync, spawn, spawnSync } = require("child_process");
 const fs = require("fs");
@@ -163,19 +164,35 @@ function rustMissing() {
   }
 }
 
-/** The remote's pass branch for this commit: the commit on it, or "". */
-function passThere(name) {
+/** The commit on the remote's branch `name`, or "". */
+function there(name) {
   const found = git(["ls-remote", "origin", `refs/heads/${name}`]);
   if (!found) return "";
   git(["fetch", "--quiet", "origin", `refs/heads/${name}`]);
   return git(["rev-parse", "FETCH_HEAD"]);
 }
 
+/**
+ * Whether the run, or anything of its process group, still lives. While the group has a member its
+ * number is given to no new process, so another program under it means the group is gone.
+ */
+function lives(run) {
+  const leader = born(run.pid);
+  if (leader) return leader === run.born;
+  const ps = spawnSync("ps", ["-A", "-o", "pgid=", "-o", "stat="], {
+    encoding: "utf8"
+  });
+  return ps.stdout.split("\n").some((line) => {
+    const [group, stat = ""] = line.trim().split(/\s+/);
+    return group === `${run.pid}` && !stat.startsWith("Z");
+  });
+}
+
 /** What the run started last says now; null when none was started. */
 function now() {
   const run = readJson(at("state.json"));
   if (!run) return null;
-  const alive = born(run.pid) === run.born && run.born !== "";
+  const alive = lives(run);
   // Read after asking: a run that has just ended wrote its result first.
   const result = readJson(at("result.json"));
   if (result) return { ...run, ...result };
@@ -207,16 +224,17 @@ function failures(lines) {
     } else if (listing && line.startsWith("  - ")) picked.push(line);
     else listing = false;
   }
-  // Each thing that broke, once, with the start of its reason. Jest heads what a passing test only
+  // Each thing that broke, once, with the start of its reason: its last telling, as Node names a
+  // failed test when it runs and again at the end with why. Jest heads what a passing test only
   // wrote to the console "● Console", with its own "Error:" lines: no failure.
-  const broke = [];
-  const seen = new Set();
-  for (const [i, line] of lines.entries()) {
-    if (!/^FAIL |^\s*(✖|● (?!Console\s*$)|not ok)/.test(line)) continue;
-    if (seen.has(line.trim()) || seen.size === 20) continue;
-    seen.add(line.trim());
-    broke.push(...lines.slice(i, i + 12));
-  }
+  const last = new Map();
+  for (const [i, line] of lines.entries())
+    if (/^FAIL |^\s*(✖ (?!failing tests:)|● (?!Console\s*$)|not ok)/.test(line))
+      last.set(line.trim(), i);
+  const broke = [...last.values()]
+    .sort((a, b) => a - b)
+    .slice(0, 20)
+    .flatMap((i) => lines.slice(i, i + 12));
   if (!broke.length)
     broke.push(...lines.filter((l) => /\bError:/.test(l)).slice(-40));
   return [...broke, ...picked, "", ...lines.slice(-15)].map((l) =>
@@ -224,12 +242,16 @@ function failures(lines) {
   );
 }
 
-/** Runs the work in the background, its output after any there is, and notes which run it is. */
+/**
+ * Runs the work in the background and notes which run it is. Each go has its own output, and its
+ * own lock to take turns with: one a stopped go left would hold the next up.
+ */
 function launch(run) {
-  const out = fs.openSync(at("log"), "a");
+  const out = fs.openSync(at("log"), "w");
   const child = spawn(process.execPath, [__filename, "run", run.sha], {
     cwd: root,
     detached: true,
+    env: { ...process.env, HEAVY_LOCK: at(`lock-${run.resumes}`) },
     stdio: ["ignore", out, out]
   });
   child.unref();
@@ -240,18 +262,38 @@ function launch(run) {
   });
 }
 
-/** A run the machine's restart stopped goes on: ready keeps what passed, so only the rest runs. */
+/**
+ * A run the machine's restart stopped goes on: ready keeps what passed, so only the rest runs. Each
+ * go is claimed by making its link, which one call alone can; a call that died holding a claim
+ * leaves that number used.
+ */
 function goOn(state) {
   if (
     !state?.stopped ||
-    state.resumes >= MOST_RESUMES ||
     Date.now() - state.began >= MOST_HOURS * 3600000 ||
     git(["rev-parse", "HEAD"]) !== state.sha
   )
     return state;
-  const { sha, began, resumes } = state;
-  launch({ sha, began, resumes: resumes + 1 });
-  return now();
+  const { sha, began } = state;
+  for (let go = state.resumes + 1; go <= MOST_RESUMES; go++) {
+    const claim = at(`go-${go}`);
+    try {
+      const me = { pid: process.pid, born: born(process.pid) };
+      fs.symlinkSync(JSON.stringify(me), claim);
+    } catch (e) {
+      if (e.code !== "EEXIST") throw e;
+      const other = JSON.parse(fs.readlinkSync(claim));
+      if (born(other.pid) === other.born)
+        return { ...state, stopped: false, running: true };
+      // It has ended: after starting that go, or before.
+      const latest = now();
+      if (latest.resumes >= go) return latest;
+      continue;
+    }
+    launch({ sha, began, resumes: go });
+    return now();
+  }
+  return state;
 }
 
 function start(branch) {
@@ -270,21 +312,19 @@ function start(branch) {
   const sha = git(["rev-parse", "FETCH_HEAD"]);
   if (!sha.startsWith(name[1]))
     return refuse(`${branch} holds ${sha}, not the commit it is named for`);
-  // An earlier run's pass of this commit must not be taken while, or after, this one fails.
-  const passName = CLOUD.pass + name[1];
-  const old = passThere(passName);
-  if (old) {
-    const none = holding(
-      root,
-      os.devNull,
-      CLOUD.file,
-      `run again: ${sha}`,
-      old
-    );
+  // An earlier run's pass of this commit must not be taken while, or after, this one fails, nor
+  // its failure be read as this one's.
+  for (const [kind, file] of [
+    [CLOUD.pass, CLOUD.file],
+    [CLOUD.fail, CLOUD.report]
+  ]) {
+    const old = there(kind + name[1]);
+    if (!old) continue;
+    const none = holding(root, os.devNull, file, `run again: ${sha}`, old);
     try {
-      git(["push", "origin", `${none}:refs/heads/${passName}`]);
+      git(["push", "origin", `${none}:refs/heads/${kind}${name[1]}`]);
     } catch {
-      return refuse(`an older pass on ${passName} couldn't be put out of use`);
+      return refuse(`an older ${kind}${name[1]} couldn't be put out of use`);
     }
   }
   git(["checkout", "--quiet", "--detach", sha]);
@@ -364,7 +404,7 @@ function work(sha) {
     record,
     CLOUD.file,
     `ready passed on ${sha}`,
-    passThere(passName)
+    there(passName)
   );
   step("git", ["push", "origin", `${made}:refs/heads/${passName}`]);
 }
@@ -397,6 +437,28 @@ function endIfLate(state) {
   return now();
 }
 
+/**
+ * Tells the Mac of a failure, once: the report's first line only, the repository being public.
+ */
+function tell(sha, line) {
+  if (fs.existsSync(at("told"))) return;
+  const name = CLOUD.fail + sha.slice(0, 12);
+  try {
+    fs.writeFileSync(at(CLOUD.report), `${line}\n`);
+    const made = holding(
+      root,
+      at(CLOUD.report),
+      CLOUD.report,
+      `ready failed on ${sha}`,
+      there(name)
+    );
+    git(["push", "origin", `${made}:refs/heads/${name}`]);
+    fs.writeFileSync(at("told"), "");
+  } catch {
+    console.log(`Couldn't put this on ${name}: ask for the status again.`);
+  }
+}
+
 async function status(minutes) {
   const until = Date.now() + minutes * 60000;
   let state = goOn(endIfLate(now()));
@@ -417,16 +479,16 @@ async function status(minutes) {
     return 3;
   }
   if (state.passed) {
+    const times = state.resumes === 1 ? "time" : "times";
+    const went = state.resumes ? `, went on ${state.resumes} ${times}` : "";
     console.log(
-      `PASSED: ${sha} in ${took}; its pass is on ${CLOUD.pass}${sha.slice(0, 12)}. On the Mac: npm run ready -- --from-cloud`
+      `PASSED: ${sha} in ${took}${went}; its pass is on ${CLOUD.pass}${sha.slice(0, 12)}. On the Mac: npm run ready -- --from-cloud`
     );
     return 0;
   }
-  console.log(
-    [`FAILED: ${sha} after ${took}: ${state.why}`, ...failures(log())].join(
-      "\n"
-    )
-  );
+  const first = `FAILED: ${sha} after ${took}: ${state.why}`.split("\n")[0];
+  console.log([first, ...failures(log())].join("\n"));
+  tell(sha, first);
   return 1;
 }
 

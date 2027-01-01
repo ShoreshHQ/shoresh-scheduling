@@ -69,7 +69,11 @@ if (args[0] !== "run" || args[1] !== "ready") process.exit(0);
 const body = args[args.indexOf("--pr-body") + 1];
 if (args.includes("--pr-body")) fs.writeFileSync(${JSON.stringify(calls + ".body")}, fs.readFileSync(body));
 const git = (...a) => execFileSync("git", a, { encoding: "utf8" }).trim();
-if (mode === "hang") {
+// Each go: the lock it takes turns with, and the process group it runs in.
+const group = Number(execFileSync("ps", ["-o", "pgid=", "-p", String(process.pid)], { encoding: "utf8" }));
+fs.appendFileSync(${JSON.stringify(calls + ".goes")}, JSON.stringify({ lock: process.env.HEAVY_LOCK || "", group }) + "\\n");
+if (mode === "say-and-hang") console.log("\\u2716 only the stopped go wrote this");
+if (mode === "hang" || mode === "say-and-hang") {
   // Asked to stop, it says so; killed outright, it can't.
   process.on("SIGTERM", () => {
     fs.writeFileSync(${JSON.stringify(calls + ".asked")}, "");
@@ -90,6 +94,13 @@ else {
   if (mode === "noisy") {
     for (let i = 0; i < 60; i++) console.log("  ● Console\\n\\n    Error: offline");
     console.log("FAIL a.test.js\\n  ● the week › keeps its locks\\n\\n    expected 2, got 1\\n" + "x\\n".repeat(60) + "Not ready: no record written, so a push is refused.");
+    process.exit(1);
+  }
+  if (mode === "node-fails") {
+    const file = ${JSON.stringify(calls + ".test.js")};
+    fs.writeFileSync(file, 'const { describe, it } = require("node:test");\\ndescribe("the week", () => { for (const n of ["one", "two", "three"]) it("keeps " + n, () => { throw new Error("reason " + n); }); });\\n');
+    require("child_process").spawnSync(process.execPath, ["--test", "--test-reporter=spec", file], { stdio: "inherit", env: { ...process.env, FORCE_COLOR: "0" } });
+    console.log("Not ready: no record written, so a push is refused.");
     process.exit(1);
   }
   if (mode === "fail") {
@@ -155,8 +166,25 @@ beforeEach(() => {
   git("push", "-q", "origin", `HEAD:refs/heads/${branch()}`);
 });
 
+/** Every go of ready there has been, in order. */
+const goes = () =>
+  fs.existsSync(`${calls}.goes`)
+    ? fs
+        .readFileSync(`${calls}.goes`, "utf8")
+        .split("\n")
+        .filter(Boolean)
+        .map((line) => JSON.parse(line))
+    : [];
+const until = (done) => {
+  const end = Date.now() + 10000;
+  while (!done() && Date.now() < end);
+  expect(done()).toBe(true);
+};
+const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+
 afterEach(() => {
   if (fs.existsSync(state())) end(worker());
+  for (const { group } of goes()) if (group > 1) end(group);
   fs.rmSync(root, { recursive: true, force: true });
   seal.finish();
 });
@@ -213,7 +241,7 @@ describe("CI-15: the cloud machine's run", () => {
     expect(called()).toContain("npm run ready @work");
   });
 
-  it("a failed run pushes nothing and says what failed", () => {
+  it("a failed run pushes no pass and says what failed", () => {
     const out = ran("fail");
     expect(out.status).toBe(1);
     expect(out.stdout).toMatch(/^FAILED/);
@@ -341,6 +369,149 @@ describe("CI-15: the cloud machine's run", () => {
     expect(cloud("status").status).toBe(1);
     expect(remote()).not.toContain("wip/pass-");
   });
+
+  const hangs = (STATE = "hang") => {
+    env = envFor(STATE);
+    expect(cloud("start", branch()).status).toBe(0);
+    until(() => goes().length === 1);
+  };
+  const stop = () => {
+    end(worker());
+    env = envFor("pass");
+  };
+
+  it("gives each go a lock of its own, so one a stopped go left holds nobody up", () => {
+    hangs();
+    stop();
+    expect(cloud("status", "--wait", "1").status).toBe(0);
+    const locks = goes().map((go) => go.lock);
+    const own = path.join(fs.realpathSync(work), ".git/cloud-ready/");
+    expect(locks).toHaveLength(2);
+    expect(new Set(locks).size).toBe(2);
+    for (const lock of locks)
+      expect(fs.realpathSync(path.dirname(lock)) + path.sep).toBe(own);
+  });
+
+  it("two status calls at once start one go", async () => {
+    hangs();
+    end(worker());
+    const status = () =>
+      new Promise((done) =>
+        spawn(process.execPath, [SCRIPT, "status"], {
+          cwd: work,
+          env,
+          stdio: "ignore",
+          timeout: 60000
+        }).on("close", done)
+      );
+    expect(await Promise.all([status(), status()])).toEqual([3, 3]);
+    until(() => goes().length >= 2);
+    await pause(2000);
+    expect(goes()).toHaveLength(2);
+  });
+
+  it("a call that died while going on takes no go with it", () => {
+    hangs();
+    fs.symlinkSync(
+      JSON.stringify({ pid: process.pid, born: "earlier" }),
+      path.join(work, ".git/cloud-ready/go-1")
+    );
+    stop();
+    expect(cloud("status", "--wait", "1").stdout).toContain("went on 2 times");
+  });
+
+  it("does not go on while anything of the stopped run's group still lives", () => {
+    hangs();
+    const pid = worker();
+    process.kill(pid, "SIGKILL");
+    until(() => !lives(pid));
+    env = envFor("pass");
+    expect(cloud("status").status).toBe(3);
+    expect(cloud("start", branch()).status).toBe(2);
+    expect([worker(), saved().resumes]).toEqual([pid, 0]);
+    end(pid);
+    expect(cloud("status", "--wait", "1").status).toBe(0);
+  });
+
+  it("reports only what the last go wrote", () => {
+    hangs("say-and-hang");
+    const log = path.join(work, ".git/cloud-ready/log");
+    until(() => fs.readFileSync(log, "utf8").includes("the stopped go"));
+    end(worker());
+    env = envFor("fail");
+    const out = cloud("status", "--wait", "1");
+    expect(out.status).toBe(1);
+    expect(out.stdout).toContain("Not ready");
+    expect(out.stdout).not.toContain("the stopped go");
+  });
+
+  it("a pass says how often the run went on", () => {
+    expect(ran().stdout).not.toContain("went on");
+    fs.rmSync(`${calls}.goes`);
+    hangs();
+    stop();
+    expect(cloud("status", "--wait", "1").stdout).toContain("went on 1 time");
+  });
+
+  it("keeps the reason of each of several failed Node tests", () => {
+    const { stdout } = ran("node-fails");
+    for (const n of ["one", "two", "three"])
+      expect(stdout).toContain(`Error: reason ${n}`);
+  });
+
+  const failName = () => `wip/fail-${git("rev-parse", "HEAD").slice(0, 12)}`;
+  const told = () => {
+    git("fetch", "-q", "origin", failName());
+    expect(git("ls-tree", "--name-only", "FETCH_HEAD")).toBe("failed.txt");
+    return git("show", "FETCH_HEAD:failed.txt");
+  };
+
+  it("tells of a failed run with its first line and no more", () => {
+    const out = ran("fail");
+    expect(told()).toBe(out.stdout.split("\n")[0]);
+    const first = remote();
+    expect(cloud("status").status).toBe(1);
+    expect(remote()).toBe(first);
+  });
+
+  it("tells of a run that stopped every time", () => {
+    hangs();
+    save({ resumes: 3 });
+    end(worker());
+    expect(cloud("status").status).toBe(1);
+    expect(told()).toContain("stopped without a result");
+  });
+
+  it("a later start puts an earlier failure out of use, and can fail again", () => {
+    expect(ran("fail").status).toBe(1);
+    expect(ran().status).toBe(0);
+    expect(told()).toBe("");
+    expect(ran("no-install").status).toBe(1);
+    expect(told()).toContain("npm ci");
+  });
+
+  it.each(["--to-cloud", "--from-cloud"])(
+    "npm run ready -- %s clears the failure away",
+    (flag) => {
+      // GitHub's API over the remote folder: deleting a branch is all that is asked of it here.
+      seal.expect(
+        "gh",
+        `#!/bin/bash\nref=\${!#}\nexec git --git-dir ${JSON.stringify(bare)} update-ref -d "refs/\${ref#*git/refs/}"\n`
+      );
+      expect(ran("fail").status).toBe(1);
+      const name = failName();
+      if (flag === "--from-cloud") expect(ran().status).toBe(0);
+      // A failure told late stays beside what follows it.
+      git("push", "-qf", "origin", `HEAD:refs/heads/${name}`);
+      const ready = path.join(__dirname, "..", "ready.js");
+      const out = run(process.execPath, [ready, flag]);
+      expect([out.status, out.stdout + out.stderr]).toEqual([
+        0,
+        expect.any(String)
+      ]);
+      expect(remote()).not.toContain(name);
+    }
+  );
 
   it.each(CHROMES)(
     "starts nothing when the Chrome at %s is missing or won't launch",
