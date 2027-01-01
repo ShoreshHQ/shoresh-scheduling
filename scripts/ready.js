@@ -1662,7 +1662,6 @@ async function main(argv, root, make = context, work = pieces) {
   // GitHub's Mac jobs only when this is a Mac.
   const parts = Object.keys(PARTS).filter(
     (part) =>
-      !quick &&
       (process.platform === "darwin" || !part.endsWith("-mac")) &&
       checksFor(part).every(passedWhole)
   );
