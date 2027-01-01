@@ -85,8 +85,8 @@ async function oneCheck(run) {
   console.warn = (...messages) => {
     if (!String(messages[0]).includes(AXE_NOISE)) warn(...messages);
   };
-  // No rule comes or goes while axe runs, so each element's are looked for once
-  // (jest/page-environment.js).
+  // Each element's style rules are looked for once in a check (jest/page-environment.js): a style
+  // sheet or class that changes while axe runs is seen by the next check.
   const check = globalThis.keepStyleRulesWhile(run);
   running = check;
   try {

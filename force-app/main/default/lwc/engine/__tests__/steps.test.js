@@ -31,22 +31,20 @@ const blocks = Array.from({ length: 8 }, (_, i) => block(i));
 
 // Ten activities owed four times a week each (40 sessions in 35 cells): a week that can't fit,
 // built twice (the minimum repair's leniency), the slowest kind there is.
-const overfullFor = (count) =>
-  camp({
-    groups: groups.slice(0, count),
-    days: 5,
-    blocks,
-    activities: Array.from({ length: 10 }, (_, i) =>
-      activity(`a${i}`, {
-        min: 4,
-        max: 4,
-        atOnce: 1,
-        priority: i % 2 ? "Low" : "High"
-      })
-    ),
-    fixed: [{ id: "lunch", name: "Lunch", block: "b4" }]
-  });
-const overfull = overfullFor(groups.length);
+const overfull = camp({
+  groups,
+  days: 5,
+  blocks,
+  activities: Array.from({ length: 10 }, (_, i) =>
+    activity(`a${i}`, {
+      min: 4,
+      max: 4,
+      atOnce: 1,
+      priority: i % 2 ? "Low" : "High"
+    })
+  ),
+  fixed: [{ id: "lunch", name: "Lunch", block: "b4" }]
+});
 
 describe("generateWeekSteps", () => {
   // GEN-9.8
@@ -95,12 +93,11 @@ describe("generateWeekSteps", () => {
   });
 
   it("never runs long between steps", () => {
-    // The same camp gives the same steps, so each step's time is its shortest of three builds: the
+    // The same camp gives the same steps, so each step's time is its shorter of two builds: the
     // computer stopping one build for a moment (2026-10-25, 1805 ms of 5357) isn't a long step.
-    const input = overfullFor(4);
     let gaps;
-    for (let build = 0; build < 3; build++) {
-      const steps = generateWeekSteps(input);
+    for (let build = 0; build < 2; build++) {
+      const steps = generateWeekSteps(overfull);
       const times = [];
       let last = performance.now();
       for (let done = false; !done;) {
