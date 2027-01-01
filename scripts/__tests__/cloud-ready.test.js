@@ -281,6 +281,10 @@ describe("CI-15: the cloud machine's run", () => {
     env = envFor("hang");
     expect(cloud("start", branch()).status).toBe(0);
     const pid = worker();
+    // Only once it has something of its own running is there a group to end.
+    const started = Date.now() + 10000;
+    while (!called().join().includes("npm run ready") && Date.now() < started);
+    expect(called().join()).toContain("npm run ready");
     save({ began: Date.now() - 2 * HOUR });
     expect(cloud("status").status).toBe(3);
     save({ began: Date.now() - 4 * HOUR });
