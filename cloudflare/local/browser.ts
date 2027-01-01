@@ -6,6 +6,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
+import type { Width } from "../app/test/chrome.ts";
 import { startProgram, temporaryFolder } from "./program.ts";
 
 export const CHROMES = [
@@ -150,7 +151,7 @@ export class Page {
     await this.#send("Network.setExtraHTTPHeaders", { headers });
   }
 
-  async size(width: number, height: number): Promise<void> {
+  async size(width: Width, height: number): Promise<void> {
     await this.#send("Emulation.setDeviceMetricsOverride", {
       width,
       height,

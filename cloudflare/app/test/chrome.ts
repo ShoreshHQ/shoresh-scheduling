@@ -35,16 +35,11 @@ export interface WalkWidths {
   1920: true;
   2560: true;
 }
-/** Empty: there is no touch to ask for (phones-left.d.ts adds to it, for the walks not yet moved). */
-export interface WalkTouch {
-  readonly none?: never;
-}
 export type Width = keyof WalkWidths;
 
 export interface Size {
   readonly width: Width;
   readonly height: number;
-  readonly touch?: WalkTouch[keyof WalkTouch];
 }
 
 /** The narrowest window there is. */
@@ -97,7 +92,7 @@ export async function startChrome(
   }
   return {
     async walked(
-      { width, height, touch },
+      { width, height },
       walk,
       {
         allowed = [],
@@ -107,9 +102,7 @@ export async function startChrome(
       } = {}
     ) {
       const context = await browser.newContext({
-        viewport: { width, height },
-        hasTouch: Boolean(touch),
-        isMobile: Boolean(touch)
+        viewport: { width, height }
       });
       try {
         const page = await context.newPage();

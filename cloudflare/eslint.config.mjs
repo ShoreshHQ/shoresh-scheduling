@@ -177,11 +177,12 @@ const FOLDERS = {
 const LATE_START =
   "ImportExpression[source.value=/^(node:)?(child_process|cluster)$|^(miniflare|wrangler)$|program\\.ts$/]";
 // Desktop only, no phones (Greg, 2026-11-10, 2026-12-30): a walk's window is set only through
-// app/test/chrome.ts, whose types refuse under 768 and touch.
+// app/test/chrome.ts, and a test page's only by its size() (local/browser.ts). Both types refuse under 768.
 const PHONE_WAYS = [
   "MemberExpression[property.name='setViewportSize']",
   "MemberExpression[property.value='setViewportSize']",
-  "Property[key.name=/^(hasTouch|isMobile|viewport)$/]"
+  "Property[key.name=/^(hasTouch|isMobile|viewport)$/]",
+  "Literal[value=/DeviceMetrics/]"
 ].map((selector) => ({
   selector,
   message:
@@ -249,7 +250,6 @@ export default defineConfig([
         project: [
           "./tsconfig.json",
           "./tsconfig.node.json",
-          "./tsconfig.phones-left.json",
           "./tsconfig.page.json",
           "./tsconfig.app.json"
         ],
@@ -302,6 +302,12 @@ export default defineConfig([
     rules: { "@typescript-eslint/only-throw-error": "off" }
   },
   {
+    files: ["test/**"],
+    rules: {
+      "no-restricted-syntax": ["error", LATE_START, ...PHONE_WAYS, ZOOM]
+    }
+  },
+  {
     files: ["app/test/**"],
     ignores: ["app/test/chrome.ts"],
     rules: {
@@ -312,17 +318,6 @@ export default defineConfig([
     files: ["app/test/last-year.test.ts"],
     rules: {
       "no-restricted-syntax": ["error", LATE_START, ...PHONE_WAYS]
-    }
-  },
-  {
-    // The last three: still to be moved (tsconfig.phones-left.json).
-    files: [
-      "app/test/bar-walk.test.ts",
-      "app/test/seats-bar-walk.test.ts",
-      "app/test/seats-bar-first-walk.test.ts"
-    ],
-    rules: {
-      "no-restricted-syntax": ["error", LATE_START, ZOOM]
     }
   },
   ...Object.entries(FOLDERS).map(([files, rule]) => ({
