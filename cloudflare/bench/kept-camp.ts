@@ -11,12 +11,15 @@
  */
 import type { KeptCampRow } from "../../screens/records/kept-camp.ts";
 import type { Send } from "../../screens/records/web.ts";
-import { openWebShelf } from "../app/door/web-shelf.ts";
 import { localCamp, type LocalCamp } from "../local/camp.ts";
 import { memoryOf, workerdsOf } from "../local/processes.ts";
 import { deleteFolder, temporaryFolder } from "../local/program.ts";
 import { startLocal } from "../local/server.ts";
+// First of the app's: it says where the app's `c/` names are.
+import "../test/app-doors.ts";
 import { summer, wholeSave, type Summer } from "./big-camp.ts";
+
+const { openWebShelf } = await import("../app/door/web-shelf.ts");
 
 const SUMMERS = Number(process.argv[2] ?? 5);
 const mb = (bytes: number): string => `${(bytes / 1024 / 1024).toFixed(1)} MB`;

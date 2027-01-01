@@ -20,10 +20,11 @@ step 6), not drawn from built code.
 
   | `says`          | Status | When                                                                  |
   | --------------- | ------ | --------------------------------------------------------------------- |
-  | `requestTooBig` | 413    | Over 2 MB                                                             |
+  | `requestTooBig` | 413    | Over 2 MB; over 16 MB at the camp's save                              |
   | `noSuchAddress` | 404    | Any address it doesn't have, inside the base path                     |
   | `wrongMethod`   | 405    | Another method than the address takes                                 |
   | `notOnlineYet`  | 503    | It wasn't started on this computer or put online by the deploy script |
+  | `dayLimit`      | 429    | The free account's allowance for the day is used up (below)           |
 
 - **The Worker builds no week** and carries no core (next).
 
@@ -304,11 +305,20 @@ Free limits, read 2026-12-24
 request, 100,000 requests a day, 5 million rows read and 100,000 written a day, 1 GB an object. The objects' page
 says 30 seconds a request, and also "the same" limits as any Worker; this is held to 10 ms.
 
-- **Rows written by a large Assign are held by a test** (`kept-camp.test.ts`).
+- **Rows written are held by tests**: a large Assign (`kept-camp.test.ts`), and for a 616-camper, 8-week camp
+  Import, Assign, Finalize and Clear (`big-camp.test.ts`). A camper is a row each, so the first Import of a
+  summer writes about 630 rows; the others write under 15.
+- **What a large camp costs** is measured by `npm run camp:measure` (`bench/kept-camp.ts`). On one Mac,
+  2027-01-01: a summer saved whole is 9.9 MB, saved in 0.34 s and opened in 0.29 s in 3 replies; five summers
+  (50 MB) open in 1.3 s in 13 replies, none over 4.3 MB. The object's own code saves a 16 MB request and reads
+  those summers with its heap held to 120 MB, and runs out at 88 MB (`bench/object-memory.ts`). workerd here
+  holds to no row limit (it stored 8.5 MB) and no memory limit, so neither is confirmed.
 - **Processor time for reading and saving the whole camp has not been measured.** A trial on a free
   account would settle it, and which limit its object has.
 - **Past a day's row limit, the camp stops until midnight UTC.** Cloudflare may then fail anything asked
-  of the camp's object, and one that is asleep can't start at all.
+  of the camp's object, and one that is asleep can't start at all. The page then says the time it works
+  again. Cloudflare documents no error for this: the Worker knows it by the words reported of it
+  (`src/log.ts`), and by code 1027 once the day's requests are used up. Both are still to be seen online.
 
 The public preview keeps its camp in the browser and asks no Worker for any of this, so no limit here touches it.
 
@@ -349,10 +359,12 @@ And of a season's setup, with the row's `kind` and `id`:
 The one home of a camp's records on the server: everything the camp has (docs/adr/0036), in the camp's
 own object, one object for a camp.
 
+- A camp too big for one reply is read in pieces of about 4 MB, each from one query. A reply that isn't the
+  last says where the next starts and at which revision; saved meanwhile, and the page reads from the start.
 - `POST /camp/read` (`seeCamp`) answers `{"same":true}` to a page that holds the camp as it is now
   (`held`: its revision and put-back mark); else the camp's revision, the camp itself (its words, seasons' setup,
   weeks) and every family's rows, each in the order first kept; one deleted and saved again (an Undo)
-  comes last. It is streamed from the object to the Worker, so a camp past 32 MiB still opens.
+  comes last. Each reply is streamed from the object to the Worker, never read whole there.
 - `POST /camp/save` (`changeCamp`) takes what changed, the revision it was made from and the save's own
   id. All or none. A revision is the time of its save, never one the camp has had; it is not a count of
   saves. Another revision than the camp's is refused (`campChangedSince`); the same id again is answered again
@@ -360,8 +372,9 @@ own object, one object for a camp.
   A seat or choice must name its own run as its bundle, and is deleted only from the bundle it is in.
 - The tables are `keptCamp`, `keptSeason`, `keptWeek` and `keptRow` (`src/storage/kept-camp.ts`). Seats and
   campers' choices are stored a run at a time, so a 600-camper camp's Assign of 3,000 seats writes a few
-  rows. No stored row passes 1.5 MB; a request is at most 2 MB, counted as it arrives (`MOST_BYTES`,
-  `src/requests/records-door.ts`), which that Assign comes close to.
+  rows. No stored row passes 1.5 MB, under the 8 MB Cloudflare says it stores (2 MB before). A save is at
+  most 16 MB (`MOST_SAVE_BYTES`), a read request 2 MB (`MOST_BYTES`), counted as it arrives
+  (`src/requests/records-door.ts`). A 616-camper, 8-week camp is about 10 MB in one save.
 - **Who may:** `seeCamp` to read and `changeCamp` to save, as routes in `src/requests/requests.ts` like
   every other address, so nothing reaches the camp's object before the sign-in, the person and their role
   are checked. The Worker tells the object who is saving, from the checked sign-in; only the saver's email is

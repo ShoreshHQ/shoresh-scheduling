@@ -544,12 +544,25 @@ describe("a camp's own shelf", () => {
   it("says a camp kept by a newer Shoresh is, and a save too big", async () => {
     const { open, local } = site("newer");
     const shelf = await open();
-    const text = "x".repeat(2_200_000);
+    // A request over the limit, as the Worker answers it.
+    const refusing = await openWebShelf(place.server().url, (address, init) =>
+      address.endsWith("/camp/save")
+        ? Promise.resolve(
+            Response.json(
+              {
+                failure: {
+                  kind: "refused",
+                  problem: { says: "requestTooBig" }
+                }
+              },
+              { status: 413 }
+            )
+          )
+        : local.send(address, init)
+    );
     await assert.rejects(
-      shelf.keep(
-        save([{ kind: "importFiles", id: "i", row: { id: "i", text } }])
-      ),
-      saysNo(/^That's more than can be saved at once/)
+      refusing.keep(save(everyRow)),
+      saysNo(/more than can be saved at once/)
     );
     await shelf.keep(save(everyRow));
     await local.run({

@@ -10,6 +10,7 @@ import type { LocalCamp } from "../local/camp.ts";
 import { benchCamp } from "../local/made-up.ts";
 import { workerdsOf } from "../local/processes.ts";
 import { OWNER, SCHEDULER } from "../local/server.ts";
+import { MOST_SAVE_BYTES } from "../src/requests/records-door.ts";
 import { startPlace, type Place } from "./place.ts";
 
 let place: Place;
@@ -90,6 +91,9 @@ interface Replied {
     readonly revision: number;
     readonly camp: Record<string, unknown[]> | null;
     readonly rows: { kind: string; id: string; row: unknown }[];
+    /** Where the next piece starts, of a camp too big for one reply. */
+    readonly next?: object;
+    readonly places?: readonly number[];
   };
   readonly failure?: { kind: string; problem?: Record<string, string> };
 }
@@ -624,10 +628,14 @@ describe("what a save may not hold", () => {
     });
   }
 
-  it("over 2 MB as it arrives: refused", async () => {
-    const big = row("campers", "x", { note: "a".repeat(1_100_000) });
-    const bigger = row("campers", "y", { note: "a".repeat(1_100_000) });
-    const reply = await ask(place.camp(), "save", saveOf(0, [big, bigger]));
+  it("over a save's limit as it arrives: refused", async () => {
+    const note = "a".repeat(1_400_000);
+    const rows = Array.from({ length: 12 }, (_, n) =>
+      row("campers", `big-${String(n)}`, { note })
+    );
+    const body = saveOf(0, rows);
+    assert.ok(JSON.stringify(body).length > MOST_SAVE_BYTES);
+    const reply = await ask(place.camp(), "save", body);
     assert.equal(reply.status, 413);
   });
 
@@ -732,7 +740,7 @@ describe("a large camp's Assign", () => {
 });
 
 describe("a camp that has saved a lot", () => {
-  it("over 33 MB, past what one call's answer may be, opens whole", async () => {
+  it("over 33 MB, past what one call's answer may be, opens whole, in pieces", async () => {
     const local = place.camp();
     const note = "a".repeat(1_400_000);
     const ids = Array.from({ length: 25 }, (_, n) => `big-${String(n)}`);
@@ -740,15 +748,23 @@ describe("a camp that has saved a lot", () => {
     for (const id of ids) {
       last = await saved(local, saveOf(last, [row("campers", id, { note })]));
     }
-    const response = await local.send(`${place.server().url}/camp/read`, {
-      method: "POST",
-      body: JSON.stringify({ what: "camp" })
-    });
-    assert.equal(response.status, 200);
-    const { answer } = (await response.json()) as Replied;
-    assert.equal(answer?.revision, last);
+    /** Each row with where it comes among all of them. */
+    const rows: [number, unknown][] = [];
+    let next: object | undefined;
+    do {
+      const { status, answer } = await ask(local, "read", {
+        what: "camp",
+        ...(next !== undefined && { next })
+      });
+      assert.equal(status, 200);
+      assert.equal(answer?.revision, last);
+      answer.rows.forEach((one, i) => {
+        rows.push([answer.places?.[i] ?? 0, one]);
+      });
+      next = answer.next;
+    } while (next !== undefined);
     assert.deepEqual(
-      answer.rows,
+      rows.sort(([a], [b]) => a - b).map(([, one]) => one),
       ids.map((id) => row("campers", id, { note }))
     );
   });
