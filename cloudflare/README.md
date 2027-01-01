@@ -12,7 +12,7 @@ proof that the core runs, byte for byte, in the program Cloudflare runs Workers 
 for here is the camp's records, for the people the camp let in.
 
 That week is its front page so far. The whole app is at `/app/`, on a camp of its own that starts empty and is
-still kept in the browser tab (`app/README.md`, "On a camp's own site"). It runs **only on the computer you start it on**. What comes later, and what is
+kept on the server by the camp's own object (`app/README.md`, "On a camp's own site"). It runs **only on the computer you start it on**. What comes later, and what is
 only true of Cloudflare:
 `docs/conversion/cloudflare.md`.
 
