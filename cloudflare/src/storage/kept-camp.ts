@@ -142,6 +142,7 @@ export class WholeCampRows {
     held,
     next,
     apart,
+    counted,
     run
   }: Omit<CampToRead, "what">): Answer<WholeCamp | { readonly same: true }> {
     return this.#atOnce(() => {
@@ -177,8 +178,10 @@ export class WholeCampRows {
         ...(isFirst && apart && { apart: this.#runs() }),
         ...(!isWhole && {
           places: piece.rows.map(([place]) => place),
-          has: piece.has,
-          ...(isFirst && { of: this.#stored(apart) })
+          ...(counted && {
+            has: piece.has,
+            ...(isFirst && { of: this.#stored(apart) })
+          })
         }),
         ...(piece.after !== null && {
           next: { revision: head.revision, after: piece.after }

@@ -489,6 +489,53 @@ describe("what the page is told while a camp in pieces opens", () => {
   });
 });
 
+describe("a page that asks for a camp in pieces", () => {
+  it("is told how much each holds only when it asks: a page already open would refuse it", async () => {
+    const local = place.camp();
+    await saved(
+      local,
+      wholeSave(0, {
+        ...one,
+        finalized: [...one.finalized, ...files(0), ...files(1)]
+      })
+    );
+    const keys = async (asks: object): Promise<string[]> => {
+      const reply = await local.send(`${place.server().url}/camp/read`, {
+        method: "POST",
+        body: JSON.stringify({ what: "camp", apart: true, ...asks })
+      });
+      const { answer } = (await reply.json()) as { answer: object };
+      assert.ok("next" in answer, "in pieces");
+      return Object.keys(answer).filter((key) => key === "has" || key === "of");
+    };
+    assert.deepEqual(await keys({}), []);
+    assert.deepEqual(await keys({ counted: true }), ["has", "of"]);
+  });
+
+  it("says a camp's name from one that comes in one piece", async () => {
+    const local = place.camp();
+    const camp = { id: "camp", name: "Maple Grove" };
+    await saved(local, {
+      from: 0,
+      saveId: "named-one-piece",
+      camp: null,
+      rows: [
+        { format: 1, kind: "campNamed", id: "camp", bundle: null, row: camp }
+      ]
+    });
+    const told: string[] = [];
+    await web.openWebShelf(place.server().url, local.send, undefined, {
+      arrived: () => undefined,
+      part: () => undefined,
+      named: (name) => {
+        told.push(name);
+      },
+      saving: () => assert.fail("nothing is saved by opening")
+    });
+    assert.deepEqual(told, ["Maple Grove"]);
+  });
+});
+
 describe("a camp that comes in pieces", () => {
   const choices = (id: string, letters: number): KeptCampRow => ({
     format: 1,

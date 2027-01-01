@@ -185,6 +185,11 @@ export const campToRead = record({
    * time. A page made before this asks for the whole, and is given it.
    */
   apart: (value, at) => value !== undefined && yes(value, at),
+  /**
+   * A camp in pieces says how much of it each holds (`WholeCamp.has`). A page made before this refuses
+   * what it didn't ask for, and isn't sent it.
+   */
+  counted: (value, at) => value !== undefined && yes(value, at),
   /** This run's alone. */
   run: (value, at) => (value === undefined ? null : oneRun(value, at)),
   held: (value, at) => (value === undefined ? null : heldByPage(value, at)),
@@ -229,7 +234,8 @@ export interface WholeCamp {
   readonly next?: NextPiece;
   /**
    * Of a camp in pieces, how much of the families' rows is in this piece and, said with the first, in
-   * all of them: by the characters stored, so a page can show how far it has come.
+   * all of them: by the characters stored, so a page can show how far it has come. Only when asked
+   * (`counted`).
    */
   readonly has?: number;
   readonly of?: number;

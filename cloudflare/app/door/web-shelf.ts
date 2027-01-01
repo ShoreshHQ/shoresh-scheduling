@@ -377,9 +377,11 @@ export async function openWebShelf(
     /** While the camp is opened. */
     shows?: Heard
   ): Promise<Reply> => {
+    const counted = shows !== undefined && { counted: true };
     const asked = {
       what: "camp",
       ...of,
+      ...counted,
       ...(has !== undefined && { held: has })
     };
     const heardIt = {
@@ -389,20 +391,27 @@ export async function openWebShelf(
     for (let reads = 1; ; reads++) {
       const first =
         "answered" in reply ? readAs(wholeCamp, reply.answered) : null;
+      const named = ({ rows }: Pick<WholeCamp, "rows">): void => {
+        const name = rows.find(({ kind }) => kind === "campNamed")?.row;
+        if (isFields(name) && typeof name["name"] === "string") {
+          shows?.named(name["name"]);
+        }
+      };
       // Not in pieces: taken as it is.
       if (first === null || "failure" in first || first.answer.next === null) {
+        if (first !== null && "answer" in first) {
+          named(first.answer);
+        }
         return reply;
       }
       const pieces = [first.answer];
       let came = 0;
+      const whole = first.answer.of;
       const show = (piece: (typeof pieces)[number]): void => {
-        const name = piece.rows.find(({ kind }) => kind === "campNamed")?.row;
-        if (isFields(name) && typeof name["name"] === "string") {
-          shows?.named(name["name"]);
-        }
+        named(piece);
         came += piece.has;
-        if (first.answer.of > 0) {
-          shows?.part(Math.min(came / first.answer.of, 1));
+        if (whole > 0) {
+          shows?.part(Math.min(came / whole, 1));
         }
       };
       show(first.answer);
@@ -411,7 +420,7 @@ export async function openWebShelf(
       while (next !== null && failed === null) {
         const one = await ask(
           "camp/read",
-          { what: "camp", ...of, next },
+          { what: "camp", ...of, ...counted, next },
           heardIt
         );
         const piece =
