@@ -6,7 +6,8 @@ page over the made-up camp in the tab. Nothing here goes online.
 - `npm run app` (from `cloudflare/`) builds it and gives it out on this computer. It needs `npm ci` in
   the repo's own folder too, and the browser's core: `core/build-wasm.sh --features live --target-dir target/live`.
 - `npm run app:test` builds it and walks it in Chrome by mouse and keyboard; any console error
-  fails. `PICTURES=<folder>` keeps pictures. GitHub runs it for every change to a screen.
+  fails. It needs the plain core too (`core/build-wasm.sh`): the walk of a camp's own site starts the Worker.
+  `PICTURES=<folder>` keeps pictures. GitHub runs it for every change to a screen.
 
 `built/` has the open trial's own addresses, so it can go in the trial's place: `/try/` chooses a camp, with
 the trial's own page, `/try/small/` and `/try/medium/` open one, and `/try/blank/` starts one from blank. Each camp's file, week and changes are its
@@ -28,7 +29,7 @@ What Salesforce would supply, and who does here:
   walk opens unless it asks for `BUILT`. `npm run app:online` writes only a visitor's, at the root of its own address
   (`trial/built-app`); every build's files are in the folder `v/<build>/`, named for what they are. An online update's upload also holds the build live now, kept from the last upload and checked by its name (`keep-last.ts`; `skills/put-trial-online`). A week no one has built is laid down from setup each
   time it is opened (`door/shared/start-week.ts`), and what has no room is said.
-- **Where the tab keeps it:** `door/shared/kept.ts` and, in the browser's IndexedDB, `door/shared/shelf.ts`: "What the browser keeps",
+- **Where the tab keeps it** (the preview; a camp's own site, below, keeps none of it in the tab): `door/shared/kept.ts` and, in the browser's IndexedDB, `door/shared/shelf.ts`: "What the browser keeps",
   below.
 - **Seasons:** `door/setup/seasons.ts` (the camp, and a new season), `door/setup/season-copy.ts` and `door/import/season-contents.ts`
   (what deleting one takes with it). An archived season takes no
@@ -69,8 +70,12 @@ files, and stops the build at a notice or a library it has no licence for.
 **On a camp's own site** the app is one camp, at `/app/` in the Worker (`campSite` in `build.ts`, packed
 by `../build/carried.ts`), given out only after sign-in, like every file of the Worker's. `page/camp.html` and
 `page/camp-start.ts` open it, `page/open-app.ts` is what they share with the preview's `page/start.ts`, and its
-files are in `/v/<build>/`. No choice of camps, no made-up camp and no day limit. Its records are still kept in
-the browser tab. `test/signed-in-walk.test.ts` walks it on the Worker on this computer.
+files are in `/v/<build>/`. No choice of camps, no made-up camp and no day limit. Its records are kept by the camp's
+own object, not in the tab: `door/web-shelf.ts` reads the whole camp as the page opens and saves only the seasons,
+weeks and rows that changed, made from the camp's revision, so a save over another page's is refused and the page
+says to reload. A save that gets no answer is sent once more, the same, which the server does once. About there
+doesn't say the camp is made up (`words/made-up.ts`). A camp saved before whose record is missing is said to be unreadable, never shown as new.
+`test/signed-in-walk.test.ts` and `test/camp-comes-back-walk.test.ts` walk it on the Worker on this computer.
 
 **Checking types:** from `cloudflare/`, run `npm run types`. `tsc -p .` skips part of the tests.
 

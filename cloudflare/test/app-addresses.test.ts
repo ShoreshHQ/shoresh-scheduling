@@ -16,6 +16,7 @@ import path from "node:path";
 import { after, before, describe, it, mock } from "node:test";
 import { appCamps, testCamps } from "../app/camps.ts";
 import { buildApp, campSite, RESOURCES } from "../app/build.ts";
+import { STARTS_OVER } from "../app/door/shared/tab.ts";
 import { readWorkbook } from "../app/page/read-workbook.ts";
 
 const APP = path.resolve(import.meta.dirname, "../app");
@@ -203,5 +204,20 @@ describe("the addresses the page asks for", () => {
         assert.ok(!content.includes("build-id-here"), address);
       }
     }
+  });
+
+  it("none of a camp's own files says it is made up, or starts over", async () => {
+    const said = [...(await campSite())].flatMap(([address, content]) =>
+      typeof content === "string" ? [[address, content] as const] : []
+    );
+    for (const [address, content] of said) {
+      for (const words of ["This camp is made up", STARTS_OVER]) {
+        assert.ok(!content.includes(words), `${address} says: ${words}`);
+      }
+    }
+    // Its About is there all the same.
+    assert.ok(
+      said.some(([, content]) => content.includes("The purpose of Shoresh is"))
+    );
   });
 });

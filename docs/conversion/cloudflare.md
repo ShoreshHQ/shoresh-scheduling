@@ -465,8 +465,8 @@ they are made one, so no real camp may use it before then.
 The Worker also gives out the whole app (`cloudflare/app`) at `/app/`, on one camp of its own that starts
 empty: no choice of camps, no made-up camp and no day limit. Its one page and every file it asks for are
 answered by `src/requests/requests.ts` after the same sign-in and role checks as any address. Its records
-are still kept in the browser tab, so they do not yet follow a person to another tab or day. What it
-is made of: `cloudflare/app/README.md`, "On a camp's own site".
+are kept by the camp's own object (`app/door/web-shelf.ts`), so they are there in another tab, browser or
+day. What it is made of: `cloudflare/app/README.md`, "On a camp's own site".
 
 ## Built: the first page, one week
 

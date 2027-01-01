@@ -112,6 +112,22 @@ describe("CI-13: the online app's tests run when anything they read changes", ()
     ).toBe(true);
   });
 
+  it("builds both cores before the walk: one walk starts the Worker, which needs the plain one", () => {
+    const { steps } = yaml.load(read(".github/workflows/walk-screens.yml")).jobs
+      .walk;
+    const walk = steps.findIndex((s) => s.run === "npm run app:test");
+    expect(walk).toBeGreaterThan(0);
+    const builds = steps
+      .slice(0, walk)
+      .flatMap((s) => (s.run || "").split("\n"))
+      .map((line) => line.trim())
+      .filter((line) => line.startsWith("core/build-wasm.sh"));
+    expect(builds).toEqual([
+      "core/build-wasm.sh",
+      "core/build-wasm.sh --features live --target-dir target/live"
+    ]);
+  });
+
   it("a path that starts with a variable is still found", () => {
     const entry = "cloudflare/test/x.test.ts";
     const found = reads(

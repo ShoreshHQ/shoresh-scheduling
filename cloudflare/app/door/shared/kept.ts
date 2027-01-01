@@ -137,13 +137,21 @@ const isWholeCamp = ({
 /** A made-up camp's file: the camp, and the families' rows it starts with (its campers, say). */
 export const campFile = record({ camp: keptCamp, rows });
 
-/** Known, so never "can't tell whether". */
-const notKept = (error: unknown): FromServer =>
-  refusalFromServer(
+/** A shelf that knows why says so itself (web-shelf.ts). */
+export const isSaid = (error: unknown): error is FromServer =>
+  typeof error === "object" && error !== null && "body" in error;
+
+/** The browser's own is known, so never "can't tell whether". */
+const notKept = (error: unknown): FromServer => {
+  if (isSaid(error)) {
+    return error;
+  }
+  return refusalFromServer(
     error instanceof DOMException && error.name === "QuotaExceededError"
       ? "This browser didn't keep it. Make some room on this device, then try again."
       : "This browser didn't keep it. Try again."
   );
+};
 
 const UNREAD = "This camp's records can't be read, so nothing was changed.";
 

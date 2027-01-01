@@ -11,7 +11,7 @@ here, on a commit that passed `npm run ready -- --piece` (which runs the walk fi
 which its own walk passed on the Mac. The batch's `npm run ready` runs every walk before the push, and
 GitHub runs them once more on its pull request.
 
-`.github/workflows/walk-screens.yml` builds the browser's core and the app from a pushed branch and
+`.github/workflows/walk-screens.yml` builds both cores and the app from a pushed branch and
 runs `npm run app:test` in the runner's Chrome, on three machines that each take a third of the test
 files. Free for this public repository, no secrets, nothing goes online.
 

@@ -14,7 +14,7 @@ import { core } from "../core/core.ts";
 import { withLinkedGiven } from "../core/linked-given.ts";
 import { buildsFrom } from "../core/request.ts";
 import { campInThisTab, type CampInTab } from "../door/shared/camp.ts";
-import type { HowLost, Keeping } from "../door/shared/kept.ts";
+import { isSaid, type HowLost, type Keeping } from "../door/shared/kept.ts";
 import { NewerCamp, TooSlow, type Shelf } from "../door/shared/shelf.ts";
 import { menuInARow } from "./menu-row.ts";
 import { placeKeyboardOnRoots } from "./ready.ts";
@@ -56,7 +56,8 @@ function whyNot(
   }
   // A camp of its own answers nothing rather than start again (kept.ts), so it isn't the connection.
   if (keeping.kind === "own") {
-    if (camp?.howLost === "unread") {
+    // No shelf: the camp's own site said why it wouldn't give the camp (web-shelf.ts).
+    if (camp?.howLost === "unread" || (shelf === undefined && isSaid(error))) {
       return reasonOf(error);
     }
     if (shelf?.isForgetful === true) {
