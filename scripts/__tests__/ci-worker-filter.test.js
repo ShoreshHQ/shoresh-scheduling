@@ -34,7 +34,9 @@ const WORDS = new Set([
   // Its own module, connect/skills.js; connect/ is on the list.
   "connect/mcp.js skills",
   "scripts/build-connect.js scripts/apex",
-  "scripts/style-drift.js scripts/__tests__"
+  "scripts/style-drift.js scripts/__tests__",
+  // Listed only for the modules that are all style; each one a test loads is followed by its name.
+  "jest.config.js force-app/main/default/lwc"
 ]);
 
 /**
