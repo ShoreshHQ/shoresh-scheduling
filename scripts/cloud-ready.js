@@ -200,8 +200,19 @@ function failures(lines) {
     } else if (listing && line.startsWith("  - ")) picked.push(line);
     else listing = false;
   }
-  const broke = lines.filter((l) => /^\s*(✖|●|not ok)|\bError:/.test(l));
-  return [...broke.slice(0, 40), ...picked, "", ...lines.slice(-15)].map((l) =>
+  // Each thing that broke, once, with the start of its reason. Jest heads what a passing test only
+  // wrote to the console "● Console", with its own "Error:" lines: no failure.
+  const broke = [];
+  const seen = new Set();
+  for (const [i, line] of lines.entries()) {
+    if (!/^FAIL |^\s*(✖|● (?!Console\s*$)|not ok)/.test(line)) continue;
+    if (seen.has(line.trim()) || seen.size === 20) continue;
+    seen.add(line.trim());
+    broke.push(...lines.slice(i, i + 12));
+  }
+  if (!broke.length)
+    broke.push(...lines.filter((l) => /\bError:/.test(l)).slice(-40));
+  return [...broke, ...picked, "", ...lines.slice(-15)].map((l) =>
     l.slice(0, 300)
   );
 }

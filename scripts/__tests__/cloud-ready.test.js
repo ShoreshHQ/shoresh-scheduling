@@ -87,6 +87,11 @@ else {
       passed: ["jest"], parts: ["jest"], notChecked: [], system: ${JSON.stringify(system)}
     }));
   }
+  if (mode === "noisy") {
+    for (let i = 0; i < 60; i++) console.log("  ● Console\\n\\n    Error: offline");
+    console.log("FAIL a.test.js\\n  ● the week › keeps its locks\\n\\n    expected 2, got 1\\n" + "x\\n".repeat(60) + "Not ready: no record written, so a push is refused.");
+    process.exit(1);
+  }
   if (mode === "fail") {
     console.log("\\u2716 a test that broke\\n\\nFAILED (fix all of them, then rerun):\\n  - jest (1 files): npm run ready -- --only \\"jest\\"\\n\\nNot ready: no record written, so a push is refused.");
     process.exit(1);
@@ -215,6 +220,13 @@ describe("CI-15: the cloud machine's run", () => {
     expect(out.stdout).toContain("a test that broke");
     expect(out.stdout).toContain('--only "jest"');
     expect(remote()).not.toContain("wip/pass-");
+  });
+
+  it("names the failed test and its reason, however much the passing ones wrote", () => {
+    const { stdout } = ran("noisy");
+    expect(stdout).toContain("● the week › keeps its locks");
+    expect(stdout).toContain("expected 2, got 1");
+    expect(stdout).not.toContain("● Console");
   });
 
   it("a setup step that fails ends the run before ready", () => {
