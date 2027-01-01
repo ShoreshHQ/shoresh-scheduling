@@ -1,14 +1,8 @@
 # The Cloudflare part
 
-A small program (a Cloudflare "Worker") that builds a camp's week with the same Rust core every
-other place uses, and keeps the camp's records in its own database (a "Durable Object"). Send it a
-made-up camp; it sends back the week, byte for byte what the shared rulebook expects. Or open the app
-in a browser, on a camp of its own.
-
-**On Cloudflare a camp's week will be worked out in the person's browser**, as it is in Salesforce
-today: the free plan gives a Worker too little time for it (below). So `POST /week` stays only as the
-proof that the core runs, byte for byte, in the program Cloudflare runs Workers in. What a Worker is
-for here is the camp's records, for the people the camp let in.
+A small program (a Cloudflare "Worker") that lets a camp's people in and keeps the camp's records in its
+own database (a "Durable Object"). A week is worked out in the person's browser, by the same Rust core
+every other place uses: the free plan gives a Worker too little time for it (below).
 
 The app is its front page, at `/`: one camp of its own that starts empty and is kept on the server by the camp's
 own object (`app/README.md`, "On a camp's own site"). It runs **only on the computer you start it on**. What comes
@@ -20,7 +14,7 @@ You need Node 22.19 or newer and the Rust in `core/rust-toolchain.toml`. It uses
 account and no real sign-in. On the shared Mac, `source ~/.profile` first.
 
 ```sh
-# 1. Build the core (from core/): the Worker's copy, and the page's, which says how a Generate is going
+# 1. Build the core (from core/): the tests' copy, and the page's, which says how a Generate is going
 # (core/build-wasm.sh is cargo build -j 2 with the builder's folders written as /core, /cargo, /rustc)
 ./build-wasm.sh
 ./build-wasm.sh --features live --target-dir target/live
@@ -35,57 +29,34 @@ It signs you in as a made-up owner, as Cloudflare Access would (`local/access.ts
 address. Open it in a browser. The camp is kept in `.wrangler/state` between runs;
 `npm run dev -- --afresh` empties it. After changing anything in `app/`, `page/` or `../screens/`, start it again.
 
-The core can be asked by itself too. In another window, from `cloudflare/`, build the
-benchmark's small made-up camp:
+Ctrl+C stops the Worker; it stops by itself after an hour.
 
-```sh
-(printf '{"call":"generate","camp":'; cat bench/camps/small.json; printf '}') |
-  curl --data-binary @- -H 'Origin: http://127.0.0.1:8787' -H 'Content-Type: application/json' \
-    http://127.0.0.1:8787/week
-```
+## The preview's choice of camp
 
-The week comes back as JSON. Ctrl+C stops the Worker; it stops by itself after an hour.
-
-## The open trial
-
-The same page with made-up camps, for anyone: no sign-in, no Worker of ours, nothing kept but in the
-visitor's own browser tab (`docs/conversion/cloudflare.md`, "Built: the open trial"). It is its own
-build, with its own settings (`trial/wrangler.jsonc`), and runs on this computer only.
-
-```sh
-npm run trial              # builds it into trial/built, and serves it at http://127.0.0.1:8788/try
-npm run trial:build -- /play   # only builds it, under another base path
-```
-
-`/try` opens on a choice of camp; each camp is a file in `trial/camps/` (plain data, no code to
-change). A week built in a camp stays through a reload and a trip back to the choice, and is gone when
-the tab closes. The tests (`trial-camps.test.ts`, `trial-page.test.ts`, `trial-build.test.ts`,
-`records-in-browser.test.ts`) are in the table below.
+The preview's first page (`app/README.md`) offers made-up camps, each a file in `trial/camps/` (plain data,
+no code to change). It is static files, with no sign-in and no Worker of ours, and nothing is kept but in the
+visitor's own browser tab.
 
 ## Check it
 
-| Check                                          | Command           |
-| ---------------------------------------------- | ----------------- |
-| Strict TypeScript                              | `npm run types`   |
-| Strict lint, every warning an error            | `npm run lint`    |
-| Every test, below                              | `npm test`        |
-| What a week costs, against Cloudflare's limits | `npm run measure` |
+| Check                               | Command         |
+| ----------------------------------- | --------------- |
+| Strict TypeScript                   | `npm run types` |
+| Strict lint, every warning an error | `npm run lint`  |
+| Every test, below                   | `npm test`      |
 
-CI runs all four on every change here, in `core/` or in `rulebook/` ("Cloudflare Worker, run
+CI runs all three on every change here, in `core/` or in `rulebook/` ("Cloudflare Worker, run
 locally"; `docs/ci-setup.md`). The tests start the Worker in workerd, the program Cloudflare itself
 runs Workers in, and talk to it over HTTP. The page's tests use the Chrome already on the computer
 (`CHROME_PATH` says where, if it is somewhere unusual), with a new empty profile each time:
 
 | Test                         | What it proves                                                                                                                                                                                                                         |
 | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `week.test.ts`               | Every week case in the shared rulebook, through the Worker, byte for byte                                                                                                                                                              |
-| `requests.test.ts`           | What it refuses (not JSON, no camp, a number for an id, another call, too big), in whose words, and that it still builds right afterwards                                                                                              |
-| `records.test.ts`            | What every place that keeps records must do; every rulebook week they can hold, saved and read back; saves that are wrong, cut off by a crash, or sent twice                                                                           |
-| `setup-store.test.ts`        | What every place that keeps setup must do, in the browser and in the camp's tables; a save cut off at any table or by a crash; who may; the biggest request                                                                            |
+| `requests.test.ts`           | What it refuses (too big, another address or method), and that it still reads the camp afterwards                                                                                                                                      |
+| `setup-store.test.ts`        | What every place that keeps setup must do, in records kept in the browser                                                                                                                                                              |
 | `other-programs.test.ts`     | Every rulebook case with other programs, through the page's own request; and as a whole camp with a real second program                                                                                                                |
 | `app-two-programs.test.ts`   | The app with two programs that share a dock: opened, built, changed by hand, published, restored, applied                                                                                                                              |
-| `core-refuses.test.ts`       | The core stops or refuses part way through a save: nothing is kept, and the same save works later, in the camp's tables and in the tab                                                                                                 |
-| `by-hand-records.test.ts`    | What every place that keeps records must do with a change by hand, a Lock and an Unlock, in the camp's own store                                                                                                                       |
+| `core-refuses.test.ts`       | The core stops or refuses part way through a save: nothing is kept, and the same save works later, in the tab                                                                                                                          |
 | `by-hand-stand-in.test.ts`   | The stand-in the next two use does just the same                                                                                                                                                                                       |
 | `by-hand.test.ts`            | Changing the open week by hand: each change, locks, Undo, the save queue, two people at once, what a cell offers                                                                                                                       |
 | `by-hand-as-today.test.ts`   | 100 made-up afternoons of changes, slow saves, lost answers, someone else's changes and an activity deleted from setup, done in today's own week editor and the new one: the same requests, week, locks, Undo, questions and sentences |
@@ -93,7 +64,7 @@ runs Workers in, and talk to it over HTTP. The page's tests use the Chrome alrea
 | `go-back.test.ts`            | Putting a camp back to an earlier time: who may, the 30 days, how to reverse it, and no save from before getting in; Cloudflare's history is a stand-in                                                                                |
 | `web.test.ts`                | What a browser hears when the reply isn't the camp's own                                                                                                                                                                               |
 | `base-path.test.ts`          | It answers only inside its own part of a site                                                                                                                                                                                          |
-| `core.test.ts`               | If the core breaks part way, a fresh one is asked once more                                                                                                                                                                            |
+| `core.test.ts`               | If the core breaks part way, a fresh one is asked once more; and what the core itself refuses                                                                                                                                          |
 | `time-limit.test.ts`         | A test file that never ends, even in its clean-up, is stopped after 3 minutes and named, with its Chrome and Worker ended; only `local/browser.ts` and `local/server.ts` start those (the lint holds it)                               |
 | `ports.test.ts`              | The local Worker starts even when another program takes one of its ports first; a port asked for by number, or any other failure, still stops it at once                                                                               |
 | `not-online.test.ts`         | It can't go online by accident                                                                                                                                                                                                         |
@@ -105,49 +76,48 @@ runs Workers in, and talk to it over HTTP. The page's tests use the Chrome alrea
 | `live-core.test.ts`          | The page's copy of the core builds every rulebook week byte for byte, and says what it is doing no faster than a person can follow                                                                                                     |
 | `files.test.ts`              | The page's files come whole, only after sign-in, with the policy below                                                                                                                                                                 |
 | `app-front.test.ts`          | The app at the front of a site in a real Chrome: at `/` and under a path, nothing asked for outside it, the policy stops what is written into the page                                                                                 |
-| `records-in-browser.test.ts` | The trial's records (a camp kept in the visitor's tab) pass the same shared cases as the camp's store, changes by hand and locks too, and survive a reload, unreadable kept text, and a browser that keeps nothing                     |
+| `records-in-browser.test.ts` | The preview's records (a camp kept in the visitor's tab) pass the shared cases, changes by hand and locks too, and survive a reload, unreadable kept text, and a browser that keeps nothing                                            |
 | `trial-camps.test.ts`        | Whatever camps are in `trial/camps/`: fit the records, no broken link, use every kind of setup between them, and the Rust core and today's engine build the same week from each                                                        |
-| `trial-page.test.ts`         | The trial in a real Chrome: the choice, each camp's address, Back, reload, the week kept in the tab, no request outside `/try`, 768 wide, high contrast, the note at the bottom                                                        |
-| `trial-build.test.ts`        | The trial's files, headers and settings: static only, strict policy, nothing of the real records' web code in it or of the trial's in the real page, no way to upload it by accident                                                   |
-| `who-may.test.ts`            | Who may open and save the records: signed out, not listed, a scheduler, an admin, the owner; the list the camp keeps, read afresh for each request                                                                                     |
+| `rulebook-in-tab.test.ts`    | Every rulebook week camp records can hold: saved and read back in the tab                                                                                                                                                              |
+| `kept-camp.test.ts`          | The whole camp on the server: saved, read back, refused, cut off by a crash or sent twice                                                                                                                                              |
+| `choice-page.test.ts`        | The preview's choice of camp in a real Chrome: keyboard, high contrast, 768 wide, Back, the dot field, a slow font                                                                                                                     |
+| `choice-build.test.ts`       | The choice's styles and headers, and what may be in its script                                                                                                                                                                         |
+| `who-may.test.ts`            | Who may open and save the camp: signed out, not listed, a scheduler, an admin, the owner; the list the camp keeps, read afresh for each request                                                                                        |
 
 ## What is here
 
 A browser test waits for the thing itself (the card can be pressed, a frame was drawn, the font arrived),
 never for a guessed time (the one exception is a wait to see that nothing moves, which has no event to watch and so keeps a fixed window), and never assumes a mouse: Chrome on GitHub's Linux says it has none, so
-`startBrowser()` sets "a mouse" (or "touch": `startBrowser("touch")`) itself. Three trial tests failed
+`startBrowser()` sets "a mouse" (or "touch": `startBrowser("touch")`) itself. Three browser tests failed
 there for these reasons, only on Linux (the keys came before the cards were shown, the page took the
 computer for a touch screen, and a cell scrolled behind the times column was judged as if seen).
 
-| Path                                                                                  | What it does                                                                                                                                                                                                                                    |
-| ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/core/core.ts`                                                                    | The one doorway to the Rust core; everything else asks through it                                                                                                                                                                               |
-| `src/worker.ts`                                                                       | What Cloudflare runs                                                                                                                                                                                                                            |
-| `src/requests/requests.ts`                                                            | Every request's path: sign-in, person, address, role                                                                                                                                                                                            |
-| `src/access/own-page.ts`                                                              | Whether a change came from Shoresh's own page                                                                                                                                                                                                   |
-| `src/access/sign-in.ts`                                                               | Checks Access's token; `src/access/keys.ts` holds the team's keys                                                                                                                                                                               |
-| `src/access/people.ts`                                                                | Who the camp lets in; `src/access/roles.ts` says what each may do                                                                                                                                                                               |
-| `src/settings.ts`                                                                     | What the camp's owner sets                                                                                                                                                                                                                      |
-| `src/requests/week.ts`                                                                | `POST /week`: builds a week; `src/requests/status.ts` its status                                                                                                                                                                                |
-| `src/requests/records-door.ts`                                                        | `POST /records/...` for a week and `POST /setup/...` for a season's setup                                                                                                                                                                       |
-| `src/storage/camp.ts`                                                                 | The camp's Durable Object                                                                                                                                                                                                                       |
-| `src/storage/camp-week.ts`                                                            | A week opened from its tables; a built one, a change by hand or a lock saved                                                                                                                                                                    |
-| `src/storage/camp-setup.ts`                                                           | A season's setup in its tables                                                                                                                                                                                                                  |
-| `src/storage/kept-camp.ts`                                                            | A whole camp as its app keeps it: seasons, weeks and every family's rows                                                                                                                                                                        |
-| `src/storage/migrations.ts`                                                           | The tables, in numbered steps                                                                                                                                                                                                                   |
-| `../screens/records/`                                                                 | What a screen asks and what every place answers (`../screens/README.md`)                                                                                                                                                                        |
-| `src/requests/base-path.ts`                                                           | Which addresses are the Worker's                                                                                                                                                                                                                |
-| `page/`                                                                               | The page: draws what `../screens/week/` says, and runs the core in a background worker so it never freezes                                                                                                                                      |
-| `build/page.ts`, `build/carried.ts`                                                   | Packs the app into the one file the Worker holds, and builds the parts of the open trial's page (`npm run page`; `npm run dev` and the tests do it themselves). Today's own styles, tokens and fonts are read from `../force-app`, never copied |
-| `src/page/page.ts`, `src/page/packed.ts`                                              | Gives out the page's files with their headers; how they are packed                                                                                                                                                                              |
-| `build/trial.ts`, `trial/`, `../screens/records/in-browser.ts`                        | The open trial: its build, its camps (data), its settings and styles; the records kept in the visitor's tab                                                                                                                                     |
-| `bench/`                                                                              | The measuring, and the three made-up camps it uses                                                                                                                                                                                              |
-| `wrangler.jsonc`                                                                      | The Worker's settings                                                                                                                                                                                                                           |
-| `src/core/engine.ts`, `src/requests/body.ts`, `src/requests/replies.ts`, `src/log.ts` | The core as this Worker loads it; a request's bytes up to a limit; the Worker's own answers; what a failure leaves in the log: its kind, never a name or camp data                                                                              |
-| `local/`                                                                              | Starts it on this computer, with a made-up Access, people and camp, and a door to its tables (`local/worker.ts`, never uploaded); stops anything that would upload it                                                                           |
+| Path                                                            | What it does                                                                                                                                                                                                                                        |
+| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/core/core.ts`                                              | The one doorway to the Rust core, for the page's background worker and the tests                                                                                                                                                                    |
+| `src/worker.ts`                                                 | What Cloudflare runs                                                                                                                                                                                                                                |
+| `src/requests/requests.ts`                                      | Every request's path: sign-in, person, address, role                                                                                                                                                                                                |
+| `src/access/own-page.ts`                                        | Whether a change came from Shoresh's own page                                                                                                                                                                                                       |
+| `src/access/sign-in.ts`                                         | Checks Access's token; `src/access/keys.ts` holds the team's keys                                                                                                                                                                                   |
+| `src/access/people.ts`                                          | Who the camp lets in; `src/access/roles.ts` says what each may do                                                                                                                                                                                   |
+| `src/settings.ts`                                               | What the camp's owner sets                                                                                                                                                                                                                          |
+| `src/requests/records-door.ts`                                  | How `POST /camp/...` takes a request and answers it                                                                                                                                                                                                 |
+| `src/storage/camp.ts`                                           | The camp's Durable Object                                                                                                                                                                                                                           |
+| `src/storage/kept-camp.ts`                                      | A whole camp as its app keeps it: seasons, weeks and every family's rows                                                                                                                                                                            |
+| `src/storage/migrations.ts`                                     | The tables, in numbered steps                                                                                                                                                                                                                       |
+| `../screens/records/`                                           | What a screen asks and what every place answers (`../screens/README.md`)                                                                                                                                                                            |
+| `src/requests/base-path.ts`                                     | Which addresses are the Worker's                                                                                                                                                                                                                    |
+| `page/`                                                         | The page: draws what `../screens/week/` says, and runs the core in a background worker so it never freezes                                                                                                                                          |
+| `build/page.ts`, `build/carried.ts`                             | Packs the app into the one file the Worker holds, and builds the parts of the preview's choice page (`npm run page`; `npm run dev` and the tests do it themselves). Today's own styles, tokens and fonts are read from `../force-app`, never copied |
+| `src/page/page.ts`, `src/page/packed.ts`                        | Gives out the page's files with their headers; how they are packed                                                                                                                                                                                  |
+| `build/trial.ts`, `trial/`, `../screens/records/in-browser.ts`  | The preview\'s choice of camp: its build, its camps (data), its settings and styles; the records kept in the visitor\'s tab                                                                                                                         |
+| `bench/`                                                        | Three made-up camps, for tests and for `npm run dev`                                                                                                                                                                                                |
+| `wrangler.jsonc`                                                | The Worker's settings                                                                                                                                                                                                                               |
+| `src/requests/body.ts`, `src/requests/replies.ts`, `src/log.ts` | A request's bytes up to a limit; the Worker's own answers; what a failure leaves in the log: its kind, never a name or camp data                                                                                                                    |
+| `local/`                                                        | Starts it on this computer, with a made-up Access, people and camp, and a door to its tables (`local/worker.ts`, never uploaded); stops anything that would upload it                                                                               |
 
 `BASE_PATH` in `wrangler.jsonc` says where on its site the Worker lives: `/`, or a path such as
-`/try` when something else serves the rest. Under `/try` it answers `/try/week`, never `/tryout`.
+`/try` when something else serves the rest. Under `/try` it answers `/try/me`, never `/tryout`.
 
 ## Who gets in, and what they may do
 
@@ -213,11 +183,11 @@ Tests are in `sign-in.test.ts` unless named.
 | A huge token, or two in one header                   | Over 16 KB is refused before any of it is decoded; two are not one token                                                                                                         | "the sign-in": longer than 16 KB, two good ones                                                    |
 | The list has the owner as less than an admin         | The owner setting wins, and they are listed once                                                                                                                                 | "the owner stays an admin, listed once..."                                                         |
 | An answer or a log line gives people away            | Browsers keep no answer (`no-store`, `nosniff`); the log says why or what kind of error, never who; the list shows emails and roles only                                         | "no answer or refusal is kept...", "why goes to the log...", "when something breaks..."            |
-| What is uploaded has the local stand-ins in it       | It is built and run by itself: only `src/`, `../screens/records/` and `../screens/setup/`, the built page and the core, the owner alone on a new camp's list, the real clock     | `uploaded.test.ts`                                                                                 |
+| What is uploaded has the local stand-ins in it       | It is built and run by itself: only `src/`, `../screens/records/` and `../screens/setup/`, the built page, the owner alone on a new camp's list, the real clock                  | `uploaded.test.ts`                                                                                 |
 | Access lets in someone the camp didn't list          | Shoresh's own list, whole emails only; an unknown role or a person listed twice is refused, and the kept list can hold neither                                                   | "refused everywhere"; `who-may.test.ts`                                                            |
 | A scheduler does what only an admin may              | The roles table, read in one place                                                                                                                                               | "may do just what the table says"                                                                  |
 | Someone taken off the list still gets in             | The list is read for each request, never held on to                                                                                                                              | `who-may.test.ts`, "someone taken off it..."                                                       |
-| A browser says someone else saved a week             | The person comes from the checked sign-in alone, and the Worker tells the records                                                                                                | `who-may.test.ts`, "what the browser says..."                                                      |
+| A browser says someone else saved the camp           | The person comes from the checked sign-in alone, and the Worker tells the records                                                                                                | `who-may.test.ts`, "what the browser says..."                                                      |
 | Another way to the records                           | `src/requests/requests.ts` is the only one: every address is a route there and names what it needs                                                                               | `who-may.test.ts`; "every address asks for a sign-in first"                                        |
 | A setting is missing or mistyped                     | Nobody is let in                                                                                                                                                                 | "missing or wrong settings let nobody in"                                                          |
 | Another site sends a change as a signed-in person    | A change must name Shoresh's own site (`Origin`) and be JSON, which a form or link can't send                                                                                    | "a request that isn't from Shoresh's own page"; `uploaded.test.ts`, "a change from..."             |
@@ -254,14 +224,14 @@ every other way, and `not-online.test.ts` holds each:
 These stop accidents, not someone who edits the files, imitates the script or turns it on in
 Cloudflare's dashboard.
 
-`npm run dev`, `npm test` and `npm run measure` start wrangler with an empty home folder and without
+`npm run dev` and `npm test` start wrangler with an empty home folder and without
 the computer's `CLOUDFLARE_` and `CF_` settings, so a login saved by `wrangler login` is not used.
 Wrangler typed by hand does use it. The Worker they start listens on this computer only (127.0.0.1).
 
 ## Does it fit Cloudflare's limits?
 
-**Memory, yes. Processor time on the free plan, no, not even for small camps.** That is why the week
-is worked out in the person's browser on Cloudflare, and why there is no cap on a camp's size.
+**A week can't be built on the free plan's processor time, so the Worker builds none.** That is why the week
+is worked out in the person's browser, and why there is no cap on a camp's size.
 
 Cloudflare's published limits, read 2026-12-24
 ([limits](https://developers.cloudflare.com/workers/platform/limits/),
@@ -272,51 +242,15 @@ Cloudflare's published limits, read 2026-12-24
 | Processor time a request | 10 ms  | 30 seconds, or up to 5 minutes if set |
 | Memory                   | 128 MB | 128 MB                                |
 
-Going over 10 ms now and then is let through; "consistently" is not, and the request is stopped.
-
-Saving a week costs the Worker in front about 4 ms, and the camp's own object 1 to 2 ms for 60 groups with 10 time
-blocks for 5 days, 12 ms for 56 days, and 90 ms when all 56 days are changed by hand in one step (a Mac, 2026-12-25).
-Whether a free account's object has 10 ms or 30 seconds is not plain from Cloudflare's pages:
+Measured on GitHub's Linux machine while the Worker still built weeks (2026-12-24, CI run 51597749226): each
+build after the first took 76 ms for a 60-cell camp and 958 ms for an 840-cell one. What keeping a camp costs:
 `docs/conversion/cloudflare.md`, "What it costs".
-
-Measured by `npm run measure` on GitHub's Linux machine (2026-12-24, CI run 51597749226; every later
-run prints its own). A cell is one group in one time
-block on one day. "First build" is on a Worker just started, "each after" on one already running:
-
-| Benchmark camp | Cells | First build | Each after | Memory |
-| -------------- | ----- | ----------- | ---------- | ------ |
-| Small          | 60    | 180 ms      | 76 ms      | 3 MB   |
-| Medium         | 330   | 240 ms      | 114 ms     | 4 MB   |
-| Large          | 840   | 1,210 ms    | 958 ms     | 7 MB   |
-
-How hard a week is matters more than its size, so every week case in the rulebook was timed too
-(each build after the first; about 3 ms of each is only the asking and answering):
-
-| Cells        | Camps | Middle | 9 in 10 under | Most   | Over 10 ms |
-| ------------ | ----- | ------ | ------------- | ------ | ---------- |
-| Under 10     | 194   | 3 ms   | 4 ms          | 20 ms  | 2          |
-| 10-24        | 78    | 4 ms   | 27 ms         | 340 ms | 19         |
-| 25-49        | 37    | 10 ms  | 206 ms        | 356 ms | 18         |
-| 50-99        | 59    | 29 ms  | 142 ms        | 634 ms | 35         |
-| 100-199      | 53    | 84 ms  | 384 ms        | 992 ms | 47         |
-| 200 and over | 13    | 20 ms  | 612 ms        | 784 ms | 9          |
-
-How hard a week is decides it, so no size is safe: one 12-cell week takes 340 ms, 34 times the free
-limit, and 3 groups with 4 time blocks over 5 days is already 60 cells, where more than half of the
-weeks are over. These are GitHub's machine's times; Cloudflare's own were not measured. A Mac takes
-about half to two thirds as long, still over. The paid plan ($5 a month) would fit every camp here:
-the large one uses about 1 of its 30 seconds.
-
-The most memory a request can make the core take is far higher than a camp's: 1 MB of very many tiny
-records takes 59 to 63 MB, under half the limit, and the core keeps it for as long as it runs.
-
-Opening and saving a week costs far less: `docs/conversion/cloudflare.md`, "What it costs".
 
 ## What it depends on
 
 Eight packages, each pinned to one version, with their own `package-lock.json`. None is in the Worker
 itself or its page, which are only the files in `src/`, `page/` and `../screens/`, today's own styles
-and fonts, and the core. The page's tests drive Chrome with Node's own WebSocket, so they add none.
+and fonts, and the core (which the page runs, not the Worker). The page's tests drive Chrome with Node's own WebSocket, so they add none.
 
 | Package                       | Why                                                                                                                                                           |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |

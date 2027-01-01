@@ -2,7 +2,7 @@
  * The app's Generated Schedule builds with the Rust core (app/core). It must be the week today's
  * JavaScript engine builds from the very same input: the made-up camps as the app's own door and
  * screens hand them over, on several options, with days named and numbered, and filling only the open
- * cells. (Every rulebook week, asked of the core itself: week.test.ts.)
+ * cells. (Every rulebook week, asked of the core itself: live-core.test.ts.)
  */
 import assert from "node:assert/strict";
 import { before, describe, it } from "node:test";

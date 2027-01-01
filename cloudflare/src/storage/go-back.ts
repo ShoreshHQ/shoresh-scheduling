@@ -7,10 +7,9 @@
  * camp's object asks for the restore and restarts itself in one step (camp.ts), so no restore is ever
  * left waiting for some later restart to do it.
  *
- * A restored camp can't be saved over from a page that saw something later: weeks and seasons have
- * revisions never repeated, and the whole camp's is at least the time of its save (kept-camp.ts). Once
- * the camp is back it is given new ones all the same, so that a save the restore took back, sent again
- * because its reply was lost, isn't done again.
+ * A restored camp can't be saved over from a page that saw something later: its revision is at least
+ * the time of its save (kept-camp.ts). Once the camp is back it is given a new one all the same, so that
+ * a save the restore took back, sent again because its reply was lost, isn't done again.
  */
 import { KEPT_FORMAT } from "../../../screens/records/kept-camp.ts";
 import type { Person } from "../access/people.ts";
@@ -173,13 +172,11 @@ export class WayBack {
     }
   }
 
-  /** New revisions on everything, so nothing read before the restore is saved from again. */
+  /** A new revision, so nothing read before the restore is saved from again. */
   renew(by: Person): void {
     const { sql } = this.#storage;
     const now = new Date();
     this.#storage.transactionSync(() => {
-      sql.exec(`UPDATE "season" SET "revision" = ?`, crypto.randomUUID());
-      sql.exec(`UPDATE "schedule" SET "revision" = ?`, crypto.randomUUID());
       sql.exec(
         `INSERT INTO "keptCamp"
            ("one", "revision", "nextPlace", "format", "words", "done", "savedBy", "savedAt")

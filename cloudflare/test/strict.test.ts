@@ -17,9 +17,8 @@ const ONE_EACH = [
   "src/worker.ts",
   "test/strict.test.ts",
   "local/camp.ts",
-  "bench/measure.ts",
   "build/page.ts",
-  "page/page.ts"
+  "page/dom.ts"
 ];
 
 const LINT: [string, string][] = [
@@ -187,7 +186,7 @@ describe("each lint rule catches its mistake", () => {
     for (const file of [
       "test/app-front.test.ts",
       "test/place.ts",
-      "bench/measure.ts"
+      "local/made-up.ts"
     ]) {
       for (const code of starts) {
         const rules = await rulesFor(code, path.join(FOLDER, file));
@@ -223,13 +222,13 @@ describe("each lint rule catches its mistake", () => {
       ["src/storage/camp.ts", "../requests/requests.ts", false, eslint],
       ["src/storage/camp.ts", "./../requests/requests.ts", false, eslint],
       ["src/storage/camp.ts", "../../src/requests/requests.ts", false, eslint],
-      ["src/storage/camp.ts", "../core/core.ts", true, eslint],
+      ["src/storage/camp.ts", "../core/core.ts", false, eslint],
       ["src/access/keys.ts", "../storage/camp.ts", false, eslint],
       ["src/page/page.ts", "../../local/server.ts", false, eslint],
       ["src/page/page.ts", "../../../screens/week/grid.ts", false, eslint],
       ["src/page/page.ts", "../../page/built/page.bin", true, eslint],
       ["src/core/core.ts", "../../../screens/week/grid.ts", false, eslint],
-      ["src/core/core.ts", "../../../core/target/engine.wasm", true, eslint],
+      ["src/core/core.ts", "../../../core/target/engine.wasm", false, eslint],
       ["app/ai/week.ts", "../door/door.ts", true, eslint],
       ["app/ai/week.ts", "../door/shared/here.ts", true, eslint],
       ["app/ai/week.ts", "../door/../core/core.ts", false, eslint],

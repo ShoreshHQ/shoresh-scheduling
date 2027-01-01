@@ -5,7 +5,7 @@
  * was sent, the week, its locks, Undo and Redo, the question asked and what is said are the same.
  *
  * Both keep their week in the stand-in for camp records (by-hand.ts): the server's half is held to its
- * own rules by the shared cases (by-hand-records.test.ts). What differs on purpose is in
+ * own rules by the shared cases (records-in-browser.test.ts). What differs on purpose is in
  * docs/conversion/register.md, rows 160 to 167, and is left out or named here.
  */
 import assert from "node:assert/strict";

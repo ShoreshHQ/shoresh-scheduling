@@ -900,9 +900,7 @@ function pieces(ctx) {
   });
   for (const [kind, script] of [
     ["cloudflare types", "types"],
-    ["cloudflare lint", "lint"],
-    // Left out of a piece's quick run (`--piece`): the batch's full run has it.
-    ...(ctx.piece ? [] : [["what a week costs", "measure"]])
+    ["cloudflare lint", "lint"]
   ]) {
     check(kind, cloud, {
       heavy: true,

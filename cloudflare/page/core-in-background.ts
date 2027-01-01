@@ -5,7 +5,6 @@ import {
   CoreNotStarted,
   type CoreAtWork
 } from "../../screens/week/open-week.ts";
-import { HAS_SIGN_IN } from "./where.ts";
 import type { Heard } from "./live-core.ts";
 import type { FromCore, ToCore } from "./messages.ts";
 
@@ -47,7 +46,8 @@ async function file(address: string): Promise<Response> {
     throw new CoreNotStarted(noAnswer);
   });
   if (!reply.ok) {
-    throw new CoreNotStarted(await whyNotSent(reply, HAS_SIGN_IN));
+    // A camp's own site has a sign-in, so a file sent elsewhere means it ended.
+    throw new CoreNotStarted(await whyNotSent(reply, true));
   }
   return reply;
 }

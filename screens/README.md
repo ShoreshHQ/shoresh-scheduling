@@ -131,7 +131,7 @@ draws it on Cloudflare is `cloudflare/page/`.
 
 **Another place** (a Salesforce adapter) writes its own `CampRecords`, makes a `CampUnderTest` from
 its test data, and runs `test/cases.ts` and `test/by-hand-cases.ts` on it, as
-`cloudflare/test/records.test.ts` and `by-hand-records.test.ts` do. For setup it writes a `SetupKept`
+`cloudflare/test/records-in-browser.test.ts` does. For setup it writes a `SetupKept`
 and runs `test/setup-cases.ts` and `test/clash-cases.ts`, as `cloudflare/test/setup-store.test.ts` does.
 
 Checked with the Cloudflare part (`cloudflare/README.md`, "Check it"): strict types against only what

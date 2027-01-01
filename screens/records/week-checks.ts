@@ -1,8 +1,8 @@
 /**
  * What every place that keeps a built week checks of it alike, and in one order: that its days' cells
  * are readable, that its notes point at this week, and that what a person or setup put in a cell
- * stayed. The camp's own Worker (cloudflare/src/storage/camp-week.ts) and the records in a visitor's browser
- * (in-browser.ts) both read a week this way, so it is written once.
+ * stayed. The records in a visitor's browser
+ * (in-browser.ts) read a week this way, as another place that keeps weeks would.
  */
 import { keptCells, lockedAt, type ChangedRow } from "./edited.ts";
 import { refused, type Failure } from "./failure.ts";

@@ -87,16 +87,6 @@ describe("the app, built to be given out at /try/", () => {
       settings,
       /^\s*"(main|routes|route|vars|kv_namespaces|account_id)"/m
     );
-    // The present trial's own settings stay as they were, and serve another folder.
-    assert.notEqual(
-      /"name":\s*"([^"]+)"/.exec(
-        readFileSync(
-          path.resolve(import.meta.dirname, "../trial/wrangler.jsonc"),
-          "utf8"
-        )
-      )?.[1],
-      "open-preview"
-    );
   });
 
   it("is given out at the root of an address of its own, the same build, with the same strict rules", async () => {

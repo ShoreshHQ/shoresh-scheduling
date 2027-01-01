@@ -1,8 +1,7 @@
 /**
- * Camp records kept in the visitor's own browser (screens/records/in-browser.ts): the same cases
- * every place that keeps records must pass (screens/records/test/), which the camp's own Worker
- * passes too (records.test.ts, by-hand-records.test.ts), and what only this one does: what it keeps, and when it
- * can't keep anything.
+ * Camp records kept in the visitor's own browser (screens/records/in-browser.ts): the cases every
+ * place that keeps records must pass (screens/records/test/), what is saved twice or isn't this
+ * week's, what it keeps, and when it can't keep anything.
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
@@ -16,8 +15,10 @@ import {
   campWeek,
   type CampRecords,
   type CampWeek,
+  type Change,
   type Day,
   type HandEdit,
+  type OpenedWeek,
   type Run
 } from "../../screens/records/records.ts";
 import type { KeptCamp } from "../../screens/records/setup-in-memory.ts";
@@ -40,28 +41,19 @@ import {
   shorterBuildCases
 } from "../../screens/records/test/by-hand-cases.ts";
 import { trialCamps } from "../build/trial-camps.ts";
-import { generated, replyTo } from "./engine.ts";
-import { weekOf } from "./place.ts";
+import {
+  campOfSize,
+  everyCellChanged,
+  filled,
+  LONGEST
+} from "../local/long-week.ts";
+import { benchCamp } from "../local/made-up.ts";
+import { generated } from "./engine.ts";
+import { inNode, openedIn, put, tab } from "./kept-in-tab.ts";
+import { lockCell, weekOf } from "./place.ts";
 
 function never(): never {
   throw new Error("there are no trial camps");
-}
-
-/** The core, which a page has in a background worker. */
-const inNode: AskCore = (request) => Promise.resolve(replyTo(request));
-
-/** What a browser's tab keeps, and what it forgets when the tab closes. */
-function tab(): Keeping & { text: string | null } {
-  const kept = { text: null as string | null };
-  return {
-    read: () => kept.text,
-    write: (text) => {
-      kept.text = text;
-    },
-    get text() {
-      return kept.text;
-    }
-  };
 }
 
 /** A day's marks with only one group's first cells marked. */
@@ -532,6 +524,254 @@ describe("what it refuses that the shared cases don't reach", () => {
     const answer = await records.save({ nonsense: true } as never);
     assert.ok("failure" in answer);
     assert.equal(answer.failure.kind, "refused");
+  });
+});
+
+describe("the same save twice", () => {
+  it("at the same moment: both are answered saved, and it is saved once", async () => {
+    const camp = benchCamp("small");
+    const { records, opened: first } = await put(camp);
+    const change = generated(first, 1);
+    const [one, two] = await Promise.all([
+      records.save(change),
+      records.save(change)
+    ]);
+    assert.ok("answer" in one && "answer" in two);
+    const { seen } = await openedIn(records, camp);
+    // The one that came second reads the week again.
+    assert.deepEqual(
+      new Set([one.answer.seen, two.answer.seen]),
+      new Set([seen, change.seen])
+    );
+  });
+
+  it("the second writes nothing", async () => {
+    const { camp, records, keeping } = made();
+    const change = camp.built(await open(camp), 1);
+    assert.ok("answer" in (await records.save(change)));
+    const before = keeping.read();
+    assert.ok(before !== null);
+    assert.ok("answer" in (await records.save(change)));
+    assert.equal(keeping.read(), before);
+  });
+
+  it("a week kept with no reasons, saved again with none: nothing is written", async () => {
+    const camp = benchCamp("small");
+    const built = generated({ ...camp, seen: "" }, 1);
+    const { records, opened: first } = await put({
+      ...camp,
+      schedule: {
+        option: 1,
+        notes: null,
+        days: camp.schedule.days.map((day, d) => ({
+          ...day,
+          items: built.days[d]?.items ?? [],
+          rows: built.days[d]?.rows ?? []
+        }))
+      }
+    });
+    assert.deepEqual(
+      await records.save({ ...built, seen: first.seen, notes: null }),
+      { answer: { seen: first.seen, marksFound: [], nothingWritten: true } }
+    );
+  });
+
+  it("after setup changed: nothing is saved, and it isn't told of a setup it never saw", async () => {
+    const { camp } = made();
+    const old = await open(camp);
+    const saved = await camp.records.save(camp.built(old, 1));
+    await camp.changeSetup();
+    assert.deepEqual(await camp.records.save(camp.built(old, 1)), {
+      answer: { seen: old.seen, marksFound: [], nothingWritten: true }
+    });
+    assert.ok("answer" in saved);
+    const next = await camp.records.save({
+      ...camp.built(old, 2),
+      seen: saved.answer.seen
+    });
+    assert.ok("failure" in next);
+    assert.equal(next.failure.kind, "changedSince");
+  });
+});
+
+describe("a save that isn't this week's", () => {
+  it("a locked set time can't be renamed", async () => {
+    const camp = lockCell(benchCamp("small"), 1);
+    const [day, ...rest] = camp.schedule.days;
+    assert.ok(day);
+    const { records, opened: first } = await put({
+      ...camp,
+      schedule: {
+        ...camp.schedule,
+        days: [
+          {
+            ...day,
+            items: [{ kind: "F", id: "lunch", name: "Lunch" }],
+            rows: day.rows.map(() => ",1,^,,")
+          },
+          ...rest
+        ]
+      }
+    });
+    const built = generated(first, 1);
+    const reply = await records.save({
+      ...built,
+      days: built.days.map((one) => ({
+        ...one,
+        items: one.items.map((item) =>
+          item.kind === "F" ? { ...item, name: "HACKED" } : item
+        )
+      }))
+    });
+    assert.deepEqual(reply, {
+      failure: {
+        kind: "refused",
+        problem: {
+          day: day.date,
+          group: "g00",
+          timeBlock: "b1",
+          says: "cellLocked"
+        }
+      }
+    });
+    assert.deepEqual(await openedIn(records, camp), first);
+    assert.ok("answer" in (await records.save(built)));
+  });
+
+  it("what is only noted from a file stays where it is locked: saved", async () => {
+    const camp = lockCell(benchCamp("small"), 1);
+    const [day, ...rest] = camp.schedule.days;
+    assert.ok(day);
+    const { records, opened: first } = await put({
+      ...camp,
+      schedule: {
+        ...camp.schedule,
+        days: [
+          {
+            ...day,
+            items: [{ kind: "A", id: null, name: "Pottery" }],
+            rows: day.rows.map((row, g) => (g === 0 ? ",1,,," : row))
+          },
+          ...rest
+        ]
+      }
+    });
+    const built = generated(first, 1);
+    assert.ok(built.days[0]?.items.some(({ name }) => name === "Pottery"));
+    const saved = await records.save(built);
+    assert.ok("answer" in saved, JSON.stringify(saved));
+  });
+
+  it("a locked cell in the middle: the core's own lock gate says which", async () => {
+    const plainCamp = benchCamp("small");
+    const camp = lockCell(plainCamp, 2);
+    const { records, opened: first } = await put(camp);
+    const unlocked = generated({ ...first, schedule: plainCamp.schedule }, 1);
+    assert.deepEqual(await records.save(unlocked), {
+      failure: {
+        kind: "refused",
+        problem: {
+          day: plainCamp.schedule.days[0]?.date,
+          group: "g00",
+          timeBlock: "b2",
+          says: "cellLocked"
+        }
+      }
+    });
+    assert.ok("answer" in (await records.save(generated(first, 1))));
+  });
+
+  it("a set time renamed in setup since the week was started: built and saved as it was", async () => {
+    const camp = benchCamp("small");
+    const [day, ...rest] = camp.schedule.days;
+    assert.ok(day);
+    const { records, opened: first } = await put({
+      ...camp,
+      fixedActivities: [
+        { id: "lunch", name: "Big lunch", location: null, sortOrder: null }
+      ],
+      schedule: {
+        ...camp.schedule,
+        days: [
+          {
+            ...day,
+            items: [{ kind: "F", id: "lunch", name: "Lunch" }],
+            rows: day.rows.map(() => ",,1,^,")
+          },
+          ...rest
+        ]
+      }
+    });
+    const saved = await records.save(generated(first, 1));
+    assert.ok("answer" in saved, JSON.stringify(saved));
+  });
+});
+
+describe("a group away this week", () => {
+  it("nothing is built for it; the others are, and it is saved", async () => {
+    const camp = benchCamp("small");
+    const [away, ...others] = camp.groups;
+    assert.ok(away);
+    const exception = {
+      id: "away",
+      activity: null,
+      location: null,
+      group: away.id,
+      fixedActivity: null,
+      recurringActivity: null
+    };
+    const { records, opened: first } = await put({
+      ...camp,
+      weekExceptions: [exception]
+    });
+    const change = generated(first, 1);
+    const at = first.schedule.days[0]?.groups.findIndex(
+      ({ id }) => id === away.id
+    );
+    assert.ok(at !== undefined && at >= 0);
+    change.days.forEach(({ rows }, d) => {
+      assert.equal(rows[at], first.schedule.days[d]?.rows[at]);
+      assert.equal(rows.filter((row) => /\d/.test(row)).length, others.length);
+    });
+    assert.ok("answer" in (await records.save(change)));
+  });
+});
+
+describe("a week with more in it than any camp's: 60 groups, 10 time blocks, 56 days", () => {
+  it("is built, put back whole and changed in every cell, each read back the same", async () => {
+    const camp = campOfSize(LONGEST);
+    const { records, opened: first } = await put(camp);
+    const save = async (
+      change: Change
+    ): Promise<OpenedWeek["schedule"]["days"]> => {
+      const reply = await records.save(change);
+      assert.ok("answer" in reply, JSON.stringify(reply));
+      return (await openedIn(records, camp)).schedule.days;
+    };
+    const cellsOf = (
+      days: readonly { items: readonly object[]; rows: readonly string[] }[]
+    ): object[] => days.map(({ items, rows }) => ({ items, rows }));
+    for (const [option, what] of [
+      [1, "builtWeek"],
+      [2, "restoredWeek"]
+    ] as const) {
+      const change = filled(first, option, what);
+      const { seen } = await openedIn(records, camp);
+      const days = await save({ ...change, seen });
+      assert.deepEqual(cellsOf(days), cellsOf(change.days));
+    }
+    const edit = everyCellChanged(await openedIn(records, camp));
+    const days = await save(edit);
+    assert.deepEqual(
+      days.flatMap((day) => day.groups.map((_, g) => slotsIn(day, g))),
+      edit.runs.map(({ after: now }) => now)
+    );
+    assert.ok(
+      days.every((day) =>
+        day.groups.every((_, g) => marksIn(day, g).every((one) => one === "2"))
+      ),
+      "what a person placed is changed by hand"
+    );
   });
 });
 

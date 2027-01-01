@@ -1,7 +1,7 @@
 /**
- * The open trial's made-up camps: plain data files in `trial/camps/`, one camp each (a week as
+ * The preview's made-up camps: plain data files in `trial/camps/`, one camp each (a week as
  * camp records hold it, `screens/records/records.ts`), named by the file. Nothing in the code
- * knows which camps there are: put a file in, or take one out, and the trial offers it (the file's
+ * knows which camps there are: put a file in, or take one out, and the preview offers it (the file's
  * name is its address, `/try/<name>/`). `test/trial-camps.test.ts` holds whatever is there to the
  * records, to the engine and to each kind of setup.
  */

@@ -1,19 +1,7 @@
-/** One made-up camp in a Worker on this computer: its records as a browser reaches them, and its tables. */
-import type {
-  CampRecords,
-  CampWeek,
-  Change,
-  WhatToRead
-} from "../../screens/records/records.ts";
-import { asSent } from "../../screens/records/sent.ts";
-import type { CampSetup } from "../../screens/records/setup.ts";
-import {
-  recordsOnTheWeb,
-  setupOnTheWeb,
-  type Send
-} from "../../screens/records/web.ts";
+/** One made-up camp in a Worker on this computer: its addresses as a browser reaches them, and its tables. */
+import type { Send } from "../../screens/records/web.ts";
 import type { LocalServer } from "./server.ts";
-import { statementsFor, type Statement, type Value } from "./tables.ts";
+import type { Statement, Value } from "./tables.ts";
 
 export interface Ran {
   readonly rows: Record<string, Value>[];
@@ -26,37 +14,27 @@ export interface Cost {
   readonly rowsWritten: number;
   /** The whole camp's size on disk after it. */
   readonly bytesKept: number;
-  readonly reply: { readonly answer?: { readonly seen: string } };
+  readonly reply: { readonly answer?: object };
 }
 
 export interface LocalCamp {
-  readonly records: CampRecords;
-  readonly setup: CampSetup;
   /** Asks the Worker about this camp. */
   readonly send: Send;
   /** Runs statements on its tables, all or none; throws with why when they are refused. */
   readonly run: (...statements: Statement[]) => Promise<Ran[]>;
-  readonly put: (camp: CampWeek) => Promise<void>;
-  /**
-   * Does a read or a save, and says what it cost in rows. `keep` is a whole camp's save, its body as
-   * sent (screens/records/kept-camp.ts).
-   */
-  readonly count: (
-    action: "read" | "save" | "keep",
-    body: WhatToRead | Change | object
-  ) => Promise<Cost>;
+  /** Saves the whole camp, its body as sent (screens/records/kept-camp.ts), and says what it cost in rows. */
+  readonly count: (action: "keep", body: object) => Promise<Cost>;
   readonly startAt: (step: number) => Promise<void>;
   readonly restart: () => Promise<void>;
 }
 
 /**
  * Asked as the made-up owner, unless a request says otherwise. The server is read each time: a test
- * may start it again. `basePath` is where the Worker lives, when not at `/`.
+ * may start it again.
  */
 export function localCamp(
   server: Pick<LocalServer, "url" | "headers">,
-  name: string,
-  basePath = ""
+  name: string
 ): LocalCamp {
   const { url } = server;
   const send: Send = (address, init) => {
@@ -81,20 +59,10 @@ export function localCamp(
   const run = async (...statements: Statement[]): Promise<Ran[]> =>
     JSON.parse(await local("run", JSON.stringify(statements))) as Ran[];
   return {
-    records: recordsOnTheWeb(url + basePath, send),
-    setup: setupOnTheWeb(url + basePath, send),
     send,
     run,
-    put: async (camp) => {
-      await run(...statementsFor(camp));
-    },
     count: async (action, body) =>
-      JSON.parse(
-        await local(
-          `count-${action}`,
-          JSON.stringify(action === "save" ? asSent(body as Change) : body)
-        )
-      ) as Cost,
+      JSON.parse(await local(`count-${action}`, JSON.stringify(body))) as Cost,
     startAt: async (step) => {
       await local("start-at", String(step));
     },

@@ -4,7 +4,7 @@
  * itself would supply is ours: `lightning-*` (lwc/lightning/), its small modules (lwc/salesforce/),
  * and the answers to Apex calls (door/).
  *
- * Everything the page asks for is in built/, with the trial's own headers: nothing may rewrite a page
+ * Everything the page asks for is in built/, with the real page's own headers: nothing may rewrite a page
  * on its way (`no-transform`), and every other file is left to Cloudflare to squeeze.
  */
 import { createHash } from "node:crypto";
@@ -27,15 +27,14 @@ import {
   fonts,
   LICENCES,
   pageScript,
-  pageStyles,
-  type Variant
+  pageStyles
 } from "../build/page.ts";
 import {
+  CHOICE_ALLOWED,
   choicePage,
   DEFAULT_BASE,
   escaped,
-  headersFor,
-  VARIANT
+  headersFor
 } from "../build/trial.ts";
 import { appCamps, testCamps, type AppCamp } from "./camps.ts";
 import { STARTS_OVER } from "./door/shared/tab.ts";
@@ -539,14 +538,11 @@ export async function script(
   };
 }
 
-/** The choice of camp's script: the trial's own, and what it does for the camps this app keeps. */
+/** The choice of camp's script: its own, and what it does for the camps this app keeps. */
 const CHOICE = 'import "../trial/choice.ts"; import "../app/page/first.ts";';
-const WITH_KEPT: Variant = {
-  ...VARIANT,
-  allowed: new RegExp(
-    `${VARIANT.allowed.source}|${/^app\/(page\/first|door\/shared\/(shelf|tab))\.ts$/.source}`
-  )
-};
+const WITH_KEPT = new RegExp(
+  `${CHOICE_ALLOWED.source}|${/^app\/(page\/first|door\/shared\/(shelf|tab))\.ts$/.source}`
+);
 
 const text = (file: string): string => readFileSync(file, "utf8");
 
@@ -668,7 +664,7 @@ export async function everythingButCamps(): Promise<{
   code: string;
 }> {
   const { kept, code } = await appFiles("start.ts");
-  // The choice of camp is the trial's own page, with its own files.
+  // The choice of camp is a page of its own, with its own files.
   kept.set("choice.js", await pageScript(CHOICE, WITH_KEPT));
   kept.set(
     "page.css",

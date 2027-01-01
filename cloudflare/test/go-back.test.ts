@@ -5,25 +5,18 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
-import { asSent } from "../../screens/records/sent.ts";
-import { changeOf, put } from "../../screens/records/test/setup-cases.ts";
 import type { LocalCamp } from "../local/camp.ts";
-import { benchCamp } from "../local/made-up.ts";
 import { OWNER, SCHEDULER } from "../local/server.ts";
 import {
   keepReverse,
   keptReverses,
   type Shelf
 } from "../src/storage/go-back.ts";
-import { generated } from "./engine.ts";
-import { startPlace, weekOf, type Place } from "./place.ts";
+import { startPlace, type Place } from "./place.ts";
 
 const ADMIN = "admin@camp.example";
 const LATER = "later@camp.example";
 const DAY = 24 * 60 * 60 * 1000;
-const camp = benchCamp("small");
-const week = weekOf(camp);
-
 let place: Place;
 before(async () => {
   place = await startPlace(undefined, { GO_BACK: "on" });
@@ -132,7 +125,6 @@ async function save(local: LocalCamp, saveId: string): Promise<void> {
 /** A camp with an admin and a scheduler on its list and one camper, and a time it was like that. */
 async function made(): Promise<{ local: LocalCamp; then: string }> {
   const local = place.camp();
-  await local.put(camp);
   await local.run(
     ...[
       [ADMIN, "admin"],
@@ -361,7 +353,6 @@ describe("putting a camp back to how it was", () => {
 
   it("changes nothing when the way back can't be kept", async () => {
     const local = place.campNamed("unkept");
-    await local.put(camp);
     await save(local, "one");
     const then = await keptNow(local);
     await save(local, "two");
@@ -421,7 +412,6 @@ describe("putting a camp back to how it was", () => {
 
   it("isn't blocked for ever by one that died", async () => {
     const local = place.campNamed("died");
-    await local.put(camp);
     await save(local, "one");
     const then = await keptNow(local);
     await fails(place.campNamed("died.way-back"), "releasing");
@@ -494,7 +484,6 @@ describe("putting a camp back to how it was", () => {
 
   it("counts for a camp never saved whole, too", async () => {
     const local = place.camp();
-    await local.put(camp);
     const then = await keptNow(local);
     await save(local, "one");
     const loaded = (await whole(local)).revision;
@@ -502,46 +491,6 @@ describe("putting a camp back to how it was", () => {
     const now = await whole(local);
     assert.deepEqual(now.campers, []);
     assert.ok(now.revision > loaded);
-  });
-
-  it("refuses a week's save made from before, though the week is as it was", async () => {
-    const { local, then } = await made();
-    const read = await local.records.read(week);
-    assert.ok("answer" in read);
-    const change = asSent(generated(read.answer, 1));
-    reverseOf(await goBack(local, { to: then }));
-    const got = await ask(local, OWNER, "/records/save", change);
-    assert.equal(got.says, "weekChangedSince", got.text);
-    const again = await local.records.read(week);
-    assert.ok("answer" in again);
-    assert.notEqual(again.answer.seen, read.answer.seen);
-    const fresh = asSent(generated(again.answer, 1));
-    const saved = await ask(local, OWNER, "/records/save", fresh);
-    assert.equal(saved.status, 200, saved.text);
-  });
-
-  it("refuses a setup save made from before, though the setup is as it was", async () => {
-    const { local, then } = await made();
-    const open = { what: "setup", season: camp.season.id } as const;
-    const read = await local.setup.read(open);
-    assert.ok("answer" in read);
-    const [activity] = read.answer.activities;
-    assert.ok(activity);
-    const renamed = changeOf(
-      read.answer,
-      put("activities", { ...activity, name: "Renamed" })
-    );
-    reverseOf(await goBack(local, { to: then }));
-    const got = await local.setup.save(renamed);
-    assert.ok("failure" in got, JSON.stringify(got));
-    assert.equal(got.failure.kind, "changedSince");
-    const again = await local.setup.read(open);
-    assert.ok("answer" in again);
-    const fresh = changeOf(
-      again.answer,
-      put("activities", { ...activity, name: "Renamed" })
-    );
-    assert.ok("answer" in (await local.setup.save(fresh)));
   });
 
   it("puts the list of people back too, and the owner still gets in", async () => {
@@ -634,7 +583,6 @@ describe("putting back a camp that can't be read", () => {
 
 it("puts an object's key-value records back too, as Cloudflare does (the stand-in)", async () => {
   const local = place.camp();
-  await local.put(camp);
   const put = async (value: string): Promise<void> => {
     const response = await local.send(`${place.server().url}/local/kv-put`, {
       method: "POST",

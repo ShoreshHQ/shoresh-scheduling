@@ -9,9 +9,8 @@ page over the made-up camp in the tab. Nothing here goes online.
   fails. It needs the plain core too (`core/build-wasm.sh`): the walk of a camp's own site starts the Worker.
   `PICTURES=<folder>` keeps pictures. GitHub runs it for every change to a screen.
 
-`built/` has the open trial's own addresses, so it can go in the trial's place: `/try/` chooses a camp, with
-the trial's own page, `/try/small/` and `/try/medium/` open one, and `/try/blank/` starts one from blank. Each camp's file, week and changes are its
-own. `trial/wrangler.jsonc` still gives out the trial; putting this there is a step of its own.
+`built/` is laid out under `/try`: `/try/` chooses a camp, `/try/small/` and `/try/medium/` open one, and `/try/blank/` starts one from blank. Each camp's file, week and changes are its
+own. `trial/wrangler.app.jsonc` is what gives it out online (`skills/put-trial-online`).
 
 What Salesforce would supply, and who does here:
 

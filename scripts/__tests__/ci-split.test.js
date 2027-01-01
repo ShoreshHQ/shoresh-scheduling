@@ -412,14 +412,12 @@ describe("ci.yml: the jobs that gather the parts can't pass over a part that did
     expect(JSON.stringify(CI)).not.toMatch(/branches[^"]*[0-9]/);
   });
 
-  it("runs types, lint and the cost measure once, outside the test parts", () => {
+  it("runs types and lint once, outside the test parts", () => {
     const runs = (job) => job.steps.map((s) => s.run || "").join("\n");
     expect(runs(CI["cloudflare-checks"])).toMatch(
-      /npm run types[\s\S]*npm run lint[\s\S]*npm run measure/
+      /npm run types[\s\S]*npm run lint/
     );
-    expect(runs(CI["cloudflare-tests"])).not.toMatch(
-      /npm run (types|lint|measure)/
-    );
+    expect(runs(CI["cloudflare-tests"])).not.toMatch(/npm run (types|lint)/);
   });
 });
 

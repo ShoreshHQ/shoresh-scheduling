@@ -1,25 +1,7 @@
 /*
- * What the open trial adds to the page: the bar with the way back, and the choice of camp. Both
- * use the design system's own items and tokens, so they look like the rest of the app.
+ * The choice of camp. It uses the design system's own items and tokens, so it looks like the rest of
+ * the app.
  */
-.trial-bar {
-  box-sizing: border-box;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--scheduler-s2);
-  padding: var(--scheduler-space-page-margin) var(--scheduler-space-page-margin)
-    0;
-}
-
-.trial-bar a.scheduler-item {
-  text-decoration: none;
-  /* Beside the same words as the rest of the bar. */
-  color: var(--scheduler-text-1);
-  font-weight: 500;
-}
-
 /* The page is as tall as the screen, so its one note stays at the bottom, in the flow: nothing is
    covered. */
 body {

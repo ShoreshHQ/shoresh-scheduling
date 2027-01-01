@@ -1,6 +1,5 @@
 /**
- * The addresses camp records are reached at: `/records/...` for a week and `/setup/...` for a
- * season's setup (screens/records/web.ts asks them).
+ * How the camp's own addresses, `/camp/...`, take a request and answer it: text in, text back.
  */
 import { bytesOf } from "./body.ts";
 import { logFailure } from "../log.ts";
@@ -8,9 +7,8 @@ import { HEADERS, refusal } from "./replies.ts";
 import { statusOf } from "./status.ts";
 
 /**
- * Stops a runaway request while it still arrives. A camp's own never comes near: 100 groups with 16 time
- * blocks for 100 days, built whole with all the notes the core keeps, are about 590 KB. Cloudflare
- * itself takes 100 MB a request, and 8 MB a stored row (docs/conversion/cloudflare.md).
+ * Stops a runaway request while it still arrives. Cloudflare itself takes 100 MB a request, and 8 MB a
+ * stored row (docs/conversion/cloudflare.md).
  */
 export const MOST_BYTES = 2 * 1024 * 1024;
 
