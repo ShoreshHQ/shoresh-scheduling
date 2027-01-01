@@ -71,7 +71,7 @@ const q = (element, selector) => find(element, selector);
 /** What the quiet line leaves out of: which week, that it is kept, and that why it was built so is not. */
 const leftUnsaid = (element) => {
   const said = q(element, '[data-id="notice"]').textContent;
-  return ["Week 1", "saved", "without the reasons", "built"].filter(
+  return ["Week 1", "was saved", "without the reasons", "built"].filter(
     (fact) => !said.includes(fact)
   );
 };
