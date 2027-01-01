@@ -555,26 +555,42 @@ describe("run-apex-tests.mjs", () => {
 
     it("runs two at once, each still on its own", async () => {
       behave.run = beside(() => false);
-      const { code } = await run({}, ["--lanes", "2"]);
+      const { code } = await run({ WAIT_BUSY_MS: "5" }, ["--lanes", "2"]);
       expect([code, most]).toEqual([0, 2]);
       expect(asked().sort()).toEqual(["AlphaTest", "BetaTest"]);
     });
 
     it("runs a class that didn't pass beside others again alone, and counts that result", async () => {
       behave.run = beside((running) => running > 1);
-      const { code, out } = await run({}, ["--lanes", "2"]);
+      const { code, out } = await run({ WAIT_BUSY_MS: "5" }, ["--lanes", "2"]);
       expect(asked()).toEqual(["AlphaTest", "BetaTest", "AlphaTest"]);
       expect(out).toMatch(/ALONE AlphaTest[^]*row locked[^]*PASS {2}AlphaTest/);
+      expect(out).toMatch(/passed alone: AlphaTest\./);
       expect(code).toBe(0);
     });
 
     it("fails a class that fails alone too", async () => {
       behave.run = beside(() => true);
-      const { code, out } = await run({}, ["--lanes", "2"]);
+      const { code, out } = await run({ WAIT_BUSY_MS: "5" }, ["--lanes", "2"]);
       expect(asked()).toEqual(["AlphaTest", "BetaTest", "AlphaTest"]);
       expect(out).toMatch(/FAIL {2}AlphaTest/);
       expect(out).toContain("1/2 classes passed");
       expect(code).toBe(1);
+    });
+
+    it("gives no second try to a class that didn't run, or when more than 10 failed", async () => {
+      behave.run = (name, res) =>
+        name === "AlphaTest"
+          ? reply(res, 200, { numTestsRun: 0, failures: [], successes: [] })
+          : reply(res, 200, passed(name));
+      const none = await run({ WAIT_BUSY_MS: "5" }, ["--lanes", "2"]);
+      expect([none.code, asked().length]).toEqual([1, 2]);
+
+      calls = [];
+      addClasses(...[..."CDEFGHIJK"].map((letter) => `${letter}Test`));
+      behave.run = (name, res) => reply(res, 200, failed(name));
+      const many = await run({ WAIT_BUSY_MS: "5" }, ["--lanes", "2"]);
+      expect([many.code, asked().length]).toEqual([1, 11]);
     });
   });
 

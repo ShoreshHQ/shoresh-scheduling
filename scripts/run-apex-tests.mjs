@@ -29,8 +29,9 @@
  * A class whose request got no answer (a dropped connection) is run again after the others, up to
  * twice, with a pause before each round; only then has it not run. With more than 5 such classes
  * none is run again. A query with no answer is asked
- * again the same way. Anything the org did answer, a failed test above all, is never run again for
- * this, and nor is a class that ran past the 5 minutes.
+ * again the same way. Anything the org did answer is never run again for this, and nor is a class
+ * that ran past the 5 minutes. Side by side, a class with a failed test is run once more, alone,
+ * after a pause, unless more than 10 failed.
  */
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -721,12 +722,12 @@ function printFailed(others) {
 
 // Requests in a row that got no answer. The org may still be running such a class, and a test
 // run beside it could meet its locked rows and fail. So the first of a row is followed by a pause
-// (only the first: a lost network mustn't pause for every class), and the unanswered classes run
+// (only the first, or one per lane: a lost network mustn't pause for every class), and the unanswered classes run
 // again only after all the others, after another pause.
 let inARow = 0;
 
 async function timed(name) {
-  if (inARow === 1) {
+  if (inARow >= 1 && inARow <= LANES) {
     await pause(BUSY_WAIT_MS);
   }
   const started = Date.now();
@@ -736,7 +737,7 @@ async function timed(name) {
 }
 
 let unanswered = [];
-// Classes that didn't pass beside others: two at once can meet each other's locked rows. Each is run
+// Classes with a failed test beside others: two at once can meet each other's locked rows. Each is run
 // again alone, and that result is the one that counts.
 const notAlone = [];
 const waiting = [...classes];
@@ -747,22 +748,32 @@ async function lane() {
     if (r.noAnswer) {
       console.log(`WAIT  ${name.padEnd(36)} no answer after ${seconds} s`);
       unanswered.push({ name, r, seconds });
-    } else if (!r.ok && LANES > 1) {
+    } else if (r.failures.length > 0 && LANES > 1) {
       console.log(
         `ALONE ${name.padEnd(36)} ${r.line.padEnd(22)} ${seconds.padStart(6)} s, beside others: to be run again alone`
       );
       r.failures.forEach((f) => console.log(f));
-      notAlone.push(name);
+      notAlone.push({ name, r, seconds });
     } else {
       record(name, r, seconds);
     }
   }
 }
 await Promise.all(Array.from({ length: LANES }, lane));
-for (const name of notAlone) {
-  const { r, seconds } = await timed(name);
-  if (r.noAnswer) unanswered.push({ name, r, seconds });
-  else record(name, r, seconds, ", alone");
+// More than these and it is the change, not the company: they stand as failed.
+const MOST_ALONE = 10;
+const passedAlone = [];
+if (notAlone.length > MOST_ALONE) {
+  notAlone.forEach(({ name, r, seconds }) => record(name, r, seconds));
+} else if (notAlone.length > 0) {
+  await pause(BUSY_WAIT_MS);
+  inARow = 0;
+  for (const { name } of notAlone) {
+    const { r, seconds } = await timed(name);
+    if (r.noAnswer) unanswered.push({ name, r, seconds });
+    else record(name, r, seconds, ", alone");
+    if (r.ok) passedAlone.push(name);
+  }
 }
 if (unanswered.length > MOST_RUN_AGAIN) {
   console.log(
@@ -814,6 +825,9 @@ console.log(
   `\nSummary: ${classes.length - failedClasses}/${classes.length} classes passed, ` +
     `${ran} tests ran, ${failedTests} failed.`
 );
+if (passedAlone.length > 0) {
+  console.log(`Failed beside others, passed alone: ${passedAlone.join(", ")}.`);
+}
 if (ranAgain.length > 0) {
   console.log(`Ran again after no answer: ${ranAgain.join(", ")}.`);
 }
