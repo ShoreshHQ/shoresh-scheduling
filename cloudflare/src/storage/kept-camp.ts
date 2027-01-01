@@ -177,7 +177,9 @@ export class WholeCampRows {
       if (save.from !== head.revision) {
         throw new Stop(changedSince("campChangedSince", {}));
       }
-      const revision = head.revision + 1;
+      // Never one the camp has had. A restore takes the count back (go-back.ts), so it is the time,
+      // or one past the last where the clock is behind that or hasn't moved.
+      const revision = Math.max(head.revision + 1, Date.now());
       const by = [person.email, new Date().toISOString()] as const;
       let place = head.nextPlace;
       const next = (): number => place++;

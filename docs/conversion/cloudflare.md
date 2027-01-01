@@ -171,7 +171,7 @@ What Cloudflare gives (read 2026-12-24; none of it can be tried on this computer
 
 - **Going back:** an object can be put back to any moment of the last 30 days
   ([storage API](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/)). It goes
-  back in place, the whole camp at once, and code has to ask for it: no screen does yet.
+  back in place, the whole camp at once, and code has to ask for it: "Putting a camp back", below.
 - **A copy:** `cf durable-objects export` downloads an object as an SQLite file
   ([limits](https://developers.cloudflare.com/durable-objects/platform/limits/)). It needs someone
   signed in to the account with edit rights, so it is for a rescue, not for a camp director.
@@ -180,6 +180,73 @@ Neither is a camp's own backup. **"Save and open a camp file" still has to be bu
 every table read into one file with its step number; opening one into an empty object, stepping it up
 if it is older and refusing it if it is newer; and a new revision on everything, so no open screen
 saves over it.
+
+#### Putting a camp back
+
+`POST /camp/go-back` (`src/requests/go-back.ts`, `src/storage/go-back.ts`). There is no screen yet, so nothing shows what will be
+taken back. So it is **off unless the Worker's `GO_BACK` setting is `on`**, and then answers **only the
+owner named in the settings**, not other admins. Everything done since the chosen time is taken back.
+
+- **The People list goes back too.** Anyone removed since then can get in again, and anyone added since
+  then can't. Read the list afterwards and take off again whoever had left. The owner always gets in.
+- It opens none of the camp's records first, so it works when they are newer than the code or can't be
+  read, which is when a bad update has to be taken back.
+
+1. Turn `GO_BACK` on in the Worker's settings. The owner opens Shoresh, signed in, and agrees on the
+   time (say "yesterday at 2 in the afternoon"). Turn it off again afterwards.
+2. In the browser's console on that page, with the time written with its zone (`Z`, or such as `-04:00`):
+
+   ```js
+   await (
+     await fetch(new URL("/camp/go-back", location.origin), {
+       method: "POST",
+       headers: { "content-type": "application/json" },
+       body: JSON.stringify({ to: "2026-07-06T14:00:00-04:00" })
+     })
+   ).json();
+   ```
+
+   A Shoresh that lives under a base path has it before `/camp/go-back`.
+
+3. The answer, `{"answer":{"reverse":{"undo":"…"},"words":"…"}}`, says in `words` what was undone and
+   holds how to take it back: sending `{"undo":"…"}` to the same address puts back what was just taken
+   away, within the same 30 days.
+4. A page opened before is refused at its next save, and has to read the camp again.
+
+One at a time: a second request made while one is under way is refused. One that died lets the next
+through after two minutes. A save or a read that arrives while the camp is going back fails, and has to be
+sent again.
+
+**If an answer is lost,** send `{"list": true}`. Before anything is restored, Shoresh keeps the way back in
+a second object, `way-back`, which no restore of the camp touches, and changes nothing if it can't. The
+list is newest first, each with when it was asked for (`at`), its `undo`, and `done`. A request Cloudflare
+refused is not listed. `done: false` means Shoresh never learned whether the camp went back: open it and
+look. **After a request that was sent twice, take the older entry**: the newer one leads back only to where
+the first had already put the camp. The list agrees with the upkeep design
+(`docs/conversion/ai-install.md`, section 6, on `design/ai-install`), whose note lives there too.
+
+What Cloudflare says, and what it means here:
+
+- The time must be within the last 30 days, and the bookmark it gives is for "approximately" that
+  time ([storage API, point in time recovery](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/#pitr-point-in-time-recovery-api)).
+- The restore happens when the object next starts
+  ([storage API](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/#pitr-point-in-time-recovery-api)).
+  That page names no way to cancel one that has been asked for, and waiting for a later start would take
+  back everything saved until then. So the camp's object asks for it and restarts itself (`ctx.abort()`,
+  [abort](https://developers.cloudflare.com/durable-objects/api/state/#abort)) in one step, letting nothing
+  else reach it in between
+  ([blockConcurrencyWhile](https://developers.cloudflare.com/durable-objects/api/state/#blockconcurrencywhile)).
+  That call never returns, so the object first notes in `way-back` what happened; the Worker reads it there
+  and asks again with a new stub
+  ([a broken stub](https://developers.cloudflare.com/durable-objects/best-practices/error-handling/)).
+  Only then does it give everything new revisions: written any earlier, they would go back too.
+- No page can save over a restored camp with something it saw later, whether or not that second call gets
+  through: weeks and seasons have revisions never repeated, and the whole camp's revision is at least the
+  time of its save. The new revisions add one thing: a save the restore took back, sent again because its
+  reply was lost, isn't done again.
+- "The PITR API is not supported in local development" (the same storage API page). The tests use a
+  stand-in (`local/history.ts`), so **that the camp really goes back is unproven until the online
+  rehearsal does it once**, and reverses it.
 
 ### What Generate reads, and where it is kept
 
@@ -385,7 +452,8 @@ they are made one, so no real camp may use it before then.
   weeks) and every family's rows, each in the order first kept; one deleted and saved again (an Undo)
   comes last. It is streamed from the object to the Worker, so a camp past 32 MiB still opens.
 - `POST /camp/save` (`changeCamp`) takes what changed, the revision it was made from and the save's own
-  id. All or none. An older revision is refused (`campChangedSince`); the same id again is answered again
+  id. All or none. A revision is the time of its save, never one the camp has had; it is not a count of
+  saves. Another revision than the camp's is refused (`campChangedSince`); the same id again is answered again
   and done once, for the last 50 saves, and after that refused as changed since. The sign-in says who saved.
   A seat or choice must name its own run as its bundle, and is deleted only from the bundle it is in.
 - The tables are `keptCamp`, `keptSeason`, `keptWeek` and `keptRow` (`src/storage/kept-camp.ts`). Seats and
