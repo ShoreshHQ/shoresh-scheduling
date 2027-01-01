@@ -49,10 +49,10 @@ beforeEach(() => undoHeld.forgetAll());
 /* ------------------------------------------------------------------ the front door */
 
 /**
- * One tool call as an AI app sends it. shoresh(request) answers Shoresh: {status, body}, or null
+ * One tool call as an AI app sends it. server(request) answers Shoresh: {status, body}, or null
  * for no answer; every request it got is in `sent`.
  */
-async function door(name, args, shoresh, { loaders = {}, dialog, fail } = {}) {
+async function door(name, args, server, { loaders = {}, dialog, fail } = {}) {
   const sent = [];
   loaders = { imports: async () => importing(), ...loaders };
   const run = async (sfArgs, stdin) => {
@@ -67,7 +67,7 @@ async function door(name, args, shoresh, { loaders = {}, dialog, fail } = {}) {
     };
     sent.push(request);
     if (fail) fail(request);
-    const said = shoresh(request);
+    const said = server(request);
     if (!said) return "";
     const body =
       typeof said.body === "string" ? said.body : JSON.stringify(said.body);
@@ -218,7 +218,7 @@ const cellEdit = (name, more, week = generatedWeek) => ({
       : { seen: generatedWeek().inputs.revision }),
     ...more
   },
-  shoresh: byApi({ "GET week_checks": week() }, done),
+  server: byApi({ "GET week_checks": week() }, done),
   loaders: { edits: async () => familyModules("edits") },
   api: name
 });
@@ -364,7 +364,7 @@ const buildStubs = {
 };
 const built = (name, more = {}) => ({
   input: { ...ASKED_WEEK, ...more },
-  shoresh: byApi({ "GET build_week": {} }, done),
+  server: byApi({ "GET build_week": {} }, done),
   loaders: buildStubs,
   api: "build_week"
 });
@@ -435,7 +435,7 @@ const REACHES = {
       was: "Soccer",
       activity: "Swim"
     },
-    shoresh: byApi({ "GET change_special_schedule_cell": specialPlan }, done),
+    server: byApi({ "GET change_special_schedule_cell": specialPlan }, done),
     loaders: { edits: async () => familyModules("edits") },
     api: "change_special_schedule_cell"
   }),
@@ -446,13 +446,13 @@ const REACHES = {
   start_over_week: () => built("start_over_week"),
   make_linked_choice: () => ({
     input: { activity: "Pottery", name: "Pottery", times: [] },
-    shoresh: done,
+    server: done,
     loaders: {},
     api: "make_linked_choice"
   }),
   accept_line: () => ({
     input: { ...ASKED_WEEK, line: "A line" },
-    shoresh: byApi({ "GET week_checks": { setup: {}, inputs: {} } }, done),
+    server: byApi({ "GET week_checks": { setup: {}, inputs: {} } }, done),
     loaders: {
       checks: async () => ({
         nameDaysFor: () => {},
@@ -484,7 +484,7 @@ const REACHES = {
         week: "Week 1",
         seen: `${view.run.id}:${view.revision}`
       },
-      shoresh: byApi(
+      server: byApi(
         { "GET assign_elective_seats": { view, labels: [] } },
         done
       ),
@@ -501,7 +501,7 @@ const REACHES = {
       save: true,
       seen: "s1"
     },
-    shoresh: byApi({ "GET import_list": listRead }, done),
+    server: byApi({ "GET import_list": listRead }, done),
     loaders: { imports: async () => importing() },
     api: "import_list"
   }),
@@ -513,7 +513,7 @@ const REACHES = {
       save: true,
       seen: "s1"
     },
-    shoresh: byApi({ "GET import_worksheet": listRead }, done),
+    server: byApi({ "GET import_worksheet": listRead }, done),
     loaders: { imports: async () => importing() },
     api: "import_worksheet"
   }),
@@ -529,7 +529,7 @@ const REACHES = {
       save: true,
       seen: "s1"
     },
-    shoresh: byApi({ "GET import_last_year": listRead }, done),
+    server: byApi({ "GET import_last_year": listRead }, done),
     loaders: { imports: async () => importing() },
     api: "import_last_year"
   }),
@@ -541,7 +541,7 @@ const REACHES = {
       file_name: "cw.csv",
       csv_text: "Time,Blue,Gold\n9:00-9:45,Tug of war,Relay race"
     },
-    shoresh: done,
+    server: done,
     loaders: { imports: async () => importing() },
     api: "import_special_schedule"
   }),
@@ -555,7 +555,7 @@ const REACHES = {
       save: true,
       seen: "none"
     },
-    shoresh: byApi(
+    server: byApi(
       {
         "GET import_choices": choicesRead,
         "POST import_choices": (request) => ({
@@ -581,19 +581,19 @@ const REACHES = {
       answer: "x",
       seen: "fixed"
     },
-    shoresh: learnedRead,
+    server: learnedRead,
     loaders: { learned: learnedStub },
     api: "change_learned_answer"
   }),
   forget_learned_answer: () => ({
     input: { line: "Jul 1: lunch is a fixed activity", seen: "fixed" },
-    shoresh: learnedRead,
+    server: learnedRead,
     loaders: { learned: learnedStub },
     api: "forget_learned_answer"
   }),
   forget_learned_pattern: () => ({
     input: { pattern: "pattern:x:y", seen: "none" },
-    shoresh: learnedRead,
+    server: learnedRead,
     loaders: { learned: learnedStub },
     api: "forget_learned_pattern"
   })
@@ -604,7 +604,7 @@ function reaching(capability) {
   const made = REACHES[capability.name]?.();
   return {
     input: anyArgs(capability),
-    shoresh: done,
+    server: done,
     loaders: {},
     api: capability.api,
     ...made
@@ -633,7 +633,7 @@ async function holdALearnedUndo() {
   );
 }
 
-async function reach(capability, shoresh) {
+async function reach(capability, server) {
   const made = reaching(capability);
   if (capability.name === "undo_learned_answer") {
     await holdALearnedUndo();
@@ -642,7 +642,7 @@ async function reach(capability, shoresh) {
   const got = await door(
     capability.name,
     made.input,
-    shoresh ? shoresh(made.shoresh) : made.shoresh,
+    server ? server(made.server) : made.server,
     { loaders: made.loaders, dialog: "yes" }
   );
   return { ...got, made };
@@ -772,7 +772,7 @@ describe("rule 2: the person's choices beat anything generated (LOCK-4.3, CORE-4
         );
         const stale = { ...made.input };
         for (const f of fields) stale[f] = f === "was" ? "Kayaking" : "STALE";
-        const got = await door(c.name, stale, made.shoresh, {
+        const got = await door(c.name, stale, made.server, {
           loaders: made.loaders,
           dialog: "yes"
         });
@@ -920,8 +920,8 @@ const LINKED_READ = {
 };
 
 /** A read the connector writes the answer of: run for real, its JSON as the AI gets it. */
-async function readJson(name, args, shoresh, loaders) {
-  const got = await door(name, args, shoresh, { loaders });
+async function readJson(name, args, server, loaders) {
+  const got = await door(name, args, server, { loaders });
   must(!got.isError, got.text);
   return JSON.parse(
     got.text.slice(got.text.indexOf("{"), got.text.lastIndexOf("}") + 1)
@@ -932,7 +932,7 @@ const WEEK_LOADERS = {
   checks: async () => familyModules("checks"),
   edits: async () => familyModules("edits")
 };
-const weekShoresh = byApi(
+const weekServer = byApi(
   {
     "GET week_checks": generatedWeek(),
     "GET read_week_draft": generatedWeek()
@@ -945,10 +945,10 @@ async function fromTheWeek(c) {
   const read = await readJson(
     "read_week_draft",
     ASKED_WEEK,
-    weekShoresh,
+    weekServer,
     WEEK_LOADERS
   );
-  const checked = await door("read_week_checks", ASKED_WEEK, weekShoresh, {
+  const checked = await door("read_week_checks", ASKED_WEEK, weekServer, {
     loaders: WEEK_LOADERS
   });
   must(checked.text.includes(read.seen), `checks give no seen ${read.seen}`);
@@ -971,7 +971,7 @@ async function fromTheWeek(c) {
 async function fromTheReview(c) {
   const made = reaching(c);
   const { save, seen: invented, ...review } = made.input;
-  const got = await door(c.name, review, made.shoresh, {
+  const got = await door(c.name, review, made.server, {
     loaders: made.loaders
   });
   const seen = /seen:? "([^"]+)"/.exec(got.text);
@@ -983,7 +983,7 @@ async function fromTheList(c) {
   const loaders = {
     offerings: async () => familyModules("offerings")
   };
-  const shoresh = byApi(
+  const server = byApi(
     {
       "GET electives_list": {
         ...LINKED_READ,
@@ -992,12 +992,12 @@ async function fromTheList(c) {
     },
     done
   );
-  const read = await readJson("read_electives_list", {}, shoresh, loaders);
+  const read = await readJson("read_electives_list", {}, server, loaders);
   // The screens' word for the list is in its key, so it is found by being the list.
   const { activity, seen } = Object.values(read).find(Array.isArray)[0];
   return {
     input: { activity, fields: { seats: 9 }, seen },
-    shoresh,
+    server,
     loaders,
     api: c.api
   };
@@ -1005,8 +1005,8 @@ async function fromTheList(c) {
 
 async function fromTheEditor(c) {
   const loaders = { linked: async () => familyModules("linked") };
-  const shoresh = byApi({ "GET linked_choices": LINKED_READ }, done);
-  const read = await readJson("read_linked_choices", {}, shoresh, loaders);
+  const server = byApi({ "GET linked_choices": LINKED_READ }, done);
+  const read = await readJson("read_linked_choices", {}, server, loaders);
   const [choice] = read.linked_choices;
   must(
     choice.times.some((t) => t.note),
@@ -1018,7 +1018,7 @@ async function fromTheEditor(c) {
       new_name: "Clay",
       seen: { applies_to: choice.applies_to, times: choice.times }
     },
-    shoresh,
+    server,
     loaders,
     api: c.api
   };
@@ -1116,7 +1116,7 @@ describe("what a read gave goes back as it is (API-1.185)", () => {
           return must(!got.text.includes("doesn't take"), got.text);
         }
         const made = await back(c);
-        const got = await door(c.name, made.input, made.shoresh, {
+        const got = await door(c.name, made.input, made.server, {
           loaders: made.loaders,
           dialog: "yes"
         });
@@ -1137,7 +1137,7 @@ const asksAnswer = () => ({
     body: JSON.stringify({
       message: "Nothing has been done yet. Delete it?",
       preview: "Delete it?",
-      confirm: "SHORESHS-CONFIRM"
+      confirm: "ITS-CONFIRM"
     })
   }),
   asksFirst: true
@@ -1157,7 +1157,7 @@ async function askedFirst(name, args, dialog = "no") {
     {
       callFn: async (action, input) => {
         got.push({ name: action, input });
-        return input.confirm === "SHORESHS-CONFIRM"
+        return input.confirm === "ITS-CONFIRM"
           ? { ok: true, status: 200, text: "Done." }
           : asksAnswer();
       },
@@ -1206,16 +1206,10 @@ describe("rule 3: the yes is the person's, asked once (API-1.106, API-1.153)", (
           got.words.length === 1,
           `asked the person ${got.words.length} times`
         );
-        must(
-          !got.text.includes("SHORESHS-CONFIRM"),
-          `told the AI: ${got.text}`
-        );
+        must(!got.text.includes("ITS-CONFIRM"), `told the AI: ${got.text}`);
         const yes = await askedFirst(c.name, anyArgs(c), "yes");
         must(yes.words.length === 1, "didn't ask once");
-        must(
-          !yes.text.includes("SHORESHS-CONFIRM"),
-          `told the AI: ${yes.text}`
-        );
+        must(!yes.text.includes("ITS-CONFIRM"), `told the AI: ${yes.text}`);
       })
     ).toEqual([]);
   });
@@ -1223,14 +1217,14 @@ describe("rule 3: the yes is the person's, asked once (API-1.106, API-1.153)", (
   it("everyAskFirstActionKeepsTheConfirmFromTheAi: API-1.153, through its own handler, on a no and on a yes", async () => {
     const asking = (camped) => (request) => {
       if (request.method === "GET" || !saves(request)) return camped(request);
-      return request.body.confirm === "SHORESHS-CONFIRM"
+      return request.body.confirm === "ITS-CONFIRM"
         ? { status: 200, body: { message: "Done." } }
         : {
             status: 200,
             body: {
               message: "Nothing has been done yet.",
               preview: "Delete it?",
-              confirm: "SHORESHS-CONFIRM"
+              confirm: "ITS-CONFIRM"
             }
           };
     };
@@ -1243,15 +1237,15 @@ describe("rule 3: the yes is the person's, asked once (API-1.106, API-1.153)", (
             const got = await door(
               c.name,
               { ...made.input, confirm: "THE-AIS-CONFIRM" },
-              asking(made.shoresh),
+              asking(made.server),
               { loaders: made.loaders, dialog }
             );
             must(got.asked.length === 1, `didn't ask once: ${got.text}`);
-            must(!got.text.includes("SHORESHS-CONFIRM"), `told: ${got.text}`);
+            must(!got.text.includes("ITS-CONFIRM"), `told: ${got.text}`);
             const sent = got.changes.map((r) => r.body?.confirm);
             must(!sent.includes("THE-AIS-CONFIRM"), "sent the AI's confirm");
             must(
-              sent.filter((each) => each === "SHORESHS-CONFIRM").length ===
+              sent.filter((each) => each === "ITS-CONFIRM").length ===
                 (dialog === "yes" ? 1 : 0),
               `after a ${dialog}: ${JSON.stringify(sent)}`
             );
@@ -1275,7 +1269,7 @@ describe("rule 3: the yes is the person's, asked once (API-1.106, API-1.153)", (
       expect(got.words).toEqual([]);
       expect(got.got.map((g) => g.name)).toEqual(names);
       expect(got.got.filter((g) => g.input.confirm !== undefined)).toEqual([]);
-      expect(got.text).not.toContain("SHORESHS-CONFIRM");
+      expect(got.text).not.toContain("ITS-CONFIRM");
     }
   });
 });
@@ -1324,7 +1318,7 @@ describe("rule 4: never answer an import's questions for the person (CORE-2.3, M
         const got = await door(
           c.name,
           { ...made.input, ...WAITING[c.name].input },
-          made.shoresh,
+          made.server,
           { loaders: made.loaders }
         );
         must(got.changes.filter(saves).length === 0, "saved");
@@ -1341,7 +1335,7 @@ describe("rule 4: never answer an import's questions for the person (CORE-2.3, M
         const got = await door(
           c.name,
           { ...made.input, seen: undefined },
-          made.shoresh,
+          made.server,
           { loaders: made.loaders }
         );
         must(got.changes.filter(saves).length === 0, "saved");
@@ -1405,7 +1399,7 @@ describe("rule 5: do only what was asked (API-1.148, API-1.151)", () => {
         [name, args],
         ["run_script", { script }]
       ]) {
-        const got = await door(tool, input, world.shoresh, {
+        const got = await door(tool, input, world.server, {
           loaders: world.loaders
         });
         expect(got.text).toContain(`doesn't take ${named}. It takes: `);
@@ -1755,7 +1749,7 @@ describe("rule 10: a support code goes to the person word for word (CORE-6.15)",
     if (request.api !== "keep_support_code") throw new TypeError("a bug");
   };
 
-  it("shoreshsCodeArrivesAsItIs: on every action", async () => {
+  it("theCodeArrivesAsItIs: on every action", async () => {
     expect(
       await failuresOf(CAPABILITIES, async (c) => {
         if (c.name === "undo_learned_answer") await holdALearnedUndo();

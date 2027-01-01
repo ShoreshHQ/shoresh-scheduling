@@ -52,7 +52,7 @@ const systems = {
   },
   win32() {
     const [, what, key] =
-      /\[ShoreshStore\]::(Put|Get|Drop)\('Shoresh:(\w+)'/.exec(
+      /\[KeptSignIn\]::(Put|Get|Drop)\('Shoresh:(\w+)'/.exec(
         args[args.length - 1]
       );
     if (what === "Put") put(key, input());

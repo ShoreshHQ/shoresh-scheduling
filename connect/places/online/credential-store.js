@@ -20,7 +20,7 @@ const KEY = /^[0-9a-f]+$/; // sign-in.js's name for a camp: safe in any tool's w
 // "~" stands for a double quote, so none is on the command line. C# 5, which every Windows has.
 const WINDOWS_CODE = [
   "using System; using System.Text; using System.Runtime.InteropServices;",
-  "public static class ShoreshStore {",
+  "public static class KeptSignIn {",
   "[StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct Item {",
   "public int Flags; public int Type; public string Target; public string Comment;",
   "public System.Runtime.InteropServices.ComTypes.FILETIME Written; public int Size; public IntPtr Secret;",
@@ -47,7 +47,7 @@ const onWindows = (call) => [
   "-NoProfile",
   "-NonInteractive",
   "-Command",
-  `$ErrorActionPreference = 'Stop'; Add-Type -TypeDefinition ('${WINDOWS_CODE}'.Replace('~', [string][char]34)); exit [ShoreshStore]::${call}`
+  `$ErrorActionPreference = 'Stop'; Add-Type -TypeDefinition ('${WINDOWS_CODE}'.Replace('~', [string][char]34)); exit [KeptSignIn]::${call}`
 ];
 
 /**

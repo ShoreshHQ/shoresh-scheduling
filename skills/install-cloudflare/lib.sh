@@ -6,7 +6,7 @@ needs_you() { echo "NEEDS YOU: $1 Next: $2" >&2; exit 2; }
 
 # The scripts' own names, cleared first: one the person's shell had exported would stay exported, so
 # `wrangle` below would wipe it, and what the script starts would be handed its value.
-unset name mark here repo app wrangler go_file shoresh_token chosen account_id after one shoresh_by \
+unset name mark here repo app wrangler go_file cf_token chosen account_id after one started_by \
   who asked signed accounts line account_name version id running recorded status live worker state \
   code given kept agreed usage code_given update address commit named label taken kind reply built before
 
@@ -28,7 +28,7 @@ installed() {
 
 # A token stays in this shell: what the script starts, the build too, doesn't get it, and it is never
 # on a command line, where `ps` would show it.
-shoresh_token="${CLOUDFLARE_API_TOKEN-}"
+cf_token="${CLOUDFLARE_API_TOKEN-}"
 unset CLOUDFLARE_API_TOKEN CF_API_TOKEN CLOUDFLARE_API_KEY CF_API_KEY
 chosen="${CLOUDFLARE_ACCOUNT_ID-}"
 account_id=""
@@ -39,7 +39,7 @@ after=""
 # one account. It gets no keyboard, so it asks nothing: the asking is the script's.
 # $1 is who started it (local/only-local.ts lets only deploy-camp.sh's upload build).
 wrangle() (
-  shoresh_by="$1"
+  started_by="$1"
   shift
   cd "$app" || exit 1
   # One settings file, named: wrangler looks for none, and it is the one checked.
@@ -50,9 +50,9 @@ wrangle() (
       *) command unset "$one" 2>/dev/null ;;
     esac
   done
-  [ -z "$shoresh_token" ] || export CLOUDFLARE_API_TOKEN="$shoresh_token"
+  [ -z "$cf_token" ] || export CLOUDFLARE_API_TOKEN="$cf_token"
   [ -z "$account_id" ] || export CLOUDFLARE_ACCOUNT_ID="$account_id"
-  export STARTED_BY="$shoresh_by" WRANGLER_SEND_METRICS=false WRANGLER_SEND_ERROR_REPORTS=false WRANGLER_HIDE_BANNER=true
+  export STARTED_BY="$started_by" WRANGLER_SEND_METRICS=false WRANGLER_SEND_ERROR_REPORTS=false WRANGLER_HIDE_BANNER=true
   exec "$@" </dev/null
 )
 

@@ -4,14 +4,14 @@ import type { Env } from "./settings.ts";
 
 export { Camp } from "./storage/camp.ts";
 
-const shoresh = answering<Env>({
+const site = answering<Env>({
   ask: () => (url, init) => fetch(url, init),
   now: () => Date.now()
 });
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    const response = await shoresh.fetch(request, env);
+    const response = await site.fetch(request, env);
     if (env.SHORESH_COMMIT === undefined) {
       return response;
     }

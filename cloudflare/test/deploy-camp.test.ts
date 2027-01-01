@@ -433,7 +433,7 @@ describe("a name already set in the person's shell", () => {
       own("check-camp.sh").filter((name) => !check.includes(name)),
       []
     );
-    assert.ok(NAMES.includes("account_id") && NAMES.includes("shoresh_token"));
+    assert.ok(NAMES.includes("account_id") && NAMES.includes("cf_token"));
   });
 
   it("changes nothing: the right account, and the token only with wrangler", () => {
