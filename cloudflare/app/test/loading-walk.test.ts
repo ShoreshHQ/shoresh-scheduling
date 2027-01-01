@@ -250,9 +250,7 @@ describe("a camp opening, walked", () => {
           await outlineIsThePage(page, app.letGo);
           await page.locator('c-roots [data-card="weeks"]').waitFor();
           assert.equal(
-            await page
-              .locator('#opening-bar [data-part="filled"]')
-              .count(),
+            await page.locator('#opening-bar [data-part="filled"]').count(),
             0
           );
         },
@@ -322,6 +320,31 @@ describe("a camp opening, walked", () => {
           await slowedTo(page, { down: 400_000, up: 400_000 });
         }
       }
+    ));
+
+  it("says JavaScript is needed where it is in sight, when it is off", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        const bare = await page
+          .context()
+          .browser()
+          ?.newContext({ viewport: DESK, javaScriptEnabled: false });
+        assert.ok(bare);
+        try {
+          const off = await bare.newPage();
+          await off.goto(page.url());
+          const said = await off.locator("noscript").boundingBox();
+          assert.ok(
+            said && said.y + said.height <= DESK.height,
+            JSON.stringify(said)
+          );
+        } finally {
+          await bare.close();
+        }
+        await page.locator('c-roots [data-card="weeks"]').waitFor();
+      },
+      {}
     ));
 
   it("shows nothing of the outline at first, so a quick opening doesn't flash", () => {

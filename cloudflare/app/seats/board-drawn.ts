@@ -324,7 +324,9 @@ export function boardParts(
 ): readonly Part[] {
   const holds = (): readonly Held[] => {
     if (now.isWaiting) {
-      return [keyed("waiting", waitingBlocks("seats-waiting_board", 3 * now.rows))];
+      return [
+        keyed("waiting", waitingBlocks("seats-waiting_board", 3 * now.rows))
+      ];
     }
     if (now.isLost) {
       return [couldNotRead(presses.again)];

@@ -4,11 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { describe, it, type TestContext } from "node:test";
-import {
-  asking,
-  fileAsItComes,
-  type Send
-} from "../../screens/records/web.ts";
+import { asking, fileAsItComes, type Send } from "../../screens/records/web.ts";
 
 /** A reply whose body the test gives piece by piece. */
 function dribbled() {
@@ -197,7 +193,11 @@ describe("a save being sent", () => {
         status: 0
       } as Response);
     };
-    const said = await asking("/try", send)("camp/save", {}, { onSent: () => 0 });
+    const said = await asking("/try", send)(
+      "camp/save",
+      {},
+      { onSent: () => 0 }
+    );
     assert.equal(isWatched, false);
     assert.match(JSON.stringify(said), /signInNeeded/);
   });

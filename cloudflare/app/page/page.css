@@ -844,8 +844,14 @@ body:has(.slds-modal) .toasts {
 /* The board's own rows and gaps, so that nothing under or over them moves when it comes. */
 .seats-waiting_board {
   grid-template-columns: minmax(6rem, 1fr) repeat(2, minmax(0, 2fr));
-  padding-block: calc(2 * var(--scheduler-space-cell-gap) + 1px)
-    var(--scheduler-space-cell-gap);
+  padding-block: var(--scheduler-space-cell-gap);
+}
+
+/* The board's heading row, a hair high when it names no times. */
+.seats-waiting_board::before {
+  content: "";
+  grid-column: 1 / -1;
+  height: 1px;
 }
 
 .seats-waiting_board .seats-waiting-block {
