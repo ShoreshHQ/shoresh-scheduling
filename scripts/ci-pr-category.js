@@ -173,11 +173,11 @@ function changedFiles(baseRef) {
 }
 
 if (require.main === module && process.argv[2] === "--unplaced") {
-  const files = execFileSync("git", ["ls-files"], {
+  const files = execFileSync("git", ["ls-files", "-z"], {
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024
   });
-  const found = unplaced(files.split("\n").filter(Boolean));
+  const found = unplaced(files.split("\0").filter(Boolean));
   for (const file of found)
     console.log(
       `${file}: does Salesforce see it? Add it to NO_ORG_EFFECT or SEEN in scripts/ci-pr-category.js.`

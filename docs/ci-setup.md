@@ -197,7 +197,7 @@ names one, or is in `scripts/__tests__` or `jest/__tests__` (they read other fil
 Worker test or a walk counts as any other change, and the engines' coverage reruns after every test edit.
 
 **Kept fast (Greg, 2027-01-01: "How can we enforce this so drifting doesn't happen?").** `--push` refuses a
-batch while the middle one of the last three took longer than `scripts/pace.json` allows (`scripts/pace.js`), and
+batch while the last three took longer than `scripts/pace.json` allows (`scripts/pace.js`), and
 lint refuses a file nobody has said Salesforce sees or doesn't (`scripts/ci-pr-category.js --unplaced`).
 
 **Stacks** (`skills/helper-brief/helper-rules.md`). `npm run ready -- --base <branch>` checks only what

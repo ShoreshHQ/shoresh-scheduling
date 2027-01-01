@@ -92,6 +92,7 @@ function main(flag, root, options) {
         cwd: root,
         encoding: "utf8",
         stdio,
+        maxBuffer: 16 * 1024 * 1024,
         timeout: 300000
       }) || ""
     ).trim();

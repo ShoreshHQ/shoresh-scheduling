@@ -309,7 +309,7 @@ describe("ci-pr-category", () => {
       "scripts.js",
       "scripts/ci-once.js",
       "scripts/apex-coverage-floors.json",
-      ".github/pull_request_template.md"
+      ".github/pull_request_template.cls"
     ]) {
       expect([f, category([f])]).toEqual([f, "full"]);
     }
