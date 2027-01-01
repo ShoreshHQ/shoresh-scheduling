@@ -1,5 +1,6 @@
 /** One made-up camp in a Worker on this computer: its addresses as a browser reaches them, and its tables. */
 import type { Send } from "../../screens/records/web.ts";
+import type { Failing } from "./history.ts";
 import type { LocalServer } from "./server.ts";
 import type { Statement, Value } from "./tables.ts";
 
@@ -30,6 +31,8 @@ export interface LocalCamp {
   readonly run: (...statements: Statement[]) => Promise<Ran[]>;
   /** Saves the whole camp, its body as sent (screens/records/kept-camp.ts), and says what it cost in rows. */
   readonly count: (action: "keep", body: object) => Promise<Cost>;
+  /** Makes the camp fail in this way from now on (history.ts); null: no longer. */
+  readonly fail: (how: Failing | null) => Promise<void>;
   readonly startAt: (step: number) => Promise<void>;
   readonly restart: () => Promise<void>;
 }
@@ -69,6 +72,9 @@ export function localCamp(
     run,
     count: async (action, body) =>
       JSON.parse(await local(`count-${action}`, JSON.stringify(body))) as Cost,
+    fail: async (how) => {
+      await local("fail", how ?? "");
+    },
     startAt: async (step) => {
       await local("start-at", String(step));
     },

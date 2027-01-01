@@ -2,7 +2,13 @@
  * How a browser reaches the camp's own Worker: posts to one of its addresses, and what comes back.
  */
 import { refused, type Failure } from "./failure.ts";
-import { failureIn, isFields, isSentToSignIn, NO_ANSWER } from "./not-sent.ts";
+import {
+  failureIn,
+  isFields,
+  isOutOfRequests,
+  isSentToSignIn,
+  NO_ANSWER
+} from "./not-sent.ts";
 
 /** The browser's own `fetch`, or a test's. */
 export type Send = (url: string, init: RequestInit) => Promise<Response>;
@@ -30,7 +36,11 @@ export function asking(base: string, send: Send = browserSends) {
       if (isSentToSignIn(response)) {
         return refused("signInNeeded");
       }
-      reply = await response.json();
+      const said = await response.text();
+      if (isOutOfRequests(said)) {
+        return refused("dayLimit");
+      }
+      reply = JSON.parse(said);
     } catch {
       return NO_ANSWER;
     }

@@ -8,7 +8,7 @@
 import { insideBase } from "./base-path.ts";
 import { theCamp, theWayBack, type Camp } from "../storage/camp.ts";
 import type { Ask } from "../access/keys.ts";
-import { logFailure } from "../log.ts";
+import { isPastTheDay, logFailure } from "../log.ts";
 import { fromOwnPage } from "../access/own-page.ts";
 import { opensPage, PAGE_FILES, refusalPage } from "../page/page.ts";
 import {
@@ -20,7 +20,8 @@ import {
 } from "../access/people.ts";
 import { goBack, type Back } from "./go-back.ts";
 import { changePeople } from "./people.ts";
-import { answerRecords } from "./records-door.ts";
+import { answerRecords, pastTheDay } from "./records-door.ts";
+import { MOST_SAVE_BYTES } from "../../../screens/records/kept-camp.ts";
 import { answer, refusal, refusalInWords, unexplained } from "./replies.ts";
 import { rightsOf, type Action } from "../access/roles.ts";
 import { settingsOf, type Env } from "../settings.ts";
@@ -73,9 +74,9 @@ export const ROUTES: Routes = new Map<string, Route>([
       method: "POST",
       needs: "seeCamp",
       reply: (request, _person, { camp }) =>
-        answerRecords(request, async (text) => {
-          using streamed = await camp.readWhole(text);
-          return await streamed.text();
+        answerRecords(request, async (sent) => {
+          using streamed = await camp.readWhole(new TextDecoder().decode(sent));
+          return await streamed.arrayBuffer();
         })
     }
   ],
@@ -85,7 +86,11 @@ export const ROUTES: Routes = new Map<string, Route>([
       method: "POST",
       needs: "changeCamp",
       reply: (request, person, { camp }) =>
-        answerRecords(request, (text) => camp.saveWhole(text, person))
+        answerRecords(
+          request,
+          (sent) => camp.saveWhole(sent, person),
+          MOST_SAVE_BYTES
+        )
     }
   ],
   [
@@ -234,6 +239,10 @@ export function answering<E extends Env>(
           : response;
       } catch (error) {
         logFailure("A request failed", error);
+        if (isPastTheDay(error)) {
+          const response = pastTheDay();
+          return opensPage(request) ? await shown(response) : response;
+        }
         return opensPage(request)
           ? refusalPage(500, "Something went wrong. Try again.")
           : unexplained();

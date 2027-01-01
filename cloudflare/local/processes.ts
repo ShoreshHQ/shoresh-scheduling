@@ -58,3 +58,14 @@ export function workerdsOf(wrangler: number): number[] {
     .filter(({ name }) => name.endsWith("workerd"))
     .map(({ pid }) => pid);
 }
+
+/** The memory these programs hold now, in bytes, as the system counts it. */
+export function memoryOf(pids: readonly number[]): number {
+  const { stdout } = spawnSync("ps", ["-o", "rss=", "-p", pids.join(",")], {
+    encoding: "utf8"
+  });
+  return stdout
+    .trim()
+    .split("\n")
+    .reduce((sum, kilobytes) => sum + Number(kilobytes) * 1024, 0);
+}

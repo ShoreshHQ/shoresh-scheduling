@@ -190,11 +190,35 @@ describe("the People card in Settings, walked", () => {
           "lee@example.org"
         );
         assert.equal(await rows(page).count(), 3);
+
+        // A day's limit is not a bad connection: the card says when it works again, whether the camp
+        // says so or Cloudflare's own page does.
+        const again = await page.evaluate(() => {
+          const day = 86_400_000;
+          return new Date(
+            (Math.floor(Date.now() / day) + 1) * day
+          ).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+        });
+        const saysWhen = (): Promise<unknown> =>
+          card(page)
+            .locator('[data-id="refused"]', { hasText: again })
+            .waitFor();
+        await localCamp(server, "camp").fail("rows-written");
+        await added(page, "kim@example.org");
+        await saysWhen();
+        await localCamp(server, "camp").fail(null);
+        await comeBack(page);
+        await page.route("**/people/add", (route) =>
+          route.fulfill({ status: 429, body: "error code: 1027" })
+        );
+        await added(page, "kim@example.org");
+        await saysWhen();
+        assert.equal(await rows(page).count(), 3);
       },
       {
         at,
-        // The browser's own line for the one refusal above.
-        allowed: [/409/]
+        // The browser's own lines for the refusals above.
+        allowed: [/409/, /429/, /429/]
       }
     ));
 

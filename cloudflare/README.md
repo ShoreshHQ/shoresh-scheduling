@@ -82,6 +82,7 @@ runs Workers in, and talk to it over HTTP. The page's tests use the Chrome alrea
 | `kept-camp.test.ts`          | The whole camp on the server: saved, read back, refused, cut off by a crash or sent twice                                                                                                                                              |
 | `choice-page.test.ts`        | The preview's choice of camp in a real Chrome: keyboard, high contrast, 768 wide, Back, the dot field, a slow font                                                                                                                     |
 | `choice-build.test.ts`       | The choice's styles and headers, and what may be in its script                                                                                                                                                                         |
+| `big-camp.test.ts`           | A 600-camper, 8-week camp saved whole and opened in pieces, rows each elective action writes, and what a day's limit says                                                                                                              |
 | `who-may.test.ts`            | Who may open and save the camp: signed out, not listed, a scheduler, an admin, the owner; the list the camp keeps, read afresh for each request                                                                                        |
 
 ## What is here

@@ -41,7 +41,8 @@ function prepared(sql: SqlStorage): void {
 /**
  * Ways an object can be made to fail: after its restore; at keeping a way back, at listing them, or at
  * letting go of its claim; by being slow to answer once asked for a restore, or once it kept a way back;
- * or at bringing its tables up to date, the first two tries after each start.
+ * at bringing its tables up to date, the first two tries after each start; or the free account's rows for
+ * the day being used up: written, at a save or a change to the list of people, or read, at that list.
  */
 export type Failing =
   | "after-restore"
@@ -50,7 +51,9 @@ export type Failing =
   | "releasing"
   | "slow"
   | "slow-keeping"
-  | "updating-twice";
+  | "updating-twice"
+  | "rows-written"
+  | "rows-read";
 
 /** Every table of the camp's, with how it was made. */
 function tablesOf(sql: SqlStorage): { name: string; made: string }[] {
@@ -203,6 +206,15 @@ export function fail(storage: DurableObjectStorage, how: Failing): void {
   sql.exec(`CREATE TABLE IF NOT EXISTS "standInFails" ("how" TEXT)`);
   sql.exec(`INSERT INTO "standInFails" VALUES (?)`, how);
 }
+
+/** No longer fails in any way. */
+export function mend(storage: DurableObjectStorage): void {
+  storage.sql.exec(`DROP TABLE IF EXISTS "standInFails"`);
+}
+
+/** As Cloudflare says a day's limit of the free account is passed. */
+export const PAST_THE_DAY =
+  "Exceeded allowed rows written in Durable Objects free tier.";
 
 export function fails(storage: DurableObjectStorage, how: Failing): boolean {
   const { sql } = storage;

@@ -4,7 +4,11 @@
  * read again each time Settings is shown. Nobody else has it, and no other page does.
  */
 import { focusedNow } from "c/errors";
-import { isSentToSignIn } from "../../../screens/records/not-sent.ts";
+import {
+  dayLimitSays,
+  isOutOfRequests,
+  isSentToSignIn
+} from "../../../screens/records/not-sent.ts";
 import { WAIT_MS } from "../../../screens/records/web.ts";
 import { ABOUT_THE_PERSON } from "../../../screens/week/failures.ts";
 import type { Role } from "../../src/access/roles.ts";
@@ -60,6 +64,11 @@ const SIGNED_OUT: Got = {
   isSignedOut: true
 };
 
+/** Said once a day's limit of the free account is reached, which is no fault of the connection's. */
+const pastTheDay = (isOnlyRead: boolean): Got => ({
+  words: dayLimitSays(Date.now(), isOnlyRead)
+});
+
 /** Sent once: the camp's answer, or the sentence to show instead. */
 async function once(address: string, body?: object): Promise<Got> {
   try {
@@ -76,14 +85,22 @@ async function once(address: string, body?: object): Promise<Got> {
     if (isSentToSignIn(response)) {
       return SIGNED_OUT;
     }
-    const reply = (await response.json()) as {
+    const said = await response.text();
+    if (isOutOfRequests(said)) {
+      return pastTheDay(body === undefined);
+    }
+    const reply = JSON.parse(said) as {
       answer?: unknown;
       failure?: { words?: string; problem?: { says?: string } };
     };
     if (response.ok) {
       return { answer: reply.answer };
     }
-    return reply.failure?.problem?.says === "signInNeeded"
+    const says = reply.failure?.problem?.says;
+    if (says === "dayLimit") {
+      return pastTheDay(body === undefined);
+    }
+    return says === "signInNeeded"
       ? SIGNED_OUT
       : { words: reply.failure?.words ?? "Something went wrong. Try again." };
   } catch {
