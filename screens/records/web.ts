@@ -8,7 +8,7 @@ import { failureIn, isFields, isSentToSignIn, NO_ANSWER } from "./not-sent.ts";
 export type Send = (url: string, init: RequestInit) => Promise<Response>;
 
 /** Longer than any reply should take; past it, whether it was done can't be known. */
-const WAIT_MS = 30_000;
+export const WAIT_MS = 30_000;
 
 /** A reply of the camp's own: what it answered, not yet read, or why not. */
 type Reply = { readonly answered: unknown } | { readonly failure: Failure };

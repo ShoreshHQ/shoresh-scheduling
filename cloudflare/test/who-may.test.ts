@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
-import { localCamp, type LocalCamp } from "../local/camp.ts";
+import { localCamp, MADE_BY_NEWER, type LocalCamp } from "../local/camp.ts";
 import { OWNER, SCHEDULER } from "../local/server.ts";
 import type { Statement } from "../local/tables.ts";
 import { rightsOf, roleNamed } from "../src/access/roles.ts";
@@ -318,7 +318,30 @@ describe("an admin changes the list", () => {
       email: "SCHEDULER@camp.example"
     });
     assert.equal(got.status, 200, got.text);
+    // The role taken off, as the camp kept it: what Undo puts back.
+    assert.deepEqual(JSON.parse(got.text), { answer: { role: "scheduler" } });
     assert.equal(await mayRead(local, SCHEDULER), "notOnTheList");
+  });
+
+  it("is refused a request too big to be one change", async () => {
+    const local = await made();
+    const got = await add(local, "a".repeat(2000));
+    assert.deepEqual([got.status, got.says], [413, "requestTooBig"]);
+    assert.deepEqual(await listed(local), AS_MADE);
+  });
+
+  it("changes nothing in tables a newer Shoresh made", async () => {
+    const local = await made();
+    await local.run(MADE_BY_NEWER);
+    await local.restart();
+    const got = await send(
+      local,
+      "/people/add",
+      { email: NEW, role: "admin" },
+      OWNER
+    );
+    assert.equal(got.status, 500, got.text);
+    assert.deepEqual(await listed(local), AS_MADE);
   });
 
   it("is refused a second time for one person, whatever the capitals", async () => {

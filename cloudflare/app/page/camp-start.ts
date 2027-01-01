@@ -9,5 +9,7 @@ import { askToSignIn } from "./sign-in-again.ts";
 
 // The camp's addresses are beside this page, wherever its site lives.
 void openApp({ kind: "own" }, openWebShelf(".", undefined, askToSignIn)).then(
-  () => peopleInSettings(document)
+  () => {
+    peopleInSettings(document);
+  }
 );

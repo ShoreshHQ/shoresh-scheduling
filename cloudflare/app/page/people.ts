@@ -4,7 +4,11 @@
  * read again each time Settings is shown. Nobody else has it, and no other page does.
  */
 import { focusedNow } from "c/errors";
+import { isSentToSignIn } from "../../../screens/records/not-sent.ts";
+import { WAIT_MS } from "../../../screens/records/web.ts";
+import { ABOUT_THE_PERSON } from "../../../screens/week/failures.ts";
 import type { Role } from "../../src/access/roles.ts";
+import { askToSignIn } from "./sign-in-again.ts";
 
 interface Listed {
   readonly email: string;
@@ -31,7 +35,7 @@ const made = <K extends keyof HTMLElementTagNameMap>(
 };
 
 function button(words: string, id: string): HTMLButtonElement {
-  const one = made("button", words, "slds-button people-link");
+  const one = made("button", words, "slds-button");
   one.type = "button";
   one.dataset["id"] = id;
   return one;
@@ -47,30 +51,56 @@ function roles(now: Role, label: string): HTMLSelectElement {
   return select;
 }
 
-/** The camp's answer, or the sentence to show instead. */
-async function asked(
-  address: string,
-  body?: object
-): Promise<{ answer: unknown } | { words: string }> {
+type Got =
+  | { readonly answer: unknown }
+  | { readonly words: string; readonly isSignedOut?: boolean };
+
+const SIGNED_OUT: Got = {
+  words: ABOUT_THE_PERSON["signInNeeded"] ?? NO_ANSWER,
+  isSignedOut: true
+};
+
+/** Sent once: the camp's answer, or the sentence to show instead. */
+async function once(address: string, body?: object): Promise<Got> {
   try {
-    const response = await fetch(
-      address,
-      body && {
+    const response = await fetch(address, {
+      ...(body && {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body)
-      }
-    );
+      }),
+      // An ended sign-in sends the request to Cloudflare's own site (screens/records/web.ts).
+      redirect: "manual",
+      signal: AbortSignal.timeout(WAIT_MS)
+    });
+    if (isSentToSignIn(response)) {
+      return SIGNED_OUT;
+    }
     const reply = (await response.json()) as {
       answer?: unknown;
-      failure?: { words?: string };
+      failure?: { words?: string; problem?: { says?: string } };
     };
-    return response.ok
-      ? { answer: reply.answer }
+    if (response.ok) {
+      return { answer: reply.answer };
+    }
+    return reply.failure?.problem?.says === "signInNeeded"
+      ? SIGNED_OUT
       : { words: reply.failure?.words ?? "Something went wrong. Try again." };
   } catch {
     return { words: NO_ANSWER };
   }
+}
+
+/** Sent again for as long as the sign-in has ended and they go on to sign in. */
+async function asked(address: string, body?: object): Promise<Got> {
+  const of = body === undefined ? "read" : "unsaved";
+  let got = await once(address, body);
+  let isStillOut = false;
+  while (got === SIGNED_OUT && (await askToSignIn(isStillOut, of))) {
+    isStillOut = true;
+    got = await once(address, body);
+  }
+  return got;
 }
 
 /** The card, and what reads the list into it again. `me`: the admin looking. */
@@ -110,6 +140,8 @@ function peopleCard(me: string): { card: HTMLElement; read: () => void } {
 
   /** Only the latest read is drawn: an earlier one may answer last. */
   let reads = 0;
+  /** The sentence shown is a read's, so the next read that comes takes it down. */
+  let isFromRead = false;
   const read = (): void => {
     const mine = ++reads;
     void asked("people").then((got) => {
@@ -118,7 +150,12 @@ function peopleCard(me: string): { card: HTMLElement; read: () => void } {
       }
       if ("words" in got) {
         refused.textContent = got.words;
+        isFromRead = true;
         return;
+      }
+      if (isFromRead) {
+        refused.textContent = "";
+        isFromRead = false;
       }
       const now = focusedNow();
       const held = now !== null && list.contains(now) ? now : null;
@@ -138,24 +175,32 @@ function peopleCard(me: string): { card: HTMLElement; read: () => void } {
     });
   };
 
-  /** Makes one change, then reads the list, so what is shown is what the camp keeps. */
+  /**
+   * Makes one change, then reads the list, so what is shown is what the camp keeps. The camp's
+   * answer, or null when it wasn't made: the caller puts its own control back, as the read may fail too.
+   */
   async function change(
     address: string,
     body: { email: string; role?: string },
     done: string
-  ): Promise<boolean> {
+  ): Promise<{ answer: unknown } | null> {
     refused.textContent = "";
+    isFromRead = false;
     words.textContent = "";
     undo.hidden = true;
     undo.onclick = null;
     const got = await asked(`people/${address}`, body);
     if ("words" in got) {
       refused.textContent = got.words;
+      // Not signed in, and they won't: a read would only ask again.
+      if (got.isSignedOut === true) {
+        return null;
+      }
     } else {
       words.textContent = done;
     }
     read();
-    return !("words" in got);
+    return "words" in got ? null : got;
   }
 
   function row(one: Listed, isOwner: boolean): HTMLLIElement {
@@ -178,7 +223,11 @@ function peopleCard(me: string): { card: HTMLElement; read: () => void } {
         "role",
         { email: one.email, role: select.value },
         `Updated ${one.email}`
-      );
+      ).then((changed) => {
+        if (changed === null) {
+          select.value = one.role;
+        }
+      });
     });
     const remove = button("Remove", "remove");
     remove.setAttribute("aria-describedby", who.id);
@@ -186,13 +235,22 @@ function peopleCard(me: string): { card: HTMLElement; read: () => void } {
       remove.disabled = true;
       void change("remove", { email: one.email }, `Removed ${one.email}`).then(
         (removed) => {
-          if (removed) {
-            undo.hidden = false;
-            undo.onclick = () => {
-              void change("add", { ...one }, `Added ${one.email}`);
-            };
-            undo.focus();
+          if (removed === null) {
+            remove.disabled = false;
+            return;
           }
+          item.remove();
+          // The role the camp took off, which another admin may have changed since this was read.
+          const { role } = removed.answer as { role: Role };
+          undo.hidden = false;
+          undo.onclick = () => {
+            void change(
+              "add",
+              { email: one.email, role },
+              `Added ${one.email}`
+            );
+          };
+          undo.focus();
         }
       );
     });
@@ -212,10 +270,10 @@ function peopleCard(me: string): { card: HTMLElement; read: () => void } {
       "add",
       { email: typed, role: role.value },
       `Added ${typed}`
-    ).then((wasAdded) => {
+    ).then((added) => {
       add.disabled = false;
       // What was refused is kept, to be put right.
-      if (wasAdded) {
+      if (added !== null) {
         email.value = "";
         role.value = "scheduler";
       }
@@ -242,38 +300,62 @@ function deepFind(root: ParentNode, selector: string): HTMLElement | null {
   return null;
 }
 
-/** Puts the card first on Settings whenever the app draws that screen, for an admin alone. */
-export async function peopleInSettings(page: Document): Promise<void> {
-  const got = await asked("me");
-  if ("words" in got) {
-    return;
-  }
-  const { email, may } = got.answer as {
-    email: string;
-    may: { choosePeople: boolean };
-  };
-  if (!may.choosePeople) {
-    return;
-  }
-  const { card, read } = peopleCard(email);
-  const shown = new IntersectionObserver((seen) => {
-    if (seen.some((one) => one.isIntersecting)) {
-      read();
-    }
-  });
+/**
+ * Puts the card first on Settings whenever the app draws that screen, for an admin alone. Who is
+ * looking is asked when Settings is shown, and again the next time if no answer came.
+ */
+export function peopleInSettings(page: Document): void {
+  let people: ReturnType<typeof peopleCard> | null = null;
+  let isAsking = false;
   let settings: HTMLElement | null = null;
+
   const place = (): void => {
     if (settings?.isConnected === true) {
       return;
     }
     settings = deepFind(page, SETTINGS);
     if (settings !== null) {
-      settings.prepend(card);
+      if (people !== null) {
+        settings.prepend(people.card);
+      }
       shown.disconnect();
-      shown.observe(card);
+      shown.observe(settings);
     }
   };
   // Looked for now and then: a MutationObserver is shown nothing inside a component here.
-  setInterval(place, LOOK_MS);
+  const looking = setInterval(place, LOOK_MS);
+
+  const show = async (): Promise<void> => {
+    if (people !== null) {
+      people.read();
+      return;
+    }
+    if (isAsking) {
+      return;
+    }
+    isAsking = true;
+    const got = await once("me");
+    isAsking = false;
+    if ("words" in got) {
+      return;
+    }
+    const { email, may } = got.answer as {
+      email: string;
+      may: { choosePeople: boolean };
+    };
+    if (!may.choosePeople) {
+      clearInterval(looking);
+      shown.disconnect();
+      return;
+    }
+    people = peopleCard(email);
+    settings?.prepend(people.card);
+    people.read();
+  };
+  const shown = new IntersectionObserver((seen) => {
+    if (seen.some((one) => one.isIntersecting)) {
+      void show();
+    }
+  });
   place();
 }

@@ -89,14 +89,15 @@ export async function changePeople(
       ? alreadyListed()
       : refusalInWords(409, "ownerStays", "The owner can't be changed.");
   }
-  switch (await list.changePeople(change)) {
-    case "done":
-      return answer(null);
+  const done = await list.changePeople(change);
+  switch (done) {
     case "alreadyListed":
       return alreadyListed();
     case "notListed":
       return refusalInWords(404, "notListed", "They're not on the list.");
     case null:
       throw new Error("the camp's list of people can't be changed");
+    default:
+      return answer({ role: done.role });
   }
 }

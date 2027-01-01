@@ -17,6 +17,12 @@ export interface Cost {
   readonly reply: { readonly answer?: object };
 }
 
+/** Marks a camp's tables as made by a newer Shoresh, once it is started again. */
+export const MADE_BY_NEWER: Statement = {
+  query: `INSERT INTO "migration" ("step", "doneAt") VALUES (99, 'later')`,
+  values: []
+};
+
 export interface LocalCamp {
   /** Asks the Worker about this camp. */
   readonly send: Send;
