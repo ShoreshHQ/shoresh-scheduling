@@ -158,14 +158,7 @@ static void shouldThrowException_WhenInvalidInput() {
 Start narrow when debugging; widen after the fix is stable.
 
 ```bash
-# Single test class
-sf apex run test --class-names MyServiceTest --result-format human --code-coverage --target-org <alias>
-
-# Specific test methods
-sf apex run test --tests MyServiceTest.shouldUpdateStatus_WhenValidInput --result-format human --target-org <alias>
-
-# All local tests
-sf apex run test --test-level RunLocalTests --result-format human --code-coverage --target-org <alias>
+node scripts/run-apex-tests.mjs --target-org shoresh-test --class-names MyServiceTest
 ```
 
 ### Step 4 — Analyze Results

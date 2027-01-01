@@ -243,7 +243,7 @@ form (`ownTags` in `scripts/org-namespace.js`: `:is(c-menu, herecomesthe-menu)`)
 
 ## Checks that catch org-only mistakes early (in "LWC Jest and Code Analyzer")
 
-The test org is shared and a full run takes 45 to 65 minutes, so these checks catch, with no org,
+The test org is shared and a full run takes about 15 minutes, so these checks catch, with no org,
 mistakes that used to show up only there or at AppExchange security review:
 
 - **AppExchange security-review rules.** The Code Analyzer step runs `Recommended` plus the scan

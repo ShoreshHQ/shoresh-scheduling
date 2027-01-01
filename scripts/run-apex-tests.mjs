@@ -315,13 +315,31 @@ async function queueRoom() {
   return (out.ok && out.body.DailyAsyncApexTests?.Remaining) || 0;
 }
 
-/** The queued run still going in the org, if any (CI takes turns, so one at most). */
-async function queuedRunGoing() {
+/** The org's newest queued run, or the newest still going. Undefined when there is none. */
+async function newestRun(where = "") {
   const [item] = await queryAll(
-    `SELECT ParentJobId FROM ApexTestQueueItem WHERE Status IN ${UNFINISHED} LIMIT 1`,
+    `SELECT ParentJobId FROM ApexTestQueueItem ${where} ORDER BY CreatedDate DESC LIMIT 1`,
     "Could not read the test org's queue"
   );
   return item && item.ParentJobId;
+}
+
+/**
+ * Waits for a queued run a stopped CI job left behind (CI takes turns, so nobody else's can be there),
+ * and stops it when it is stuck. Before the coverage totals are cleared: what it still covers would
+ * count as this run's.
+ */
+async function waitForLeftover() {
+  const going = () => newestRun(`WHERE Status IN ${UNFINISHED}`);
+  for (let job = await going(); job; job = await going()) {
+    console.log(
+      "Another queued run is still going in the org; waiting for it."
+    );
+    if (!(await queueEnds(job)) && !(await stopQueue(job))) {
+      console.log("It is stuck and could not be stopped, so nothing was run.");
+      process.exit(1);
+    }
+  }
 }
 
 /** Waits until a queued run ends, or nothing in it has finished for 5 minutes. Returns whether it ended. */
@@ -352,14 +370,15 @@ async function queueEnds(job) {
   }
 }
 
-/** Takes what hasn't finished out of the org's queue, so it isn't in the next run's way. */
+/** Takes what hasn't finished out of the org's queue. Returns whether the org did it. */
 async function stopQueue(job) {
   const items = await queryAll(
     `SELECT Id FROM ApexTestQueueItem WHERE ParentJobId = '${job}' AND Status IN ${UNFINISHED}`,
     "Could not read the test org's queue"
   );
+  let stopped = true;
   for (let i = 0; i < items.length; i += 200) {
-    await tooling(
+    const out = await tooling(
       "composite/sobjects",
       {
         method: "PATCH",
@@ -375,21 +394,17 @@ async function stopQueue(job) {
       false,
       "data"
     );
+    stopped &&=
+      out.ok && Array.isArray(out.body) && out.body.every((o) => o.success);
   }
+  return stopped;
 }
 
 /** Runs the classes through the org's queue. Class name -> what runOnce would have answered. */
 async function runQueued(names) {
   const all = (message) =>
     new Map(names.map((name) => [name, { ok: false, body: { message } }]));
-  // One a stopped CI job left behind.
-  const before = await queuedRunGoing();
-  if (before) {
-    console.log("      (another queued run is still going; waiting for it)");
-    if (!(await queueEnds(before))) {
-      return all("another queued test run in the org is stuck");
-    }
-  }
+  const before = await newestRun();
   const out = await whenFree("the queue", async () => {
     const asked = await tooling("runTestsAsynchronous/", {
       method: "POST",
@@ -400,9 +415,10 @@ async function runQueued(names) {
       })
     });
     if (!asked.noAnswer) return asked;
-    // It may have started all the same: nothing else was in the queue.
+    // It may have started all the same.
     await pause(BUSY_WAIT_MS);
-    const started = await queuedRunGoing();
+    const newest = await newestRun();
+    const started = newest !== before && newest;
     return started ? { ok: true, body: started } : asked;
   });
   if (!out.ok || typeof out.body !== "string") {
@@ -411,10 +427,10 @@ async function runQueued(names) {
   const job = out.body;
   const ended = await queueEnds(job);
   if (!ended) {
+    const stopped = await stopQueue(job);
     console.log(
-      `\nNothing finished for ${STALL_MS / 60000} minutes, so the run was stopped.`
+      `\nNothing finished for ${STALL_MS / 60000} minutes, so the run ${stopped ? "was stopped" : "ends here (the org didn't stop all of it)"}.`
     );
-    await stopQueue(job);
   }
   const items = await queryAll(
     `SELECT ApexClassId, ApexClass.Name, Status, ExtendedStatus FROM ApexTestQueueItem WHERE ParentJobId = '${job}'`,
@@ -819,9 +835,17 @@ function floors() {
 /** A percentage to one decimal, rounded down, so 89.96% doesn't show as 90.0%. */
 const shown = (percent) => (Math.floor(percent * 10) / 10).toFixed(1);
 
+const everyClass = testClasses();
+const unknown = (only || []).filter((name) => !everyClass.includes(name));
+if (unknown.length > 0) {
+  console.log(
+    `Not a test class here, so nothing was run: ${unknown.join(", ")}`
+  );
+  process.exit(1);
+}
 const classes = only
-  ? testClasses().filter((name) => only.includes(name))
-  : testClasses();
+  ? everyClass.filter((name) => only.includes(name))
+  : everyClass;
 if (classes.length === 0) {
   const anyApex = files("force-app", [".cls"]).length > 0;
   console.log(anyApex ? "No Apex test classes found." : "No Apex yet.");
@@ -830,6 +854,7 @@ if (classes.length === 0) {
 refuseWhileCiUsesTheOrg();
 connect();
 await readNamespace();
+await waitForLeftover();
 if (!only) {
   await clearCoverageTotals();
 }
@@ -920,18 +945,23 @@ if (queued) {
   direct = again.map((d) => d.name);
 }
 
+/** The org stayed busy: no other class would run, and the run can't pass any more. */
+function stopHere(rest) {
+  console.log(
+    `\nThe test org never got free, so the run stops here, ${rest.length} classes not run.`
+  );
+  reasons.notRun.push(...rest);
+  failedClasses += rest.length;
+}
+
 let unanswered = [];
 for (const [i, name] of direct.entries()) {
   const { r, seconds } = await timed(name);
   if (queued && r.ok) passedAlone.push(name);
   if (r.stillBusy) {
     record(name, r, seconds);
-    const rest = direct.slice(i + 1);
-    console.log(
-      `\nThe test org never got free, so the run stops here, ${rest.length} classes not run.`
-    );
-    reasons.notRun.push(...rest);
-    failedClasses += rest.length;
+    stopHere([...unanswered.map((u) => u.name), ...direct.slice(i + 1)]);
+    unanswered = [];
     break;
   }
   if (r.noAnswer) {
@@ -954,8 +984,15 @@ for (let round = 1; unanswered.length > 0; round++) {
   await pause(BUSY_WAIT_MS);
   inARow = 0;
   const still = [];
-  for (const name of unanswered) {
+  for (const [i, name] of unanswered.entries()) {
     const { r, seconds } = await timed(name);
+    if (queued && r.ok) passedAlone.push(name);
+    if (r.stillBusy) {
+      record(name, r, seconds);
+      stopHere([...still, ...unanswered.slice(i + 1)]);
+      still.length = 0;
+      break;
+    }
     if (r.noAnswer && round < NO_ANSWER_RETRIES) {
       console.log(
         `WAIT  ${name.padEnd(36)} no answer again after ${seconds} s`

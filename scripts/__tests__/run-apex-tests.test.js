@@ -494,6 +494,29 @@ describe("run-apex-tests.mjs", () => {
     expect(out).toContain("2 classes could not run: AlphaTest, BetaTest");
   });
 
+  it("stops at a busy org when asking again after no answer too", async () => {
+    let alpha = 0;
+    behave.run = (name, res) => {
+      if (name === "BetaTest") return res.socket.destroy();
+      return ++alpha === 1 ? res.socket.destroy() : maintenance(res, 503);
+    };
+    const { code, out } = await run({ WAIT_BUSY_MS: "5" });
+    expect(out).toContain("the run stops here, 1 classes not run");
+    expect(out).toContain("2 classes could not run: AlphaTest, BetaTest");
+    expect(code).toBe(1);
+  });
+
+  it("refuses a name that is no test class here, and runs nothing", async () => {
+    const { code, out } = await run({}, [
+      "--class-names",
+      "AlphaTest,BetaTset"
+    ]);
+    expect(out).toContain(
+      "Not a test class here, so nothing was run: BetaTset"
+    );
+    expect([code, runCalls().length]).toEqual([1, 0]);
+  });
+
   it("does not ask again for a real failure that mentions maintenance", async () => {
     behave.run = (name, res) =>
       reply(res, 400, [
@@ -560,7 +583,7 @@ describe("run-apex-tests.mjs", () => {
                 ExtendedStatus: "(1/1)",
                 ...q.item?.(name)
               }
-            : { Status: q.aborted ? "Aborted" : "Queued" })
+            : { Status: q.stuck && q.aborted ? "Aborted" : "Queued" })
         }));
       q.answer = (method, url, body, res) => {
         const rows = (records) => {
@@ -581,18 +604,40 @@ describe("run-apex-tests.mjs", () => {
             ]);
             return true;
           }
-          q.sent = JSON.parse(body).tests.map((t) => t.className);
+          q.named = JSON.parse(body).tests.map((t) => t.className);
+          q.sent = q.named.map((name) => name.split(".").pop());
           if (q.drops) res.socket.destroy();
           else reply(res, 200, "707run");
           return true;
         }
         if (url.includes("composite/sobjects")) {
-          q.aborted += JSON.parse(body).records.length;
-          reply(res, 200, []);
+          const { records } = JSON.parse(body);
+          if (!q.refuses) {
+            q.aborted += records.length;
+            q.leftover = 0;
+          }
+          reply(
+            res,
+            200,
+            records.map(() => ({ success: !q.refuses }))
+          );
           return true;
         }
+        // A run a stopped CI job left behind, done after `leftover` looks (or once stopped).
+        const old = { Id: "old", ParentJobId: "707old", Status: "Queued" };
         if (url.includes("SELECT ParentJobId FROM ApexTestQueueItem")) {
-          return rows(items().filter((i) => i.Status === "Queued"));
+          const left = q.leftover > 0 ? [old] : [];
+          return rows(
+            url.includes("WHERE Status") ? left : [...items(), ...left]
+          );
+        }
+        if (url.includes("ParentJobId = '707old'")) {
+          if (url.includes("SELECT Status") && q.leftover !== Infinity) {
+            q.leftover -= 1;
+          }
+          return rows([
+            { ...old, Status: q.leftover > 0 ? "Queued" : "Completed" }
+          ]);
         }
         if (url.includes("SELECT Status FROM ApexTestQueueItem")) {
           q.looks += 1;
@@ -607,14 +652,17 @@ describe("run-apex-tests.mjs", () => {
                 {
                   ApexClassId: `id-${name}`,
                   MethodName: "setup",
-                  Outcome: "Pass",
+                  Outcome: q.setup?.(name) ?? "Pass",
                   IsTestSetup: true,
                   RunTime: 500
                 },
                 {
                   ApexClassId: `id-${name}`,
                   MethodName: "works",
-                  Outcome: q.fails(name) ? "Fail" : "Pass",
+                  Outcome:
+                    q.fails(name) || q.outcome?.(name)
+                      ? q.outcome?.(name) || "Fail"
+                      : "Pass",
                   Message: q.fails(name) ? "row locked" : null,
                   IsTestSetup: false,
                   RunTime: 1000
@@ -684,6 +732,7 @@ describe("run-apex-tests.mjs", () => {
 
     it.each([
       ["stopped part way", { Status: "Failed", ExtendedStatus: null }],
+      ["the org didn't complete", { Status: "Aborted" }],
       ["missing a result", { ExtendedStatus: "(2/2)" }],
       ["with no result", { noResult: true }]
     ])("fails a class %s", async (_, item) => {
@@ -692,6 +741,63 @@ describe("run-apex-tests.mjs", () => {
       expect(out).toMatch(/FAIL {2}BetaTest +could not run/);
       expect(out).toContain("1/2 classes passed");
       expect(code).toBe(1);
+    });
+
+    it.each([
+      ["a setup method failed", { setup: () => "Fail" }],
+      ["was skipped", { outcome: () => "Skip" }],
+      ["did not compile", { outcome: () => "CompileFail" }]
+    ])("is not a pass when a class's test %s", async (_, how) => {
+      queue(how);
+      behave.run = (name, res) =>
+        reply(res, 200, { numTestsRun: 0, failures: [], successes: [] });
+      const { code, out } = await run(quick);
+      expect(out).toContain("0/2 classes passed");
+      expect(code).toBe(1);
+    });
+
+    it("names the classes with the org's namespace", async () => {
+      behave.namespace = "HereComesThe";
+      const q = queue();
+      const { code } = await run(quick);
+      expect(q.named).toEqual([
+        "HereComesThe.AlphaTest",
+        "HereComesThe.BetaTest"
+      ]);
+      expect(code).toBe(0);
+    });
+
+    it("waits for a run left behind before it clears the totals, one at a time too", async () => {
+      for (const room of [6060, 0]) {
+        calls = [];
+        queue({ leftover: 3, room });
+        const { code } = await run(quick);
+        const at = (words) =>
+          calls.map((c) => c.url.includes(words)).lastIndexOf(true);
+        const cleared = calls.findIndex((c) => c.method === "DELETE");
+        expect(at("707old")).toBeGreaterThan(-1);
+        expect(at("707old")).toBeLessThan(cleared);
+        expect(code).toBe(0);
+      }
+    });
+
+    it("stops a run left behind that is stuck, and runs nothing when the org refuses", async () => {
+      const q = queue({ leftover: Infinity });
+      const { code } = await run(quick);
+      expect([code, q.aborted]).toEqual([0, 1]);
+
+      const kept = queue({ leftover: Infinity, refuses: true });
+      const refused = await run(quick);
+      expect(refused.out).toContain("could not be stopped, so nothing was run");
+      expect([refused.code, kept.sent]).toEqual([1, []]);
+    });
+
+    it("names a class that passed alone only after the org gave no answer", async () => {
+      queue({ fails: (name) => name === "AlphaTest" });
+      behave.run = unanswered(1);
+      const { code, out } = await run(quick);
+      expect(out).toContain("Failed beside others, passed alone: AlphaTest.");
+      expect(code).toBe(0);
     });
 
     it("stops a queue where nothing finishes, and takes it out of the org", async () => {
