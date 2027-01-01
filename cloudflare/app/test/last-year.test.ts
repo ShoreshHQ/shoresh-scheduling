@@ -437,6 +437,7 @@ describe("last year's schedules in Chrome", () => {
         )
       );
       await resize(page, Zoom400);
+      await picture(page, "narrow-answers");
       const answers = await screen(page)
         .locator(".options button.choice")
         .evaluateAll((all) =>
@@ -469,6 +470,19 @@ describe("last year's schedules in Chrome", () => {
         );
       assert.ok(menus.length > 0);
       assert.ok(menus.every(Boolean), menus.join());
+      // The app's menu is one closed row at this size: it opens, and the screen chosen shows first.
+      const row = page.getByRole("button", { name: /^Menu/ });
+      const entries = page.locator("c-app .menu-col");
+      assert.equal(await entries.isVisible(), false);
+      await row.click();
+      await picture(page, "narrow-menu-open");
+      await entries.locator('[data-screen="generatedSchedule"]').click();
+      const chosen = page.locator('div[data-id="generated-schedule"]:visible');
+      await chosen.waitFor();
+      await picture(page, "narrow-menu-chosen");
+      assert.equal(await entries.isVisible(), false);
+      const box = await chosen.boundingBox();
+      assert.ok(box !== null && box.y < Zoom400.height / 4, String(box?.y));
     }));
 
   it("bring in Getting started's own sample camp, into a season made for it", () =>
