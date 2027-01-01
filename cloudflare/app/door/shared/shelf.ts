@@ -33,7 +33,11 @@ export interface Shelf {
     readonly file: unknown;
     readonly camp: unknown;
     readonly rows: readonly unknown[];
+    /** The runs whose seats and choices it keeps but left out of `rows`: `bring` gives them. */
+    readonly apart?: readonly string[];
   } | null;
+  /** All the seats and choices of these runs, of the camp as this page has it; throws when it can't. */
+  readonly bring?: (runs: readonly string[]) => Promise<readonly unknown[]>;
   /**
    * It kept something here before, and that can't be read. A camp of its own then opens nothing
    * (kept.ts, `Keeping`), so its shelf leaves what it couldn't read where it is.

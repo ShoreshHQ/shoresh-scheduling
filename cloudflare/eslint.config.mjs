@@ -348,6 +348,21 @@ export default defineConfig([
     }
   },
   {
+    // Seats and choices may not all be here (app/door/shared/kept.ts): they are read a run at a time.
+    files: ["app/door/**"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        LATE_START,
+        {
+          selector:
+            "CallExpression[callee.property.name='kept'][arguments.0.value=/^(seats|camperChoices)$/]",
+          message: "Bring the runs, then read them with inRuns."
+        }
+      ]
+    }
+  },
+  {
     // Nor by asking for it while running, or naming its types another way round the rule on imports.
     files: ["app/ai/**"],
     rules: {

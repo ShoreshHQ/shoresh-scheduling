@@ -52,11 +52,12 @@ export function campInMemory(
     camp,
     putBack: shelf.putBack ?? null,
     copy: () => {
-      const { had, keep } = camp.copied();
+      const { had, bring, keep } = camp.copied();
       let made: MadeOfACopy = { camp: null, rows: [] };
       const itsShelf: Shelf = {
         ...keptNowhere,
         had,
+        bring,
         // What it keeps goes to the camp, in `keep` below.
         isForgetful: false,
         keep: (save) => {

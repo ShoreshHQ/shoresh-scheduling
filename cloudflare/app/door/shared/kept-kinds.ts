@@ -66,6 +66,12 @@ export const KINDS = {
 export type KeptKind = keyof typeof KINDS;
 export type KeptAs<K extends KeptKind> = ReturnType<(typeof KINDS)[K]>;
 
+/** Kept with its run, and brought a run at a time (kept.ts, `bring`). */
+export const IN_RUNS = ["camperChoices", "seats"] as const;
+export type KindInRuns = (typeof IN_RUNS)[number];
+export const isInRuns = (kind: KeptKind): boolean =>
+  IN_RUNS.some((one) => one === kind);
+
 export const shapeOf = (
   kind: string
 ): Shape<{ readonly id: string }> | undefined =>

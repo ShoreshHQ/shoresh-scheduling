@@ -308,11 +308,13 @@ says 30 seconds a request, and also "the same" limits as any Worker; this is hel
 - **Rows written are held by tests**: a large Assign (`kept-camp.test.ts`), and for a 616-camper, 8-week camp
   Import, Assign, Finalize and Clear (`big-camp.test.ts`). A camper is a row each, so the first Import of a
   summer writes about 630 rows; the others write under 15.
-- **What a large camp costs** is measured by `npm run camp:measure` (`bench/kept-camp.ts`). On one Mac,
-  2027-01-01: a summer saved whole is 9.9 MB, saved in 0.34 s and opened in 0.29 s in 3 replies; five summers
-  (50 MB) open in 1.3 s in 13 replies, none over 4.3 MB. The object's own code saves a 16 MB request and reads
-  those summers with its heap held to 120 MB, and runs out at 88 MB (`bench/object-memory.ts`). workerd here
-  holds to no row limit (it stored 8.5 MB) and no memory limit, so neither is confirmed.
+- **What a large camp costs** is measured by `npm run camp:measure` (`bench/kept-camp.ts`), and how long a
+  person waits for it by `npm run camp:speed` (docs/adr/0036 has the numbers). On one Mac, 2027-01-01: a summer
+  saved whole is 9.9 MB, saved in 0.23 to 0.38 s. The page opens one summer with 0.7 MB in one reply, and five
+  with 3.3 MB, without the runs' seats; a week's run is 1.2 MB more. The object's own code unpacks and saves a
+  16 MB request and reads five summers with its heap held to 120 MB; before saves came packed it ran out at 88
+  MB (`bench/object-memory.ts`). workerd here holds to no row limit (it stored 8.5 MB) and no memory limit, so
+  neither is confirmed.
 - **Processor time for reading and saving the whole camp has not been measured.** A trial on a free
   account would settle it, and which limit its object has.
 - **Past a day's row limit, the camp stops until midnight UTC.** Cloudflare may then fail anything asked
@@ -365,8 +367,10 @@ own object, one object for a camp.
   (`held`: its revision and put-back mark); else the camp's revision, the camp itself (its words, seasons' setup,
   weeks) and every family's rows, each in the order first kept; one deleted and saved again (an Undo)
   comes last. Each reply is streamed from the object to the Worker, never read whole there.
+  Asked with `apart`, as the page asks, it leaves out the runs' seats and choices and names those runs; asked
+  for a `run` at a revision, it gives that run's. A page from before asks without, and is given all of it.
 - `POST /camp/save` (`changeCamp`) takes what changed, the revision it was made from and the save's own
-  id. All or none. A revision is the time of its save, never one the camp has had; it is not a count of
+  id, as JSON or that JSON packed with gzip (known by its first bytes). All or none. A revision is the time of its save, never one the camp has had; it is not a count of
   saves. Another revision than the camp's is refused (`campChangedSince`); the same id again is answered again
   and done once, for the last 50 saves, and after that refused as changed since. The sign-in says who saved.
   A seat or choice must name its own run as its bundle, and is deleted only from the bundle it is in.

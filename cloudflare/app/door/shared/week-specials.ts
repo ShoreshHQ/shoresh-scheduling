@@ -108,6 +108,10 @@ export const replacing = (
 export function eventsOn(days: readonly Day[]): Map<string, string> {
   const found = new Map<string, string>();
   for (const { items, rows, blocks } of days) {
+    // Asked of every week of every summer, several times as a camp opens: most days have no event.
+    if (!items.some(({ kind }) => kind === "S")) {
+      continue;
+    }
     const used = new Set(rows.flatMap((row) => cellsOf(row, blocks.length)));
     items.forEach(({ kind, id, name }, i) => {
       if (kind === "S" && id !== null && used.has(String(i + 1))) {

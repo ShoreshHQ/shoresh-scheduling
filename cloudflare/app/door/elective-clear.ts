@@ -16,7 +16,7 @@ import {
   shownAfter
 } from "./shared/errors.ts";
 import type { Built, Here, Row } from "./shared/here.ts";
-import { goingWith } from "./shared/kept-kinds.ts";
+import { goingWith, IN_RUNS } from "./shared/kept-kinds.ts";
 import { by } from "./shared/order.ts";
 import { keepLooked, refuseArchived, sentSeats } from "./seat-checks.ts";
 import { linkedChoicesOf } from "./shared/setup-rows.ts";
@@ -141,8 +141,9 @@ async function readSeason(here: Here, seasonId: unknown): Promise<Season> {
   const onSchedule = new Set(runsOn(camp, schedules).map(({ id }) => id));
   const built = runs.filter(({ id }) => onSchedule.has(id));
   const weekOf = new Map(runs.map((run) => [run.id, run.week]));
+  await camp.bring(weekOf.keys());
   const choices = byText(
-    camp.kept("camperChoices").filter(({ run }) => weekOf.has(run)),
+    camp.inRuns("camperChoices", weekOf.keys()),
     ({ camper }) => camper
   );
   const campersIn = (week: string): string[] => [
@@ -198,8 +199,10 @@ async function readSeason(here: Here, seasonId: unknown): Promise<Season> {
       campersOnlyHere: onlyIn(week).length,
       camperName: first === undefined ? null : (nameOf.get(first) ?? null),
       choices: [...made.values()].reduce((sum, count) => sum + count, 0),
-      seats: camp.kept("seats").filter(({ run }) => weekOf.get(run) === week)
-        .length,
+      seats: camp.inRuns(
+        "seats",
+        runs.flatMap((run) => (run.week === week ? [run.id] : []))
+      ).length,
       runs: its.length,
       finals: its.length - working.length,
       lastFinalized:
@@ -303,7 +306,7 @@ export async function clearElectives(
       runs: now.built.filter(isGoing).length,
       campers: campers.length
     };
-    return goingRows(camp, [...runs.map(({ id }) => id), ...campers]);
+    return goingRows(camp, now.runs, [...runs.map(({ id }) => id), ...campers]);
   });
   return shownAfter(undefined, async () => ({
     ...cleared,
@@ -312,13 +315,21 @@ export async function clearElectives(
 }
 
 /** These runs and campers, and the choices and seats in or of them, each deleted. */
-function goingRows(camp: CampInTab, ids: readonly string[]): KeptRow[] {
+function goingRows(
+  camp: CampInTab,
+  ofSeason: readonly ElectiveRun[],
+  ids: readonly string[]
+): KeptRow[] {
   const going = new Set(ids);
-  const rows = (
-    ["electiveRuns", "campers", "camperChoices", "seats"] as const
-  ).flatMap((kind) =>
-    camp.kept(kind).map((row): KeptRow => ({ kind, id: row.id, row }))
-  );
+  const runs = ofSeason.map(({ id }) => id);
+  const rows = [
+    ...(["electiveRuns", "campers"] as const).flatMap((kind) =>
+      camp.kept(kind).map((row): KeptRow => ({ kind, id: row.id, row }))
+    ),
+    ...IN_RUNS.flatMap((kind) =>
+      camp.inRuns(kind, runs).map((row): KeptRow => ({ kind, id: row.id, row }))
+    )
+  ];
   return [
     ...rows
       .filter(({ id }) => going.has(id))

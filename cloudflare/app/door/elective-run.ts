@@ -46,6 +46,15 @@ export const runsOn = (
     ({ createdAt, id }) => `${createdAt} ${id}`
   );
 
+/** The season's runs, by their id: what its seats and choices are in. */
+export const runsOfSeason = (
+  camp: Pick<CampInTab, "kept">,
+  season: string
+): string[] =>
+  camp
+    .kept("electiveRuns")
+    .flatMap((run) => (run.season === season ? [run.id] : []));
+
 const runInfo = (run: ElectiveRun): Row => ({
   id: run.id,
   name: run.name,
@@ -187,6 +196,7 @@ export async function runNow(here: Here, runId: unknown): Promise<RunNow> {
       ? liveDays
       : readDays(final.days, carriedBy(camp, final.id));
   const shown = final === undefined ? live : await timesOf({ days });
+  await camp.bring([run.id]);
   const away = new Set(
     camp
       .kept("campers")
@@ -214,12 +224,12 @@ export async function runNow(here: Here, runId: unknown): Promise<RunNow> {
     days,
     choices: byText(
       camp
-        .kept("camperChoices")
-        .filter((one) => one.run === run.id && !away.has(one.camper)),
+        .inRuns("camperChoices", [run.id])
+        .filter(({ camper }) => !away.has(camper)),
       ({ camper }) => camper
     ),
     seats: byText(
-      camp.kept("seats").filter((one) => one.run === run.id),
+      camp.inRuns("seats", [run.id]),
       ({ date, timeBlock, camper }) => `${date}|${timeBlock}|${camper}`
     )
   };

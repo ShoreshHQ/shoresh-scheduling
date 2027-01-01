@@ -95,8 +95,10 @@ export function openApp(
     leaveOutWhatIsntSo(document);
     const here = hereIn(camp);
     buildsFrom(here.opened);
-    rootsSeatsFrom(async (season) =>
-      rootsSeats(here, await here.setup(season))
+    const its = camp;
+    // As the door's own reads are: on the camp as it is, and again on a newer one.
+    rootsSeatsFrom((season) =>
+      its.whole(async () => rootsSeats(here, await here.setup(season)), true)
     );
     // The camp first: without it no screen has anything to show, and none has a way to ask again.
     await camp.seasons();

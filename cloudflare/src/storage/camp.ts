@@ -23,6 +23,7 @@ import {
 } from "./go-back.ts";
 import { WholeCampRows } from "./kept-camp.ts";
 import { isPastTheDay, logFailure } from "../log.ts";
+import { textSent } from "./sent.ts";
 import { migrate } from "./migrations.ts";
 import type { Listed, Person } from "../access/people.ts";
 import { changeList, everyone, type Change, type Changed } from "./people.ts";
@@ -106,9 +107,17 @@ export class Camp extends DurableObject {
     );
   }
 
-  /** As bytes: a call takes 32 MiB of them, and a text with one Hebrew letter would be twice its size. */
+  /** As bytes, packed or not (sent.ts): a call takes 32 MiB of them, and a text with one Hebrew letter would be twice its size. */
   async saveWhole(sent: Uint8Array, person: Person): Promise<string> {
-    const request = new TextDecoder().decode(sent);
+    let request: string | null;
+    try {
+      request = await textSent(sent);
+    } catch {
+      return JSON.stringify(refused("requestNotJson"));
+    }
+    if (request === null) {
+      return JSON.stringify(refused("requestTooBig"));
+    }
     // Worked out first: nothing else runs between the look and the reply.
     const print = await printOf(request);
     return this.#kept((kept) =>
