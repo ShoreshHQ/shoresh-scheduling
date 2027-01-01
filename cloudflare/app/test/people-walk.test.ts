@@ -231,6 +231,55 @@ describe("the People card in Settings, walked", () => {
       { at, allowed: [1, 2, 3, 4].map(() => /ERR_FAILED/) }
     ));
 
+  it("goes back to the role the camp last kept, when the list couldn't be read after it", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        await atSettings(page);
+        await added(page, "pat@example.org");
+        const pat = person(page, "pat@example.org");
+        await pat.waitFor();
+        const refused = card(page).locator('[data-id="refused"]:not(:empty)');
+        await page.route("**/people", (route) => route.abort());
+        await pat.locator("select").selectOption("admin");
+        await refused.waitFor();
+        await page.route("**/people/role", (route) => route.abort());
+        const cut = page.waitForEvent("requestfailed", (request) =>
+          request.url().endsWith("/people/role")
+        );
+        await pat.locator("select").selectOption("scheduler");
+        await cut;
+        await refused.waitFor();
+        assert.equal(await pat.locator("select").inputValue(), "admin");
+        await page.unroute("**/people");
+        assert.equal(await roleKept(page, "pat@example.org"), "admin");
+      },
+      // The browser's own lines: the read after each change, and the second change.
+      { at, allowed: [1, 2, 3].map(() => /ERR_FAILED/) }
+    ));
+
+  it("still offers Undo when its own try got no answer", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        await atSettings(page);
+        await added(page, "jo@example.org");
+        const jo = person(page, "jo@example.org");
+        await jo.waitFor();
+        await jo.locator('[data-id="remove"]').click();
+        await jo.waitFor({ state: "detached" });
+        await page.route("**/people/add", (route) => route.abort());
+        const undo = card(page).locator('[data-id="undo"]');
+        await undo.click();
+        await card(page).locator('[data-id="refused"]:not(:empty)').waitFor();
+        await page.unroute("**/people/add");
+        await undo.click({ timeout: 5000 });
+        await jo.waitFor();
+        assert.equal(await roleKept(page, "jo@example.org"), "scheduler");
+      },
+      { at, allowed: [/ERR_FAILED/] }
+    ));
+
   it("asks to sign in again when the sign-in has ended, then finishes", () =>
     chrome.walked(
       DESK,

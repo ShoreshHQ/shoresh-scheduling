@@ -218,6 +218,8 @@ function peopleCard(me: string): { card: HTMLElement; read: () => void } {
     who.id = `people-who-${one.email}`;
     const select = roles(one.role, "Role");
     select.setAttribute("aria-describedby", who.id);
+    // What the camp last said it keeps: the list may not be read again after a change.
+    let kept = one.role;
     select.addEventListener("change", () => {
       void change(
         "role",
@@ -225,7 +227,9 @@ function peopleCard(me: string): { card: HTMLElement; read: () => void } {
         `Updated ${one.email}`
       ).then((changed) => {
         if (changed === null) {
-          select.value = one.role;
+          select.value = kept;
+        } else {
+          kept = (changed.answer as { role: Role }).role;
         }
       });
     });
@@ -242,15 +246,22 @@ function peopleCard(me: string): { card: HTMLElement; read: () => void } {
           item.remove();
           // The role the camp took off, which another admin may have changed since this was read.
           const { role } = removed.answer as { role: Role };
-          undo.hidden = false;
-          undo.onclick = () => {
-            void change(
-              "add",
-              { email: one.email, role },
-              `Added ${one.email}`
-            );
+          const offerUndo = (): void => {
+            undo.hidden = false;
+            undo.onclick = () => {
+              void change(
+                "add",
+                { email: one.email, role },
+                `Added ${one.email}`
+              ).then((added) => {
+                if (added === null) {
+                  offerUndo();
+                }
+              });
+            };
+            undo.focus();
           };
-          undo.focus();
+          offerUndo();
         }
       );
     });
