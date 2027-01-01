@@ -145,6 +145,8 @@ interface Save<View> {
   readonly refused?: () => Promise<string | null>;
   /** Said when it is on screen. */
   readonly shown: (view: View) => string;
+  /** What it made isn't the run on screen, so reading that again doesn't show it. */
+  readonly showsAnotherRun?: true;
   /** The season's runs are others for it: read again. */
   readonly changesRuns: boolean;
   /** Told once they are. */
@@ -210,7 +212,19 @@ export function seatSaves<Info extends RunInfo, View extends SavedView<Info>>(
         isDone = true;
         history.clear();
         if (isHere()) {
+          const before = viewNow();
           await open.read(page.unshown);
+          const now = viewNow();
+          // Read again, these seats show what was done: said as an ordinary save is.
+          if (
+            save.showsAnotherRun !== true &&
+            now !== null &&
+            now !== before &&
+            now.run.id === run.id
+          ) {
+            page.says(save.shown(now));
+            return;
+          }
         }
       }
       const words = isDone
@@ -437,6 +451,7 @@ export function seatSaves<Info extends RunInfo, View extends SavedView<Info>>(
         notDone: `${p("Seats")} not reopened.`,
         whether: `a new version of ${name} was started`,
         ready: () => () => place.newVersion(id),
+        showsAnotherRun: true,
         shown: () =>
           `A new draft of these ${pIn("Seats")}, with the choices, locks and moves made by hand.`
       });

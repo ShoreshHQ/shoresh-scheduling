@@ -550,6 +550,11 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
         }
       );
       if (outcome !== "saved") {
+        // No answer, and the read found the week started: Start is gone from under the cursor
+        // (CORE-6.43).
+        if (sameWeek() && this.draft) {
+          this.focusGridAfterStart = true;
+        }
         return null;
       }
       if (ticket !== this.loadTicket && readTicket !== this.loadTicket) {

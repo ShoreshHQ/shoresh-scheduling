@@ -340,25 +340,43 @@ it("does nothing while no run is open", async () => {
 
 describe("CORE-6.25: a save the door kept and couldn't read back", () => {
   const unshown = { doneUnshown: true, cause: new Error("The read failed.") };
-  for (const [name, press, of] of [
-    ["Finalize", "finalize", "finalize"],
-    ["a new version", "newVersion", "newVersion"]
-  ] as const) {
-    it(`CORE-6.25: ${name} is said as done, and the seats are read again`, async () => {
-      const at = await onWeekOne();
-      void at.saves[press]();
-      at.news();
-      await at.next(of).reject(unshown);
-      await at.next("runs").answer([ONE, TWO]);
-      await at.next("run").answer(SAVED);
-      assert.deepEqual(
-        at.problems.map(({ words }) => words),
-        ["Done, not shown."]
-      );
-      assert.deepEqual(at.shown(), ["one", 5]);
-      assert.deepEqual(at.news().at(-1), ["ended", true]);
-    });
+  /** Done and unread, then the season's runs and the run read again. */
+  async function savedAndRead(
+    at: Awaited<ReturnType<typeof onWeekOne>>,
+    of: string
+  ): Promise<void> {
+    at.news();
+    await at.next(of).reject(unshown);
+    await at.next("runs").answer([ONE, TWO]);
+    await at.next("run").answer(SAVED);
+    assert.deepEqual(at.shown(), ["one", 5]);
   }
+  it("CORE-6.25: Finalize, read again, is said as an ordinary one: nothing says it couldn't be shown", async () => {
+    const at = await onWeekOne();
+    void at.saves.finalize();
+    await savedAndRead(at, "finalize");
+    assert.deepEqual(at.problems, []);
+    assert.deepEqual(at.news(), ["Finalized: Final · Jul 2.", ["ended", true]]);
+  });
+  it("CORE-6.25: Assign Seats, read again, says how many were placed", async () => {
+    const at = await onWeekOne();
+    void at.saves.assign();
+    await at.next("seats").answer(PLACED);
+    await savedAndRead(at, "assign");
+    assert.deepEqual(at.problems, []);
+    assert.deepEqual(at.news(), ["1 of 1 placed.", ["ended", true]]);
+  });
+  // The new draft isn't the run read again: the words stay that it couldn't be shown.
+  it("CORE-6.25: a new version is said as done and not shown, and the seats are read again", async () => {
+    const at = await onWeekOne();
+    void at.saves.newVersion();
+    await savedAndRead(at, "newVersion");
+    assert.deepEqual(
+      at.problems.map(({ words }) => words),
+      ["Done, not shown."]
+    );
+    assert.deepEqual(at.news().at(-1), ["ended", true]);
+  });
   it("CORE-6.25: the run can't be read again: the seats from before go, so nothing is offered on them again", async () => {
     const at = await onWeekOne();
     void at.saves.finalize();

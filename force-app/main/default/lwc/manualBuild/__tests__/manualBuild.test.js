@@ -167,6 +167,23 @@ describe("c-manual-build", () => {
     expect(focusedCellKey(element)).toBe("0-0");
   });
 
+  // The read after no answer finds the week started, so Start is gone from under the cursor.
+  it("CORE-6.43: a Start with no answer whose read again finds the week started puts focus on its first cell", async () => {
+    getDraft.mockResolvedValue(null);
+    startBlankWeek.mockRejectedValueOnce({
+      body: { message: "Disconnected or Canceled" }
+    });
+    const element = await render(READY);
+    getDraft.mockResolvedValue(draft());
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    q(element, '[data-id="start-week"]').click();
+    await flush();
+    await flush();
+    console.error.mockRestore();
+    expect(q(element, '[data-id="start-week"]')).toBeNull();
+    expect(focusedCellKey(element)).toBe("0-0");
+  });
+
   it("after a start, focus the director put somewhere else stays there", async () => {
     getDraft.mockResolvedValue(null);
     const started = later();

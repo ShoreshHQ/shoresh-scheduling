@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
 import type { RowChange } from "../../screens/records/setup.ts";
+import { OPEN } from "../../screens/records/slots.ts";
 import { campWithTimes } from "../app/camps.ts";
 import type { Door } from "../app/door/shared/calls.ts";
 import type { CampInTab } from "../app/door/shared/camp.ts";
@@ -646,6 +647,93 @@ describe("CORE-6.25: every call of the door, by what it does when it can't read 
     const { answer } = error as { answer?: { versionId?: unknown } };
     assert.equal(typeof answer?.versionId, "string");
   });
+  // The screen offers Undo only while the read again holds the revision the save answered.
+  for (const action of ["Rebuild", "StartOver"]) {
+    it(`CORE-6.25: the revision a ${action} answers unread is the one read again when nobody else wrote`, async () => {
+      const name = "GeneratedScheduleController.saveWeek";
+      const error = await failed(name, async () => {
+        const inputs = await buildScreen();
+        const days = inputs["days"] as {
+          items: { kind: string }[];
+          rows: string[];
+        }[];
+        // Start over sends the week with its activities taken out, set times kept.
+        const cleared = days.map((day) => ({
+          ...day,
+          rows: day.rows.map((row) => {
+            let isActivity = false;
+            return row
+              .split(",")
+              .map((cell) => {
+                // "^" carries on whatever the cell before it holds.
+                if (cell !== "^") {
+                  isActivity = day.items[Number(cell) - 1]?.kind === "A";
+                }
+                return isActivity ? OPEN : cell;
+              })
+              .join(",");
+          })
+        }));
+        return {
+          request: {
+            ...WEEK,
+            scheduleId: inputs["scheduleId"],
+            revision: inputs["revision"],
+            action,
+            option: 1,
+            days: action === "StartOver" ? cleared : days,
+            engineNotes: null
+          }
+        };
+      });
+      const { answer } = error as { answer?: { revision?: unknown } };
+      answerWith(doorOver(camp));
+      const read = await call("GeneratedScheduleController.getInputs", WEEK);
+      assert.equal(typeof answer?.revision, "string");
+      assert.equal(answer?.revision, read["revision"]);
+    });
+  }
+  // CORE-6.25: nothing was written, so a read that fails after is never said as done.
+  it("CORE-6.25: a special schedule edit refused whole, whose read back fails, is not told as done", async () => {
+    const name = "SpecialScheduleController.saveCells";
+    const setup = SAYS_DONE[name];
+    assert.ok(setup);
+    const sent = (await setup()) as {
+      edits: { runs: { before: string[] }[] }[];
+    };
+    const [run] = sent.edits[0]?.runs ?? [];
+    assert.ok(run);
+    // The cell is not what this person saw: someone else's change.
+    run.before = ["A:a1"];
+    let hasAnswered = false;
+    let reads = 0;
+    const before = camp.saves();
+    answerWith(
+      doorOver({
+        ...camp,
+        changeSetup: async (...args) => {
+          const followed = await camp.changeSetup(...args);
+          hasAnswered = true;
+          return followed;
+        },
+        setup: (...args) => {
+          if (!hasAnswered) {
+            return camp.setup(...args);
+          }
+          reads += 1;
+          return Promise.reject(new Error("The read failed."));
+        }
+      })
+    );
+    const error: unknown = await ask(name, sent).then(
+      () => assert.fail("it answered"),
+      (why: unknown) => why
+    );
+    assert.equal(reads, 1, "the schedule was not read back");
+    assert.equal(camp.saves(), before, "something was kept");
+    assert.ok(!isSaidDone(error), "said as done");
+  });
+
   it("CORE-6.25: an import kept and not read back says what it placed and left out", async () => {
     const name = "SpecialScheduleController.importPlan";
     const setup = SAYS_DONE[name];

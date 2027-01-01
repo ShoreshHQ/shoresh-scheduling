@@ -1360,17 +1360,28 @@ describe("c-generated-schedule", () => {
     );
   });
 
+  /** The week as a read finds it, at this revision. */
+  const readAt = (revision) => ({
+    ...camp({ ...SMALL, scheduleId: SCHEDULE }),
+    revision
+  });
+
   [
     ["Rebuild", "Rebuilt Week 1"],
     ["StartOver", "Started Week 1 over"]
-  ].forEach(([name, line]) =>
-    it(`CORE-6.44: a ${name} kept goes on from the read again, not the answer's own revision: Undo still offered`, async () => {
+  ].forEach(([name, line]) => {
+    it(`CORE-6.44: a ${name} kept, read again as it was saved, offers Undo of that revision`, async () => {
       const element = await render();
       await generate(element);
+      getInputs.mockResolvedValue(readAt("as-saved"));
       saveWeekOnServer.mockRejectedValueOnce({
         doneUnshown: true,
         cause: { body: { message: "Disconnected or Canceled" } },
-        answer: { scheduleId: "a0Xstale", revision: "stale", versionId: "v9" }
+        answer: {
+          scheduleId: SCHEDULE,
+          revision: "as-saved",
+          versionId: "v9"
+        }
       });
       action(element, name).click();
       await settle(element);
@@ -1378,6 +1389,51 @@ describe("c-generated-schedule", () => {
       expect(q(element, '[data-id="started-over"]').textContent).toContain(
         line
       );
+    });
+
+    // Someone else wrote between the save and the read again: Undo would lay the old week over it.
+    it(`CORE-6.44: a ${name} kept and then written over offers no Undo, and goes on from the week read again`, async () => {
+      const element = await render();
+      await generate(element);
+      getInputs.mockResolvedValue(readAt("theirs"));
+      saveWeekOnServer.mockRejectedValueOnce({
+        doneUnshown: true,
+        cause: { body: { message: "Disconnected or Canceled" } },
+        answer: { scheduleId: SCHEDULE, revision: "mine", versionId: "v9" }
+      });
+      action(element, name).click();
+      await settle(element);
+      expect(q(element, '[data-id="build-error"]')).toBeNull();
+      expect(q(element, '[data-id="started-over"]')).toBeNull();
+      saveWeekOnServer.mockImplementationOnce(keeping(savedAnswer(2)));
+      action(element, "TryAnother").click();
+      await settle(element);
+      expect(sent(2).revision).toBe("theirs");
+    });
+  });
+
+  ["Rebuild", "TryAnother", "StartOver"].forEach((name) =>
+    it(`CORE-6.43: a ${name} with no answer puts the cursor back on the Build menu, after the week is read again`, async () => {
+      const element = await render();
+      await generate(element);
+      saveWeekOnServer.mockRejectedValueOnce({
+        body: { message: "Disconnected or Canceled" }
+      });
+      getInputs.mockResolvedValue(readAt("as-was"));
+      const reads = getInputs.mock.calls.length;
+      jest.spyOn(console, "error").mockImplementation(() => {});
+      // A browser drops the cursor from a menu held while its work runs; jsdom keeps it there.
+      const away = document.createElement("button");
+      document.body.appendChild(away);
+      away.focus();
+      document.body.removeChild(away);
+      expect(editorRoot(element).activeElement).toBeNull();
+      action(element, name).click();
+      await settle(element);
+      await flush();
+      console.error.mockRestore();
+      expect(getInputs.mock.calls.length).toBe(reads + 1);
+      expect(editorRoot(element).activeElement).toBe(buildMenu(element));
     })
   );
 

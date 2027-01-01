@@ -346,6 +346,21 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
     if (this.focusOn && !this.publishDisabled) {
       this.focusBack();
     }
+    this.placeFocus();
+  }
+
+  /** This week still shown, with no build or Lock started since. */
+  isStill(week) {
+    return week === this.loadedFor && !this.busy && !this.locking;
+  }
+
+  /** Focus after a read that may have drawn already, so no redraw can be waited for. */
+  focusAfterRead(where) {
+    this.focusAfterRender = where;
+    Promise.resolve().then(() => this.placeFocus());
+  }
+
+  placeFocus() {
     if (!this.focusAfterRender) {
       return;
     }
@@ -1022,6 +1037,12 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
         }
       );
       if (!saved) {
+        // No answer, or done and not read: where the read that followed took the ticket, the
+        // finally below is passed over, so the same week's cursor goes back here (CORE-6.43).
+        if (ticket !== this.loadTicket && this.isStill(week)) {
+          this.showSavedOption();
+          this.focusAfterRead({ selector: this.focusAfterRun(action) });
+        }
         return;
       }
       // Done but not shown, then read again: a saved one, on the week its read showed.
@@ -1465,12 +1486,21 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
       },
       {
         saved: (result) => {
+          if (!reread || result === reread) {
+            answer = result;
+            return;
+          }
           // Read again: the week as read, with only what the save's own reply alone holds: the
-          // version kept first, for Undo.
-          answer =
-            reread && result !== reread
-              ? { ...reread, versionId: (result && result.versionId) || null }
-              : result;
+          // version kept first, for Undo. None when the week read isn't at the revision saved:
+          // someone wrote since, and Undo would lay the old week over theirs.
+          const isWrittenSince =
+            !!result &&
+            !!result.revision &&
+            result.revision !== reread.revision;
+          answer = {
+            ...reread,
+            versionId: (!isWrittenSince && result && result.versionId) || null
+          };
         },
         doneUnshown: async ({ error, read }) => {
           if (here()) {
@@ -1498,6 +1528,7 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
     }
     let ticket = this.loadTicket;
     const loaded = this.loaded;
+    const week = this.loadedFor;
     this.locking = true;
     this.error = null;
     this.errorFromRead = false;
@@ -1519,6 +1550,10 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
         ticket = result.reread;
       }
       if (ticket !== this.loadTicket) {
+        // No answer, or done and not read: the read that followed took the ticket (CORE-6.43).
+        if (!result && this.isStill(week)) {
+          this.focusAfterRead({ editMenu: true });
+        }
         return;
       }
       if (!result) {

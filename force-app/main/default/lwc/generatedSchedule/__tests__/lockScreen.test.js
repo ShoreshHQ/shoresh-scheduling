@@ -533,6 +533,21 @@ describe("locks on the Generated Schedule screen", () => {
     expect(sent.days[0].rows[0].split(",")[2]).not.toBe("");
   });
 
+  it("CORE-6.43: a Lock with no answer puts the cursor back on the Edit menu, after the week is read again", async () => {
+    const element = await render(savedWeek());
+    setLocksOnServer.mockRejectedValueOnce({
+      body: { message: "Disconnected or Canceled" }
+    });
+    const reads = getInputs.mock.calls.length;
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    await focusCell(element, "0-1");
+    await choose(element, "Lock Bunk 1 · Monday · Period 1");
+    await flush();
+    console.error.mockRestore();
+    expect(getInputs.mock.calls.length).toBe(reads + 1);
+    expect(editorRoot(element).activeElement).toBe(editMenu(element));
+  });
+
   it("after a Lock is saved, focus is back on the Edit menu", async () => {
     const element = await render(savedWeek());
     const after = savedWeek([[",1,,", ",,,"]]);
