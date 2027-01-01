@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 /**
- * `npm run ready`: before a push, runs here, once, everything this change can affect and this
- * computer can run, so GitHub confirms a change instead of finding out it is broken
- * (docs/ci-setup.md, "Ready before a push").
+ * `npm run ready`: runs here what this change can affect and this computer can run. A batch runs its
+ * quick part (--quick) before its push, and GitHub the whole (docs/ci-setup.md, "Run once").
  *
  * The change is what differs between origin/main and this commit; main must be merged in and the
  * tree clean. Each piece of work (a "unit": a test file, or a check) that passes is remembered
@@ -508,9 +507,14 @@ function stackBase(root, flag, main) {
   }
   const tree = git(root, "rev-parse", `${tip}^{tree}`);
   const record = readJson(path.join(recordDir(root), "pass", `${tree}.json`));
-  if (record.tree !== tree || !record.finished || record.version !== VERSION) {
+  if (
+    record.tree !== tree ||
+    !record.finished ||
+    record.version !== VERSION ||
+    record.quick
+  ) {
     return {
-      why: `the piece below, ${name}, has no passing run on its tip: run npm run ready there first`
+      why: `the piece below, ${name}, has no full passing run on its tip: run npm run ready there first`
     };
   }
   if (flag) git(root, "config", key, name);
@@ -1077,7 +1081,7 @@ function onlyGitHub(changed, filters) {
   }
   if (walked) {
     lines.push(
-      "the real screens' walk in GitHub's own Linux Chrome (nightly, when this record stands in for it)"
+      "the real screens' walk in GitHub's own Linux Chrome (nightly, when a full run's record stands in for it)"
     );
   }
   if (!filters.core || changed.some((f) => filters.core.test(f))) {
@@ -1325,7 +1329,7 @@ function refusal(root, { fetch = true } = {}) {
 
 const NO_LOCK = "the heavy lock wasn't got";
 const NOT_PROOF =
-  "NOT a proof for pushing (--piece): nothing is recorded; run npm run ready on the batch.";
+  "NOT a proof for pushing (--piece): nothing is recorded; run npm run ready -- --quick on the batch.";
 
 /** What a piece took the last time it passed here. */
 function lastTime(last) {
@@ -1466,7 +1470,10 @@ async function main(argv, root, make = context, work = pieces) {
   const failed = [];
   const notHere = [];
   const skipped = [];
-  const all = work(ctx).filter((p) => !quick || !p.heavy || p.quick);
+  const every = work(ctx);
+  const all = every.filter((p) => !quick || !p.heavy || p.quick);
+  for (const { kind } of every.filter((p) => !all.includes(p)))
+    notHere.push({ label: kind, why: "GitHub runs it", blocks: false });
   const proof = (piece) => piece.proof || piece.kind;
   const standing = (piece, units) =>
     unproved(units, {
@@ -1641,7 +1648,7 @@ async function main(argv, root, make = context, work = pieces) {
   if (planOnly) return 0;
   if (only && !failed.length && !notHere.some((n) => n.blocks)) {
     console.log(
-      "\nThat one passed. Now npm run ready, which records the commit."
+      "\nThat one passed. Now the run that records the commit: npm run ready -- --quick."
     );
     return 0;
   }
@@ -1674,6 +1681,7 @@ async function main(argv, root, make = context, work = pieces) {
     finished: new Date().toISOString(),
     passed: [...passed, ...already],
     parts,
+    ...(quick && { quick }),
     notChecked: notHere.map((n) => n.label),
     system: SYSTEM
   });

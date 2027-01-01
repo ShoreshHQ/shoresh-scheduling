@@ -984,9 +984,10 @@ describe("CI-13: when a pass is recorded", () => {
       `${git("rev-parse", "HEAD^{tree}")}.json`
     );
     const saved = JSON.parse(fs.readFileSync(file, "utf8"));
-    expect([saved.passed, saved.parts]).toEqual([
+    expect([saved.passed, saved.parts, saved.notChecked]).toEqual([
       ["cargo fmt", "cargo clippy"],
-      []
+      [],
+      ["walk", "cargo test"]
     ]);
   });
 
@@ -1559,6 +1560,11 @@ describe("CI-13: when a pass is recorded", () => {
     const before = drive("pass", "--base", "lower");
     expect(before.status).toBe(2);
     expect(before.stdout).toContain("run npm run ready there first");
+    // A quick run below leaves its long suites to GitHub, so nothing may stand on it.
+    git("switch", "-q", "lower");
+    expect(drive("pass", "--quick").status).toBe(0);
+    git("switch", "-q", "upper");
+    expect(drive("pass", "--base", "lower").status).toBe(2);
     git("switch", "-q", "lower");
     expect(drive("pass").status).toBe(0);
     git("switch", "-q", "upper");

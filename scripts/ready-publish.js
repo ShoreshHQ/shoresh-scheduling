@@ -7,7 +7,7 @@
  *                                the run the push starts finds the record
  *   npm run ready -- --publish   only the record, for a commit GitHub already has
  *
- * Refused (exit 2) without a full pass by this copy of ready, on these files and today's main.
+ * Refused (exit 2) without a pass by this copy of ready, on these files and today's main.
  *
  * After a quick run (`npm run ready -- --quick`) --push pushes the branch and sets no record, so
  * GitHub runs everything.
@@ -122,7 +122,9 @@ function main(flag, root, options) {
   if (unsaid) return refuse(unsaid);
   if (!answer.parts.length) {
     push(`${sha}:refs/heads/${branch}`);
-    console.log(`Pushed ${branch}: ${sha}. GitHub runs everything.`);
+    console.log(
+      `Pushed ${branch}: ${sha}. GitHub runs all that no earlier full pass of this commit covers.`
+    );
     return 0;
   }
 
