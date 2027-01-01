@@ -183,6 +183,12 @@ check GitHub would run for the change that this computer can, lists every failur
 reruns it, and takes its own turns on the Mac's lock. `--piece` picks what the change can affect, and is no
 proof for pushing.
 
+When a group fails, every quick group still runs, but no long one starts after it (`--keep-going` runs
+them all). After a fix to anything but words the suites run whole again, except that when only
+`__tests__/*.test.js` files were edited, a test that already passed stands unless it is one of them,
+names one, or is in `scripts/__tests__` or `jest/__tests__` (they read other files as text). A fix to a
+Worker test or a walk counts as any other change, and the engines' coverage reruns after every test edit.
+
 **Stacks** (`skills/helper-brief/helper-rules.md`). `npm run ready -- --base <branch>` checks only what
 is new above a piece that has a full pass on its tip (`--base main` clears it).
 

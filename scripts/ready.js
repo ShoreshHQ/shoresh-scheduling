@@ -7,7 +7,7 @@
  * The change is what differs between origin/main and this commit; main must be merged in and the
  * tree clean. Each piece of work (a "unit": a test file, or a check) that passes is remembered
  * with the tree it passed on, so it runs again only when something that can affect it has changed
- * since. The Worker's tests run all or none; when a change can't be placed, a whole suite runs.
+ * since. When a change can't be placed, a whole suite runs.
  *
  * Only a run where everything passed leaves the record the pre-push hook asks for
  * (scripts/pre-push-ready.js). Exit 0: recorded; 1: something failed or could not be run here;
@@ -17,6 +17,8 @@
  *   npm run ready -- --piece           a piece's quick run on this Mac: no weekly cost, only the
  *                                      Worker tests that name what changed; records no pass
  *   npm run ready -- --plan            only list it
+ *   npm run ready -- --keep-going      runs the long groups after a failure too (without it, a
+ *                                      failed group is finished and no long one starts after it)
  *   npm run ready -- --pr-body <file>  the pull request's text, for the old-name allowlist guard
  *   npm run ready -- --push            pushes this branch with its record, so GitHub runs only what
  *                                      this computer didn't (--publish: the record alone)
@@ -145,9 +147,36 @@ function jestUnits(changed, { root, tests, related }) {
   return picked;
 }
 
+/** An edited test file: never what tests share (data, fixtures, helpers, anything in jest/). */
+const TEST_FILE =
+  /^(?!jest\/)(?!(.*\/)?(data|fixtures|helpers)\/)(.*\/)?__tests__\/.*\.test\.js$/;
+/** These read other tests as text without naming them, so an edit to any test reaches them. */
+const READS_TESTS = /^(scripts|jest)\/__tests__\//;
+
+/** The files changed from one tree to another when all that did was edit test files, else null. */
+function editedTests(root, from, to) {
+  // Added, deleted or renamed is not an edit: its line doesn't start with M.
+  const files = git(root, "diff", "--name-status", "--no-renames", from, to)
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => (line.startsWith("M\t") ? line.slice(2) : ""));
+  return files.length && files.every((f) => TEST_FILE.test(f)) ? files : null;
+}
+
+/** Whether a test is one of the edited files, or names one. */
+function naming(edited, root) {
+  const names = edited.map((f) => path.basename(f, ".js"));
+  return (test) => {
+    if (edited.includes(test)) return true;
+    const text = read(path.join(root, test));
+    return names.some((n) => text.includes(n));
+  };
+}
+
 /**
- * The Worker's tests: all of them or none. Choosing files by what they import saved little and
- * missed moved files and files read as text. `filter` is CI's own: what the Worker's jobs run for.
+ * The Worker's tests a change needs: all of them or none. Choosing files by what they import saved
+ * little and missed moved files and files read as text. `filter` is CI's own: what the Worker's jobs
+ * run for.
  */
 function workerUnits(changed, { tests, filter }) {
   return new Set(changed.some((f) => !filter || filter.test(f)) ? tests : []);
@@ -528,6 +557,11 @@ function pieces(ctx) {
       all: () => new Set([kind]),
       ...more
     });
+  // `since(edited)`: what an edit to test files alone can change, of what has already passed.
+  const reached = (all) => (edited) => {
+    const named = naming(edited, root);
+    return new Set([...all()].filter((t) => READS_TESTS.test(t) || named(t)));
+  };
   const any = () => true;
   const npm = (name, more = []) => ["npm", ["run", "--silent", name, ...more]];
 
@@ -711,6 +745,7 @@ function pieces(ctx) {
       heavy: true,
       all,
       select,
+      since: reached(all),
       steps: (units) => [jest([...more, "--runTestsByPath", ...units])],
       passed: (units) => jestPassed(report, units, root)
     });
@@ -871,6 +906,7 @@ function pieces(ctx) {
     heavy: true,
     here: installed,
     all: () => ctx.allWorker(),
+    since: reached(() => ctx.allWorker()),
     select: (files) =>
       ctx.piece ? ctx.pieceWorkerUnits(files) : ctx.workerUnits(files),
     steps: () => fresh,
@@ -882,6 +918,7 @@ function pieces(ctx) {
     heavy: true,
     here: installed,
     all: () => ctx.everyWalk(),
+    since: reached(() => ctx.everyWalk()),
     // Before a push, all that GitHub would walk; for a piece, the walk tests it changed.
     select: (files) =>
       ctx.piece
@@ -975,7 +1012,8 @@ function pieces(ctx) {
       ]
     ]
   });
-  return list;
+  // Quick ones first: a failure ends the long ones, and every quick slip is said before any wait.
+  return list.sort((a, b) => Boolean(a.heavy) - Boolean(b.heavy));
 }
 
 /** What only GitHub (or the test org) can say about these files: never counted as passed. */
@@ -1253,7 +1291,7 @@ function lastTime(last) {
 }
 
 const PUBLISHING = ["--push", "--publish"];
-const FLAGS = ["--plan", "--piece", ...PUBLISHING];
+const FLAGS = ["--plan", "--piece", "--keep-going", ...PUBLISHING];
 const WITH_VALUE = ["--only", "--base", "--pr-body"];
 
 /** The first option it doesn't know, or null: a slip must not start the whole run. */
@@ -1284,6 +1322,7 @@ async function main(argv, root, make = context, work = pieces) {
     });
   }
   const planOnly = argv.includes("--plan");
+  const keepGoing = argv.includes("--keep-going");
   const value = (flag) => {
     const at = argv.indexOf(flag);
     return at >= 0 ? argv[at + 1] || "" : "";
@@ -1367,6 +1406,7 @@ async function main(argv, root, make = context, work = pieces) {
   const already = [];
   const failed = [];
   const notHere = [];
+  const skipped = [];
   const all = work(ctx);
   const proof = (piece) => piece.proof || piece.kind;
   const standing = (piece, units) =>
@@ -1374,8 +1414,15 @@ async function main(argv, root, make = context, work = pieces) {
       kind: proof(piece),
       tree,
       passes: readPasses(),
-      select: piece.select,
-      diff: (a, b) => diffNames(root, a, b)
+      // Since a pass only: what the change needs is worked out from main, above, in full.
+      select: ({ files, tests }) =>
+        tests && piece.since && !ctx.piece
+          ? piece.since(tests)
+          : piece.select(files),
+      diff: (a, b) => ({
+        files: diffNames(root, a, b),
+        tests: editedTests(root, a, b)
+      })
     });
   try {
     const chosen = only ? all.filter((p) => p.kind === only) : all;
@@ -1451,6 +1498,10 @@ async function main(argv, root, make = context, work = pieces) {
       const todo = left();
       if (!todo.length) {
         already.push(label(todo));
+      } else if (piece.heavy && failed.length && !keepGoing) {
+        // Someone is waiting to hear: no long group starts, and the turn is let go.
+        skipped.push(label(todo));
+        release();
       } else if (piece.heavy && refused) {
         notHere.push({ label: label(todo), why: NO_LOCK, blocks: true });
       } else {
@@ -1464,6 +1515,12 @@ async function main(argv, root, make = context, work = pieces) {
         const { ok, passed: good } = await runPiece(piece, todo, sh);
         if (!unchanged()) {
           failed.push(`${label(todo)}: the tree changed while it ran`);
+          for (const rest of doing.slice(at + 1))
+            notHere.push({
+              label: rest.name(rest.left()),
+              why: "the tree had changed",
+              blocks: true
+            });
           break;
         }
         const units = readPasses();
@@ -1504,6 +1561,10 @@ async function main(argv, root, make = context, work = pieces) {
   list(
     "FAILED (fix all of them, then rerun; each line's command reruns one)",
     failed
+  );
+  list(
+    "Not run, as something above failed (--keep-going runs them all)",
+    skipped
   );
   list(
     "Not checked here",
@@ -1571,6 +1632,7 @@ if (require.main === module) {
 module.exports = {
   VERSION,
   jestUnits,
+  editedTests,
   workerUnits,
   pieceWorkerUnits,
   staleInstall,

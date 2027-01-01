@@ -61,7 +61,8 @@ Greg, 2026-12-30: each check runs once, and nothing goes to GitHub that could fa
 - Your piece stays a branch on this Mac; only a batch is pushed. The one exception: a throwaway wip/ branch for the single GitHub walk a piece may have
   after passing here (`skills/walk-the-screens`). Current `main` merged in and everything committed,
   check it with `npm run ready -- --piece`. Run a walk it names for your screen here.
-- After three rounds on the same failure, stop patching and find the cause.
+- It starts no long group after one fails (`--keep-going` runs them all). After three rounds on the
+  same failure, stop patching and find the cause.
 - Never `git push --no-verify`.
 - On a branch stacked on another, a clash in a file you didn't touch belongs to the branch below:
   take neither side whole, get that branch's own merge (2026-12-24: taking main's whole `ci.yml`,
