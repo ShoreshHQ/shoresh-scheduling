@@ -163,6 +163,7 @@ const LIMITS = {
     ["allow", keys]
   ],
   "scripts/lwc-file-size.js": [["ceiling", fileSize]],
+  "scripts/pace.json": [["ceiling", json]],
   "scripts/style-drift-lists.json": [
     ["allow", styleLists],
     ["allow", keys]
@@ -170,6 +171,7 @@ const LIMITS = {
   "scripts/wording-exceptions.json": [["allow", entries]],
   "scripts/wording-spoken.json": [["allow", entries]],
   "scripts/system-mode-sites.json": [["allow", json]],
+  "scripts/template-classes.json": [["allow", keys]],
   "code-analyzer.yml": [
     ["allow", analyzerExceptions],
     ["same", analyzerSettings]

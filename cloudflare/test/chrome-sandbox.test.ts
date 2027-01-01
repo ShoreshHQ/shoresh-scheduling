@@ -1,4 +1,4 @@
-// CI-15: the cloud machine runs as root, where Chrome starts only without its sandbox. Nowhere
+// On Linux as root, Chrome starts only without its sandbox. Nowhere
 // else: not on the Mac, not on GitHub's runners (Linux, not root).
 import assert from "node:assert/strict";
 import {
@@ -50,7 +50,7 @@ for (const [name, platform, uid, isBare] of [
   ["the Mac", "darwin", 501, false],
   ["the Mac, even as root", "darwin", 0, false],
   ["Linux, not root (GitHub's runners)", "linux", 1001, false],
-  ["Linux as root (the cloud machine)", "linux", 0, true]
+  ["Linux as root", "linux", 0, true]
 ] as const) {
   void test(`CI-15: Chrome's sandbox on ${name}`, async () => {
     const args = await startedWith(platform, uid);

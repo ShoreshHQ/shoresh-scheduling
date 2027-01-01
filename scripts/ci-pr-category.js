@@ -7,14 +7,20 @@
  *             those, so the check deploys to prove the source deploys, and runs no Apex tests.
  *             Except the screens in MIRRORED_SCREENS, whose rules Apex repeats, and the shared
  *             examples in APEX_READ_RESOURCES, which Apex tests read: those are `full`.
- * - `full`:   anything else (Apex, objects, fields, permission sets, CI, scripts, project
- *             config, or any path not listed below): deploy and every Apex test, as on main.
+ * - `full`:   anything else (Apex, objects, fields, permission sets, the org job's own files,
+ *             project config, or any path not listed below): deploy, and the Apex tests
+ *             ci-apex-tests.js picks, every one when in doubt.
  * When in doubt it says `full`: an unknown path, an empty file list, or a failed `git diff`.
  *
  * Usage: node scripts/ci-pr-category.js <base-ref>
  * Prints `category=<docs|screen|full>` and `reason=<...>` lines (for $GITHUB_OUTPUT).
  */
 const { execFileSync } = require("child_process");
+
+// The scripts the org job runs or is judged by, said once for both lists below (a test follows what
+// the job loads).
+const ORG_SCRIPTS =
+  "(build-connect|run-apex-tests|ci-busy|ci-apex-tests|ci-pr-category|ci-once|apex-coverage-floors(-guard)?)\\.";
 
 // Paths CI never deploys and the org check never runs. They only affect the
 // "LWC Jest and Code Analyzer" and Mac checks, which always run.
@@ -45,9 +51,12 @@ const NO_ORG_EFFECT = [
   // named here, ci-org.yml first of all, stays full.
   /^package(-lock)?\.json$/,
   /^\.github\/(dependabot|workflows\/(ci|ci-mac|ci-mac-retry|engine-proof|machine-mistakes|walk-screens))\.yml$/,
-  /^scripts\/(engine-[^/]+|old-name[^/]*|ci-mac-retry\.js|machine-mistakes\.mjs)$/,
-  /^scripts\/__tests__\//,
-  /^(NOTICE|\.gitignore|\.gitleaksignore|\.prettierrc|\.prettierignore|eslint\.config\.js|code-analyzer\.yml|jest\.(config|namespaced\.config|harvest\.config|differential\.config)\.js)$/
+  new RegExp(`^scripts/(?!${ORG_SCRIPTS})`),
+  // Tests of the screens and the connector: .forceignore and the connector's build leave them out.
+  /^force-app\/main\/default\/lwc\/\w+\/__tests__\//,
+  /^connect\/__tests__\//,
+  /^\.github\/pull_request_template\.md$/,
+  /^(NOTICE|LICENSE|\.gitignore|\.gitleaksignore|\.gitleaks\.toml|\.prettierrc|\.prettierignore|eslint\.config\.js|code-analyzer\.yml|jest\.(config|full\.config|namespaced\.config|harvest\.config|differential\.config)\.js)$/
 ];
 
 // Metadata no Apex test can read: LWC bundles (their Jest tests live in __tests__, which
@@ -55,9 +64,8 @@ const NO_ORG_EFFECT = [
 const SCREEN_ONLY = [
   /^force-app\/main\/default\/lwc\//,
   /^force-app\/main\/default\/staticresources\//,
-  // The connector's version, which the Connector static resource carries (connect/extension/
-  // version.json, and the manifest it is built with): the copy itself is built at deploy time.
-  /^connect\/extension\//
+  // The connector and its version: only the Connector static resource, built at deploy time.
+  /^connect\//
 ];
 
 // Screens whose rules the Agent* Apex classes repeat word for word, promising to act as the screen
@@ -99,6 +107,31 @@ const APEX_READ_PATHS = APEX_READ_RESOURCES.map(
   (name) => new RegExp(`^force-app/main/default/staticresources/${name}[./]`)
 );
 
+// What Salesforce does see, or the org job runs or is judged by. Anything in no list here is in doubt
+// and runs everything; `--unplaced` (npm run lint) refuses such a file, so a new folder or script is
+// placed when it is added (one left in doubt costs every batch it is in an hour: 2026-12-24 to 2027-01-01).
+const SEEN = [
+  /^force-app\//,
+  /^config\//,
+  /^(\.forceignore|sfdx-project\.json)$/,
+  /^\.github\/workflows\/ci-org\.yml$/,
+  new RegExp(`^scripts/${ORG_SCRIPTS}`)
+];
+
+const unplaced = (files) =>
+  files.filter(
+    (f) => ![...NO_ORG_EFFECT, ...SCREEN_ONLY, ...SEEN].some((r) => r.test(f))
+  );
+
+const unseen = (f) => NO_ORG_EFFECT.some((r) => r.test(f));
+
+/** Whether an Apex test could tell that this file changed. */
+const seenByApex = (f) =>
+  !unseen(f) &&
+  (MIRRORED_PATHS.some((r) => r.test(f)) ||
+    APEX_READ_PATHS.some((r) => r.test(f)) ||
+    !SCREEN_ONLY.some((r) => r.test(f)));
+
 function categorize(files) {
   if (files.length === 0) {
     return {
@@ -106,13 +139,7 @@ function categorize(files) {
       reason: "no changed files found, so running everything"
     };
   }
-  const other = files.filter(
-    (f) =>
-      MIRRORED_PATHS.some((r) => r.test(f)) ||
-      APEX_READ_PATHS.some((r) => r.test(f)) ||
-      (!NO_ORG_EFFECT.some((r) => r.test(f)) &&
-        !SCREEN_ONLY.some((r) => r.test(f)))
-  );
+  const other = files.filter(seenByApex);
   if (other.length > 0) {
     const shown =
       other.slice(0, 5).join(", ") +
@@ -122,7 +149,7 @@ function categorize(files) {
       reason: `changes that can affect Apex tests: ${shown}`
     };
   }
-  const screens = files.filter((f) => SCREEN_ONLY.some((r) => r.test(f)));
+  const screens = files.filter((f) => !unseen(f));
   if (screens.length > 0) {
     return {
       category: "screen",
@@ -145,7 +172,21 @@ function changedFiles(baseRef) {
   return out.split("\n").filter(Boolean);
 }
 
-if (require.main === module) {
+if (require.main === module && process.argv[2] === "--unplaced") {
+  const files = execFileSync("git", ["ls-files", "-z"], {
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024
+  });
+  const found = unplaced(files.split("\0").filter(Boolean));
+  for (const file of found)
+    console.log(
+      `${file}: does Salesforce see it? Add it to NO_ORG_EFFECT or SEEN in scripts/ci-pr-category.js.`
+    );
+  console.log(
+    `Salesforce's view check ${found.length ? `failed: ${found.length} file(s) in doubt` : "passed: every file has its place"}.`
+  );
+  process.exitCode = found.length ? 1 : 0;
+} else if (require.main === module) {
   let result;
   try {
     result = categorize(changedFiles(process.argv[2]));
@@ -159,4 +200,10 @@ if (require.main === module) {
   console.log(`reason=${result.reason.replace(/[\r\n]/g, " ")}`);
 }
 
-module.exports = { categorize, MIRRORED_SCREENS, APEX_READ_RESOURCES };
+module.exports = {
+  categorize,
+  seenByApex,
+  unplaced,
+  MIRRORED_SCREENS,
+  APEX_READ_RESOURCES
+};

@@ -33,6 +33,8 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Changed
 
+- A large camp on its own site, which is not online yet, opens and saves faster: electives' seats and choices come
+  when a screen shows them (2027-01-01).
 - The schedule screens open with the left menu folded to icons, so the grid has more room: Roots,
   Camp, Activities & Events, then each schedule screen, the one shown raised, each named on hover.
   The arrow at its foot opens the full menu; setup screens open with it full, as before. When the

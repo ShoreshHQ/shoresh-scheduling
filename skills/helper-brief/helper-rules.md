@@ -53,7 +53,7 @@ Your brief says what to do; this says how. `VENTURE-RULES.md` and `CLAUDE.md` st
 
 ## Checking a piece
 
-Greg, 2026-12-30: each check runs once, and nothing goes to GitHub that could fail there.
+Each check runs once (Greg, 2026-12-30): yours here, the whole run on GitHub, for the batch (Greg, 2027-01-01).
 
 - Your piece stays a branch on this Mac; only a batch is pushed. The one exception: a throwaway wip/ branch for the single GitHub walk a piece may have
   after passing here (`skills/walk-the-screens`). Current `main` merged in and everything committed,
@@ -89,14 +89,13 @@ A slip seen twice gets a row; the middle column says what refuses it, and a row 
 - Stacks, instead of joining pieces at the end: a piece may start from the tip of a finished,
   unmerged piece instead of `main`. Each is reviewed alone, on its diff against the piece below.
   Independent pieces still run side by side and join the stack when finished. At most four unmerged
-  pieces in a stack. The coordinator runs the full `npm run ready` on the top, pushes it as the batch
+  pieces in a stack. The coordinator runs `npm run ready -- --quick` on the top, pushes it as the batch
   with `npm run ready -- --push` and opens one pull request there: the one full run.
 - After opening it, run `skills/helper-brief/wait-for-run.sh <pr number> <full sha>` in the
   background: it wakes you when every check on that commit has finished.
 - A check failed: read every failed job first. An org check that says its tests were put off
-  (`later`) is red until its batch: leave it. A real failure means `ready` missed something: fix
-  them all together, get `ready` to pass, push once, and teach `scripts/ready.js` that kind of failure
-  where it can be taught. GitHub's own fault or a timing flake, with no code to change (a Mac job
+  (`later`) is red until its batch: leave it. A real failure: fix them all together, run the tests that failed
+  here, then `npm run ready -- --quick`, and push once. GitHub's own fault or a timing flake, with no code to change (a Mac job
   cancelled with no steps is GitHub's shortage): rerun only the failed jobs on the same commit
   (`gh run rerun <id> --failed`), and record the flake.
 - No comments on any pull request (`VENTURE-RULES.md`): what a reader needs goes in its description.

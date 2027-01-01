@@ -17,14 +17,14 @@ deploys to the existing test org instead of creating one.
 The "Scratch org deploy and Apex tests" check logs in to the test org with the encrypted secret
 `SFDX_AUTH_URL_CI`, deploys, and runs the Apex tests needed, but only for a `batch/` pull request,
 the nightly run on main and a run started by hand (all below). One check at a time, so two
-pull requests never deploy over each other. Tests run one class at a time (see below). Because
+pull requests never deploy over each other. The tests run in the org's own queue (see below). Because
 the test org is also used by hand, the
 deploy ignores change-tracking conflicts: the repository is always what should end up in the org.
 
 ### Salesforce changes go in as batches (Greg, 2026-11-24 and 2026-12-24)
 
 Only a pull request from a `batch/` branch uses the test org, and every change goes in through one,
-docs-only ones too (Greg, 2026-12-30: "nothing goes to github that could fail"). Any other pull
+docs-only ones too (Greg, 2026-12-30). Any other pull
 request's org check never touches the org and says `docs`, green (nothing the org sees changed), or
 `later`, red, since its tests were put off (the org would see it, or it is stacked on another branch).
 
@@ -51,8 +51,7 @@ How the coordinator puts a batch in:
    Any other clash: leave that change out and send it back to its track.
 3. Add the batch's line to `CHANGELOG.md` under Unreleased (Added, Changed, Fixed or Security):
    what changed, in a camp director's words, with the date and the batch number. A batch of only
-   CI, tests or docs a director never sees adds none. Run `npm run ready`, push with `npm run ready -- --push`
-   (rule CI-15), then open a pull request from the batch branch to main listing each change in it. Copy in every line their descriptions or reports hold for a
+   CI, tests or docs a director never sees adds none. Run `npm run ready -- --quick`, push with `npm run ready -- --push`, then open a pull request from the batch branch to main listing each change in it. Copy in every line their descriptions or reports hold for a
    check ("Old-name allowlist widened: ...", "Limit loosened: ...", "Stops recurrence: ..."): it reads the batch's own (#892 lost a round to this). It runs every check, the test org included, judged against main as above.
 4. Green: merge the batch pull request with a merge commit, never squash
    (`gh pr merge <n> --merge --admin --match-head-commit <sha>`). main's ruleset (P1) refuses an
@@ -72,7 +71,8 @@ at a time.
 `scripts/ci-pr-category.js` picks `docs`, `screen` (deploy, no Apex tests), `full` or `reused`
 (CI-14), and outside a `batch/` branch `screen` and `full` become `later` (red, put off).
 `scripts/ci-apex-tests.js` picks which Apex classes a `full` pull request runs; both headers say how,
-the check's summary says which it chose and why, and in doubt it runs everything.
+the check's summary says which it chose and why, and in doubt it runs everything. Our own scripts count
+only when the org job runs them (Greg, 2027-01-01: a batch spent an hour there for nine the org never sees).
 The org job installs the npm packages only to build the connector's copy.
 
 ### The nightly full run on main (the safety net)
@@ -90,9 +90,7 @@ waits its turn for the test org like any pull request, and tests `main` as it is
 comes, not as it was when the run was created (below, rule CI-8).
 
 A failed nightly run shows as a red run in the repository's **Actions** tab (filter by event
-"schedule"); GitHub also emails whoever last changed the schedule. The coordinator session
-checks the latest nightly run of all three workflows each morning:
-`gh run list --repo ShoreshHQ/shoresh-scheduling --event schedule --limit 3`.
+"schedule"), and no batch is pushed meanwhile (`scripts/pace.js`).
 
 To start a full run by hand (for example right after a risky merge): **Actions** tab → **Salesforce test org** →
 **Run workflow** → branch `main` → **Run workflow**, or
@@ -155,8 +153,8 @@ so review reads every workflow change.
 | CI-11 | The Mac checks MUST run in `ci-mac.yml`, with the same steps and triggers as the other systems' in `ci.yml`, and both MUST pass before a merge. `ci-mac-retry.yml` MAY rerun only a run whose every failed job GitHub never started (cancelled, no runner, no steps, and GitHub's note that no runner took it), at most three times, and never one a newer run replaced (2026-12-24: 117 attempts in a week stalled this way, and each rerun waited for the whole workflow).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | CI-12 | A push to main MAY skip a workflow's jobs only when a passing `pull_request` run of that workflow, from this repository, with no job skipped but those a record stands in for (CI-15), tested the pushed commit's tree (failed jobs run again on the same commit count once every job has passed); any doubt, a direct push, a nightly or a by-hand run runs everything (Greg, 2026-12-30: each check once).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | `scripts/ci-once.js`                                                                                                                | `scripts/__tests__/ci-once.test.js`                                                                                      |
 | CI-14 | The org check MAY pass without the org on a new commit only when the same pull request's earlier successful run deployed and ran every Apex test class on files differing from these only by `ci-pr-category.js`'s `docs`, under the same `ci-org.yml`; it MUST name that run and commit; any doubt runs everything.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | `scripts/ci-once.js` (base branch's copy)                                                                                           | `scripts/__tests__/ci-once.test.js`                                                                                      |
-| CI-15 | GitHub MAY leave out a job on a pull request to main, or on its merge, only when a commit status on the head commit ("Checked before the push") says a full `npm run ready` passed whole every check that job makes, on the tested commit's tree and the main it is merged into. It MUST be set by a person who can write here, on a pull request from this repository that changes only product code, its tests and words (`trusted` in `scripts/ready-record.js`; anything else may decide how checks run). Any doubt, an unanswered question, a run started again by hand, a nightly or a by-hand run runs everything. A cloud machine's pass MUST be read as data, be of HEAD's files, today's main and the same `ready`, and name no Mac part (who can write here could forge it too). Every job and step MUST be in the one list, as covered or as staying.                                                                                                                                                                                                                                                                                     | `scripts/ci-once.js` and `scripts/ready-record.js` (main's copy), `scripts/ready-publish.js`                                        | `scripts/__tests__/ci-once.test.js`, `scripts/__tests__/ready-record.test.js`, `scripts/__tests__/ready-publish.test.js` |
-| CI-13 | A branch other than `wip/` SHOULD be pushed only with a recorded `npm run ready` pass for the commit's tree with `main` in it; `ready` MUST record one only after everything it picked passed (here, or on a cloud machine whose record `--from-cloud` took), and MUST NOT count what only GitHub can check as passed.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | `scripts/ready.js`, `scripts/pre-push-ready.js` (once installed)                                                                    | `scripts/__tests__/ready.test.js`, `scripts/__tests__/pre-push-ready.test.js`                                            |
+| CI-15 | GitHub MAY leave out a job on a pull request to main, or on its merge, only when a commit status on the head commit ("Checked before the push") says a full `npm run ready` passed whole every check that job makes, on the tested commit's tree and the main it is merged into. It MUST be set by a person who can write here, on a pull request from this repository that changes only product code, its tests and words (`trusted` in `scripts/ready-record.js`; anything else may decide how checks run). Any doubt, an unanswered question, a run started again by hand, a nightly or a by-hand run runs everything. Every job and step MUST be in the one list, as covered or as staying.                                                                                                                                                                                                                                                                                                                                                                                                                                                       | `scripts/ci-once.js` and `scripts/ready-record.js` (main's copy), `scripts/ready-publish.js`                                        | `scripts/__tests__/ci-once.test.js`, `scripts/__tests__/ready-record.test.js`, `scripts/__tests__/ready-publish.test.js` |
+| CI-13 | A branch other than `wip/` SHOULD be pushed only with a recorded `npm run ready` pass, `--quick` for a batch, for the commit's tree with `main` in it; `ready` MUST record one only after everything it picked passed, and MUST NOT count what only GitHub can check as passed.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | `scripts/ready.js`, `scripts/pre-push-ready.js` (once installed)                                                                    | `scripts/__tests__/ready.test.js`, `scripts/__tests__/pre-push-ready.test.js`                                            |
 
 ## Run once: what isn't tested twice (Greg, 2026-12-30)
 
@@ -178,20 +176,13 @@ the summary check says for each job which record it stood on. "Re-run all jobs" 
 Only the nightly run sees the rest under Linux, its Chrome, Node 22 and a clean download. A person who
 can write here could set a false status by hand, as they could edit a workflow; the nightly run would tell.
 
-**Ready on a cloud machine (Greg, 2026-12-31).** The full run can leave the shared Mac. `npm run ready
--- --to-cloud` pushes the commit to `wip/check-<12 of its sha>`; `scripts/cloud-ready.js` checks it
-there (Linux) and, only on a full pass, pushes its record to `wip/pass-<12>`; `npm run ready --
---from-cloud` keeps that record as this Mac's own, if it is of HEAD's files, today's main and this
-`ready`, and deletes the check's branches. A run that fails leaves `wip/fail-<12>` holding its report's
-first line, so watch for that branch holding text as well as for the pass (a later run of the commit empties it). `--push` then works as ever; GitHub runs the Mac jobs, which
-Linux can't claim. The checks that read the pull request's text run on the Mac, in seconds, before
-`--to-cloud` and `--push` (give `--pr-body <file>` when one asks); `--to-cloud` sends it along, and it
-is public from that moment. The machine needs Node 22, rustup, Java (for Code Analyzer), Google Chrome
-at `/opt/google/chrome/chrome` and `/usr/bin/google-chrome`, and leave to push `wip/` branches;
-`start` refuses unless both Chromes launch, Java 11 or newer answers and the pinned Rust builds for
-the web, and a run is ended after 3 hours. A run the machine's own restart stopped goes on at the next `status`, three times at most, keeping what `ready` had proved, once the stopped run's own processes are gone. As root on Linux, Chrome runs without its sandbox, and wakes no sleeping tab: `tab-walk.test.ts` is listed as not checked there, so GitHub walks every screen itself. Anyone who can write here could forge that branch, as they could set the status.
+**A batch's full run is GitHub's (Greg, 2027-01-01: "GitHub only, with quick checks here first").** Each
+piece passed its own tests here. On the joined batch `npm run ready -- --quick` runs the types, the lints and
+the checks of seconds; `--push` then sends the branch without a status, so GitHub runs everything, once.
+Nothing merges until it all passes. The checks that read the pull request's text run before `--push` (give
+`--pr-body <file>` when one asks).
 
-**`npm run ready`** (`scripts/ready.js`; its header has the options) runs whole, before a push, every
+**`npm run ready`** (`scripts/ready.js`; its header has the options), without an option, runs whole every
 check GitHub would run for the change that this computer can, lists every failure with the command that
 reruns it, and takes its own turns on the Mac's lock. `--piece` picks what the change can affect, and is no
 proof for pushing.
@@ -201,6 +192,11 @@ them all). After a fix to anything but words the suites run whole again, except 
 `__tests__/*.test.js` files were edited, a test that already passed stands unless it is one of them,
 names one, or is in `scripts/__tests__` or `jest/__tests__` (they read other files as text). A fix to a
 Worker test or a walk counts as any other change, and the engines' coverage reruns after every test edit.
+
+**Kept fast (Greg, 2027-01-01: "How can we enforce this so drifting doesn't happen?").** `--push` refuses a
+batch while the last three took longer than `scripts/pace.json` allows, while it allows far more than they
+take now, or while main's nightly run is red (`scripts/pace.js`), and
+lint refuses a file nobody has said Salesforce sees or doesn't (`scripts/ci-pr-category.js --unplaced`).
 
 **Stacks** (`skills/helper-brief/helper-rules.md`). `npm run ready -- --base <branch>` checks only what
 is new above a piece that has a full pass on its tip (`--base main` clears it).
@@ -247,7 +243,7 @@ form (`ownTags` in `scripts/org-namespace.js`: `:is(c-menu, herecomesthe-menu)`)
 
 ## Checks that catch org-only mistakes early (in "LWC Jest and Code Analyzer")
 
-The test org is shared and a full run takes 45 to 65 minutes, so these checks catch, with no org,
+The test org is shared and a full run takes about 15 minutes, so these checks catch, with no org,
 mistakes that used to show up only there or at AppExchange security review:
 
 - **AppExchange security-review rules.** The Code Analyzer step runs `Recommended` plus the scan
@@ -335,13 +331,11 @@ desktop differential's camps 101-400, the search proof check 51-150, properties 
 61-200 and the ported spare-cell options 26-100. CI runs the first, smaller sample of the same
 seeds. Run the full sweep before changing the engine (docs/engine/protocol.md).
 
-## Long checks in parts ("LWC Jest", "Cloudflare Worker, run locally")
+## Long checks in parts ("LWC Jest", "Cloudflare Worker, run locally", "Real screens")
 
-The two longest checks run in parts side by side; the job with the old name gathers them and fails
-unless every test file ran once and every part passed (`scripts/ci-split.js`, whose header says how).
-When the parts drift apart, refresh `scripts/ci-test-times.json`: download the parts' `ran.json` files
-(`gh run download <run> --pattern 'jest-part-*' --dir parts`, and `'cloudflare-part-*'`) and run
-`node scripts/ci-split.js times jest parts`, then the same for `cloudflare`.
+The longest checks run in parts side by side; a gathering job fails unless every test file ran once and
+every part passed (`scripts/ci-split.js`, whose header says how). The files are shared out by what each
+took in the last nightly run.
 
 ## The AI connector on macOS, Windows and Linux ("Connector on ...")
 
@@ -412,7 +406,7 @@ bare file in Node with no imports (as a Salesforce screen and a Cloudflare Worke
 the rulebook's cell, at-camp and seat cases and one whole week case through it, and keeps the file as the run's `engine-wasm`
 artifact. Cargo's downloads and build are cached per system.
 
-They run only when the change touches `core/`, `rulebook/`, `cloudflare/`, `screens/`, the Salesforce week screens the page is held to, `scripts/engine-wasm-check.mjs`, the files that split and prove the long checks (`scripts/ci-split.js`,
+They run only when the change touches `core/`, `rulebook/`, `jest/`, `cloudflare/`, `screens/`, the Salesforce week screens the page is held to, `scripts/engine-wasm-check.mjs`, the files that split and prove the long checks (`scripts/ci-split.js`,
 `ci-node-test-reporter.mjs`, `ci-test-times.json`, `ci-coverage-merge.js`) or
 these checks' workflows ("Which core checks this change needs"), and always on main, nightly and by hand.
 All but the Mac one, a check of its own (rule CI-11), count in "LWC Jest and Code Analyzer", which passes a skipped core job only when
@@ -444,7 +438,7 @@ it in the machine's own Chrome by mouse and by keyboard alone: rename a group, g
 week, reload. It passes only if the browser complains of nothing, under the page's own strict policy.
 The build itself stops when Salesforce's engine no longer has the three lines it swaps, or when a
 part of others' work has no licence to ship. Each test file, and the job, has a time limit. The
-test files are shared among three machines at once (`WALK_PART`), and the pictures are the run's
+test files are shared among three machines at once (above), and the pictures are the run's
 `real-screens-pictures-1` to `-3`. It runs when the core jobs do and also when
 any screen (`lwc/`), static resource or other file the walk reads changes ("Whether this change needs the real screens' walk"), and counts in "LWC Jest and Code Analyzer".
 Its steps are in `.github/workflows/walk-screens.yml`; when a piece may start it alone is in
@@ -472,11 +466,11 @@ adds a program card and deletes it again. Each run first deletes what an earlier
 deleted after, and Import choices from Elective seats' Build menu; `--only electives` runs just that step, `--only lists` just Import a list on Groups, Programs and Electives, `--only seats` just Elective Seats, `--only roots` just Roots' axe check and the season form with its date pickers, and `--only publish` just Manual Build opened and started, then Publish and Unpublish. `--headed` shows the browser; screenshots of failures go to a temporary folder
 (`--shots <dir>` to choose).
 
-## Running Apex tests: one class at a time
+## Running Apex tests: the org's queue
 
 Run Apex tests with `npm run test:apex` (`node scripts/run-apex-tests.mjs`; add
-`-- --target-org shoresh-test` when the test org is not your default org). It runs each test
-class on its own, directly (synchronously), and prints one line per class, a summary, and the
+`-- --target-org shoresh-test` when the test org is not your default org). It runs the
+classes through the org's own queue, about ten side by side, and prints one line per class, a summary, and the
 coverage of each of this repository's classes and triggers, lowest first, and of all of them.
 The check fails below 75% in all, or below 90% in any one class. The classes that were under 90%
 when that check came in (2026-11-25) are pinned at their coverage then in
@@ -486,13 +480,16 @@ be raised, and a pull request that lowers a floor or adds a class fails (rule CI
 uses the same script. Add `--class-names A,B` to run only those classes (coverage is
 then shown, not required).
 
-Why: a queued run (`sf apex run test --test-level RunLocalTests`) counts every test class
-against the test org's **daily allowance of 500 queued test classes** (a rolling 24 hours).
-CI and every working session share the one test org, so on 2026-10-16 a busy day used it up,
-and every queued run then failed at once with "UNKNOWN_EXCEPTION" before any test started.
-Direct single-class runs do not count against that allowance. **Never queue a full
-`RunLocalTests` run in the test org.** To see what is left:
-`sf org list limits --target-org shoresh-test` (`DailyAsyncApexTests`).
+Run one at a time, the 261 classes took 62 minutes; in the queue, 8 (2027-01-01). Queued classes count
+against a rolling 24 hours' allowance, 20 times the org's test classes and never under 500 (6,060 on
+2027-01-01, about 23 whole runs; `sf org list limits --target-org shoresh-test`, `DailyAsyncApexTests`).
+The script reads it first; with too little left it runs each class directly, one at a time, which
+doesn't count. Two direct runs can't go side by side: the org refuses the second (`ORG_ADMIN_LOCKED`).
+
+A class with a failed test is run once more, alone: two classes at once can meet each other's locked
+rows. That result counts, and the summary names the class ("Failed beside others, passed alone"). With
+more than 10 such classes none is run again. A queue where nothing finishes for 5 minutes is
+stopped, and an org that stays busy for 3 minutes ends the run: it could no longer pass.
 
 A run of every class first clears the org's running coverage totals
 (`ApexCodeCoverageAggregate`), then reads them once, after the last class, for this repository's
@@ -506,9 +503,9 @@ accumulated totals: that is the stricter figure, as intended, and the fix is tes
 loosened check: it needs Greg's say first. A class with only fields (no statement
 inside a method or block, as `IncomingResult`) has nothing to run and counts nothing, unless a
 class-level field is given a value (`global Boolean sent = false;`, a constant map): Salesforce
-counts that as a line, so with no row such a class counts as not run. The script starts the Salesforce CLI only twice (to read the login; twice more if the session expires mid-run) and sends each
-class's run itself, with the same call the CLI's `--synchronous` run makes; each class's line
-shows how many seconds it took.
+counts that as a line, so with no row such a class counts as not run. The script starts the Salesforce CLI only twice (to read the login; twice more if the session expires mid-run) and asks
+the org itself for the rest (the CLI took longer to gather a queued run's results than the org took to run
+it); each class's line shows how many seconds it took.
 
 A failed run's last lines name every reason, one short line each (classes with failed tests, with
 no answer or not run; files under their coverage floor), and say when running it again won't help a floor (every class passed, and nothing was deployed to
@@ -521,7 +518,7 @@ the first try and two runs at once can meet each other's locked rows; for the sa
 a pause before the next class. Its line says "ran again after no answer" and the summary names it.
 A class that never answers fails the run, and with more than 5 unanswered classes none
 is run again (three passes with the network down would outlast the job). A query with no answer is asked again the same way. Only a run that got nothing back at all is repeated: an answer cut off part
-way means the class ran, so it fails. A test that ran and failed is never run again, nor is a class that ran past the 5 minutes (the limit for a
+way means the class ran, so it fails, as does one that ran past the 5 minutes (the limit for a
 class: Node gives up on an answer after that).
 
 ## Dependency updates (Dependabot)
