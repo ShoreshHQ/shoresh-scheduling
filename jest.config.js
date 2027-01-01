@@ -58,7 +58,7 @@ module.exports = {
   ],
   // CI's shared runners run these tests four to seven times slower than a Mac, more while
   // several runs share them: Generated Schedule's builds (up to about 3 s here) and, before
-  // jest/sa11y-setup.js kept selector answers during a check, the axe checks over a whole screen
+  // jest/page-environment.js kept style rules during a check, the axe checks over a whole screen
   // passed 5 s there (#99). 20 s still stops a test that hangs.
   testTimeout: 20000,
   // The Mac is shared: a run with no --maxWorkers starts two workers, not one per core
