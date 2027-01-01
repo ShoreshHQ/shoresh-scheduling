@@ -46,8 +46,7 @@ async function file(address: string): Promise<Response> {
     throw new CoreNotStarted(noAnswer);
   });
   if (!reply.ok) {
-    // A camp's own site has a sign-in, so a file sent elsewhere means it ended.
-    throw new CoreNotStarted(await whyNotSent(reply, true));
+    throw new CoreNotStarted(await whyNotSent(reply));
   }
   return reply;
 }

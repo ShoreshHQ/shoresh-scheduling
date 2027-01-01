@@ -974,7 +974,7 @@ describe("checking it from outside", () => {
     assert.equal(check().code, 0);
     assert.ok(
       calls().some((call) =>
-        new RegExp(`-X POST .*https://${HOST}/records/read$`).test(call)
+        new RegExp(`-X POST .*https://${HOST}/camp/read$`).test(call)
       )
     );
     assert.ok(

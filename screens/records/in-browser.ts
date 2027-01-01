@@ -6,7 +6,7 @@
  *
  * A tab keeps one of two things: the built week alone of a made-up camp that comes from a file, which
  * is here (`recordsInThisBrowser`), or a whole camp, its setup too, which is `camp-in-browser.ts`. They
- * are two files so that a page with no setup screen, as the open trial's, doesn't carry setup's rules.
+ * are two files so that a page with no setup screen, as the preview's, doesn't carry setup's rules.
  *
  * A change by hand is worked out by edited.ts, and what is locked stays by the core's one lock gate
  * (LOCK-4.13), both as at the camp's own Worker. The core is asked in the background, so saves are

@@ -410,7 +410,7 @@ These never bend for Shoresh.
   versions.test.js), weekEditor (saveQueue.test.js, specialDays.test.js),
   specialSchedule, learned, copySeason, listImport,
   choicesImport, weekChecks, campLabels; cloudflare/test/web.test.ts, open-week.test.ts and by-hand.test.ts "… (CORE-6.25)" (the
-  one-week page the open trial builds); the exception: cloudflare/test/web-shelf.test.ts, where a camp's own site sends a save
+  preview's week page); the exception: cloudflare/test/web-shelf.test.ts, where a camp's own site sends a save
   that got no answer once more, which the server does once.
 
 ### Nothing overwritten unseen (architecture review 2026-11-30, #4)

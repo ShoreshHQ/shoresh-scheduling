@@ -92,7 +92,7 @@ ask() {
 
 ask "the app" "https://$address/"
 ask "who am I" "https://$address/me"
-ask "the camp's records" "https://$address/records/read" -X POST -H "Origin: https://$address" -H "Content-Type: application/json" --data '{}'
+ask "the camp's records" "https://$address/camp/read" -X POST -H "Origin: https://$address" -H "Content-Type: application/json" --data '{"what":"camp"}'
 ask "the app, with a made-up sign-in" "https://$address/" -H "Cf-Access-Jwt-Assertion: made.up.token"
 
 # Over plain http nothing may be handed out; nothing answering at all is fine.

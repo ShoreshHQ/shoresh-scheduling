@@ -751,7 +751,7 @@ jobs:
         run: npm ci
       - name: This part's test files
         run: node ../scripts/ci-split.js part cloudflare "$PART" "$PARTS" | tee "$RUNNER_TEMP/files.txt" | wc -l
-      - name: Every rulebook week built, saved and read back through the Worker, the page in the runner's own Chrome, bad requests, and each strict rule's own proof
+      - name: Every rulebook week built, the Worker's camp records, the preview's choice of camp in the runner's own Chrome, bad requests, and each strict rule's own proof
         # `npm test`'s own command on this part's files, with a second reporter that saves each file's
         # time and test count (scripts/ci-node-test-reporter.mjs).
         run: |

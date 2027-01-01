@@ -4,9 +4,11 @@
  */
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
+import { setTimeout as wait } from "node:timers/promises";
 import { LIST_KINDS } from "../../screens/records/setup.ts";
 import type { LocalCamp } from "../local/camp.ts";
 import { benchCamp } from "../local/made-up.ts";
+import { workerdsOf } from "../local/processes.ts";
 import { OWNER, SCHEDULER } from "../local/server.ts";
 import { startPlace, type Place } from "./place.ts";
 
@@ -153,7 +155,11 @@ describe("a whole camp kept", () => {
       schedules: [week]
     });
     const revision = await saved(local, saveOf(0, [version], part));
-    await place.crash(() => undefined);
+    await place.crash(() => {
+      workerdsOf(place.server().pid).forEach((pid) => {
+        process.kill(pid, "SIGKILL");
+      });
+    });
     assert.deepEqual(await read(local), {
       revision,
       camp: {
@@ -349,6 +355,11 @@ describe("a whole camp kept", () => {
     );
     const cut = await ask(local, "save", body);
     assert.deepEqual(cut, { status: 500, failure: { kind: "unexplained" } });
+    // The log comes a moment after the reply. It says what kind of failure, never its text.
+    await wait(500);
+    const log = place.server().log();
+    assert.match(log, /A camp records request failed \(\w*Error\)\./);
+    assert.doesNotMatch(log, /cut off|"first"/);
     assert.deepEqual(await tables(local), before);
     // Sent again once it can be written, it is done whole.
     await local.run({ query: `DROP TRIGGER "cut"`, values: [] });
@@ -384,7 +395,11 @@ describe("a whole camp kept", () => {
       saveOf(await at(local), [row("campers", "one", { n: 2 })])
     );
     const before = await tables(local);
-    await place.crash(() => undefined);
+    await place.crash(() => {
+      workerdsOf(place.server().pid).forEach((pid) => {
+        process.kill(pid, "SIGKILL");
+      });
+    });
     assert.equal(await saved(local, body), first);
     assert.deepEqual(await tables(local), before);
     const other = await ask(
@@ -575,6 +590,18 @@ describe("what a save may not hold", () => {
       camp({ schedules: [{ ...week, days: [{ date: "tomorrow" }] }] }),
       "requestMissing"
     ],
+    [
+      "a week with a day no calendar has",
+      camp({
+        schedules: [{ ...week, days: [{ ...day, date: "2026-02-30" }] }]
+      }),
+      "requestMissing"
+    ],
+    ...["|", "\0"].map((joint): (typeof parts)[number] => [
+      `an id with ${JSON.stringify(joint)} in it, which the core joins ids with`,
+      camp({ schedules: [{ ...week, week: `week${joint}1` }] }),
+      "requestMissing"
+    ]),
     ["a camp in a newer form", { ...camp(), format: 2 }, "savedByNewerVersion"],
     ["a season twice", camp({ seasons: [season, season] }), "sentTwice"],
     [

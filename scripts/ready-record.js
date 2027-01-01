@@ -133,7 +133,7 @@ const PARTS = {
           [PINNED_RUST]: null,
           [REPO_PACKAGES]: null,
           "This part's test files": null,
-          "Every rulebook week built, saved and read back through the Worker, the page in the runner's own Chrome, bad requests, and each strict rule's own proof":
+          "Every rulebook week built, the Worker's camp records, the preview's choice of camp in the runner's own Chrome, bad requests, and each strict rule's own proof":
             "worker",
           "What this part ran": null
         }
