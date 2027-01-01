@@ -32,6 +32,19 @@ import type {
 } from "../src/storage/go-back.ts";
 import type { Statement } from "./tables.ts";
 
+/** The next two transactions fail: a step of the tables' update is one (src/storage/migrations.ts). */
+function failTwice(storage: DurableObjectStorage): void {
+  const real = storage.transactionSync.bind(storage);
+  let left = 2;
+  storage.transactionSync = <T>(work: () => T): T => {
+    if (left > 0) {
+      left--;
+      throw new Error("the tables can't be brought up to date just now");
+    }
+    return real(work);
+  };
+}
+
 class LocalCamp extends Camp {
   /** Whether this start is the one a restore happened at. */
   readonly #restored: boolean;
@@ -39,6 +52,9 @@ class LocalCamp extends Camp {
   constructor(state: DurableObjectState, env: object) {
     // Before the camp looks at its tables, as Cloudflare does it.
     const restored = restoreWaiting(state.storage);
+    if (fails(state.storage, "updating-twice")) {
+      failTwice(state.storage);
+    }
     super(state, env);
     this.#restored = restored;
   }
@@ -59,6 +75,9 @@ class LocalCamp extends Camp {
       throw new Error("the way back can't be kept");
     }
     await super.keepReverse(reverse);
+    if (fails(this.ctx.storage, "slow-keeping")) {
+      await new Promise((done) => setTimeout(done, 1500));
+    }
   }
 
   override async keptReverses(): Promise<Reverse[]> {
@@ -218,6 +237,9 @@ async function local(
       return new Response("done");
     case "kv-get":
       return new Response(await camp.kvGet());
+    case "keep-way-back":
+      await camp.keepReverse(await request.json<Asked>());
+      return new Response("done");
     case "keep-now":
       await camp.keepNow();
       return new Response("done");

@@ -199,8 +199,11 @@ export class WayBack {
    * Marks the camp as put back, unless it is marked for this one, the newest way back there is: a restore
    * takes back the camp's own mark of it. A new revision too, so nothing read before is saved from again.
    * One put back to before its first save is an empty camp, not one whose record is missing.
+   * One kept before `by` was leaves no name, which `savedBy` must have: it is kept empty, never made up.
    */
-  renew(newest: Asked | undefined): void {
+  renew(
+    newest: (Pick<Asked, "id"> & Partial<Pick<Asked, "by">>) | undefined
+  ): void {
     const { sql, kv } = this.#storage;
     if (newest === undefined || lastPutBack(this.#storage)?.of === newest.id) {
       return;
@@ -220,7 +223,7 @@ export class WayBack {
         now.getTime(),
         KEPT_FORMAT,
         NO_WORDS,
-        newest.by,
+        newest.by ?? "",
         now.toISOString()
       );
     });

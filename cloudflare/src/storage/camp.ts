@@ -68,17 +68,19 @@ export class Camp extends DurableObject {
    * it would stop at 32 MiB, the most one call's answer may be, which a camp can save past.
    */
   async readWhole(request: string): Promise<Response> {
-    await this.#markedIfPutBack();
+    const tables = await this.#markedIfPutBack();
     return new Response(
-      this.#reply(request, campToRead, (asked) => this.#whole.read(asked))
+      this.#reply(tables, request, campToRead, (asked) =>
+        this.#whole.read(asked)
+      )
     );
   }
 
   async saveWhole(request: string, person: Person): Promise<string> {
-    await this.#markedIfPutBack();
+    const tables = await this.#markedIfPutBack();
     // Worked out first: from here on nothing else runs until the reply is ready.
     const print = await printOf(request);
-    return this.#reply(request, campSave, (save) =>
+    return this.#reply(tables, request, campSave, (save) =>
       this.#whole.save(save, print, person)
     );
   }
@@ -119,18 +121,22 @@ export class Camp extends DurableObject {
   }
 
   async finishGoingBack(): Promise<boolean> {
-    await this.#markedIfPutBack();
+    const tables = await this.#markedIfPutBack();
     this.#back.stopIfArmed();
-    return this.#state() === "ready";
+    return tables === "ready";
   }
 
   /**
    * Marks the camp when it was put back since it last ran (go-back.ts). Throws while the ways back can't be
    * read: what would be answered then might be taken for the camp it was before.
+   *
+   * Gives the tables' state as it was for this look. A request is answered by that and no later one: tables
+   * that came up to date since weren't looked at.
    */
-  async #markedIfPutBack(): Promise<void> {
-    if (this.#state() !== "ready") {
-      return;
+  async #markedIfPutBack(): Promise<"ready" | "newer" | "broken"> {
+    const tables = this.#state();
+    if (tables !== "ready") {
+      return tables;
     }
     this.#looked ??= Promise.resolve(this.ways().keptReverses()).then(
       ([newest]) => {
@@ -143,6 +149,7 @@ export class Camp extends DurableObject {
       this.#looked = null;
       throw error;
     }
+    return tables;
   }
 
   /** For the second object alone (theWayBack): the ways back, where no restore of the camp reaches. */
@@ -207,13 +214,13 @@ export class Camp extends DurableObject {
   }
 
   #reply<T>(
+    tables: "ready" | "newer" | "broken",
     request: string,
     shape: Shape<T>,
     work: (asked: T) => Answer<object>
   ): string {
     // A save that was still being worked out when a restore was asked for.
     this.#back.stopIfArmed();
-    const tables = this.#state();
     if (tables !== "ready") {
       return JSON.stringify(
         tables === "newer" ? refused("savedByNewerVersion") : UNEXPLAINED

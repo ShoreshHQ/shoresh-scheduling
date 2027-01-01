@@ -40,10 +40,17 @@ function prepared(sql: SqlStorage): void {
 
 /**
  * Ways an object can be made to fail: after its restore; at keeping a way back, at listing them, or at
- * letting go of its claim; or by being slow to answer once asked for a restore.
+ * letting go of its claim; by being slow to answer once asked for a restore, or once it kept a way back;
+ * or at bringing its tables up to date, the first two tries after each start.
  */
 export type Failing =
-  "after-restore" | "keeping" | "listing" | "releasing" | "slow";
+  | "after-restore"
+  | "keeping"
+  | "listing"
+  | "releasing"
+  | "slow"
+  | "slow-keeping"
+  | "updating-twice";
 
 /** Every table of the camp's, with how it was made. */
 function tablesOf(sql: SqlStorage): { name: string; made: string }[] {

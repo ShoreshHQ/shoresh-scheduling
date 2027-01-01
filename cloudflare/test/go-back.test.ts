@@ -12,6 +12,7 @@ import {
   keptReverses,
   type Shelf
 } from "../src/storage/go-back.ts";
+import { LATEST } from "../src/storage/migrations.ts";
 import { startPlace, type Place } from "./place.ts";
 
 const ADMIN = "admin@camp.example";
@@ -549,6 +550,94 @@ describe("putting a camp back to how it was", () => {
     await wayBack.run({ query: `DELETE FROM "standInFails"`, values: [] });
     assert.deepEqual((await whole(local)).campers, ["one"]);
     await save(local, "three");
+  });
+
+  for (const camp of ["restarted", "still running"]) {
+    it(`stops a page opened after the asking and before the restore, the camp ${camp}`, async () => {
+      const name = `gap-${camp.replace(" ", "-")}`;
+      const local = place.campNamed(name);
+      await save(local, "one");
+      const then = await keptNow(local);
+      await save(local, "two");
+      await fails(place.campNamed(`${name}.way-back`), "slow-keeping");
+      const going = goBack(local, { to: then });
+      await wait(500);
+      if (camp === "restarted") {
+        await local.restart();
+      }
+      const read = async (held?: object): Promise<Record<string, unknown>> => {
+        const got = await ask(local, OWNER, "/camp/read", {
+          what: "camp",
+          ...(held && { held })
+        });
+        assert.equal(got.status, 200, got.text);
+        return (JSON.parse(got.text) as { answer: Record<string, unknown> })
+          .answer;
+      };
+      const page = await read();
+      const revision = page["revision"] as number;
+      // In the gap: the way back is kept and nothing is restored yet.
+      assert.equal((page["rows"] as unknown[]).length, 2);
+      assert.deepEqual(
+        (await askedOfHistory(local)).filter((a) => a.startsWith("restore")),
+        []
+      );
+      reverseOf(await going);
+      const now = await read({ revision, putBack: page["putBack"] ?? null });
+      assert.equal((now["rows"] as unknown[]).length, 1);
+      assert.ok(now["putBack"]);
+      assert.notEqual(now["putBack"], page["putBack"]);
+      const late = await ask(
+        local,
+        OWNER,
+        "/camp/save",
+        camper(revision, "late")
+      );
+      assert.equal(late.status, 409, late.text);
+      assert.equal(late.says, "campChangedSince");
+    });
+  }
+
+  it("reads and saves after a way back kept without its asker's name, and names nobody", async () => {
+    const local = place.campNamed("unnamed");
+    await save(local, "one");
+    const response = await place
+      .campNamed("unnamed.way-back")
+      .send(`${place.server().url}/local/keep-way-back`, {
+        method: "POST",
+        body: JSON.stringify({
+          id: "from-before",
+          at: new Date().toISOString(),
+          undo: "a"
+        })
+      });
+    assert.ok(response.ok);
+    await local.restart();
+    assert.deepEqual((await whole(local)).campers, ["one"]);
+    await local.restart();
+    await save(local, "two");
+    const [ran] = await local.run({
+      query: `SELECT "savedBy" FROM "keptCamp"`,
+      values: []
+    });
+    assert.equal(ran?.rows[0]?.["savedBy"], OWNER);
+  });
+
+  it("answers nothing unchecked when its tables come up to date only at the third try", async () => {
+    const local = place.campNamed("third-try");
+    await local.startAt(LATEST - 1);
+    await fails(local, "updating-twice");
+    const wayBack = place.campNamed("third-try.way-back");
+    await fails(wayBack, "listing");
+    await local.restart();
+    const read = (): ReturnType<typeof ask> =>
+      ask(local, OWNER, "/camp/read", { what: "camp" });
+    const first = await read();
+    assert.doesNotMatch(first.text, /"answer"/);
+    // The tables are up to date now, and the ways back still can't be read.
+    assert.equal((await read()).status, 502);
+    await wayBack.run({ query: `DELETE FROM "standInFails"`, values: [] });
+    assert.deepEqual((await whole(local)).campers, []);
   });
 
   it("puts the list of people back too, and the owner still gets in", async () => {
