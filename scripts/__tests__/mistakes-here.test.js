@@ -78,13 +78,16 @@ onMac("machine-made mistakes on this Mac", () => {
     change({
       "connect/a.js": big,
       "connect/__tests__/a.test.js": asks("big(6)", "!big(5)"),
+      "connect/z.js": big,
       "connect/__tests__/b.test.js":
-        'require("../a");\nit("always", () => { throw "the odd reason"; });\n',
+        'require("../a");\nrequire("../z");\nit("always", () => { throw "the odd reason"; });\n',
       "connect/__tests__/c.test.js": `require("../a");\nit("needs a turn", () => {
   require("child_process").execFileSync("bash", [${JSON.stringify(LOCK)}, "mine"]);\n});\n`
     });
-    const did = go();
+    // The ones only a broken test reaches are passed over, and use up none of the 3.
+    const did = go("--most", "3");
     expect(did.stdout).toContain("possible: CAUGHT 3.");
+    expect(did.stdout).toMatch(/^NOT TRIED {2}connect\/z\.js/m);
     expect(did.stdout).toMatch(
       /NOT ASKED {2}connect\/__tests__\/b\.test\.js.*without a mistake: \S/
     );

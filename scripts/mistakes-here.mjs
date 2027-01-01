@@ -295,11 +295,12 @@ async function main(argv, root = process.cwd()) {
     tests.set(file, { runner, files });
     all.push(...found.map((mistake) => ({ file, ...mistake })));
   }
-  const mine = share(all, 0, 1).slice(0, most);
+  const mine = share(all, 0, 1);
   const counts = {};
   const count = (verdict) => (counts[verdict] = (counts[verdict] ?? 0) + 1);
   const survived = [];
   const broken = new Map();
+  const unasked = new Set();
   let tried = 0;
 
   const folder = realpathSync(mkdtempSync(path.join(tmpdir(), "mistakes-")));
@@ -318,6 +319,7 @@ async function main(argv, root = process.cwd()) {
     const limit = () => Math.max(1, Math.min(stopAt - Date.now(), 180_000));
     const clean = new Set();
     for (const mistake of mine) {
+      if (tried === most) break;
       const { runner, files } = tests.get(mistake.file);
       // Asked once without any mistake: a test that fails then is never asked with one.
       const fresh = files.filter((f) => !clean.has(f) && !broken.has(f));
@@ -335,9 +337,9 @@ async function main(argv, root = process.cwd()) {
           else clean.add(f);
       }
       const asked = files.filter((f) => clean.has(f));
+      // Passed over, and not one of the `most`: the next mistake may have a test to ask.
       if (!asked.length) {
-        tried += 1;
-        count("NO VERDICT");
+        unasked.add(mistake.file);
         continue;
       }
       const where = path.join(copy, mistake.file);
@@ -355,12 +357,15 @@ async function main(argv, root = process.cwd()) {
           limit(),
           true
         );
-        [by = ""] = now.failed.keys();
+        const failed = [...now.failed.keys()];
+        [by = ""] = failed;
         if (now.late) verdict = "TIMED OUT";
         else if (by) {
-          // Asked again: one chance failure must not count.
-          const one = { runner, files: [by] };
-          const again = await askAll(folder, one, limit(), true);
+          // Asked again: one chance failure must not count. All of them, since Jest also calls
+          // failed a file it cut short when another failed.
+          const same = { runner, files: failed };
+          const again = await askAll(folder, same, limit(), false);
+          [by = by] = again.failed.keys();
           verdict = again.late
             ? "TIMED OUT"
             : again.failed.size
@@ -385,6 +390,8 @@ async function main(argv, root = process.cwd()) {
     console.log(
       `\nYour tests let these through. Each needs a test, or a reason in your report why no camp could tell:\n${survived.map((l) => `  - ${l}`).join("\n")}`
     );
+  for (const file of unasked)
+    untried.push([file, "none of its tests can be asked here (NOT ASKED)"]);
   for (const [file, why] of untried) console.log(`NOT TRIED  ${file}: ${why}`);
   for (const [file, why] of broken)
     console.log(

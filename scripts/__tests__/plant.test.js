@@ -284,13 +284,20 @@ describe("plant: a list, and its count (four counts by hand were wrong in one da
         tests: [__filename]
       };
       fs.writeFileSync(list, JSON.stringify([gone, gone]));
-      const ran = spawnSync(
-        process.execPath,
-        [path.join(__dirname, "..", "plant.mjs"), "--list", list],
-        { encoding: "utf8" }
-      );
+      const go = () =>
+        spawnSync(
+          process.execPath,
+          [path.join(__dirname, "..", "plant.mjs"), "--list", list],
+          { encoding: "utf8" }
+        );
+      const ran = go();
       expect(ran.status).toBe(1);
       expect(ran.stdout).toContain("Planted 2: CAUGHT 0");
+      // A list it can't read is refused, with the reason.
+      fs.writeFileSync(list, "[]");
+      const refused = go();
+      expect(refused.status).toBe(2);
+      expect(refused.stderr).toMatch(/\S/);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
