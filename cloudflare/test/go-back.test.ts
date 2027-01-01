@@ -7,6 +7,7 @@ import { after, before, describe, it } from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
 import type { LocalCamp } from "../local/camp.ts";
 import { OWNER, SCHEDULER } from "../local/server.ts";
+import { onTheList } from "../local/tables.ts";
 import {
   keepReverse,
   keptReverses,
@@ -121,6 +122,15 @@ async function save(local: LocalCamp, saveId: string): Promise<void> {
   const { revision } = await whole(local);
   const got = await ask(local, OWNER, "/camp/save", camper(revision, saveId));
   assert.equal(got.status, 200, got.text);
+}
+
+/** Who the camp's own row says saved it last. */
+async function savedBy(local: LocalCamp): Promise<unknown> {
+  const [ran] = await local.run({
+    query: `SELECT "savedBy" FROM "keptCamp"`,
+    values: []
+  });
+  return ran?.rows[0]?.["savedBy"];
 }
 
 /** A camp with an admin and a scheduler on its list and one camper, and a time it was like that. */
@@ -614,13 +624,10 @@ describe("putting a camp back to how it was", () => {
     assert.ok(response.ok);
     await local.restart();
     assert.deepEqual((await whole(local)).campers, ["one"]);
+    assert.equal(await savedBy(local), "");
     await local.restart();
     await save(local, "two");
-    const [ran] = await local.run({
-      query: `SELECT "savedBy" FROM "keptCamp"`,
-      values: []
-    });
-    assert.equal(ran?.rows[0]?.["savedBy"], OWNER);
+    assert.equal(await savedBy(local), OWNER);
   });
 
   it("answers nothing unchecked when its tables come up to date only at the third try", async () => {
@@ -638,6 +645,42 @@ describe("putting a camp back to how it was", () => {
     assert.equal((await read()).status, 502);
     await wayBack.run({ query: `DELETE FROM "standInFails"`, values: [] });
     assert.deepEqual((await whole(local)).campers, []);
+  });
+
+  it("answers and changes nothing of the list of people until it can tell", async () => {
+    const local = place.campNamed("untold-people");
+    await local.run(onTheList(ADMIN, "admin"));
+    const wayBack = place.campNamed("untold-people.way-back");
+    await fails(wayBack, "listing");
+    await local.restart();
+    for (const email of [OWNER, ADMIN]) {
+      for (const [address, body] of [
+        ["/people", null],
+        ["/people/add", { email: LATER, role: "admin" }],
+        ["/people/role", { email: ADMIN, role: "scheduler" }],
+        ["/people/remove", { email: ADMIN }]
+      ] as const) {
+        const got = await ask(local, email, address, body);
+        assert.equal(got.status, 500, `${email} ${address} ${got.text}`);
+      }
+    }
+    const [listed] = await local.run({
+      query: `SELECT "email", "role" FROM "person"`,
+      values: []
+    });
+    assert.deepEqual(listed?.rows, [{ email: ADMIN, role: "admin" }]);
+    await wayBack.run({ query: `DELETE FROM "standInFails"`, values: [] });
+    assert.equal((await ask(local, ADMIN, "/people", null)).status, 200);
+  });
+
+  it("tries the tables again before saying the camp put back can't be read, and marks it first", async () => {
+    const local = place.campNamed("twice-after");
+    await local.startAt(LATEST - 1);
+    const then = await keptNow(local);
+    await fails(local, "updating-twice");
+    reverseOf(await goBack(local, { to: then }));
+    // Marked by the time it answered: looked at here before any other request reaches the camp.
+    assert.equal(await savedBy(local), OWNER);
   });
 
   it("puts the list of people back too, and the owner still gets in", async () => {

@@ -333,6 +333,24 @@ export default defineConfig([
       "no-restricted-syntax": ["error", "ImportExpression", "TSImportType"]
     }
   },
+  {
+    // The camp's storage is taken in its constructor alone, so every answer goes through its one way
+    // to what it keeps, which looks for a restore first.
+    files: ["src/storage/camp.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        LATE_START,
+        ...[
+          "MemberExpression[property.name='storage'][object.property.name='ctx']",
+          "VariableDeclarator[init.property.name='ctx'] Property[key.name='storage']"
+        ].map((selector) => ({
+          selector,
+          message: "Reach what the camp keeps through #kept."
+        }))
+      ]
+    }
+  },
   ...Object.entries(FOLDERS).map(([files, rule]) => ({
     files: [files],
     rules: startsNothing([], [...[rule].flat(), SHORT_PATH])

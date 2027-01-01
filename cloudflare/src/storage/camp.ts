@@ -18,7 +18,8 @@ import {
   type Asked,
   type GoingTo,
   type History,
-  type Reverse
+  type Reverse,
+  type Shelf
 } from "./go-back.ts";
 import { WholeCampRows } from "./kept-camp.ts";
 import { logFailure } from "../log.ts";
@@ -28,9 +29,23 @@ import { changeList, everyone, type Change, type Changed } from "./people.ts";
 
 const UNEXPLAINED = { failure: { kind: "unexplained" } };
 
+/** What the camp keeps: its records and its list of people. */
+interface Kept {
+  readonly sql: SqlStorage;
+  readonly whole: WholeCampRows;
+}
+type Unready = "newer" | "broken";
+
 export class Camp extends DurableObject {
-  readonly #whole: WholeCampRows;
-  readonly #storage: DurableObjectStorage;
+  /**
+   * The one way to what the camp keeps: `answer` is given it only once the camp was looked at for a
+   * restore, and runs with nothing in between. A lint rule refuses any other way to the storage here.
+   */
+  readonly #kept: <T>(answer: (kept: Kept | Unready) => T) => Promise<T>;
+  readonly #migrate: () => boolean;
+  /** Where the second object keeps the ways back. */
+  readonly #shelf: Shelf;
+  readonly #pitr: History;
   readonly #back: WayBack;
   /** Whether its tables are the ones this code reads (migrations.ts). */
   #tables: "ready" | "newer" | "broken";
@@ -39,9 +54,19 @@ export class Camp extends DurableObject {
 
   constructor(state: DurableObjectState, env: object) {
     super(state, env);
-    this.#storage = state.storage;
+    this.#migrate = () => migrate(state.storage);
+    this.#shelf = state.storage;
+    this.#pitr = state.storage;
     this.#tables = this.#broughtUpToDate();
-    this.#whole = new WholeCampRows(state.storage);
+    const kept = {
+      sql: state.storage.sql,
+      whole: new WholeCampRows(state.storage)
+    };
+    this.#kept = async (answer) => {
+      const tables = await this.#markedIfPutBack();
+      this.#back.stopIfArmed();
+      return answer(tables === "ready" ? kept : tables);
+    };
     this.#back = new WayBack(
       state.storage,
       () => this.history(),
@@ -53,7 +78,7 @@ export class Camp extends DurableObject {
 
   #broughtUpToDate(): "ready" | "newer" | "broken" {
     try {
-      return migrate(this.#storage) ? "ready" : "newer";
+      return this.#migrate() ? "ready" : "newer";
     } catch (error) {
       // The step that failed was put back; the next request tries it again.
       logFailure("The camp's tables could not be brought up to date", error);
@@ -68,26 +93,29 @@ export class Camp extends DurableObject {
    * it would stop at 32 MiB, the most one call's answer may be, which a camp can save past.
    */
   async readWhole(request: string): Promise<Response> {
-    const tables = await this.#markedIfPutBack();
-    return new Response(
-      this.#reply(tables, request, campToRead, (asked) =>
-        this.#whole.read(asked)
-      )
+    return this.#kept(
+      (kept) =>
+        new Response(
+          this.#reply(kept, request, campToRead, (whole, asked) =>
+            whole.read(asked)
+          )
+        )
     );
   }
 
   async saveWhole(request: string, person: Person): Promise<string> {
-    const tables = await this.#markedIfPutBack();
-    // Worked out first: from here on nothing else runs until the reply is ready.
+    // Worked out first: nothing else runs between the look and the reply.
     const print = await printOf(request);
-    return this.#reply(tables, request, campSave, (save) =>
-      this.#whole.save(save, print, person)
+    return this.#kept((kept) =>
+      this.#reply(kept, request, campSave, (whole, save) =>
+        whole.save(save, print, person)
+      )
     );
   }
 
   /** Cloudflare's history of this camp; a computer has none, so local/worker.ts stands in. */
   protected history(): History {
-    return this.ctx.storage;
+    return this.#pitr;
   }
 
   /** The steps of putting the camp back (go-back.ts). None waits for its tables to be read. */
@@ -121,9 +149,10 @@ export class Camp extends DurableObject {
   }
 
   async finishGoingBack(): Promise<boolean> {
-    const tables = await this.#markedIfPutBack();
-    this.#back.stopIfArmed();
-    return tables === "ready";
+    const ready = (): Promise<boolean> =>
+      this.#kept((kept) => typeof kept !== "string");
+    // A step that failed as the camp came back is tried once more before it is called unreadable.
+    return (await ready()) || (await ready());
   }
 
   /**
@@ -133,7 +162,7 @@ export class Camp extends DurableObject {
    * Gives the tables' state as it was for this look. A request is answered by that and no later one: tables
    * that came up to date since weren't looked at.
    */
-  async #markedIfPutBack(): Promise<"ready" | "newer" | "broken"> {
+  async #markedIfPutBack(): Promise<"ready" | Unready> {
     const tables = this.#state();
     if (tables !== "ready") {
       return tables;
@@ -154,59 +183,61 @@ export class Camp extends DurableObject {
 
   /** For the second object alone (theWayBack): the ways back, where no restore of the camp reaches. */
   claim(id: string, now: number): Promise<boolean> {
-    return claim(this.ctx.storage, id, now);
+    return claim(this.#shelf, id, now);
   }
 
   release(id: string): Promise<void> {
-    return release(this.ctx.storage, id);
+    return release(this.#shelf, id);
   }
 
   keepReverse(asked: Asked): Promise<void> {
-    return keepReverse(this.ctx.storage, asked);
+    return keepReverse(this.#shelf, asked);
   }
 
   reverseDone(id: string, undo: string): Promise<void> {
-    return reverseDone(this.ctx.storage, id, undo);
+    return reverseDone(this.#shelf, id, undo);
   }
 
   forgetReverse(id: string): Promise<void> {
-    return forgetReverse(this.ctx.storage, id);
+    return forgetReverse(this.#shelf, id);
   }
 
   keptReverses(): Promise<Reverse[]> {
-    return keptReverses(this.ctx.storage);
+    return keptReverses(this.#shelf);
   }
 
   /** Everyone on the camp's list; null when it can't be read. */
-  people(): Listed[] | null {
-    this.#back.stopIfArmed();
-    if (this.#state() !== "ready") {
-      return null;
-    }
-    try {
-      return everyone(this.#storage.sql);
-    } catch (error) {
-      logFailure("The camp's list of people could not be read", error);
-      return null;
-    }
+  people(): Promise<Listed[] | null> {
+    return this.#kept((kept) => {
+      if (typeof kept === "string") {
+        return null;
+      }
+      try {
+        return everyone(kept.sql);
+      } catch (error) {
+        logFailure("The camp's list of people could not be read", error);
+        return null;
+      }
+    });
   }
 
   /** Makes one change to the list of people; null when it can't be. */
-  changePeople(change: Change): Changed | null {
-    this.#back.stopIfArmed();
-    if (this.#state() !== "ready") {
-      return null;
-    }
-    try {
-      return changeList(this.#storage.sql, change);
-    } catch (error) {
-      logFailure("The camp's list of people could not be changed", error);
-      return null;
-    }
+  changePeople(change: Change): Promise<Changed | null> {
+    return this.#kept((kept) => {
+      if (typeof kept === "string") {
+        return null;
+      }
+      try {
+        return changeList(kept.sql, change);
+      } catch (error) {
+        logFailure("The camp's list of people could not be changed", error);
+        return null;
+      }
+    });
   }
 
   /** Whether its tables can be used, after another try at a step that failed. */
-  #state(): "ready" | "newer" | "broken" {
+  #state(): "ready" | Unready {
     if (this.#tables === "broken") {
       this.#tables = this.#broughtUpToDate();
     }
@@ -214,16 +245,14 @@ export class Camp extends DurableObject {
   }
 
   #reply<T>(
-    tables: "ready" | "newer" | "broken",
+    kept: Kept | Unready,
     request: string,
     shape: Shape<T>,
-    work: (asked: T) => Answer<object>
+    work: (whole: WholeCampRows, asked: T) => Answer<object>
   ): string {
-    // A save that was still being worked out when a restore was asked for.
-    this.#back.stopIfArmed();
-    if (tables !== "ready") {
+    if (typeof kept === "string") {
       return JSON.stringify(
-        tables === "newer" ? refused("savedByNewerVersion") : UNEXPLAINED
+        kept === "newer" ? refused("savedByNewerVersion") : UNEXPLAINED
       );
     }
     let json: unknown;
@@ -234,7 +263,9 @@ export class Camp extends DurableObject {
     }
     try {
       const asked = readAs(shape, json);
-      return JSON.stringify("failure" in asked ? asked : work(asked.answer));
+      return JSON.stringify(
+        "failure" in asked ? asked : work(kept.whole, asked.answer)
+      );
     } catch (error) {
       // Nothing was written.
       logFailure("A camp records request failed", error);
