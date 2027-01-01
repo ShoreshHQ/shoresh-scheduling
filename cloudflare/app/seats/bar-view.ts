@@ -8,6 +8,7 @@ import { shortDate, type Terms } from "c/terms";
 import type { Moved } from "../../../screens/seats/asking.ts";
 import {
   barOf,
+  viewsOf,
   type Bar,
   type By,
   type DownloadRow,
@@ -51,6 +52,7 @@ export const BarView = (Base: new () => Screen) =>
     declare focusAfter: string | readonly string[] | null;
     declare readonly barFit: { readonly fit: () => void };
     declare readonly view: Opened | null;
+    declare readonly reading: boolean;
     declare readonly run: Run<AnsweredView> | null;
     declare readonly board: (Board & { readonly chosen: Chosen }) | null;
     declare readonly hasCampers: boolean;
@@ -160,6 +162,22 @@ export const BarView = (Base: new () => Screen) =>
         redo: take(this.cannotRedo, this.redoTitle, this.redoKeys),
         downloads: this.downloadRows
       });
+      // While the run on screen is read, what is already known of it keeps its place on the bar.
+      const coming =
+        view === null && this.reading
+          ? this.runsHere.find(({ id }) => id === this.runId)
+          : undefined;
+      if (coming !== undefined) {
+        const held = { isDisabled: true, title: "", keys: this.undoKeys };
+        this.#bar = {
+          ...this.#bar,
+          views: viewsOf(this.t, this.viewMode),
+          edit:
+            coming.status === "Committed" && !this.readOnly
+              ? { undo: held, redo: held }
+              : null
+        };
+      }
       return super.render();
     }
     /** Drawn with the pickers, before the cursor goes to anything on it. */

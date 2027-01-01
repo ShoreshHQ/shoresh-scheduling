@@ -402,8 +402,6 @@ describe("seats still coming, walked", () => {
         await clearAgain.click();
         await page.locator('[data-id="clear-table"]').waitFor();
         await page.keyboard.press("Escape");
-        mode = "fail";
-        mode = "go";
         await again.click();
         await page.locator('[data-id="by-offering"]').waitFor();
         assert.equal(await grey.count(), 0);
@@ -431,6 +429,67 @@ describe("seats still coming, walked", () => {
       }
     );
   });
+
+  for (const size of WIDTHS) {
+    it(`keep their room, so nothing moves when they come: ${String(size.width)}`, () => {
+      const first = held();
+      return chrome.walked(
+        size,
+        async (page) => {
+          await page.locator('c-roots [data-card="weeks"]').waitFor();
+          await menuGo(page, "electiveSeats");
+          const board = page.locator('[data-id="board"]');
+          await board.locator('[data-id="waiting"]').waitFor();
+          // The grey shows a moment after it is there.
+          await page.waitForTimeout(600);
+          const kept = [
+            '[data-id="work"]',
+            '[data-id="week"] button',
+            '[data-view="camper"], [data-id="view-picker"] button',
+            '[data-id="build-menu"] button'
+          ];
+          const boxes = async () =>
+            Promise.all(
+              kept.map(async (one) => {
+                const seen = page.locator(one).locator("visible=true");
+                return (await seen.count()) > 0
+                  ? seen.first().boundingBox()
+                  : null;
+              })
+            );
+          const before = await boxes();
+          first.letGo();
+          await page.locator('[data-id="by-offering"]').waitFor();
+          await page.waitForTimeout(600);
+          const after = await boxes();
+          kept.forEach((one, at) => {
+            const [was, is] = [before[at], after[at]];
+            assert.ok(was && is, `${one} is there before and after`);
+            for (const side of ["x", "y", "width", "height"] as const) {
+              assert.ok(
+                Math.abs(was[side] - is[side]) <= 3,
+                `${one} ${side}: ${String(was[side])} then ${String(is[side])}`
+              );
+            }
+          });
+        },
+        {
+          at: "",
+          start: async (page) => {
+            await filled();
+            await signedIn(page);
+            await page.route("**/camp/read", async (route) => {
+              if (isOfARun(route)) {
+                await first.route(route);
+                return;
+              }
+              await route.continue();
+            });
+          }
+        }
+      );
+    });
+  }
 
   it("leave Roots' elective picture grey until they come", () => {
     const first = held();

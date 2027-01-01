@@ -839,8 +839,15 @@ body:has(.slds-modal) .toasts {
   }
 }
 
+/* The board's own rows and gaps, so that nothing under or over them moves when it comes. */
 .seats-waiting_board {
   grid-template-columns: minmax(6rem, 1fr) repeat(2, minmax(0, 2fr));
+  padding-block: calc(2 * var(--scheduler-space-cell-gap) + 1px)
+    var(--scheduler-space-cell-gap);
+}
+
+.seats-waiting_board .seats-waiting-block {
+  min-height: 39px;
 }
 
 /* The board has no left edge of its own where it is narrow (its names stick to it). */

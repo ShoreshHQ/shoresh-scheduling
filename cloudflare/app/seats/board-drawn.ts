@@ -39,6 +39,8 @@ export interface Now {
   readonly isWaiting: boolean;
   /** They couldn't be. */
   readonly isLost: boolean;
+  /** How many rows it will have. */
+  readonly rows: number;
   /** What is said while they come, in the camp's words. */
   readonly waiting: string;
   readonly canUnlock: boolean;
@@ -322,7 +324,7 @@ export function boardParts(
 ): readonly Part[] {
   const holds = (): readonly Held[] => {
     if (now.isWaiting) {
-      return [keyed("waiting", waitingBlocks("seats-waiting_board", 15))];
+      return [keyed("waiting", waitingBlocks("seats-waiting_board", 3 * now.rows))];
     }
     if (now.isLost) {
       return [couldNotRead(presses.again)];

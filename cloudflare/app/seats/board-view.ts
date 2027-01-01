@@ -45,6 +45,7 @@ function comingOf(state: SeatsState<unknown, unknown>): {
 const NOTHING_YET: Now = {
   isWaiting: false,
   isLost: false,
+  rows: 0,
   waiting: "",
   isReading: false,
   canUnlock: false,
@@ -65,7 +66,12 @@ const Drawn = (Base: new () => Screen) =>
     declare readonly isCommitted: boolean;
     declare readonly hasNoTimes: boolean;
     declare readonly template: Room;
-    declare readonly _setup: { readonly season?: object | null } | null;
+    declare readonly _setup: {
+      readonly season?: object | null;
+      readonly electives?: {
+        readonly offerings?: readonly Readonly<Record<string, unknown>>[];
+      };
+    } | null;
     declare openTime: (cell: string) => void;
     declare toggleAsked: (camperId: string) => void;
     declare closeAsked: (camperId: string, isBack: boolean) => void;
@@ -120,6 +126,18 @@ const Drawn = (Base: new () => Screen) =>
       }
     };
 
+    /** How many rows the board will have: the set's offerings, or for its campers a screenful. */
+    #rowsComing(): number {
+      const { state } = this.open;
+      if (state.is !== "open" || this.viewMode === "camper") {
+        return 40;
+      }
+      const set = (this._setup?.electives?.offerings ?? []).filter(
+        (one) => one["ElectiveSet__c"] === state.at.setId && !one["Proposed__c"]
+      );
+      return set.length || 5;
+    }
+
     /** Read as the screen is drawn, so that it is drawn again when any of this changes. */
     override render(): unknown {
       const { board, run, viewMode, isCommitted, openAsked } = this;
@@ -154,6 +172,7 @@ const Drawn = (Base: new () => Screen) =>
         isWaiting,
         isLost,
         waiting: `Loading ${this.t.pIn("Seats")}`,
+        rows: this.#rowsComing(),
         isReading: this.reading,
         canUnlock: this.editable,
         isBusy: this.busy,
@@ -171,6 +190,7 @@ const Drawn = (Base: new () => Screen) =>
       ];
       const { isWaiting, isLost, isReading, canUnlock, isBusy, asked } = now;
       const drawn = [
+        now.rows,
         isWaiting,
         isLost,
         at,
