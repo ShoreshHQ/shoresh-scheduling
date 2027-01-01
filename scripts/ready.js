@@ -416,13 +416,17 @@ function unproved(wanted, { kind, tree, passes, select, diff }) {
   });
 }
 
-/** The files of `units` a Jest JSON report says passed: none when it can't be read. */
+/** The files of `units` a Jest JSON report says passed, with a test that ran: none when it can't be read. */
 function jestPassed(report, units, root) {
   const results = readJson(report).testResults || [];
   const real = fs.realpathSync(root);
   const good = new Set(
     results
-      .filter((r) => r.status === "passed")
+      .filter(
+        (r) =>
+          r.status === "passed" &&
+          r.assertionResults.some((a) => a.status === "passed")
+      )
       .map((r) => posix(path.relative(real, r.name)))
   );
   return units.filter((u) => good.has(u));
@@ -885,6 +889,19 @@ function pieces(ctx) {
       const own = files[path.join(fs.realpathSync(root), unit)];
       return own?.tests > 0 && Object.values(files).every((f) => !f.failed);
     });
+  // The Worker's own are held to GitHub's proof of its parts, by the same code: there, tests filed under
+  // a helper fail the run (2027-01-01: the one failure the Mac and the cloud had both let through).
+  const workerPassed = (units) => {
+    const split = require("./ci-split");
+    const real = fs.realpathSync(root);
+    return nodePassed(units).filter((unit) => {
+      const report = readJson(nodeReport(unit));
+      const part = split.makeProof("cloudflare", 1, 1, [unit], report, real);
+      const found = split.problems("cloudflare", [unit], [part]);
+      for (const line of found) console.log(`GitHub would refuse it: ${line}`);
+      return found.length === 0;
+    });
+  };
   check("WebAssembly loads and answers", core, {
     heavy: true,
     steps: () => [
@@ -920,7 +937,7 @@ function pieces(ctx) {
       ctx.piece ? ctx.pieceWorkerUnits(files) : ctx.workerUnits(files),
     steps: () => fresh,
     each: testFile,
-    passed: nodePassed
+    passed: workerPassed
   });
   add({
     kind: "walk",

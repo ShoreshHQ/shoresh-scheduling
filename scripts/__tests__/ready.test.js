@@ -238,12 +238,18 @@ describe("CI-13: which files of a failed Jest run passed", () => {
       report,
       JSON.stringify({
         testResults: [
-          { name: path.join(real, "a.test.js"), status: "passed" },
-          { name: path.join(real, "b.test.js"), status: "failed" }
-        ]
+          ["a.test.js", "passed", "passed"],
+          ["b.test.js", "failed", "passed"],
+          // Every test in it is skipped.
+          ["c.test.js", "passed", "pending"]
+        ].map(([name, status, one]) => ({
+          name: path.join(real, name),
+          status,
+          assertionResults: [{ status: one }]
+        }))
       })
     );
-    const units = ["a.test.js", "b.test.js"];
+    const units = ["a.test.js", "b.test.js", "c.test.js"];
     expect(ready.jestPassed(report, units, root)).toEqual(["a.test.js"]);
     expect(ready.jestPassed(path.join(root, "no"), units, root)).toEqual([]);
   });
@@ -324,7 +330,13 @@ describe("CI-13: a piece's commands", () => {
     const test = "scripts/__tests__/ready.test.js";
     const tmp = made_({
       "jest.json": JSON.stringify({
-        testResults: [{ status: "passed", name: path.join(ROOT, test) }]
+        testResults: [
+          {
+            status: "passed",
+            name: path.join(ROOT, test),
+            assertionResults: [{ status: "passed" }]
+          }
+        ]
       })
     });
     const jest = ready
@@ -384,7 +396,8 @@ describe("CI-13: a piece's commands", () => {
         JSON.stringify({
           testResults: units.map((u, i) => ({
             name: path.join(fs.realpathSync(ROOT), u),
-            status: i ? "failed" : "passed"
+            status: i ? "failed" : "passed",
+            assertionResults: [{ status: "passed" }]
           }))
         })
       );
