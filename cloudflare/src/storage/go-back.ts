@@ -9,7 +9,8 @@
  *
  * A restored camp can't be saved over from a page that saw something later: its revision is at least
  * the time of its save (kept-camp.ts). Once the camp is back it is given a new one all the same, so that
- * a save the restore took back, sent again because its reply was lost, isn't done again.
+ * a save the restore took back, sent again because its reply was lost, isn't done again, and a new mark,
+ * so that a page opened before it is reloaded before it does anything more (kept-camp.ts, `putBack`).
  */
 import { KEPT_FORMAT } from "../../../screens/records/kept-camp.ts";
 import type { Person } from "../access/people.ts";
@@ -44,6 +45,9 @@ export interface Shelf {
   get<T>(key: string): Promise<T | undefined>;
   put(key: string, value: unknown): Promise<void>;
 }
+
+/** The key `WholeCamp.putBack` is kept by (kept-camp.ts). */
+export const PUT_BACK_KEY = "putBack";
 
 const REVERSES = "reverses";
 /** How many are kept: none is of use after 30 days, and nobody goes back this often. */
@@ -177,6 +181,8 @@ export class WayBack {
     const { sql } = this.#storage;
     const now = new Date();
     this.#storage.transactionSync(() => {
+      // A page still open counts weeks and special schedules, which the restore takes back too.
+      this.#storage.kv.put(PUT_BACK_KEY, crypto.randomUUID());
       sql.exec(
         `INSERT INTO "keptCamp"
            ("one", "revision", "nextPlace", "format", "words", "done", "savedBy", "savedAt")

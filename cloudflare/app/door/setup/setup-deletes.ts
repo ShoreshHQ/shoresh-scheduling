@@ -1,4 +1,7 @@
-/** Deleting a row of setup: what to ask first, or why it can't be yet, and the delete (Apex SetupDelete). */
+/**
+ * Deleting a row of setup: what to ask first, or why it can't be yet, and the delete (Apex SetupDelete).
+ * A delete is held to its question: once the camp would ask another one, nothing is deleted.
+ */
 import { setupKind } from "c/setupKinds";
 import {
   archivedRefusal,
@@ -8,15 +11,16 @@ import { sayWeekday } from "../../../../screens/setup/day-words.ts";
 import type { Sent } from "../shared/calls.ts";
 import type { CampInTab } from "../shared/camp.ts";
 import {
+  changedFromServer,
   refusalFromServer,
   refuseTheRest,
   stillUsed
 } from "../shared/errors.ts";
 import type { Term } from "../shared/fields.ts";
-import type { Built, Here } from "../shared/here.ts";
+import { schedulesNow, type Built, type Here } from "../shared/here.ts";
 import { listed, type Listed } from "../shared/version-rows.ts";
 import { changing, found, type Whole } from "../shared/setup-edit.ts";
-import { runsIn, schedulesIn } from "../elective-uses.ts";
+import { runsIn } from "../elective-uses.ts";
 import { isWhoASetIsFor, whyInUse } from "./setup-in-use.ts";
 import {
   fullSetup,
@@ -26,6 +30,9 @@ import {
 import { goesWithSeason, inSeason } from "../import/season-contents.ts";
 import { isNamedIn } from "./setup-placed.ts";
 import { andList, setupWordsOf, type Words } from "../shared/words.ts";
+
+export const ASKED_SINCE =
+  "Something changed since you were asked. Look again, then delete.";
 
 interface Preview {
   readonly refusal: string | null;
@@ -179,16 +186,15 @@ const schedulesOf = <T extends Pick<Built, "program" | "week">>(
         (term === "Week" && week === id)
   );
 
-export async function deletePreview(
-  { camp, schedules }: Here,
-  sent: Sent
-): Promise<Preview> {
-  refuseTheRest(sent, ["recordId"]);
-  const setup = await camp.setup(knownToCamp(camp, sent["recordId"]), gone());
-  const now = fullSetup(setup, camp);
-  const words = setupWordsOf(setup.campWords);
-  const { term, row } = toDelete(now, sent["recordId"]);
-  const all = await schedules();
+/** The question, of the camp as it is given. */
+function previewOf(
+  camp: CampInTab,
+  now: FullSetup,
+  words: Words,
+  recordId: unknown,
+  all: readonly Built[]
+): Preview {
+  const { term, row } = toDelete(now, recordId);
   const refusal = camp.isArchived(now.season.id)
     ? `${archivedRefusal(now.season.name)} ${BRING_IT_BACK}`
     : whyInUse(now, words, term, row.id, runsIn(camp, all));
@@ -262,27 +268,64 @@ export async function deletePreview(
   return { ...question, message: used, lines: [used] };
 }
 
-export async function deleteRecord(camp: CampInTab, sent: Sent): Promise<null> {
+/** One screen's deletes: each question it was answered with, by what it asked about. */
+export function deletes(here: Here): {
+  readonly preview: (sent: Sent) => Promise<Preview>;
+  readonly remove: (sent: Sent) => Promise<null>;
+} {
+  const { camp, schedules } = here;
+  const asked = new Map<unknown, string>();
+  return {
+    preview: async (sent) => {
+      refuseTheRest(sent, ["recordId"]);
+      const id = sent["recordId"];
+      const setup = await camp.setup(knownToCamp(camp, id), gone());
+      const answer = previewOf(
+        camp,
+        fullSetup(setup, camp),
+        setupWordsOf(setup.campWords),
+        id,
+        await schedules()
+      );
+      // A refusal asks nothing, so there is nothing to hold a delete to.
+      if (answer.refusal === null) {
+        asked.set(id, JSON.stringify(answer));
+      } else {
+        asked.delete(id);
+      }
+      return answer;
+    },
+    remove: (sent) => deleteRecord(camp, sent, asked.get(sent["recordId"]))
+  };
+}
+
+async function deleteRecord(
+  camp: CampInTab,
+  sent: Sent,
+  question: string | undefined
+): Promise<null> {
   refuseTheRest(sent, ["recordId"]);
   const about = { of: sent["recordId"], gone: gone(), named: "" };
   await changing(camp, about, ({ now, words, weeks, edit }) => {
     const { term, row } = toDelete(now, sent["recordId"]);
     // Asked in the change's own turn, so nothing is built or published in between. The question
     // before it doesn't say so of a program or a week: today only the delete does.
+    const all = schedulesNow(camp, weeks);
     const why =
-      whyInUse(
-        now,
-        words,
-        term,
-        row.id,
-        runsIn(camp, schedulesIn(camp, weeks))
-      ) ??
+      whyInUse(now, words, term, row.id, runsIn(camp, all)) ??
       whyKept(words, term, row, schedulesOf(now, term, row.id, listed(camp)));
     if (why !== null) {
       throw refusalFromServer(why);
     }
     if (isWhoASetIsFor(now, term, row.id)) {
       throw stillUsed();
+    }
+    if (
+      question !== undefined &&
+      question !==
+        JSON.stringify(previewOf(camp, now, words, sent["recordId"], all))
+    ) {
+      throw changedFromServer(ASKED_SINCE);
     }
     edit.delete(term, row.id);
     if (term === "Season") {

@@ -493,6 +493,24 @@ describe("putting a camp back to how it was", () => {
     assert.ok(now.revision > loaded);
   });
 
+  it("marks the camp anew each time, so a page opened before can tell", async () => {
+    const { local, then } = await made();
+    const mark = async (): Promise<string | undefined> => {
+      const got = await ask(local, OWNER, "/camp/read", { what: "camp" });
+      return (JSON.parse(got.text) as { answer: { putBack?: string } }).answer
+        .putBack;
+    };
+    assert.equal(await mark(), undefined);
+    reverseOf(await goBack(local, { to: then }));
+    const first = await mark();
+    assert.ok(first);
+    // A save keeps it.
+    await save(local, "two");
+    assert.equal(await mark(), first);
+    reverseOf(await goBack(local, { to: then }));
+    assert.notEqual(await mark(), first);
+  });
+
   it("puts the list of people back too, and the owner still gets in", async () => {
     const { local, then } = await made();
     await local.run({

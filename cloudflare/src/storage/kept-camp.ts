@@ -24,6 +24,7 @@ import {
   type WholeCamp
 } from "../../../screens/records/kept-camp.ts";
 import type { Person } from "../access/people.ts";
+import { PUT_BACK_KEY } from "./go-back.ts";
 
 /** The most a part holds, unless one row alone is bigger. */
 const PART_BYTES = 1_000_000;
@@ -150,8 +151,10 @@ export class WholeCampRows {
         }
       }
       rows.sort(([a], [b]) => a - b);
+      const putBack = this.#storage.kv.get<string>(PUT_BACK_KEY);
       return {
         revision: head.revision,
+        ...(putBack !== undefined && { putBack }),
         camp: head.words === null ? null : this.#camp(head.words),
         rows: rows.map(([, row]) => row)
       };

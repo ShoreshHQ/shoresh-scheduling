@@ -158,6 +158,11 @@ export type CampSave = Of<typeof campSave>;
 
 export interface WholeCamp {
   readonly revision: number;
+  /**
+   * A mark made anew each time the camp is put back to an earlier time, and absent until it first is. A
+   * page that opened with another must be reloaded: what it counts by may come round again.
+   */
+  readonly putBack?: string;
   /** Null until anything of the camp itself was saved. */
   readonly camp: {
     readonly format: typeof KEPT_FORMAT;

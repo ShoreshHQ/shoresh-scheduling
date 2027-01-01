@@ -7,6 +7,13 @@
  * the camp is read again before anything else is done with it. A sign-in that ended keeps the save until
  * they have signed in again.
  *
+ * Someone else's save is taken in the same way: after one of this page's is refused for it, and when
+ * `look` finds one, as the person comes back to the page (two people, or two tabs, in one camp).
+ *
+ * A camp put back to an earlier time isn't taken in: its weeks and special schedules count from where
+ * they were, so what an old screen saw could pass for what is there now. The page does nothing more
+ * until it is reloaded.
+ *
  * Nothing here takes a camp away: one whose record is missing is lost, never a camp not begun.
  */
 import {
@@ -27,14 +34,21 @@ import {
 import { NO_ANSWER } from "../../../screens/records/not-sent.ts";
 import { asking, type Send } from "../../../screens/records/web.ts";
 import { ABOUT_THE_PERSON } from "../../../screens/week/failures.ts";
-import { refusalFromServer, thrown, type FromServer } from "./shared/errors.ts";
+import {
+  changedFromServer,
+  refusalFromServer,
+  thrown,
+  type FromServer
+} from "./shared/errors.ts";
 import { isSaid, type KeptRow } from "./shared/kept.ts";
 import { NewerCamp, type Save, type Shelf } from "./shared/shelf.ts";
 
 const asIs = (value: unknown): unknown => value;
+const mark = text(100);
 /** What a read answers. The camp and each row are checked as the app opens them (kept.ts). */
 const wholeCamp = record({
   revision: whole(0, Number.MAX_SAFE_INTEGER),
+  putBack: (value, at) => (value === undefined ? null : mark(value, at)),
   camp: orNull(asIs),
   rows: list(
     record({
@@ -68,6 +82,13 @@ export const UNREACHED =
 /** Said of a save refused as changed since, after one of this page's own got no answer. */
 export const ARRIVED_LATE =
   "Your camp has changed, perhaps by your own last change arriving late, so this wasn't saved. Reload the page to see it.";
+
+/** Said of a save made over someone else's that isn't done again (shared/again.ts). */
+export const CHANGED_MEANWHILE =
+  "Someone else changed your camp just now, so this wasn't saved. Try again.";
+
+export const PUT_BACK =
+  "Your camp was put back to an earlier time, so nothing was changed. Reload the page to see it.";
 
 /** A camp with nothing in it: what the first save writes when it says nothing of the camp itself. */
 const EMPTY: KeptCamp = {
@@ -155,6 +176,10 @@ const bundleOf = ({ kind, row }: KeptRow): string | null =>
 
 /** Why, in the words a screen shows. No reply keeps its own shape: the screens can't tell then. */
 function whyNot(failure: Failure): FromServer {
+  // The camp is read again before anything else, so there is nothing to reload.
+  if (failure.kind === "changedSince") {
+    return changedFromServer(CHANGED_MEANWHILE);
+  }
   const says = failure.kind === "refused" ? failure.problem.says : null;
   if (says === "savedByNewerVersion") {
     return refusalFromServer(NEWER);
@@ -221,6 +246,7 @@ export async function openWebShelf(
     return {
       camp: read.answer.camp as KeptCamp | null,
       revision: read.answer.revision,
+      putBack: read.answer.putBack,
       rows: read.answer.rows
     };
   };
@@ -253,12 +279,27 @@ export async function openWebShelf(
     };
   };
   const readWhole = (): Promise<Reply> => ask("camp/read", { what: "camp" });
-  const first = take(readCamp(await readWhole()));
+  const opening = readCamp(await readWhole());
+  const first = take(opening);
 
   /** A save got no answer, and the camp hasn't been read since. */
   let isInDoubt = false;
   /** One got none, and none has been saved since: it may yet arrive. */
   let mayArrive = false;
+  /** A save was refused for someone else's, which isn't taken in yet. */
+  let isBehind = false;
+  /** Their camp as `look` found it, not yet taken in. */
+  let newer: ReturnType<typeof readCamp> | null = null;
+  /** The camp was put back since this page opened: it does nothing more. */
+  let isPutBack = false;
+
+  /**
+   * Whether the camp was put back before this read. A revision lower than the one here says so too,
+   * where nothing could be done to the camp after it went back; 0 is a camp whose record is missing.
+   */
+  const wentBack = (read: ReturnType<typeof readCamp>): boolean =>
+    read.putBack !== opening.putBack ||
+    (read.revision > 0 && read.revision < revision);
 
   const readAgain = async (): Promise<Pick<Shelf, "had" | "isLost">> => {
     let read: ReturnType<typeof readCamp>;
@@ -270,8 +311,49 @@ export async function openWebShelf(
       }
       throw isSaid(error) ? error : refusalFromServer(UNREACHED);
     }
+    if (wentBack(read)) {
+      isPutBack = true;
+      throw refusalFromServer(PUT_BACK);
+    }
     isInDoubt = false;
+    isBehind = false;
     return take(read);
+  };
+
+  /** No sign-in is asked for and nothing is said: whatever is done next says why it can't be. */
+  const look = async (): Promise<boolean> => {
+    // Reading after a save of its own may ask for a sign-in: that waits for what they do next.
+    if (isInDoubt || isBehind) {
+      return false;
+    }
+    try {
+      const read = readCamp(await readWhole());
+      if (read.revision > revision || read.putBack !== opening.putBack) {
+        newer = read;
+      }
+    } catch {
+      // Left as it is: a save made over theirs is refused all the same.
+    }
+    return newer !== null;
+  };
+
+  /** What is to be taken in before anything else is done, or null when this page is up to date. */
+  const behind = (): ReturnType<NonNullable<Shelf["readAgain"]>> => {
+    isPutBack ||= newer !== null && newer.putBack !== opening.putBack;
+    if (isPutBack) {
+      return Promise.resolve().then(() => {
+        throw refusalFromServer(PUT_BACK);
+      });
+    }
+    if (isInDoubt || isBehind) {
+      return readAgain();
+    }
+    const found = newer;
+    newer = null;
+    // One saved from here since is past it.
+    return found !== null && found.revision > revision
+      ? Promise.resolve(take(found))
+      : null;
   };
 
   /**
@@ -341,6 +423,7 @@ export async function openWebShelf(
         isInDoubt = true;
         mayArrive = true;
       }
+      isBehind ||= failure.kind === "changedSince";
       if (failure.kind === "changedSince" && mayArrive) {
         throw refusalFromServer(ARRIVED_LATE);
       }
@@ -365,7 +448,8 @@ export async function openWebShelf(
     isForgetful: false,
     started: Date.now(),
     keep,
-    readAgain: () => (isInDoubt ? readAgain() : null),
+    readAgain: behind,
+    look,
     clear: () =>
       Promise.reject(new Error("A camp of its own is never cleared."))
   };
