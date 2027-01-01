@@ -202,12 +202,15 @@ describe("an AI on a camp of its own", () => {
     await wait(5);
     const to = new Date().toISOString();
     await wait(5);
-    const back = await local.send(`${url}/camp/go-back`, {
-      method: "POST",
-      headers: { "cf-access-jwt-assertion": access.signIn(OWNER) },
-      body: JSON.stringify({ to })
-    });
-    assert.equal(back.status, 200, await back.text());
+    const goBack = async (): Promise<void> => {
+      const back = await local.send(`${url}/camp/go-back`, {
+        method: "POST",
+        headers: { "cf-access-jwt-assertion": access.signIn(OWNER) },
+        body: JSON.stringify({ to })
+      });
+      assert.equal(back.status, 200, await back.text());
+    };
+    await goBack();
     const countIn = (one: string): string | undefined => one.split(".").at(-1);
     const fresh = await seenNow();
     assert.equal(countIn(fresh), countIn(seen));
@@ -229,7 +232,13 @@ describe("an AI on a camp of its own", () => {
       seen
     });
     await refusedAsChanged("undo_last_change", built);
-    const again = await ai.does("lock_cells", { ...lock, seen: fresh });
+    // One from between two put-backs is no better.
+    await goBack();
+    await refusedAsChanged("lock_cells", { ...lock, seen: fresh });
+    const again = await ai.does("lock_cells", {
+      ...lock,
+      seen: await seenNow()
+    });
     assert.equal(again.isRefused, false, again.said);
   });
 
