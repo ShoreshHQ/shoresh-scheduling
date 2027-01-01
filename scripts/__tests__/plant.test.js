@@ -10,6 +10,9 @@ const os = require("node:os");
 const path = require("node:path");
 const {
   readPlant,
+  readList,
+  lastVerdict,
+  tally,
   planted,
   verdict,
   said,
@@ -248,4 +251,63 @@ describe("plant: nothing is committed while the mistake is in", () => {
       fs.rmSync(dir, { recursive: true, force: true });
     }
   });
+});
+
+describe("plant: a list, and its count (four counts by hand were wrong in one day, 2026-12-31)", () => {
+  const one = { in: "a.js", old: "x", new: "y", expect: "w", tests: ["t"] };
+
+  it("reads each as one plant's arguments, and refuses a wrong or empty list", () => {
+    expect(readList(JSON.stringify([one]))).toEqual([
+      ["--in", "a.js", "--old", "x", "--new", "y", "--expect", "w", "t"]
+    ]);
+    for (const wrong of [
+      [],
+      {},
+      [{ ...one, tests: [] }],
+      [{ ...one, old: "y" }]
+    ])
+      expect(() => readList(JSON.stringify(wrong))).toThrow();
+  });
+
+  it("counts a run that ended any other way as proving nothing", () => {
+    expect(
+      tally(["CAUGHT: a", "SURVIVED: b", "PROVED NOTHING: c", "", "CAUGHT: d"])
+    ).toBe("Planted 5: CAUGHT 2, SURVIVED 1, PROVED NOTHING 2.");
+  });
+
+  it("reads the verdict though its words run over several lines", () => {
+    expect(lastVerdict('x\nCAUGHT: with "one\ntwo" with it\n')).toMatch(
+      /^CAUGHT/
+    );
+    expect(lastVerdict("it broke")).toBe("");
+  });
+
+  it("runs every one of a list, and fails unless all were caught", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "plant-list-"));
+    try {
+      const list = path.join(dir, "plants.json");
+      const gone = {
+        ...one,
+        in: path.join(dir, "gone.js"),
+        tests: [__filename]
+      };
+      fs.writeFileSync(list, JSON.stringify([gone, gone]));
+      const go = () =>
+        spawnSync(
+          process.execPath,
+          [path.join(__dirname, "..", "plant.mjs"), "--list", list],
+          { encoding: "utf8" }
+        );
+      const ran = go();
+      expect(ran.status).toBe(1);
+      expect(ran.stdout).toContain("Planted 2: CAUGHT 0");
+      // A list it can't read is refused, with the reason.
+      fs.writeFileSync(list, "[]");
+      const refused = go();
+      expect(refused.status).toBe(2);
+      expect(refused.stderr).toMatch(/\S/);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  }, 20000);
 });

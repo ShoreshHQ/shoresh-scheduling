@@ -42,6 +42,39 @@ function readPlant(argv) {
   return got;
 }
 
+/** The plants of a list file's text, each as the arguments of one; throws with what is wrong. */
+function readList(text) {
+  const list = JSON.parse(text);
+  if (!Array.isArray(list) || list.length === 0)
+    throw new Error("The list holds no mistake to plant");
+  return list.map(({ tests, ...rest }) => {
+    const argv = Object.entries(rest).flatMap(([k, v]) => [
+      `--${k}`,
+      String(v)
+    ]);
+    if (Array.isArray(tests)) argv.push(...tests);
+    readPlant(argv);
+    return argv;
+  });
+}
+
+/** The verdict a plant's run ended with, whose last line may be the rest of a long --expect. */
+const lastVerdict = (output) =>
+  output
+    .split("\n")
+    .filter((line) => /^(CAUGHT|SURVIVED|PROVED NOTHING)\b/.test(line))
+    .at(-1) ?? "";
+
+/** How many plants ended how, from each one's own last line. */
+function tally(verdicts) {
+  const kinds = ["CAUGHT", "SURVIVED", "PROVED NOTHING"];
+  const of = (v) => kinds.find((k) => v.startsWith(k)) ?? "PROVED NOTHING";
+  const said = kinds.map(
+    (k) => `${k} ${verdicts.filter((v) => of(v) === k).length}`
+  );
+  return `Planted ${verdicts.length}: ${said.join(", ")}.`;
+}
+
 /** The file with the mistake in, or why it can't be put in. */
 function planted(content, old, replacement) {
   const at = content.indexOf(old);
@@ -235,6 +268,9 @@ module.exports = {
   holdIndex,
   restorePlant,
   readPlant,
+  readList,
+  lastVerdict,
+  tally,
   planted,
   verdict,
   said

@@ -238,13 +238,24 @@ describe("CI-13: which files of a failed Jest run passed", () => {
       report,
       JSON.stringify({
         testResults: [
-          { name: path.join(real, "a.test.js"), status: "passed" },
-          { name: path.join(real, "b.test.js"), status: "failed" }
-        ]
+          ["a.test.js", "passed", "passed"],
+          ["b.test.js", "failed", "passed"],
+          // Every test in it is skipped.
+          ["c.test.js", "passed", "pending"],
+          // One of them is.
+          ["d.test.js", "passed", "pending", "passed"]
+        ].map(([name, status, ...all]) => ({
+          name: path.join(real, name),
+          status,
+          assertionResults: all.map((one) => ({ status: one }))
+        }))
       })
     );
-    const units = ["a.test.js", "b.test.js"];
-    expect(ready.jestPassed(report, units, root)).toEqual(["a.test.js"]);
+    const units = ["a.test.js", "b.test.js", "c.test.js", "d.test.js"];
+    expect(ready.jestPassed(report, units, root)).toEqual([
+      "a.test.js",
+      "d.test.js"
+    ]);
     expect(ready.jestPassed(path.join(root, "no"), units, root)).toEqual([]);
   });
 });
@@ -321,7 +332,13 @@ describe("CI-13: a piece's commands", () => {
     const test = "scripts/__tests__/ready.test.js";
     const tmp = made_({
       "jest.json": JSON.stringify({
-        testResults: [{ status: "passed", name: path.join(ROOT, test) }]
+        testResults: [
+          {
+            status: "passed",
+            name: path.join(ROOT, test),
+            assertionResults: [{ status: "passed" }]
+          }
+        ]
       })
     });
     const jest = ready
@@ -381,7 +398,8 @@ describe("CI-13: a piece's commands", () => {
         JSON.stringify({
           testResults: units.map((u, i) => ({
             name: path.join(fs.realpathSync(ROOT), u),
-            status: i ? "failed" : "passed"
+            status: i ? "failed" : "passed",
+            assertionResults: [{ status: "passed" }]
           }))
         })
       );
@@ -779,6 +797,7 @@ describe("CI-13: when a pass is recorded", () => {
       piece("files", { steps: () => [say("files")] })
     ];
     const work = () => mode === "none-passed" ? nonePassed() : mode === "tests" ? tests() : mode === "floors" ? real("coverage floors only go up")
+      : mode === "mistakes" ? real("machine-made mistakes")
       : mode.startsWith("parts") ? standIns() : [
       piece("first", { steps: () => [say("first")] }),
       piece("second", {
@@ -946,6 +965,23 @@ describe("CI-13: when a pass is recorded", () => {
     );
     expect([saved.parts, saved.notChecked]).toEqual([[], ["w2"]]);
   });
+
+  const onMac = process.platform === "darwin" ? it : it.skip;
+  onMac(
+    "tries machine-made mistakes on all a piece changed, and not on a batch",
+    () => {
+      const base = git("rev-parse", "HEAD");
+      fs.mkdirSync(path.join(work, "scripts"));
+      fs.writeFileSync(
+        path.join(work, "scripts/mistakes-here.mjs"),
+        'console.log("SINCE " + process.argv[2]);'
+      );
+      change("one.js");
+      change("two");
+      expect(drive("mistakes", "--piece").stdout).toContain(`SINCE ${base}`);
+      expect(drive("mistakes").stdout).not.toContain("SINCE");
+    }
+  );
 
   it("says which parts passed whole here, and no part that only partly did", () => {
     const parts = (mode, more, ...argv) => {
