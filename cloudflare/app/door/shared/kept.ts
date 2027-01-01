@@ -1,8 +1,11 @@
 /**
  * What this tab keeps of a camp: the camp itself (`KeptCamp`, once anything in it is changed) and
  * every family's own rows. Whatever one call changes is kept together or not at all, and it stays
- * across a reload, until the camp's day is up (shelf.ts). The rows the camp's file starts with aren't
- * kept again: only what was added, changed or deleted here, with a print of the file they go over.
+ * across a reload, on its shelf (shelf.ts).
+ *
+ * How a camp is kept (`Keeping`) says what its records go over, and what becomes of ones that can't be
+ * read. The preview's go over its made-up camp's file: the rows that file starts with aren't kept again,
+ * only what was added, changed or deleted here, with a print of the file. A camp of its own has no file.
  *
  * A change is here at once, so the next one starts from it, and is written after. So whoever answers
  * a screen does its work in `whole`, which answers only once all of it is written.
@@ -30,6 +33,19 @@ import {
 import { refusalFromServer, type FromServer } from "./errors.ts";
 import { shapeOf, type KeptKind } from "./kept-kinds.ts";
 import type { Shelf } from "./shelf.ts";
+
+/** How a camp is kept: said by whoever opens it. */
+export type Keeping =
+  /**
+   * The preview's: its made-up camp's file, with what was changed here over it. When that can't be
+   * read, or the file is another now, it is taken away and the camp starts again. It holds 10 weeks.
+   */
+  | { readonly kind: "preview"; readonly file: string }
+  /**
+   * A camp's own: it starts from nothing and its records are all there is of it. They are never taken
+   * away: when any of them can't be read, the camp answers nothing and keeps nothing. No week limit.
+   */
+  | { readonly kind: "own" };
 
 /** A row of a family's own. */
 export interface KeptRow {
@@ -100,6 +116,24 @@ const keptText = record({
   camp: orNull(keptCamp),
   rows
 });
+/** Rows there can't be without a season, so never without the camp that has it, deleted ones too. */
+const NEEDS_CAMP: ReadonlySet<string> = new Set<KeptKind>([
+  "campers",
+  "electiveRuns",
+  "schedules"
+]);
+/** Whether this is all of a camp of its own: never changes over a file, nor rows that lost their camp. */
+const isWholeCamp = ({
+  file,
+  camp,
+  rows
+}: {
+  readonly file: string | null;
+  readonly camp: KeptCamp | null;
+  readonly rows: readonly KeptRow[];
+}): boolean =>
+  file === null &&
+  (camp !== null || !rows.some(({ kind }) => NEEDS_CAMP.has(kind)));
 /** A made-up camp's file: the camp, and the families' rows it starts with (its campers, say). */
 export const campFile = record({ camp: keptCamp, rows });
 
@@ -110,6 +144,8 @@ const notKept = (error: unknown): FromServer =>
       ? "This browser didn't keep it. Make some room on this device, then try again."
       : "This browser didn't keep it. Try again."
   );
+
+const UNREAD = "This camp's records can't be read, so nothing was changed.";
 
 interface Held {
   readonly camp: KeptCamp | null;
@@ -143,13 +179,16 @@ export class KeptInTab {
   #failed = 0;
   /** The answers being worked on, each with why it can't stand once a write failed under it. */
   readonly #under = new Set<{ why: FromServer | null }>();
-  #howLost: HowLost | null;
+  #howLost: HowLost | null = null;
+  /** Why a camp of its own answers and keeps nothing: what it kept can't be read. */
+  #stopped: FromServer | null = null;
 
   /**
    * `follows`: the rows that change because of what is kept, given all there would then be.
    * `undone`: told when a write failed, and all is again as it was last written.
    */
   constructor(
+    kind: Keeping["kind"],
     shelf: Shelf,
     follows: (
       camp: KeptCamp | null,
@@ -157,10 +196,22 @@ export class KeptInTab {
     ) => readonly KeptRow[],
     undone: () => void
   ) {
+    // No page does this: said to whoever writes one, before a save that would only seem kept.
+    if (kind === "own" && shelf.isForgetful) {
+      throw new Error("A camp of its own needs a shelf that keeps it.");
+    }
     this.#shelf = shelf;
     this.#follows = follows;
     this.#undone = undone;
     const read = shelf.had === null ? null : readAs(keptText, shelf.had);
+    const isWhole =
+      read === null || ("answer" in read && isWholeCamp(read.answer));
+    if (kind === "own" && (shelf.isLost || !isWhole)) {
+      console.error("This camp's records can't be read. They are left as is.");
+      this.#howLost = "unread";
+      this.#stopped = refusalFromServer(UNREAD);
+      return;
+    }
     this.#howLost = shelf.isLost ? "unread" : null;
     if (read !== null && "answer" in read) {
       const { file, camp, rows } = read.answer;
@@ -178,8 +229,8 @@ export class KeptInTab {
 
   /**
    * Whether what was kept before couldn't be used: it can't be read, or the camp's file is another now.
-   * None of it is used then, since one wrong row would stop every screen, and it is taken away, so that
-   * this is so only once. Known once the camp's file came.
+   * None of it is used then, since one wrong row would stop every screen. The preview's is taken away,
+   * so that this is so only once, and is known once its file came. A camp of its own stops instead.
    */
   get isLost(): boolean {
     return this.#howLost !== null;
@@ -196,12 +247,20 @@ export class KeptInTab {
     this.#writing = this.#shelf.clear().catch(() => undefined);
   }
 
-  /** Null until anything in the camp is changed: it is then as its file has it. */
+  #refuseIfStopped(): void {
+    if (this.#stopped !== null) {
+      throw this.#stopped;
+    }
+  }
+
+  /** Null until anything in the camp is changed: it is then as it started. */
   get camp(): KeptCamp | null {
+    this.#refuseIfStopped();
     return this.#now.camp;
   }
 
   get rows(): readonly KeptRow[] {
+    this.#refuseIfStopped();
     return [...this.#rows.values()];
   }
 
@@ -234,6 +293,7 @@ export class KeptInTab {
    * kind's shape it refuses as Apex would and nothing has changed; when it can't be written, `whole` does.
    */
   keep(camp: KeptCamp | null, changed: readonly KeptRow[]): void {
+    this.#refuseIfStopped();
     // An answer that will be refused keeps nothing more. Whose this is can't be told, so none does.
     for (const { why } of this.#under) {
       if (why !== null) {
@@ -268,6 +328,7 @@ export class KeptInTab {
    * write failed meanwhile it refuses instead, even one that only read: it may have read what is gone.
    */
   async whole<T>(work: () => Promise<T>): Promise<T> {
+    this.#refuseIfStopped();
     const mine: { why: FromServer | null } = { why: null };
     this.#under.add(mine);
     try {

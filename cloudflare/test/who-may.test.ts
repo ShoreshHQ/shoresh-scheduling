@@ -77,6 +77,35 @@ async function kept(local: LocalCamp): Promise<unknown> {
   );
 }
 
+/** The whole camp's two addresses, and a save that would keep something. */
+const WHOLE = [
+  ["/camp/read", { what: "camp" }],
+  [
+    "/camp/save",
+    {
+      from: 0,
+      saveId: "one",
+      camp: null,
+      rows: [
+        {
+          format: 1,
+          kind: "campers",
+          id: "c",
+          bundle: null,
+          row: { id: "c" }
+        }
+      ]
+    }
+  ]
+] as const;
+
+async function keptWhole(local: LocalCamp): Promise<unknown> {
+  return local.run(
+    { query: `SELECT * FROM "keptCamp"`, values: [] },
+    { query: `SELECT * FROM "keptRow"`, values: [] }
+  );
+}
+
 async function savedBy(local: LocalCamp): Promise<unknown> {
   const [ran] = await local.run({
     query: `SELECT "savedBy" FROM "schedule"`,
@@ -130,19 +159,28 @@ describe("who may open and save the camp's records", () => {
   for (const [who, headers, says] of refused) {
     it(`${who}: neither, and nothing is written or told`, async () => {
       const { local, change } = await made();
-      const before = await kept(local);
+      const before = [await kept(local), await keptWhole(local)];
       for (const [address, body] of [
         ["/records/read", week],
-        ["/records/save", change]
+        ["/records/save", change],
+        ...WHOLE
       ] as const) {
         const got = await ask(local, address, body, headers());
         assert.equal(got.says, says, address);
         assert.equal(got.status, 403);
         assert.doesNotMatch(got.text, /answer/);
       }
-      assert.deepEqual(await kept(local), before);
+      assert.deepEqual([await kept(local), await keptWhole(local)], before);
     });
   }
+
+  it("a scheduler reads and saves the whole camp", async () => {
+    const { local } = await made();
+    for (const [address, body] of WHOLE) {
+      const got = await ask(local, address, body, as(SCHEDULER));
+      assert.equal(got.status, 200, got.text);
+    }
+  });
 
   it("what the browser says about who is asking is never believed", async () => {
     const { local, change } = await made();
@@ -253,7 +291,20 @@ describe("every address there is", () => {
   it("takes this method and needs this", async () => {
     const local = place.camp();
     const response = await local.send(`${place.server().url}/local/routes`, {});
-    assert.deepEqual(await response.json(), [
+    const routes = (await response.json()) as [string, string, string][];
+    // The whole app's own files are in a folder named for its build, too many to list here and
+    // named anew by each change: every one is asked for, and needs only to see the camp.
+    const ofTheApp = routes.filter(([address]) =>
+      /^\/v\/[0-9a-f]{12}\//.test(address)
+    );
+    assert.ok(ofTheApp.length > 10);
+    for (const [address, method, needs] of ofTheApp) {
+      assert.deepEqual([method, needs], ["GET", "seeCamp"], address);
+    }
+    const rest = routes.filter(
+      ([address]) => !ofTheApp.some(([one]) => one === address)
+    );
+    assert.deepEqual(rest, [
       ["/", "GET", "seeCamp"],
       ["/page.css", "GET", "seeCamp"],
       ["/page.js", "GET", "seeCamp"],
@@ -269,8 +320,12 @@ describe("every address there is", () => {
       ["/files/jetbrains-mono-latin-500-normal.woff2", "GET", "seeCamp"],
       ["/files/OFL-Inter.txt", "GET", "seeCamp"],
       ["/files/OFL-JetBrainsMono.txt", "GET", "seeCamp"],
+      ["/app", "GET", "seeCamp"],
+      ["/app/", "GET", "seeCamp"],
       ["/records/read", "POST", "seeCamp"],
       ["/records/save", "POST", "changeCamp"],
+      ["/camp/read", "POST", "seeCamp"],
+      ["/camp/save", "POST", "changeCamp"],
       ["/setup/read", "POST", "seeCamp"],
       ["/setup/uses", "POST", "seeCamp"],
       ["/setup/save", "POST", "changeCamp"],

@@ -11,7 +11,8 @@ today: the free plan gives a Worker too little time for it (below). So `POST /we
 proof that the core runs, byte for byte, in the program Cloudflare runs Workers in. What a Worker is
 for here is the camp's records, for the people the camp let in.
 
-That week is its one screen so far. It runs **only on the computer you start it on**. What comes later, and what is
+That week is its front page so far. The whole app is at `/app/`, on a camp of its own that starts empty and is
+still kept in the browser tab (`app/README.md`, "On a camp's own site"). It runs **only on the computer you start it on**. What comes later, and what is
 only true of Cloudflare:
 `docs/conversion/cloudflare.md`.
 
@@ -26,14 +27,15 @@ account and no real sign-in. On the shared Mac, `source ~/.profile` first.
 ./build-wasm.sh
 ./build-wasm.sh --features live --target-dir target/live
 
-# 2. Start the Worker (from cloudflare/)
+# 2. Start the Worker (from cloudflare/; the whole app is built with the repo's own packages, one folder up)
+(cd .. && npm ci)
 npm ci
 npm run dev
 ```
 
 It puts one made-up camp in (kept in `.wrangler/state` between runs), signs you in as a made-up owner,
 as Cloudflare Access would (`local/access.ts`), and says `Ready` with the address of the camp's week.
-Open it in a browser. `npm run dev -- --afresh` puts the camp back as it was, not built yet. After
+It gives the whole app's address too. Open it in a browser. `npm run dev -- --afresh` puts the camp back as it was, not built yet. After
 changing anything in `page/` or `../screens/`, start it again.
 
 The core can be asked by itself too. In another window, from `cloudflare/`, build the
@@ -119,31 +121,32 @@ never for a guessed time (the one exception is a wait to see that nothing moves,
 there for these reasons, only on Linux (the keys came before the cards were shown, the page took the
 computer for a touch screen, and a cell scrolled behind the times column was judged as if seen).
 
-| Path                                                                                  | What it does                                                                                                                                                                             |
-| ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/core/core.ts`                                                                    | The one doorway to the Rust core; everything else asks through it                                                                                                                        |
-| `src/worker.ts`                                                                       | What Cloudflare runs                                                                                                                                                                     |
-| `src/requests/requests.ts`                                                            | Every request's path: sign-in, person, address, role                                                                                                                                     |
-| `src/access/own-page.ts`                                                              | Whether a change came from Shoresh's own page                                                                                                                                            |
-| `src/access/sign-in.ts`                                                               | Checks Access's token; `src/access/keys.ts` holds the team's keys                                                                                                                        |
-| `src/access/people.ts`                                                                | Who the camp lets in; `src/access/roles.ts` says what each may do                                                                                                                        |
-| `src/settings.ts`                                                                     | What the camp's owner sets                                                                                                                                                               |
-| `src/requests/week.ts`                                                                | `POST /week`: builds a week; `src/requests/status.ts` its status                                                                                                                         |
-| `src/requests/records-door.ts`                                                        | `POST /records/...` for a week and `POST /setup/...` for a season's setup                                                                                                                |
-| `src/storage/camp.ts`                                                                 | The camp's Durable Object                                                                                                                                                                |
-| `src/storage/camp-week.ts`                                                            | A week opened from its tables; a built one, a change by hand or a lock saved                                                                                                             |
-| `src/storage/camp-setup.ts`                                                           | A season's setup in its tables                                                                                                                                                           |
-| `src/storage/migrations.ts`                                                           | The tables, in numbered steps                                                                                                                                                            |
-| `../screens/records/`                                                                 | What a screen asks and what every place answers (`../screens/README.md`)                                                                                                                 |
-| `src/requests/base-path.ts`                                                           | Which addresses are the Worker's                                                                                                                                                         |
-| `page/`                                                                               | The page: draws what `../screens/week/` says, and runs the core in a background worker so it never freezes                                                                               |
-| `build/page.ts`                                                                       | Builds it into one file the Worker holds (`npm run page`; `npm run dev` and the tests do it themselves). Today's own styles, tokens and fonts are read from `../force-app`, never copied |
-| `src/page/page.ts`, `src/page/packed.ts`                                              | Gives out the page's files with their headers; how they are packed                                                                                                                       |
-| `build/trial.ts`, `trial/`, `../screens/records/in-browser.ts`                        | The open trial: its build, its camps (data), its settings and styles; the records kept in the visitor's tab                                                                              |
-| `bench/`                                                                              | The measuring, and the three made-up camps it uses                                                                                                                                       |
-| `wrangler.jsonc`                                                                      | The Worker's settings                                                                                                                                                                    |
-| `src/core/engine.ts`, `src/requests/body.ts`, `src/requests/replies.ts`, `src/log.ts` | The core as this Worker loads it; a request's bytes up to a limit; the Worker's own answers; what a failure leaves in the log: its kind, never a name or camp data                       |
-| `local/`                                                                              | Starts it on this computer, with a made-up Access, people and camp, and a door to its tables (`local/worker.ts`, never uploaded); stops anything that would upload it                    |
+| Path                                                                                  | What it does                                                                                                                                                                                                 |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/core/core.ts`                                                                    | The one doorway to the Rust core; everything else asks through it                                                                                                                                            |
+| `src/worker.ts`                                                                       | What Cloudflare runs                                                                                                                                                                                         |
+| `src/requests/requests.ts`                                                            | Every request's path: sign-in, person, address, role                                                                                                                                                         |
+| `src/access/own-page.ts`                                                              | Whether a change came from Shoresh's own page                                                                                                                                                                |
+| `src/access/sign-in.ts`                                                               | Checks Access's token; `src/access/keys.ts` holds the team's keys                                                                                                                                            |
+| `src/access/people.ts`                                                                | Who the camp lets in; `src/access/roles.ts` says what each may do                                                                                                                                            |
+| `src/settings.ts`                                                                     | What the camp's owner sets                                                                                                                                                                                   |
+| `src/requests/week.ts`                                                                | `POST /week`: builds a week; `src/requests/status.ts` its status                                                                                                                                             |
+| `src/requests/records-door.ts`                                                        | `POST /records/...` for a week and `POST /setup/...` for a season's setup                                                                                                                                    |
+| `src/storage/camp.ts`                                                                 | The camp's Durable Object                                                                                                                                                                                    |
+| `src/storage/camp-week.ts`                                                            | A week opened from its tables; a built one, a change by hand or a lock saved                                                                                                                                 |
+| `src/storage/camp-setup.ts`                                                           | A season's setup in its tables                                                                                                                                                                               |
+| `src/storage/kept-camp.ts`                                                            | A whole camp as its app keeps it: seasons, weeks and every family's rows                                                                                                                                     |
+| `src/storage/migrations.ts`                                                           | The tables, in numbered steps                                                                                                                                                                                |
+| `../screens/records/`                                                                 | What a screen asks and what every place answers (`../screens/README.md`)                                                                                                                                     |
+| `src/requests/base-path.ts`                                                           | Which addresses are the Worker's                                                                                                                                                                             |
+| `page/`                                                                               | The page: draws what `../screens/week/` says, and runs the core in a background worker so it never freezes                                                                                                   |
+| `build/page.ts`, `build/carried.ts`                                                   | Builds it, and the whole app, into one file the Worker holds (`npm run page`; `npm run dev` and the tests do it themselves). Today's own styles, tokens and fonts are read from `../force-app`, never copied |
+| `src/page/page.ts`, `src/page/packed.ts`                                              | Gives out the page's files with their headers; how they are packed                                                                                                                                           |
+| `build/trial.ts`, `trial/`, `../screens/records/in-browser.ts`                        | The open trial: its build, its camps (data), its settings and styles; the records kept in the visitor's tab                                                                                                  |
+| `bench/`                                                                              | The measuring, and the three made-up camps it uses                                                                                                                                                           |
+| `wrangler.jsonc`                                                                      | The Worker's settings                                                                                                                                                                                        |
+| `src/core/engine.ts`, `src/requests/body.ts`, `src/requests/replies.ts`, `src/log.ts` | The core as this Worker loads it; a request's bytes up to a limit; the Worker's own answers; what a failure leaves in the log: its kind, never a name or camp data                                           |
+| `local/`                                                                              | Starts it on this computer, with a made-up Access, people and camp, and a door to its tables (`local/worker.ts`, never uploaded); stops anything that would upload it                                        |
 
 `BASE_PATH` in `wrangler.jsonc` says where on its site the Worker lives: `/`, or a path such as
 `/try` when something else serves the rest. Under `/try` it answers `/try/week`, never `/tryout`.
@@ -182,27 +185,14 @@ else is then refused, as if something broke. The sign-in tests use a made-up lis
 
 ### What the camp's owner sets
 
-For the go-live step; nothing can be put online yet. Screen names are from Cloudflare's own pages, read
-2026-12-24, and haven't been clicked through. In the Cloudflare dashboard:
-
-1. **Zero Trust**, **Settings**: note the team domain, `<team>.cloudflareaccess.com`.
-2. **Zero Trust**, **Access controls**, **Applications**, **Create new application**,
-   **Self-hosted and private**, **Add public hostname**: choose the domain. A real camp gets a hostname
-   of its own (`docs/conversion/cloudflare.md`, "Before a real camp uses it"); a path (`try`, for
-   `BASE_PATH` `/try`) is only for the open trial with made-up camps, never the real app.
-3. Under **Access policies**, a policy that allows the emails of the people who may use Shoresh.
-   Never "everyone". Choose a **Session Duration**, such as 24 hours, then **Create**.
-4. **Edit** the application, **Advanced settings**, **Cookie settings**: turn on **HttpOnly** and the
-   cookie's path, and set **SameSite** to **Lax**.
-5. In the same place, **Additional settings**: copy the Application Audience (AUD) tag, 64 letters
-   and numbers.
-6. **Workers & Pages**, the Worker, **Settings**, **Variables and Secrets**, **Add** each of these
-   three, then **Deploy**:
+Three settings, made in the Cloudflare dashboard. The clicks, and the Access application they come
+from, are in `../skills/install-cloudflare/sign-in.md`, which puts a made-up camp online for a
+rehearsal:
 
 | Setting              | What it is                                                              |
 | -------------------- | ----------------------------------------------------------------------- |
 | `ACCESS_TEAM_DOMAIN` | `https://<team>.cloudflareaccess.com`, with no `/` at the end           |
-| `ACCESS_AUD`         | The tag from step 5                                                     |
+| `ACCESS_AUD`         | The application's AUD tag                                               |
 | `OWNER_EMAIL`        | One whole email address: the owner's, as they sign in to Access with it |
 
 A missing or wrong one lets nobody in. None goes in this repository; `keep_vars` in `wrangler.jsonc`
@@ -247,20 +237,23 @@ kept, but would be the Worker's only outside code, for the part that matters mos
 
 ## It can't go online by accident
 
-Putting it online is Greg's decision, in a step of its own. Until then, three things stand in the
-way, and `not-online.test.ts` holds each:
+Putting it online is Greg's decision. There is one way up,
+`../skills/install-cloudflare/deploy-camp.sh`, which uploads only when told `go` with the code its
+look printed. Three things stop
+every other way, and `not-online.test.ts` holds each:
 
-1. **Wrangler's build stops**, and with it the upload, unless `local/server.ts` started it
-   (`local/only-local.ts`). That covers `deploy`, `versions upload` and any `wrangler dev` typed by
-   hand. `wrangler dev --remote`, which runs the code on Cloudflare, is one of those,
-   but it may sign in to Cloudflare first, so don't type it. The tests never run it, only plain
-   `wrangler dev`, which the stop can't tell from it.
-2. **The Worker refuses every request** (503) unless it was told it runs on this computer, which
-   only `local/server.ts` tells it.
-3. **It has no web address:** in `wrangler.jsonc`, `workers_dev` and `preview_urls` are off, there is
-   no route, and nothing is marked `remote`.
+1. **Wrangler's build stops**, and with it the upload, unless `local/server.ts` started a `dev` or the
+   deploy script started a `deploy` (`local/only-local.ts`). So `wrangler deploy`,
+   `versions upload` and any `wrangler dev` typed by hand stop. `wrangler dev --remote`, which runs
+   the code on Cloudflare, is one of those, but it may sign in to Cloudflare first, so don't type it.
+   The tests never run it, only plain `wrangler dev`, which the stop can't tell from it.
+2. **The Worker refuses every request** (503) unless it was told it runs on this computer (by
+   `local/server.ts`) or was put online by the deploy script.
+3. **It has no web address of its own:** in `wrangler.jsonc`, `workers_dev` and `preview_urls` are
+   off, there is no route, and nothing is marked `remote`. The deploy script names the address.
 
-These stop accidents, not someone who edits the files or turns it on in Cloudflare's dashboard.
+These stop accidents, not someone who edits the files, imitates the script or turns it on in
+Cloudflare's dashboard.
 
 `npm run dev`, `npm test` and `npm run measure` start wrangler with an empty home folder and without
 the computer's `CLOUDFLARE_` and `CF_` settings, so a login saved by `wrangler login` is not used.

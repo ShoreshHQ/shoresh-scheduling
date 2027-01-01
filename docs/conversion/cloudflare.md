@@ -21,13 +21,13 @@ is the plan (P, "The shape" and step 6), not drawn from built code.
   yet (CORE-6.15).
 - **The Worker's own refusals** have the core's shape (`{"failure":{"kind":"refused","problem":{"says":...}}}`):
 
-  | `says`          | Status | When                                                                 |
-  | --------------- | ------ | -------------------------------------------------------------------- |
-  | `unknownCall`   | 400    | The request names a call other than `generate`                       |
-  | `requestTooBig` | 413    | Over 1 MB                                                            |
-  | `noSuchAddress` | 404    | Any address it doesn't have, inside the base path                    |
-  | `wrongMethod`   | 405    | Another method than the address takes                                |
-  | `notOnlineYet`  | 503    | It wasn't started on this computer (going online is Greg's decision) |
+  | `says`          | Status | When                                                                  |
+  | --------------- | ------ | --------------------------------------------------------------------- |
+  | `unknownCall`   | 400    | The request names a call other than `generate`                        |
+  | `requestTooBig` | 413    | Over 1 MB                                                             |
+  | `noSuchAddress` | 404    | Any address it doesn't have, inside the base path                     |
+  | `wrongMethod`   | 405    | Another method than the address takes                                 |
+  | `notOnlineYet`  | 503    | It wasn't started on this computer or put online by the deploy script |
 
 - **It stays as the proof that the core runs in workerd**, byte for byte on every week in the shared
   rulebook. A camp's week is not built here (next).
@@ -375,6 +375,31 @@ A Worker that can't reach its records answers 502 with nothing, which the browse
 person and their role are checked. The Worker tells the object who is saving, from the checked sign-in;
 nothing in the request can. Only the saver's email is kept.
 
+## Built: the whole camp's records
+
+The object can keep everything a camp has, not only setup and one built week (docs/adr/0036). Nothing
+in the app uses it yet: a week saved through `/records/` and one saved here are two separate homes until
+they are made one, so no real camp may use it before then.
+
+- `POST /camp/read` (`seeCamp`) answers the camp's revision, the camp itself (its words, seasons' setup,
+  weeks) and every family's rows, each in the order first kept; one deleted and saved again (an Undo)
+  comes last. It is streamed from the object to the Worker, so a camp past 32 MiB still opens.
+- `POST /camp/save` (`changeCamp`) takes what changed, the revision it was made from and the save's own
+  id. All or none. An older revision is refused (`campChangedSince`); the same id again is answered again
+  and done once, for the last 50 saves, and after that refused as changed since. The sign-in says who saved.
+  A seat or choice must name its own run as its bundle, and is deleted only from the bundle it is in.
+- The tables are `keptCamp`, `keptSeason`, `keptWeek` and `keptRow` (`src/storage/kept-camp.ts`). Seats and
+  campers' choices are stored a run at a time, so a 600-camper camp's Assign of 3,000 seats writes a few
+  rows. No stored row passes 1.5 MB; a request is still at most 2 MB, which that Assign comes close to.
+
+## Built: the whole app behind sign-in
+
+The Worker also gives out the whole app (`cloudflare/app`) at `/app/`, on one camp of its own that starts
+empty: no choice of camps, no made-up camp and no day limit. Its one page and every file it asks for are
+answered by `src/requests/requests.ts` after the same sign-in and role checks as any address. Its records
+are still kept in the browser tab, so they do not yet follow a person to another tab or day. What it
+is made of: `cloudflare/app/README.md`, "On a camp's own site".
+
 ## Built: the first page, one week
 
 `GET /?season=…&program=…&week=…` opens it (screens-shape.md, slice 1). `cloudflare/README.md` says how
@@ -459,9 +484,9 @@ until Greg has it put online. `cloudflare/README.md`, "The open trial", says how
 - **The settings for uploading it later** are a file of their own (`cloudflare/trial/wrangler.jsonc`):
   static files only, no web address of its own (`workers_dev` and `preview_urls` stay off), no routes,
   no `main`, bindings, `vars` or observability, no account, domain, address or secret (the repository
-  is public). It is the one settings file that may be put online, by Greg's decision: the real
-  Worker's settings keep their guard against every upload, and `test/trial-build.test.ts` holds both
-  facts and the trial's exact list of settings. Names in it and in the page's storage key carry no old
+  is public). It may be put online by Greg's decision. The real Worker's settings keep their guard
+  against every upload but the one `skills/install-cloudflare/deploy-camp.sh` makes, and
+  `test/trial-build.test.ts` holds that the guard is there and the trial's exact list of settings. Names in it and in the page's storage key carry no old
   name.
 - **Going online, when Greg decides** has one home, the skill `skills/put-trial-online/SKILL.md`, in
   working order: look first without changing anything, prepare, set, check straight after, take it down

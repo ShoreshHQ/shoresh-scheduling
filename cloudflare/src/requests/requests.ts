@@ -2,8 +2,8 @@
  * Shoresh's Worker. Every request goes through `respond`: a genuine Access sign-in, then a person
  * Shoresh knows, then a role that may do what the address does. Nothing is answered before that.
  *
- * It answers only on the computer it runs on: `RUNS_ON` below, and README.md, "It can't go online
- * by accident".
+ * It answers only where it was told it runs, on this computer or put online by the deploy script:
+ * `RUNS_ON` below, and README.md, "It can't go online by accident".
  */
 import { insideBase } from "./base-path.ts";
 import { theCamp, type Camp, type SetupAction } from "../storage/camp.ts";
@@ -81,6 +81,28 @@ export const ROUTES: Routes = new Map<string, Route>([
         answerRecords(request, (text) => camp.save(text, person))
     }
   ],
+  [
+    // The whole camp: a POST, though it changes nothing, as `/records/read` is.
+    "/camp/read",
+    {
+      method: "POST",
+      needs: "seeCamp",
+      reply: (request, _person, { camp }) =>
+        answerRecords(request, async (text) => {
+          using streamed = await camp.readWhole(text);
+          return await streamed.text();
+        })
+    }
+  ],
+  [
+    "/camp/save",
+    {
+      method: "POST",
+      needs: "changeCamp",
+      reply: (request, person, { camp }) =>
+        answerRecords(request, (text) => camp.saveWhole(text, person))
+    }
+  ],
   ["/setup/read", setupRoute("read", "seeCamp")],
   ["/setup/uses", setupRoute("uses", "seeCamp")],
   ["/setup/save", setupRoute("save", "changeCamp")],
@@ -124,7 +146,7 @@ async function respond<E extends Env>(
   place: Place<E>,
   signIn: SignIn
 ): Promise<Response> {
-  if (env.RUNS_ON !== "this computer") {
+  if (env.RUNS_ON !== "this computer" && env.RUNS_ON !== "cloudflare") {
     return refusal(503, "notOnlineYet");
   }
   const settings = settingsOf(env);

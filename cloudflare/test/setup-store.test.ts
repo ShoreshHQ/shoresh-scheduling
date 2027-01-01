@@ -1018,7 +1018,16 @@ describe("setup kept in the camp's own tables", () => {
   /** The tables a setup save writes: each is cut off in turn (not the schedule's, which it never writes). */
   const cutAt = [...TABLES.slice(0, -2), "setupSave"];
   /** Tables the camp's store keeps for other reasons than a setup save. */
-  const NOT_SETUP = ["migration", "person", "__miniflare_do_name"];
+  const NOT_SETUP = [
+    "migration",
+    "person",
+    "__miniflare_do_name",
+    // The whole camp's (kept-camp.test.ts).
+    "keptCamp",
+    "keptSeason",
+    "keptWeek",
+    "keptRow"
+  ];
   /** Every row the camp has. */
   const everything = async (local: LocalCamp): Promise<unknown> =>
     (

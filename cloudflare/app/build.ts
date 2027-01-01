@@ -583,8 +583,8 @@ export function nameOf(
   return hash.digest("hex").slice(0, 12);
 }
 
-/** What every build of the app has the same: the files the camps and their pages are laid beside. */
-export async function everythingButCamps(): Promise<{
+/** The files of the app itself, whichever page opens it: `start` is that page's script (page/). */
+async function appFiles(start: string): Promise<{
   kept: Map<string, string | Uint8Array>;
   code: string;
 }> {
@@ -594,7 +594,7 @@ export async function everythingButCamps(): Promise<{
     kept.set(name, content);
   };
   const core = coreForPage();
-  const made = await script(path.join(HERE, "page/start.ts"));
+  const made = await script(path.join(HERE, "page", start));
   const parts = partsOf({
     files: made.from,
     script: made.whole,
@@ -628,15 +628,6 @@ export async function everythingButCamps(): Promise<{
     text(path.join(HERE, "page/page.css")) +
       text(path.join(HERE, "seats/paper.css"))
   );
-  // The choice of camp is the trial's own page, with its own files.
-  put("choice.js", await pageScript(CHOICE, WITH_KEPT));
-  put(
-    "page.css",
-    await pageStyles(
-      text(path.join(HERE, "../trial/trial.css")) +
-        text(path.join(HERE, "page/first.css"))
-    )
-  );
   for (const name of fonts().files) {
     put(name, contents(name));
   }
@@ -663,6 +654,54 @@ export async function everythingButCamps(): Promise<{
     }
   }
   return { kept, code };
+}
+
+/** What every build of the preview has the same: the files the camps and their pages are laid beside. */
+export async function everythingButCamps(): Promise<{
+  kept: Map<string, string | Uint8Array>;
+  code: string;
+}> {
+  const { kept, code } = await appFiles("start.ts");
+  // The choice of camp is the trial's own page, with its own files.
+  kept.set("choice.js", await pageScript(CHOICE, WITH_KEPT));
+  kept.set(
+    "page.css",
+    await pageStyles(
+      text(path.join(HERE, "../trial/trial.css")) +
+        text(path.join(HERE, "page/first.css"))
+    )
+  );
+  return { kept, code };
+}
+
+/** A file's content with the build's name put in, where it carries it. */
+const named = (
+  content: string | Uint8Array,
+  file: string,
+  id: string
+): string | Uint8Array =>
+  typeof content === "string" && (WORDS.test(file) || file.endsWith(".json"))
+    ? content.replaceAll(BUILD_ID, id)
+    : content;
+
+/**
+ * The app on a camp's own site, by its addresses inside the site: its one page at `/app/`, and in
+ * `/v/<build>/` the files that page asks for. No choice of camps and no made-up camp's file. The
+ * Worker carries these and gives each out only after sign-in (../build/carried.ts).
+ */
+export async function campSite(): Promise<
+  ReadonlyMap<string, string | Uint8Array>
+> {
+  const { kept } = await appFiles("camp-start.ts");
+  const id = nameOf(kept);
+  const page = text(path.join(HERE, "page/camp.html"));
+  return new Map([
+    ["/app/", named(page, "index.html", id)],
+    ...[...kept].map(([file, content]): [string, string | Uint8Array] => [
+      `/v/${id}/${file.split(path.sep).join("/")}`,
+      named(content, file, id)
+    ])
+  ]);
 }
 
 /**
@@ -694,22 +733,15 @@ export function laidOut(
     choicePage(camps, `v/${BUILD_ID}/`, STARTS_OVER, PREVIEW_MARKER)
   );
   const id = nameOf(kept);
-  const named = (
-    content: string | Uint8Array,
-    file: string
-  ): string | Uint8Array =>
-    typeof content === "string" && (WORDS.test(file) || file.endsWith(".json"))
-      ? content.replaceAll(BUILD_ID, id)
-      : content;
   for (const [file, content] of kept) {
     const to = path.join(out, "v", id, file);
     mkdirSync(path.dirname(to), { recursive: true });
-    writeFileSync(to, named(content, file));
+    writeFileSync(to, named(content, file, id));
   }
   for (const [file, content] of pages) {
     const to = path.join(out, file);
     mkdirSync(path.dirname(to), { recursive: true });
-    writeFileSync(to, named(content, file));
+    writeFileSync(to, named(content, file, id));
   }
   if (hasEmptyPage) {
     writeFileSync(path.join(out, "empty.txt"), "");

@@ -5,7 +5,7 @@
 import { once } from "node:events";
 import { createServer, type Server } from "node:net";
 import path from "node:path";
-import { buildPage } from "../build/page.ts";
+import { buildCarried } from "../build/carried.ts";
 import { buildTrial } from "../build/trial.ts";
 import { startAccess, type LocalAccess } from "./access.ts";
 import { startProgram } from "./program.ts";
@@ -191,7 +191,7 @@ async function wrangler(
 }
 
 export async function startLocal(options: Options): Promise<LocalServer> {
-  await buildPage();
+  await buildCarried();
   // Before any port is picked, so that it can't be given one of them.
   const access = await startAccess();
   // Wrangler listens on a port only after it is let go here, so another program may take it first.

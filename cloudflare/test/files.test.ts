@@ -32,6 +32,25 @@ const TYPES: Readonly<Record<string, string>> = {
   "/files/OFL-JetBrainsMono.txt": "text/plain; charset=utf-8"
 };
 
+/** The whole app's files (/app/, /v/<build>/), by how their names end. */
+const BY_END: Readonly<Record<string, string>> = {
+  "/": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".wasm": "application/wasm",
+  ".txt": "text/plain; charset=utf-8",
+  ".csv": "text/csv; charset=utf-8",
+  ".woff2": "font/woff2",
+  ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+};
+
+function typeOf(address: string): string {
+  if (!/^\/(?:app\/$|v\/)/.test(address)) {
+    return TYPES[address] ?? "font/woff2";
+  }
+  return BY_END[/(?:\/|\.\w+)$/.exec(address)?.[0] ?? ""] ?? "no such kind";
+}
+
 function holds(headers: Headers, want: Readonly<Record<string, string>>): void {
   for (const [name, value] of Object.entries(want)) {
     assert.equal(headers.get(name), value, name);
@@ -72,8 +91,10 @@ for (const basePath of ["/", "/try"]) {
         holds(got.headers, {
           ...OTHERS,
           "content-security-policy": POLICY,
-          "content-type": TYPES[address] ?? "font/woff2",
-          "cache-control": address === "/" ? "no-store" : "private, no-cache"
+          "content-type": typeOf(address),
+          "cache-control": address.endsWith("/")
+            ? "no-store"
+            : "private, no-cache"
         });
         assert.equal(got.headers.get("access-control-allow-origin"), null);
         const etag = got.headers.get("etag") ?? "";
@@ -152,8 +173,15 @@ for (const basePath of ["/", "/try"]) {
 
     it("the address without its last / goes to the one with it, once signed in", async () => {
       if (base === "") {
+        const app = await get("/app?week=w", server.headers);
+        assert.equal(app.status, 302);
+        assert.equal(app.headers.get("location"), "/app/?week=w");
+        assert.equal((await get("/app")).status, 403);
         return;
       }
+      const app = await get("/app?week=w", server.headers);
+      assert.equal(app.status, 302);
+      assert.equal(app.headers.get("location"), "/try/app/?week=w");
       const out = await get("?week=w");
       assert.equal(out.status, 403);
       const got = await get("?week=w", server.headers);

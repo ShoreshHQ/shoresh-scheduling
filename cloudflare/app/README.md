@@ -66,6 +66,12 @@ look up. It stops when any of them no longer reads as it did.
 `licences.ts` makes `licences.txt`, and the list of parts in Settings, from what is really in the built
 files, and stops the build at a notice or a library it has no licence for.
 
+**On a camp's own site** the app is one camp, at `/app/` in the Worker (`campSite` in `build.ts`, packed
+by `../build/carried.ts`), given out only after sign-in, like every file of the Worker's. `page/camp.html` and
+`page/camp-start.ts` open it, `page/open-app.ts` is what they share with the preview's `page/start.ts`, and its
+files are in `/v/<build>/`. No choice of camps, no made-up camp and no day limit. Its records are still kept in
+the browser tab. `test/signed-in-walk.test.ts` walks it on the Worker on this computer.
+
 **Checking types:** from `cloudflare/`, run `npm run types`. `tsc -p .` skips part of the tests.
 
 ## Answering a family's calls
@@ -257,7 +263,11 @@ week opens: Generate keeps out of it, and a change by hand or Apply to other wee
 
 ## The preview's limit
 
-A season holds at most 10 weeks here (`PREVIEW_WEEKS` in `door/shared/camp.ts`, checked in `saveSetup` before anything is kept), however weeks are added: one by one, saved together, filled in from the season's dates, in an import (`test/app-preview-limit.test.ts`), or by copying a season. Putting weeks back after a program's days change only moves weeks that are there (`door/setup/setup-weeks.ts`), never adds one. The refusal is "The preview holds up to 10 weeks." and nothing is made. It is this copy's setting; the camp's records, the Worker and Salesforce have no limit.
+A season holds at most 10 weeks here (`PREVIEW_WEEKS` in `door/shared/camp.ts`, checked in `saveSetup` before anything is kept), however weeks are added: one by one, saved together, filled in from the season's dates, in an import (`test/app-preview-limit.test.ts`), or by copying a season. Putting weeks back after a program's days change only moves weeks that are there (`door/setup/setup-weeks.ts`), never adds one. The refusal is "The preview holds up to 10 weeks." and nothing is made. It is the preview's setting; a camp of its own (below), the camp's records, the Worker and Salesforce have no limit.
+
+## A camp of its own
+
+Whoever opens a camp says how it is kept (`Keeping`, `door/shared/kept.ts`). No page opens one of its own yet. Such a camp starts with no season and asks for no camp file, has no week limit, and when any of its records can't be read it refuses every call ("This camp's records can't be read, so nothing was changed.") and writes and clears nothing. The preview does as before: its file, 10 weeks, and it starts again. The tab's own shelf (`door/shared/shelf.ts`) is the preview's: it replaces what it can't decrypt, so a camp of its own needs a shelf that leaves that where it is and says `isLost`. A shelf that keeps nothing (`isForgetful`) is refused as the camp is opened. Records that hold campers, elective runs or schedules but no camp count as unreadable; a shelf that loses a camp record with no such rows beside it can't be told from a new camp here, so it has to say `isLost` itself.
 
 ## Buttons that still lead nowhere
 
@@ -270,7 +280,7 @@ walked in `app/test/two-programs-walk.test.ts`), but only the tests have such a 
 
 ## The engine's download and a save's minute
 
-The engine's file and its worker's script start coming as the page opens (`core.warm()` in `app/page/start.ts`),
+The engine's file and its worker's script start coming as the page opens (`core.warm()` in `app/page/open-app.ts`),
 so the first build or save usually finds them on the way. A question still waits for whatever is left of
 the download, inside its own time (a save's one minute): a very slow line can still run it out. Then the
 question fails as it does today, and the file is fetched again at the next one.

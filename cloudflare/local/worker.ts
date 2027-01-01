@@ -6,12 +6,15 @@
  *
  * `x-local-camp` names which made-up camp a request is about, so each test has its own.
  */
+import { campSave } from "../../screens/records/kept-camp.ts";
 import { whatToRead } from "../../screens/records/records.ts";
 import { changeSent } from "../../screens/records/sent.ts";
+import { printOf } from "../../screens/records/setup-store.ts";
 import { forOtherPrograms } from "../src/storage/camp-setup.ts";
 import { CampWeeks } from "../src/storage/camp-week.ts";
 import { Camp, type SetupAction } from "../src/storage/camp.ts";
 import { core } from "../src/core/engine.ts";
+import { WholeCampRows } from "../src/storage/kept-camp.ts";
 import { migrate } from "../src/storage/migrations.ts";
 import type { Listed, Person } from "../src/access/people.ts";
 import { answering, ROUTES } from "../src/requests/requests.ts";
@@ -39,7 +42,7 @@ class LocalCamp extends Camp {
   }
 
   /** The rows a request reads and writes, as Cloudflare counts them, doing it as Camp does. */
-  count(action: string, request: string): string {
+  async count(action: string, request: string): Promise<string> {
     const { storage } = this.ctx;
     const cursors: { rowsRead: number; rowsWritten: number }[] = [];
     const counted = {
@@ -54,13 +57,24 @@ class LocalCamp extends Camp {
     } as unknown as DurableObjectStorage;
     const weeks = new CampWeeks(counted, core, forOtherPrograms(counted));
     const asked: unknown = JSON.parse(request);
-    const reply =
-      action === "read"
-        ? weeks.read(whatToRead(asked, ""))
-        : weeks.save(changeSent(asked, ""), {
-            email: "scheduler@camp.example",
-            role: "scheduler"
-          });
+    const person: Person = {
+      email: "scheduler@camp.example",
+      role: "scheduler"
+    };
+    let reply: object;
+    if (action === "keep") {
+      const print = await printOf(request);
+      reply = new WholeCampRows(counted).save(
+        campSave(asked, ""),
+        print,
+        person
+      );
+    } else {
+      reply =
+        action === "read"
+          ? weeks.read(whatToRead(asked, ""))
+          : weeks.save(changeSent(asked, ""), person);
+    }
     return JSON.stringify({
       reply,
       rowsRead: cursors.reduce((sum, { rowsRead }) => sum + rowsRead, 0),
@@ -124,6 +138,7 @@ async function local(
       return new Response(await camp.run(await request.text()));
     case "count-read":
     case "count-save":
+    case "count-keep":
       return new Response(
         await camp.count(action.slice("count-".length), await request.text())
       );
@@ -153,6 +168,9 @@ function onlyThe(
       : {
           read: (request: string) => camp.read(request),
           save: (request: string, person: Person) => camp.save(request, person),
+          readWhole: (request: string) => camp.readWhole(request),
+          saveWhole: (request: string, person: Person) =>
+            camp.saveWhole(request, person),
           setup: (action: SetupAction, request: string, person: Person) =>
             camp.setup(action, request, person),
           people: () => Promise.resolve(JSON.parse(madeUp) as Listed[])

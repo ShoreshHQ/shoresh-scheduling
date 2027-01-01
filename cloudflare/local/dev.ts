@@ -45,6 +45,8 @@ if ("failure" in there && there.failure.kind === "refused") {
 console.log(
   `Ready. Open the made-up camp's week, signed in as the made-up ${OWNER}:
   ${pageOf(server.url, camp)}
+The whole app, on a camp of its own that starts empty:
+  ${server.url}/app/
 Ctrl+C stops it (it stops by itself after ${String(MINUTES)} minutes).
 To see the week not built yet again: npm run dev -- --afresh`
 );

@@ -11,7 +11,8 @@ import { after, before, describe, it } from "node:test";
 import { build, type BuildResult } from "esbuild";
 import { Miniflare, Response as Answer } from "miniflare";
 import ts from "typescript";
-import { BUILT, buildPage } from "../build/page.ts";
+import { BUILT } from "../build/page.ts";
+import { buildCarried } from "../build/carried.ts";
 import { published, startAccess } from "../local/access.ts";
 import { fromOwnPage } from "../src/access/own-page.ts";
 import { unpack } from "../src/page/packed.ts";
@@ -62,7 +63,7 @@ describe("the Worker that would be uploaded", () => {
 
   before(async () => {
     access = await startAccess();
-    await buildPage();
+    await buildCarried();
     bundle = await built();
     const vars = {
       RUNS_ON: "this computer",
@@ -193,6 +194,49 @@ describe("the Worker that would be uploaded", () => {
     }
     // Nor does Cloudflare serve any file by itself, before the Worker is asked.
     assert.equal(config.assets, undefined);
+  });
+
+  it("gives the signed-in owner the whole app at /app/, and nobody else it or any of its files", async () => {
+    const page = await send("/app/", access.signIn(OWNER));
+    assert.equal(page.status, 200);
+    assert.equal(page.type, "text/html; charset=utf-8");
+    // One camp of its own: no other to choose, and nothing that says it is a preview.
+    assert.doesNotMatch(page.text, /All Camps|preview|href="\.\.\/"/i);
+    const named = [...page.text.matchAll(/(?:src|href)="\.\.\/(v\/[^"]+)"/g)];
+    assert.ok(named.length >= 4, page.text);
+    // The page, what it names, and what those ask for as the app runs.
+    const folder = /v\/[0-9a-f]{12}\//.exec(page.text)?.[0] ?? "";
+    const wanted = [
+      "/app/",
+      ...named.map(([, file = ""]) => `/${file}`),
+      ...[
+        "app.js",
+        "core-worker.js",
+        "engine.wasm",
+        "file-worker.js",
+        "sheetjs.js",
+        "licences.txt",
+        "fonts/fonts.css",
+        "sample-camp/sample-camp.xlsx"
+      ].map((file) => `/${folder}${file}`)
+    ];
+    for (const address of wanted) {
+      const got = await send(address, access.signIn(OWNER));
+      assert.equal(got.status, 200, address);
+      for (const token of [undefined, access.signIn("stranger@camp.example")]) {
+        const refused = await send(address, token);
+        assert.equal(refused.status, 403, address);
+        assert.match(refused.text, /"signInNeeded"|"notOnTheList"/);
+      }
+    }
+    // No made-up camp's file and no choice of camps came with it.
+    const { files } = unpack(new Uint8Array(readFileSync(BUILT)).buffer);
+    assert.deepEqual(
+      files
+        .map(({ address }) => address)
+        .filter((address) => /camps\/|choice\.js/.test(address)),
+      []
+    );
   });
 
   it("asks the camp's own records, once signed in", async () => {

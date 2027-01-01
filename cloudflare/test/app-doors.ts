@@ -140,8 +140,20 @@ function shelfIn(storage: Storage, where: string): Shelf {
 
 /** The camp over a shelf of the test's own. */
 export const campOver = (file: string, shelf: Shelf): CampInTab =>
-  door.campInThisTab(file, shelf, (request) =>
+  door.campInThisTab({ kind: "preview", file }, shelf, (request) =>
     Promise.resolve(replyTo(request))
+  );
+/** A camp of its own over a shelf of the test's own. */
+export const ownCampOver = (shelf: Shelf): CampInTab =>
+  door.campInThisTab({ kind: "own" }, shelf, (request) =>
+    Promise.resolve(replyTo(request))
+  );
+/** A camp of its own in a tab; opening again is a reload. */
+export const ownCampInThisTab = (storage: Storage): CampInTab =>
+  door.campInThisTab(
+    { kind: "own" },
+    shelfIn(storage, "app-kept own"),
+    (request) => Promise.resolve(replyTo(request))
   );
 
 /** The camp in a tab, over the core itself unless the test gives another. */
@@ -150,7 +162,11 @@ export const campInThisTab = (
   storage: Storage,
   askCore = (request: string) => Promise.resolve(replyTo(request))
 ): ReturnType<typeof door.campInThisTab> =>
-  door.campInThisTab(file, shelfIn(storage, `app-kept ${file}`), askCore);
+  door.campInThisTab(
+    { kind: "preview", file },
+    shelfIn(storage, `app-kept ${file}`),
+    askCore
+  );
 /** A camp opened in a tab, and every family of the door answering over it, as a screen's page opens it. */
 export const openCamp = (
   file: string,
@@ -168,7 +184,11 @@ export const campKeptAs = (
   storage: Storage,
   askCore = (request: string) => Promise.resolve(replyTo(request))
 ): ReturnType<typeof door.campInThisTab> =>
-  door.campInThisTab(file, shelfIn(storage, nameOf(key)), askCore);
+  door.campInThisTab(
+    { kind: "preview", file },
+    shelfIn(storage, nameOf(key)),
+    askCore
+  );
 export { answerWith, doorOver, FAMILIES, FILES, hereIn, learned, rootsSeats };
 
 /** Once all kept so far is written; else it refuses, as the door does. */

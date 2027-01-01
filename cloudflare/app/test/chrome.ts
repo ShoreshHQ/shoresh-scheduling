@@ -44,13 +44,25 @@ export interface Chrome {
   readonly stop: () => Promise<void>;
 }
 
-/** `folder`: something else than the app with the test camps given out, at its own top. */
+/** What gives a walk its pages: an address, and how to stop it. */
+export interface Served {
+  readonly url: string;
+  readonly stop: () => unknown;
+}
+
+/**
+ * `folder`: something else than the app with the test camps given out, at its own top; or a server
+ * of the walk's own to start.
+ */
 export async function startChrome(
-  folder?: string,
+  folder?: string | (() => Promise<Served>),
   /** Why this page's words are not the app's (a page made to show a stand-in), when they are not. */
   wordingNotChecked?: string
 ): Promise<Chrome> {
-  const server = await serveApp(0, folder ?? BUILT_FOR_WALKS);
+  const server: Served =
+    typeof folder === "function"
+      ? await folder()
+      : await serveApp(0, folder ?? BUILT_FOR_WALKS);
   let browser: Browser;
   try {
     browser = await chromium.launch({ channel: "chrome", timeout: 30_000 });

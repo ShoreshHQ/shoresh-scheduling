@@ -102,6 +102,79 @@ describe("not online by accident", () => {
     assert.doesNotMatch(said, /Ready on/);
   });
 
+  it("its build goes on for the two starters' own commands and no other", () => {
+    const script = "skills/install-cloudflare/deploy-camp.sh";
+    for (const [command, by, goes] of [
+      ["dev", "local/server.ts", true],
+      ["deploy", script, true],
+      ["deploy", undefined, false],
+      ["deploy", "local/server.ts", false],
+      ["deploy", "looking", false],
+      ["versions upload", script, false],
+      ["dev", script, false],
+      ["dev", undefined, false],
+      [undefined, script, false]
+    ] as const) {
+      const env = {
+        ...(command !== undefined && { WRANGLER_COMMAND: command }),
+        ...(by !== undefined && { STARTED_BY: by })
+      };
+      const run = spawnSync(
+        process.execPath,
+        [path.join(FOLDER, "local/only-local.ts")],
+        { env, encoding: "utf8", timeout: 60_000 }
+      );
+      assert.equal(
+        run.status === 0,
+        goes,
+        `${String(command)} by ${String(by)}`
+      );
+    }
+  });
+
+  it("put online, it still lets nobody in while a sign-in setting is missing", async () => {
+    for (const [runsOn, says] of [
+      ["cloudflare", "signInNotSetUp"],
+      ["somewhere else", "notOnlineYet"]
+    ] as const) {
+      const server = await startLocal({
+        minutes: 2,
+        asUploaded: true,
+        settings: {
+          RUNS_ON: runsOn,
+          OWNER_EMAIL: undefined,
+          SHORESH_COMMIT: "d".repeat(40)
+        }
+      });
+      try {
+        const response = await fetch(`${server.url}/records/read`, {
+          method: "POST",
+          headers: server.headers,
+          body: "{}"
+        });
+        assert.equal(response.status, 503);
+        assert.match(await response.text(), new RegExp(says));
+        assert.equal(response.headers.get("shoresh-version"), "d".repeat(40));
+      } finally {
+        await server.stop();
+      }
+    }
+  });
+
+  it("keeps its name, and no record of each request in Cloudflare's logs", () => {
+    const text = readFileSync(path.join(FOLDER, "wrangler.jsonc"), "utf8");
+    const { config } = ts.parseConfigFileTextToJson("wrangler.jsonc", text) as {
+      config?: Record<string, unknown>;
+    };
+    assert.ok(config);
+    assert.equal(config["name"], "shoresh");
+    assert.deepEqual(config["observability"], {
+      enabled: true,
+      logs: { invocation_logs: false },
+      traces: { enabled: false }
+    });
+  });
+
   it("the settings give it no web address and nothing remote", () => {
     const text = readFileSync(path.join(FOLDER, "wrangler.jsonc"), "utf8");
     const { config } = ts.parseConfigFileTextToJson("wrangler.jsonc", text) as {
