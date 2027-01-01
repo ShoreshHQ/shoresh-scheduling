@@ -8,8 +8,18 @@ const path = require("path");
 const { CAPABILITIES } = require("../capabilities");
 const script = require("../script");
 const PROOFS = require("./data/front-door.json");
+const { onlyHere } = require("./data/frontDoor");
 
 const actions = [...CAPABILITIES.map((c) => c.name), script.NAME];
+
+// Kept outside the test: the helper reads each test's own text for these.
+const SHOWN = 'door.shows("publish_week", { sent, told });';
+const LEAVES = [
+  'if (process.platform === "win32") return;',
+  'if (!open && process.platform === "win32") {\n  // no sh there\n  return;\n}',
+  "if (WINDOWS) return;"
+];
+const MAC_PATH = String.raw`/"path": ".+connector-files-\w+\/Color War\.xlsx"/`;
 
 describe("every action is tested through the front door", () => {
   it("everyActionHasItsOwnTest: each action and run_script names a test that shows it", () => {
@@ -25,5 +35,14 @@ describe("every action is tested through the front door", () => {
         true
       ]);
     }
+  });
+
+  // Both failed on Windows only, after the Mac and the cloud had passed.
+  it("aProofHoldsOnEverySystem: one that Windows would skip or read differently is refused here", () => {
+    for (const leaves of LEAVES) {
+      expect(onlyHere(`${leaves} ${SHOWN}`)).toMatch(/door\.shows/);
+      expect(onlyHere(`${SHOWN} ${leaves}`)).toBeNull();
+    }
+    expect(onlyHere(MAC_PATH)).toMatch(/savedAs/);
   });
 });

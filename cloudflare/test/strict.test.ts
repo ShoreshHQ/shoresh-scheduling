@@ -15,7 +15,7 @@ const FILE = path.join(FOLDER, "src/worker.ts");
 /** One file in each folder that holds code. */
 const ONE_EACH = [
   "src/worker.ts",
-  "test/strict.test.ts",
+  "test/ai-shared.ts",
   "local/camp.ts",
   "build/page.ts",
   "page/dom.ts"
@@ -221,6 +221,29 @@ describe("each lint rule catches its mistake", () => {
     }
     const allowed = await inCamp("return this.ctx.blockConcurrencyWhile;");
     assert.ok(!allowed.includes("no-restricted-syntax"));
+  });
+
+  it("a test is defined only in a test file, where it is counted", async () => {
+    for (const names of [
+      "import { it }",
+      "import { describe as d }",
+      "import { only }",
+      "import test",
+      "import * as t",
+      "export { it }",
+      "export *"
+    ]) {
+      const code = `${names} from "node:test";\nexport {};`;
+      const rules = (file: string) => rulesFor(code, path.join(FOLDER, file));
+      assert.ok(
+        (await rules("test/place.ts")).includes("no-restricted-syntax"),
+        names
+      );
+      assert.ok(
+        !(await rules("test/strict.test.ts")).includes("no-restricted-syntax"),
+        names
+      );
+    }
   });
 
   it("the same rules hold in ../screens/", async () => {

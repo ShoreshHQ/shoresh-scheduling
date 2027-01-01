@@ -217,9 +217,26 @@ const door = {
   calls: () => calls
 };
 
+/** What would make a proof fail on another system only, found in the test's own text, or null. */
+function onlyHere(source) {
+  const lastShown = source.lastIndexOf("door.shows");
+  const leaves = source.search(
+    /(process\.platform|\bWINDOWS\b)[^;{]*\{?\s*(\/\/[^\n]*\n\s*)*return\b/
+  );
+  if (lastShown >= 0 && leaves >= 0 && leaves < lastShown) {
+    return "call door.shows before the part one system leaves out: there, nothing would be shown.";
+  }
+  if (/"path": .*\\w\+\\\//.test(source)) {
+    return "a saved file's path is written differently on Windows: use savedAs (files.test.js).";
+  }
+  return null;
+}
+
 // The titles a file defines and, of those, what each that ran showed.
 const define = global.it;
 global.it = Object.assign((title, ...rest) => {
+  const wrong = onlyHere(String(rest[0]));
+  if (wrong) throw new Error(`"${title}": ${wrong}`);
   titles.add(title);
   return define(title, ...rest);
 }, define);
@@ -259,4 +276,4 @@ afterAll(() => {
   expect(missing).toEqual([]);
 });
 
-module.exports = { frontDoor, door, DECIDES, DECIDES_ONLY };
+module.exports = { frontDoor, door, onlyHere, DECIDES, DECIDES_ONLY };

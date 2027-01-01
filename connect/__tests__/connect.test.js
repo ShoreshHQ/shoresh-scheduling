@@ -7062,6 +7062,23 @@ describe("Shoresh for AI tools and the command line", () => {
     limits.length = 0;
     await check({ org: "shoresh", run });
     expect(limits.map(([, t]) => t)).toEqual([REQUEST_TIME, REQUEST_TIME]);
+    door.shows("list_seasons", {
+      sent: [["GET", "/services/apexrest/v1/seasons"]],
+      told: [
+        "The seasons this person can see in Shoresh, with their weeks and programs. These are the only names that exist.",
+        "Done"
+      ]
+    });
+    door.shows("publish_week", {
+      sent: [
+        [
+          "POST",
+          "/services/apexrest/v1/publish_week",
+          { season: "Summer 2026", week: "Week 1" }
+        ]
+      ],
+      told: ["Done", "Season used: Summer 2026."]
+    });
     if (process.platform === "win32") return;
     // A stand-in sf that never answers and, like a wrapper script, doesn't exec what it starts:
     // at the limit (here half a second) the whole group is stopped, the program it started
@@ -7104,23 +7121,6 @@ describe("Shoresh for AI tools and the command line", () => {
         }
       }
     );
-    door.shows("list_seasons", {
-      sent: [["GET", "/services/apexrest/v1/seasons"]],
-      told: [
-        "The seasons this person can see in Shoresh, with their weeks and programs. These are the only names that exist.",
-        "Done"
-      ]
-    });
-    door.shows("publish_week", {
-      sent: [
-        [
-          "POST",
-          "/services/apexrest/v1/publish_week",
-          { season: "Summer 2026", week: "Week 1" }
-        ]
-      ],
-      told: ["Done", "Season used: Summer 2026."]
-    });
   });
 
   // API-1.168
