@@ -335,6 +335,45 @@
   text-align: center;
 }
 
+/* A cell scrolled partly past the times, its end in view: the box above stops at the cell's end and
+   reaches under the times, so its words leave the middle of the part seen. Where the browser can tie
+   a style to the scroll, the box slides back by half of what is hidden: no script, and nothing
+   changes size, so no row moves. The box does the sliding there, not the words in it. Elsewhere
+   (Firefox), and in print, the words slide inside the box (below). */
+@supports (animation-timeline: view()) {
+  @media screen {
+    .cell_across {
+      view-timeline: --across inline;
+      /* The edges a cell rests against: after the times, and the grid's own room at the far end. */
+      view-timeline-inset: calc(
+          var(--scheduler-head-w) + var(--scheduler-space-cell-gap)
+        )
+        calc(var(--scheduler-grid-inset, 0px) + var(--scheduler-fit-3));
+    }
+
+    .cell_across .cell-view {
+      animation: across-leaving linear forwards;
+      animation-timeline: --across;
+      animation-range: exit;
+    }
+
+    .cell_across .cell-view > .cell-said {
+      left: auto;
+    }
+
+    /* In a sliver too narrow for them the words are cut at the cell's edge, never over the next. */
+    .cell_across:not(.cell_whole) .cell-inner {
+      overflow-x: clip;
+    }
+  }
+}
+
+@keyframes across-leaving {
+  to {
+    translate: calc(50% + var(--scheduler-s2)) 0;
+  }
+}
+
 /* A cell over a few bunks, partly scrolled out, is all of that box: its words slide inside it to
    stay in the part in view. */
 .cell_across .cell-said {

@@ -22,6 +22,11 @@ const WIDTHS = [1440, 1024, 768] as const;
  */
 const TOLERANCE = 4.1;
 const AT = ["left", "middle", "right"] as const;
+/**
+ * Less of a cell than this in view has no room for any of a name: its words are inset 6 px from each
+ * side (measured at 768, where Color War's sliver was 0.64 px).
+ */
+const LEAST_SEEN = 12;
 
 interface Box {
   readonly left: number;
@@ -43,10 +48,12 @@ async function inView(
   readonly view: Box;
   readonly moved: number;
   readonly partial: boolean;
+  /** The height of one line of the name. */
+  readonly line: number;
   readonly detail: string;
 }> {
   return cell.evaluate(
-    (each, { where, words }) => {
+    async (each, { where, words }) => {
       const box = (element: Element): Box => {
         const { left, right, height } = element.getBoundingClientRect();
         return { left, right, height };
@@ -73,6 +80,11 @@ async function inView(
       const room = holder.scrollWidth - holder.clientWidth;
       holder.scrollLeft =
         where === "left" ? 0 : where === "right" ? room : room / 2;
+      // Read what a person sees: a style that follows the scroll (c/scheduleGrid's across cells)
+      // catches up with the next frame drawn, not in the instant the scroll is set.
+      await new Promise((drawn) =>
+        requestAnimationFrame(() => requestAnimationFrame(drawn))
+      );
       const times = grid?.querySelector(".row-head");
       // The scroller's own area: its scrollbar is not part of what is in view.
       const area = holder.getBoundingClientRect();
@@ -143,6 +155,7 @@ async function inView(
         view: { left: left, right: right, height: 0 },
         moved: holder.scrollLeft,
         partial,
+        line: Number.parseFloat(getComputedStyle(name ?? each).lineHeight),
         detail: `cell ${JSON.stringify(box(each))} scroll ${String(holder.scrollLeft)}/${String(room)} up ${[said?.parentElement, said?.parentElement?.parentElement].map((one) => (one ? `${one.className} ${JSON.stringify(box(one))}` : "-")).join(" > ")}; holder ${JSON.stringify(box(holder))} client ${String(holder.clientWidth)} times ${JSON.stringify(times ? box(times) : null)}; said ${JSON.stringify(said === null ? null : box(said))}; ${[...(said?.children ?? [])].map((one) => `${one.tagName}.${one.className} ${JSON.stringify(box(one))}`).join(" | ")}`
       };
     },
@@ -179,6 +192,8 @@ async function slimWalk(
     }
   };
   const worst = { left: 0, middle: 0, right: 0 };
+  /** Each width and scroll at which some cell was in view to be read. */
+  const seen: Record<string, boolean> = {};
   for (const width of [1440, 768] as const) {
     await resize(page, { width, height: 900 });
     await page.waitForTimeout(400);
@@ -190,6 +205,10 @@ async function slimWalk(
         if (one === 0) {
           await picture(page, `slim-name-${label}-${String(width)}-${at}`);
         }
+        if (after.view.right - after.view.left < LEAST_SEEN) {
+          continue;
+        }
+        seen[`${String(width)} ${at}`] = true;
         // A cell over a few bunks, partly scrolled out of view: its name slides inside the visible
         // part of the cell, whenever that part can hold it (the name cannot leave the cell).
         if (after.partial) {
@@ -223,6 +242,11 @@ async function slimWalk(
     }
   }
   assert.deepEqual(problems, [], `${label}: names off`);
+  assert.equal(
+    Object.keys(seen).length,
+    2 * AT.length,
+    `${label}: cells seen only at ${Object.keys(seen).join()}`
+  );
   assert.ok(
     partials >= leastPartial,
     `${label}: ${String(partials)} partly scrolled cells checked, wanted ${String(leastPartial)}`
@@ -248,7 +272,7 @@ async function tallWalk(
     for (const at of AT) {
       for (const down of [0.25, 0.5, 0.75, 1]) {
         const got = await tall.nth(one).evaluate(
-          (each, { where, fraction }) => {
+          async (each, { where, fraction }) => {
             const up = (element: Element): Element | null => {
               const root = element.getRootNode();
               return (
@@ -279,6 +303,10 @@ async function tallWalk(
               ?.getBoundingClientRect().bottom;
             scroller.scrollTop +=
               cell.top - (header ?? area.top) + fraction * (cell.height - 30);
+            // Read what a person sees, as above: after the next frame is drawn.
+            await new Promise((drawn) =>
+              requestAnimationFrame(() => requestAnimationFrame(drawn))
+            );
             const grid = each.closest("[data-id=schedule-grid]");
             const times = grid?.querySelector(".row-head");
             const names = grid?.querySelector(".grid_header");
@@ -410,8 +438,8 @@ describe("a cell across the bunks, walked", () => {
               // In the narrowest window the long name takes several lines inside the view, none run out of it.
               if (words === LONG && width === 768) {
                 assert.ok(
-                  after.name.height > 36,
-                  `${here}: wraps (${String(after.name.height)} px tall)`
+                  after.name.height > 1.5 * after.line,
+                  `${here}: wraps (${String(after.name.height)} px tall, a line ${String(after.line)})`
                 );
               }
               // Twenty-two bunks never fit: the week does scroll, or the test proves nothing.
