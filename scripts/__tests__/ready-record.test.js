@@ -106,10 +106,34 @@ describe("CI-15: the one list of what covers each job", () => {
     }
   });
 
+  it("measures here every engine jest.config.js holds to a line, and holds every one it measures", () => {
+    const { coverageThreshold, collectCoverageFrom } = jest.requireActual(
+      "../../jest.config.js"
+    );
+    const held = Object.keys(coverageThreshold);
+    expect(
+      collectCoverageFrom.map((glob) => `./${path.dirname(glob)}/`)
+    ).toEqual(held);
+    expect(
+      record.checksFor("jest").filter((kind) => kind.startsWith("coverage:"))
+    ).toEqual(held.map((folder) => `coverage:${path.basename(folder)}`));
+  });
+
   it("no part's name is inside another's, so GitHub's `contains` can't confuse them", () => {
     const parts = Object.keys(record.PARTS);
     for (const a of parts)
       expect(parts.filter((b) => b.includes(a))).toEqual([a]);
+  });
+});
+
+describe("no job can hang for GitHub's own six hours", () => {
+  it("each has a time limit of its own (11 had none, 2027-01-01)", () => {
+    const without = Object.entries(flows).flatMap(([file, { jobs }]) =>
+      Object.entries(jobs)
+        .filter(([, job]) => !job.uses && !job["timeout-minutes"])
+        .map(([id]) => `${file} ${id}`)
+    );
+    expect(without).toEqual([]);
   });
 });
 
@@ -513,9 +537,15 @@ describe("CI-15: ready does here what the jobs it stands in for do", () => {
     }
     write(
       "cloudflare/package.json",
-      JSON.stringify({ scripts: { test: 'node --test "test/*.test.ts"' } })
+      JSON.stringify({
+        scripts: {
+          test: 'node --test "test/*.test.ts"',
+          "app:test": 'node --test "app/test/*.test.ts"'
+        }
+      })
     );
     write("cloudflare/test/a.test.ts");
+    write("cloudflare/app/test/a.test.ts");
     write("scripts/__tests__/a.test.js");
     write(
       "node_modules/.bin/sfdx-lwc-jest",
@@ -540,7 +570,8 @@ describe("CI-15: ready does here what the jobs it stands in for do", () => {
         });
     expect(compare()).toEqual([
       [0, expect.stringContaining("jest: both listings")],
-      [0, expect.stringContaining("cloudflare: both listings")]
+      [0, expect.stringContaining("cloudflare: both listings")],
+      [0, expect.stringContaining("walk: both listings")]
     ]);
     // Outside __tests__ a test still runs, and both lists have it.
     write("scripts/foo.test.js");
@@ -552,12 +583,13 @@ describe("CI-15: ready does here what the jobs it stands in for do", () => {
       1,
       expect.stringContaining("scripts/__tests__/helper.js is listed by")
     ]);
-    // GitHub's two gathering jobs list the files by that script too, and by nothing else.
-    for (const [job, suite] of [
-      ["jest", "jest"],
-      ["cloudflare", "cloudflare"]
+    // GitHub's gathering jobs list the files by that script too, and by nothing else.
+    for (const [file, job, suite] of [
+      ["ci.yml", "jest", "jest"],
+      ["ci.yml", "cloudflare", "cloudflare"],
+      ["walk-screens.yml", "walked", "walk"]
     ]) {
-      const step = flows["ci.yml"].jobs[job].steps.find(
+      const step = flows[file].jobs[job].steps.find(
         (s) => s.name === "Every test file ran in exactly one part"
       );
       expect(step.run).toContain(`bash scripts/ci-test-files.sh ${suite} >`);
@@ -623,7 +655,7 @@ describe("CI-15: ready does here what the jobs it stands in for do", () => {
 describe("CI-15: a step that changes what it runs is noticed", () => {
   // Only names are listed, so a step could keep its name and do more. When this fails: make
   // ready.js do what the changed step now does (or move the job to STAYS), then put the new value.
-  const SEEN = "a274bd133c4aa96b";
+  const SEEN = "1319513a894db124";
 
   it("holds the covered steps, and the scripts they call, as last compared with ready.js", () => {
     const steps = covered.map(([, file, id]) => {

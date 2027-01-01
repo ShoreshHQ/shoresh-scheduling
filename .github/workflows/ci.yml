@@ -203,6 +203,7 @@ jobs:
     # job of all (15.6 minutes, 2027-01-01).
     name: LWC Jest, as if the package had its namespace, part ${{ matrix.part }} of ${{ strategy.job-total }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -232,6 +233,7 @@ jobs:
     if: ${{ !cancelled() && needs.once.outputs.skip != 'yes' && !contains(needs.once.outputs.parts, 'files') }}
     name: Code Analyzer and Apex file checks
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       # All of history and main with it: `npm run lint` reads main's list of repeated sentences
       # (scripts/held-words.js), and fails where it can't.
@@ -507,6 +509,7 @@ jobs:
     if: ${{ !cancelled() && needs.once.outputs.skip != 'yes' }}
     name: Which core checks this change needs
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     outputs:
       run: ${{ steps.decide.outputs.run }}
     steps:
@@ -524,10 +527,10 @@ jobs:
           elif ! files=$(git diff --name-only --no-renames "origin/$BASE_REF...HEAD"); then
             echo "Could not list the changed files, so running the core checks."
             echo "run=yes" | tee -a "$GITHUB_OUTPUT"
-          elif grep -qE '^(core/|\.cargo/|rulebook/|cloudflare/|screens/|force-app/main/default/lwc/(engine|terms|dayNames|lists|patterns|savedRow|schema|setupRules|learned|errors|importEngine|newRows|screens|campClock|tokens|scheduleScreen|scheduleViews|weekEditor|generatedSchedule|scheduleGrid|railPop|weekChecks|electiveEngine|electiveSeats)/|force-app/main/default/staticresources/Fonts|jest\.(config|differential\.config)\.js$|package(-lock)?\.json$|scripts/(engine-wasm-check|ci-node-test-reporter)\.mjs$|scripts/(ci-split|ci-coverage-merge)\.js$|scripts/ci-test-times\.json$|\.github/workflows/ci(-mac)?\.yml$)' <<< "$files"; then
+          elif grep -qE '^(core/|\.cargo/|rulebook/|jest/|cloudflare/|screens/|force-app/main/default/lwc/(engine|terms|dayNames|lists|patterns|savedRow|schema|setupRules|learned|errors|importEngine|newRows|screens|campClock|tokens|scheduleScreen|scheduleViews|weekEditor|generatedSchedule|scheduleGrid|railPop|weekChecks|electiveEngine|electiveSeats)/|force-app/main/default/staticresources/Fonts|jest\.(config|differential\.config)\.js$|package(-lock)?\.json$|scripts/(engine-wasm-check|ci-node-test-reporter)\.mjs$|scripts/(ci-split|ci-coverage-merge)\.js$|scripts/ci-test-times\.json$|\.github/workflows/ci(-mac)?\.yml$)' <<< "$files"; then
             echo "run=yes" | tee -a "$GITHUB_OUTPUT"
           else
-            echo "Nothing in core/, .cargo/, rulebook/, cloudflare/, screens/, the JavaScript engine, the week's screens or the core's checks changed."
+            echo "Nothing in core/, .cargo/, rulebook/, jest/, cloudflare/, screens/, the JavaScript engine, the week's screens or the core's checks changed."
             echo "run=no" | tee -a "$GITHUB_OUTPUT"
           fi
 
@@ -537,6 +540,7 @@ jobs:
     name: Whether this change needs the online app's checks
     needs: core-changes
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     outputs:
       run: ${{ steps.decide.outputs.run }}
     steps:
@@ -572,6 +576,7 @@ jobs:
       matrix:
         os: [ubuntu-24.04, windows-2025]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: core
@@ -608,6 +613,7 @@ jobs:
     needs: core-changes
     if: ${{ needs.core-changes.outputs.run != 'no' }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     env:
       RUSTFLAGS: -D warnings
       CARGO_TERM_COLOR: never
@@ -870,6 +876,7 @@ jobs:
     name: Whether this change needs the real screens' walk
     needs: core-changes
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     outputs:
       run: ${{ steps.decide.outputs.run }}
     steps:
@@ -903,6 +910,7 @@ jobs:
     # The one check the merge procedure looks for: passes only when all the jobs above pass.
     name: LWC Jest and Code Analyzer
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     needs:
       [
         once,

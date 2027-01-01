@@ -408,7 +408,7 @@ bare file in Node with no imports (as a Salesforce screen and a Cloudflare Worke
 the rulebook's cell, at-camp and seat cases and one whole week case through it, and keeps the file as the run's `engine-wasm`
 artifact. Cargo's downloads and build are cached per system.
 
-They run only when the change touches `core/`, `rulebook/`, `cloudflare/`, `screens/`, the Salesforce week screens the page is held to, `scripts/engine-wasm-check.mjs`, the files that split and prove the long checks (`scripts/ci-split.js`,
+They run only when the change touches `core/`, `rulebook/`, `jest/`, `cloudflare/`, `screens/`, the Salesforce week screens the page is held to, `scripts/engine-wasm-check.mjs`, the files that split and prove the long checks (`scripts/ci-split.js`,
 `ci-node-test-reporter.mjs`, `ci-test-times.json`, `ci-coverage-merge.js`) or
 these checks' workflows ("Which core checks this change needs"), and always on main, nightly and by hand.
 All but the Mac one, a check of its own (rule CI-11), count in "LWC Jest and Code Analyzer", which passes a skipped core job only when
