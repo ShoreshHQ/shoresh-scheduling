@@ -342,8 +342,9 @@ export default defineConfig([
         "error",
         LATE_START,
         ...[
-          "MemberExpression[property.name='storage'][object.property.name='ctx']",
-          "VariableDeclarator[init.property.name='ctx'] Property[key.name='storage']"
+          ":not(MemberExpression[property.name='blockConcurrencyWhile']) > MemberExpression[property.name='ctx']",
+          "Property[key.name='ctx']",
+          "TSTypeReference[typeName.name='DurableObjectStorage']"
         ].map((selector) => ({
           selector,
           message: "Reach what the camp keeps through #kept."

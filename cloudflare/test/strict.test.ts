@@ -202,6 +202,27 @@ describe("each lint rule catches its mistake", () => {
     assert.ok((await rulesFor(spawns, own)).includes("no-restricted-imports"));
   });
 
+  it("the camp's storage is reached only through the way in that looks for a restore", async () => {
+    const at = path.join(FOLDER, "src/storage/camp.ts");
+    const inCamp = (code: string) =>
+      rulesFor(
+        `export class A { ctx = { storage: 1, blockConcurrencyWhile: 1 }; #b: unknown; a(): unknown { ${code} } }`,
+        at
+      );
+    for (const code of [
+      "return this.ctx.storage;",
+      'return this.ctx["storage"];',
+      "const { storage } = this.ctx; return storage;",
+      "const { ctx } = this; return ctx.storage;",
+      "const { ctx: { storage } } = this; return storage;",
+      "return this.#b as DurableObjectStorage;"
+    ]) {
+      assert.ok((await inCamp(code)).includes("no-restricted-syntax"), code);
+    }
+    const allowed = await inCamp("return this.ctx.blockConcurrencyWhile;");
+    assert.ok(!allowed.includes("no-restricted-syntax"));
+  });
+
   it("the same rules hold in ../screens/", async () => {
     for (const [rule, code] of LINT) {
       assert.ok(
