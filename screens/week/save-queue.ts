@@ -58,7 +58,8 @@ import {
   DONE_UNSHOWN,
   notChanged,
   notLocked,
-  notLockedUnread
+  notLockedUnread,
+  notChangedUnread
 } from "./failures.ts";
 import { History, undone, type KeptStep, type KeptStretch } from "./history.ts";
 import type { LockChoice } from "./offers.ts";
@@ -114,6 +115,11 @@ interface HandChange {
   readonly news: Promise<string | null>;
   readonly note: string | null;
   readonly sentAgain: number;
+  /**
+   * Made as if an Undo or Redo would be sent that wasn't, on its cells or on a change so made: refused as changed, it
+   * may be the person's own save that stands in the way, so nobody is asked about it (CORE-6.25).
+   */
+  readonly behindUnsent?: boolean;
 }
 
 interface LockWaiting {
@@ -151,6 +157,18 @@ function markedCells(days: readonly Day[]): MarkedCells {
       )
     )
   );
+}
+
+const touched = ({ changes }: HandChange): string[] =>
+  changes.flatMap(cellsOf).map(keyOf);
+
+/** `one`, marked `behindUnsent` if it touches a cell `reached`, and its own cells reached then too. */
+function carried(one: Waiting, reached: Set<string>): Waiting {
+  if (one.kind === "lock" || !touched(one).some((key) => reached.has(key))) {
+    return one;
+  }
+  touched(one).forEach((key) => reached.add(key));
+  return { ...one, behindUnsent: true };
 }
 
 /** Whether two copies of a week hold the same in the same cells, locks too. */
@@ -232,6 +250,8 @@ export class SaveQueue {
     readonly plan: Extract<Plan, { is: "possible" }>;
     readonly question: Question;
   } | null = null;
+  /** The change refused and not yet dropped: off the queue, and still on the screen. */
+  #refused: Waiting | null = null;
   #said: Said | null = null;
   #sending: Promise<void> | null = null;
   /** The week couldn't be read after a save: what is saved isn't known. */
@@ -511,11 +531,23 @@ export class SaveQueue {
   #add(entry: Waiting): void {
     const before = this.#shown;
     this.#shown = made(before, entry);
+    // Made on top of what is on the screen, so it carries the mark of what is there.
+    const onScreen = [this.#refused, ...this.#waiting];
+    const reached = new Set(
+      onScreen.flatMap((one) =>
+        one !== null && one.kind !== "lock" && one.behindUnsent === true
+          ? touched(one)
+          : []
+      )
+    );
     this.#waiting = [
       ...this.#waiting,
-      entry.kind === "lock"
-        ? entry
-        : { ...entry, news: this.#needs.news(before, this.#shown) }
+      carried(
+        entry.kind === "lock"
+          ? entry
+          : { ...entry, news: this.#needs.news(before, this.#shown) },
+        reached
+      )
     ];
     this.#said = null;
     this.#needs.changed();
@@ -573,7 +605,9 @@ export class SaveQueue {
       } else if ("answer" in reply) {
         await this.#wasSaved(entry, change, reply.answer);
       } else {
+        this.#refused = entry;
         await this.#wasNot(entry, reply.failure);
+        this.#refused = null;
       }
     }
   }
@@ -655,16 +689,19 @@ export class SaveQueue {
   #noUndoOf({ stepId, changes }: HandChange): void {
     const keys = (of: readonly Stretch[]): string[] =>
       of.flatMap(cellsOf).map(keyOf);
-    const cells = new Set(keys(changes));
-    const gone = this.#history.forgetUnsure(stepId, (step) =>
-      keys(step.changes).some((key) => cells.has(key))
+    const gone = this.#history.forgetUnsure(stepId, keys(changes), (step) =>
+      keys(step.changes)
     );
-    const isGone = (one: Waiting): one is HandChange =>
+    const isGone = (one: Waiting): boolean =>
       (one.kind === "undo" || one.kind === "redo") && gone.has(one.stepId);
-    const unsent = new Set(
-      this.#waiting.filter(isGone).map(({ kind }) => kind)
+    const dropped = this.#waiting.filter(isGone);
+    const unsent = new Set(dropped.map(({ kind }) => kind));
+    const reached = new Set(
+      dropped.flatMap((one) => (one.kind === "lock" ? [] : touched(one)))
     );
-    this.#waiting = this.#waiting.filter((one) => !isGone(one));
+    this.#waiting = this.#waiting
+      .filter((one) => !isGone(one))
+      .map((one) => carried(one, reached));
     this.#showWaiting();
     for (const kind of unsent) {
       this.#tellOnce(`${kind === "undo" ? "Undo" : "Redo"} wasn't made.`);
@@ -740,10 +777,14 @@ export class SaveQueue {
       return;
     }
     const after = this.#waiting.length;
+    // Refused as changed, on a week not read since a done save of this screen's own: the change
+    // may well be that one, so nobody is named (CORE-6.25). No Lock is sent on such a week.
     const words =
       entry.kind === "lock"
         ? notLocked(entry.choice, failure)
-        : notChanged(entry.label, failure, entry.items);
+        : failure.kind === "changedSince" && this.#isUnread
+          ? notChangedUnread(entry.label)
+          : notChanged(entry.label, failure, entry.items);
     this.#waiting = [];
     // What is saved isn't known here any more: undoing could only guess.
     this.#history.clear();
@@ -819,6 +860,13 @@ export class SaveQueue {
       } else {
         this.#sendAgain(entry, plan);
       }
+      return;
+    }
+    if (entry.behindUnsent === true) {
+      this.#drop(entry);
+      this.#tell(
+        `Your change wasn't made: ${entry.label}. The ${this.#saved.words.oneIn("Week")} is shown as it is now.`
+      );
       return;
     }
     const rows = plan.clashes.map((clash) => {

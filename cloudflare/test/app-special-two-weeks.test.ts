@@ -9,7 +9,7 @@ import type { Day } from "../../screens/records/records.ts";
 import type { RowChange } from "../../screens/records/setup.ts";
 import { replacedIn } from "../../screens/setup/special-items.ts";
 import { asFile, campWithTimes } from "../app/camps.ts";
-import type { CampInTab } from "../app/door/camp.ts";
+import type { CampInTab } from "../app/door/shared/camp.ts";
 import {
   answerWith,
   ask,
@@ -20,7 +20,7 @@ import {
   tab
 } from "./app-doors.ts";
 
-const { changedSince, setupNow } = await import("../app/door/since.ts");
+const { changedSince, setupNow } = await import("../app/door/week/since.ts");
 const MEDIUM = asFile(campWithTimes("medium"));
 const [SEASON] = MEDIUM.camp.seasons;
 assert.ok(SEASON);

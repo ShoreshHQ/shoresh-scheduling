@@ -1,13 +1,13 @@
 /** Finalize, and Start a new version of a final run (Apex ElectiveFinalize). */
 import { orNull, readAs, whole } from "../../../screens/records/shape.ts";
 import { sayDay } from "../../../screens/setup/day-words.ts";
-import type { CampInTab } from "./camp.ts";
+import type { CampInTab } from "./shared/camp.ts";
 import { clashesOf } from "./elective-clashes.ts";
 import { FINAL, type RunNow, fingerprint, runNow } from "./elective-run.ts";
-import type { Seat } from "./elective-rows.ts";
-import { refusalFromServer } from "./errors.ts";
-import type { Built, Here } from "./here.ts";
-import { rainOf } from "./rain-marks.ts";
+import type { Seat } from "./shared/elective-rows.ts";
+import { refusalFromServer } from "./shared/errors.ts";
+import type { Built, Here } from "./shared/here.ts";
+import { rainOf } from "./shared/rain-marks.ts";
 import {
   activityOf,
   groupOf,
@@ -21,9 +21,9 @@ import {
 } from "./seat-checks.ts";
 import { limitOf } from "./elective-core.ts";
 import { countsOf, seatedBy } from "./seat-counts.ts";
-import { newId } from "./setup-edit.ts";
-import { newSchedule } from "./version-rows.ts";
-import type { Words } from "./words.ts";
+import { newId } from "./shared/setup-edit.ts";
+import { newSchedule } from "./shared/version-rows.ts";
+import type { Words } from "./shared/words.ts";
 
 /** Salesforce's longest name. */
 const LONGEST = 80;

@@ -1,24 +1,29 @@
 /** Versions, publishing and My Schedules. */
 import type { SeasonSetup } from "../../../screens/records/setup.ts";
-import type { Sent } from "./calls.ts";
+import type { Sent } from "./shared/calls.ts";
 import type { Family } from "./door.ts";
 import {
   draftToEdit,
   keptSchedules,
   NOT_FOUND,
   type Screen
-} from "./drafts.ts";
-import { refusalFromServer } from "./errors.ts";
-import type { Here, Row } from "./here.ts";
-import { CHANGED_SINCE, openManualDraft } from "./manual-draft.ts";
-import { openSchedule, versionRow } from "./open-schedule.ts";
-import { preview, publish, publishedState, unpublish } from "./publish.ts";
+} from "./shared/drafts.ts";
+import { refusalFromServer } from "./shared/errors.ts";
+import type { Here, Row } from "./shared/here.ts";
+import { CHANGED_SINCE, openManualDraft } from "./week/manual-draft.ts";
+import { openSchedule, versionRow } from "./published/open-schedule.ts";
+import {
+  preview,
+  publish,
+  publishedState,
+  unpublish
+} from "./published/publish.ts";
 import {
   deleteVersion,
   noRoomSaid,
   restoreInto,
   startFrom
-} from "./restore.ts";
+} from "./published/restore.ts";
 import {
   checkedName,
   listed,
@@ -26,7 +31,7 @@ import {
   NAME_LIMIT,
   newSchedule,
   scheduleRowOf
-} from "./version-rows.ts";
+} from "./shared/version-rows.ts";
 
 /** Roots' newest version or published schedule (RootsTable). */
 function latestOf({ camp }: Here, { programs }: SeasonSetup): Row | null {

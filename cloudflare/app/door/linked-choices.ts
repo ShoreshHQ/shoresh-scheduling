@@ -12,17 +12,21 @@ import {
   weekdayOf,
   type Weekday
 } from "../../../screens/setup/weekdays.ts";
-import type { CampInTab } from "./camp.ts";
+import type { CampInTab } from "./shared/camp.ts";
 import { asked, electiveTimes } from "./elective-core.ts";
-import { APPLIES_TO, type LinkedChoice, type Period } from "./elective-rows.ts";
+import {
+  APPLIES_TO,
+  type LinkedChoice,
+  type Period
+} from "./shared/elective-rows.ts";
 import { byText } from "./elective-run.ts";
-import { refusalFromServer, thrown, type FromServer } from "./errors.ts";
-import type { Here, Row } from "./here.ts";
+import { refusalFromServer, thrown, type FromServer } from "./shared/errors.ts";
+import type { Here, Row } from "./shared/here.ts";
 import { notSent, refuseArchived } from "./seat-checks.ts";
-import { newId } from "./setup-edit.ts";
-import { linkedChoicesOf } from "./setup-rows.ts";
+import { newId } from "./shared/setup-edit.ts";
+import { linkedChoicesOf } from "./shared/setup-rows.ts";
 import { sayDay } from "../../../screens/setup/day-words.ts";
-import { setupWordsOf, type Words } from "./words.ts";
+import { setupWordsOf, type Words } from "./shared/words.ts";
 
 interface Cell {
   readonly weekday: Weekday;

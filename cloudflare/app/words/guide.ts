@@ -4,7 +4,7 @@
  * listed yet, isn't shown.
  */
 import { guideSteps as todaysSteps, type Step } from "todays/guideSteps";
-import { isAnswered } from "../door/calls.ts";
+import { isAnswered } from "../door/shared/calls.ts";
 import type { FILES } from "../door/table.ts";
 
 export {

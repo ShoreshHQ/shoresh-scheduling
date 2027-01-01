@@ -22,7 +22,7 @@ import {
   answerRow,
   keptAnswer,
   type Answer
-} from "../app/door/learned-book.ts";
+} from "../app/door/learned/learned-book.ts";
 
 import {
   ARCHERY,

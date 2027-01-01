@@ -3,7 +3,7 @@
  * still be coming, so the table is shown at once and its seats when they come. app/build.ts puts this in
  * that file's place.
  */
-import type { Row } from "../door/here.ts";
+import type { Row } from "../door/shared/here.ts";
 
 type Read = (season: string) => Promise<Row>;
 let read: Read = () => Promise.reject(new Error("nothing reads the seats"));

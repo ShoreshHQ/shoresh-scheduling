@@ -10,9 +10,12 @@ import type {
   KeptWeek
 } from "../../../screens/records/setup-in-memory.ts";
 import type { SeasonSetup } from "../../../screens/records/setup.ts";
-import type { CamperChoices, ElectiveRun } from "../door/elective-rows.ts";
-import type { campFile, KeptRow } from "../door/kept.ts";
-import { draftOf } from "../door/schedules.ts";
+import type {
+  CamperChoices,
+  ElectiveRun
+} from "../door/shared/elective-rows.ts";
+import type { campFile, KeptRow } from "../door/shared/kept.ts";
+import { draftOf } from "../door/shared/schedules.ts";
 import type { Of } from "../../../screens/records/shape.ts";
 
 /** How many campers are in a bunk. Change it here: every camp of a real size follows. */
@@ -22,7 +25,7 @@ export const WEEKS = 8;
 /** The first one's Monday. */
 const FIRST_MONDAY = "2026-06-22";
 
-/** The one camp in a tab, as door/translate.ts has it (it can't be read outside the page). */
+/** The one camp in a tab, as door/shared/translate.ts has it (it can't be read outside the page). */
 const CAMP = "camp";
 const PROGRAM = "program";
 const SEASON = "season";
@@ -516,7 +519,7 @@ function specialEventsOf(table: CampTable): SeasonSetup["specialEvents"] {
 /**
  * The weeks that have a trip, as started: each trip locked over the periods it is for, in the bunks of the
  * divisions that go, as a director who put it there by hand leaves it. A week no one has built or changed
- * is laid down from setup, and what was locked in the file goes back in its place (door/start-week.ts).
+ * is laid down from setup, and what was locked in the file goes back in its place (door/shared/start-week.ts).
  * A visitor does not see it until they press Generate: Generated Schedule shows a started week as having
  * no draft ("Generate a schedule"), and Manual Build's "Start blank week" starts without the trip. Generate
  * keeps the locked trip and builds round it (GEN-2.2). Rev 0: the week is not built, and none is kept as one.

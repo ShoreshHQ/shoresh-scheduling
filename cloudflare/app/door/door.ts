@@ -3,9 +3,9 @@
  * of calls has a file of its own, and table.ts says which file is whose. A call nobody answers yet
  * is refused (calls.ts), never answered with something made up.
  */
-import type { Door } from "./calls.ts";
-import type { CampInTab } from "./camp.ts";
-import { hereIn, type Here, type Row, type Wholes } from "./here.ts";
+import type { Door } from "./shared/calls.ts";
+import type { CampInTab } from "./shared/camp.ts";
+import { hereIn, type Here, type Row, type Wholes } from "./shared/here.ts";
 import type { FILES } from "./table.ts";
 import { setup } from "./setup.ts";
 import { weeks } from "./weeks.ts";

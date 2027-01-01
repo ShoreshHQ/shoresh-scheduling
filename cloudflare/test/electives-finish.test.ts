@@ -7,11 +7,11 @@
 import assert from "node:assert/strict";
 import { before, beforeEach, describe, it } from "node:test";
 import { campWithTimes } from "../app/camps.ts";
-import type { CampInTab } from "../app/door/camp.ts";
-import type { ElectiveRun } from "../app/door/elective-rows.ts";
+import type { CampInTab } from "../app/door/shared/camp.ts";
+import type { ElectiveRun } from "../app/door/shared/elective-rows.ts";
 import { otherProgramsUse } from "../app/door/other-programs.ts";
-import { rainOf, rainRow } from "../app/door/rain-marks.ts";
-import { laidDown } from "../app/door/start-week.ts";
+import { rainOf, rainRow } from "../app/door/shared/rain-marks.ts";
+import { laidDown } from "../app/door/shared/start-week.ts";
 import {
   ask,
   fileOf,

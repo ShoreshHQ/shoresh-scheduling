@@ -14,11 +14,11 @@ import {
   whole
 } from "../../../screens/records/shape.ts";
 import { sayDay } from "../../../screens/setup/day-words.ts";
-import type { CampInTab } from "./camp.ts";
+import type { CampInTab } from "./shared/camp.ts";
 import { answerOf, asked, limitOf } from "./elective-core.ts";
 import { fingerprint, heldAsLock, type RunNow } from "./elective-run.ts";
-import { refusalFromServer, thrown } from "./errors.ts";
-import type { Here } from "./here.ts";
+import { refusalFromServer, thrown } from "./shared/errors.ts";
+import type { Here } from "./shared/here.ts";
 import {
   activityOf,
   groupOf,
@@ -33,8 +33,8 @@ import {
   type RunEdit
 } from "./seat-checks.ts";
 import { countsOf, seatedBy } from "./seat-counts.ts";
-import { newId } from "./setup-edit.ts";
-import type { Words } from "./words.ts";
+import { newId } from "./shared/setup-edit.ts";
+import type { Words } from "./shared/words.ts";
 
 const MANY = 100_000;
 const count = orNull(whole(-MANY, MANY));

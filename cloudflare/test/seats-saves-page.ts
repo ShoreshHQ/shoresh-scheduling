@@ -84,6 +84,8 @@ interface Call {
   readonly sent: unknown;
   readonly answer: (answer: unknown) => Promise<void>;
   readonly fail: (why: string) => Promise<void>;
+  /** With what isn't an error of words. */
+  readonly reject: (with_: object) => Promise<void>;
 }
 /** The page on Week 1's draft, all it was told since, and its calls not looked at yet. */
 export async function onWeekOne(
@@ -109,6 +111,10 @@ export async function onWeekOne(
           },
           fail: (why) => {
             reject(new Error(why));
+            return heard();
+          },
+          reject: (with_) => {
+            reject(Object.assign(new Error(), with_));
             return heard();
           }
         });
@@ -166,6 +172,9 @@ export async function onWeekOne(
       failed: (what, error, { sent, whether }) =>
         `${what} [${sent ? "sent" : "not sent"}, ${whether}] ${error instanceof Error ? error.message : ""}`,
       unshown: () => "Done, not shown.",
+      // No reply ("Lost…") is no known outcome.
+      known: (error) =>
+        !(error instanceof Error && error.message.startsWith("Lost")),
       counted: () => {
         breaksIf(breaks.counts);
         return { placed: 1, total: 1 };

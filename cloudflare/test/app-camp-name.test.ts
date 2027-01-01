@@ -9,7 +9,7 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { campWithTimes } from "../app/camps.ts";
 import { campKeptAs, fileOf, tab, written } from "./app-doors.ts";
-import { answerRow, keptAnswer } from "../app/door/learned-book.ts";
+import { answerRow, keptAnswer } from "../app/door/learned/learned-book.ts";
 
 const FILE = fileOf(campWithTimes("medium"));
 const MORE = `${FILE}#a-later-build`;

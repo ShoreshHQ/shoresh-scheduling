@@ -1,5 +1,5 @@
 /**
- * How long a preview camp lives (door/tab.ts), in a real Chrome with real tabs: a day, whether its tab is
+ * How long a preview camp lives (door/shared/tab.ts), in a real Chrome with real tabs: a day, whether its tab is
  * open, asleep or closed.
  */
 import assert from "node:assert/strict";
