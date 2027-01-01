@@ -350,3 +350,73 @@ describe("a day's limit on the free account", () => {
     assert.equal(saves, 3);
   });
 });
+
+describe("a camp that comes in pieces", () => {
+  const choices = (id: string, letters: number): KeptCampRow => ({
+    format: 1,
+    kind: "camperChoices",
+    id,
+    bundle: "run-1",
+    row: { id, run: "run-1", note: "a".repeat(letters) }
+  });
+
+  it("is whole when a piece ends inside one run's choices", async () => {
+    const local = place.camp();
+    const rows = [1, 2, 3, 4, 5].map((n) =>
+      choices(`choices-${String(n)}`, 1_400_000)
+    );
+    await saved(local, { ...wholeSave(0, one), rows });
+    assert.deepEqual(rowsOf(await open(local.send)), asHeld(rows));
+  });
+
+  /** A camp of two pieces, its second answered by `second`; `asked` gets each request. */
+  const inTwo =
+    (second: () => Response, asked: unknown[] = []): Send =>
+    (_address, init) => {
+      const sent = JSON.parse(init.body as string) as { next?: object };
+      asked.push(sent);
+      const first = {
+        revision: 5,
+        putBack: "mark-1",
+        camp: {
+          format: 1,
+          campWords: [],
+          saves: [],
+          seasons: [],
+          schedules: []
+        },
+        rows: [choices("b", 1)],
+        places: [2],
+        next: {
+          revision: 5,
+          after: { kind: "camperChoices", name: "run-1", part: 0 }
+        }
+      };
+      return Promise.resolve(
+        sent.next === undefined ? Response.json({ answer: first }) : second()
+      );
+    };
+
+  it("is never opened in part, when a later piece doesn't come", async () => {
+    for (const status of [502, 302]) {
+      await assert.rejects(open(inTwo(() => new Response(null, { status }))));
+    }
+  });
+
+  it("keeps its put-back mark, which later looks are held to", async () => {
+    const asked: { held?: { putBack: string | null } }[] = [];
+    const last = {
+      revision: 5,
+      putBack: "mark-1",
+      camp: null,
+      rows: [choices("a", 1)],
+      places: [1]
+    };
+    const shelf = await open(
+      inTwo(() => Response.json({ answer: last }), asked)
+    );
+    assert.equal(shelf.putBack, "mark-1");
+    await shelf.look?.();
+    assert.ok(asked.some(({ held }) => held?.putBack === "mark-1"));
+  });
+});
