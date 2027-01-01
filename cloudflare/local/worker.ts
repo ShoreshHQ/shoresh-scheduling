@@ -47,6 +47,21 @@ function failTwice(storage: DurableObjectStorage): void {
   };
 }
 
+/** Refuses to say which tables there are (src/storage/migrations.ts) for as long as the day is to be spent. */
+function spentAtStart(storage: DurableObjectStorage): void {
+  const { sql } = storage;
+  const real = sql.exec.bind(sql);
+  sql.exec = <T extends Record<string, SqlStorageValue>>(
+    query: string,
+    ...values: unknown[]
+  ) => {
+    if (query.includes('"migration"') && fails(storage, "starting")) {
+      throw new Error(PAST_THE_DAY);
+    }
+    return real<T>(query, ...values);
+  };
+}
+
 class LocalCamp extends Camp {
   /** Whether this start is the one a restore happened at. */
   readonly #restored: boolean;
@@ -56,6 +71,9 @@ class LocalCamp extends Camp {
     const restored = restoreWaiting(state.storage);
     if (fails(state.storage, "updating-twice")) {
       failTwice(state.storage);
+    }
+    if (fails(state.storage, "starting")) {
+      spentAtStart(state.storage);
     }
     super(state, env);
     this.#restored = restored;

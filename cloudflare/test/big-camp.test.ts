@@ -347,6 +347,43 @@ describe("a day's limit on the free account", () => {
     );
   });
 
+  it("so does a camp asleep when the day ran out, which can't look at its tables, and it works once the day is over", async () => {
+    const local = place.camp();
+    const shelf = await open(local.send);
+    await shelf.keep(aRow);
+    await local.fail("starting");
+    await local.restart();
+    await assert.rejects(open(local.send), saysWhenOpening);
+    await assert.rejects(
+      shelf.keep({
+        ...aRow,
+        rows: [
+          { kind: "campNamed", id: "camp", row: { id: "camp", name: "B" } }
+        ]
+      }),
+      saysWhen
+    );
+    const { url } = place.server();
+    const asked: [string, object?][] = [
+      ["people"],
+      ["people/add", { email: SCHEDULER, role: "scheduler" }]
+    ];
+    for (const [address, body] of asked) {
+      const response = await local.send(`${url}/${address}`, {
+        headers: { "content-type": "application/json", origin: url },
+        ...(body && { method: "POST", body: JSON.stringify(body) })
+      });
+      const { failure } = (await response.json()) as Saved;
+      assert.deepEqual(
+        [address, response.status, failure?.problem?.says],
+        [address, 429, "dayLimit"]
+      );
+    }
+    // The same start goes on: nothing but the day being over was needed.
+    await local.fail(null);
+    assert.deepEqual(rowsOf(await open(local.send)), aRow.rows);
+  });
+
   it("so does Cloudflare's own page once the day's requests are used up", async () => {
     await assert.rejects(
       open(() =>

@@ -47,8 +47,11 @@ export class Camp extends DurableObject {
   readonly #shelf: Shelf;
   readonly #pitr: History;
   readonly #back: WayBack;
-  /** Whether its tables are the ones this code reads (migrations.ts). */
-  #tables: "ready" | "newer" | "broken";
+  /**
+   * Whether its tables are the ones this code reads (migrations.ts); or the error that says the day's
+   * allowance ran out before that could be told.
+   */
+  #tables: "ready" | Unready | Error;
   /** Looked at once each time the camp starts, which is when a restore happens; null until then. */
   #looked: Promise<void> | null = null;
 
@@ -76,13 +79,13 @@ export class Camp extends DurableObject {
     );
   }
 
-  #broughtUpToDate(): "ready" | "newer" | "broken" {
+  #broughtUpToDate(): "ready" | Unready | Error {
     try {
       return this.#migrate() ? "ready" : "newer";
     } catch (error) {
       // The step that failed was put back; the next request tries it again.
       logFailure("The camp's tables could not be brought up to date", error);
-      return "broken";
+      return error instanceof Error && isPastTheDay(error) ? error : "broken";
     }
   }
 
@@ -245,10 +248,16 @@ export class Camp extends DurableObject {
     });
   }
 
-  /** Whether its tables can be used, after another try at a step that failed. */
+  /**
+   * Whether its tables can be used, after another try at a step that failed. Throws when the day's
+   * allowance has run out, which is said as what it is (requests.ts).
+   */
   #state(): "ready" | Unready {
-    if (this.#tables === "broken") {
+    if (this.#tables === "broken" || this.#tables instanceof Error) {
       this.#tables = this.#broughtUpToDate();
+    }
+    if (this.#tables instanceof Error) {
+      throw this.#tables;
     }
     return this.#tables;
   }
