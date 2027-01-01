@@ -9,11 +9,8 @@
 # from outside the sign-in. 1: a stranger got something, another version answered, or it can't be told.
 set -u
 # Its own names, cleared: one the person's shell had exported would be handed on to what it starts.
-unset app_path address commit bad open answered unread readable major minor format what url got code \
+unset address commit bad open answered unread readable major minor format what url got code \
   rest to said host plain
-
-# Where the app opens. The one place to change when it moves to the front.
-app_path=/app/
 
 stop() { echo "STOPPED: $1 Next: $2" >&2; exit 1; }
 { [ $# -eq 1 ] || [ $# -eq 2 ]; } || stop "those aren't words this knows." "run 'sh check-camp.sh <address> [commit]'."
@@ -93,14 +90,13 @@ ask() {
   esac
 }
 
-ask "the app" "https://$address$app_path"
-ask "the front page" "https://$address/"
+ask "the app" "https://$address/"
 ask "who am I" "https://$address/me"
 ask "the camp's records" "https://$address/records/read" -X POST -H "Origin: https://$address" -H "Content-Type: application/json" --data '{}'
-ask "the app, with a made-up sign-in" "https://$address$app_path" -H "Cf-Access-Jwt-Assertion: made.up.token"
+ask "the app, with a made-up sign-in" "https://$address/" -H "Cf-Access-Jwt-Assertion: made.up.token"
 
 # Over plain http nothing may be handed out; nothing answering at all is fine.
-plain="$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "http://$address$app_path" 2>/dev/null)"
+plain="$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "http://$address/" 2>/dev/null)"
 case "$plain" in
   2??)
     echo "FAIL  plain http: a stranger was answered ($plain)"

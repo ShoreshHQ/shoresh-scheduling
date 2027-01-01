@@ -67,10 +67,11 @@ look up. It stops when any of them no longer reads as it did.
 `licences.ts` makes `licences.txt`, and the list of parts in Settings, from what is really in the built
 files, and stops the build at a notice or a library it has no licence for.
 
-**On a camp's own site** the app is one camp, at `/app/` in the Worker (`campSite` in `build.ts`, packed
+**On a camp's own site** the app is one camp, at `/`, the Worker's front page (`campSite` in `build.ts`, packed
 by `../build/carried.ts`), given out only after sign-in, like every file of the Worker's. `page/camp.html` and
 `page/camp-start.ts` open it, `page/open-app.ts` is what they share with the preview's `page/start.ts`, and its
-files are in `/v/<build>/`. No choice of camps, no made-up camp and no day limit. Its records are kept by the camp's
+files are in `v/<build>/` beside it (the build swaps their address, which is
+written from a preview camp's page, one folder in). No choice of camps, no made-up camp and no day limit. Its records are kept by the camp's
 own object, not in the tab: `door/web-shelf.ts` reads the whole camp as the page opens and saves only the seasons,
 weeks and rows that changed, made from the camp's revision, so a save over another page's is refused and the page
 says to reload. A save that gets no answer is sent once more, the same, which the server does once; still none,

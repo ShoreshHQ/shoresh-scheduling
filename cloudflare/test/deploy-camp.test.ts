@@ -964,7 +964,7 @@ describe("checking it from outside", () => {
     const { code, out } = check();
     assert.equal(code, 0, out);
     assert.ok(
-      calls().some((call) => call.endsWith(`https://${HOST}/app/`)),
+      calls().some((call) => call.endsWith(`https://${HOST}/`)),
       out
     );
   });

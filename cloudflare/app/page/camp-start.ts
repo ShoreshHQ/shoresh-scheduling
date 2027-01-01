@@ -6,5 +6,5 @@ import { openWebShelf } from "../door/web-shelf.ts";
 import { openApp } from "./open-app.ts";
 import { askToSignIn } from "./sign-in-again.ts";
 
-// The camp's addresses are beside this page's folder, wherever on its site that is.
-void openApp({ kind: "own" }, openWebShelf("..", undefined, askToSignIn));
+// The camp's addresses are beside this page, wherever its site lives.
+void openApp({ kind: "own" }, openWebShelf(".", undefined, askToSignIn));

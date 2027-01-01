@@ -52,7 +52,6 @@
     "cloudflare/test/more-setup-rules.test.ts": 0,
     "cloudflare/test/not-online.test.ts": 5.9,
     "cloudflare/test/open-week.test.ts": 0.9,
-    "cloudflare/test/page.test.ts": 71.6,
     "cloudflare/test/ports.test.ts": 19.6,
     "cloudflare/test/records-in-browser.test.ts": 8.5,
     "cloudflare/test/records.test.ts": 47.8,

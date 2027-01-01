@@ -108,7 +108,7 @@ describe("a sign-in that ends mid-build", () => {
           await picture(page, "sign-in-ends-2-saved");
         },
         {
-          at: "app/",
+          at: "",
           campWords,
           start: signInAtStart,
           // In order: the lost sending and the refused one, what the app logs of the two it couldn't

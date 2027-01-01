@@ -2,8 +2,8 @@
 
 Citations: see `README.md`. **Five pieces are built** (`cloudflare/`, 2026-12-24): a Worker that
 builds one week with the Rust core; sign-in with roles in front of it; the camp's records, which
-open a week and save a built one for the people the camp let in; the first page, one week with
-Generate; and the open trial of that page, with made-up camps, for anyone and with no sign-in
+open a week and save a built one for the people the camp let in; the whole app, at the site's front;
+and the open trial of a first page, one week with Generate, with made-up camps, for anyone and with no sign-in
 (below). All run on a developer's own computer only. No camp can use them yet: it can't be put online. The rest of this page
 is the plan (P, "The shape" and step 6), not drawn from built code.
 
@@ -462,7 +462,7 @@ they are made one, so no real camp may use it before then.
 
 ## Built: the whole app behind sign-in
 
-The Worker also gives out the whole app (`cloudflare/app`) at `/app/`, on one camp of its own that starts
+The Worker gives out the whole app (`cloudflare/app`) at `/`, on one camp of its own that starts
 empty: no choice of camps, no made-up camp and no day limit. Its one page and every file it asks for are
 answered by `src/requests/requests.ts` after the same sign-in and role checks as any address. Its records
 are kept by the camp's own object (`app/door/web-shelf.ts`), so they are there in another tab, browser or
@@ -470,8 +470,8 @@ day. What it is made of: `cloudflare/app/README.md`, "On a camp's own site".
 
 ## Built: the first page, one week
 
-`GET /?season=…&program=…&week=…` opens it (screens-shape.md, slice 1). `cloudflare/README.md` says how
-to run it and what is tested; `screens/README.md`, "`week/`", what decides what it shows.
+The open trial's page (below); the Worker no longer gives it out, as the app took its place at `/`
+(screens-shape.md, slice 1). `screens/README.md`, "`week/`", says what decides what it shows.
 
 - **The look is today's:** the grid, rail, checks and progress bar use the Salesforce screens' own
   style files and tokens, read when the page is built, so the two can't drift apart.
@@ -490,7 +490,7 @@ to run it and what is tested; `screens/README.md`, "`week/`", what decides what 
 
 ## Built: the open trial
 
-The same first page with made-up camps, for anyone: no sign-in, no account, nothing of anyone's
+The first page with made-up camps, for anyone: no sign-in, no account, nothing of anyone's
 kept anywhere but their own browser tab. It is a build of its own (`cloudflare/build/trial.ts`,
 `npm run trial:build`), not the real page switched into another mode, and runs on this computer only
 until Greg has it put online. `cloudflare/README.md`, "The open trial", says how to run it.

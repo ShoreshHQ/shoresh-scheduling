@@ -196,18 +196,18 @@ describe("the Worker that would be uploaded", () => {
     assert.equal(config.assets, undefined);
   });
 
-  it("gives the signed-in owner the whole app at /app/, and nobody else it or any of its files", async () => {
-    const page = await send("/app/", access.signIn(OWNER));
+  it("gives the signed-in owner the whole app at /, and nobody else it or any of its files", async () => {
+    const page = await send("/", access.signIn(OWNER));
     assert.equal(page.status, 200);
     assert.equal(page.type, "text/html; charset=utf-8");
     // One camp of its own: no other to choose, and nothing that says it is a preview.
     assert.doesNotMatch(page.text, /All Camps|preview|href="\.\.\/"/i);
-    const named = [...page.text.matchAll(/(?:src|href)="\.\.\/(v\/[^"]+)"/g)];
+    const named = [...page.text.matchAll(/(?:src|href)="(v\/[^"]+)"/g)];
     assert.ok(named.length >= 4, page.text);
     // The page, what it names, and what those ask for as the app runs.
     const folder = /v\/[0-9a-f]{12}\//.exec(page.text)?.[0] ?? "";
     const wanted = [
-      "/app/",
+      "/",
       ...named.map(([, file = ""]) => `/${file}`),
       ...[
         "app.js",
@@ -229,6 +229,8 @@ describe("the Worker that would be uploaded", () => {
         assert.match(refused.text, /"signInNeeded"|"notOnTheList"/);
       }
     }
+    // It has this one address, and no other page is packed beside it.
+    assert.equal((await send("/app/", access.signIn(OWNER))).status, 404);
     // No made-up camp's file and no choice of camps came with it.
     const { files } = unpack(new Uint8Array(readFileSync(BUILT)).buffer);
     assert.deepEqual(
@@ -236,6 +238,13 @@ describe("the Worker that would be uploaded", () => {
         .map(({ address }) => address)
         .filter((address) => /camps\/|choice\.js/.test(address)),
       []
+    );
+    // Nothing of the older one-week page: the app's page, and its build's own folder.
+    assert.deepEqual(
+      files
+        .map(({ address }) => address)
+        .filter((address) => !/^\/v\/[0-9a-f]{12}\//.test(address)),
+      ["/"]
     );
   });
 

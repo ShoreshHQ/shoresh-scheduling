@@ -48,11 +48,10 @@ Made-up camps only. The Worker is `camp-scheduling`; that name is lasting, becau
    `sh skills/install-cloudflare/check-camp.sh <address> <commit>`. It should say that commit answered
    and lets nobody in (2). A new address can take some minutes.
 6. **The sign-in** (the person): [sign-in.md](sign-in.md).
-7. **Check again**: `check-camp.sh <address>` ends 0. Then the person opens `https://<address>/app/` in a
-   private window and signs in. The camp starts empty. Note what happens when the sign-in ends.
-
-The app keeps its camp in the browser tab for now, so this can't show how fast the account's records
-are.
+7. **Check again**: `check-camp.sh <address>` ends 0. Then the person opens `https://<address>/` in a
+   private window and signs in. The camp starts empty. They name it, add a season, close the window and
+   sign in again: both should still be there. Note how fast it opens and saves, and what happens when
+   the sign-in ends.
 
 Still to be found out on a real account: [to-settle.md](to-settle.md).
 

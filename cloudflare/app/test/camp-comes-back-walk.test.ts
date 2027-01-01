@@ -55,7 +55,7 @@ describe("a camp of its own, come back to", () => {
           await out.published.waitFor();
           await picture(page, "comes-back-1-published");
         },
-        { at: "app/", campWords }
+        { at: "", campWords }
       );
     } finally {
       await first.stop();
@@ -85,7 +85,7 @@ describe("a camp of its own, come back to", () => {
           ).published.waitFor();
           await picture(page, "comes-back-2-again");
         },
-        { at: "app/", campWords }
+        { at: "", campWords }
       );
     } finally {
       await again.stop();

@@ -179,7 +179,7 @@ const isSignedOut = (reply: Reply): boolean =>
   reply.failure.kind === "refused" &&
   reply.failure.problem.says === "signInNeeded";
 
-/** `base`: where the camp's Shoresh is, from the page ("..", from /app/). */
+/** `base`: where the camp's Shoresh is, from the page (".": beside it). */
 export async function openWebShelf(
   base: string,
   send?: Send,
