@@ -843,6 +843,13 @@ body:has(.slds-modal) .toasts {
   grid-template-columns: minmax(6rem, 1fr) repeat(2, minmax(0, 2fr));
 }
 
+/* The board has no left edge of its own where it is narrow (its names stick to it). */
+@media (max-width: 48em) {
+  .seats-waiting_board {
+    padding-inline-start: var(--scheduler-space-pad);
+  }
+}
+
 .seats-waiting_grid {
   grid-template-columns: minmax(6rem, 1fr) repeat(5, minmax(0, 1fr));
 }
