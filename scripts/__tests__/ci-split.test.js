@@ -1,6 +1,7 @@
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const { execFileSync } = require("child_process");
 const yaml = require("js-yaml");
 const libCoverage = require("istanbul-lib-coverage");
 const {
@@ -10,6 +11,8 @@ const {
   parseResults,
   testPatterns,
   disagreements,
+  readTimes,
+  timesOf,
   main
 } = require("../ci-split");
 const { unmet, main: mergeCoverage } = require("../ci-coverage-merge");
@@ -83,6 +86,45 @@ describe("the committed times (scripts/ci-test-times.json)", () => {
       const stale = Object.keys(times[suite]).filter((f) => !has.has(f));
       expect({ suite, stale }).toEqual({ suite, stale: [] });
     }
+  });
+});
+
+describe("last night's times", () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "ci-times-"));
+  afterAll(() => fs.rmSync(folder, { recursive: true, force: true }));
+
+  it("split the parts where GitHub has them, and the kept ones otherwise, saying so", () => {
+    const file = path.join(folder, "times.json");
+    fs.writeFileSync(file, '{"jest":{"a":3}}');
+    expect(readTimes(file)).toEqual({ jest: { a: 3 } });
+    const said = jest.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const kept = require("../ci-test-times.json");
+      expect(readTimes(path.join(folder, "gone.json"))).toEqual(kept);
+      expect(said.mock.calls.join()).toMatch(/^::warning::/);
+      said.mockClear();
+      expect(readTimes("")).toEqual(kept);
+      expect(said).not.toHaveBeenCalled();
+    } finally {
+      said.mockRestore();
+    }
+  });
+
+  it("come from every part, for the files there still are; a suite the run lacks keeps its own", () => {
+    fs.writeFileSync(path.join(folder, "a.test.js"), "");
+    fs.writeFileSync(path.join(folder, "b.test.js"), "");
+    const part = (file, seconds) => ({
+      suite: "jest",
+      files: { [file]: { seconds } }
+    });
+    const proofs = [
+      part("b.test.js", 2.04),
+      part("a.test.js", 1),
+      part("gone.test.js", 9)
+    ];
+    expect(
+      timesOf(proofs, { jest: { old: 5 }, walk: { w: 7 } }, folder)
+    ).toEqual({ jest: { "a.test.js": 1, "b.test.js": 2 }, walk: { w: 7 } });
   });
 });
 
@@ -213,6 +255,53 @@ describe("what a part ran, read from each tool's own file", () => {
     expect(made.files).toEqual({
       "cloudflare/test/a.test.ts": { seconds: 3, tests: 5, failed: 0 }
     });
+  });
+});
+
+describe("the node:test reporter", () => {
+  it("counts a group a shared helper makes for the test file that fills it", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-reporter-"));
+    try {
+      const write = (name, text) =>
+        fs.writeFileSync(path.join(dir, name), text);
+      write(
+        "helper.mjs",
+        'import { describe } from "node:test"; export const group = (fill) => describe("g", fill);'
+      );
+      const slow =
+        'import { it } from "node:test"; import { group } from "./helper.mjs"; group(() => it("waits", () => new Promise((done) => setTimeout(done, 300))));';
+      write("a.test.mjs", slow);
+      write(
+        "b.test.mjs",
+        'import { it } from "node:test"; it("one", () => {});'
+      );
+      const reporter = path.join(__dirname, "../ci-node-test-reporter.mjs");
+      const said = execFileSync(
+        process.execPath,
+        [
+          ...["--test", "--test-concurrency=1"],
+          `--test-reporter=${reporter}`,
+          ...["a.test.mjs", "b.test.mjs"]
+        ],
+        {
+          cwd: dir,
+          encoding: "utf8",
+          timeout: 30000,
+          env: { PATH: process.env.PATH }
+        }
+      );
+      const files = Object.fromEntries(
+        Object.entries(JSON.parse(said).files).map(([f, r]) => [
+          path.basename(f),
+          r
+        ])
+      );
+      expect(Object.keys(files).sort()).toEqual(["a.test.mjs", "b.test.mjs"]);
+      expect(files["a.test.mjs"].tests).toBe(1);
+      expect(files["a.test.mjs"].seconds).toBeGreaterThan(0.25);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
@@ -351,6 +440,46 @@ describe("ci.yml: the jobs that gather the parts can't pass over a part that did
       "utf8"
     )
   ).jobs;
+  const WALK = yaml.load(
+    fs.readFileSync(
+      path.join(__dirname, "../../.github/workflows/walk-screens.yml"),
+      "utf8"
+    )
+  ).jobs;
+
+  it("shares every long check out by last night's times, one file for all its parts", () => {
+    expect(CI["test-times"].steps.map((s) => s.run).join()).toContain(
+      "ci-split.js recent test-times.json"
+    );
+    for (const [job, needs] of [
+      [CI["jest-part"], CI["jest-part"].needs],
+      [CI["cloudflare-tests"], CI["cloudflare-tests"].needs],
+      [WALK.walk, CI["real-screens"].needs]
+    ]) {
+      expect(needs).toContain("test-times");
+      const at = job.steps.findIndex((s) => s.with?.name === "test-times");
+      const split = job.steps.findIndex((s) =>
+        /ci-split\.js part/.test(s.run || "")
+      );
+      expect(at).toBeGreaterThan(-1);
+      expect(split).toBeGreaterThan(at);
+      expect(job.steps[at]["continue-on-error"]).toBe(true);
+      expect(job.env.TEST_TIMES).toBe(
+        `${job.steps[at].with.path}/test-times.json`
+      );
+    }
+  });
+
+  it("runs every half of the namespaced run", () => {
+    const { strategy, steps } = CI["jest-namespaced"];
+    const count = strategy.matrix.part.length;
+    expect(strategy.matrix.part).toEqual(
+      Array.from({ length: count }, (_, i) => i + 1)
+    );
+    expect(steps.map((s) => s.run || "").join("\n")).toContain(
+      "--shard=${{ matrix.part }}/${{ strategy.job-total }}"
+    );
+  });
 
   it("keeps the names that merging and the docs look for", () => {
     expect(CI.jest.name).toBe("LWC Jest");
@@ -372,6 +501,8 @@ describe("ci.yml: the jobs that gather the parts can't pass over a part that did
   it("makes each gathering job wait for every part and run even when one failed", () => {
     // "once" (CI-12) only says whether a push to main was already proved; it is not a part.
     expect(CI.jest.needs).toEqual(["once", "jest-part"]);
+    expect(WALK.walked.needs).toBe("walk");
+    expect(WALK.walked.if).toBeUndefined();
     expect(CI.jest.if).toMatch(/^\$\{\{ always\(\)/);
     expect(CI.cloudflare.needs).toEqual(
       expect.arrayContaining([
@@ -404,6 +535,7 @@ describe("ci.yml: the jobs that gather the parts can't pass over a part that did
     expect(runs(CI.jest)).toContain("ci-split.js prove jest");
     expect(runs(CI.jest)).toContain("ci-coverage-merge.js");
     expect(runs(CI.cloudflare)).toContain("ci-split.js prove cloudflare");
+    expect(runs(WALK.walked)).toContain("ci-split.js prove walk");
   });
 
   it("does not hold a part to the limits alone, and leaves the limits where they were", () => {
@@ -426,12 +558,14 @@ describe("what ci.yml runs is what the repository says it runs", () => {
     fs.readFileSync(path.join(__dirname, "..", "..", ...file), "utf8");
   const CI = yaml.load(read(".github", "workflows", "ci.yml")).jobs;
   const MAC = yaml.load(read(".github", "workflows", "ci-mac.yml")).jobs;
+  const WALK = yaml.load(read(".github", "workflows", "walk-screens.yml")).jobs;
 
-  it("runs the Worker's tests with exactly the command `npm test` is", () => {
+  it.each([
+    ["the Worker's tests", CI["cloudflare-tests"], "test", ""],
+    ["the walks", WALK.walk, "app:test", "node app/build.ts && "]
+  ])("runs %s with exactly the command npm runs", (_, job, script, first) => {
     const pkg = JSON.parse(read("cloudflare", "package.json"));
-    const step = CI["cloudflare-tests"].steps.find((s) =>
-      (s.run || "").includes("node --test")
-    );
+    const step = job.steps.find((s) => (s.run || "").includes("node --test"));
     const command = step.run
       .replace(/\\\n/g, " ")
       .split("\n")
@@ -441,14 +575,15 @@ describe("what ci.yml runs is what the repository says it runs", () => {
       .replace(/--test-reporter(-destination)?=\S+/g, "")
       .replace(
         '"${files[@]}"',
-        testPatterns(pkg.scripts.test)
+        testPatterns(pkg.scripts[script])
           .map((p) => `"${p}"`)
           .join(" ")
       )
       .split(/\s+/)
       .filter(Boolean)
       .join(" ");
-    expect(asNpmRuns).toBe(pkg.scripts.test);
+    expect(`${first}${asNpmRuns}`).toBe(pkg.scripts[script]);
+    if (first) expect(step.run).toContain("\nnode app/build.ts\n");
     // npm would run these around it, and CI wouldn't.
     expect(pkg.scripts.pretest).toBeUndefined();
     expect(pkg.scripts.posttest).toBeUndefined();

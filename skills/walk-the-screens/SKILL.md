@@ -12,7 +12,7 @@ which its own walk passed on the Mac. GitHub runs every walk on the
 batch's pull request.
 
 `.github/workflows/walk-screens.yml` builds both cores and the app from a pushed branch and
-runs `npm run app:test` in the runner's Chrome, on three machines that each take a third of the test
+runs `npm run app:test` in the runner's Chrome, on three machines that share the test
 files. Free for this public repository, no secrets, nothing goes online.
 
 1. Commit, read the commit's diff for anything planted, and push it to a throwaway branch,

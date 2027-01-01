@@ -333,13 +333,11 @@ desktop differential's camps 101-400, the search proof check 51-150, properties 
 61-200 and the ported spare-cell options 26-100. CI runs the first, smaller sample of the same
 seeds. Run the full sweep before changing the engine (docs/engine/protocol.md).
 
-## Long checks in parts ("LWC Jest", "Cloudflare Worker, run locally")
+## Long checks in parts ("LWC Jest", "Cloudflare Worker, run locally", "Real screens")
 
-The two longest checks run in parts side by side; the job with the old name gathers them and fails
-unless every test file ran once and every part passed (`scripts/ci-split.js`, whose header says how).
-When the parts drift apart, refresh `scripts/ci-test-times.json`: download the parts' `ran.json` files
-(`gh run download <run> --pattern 'jest-part-*' --dir parts`, and `'cloudflare-part-*'`) and run
-`node scripts/ci-split.js times jest parts`, then the same for `cloudflare`.
+The longest checks run in parts side by side; a gathering job fails unless every test file ran once and
+every part passed (`scripts/ci-split.js`, whose header says how). The files are shared out by what each
+took in the last nightly run.
 
 ## The AI connector on macOS, Windows and Linux ("Connector on ...")
 
@@ -442,7 +440,7 @@ it in the machine's own Chrome by mouse and by keyboard alone: rename a group, g
 week, reload. It passes only if the browser complains of nothing, under the page's own strict policy.
 The build itself stops when Salesforce's engine no longer has the three lines it swaps, or when a
 part of others' work has no licence to ship. Each test file, and the job, has a time limit. The
-test files are shared among three machines at once (`WALK_PART`), and the pictures are the run's
+test files are shared among three machines at once (above), and the pictures are the run's
 `real-screens-pictures-1` to `-3`. It runs when the core jobs do and also when
 any screen (`lwc/`), static resource or other file the walk reads changes ("Whether this change needs the real screens' walk"), and counts in "LWC Jest and Code Analyzer".
 Its steps are in `.github/workflows/walk-screens.yml`; when a piece may start it alone is in

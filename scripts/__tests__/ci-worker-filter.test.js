@@ -117,7 +117,7 @@ describe("CI-13: the online app's tests run when anything they read changes", ()
   it("builds both cores before the walk: one walk starts the Worker, which needs the plain one", () => {
     const { steps } = yaml.load(read(".github/workflows/walk-screens.yml")).jobs
       .walk;
-    const walk = steps.findIndex((s) => s.run === "npm run app:test");
+    const walk = steps.findIndex((s) => /node --test/.test(s.run || ""));
     expect(walk).toBeGreaterThan(0);
     const builds = steps
       .slice(0, walk)

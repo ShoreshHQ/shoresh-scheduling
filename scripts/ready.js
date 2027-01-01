@@ -672,7 +672,7 @@ function pieces(ctx) {
   // Each suite's own list against git's, which shares no code with it, as GitHub's gathering jobs do.
   check("every test file is found", any, {
     steps: () =>
-      ["jest", "cloudflare"].map((suite) => [
+      ["jest", "cloudflare", "walk"].map((suite) => [
         "bash",
         [
           "-c",

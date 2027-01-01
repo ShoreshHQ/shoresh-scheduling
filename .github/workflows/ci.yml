@@ -68,6 +68,30 @@ jobs:
             echo "$answer"
           } >> "$GITHUB_STEP_SUMMARY"
 
+  test-times:
+    # Last night's time for each test file, made once here so that every part shares the files out the
+    # same way (scripts/ci-split.js). Without it each part says so and uses the kept times.
+    name: How long each test file took last night
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - name: Ask the last nightly run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ci-split.js recent test-times.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: test-times
+          path: test-times.json
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+
   # The quick checks run as jobs side by side rather than one after another. The two longest, LWC Jest
   # and the Cloudflare Worker, are each split into parts that run side by side too (docs/ci-setup.md,
   # "Long checks in parts"): the same tests, none dropped. "LWC Jest" and "Cloudflare Worker, run
@@ -76,10 +100,10 @@ jobs:
   # procedure still watches that one check.
   jest-part:
     # Every test file Jest finds, in 3 parts balanced by the time each file took
-    # (scripts/ci-split.js, scripts/ci-test-times.json). A new test file is found by Jest and goes to
+    # (scripts/ci-split.js) last night. A new test file is found by Jest and goes to
     # the lightest part; nobody lists it. Each part saves its coverage and what it ran; "LWC Jest"
     # below puts them together.
-    needs: once
+    needs: [once, test-times]
     if: ${{ !cancelled() && needs.once.outputs.skip != 'yes' && !contains(needs.once.outputs.parts, 'jest') }}
     name: LWC Jest, part ${{ matrix.part }} of ${{ strategy.job-total }}
     runs-on: ubuntu-24.04
@@ -91,6 +115,7 @@ jobs:
     env:
       PART: ${{ matrix.part }}
       PARTS: ${{ strategy.job-total }}
+      TEST_TIMES: ${{ github.workspace }}/times/test-times.json
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -98,6 +123,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: test-times
+          path: ${{ github.workspace }}/times
       - name: This part's test files
         run: node scripts/ci-split.js part jest "$PART" "$PARTS" | tee "$RUNNER_TEMP/files.txt" | wc -l
       - name: LWC Jest on this part's files, measuring coverage
@@ -169,8 +199,14 @@ jobs:
   jest-namespaced:
     needs: once
     if: ${{ !cancelled() && needs.once.outputs.skip != 'yes' && !contains(needs.once.outputs.parts, 'names') }}
-    name: LWC Jest, as if the package had its namespace
+    # In halves, by Jest's own --shard, which puts every file in one of them: whole, it was the longest
+    # job of all (15.6 minutes, 2027-01-01).
+    name: LWC Jest, as if the package had its namespace, part ${{ matrix.part }} of ${{ strategy.job-total }}
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -182,7 +218,7 @@ jobs:
         # Every component's tests, with every schema import named HereComesThe__... and every one of
         # our components drawn as <herecomesthe-name>: a component that spells a field name as text,
         # or finds a child by its c- tag, fails here (docs/adr/0009-namespace-safe-names.md).
-        run: npm run test:unit:namespaced
+        run: npm run test:unit:namespaced -- --shard=${{ matrix.part }}/${{ strategy.job-total }}
       - name: No field or object names written as text
         # scripts/namespace-safety.js: any one fails the check (docs/adr/0009-namespace-safe-names.md).
         run: npm run check:namespace
@@ -709,21 +745,21 @@ jobs:
         run: npm run lint
 
   cloudflare-tests:
-    # The test files `npm test` in cloudflare/ runs (the quoted pattern in its "test" script), in 2
-    # parts balanced by the time each file took (scripts/ci-split.js, scripts/ci-test-times.json). A new
-    # test file matches the pattern and goes to the lightest part; nobody lists it.
+    # The test files `npm test` in cloudflare/ runs (the quoted pattern in its "test" script), in 3
+    # parts balanced by the time each file took last night (scripts/ci-split.js). A new test file matches the pattern and goes to the lightest part; nobody lists it.
     name: Cloudflare Worker tests, part ${{ matrix.part }} of ${{ strategy.job-total }}
-    needs: [once, worker-changes, cloudflare-build]
+    needs: [once, test-times, worker-changes, cloudflare-build]
     if: ${{ needs.worker-changes.outputs.run != 'no' && !contains(needs.once.outputs.parts, 'app') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2]
+        part: [1, 2, 3]
     env:
       PART: ${{ matrix.part }}
       PARTS: ${{ strategy.job-total }}
+      TEST_TIMES: ${{ github.workspace }}/times/test-times.json
     defaults:
       run:
         working-directory: cloudflare
@@ -749,6 +785,11 @@ jobs:
       - name: The repo's own packages, whose types the real screens' build is checked against
         working-directory: .
         run: npm ci
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: test-times
+          path: ${{ github.workspace }}/times
       - name: This part's test files
         run: node ../scripts/ci-split.js part cloudflare "$PART" "$PARTS" | tee "$RUNNER_TEMP/files.txt" | wc -l
       - name: Every rulebook week built, the Worker's camp records, the preview's choice of camp in the runner's own Chrome, bad requests, and each strict rule's own proof
@@ -854,7 +895,7 @@ jobs:
   real-screens:
     # Its steps are in walk-screens.yml, so a builder can run the walk alone.
     name: Real screens
-    needs: [once, screens-changes]
+    needs: [once, test-times, screens-changes]
     if: ${{ needs.screens-changes.outputs.run != 'no' && !contains(needs.once.outputs.parts, 'walk') }}
     uses: ./.github/workflows/walk-screens.yml
 

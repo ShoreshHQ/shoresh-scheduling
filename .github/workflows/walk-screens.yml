@@ -19,13 +19,17 @@ jobs:
     name: The real screens, walked
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    # Three machines at once, each with its share of the test files: every file runs on one of them.
+    # Three machines at once, each with its share of the test files by the time each took last night
+    # (scripts/ci-split.js); "every file" below proves each ran on one of them.
     strategy:
       fail-fast: false
       matrix:
         part: [1, 2, 3]
     env:
       CARGO_TERM_COLOR: never
+      PART: ${{ matrix.part }}
+      PARTS: ${{ strategy.job-total }}
+      TEST_TIMES: ${{ github.workspace }}/times/test-times.json
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -54,15 +58,62 @@ jobs:
       - run: npm ci
       - run: npm ci
         working-directory: cloudflare
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: test-times
+          path: ${{ github.workspace }}/times
+      - name: This part's test files
+        working-directory: cloudflare
+        run: node ../scripts/ci-split.js part walk "$PART" "$PARTS" | tee "$RUNNER_TEMP/files.txt" | wc -l
       - name: Build the app, and walk it
+        # `npm run app:test`'s own commands on this part's files, with a second reporter that saves each
+        # file's time and test count.
         working-directory: cloudflare
         env:
           PICTURES: ${{ runner.temp }}/pictures
-          WALK_PART: ${{ matrix.part }}/3
-        run: npm run app:test
+        run: |
+          mapfile -t files < "$RUNNER_TEMP/files.txt"
+          mkdir -p part-out
+          node app/build.ts
+          node --test --require ../skills/helper-brief/in-turn.js --import ./test/limit.ts --test-concurrency=1 \
+            --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=../scripts/ci-node-test-reporter.mjs --test-reporter-destination=part-out/files.json \
+            "${files[@]}"
+      - name: What this part ran
+        if: ${{ !cancelled() }}
+        working-directory: cloudflare
+        run: node ../scripts/ci-split.js ran walk part-out/files.json "$PART" "$PARTS" part-out/ran.json
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: walk-part-${{ matrix.part }}
+          path: cloudflare/part-out/ran.json
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: real-screens-pictures-${{ matrix.part }}
           path: ${{ runner.temp }}/pictures
           if-no-files-found: ignore
+
+  walked:
+    name: The real screens, every file walked
+    needs: walk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: walk-part-*
+          path: parts
+      - name: Every test file ran in exactly one part
+        run: |
+          bash scripts/ci-test-files.sh walk > "$RUNNER_TEMP/exist.txt"
+          node scripts/ci-split.js prove walk parts "$RUNNER_TEMP/exist.txt"

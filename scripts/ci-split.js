@@ -2,10 +2,10 @@
  * Splits a long test run into parts that run side by side on GitHub, and proves that together the
  * parts ran every test file once (docs/ci-setup.md, "Long checks in parts").
  *
- * Two suites: `jest` (every file `sfdx-lwc-jest --listTests` names, the files the one-job run used
- * to run) and `cloudflare` (every file the quoted patterns in cloudflare/package.json's "test"
- * script match, the files `npm test` runs). Nobody lists a test file: a new one is found by the
- * same pattern the tests are run by, and goes to the lightest part.
+ * Three suites: `jest` (every file `sfdx-lwc-jest --listTests` names, the files the one-job run used
+ * to run), `cloudflare` and `walk` (every file the quoted patterns in cloudflare/package.json's "test"
+ * and "app:test" scripts match). Nobody lists a test file: a new one is found by the same pattern the
+ * tests are run by, and goes to the lightest part.
  *
  *   node scripts/ci-split.js list <suite>                   every file, one per line
  *   node scripts/ci-split.js part <suite> <index> <count>   this part's files, relative to the folder
@@ -19,13 +19,18 @@
  *                       made them, one per line; this code's own listing must equal it, so a
  *                       splitter that loses files cannot agree with itself
  *   node scripts/ci-split.js agree <suite> <list>           only that: this code's listing equals <list>
- *   node scripts/ci-split.js times <suite> <folder>         writes the files' times into
- *                       scripts/ci-test-times.json, which the next split balances by
+ *   node scripts/ci-split.js recent [<out>]   asks GitHub what each file took in the last nightly run on
+ *                       main, and writes it to <out>, or over scripts/ci-test-times.json
+ *
+ * GitHub splits by last night's own times (TEST_TIMES, one file made once per run for every part), so
+ * nobody keeps them up: on 2027-01-01 the kept file lacked 133 of 552 test files. Where last night's
+ * can't be had it says so and uses the kept file.
  *
  * The split is the same in every part (same files, same times, same rule), so the parts agree
  * without talking to each other. A file with no time yet is estimated from its size.
  */
 const fs = require("fs");
+const os = require("os");
 const path = require("path");
 const { execFileSync } = require("child_process");
 
@@ -56,16 +61,16 @@ function testPatterns(script) {
   return [...script.matchAll(/"([^"]*\*[^"]*)"/g)].map((m) => m[1]);
 }
 
-/** The files `npm test` in cloudflare/ runs: the script's own patterns, expanded the same way. */
-function cloudflareFiles(root = ROOT) {
+/** The files a cloudflare/ npm script runs: the script's own patterns, expanded the same way. */
+function scriptFiles(script, root = ROOT) {
   const dir = path.join(root, "cloudflare");
   const pkg = JSON.parse(
     fs.readFileSync(path.join(dir, "package.json"), "utf8")
   );
-  const patterns = testPatterns(pkg.scripts.test);
+  const patterns = testPatterns(pkg.scripts[script]);
   if (patterns.length === 0) {
     throw new Error(
-      `cloudflare/package.json's "test" script has no quoted pattern to split by: ${pkg.scripts.test}`
+      `cloudflare/package.json's "${script}" script has no quoted pattern to split by: ${pkg.scripts[script]}`
     );
   }
   return patterns
@@ -73,12 +78,18 @@ function cloudflareFiles(root = ROOT) {
     .map((file) => toId(path.join(dir, file), root));
 }
 
-const SUITES = { jest: jestFiles, cloudflare: cloudflareFiles };
+const SUITES = {
+  jest: jestFiles,
+  cloudflare: (root) => scriptFiles("test", root),
+  walk: (root) => scriptFiles("app:test", root)
+};
 
 /** Every file of a suite, sorted, once each; throws when there are none. */
 function universe(suite, root = ROOT) {
   if (!SUITES[suite])
-    throw new Error(`Unknown suite "${suite}" (jest or cloudflare).`);
+    throw new Error(
+      `Unknown suite "${suite}" (${Object.keys(SUITES).join(", ")}).`
+    );
   const files = [...new Set(SUITES[suite](root))].sort();
   if (files.length === 0) throw new Error(`No test file found for ${suite}.`);
   return files;
@@ -113,10 +124,60 @@ function assign(files, times, sizes, count) {
   return parts.map((p) => p.files.sort());
 }
 
-function readTimes() {
-  return fs.existsSync(TIMES_FILE)
-    ? JSON.parse(fs.readFileSync(TIMES_FILE, "utf8"))
-    : {};
+/** Last night's times where GitHub's run has them (TEST_TIMES), else the kept ones. */
+function readTimes(recent = process.env.TEST_TIMES) {
+  const read = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
+  if (recent) {
+    try {
+      return read(recent);
+    } catch (error) {
+      console.error(
+        `::warning::Last night's test times can't be read (${error.message}), so the parts are split by scripts/ci-test-times.json, which may be old.`
+      );
+    }
+  }
+  return fs.existsSync(TIMES_FILE) ? read(TIMES_FILE) : {};
+}
+
+/** `kept` with each suite the proofs hold put in its place; only files that exist, so none outlives its test. */
+function timesOf(proofs, kept, root = ROOT) {
+  const times = { ...kept };
+  for (const suite of new Set(proofs.map((p) => p.suite))) {
+    const files = proofs
+      .filter((p) => p.suite === suite)
+      .flatMap((p) => Object.entries(p.files))
+      .filter(([file]) => fs.existsSync(path.join(root, file)))
+      .sort(([a], [b]) => (a < b ? -1 : 1));
+    times[suite] = Object.fromEntries(
+      files.map(([file, r]) => [file, Math.round(r.seconds * 10) / 10])
+    );
+  }
+  return times;
+}
+
+/** What each file took in main's last passing nightly run, which runs them all. */
+function recentTimes() {
+  const gh = (...args) =>
+    execFileSync("gh", args, { cwd: ROOT, encoding: "utf8", timeout: 120000 });
+  const [run] = JSON.parse(
+    gh(
+      "api",
+      "repos/{owner}/{repo}/actions/workflows/ci.yml/runs?event=schedule&branch=main&status=success&per_page=1"
+    )
+  ).workflow_runs;
+  if (!run) throw new Error("no nightly run has passed");
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "test-times-"));
+  try {
+    gh(
+      ...["run", "download", String(run.id)],
+      ...["--pattern", "*-part-*", "--dir", folder]
+    );
+    const proofs = readProofs(folder);
+    if (!proofs.length) throw new Error(`run ${run.id} left no times`);
+    return { run: run.id, times: timesOf(proofs, readTimes("")) };
+  } finally {
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
 }
 
 /** This part's files (index from 1), by the committed times. */
@@ -335,25 +396,17 @@ function main(argv, out = console) {
     for (const line of found) out.log(`::error::${line}`);
     if (found.length > 0) return 1;
     out.log(`${suite}: both listings have the same ${existing.length} files.`);
-  } else if (command === "times") {
-    const times = readTimes();
-    const mine = {};
-    for (const p of readProofs(rest[0])) {
-      for (const [file, r] of Object.entries(p.files))
-        mine[file] = Math.round(r.seconds * 10) / 10;
-    }
-    const exist = new Set(universe(suite));
-    // Only files that exist, so a deleted test leaves nothing behind.
-    times[suite] = Object.fromEntries(
-      Object.entries(mine)
-        .filter(([f]) => exist.has(f))
-        .sort(([a], [b]) => (a < b ? -1 : 1))
+  } else if (command === "recent") {
+    const { run, times } = recentTimes();
+    fs.writeFileSync(
+      suite || TIMES_FILE,
+      `${JSON.stringify(times, null, 2)}\n`
     );
-    fs.writeFileSync(TIMES_FILE, `${JSON.stringify(times, null, 2)}\n`);
-    out.log(`Wrote ${Object.keys(times[suite]).length} times for ${suite}.`);
+    for (const [name, files] of Object.entries(times))
+      out.log(`${name}: ${Object.keys(files).length} times (run ${run}).`);
   } else {
     out.log(
-      "Usage: ci-split.js list|part|ran|prove|agree|times <suite> ... (see the top of this file)."
+      "Usage: ci-split.js list|part|ran|prove|agree|recent <suite> ... (see the top of this file)."
     );
     return 2;
   }
@@ -379,5 +432,7 @@ module.exports = {
   toId,
   universe,
   partFiles,
+  readTimes,
+  timesOf,
   main
 };
