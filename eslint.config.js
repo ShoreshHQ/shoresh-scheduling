@@ -32,6 +32,17 @@ const NO_VM = {
 };
 
 module.exports = defineConfig([
+  // `npm run lint` reads every script there is, so a new folder needs no entry. Left out: the online
+  // app, which has its own (cloudflare/eslint.config.mjs), and others' code kept as it came.
+  {
+    ignores: [
+      "cloudflare/**",
+      "screens/**",
+      ".claude/**",
+      "core/target/**",
+      "force-app/main/default/staticresources/**"
+    ]
+  },
   // Aura configuration
   {
     files: ["**/aura/**/*.js"],

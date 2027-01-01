@@ -19,6 +19,8 @@
  *                       made them, one per line; this code's own listing must equal it, so a
  *                       splitter that loses files cannot agree with itself
  *   node scripts/ci-split.js agree <suite> <list>           only that: this code's listing equals <list>
+ *   node scripts/ci-split.js homeless       every test file git keeps that no check runs: a name or a
+ *                       folder no suite looks in (run by lint)
  *   node scripts/ci-split.js recent [<out>]   asks GitHub what each file took in the last nightly run on
  *                       main, and writes it to <out>, or over scripts/ci-test-times.json
  *
@@ -83,6 +85,18 @@ const SUITES = {
   cloudflare: (root) => scriptFiles("test", root),
   walk: (root) => scriptFiles("app:test", root)
 };
+
+// Run by a job of its own, which builds the Rust engine first (jest.differential.config.js).
+const DIFFERENTIAL = /^rulebook\/differential\/__tests__\/[^/]+\.test\.js$/;
+
+/** The test files among `files` that no suite runs. */
+const homeless = (files, run) =>
+  files.filter(
+    (f) =>
+      /\.(test|spec)\.[cm]?[jt]sx?$/.test(f) &&
+      !run.has(f) &&
+      !DIFFERENTIAL.test(f)
+  );
 
 /** Every file of a suite, sorted, once each; throws when there are none. */
 function universe(suite, root = ROOT) {
@@ -396,6 +410,20 @@ function main(argv, out = console) {
     for (const line of found) out.log(`::error::${line}`);
     if (found.length > 0) return 1;
     out.log(`${suite}: both listings have the same ${existing.length} files.`);
+  } else if (command === "homeless") {
+    const files = execFileSync("git", ["ls-files"], {
+      cwd: ROOT,
+      encoding: "utf8",
+      maxBuffer: 64 * 1024 * 1024
+    });
+    const run = new Set(Object.keys(SUITES).flatMap((name) => universe(name)));
+    const found = homeless(files.split("\n"), run);
+    for (const file of found)
+      out.log(
+        `${file}: no check runs this test. Move it where its suite looks.`
+      );
+    if (found.length > 0) return 1;
+    out.log("Every test file is one some check runs.");
   } else if (command === "recent") {
     const { run, times } = recentTimes();
     fs.writeFileSync(
@@ -406,7 +434,7 @@ function main(argv, out = console) {
       out.log(`${name}: ${Object.keys(files).length} times (run ${run}).`);
   } else {
     out.log(
-      "Usage: ci-split.js list|part|ran|prove|agree|recent <suite> ... (see the top of this file)."
+      "Usage: ci-split.js list|part|ran|prove|agree|homeless|recent <suite> ... (see the top of this file)."
     );
     return 2;
   }
@@ -425,6 +453,7 @@ if (require.main === module) {
 module.exports = {
   assign,
   disagreements,
+  homeless,
   problems,
   makeProof,
   parseResults,

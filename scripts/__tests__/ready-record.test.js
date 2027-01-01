@@ -126,6 +126,32 @@ describe("CI-15: the one list of what covers each job", () => {
   });
 });
 
+describe("every check there is is run", () => {
+  // check:aura-inputs and check:refusal-advice were in neither (found 2027-01-01).
+  it("by lint or by GitHub, in seconds, not only by a test that may look at made-up code", () => {
+    const { scripts } = JSON.parse(
+      fs.readFileSync(path.join(ROOT, "package.json"), "utf8")
+    );
+    const steps = flows["ci.yml"].jobs;
+    const github = Object.values(steps)
+      .flatMap((job) => (job.steps || []).map((step) => step.run || ""))
+      .join("\n");
+    const checks = Object.keys(scripts).filter((n) => n.startsWith("check:"));
+    expect(checks.length).toBeGreaterThan(10);
+    const unrun = checks.filter(
+      (name) =>
+        !scripts.lint.split(" && ").includes(scripts[name]) &&
+        !new RegExp(`npm run ${name}(?![\\w:-])`).test(github)
+    );
+    expect(unrun).toEqual([]);
+  });
+
+  it("and lint reads every script, with no list of folders to fall off", () => {
+    const { scripts } = require("../../package.json");
+    expect(scripts.lint).toMatch(/^eslint --max-warnings 0 \. && /);
+  });
+});
+
 describe("no job can hang for GitHub's own six hours", () => {
   it("each has a time limit of its own (11 had none, 2027-01-01)", () => {
     const without = Object.entries(flows).flatMap(([file, { jobs }]) =>

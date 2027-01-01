@@ -11,6 +11,7 @@ const {
   parseResults,
   testPatterns,
   disagreements,
+  homeless,
   readTimes,
   timesOf,
   main
@@ -302,6 +303,20 @@ describe("the node:test reporter", () => {
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("a test nothing runs", () => {
+  it("is found by its name, wherever it is", () => {
+    const run = new Set(["connect/__tests__/a.test.js"]);
+    const files = [
+      "connect/__tests__/a.test.js",
+      "rulebook/differential/__tests__/seeds-1.test.js",
+      "cloudflare/test/limit.ts",
+      "cloudflare/trial/b.test.ts",
+      "scripts/__tests__/c.test.mjs"
+    ];
+    expect(homeless(files, run)).toEqual(files.slice(3));
   });
 });
 
