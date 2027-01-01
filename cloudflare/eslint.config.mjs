@@ -208,7 +208,7 @@ const ZOOM = {
 // A test belongs to the file that defines it, and only a *.test.ts file is counted as having run.
 const TEST_ELSEWHERE = {
   selector:
-    "ImportDeclaration[source.value='node:test'] > :matches(ImportDefaultSpecifier, ImportNamespaceSpecifier, ImportSpecifier[imported.name=/^(describe|it|test|suite)$/])",
+    "ImportDeclaration[source.value='node:test'] > :matches(ImportDefaultSpecifier, ImportNamespaceSpecifier, ImportSpecifier[imported.name=/^(describe|it|test|suite|only|skip|todo)$/]), :matches(ExportNamedDeclaration, ExportAllDeclaration, ImportExpression)[source.value='node:test']",
   message:
     "Define tests in a *.test.ts file: give it a list of checks to define (test/ai-shared.ts)."
 };

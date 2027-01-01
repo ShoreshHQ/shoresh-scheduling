@@ -702,6 +702,10 @@ describe("the screens' files, made on this computer", () => {
     const stem = name.replace(/\.xlsx$/, "");
     expect(JSON.parse(first.text).file_name).toBe(`${stem} (1).xlsx`);
     expect(JSON.parse(second.text).file_name).toBe(`${stem} (2).xlsx`);
+    // The person hears which file, and where it is.
+    expect(JSON.parse(first.text).saved).toBe(
+      `Saved ${stem} (1).xlsx in the Downloads folder on this computer.`
+    );
     for (const capability of [
       "download_schedule",
       "download_special_schedule",

@@ -204,8 +204,16 @@ describe("each lint rule catches its mistake", () => {
   });
 
   it("a test is defined only in a test file, where it is counted", async () => {
-    for (const names of ["{ it }", "{ describe as d }", "test", "* as t"]) {
-      const code = `import ${names} from "node:test";\nexport {};`;
+    for (const names of [
+      "import { it }",
+      "import { describe as d }",
+      "import { only }",
+      "import test",
+      "import * as t",
+      "export { it }",
+      "export *"
+    ]) {
+      const code = `${names} from "node:test";\nexport {};`;
       const rules = (file: string) => rulesFor(code, path.join(FOLDER, file));
       assert.ok(
         (await rules("test/place.ts")).includes("no-restricted-syntax"),

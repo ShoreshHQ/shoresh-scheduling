@@ -221,7 +221,7 @@ const door = {
 function onlyHere(source) {
   const lastShown = source.lastIndexOf("door.shows");
   const leaves = source.search(
-    /process\.platform\s*[!=]==[^)]*\)\s*\{?\s*return\b/
+    /(process\.platform|\bWINDOWS\b)[^;{]*\{?\s*(\/\/[^\n]*\n\s*)*return\b/
   );
   if (lastShown >= 0 && leaves >= 0 && leaves < lastShown) {
     return "call door.shows before the part one system leaves out: there, nothing would be shown.";
