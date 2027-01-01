@@ -49,6 +49,29 @@ async function readDraft(ai: Ai) {
   };
 }
 
+describe("what a case is told is different", () => {
+  it("two versions with one name are both seen, and what is kept beside each", async () => {
+    const ai = await openedCamp();
+    const { camp } = ai.camps;
+    for (let times = 0; times < 2; times += 1) {
+      await ai.does("change_schedule_cell", { ...ON_MANUAL, ...PUT_ARCHERY });
+      await ai.does("clear_day", { ...ON_MANUAL, day: "Day 1" }, () => "yes");
+    }
+    const ids = camp
+      .kept("schedules")
+      .filter(({ name }) => name === "Before Clear Day 1")
+      .map(({ id }) => id);
+    assert.equal(ids.length, 2);
+    for (const [nth, id] of ids.entries()) {
+      const before = await heldIn(camp, ABOUT);
+      camp.keep([{ kind: "scheduleFacts", id, row: null }]);
+      assert.deepEqual(different(before, await heldIn(camp, ABOUT)), [
+        `Version "Before Clear Day 1"${nth === 0 ? "" : " #2"} · scheduleFacts: AutoSaved → none`
+      ]);
+    }
+  });
+});
+
 describe("two people at once, at each moment of a clear", () => {
   /** What someone else does once the person said Yes, at the nth time the clear waits; and what was there. */
   const clearing = async (theirs: (ai: Ai) => Promise<void>, nth: number) => {

@@ -58,11 +58,23 @@ function cellsOf(
   });
 }
 
-/** Why a schedule was kept, and whether it was published: when is another each time. */
-const factsOf = ({ reason, publishedAt }: Omit<Facts, "id">): string =>
-  [reason ?? "no reason", ...(publishedAt === null ? [] : ["published"])].join(
-    ", "
-  );
+/** Why a schedule was kept, and whether it says when, and that it was published: the times differ each run. */
+const factsOf = ({ reason, savedAt, publishedAt }: Omit<Facts, "id">): string =>
+  [
+    reason ?? "no reason",
+    ...(savedAt === null ? ["not when"] : []),
+    ...(publishedAt === null ? [] : ["published"])
+  ].join(", ");
+
+/** The name, or with " #2", " #3" when others have it already. */
+function untaken(name: string, taken: Iterable<string>): string {
+  const all = new Set(taken);
+  let free = name;
+  for (let nth = 2; all.has(free); nth += 1) {
+    free = `${name} #${String(nth)}`;
+  }
+  return free;
+}
 
 /** `about`: the schedule and week a case is about, whose cells are then named alone. */
 export async function heldIn(
@@ -128,7 +140,10 @@ export async function heldIn(
     const isDraft = one.status === "Draft";
     const screen = isDraft ? "Manual Build" : one.status;
     const its = cells(one.days, one, screen);
-    const name = isDraft ? screen : `${screen} "${one.name ?? ""}"`;
+    const name = untaken(
+      isDraft ? screen : `${screen} "${one.name ?? ""}"`,
+      names.values()
+    );
     names.set(one.id, name);
     if (isDraft) {
       its.forEach(([cell, holds]) => held.set(cell, holds));
