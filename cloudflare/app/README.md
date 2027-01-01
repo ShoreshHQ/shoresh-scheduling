@@ -25,7 +25,7 @@ What Salesforce would supply, and who does here:
   (`../../screens/records/camp-in-browser.ts`), which has every rule and refusal. A visitor's camps are the size of
   real ones, about 150 and 300 campers a week for 8 weeks: a short table each (`camps/small.ts`,
   `camps/medium.ts`), with campers per bunk and the number of weeks at the top of `camps/made-up.ts`. The tests'
-  camps are the trial's own, small enough to say every cell of; `camps.ts` makes their files with when their set
+  camps are the preview's own, small enough to say every cell of; `camps.ts` makes their files with when their set
   times meet. The build writes both: `built/` for a visitor, and `built-for-walks/`, the same app at the same
   addresses with the tests' camps (one of them has two programs, and is never offered or put online), which every
   walk opens unless it asks for `BUILT`. `npm run app:online` writes only a visitor's, at the root of its own address
@@ -55,7 +55,7 @@ What Salesforce would supply, and who does here:
 - **A narrow page:** the menu is closed to one row (`page/menu-row.ts`), so the screen comes first.
 - **Before the app is up:** `page/index.html` is ordinary text, with its look in attributes alone, so it can be
   read whichever file never came, in high contrast too.
-- **Headers:** the trial's own (`build/trial.ts`). `no-transform` is on the pages alone, so Cloudflare squeezes
+- **Headers:** the preview's own (`build/trial.ts`). `no-transform` is on the pages alone, so Cloudflare squeezes
   every other file; `serve.ts` does the same here.
 - **Settings:** `words/` has this page's own words for About and Getting started, and `page/settings.ts`
   leaves out the terms, because today's are about the app in Salesforce. A

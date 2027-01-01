@@ -244,11 +244,11 @@ describe("the app, built to be given out at /try/", () => {
     );
   });
 
-  it("have the trial's strict headers on everything, and a year's keeping only for what a build named", () => {
+  it("have the preview's strict headers on everything, and a year's keeping only for what a build named", () => {
     const text = read("_headers");
     assert.equal(text, headersFor("/try", keys, id));
     const [every = "", kept = "", ...pages] = text.trimEnd().split("\n\n");
-    // The strict rule is the trial's own, word for word.
+    // The strict rule is the preview's own, word for word.
     assert.equal(every, headersFor("/try", []).trimEnd().split("\n\n")[0]);
     assert.equal(
       kept,

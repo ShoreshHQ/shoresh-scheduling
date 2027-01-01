@@ -92,7 +92,7 @@ function made(
   records: CampRecords;
   keeping: Keeping;
 } {
-  // The smallest of the trial's own camps: what these records keep is the week, not the engine's work.
+  // The smallest of the preview's own camps: what these records keep is the week, not the engine's work.
   let setup: CampWeek = {
     ...(trialCamps()[0]?.camp ?? never()),
     electiveSets: [{ id: "chugim", name: "Chugim" }]

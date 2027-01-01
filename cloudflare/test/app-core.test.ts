@@ -66,7 +66,7 @@ describe("the app's weeks, built by the Rust core", () => {
           const ours = await asked(input);
           assert.equal(js.canonical(ours), js.canonical(week));
           if (option === 1 && isNumbered === camp.season.numberedDays) {
-            // The camp as it is, opened first: no cell left open, as on the trial's page. (`total`
+            // The camp as it is, opened first: no cell left open, as on the preview's page. (`total`
             // counts the hours a group isn't here too.)
             const { cells, openCells } = ours as {
               cells: { filled: number };

@@ -1,6 +1,6 @@
 // The full app, as static files only, on an address of its own (the subdomain Greg named, set when
-// it goes online: skills/put-trial-online, part F). It is a Worker of its own, so the present trial's
-// (wrangler.jsonc) is never touched. No code of ours, no bindings, no routes written here.
+// it goes online: skills/put-trial-online, part F). It is a Worker of its own, so a camp's own
+// (../wrangler.jsonc) is never touched. No code of ours, no bindings, no routes written here.
 {
   "$schema": "../node_modules/wrangler/config-schema.json",
   "name": "open-preview",
