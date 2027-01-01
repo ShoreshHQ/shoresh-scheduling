@@ -34,9 +34,10 @@
  * comments, strings, url() and selectors and media queries. Not read at all, whole folders: the
  * connector's week view (connect/view), the older page (cloudflare/page), the trial
  * (cloudflare/trial), the app's stand-ins for Salesforce's own components
- * (cloudflare/app/lwc, cloudflare/app/test), and pages that are no screen (docs, .claude, jest). Nor
- * the online app's printed rosters (cloudflare/app/seats/paper.css), which a test of their own holds
- * word for word to lwc/rosterPrint/rosterPrint.css, which is read. Things nobody can restyle go in scripts/style-drift-lists.json:
+ * (cloudflare/app/lwc, cloudflare/app/test), the font maker's sheet, and pages that are no screen
+ * (docs, .claude, jest). Nor the online app's printed rosters (cloudflare/app/seats/paper.css), which
+ * a test of their own holds word for word to lwc/rosterPrint/rosterPrint.css, which is read. Things
+ * nobody can restyle go in scripts/style-drift-lists.json:
  *
  * - "exceptions": one entry per real exception, pinned to its file, kind, property and exact
  *   value, how many times, and why. One that covers nothing fails, so the list only shrinks.
@@ -484,7 +485,7 @@ function findInScript(js, file) {
 
 /** What is left out, by name, so a style file in a new folder is read: the header says why each. */
 const NOT_READ =
-  /(^|\/)__tests__\/|^(\.claude|docs|jest|prototypes|connect\/view|cloudflare\/(page|trial|app\/(lwc|test)))\/|^cloudflare\/app\/seats\/paper\.css$/;
+  /(^|\/)__tests__\/|^(\.claude|docs|jest|prototypes|connect\/view|force-app\/main\/default\/staticresources\/Fonts|cloudflare\/(page|trial|app\/(lwc|test)))\/|^cloudflare\/app\/seats\/paper\.css$/;
 
 /** The files in scope: the stylesheets we wrote and the templates, never the tokens' own. */
 function filesInScope(root = ROOT) {

@@ -3,6 +3,7 @@ const os = require("os");
 const path = require("path");
 const { execFileSync, spawn, spawnSync } = require("child_process");
 const ready = require("../ready");
+const { FOUND } = require("../ready-record");
 
 // CI-13 (docs/ci-setup.md): `npm run ready` picks what a change reaches, reruns only what a fix
 // can affect, and records a pass only when everything passed.
@@ -801,6 +802,7 @@ describe("CI-13: when a pass is recorded", () => {
       piece("walk", { all: () => new Set(["w1", "w2"]), select: () => new Set(chosen("PICKED")),
         unable: (u) => mode === "parts-unable" && u === "w2" ? "no such tab" : "",
         each: (u) => say("walk-" + u, mode === "parts-fail" && u === "w2" ? "process.exit(1)" : "") }),
+      piece("${FOUND}", { quick: true, all: () => new Set(["${FOUND}"]) }),
       piece("cargo fmt", { all: () => new Set(["cargo fmt"]) }),
       piece("cargo clippy", { quick: true, all: () => new Set(["cargo clippy"]) }),
       ...(chosen("CARGO").length ? [piece("cargo test", { all: () => new Set(["cargo test"]) })] : [])
@@ -985,7 +987,7 @@ describe("CI-13: when a pass is recorded", () => {
     );
     const saved = JSON.parse(fs.readFileSync(file, "utf8"));
     expect([saved.passed, saved.parts, saved.notChecked]).toEqual([
-      ["cargo fmt", "cargo clippy"],
+      [FOUND, "cargo fmt", "cargo clippy"],
       [],
       ["walk", "cargo test"]
     ]);

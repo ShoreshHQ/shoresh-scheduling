@@ -31,7 +31,7 @@ const github =
           head_branch: `batch/${i}`,
           run_attempt: 1,
           run_started_at: start,
-          updated_at: after(Number(m)),
+          updated_at: after(Number(m) || 1),
           ...more
         }))
       });

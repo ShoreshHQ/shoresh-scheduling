@@ -256,6 +256,7 @@ function parse(text) {
 
 module.exports = {
   CONTEXT,
+  FOUND,
   PARTS,
   STAYS,
   trusted,

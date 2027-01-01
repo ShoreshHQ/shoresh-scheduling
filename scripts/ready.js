@@ -30,7 +30,7 @@ const crypto = require("crypto");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { PARTS, checksFor } = require("./ready-record");
+const { FOUND, PARTS, checksFor } = require("./ready-record");
 
 const posix = (p) => p.split(path.sep).join("/");
 const read = (file) => {
@@ -670,7 +670,7 @@ function pieces(ctx) {
     against: ({ main }) => [npm("check:old-words", ["--", main])]
   });
   // Each suite's own list against git's, which shares no code with it, as GitHub's gathering jobs do.
-  check("every test file is found", any, {
+  check(FOUND, any, {
     steps: () =>
       ["jest", "cloudflare", "walk"].map((suite) => [
         "bash",
