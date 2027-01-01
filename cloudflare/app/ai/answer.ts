@@ -137,6 +137,8 @@ export async function answer(
   };
   try {
     refuseUnknown(body, action);
+    // After a save here that got no answer, the camp is read again before anything is said of it (kept.ts).
+    await camp.whole(() => Promise.resolve());
     const { status, body: said } =
       "read" in action
         ? { status: 200, body: await action.read(opened(camp, uses), body) }

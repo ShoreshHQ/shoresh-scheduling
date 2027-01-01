@@ -11,6 +11,7 @@ import type { Shelf } from "../app/door/shared/shelf.ts";
 import { aiOn } from "./ai-door.ts";
 import { different, heldIn } from "./ai-kept.ts";
 import { ask, ownCampOver } from "./app-doors.ts";
+import type { Send } from "../../screens/records/web.ts";
 import { startPlace, type Place } from "./place.ts";
 
 const { UNREAD } = await import("../app/door/shared/kept.ts");
@@ -33,26 +34,35 @@ const PUT_ARCHERY = {
   activity: "Archery"
 };
 
-/** A camp on the Worker with its week begun blank on Manual Build; each `open` is another page's shelf. */
-async function begun(name: string) {
-  const { send } = place.campNamed(name);
+const WEEK_ON = { programId: "p2", weekId: "w2" };
+
+/** A camp on the Worker; `begin` starts its week blank on Manual Build, and each `open` is another page's shelf. */
+async function campOn(name: string) {
+  const local = place.campNamed(name);
+  /** While it is, each save gets there and its answer doesn't come back. */
+  const line = { isCut: false };
+  const send: Send = async (address, init) => {
+    const reply = await local.send(address, init);
+    if (line.isCut && address.endsWith("/camp/save")) {
+      throw new TypeError("Failed to fetch");
+    }
+    return reply;
+  };
   const open = (): Promise<Shelf> => openWebShelf(place.server().url, send);
   const { camp, rows } = asFile(campWithTimes("medium"));
   await (
     await open()
   ).keep({ camp, isCampNew: true, rows, file: null, all: () => rows });
   const ai = aiOn(null, await open());
-  await ask("ManualBuildController.startBlankWeek", {
-    programId: "p2",
-    weekId: "w2"
-  });
+  const begin = () => ask("ManualBuildController.startBlankWeek", WEEK_ON);
   const heldThere = async () => heldIn(ownCampOver(await open()), ABOUT);
-  return { ai, open, heldThere };
+  return { ai, begin, heldThere, line, open };
 }
 
 describe("an AI on a camp of its own", () => {
   it("changes a cell, and the next page to open the camp finds it", async () => {
-    const { ai, heldThere } = await begun("ai-own");
+    const { ai, begin, heldThere } = await campOn("ai-own");
+    await begin();
     const was = await heldThere();
     const { said, isRefused } = await ai.does(
       "change_schedule_cell",
@@ -66,7 +76,8 @@ describe("an AI on a camp of its own", () => {
   });
 
   it("keeps nothing over what someone else saved first, and says so", async () => {
-    const { ai, open, heldThere } = await begun("ai-second");
+    const { ai, begin, open, heldThere } = await campOn("ai-second");
+    await begin();
     await (
       await open()
     ).keep({
@@ -82,6 +93,20 @@ describe("an AI on a camp of its own", () => {
     const { said } = await ai.does("change_schedule_cell", PUT_ARCHERY);
     assert.equal(ai.answers.at(-1)?.status, 409, said);
     assert.deepEqual(different(theirs, await heldThere()), []);
+  });
+
+  it("reads the camp again first, after a save on the same page got no answer", async () => {
+    const { ai, begin, line } = await campOn("ai-unsure");
+    line.isCut = true;
+    await assert.rejects(
+      begin(),
+      (error: FromServer) => error.kind === "noAnswer"
+    );
+    line.isCut = false;
+    const { week, schedule } = PUT_ARCHERY;
+    // It was done, so the week is there to read.
+    const heard = await ai.does("read_week_draft", { week, schedule });
+    assert.equal(heard.isRefused, false, heard.said);
   });
 
   it("is refused a camp whose records can't be read, and keeps nothing", async (t) => {
