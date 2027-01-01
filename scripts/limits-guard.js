@@ -171,6 +171,7 @@ const LIMITS = {
   "scripts/wording-exceptions.json": [["allow", entries]],
   "scripts/wording-spoken.json": [["allow", entries]],
   "scripts/system-mode-sites.json": [["allow", json]],
+  "scripts/template-classes.json": [["allow", keys]],
   "code-analyzer.yml": [
     ["allow", analyzerExceptions],
     ["same", analyzerSettings]
