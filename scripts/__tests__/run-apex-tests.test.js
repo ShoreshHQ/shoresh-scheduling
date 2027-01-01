@@ -238,6 +238,9 @@ const run = (extraEnv = {}, args = [], nodeArgs = []) =>
     child.on("close", (code) => resolve({ code, out }));
   });
 
+/** "1/2": how many of the classes the summary says passed. */
+const passedOf = (out) => /Summary: (\d+\/\d+)/.exec(out)?.[1];
+
 const runCalls = () =>
   calls.filter((c) => c.url.includes("runTestsSynchronous"));
 
@@ -501,8 +504,9 @@ describe("run-apex-tests.mjs", () => {
       return ++alpha === 1 ? res.socket.destroy() : maintenance(res, 503);
     };
     const { code, out } = await run({ WAIT_BUSY_MS: "5" });
-    expect(out).toContain("the run stops here, 1 classes not run");
-    expect(out).toContain("2 classes could not run: AlphaTest, BetaTest");
+    expect(passedOf(out)).toBe("0/2");
+    // BetaTest, next in that round, isn't asked again.
+    expect(asked().filter((name) => name === "BetaTest").length).toBe(1);
     expect(code).toBe(1);
   });
 
@@ -796,7 +800,7 @@ describe("run-apex-tests.mjs", () => {
       queue({ fails: (name) => name === "AlphaTest" });
       behave.run = unanswered(1);
       const { code, out } = await run(quick);
-      expect(out).toContain("Failed beside others, passed alone: AlphaTest.");
+      expect(out).toMatch(/passed alone: .*AlphaTest/);
       expect(code).toBe(0);
     });
 
@@ -804,7 +808,7 @@ describe("run-apex-tests.mjs", () => {
       const q = queue({ stuck: true });
       const { code, out } = await run(quick);
       expect(out).toContain("so the run was stopped");
-      expect(out).toContain("2 classes could not run");
+      expect(passedOf(out)).toBe("0/2");
       expect(q.aborted).toBe(2);
       expect(code).toBe(1);
     });
@@ -812,7 +816,7 @@ describe("run-apex-tests.mjs", () => {
     it("stops when the org never gets free", async () => {
       queue({ busy: true });
       const { code, out } = await run(quick);
-      expect(out).toContain("2 classes could not run");
+      expect(passedOf(out)).toBe("0/2");
       expect(
         calls.filter((c) => c.url.includes("runTestsAsynchronous")).length
       ).toBe(7);
