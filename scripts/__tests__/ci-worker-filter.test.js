@@ -31,6 +31,8 @@ const CODE = /\.(ts|js|mjs|cjs)$/;
 /** A word that is also a folder's name, in a file that means the word or skips that folder. */
 const WORDS = new Set([
   "cloudflare/test/not-online.test.ts connect",
+  // Its own module, connect/skills.js; connect/ is on the list.
+  "connect/mcp.js skills",
   "scripts/build-connect.js scripts/apex",
   "scripts/style-drift.js scripts/__tests__"
 ]);
