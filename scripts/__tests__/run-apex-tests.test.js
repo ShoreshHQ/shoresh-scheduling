@@ -577,6 +577,21 @@ describe("run-apex-tests.mjs", () => {
       expect(out).toContain("1/2 classes passed");
       expect(code).toBe(1);
     });
+
+    it("gives no second try to a class that didn't run, or when more than 10 failed", async () => {
+      behave.run = (name, res) =>
+        name === "AlphaTest"
+          ? reply(res, 200, { numTestsRun: 0, failures: [], successes: [] })
+          : reply(res, 200, passed(name));
+      const none = await run({ WAIT_BUSY_MS: "5" }, ["--lanes", "2"]);
+      expect([none.code, asked().length]).toEqual([1, 2]);
+
+      calls = [];
+      addClasses(...[..."CDEFGHIJK"].map((letter) => `${letter}Test`));
+      behave.run = (name, res) => reply(res, 200, failed(name));
+      const many = await run({ WAIT_BUSY_MS: "5" }, ["--lanes", "2"]);
+      expect([many.code, asked().length]).toEqual([1, 11]);
+    });
   });
 
   it("fails a class that never answers, after asking three times", async () => {
