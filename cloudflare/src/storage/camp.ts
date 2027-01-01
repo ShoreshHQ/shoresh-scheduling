@@ -5,24 +5,8 @@
 import { DurableObject } from "cloudflare:workers";
 import { refused, type Answer } from "../../../screens/records/failure.ts";
 import { campSave, campToRead } from "../../../screens/records/kept-camp.ts";
-import { whatToRead } from "../../../screens/records/records.ts";
-import { changeSent } from "../../../screens/records/sent.ts";
 import { readAs, type Shape } from "../../../screens/records/shape.ts";
-import {
-  setupChange,
-  setupToRead,
-  usesToRead,
-  weekToStart
-} from "../../../screens/records/setup.ts";
-import { printOf, SetupStore } from "../../../screens/records/setup-store.ts";
-import {
-  askIn,
-  CampSetupRows,
-  campWordsNow,
-  forOtherPrograms
-} from "./camp-setup.ts";
-import { CampWeeks } from "./camp-week.ts";
-import { core } from "../core/engine.ts";
+import { printOf } from "../../../screens/records/setup-store.ts";
 import {
   claim,
   forgetReverse,
@@ -40,13 +24,11 @@ import { WholeCampRows } from "./kept-camp.ts";
 import { logFailure } from "../log.ts";
 import { migrate } from "./migrations.ts";
 import type { Listed, Person } from "../access/people.ts";
-
-export type SetupAction = "read" | "uses" | "save" | "start-week";
+import { changeList, everyone, type Change, type Changed } from "./people.ts";
 
 const UNEXPLAINED = { failure: { kind: "unexplained" } };
 
 export class Camp extends DurableObject {
-  readonly #weeks: CampWeeks;
   readonly #whole: WholeCampRows;
   readonly #storage: DurableObjectStorage;
   readonly #back: WayBack;
@@ -57,11 +39,6 @@ export class Camp extends DurableObject {
     super(state, env);
     this.#storage = state.storage;
     this.#tables = this.#broughtUpToDate();
-    this.#weeks = new CampWeeks(
-      state.storage,
-      core,
-      forOtherPrograms(state.storage)
-    );
     this.#whole = new WholeCampRows(state.storage);
     this.#back = new WayBack(
       state.storage,
@@ -82,18 +59,9 @@ export class Camp extends DurableObject {
     }
   }
 
-  /** Each takes the request's text and gives the reply's, so it crosses to the Worker as it is. */
-  read(request: string): string {
-    return this.#reply(request, whatToRead, (what) => this.#weeks.read(what));
-  }
-
-  save(request: string, person: Person): string {
-    return this.#reply(request, changeSent, (asked) =>
-      this.#weeks.save(asked, person)
-    );
-  }
-
   /**
+   * Each takes the request's text and gives the reply's, so it crosses to the Worker as it is.
+   *
    * The whole camp (kept-camp.ts). A `Response`, so its text is streamed to the Worker: as one string
    * it would stop at 32 MiB, the most one call's answer may be, which a camp can save past.
    */
@@ -109,35 +77,6 @@ export class Camp extends DurableObject {
     return this.#reply(request, campSave, (save) =>
       this.#whole.save(save, print, person)
     );
-  }
-
-  /** The season's setup: `action` is the address's own (requests.ts). */
-  async setup(
-    action: SetupAction,
-    request: string,
-    person: Person
-  ): Promise<string> {
-    // Worked out first: from here on nothing else runs until the reply is ready.
-    const print = action === "save" ? await printOf(request) : "";
-    const ask = askIn(core);
-    const store = new SetupStore(
-      new CampSetupRows(this.#storage, person),
-      (words) => campWordsNow(ask, words)
-    );
-    switch (action) {
-      case "read":
-        return this.#reply(request, setupToRead, (what) => store.read(what));
-      case "uses":
-        return this.#reply(request, usesToRead, (of) => store.uses(of));
-      case "save":
-        return this.#reply(request, setupChange, (change) =>
-          store.save(change, print, ask)
-        );
-      case "start-week":
-        return this.#reply(request, weekToStart, (week) =>
-          store.startWeek(week)
-        );
-    }
   }
 
   /** Cloudflare's history of this camp; a computer has none, so local/worker.ts stands in. */
@@ -216,13 +155,23 @@ export class Camp extends DurableObject {
       return null;
     }
     try {
-      return this.#storage.sql
-        .exec<{ email: string; role: string }>(
-          `SELECT "email", "role" FROM "person" ORDER BY "email"`
-        )
-        .toArray();
+      return everyone(this.#storage.sql);
     } catch (error) {
       logFailure("The camp's list of people could not be read", error);
+      return null;
+    }
+  }
+
+  /** Makes one change to the list of people; null when it can't be. */
+  changePeople(change: Change): Changed | null {
+    this.#back.stopIfArmed();
+    if (this.#state() !== "ready") {
+      return null;
+    }
+    try {
+      return changeList(this.#storage.sql, change);
+    } catch (error) {
+      logFailure("The camp's list of people could not be changed", error);
       return null;
     }
   }

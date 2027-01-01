@@ -40,14 +40,19 @@ describe("the base path", () => {
         const response = await fetch(`${server.url}${address}`, {
           method: "POST",
           headers: server.headers,
-          body: '{"call":"generate","camp":{}}'
+          body: '{"what":"camp"}'
         });
         await response.arrayBuffer();
         return response.status;
       };
-      assert.equal(await statusAt("/try/week"), 200);
-      assert.equal(await statusAt("/try/week?a=1"), 200);
-      const outside = ["/week", "/tryout", "/tryout/week", "/try/../week"];
+      assert.equal(await statusAt("/try/camp/read"), 200);
+      assert.equal(await statusAt("/try/camp/read?a=1"), 200);
+      const outside = [
+        "/camp/read",
+        "/tryout",
+        "/tryout/camp/read",
+        "/try/../camp/read"
+      ];
       for (const address of ["/", ...outside]) {
         assert.equal(await statusAt(address), 404, address);
       }
@@ -63,10 +68,10 @@ describe("the base path", () => {
   it("a wrong setting answers nothing, and says nothing about it", async () => {
     const server = await startLocal({ minutes: 2, basePath: "/try/" });
     try {
-      const response = await fetch(`${server.url}/try/week`, {
+      const response = await fetch(`${server.url}/try/camp/read`, {
         method: "POST",
         headers: server.headers,
-        body: '{"call":"generate","camp":{}}'
+        body: '{"what":"camp"}'
       });
       assert.equal(response.status, 500);
       assert.equal(await response.text(), '{"failure":{"kind":"unexplained"}}');

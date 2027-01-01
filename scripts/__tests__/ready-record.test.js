@@ -181,7 +181,7 @@ describe("CI-15: the status's words", () => {
       ...["core/engine/Cargo.toml", "core/rust-toolchain.toml"],
       ...["core/clippy.toml", ".cargo/config.toml", ".github/workflows/ci.yml"],
       ...["skills/helper-brief/heavy-lock.sh", "scripts/wording.js"],
-      ...["cloudflare/bench/measure.ts", "sfdx-project.json"],
+      ...["cloudflare/local/server.ts", "sfdx-project.json"],
       ...["scripts/old-name-allowlist.json", "scripts/ready.js"],
       ...[
         "scripts/ci-once.js",
@@ -205,7 +205,7 @@ describe("CI-15: the status's words", () => {
       "core/engine/tests/rulebook.rs",
       "cloudflare/src/page/page.ts",
       "cloudflare/app/test/walk.test.ts",
-      "cloudflare/test/records.test.ts",
+      "cloudflare/test/kept-camp.test.ts",
       "docs/samples/import/x.xlsx",
       "docs/ci-setup.md",
       "skills/helper-brief/helper-rules.md",
@@ -435,8 +435,7 @@ describe("CI-15: ready does here what the jobs it stands in for do", () => {
       "worker",
       "walk",
       "cloudflare types",
-      "cloudflare lint",
-      "what a week costs"
+      "cloudflare lint"
     ]) {
       const [cmd, args] = of(all, kind).steps(["x"])[0];
       expect([kind, cmd, args.slice(0, 2)]).toEqual([
@@ -595,7 +594,7 @@ describe("CI-15: ready does here what the jobs it stands in for do", () => {
 describe("CI-15: a step that changes what it runs is noticed", () => {
   // Only names are listed, so a step could keep its name and do more. When this fails: make
   // ready.js do what the changed step now does (or move the job to STAYS), then put the new value.
-  const SEEN = "175f6eea3d4bf78c";
+  const SEEN = "a274bd133c4aa96b";
 
   it("holds the covered steps, and the scripts they call, as last compared with ready.js", () => {
     const steps = covered.map(([, file, id]) => {

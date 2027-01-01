@@ -29,7 +29,7 @@ separately.
 
 ## One feature, traced (read only)
 
-Saving a camp's records online, `/records/save` in `cloudflare/src/requests/requests.ts`:
+Saving a camp's records online, `/camp/save` in `cloudflare/src/requests/requests.ts`:
 
 1. **Who may ask.** The app answers only where it is set to run (else 503). The sign-in settings
    must exist (503), the sign-in must check out (403, or 503 if the team's keys can't be reached),

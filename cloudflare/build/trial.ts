@@ -1,47 +1,21 @@
 /**
- * Builds the open trial (README.md, "The open trial") into trial/built: only files a static host
- * gives out as they are. The page, its scripts, the core's WebAssembly and the made-up camps, with
- * the headers the real page has (`_headers`). No Worker, no records address, no sign-in.
- *
- * It is the real page built again, not the real page changed: the same page, its scripts built
- * with the trial's records (trial/where.ts) in place of the real ones, and a check that neither
- * has anything of the other.
- *
- *   built/_headers
- *   built/try/index.html           the choice of camp
- *   built/try/<camp>/index.html    each camp's own address
- *   built/try/page.css, page.js, core-worker.js, engine.wasm, camps/<camp>.json, files/…
- *
- * Under another base path (`buildTrial("/play")`) it is the same files under that.
+ * What the preview's first page is made of (app/build.ts): the choice of camp, and the headers a static
+ * host gives every file, which are the real page's own.
  */
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { HEADERS, POLICY } from "../src/page/policy.ts";
-import {
-  contents,
-  fonts,
-  LICENCES,
-  coreForPage,
-  pageScript,
-  pageStyles,
-  type Variant
-} from "./page.ts";
-import { trialCamps, type TrialCamp } from "./trial-camps.ts";
+import type { TrialCamp } from "./trial-camps.ts";
 
 const FOLDER = path.resolve(import.meta.dirname, "..");
-export const BUILT = path.join(FOLDER, "trial/built");
 export const DEFAULT_BASE = "/try";
 
 /**
- * What may be in the trial's scripts: the page's files but its own `where.ts`, the trial's, and what
- * screens share but the records behind a web address (`web.ts`) and the camp's own Worker's folder.
+ * What may be in the choice's script: the page's files, its own (trial/choice.ts), and what screens
+ * share but the records behind a web address (`web.ts`).
  */
-const ALLOWED =
-  /^(page\/(?!where\.)[\w-]+\.ts|\.\.\/force-app\/main\/default\/lwc\/dotField\/field\.js|trial\/(where|choice)\.ts|src\/core\/core\.ts|\.\.\/screens\/(records\/(?!web\.)|week\/)[\w-]+\.ts)$/;
-export const VARIANT: Variant = {
-  allowed: ALLOWED,
-  instead: { "page/where.ts": "trial/where.ts" }
-};
+export const CHOICE_ALLOWED =
+  /^(page\/[\w-]+\.ts|\.\.\/force-app\/main\/default\/lwc\/dotField\/field\.js|trial\/choice\.ts|src\/core\/core\.ts|\.\.\/screens\/(records\/(?!web\.)|week\/)[\w-]+\.ts)$/;
 
 const ESCAPED: Readonly<Record<string, string>> = {
   "&": "&amp;",
@@ -65,7 +39,7 @@ const HEAD = (title: string, up: string): string => `<meta charset="utf-8" />
     <link rel="stylesheet" href="${up}page.css" />
     ${PRELOADED.map((file) => `<link rel="preload" as="font" type="font/woff2" crossorigin href="${up}${file}" />`).join("\n    ")}`;
 
-/** At the bottom of every page, small and quiet, and the only thing the trial says about itself. */
+/** At the bottom of every page, small and quiet, and the only thing the preview says about itself. */
 const PREVIEW = `<footer class="preview"><p>This is a preview</p></footer>`;
 
 /** Today's tent, as the blank state draws it: read from its own file, so it is the same picture. */
@@ -86,7 +60,7 @@ type Choice = Pick<TrialCamp, "key" | "name"> & {
   readonly camp?: Pick<TrialCamp["camp"], "groups" | "activities">;
 };
 
-/** Where a camp is chosen. app/build.ts gives the same page, with a camp to start from blank. */
+/** Where a camp is chosen. */
 export function choicePage(
   camps: readonly Choice[],
   assets = "",
@@ -141,32 +115,6 @@ export function choicePage(
 `;
 }
 
-function campPage({ key, name, camp }: TrialCamp): string {
-  // Which week the page opens is on the page, so each camp is a file of its own.
-  const { season, program, week } = {
-    season: camp.season.id,
-    program: camp.program.id,
-    week: camp.week.id
-  };
-  return `<!doctype html>
-<html lang="en" data-camp="${escaped(key)}" data-season="${escaped(season)}" data-program="${escaped(program)}" data-week="${escaped(week)}">
-  <head>
-    ${HEAD(name, "../")}
-    <script src="../page.js" defer></script>
-  </head>
-  <body>
-    <nav class="trial-bar">
-      <a class="scheduler-item" href="../">All Camps</a>
-    </nav>
-    <main id="week"></main>
-    <p id="said" class="assistive-text" role="status"></p>
-    <noscript>Shoresh needs JavaScript turned on in this browser.</noscript>
-    ${PREVIEW}
-  </body>
-</html>
-`;
-}
-
 /** The headers a static host gives every file under the base path: the real page's own. */
 export function headersFor(
   base: string,
@@ -198,50 +146,4 @@ export function headersFor(
     )
     .join("");
   return `${every}${kept}${pages.map((page) => `\n${page}\n  cache-control: public, max-age=0, must-revalidate, no-transform\n`).join("")}`;
-}
-
-export async function buildTrial(base = DEFAULT_BASE): Promise<void> {
-  if (!/^\/[\w-]+(?:\/[\w-]+)*$/.test(base)) {
-    throw new Error(`"${base}" is not a path such as /try`);
-  }
-  rmSync(BUILT, { recursive: true, force: true });
-  const out = path.join(BUILT, base);
-  const put = (file: string, content: string | Uint8Array): void => {
-    mkdirSync(path.dirname(path.join(out, file)), { recursive: true });
-    writeFileSync(path.join(out, file), content);
-  };
-  const camps = trialCamps();
-  put("index.html", choicePage(camps));
-  put("choice.js", await pageScript('import "../trial/choice.ts";', VARIANT));
-  for (const one of camps) {
-    put(`${one.key}/index.html`, campPage(one));
-    put(`camps/${one.key}.json`, one.text);
-  }
-  put(
-    "page.css",
-    await pageStyles(readFileSync(path.join(FOLDER, "trial/trial.css"), "utf8"))
-  );
-  put("page.js", await pageScript('import "./page.ts";', VARIANT));
-  put(
-    "core-worker.js",
-    await pageScript('import "./core-worker.ts";', VARIANT)
-  );
-  put("engine.wasm", coreForPage());
-  for (const name of fonts().files) {
-    put(name, contents(name));
-  }
-  for (const name of LICENCES) {
-    put(`files/${name}`, contents(name));
-  }
-  writeFileSync(
-    path.join(BUILT, "_headers"),
-    headersFor(
-      base,
-      camps.map(({ key }) => key)
-    )
-  );
-}
-
-if (process.argv[1] === import.meta.filename) {
-  await buildTrial(process.argv[2]);
 }

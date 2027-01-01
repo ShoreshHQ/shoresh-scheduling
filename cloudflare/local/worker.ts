@@ -7,13 +7,8 @@
  * `x-local-camp` names which made-up camp a request is about, so each test has its own.
  */
 import { campSave } from "../../screens/records/kept-camp.ts";
-import { whatToRead } from "../../screens/records/records.ts";
-import { changeSent } from "../../screens/records/sent.ts";
 import { printOf } from "../../screens/records/setup-store.ts";
-import { forOtherPrograms } from "../src/storage/camp-setup.ts";
-import { CampWeeks } from "../src/storage/camp-week.ts";
-import { Camp, type SetupAction } from "../src/storage/camp.ts";
-import { core } from "../src/core/engine.ts";
+import { Camp } from "../src/storage/camp.ts";
 import {
   askedOfHistory,
   fail,
@@ -26,6 +21,7 @@ import {
 import { WholeCampRows } from "../src/storage/kept-camp.ts";
 import { migrate } from "../src/storage/migrations.ts";
 import type { Listed, Person } from "../src/access/people.ts";
+import type { Change } from "../src/storage/people.ts";
 import { answering, ROUTES } from "../src/requests/requests.ts";
 import type { Env } from "../src/settings.ts";
 import type { Asked, GoingTo, History } from "../src/storage/go-back.ts";
@@ -114,8 +110,8 @@ class LocalCamp extends Camp {
     });
   }
 
-  /** The rows a request reads and writes, as Cloudflare counts them, doing it as Camp does. */
-  async count(action: string, request: string): Promise<string> {
+  /** The rows a save of the camp reads and writes, as Cloudflare counts them, doing it as Camp does. */
+  async count(request: string): Promise<string> {
     const { storage } = this.ctx;
     const cursors: { rowsRead: number; rowsWritten: number }[] = [];
     const counted = {
@@ -128,26 +124,17 @@ class LocalCamp extends Camp {
       },
       transactionSync: <T>(work: () => T) => storage.transactionSync(work)
     } as unknown as DurableObjectStorage;
-    const weeks = new CampWeeks(counted, core, forOtherPrograms(counted));
     const asked: unknown = JSON.parse(request);
     const person: Person = {
       email: "scheduler@camp.example",
       role: "scheduler"
     };
-    let reply: object;
-    if (action === "keep") {
-      const print = await printOf(request);
-      reply = new WholeCampRows(counted).save(
-        campSave(asked, ""),
-        print,
-        person
-      );
-    } else {
-      reply =
-        action === "read"
-          ? weeks.read(whatToRead(asked, ""))
-          : weeks.save(changeSent(asked, ""), person);
-    }
+    const print = await printOf(request);
+    const reply = new WholeCampRows(counted).save(
+      campSave(asked, ""),
+      print,
+      person
+    );
     return JSON.stringify({
       reply,
       rowsRead: cursors.reduce((sum, { rowsRead }) => sum + rowsRead, 0),
@@ -209,12 +196,8 @@ async function local(
       );
     case "run":
       return new Response(await camp.run(await request.text()));
-    case "count-read":
-    case "count-save":
     case "count-keep":
-      return new Response(
-        await camp.count(action.slice("count-".length), await request.text())
-      );
+      return new Response(await camp.count(await request.text()));
     case "start-at":
       await camp.startAt(Number(await request.text()));
       return new Response("done");
@@ -257,13 +240,9 @@ function onlyThe(
     const lost = (): Promise<never> =>
       Promise.reject(new Error("the connection to the camp was lost"));
     return {
-      read: (request: string) => camp.read(request),
-      save: (request: string, person: Person) => camp.save(request, person),
       readWhole: (request: string) => camp.readWhole(request),
       saveWhole: (request: string, person: Person) =>
         camp.saveWhole(request, person),
-      setup: (action: SetupAction, request: string, person: Person) =>
-        camp.setup(action, request, person),
       findPoint: (to: GoingTo) => camp.findPoint(to),
       goBackTo: async (bookmark: string, id: string) => {
         if (cut === null) {
@@ -284,7 +263,8 @@ function onlyThe(
       people: () =>
         madeUp === undefined
           ? camp.people()
-          : Promise.resolve(JSON.parse(madeUp) as Listed[])
+          : Promise.resolve(JSON.parse(madeUp) as Listed[]),
+      changePeople: (change: Change) => camp.changePeople(change)
     };
   };
   return {

@@ -1,6 +1,6 @@
 /**
- * The one doorway to the Rust core: the Worker and the browser's background worker
- * (page/live-core.ts) both ask it through here.
+ * The one doorway to the Rust core: the browser's background worker (page/live-core.ts) asks it through
+ * here, as the tests do.
  *
  * The core is a bare .wasm that imports nothing; text crosses as UTF-8 in its own memory
  * (core/README.md, "WebAssembly"): `input(len)` gives where to write a request, `answer(len)`

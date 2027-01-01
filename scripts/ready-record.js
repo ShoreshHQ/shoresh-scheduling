@@ -120,13 +120,11 @@ const PARTS = {
         }
       },
       "cloudflare-checks": {
-        name: "Cloudflare, types, lint and what a week costs",
+        name: "Cloudflare, types and lint",
         steps: {
-          [PINNED_RUST]: null,
           [REPO_PACKAGES]: null,
           "Strict TypeScript": "cloudflare types",
-          "Strict lint, every warning an error": "cloudflare lint",
-          "What a week costs against Cloudflare's limits": "what a week costs"
+          "Strict lint, every warning an error": "cloudflare lint"
         }
       },
       "cloudflare-tests": {
@@ -135,7 +133,7 @@ const PARTS = {
           [PINNED_RUST]: null,
           [REPO_PACKAGES]: null,
           "This part's test files": null,
-          "Every rulebook week built, saved and read back through the Worker, the page in the runner's own Chrome, bad requests, and each strict rule's own proof":
+          "Every rulebook week built, the Worker's camp records, the preview's choice of camp in the runner's own Chrome, bad requests, and each strict rule's own proof":
             "worker",
           "What this part ran": null
         }

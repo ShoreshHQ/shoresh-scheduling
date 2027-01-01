@@ -30,21 +30,15 @@ function answers(host: string, port: number): Promise<boolean> {
 }
 
 describe("not online by accident", () => {
-  // The Worker's settings can't be uploaded. The open trial's (trial/wrangler.jsonc) may be, by
-  // Greg's decision (trial-build.test.ts holds that it has no guard and the Worker's has).
-  const SETTINGS = [[]];
-  for (const [command, settings] of [
-    ["deploy"],
-    ["versions", "upload"]
-  ].flatMap((command) =>
-    SETTINGS.map((settings) => [command, settings] as const)
-  )) {
-    it(`"wrangler ${command.join(" ")}"${settings.length > 0 ? " for the open trial" : ""} stops before it builds anything`, () => {
+  // The Worker's settings can't be uploaded. The preview's (trial/wrangler.app.jsonc) may be, being
+  // static files of made-up camps (skills/put-trial-online).
+  for (const command of [["deploy"], ["versions", "upload"]]) {
+    it(`"wrangler ${command.join(" ")}" stops before it builds anything`, () => {
       const out = mkdtempSync(path.join(tmpdir(), "not-online-"));
       try {
         const run = spawnSync(
           process.execPath,
-          [WRANGLER, ...command, ...settings, "--dry-run", "--outdir", out],
+          [WRANGLER, ...command, "--dry-run", "--outdir", out],
           { cwd: FOLDER, env: QUIET_ENV, encoding: "utf8", timeout: 60_000 }
         );
         assert.notEqual(run.status, 0);
@@ -237,17 +231,11 @@ describe("not online by accident", () => {
       saysWhereItRuns: false
     });
     try {
-      for (const address of [
-        "/week",
-        "/records/read",
-        "/records/save",
-        "/local/run",
-        "/"
-      ]) {
+      for (const address of ["/camp/read", "/camp/save", "/local/run", "/"]) {
         const response = await fetch(`${server.url}${address}`, {
           method: "POST",
           headers: server.headers,
-          body: '{"call":"generate","camp":{}}'
+          body: '{"what":"camp"}'
         });
         assert.equal(response.status, 503);
         assert.equal(

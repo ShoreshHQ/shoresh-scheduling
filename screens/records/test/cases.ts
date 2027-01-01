@@ -1,6 +1,6 @@
 /**
  * What every place that keeps camp records must do, whichever it is (records.ts). A place's own
- * tests make a `CampUnderTest` and run these on it: `cloudflare/test/records.test.ts` today, a
+ * tests make a `CampUnderTest` and run these on it: `cloudflare/test/records-in-browser.test.ts` today, a
  * Salesforce adapter's next. Nothing here knows where the records are.
  */
 import assert from "node:assert/strict";

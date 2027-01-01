@@ -1,10 +1,8 @@
 /**
  * The core can't be asked, or refuses what it is asked, part way through a save: nothing is kept, the
- * answer says so, and the same save works once the core does. In the camp's own tables (its classes
- * over SQLite here, with a core that can be broken) and in both of a tab's stores.
+ * answer says so, and the same save works once the core does. In both of a tab's stores.
  */
 import assert from "node:assert/strict";
-import { DatabaseSync } from "node:sqlite";
 import { describe, it } from "node:test";
 import { campInThisBrowser } from "../../screens/records/camp-in-browser.ts";
 import type { Answer } from "../../screens/records/failure.ts";
@@ -20,7 +18,6 @@ import type {
   Saved
 } from "../../screens/records/records.ts";
 import type { SetupChange, SetupSaved } from "../../screens/records/setup.ts";
-import { SetupStore } from "../../screens/records/setup-store.ts";
 import {
   setupWordsIn,
   setupWordsRequest,
@@ -35,21 +32,10 @@ import {
   open,
   put
 } from "../../screens/records/test/setup-cases.ts";
-import { statementsFor } from "../local/tables.ts";
-import {
-  askIn,
-  CampSetupRows,
-  campWordsNow,
-  forOtherPrograms
-} from "../src/storage/camp-setup.ts";
-import { CampWeeks } from "../src/storage/camp-week.ts";
-import { Core, startEngine } from "../src/core/core.ts";
-import { migrate } from "../src/storage/migrations.ts";
-import { answerTo, generated, replyTo, wasm } from "./engine.ts";
+import { answerTo, generated, replyTo } from "./engine.ts";
 import { handCamp } from "./by-hand.ts";
 import { weekOf } from "./place.ts";
 
-const PERSON = { email: "someone@camp.example", role: "scheduler" } as const;
 const { words } = setupWordsIn(
   [],
   answerTo(setupWordsRequest([])) as SetupWordsAnswer,
@@ -76,75 +62,9 @@ function replyOr(breaks: Breaks, request: string): string {
   return REFUSED;
 }
 
-/** The Worker's own core, unless this call is broken now. */
-class BreakableCore extends Core {
-  readonly #breaks: Breaks;
-
-  constructor(breaks: Breaks) {
-    super(() => startEngine(wasm()));
-    this.#breaks = breaks;
-  }
-
-  override ask(request: Uint8Array): ReturnType<Core["ask"]> {
-    const reply = replyOr(this.#breaks, new TextDecoder().decode(request));
-    return {
-      kind: reply === REFUSED ? "refused" : "answer",
-      json: new TextEncoder().encode(reply)
-    };
-  }
-}
-
-/** A Durable Object's storage, as far as the camp's classes use it. */
-function storage(): DurableObjectStorage {
-  const db = new DatabaseSync(":memory:");
-  const rowsOf = (query: string, values: SqlStorageValue[]): object[] => {
-    if (values.length === 0 && /;\s*\S/.test(query)) {
-      db.exec(query);
-      return [];
-    }
-    return db
-      .prepare(query)
-      .all(
-        ...values.map((value) => (value instanceof ArrayBuffer ? null : value))
-      )
-      .map((row) => ({ ...row }));
-  };
-  return {
-    sql: {
-      exec: <T extends Record<string, SqlStorageValue>>(
-        query: string,
-        ...values: SqlStorageValue[]
-      ) => {
-        const rows = rowsOf(query, values) as T[];
-        return {
-          toArray: () => rows,
-          one: () => {
-            const [row] = rows;
-            assert.ok(row);
-            return row;
-          }
-        };
-      }
-    },
-    transactionSync: (work) => {
-      db.exec("SAVEPOINT s");
-      try {
-        const done = work();
-        db.exec("RELEASE s");
-        return done;
-      } catch (error) {
-        db.exec("ROLLBACK TO s; RELEASE s");
-        throw error;
-      }
-    }
-  };
-}
-
 interface WeekPlace {
   readonly read: () => Promise<OpenedWeek>;
   readonly save: (change: Change) => Promise<Answer<Saved>>;
-  /** What a save comes to when the core fails it. */
-  readonly failed: "noAnswer" | "throws";
 }
 
 function answered<T>(reply: Answer<T>): T {
@@ -171,29 +91,6 @@ function lockedCamp(): CampWeek {
 }
 
 const weekPlaces: Record<string, (breaks: Breaks) => WeekPlace> = {
-  "the camp's own tables": (breaks) => {
-    const camp = lockedCamp();
-    const kept = storage();
-    assert.ok(migrate(kept));
-    for (const { query, values } of statementsFor(camp)) {
-      kept.sql.exec(query, ...values);
-    }
-    const weeks = new CampWeeks(
-      kept,
-      new BreakableCore(breaks),
-      forOtherPrograms(kept)
-    );
-    return {
-      read: () =>
-        Promise.resolve(answered(weeks.read(weekOf(camp))) as OpenedWeek),
-      save: (change) =>
-        new Promise((done) => {
-          done(weeks.save(change, PERSON));
-        }),
-      // camp.ts logs it and answers `unexplained` (records.test.ts).
-      failed: "throws"
-    };
-  },
   "a camp from a file, in the tab": (breaks) => {
     const camp = lockedCamp();
     let text: string | null = null;
@@ -209,8 +106,7 @@ const weekPlaces: Record<string, (breaks: Breaks) => WeekPlace> = {
     );
     return {
       read: async () => answered(await records.read(weekOf(camp))),
-      save: (change) => records.save(change),
-      failed: "noAnswer"
+      save: (change) => records.save(change)
     };
   }
 };
@@ -260,17 +156,13 @@ describe("the core fails the lock question: nothing is saved, and the same save 
       ] as const) {
         it(`${name}: ${what}, the core ${how}`, async () => {
           const breaks: Breaks = { call: "lockGate", how: "works" };
-          const { read, save, failed } = place(breaks);
+          const { read, save } = place(breaks);
           const before = await read();
           const change = make(before);
           breaks.how = how;
-          if (failed === "throws") {
-            await assert.rejects(save(change), /the core/);
-          } else {
-            assert.deepEqual(await save(change), {
-              failure: { kind: failed }
-            });
-          }
+          assert.deepEqual(await save(change), {
+            failure: { kind: "noAnswer" }
+          });
           assert.deepEqual(await read(), before);
           breaks.how = "works";
           answered(await save(change));
@@ -282,42 +174,7 @@ describe("the core fails the lock question: nothing is saved, and the same save 
 });
 
 describe("the core fails the question about the other programs: the week isn't opened as if they had nothing", () => {
-  const TWO_PROGRAMS: CampWeek = {
-    ...handCamp(),
-    otherPrograms: [
-      {
-        date: handCamp().schedule.days[0]?.date ?? "",
-        startTime: "08:30",
-        endTime: "09:15",
-        locationId: handCamp().locations[0]?.id ?? "",
-        activityId: null,
-        groups: 3,
-        names: ["Teen Swim"]
-      }
-    ]
-  };
   for (const how of ["stops", "refuses"] as const) {
-    it(`the camp's own tables: the core ${how}`, () => {
-      const breaks: Breaks = { call: "otherProgramsUse", how };
-      const kept = storage();
-      assert.ok(migrate(kept));
-      for (const { query, values } of statementsFor(TWO_PROGRAMS)) {
-        kept.sql.exec(query, ...values);
-      }
-      const weeks = new CampWeeks(
-        kept,
-        new BreakableCore(breaks),
-        forOtherPrograms(kept)
-      );
-      const read = () => weeks.read(weekOf(TWO_PROGRAMS));
-      assert.throws(read, /the core/);
-      breaks.how = "works";
-      assert.deepEqual(
-        (answered(read()) as OpenedWeek).otherPrograms,
-        TWO_PROGRAMS.otherPrograms
-      );
-    });
-
     it(`a whole camp in the tab: the core ${how}`, async () => {
       const breaks: Breaks = { call: "otherProgramsUse", how: "works" };
       const { setup, records } = campInThisBrowser(
@@ -362,27 +219,9 @@ describe("the core fails the question about the other programs: the week isn't o
 interface SetupPlace {
   readonly save: (change: SetupChange) => Promise<Answer<SetupSaved>>;
   readonly read: () => ReturnType<typeof open>;
-  readonly failed: "unexplained" | "throws";
 }
-const reading = { what: "setup", season: "season-2026" } as const;
 
 const setupPlaces: Record<string, (breaks: Breaks) => SetupPlace> = {
-  "the camp's own tables": (breaks) => {
-    const kept = storage();
-    assert.ok(migrate(kept));
-    const ask = askIn(new BreakableCore(breaks));
-    const store = new SetupStore(new CampSetupRows(kept, PERSON), (campWords) =>
-      campWordsNow(ask, campWords)
-    );
-    return {
-      save: (change) =>
-        new Promise((done) => {
-          done(store.save(change, JSON.stringify(change), ask));
-        }),
-      read: () => Promise.resolve(answered(store.read(reading))),
-      failed: "throws"
-    };
-  },
   "a whole camp in the tab": (breaks) => {
     const { setup } = campInThisBrowser(
       { read: () => null, write: () => undefined },
@@ -390,8 +229,7 @@ const setupPlaces: Record<string, (breaks: Breaks) => SetupPlace> = {
     );
     return {
       save: (change) => setup.save(change),
-      read: () => open(setup),
-      failed: "unexplained"
+      read: () => open(setup)
     };
   }
 };
@@ -401,7 +239,7 @@ describe("the core fails the clash question: nothing is saved, and the same save
     for (const how of ["stops", "refuses"] as const) {
       it(`${name}: the core ${how}`, async () => {
         const breaks: Breaks = { call: "setTimeClash", how: "works" };
-        const { save, read, failed } = place(breaks);
+        const { save, read } = place(breaks);
         answered(await save(aSeason(words)));
         breaks.how = how;
         // Nothing here can clash yet, so a core that can't say doesn't stop it.
@@ -414,11 +252,9 @@ describe("the core fails the clash question: nothing is saved, and the same save
           before,
           ...EVERY_KIND.filter((row) => row.kind === "fixedActivities")
         );
-        if (failed === "throws") {
-          await assert.rejects(save(change), /the core/);
-        } else {
-          assert.deepEqual(await save(change), { failure: { kind: failed } });
-        }
+        assert.deepEqual(await save(change), {
+          failure: { kind: "unexplained" }
+        });
         assert.deepEqual(await read(), before);
         // What can't make a clash isn't asked about, though there is one now that could.
         breaks.how = "works";

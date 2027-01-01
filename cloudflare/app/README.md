@@ -9,9 +9,8 @@ page over the made-up camp in the tab. Nothing here goes online.
   fails. It needs the plain core too (`core/build-wasm.sh`): the walk of a camp's own site starts the Worker.
   `PICTURES=<folder>` keeps pictures. GitHub runs it for every change to a screen.
 
-`built/` has the open trial's own addresses, so it can go in the trial's place: `/try/` chooses a camp, with
-the trial's own page, `/try/small/` and `/try/medium/` open one, and `/try/blank/` starts one from blank. Each camp's file, week and changes are its
-own. `trial/wrangler.jsonc` still gives out the trial; putting this there is a step of its own.
+`built/` is laid out under `/try`: `/try/` chooses a camp, `/try/small/` and `/try/medium/` open one, and `/try/blank/` starts one from blank. Each camp's file, week and changes are its
+own. `trial/wrangler.app.jsonc` is what gives it out online (`skills/put-trial-online`).
 
 What Salesforce would supply, and who does here:
 
@@ -83,6 +82,8 @@ sign-in in another tab, and then finishes it (`page/sign-in-again.ts`). About th
 doesn't say the camp is made up (`words/made-up.ts`). A camp saved before whose record is missing is said to be unreadable, never shown as new.
 `test/signed-in-walk.test.ts`, `test/camp-comes-back-walk.test.ts` and `test/sign-in-ends-walk.test.ts` walk it on the
 Worker on this computer.
+An admin has one thing more there, the People card first in Settings (`page/people.ts`), which the page puts on
+the app's own Settings screen.
 
 **Checking types:** from `cloudflare/`, run `npm run types`. `tsc -p .` skips part of the tests.
 

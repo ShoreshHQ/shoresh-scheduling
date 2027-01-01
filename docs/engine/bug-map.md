@@ -58,7 +58,7 @@ changed by hand...", `saveQueue.test.js`, `classes/GeneratedEditLocksTest.cls` `
 `classes/UnseenOverwritesTest.cls` `core626...`), plus SAME-AS (`by-hand-as-today`).
 The last row was missed at first because the web copy's test stand-in (`cloudflare/test/by-hand.ts`) answered
 "written" where the real server wrote nothing; only a run against the real server
-(`screens/records/test/by-hand-cases.ts`, run by `cloudflare/test/by-hand-records.test.ts`) showed the Redo case.
+(`screens/records/test/by-hand-cases.ts`, run by `cloudflare/test/records-in-browser.test.ts`) showed the Redo case.
 
 ### B. A padlock or hand edit lost, or shown or counted wrongly (LOCK-1.1, LOCK-4.3, LOCK-4.5)
 

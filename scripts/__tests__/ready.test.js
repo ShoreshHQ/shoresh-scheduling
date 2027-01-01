@@ -286,7 +286,7 @@ describe("CI-13: a piece's commands", () => {
     expect(ran.join("\n")).toMatch(/node scripts\/build-connect\.js$/m);
   });
 
-  it("leaves the week's cost out of a piece's run, and picks its Worker tests", () => {
+  it("picks a piece's Worker tests", () => {
     const pick = (piece) => {
       const all = ready.pieces({
         root: ROOT,
@@ -297,13 +297,10 @@ describe("CI-13: a piece's commands", () => {
         workerUnits: () => new Set(["all"]),
         pieceWorkerUnits: () => new Set(["some"])
       });
-      return [
-        all.some((p) => p.kind === "what a week costs"),
-        ...all.find((p) => p.kind === "worker").select([])
-      ];
+      return [...all.find((p) => p.kind === "worker").select([])];
     };
-    expect(pick(false)).toEqual([true, "all"]);
-    expect(pick(true)).toEqual([false, "some"]);
+    expect(pick(false)).toEqual(["all"]);
+    expect(pick(true)).toEqual(["some"]);
   });
 
   it("asks a batch's run, not a piece's, what stops a fix coming back", () => {

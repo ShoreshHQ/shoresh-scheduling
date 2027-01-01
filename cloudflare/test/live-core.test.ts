@@ -1,7 +1,6 @@
 /**
- * The browser's own copy of the core (page/live-core.ts): the same week as the Worker's copy, to the
- * byte, for every week in the rulebook, and what it says as it goes is what the core's `progress`
- * call says it would.
+ * The browser's own copy of the core (page/live-core.ts): every week in the rulebook comes out as the
+ * rulebook's, to the byte, and what it says as it goes is what the core's `progress` call says it would.
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -24,7 +23,20 @@ describe("the core as the browser runs it", () => {
     assert.equal(coreForPage().length, readFileSync(LIVE_CORE).length);
   });
 
-  it("builds every rulebook week byte for byte, saying what it is doing", () => {
+  it("has every case the rulebook counts", () => {
+    const work = workCounts();
+    const ids = weekFiles().flatMap((file) =>
+      weekCases(file, work).map(({ id }) => id)
+    );
+    assert.ok(ids.length > 0);
+    assert.deepEqual(new Set(ids), new Set(work.keys()));
+    assert.equal(ids.length, work.size);
+  });
+
+  it("builds every rulebook week byte for byte, saying what it is doing", (t) => {
+    // A core that breaks is asked again on a fresh one, so the weeks come out right either way; its
+    // log tells.
+    const failed = t.mock.method(console, "error", () => undefined);
     // A clock that jumps an hour each time it is read: everything is due, so all of it is heard.
     let time = 0;
     const core = liveCore(module, () => (time += 3_600_000));
@@ -47,6 +59,7 @@ describe("the core as the browser runs it", () => {
       }
     }
     assert.ok(points > 1000, String(points));
+    assert.equal(failed.mock.callCount(), 0);
   });
 
   it("speaks no more often than a person can follow", () => {

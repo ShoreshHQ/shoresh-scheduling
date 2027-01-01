@@ -9,7 +9,6 @@
   "include": [
     "test",
     "local",
-    "bench",
     "build",
     "app/build.ts",
     "app/keep-last.ts",
@@ -22,7 +21,7 @@
     "app/types.d.ts",
     "../screens",
     // The files a Worker can import (src/page/page.ts).
-    "src/core/wasm.d.ts"
+    "src/page/bin.d.ts"
   ],
   // Run by the Worker, not Node (tsconfig.json).
   "exclude": ["local/worker.ts", "app/test/stand-ins-page.ts"]
