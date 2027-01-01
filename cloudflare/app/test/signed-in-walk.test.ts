@@ -63,7 +63,7 @@ describe("the app on a camp's own site, walked", () => {
       DESK,
       async (page) => {
         await begin(page);
-        assert.equal(await page.title(), "Shoresh");
+        assert.equal(await page.title(), "Your camp · Shoresh");
         // One camp, its own, with nothing about another or a preview.
         assert.equal(await page.getByText("All Camps").count(), 0);
         assert.equal(await page.getByText("This is a preview").count(), 0);
@@ -136,6 +136,22 @@ describe("a camp's own site whose record is missing, walked", () => {
             .catch(() => assert.fail(`not said at the ${time} reload`));
           await picture(page, `signed-in-unread-${time}`);
         }
+        // A sign-in that ended as the page opened is said as that, not as the connection.
+        await page.unroute("**/camp/read");
+        await page.route("**/camp/read", (route) =>
+          route.fulfill({
+            json: {
+              failure: { kind: "refused", problem: { says: "signInNeeded" } }
+            }
+          })
+        );
+        await page.reload();
+        await page
+          .getByText(
+            "Sign in to use Shoresh. If you just did, reload the page."
+          )
+          .waitFor();
+        await picture(page, "signed-in-signed-out");
         // Nothing was changed: answered whole again, the camp is all there.
         await page.unroute("**/camp/read");
         await page.reload();

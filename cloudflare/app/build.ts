@@ -413,6 +413,13 @@ const typescript: Plugin = {
   }
 };
 
+/** On a camp's own site About doesn't say the camp is made up (words/made-up.ts). */
+const itsOwnCamp: Plugin = {
+  name: "its own camp",
+  resolveId: (id) =>
+    id === "./made-up.ts" ? path.join(HERE, "words/not-made-up.ts") : null
+};
+
 /** The html of a screen, without the parts this page draws itself. */
 export function cutFrom(file: string, html: string): string {
   return CUT.filter((cut) => cut.html === file).reduce((now, { mark, by }) => {
@@ -467,11 +474,13 @@ function forABrowser(input: string, from: readonly string[]): void {
 
 async function bundled(
   input: string,
-  more: string[] = []
+  more: string[] = [],
+  first: readonly Plugin[] = []
 ): Promise<{ readonly code: string; readonly from: string[] }> {
   const bundle = await rollup({
     input,
     plugins: [
+      ...first,
       typescript,
       salesforce,
       stylesByScript,
@@ -512,12 +521,16 @@ const small = async (code: string): Promise<string> =>
     })
   ).code;
 
-/** `more`: components beside the app's, as `c/…` (the stand-ins' own test has some). */
+/**
+ * `more`: components beside the app's, as `c/…` (the stand-ins' own test has some). `first`: what this
+ * page's build has in place of the others'.
+ */
 export async function script(
   input: string,
-  more: string[] = []
+  more: string[] = [],
+  first: readonly Plugin[] = []
 ): Promise<Script> {
-  const { code: ours, from } = await bundled(input, more);
+  const { code: ours, from } = await bundled(input, more, first);
   for (const todays of [...GIVE_WAY.map((one) => one.todays), ...GONE]) {
     if (from.some((id) => id.startsWith(todays))) {
       throw new Error(`This page still has today's ${todays}.`);
@@ -525,10 +538,10 @@ export async function script(
   }
   // The imitation must be in place before the engine's first line.
   const imitation = engine("@lwc/synthetic-shadow");
-  const first = readFileSync(imitation, "utf8")
+  const shadow = readFileSync(imitation, "utf8")
     .replace(/process\.env\.NODE_ENV/g, '"production"')
     .replace(/^export .*$/gm, "");
-  const whole = `(()=>{${first}})();\n${ours}`;
+  const whole = `(()=>{${shadow}})();\n${ours}`;
   return {
     code: `/*! Others' work in this file, and its licences: licences.txt */\n${await small(whole)}`,
     from: [...from, imitation],
@@ -584,7 +597,10 @@ export function nameOf(
 }
 
 /** The files of the app itself, whichever page opens it: `start` is that page's script (page/). */
-async function appFiles(start: string): Promise<{
+async function appFiles(
+  start: string,
+  first: readonly Plugin[] = []
+): Promise<{
   kept: Map<string, string | Uint8Array>;
   code: string;
 }> {
@@ -594,7 +610,7 @@ async function appFiles(start: string): Promise<{
     kept.set(name, content);
   };
   const core = coreForPage();
-  const made = await script(path.join(HERE, "page", start));
+  const made = await script(path.join(HERE, "page", start), [], first);
   const parts = partsOf({
     files: made.from,
     script: made.whole,
@@ -692,7 +708,7 @@ const named = (
 export async function campSite(): Promise<
   ReadonlyMap<string, string | Uint8Array>
 > {
-  const { kept } = await appFiles("camp-start.ts");
+  const { kept } = await appFiles("camp-start.ts", [itsOwnCamp]);
   const id = nameOf(kept);
   const page = text(path.join(HERE, "page/camp.html"));
   return new Map([

@@ -154,6 +154,10 @@ export async function openWebShelf(base: string, send?: Send): Promise<Shelf> {
     ) {
       throw new NewerCamp("kept by a newer version");
     }
+    // A no says why. No answer at all is the connection's, which the page says itself.
+    if (reply.failure.kind !== "noAnswer") {
+      throw whyNot(reply.failure);
+    }
     throw new Error("the camp didn't come");
   }
   const read = readAs(wholeCamp, reply.answered);
@@ -202,12 +206,19 @@ export async function openWebShelf(base: string, send?: Send): Promise<Shelf> {
       return;
     }
     const part = next ?? (revision === 0 ? (save.camp ?? EMPTY) : null);
-    const answer = await ask("camp/save", {
+    const body = {
       from: revision,
       saveId: crypto.randomUUID(),
       camp: part === null ? null : changeOf(held, part),
       rows: sent
-    });
+    };
+    let answer = await ask("camp/save", body);
+    if ("failure" in answer && answer.failure.kind === "noAnswer") {
+      // Once more, the very same save: the server does it once (ADR 0036, choice 4). Only its
+      // answer counts: a second no says nothing of the first.
+      const again = await ask("camp/save", body);
+      answer = "answered" in again ? again : answer;
+    }
     if ("failure" in answer) {
       throw whyNot(answer.failure);
     }

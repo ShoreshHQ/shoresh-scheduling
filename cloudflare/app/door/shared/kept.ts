@@ -138,7 +138,7 @@ const isWholeCamp = ({
 export const campFile = record({ camp: keptCamp, rows });
 
 /** A shelf that knows why says so itself (web-shelf.ts). */
-const isSaid = (error: unknown): error is FromServer =>
+export const isSaid = (error: unknown): error is FromServer =>
   typeof error === "object" && error !== null && "body" in error;
 
 /** The browser's own is known, so never "can't tell whether". */

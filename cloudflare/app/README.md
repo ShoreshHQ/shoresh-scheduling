@@ -73,7 +73,8 @@ by `../build/carried.ts`), given out only after sign-in, like every file of the 
 files are in `/v/<build>/`. No choice of camps, no made-up camp and no day limit. Its records are kept by the camp's
 own object, not in the tab: `door/web-shelf.ts` reads the whole camp as the page opens and saves only the seasons,
 weeks and rows that changed, made from the camp's revision, so a save over another page's is refused and the page
-says to reload. A camp saved before whose record is missing is said to be unreadable, never shown as new.
+says to reload. A save that gets no answer is sent once more, the same, which the server does once. About there
+doesn't say the camp is made up (`words/made-up.ts`). A camp saved before whose record is missing is said to be unreadable, never shown as new.
 `test/signed-in-walk.test.ts` and `test/camp-comes-back-walk.test.ts` walk it on the Worker on this computer.
 
 **Checking types:** from `cloudflare/`, run `npm run types`. `tsc -p .` skips part of the tests.

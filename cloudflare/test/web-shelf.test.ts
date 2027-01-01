@@ -18,6 +18,7 @@ import { startPlace, type Place } from "./place.ts";
 
 const { KeptInTab } = await import("../app/door/shared/kept.ts");
 const { KINDS } = await import("../app/door/shared/kept-kinds.ts");
+const { NewerCamp } = await import("../app/door/shared/shelf.ts");
 const { openWebShelf } = await import("../app/door/web-shelf.ts");
 
 let place: Place;
@@ -206,6 +207,40 @@ const EVERY: { readonly [K in KeptKind]: KeptAs<K> } = {
   },
   importFiles: { id: "import-1", text: "[]" }
 };
+/** What changes in each; null where its id is all it has. A new kind doesn't compile without one. */
+const CHANGED: { readonly [K in KeptKind]: Partial<KeptAs<K>> | null } = {
+  schedules: { name: "Before Start Over", revision: 2 },
+  scheduleFacts: { publishedAt: at },
+  publishedSpecials: {
+    specials: [
+      {
+        kind: "D",
+        id: "special-1",
+        name: "Color War",
+        notes: null,
+        date: "2026-06-22",
+        plan: null
+      }
+    ]
+  },
+  rainMarks: { days: [] },
+  acceptedLines: { lines: [] },
+  campNamed: { name: "Cedar Hill" },
+  archivedSeasons: null,
+  copiedFrom: { season: "season-3" },
+  locationTypes: { name: "Court" },
+  goneHolders: null,
+  setupMore: { notes: null },
+  learned: { answer: "No" },
+  learnedEvents: { answer: "No" },
+  campers: { name: "Made Up Too" },
+  electiveRuns: { name: "Second Choice Time" },
+  camperChoices: { manualChange: true },
+  seats: { locked: true },
+  linkedChoices: { name: "Canoes" },
+  imports: { undoneAt: at },
+  importFiles: { text: "[1]" }
+};
 const everyRow: KeptRow[] = (Object.keys(EVERY) as KeptKind[]).map((kind) => ({
   kind,
   id: EVERY[kind].id,
@@ -274,11 +309,10 @@ describe("a camp's own shelf", () => {
 
     // Changed by a page that opened it since.
     const again = await open();
-    const changed = everyRow.map((one): KeptRow =>
-      one.kind === "campNamed"
-        ? { ...one, row: { id: "camp", name: "Cedar Hill" } }
-        : one
-    );
+    const changed = everyRow.map((one): KeptRow => ({
+      ...one,
+      row: { ...one.row, ...CHANGED[one.kind] }
+    }));
     await again.keep(save(changed));
     assert.deepEqual(await readBack(open), byKind(changed));
 
@@ -325,6 +359,134 @@ describe("a camp's own shelf", () => {
       ["season-1"]
     );
     assert.deepEqual(read.schedules, []);
+  });
+
+  it("keeps what one page goes on changing of the camp itself", async () => {
+    const { open } = site("goes-on");
+    const shelf = await open();
+    const word = { term: "Group", singular: "Bunk", plural: "Bunks" };
+    await shelf.keep(
+      save([], {
+        ...nothing,
+        seasons: [seasonNamed("season-1"), seasonNamed("season-2")],
+        schedules: [weekOf("season-1")]
+      })
+    );
+    const now: KeptCamp = {
+      ...nothing,
+      campWords: [word],
+      seasons: [seasonNamed("season-1")],
+      schedules: [{ ...weekOf("season-1"), rev: 2 }]
+    };
+    await shelf.keep(save([], now));
+    assert.deepEqual((await open()).had?.camp, now);
+  });
+
+  it("sends again all that a failed save didn't keep", async () => {
+    const { local } = site("again");
+    let isCut = false;
+    const shelf = await openWebShelf(place.server().url, (address, init) =>
+      isCut
+        ? Promise.reject(new TypeError("Failed to fetch"))
+        : local.send(address, init)
+    );
+    const seat: KeptRow = { kind: "seats", id: "seat-1", row: EVERY.seats };
+    await shelf.keep(save([seat]));
+    const camp = { ...nothing, seasons: [seasonNamed("season-1")] };
+    isCut = true;
+    await assert.rejects(shelf.keep(save([gone("seats", "seat-1")], camp)));
+    isCut = false;
+    await shelf.keep(save([gone("seats", "seat-1")], camp));
+    const { had } = await site("again").open();
+    assert.deepEqual(had?.camp, camp);
+    assert.deepEqual(had.rows, []);
+  });
+
+  it("asks once more when a save gets no answer, so it is saved once", async () => {
+    const { open, local } = site("unanswered");
+    let isLost = false;
+    const shelf = await openWebShelf(
+      place.server().url,
+      async (address, init) => {
+        const response = await local.send(address, init);
+        if (isLost) {
+          isLost = false;
+          throw new TypeError("Failed to fetch");
+        }
+        return response;
+      }
+    );
+    const seat: KeptRow = { kind: "seats", id: "seat-1", row: EVERY.seats };
+    isLost = true;
+    await shelf.keep(save([seat]));
+    // From the revision it made, not refused as someone else's.
+    await shelf.keep(save([gone("seats", "seat-1")]));
+    assert.deepEqual(await readBack(open), []);
+  });
+
+  it("says it can't tell when asking again gets no answer that it was saved", async () => {
+    for (const second of ["lost", "signed out"] as const) {
+      const { local } = site(`unanswered-${second.replace(" ", "-")}`);
+      let asked = 0;
+      let isOpen = false;
+      const shelf = await openWebShelf(
+        place.server().url,
+        async (address, init) => {
+          if (!isOpen) {
+            isOpen = true;
+            return local.send(address, init);
+          }
+          asked += 1;
+          if (asked === 2 && second === "signed out") {
+            return new Response(null, { status: 302 });
+          }
+          throw new TypeError("Failed to fetch");
+        }
+      );
+      await assert.rejects(
+        shelf.keep(save(everyRow)),
+        saysNo(/^Disconnected or Canceled$/)
+      );
+      assert.equal(asked, 2, second);
+    }
+  });
+
+  it("says why a camp didn't open, when it isn't the connection", async () => {
+    const opening = (response: () => Response): Promise<Shelf> =>
+      openWebShelf(place.server().url, () => Promise.resolve(response()));
+    await assert.rejects(
+      opening(() => new Response(null, { status: 302 })),
+      saysNo(/^Sign in to use Shoresh\./)
+    );
+    await assert.rejects(
+      opening(() => Response.json({ failure: { kind: "unexplained" } })),
+      saysNo(/^That didn't work\. Try again\./)
+    );
+    // No answer at all: the page's own words, about the connection.
+    await assert.rejects(
+      opening(() => {
+        throw new TypeError("Failed to fetch");
+      }),
+      (error: unknown) => !Object.hasOwn(error as object, "body")
+    );
+  });
+
+  it("says a camp kept by a newer Shoresh is, and a save too big", async () => {
+    const { open, local } = site("newer");
+    const shelf = await open();
+    const text = "x".repeat(2_200_000);
+    await assert.rejects(
+      shelf.keep(
+        save([{ kind: "importFiles", id: "i", row: { id: "i", text } }])
+      ),
+      saysNo(/^That's more than can be saved at once/)
+    );
+    await shelf.keep(save(everyRow));
+    await local.run({
+      query: `UPDATE "keptCamp" SET "format" = 2`,
+      values: []
+    });
+    await assert.rejects(open(), NewerCamp);
   });
 
   it("leaves out a row made and deleted since the last save", async () => {
@@ -397,6 +559,11 @@ describe("a camp's own shelf", () => {
     await assert.rejects(
       stale.keep(save(everyRow)),
       saysNo(/^Someone else changed this since you opened it\. Reload/)
+    );
+    // And each time after: trying again must never put it over theirs.
+    await assert.rejects(
+      stale.keep(save(everyRow)),
+      saysNo(/^Someone else changed/)
     );
     const answers = (response: () => Response): Send => {
       let isOpen = false;
