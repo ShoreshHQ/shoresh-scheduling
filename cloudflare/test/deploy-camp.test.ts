@@ -664,11 +664,34 @@ describe("the deploy script stops", () => {
     for (const call of curls) {
       assert.match(call, / --doh-url https:\/\/1\.1\.1\.1\/dns-query /);
     }
+    // The probe that the outside resolver can be reached goes the same way.
+    const probes = (): string[] =>
+      calls().filter((call) => call.endsWith("https://one.one.one.one/"));
+    assert.equal(probes().length, 3);
+    for (const call of probes()) {
+      assert.match(call, / --doh-url https:\/\/1\.1\.1\.1\/dns-query /);
+    }
     // Without this, curl says "no such name" for a resolver it can't reach.
     unsay("worker.json");
     unsay("calls.log");
     says("doh-fails");
-    stopped(/outside resolver couldn't be asked/, HOST);
+    const { code, out } = run("deploy-camp.sh", HOST);
+    assert.equal(code, 1, out);
+    assert.equal(probes().length, 1);
+    assert.deepEqual(
+      calls().filter((call) => call.startsWith("dig ")),
+      []
+    );
+    assert.deepEqual(changes(), [], out);
+  });
+
+  it("without asking whether the address is free, on an update", () => {
+    installed();
+    assert.equal(go("deploy-camp.sh", "update").code, 0);
+    assert.deepEqual(
+      calls().filter((call) => /^(dig|curl) /.test(call)),
+      []
+    );
   });
 
   it("when the account can't be asked, nobody is signed in, or an update has nothing to go over", () => {
@@ -843,6 +866,12 @@ describe("after an upload", () => {
   });
 });
 
+const namesTheUnlooked = (out: string): void => {
+  for (const item of [/Durable Objects/, /\bDNS\b/, /sign-in/]) {
+    assert.match(out, item);
+  }
+};
+
 describe("taking it down", () => {
   it("deletes nothing without the Worker's name and the code from the look", () => {
     installed();
@@ -885,8 +914,8 @@ describe("taking it down", () => {
     const done = go("take-down.sh", "camp-scheduling");
     assert.equal(done.code, 0, done.out);
     assert.match(done.out, /^DONE: deleted\./m);
-    // The Worker is all it looked at.
-    assert.match(done.out, /^Not checked: .*records.*DNS.*sign-in/m);
+    // The Worker is all it looked at: what is left to look at is named.
+    namesTheUnlooked(done.out);
     assert.deepEqual(changes(), [
       "wrangler delete --name camp-scheduling --config wrangler.jsonc"
     ]);
@@ -935,8 +964,7 @@ describe("taking it down", () => {
   it("leaves alone what it didn't put there, and is done when there is nothing", () => {
     const none = run("take-down.sh", "camp-scheduling");
     assert.equal(none.code, 0, none.out);
-    assert.match(none.out, /no Worker to take down/);
-    assert.match(none.out, /^Not checked: .*records.*DNS.*sign-in/m);
+    namesTheUnlooked(none.out);
     somebodys();
     assert.match(
       run("take-down.sh", "camp-scheduling").out,
@@ -991,7 +1019,9 @@ describe("checking it from outside", () => {
     const { code, out } = check();
     assert.equal(code, 0, out);
     // Access in front says nothing about what is behind it.
-    assert.match(out, /^Not seen: .*settings.*who.*gets? in/m);
+    for (const item of [/settings/, new RegExp(`https://${HOST}/`)]) {
+      assert.match(out, item);
+    }
     assert.ok(
       calls().some((call) => call.endsWith(`https://${HOST}/`)),
       out

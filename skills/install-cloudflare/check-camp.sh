@@ -106,7 +106,7 @@ case "$plain" in
   *) echo "ok    plain http: nothing handed out" ;;
 esac
 
-[ "$bad" -eq 0 ] || stop "a stranger was answered, another version answered, or it can't be told (FAIL above)." "shut it (remove.md) and tell the person; a new address may just need a few minutes."
+[ "$bad" -eq 0 ] || stop "a stranger was answered, another version answered, or it can't be told (FAIL above)." "if the only FAIL lines say 'no answer', wait up to 30 minutes and check again; if it still fails, or anything else failed, shut the site as remove.md says and tell the person."
 [ "$unread" -eq 0 ] || echo "NEEDS YOU: this computer's curl is too old to read which version answered (7.84 is needed). Next: run this on one with a newer curl." >&2
 if [ "$open" -ne 0 ]; then
   [ "$answered" -eq 0 ] || echo "ok    version: commit $commit answered"

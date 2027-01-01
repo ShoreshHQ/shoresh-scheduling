@@ -19,7 +19,14 @@ the account that use this one would stop working, and the script can't see wheth
 1. **Zero Trust**, **Access controls**, **Applications**: delete the application for the address.
    Then **Access controls**, **Policies**: delete the policy made for it, if it is still listed. If
    the team's session duration was changed ([sign-in.md](sign-in.md)), see it is back.
-2. **Durable Objects**: no `camp-scheduling` records left. The script doesn't look at them.
+2. The [**Durable Objects** page](https://dash.cloudflare.com/?to=/:account/workers/durable-objects)
+   of the account the script named: nothing named `camp-scheduling` listed. The script doesn't look.
+   If something is, **the take-down isn't finished** and the records are still there. Run
+   `take-down.sh` again and do what it says. If it says there is no Worker and they are still listed
+   ten minutes later, stop and tell the person the records are not deleted, and install nothing under
+   that name. Removing them takes an upload that
+   [deletes the class](https://developers.cloudflare.com/durable-objects/reference/durable-objects-migrations/),
+   which no script here does.
 3. The domain's **DNS** records: none left for the address. **SSL/TLS**, **Edge Certificates**:
    delete the address's certificate, which
    [stays behind](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/).

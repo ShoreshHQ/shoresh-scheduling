@@ -52,6 +52,8 @@ last 30 days, for a mistake or a bad update that can't be undone any other way. 
 since then is lost, the People list goes back too, and there is no screen for it yet, so nothing
 shows beforehand what will be taken back. For a rehearsal that tries it, or a real rescue:
 
-1. **Variables and Secrets**, **Add** `GO_BACK` with the value `on`, then **Deploy**.
-2. Follow [Putting a camp back](../../docs/conversion/cloudflare.md#putting-a-camp-back).
-3. Delete `GO_BACK`, then **Deploy**.
+1. **Workers & Pages**, `camp-scheduling`, **Settings**, **Variables and Secrets**, **Add** `GO_BACK`
+   with the value `on`, then **Deploy**.
+2. Follow [Putting a camp back](../../docs/conversion/cloudflare.md#putting-a-camp-back). The answer
+   holds an `undo` code, good for 30 days: keep it, as sending it takes the put-back back.
+3. In the same place, delete `GO_BACK`, then **Deploy**.
