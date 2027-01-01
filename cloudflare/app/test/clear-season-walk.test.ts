@@ -189,13 +189,15 @@ describe("Clear on a season of eight weeks, walked", () => {
             await label.boundingBox()
           ];
           assert.ok(area !== null && name !== null);
+          // A count across the season is in the middle of the weeks in view: what is right of the labels.
+          const middle = (name.x + name.width + area.x + area.width) / 2;
           for (const count of await stays.locator(".clear-count").all()) {
             const box = await count.boundingBox();
-            assert.ok(
-              box !== null &&
-                box.x > name.x + name.width &&
-                box.x + box.width < area.x + area.width
-            );
+            assert.ok(box !== null && box.x > name.x + name.width);
+            assert.ok(box.x + box.width < area.x + area.width);
+            const off = box.x + box.width / 2 - middle;
+            console.log("count off the middle", off);
+            assert.ok(Math.abs(off) <= 8, `${String(off)} off the middle`);
           }
         };
         await inView();
