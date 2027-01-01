@@ -8,7 +8,8 @@
  * it is read in; one deleted and saved again is read last.
  *
  * A camp of several summers is more than the object's memory holds at once, so a read gives it in pieces,
- * each from one query and all at one revision: a save in between, and the page starts again.
+ * each from one query and all at one revision: a save in between, and the page starts again. Only the
+ * families' rows are in pieces: every season and week comes whole with the first (docs/adr/0036).
  */
 import {
   changedSince,

@@ -49,8 +49,13 @@ camp's program "keeps the records and checks what is saved". Cloudflare's free p
 - A camp of several summers is more than the object's memory holds at once, so a read gives it in pieces of
   about 4 MB, all at one revision; the page joins them, and starts again if someone saved in between. Chosen
   over refusing saves past what opens in one piece, which would have stopped a large camp within a few
-  summers. The browser still holds the whole camp. A save takes 16 MB, and goes to the object as bytes (one
-  call takes 32 MiB). Whether this fits Cloudflare's 128 MB and the free plan's processor time is still to be
+  summers. Only the families' rows are in pieces: every season and built week comes whole with the first,
+  about 0.3 MB a summer, so a camp can still save more than can be opened. Measured in review on a computer
+  with the heap held to 120 MB: 100 summers of weeks (25 MB) opened, 150 ran out. The browser still holds
+  the whole camp. A save takes 16 MB, and goes to the object as bytes (one call takes 32 MiB); the page
+  measures a save first, so one too big is refused in words before it is sent. The largest single action
+  measured is an Import, 5.3 MB: if the rehearsal shows memory errors, the limit can come down toward 12 MB,
+  which still takes a whole summer. Whether this fits Cloudflare's 128 MB and the free plan's processor time is still to be
   seen online: `npm run camp:measure` measures a computer's.
 - `/records/` and `/setup/` keep their own tables and their own checks. Until the two are made one, the same
   week can be kept twice, so no real camp may use this before then.

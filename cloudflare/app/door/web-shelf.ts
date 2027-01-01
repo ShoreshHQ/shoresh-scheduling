@@ -21,10 +21,13 @@
  */
 import {
   BUNDLED_KINDS,
+  bytesIn,
   KEPT_FORMAT,
+  MOST_SAVE_BYTES,
+  MOST_STORED,
   type CampSave
 } from "../../../screens/records/kept-camp.ts";
-import type { Failure } from "../../../screens/records/failure.ts";
+import { refused, type Failure } from "../../../screens/records/failure.ts";
 import type { KeptCamp } from "../../../screens/records/setup-in-memory.ts";
 import {
   anything,
@@ -36,7 +39,7 @@ import {
   whole,
   yes
 } from "../../../screens/records/shape.ts";
-import { NO_ANSWER } from "../../../screens/records/not-sent.ts";
+import { dayLimitSays, NO_ANSWER } from "../../../screens/records/not-sent.ts";
 import { asking, type Send } from "../../../screens/records/web.ts";
 import { ABOUT_THE_PERSON } from "../../../screens/week/failures.ts";
 import {
@@ -107,16 +110,11 @@ export const FILE_TOO_BIG =
 export const ITEM_TOO_BIG =
   "One part of that change is too big to keep, so nothing was changed.";
 
-/** The free account's day ends at midnight UTC: said in the person's own time. */
-export function dayLimitSays(now: number): string {
-  const day = 86_400_000;
-  const again = new Date((Math.floor(now / day) + 1) * day);
-  const at = again.toLocaleTimeString([], {
-    hour: "numeric",
-    minute: "2-digit"
-  });
-  return `Your camp has reached today's limit on Cloudflare's free account, so nothing was changed. It works again at ${at}.`;
-}
+/** Said of a save too big to take, and of a camp that won't stand still long enough to be opened. */
+export const TOO_MUCH_AT_ONCE =
+  "That's more than can be saved at once, so nothing was changed.";
+export const CHANGING_NOW =
+  "Your camp is being changed right now. Reload the page.";
 
 export const PUT_BACK =
   "Your camp was put back to an earlier time, so nothing was changed. Reload the page to see it.";
@@ -224,7 +222,7 @@ function whyNot(failure: Failure, sent: CampSave["rows"] = []): FromServer {
     const item = at === undefined ? undefined : sent[Number(at)];
     return refusalFromServer(
       item === undefined
-        ? "That's more than can be saved at once, so nothing was changed."
+        ? TOO_MUCH_AT_ONCE
         : item.kind === "importFiles"
           ? FILE_TOO_BIG
           : ITEM_TOO_BIG
@@ -237,6 +235,16 @@ function whyNot(failure: Failure, sent: CampSave["rows"] = []): FromServer {
   return aboutThem === undefined
     ? thrown(failure)
     : refusalFromServer(aboutThem);
+}
+
+/** Why a camp couldn't be opened: the person saved nothing, so nothing is said of that. */
+function whyNotOpened(failure: Failure): FromServer {
+  if (failure.kind === "changedSince") {
+    return changedFromServer(CHANGING_NOW);
+  }
+  return failure.kind === "refused" && failure.problem.says === "dayLimit"
+    ? refusalFromServer(dayLimitSays(Date.now(), true))
+    : whyNot(failure);
 }
 
 type Reply = Awaited<ReturnType<ReturnType<typeof asking>>>;
@@ -271,7 +279,7 @@ export async function openWebShelf(
   };
 
   /** The camp as it is there now; throws what the screen then says. */
-  const readCamp = (reply: Reply) => {
+  const readCamp = (reply: Reply, no = whyNot) => {
     if ("failure" in reply) {
       if (
         reply.failure.kind === "refused" &&
@@ -281,7 +289,7 @@ export async function openWebShelf(
       }
       // A no says why. No answer at all is the connection's, which the page says itself.
       if (reply.failure.kind !== "noAnswer") {
-        throw whyNot(reply.failure);
+        throw no(reply.failure);
       }
       throw new Error("the camp didn't come");
     }
@@ -374,7 +382,7 @@ export async function openWebShelf(
       reply = await ask("camp/read", asked);
     }
   };
-  const opening = readCamp(await readWhole());
+  const opening = readCamp(await readWhole(), whyNotOpened);
   const first = take(opening);
 
   /** A save got no answer, and the camp hasn't been read since. */
@@ -513,6 +521,13 @@ export async function openWebShelf(
       camp: part === null ? null : changeOf(held, part),
       rows: sent
     };
+    // Measured here first: far over the limit, the server's no can be lost on the way, and the person
+    // would be told it can't be known whether this was saved.
+    const big = sent.findIndex((one) => bytesIn(one) > MOST_STORED);
+    if (big >= 0 || bytesIn(body) > MOST_SAVE_BYTES) {
+      const where = big >= 0 ? { field: `rows[${String(big)}]` } : {};
+      throw whyNot(refused("requestTooBig", where).failure, sent);
+    }
     const answer = await sendSave(body);
     const done = "failure" in answer ? null : readAs(saved, answer.answered);
     if (done === null || "failure" in done) {

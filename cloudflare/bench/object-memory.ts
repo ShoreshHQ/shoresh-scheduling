@@ -11,7 +11,7 @@ import { getHeapStatistics } from "node:v8";
 import { campSave, type CampToRead } from "../../screens/records/kept-camp.ts";
 import { readAs } from "../../screens/records/shape.ts";
 import { printOf } from "../../screens/records/setup-store.ts";
-import { MOST_SAVE_BYTES } from "../src/requests/records-door.ts";
+import { MOST_SAVE_BYTES } from "../../screens/records/kept-camp.ts";
 import { WholeCampRows } from "../src/storage/kept-camp.ts";
 import { migrate } from "../src/storage/migrations.ts";
 import { summer, wholeRows, wholeSave } from "./big-camp.ts";

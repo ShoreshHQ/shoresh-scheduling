@@ -11,11 +11,6 @@ import { statusOf } from "./status.ts";
  * (docs/conversion/cloudflare.md).
  */
 export const MOST_BYTES = 2 * 1024 * 1024;
-/**
- * The save's own: a 600-camper, 8-week camp with everything assigned and final is about 10 MB in one save
- * (bench/kept-camp.ts). Under the 32 MiB one call to the camp's object takes.
- */
-export const MOST_SAVE_BYTES = 16 * 1024 * 1024;
 
 /** How a reply opens says what it is: camp.ts writes it, `kind` first. */
 function statusOfReply(reply: string | ArrayBuffer): number {

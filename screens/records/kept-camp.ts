@@ -61,6 +61,13 @@ export const BUNDLED_KINDS: readonly KeptRowKind[] = ["camperChoices", "seats"];
  */
 export const MOST_STORED = 1_500_000;
 
+/**
+ * The most one save of the camp may come to, which the page looks at before it sends one and the Worker
+ * holds to as it arrives. A 600-camper, 8-week camp with everything assigned and final is about 10 MB in
+ * one save (cloudflare/bench/kept-camp.ts). Under the 32 MiB one call to the camp's object takes.
+ */
+export const MOST_SAVE_BYTES = 16 * 1024 * 1024;
+
 export const bytesIn = (value: unknown): number =>
   new TextEncoder().encode(JSON.stringify(value)).length;
 

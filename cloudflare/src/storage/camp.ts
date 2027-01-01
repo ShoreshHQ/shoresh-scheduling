@@ -206,6 +206,9 @@ export class Camp extends DurableObject {
     try {
       return changeList(this.#storage.sql, change);
     } catch (error) {
+      if (isPastTheDay(error)) {
+        throw error;
+      }
       logFailure("The camp's list of people could not be changed", error);
       return null;
     }

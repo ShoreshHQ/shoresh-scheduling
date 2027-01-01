@@ -20,7 +20,8 @@ import {
 } from "../access/people.ts";
 import { goBack, type Back } from "./go-back.ts";
 import { changePeople } from "./people.ts";
-import { answerRecords, MOST_SAVE_BYTES, pastTheDay } from "./records-door.ts";
+import { answerRecords, pastTheDay } from "./records-door.ts";
+import { MOST_SAVE_BYTES } from "../../../screens/records/kept-camp.ts";
 import { answer, refusal, refusalInWords, unexplained } from "./replies.ts";
 import { rightsOf, type Action } from "../access/roles.ts";
 import { settingsOf, type Env } from "../settings.ts";

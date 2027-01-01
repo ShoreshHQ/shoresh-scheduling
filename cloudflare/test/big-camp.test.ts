@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import type { KeptCampRow } from "../../screens/records/kept-camp.ts";
 import type { KeptCamp } from "../../screens/records/setup-in-memory.ts";
+import { dayLimitSays } from "../../screens/records/not-sent.ts";
 import type { Send } from "../../screens/records/web.ts";
 import type { FromServer } from "../app/door/shared/errors.ts";
 import type { Shelf } from "../app/door/shared/shelf.ts";
@@ -108,6 +109,12 @@ describe("a large camp", () => {
         .filter(({ kind }) => kind === "campers")
         .map(({ id }) => id);
     assert.deepEqual(campers(rowsOf(shelf)), campers(all));
+    // So is every row, whichever piece it came in.
+    const inOrder = (rows: unknown[]): string =>
+      (rows as { kind: string; id: string }[])
+        .map(({ kind, id }) => `${kind} ${id}`)
+        .join("\n");
+    assert.ok(inOrder(rowsOf(shelf)) === inOrder(all), "out of order");
 
     const added: KeptCampRow = {
       format: 1,
@@ -120,6 +127,10 @@ describe("a large camp", () => {
       saved(local, { from, saveId: "meanwhile", camp: null, rows: [added] });
     const again = await open(send);
     assert.deepEqual(byKey(rowsOf(again)), byKey([...all, ...asHeld([added])]));
+    // The page still open takes it in whole too, when the person comes back to it.
+    assert.equal(await shelf.look?.(), true);
+    const theirs = await shelf.readAgain?.();
+    assert.equal(theirs?.had?.rows.length, all.length + 1);
   });
 
   it("Import, Assign, Finalize and Clear each write few rows of the day's 100,000", async () => {
@@ -174,17 +185,60 @@ describe("a large camp", () => {
     );
     assert.equal((await open(local.send)).had, null);
   });
+
+  it("a save the server could not take is refused before it is sent", async () => {
+    const local = place.camp();
+    let sent = 0;
+    const shelf = await open((address, init) => {
+      sent += address.endsWith("/camp/save") ? 1 : 0;
+      return local.send(address, init);
+    });
+    const files = (count: number, letters: number) => ({
+      camp: null,
+      isCampNew: false,
+      rows: Array.from({ length: count }, (_, n) => {
+        const id = `import-${String(n)}`;
+        return {
+          kind: "importFiles" as const,
+          id,
+          row: { id, text: "x".repeat(letters) }
+        };
+      }),
+      file: null,
+      all: () => []
+    });
+    const saying = (words: string) => (error: unknown) => {
+      assert.equal((error as FromServer).body.message, words);
+      return true;
+    };
+    // One file far past the whole of a save: still said of the file.
+    await assert.rejects(
+      shelf.keep(files(1, 17_000_000)),
+      saying(web.FILE_TOO_BIG)
+    );
+    // Each one fits; together they don't.
+    await assert.rejects(
+      shelf.keep(files(12, 1_400_000)),
+      saying(web.TOO_MUCH_AT_ONCE)
+    );
+    assert.equal(sent, 0);
+  });
 });
 
 describe("a day's limit on the free account", () => {
   /** Refused with the time it works again, whatever that is said in. */
-  const saysWhen = (error: unknown): boolean => {
-    assert.equal(
-      (error as FromServer).body.message,
-      web.dayLimitSays(Date.now())
-    );
-    return true;
-  };
+  const saying =
+    (isOnlyRead: boolean) =>
+    (error: unknown): boolean => {
+      assert.equal(
+        (error as FromServer).body.message,
+        dayLimitSays(Date.now(), isOnlyRead)
+      );
+      return true;
+    };
+  /** Of a save, and of the camp only being opened. */
+  const saysWhen = saying(false);
+  const saysWhenOpening = saying(true);
   const aRow = {
     camp: null,
     isCampNew: false,
@@ -201,7 +255,10 @@ describe("a day's limit on the free account", () => {
       hour: "numeric",
       minute: "2-digit"
     });
-    assert.ok(web.dayLimitSays(at).includes(midnight), web.dayLimitSays(at));
+    for (const isOnlyRead of [false, true]) {
+      const says = dayLimitSays(at, isOnlyRead);
+      assert.ok(says.includes(midnight), says);
+    }
   });
 
   it("a save past the rows written a day says when it works again, and nothing is changed", async () => {
@@ -226,12 +283,34 @@ describe("a day's limit on the free account", () => {
             "x-local-cut": "day-limit"
           }
         });
-    await assert.rejects(open(spent({})), saysWhen);
+    await assert.rejects(open(spent({})), saysWhenOpening);
     // Anyone but the owner is looked up in the camp's own list first.
     const { access } = place.server();
     await assert.rejects(
       open(spent({ "cf-access-jwt-assertion": access.signIn(SCHEDULER, 60) })),
-      saysWhen
+      saysWhenOpening
+    );
+  });
+
+  it("the camp's list of people says so too, read or changed", async () => {
+    const local = place.camp();
+    const { url } = place.server();
+    /** What the owner is answered: the status, and which no. */
+    const ask = async (address: string, body?: object): Promise<unknown> => {
+      const response = await local.send(`${url}/${address}`, {
+        headers: { "content-type": "application/json", origin: url },
+        ...(body && { method: "POST", body: JSON.stringify(body) })
+      });
+      const { failure } = (await response.json()) as Saved;
+      return [response.status, failure?.problem?.says];
+    };
+    await local.fail("rows-read");
+    assert.deepEqual(await ask("people"), [429, "dayLimit"]);
+    await local.fail(null);
+    await local.fail("rows-written");
+    assert.deepEqual(
+      await ask("people/add", { email: SCHEDULER, role: "scheduler" }),
+      [429, "dayLimit"]
     );
   });
 
@@ -240,7 +319,34 @@ describe("a day's limit on the free account", () => {
       open(() =>
         Promise.resolve(new Response("error code: 1027", { status: 429 }))
       ),
-      saysWhen
+      saysWhenOpening
     );
+  });
+
+  it("a camp saved between its pieces every time it is opened asks for a reload", async () => {
+    const local = place.camp();
+    let from = await saved(local, wholeSave(0, one));
+    let saves = 0;
+    await assert.rejects(
+      open(async (address, init) => {
+        const response = await local.send(address, init);
+        const { next } = JSON.parse(init.body as string) as { next?: object };
+        // After the first piece of each try.
+        if (next === undefined) {
+          from = await saved(local, {
+            from,
+            saveId: `meanwhile-${String(++saves)}`,
+            camp: null,
+            rows: []
+          });
+        }
+        return response;
+      }),
+      (error) => {
+        assert.equal((error as FromServer).body.message, web.CHANGING_NOW);
+        return true;
+      }
+    );
+    assert.equal(saves, 3);
   });
 });

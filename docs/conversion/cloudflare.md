@@ -373,8 +373,9 @@ own object, one object for a camp.
 - The tables are `keptCamp`, `keptSeason`, `keptWeek` and `keptRow` (`src/storage/kept-camp.ts`). Seats and
   campers' choices are stored a run at a time, so a 600-camper camp's Assign of 3,000 seats writes a few
   rows. No stored row passes 1.5 MB, under the 8 MB Cloudflare says it stores (2 MB before). A save is at
-  most 16 MB (`MOST_SAVE_BYTES`), a read request 2 MB (`MOST_BYTES`), counted as it arrives
-  (`src/requests/records-door.ts`). A 616-camper, 8-week camp is about 10 MB in one save.
+  most 16 MB (`MOST_SAVE_BYTES`), a read request 2 MB (`MOST_BYTES`, `src/requests/records-door.ts`),
+  counted as it arrives; the page measures a save first and says in words what is too big. A 616-camper,
+  8-week camp is about 10 MB in one save.
 - **Who may:** `seeCamp` to read and `changeCamp` to save, as routes in `src/requests/requests.ts` like
   every other address, so nothing reaches the camp's object before the sign-in, the person and their role
   are checked. The Worker tells the object who is saving, from the checked sign-in; only the saver's email is

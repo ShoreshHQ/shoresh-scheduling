@@ -10,7 +10,7 @@ import type { LocalCamp } from "../local/camp.ts";
 import { benchCamp } from "../local/made-up.ts";
 import { workerdsOf } from "../local/processes.ts";
 import { OWNER, SCHEDULER } from "../local/server.ts";
-import { MOST_SAVE_BYTES } from "../src/requests/records-door.ts";
+import { MOST_SAVE_BYTES } from "../../screens/records/kept-camp.ts";
 import { startPlace, type Place } from "./place.ts";
 
 let place: Place;

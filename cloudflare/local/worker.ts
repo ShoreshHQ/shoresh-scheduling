@@ -23,7 +23,7 @@ import {
 import { WholeCampRows } from "../src/storage/kept-camp.ts";
 import { migrate } from "../src/storage/migrations.ts";
 import type { Listed, Person } from "../src/access/people.ts";
-import type { Change } from "../src/storage/people.ts";
+import type { Change, Changed } from "../src/storage/people.ts";
 import { answering, ROUTES } from "../src/requests/requests.ts";
 import type { Env } from "../src/settings.ts";
 import type {
@@ -84,6 +84,31 @@ class LocalCamp extends Camp {
       return await super.saveWhole(sent, person);
     } finally {
       storage.transactionSync = real;
+    }
+  }
+
+  override people(): Listed[] | null {
+    return this.#spentOn("rows-read", () => super.people());
+  }
+
+  override changePeople(change: Change): Changed | null {
+    return this.#spentOn("rows-written", () => super.changePeople(change));
+  }
+
+  /** Does `work` with every statement refused as past the day, when the camp is to fail `how`. */
+  #spentOn<T>(how: Failing, work: () => T): T {
+    const { sql } = this.ctx.storage;
+    if (!fails(this.ctx.storage, how)) {
+      return work();
+    }
+    const real = sql.exec.bind(sql);
+    sql.exec = () => {
+      throw new Error(PAST_THE_DAY);
+    };
+    try {
+      return work();
+    } finally {
+      sql.exec = real;
     }
   }
 

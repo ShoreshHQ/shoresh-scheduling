@@ -2,7 +2,13 @@
  * How a browser reaches the camp's own Worker: posts to one of its addresses, and what comes back.
  */
 import { refused, type Failure } from "./failure.ts";
-import { failureIn, isFields, isSentToSignIn, NO_ANSWER } from "./not-sent.ts";
+import {
+  failureIn,
+  isFields,
+  isOutOfRequests,
+  isSentToSignIn,
+  NO_ANSWER
+} from "./not-sent.ts";
 
 /** The browser's own `fetch`, or a test's. */
 export type Send = (url: string, init: RequestInit) => Promise<Response>;
@@ -31,8 +37,7 @@ export function asking(base: string, send: Send = browserSends) {
         return refused("signInNeeded");
       }
       const said = await response.text();
-      // Cloudflare's own page once the free account's requests for the day are used up.
-      if (/^\s*error code: 1027\b/.test(said)) {
+      if (isOutOfRequests(said)) {
         return refused("dayLimit");
       }
       reply = JSON.parse(said);
