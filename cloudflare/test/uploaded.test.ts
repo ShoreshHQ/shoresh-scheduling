@@ -256,7 +256,7 @@ describe("the Worker that would be uploaded", () => {
     assert.equal(door.status, 404);
   });
 
-  it("keeps everything in the one object called camp, whatever a request says", async () => {
+  it("reaches the camp's object and its ways back alone, whatever a request says", async () => {
     for (const [query, header] of [
       ["", {}],
       ["?camp=other", {}],
@@ -271,9 +271,13 @@ describe("the Worker that would be uploaded", () => {
       assert.match(got.text, /"revision":0/);
     }
     const objects = await worker.getDurableObjectNamespace("CAMP");
-    assert.deepEqual(await worker.listDurableObjectIds("Camp"), [
-      objects.idFromName("camp").toString()
-    ]);
+    // The second holds the ways back from a restore, and is asked as the camp starts (storage/camp.ts).
+    assert.deepEqual(
+      (await worker.listDurableObjectIds("Camp")).toSorted(),
+      ["camp", "way-back"]
+        .map((name) => objects.idFromName(name).toString())
+        .toSorted()
+    );
   });
 
   it("refuses everyone else, and a sign-in Access didn't make", async () => {
