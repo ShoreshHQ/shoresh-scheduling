@@ -17,7 +17,7 @@ import {
   openCamp
 } from "./app-doors.ts";
 import { campWithTimes } from "../app/camps.ts";
-import type { CampInTab } from "../app/door/camp.ts";
+import type { CampInTab } from "../app/door/shared/camp.ts";
 import { replyTo } from "./engine.ts";
 
 const MEDIUM = fileOf(campWithTimes("medium"));

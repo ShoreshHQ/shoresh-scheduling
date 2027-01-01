@@ -4,7 +4,7 @@
  * it in that file's place, so the screen is unchanged.
  */
 import { CoreNotStarted } from "../../../screens/week/open-week.ts";
-import { thrown } from "../door/errors.ts";
+import { thrown } from "../door/shared/errors.ts";
 import { core } from "./core.ts";
 import { requestFor, weekIn } from "./request.ts";
 

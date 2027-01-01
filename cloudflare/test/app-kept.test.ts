@@ -1,12 +1,12 @@
 /**
- * How the tab keeps a camp (door/kept.ts): an answer comes only once what it says is written, a write
+ * How the tab keeps a camp (door/shared/kept.ts): an answer comes only once what it says is written, a write
  * that fails takes everything after it along, and the camp's own file is never kept again.
  */
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
 import { asFile, campWithTimes, type Camp } from "../app/camps.ts";
-import type { KeptRow } from "../app/door/kept.ts";
-import type { Save, Shelf } from "../app/door/shelf.ts";
+import type { KeptRow } from "../app/door/shared/kept.ts";
+import type { Save, Shelf } from "../app/door/shared/shelf.ts";
 import {
   answerWith,
   ask,

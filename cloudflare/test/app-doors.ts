@@ -8,10 +8,10 @@ import { registerHooks } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { asFile, withElectivesOpen, type Camp } from "../app/camps.ts";
-import type { CampInTab } from "../app/door/camp.ts";
-import type { KeptRow } from "../app/door/kept.ts";
-import type { Shelf } from "../app/door/shelf.ts";
-import { nameOf } from "../app/door/tab.ts";
+import type { CampInTab } from "../app/door/shared/camp.ts";
+import type { KeptRow } from "../app/door/shared/kept.ts";
+import type { Shelf } from "../app/door/shared/shelf.ts";
+import { nameOf } from "../app/door/shared/tab.ts";
 import { replyTo } from "./engine.ts";
 
 export { withElectivesOpen };
@@ -56,17 +56,17 @@ registerHooks({
       : next(url, context)
 });
 const { answerWith, apexCall, isAnswered } =
-  await import("../app/door/calls.ts");
-const door = await import("../app/door/camp.ts");
+  await import("../app/door/shared/calls.ts");
+const door = await import("../app/door/shared/camp.ts");
 /** Said where a test means the season the screens open on. */
 export const OPEN_SEASON = door.OPEN_SEASON;
 const { doorOver, FAMILIES } = await import("../app/door/door.ts");
-const { hereIn } = await import("../app/door/here.ts");
+const { hereIn } = await import("../app/door/shared/here.ts");
 const { rootsSeats } = await import("../app/door/seat-counts.ts");
 const { learned } = await import("../app/door/learned.ts");
 const { FILES } = await import("../app/door/table.ts");
 /**
- * The shelf (door/shelf.ts) as a test's tab has it: one text. It holds each save to its word, that what
+ * The shelf (door/shared/shelf.ts) as a test's tab has it: one text. It holds each save to its word, that what
  * it gives makes all there is; the browser's own is walked in app/test/shelf-walk.test.ts.
  */
 function shelfIn(storage: Storage, where: string): Shelf {

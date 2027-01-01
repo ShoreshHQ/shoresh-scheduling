@@ -14,10 +14,11 @@ own. `trial/wrangler.jsonc` still gives out the trial; putting this there is a s
 
 What Salesforce would supply, and who does here:
 
-- **Apex calls:** `door/`, one file per family of calls. `door/table.ts` says which file is whose. To
-  answer a call, add it to its file. One not answered yet says "That isn't here yet.", and its name is in
+- **Apex calls:** `door/`, one file per family of calls, at its top. `door/table.ts` says which file is whose. To
+  answer a call, add it to its file. What those files use is in `door/`'s folders, one per feature, and
+  `door/shared/`; the elective seats' own files are still at the top. One not answered yet says "That isn't here yet.", and its name is in
   the console.
-- **The camp:** `door/camp.ts` keeps it in the tab, in the store every camp uses
+- **The camp:** `door/shared/camp.ts` keeps it in the tab, in the store every camp uses
   (`../../screens/records/camp-in-browser.ts`), which has every rule and refusal. A visitor's camps are the size of
   real ones, about 150 and 300 campers a week for 8 weeks: a short table each (`camps/small.ts`,
   `camps/medium.ts`), with campers per bunk and the number of weeks at the top of `camps/made-up.ts`. The tests'
@@ -26,13 +27,13 @@ What Salesforce would supply, and who does here:
   addresses with the tests' camps (one of them has two programs, and is never offered or put online), which every
   walk opens unless it asks for `BUILT`. `npm run app:online` writes only a visitor's, at the root of its own address
   (`trial/built-app`); every build's files are in the folder `v/<build>/`, named for what they are. An online update's upload also holds the build live now, kept from the last upload and checked by its name (`keep-last.ts`; `skills/put-trial-online`). A week no one has built is laid down from setup each
-  time it is opened (`door/start-week.ts`), and what has no room is said.
-- **Where the tab keeps it:** `door/kept.ts` and, in the browser's IndexedDB, `door/shelf.ts`: "What the browser keeps",
+  time it is opened (`door/shared/start-week.ts`), and what has no room is said.
+- **Where the tab keeps it:** `door/shared/kept.ts` and, in the browser's IndexedDB, `door/shared/shelf.ts`: "What the browser keeps",
   below.
-- **Seasons:** `door/seasons.ts` (the camp, and a new season), `door/season-copy.ts` and `door/season-contents.ts`
+- **Seasons:** `door/setup/seasons.ts` (the camp, and a new season), `door/setup/season-copy.ts` and `door/import/season-contents.ts`
   (what deleting one takes with it). An archived season takes no
   change, whoever asks: `camp.ts` refuses it.
-- **Setup:** the `door/setup*.ts` files. A screen's row becomes the store's in `door/fields.ts`, both ways.
+- **Setup:** `door/setup.ts` and `door/setup/`. A screen's row becomes the store's in `door/shared/fields.ts`, both ways.
 - **`lightning-*`:** `lwc/lightning/`, each held to Salesforce's reference by `test/stand-ins.test.ts`,
   which also fails when a screen uses one, or an attribute of one, that isn't made.
 - **Salesforce's small modules:** `lwc/salesforce/`. Pop-up messages are shown by `page/toast.ts`.
@@ -69,7 +70,7 @@ files, and stops the build at a notice or a library it has no licence for.
 
 ## Answering a family's calls
 
-A family's answers go in its own files in `door/`. A shared one (`camp.ts`, `kept.ts`, `here.ts`) changes only for
+A family's answers go in its own files in `door/`. A shared one (`shared/camp.ts`, `shared/kept.ts`, `shared/here.ts`) changes only for
 what no family can do alone: something that must be kept in the same step as the camp, or that every family must
 be held to. Versions and hand edits each had one. Say it in the PR, with who else reads it.
 
@@ -80,12 +81,12 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
 - **Change setup** with `camp.changeSetup`: it is given setup as it is when its turn comes and answers with the
   rows to change, so nothing is saved over a change it didn't see.
 - **Keep rows of your family's own** with `camp.keep`, all or none, and read them back with `camp.kept`. Each kind
-  is a line in `door/kept-kinds.ts` with its shape, and a row that isn't of it is refused as it is kept, so say in
+  is a line in `door/shared/kept-kinds.ts` with its shape, and a row that isn't of it is refused as it is kept, so say in
   today's words first what a person can get wrong (a note too long).
 - **What starts out in a camp** is in its file, `{camp, rows}`: the medium camp's campers and their choices are
   rows there (`camps/made-up.ts`), beneath whatever the tab has kept since.
 - **What goes with what:** a row that is nothing without another (a camper's choices without the camper) says so in
-  `GOES_WITH` (`door/kept-kinds.ts`), and goes when that is deleted from setup, with what goes with it in turn.
+  `GOES_WITH` (`door/shared/kept-kinds.ts`), and goes when that is deleted from setup, with what goes with it in turn.
 - **A save that waits for the core** (`camp.askCoreRaw`) looks at `camp.saves()` before and after, and starts again if
   anything was kept meanwhile (`door/linked-choices.ts`, `saveRun` in `door/seat-checks.ts`).
 - **Asking the core:** `camp.askCore(request)` gives its answer and throws what it refused, in its words;
@@ -99,7 +100,7 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
 - **An answer waits until it is written.** The door does that for every call (`camp.whole`), so a family keeps with
   `camp.keep` and returns. When the browser can't write it, that call, and any other that read or kept on top of it,
   is refused, and the camp is again as it was last written.
-- **A schedule holds only its own facts** (`door/schedules.ts`), and is refused with any other. What else a family
+- **A schedule holds only its own facts** (`door/shared/schedules.ts`), and is refused with any other. What else a family
   knows of one (when a version was saved, who published it) is a row of that family's own kind under the
   schedule's id: all kept under it goes when its season, program or week is deleted.
 - **The generated week isn't a kept schedule.** It lives in `camp.records`, which `GeneratedScheduleController.saveWeek`
@@ -153,10 +154,10 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
 - **Give your part** of the three answers made of several families' facts (`seasonSetup`, `weekInputs`,
   `roots`) under `parts`. Two families giving the same fact stops the call.
 - **The rows** a small camp becomes are stated in `../test/app-rows.test.ts`: add yours there.
-- **Camp words** (`door/camp-words.ts`, `door/settings.ts`): saved in the camp's setup, as any change to it, with
+- **Camp words** (`door/shared/camp-words.ts`, `door/settings.ts`): saved in the camp's setup, as any change to it, with
   the core (`campWordsSave`) saying what each word becomes and refusing in Salesforce's sentences. Every screen
   and every sentence reads them at once, and they stay across a reload.
-- **Imports** (`door/import*.ts`): a list a setup screen read is saved whole or not at all, with what Undo needs
+- **Imports** (`door/imports.ts`, `door/import/`): a list a setup screen read is saved whole or not at all, with what Undo needs
   and the answers given, in one `changeSetup`. A save and its Undo each work on a `Draft` of setup
   (`setup-draft.ts`) and hand over what differs. **A new kind of row** is an entry in `import-kinds.ts` (its fields
   and links, whether a list may change it, how Undo takes it away) and a place in `LIST_ORDER`. A list's
@@ -166,7 +167,7 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
   set time ended comes back with it, and a rain plan made outdoors since. Each season has a last import of its
   own; a season's copy is its first (`season-copy.ts`), and its Undo takes away all that wasn't changed. Undo keeps
   a special day a person saved the schedule of, and names what it uses ("Swim (Week 1 Friday uses it)").
-- **A whole setup and last year's weeks** (`door/import-setup.ts`): worked out before its turn, since what a guess
+- **A whole setup and last year's weeks** (`door/import/import-setup.ts`): worked out before its turn, since what a guess
   was is the core's to say, and saved only if the camp is still exactly what the review read. Each list of the
   plan is an entry in `SAVED`; a week's day with its own time blocks is a special day (`import-special-days.ts`),
   and Roots offers to set up what a week names and the season hasn't (`import-noted.ts`). Last year's weeks are
@@ -193,7 +194,7 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
   person who chose it, with nothing saved. `build.ts` puts this into `c/importEngine`. Unpacking
   takes Chrome or Edge 103, Firefox 113 or Safari 16.4 (MDN); an older browser says so, and still reads a .csv.
   **Not tried:** an .xls that Excel itself saved; those tested are SheetJS's and our own.
-- **Campers' choices** (`door/choices-*.ts`): the screen reads the sheet and asks; the door checks what it sends and
+- **Campers' choices** (`door/choices/`): the screen reads the sheet and asks; the door checks what it sends and
   keeps the campers, the seats they are for and their choices in one `changeSetup`, all or none. `choices-sheet.ts`
   is what the screen may send, `choices-place.ts` the set, week and schedule it is for, `choices-match.ts` which
   camper each row is (never guessed: two of one name are asked about), `choices-names.ts` the activities named, and
@@ -201,7 +202,7 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
   never a camper's name. As in today's app, there is no Undo. **Difference:** when two of the season's activities
   read the same ("Arts & Crafts", "arts and crafts"), today's app refuses a choice of the first as no longer in the
   season; here it is taken.
-- **What Shoresh learned** (`door/learned*.ts`): the answers are rows of the kind `learned`, their history rows of
+- **What Shoresh learned** (`door/learned.ts`, `door/learned/`): the answers are rows of the kind `learned`, their history rows of
   `learnedEvents` (`learned-book.ts`, which makes both: `answerRow`, `keptAnswer`). An import that learns an
   answer keeps a `learned` row, never edits one (a different answer replaces the record, repo ADR 0021); one it
   only guessed has `guess` set to `"<record id>|<field>"` and its answer is the value it kept (`SetupGuessValues`).
@@ -219,7 +220,7 @@ week opens: Generate keeps out of it, and a change by hand or Apply to other wee
 - **What:** the camp once anything in it is changed, and the rows added, changed or deleted here. The rows the camp's
   file starts with aren't kept again. A print of that file is: when the site has another file later, what was kept
   over the old one isn't used, and the page says so once.
-- **How long: a day from when it was chosen, in every browser** (Greg, 2026-12-25; `door/tab.ts`, walked in
+- **How long: a day from when it was chosen, in every browser** (Greg, 2026-12-25; `door/shared/tab.ts`, walked in
   `test/tab-walk.test.ts`), whether its tab is open, asleep or closed, and however much it is used. Then it is erased,
   and the first page says so once. A copied tab has the first one's day. A clock set back counts as no time gone by.
 - **Until then** it goes on through a reload, Back and Forward, sleep, a crash and other sites. Closing the tab doesn't
@@ -256,15 +257,15 @@ week opens: Generate keeps out of it, and a change by hand or Apply to other wee
 
 ## The preview's limit
 
-A season holds at most 10 weeks here (`PREVIEW_WEEKS` in `door/camp.ts`, checked in `saveSetup` before anything is kept), however weeks are added: one by one, saved together, filled in from the season's dates, in an import (`test/app-preview-limit.test.ts`), or by copying a season. Putting weeks back after a program's days change only moves weeks that are there (`door/setup-weeks.ts`), never adds one. The refusal is "The preview holds up to 10 weeks." and nothing is made. It is this copy's setting; the camp's records, the Worker and Salesforce have no limit.
+A season holds at most 10 weeks here (`PREVIEW_WEEKS` in `door/shared/camp.ts`, checked in `saveSetup` before anything is kept), however weeks are added: one by one, saved together, filled in from the season's dates, in an import (`test/app-preview-limit.test.ts`), or by copying a season. Putting weeks back after a program's days change only moves weeks that are there (`door/setup/setup-weeks.ts`), never adds one. The refusal is "The preview holds up to 10 weeks." and nothing is made. It is this copy's setting; the camp's records, the Worker and Salesforce have no limit.
 
 ## Buttons that still lead nowhere
 
 `npm run app:open-calls` lists every call a real screen makes that the door doesn't answer; those
 refuse "That isn't here yet." Run it for the list now (a count written here goes stale). Other sentences
 that end a button: "Set it up" on a Generated Schedule cell ("This copy can't set that up in Generated
-Schedule yet", `door/special-placing.ts`; Restore can bring such cells in), and fields the store has no place
-for ("can't keep all of that yet", `door/errors.ts`). A season with more than one program does open a Week (above;
+Schedule yet", `door/special/special-placing.ts`; Restore can bring such cells in), and fields the store has no place
+for ("can't keep all of that yet", `door/shared/errors.ts`). A season with more than one program does open a Week (above;
 walked in `app/test/two-programs-walk.test.ts`), but only the tests have such a camp: none is offered to a visitor.
 
 ## The engine's download and a save's minute

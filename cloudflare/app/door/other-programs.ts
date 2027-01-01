@@ -6,9 +6,9 @@ import {
   type OtherProgramUse
 } from "../../../screens/records/other-programs.ts";
 import type { SeasonSetup } from "../../../screens/records/setup.ts";
-import type { CampInTab } from "./camp.ts";
+import type { CampInTab } from "./shared/camp.ts";
 import { answerOf } from "./elective-core.ts";
-import type { Built } from "./here.ts";
+import type { Built } from "./shared/here.ts";
 
 /** Groups of other programs at a place, for one time block. */
 interface Use {

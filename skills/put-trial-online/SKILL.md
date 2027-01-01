@@ -241,7 +241,7 @@ target/live`, so a stale core can't be shipped), then `npm run app:online` in `c
      asked for yet, such as the reader of imported files; after a second update it is gone, and reloading fixes it. After a reload the camp is as it was: a camp is kept in its tab by the camp's own name, not
      by a build's address, and is used again while the camp's own file is unchanged. When a new version changes a
      made-up camp's file, the page says once "This camp was updated, so it's back to how it started." (a camp whose kept changes really can't be read says "Your changes in this tab couldn't be read, so this camp is back to how it started."). A reload keeps a camp, and
-     closing the tab erases nothing sooner: a camp is erased a day after it was chosen (`door/tab.ts`), and the
+     closing the tab erases nothing sooner: a camp is erased a day after it was chosen (`door/shared/tab.ts`), and the
      first page says so once. The camp is sealed and kept on the visitor's disk, and it is erased only when the
      preview is next opened in that browser: a camp whose tab was closed and whose preview is not opened again stays on
      the disk, unreadable without its key (which went with the tab), until then.
@@ -255,7 +255,7 @@ target/live`, so a stale core can't be shipped), then `npm run app:online` in `c
      4. From then on never roll back, or deploy an earlier commit, past the build of point 1.
         `wrangler rollback` goes back one upload; look at which build that holds first.
 
-     Where an earlier build can't be made to read it, raise `FORMAT` in `cloudflare/app/door/shelf.ts` as well: from
+     Where an earlier build can't be made to read it, raise `FORMAT` in `cloudflare/app/door/shared/shelf.ts` as well: from
      pull request 925 on, a page that meets a higher number says "Your camp didn't open. It was saved by a newer
      Shoresh. Reload to open it." and leaves the camp whole. Builds from before it don't look at the number.
 10. When Greg decides to retire the present trial, take `open-trial`'s two routes away (part E) after the

@@ -3,6 +3,7 @@
 // what became of it is said naming the first. Synthetic data only.
 import { createElement } from "lwc";
 import WeekEditor from "c/weekEditor";
+import addToManualBuild from "@salesforce/apex/ManualBuildController.addActivity";
 import { buildTerms } from "c/terms";
 import { nsRecord } from "test-support/namespace";
 import { flush } from "test-support/flush";
@@ -479,4 +480,42 @@ describe("CORE-6.40: leaving when asked", () => {
       expect(heard.held[heard.held.length - 1]).toBe(false);
     }
   );
+});
+
+// The online app's door answers so when the add was kept and couldn't be read back (CORE-6.25):
+// the activity is there, and its answer is what a read add answers.
+const addedUnshown = () =>
+  Promise.reject({
+    doneUnshown: true,
+    cause: new Error("The read failed."),
+    answer: ARCHERY
+  });
+
+describe("CORE-6.25: an add done but not read back is placed all the same", () => {
+  afterEach(() => {
+    while (document.body.firstChild) {
+      document.body.removeChild(document.body.firstChild);
+    }
+    jest.resetAllMocks();
+  });
+
+  it("Manual Build's add: placed in the cell, and Undo takes it off", async () => {
+    addToManualBuild.mockImplementation(addedUnshown);
+    const all = [...WITH_SWIM, { kind: "A", ...ARCHERY, gone: false }];
+    const saveRuns = jest.fn(() =>
+      Promise.resolve(saved(all, ["1,3,", "1,,"]))
+    );
+    const removeActivityWith = jest.fn(() => Promise.resolve(true));
+    const { element } = await render({ saveRuns, removeActivityWith });
+    await typeIn(element, "0-1", "Archery");
+    await flush();
+    expect(saveRuns).toHaveBeenCalledTimes(1);
+    expect(cellText(element, "0-1")).toBe("Archery");
+    q(element, '[data-id="undo"]').click();
+    await flush();
+    expect(removeActivityWith).toHaveBeenCalledWith({
+      scheduleId: "d1",
+      activityId: "a9"
+    });
+  });
 });

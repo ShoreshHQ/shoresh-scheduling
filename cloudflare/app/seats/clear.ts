@@ -6,7 +6,7 @@
 import clearElectives from "@salesforce/apex/ElectiveSeatsController.clearElectives";
 import clearPicture from "@salesforce/apex/ElectiveSeatsController.clearPicture";
 import type { LightningElement } from "lwc";
-import { failed, saveFailed } from "c/errors";
+import { doneButUnshown, failed, saveFailed } from "c/errors";
 import { savingNow } from "c/savingNow";
 import { article, shortDate, type Terms } from "c/terms";
 import {
@@ -71,6 +71,7 @@ export const Clearing = (Base: new () => Screen) =>
         notDrawn: (error) => failed("Couldn't draw the season.", error),
         failed: (notDone, error, whether) =>
           saveFailed(notDone, error, { sent: true, whether }),
+        unshown: doneButUnshown,
         sends: (clear, { work, done, failed: why }) =>
           savingNow(this, clear, { work, done: () => done, failed: why }),
         changed: (panel) => {

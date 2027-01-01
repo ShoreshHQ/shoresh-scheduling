@@ -1,11 +1,11 @@
 /** How full an offering is, as the core counts it (Apex ElectiveSeatCounts, ELECT-4.1, 4.11), and Roots' seats. */
 import type { SeasonSetup } from "../../../screens/records/setup.ts";
 import type { ElectiveTime } from "../../../screens/seats/reading.ts";
-import type { CampInTab } from "./camp.ts";
+import type { CampInTab } from "./shared/camp.ts";
 import { answerOf, limitOf } from "./elective-core.ts";
-import type { Seat } from "./elective-rows.ts";
+import type { Seat } from "./shared/elective-rows.ts";
 import { runNow, runsOn } from "./elective-run.ts";
-import type { Here, Row } from "./here.ts";
+import type { Here, Row } from "./shared/here.ts";
 import { shownWeekOf } from "./weeks.ts";
 
 interface At {

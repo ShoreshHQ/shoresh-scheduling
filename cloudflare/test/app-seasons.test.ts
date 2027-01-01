@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
 import { asKept, campWithTimes } from "../app/camps.ts";
 import { trialCamps } from "../build/trial-camps.ts";
-import type { CampInTab } from "../app/door/camp.ts";
+import type { CampInTab } from "../app/door/shared/camp.ts";
 import type { KeptCamp } from "../../screens/records/setup-in-memory.ts";
 import {
   ask,

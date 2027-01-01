@@ -4,7 +4,7 @@ import saveSlots from "@salesforce/apex/GeneratedScheduleController.saveSlots";
 import setLocksOnServer from "@salesforce/apex/GeneratedScheduleController.setLocks";
 import addActivityOnServer from "@salesforce/apex/GeneratedScheduleController.addActivity";
 import removeAddedOnServer from "@salesforce/apex/AddedActivityController.removeFromGenerated";
-import { reasonOf } from "c/errors";
+import { answerIfDone, reasonOf } from "c/errors";
 import { notesText, readNotes } from "c/engine";
 import { LOCKED } from "c/scheduleViews";
 import { loadedOf, lockFor, locksOf, saveRequestOf } from "./build";
@@ -214,7 +214,7 @@ export async function saveEdits(loaded, edits, engineNotes) {
  * ManualBuildController's ActivityOption), or rejects with the server's reason.
  */
 export function addActivity({ scheduleId, name }) {
-  return addActivityOnServer({ scheduleId, name });
+  return addActivityOnServer({ scheduleId, name }).catch(answerIfDone);
 }
 
 /** Undo of "Add <name>": the activity taken off again while unused (LOCK-5.5); whether it was. */

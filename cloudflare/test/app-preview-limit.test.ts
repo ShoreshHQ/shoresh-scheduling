@@ -1,11 +1,11 @@
 /**
  * The preview holds up to 10 weeks in a season, whichever way weeks are added. It is this copy's own
- * setting (app/door/camp.ts): the camp's records and the real site have no limit.
+ * setting (app/door/shared/camp.ts): the camp's records and the real site have no limit.
  */
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
 import { campWithTimes } from "../app/camps.ts";
-import type { CampInTab } from "../app/door/camp.ts";
+import type { CampInTab } from "../app/door/shared/camp.ts";
 import {
   answerWith,
   ask,

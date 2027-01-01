@@ -2,7 +2,7 @@
 import type { Day } from "../../../screens/records/records.ts";
 import type { SeasonSetup } from "../../../screens/records/setup.ts";
 import type { RunView } from "../../../screens/seats/reading.ts";
-import type { CampInTab } from "./camp.ts";
+import type { CampInTab } from "./shared/camp.ts";
 import {
   closedIn,
   electiveTimes,
@@ -14,12 +14,16 @@ import type {
   ElectiveRun,
   LinkedChoice,
   Seat
-} from "./elective-rows.ts";
-import { refusalFromServer } from "./errors.ts";
-import { daysOf, type Built, type Here, type Row } from "./here.ts";
-import { linkedChoicesOf } from "./setup-rows.ts";
-import { carriedBy } from "./version-rows.ts";
-import { replacing, withSpecialDays, type Special } from "./week-specials.ts";
+} from "./shared/elective-rows.ts";
+import { refusalFromServer } from "./shared/errors.ts";
+import { daysOf, type Built, type Here, type Row } from "./shared/here.ts";
+import { linkedChoicesOf } from "./shared/setup-rows.ts";
+import { carriedBy } from "./shared/version-rows.ts";
+import {
+  replacing,
+  withSpecialDays,
+  type Special
+} from "./shared/week-specials.ts";
 
 export const FINAL = "Final";
 

@@ -63,6 +63,15 @@ function doorDone(error) {
 // Quoted names (a bunk, an activity) are the camp's own words and may hold anything.
 const QUOTED = /"[^"]*"|“[^”]*”/g;
 
+// Where the screen can go on from what the save answered, as if it had been read (CORE-6.25): the
+// online door sends that answer with a save it couldn't read back. Anything else is thrown on.
+export function answerIfDone(error) {
+  if (doorSaysDone(error) && error.answer !== undefined) {
+    return error.answer;
+  }
+  throw error;
+}
+
 /**
  * An import's save refused because someone else changed the setup since its review read it
  * (ImportSeen.CHANGED; CORE-6.29, CORE-6.33): the review is read again and shown as it is now.

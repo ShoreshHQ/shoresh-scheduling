@@ -7,6 +7,7 @@
  * drawn, once. Left meanwhile, by Cancel or for another week, the seats screen still says how it ended
  * (ELECT-5.12).
  */
+import { isDoneUnshown } from "../records/failure.ts";
 import type { OpenRun } from "./open-run.ts";
 import type { SaveTold } from "./saves.ts";
 import type { Named } from "./start-at.ts";
@@ -299,6 +300,20 @@ export function clearShown(
   };
 }
 
+/** What a Clear answers. */
+interface Went {
+  readonly campers: number;
+  readonly campersLeft?: number;
+}
+/** An answer that doesn't say what went is as none: it can't be told what was cleared (CORE-6.25). */
+function whatWent(answer: unknown): Went {
+  const { campers, campersLeft = 0 } = (answer ?? {}) as Partial<Went>;
+  if (typeof campers !== "number" || typeof campersLeft !== "number") {
+    throw new TypeError("The Clear's answer couldn't be read.");
+  }
+  return { campers, campersLeft };
+}
+
 /** Where the season is read and cleared. One that fails rejects. */
 export interface ClearPlace {
   readonly picture: (seasonId: string) => Promise<SeasonPicture>;
@@ -309,7 +324,7 @@ export interface ClearPlace {
     readonly weekId: string | null;
     readonly stamp: string;
     /** `campersLeft`: campers too many for one request; a further Clear takes them. */
-  }) => Promise<{ readonly campers: number; readonly campersLeft?: number }>;
+  }) => Promise<Went>;
 }
 export interface ClearPage {
   readonly words: () => SeatWords;
@@ -319,6 +334,8 @@ export interface ClearPage {
   readonly notDrawn: (error: unknown) => string;
   /** Why nothing was cleared, or that it can't be told (CORE-6.25). `whether`: what may have been done. */
   readonly failed: (notDone: string, error: unknown, whether: string) => string;
+  /** That it was done, and couldn't be shown. */
+  readonly unshown: (error: unknown) => string;
   readonly sends: <Answer>(
     clear: Promise<Answer>,
     told: SaveTold
@@ -422,20 +439,32 @@ export function seatClear(
 
     let isDone = false;
     let wasOpen = true;
-    /** The seats have gone: what is left is read. Another week's stay on screen. */
-    async function gone(campers: number): Promise<void> {
+    /** The seats have gone: the panel closes, and they are on screen no more. */
+    function takeAway(): void {
       isDone = true;
       wasOpen = panel !== null;
-      const also =
-        campers > 0 ? ` and ${counted(campers, words, "Camper")}` : "";
-      page.says(named(`${cleared}${also}.`));
       const wasHere = isHere();
       page.cleared(wasHere);
       close();
       if (wasHere) {
         open.closed();
       }
-      await open.read();
+    }
+    /** What is left is read. Another week's stay on screen. */
+    async function gone(campers: number): Promise<void> {
+      const also =
+        campers > 0 ? ` and ${counted(campers, words, "Camper")}` : "";
+      page.says(named(`${cleared}${also}.`));
+      takeAway();
+      await open.read(page.unshown);
+    }
+    /** Cleared, by the camp's word, with no word of how many. */
+    async function goneUnshown(error: unknown): Promise<void> {
+      const isElsewhere = !isHere();
+      const said = named(page.unshown(error));
+      takeAway();
+      await open.read(page.unshown);
+      page.problem({ words: said, isElsewhere });
     }
     async function stays(why: string): Promise<void> {
       wasOpen = panel !== null;
@@ -452,7 +481,9 @@ export function seatClear(
     change({ problem: null });
     try {
       const sent = page.sends(
-        place.clear({ seasonId: season.id, weekId, stamp: picture.stamp }),
+        place
+          .clear({ seasonId: season.id, weekId, stamp: picture.stamp })
+          .then(whatWent),
         {
           work: `clear seats ${season.id} ${String(weekId)}`,
           done: `${cleared}.`,
@@ -466,7 +497,8 @@ export function seatClear(
                 `Cleared ${grouped(campers)} of ${grouped(campers + campersLeft)} ${words.pIn("Camper")}. Press Clear again for the rest.`
               )
             : gone(campers),
-        (error: unknown) => stays(failed(error))
+        (error: unknown) =>
+          isDoneUnshown(error) ? goneUnshown(error) : stays(failed(error))
       );
     } finally {
       isSending = false;

@@ -285,6 +285,49 @@ describe("locks on the Generated Schedule screen", () => {
     expect(q(element, '[data-id="announce"]').textContent).toContain("Locked");
   });
 
+  it("CORE-6.25: a Lock the online app kept but couldn't show, read again, shows on its cell and is said once", async () => {
+    const element = await render(savedWeek());
+    await focusCell(element, "0-1");
+    // The door's answer: the schedule it would answer can only come from the read that failed.
+    setLocksOnServer.mockRejectedValue({
+      doneUnshown: true,
+      cause: new Error("The read failed.")
+    });
+    getInputs.mockResolvedValue(savedWeek([[",1,,", ",,,"]]));
+    const said = q(element, '[data-id="announce"]');
+    // Every write of the live line, the same words again too: a screen reader may read each.
+    const records = [];
+    const observer = new MutationObserver((some) => records.push(...some));
+    observer.observe(said, {
+      childList: true,
+      characterData: true,
+      characterDataOldValue: true,
+      subtree: true
+    });
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    await choose(element, "Lock Bunk 1 · Monday · Period 1");
+    await flush();
+    console.error.mockRestore();
+    records.push(...observer.takeRecords());
+    observer.disconnect();
+    // What a write wrote is what the next one of the same node found there.
+    const written = records.flatMap((record, i) => {
+      if (record.type === "childList") {
+        return [...record.addedNodes].map((node) => node.textContent);
+      }
+      const next = records
+        .slice(i + 1)
+        .find((other) => other.target === record.target);
+      return [next ? next.oldValue : record.target.data];
+    });
+    expect(cellAt(element, "0-1").querySelector(".cell-lock")).not.toBeNull();
+    expect(q(element, '[data-id="announce"]')).toBe(said);
+    expect(
+      written.map((text) => text.trim()).filter((text) => text !== "")
+    ).toEqual(["Locked Bunk 1, Monday, Period 1."]);
+    expect(q(element, '[data-id="build-error"]')).toBeNull();
+  });
+
   it("CORE-6.44: a Lock done but not shown, read again, puts the cursor back on the Edit menu", async () => {
     const element = await render(savedWeek());
     setLocksOnServer.mockRejectedValue({

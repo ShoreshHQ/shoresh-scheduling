@@ -4,18 +4,19 @@
  * stay. It removes only what the picture it was asked from showed.
  */
 import { id, orNull, record, text } from "../../../screens/records/shape.ts";
+import type { DoneUnshown } from "../../../screens/records/failure.ts";
 import type { SeasonSetup } from "../../../screens/records/setup.ts";
-import type { CampInTab, KeptRow } from "./camp.ts";
+import type { CampInTab, KeptRow } from "./shared/camp.ts";
 import { answerOf } from "./elective-core.ts";
 import { byText, FINAL, runsOn, sha256 } from "./elective-run.ts";
-import type { ElectiveRun } from "./elective-rows.ts";
-import { refusalFromServer } from "./errors.ts";
-import type { Built, Here, Row } from "./here.ts";
-import { goingWith } from "./kept-kinds.ts";
-import { by } from "./order.ts";
+import type { ElectiveRun } from "./shared/elective-rows.ts";
+import { refusalFromServer, shownAfter } from "./shared/errors.ts";
+import type { Built, Here, Row } from "./shared/here.ts";
+import { goingWith } from "./shared/kept-kinds.ts";
+import { by } from "./shared/order.ts";
 import { keepLooked, refuseArchived, sentSeats } from "./seat-checks.ts";
-import { linkedChoicesOf } from "./setup-rows.ts";
-import { listed } from "./version-rows.ts";
+import { linkedChoicesOf } from "./shared/setup-rows.ts";
+import { listed } from "./shared/version-rows.ts";
 
 const clearing = record({
   seasonId: orNull(id),
@@ -253,7 +254,10 @@ export async function clearPicture(
 }
 
 /** Clears the season or one week, exactly as the picture with this stamp showed it. */
-export async function clearElectives(here: Here, sent: unknown): Promise<Row> {
+export async function clearElectives(
+  here: Here,
+  sent: unknown
+): Promise<Row | DoneUnshown> {
   const { seasonId, weekId, stamp } = sentSeats(sent, clearing, LEFT_OUT);
   const nothing = (): ReturnType<typeof refusalFromServer> =>
     refusalFromServer("Nothing to clear.");
@@ -297,7 +301,10 @@ export async function clearElectives(here: Here, sent: unknown): Promise<Row> {
     };
     return goingRows(camp, [...runs.map(({ id }) => id), ...campers]);
   });
-  return { ...cleared, picture: await clearPicture(here, seasonId) };
+  return shownAfter(undefined, async () => ({
+    ...cleared,
+    picture: await clearPicture(here, seasonId)
+  }));
 }
 
 /** These runs and campers, and the choices and seats in or of them, each deleted. */
