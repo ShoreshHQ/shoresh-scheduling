@@ -255,7 +255,7 @@ describe("CI-15: the cloud machine's run", () => {
     expect(remote()).not.toContain("wip/pass-");
   });
 
-  it("says still running, won't start twice, and says so when the run died", () => {
+  it("says still running, won't start twice, and goes on by itself when the machine stopped it", () => {
     env = envFor("hang");
     expect(cloud("start", branch()).status).toBe(0);
     const out = cloud("status");
@@ -265,11 +265,32 @@ describe("CI-15: the cloud machine's run", () => {
     ]);
     expect(cloud("start", branch()).status).toBe(2);
     end(worker());
+    env = envFor("pass");
     const after = cloud("status", "--wait", "1");
     expect([after.status, after.stdout]).toEqual([
+      0,
+      expect.stringMatching(/^PASSED/)
+    ]);
+    expect(remote()).toContain("wip/pass-");
+  });
+
+  it("says failed when the run stops every time", () => {
+    env = envFor("hang");
+    expect(cloud("start", branch()).status).toBe(0);
+    const began = saved().began;
+    for (let stops = 1; stops <= 3; stops++) {
+      end(worker());
+      expect(cloud("status").status).toBe(3);
+    }
+    // Going on gives it no more time than the one run has.
+    expect(saved().began).toBe(began);
+    end(worker());
+    const out = cloud("status");
+    expect([out.status, out.stdout]).toEqual([
       1,
       expect.stringMatching(/^FAILED.*stopped without a result/)
     ]);
+    expect(remote()).not.toContain("wip/pass-");
   });
 
   const saved = () => JSON.parse(fs.readFileSync(state(), "utf8"));

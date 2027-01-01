@@ -7,7 +7,8 @@
  *                                      machine up and runs ready, in the background
  *   node scripts/cloud-ready.js status [--wait <minutes>]         exit 3 still running, 0 passed,
  *                                      1 failed, 2 nothing was started. A run past its time
- *                                      (MOST_HOURS) is ended by this call
+ *                                      (MOST_HOURS) is ended by this call, and one the machine's own
+ *                                      restart stopped goes on, without what it had already proved
  *
  * Only a full pass puts a record on wip/pass-<12>, for `npm run ready -- --from-cloud` on the Mac.
  * A later run of the same commit first puts an empty one over it (the machine may not delete).
@@ -20,6 +21,8 @@ const { CLOUD, holding } = require("./ready-publish");
 
 /** Over twice the first full cloud run, 79 min 11 s (2026-12-31, commit b92b17dc6). */
 const MOST_HOURS = 3;
+/** How often a stopped run goes on: one that stops each time is no accident of the machine's. */
+const MOST_RESUMES = 3;
 
 const root = process.cwd();
 const env = {
@@ -178,7 +181,11 @@ function now() {
   if (result) return { ...run, ...result };
   return alive
     ? { ...run, running: true }
-    : { ...run, why: "the run stopped without a result: start it again" };
+    : {
+        ...run,
+        stopped: true,
+        why: "the run stopped without a result: start it again"
+      };
 }
 
 const log = () => {
@@ -215,6 +222,36 @@ function failures(lines) {
   return [...broke, ...picked, "", ...lines.slice(-15)].map((l) =>
     l.slice(0, 300)
   );
+}
+
+/** Runs the work in the background, its output after any there is, and notes which run it is. */
+function launch(run) {
+  const out = fs.openSync(at("log"), "a");
+  const child = spawn(process.execPath, [__filename, "run", run.sha], {
+    cwd: root,
+    detached: true,
+    stdio: ["ignore", out, out]
+  });
+  child.unref();
+  writeJson(at("state.json"), {
+    ...run,
+    pid: child.pid,
+    born: born(child.pid)
+  });
+}
+
+/** A run the machine's restart stopped goes on: ready keeps what passed, so only the rest runs. */
+function goOn(state) {
+  if (
+    !state?.stopped ||
+    state.resumes >= MOST_RESUMES ||
+    Date.now() - state.began >= MOST_HOURS * 3600000 ||
+    git(["rev-parse", "HEAD"]) !== state.sha
+  )
+    return state;
+  const { sha, began, resumes } = state;
+  launch({ sha, began, resumes: resumes + 1 });
+  return now();
 }
 
 function start(branch) {
@@ -263,19 +300,7 @@ function start(branch) {
     });
     fs.writeFileSync(at(CLOUD.body), body);
   }
-  const out = fs.openSync(at("log"), "w");
-  const child = spawn(process.execPath, [__filename, "run", sha], {
-    cwd: root,
-    detached: true,
-    stdio: ["ignore", out, out]
-  });
-  child.unref();
-  writeJson(at("state.json"), {
-    sha,
-    pid: child.pid,
-    born: born(child.pid),
-    began: Date.now()
-  });
+  launch({ sha, began: Date.now(), resumes: 0 });
   console.log(
     `Started on ${sha}. Ask: node scripts/cloud-ready.js status --wait 9`
   );
@@ -374,10 +399,10 @@ function endIfLate(state) {
 
 async function status(minutes) {
   const until = Date.now() + minutes * 60000;
-  let state = endIfLate(now());
+  let state = goOn(endIfLate(now()));
   while (state?.running && Date.now() < until) {
     await new Promise((done) => setTimeout(done, 500));
-    state = endIfLate(now());
+    state = goOn(endIfLate(now()));
   }
   if (!state) {
     console.log("NOT STARTED: no run here.");
