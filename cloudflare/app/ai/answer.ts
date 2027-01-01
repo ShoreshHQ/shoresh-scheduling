@@ -4,7 +4,7 @@
  * refused for the same way.
  */
 import type { Row } from "../door/shared/here.ts";
-import type { Camps } from "./in-memory.ts";
+import type { Latest } from "./in-memory.ts";
 import { opened, type Body, type Opened } from "./opened.ts";
 import { changedSince, Refused, whyNot } from "./refused.ts";
 
@@ -70,14 +70,14 @@ async function ticketFor(...of: readonly unknown[]): Promise<string> {
  * meanwhile, it starts again once, and asks again when the question is another.
  */
 async function change(
-  copy: Camps["copy"],
+  latest: Latest,
   uses: Opened["uses"],
   api: string,
   { asks, run }: Change,
   { confirm, ...body }: Body
 ): Promise<Answered> {
   for (let tries = 0; tries < 2; tries += 1) {
-    const { camp, keep } = await copy();
+    const { camp, keep } = await (await latest()).copy();
     const on = opened(camp, uses);
     const asked = (await asks?.(on, body)) ?? null;
     const done = await run(on, body);
@@ -126,7 +126,7 @@ function refuseUnknown(body: Body, { fields, ...its }: Read | Change): void {
 
 /** Null when no answer came from where the camp is kept, so whether it was done can't be told. */
 export async function answer(
-  { camp, copy }: Camps,
+  latest: Latest,
   api: string,
   action: Read | Change,
   body: Body
@@ -137,12 +137,13 @@ export async function answer(
   };
   try {
     refuseUnknown(body, action);
-    // After a save here that got no answer, the camp is read again before anything is said of it (kept.ts).
-    await camp.whole(() => Promise.resolve());
     const { status, body: said } =
       "read" in action
-        ? { status: 200, body: await action.read(opened(camp, uses), body) }
-        : await change(copy, uses, api, action, body);
+        ? {
+            status: 200,
+            body: await action.read(opened((await latest()).camp, uses), body)
+          }
+        : await change(latest, uses, api, action, body);
     return { status, body: { ...used, ...said } };
   } catch (error) {
     const why = whyNot(error);

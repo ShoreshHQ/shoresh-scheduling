@@ -8,12 +8,12 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import type { Camps } from "../app/ai/in-memory.ts";
+import type { Camps, Latest } from "../app/ai/in-memory.ts";
 import type { Shelf } from "../app/door/shared/shelf.ts";
 import { answerWith, doorOver } from "./app-doors.ts";
 import { replyTo } from "./engine.ts";
 
-const { campInMemory } = await import("../app/ai/in-memory.ts");
+const { campInMemory, ownCamp } = await import("../app/ai/in-memory.ts");
 const { placeOver } = await import("../app/ai/place.ts");
 
 type Modules = Readonly<Record<string, unknown>>;
@@ -105,23 +105,30 @@ export interface Ai {
   ) => Promise<Heard>;
 }
 
-/**
- * An AI app just opened on this camp: a made-up camp's `file`, or null for a camp of its own. The page (`ask`, app-doors.ts) is open on it too, as
- * someone else's.
- */
-export function aiOn(file: string | null, shelf?: Shelf): Ai {
-  forgetAll();
-  const camps = campInMemory(
-    file === null ? { kind: "own" } : { kind: "preview", file },
-    (request) => Promise.resolve(replyTo(request)),
-    shelf
+const askCore = (request: string) => Promise.resolve(replyTo(request));
+
+/** An AI app just opened on a made-up camp, by its `file`. */
+export function aiOn(file: string, shelf?: Shelf): Ai {
+  const camps = campInMemory({ kind: "preview", file }, askCore, shelf);
+  return aiOver(camps, () => Promise.resolve(camps));
+}
+
+/** One just opened on a camp of its own, kept where `open` opens it. */
+export const aiOnOwn = async (open: () => Promise<Shelf>): Promise<Ai> =>
+  aiOver(
+    campInMemory({ kind: "own" }, askCore, await open()),
+    ownCamp(open, askCore)
   );
+
+/** The page (`ask`, app-doors.ts) is open on `camps` too, as someone else's. */
+function aiOver(camps: Camps, latest: Latest): Ai {
+  forgetAll();
   answerWith(doorOver(camps.camp));
-  const over = placeOver({
-    ...camps,
+  const watched = ({ camp: read, copy }: Camps): Camps => ({
+    camp: read,
     copy: async () => {
       await ai.fetching();
-      const { camp, keep } = await camps.copy();
+      const { camp, keep } = await copy();
       const { records, asSetUp } = camp;
       return {
         camp: {
@@ -146,6 +153,7 @@ export function aiOn(file: string | null, shelf?: Shelf): Ai {
       };
     }
   });
+  const over = placeOver(async () => watched(await latest()));
   const answers: Ai["answers"] = [];
   const sent: string[] = [];
   const spent = { ms: 0 };

@@ -68,6 +68,13 @@ const CONFLICT_SENTENCE =
   "Someone else changed this schedule since you opened it. Open it again to see their changes.";
 
 const q = (element, selector) => find(element, selector);
+/** What the quiet line leaves out of: which week, that it is kept, and that why it was built so is not. */
+const leftUnsaid = (element) => {
+  const said = q(element, '[data-id="notice"]').textContent;
+  return ["Week 1", "saved", "without the reasons", "built"].filter(
+    (fact) => !said.includes(fact)
+  );
+};
 
 /** The screen's element with focus (slotted into the editor, it is still the screen's own). */
 const focused = (element) => element.shadowRoot.activeElement;
@@ -570,9 +577,7 @@ describe("c-generated-schedule", () => {
           "without the reasons"
         )
       );
-      expect(q(element, '[data-id="notice"]').textContent).toMatch(
-        /^Week 1 was saved/
-      );
+      expect(leftUnsaid(element)).toEqual([]);
     });
 
     it("notes the server dropped: the Why list is the one a reload shows, and the quiet line says so", async () => {
@@ -607,6 +612,7 @@ describe("c-generated-schedule", () => {
           "without the reasons"
         )
       );
+      expect(leftUnsaid(element)).toEqual([]);
     });
   });
 

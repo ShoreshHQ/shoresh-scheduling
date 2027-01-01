@@ -14,7 +14,12 @@ export const changedSince = (said: string = CHANGED_SINCE): Refused =>
   new Refused(said, 409);
 
 /** What a screen is told to do next; an AI has no page, and takes advice as an order (AgentRefusal). */
-const ADVICE = / (?:Reload the page\b[^.]*|Bring it back first)\./g;
+const ADVICE =
+  / (?:(?:If you just did, r|R)eload the page\b[^.]*|Bring it back first)\./g;
+
+/** A screen's refusal, as an AI hears it. */
+export const refusedAs = (said: string): Refused =>
+  new Refused(said.replace(ADVICE, ""));
 
 const isFromServer = (error: unknown): error is FromServer =>
   typeof error === "object" && error !== null && "kind" in error;
@@ -32,7 +37,7 @@ export function whyNot(error: unknown): Refused | "noAnswer" | "unexplained" {
   }
   switch (error.kind) {
     case "refused":
-      return new Refused(error.body.message.replace(ADVICE, ""));
+      return refusedAs(error.body.message);
     case "changedSince":
       return changedSince(error.body.message.replace(ADVICE, ""));
     case "noAnswer":

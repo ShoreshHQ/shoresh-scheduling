@@ -6,7 +6,7 @@
 import { NOT_HERE_YET } from "../door/shared/calls.ts";
 import { answer, type Answered, type Change, type Read } from "./answer.ts";
 import { clearCells, editCells } from "./cells.ts";
-import type { Camps } from "./in-memory.ts";
+import type { Latest } from "./in-memory.ts";
 import { lockCells, unlockCells } from "./locks.ts";
 import type { Body } from "./opened.ts";
 import { listSeasons } from "./seasons.ts";
@@ -56,7 +56,7 @@ const NO_ANSWER = {
     "The camp's Shoresh didn't answer just now. Nothing was changed. Try again in a moment."
 };
 
-export function placeOver(camps: Camps) {
+export function placeOver(latest: Latest) {
   return {
     /** No version: this copy can't be older than the camp it is in. No camp named for the Yes yet. */
     where: () =>
@@ -71,7 +71,7 @@ export function placeOver(camps: Camps) {
       if (action === undefined) {
         return answered({ status: 400, body: { message: NOT_HERE_YET } });
       }
-      const got = await answer(camps, api, action, crossing(fields));
+      const got = await answer(latest, api, action, crossing(fields));
       return got === null ? NO_ANSWER : answered(got);
     }
   };

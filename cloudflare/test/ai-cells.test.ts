@@ -364,7 +364,7 @@ describe("what the connector is never to send is refused by the camp too", () =>
     await before(ai);
     const { seen } = await readDraft(ai);
     const kept = ai.camps.camp.saves();
-    const got = await placeOver(ai.camps).ask({
+    const got = await placeOver(() => Promise.resolve(ai.camps)).ask({
       api: "schedule_cell",
       method: "POST",
       fields: {
@@ -395,15 +395,17 @@ describe("what the connector is never to send is refused by the camp too", () =>
   };
 
   it("a run over a locked cell, whatever locks it says it saw", async () => {
-    for (const [mark, why, status] of [
-      ["1", "Locked: Acorns", 400],
+    for (const [mark, facts, status] of [
+      ["1", ["Locked: Acorns", "Day 1", "Period 2"], 400],
       // Said to be unlocked, it isn't as it was seen.
-      ["", "by someone else", 409]
+      ["", ["by someone else", "A change"], 409]
     ] as const) {
       const { body, isKept, ...got } = await sending({ locksBefore: [mark] });
       assert.equal(isKept, false);
       assert.equal(got.status, status);
-      assert.ok(body.message.includes(why), body.message);
+      for (const fact of facts) {
+        assert.ok(body.message.includes(fact), body.message);
+      }
     }
   });
 

@@ -7,20 +7,25 @@ import {
   type CampInTab,
   type MadeOfACopy
 } from "../door/shared/camp.ts";
-import type { Keeping } from "../door/shared/kept.ts";
-import type { Shelf } from "../door/shared/shelf.ts";
+import { isSaid, type Keeping } from "../door/shared/kept.ts";
+import { NewerCamp, type Shelf } from "../door/shared/shelf.ts";
+import { NEWER, UNREACHED } from "../door/web-shelf.ts";
+import { refusedAs } from "./refused.ts";
 
 export interface Camps {
   readonly camp: CampInTab;
   /**
-   * Another that is as the camp is now, waited for: a camp kept elsewhere is fetched first. `keep` is false,
-   * and keeps nothing, when the camp was changed since, here or where it is kept.
+   * Another that is as `camp` is now. `keep` is false, and keeps nothing, when the camp was changed since,
+   * here or where it is kept.
    */
   readonly copy: () => Promise<{
     readonly camp: CampInTab;
     readonly keep: () => Promise<boolean>;
   }>;
 }
+
+/** The camp as it is now, wherever it is kept: asked for as each request starts, and when one starts again. */
+export type Latest = () => Promise<Camps>;
 
 const keptNowhere: Shelf = {
   had: null,
@@ -66,3 +71,22 @@ export function campInMemory(
     }
   };
 }
+
+/**
+ * A camp of its own, read where it is kept each time it is asked for: others save it too, and who may open
+ * it can change between two requests.
+ */
+export const ownCamp =
+  (
+    openShelf: () => Promise<Shelf>,
+    askCore: (request: string) => Promise<string>
+  ): Latest =>
+  async () => {
+    const shelf = await openShelf().catch((error: unknown) => {
+      if (isSaid(error)) {
+        throw error;
+      }
+      throw refusedAs(error instanceof NewerCamp ? NEWER : UNREACHED);
+    });
+    return campInMemory({ kind: "own" }, askCore, shelf);
+  };

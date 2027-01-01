@@ -166,10 +166,14 @@ private class AgentChecksTest {
       List<Object> refused = accept(new Map<String, Object>{ 'n' => 1 });
       Test.stopTest();
       Assert.areEqual(400, notBuilt[0]);
-      Assert.isTrue(
-        String.valueOf(notBuilt[1]).contains('hasn\'t been built'),
-        String.valueOf(notBuilt[1])
-      );
+      for (
+        String fact : new List<String>{ 'Week 1', 'hasn\'t been built', 'Main' }
+      ) {
+        Assert.isTrue(
+          String.valueOf(notBuilt[1]).contains(fact),
+          fact + ': ' + notBuilt[1]
+        );
+      }
       Assert.areEqual(200, kept[0], String.valueOf(kept[1]));
       Assert.areEqual('Accepted.', kept[1]);
       Assert.areEqual(400, refused[0]);

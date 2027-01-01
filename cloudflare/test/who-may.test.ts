@@ -9,7 +9,7 @@ import { asSent } from "../../screens/records/sent.ts";
 import { localCamp, type LocalCamp } from "../local/camp.ts";
 import { benchCamp } from "../local/made-up.ts";
 import { OWNER, SCHEDULER } from "../local/server.ts";
-import type { Statement } from "../local/tables.ts";
+import { onTheList as list } from "../local/tables.ts";
 import { rightsOf, roleNamed } from "../src/access/roles.ts";
 import { generated } from "./engine.ts";
 import { startPlace, weekOf, type Place } from "./place.ts";
@@ -23,11 +23,6 @@ before(async () => {
   place = await startPlace();
 });
 after(() => place.stop());
-
-const list = (email: string, role: string): Statement => ({
-  query: `INSERT INTO "person" ("email", "role") VALUES (?, ?)`,
-  values: [email, role]
-});
 
 /** A camp with an admin and a scheduler on its list, and a week built from it, not saved yet. */
 async function made(): Promise<{ local: LocalCamp; change: object }> {
@@ -180,6 +175,34 @@ describe("who may open and save the camp's records", () => {
       const got = await ask(local, address, body, as(SCHEDULER));
       assert.equal(got.status, 200, got.text);
     }
+  });
+
+  it("the log holds no camper and no email, whether the whole camp's save is refused or kept", async () => {
+    const { local } = await made();
+    const [read, [, save]] = WHOLE;
+    const row = {
+      id: "c",
+      season: "s",
+      name: "Zelda Quackenbush",
+      camperNumber: null,
+      comment: "Write to parent@home.example",
+      withdrawn: false
+    };
+    const body = { ...save, rows: [{ ...save.rows[0], row }] };
+    for (const [email, saveId, status] of [
+      ["stranger@camp.example", "one", 403],
+      [SCHEDULER, "one", 200],
+      // Made from before the one just kept.
+      [SCHEDULER, "two", 409]
+    ] as const) {
+      const sent = { ...body, saveId };
+      const got = await ask(local, "/camp/save", sent, as(email));
+      assert.equal(got.status, status, got.text);
+    }
+    const kept = await ask(local, ...read, as(SCHEDULER));
+    assert.match(kept.text, /Quackenbush/);
+    await wait(500);
+    assert.doesNotMatch(place.server().log(), /Zelda|Quackenbush|@home|@camp/);
   });
 
   it("what the browser says about who is asking is never believed", async () => {

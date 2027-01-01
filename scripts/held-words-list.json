@@ -289,7 +289,6 @@
   "How often for Swim: guessed from your file": 2,
   "INSERT INTO \"migration\" (\"step\", \"doneAt\") VALUES (99, 'later')": 2,
   "INSERT INTO \"person\" (\"email\", \"role\") VALUES (?, 'admin')": 3,
-  "INSERT INTO \"person\" (\"email\", \"role\") VALUES (?, ?)": 2,
   "INSERT INTO \"person\" VALUES (?, 'scheduler')": 3,
   "If it moves, Bunk 3 is no longer in Library (for Juniors) and is now in Boating (for Seniors)": 3,
   "Import undone. Removed what it added": 4,
