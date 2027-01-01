@@ -425,7 +425,8 @@ function jestPassed(report, units, root) {
     results
       .filter(
         (r) =>
-          r.status === "passed" &&
+          // "focused": some of its tests were skipped (on this system, say), and none failed.
+          ["passed", "focused"].includes(r.status) &&
           r.assertionResults.some((a) => a.status === "passed")
       )
       .map((r) => posix(path.relative(real, r.name)))

@@ -227,31 +227,28 @@ describe("CI-13: what runs again after a fix", () => {
 
 describe("CI-13: which files of a failed Jest run passed", () => {
   it("only those its report says passed, and none without a report", () => {
+    const ran = 'it("ran", () => {});';
+    const skipped = 'it.skip("left out", () => {});';
     const root = made_({
-      "report.json": "{}",
-      "a.test.js": "",
-      "b.test.js": ""
+      "package.json": "{}",
+      "a.test.js": ran,
+      "b.test.js": `${ran} it("fails", () => { throw new Error("no"); });`,
+      "c.test.js": skipped,
+      "d.test.js": `${ran} ${skipped}`,
+      "e.test.js": 'throw new Error("never loads");'
     });
     const report = path.join(root, "report.json");
-    const real = fs.realpathSync(root);
-    fs.writeFileSync(
-      report,
-      JSON.stringify({
-        testResults: [
-          ["a.test.js", "passed", "passed"],
-          ["b.test.js", "failed", "passed"],
-          // Every test in it is skipped.
-          ["c.test.js", "passed", "pending"],
-          // One of them is.
-          ["d.test.js", "passed", "pending", "passed"]
-        ].map(([name, status, ...all]) => ({
-          name: path.join(real, name),
-          status,
-          assertionResults: all.map((one) => ({ status: one }))
-        }))
-      })
+    // Jest's own report: one made up here once hid what it calls a file with a skipped test.
+    spawnSync(
+      process.execPath,
+      [
+        require.resolve("jest/bin/jest"),
+        ...["--rootDir", root, "--maxWorkers=1"],
+        ...["--json", `--outputFile=${report}`]
+      ],
+      { cwd: root, stdio: "ignore" }
     );
-    const units = ["a.test.js", "b.test.js", "c.test.js", "d.test.js"];
+    const units = ["a", "b", "c", "d", "e"].map((name) => `${name}.test.js`);
     expect(ready.jestPassed(report, units, root)).toEqual([
       "a.test.js",
       "d.test.js"
