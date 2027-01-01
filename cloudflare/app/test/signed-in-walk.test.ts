@@ -107,6 +107,12 @@ describe("the app on a camp's own site, walked", () => {
       // An activity of the camp's own, read from its workbook: its name, not Shoresh's words.
       { at, campWords: ["Gym games"] }
     ));
+});
+
+// A server of its own: its camp is not begun, whatever the walk above made.
+describe("a camp's own site whose record is missing, walked", () => {
+  const chrome = useChrome(signedIn);
+  const at = "app/";
 
   it("at its narrowest, says it can't read its records rather than start again", () =>
     chrome.walked(

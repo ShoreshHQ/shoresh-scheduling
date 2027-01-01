@@ -342,6 +342,11 @@ describe("a camp's own shelf", () => {
       ])
     );
     assert.deepEqual(await readBack(open), [kept]);
+    // Once deleted it is no longer there to delete again.
+    await shelf.keep(save([{ kind: "seats", id: seat.id, row: seat }]));
+    await shelf.keep(save([gone("seats", seat.id)]));
+    await shelf.keep(save([gone("seats", seat.id)]));
+    assert.deepEqual(await readBack(open), [kept]);
   });
 
   it("never reads one kind and id back twice", async () => {

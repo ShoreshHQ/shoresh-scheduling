@@ -12,7 +12,7 @@ import type { Locator, Page } from "playwright-core";
 import { startLocal } from "../../local/server.ts";
 import { picture, startChrome, type Served } from "./chrome.ts";
 import { menuGo } from "./menu-go.ts";
-import { BUILT_CELL, DESK, GENERATE, cellsOf } from "./walk-steps.ts";
+import { DESK, GENERATE } from "./walk-steps.ts";
 import { publishMenu, weekOn } from "./week-screens.ts";
 
 const recordsIn = mkdtempSync(path.join(tmpdir(), "comes-back-"));
@@ -106,15 +106,17 @@ async function typeACamp(page: Page): Promise<void> {
   });
 }
 
-const firstWeek = async (page: Page): Promise<string[]> => {
-  await page.locator(BUILT_CELL).first().waitFor();
+/** The generated week's cells on the screen, each by its place. */
+const shown = async (page: Page): Promise<Readonly<Record<string, string>>> => {
+  const week = weekOn(page, "generated-schedule");
+  await week.within.locator("c-schedule-grid [data-cell]").first().waitFor();
   await page.waitForTimeout(1200);
-  return cellsOf(page);
+  return week.all();
 };
 
 describe("a camp of its own, come back to", () => {
   it("is all there after the Worker and the browser are both started again", async () => {
-    let cells: string[] = [];
+    let cells: Readonly<Record<string, string>> = {};
     const campWords = ["Swim", "Lunch", "Archery", "Pottery"];
     const first = await startChrome(signedIn);
     try {
@@ -124,8 +126,9 @@ describe("a camp of its own, come back to", () => {
           await typeACamp(page);
           await menuGo(page, "generatedSchedule");
           await page.locator(GENERATE).click();
-          cells = await firstWeek(page);
-          assert.ok(cells.includes("Lunch"), cells.join());
+          cells = await shown(page);
+          const names = Object.values(cells);
+          assert.ok(names.includes("Lunch"), names.join());
           const out = publishMenu(weekOn(page, "generated-schedule").within);
           await out.publish();
           // A first publish asks only of what is open or marked.
@@ -161,7 +164,7 @@ describe("a camp of its own, come back to", () => {
             "Swim"
           ]);
           await menuGo(page, "generatedSchedule");
-          assert.deepEqual(await firstWeek(page), cells);
+          assert.deepEqual(await shown(page), cells);
           await publishMenu(
             weekOn(page, "generated-schedule").within
           ).published.waitFor();
