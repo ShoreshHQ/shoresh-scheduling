@@ -145,6 +145,19 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Fixed
 
+- Import Choices: the sheet's columns take the room their words need, so a label is never cut, and a
+  long file name ends in "…", whole when you point at it. In a window zoomed to 400%, the file's name
+  wraps and shows whole, in Import Last Year too (2026-12-31).
+- On a schedule, the name in a wide cell scrolled partly out of view stays in the middle of the part you
+  can see, in browsers that can do it (2026-12-31).
+- Your AI can no longer do more than it was asked by a slip: something an action doesn't take (one
+  group sent with Rainy Day, one day with Start Over) is refused and named, where before it was
+  dropped and the whole camp or week changed (2026-12-31).
+- When seats your AI assigned were saved but couldn't be counted again, it is told they were saved
+  (2026-12-31).
+- Online, Elective Seats no longer says a change that was made wasn't, and a change refused after your
+  own save couldn't be read back is no longer blamed on someone else; Undo keeps its steps on the
+  other cells (2026-12-31).
 - A large camp's Assign, Finalize or Clear that was just finishing is no longer shown as "stopped
   before the end" (2026-12-30).
 - The side menu folds to a strip of icons, and the schedule's bar spreads across the width with even
