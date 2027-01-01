@@ -46,6 +46,13 @@ describe("what machine-made mistakes ask", () => {
     expect(asked(`m.inTwo(["b"], ${times})`)).toEqual([["b"]]);
   });
 
+  it("lets a mistake open no app and steer none", () => {
+    const rules = asked('m.sandbox("/x")').split("\n");
+    expect(rules).toEqual(
+      expect.arrayContaining(["(deny lsopen)", "(deny appleevent-send)"])
+    );
+  });
+
   it("gives a test that never ends a limit, and never more than the run has left", () => {
     const limit = (left) => asked(`m.limitFor(["a"], ${left}, { "a": 10 })`);
     expect(limit(1e9)).toBeLessThan(5 * 60_000);
@@ -190,6 +197,67 @@ it("is held in", async () => {
     expect(go().stdout).toMatch(
       /SURVIVED {2}connect\/a\.js:1.*not asked: connect\/__tests__\/b\.test\.js/
     );
+  }, 90000);
+
+  it("asks the slower tests what the quickest let through", () => {
+    const weak = asks("big(7)");
+    const at = (name) => `connect/__tests__/${name}.test.js`;
+    change({
+      "connect/a.js": big,
+      // None has a known time, so each counts as 20 seconds: three to a minute, by name.
+      [at("a")]: weak,
+      [at("b")]: weak,
+      [at("c")]: weak,
+      [at("d")]: asks("big(6)", "!big(5)")
+    });
+    expect(go().stdout).toContain("possible: CAUGHT 3.");
+  }, 90000);
+
+  it("asks the Worker's tests that name a file, and starts from nothing each time", () => {
+    change({
+      // Its mistakes leave a file in the home folder, which would fail the next one's test.
+      "cloudflare/src/door.ts": big.replace("exports.big", "export const big"),
+      "cloudflare/test/one.test.ts": `import fs from "node:fs";
+import { test } from "node:test";
+const left = process.env["HOME"] + "/left";
+const at = "../src/" + "door.ts";
+test("one", async () => {
+  if (fs.existsSync(left)) throw new Error("left");
+  const { big } = await import(at).catch(() => ({}));
+  if (!big || big(5)) fs.writeFileSync(left, "");
+});
+`
+    });
+    const did = go();
+    expect(did.stdout).toMatch(/SURVIVED {2}cloudflare\/src\/door\.ts:1/);
+    expect(did.stdout).not.toContain("CAUGHT");
+  }, 90000);
+
+  it("fails when its minutes end with no answer, and names what it didn't try", () => {
+    change({
+      "connect/a.js": big,
+      "connect/__tests__/a.test.js":
+        'require("../a");\nit("waits", () => { for (;;); });\n'
+    });
+    const did = go("--minutes", "0.05");
+    expect(did.status).toBe(1);
+    expect(did.stdout).toMatch(/NOT TRIED {2}connect\/a\.js/);
+  }, 90000);
+
+  it("leaves the real repository alone when git itself started it", () => {
+    change({
+      "connect/a.js": big,
+      "connect/__tests__/a.test.js": asks("big(7)")
+    });
+    git("remote", "add", "origin", "/nowhere");
+    const did = spawnSync("node", [SCRIPT, "HEAD~1", "--most", "1"], {
+      cwd: dir,
+      encoding: "utf8",
+      env: { ...env(), GIT_DIR: path.join(dir, ".git"), GIT_WORK_TREE: dir }
+    });
+    expect(did.stdout).toMatch(/tried 1 of/);
+    expect(String(git("remote"))).toBe("origin\n");
+    expect(String(git("symbolic-ref", "--short", "HEAD"))).toBe("main\n");
   }, 90000);
 
   it("starts each mistake from a clean copy, and stops what a test left running", () => {

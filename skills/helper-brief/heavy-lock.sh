@@ -438,18 +438,20 @@ case "$1" in
       if [ "$(next_ticket)" = "$MINE" ] && mkdir "$LOCK.lock" 2>/dev/null; then
         taken=1
         line="$NAME ($WHAT, since $(date +%H:%M))"
-        if ! echo "$line" >"$LOCK.owner"; then
-          rmdir "$LOCK.lock"
-          taken=0
-          exit 1
-        fi
+        # A `run` says it is one before its name can be read: a second of that name may look right now.
         if [ "$MODE" = run ]; then
           printf '%s\n%s\nrun\n' "$line" "$MINUTES" >"$TIME"
           printf '%s\n%s|%s\n' "$line" "$$" "$(started "$$")" >"$WHO"
         else
           rm -f "$TIME"
-          record_who "$line"
         fi
+        if ! echo "$line" >"$LOCK.owner"; then
+          rm -f "$TIME" "$WHO"
+          rmdir "$LOCK.lock"
+          taken=0
+          exit 1
+        fi
+        [ "$MODE" = run ] || record_who "$line"
         break
       fi
       # Someone else's lock stays theirs, however abandoned it looks: only say so, and stop. A holder

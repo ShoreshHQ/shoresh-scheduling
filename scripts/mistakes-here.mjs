@@ -76,7 +76,7 @@ const secondsOf = (file, times) => times[file] ?? times[whole(file)] ?? 20;
 /** Test files in two groups, a minute's worth of the quickest first: most mistakes end there. */
 export function inTwo(files, times = TIMES) {
   const sorted = [...files].sort(
-    (a, b) => secondsOf(a, times) - secondsOf(b, times)
+    (a, b) => secondsOf(a, times) - secondsOf(b, times) || (a < b ? -1 : 1)
   );
   let sum = 0;
   const quick = sorted.filter(
@@ -102,8 +102,9 @@ export function readArgs(argv) {
     const option = /^--(most|minutes)$/.exec(argv[i])?.[1];
     if (option) {
       i += 1;
-      if (!/^[1-9]\d{0,3}$/.test(argv[i] ?? ""))
-        throw new Error(`--${option} needs a whole number, 1 or more`);
+      const fits = option === "most" ? /^[1-9]\d{0,3}$/ : /^\d{1,4}(\.\d+)?$/;
+      if (!fits.test(argv[i] ?? "") || !Number(argv[i]))
+        throw new Error(`--${option} needs a number above 0`);
       got[option] = Number(argv[i]);
     } else if (argv[i].startsWith("-") || got.base) {
       throw new Error(`Not an option this knows: ${argv[i]}`);
@@ -113,9 +114,15 @@ export function readArgs(argv) {
   return got;
 }
 
+/** Without git's own settings: started from a hook, GIT_DIR would send a copy's commands to the real repository. */
+const plainEnv = () =>
+  Object.fromEntries(
+    Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_"))
+  );
 const git = (root, ...args) => {
   const ran = spawnSync("git", ["-c", "core.quotePath=false", ...args], {
     cwd: root,
+    env: plainEnv(),
     encoding: "utf8",
     maxBuffer: 1 << 28
   });
@@ -195,14 +202,27 @@ function copyOf(root, folder) {
   return copy;
 }
 
-/** Puts the copy back as it was: a mistaken script may have written anything in it. */
-function reset(copy) {
+/** Puts the run's folder back as it was: a mistaken script may have written anything in it. */
+function reset(folder) {
+  for (const made of ["home", "t"]) {
+    rmSync(path.join(folder, made), { recursive: true, force: true });
+    mkdirSync(path.join(folder, made));
+  }
+  // The Rust packages' licences are read from these; nothing can be written there.
+  for (const rust of [".cargo", ".rustup"]) {
+    const real = path.join(homedir(), rust);
+    if (existsSync(real)) symlinkSync(real, path.join(folder, "home", rust));
+  }
+  const copy = path.join(folder, "copy");
   git(copy, "checkout", "--quiet", "--force", "HEAD", "--", ".");
   const kept = ["/node_modules", "/cloudflare/node_modules", "/core/target"];
   git(copy, "clean", "-ffdxq", ...kept.flatMap((k) => ["-e", k]));
 }
 
-/** Stops whatever works inside the run's own folder, one that left its parent's group too. */
+/**
+ * Stops whatever works inside the run's own folder, one that left its parent's group too. Only a
+ * program that left the group and the folder both goes on, still sealed off.
+ */
 function stopAllIn(folder) {
   const args = ["-a", "-u", String(process.getuid()), "-d", "cwd", "-Fpn"];
   const { stdout } = spawnSync("/usr/sbin/lsof", args, { encoding: "utf8" });
@@ -219,7 +239,7 @@ function stopAllIn(folder) {
   }
 }
 
-/** Runs one command in the sandbox, and stops all it started: { code, late, said }. */
+/** Runs one command in the sandbox, then stops what it left: { code, late, said }. */
 function sealedRun(cwd, folder, command, limit) {
   return new Promise((resolve, reject) => {
     const child = spawn(
@@ -294,6 +314,8 @@ async function askAll(folder, { runner, files }, limit) {
     folder,
     [
       ...["node_modules/.bin/jest", "--maxWorkers=2", "--json"],
+      // Kept from one run to the next, since building it is most of a small run's time.
+      `--cacheDirectory=${path.join(folder, "cache")}`,
       ...[`--outputFile=${report}`, "--runTestsByPath", ...files]
     ],
     limit
@@ -326,7 +348,7 @@ async function judge(
   const where = path.join(copy, mistake.file);
   const text = readFileSync(where, "utf8");
   const ask = async (some, withIt) => {
-    reset(copy);
+    reset(folder);
     if (withIt)
       writeFileSync(
         where,
@@ -355,7 +377,7 @@ async function judge(
       return { verdict: by ? "CAUGHT" : "NO VERDICT", by: by ?? failed[0] };
     }
   } finally {
-    reset(copy);
+    reset(folder);
   }
   const unasked = files.filter((f) => broken.has(f));
   if (unasked.length === files.length) return { verdict: "", by: "" };
@@ -442,12 +464,6 @@ async function main(argv, root = process.cwd()) {
   const stopAt = Date.now() + minutes * 60_000;
   const left = () => stopAt - Date.now();
   try {
-    for (const made of ["home", "t"]) mkdirSync(path.join(folder, made));
-    // The Rust packages' licences are read from these; nothing can be written there.
-    for (const rust of [".cargo", ".rustup"]) {
-      const real = path.join(homedir(), rust);
-      if (existsSync(real)) symlinkSync(real, path.join(folder, "home", rust));
-    }
     if (mine.length) copyOf(root, folder);
     for (const mistake of mine) {
       if (tried === most) break;
@@ -495,9 +511,9 @@ async function main(argv, root = process.cwd()) {
   console.log(
     `\nMachine-made mistakes: tried ${tried} of the ${all.length} possible: ${said.join(", ") || "none"}.`
   );
-  if (!tried && left() <= 0) {
+  if (!counts.CAUGHT && !counts.SURVIVED && left() <= 0) {
     console.error(
-      "Not tried: the minutes ended before any mistake had an answer."
+      "Not tried: the minutes ended before any mistake was caught or survived."
     );
     return 1;
   }
