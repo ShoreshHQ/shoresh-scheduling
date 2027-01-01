@@ -354,10 +354,15 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
     return week === this.loadedFor && !this.busy && !this.locking;
   }
 
-  /** Focus after a read that may have drawn already, so no redraw can be waited for. */
+  /** Focus after a read that may have drawn already, so no redraw can be waited for: only if it was
+   *  lost, never from where the director has put it meanwhile. */
   focusAfterRead(where) {
-    this.focusAfterRender = where;
-    Promise.resolve().then(() => this.placeFocus());
+    Promise.resolve().then(() => {
+      if (this.focusIsLost()) {
+        this.focusAfterRender = where;
+        this.placeFocus();
+      }
+    });
   }
 
   placeFocus() {

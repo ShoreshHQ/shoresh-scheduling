@@ -223,6 +223,7 @@ export function seatSaves<Info extends RunInfo, View extends SavedView<Info>>(
             now.run.id === run.id
           ) {
             page.says(save.shown(now));
+            save.after?.(now);
             return;
           }
         }

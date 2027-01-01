@@ -356,7 +356,11 @@ describe("CORE-6.25: a save the door kept and couldn't read back", () => {
     void at.saves.finalize();
     await savedAndRead(at, "finalize");
     assert.deepEqual(at.problems, []);
-    assert.deepEqual(at.news(), ["Finalized: Final · Jul 2.", ["ended", true]]);
+    assert.deepEqual(at.news(), [
+      "Finalized: Final · Jul 2.",
+      ["finalized", "one"],
+      ["ended", true]
+    ]);
   });
   it("CORE-6.25: Assign Seats, read again, says how many were placed", async () => {
     const at = await onWeekOne();
