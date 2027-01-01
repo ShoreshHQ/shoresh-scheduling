@@ -24,13 +24,13 @@
     "measure": "node bench/measure.ts && node bench/records.ts && node bench/long-week.ts && node bench/setup.ts && node bench/page.ts"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "5.20261217.1",
+    "@cloudflare/workers-types": "5.20261225.1",
     "@types/node": "22.20.8",
     "esbuild": "0.28.2",
     "eslint": "10.17.0",
     "miniflare": "5.20261217.1",
     "typescript": "6.0.3",
-    "typescript-eslint": "8.77.0",
+    "typescript-eslint": "8.79.0",
     "wrangler": "4.177.0"
   }
 }
