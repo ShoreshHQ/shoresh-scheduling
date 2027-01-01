@@ -1418,7 +1418,8 @@ async function main(argv, root, make = context, work = pieces) {
   // Taken with `wait`, the turn records this process, so the tests run under it are let through.
   let holding = false;
   let since = 0;
-  const turnMs = ctx.turnMs ?? 15 * 60 * 1000;
+  // A piece's run lets others in sooner: two-minute walks waited 20 minutes behind one (2027-01-01).
+  const turnMs = ctx.turnMs ?? (ctx.piece ? 3 : 15) * 60 * 1000;
   const othersWait = () => {
     try {
       execFileSync("bash", [lock, "waiting"], { stdio: "pipe" });
@@ -1522,8 +1523,8 @@ async function main(argv, root, make = context, work = pieces) {
         for (const unit of todo) console.log(`      ${unit}`);
       }
     }
-    // One turn on the Mac covers every heavy step, from the first to the last of them. Past about
-    // 15 minutes with others waiting, it is let go between two steps and asked for again.
+    // One turn on the Mac covers every heavy step, from the first to the last of them. Past its
+    // time (turnMs) with others waiting, it is let go between two steps and asked for again.
     const lastHeavy = rows.findLastIndex((row) => row.piece.heavy);
     let refused = false;
     const turn = async () => {

@@ -752,6 +752,20 @@ describe("CI-13: when a pass is recorded", () => {
       turnMs: process.env.TURN_MS ? Number(process.env.TURN_MS) : undefined,
       ...ready.runner(process.cwd())
     });
+    // Every command seems to have taken this many minutes.
+    const realNow = Date.now, realSh = (...a) => ctx.realSh(...a);
+    let passedBy = 0;
+    Date.now = () => realNow() + passedBy;
+    const timed = (root, main, prBody) => {
+      make(root, main, prBody);
+      ctx.realSh = ctx.sh;
+      ctx.sh = async (...a) => {
+        const ok = await realSh(...a);
+        passedBy += Number(process.env.STEP_MINUTES || 0) * 60000;
+        return ok;
+      };
+      return ctx;
+    };
     const node = (code) => ["node", ["-e", code]];
     // Marks are split in two, so the command's own echo can't stand in for its output.
     const say = (what, code = "") => node("console.log('R' + 'AN " + what + "');" +
@@ -816,7 +830,7 @@ describe("CI-13: when a pass is recorded", () => {
         each: (u) => say("file-" + u, mode === "part" && u === "y" ? "process.exit(1)" : "")
       })
     ];
-    ready.main(process.argv.slice(4), process.cwd(), make, work).then((c) => process.exit(c));
+    ready.main(process.argv.slice(4), process.cwd(), timed, work).then((c) => process.exit(c));
   `;
   let root;
   let work;
@@ -1240,6 +1254,26 @@ describe("CI-13: when a pass is recorded", () => {
         "file-y",
         "release"
       ]);
+    });
+
+    it("a piece's run lets a waiting job in after 4 minutes, a batch's doesn't yet", () => {
+      const joinedAgain = (...argv) => {
+        const { log } = turn(
+          "pass",
+          "second,files",
+          { STEP_MINUTES: "4" },
+          ...argv
+        );
+        fs.rmSync(path.join(work, ".git/ready"), {
+          recursive: true,
+          force: true
+        });
+        return log
+          .slice(log.indexOf("second"), log.indexOf("file-x"))
+          .includes("wait");
+      };
+      expect(joinedAgain("--piece")).toBe(true);
+      expect(joinedAgain()).toBe(false);
     });
 
     it("past its time, keeps the turn while nobody waits", () => {
