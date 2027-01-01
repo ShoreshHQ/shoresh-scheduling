@@ -34,7 +34,7 @@ import {
   type SeatsOnThePage,
   type Shown
 } from "./todays-seats.ts";
-import { withoutComing } from "./seats-coming-drawn.ts";
+import { ALL_READ, withoutComing } from "./seats-coming-drawn.ts";
 
 const RUNS = Number(process.env["SEAT_BOARDS"] ?? 300);
 const FROM = Number(process.env["SEAT_BOARDS_FROM"] ?? 1);
@@ -255,7 +255,7 @@ it(`draws and says ${String(RUNS)} made-up runs as it did before, from ${String(
     const was = before.shown(asToday(view), words, naming);
     const is = now.shown(view, words, naming);
     assert.equal(
-      firstDifference(was, withoutComing(is)),
+      firstDifference(was, withoutComing(is, ALL_READ)),
       null,
       `run ${String(seed)}`
     );
@@ -302,7 +302,7 @@ it(`draws and says ${String(RUNS)} made-up runs as it did before, from ${String(
       [asItDid, asNow].map((by) => drawnBy(by, { view, words, naming }, seed))
     );
     assert.equal(
-      firstDifference(pair(drawn)[0], withoutComing(pair(drawn)[1])),
+      firstDifference(pair(drawn)[0], withoutComing(pair(drawn)[1], ALL_READ)),
       null,
       `drawn ${String(seed)}`
     );
