@@ -24,6 +24,8 @@ const MOST_HOURS = 3;
 const root = process.cwd();
 const env = {
   ...process.env,
+  // Only where rustup puts cargo: nothing is written there.
+  // eslint-disable-next-line no-restricted-properties
   PATH: `${process.env.PATH}:${path.join(os.homedir(), ".cargo/bin")}`
 };
 const git = (args) =>

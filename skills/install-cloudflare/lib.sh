@@ -1,7 +1,7 @@
 # What deploy-camp.sh and take-down.sh share. Sourced, not run.
 # Ends: 0 done, 1 stopped, 2 the person is needed (their go-ahead or their sign-in).
 
-stop() { echo "STOPPED: $1 Next: $2" >&2; exit 1; }
+stop() { echo "STOPPED: $1 Next: $2" >&2; exit "${3:-1}"; }
 needs_you() { echo "NEEDS YOU: $1 Next: $2" >&2; exit 2; }
 
 # The scripts' own names, cleared first: one the person's shell had exported would stay exported, so

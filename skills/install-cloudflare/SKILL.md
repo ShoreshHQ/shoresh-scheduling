@@ -19,7 +19,8 @@ Made-up camps only. The Worker is `shoresh`; that name is lasting, because the r
   once, for an hour, for that address, build and account as they were.
 - **What the code can't prove:** that a person said yes. You can read it and pass it straight back.
   Not doing that is your rule to keep; nothing in the script can tell.
-- Every command ends **0** done, **1** stopped or **2** the person is needed, and says the next step.
+- Every command ends **0** done, **1** stopped or **2** the person is needed, and says the next step
+  (`deploy-camp.sh` also **3**: the Shoresh there has another address, "A new address" below).
   A run that was cut off is safe to start again, from the look.
 
 ## Steps

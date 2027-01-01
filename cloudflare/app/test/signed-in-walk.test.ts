@@ -10,10 +10,10 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import type { Page } from "playwright-core";
 import { startLocal } from "../../local/server.ts";
-import { picture, useChrome, type Served } from "./chrome.ts";
+import { NARROWEST, picture, useChrome, type Served } from "./chrome.ts";
 import { XLSX_TYPE } from "./files.ts";
 import { menuGo } from "./menu-go.ts";
-import { BUILT_CELL, DESK, GENERATE, TABLET } from "./walk-steps.ts";
+import { BUILT_CELL, DESK, GENERATE } from "./walk-steps.ts";
 
 const SAMPLE = path.resolve(
   import.meta.dirname,
@@ -101,7 +101,7 @@ describe("the app on a camp's own site, walked", () => {
 
   it("at its narrowest, says it can't read its records rather than start again", () =>
     chrome.walked(
-      TABLET,
+      NARROWEST,
       async (page) => {
         await begin(page);
         const theirs = await page.evaluate(() =>

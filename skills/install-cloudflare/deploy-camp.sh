@@ -6,7 +6,8 @@
 #   sh deploy-camp.sh update                 looks, for a newer Shoresh over the one there
 #   ... then the same with `go <code>`, the code the look printed, once the person said yes
 #
-# Ends: 0 uploaded, 1 stopped, 2 the person is needed.
+# Ends: 0 uploaded, 1 stopped, 2 the person is needed, 3 stopped as the Shoresh there has another
+# address, and its records are to stay.
 #
 # It stops when: the address isn't a plain lower-case name under a domain; the working tree has
 # changes; a .env or .dev.vars file is under cloudflare/ (git ignores them, wrangler reads them); the
@@ -59,7 +60,7 @@ check_account() {
     [ "$worker" = ours ] || stop "the account has no Shoresh to update." "for a first install, give the address instead of 'update'."
   elif [ "$worker" = ours ] && [ "$recorded" != "$address" ]; then
     # A second address would be added beside the first, and the sign-in is made for one of them.
-    stop "this account's Shoresh already has the address https://${recorded:-(not recorded)}." "run 'update' to put this build over it. To change the address, change the address and SHORESH_ADDRESS in Cloudflare's dashboard: the records should stay (SKILL.md, 'A new address')."
+    stop "this account's Shoresh already has the address https://${recorded:-(not recorded)}." "run 'update' to put this build over it. To change the address, change the address and SHORESH_ADDRESS in Cloudflare's dashboard: the records should stay (SKILL.md, 'A new address')." 3
   fi
 }
 

@@ -558,14 +558,13 @@ describe("the deploy script stops", () => {
 
   it("at a new address for a Shoresh that has one", () => {
     installed();
-    stopped(
-      /already has the address https:\/\/camp\.example\.org/,
-      "new.example.org"
-    );
-    // It may hold a camp's records: the way on keeps them.
-    const { out } = run("deploy-camp.sh", "new.example.org");
+    // It may hold a camp's records: a refusal of its own (3), whose way on keeps them.
+    const { code, out } = run("deploy-camp.sh", "new.example.org");
+    assert.equal(code, 3, out);
+    assert.match(out, /^STOPPED: .+ Next: .+/m);
+    assert.match(out, /already has the address https:\/\/camp\.example\.org/);
     assert.match(out, /SHORESH_ADDRESS in Cloudflare's dashboard/);
-    assert.match(out, /records should stay/);
+    assert.deepEqual(changes(), [], out);
     assert.doesNotMatch(out, /taken? (it )?down|take-down|remove\.md|delet/i);
   });
 
