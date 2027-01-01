@@ -940,7 +940,7 @@
   "were left as they are": 7,
   "what a week costs": 2,
   "what was saved for it is damaged": 4,
-  "wrangler delete --name shoresh --config wrangler.jsonc": 2,
+  "wrangler delete --name camp-scheduling --config wrangler.jsonc": 2,
   "wrangler would read it": 2,
   "x is not a function": 4,
   "“23:30-24:00” ends at midnight, and a time block ends by 11:59 PM. Nothing can be imported until it ends earlier in the file": 2,

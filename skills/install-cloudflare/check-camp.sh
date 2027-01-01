@@ -39,7 +39,7 @@ if [ "${major:-0}" -gt 7 ] || { [ "${major:-0}" -eq 7 ] && [ "${minor:-0}" -ge 8
   readable=1
 fi
 format='%{http_code}|%{redirect_url}|'
-[ "$readable" -eq 0 ] || format="$format%header{shoresh-version}"
+[ "$readable" -eq 0 ] || format="$format%header{camp-scheduling-version}"
 # $1 what it is, $2 the URL, the rest curl's own arguments.
 ask() {
   what="$1"
@@ -118,7 +118,7 @@ if [ "$open" -ne 0 ]; then
 fi
 [ "$unread" -eq 0 ] || exit 2
 if [ -n "$commit" ]; then
-  echo "NEEDS YOU: every address sends a stranger to the sign-in, so which version answers can't be seen from outside. Next: the person signs in, opens https://$address/me and reads the 'shoresh-version' response header in the browser's developer tools; it should be $commit." >&2
+  echo "NEEDS YOU: every address sends a stranger to the sign-in, so which version answers can't be seen from outside. Next: the person signs in, opens https://$address/me and reads the 'camp-scheduling-version' response header in the browser's developer tools; it should be $commit." >&2
   exit 2
 fi
 echo "DONE: every address sends a stranger to the sign-in."

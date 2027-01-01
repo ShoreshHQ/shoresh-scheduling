@@ -3,7 +3,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   // Its lasting name: the camp's records belong to it, so another name would start an empty camp.
-  "name": "shoresh",
+  "name": "camp-scheduling",
   "main": "src/worker.ts",
   "compatibility_date": "2026-12-17",
   // Where on its site it lives: "/", or a path such as "/try" when something else serves the rest.

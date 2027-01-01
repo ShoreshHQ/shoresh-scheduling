@@ -15,7 +15,7 @@ read 2026-12-24, and haven't been clicked through. In the Cloudflare dashboard:
    cookie's path, and set **SameSite** to **Lax**.
 5. In the same place, **Additional settings**: copy the Application Audience (AUD) tag, 64 letters
    and numbers.
-6. **Workers & Pages**, `shoresh`, **Settings**, **Variables and Secrets**, **Add** each of the three
+6. **Workers & Pages**, `camp-scheduling`, **Settings**, **Variables and Secrets**, **Add** each of the three
    below, then **Deploy**.
 
 | Setting              | What it is                                                              |

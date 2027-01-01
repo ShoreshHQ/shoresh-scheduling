@@ -976,5 +976,53 @@
     "text": "shoresh-heavy",
     "bucket": "D",
     "reason": "the shared Mac's heavy-job lock folder in /tmp (a machine rule, outside the product)"
+  },
+  {
+    "path": "cloudflare/app/page/camp.html",
+    "text": "<title>Shoresh</title>",
+    "bucket": "C1",
+    "reason": "the tab's title"
+  },
+  {
+    "path": "cloudflare/app/test/signed-in-walk.test.ts",
+    "text": "\"Shoresh\"",
+    "bucket": "C1",
+    "reason": "the title of the tab, as people see it"
+  },
+  {
+    "path": "connect/__tests__/packaged.test.js",
+    "text": "\"shoresh\"",
+    "bucket": "C1",
+    "reason": "the sf CLI sign-in alias a camp computer gets (visible name)"
+  },
+  {
+    "path": "connect/place-salesforce.js",
+    "text": "imshoresh@gmail.com",
+    "bucket": "C1",
+    "reason": "the support email address people are shown (moved here from connect/client.js)"
+  },
+  {
+    "path": "connect/place-salesforce.js",
+    "text": "--org shoresh",
+    "bucket": "C1",
+    "reason": "the sf CLI sign-in alias a camp computer gets (moved here from connect/connector.js)"
+  },
+  {
+    "path": "scripts/__tests__/data/heavy-lock-older.sh",
+    "text": "/tmp/shoresh-heavy",
+    "bucket": "D",
+    "reason": "the older lock script, kept as it was, and its folder"
+  },
+  {
+    "path": "skills/install-cloudflare/SKILL.md",
+    "text": "ShoreshHQ/shoresh-scheduling",
+    "bucket": "D",
+    "reason": "the GitHub address of the code"
+  },
+  {
+    "path": "skills/install-cloudflare/SKILL.md",
+    "text": "cd shoresh-scheduling",
+    "bucket": "D",
+    "reason": "the folder a clone makes"
   }
 ]

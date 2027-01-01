@@ -157,6 +157,12 @@ describe("old-name", () => {
     expect(unused).toEqual([]);
   });
 
+  // 2026-12-31: three branches passed their own lint and failed here only when they were joined.
+  it("is part of npm run lint, which every branch runs", () => {
+    const { scripts } = require("../../package.json");
+    expect(scripts.lint.split(" && ")).toContain("node scripts/old-name.js");
+  });
+
   it("every allowlist entry says why and names its bucket", () => {
     for (const e of require("../old-name-allowlist.json")) {
       expect([e.path, typeof e.reason, e.reason.length > 0]).toEqual([

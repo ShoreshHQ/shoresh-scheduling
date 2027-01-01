@@ -51,7 +51,7 @@ let home, tools, folder, access, clock, printed, written;
 beforeEach(async () => {
   home = fs.mkdtempSync(path.join(os.tmpdir(), "camp-sign-in-"));
   tools = fs.mkdtempSync(path.join(os.tmpdir(), "stand-in-tools-"));
-  folder = path.join(home, "Shoresh");
+  folder = path.join(home, "camp-scheduling");
   mockHome = home;
   mockArguments.length = 0;
   clock = Date.now();
@@ -105,7 +105,7 @@ const keptNow = () =>
     ? Object.values(
         JSON.parse(fs.readFileSync(path.join(tools, "kept.json"), "utf8"))
       ).map((secret) =>
-        Buffer.from(secret.replace("shoresh1.", ""), "base64url").toString()
+        Buffer.from(secret.replace("camp1.", ""), "base64url").toString()
       )
     : [];
 const misbehave = (mode) => fs.writeFileSync(path.join(tools, "mode"), mode);
@@ -114,7 +114,7 @@ const changeKept = (change) => {
   const file = path.join(tools, "kept.json");
   const all = JSON.parse(fs.readFileSync(file, "utf8"));
   for (const key of Object.keys(all))
-    all[key] = `shoresh1.${Buffer.from(
+    all[key] = `camp1.${Buffer.from(
       JSON.stringify({ ...JSON.parse(keptNow()[0]), ...change })
     ).toString("base64url")}`;
   fs.writeFileSync(file, JSON.stringify(all));
@@ -207,7 +207,7 @@ describe("signing in", () => {
     for (const { url, headers } of ours)
       expect([url.pathname, headers["user-agent"]]).toEqual([
         url.pathname,
-        expect.stringMatching(/^Shoresh-Connector\//)
+        expect.stringMatching(/^Camp-Scheduling-Connector\//)
       ]);
   });
 
@@ -1294,13 +1294,13 @@ describe("turns", () => {
 
   it("theFolder: is the person's own, the same for every AI app", () => {
     expect(sharedFolder("darwin", {}, "/h")).toBe(
-      path.join("/h", "Library", "Application Support", "Shoresh")
+      path.join("/h", "Library", "Application Support", "camp-scheduling")
     );
     expect(sharedFolder("linux", {}, "/h")).toBe(
-      path.join("/h", ".local", "state", "shoresh")
+      path.join("/h", ".local", "state", "camp-scheduling")
     );
     expect(sharedFolder("win32", { LOCALAPPDATA: "/l" }, "/h")).toBe(
-      path.join("/l", "Shoresh")
+      path.join("/l", "camp-scheduling")
     );
   });
 });

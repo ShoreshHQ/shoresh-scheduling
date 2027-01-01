@@ -5,7 +5,7 @@ description: Install a made-up camp's signed-in Shoresh in a Cloudflare account,
 
 # Install Shoresh in a camp's Cloudflare account (rehearsal)
 
-Made-up camps only. The Worker is `shoresh`; that name is lasting, because the records belong to it.
+Made-up camps only. The Worker is `camp-scheduling`; that name is lasting, because the records belong to it.
 
 ## Rules for the agent
 
@@ -68,12 +68,12 @@ Change it in the dashboard, and **never delete anything to change an address**. 
 records stay is our reading, since they belong to the Worker and not to its address; Cloudflare's
 pages don't state it, and the rehearsal has to confirm it. The person, not yet clicked through:
 
-1. **Workers & Pages**, `shoresh`, **Settings**, **Domains & Routes**, **Add**, **Custom Domain**: the
+1. **Workers & Pages**, `camp-scheduling`, **Settings**, **Domains & Routes**, **Add**, **Custom Domain**: the
    new name, one nothing uses
    ([Custom Domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/)).
 2. **Zero Trust**, **Access controls**, **Applications**: put the new name on the application, and
    see that its AUD tag is still the one in `ACCESS_AUD` ([sign-in.md](sign-in.md)).
-3. **Settings**, **Variables and Secrets**: change `SHORESH_ADDRESS` to the new name, **Deploy**
+3. **Settings**, **Variables and Secrets**: change `SCHEDULER_ADDRESS` to the new name, **Deploy**
    ([variables](https://developers.cloudflare.com/workers/configuration/environment-variables/)).
    The scripts know the camp's address only from this. Left at the old name, a first install run with
    that name could offer to "finish an install" there once the old name is deleted.

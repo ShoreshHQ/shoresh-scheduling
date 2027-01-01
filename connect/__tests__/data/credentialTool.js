@@ -42,7 +42,7 @@ const systems = {
   darwin() {
     if (args[0] === "-i") {
       const [, key, secret] =
-        /^add-generic-password -U -s "Shoresh" -a "(\w+)" -l "[^"]+" -w "([^"]+)"\n$/.exec(
+        /^add-generic-password -U -s "camp-scheduling" -a "(\w+)" -l "Shoresh \([^"]+\)" -w "([^"]+)"\n$/.exec(
           input()
         );
       put(key, secret);
@@ -52,7 +52,7 @@ const systems = {
   },
   win32() {
     const [, what, key] =
-      /\[KeptSignIn\]::(Put|Get|Drop)\('Shoresh:(\w+)'/.exec(
+      /\[KeptSignIn\]::(Put|Get|Drop)\('camp-scheduling:(\w+)'/.exec(
         args[args.length - 1]
       );
     if (what === "Put") put(key, input());
@@ -66,8 +66,10 @@ const systems = {
       return;
     }
     if (mode === "dismissed") process.exit(1);
-    if (args[0] === "store") put(key, input());
-    else if (args[0] === "lookup") get(key, 1);
+    if (args[0] === "store") {
+      if (!args[1].startsWith("--label=Shoresh (")) process.exit(2);
+      put(key, input());
+    } else if (args[0] === "lookup") get(key, 1);
     else if (args[0] === "clear") drop(key, 1);
     else process.exit(2);
   }

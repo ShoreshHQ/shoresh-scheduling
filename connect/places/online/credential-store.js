@@ -7,9 +7,9 @@
 const { execFile } = require("child_process");
 const fs = require("fs");
 
-const SERVICE = "Shoresh";
+const SERVICE = "camp-scheduling";
 // Before each secret, so none starts with "-", and one kept by something else isn't taken for ours.
-const OURS = "shoresh1.";
+const OURS = "camp1.";
 // Long enough for a person to unlock their store when the computer asks them to.
 const WAIT = 30 * 1000;
 // The most any one of read, write and remove can take: its own call, then two to read it back.
@@ -62,7 +62,7 @@ const SYSTEMS = {
     longest: 3800,
     write: (key, secret, label) => ({
       args: ["-i"],
-      input: `add-generic-password -U -s "${SERVICE}" -a "${key}" -l "${SERVICE} (${label})" -w "${secret}"\n`
+      input: `add-generic-password -U -s "${SERVICE}" -a "${key}" -l "Shoresh (${label})" -w "${secret}"\n`
     }),
     read: (key) => ({
       args: ["find-generic-password", "-s", SERVICE, "-a", key, "-w"]
@@ -96,7 +96,7 @@ const SYSTEMS = {
     longest: 8000,
     write: (key, secret, label) => ({
       args: [
-        ...["store", `--label=${SERVICE} (${label})`],
+        ...["store", `--label=Shoresh (${label})`],
         ...["service", SERVICE, "camp", key]
       ],
       input: secret

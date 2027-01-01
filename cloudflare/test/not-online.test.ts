@@ -143,7 +143,7 @@ describe("not online by accident", () => {
         settings: {
           RUNS_ON: runsOn,
           OWNER_EMAIL: undefined,
-          SHORESH_COMMIT: "d".repeat(40)
+          SCHEDULER_COMMIT: "d".repeat(40)
         }
       });
       try {
@@ -154,7 +154,10 @@ describe("not online by accident", () => {
         });
         assert.equal(response.status, 503);
         assert.match(await response.text(), new RegExp(says));
-        assert.equal(response.headers.get("shoresh-version"), "d".repeat(40));
+        assert.equal(
+          response.headers.get("camp-scheduling-version"),
+          "d".repeat(40)
+        );
       } finally {
         await server.stop();
       }
@@ -167,7 +170,7 @@ describe("not online by accident", () => {
       config?: Record<string, unknown>;
     };
     assert.ok(config);
-    assert.equal(config["name"], "shoresh");
+    assert.equal(config["name"], "camp-scheduling");
     assert.deepEqual(config["observability"], {
       enabled: true,
       logs: { invocation_logs: false },

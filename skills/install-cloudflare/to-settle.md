@@ -30,12 +30,12 @@ What the piece that restores records could not prove:
 ## The trials
 
 Both trials are by hand: the scripts here use a full sign-in and refuse a `workers.dev` address. Use a
-second made-up name, such as `shoresh-trial`, never `shoresh`, and delete it afterwards. Each needs
+second made-up name, such as `camp-scheduling-trial`, never `camp-scheduling`, and delete it afterwards. Each needs
 the person's yes first, and the key and the delete are the person's own clicks.
 
 ## Trial A: a key for one Worker
 
-1. The person makes an empty Worker `shoresh-trial` in the dashboard. Creating one needs
+1. The person makes an empty Worker `camp-scheduling-trial` in the dashboard. Creating one needs
    [more than a one-Worker key has](https://developers.cloudflare.com/workers/authorization/workers/).
 2. The person makes an API token for that Worker only, role **Editor**, ending in one day. It is
    never typed into a chat, a file or a command line that is kept.

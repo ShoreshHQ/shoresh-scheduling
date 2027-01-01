@@ -16,7 +16,7 @@ class Failed extends Error {
 
 // Cloudflare can turn away a program that doesn't name itself (its Browser Integrity Check).
 const PROGRAM =
-  "Shoresh-Connector/1.0 (connects a camp's AI app to its Shoresh)";
+  "Camp-Scheduling-Connector/1.0 (connects a camp's AI app to its Shoresh)";
 const MOST = 64 * 1024; // of any answer about signing in
 const TEAM = /^[a-z0-9-]+\.cloudflareaccess\.com$/;
 // A token as a header can carry it: any other would be quoted in the error of the request it broke.

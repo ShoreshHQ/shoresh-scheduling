@@ -12,12 +12,12 @@ const site = answering<Env>({
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const response = await site.fetch(request, env);
-    if (env.SHORESH_COMMIT === undefined) {
+    if (env.SCHEDULER_COMMIT === undefined) {
       return response;
     }
     // Which version answered, for check-camp.sh and for whoever looks after it.
     const said = new Response(response.body, response);
-    said.headers.set("shoresh-version", env.SHORESH_COMMIT);
+    said.headers.set("camp-scheduling-version", env.SCHEDULER_COMMIT);
     return said;
   }
 };

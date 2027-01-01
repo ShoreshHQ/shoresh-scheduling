@@ -1,9 +1,9 @@
 #!/bin/sh
-# Takes a camp's Shoresh down for good: the Worker `shoresh`, its address, and the camp's records
+# Takes a camp's Shoresh down for good: the Worker `camp-scheduling`, its address, and the camp's records
 # with it. It cannot be undone. remove.md has the way that keeps them.
 #
-#   sh take-down.sh shoresh              looks, and deletes nothing
-#   sh take-down.sh shoresh go <code>    deletes, with the code the look printed, after the person's yes
+#   sh take-down.sh camp-scheduling              looks, and deletes nothing
+#   sh take-down.sh camp-scheduling go <code>    deletes, with the code the look printed, after the person's yes
 #
 # Ends: 0 deleted or nothing there, 1 stopped, 2 the person is needed.
 #
@@ -23,7 +23,7 @@ fi
 echo
 echo "Account: $account_name (the person checks this is the camp's)"
 echo "Found:   Shoresh's Worker ($name, install $id)"
-echo "Address: https://${recorded:-(not recorded)}, as recorded (SHORESH_ADDRESS)"
+echo "Address: https://${recorded:-(not recorded)}, as recorded (SCHEDULER_ADDRESS)"
 echo "Will:    delete it, its address and every camp record it holds. This cannot be undone."
 echo "Also:    Other Workers that use this one would stop working. This script can't see whether any do."
 echo "Instead: to shut the door and keep the records, the person deletes OWNER_EMAIL in the dashboard (remove.md)."

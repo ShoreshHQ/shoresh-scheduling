@@ -78,15 +78,15 @@ function sharedFolder(
   home = os.homedir()
 ) {
   if (platform === "darwin")
-    return path.join(home, "Library", "Application Support", "Shoresh");
+    return path.join(home, "Library", "Application Support", "camp-scheduling");
   if (platform === "win32")
     return path.join(
       env.LOCALAPPDATA || path.join(home, "AppData", "Local"),
-      "Shoresh"
+      "camp-scheduling"
     );
   return path.join(
     env.XDG_STATE_HOME || path.join(home, ".local", "state"),
-    "shoresh"
+    "camp-scheduling"
   );
 }
 

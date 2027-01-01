@@ -10,10 +10,10 @@ unset name mark here repo app wrangler go_file cf_token chosen account_id after 
   who asked signed accounts line account_name version id running recorded status live worker state \
   code given kept agreed usage code_given update address commit named label taken kind reply built before
 
-name=shoresh
+name=camp-scheduling
 # The lasting mark: a setting every upload carries, with a random id made at the first. It is how a
 # Worker is known to be Shoresh's own, however many uploads and dashboard changes came after.
-mark=SHORESH_INSTALL
+mark=SCHEDULER_INSTALL
 
 here="$(cd "$(dirname "$0")" && pwd -P)" || exit 1
 repo="$(cd "$here/../.." && pwd -P)" || exit 1
@@ -124,8 +124,8 @@ look_at_account() {
     live="$(wrangle looking versions view "$version" --name "$name" --json 2>/dev/null)" || cant_ask
     id="$(setting "$mark")"
     printf '%s\n' "$id" | grep -Eq '^[0-9a-f]{32}$' || stop "the account has a Worker called $name that this skill did not put there, so it is left alone." "the person looks at it in the Cloudflare dashboard, under Workers & Pages, and decides what it is."
-    running="$(setting SHORESH_COMMIT)"
-    recorded="$(setting SHORESH_ADDRESS)"
+    running="$(setting SCHEDULER_COMMIT)"
+    recorded="$(setting SCHEDULER_ADDRESS)"
     case "$recorded" in
       *[!a-z0-9.-]*) recorded="" ;;
     esac

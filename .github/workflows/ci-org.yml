@@ -42,7 +42,7 @@ jobs:
         with:
           fetch-depth: 0
       - name: Decide from the changed files
-        # docs: no org check needed, so it may merge on its own; later: a single change the org
+        # docs: no org check needed (it still goes in with a batch); later: a single change the org
         # would see, tested there in a batch; screen: deploy only; full: deploy and every Apex test.
         # scripts/ci-pr-category.js says full whenever in doubt. Nightly and by-hand runs: full.
         # It runs the base branch's copy, so a pull request can't loosen the rules it is judged by.
@@ -53,9 +53,9 @@ jobs:
         run: |
           judge="$RUNNER_TEMP/ci-pr-category.js"
           if [ "$GITHUB_EVENT_NAME" = "pull_request" ] && [[ "$HEAD_REF" != batch/* ]]; then
-            # A single change to main that the org never sees needs no batch. Any other, one stacked on
-            # another branch, or any doubt, waits for
-            # one: the test org runs once for a batch of ready changes, on a batch/ branch with main
+            # A single change to main that the org never sees has no tests put off (docs). Any other, one
+            # stacked on another branch, or any doubt, waits for
+            # a batch: the test org runs once for a batch of ready changes, on a batch/ branch with main
             # and each of them merged in (docs/ci-setup.md).
             if [ "$BASE_REF" = main ] &&
                git show "origin/$BASE_REF:scripts/ci-pr-category.js" > "$judge" &&
@@ -159,7 +159,7 @@ jobs:
       - name: What this change needs
         run: |
           case "$CATEGORY" in
-            docs)   what="No org check needed: nothing deployed, no Apex tests. It needs no batch." ;;
+            docs)   what="No org check needed: nothing deployed, no Apex tests. It goes in with a batch all the same." ;;
             later)  what="Not tested on the org yet: it goes in through a batch, which is. This is red so nobody takes it for a pass." ;;
             screen) what="Deploy to the test org, no Apex tests." ;;
             reused) what="Nothing deployed and no Apex test run again: an earlier run of this pull request stands (below)." ;;

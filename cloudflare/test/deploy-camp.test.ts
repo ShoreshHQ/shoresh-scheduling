@@ -267,9 +267,9 @@ const installed = (vars: Record<string, string> = {}): void => {
     JSON.stringify({
       version: "v0",
       vars: {
-        SHORESH_INSTALL: INSTALL,
-        SHORESH_COMMIT: RUNNING,
-        SHORESH_ADDRESS: HOST,
+        SCHEDULER_INSTALL: INSTALL,
+        SCHEDULER_COMMIT: RUNNING,
+        SCHEDULER_ADDRESS: HOST,
         ...vars
       }
     })
@@ -328,7 +328,7 @@ describe("a whole first install, against wrangler as it behaves", () => {
   it("looks, goes on the person's yes, uploads and checks", () => {
     const look = run("deploy-camp.sh", HOST);
     assert.equal(look.code, 2, look.out);
-    assert.match(look.out, /no Worker called shoresh/);
+    assert.match(look.out, /no Worker called camp-scheduling/);
     const done = run("deploy-camp.sh", HOST, "go", codeIn(look.out));
     assert.equal(done.code, 0, done.out);
     assert.match(
@@ -455,7 +455,7 @@ describe("what wrangler is run with", () => {
   it("is one settings file, named on every call, and no keyboard", () => {
     installed();
     assert.equal(go("deploy-camp.sh", "update").code, 0);
-    assert.equal(go("take-down.sh", "shoresh").code, 0);
+    assert.equal(go("take-down.sh", "camp-scheduling").code, 0);
     for (const call of calls().filter((one) => one.startsWith("wrangler "))) {
       assert.match(call, / --config wrangler\.jsonc$/);
     }
@@ -464,7 +464,7 @@ describe("what wrangler is run with", () => {
 });
 
 describe("the deploy script stops", () => {
-  it("at a Worker named shoresh that this skill didn't put there", () => {
+  it("at a Worker named camp-scheduling that this skill didn't put there", () => {
     somebodys();
     stopped(/this skill did not put there/, HOST);
     stopped(/this skill did not put there/, "update");
@@ -476,7 +476,7 @@ describe("the deploy script stops", () => {
     assert.equal(code, 2, out);
     assert.match(
       out,
-      /upload a new Worker, shoresh, at https:\/\/camp\.example\.org/
+      /upload a new Worker, camp-scheduling, at https:\/\/camp\.example\.org/
     );
     assert.match(out, /Build: +commit [0-9a-f]{40}/);
     assert.match(out, /Nothing was uploaded/);
@@ -537,7 +537,7 @@ describe("the deploy script stops", () => {
     ],
     [
       "a Shoresh appeared",
-      `echo '{"version":"v9","vars":{"SHORESH_INSTALL":"${"c".repeat(32)}","SHORESH_ADDRESS":"${HOST}"}}' > "$D/worker.json"`,
+      `echo '{"version":"v9","vars":{"SCHEDULER_INSTALL":"${"c".repeat(32)}","SCHEDULER_ADDRESS":"${HOST}"}}' > "$D/worker.json"`,
       /changed while it was building/
     ],
     ["the code got a change", `: > "$R/stray.txt"`, /changes of its own/],
@@ -563,7 +563,7 @@ describe("the deploy script stops", () => {
     assert.equal(code, 3, out);
     assert.match(out, /^STOPPED: .+ Next: .+/m);
     assert.match(out, /already has the address https:\/\/camp\.example\.org/);
-    assert.match(out, /SHORESH_ADDRESS in Cloudflare's dashboard/);
+    assert.match(out, /SCHEDULER_ADDRESS in Cloudflare's dashboard/);
     assert.deepEqual(changes(), [], out);
     assert.doesNotMatch(out, /taken? (it )?down|take-down|remove\.md|delet/i);
   });
@@ -580,7 +580,7 @@ describe("the deploy script stops", () => {
     installed();
     commit(
       "cloudflare/wrangler.jsonc",
-      `{\n  "name": "shoresh",\n  "account_id": "${"b".repeat(32)}"\n}\n`
+      `{\n  "name": "camp-scheduling",\n  "account_id": "${"b".repeat(32)}"\n}\n`
     );
     stopped(/account_id/, "update");
     stopped(/account_id/, HOST);
@@ -618,7 +618,7 @@ describe("the deploy script stops", () => {
     }
     commit("cloudflare/wrangler.jsonc", '{\n  "name": "week-builder"\n}\n');
     stopped(/name in cloudflare\/wrangler\.jsonc is 'week-builder'/, HOST);
-    commit("cloudflare/wrangler.jsonc", '{\n  "name": "shoresh"\n}\n');
+    commit("cloudflare/wrangler.jsonc", '{\n  "name": "camp-scheduling"\n}\n');
     unsay("repo/cloudflare/node_modules/wrangler/bin/wrangler.js");
     stopped(/wrangler isn't installed/, HOST);
   });
@@ -684,7 +684,7 @@ describe("the deploy script uploads", () => {
     assert.match(
       uploads()[0] ?? "",
       new RegExp(
-        `^wrangler deploy --var RUNS_ON:cloudflare --var SHORESH_INSTALL:[0-9a-f]{32} --var SHORESH_COMMIT:[0-9a-f]{40} --var SHORESH_ADDRESS:${HOST} --message Shoresh [0-9a-f]{40} --durable-objects-code-update-mode immediate --domain ${HOST} --config wrangler\\.jsonc$`
+        `^wrangler deploy --var RUNS_ON:cloudflare --var SCHEDULER_INSTALL:[0-9a-f]{32} --var SCHEDULER_COMMIT:[0-9a-f]{40} --var SCHEDULER_ADDRESS:${HOST} --message Shoresh [0-9a-f]{40} --durable-objects-code-update-mode immediate --domain ${HOST} --config wrangler\\.jsonc$`
       )
     );
     const env = uploadedWith();
@@ -718,7 +718,10 @@ describe("the deploy script uploads", () => {
     assert.match(look.out, /^Address: https:\/\/camp\.example\.org/m);
     const done = run("deploy-camp.sh", "update", "go", codeIn(look.out));
     assert.equal(done.code, 0, done.out);
-    assert.match(uploads()[0] ?? "", new RegExp(`SHORESH_INSTALL:${INSTALL} `));
+    assert.match(
+      uploads()[0] ?? "",
+      new RegExp(`SCHEDULER_INSTALL:${INSTALL} `)
+    );
     assert.match(
       uploads()[0] ?? "",
       /--durable-objects-code-update-mode immediate --config wrangler\.jsonc$/
@@ -785,7 +788,7 @@ describe("after an upload", () => {
       encoding: "utf8",
       timeout: 30_000
     }).stdout.trim();
-    installed({ SHORESH_COMMIT: head });
+    installed({ SCHEDULER_COMMIT: head });
     says("deploy-declined");
     const done = go("deploy-camp.sh", "update");
     assert.equal(done.code, 1, done.out);
@@ -805,7 +808,7 @@ describe("after an upload", () => {
     says("then-signed-out");
     for (const [name, first] of [
       ["deploy-camp.sh", "update"],
-      ["take-down.sh", "shoresh"]
+      ["take-down.sh", "camp-scheduling"]
     ] as const) {
       unsay("signed-out");
       const done = go(name, first);
@@ -823,9 +826,9 @@ describe("taking it down", () => {
       [],
       ["go"],
       ["other"],
-      ["shoresh", "go"],
-      ["shoresh", "yes", "1"],
-      ["shoresh", "go", "00000000"]
+      ["camp-scheduling", "go"],
+      ["camp-scheduling", "yes", "1"],
+      ["camp-scheduling", "go", "00000000"]
     ]) {
       const { code, out } = run("take-down.sh", ...args);
       assert.equal(code, 1, out);
@@ -835,7 +838,7 @@ describe("taking it down", () => {
 
   it("says first what goes with it, where it is, what may depend on it and how to keep the records", () => {
     installed();
-    const { code, out } = run("take-down.sh", "shoresh");
+    const { code, out } = run("take-down.sh", "camp-scheduling");
     assert.equal(code, 2, out);
     assert.match(out, /^Account: Made-up Camp/m);
     assert.match(out, /^Address: https:\/\/camp\.example\.org/m);
@@ -849,17 +852,17 @@ describe("taking it down", () => {
   it("never takes a go-ahead for an upload as one to delete", () => {
     installed();
     const code = codeIn(run("deploy-camp.sh", "update").out);
-    assert.equal(run("take-down.sh", "shoresh", "go", code).code, 1);
+    assert.equal(run("take-down.sh", "camp-scheduling", "go", code).code, 1);
     assert.deepEqual(changes(), []);
   });
 
   it("deletes the Worker when told to with the code", () => {
     installed();
-    const done = go("take-down.sh", "shoresh");
+    const done = go("take-down.sh", "camp-scheduling");
     assert.equal(done.code, 0, done.out);
     assert.match(done.out, /^DONE: deleted\./m);
     assert.deepEqual(changes(), [
-      "wrangler delete --name shoresh --config wrangler.jsonc"
+      "wrangler delete --name camp-scheduling --config wrangler.jsonc"
     ]);
   });
 
@@ -867,7 +870,7 @@ describe("taking it down", () => {
     for (const flag of ["delete-fails", "delete-declined"]) {
       installed();
       says(flag);
-      const done = go("take-down.sh", "shoresh");
+      const done = go("take-down.sh", "camp-scheduling");
       assert.equal(done.code, 1, done.out);
       assert.match(done.out, /still there/);
       assert.doesNotMatch(done.out, /^DONE/m);
@@ -878,7 +881,7 @@ describe("taking it down", () => {
   it("says it can't tell when the account can't be asked after the delete", () => {
     installed();
     says("then-account-fails");
-    const done = go("take-down.sh", "shoresh");
+    const done = go("take-down.sh", "camp-scheduling");
     assert.equal(done.code, 1, done.out);
     assert.match(done.out, /can't be told whether the delete happened/);
     assert.doesNotMatch(done.out, /^DONE/m);
@@ -889,13 +892,13 @@ describe("taking it down", () => {
     const config = path.join(repo, "cloudflare/wrangler.jsonc");
     const before = readFileSync(config, "utf8");
     put(config, before.replace("{", `{\n  "account_id": "${"b".repeat(32)}",`));
-    let { code, out } = run("take-down.sh", "shoresh");
+    let { code, out } = run("take-down.sh", "camp-scheduling");
     assert.equal(code, 1, out);
     assert.match(out, /account_id/);
     put(config, before);
     for (const file of [".env", ".dev.vars"]) {
       put(path.join(repo, "cloudflare", file), "A=b");
-      ({ code, out } = run("take-down.sh", "shoresh"));
+      ({ code, out } = run("take-down.sh", "camp-scheduling"));
       assert.equal(code, 1, out);
       assert.match(out, /wrangler would read it/);
       unsay(`repo/cloudflare/${file}`);
@@ -904,13 +907,16 @@ describe("taking it down", () => {
   });
 
   it("leaves alone what it didn't put there, and is done when there is nothing", () => {
-    const none = run("take-down.sh", "shoresh");
+    const none = run("take-down.sh", "camp-scheduling");
     assert.equal(none.code, 0, none.out);
     assert.match(none.out, /nothing to take down/);
     somebodys();
-    assert.match(run("take-down.sh", "shoresh").out, /did not put there/);
+    assert.match(
+      run("take-down.sh", "camp-scheduling").out,
+      /did not put there/
+    );
     says("account-fails");
-    const { code, out } = run("take-down.sh", "shoresh");
+    const { code, out } = run("take-down.sh", "camp-scheduling");
     assert.equal(code, 1, out);
     assert.match(out, /couldn't be asked/);
     assert.deepEqual(changes(), []);
@@ -1033,7 +1039,9 @@ describe("with every stop taken out of the scripts", () => {
     run("take-down.sh", "anything", "go", "made-up");
     assert.ok(calls().some((call) => call.startsWith("wrangler deploy ")));
     assert.ok(
-      calls().includes("wrangler delete --name shoresh --config wrangler.jsonc")
+      calls().includes(
+        "wrangler delete --name camp-scheduling --config wrangler.jsonc"
+      )
     );
   });
 });

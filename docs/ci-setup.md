@@ -277,7 +277,7 @@ Recommended:Security`), and fails on moderate (3) or worse. A second step runs t
   error" for those files and goes on (its only JavaScript rule there is for screens' events).
 - **The checks by name**, each saying what it refused and what to do; its file's header says what it
   can't see: `npm run lint` (tests that assert and are not focused or skipped, styled classes, tokens,
-  wording), and `npm run check:meta`, `check:name-clash`, `check:setup-refusals`,
+  wording, the old name), and `npm run check:meta`, `check:name-clash`, `check:setup-refusals`,
   `check:reserved-words` (also a DmlException built by hand in a test), `check:aura-inputs` (CI-3,
   CI-7), `check:refusal-advice` (CI-9), `check:system-mode` (CI-4), `check:terms-gate` (CI-10),
   `check:old-words`, `check:salesforce-insides`, `check:lwc-size` and `check:old-name`.

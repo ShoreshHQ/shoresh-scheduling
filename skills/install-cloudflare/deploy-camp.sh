@@ -1,5 +1,5 @@
 #!/bin/sh
-# The only way up for a camp's signed-in Shoresh (the Worker `shoresh`, cloudflare/wrangler.jsonc).
+# The only way up for a camp's signed-in Shoresh (the Worker `camp-scheduling`, cloudflare/wrangler.jsonc).
 # SKILL.md beside this says when to run it and what to do after.
 #
 #   sh deploy-camp.sh <address>              looks, for a first install at an address nothing uses
@@ -11,7 +11,7 @@
 #
 # It stops when: the address isn't a plain lower-case name under a domain; the working tree has
 # changes; a .env or .dev.vars file is under cloudflare/ (git ignores them, wrangler reads them); the
-# Worker isn't named `shoresh`; the account has a `shoresh` without Shoresh's mark; on a first
+# Worker isn't named `camp-scheduling`; the account has a `camp-scheduling` without Shoresh's mark; on a first
 # install, the address has a DNS record or answers, or the Shoresh there was given another; on an
 # update, there is no Worker; the code doesn't fit; or any of that can't be told. All of it is looked
 # at again after the build, and DONE is said only when Cloudflare shows the new version.
@@ -60,7 +60,7 @@ check_account() {
     [ "$worker" = ours ] || stop "the account has no Shoresh to update." "for a first install, give the address instead of 'update'."
   elif [ "$worker" = ours ] && [ "$recorded" != "$address" ]; then
     # A second address would be added beside the first, and the sign-in is made for one of them.
-    stop "this account's Shoresh already has the address https://${recorded:-(not recorded)}." "run 'update' to put this build over it. To change the address, change the address and SHORESH_ADDRESS in Cloudflare's dashboard: the records should stay (SKILL.md, 'A new address')." 3
+    stop "this account's Shoresh already has the address https://${recorded:-(not recorded)}." "run 'update' to put this build over it. To change the address, change the address and SCHEDULER_ADDRESS in Cloudflare's dashboard: the records should stay (SKILL.md, 'A new address')." 3
   fi
 }
 
@@ -93,7 +93,7 @@ echo
 echo "Account: $account_name (the person checks this is the camp's)"
 echo "Found:   $([ "$worker" = ours ] && echo "Shoresh's Worker ($name, install $id), running commit ${running:-unknown}" || echo "no Worker called $name in this account")"
 if [ "$update" -eq 1 ]; then
-  echo "Address: https://${recorded:-(not recorded)}, as recorded (SHORESH_ADDRESS)"
+  echo "Address: https://${recorded:-(not recorded)}, as recorded (SCHEDULER_ADDRESS)"
   echo "Will:    put this build over it. Its address, sign-in settings and records stay."
 else
   echo "Will:    $([ "$worker" = ours ] && echo "finish an install: upload it again and give it" || echo "upload a new Worker, $name, at") https://$address"
@@ -126,8 +126,8 @@ before="$version"
 
 echo "Uploading."
 # `immediate`: the camp's storage takes the new code at once, not up to five minutes later.
-set -- deploy --var RUNS_ON:cloudflare --var "$mark:$id" --var "SHORESH_COMMIT:$commit"
-[ -z "$address" ] || set -- "$@" --var "SHORESH_ADDRESS:$address"
+set -- deploy --var RUNS_ON:cloudflare --var "$mark:$id" --var "SCHEDULER_COMMIT:$commit"
+[ -z "$address" ] || set -- "$@" --var "SCHEDULER_ADDRESS:$address"
 set -- "$@" --message "Shoresh $commit" --durable-objects-code-update-mode immediate
 [ "$update" -eq 1 ] || set -- "$@" --domain "$address"
 wrangle skills/install-cloudflare/deploy-camp.sh "$@" || stop "the upload failed, and part of it may be there." "run the same again without 'go': it looks afresh and says what it finds."
