@@ -50,7 +50,7 @@ export interface Shelf {
 }
 
 /** The key a `PutBack` is kept by. */
-export const PUT_BACK_KEY = "putBack";
+const PUT_BACK_KEY = "putBack";
 
 /** The last put-back the camp knows of. */
 export interface PutBack {
@@ -58,6 +58,11 @@ export interface PutBack {
   readonly of: string;
   /** `WholeCamp.putBack`. Never `of`, which a camp read between the asking and the restore has too. */
   readonly mark: string;
+}
+
+export function lastPutBack({ kv }: DurableObjectStorage): PutBack | undefined {
+  const last: unknown = kv.get(PUT_BACK_KEY);
+  return last as PutBack | undefined;
 }
 
 /** The camp itself with nothing in it, as its first save writes it (kept-camp.ts). */
@@ -197,10 +202,7 @@ export class WayBack {
    */
   renew(newest: Asked | undefined): void {
     const { sql, kv } = this.#storage;
-    if (
-      newest === undefined ||
-      kv.get<PutBack>(PUT_BACK_KEY)?.of === newest.id
-    ) {
+    if (newest === undefined || lastPutBack(this.#storage)?.of === newest.id) {
       return;
     }
     const now = new Date();

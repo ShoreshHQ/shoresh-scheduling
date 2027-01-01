@@ -192,7 +192,9 @@ owner named in the settings**, not other admins. Everything done since the chose
 3. The answer, `{"answer":{"reverse":{"undo":"…"},"words":"…"}}`, says in `words` what was undone and
    holds how to take it back: sending `{"undo":"…"}` to the same address puts back what was just taken
    away, within the same 30 days.
-4. A page opened before is refused at its next save, and has to read the camp again.
+4. A page opened before is refused at its next save, and has to read the camp again. So is an AI's change to
+   a week it read before.
+5. Put back to before its first save, the camp is empty, as when it was first opened.
 
 One at a time: a second request made while one is under way is refused. One that died lets the next
 through after two minutes. A save or a read that arrives while the camp is going back fails, and has to be
@@ -220,7 +222,10 @@ What Cloudflare says, and what it means here:
   That call never returns, so the object first notes in `way-back` what happened; the Worker reads it there
   and asks again with a new stub
   ([a broken stub](https://developers.cloudflare.com/durable-objects/best-practices/error-handling/)).
-  Only then does it give the camp a new revision: written any earlier, it would go back too.
+  Only then is the camp given a new revision and mark: written any earlier, they would go back too. That
+  waits for no later call: each time the camp's object starts, before its first read or save, it compares
+  the newest way back in `way-back` with the one it is marked for. While `way-back` can't be read, the camp
+  gives no answer.
 - No page can save over a restored camp with something it saw later, whether or not that second call gets
   through: the camp's revision is at least the time of its save. The new revision adds one thing: a save the restore took back, sent again because its
   reply was lost, isn't done again.
@@ -344,7 +349,8 @@ And of a season's setup, with the row's `kind` and `id`:
 The one home of a camp's records on the server: everything the camp has (docs/adr/0036), in the camp's
 own object, one object for a camp.
 
-- `POST /camp/read` (`seeCamp`) answers the camp's revision, the camp itself (its words, seasons' setup,
+- `POST /camp/read` (`seeCamp`) answers `{"same":true}` to a page that holds the camp as it is now
+  (`held`: its revision and put-back mark); else the camp's revision, the camp itself (its words, seasons' setup,
   weeks) and every family's rows, each in the order first kept; one deleted and saved again (an Undo)
   comes last. It is streamed from the object to the Worker, so a camp past 32 MiB still opens.
 - `POST /camp/save` (`changeCamp`) takes what changed, the revision it was made from and the save's own

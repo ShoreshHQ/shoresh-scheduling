@@ -25,7 +25,7 @@ import {
   type WholeCamp
 } from "../../../screens/records/kept-camp.ts";
 import type { Person } from "../access/people.ts";
-import { PUT_BACK_KEY, type PutBack } from "./go-back.ts";
+import { lastPutBack } from "./go-back.ts";
 
 /** The most a part holds, unless one row alone is bigger. */
 const PART_BYTES = 1_000_000;
@@ -133,7 +133,7 @@ export class WholeCampRows {
   }: Pick<CampToRead, "held">): Answer<WholeCamp | { readonly same: true }> {
     return this.#atOnce(() => {
       const head = this.#head();
-      const putBack = this.#storage.kv.get<PutBack>(PUT_BACK_KEY)?.mark;
+      const putBack = lastPutBack(this.#storage)?.mark;
       if (
         held?.revision === head.revision &&
         held.putBack === (putBack ?? null)

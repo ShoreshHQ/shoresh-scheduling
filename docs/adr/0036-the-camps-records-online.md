@@ -36,7 +36,8 @@ camp's program "keeps the records and checks what is saved". Cloudflare's free p
   it. They could as easily do it by hand, having the same rights.
 - Two people saving at once: the server refuses the second. Its page reads the camp again by itself and,
   where the action holds each change to what the person saw (`cloudflare/app/door/shared/again.ts`), does it
-  again; otherwise the person is told it wasn't saved, and it works the next time. The read is the whole camp.
+  again; otherwise the person is told it wasn't saved, and it works the next time. The read is the whole camp;
+  one made on coming back to the page, with nothing new, answers only that.
 - A camp put back to an earlier time: a page opened before does nothing more until it is reloaded. Each
   put-back makes a new mark, given with each read. What a page counts weeks and special schedules by goes back
   with the camp, so it could otherwise pass for what is there now.

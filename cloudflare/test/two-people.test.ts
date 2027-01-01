@@ -15,6 +15,7 @@ import { OWNER } from "../local/server.ts";
 
 const { openWebShelf, CHANGED_MEANWHILE, PUT_BACK } =
   await import("../app/door/web-shelf.ts");
+const { UNREAD } = await import("../app/door/shared/kept.ts");
 const { draftOf } = await import("../app/door/shared/schedules.ts");
 
 let place: Place;
@@ -847,7 +848,7 @@ describe("a camp put back under an open page", () => {
       (error: unknown) => {
         assert.equal(
           (error as { body: { message: string } }).body.message,
-          "This camp's records can't be read, so nothing was changed."
+          UNREAD
         );
         return true;
       }
