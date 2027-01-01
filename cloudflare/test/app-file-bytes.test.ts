@@ -11,6 +11,7 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { crc32, deflateRawSync } from "node:zlib";
 import { bytesOf, MOST_PARTS, MOST_UNPACKED } from "../app/page/file-bytes.ts";
+import { broken as notWhole } from "../app/page/file-numbers.ts";
 import { inPage } from "./page-sheetjs.ts";
 import { workbookWith, zipOf, type Part } from "./zips.ts";
 
@@ -239,7 +240,7 @@ describe("a workbook is refused", () => {
       given(bytes),
       (error: Error & { ownWords?: true }) =>
         error.ownWords === undefined &&
-        error.message.startsWith("Not a whole workbook"),
+        error.message.startsWith(notWhole("").message),
       what
     );
 

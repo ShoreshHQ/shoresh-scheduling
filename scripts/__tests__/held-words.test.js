@@ -1,8 +1,14 @@
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { execFileSync } = require("node:child_process");
 const {
   heldInScript,
   heldInApex,
   repeats,
-  problems
+  problems,
+  main,
+  LIST
 } = require("../held-words.js");
 
 // Built from pieces, so the check doesn't read these as sentences this file holds.
@@ -95,5 +101,213 @@ describe("held words", () => {
   it("reads a TypeScript test", () => {
     const source = testWith(`const x: string = ${JSON.stringify(said)};`);
     expect(heldInScript(source, "w/test/a.test.ts")).toHaveLength(1);
+  });
+
+  const words = JSON.stringify(said);
+  const check = "expect(x).toBe(S);";
+
+  it("counts the tests that use a constant declared inside a describe", () => {
+    const source = `describe("d", () => {\n const S = ${words};\n ${testWith(check, check)} });`;
+    expect(run({ "app/__tests__/a.test.js": source })).toHaveLength(1);
+  });
+
+  it("counts a constant reached through a helper or a second constant", () => {
+    const source =
+      `const S = ${words};\nconst T = S;\nfunction same() { expect(x).toBe(T); }\n` +
+      testWith("same();", "same();");
+    expect(run({ "app/__tests__/a.test.js": source })).toHaveLength(1);
+  });
+
+  it.each([
+    ["an import", `import { S } from "./h.js";`, `export const S = W;`, "S"],
+    [
+      "a renamed export",
+      `import { T as S } from "./h";`,
+      `const q = W;\nexport { q as T };`,
+      "S"
+    ],
+    [
+      "a require",
+      `const { S } = require("./h.js");`,
+      `module.exports = { S: W };`,
+      "S"
+    ],
+    [
+      "a whole module",
+      `import * as h from "./h.js";`,
+      `export const S = W;`,
+      "h.S"
+    ],
+    ["a default", `import S from "./h.js";`, `export default W;`, "S"],
+    ["a re-export", `import { S } from "./i.js";`, `export const S = W;`, "S"],
+    [
+      "a called function",
+      `import { f } from "./h.js";`,
+      `export function f() { expect(x).toBe(W); }`,
+      "f()"
+    ],
+    [
+      "the jest folder's alias",
+      `import { S } from "test-support/shared";`,
+      `export const S = W;`,
+      "S"
+    ]
+  ])("counts two test files sharing words by %s", (name, top, helper, use) => {
+    const test = `${top}\n${testWith(`expect(x).toBe(${use});`)}`;
+    const at = name.includes("alias") ? "jest/shared.js" : "app/__tests__/h.js";
+    const files = {
+      [at]: helper.replaceAll("W", words),
+      "app/__tests__/i.js": `export * from "./h.js";`,
+      "app/__tests__/a.test.js": test,
+      "app/__tests__/b.test.js": test
+    };
+    expect(run(files)).toHaveLength(1);
+  });
+
+  it("does not count every test that runs a stand-in for words it only says", () => {
+    const helper = `export function serve() { return { says: ${words} }; }`;
+    const test = `import { serve } from "./h.js";\n${testWith("serve();", "serve();")}`;
+    const files = {
+      "app/__tests__/h.js": helper,
+      "app/__tests__/a.test.js": test
+    };
+    expect(run(files)).toEqual([]);
+  });
+
+  it("takes no property name for a use of a constant", () => {
+    const source =
+      `const message = ${words};\n` +
+      testWith(
+        "expect(x).toBe(message);",
+        "expect(e.message).toBe(1); const o = { message: 2 };",
+        "const message = 3; expect(message).toBe(3);"
+      );
+    expect(run({ "app/__tests__/a.test.js": source })).toEqual([]);
+  });
+
+  it("counts the Apex methods that use a field or a helper", () => {
+    const apex = (body) => ({
+      "c/TTest.cls": `@IsTest class TTest {\n${body}\n}`
+    });
+    const method = (name, body) =>
+      `\n@IsTest static void ${name}() { ${body} }\n`;
+    const field = `static final String S = '${said}';`;
+    const use = "Assert.areEqual(S, x);";
+    expect(run(apex(field + method("a", use) + method("b", use)))).toHaveLength(
+      1
+    );
+    const helper = `\nstatic void h() { Assert.areEqual('${said}', x); }`;
+    expect(
+      run(apex(method("a", "h();") + helper + method("b", "h();")))
+    ).toHaveLength(1);
+    expect(
+      run(apex(field + method("a", use) + method("b", "x = y.S;")))
+    ).toEqual([]);
+    const other = {
+      "c/HTest.cls": `@IsTest class HTest { ${field} }`,
+      "c/TTest.cls": `@IsTest class TTest { ${method("a", "f(HTest.S);")} ${method("b", "f(HTest.S);")} }`
+    };
+    expect(run({ ...other, "c/TTest.cls": other["c/TTest.cls"] })).toHaveLength(
+      1
+    );
+  });
+
+  it("tells whoever raised the list what to do next", () => {
+    const key = said.slice(0, -1);
+    expect(run(inA(holds, holds), { [key]: 2 }, {})[0]).toContain("Undo");
+  });
+});
+
+describe("held words against main's list", () => {
+  const dirs = [];
+  afterAll(() => {
+    for (const dir of dirs) fs.rmSync(dir, { recursive: true, force: true });
+  });
+  const git = (cwd, ...args) =>
+    execFileSync(
+      "git",
+      [
+        "-c",
+        "core.hooksPath=/dev/null",
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@t.test",
+        "-c",
+        "commit.gpgsign=false",
+        ...args
+      ],
+      { cwd, stdio: "ignore", timeout: 10000 }
+    );
+  const write = (root, file, text) => {
+    fs.mkdirSync(path.join(root, path.dirname(file)), { recursive: true });
+    fs.writeFileSync(path.join(root, file), text);
+  };
+  /** A repo whose origin/main holds `onMain` as its list (undefined: no list). */
+  const repo = (onMain) => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "held-"));
+    dirs.push(root);
+    git(root, "init", "-q");
+    write(root, "readme", "x");
+    if (onMain !== undefined) write(root, LIST, onMain);
+    git(root, "add", "-A");
+    git(root, "commit", "-qm", "one");
+    git(root, "update-ref", "refs/remotes/origin/main", "HEAD");
+    return root;
+  };
+  const check = (root, ...argv) => {
+    const lines = [];
+    const spies = ["log", "error"].map((k) =>
+      jest.spyOn(console, k).mockImplementation((t) => lines.push(t))
+    );
+    try {
+      return { code: main(argv, root), said: lines.join("\n") };
+    } finally {
+      for (const spy of spies) spy.mockRestore();
+    }
+  };
+
+  it("passes where main truly has no list yet", () => {
+    expect(check(repo()).code).toBe(0);
+  });
+
+  it("fails, saying so, where main can't be reached", () => {
+    const root = repo();
+    git(root, "update-ref", "-d", "refs/remotes/origin/main");
+    const got = check(root);
+    expect(got.code).toBe(1);
+    expect(got.said).toContain("origin/main");
+  });
+
+  it("fails in a one-commit copy that lacks the branch point", () => {
+    const from = repo("{}");
+    write(from, "more", "y");
+    git(from, "add", "-A");
+    git(from, "commit", "-qm", "two");
+    const root = `${from}-one`;
+    dirs.push(root);
+    git(from, "clone", "-q", "--depth=1", `file://${from}`, root);
+    git(root, "update-ref", "-d", "refs/remotes/origin/main");
+    expect(check(root).code).toBe(1);
+  });
+
+  it("fails on main's list when it can't be parsed", () => {
+    const root = repo("<<<<<<< x");
+    write(root, LIST, "{}");
+    expect(check(root).code).toBe(1);
+  });
+
+  it.each([
+    ["merge markers", "<<<<<<< HEAD\n{}\n=======\n{}\n>>>>>>> other\n"],
+    ["a list instead of counts", "[1]"]
+  ])("answers a list file with %s in one line", (name, text) => {
+    const root = repo();
+    write(root, LIST, text);
+    for (const argv of [[], ["--shrink"]]) {
+      const got = check(root, ...argv);
+      expect(got.code).toBe(1);
+      expect(got.said).toContain("--shrink");
+      expect(got.said.split("\n")).toHaveLength(1);
+    }
   });
 });

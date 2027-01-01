@@ -9,11 +9,17 @@
  * expression counts as its text; pieces joined with + count as one string). It is held where an
  * assertion compares it, or anywhere else when the product says it (a table of expected sentences, a
  * stand-in's copy of a refusal). Test names and assertions' own failure messages are not read.
- * A sentence in a helper or constant at the top of a file is held by every test that names it.
+ * A sentence in a constant, wherever it is declared (a describe, a test helper file, an Apex
+ * field), or compared inside a helper, is held by every test that uses it, directly or through
+ * another. Any other sentence in a helper at the top of a file is held by the tests in that file
+ * that name the helper: a stand-in's own words don't count every test that runs it. Words imported
+ * from the product's own code are not a test's words, and pass.
  *
  * scripts/held-words-list.json lists the sentences that more tests held when the check came in,
  * with how many. It only shrinks: a new sentence or one more test fails, and so does a number
- * that is no longer true (--shrink lowers it) or a list grown past origin/main's.
+ * that is no longer true (--shrink lowers it) or a list grown past origin/main's. Where
+ * origin/main can't be read, the check fails.
+ * To rebuild it (only while main has no list): rm scripts/held-words-list.json && node scripts/held-words.js --shrink
  *
  * A part of a sentence counts with the whole when it is itself four words or more, and a last full
  * stop makes no difference.
@@ -115,7 +121,8 @@ function roleOf(node, above) {
       const at = call.arguments.indexOf(child);
       if (at === 0 && NAMING_CALL.test(name)) return "name";
       if (/^assert(\.\w+)*$/.test(name)) {
-        const message = /^assert(\.ok|\.fail)?$/.test(name) ? 1 : 2;
+        const short = /^assert(\.ok)?$/.test(name) ? 1 : 2;
+        const message = name === "assert.fail" ? 0 : short;
         return at >= message ? "message" : "assert";
       }
       if (/^expect(\(\))?(\.|$)/.test(name)) return "assert";
@@ -125,25 +132,284 @@ function roleOf(node, above) {
   return "other";
 }
 
-/** The sentences a script holds: { line, text, role, units }. */
-function heldInScript(source, file) {
-  const ast = parse(source, file);
-  const tests = []; // { start, end, line }
-  const named = new Map(); // a name used in a test -> the tests (their lines)
-  const found = [];
-  walk(ast.program, (n, above) => {
-    if (
-      n.type === "CallExpression" &&
-      TEST_CALL.test(calleeName(n.callee)) &&
-      n.arguments.length > 1
-    ) {
-      tests.push({ start: n.start, end: n.end, line: n.loc.start.line });
+/**
+ * Who uses a declared name: the tests that do, and the other declarations that do. Exported names
+ * are kept by file, so a test that imports one counts like a test in the file that declares it.
+ */
+function graph() {
+  const modules = new Map();
+  const declared = () => ({ tests: new Set(), users: new Set() });
+  const at = (file, name) => {
+    if (!modules.has(file)) modules.set(file, new Map());
+    const names = modules.get(file);
+    if (!names.has(name)) names.set(name, declared());
+    return names.get(name);
+  };
+  return { modules, declared, at, stars: [] };
+}
+
+/** Once every file is read: what a whole module or `export *` passes on. */
+function join({ modules, at, stars }) {
+  for (let more = true; more;) {
+    more = false;
+    for (const [to, from] of stars) {
+      for (const [name, outer] of modules.get(to) ?? []) {
+        if (name === "*") continue;
+        const inner = at(from, name);
+        more ||= !inner.users.has(outer);
+        inner.users.add(outer);
+      }
     }
-    if (n.type === "Identifier" && tests.length) {
-      const test = tests.findLast((t) => t.start <= n.start && n.end <= t.end);
-      if (test) {
-        if (!named.has(n.name)) named.set(n.name, new Set());
-        named.get(n.name).add(test.line);
+  }
+  for (const names of modules.values()) {
+    const all = names.get("*");
+    const whole = names.get("module");
+    if (whole && names.has("default")) whole.users.add(names.get("default"));
+    for (const [name, one] of names) {
+      if (all && name !== "*") one.users.add(all);
+    }
+  }
+}
+
+function testsUsing(binding, seen = new Set(), tests = new Set()) {
+  if (seen.has(binding)) return tests;
+  seen.add(binding);
+  for (const t of binding.tests) tests.add(t);
+  for (const user of binding.users) testsUsing(user, seen, tests);
+  return tests;
+}
+
+const isFunction = (n) => /Function|Method/.test(n.type) && Boolean(n.params);
+const isScope = (n) =>
+  isFunction(n) ||
+  /^(Program|BlockStatement|For\w*Statement|CatchClause|SwitchStatement|StaticBlock)$/.test(
+    n.type
+  );
+
+/** The names a declaration's pattern binds. */
+function idsIn(n) {
+  if (!n) return [];
+  if (n.type === "Identifier") return [n];
+  if (n.type === "ObjectPattern") {
+    return n.properties.flatMap((p) => idsIn(p.value ?? p.argument));
+  }
+  if (n.type === "ArrayPattern") return n.elements.flatMap(idsIn);
+  return idsIn(n.left ?? n.argument ?? n.parameter);
+}
+
+const nameOf = (n) => n?.name ?? n?.value;
+
+/** The path a require() or import() asks for, or null. */
+function required(n) {
+  const call = n?.type === "AwaitExpression" ? n.argument : n;
+  if (call?.type === "ImportExpression") return call.source.value ?? null;
+  const callee = call?.callee;
+  const loads =
+    call?.type === "CallExpression" &&
+    (callee.type === "Import" || callee.name === "require");
+  return loads ? (call.arguments[0]?.value ?? null) : null;
+}
+
+/** The test file an import names, or null (the product's own code is not a test's). */
+function moduleAt(from, spec, has) {
+  const alias = /^test-support\/(.*)$/.exec(spec);
+  if (!alias && !spec.startsWith(".")) return null;
+  const to = alias
+    ? `jest/${alias[1]}`
+    : path.posix.join(path.posix.dirname(from), spec);
+  const typed = to.replace(/\.js$/, ".ts");
+  const tried = [to, typed, `${to}.js`, `${to}.ts`, `${to}.mjs`];
+  return [...tried, `${to}/index.js`].find(has) ?? null;
+}
+
+/** "exports.x" or "module.exports": the name being exported, or null. */
+function commonExport(n) {
+  if (n.type !== "MemberExpression") return null;
+  if (n.object.name === "module" && nameOf(n.property) === "exports") {
+    return "module";
+  }
+  const object =
+    n.object.name === "exports" ||
+    (n.object.type === "MemberExpression" &&
+      commonExport(n.object) === "module");
+  return object ? nameOf(n.property) : null;
+}
+
+/** An identifier that reads a name, not one that only spells it (a property, a declaration). */
+function isUse(n, parent) {
+  if (/Member(Expression)?$/.test(parent.type)) {
+    return n !== parent.property || parent.computed;
+  }
+  if (parent.key === n) return parent.computed === true;
+  if (/^(Import|Export)\w*Specifier$/.test(parent.type)) return false;
+  return !(parent.type === "AssignmentExpression" && parent.left === n);
+}
+
+/** The sentences a script holds: { file, line, text, role, test or owners }. */
+function scriptSentences(source, file, g, has) {
+  const ast = parse(source, file);
+  const scopes = new Map(); // a scope's node -> name -> the declaration
+  const declarations = new Set();
+  const from = (spec) => moduleAt(file, spec, has);
+  const declare = (scope, id, binding) => {
+    if (!scopes.has(scope)) scopes.set(scope, new Map());
+    scopes.get(scope).set(id.name, binding);
+    declarations.add(id);
+  };
+  const resolve = (name, above) => {
+    for (let i = above.length - 1; i >= 0; i--) {
+      const binding = scopes.get(above[i])?.get(name);
+      if (binding) return binding;
+    }
+    return null;
+  };
+
+  // First what is declared where, since a name can be used above its declaration.
+  walk(ast.program, (n, above) => {
+    const scope = above.findLast(isScope) ?? n;
+    if (n.type === "VariableDeclarator") {
+      const spec = required(n.init);
+      const target = spec === null ? null : from(spec);
+      const kind = above.at(-1).kind;
+      const where =
+        kind === "var"
+          ? above.findLast((a) => isFunction(a) || a.type === "Program")
+          : scope;
+      if (target && n.id.type === "Identifier") {
+        declare(where, n.id, { ...g.declared(), namespace: target });
+      } else if (target && n.id.type === "ObjectPattern") {
+        for (const p of n.id.properties) {
+          for (const id of idsIn(p.value)) {
+            declare(where, id, g.at(target, nameOf(p.key)));
+          }
+        }
+      } else {
+        for (const id of idsIn(n.id)) declare(where, id, g.declared());
+      }
+    } else if (n.type === "ImportDeclaration") {
+      const target = from(n.source.value);
+      for (const s of n.specifiers) {
+        if (!target) declare(scope, s.local, g.declared());
+        else if (s.type === "ImportNamespaceSpecifier") {
+          declare(scope, s.local, { ...g.declared(), namespace: target });
+        } else {
+          const name = s.imported ? nameOf(s.imported) : "default";
+          declare(scope, s.local, g.at(target, name));
+        }
+      }
+    } else if (n.type === "CatchClause") {
+      for (const id of idsIn(n.param)) declare(n, id, g.declared());
+    }
+    if (isFunction(n)) {
+      for (const id of n.params.flatMap(idsIn)) declare(n, id, g.declared());
+    }
+    if (n.id && /^(Function|Class)/.test(n.type)) {
+      const own = /Expression$/.test(n.type);
+      declare(own ? n : scope, n.id, g.declared());
+    }
+  });
+
+  /**
+   * The declarations a position is part of, each with whether every user of it, however far, uses
+   * what is there: so for a constant's value and for words a helper compares. For anything else in
+   * a function, only the tests that name the declaration at the top of this file do.
+   */
+  const ownersAt = (node, above) => {
+    const path_ = [...above, node];
+    const compared = roleOf(node, above) === "assert";
+    const top = above[1]?.type?.startsWith("Export") ? 2 : 1;
+    const owners = [];
+    path_.forEach((a, i) => {
+      const outer = path_.slice(0, i);
+      const deep = compared || !path_.slice(i).some(isFunction);
+      if (!deep && i !== top) return;
+      const before = owners.length;
+      if (a.type === "VariableDeclarator") {
+        for (const id of idsIn(a.id)) owners.push(resolve(id.name, path_));
+      } else if (a.id && /^(Function|Class)Declaration$/.test(a.type)) {
+        owners.push(resolve(a.id.name, outer));
+      } else if (a.type === "ExportDefaultDeclaration") {
+        owners.push(g.at(file, "default"));
+      } else if (a.type === "AssignmentExpression") {
+        const name = commonExport(a.left);
+        const property = path_[i + 2];
+        if (name === "module" && property?.type === "ObjectProperty") {
+          owners.push(g.at(file, nameOf(property.key)));
+        } else if (name) owners.push(g.at(file, name));
+        else owners.push(resolve(a.left.name, path_));
+      }
+      for (let at = before; at < owners.length; at++) {
+        owners[at] = owners[at] && { binding: owners[at], deep };
+      }
+    });
+    return owners.filter(Boolean);
+  };
+
+  /** What this file exports, and under what name. */
+  const exported = (n, above) => {
+    const give = (local, name) =>
+      resolve(local, [...above, n])?.users.add(g.at(file, name));
+    if (n.type === "ExportNamedDeclaration") {
+      const d = n.declaration;
+      const ids = d?.declarations?.flatMap((v) => idsIn(v.id)) ?? [d?.id];
+      for (const id of ids.filter(Boolean)) give(id.name, id.name);
+      const target = n.source && from(n.source.value);
+      for (const s of n.specifiers) {
+        const name = nameOf(s.exported);
+        if (!n.source) give(s.local.name, name);
+        else if (target && s.local) {
+          g.at(target, nameOf(s.local)).users.add(g.at(file, name));
+        }
+      }
+    } else if (n.type === "ExportAllDeclaration") {
+      const target = from(n.source.value);
+      if (target) g.stars.push([file, target]);
+    } else if (n.type === "ExportDefaultDeclaration") {
+      const name = n.declaration.name ?? n.declaration.id?.name;
+      if (name) give(name, "default");
+    } else if (n.type === "AssignmentExpression") {
+      const name = commonExport(n.left);
+      if (!name) return;
+      if (n.right.type === "Identifier") give(n.right.name, name);
+      if (name === "module" && n.right.type === "ObjectExpression") {
+        for (const p of n.right.properties) {
+          if (p.value?.type === "Identifier") give(p.value.name, nameOf(p.key));
+        }
+      }
+    }
+  };
+
+  const found = [];
+  const calls = new Map(); // a call -> the test it is, or null (asked once for each)
+  const testOf = (a) => {
+    if (a.type !== "CallExpression") return null;
+    if (!calls.has(a)) {
+      const is = a.arguments.length > 1 && TEST_CALL.test(calleeName(a.callee));
+      calls.set(a, is ? `${file}:${a.loc.start.line}` : null);
+    }
+    return calls.get(a);
+  };
+  walk(ast.program, (n, above) => {
+    exported(n, above);
+    let test = null;
+    for (let i = 0; !test && i < above.length; i++) test = testOf(above[i]);
+    if (
+      n.type === "Identifier" &&
+      above.length &&
+      !declarations.has(n) &&
+      isUse(n, above.at(-1))
+    ) {
+      let binding = resolve(n.name, above);
+      if (binding?.namespace) {
+        const parent = above.at(-1);
+        const member = parent.object === n ? nameOf(parent.property) : null;
+        binding = g.at(binding.namespace, member ?? "*");
+      }
+      if (binding && test) binding.tests.add(test);
+      else if (binding) {
+        for (const { binding: user, deep } of ownersAt(n, above)) {
+          if (deep && user !== binding) binding.users.add(user);
+        }
       }
     }
     const regex = n.type === "RegExpLiteral" ? regexText(n.pattern) : null;
@@ -153,63 +419,83 @@ function heldInScript(source, file) {
     if (!isSentence(text)) return;
     const role = roleOf(n, above);
     if (role === "name" || role === "message") return;
-    const test = tests.findLast((t) => t.start <= n.start && n.end <= t.end);
-    // The declaration at the top of the file that holds it, if it is outside every test.
-    const top = above[1]?.type?.startsWith("Export")
-      ? above[1].declaration
-      : above[1];
-    const owner =
-      top?.id?.name ?? top?.declarations?.find((d) => d.id?.name)?.id.name;
-    found.push({ line: n.loc.start.line, text, role, test, owner });
+    const owners = test ? [] : ownersAt(n, above);
+    found.push({ file, line: n.loc.start.line, text, role, test, owners });
   });
-  return found.map(({ line, text, role, test, owner }) => {
-    const users = test ? [test.line] : [...(named.get(owner) ?? [])];
-    const units = users.length
-      ? users.map((l) => `${file}:${l}`)
-      : [`${file}:${line}`];
-    return { file, line, text, role, units };
-  });
+  return found;
 }
 
-/** An Apex test class's sentences, read a token at a time. */
-function heldInApex(source, file) {
+const apexClass = (file) => path.posix.basename(file, ".cls").toLowerCase();
+
+/** An Apex test class's sentences and who uses its members, read a token at a time. */
+function apexSentences(source, file, g, classes) {
   const tokens =
     /\/\/.*|\/\*[\s\S]*?\*\/|'(?:[^'\\\n]|\\.)*'|@?\w+(?:\s*\.\s*\w+)*|\S/g;
+  const own = apexClass(file);
   const found = [];
   const open = []; // calls: { name, argument }
+  let depth = 0; // braces: 1 is the class's own members
+  let member = null; // { name, test, field }
   let previous = "";
-  let method = null;
   let isTestMethod = false;
   let joined = false;
   for (const match of source.matchAll(tokens)) {
     const token = match[0];
     if (token.startsWith("//") || token.startsWith("/*")) continue;
+    const line = () => source.slice(0, match.index).split("\n").length;
     if (/^@istest$/i.test(token) || /^testmethod$/i.test(token)) {
       isTestMethod = true;
     }
-    if (token === "(") {
-      open.push({ name: previous, argument: 0 });
-      if (isTestMethod && open.length === 1) {
-        method = source.slice(0, match.index).split("\n").length;
-        isTestMethod = false;
-      }
-    } else if (token === ")") open.pop();
+    const names = !member && depth === 1 && !open.length;
+    if (names && /^[(=;{]$/.test(token) && !previous.startsWith("@")) {
+      member = { name: previous.toLowerCase(), field: token !== "(" };
+      if (token === "(" && isTestMethod) member.test = `${file}:${line()}`;
+    }
+    if (token === "(") open.push({ name: previous, argument: 0 });
+    else if (token === ")") open.pop();
     else if (token === "," && open.length) open.at(-1).argument++;
+    else if (token === "{") depth++;
+    else if (token === "}") depth--;
+    const ended =
+      depth === 1 &&
+      !open.length &&
+      (token === ";" || (token === "}" && member && !member.field));
+    if (ended || (token === "{" && depth === 1)) {
+      member = null;
+      isTestMethod = false;
+    }
+    if (member && /^[A-Za-z_]/.test(token)) {
+      const parts = token.toLowerCase().split(/\s*\.\s*/);
+      const outer = parts.length > 1 && classes.has(parts[0]);
+      const inner = outer || parts[0] === "this" ? parts[1] : parts[0];
+      const used = g.at(`apex:${outer ? parts[0] : own}`, inner);
+      const here = g.at(`apex:${own}`, member.name);
+      const compared = open.some((c) => /assert/i.test(c.name));
+      if (member.test) used.tests.add(member.test);
+      else if (used !== here && (member.field || compared)) {
+        used.users.add(here);
+      }
+    }
     if (token.startsWith("'")) {
       const text = token.slice(1, -1).replace(/\\(.)/g, "$1");
-      const line = source.slice(0, match.index).split("\n").length;
       if (joined && previous === "+" && found.length) {
         found.at(-1).text += text;
       } else {
         const call = open.findLast((c) => /assert/i.test(c.name));
         let role = call ? "assert" : "other";
         const name = call?.name.replace(/\s/g, "") ?? "";
-        const message = /(isTrue|isFalse|isNull|isNotNull|fail|\.assert)$/i;
-        if (call && call.argument >= (message.test(name) ? 1 : 2)) {
+        const message = /(isTrue|isFalse|isNull|isNotNull|\.assert)$/i;
+        const first = /\.fail$/i.test(name) ? 0 : message.test(name) ? 1 : 2;
+        if (call && call.argument >= first) {
           role = "message";
         }
-        const units = [`${file}:${method ?? line}`];
-        found.push({ file, line, text, role, units });
+        // As in a script: a field's value and a helper's comparison reach every user.
+        const owners =
+          member && !member.test && (member.field || role === "assert")
+            ? [{ binding: g.at(`apex:${own}`, member.name), deep: true }]
+            : [];
+        const test = member?.test;
+        found.push({ file, line: line(), text, role, test, owners });
       }
       joined = true;
     } else if (token !== "+") joined = false;
@@ -219,6 +505,38 @@ function heldInApex(source, file) {
     .map((f) => ({ ...f, text: norm(f.text) }))
     .filter((f) => f.role !== "message" && isSentence(f.text));
 }
+
+/** Every sentence the tests and their helpers hold, each with the tests that hold it. */
+function heldIn(files, read) {
+  const g = graph();
+  const tests = files.filter(isTest);
+  const known = new Set(tests);
+  const classes = new Set(
+    tests.filter((f) => f.endsWith(".cls")).map(apexClass)
+  );
+  const found = tests.flatMap((file) =>
+    file.endsWith(".cls")
+      ? apexSentences(read(file), file, g, classes)
+      : scriptSentences(read(file), file, g, (f) => known.has(f))
+  );
+  join(g);
+  return found.map(({ file, line, text, role, test, owners }) => {
+    const users = test
+      ? [test]
+      : [
+          ...new Set(
+            owners.flatMap((o) => [
+              ...(o.deep ? testsUsing(o.binding) : o.binding.tests)
+            ])
+          )
+        ];
+    const units = users.length ? users : [`${file}:${line}`];
+    return { file, line, text, role, units };
+  });
+}
+
+const heldInScript = (source, file) => heldIn([file], () => source);
+const heldInApex = heldInScript;
 
 /** Every string the product writes: [file, text]. */
 function productStrings(files, read) {
@@ -294,13 +612,10 @@ const keyOf = (text) => text.replace(/[.!?…]+$/, "");
 function repeats(files, read) {
   const owner = ownerFinder(productStrings(files, read));
   const all = new Map();
-  for (const file of files.filter(isTest)) {
-    const held = file.endsWith(".cls") ? heldInApex : heldInScript;
-    for (const item of held(read(file), file)) {
-      const key = keyOf(item.text);
-      if (!all.has(key)) all.set(key, []);
-      all.get(key).push(item);
-    }
+  for (const item of heldIn(files, read)) {
+    const key = keyOf(item.text);
+    if (!all.has(key)) all.set(key, []);
+    all.get(key).push(item);
   }
   const held = [...all]
     .map(([key, places]) => ({ key, places, from: owner(key) }))
@@ -344,7 +659,8 @@ function problems(found, list, base) {
     }
     if (base && allowed > (base[text] ?? 1)) {
       out.push(
-        `${shown(text)}: ${LIST} only shrinks, and allows ${allowed} where main allows ${base[text] ?? 1}.`
+        `${shown(text)}: ${LIST} only shrinks, and allows ${allowed} where main allows ${base[text] ?? 1}. ` +
+          `Undo your edit to the list and fix the test: check the fact, or take the words from the code that owns them.`
       );
     }
   }
@@ -359,20 +675,48 @@ const git = (root, ...args) =>
     stdio: ["ignore", "pipe", "ignore"]
   });
 
-/** The list where this branch left main; null where there is none (or a shallow clone). */
-function baseList(root) {
+/** A fault to say in one line, without a stack. */
+class Unread extends Error {}
+
+/** A list's text as sentence -> how many tests; `fix` says what to do when it is not that. */
+function readList(text, fix) {
   try {
-    const base = git(root, "merge-base", "HEAD", "origin/main").trim();
-    return JSON.parse(git(root, "show", `${base}:${LIST}`));
+    const list = JSON.parse(text);
+    const counts = Object.values(list);
+    if (!Array.isArray(list) && counts.every(Number.isInteger)) return list;
   } catch {
-    return null;
+    // Said below.
   }
+  throw new Unread(fix);
 }
 
-function main(argv = process.argv.slice(2), root = ROOT) {
-  const files = git(root, "ls-files", "-co", "--exclude-standard")
-    .split("\n")
-    .filter((f) => f && fs.existsSync(path.join(root, f)));
+/** The list where this branch left main; null only where main has none there. */
+function baseList(root) {
+  let text = null;
+  try {
+    const base = git(root, "merge-base", "HEAD", "origin/main").trim();
+    if (git(root, "ls-tree", base, "--", LIST)) {
+      text = git(root, "show", `${base}:${LIST}`);
+    }
+  } catch {
+    throw new Unread(
+      `Held words check failed: origin/main can't be read here, so the list can't be shown to have only shrunk. ` +
+        `Run git fetch origin main (in CI, check out with fetch-depth: 0).`
+    );
+  }
+  return text === null
+    ? null
+    : readList(
+        text,
+        `Held words check failed: main's ${LIST} can't be read; fix it on main.`
+      );
+}
+
+function check(argv, root) {
+  // A set: a file in a merge clash is listed once for each side.
+  const files = [
+    ...new Set(git(root, "ls-files", "-co", "--exclude-standard").split("\n"))
+  ].filter((f) => f && fs.existsSync(path.join(root, f)));
   const read = (f) => fs.readFileSync(path.join(root, f), "utf8");
   const found = repeats(files, read);
   if (argv[0] === "--list") {
@@ -386,7 +730,12 @@ function main(argv = process.argv.slice(2), root = ROOT) {
     return 0;
   }
   const file = path.join(root, LIST);
-  let list = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file)) : null;
+  let list = fs.existsSync(file)
+    ? readList(
+        fs.readFileSync(file, "utf8"),
+        `Held words check failed: ${LIST} can't be read (clash markers or broken JSON): keep either side, then run node scripts/held-words.js --shrink.`
+      )
+    : null;
   if (argv[0] === "--shrink") {
     // With no list yet, what is true now is the start.
     const entries =
@@ -411,6 +760,16 @@ function main(argv = process.argv.slice(2), root = ROOT) {
     `Held words check passed: no new sentence held by two tests (${Object.keys(list ?? {}).length} listed).`
   );
   return 0;
+}
+
+function main(argv = process.argv.slice(2), root = ROOT) {
+  try {
+    return check(argv, root);
+  } catch (error) {
+    if (!(error instanceof Unread)) throw error;
+    console.error(error.message);
+    return 1;
+  }
 }
 
 if (require.main === module) process.exitCode = main();

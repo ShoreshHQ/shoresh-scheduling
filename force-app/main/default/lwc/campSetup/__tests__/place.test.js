@@ -1653,6 +1653,7 @@ it("CORE-6.39: a held picker has why as its description, and each press says it 
   expect(byId(page, "held-why")).toBeNull();
   const save = await creating(page);
   expect(byId(page, "held-why").textContent).toBe(HELD);
+  expect(byId(page, "camp-picker").closest("[title]").title).toBe(HELD);
   for (const which of ["season-picker", "camp-picker"]) {
     expect(byId(page, which).getAttribute("aria-describedby")).toMatch(
       /^held-why/
