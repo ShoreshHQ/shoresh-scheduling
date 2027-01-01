@@ -36,7 +36,7 @@ Lessons from real failures in this repo. They load when Apex files are touched.
   next one (the guard looks once, before a command starts, so it misses a run that begins meanwhile).
   1. Deploy your branch (the command above without `--dry-run`, built first as there).
   2. Run each test class you wrote or changed:
-     `sf apex run test --synchronous --class-names <Class> --target-org shoresh-test`.
+     `node scripts/run-apex-tests.mjs --target-org shoresh-test --class-names <A,B>`.
      When a rule changes, also run every class that asserts the old one: search the tests for the
      helper they ask (`ScheduleGridLocks.isLocked`), not only for the classes you edited (2026-12-28:
      #939 lost an hour to one such test that two reviews and a 27-class turn had missed).

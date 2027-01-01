@@ -83,16 +83,16 @@ export async function choicesSetup(
   };
 }
 
-const choicesIn = (
+const choicesIn = async (
   camp: CampInTab,
   run: string | undefined
-): Map<string, CamperChoices> =>
-  new Map(
-    camp
-      .kept("camperChoices")
-      .filter((one) => one.run === run)
-      .map((one) => [one.camper, one])
+): Promise<Map<string, CamperChoices>> => {
+  const its = run === undefined ? [] : [run];
+  await camp.bring(its);
+  return new Map(
+    camp.inRuns("camperChoices", its).map((one) => [one.camper, one])
   );
+};
 
 /** What bringing the sheet in would do (Apex ChoicesCheckCount). Nothing is saved. */
 export async function checkChoices(
@@ -110,7 +110,7 @@ export async function checkChoices(
     sheet
   );
   const matches = matched(camp, now, campers, words);
-  const saved = choicesIn(camp, run?.id);
+  const saved = await choicesIn(camp, run?.id);
   const here = matches.flatMap(({ row, camper }, index) =>
     camper === null ? [] : [{ row, camper, index, had: saved.get(camper.id) }]
   );
@@ -131,7 +131,7 @@ export async function checkChoices(
       .filter(({ row, camper }) => isRenamed(row, camper))
       .map(({ index, camper }) => ({ index, savedName: camper.name })),
     notOnSheet: saved.size - here.filter(({ had }) => had !== undefined).length,
-    whichCamper: questions(camp, now, matches)
+    whichCamper: await questions(camp, now, matches)
   };
 }
 
@@ -183,7 +183,7 @@ export async function bringInChoices(
 ): Promise<Row> {
   const sheet = sheetIn(sent);
   const about = { of: seasonIn(sheet), gone: seasonGone() };
-  const { answer } = await changing(camp, about, (at) => {
+  const { answer } = await changing(camp, about, async (at) => {
     const { now, words, edit } = at;
     const season = now.season.id;
     const place = placeOf(camp, at, sheet);
@@ -199,7 +199,7 @@ export async function bringInChoices(
     refuseUnsettled(matches, words);
     const campers = campersAfter(camp, season, matches, words);
     const run = runAfter(place, sheet, season, clock().toISOString());
-    const saved = choicesIn(camp, place.run?.id);
+    const saved = await choicesIn(camp, place.run?.id);
     const rows = campers.map((camper, i) =>
       merged(
         saved.get(camper.id),

@@ -8,11 +8,13 @@
  */
 import { DatabaseSync } from "node:sqlite";
 import { getHeapStatistics } from "node:v8";
+import { gzipSync } from "node:zlib";
 import { campSave, type CampToRead } from "../../screens/records/kept-camp.ts";
 import { readAs } from "../../screens/records/shape.ts";
 import { printOf } from "../../screens/records/setup-store.ts";
 import { MOST_SAVE_BYTES } from "../../screens/records/kept-camp.ts";
 import { WholeCampRows } from "../src/storage/kept-camp.ts";
+import { textSent } from "../src/storage/sent.ts";
 import { migrate } from "../src/storage/migrations.ts";
 import { summer, wholeRows, wholeSave } from "./big-camp.ts";
 
@@ -79,7 +81,12 @@ for (let n = 1; n <= SUMMERS + 1; n++) {
       ? fullest(from)
       : Buffer.from(JSON.stringify(wholeSave(from, summer(n, true))));
   largest = Math.max(largest, sent.length);
-  const request = new TextDecoder().decode(sent);
+  // Packed as a page sends it, and unpacked as the object does.
+  const packed = new Uint8Array(gzipSync(sent));
+  const request = await textSent(packed);
+  if (request === null) {
+    throw new Error("too big once unpacked");
+  }
   const print = await printOf(request);
   const asked = readAs(campSave, JSON.parse(request));
   if ("failure" in asked) {
@@ -99,7 +106,7 @@ let next: CampToRead["next"] = null;
 let pieces = 0;
 let rows = 0;
 do {
-  const read = camp.read({ held: null, next });
+  const read = camp.read({ held: null, next, apart: false, run: null });
   if ("failure" in read || "same" in read.answer) {
     throw new Error(JSON.stringify(read));
   }

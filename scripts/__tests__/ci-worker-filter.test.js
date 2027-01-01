@@ -34,12 +34,17 @@ const WORDS = new Set([
   // Its own module, connect/skills.js; connect/ is on the list.
   "connect/mcp.js skills",
   "scripts/build-connect.js scripts/apex",
-  "scripts/style-drift.js scripts/__tests__"
+  "scripts/style-drift.js scripts/__tests__",
+  // Listed only for the modules that are all style; each one a test loads is followed by its name.
+  "jest.config.js force-app/main/default/lwc"
 ]);
 
-/** Every repository path named by `entries` or by a file of the online app they import. */
-function reads(entries, source = read) {
-  const seen = new Set();
+/**
+ * Every repository path named by `entries` or by a file of the online app they import; `leaves` are
+ * named and not read.
+ */
+function reads(entries, source = read, leaves = []) {
+  const seen = new Set(leaves);
   const named = new Map();
   const queue = [...entries];
   while (queue.length) {
@@ -53,7 +58,10 @@ function reads(entries, source = read) {
       for (const [, raw] of text.matchAll(strings)) {
         // A leading variable is taken for the repository; the path is what follows it.
         const literal = raw
-          .replace(/^\$\{[^}]*\}\//, "")
+          .replace(/^(\$\{[^}]*\}|<rootDir>)\//, "")
+          // A screen's module and a shared test helper, as Jest finds them.
+          .replace(/^c\/(\w+)$/, "force-app/main/default/lwc/$1/$1.js")
+          .replace(/^test-support\/([\w-]+)$/, "jest/$1.js")
           .replace(/\$\{.*$/, "");
         // Only dots and slashes names the file's own folder or one above, as words do.
         if (/^[./]*$/.test(literal)) continue;
@@ -117,7 +125,7 @@ describe("CI-13: the online app's tests run when anything they read changes", ()
   it("builds both cores before the walk: one walk starts the Worker, which needs the plain one", () => {
     const { steps } = yaml.load(read(".github/workflows/walk-screens.yml")).jobs
       .walk;
-    const walk = steps.findIndex((s) => s.run === "npm run app:test");
+    const walk = steps.findIndex((s) => /node --test/.test(s.run || ""));
     expect(walk).toBeGreaterThan(0);
     const builds = steps
       .slice(0, walk)
@@ -152,6 +160,22 @@ describe("CI-13: the online app's tests run when anything they read changes", ()
       expect([file, worker.test(file)]).toEqual([file, true]);
     }
     expect(core.test("force-app/main/default/classes/A.cls")).toBe(false);
+  });
+
+  it("the long comparison's, in the core's own list", () => {
+    const compared = files.filter((f) =>
+      /^rulebook\/differential\/__tests__\/.*\.test\.js$/.test(f)
+    );
+    expect(compared.length).toBeGreaterThan(5);
+    // jest/build-connector.js only makes the connector's copy, which the comparison never loads.
+    const missed = reads([...compared, "jest.differential.config.js"], read, [
+      "jest/build-connector.js"
+    ])
+      .map(([found, by]) => [folders.has(found) ? `${found}/` : found, by])
+      .filter(([found]) => !core.test(found))
+      .map(([found, by]) => `${found} (read by ${by})`)
+      .sort();
+    expect(missed).toEqual([]);
   });
 
   it("cargo's settings, which the Rust tests run under", () => {

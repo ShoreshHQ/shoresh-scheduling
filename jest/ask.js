@@ -31,7 +31,6 @@ export async function answerAsk(element, yes) {
   };
   ask.dispatchEvent(new CustomEvent("answer", { detail: { yes } }));
   for (let i = 0; i < 5; i++) {
-    // eslint-disable-next-line no-await-in-loop
     await Promise.resolve();
   }
   return asked;

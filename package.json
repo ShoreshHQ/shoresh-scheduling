@@ -5,7 +5,7 @@
   "description": "Shoresh Scheduling: day-camp scheduling for Salesforce",
   "scripts": {
     "ready": "node scripts/ready.js",
-    "lint": "eslint --max-warnings 0 \"force-app/**/lwc/**/*.js\" connect scripts jest/__tests__ rulebook skills && node scripts/template-classes.js && node scripts/style-drift.js && node scripts/wording.js && node scripts/held-words.js && node scripts/protocol-index.js --missing && node scripts/old-name.js",
+    "lint": "eslint --max-warnings 0 . && node scripts/template-classes.js && node scripts/style-drift.js && node scripts/wording.js && node scripts/held-words.js && node scripts/protocol-index.js --missing && node scripts/old-name.js && node scripts/ci-pr-category.js --unplaced && node scripts/ci-split.js homeless && node scripts/apex-aura-inputs.js && node scripts/refusal-advice.js",
     "check:style": "node scripts/style-drift.js",
     "check:wording": "node scripts/wording.js",
     "check:held-words": "node scripts/held-words.js",

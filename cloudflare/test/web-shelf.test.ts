@@ -253,6 +253,13 @@ const everyRow: KeptRow[] = (Object.keys(EVERY) as KeptKind[]).map((kind) => ({
 const byKind = (rows: readonly KeptRow[]): KeptRow[] =>
   [...rows].sort((a, b) => a.kind.localeCompare(b.kind));
 
+/** A page that has looked at every run's seats and choices, which it opens without. */
+async function looked(open: () => Promise<Shelf>): Promise<Shelf> {
+  const shelf = await open();
+  await shelf.bring?.(shelf.had?.apart ?? []);
+  return shelf;
+}
+
 /** The rows a page that opens the camp now reads, checked as the app checks them. */
 async function readBack(open: () => Promise<Shelf>): Promise<KeptRow[]> {
   const kept = new KeptInTab(
@@ -262,6 +269,7 @@ async function readBack(open: () => Promise<Shelf>): Promise<KeptRow[]> {
     () => undefined
   );
   assert.equal(kept.howLost, null);
+  await kept.bring(["run-1", "run-2"]);
   return byKind(kept.rows.filter(({ row }) => row !== null));
 }
 
@@ -322,7 +330,7 @@ describe("a camp's own shelf", () => {
     assert.deepEqual(await readBack(open), byKind(everyRow));
 
     // Changed by a page that opened it since.
-    const again = await open();
+    const again = await looked(open);
     const changed = everyRow.map((one): KeptRow => ({
       ...one,
       row: { ...one.row, ...CHANGED[one.kind] }
@@ -331,7 +339,7 @@ describe("a camp's own shelf", () => {
     assert.deepEqual(await readBack(open), byKind(changed));
 
     await (
-      await open()
+      await looked(open)
     ).keep(save(everyRow.map(({ kind, id }) => gone(kind, id))));
     assert.deepEqual(await readBack(open), []);
   });
@@ -607,7 +615,7 @@ describe("a camp's own shelf", () => {
     // The server would keep it in both runs.
     await assert.rejects(shelf.keep(save([under("run-2")])), saysNo(/nothing/));
     await assert.rejects(
-      (await open()).keep(save([under("run-2")])),
+      (await looked(open)).keep(save([under("run-2")])),
       saysNo(/nothing/)
     );
     assert.deepEqual(await readBack(open), [under("run-1")]);
@@ -639,6 +647,9 @@ describe("a camp's own shelf", () => {
     const { open } = site("fails");
     const stale = await open();
     await (await open()).keep(save(everyRow));
+    const change = save(
+      byKind(everyRow).filter(({ kind }) => kind === "campers")
+    );
     await assert.rejects(stale.keep(save(everyRow)), isNo("changedSince"));
     // And each time after: trying again must never put it over theirs.
     await assert.rejects(stale.keep(save(everyRow)), isNo("changedSince"));
@@ -659,7 +670,7 @@ describe("a camp's own shelf", () => {
       )
     );
     await assert.rejects(
-      signedOut.keep(save(everyRow)),
+      signedOut.keep(change),
       saysNo(ABOUT_THE_PERSON["signInNeeded"] ?? "")
     );
     // No answer: it may be saved, so the screens are told there was none (errors.ts, NO_REPLY).
@@ -670,7 +681,7 @@ describe("a camp's own shelf", () => {
       })
     );
     await assert.rejects(
-      cut.keep(save(everyRow)),
+      cut.keep(change),
       saysNo(/^Disconnected or Canceled$/)
     );
   });

@@ -60,6 +60,7 @@ describe("a loosened limit is refused", () => {
       data((d) => d.push({ part: "p", source: "s" }))
     ],
     ["scripts/system-mode-sites.json", data((d) => (d.TermsGate += 1))],
+    ["scripts/template-classes.json", data((d) => (d["about .x"] = "why"))],
     [
       "code-analyzer.yml",
       swap("max_suppressed_violations: 1", "max_suppressed_violations: 2")
@@ -82,6 +83,29 @@ describe("a loosened limit is refused", () => {
         file,
         kinds.some(([, values]) => Object.keys(values(real(file))).length > 0)
       ]).toEqual([file, true]);
+  });
+});
+
+describe("a list of exceptions nobody watches", () => {
+  // template-classes.json could gain an entry unsaid from 2026-12-25 until 2027-01-01.
+  const ELSEWHERE = {
+    "scripts/apex-coverage-floors.json": "apex-coverage-floors-guard.js",
+    "scripts/apex-coverage-floors-renames.json":
+      "apex-coverage-floors-guard.js",
+    "scripts/old-name-allowlist.json": "old-name-allowlist-guard.js",
+    "scripts/held-words-list.json": "held-words.js",
+    "scripts/ci-test-times.json": "times, which allow nothing"
+  };
+  it("is refused: each list in scripts/ is held here, or named with what holds it", () => {
+    const lists = spawnSync("git", ["ls-files", "scripts/*.json"], {
+      cwd: ROOT,
+      encoding: "utf8"
+    })
+      .stdout.split("\n")
+      .filter((file) => file && !file.includes("__tests__/"));
+    expect(lists.length).toBeGreaterThan(8);
+    const known = [...Object.keys(LIMITS), ...Object.keys(ELSEWHERE)];
+    expect(lists.filter((file) => !known.includes(file))).toEqual([]);
   });
 });
 

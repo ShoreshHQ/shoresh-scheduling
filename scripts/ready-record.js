@@ -57,7 +57,7 @@ const PARTS = {
   names: {
     "ci.yml": {
       "jest-namespaced": {
-        name: "LWC Jest, as if the package had its namespace",
+        name: "LWC Jest, as if the package had its namespace, part ${{ matrix.part }} of ${{ strategy.job-total }}",
         steps: {
           "LWC Jest, as if the package had its namespace":
             "jest as if namespaced",
@@ -156,8 +156,14 @@ const PARTS = {
           "The Rust pinned in core/rust-toolchain.toml": null,
           "Build both cores, the Worker's and the browser's, with no folder of the builder's inside":
             "walk",
-          "Build the app, and walk it": "walk"
+          "This part's test files": null,
+          "Build the app, and walk it": "walk",
+          "What this part ran": null
         }
+      },
+      walked: {
+        name: "The real screens, every file walked",
+        steps: { "Every test file ran in exactly one part": FOUND }
       }
     }
   },
@@ -186,6 +192,7 @@ const PARTS = {
 const STAYS = {
   "ci.yml": {
     once: "asks what already passed",
+    "test-times": "last night's times, which the parts are shared out by",
     connector: "Windows and Linux, and other Node versions",
     "core-changes": "decides what a change needs",
     "worker-changes": "decides what a change needs",
@@ -249,6 +256,7 @@ function parse(text) {
 
 module.exports = {
   CONTEXT,
+  FOUND,
   PARTS,
   STAYS,
   trusted,

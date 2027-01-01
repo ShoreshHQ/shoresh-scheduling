@@ -147,6 +147,9 @@ describe("api.md's Statements column", () => {
       expect(fs.readFileSync(index, "utf8")).toBe(apiIndex(root));
       expect(fs.readFileSync(index, "utf8")).not.toBe(before);
       expect(command("--missing")).toBe(0);
+      // A document no list names is refused, not passed over.
+      fs.writeFileSync(path.join(root, "docs/protocol/new.md"), "");
+      expect(command("--missing")).toBe(1);
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }

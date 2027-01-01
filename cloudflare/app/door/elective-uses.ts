@@ -5,12 +5,14 @@ import type {
   ElectiveRun,
   Seat
 } from "./shared/elective-rows.ts";
-import { runsOn } from "./elective-run.ts";
+import { runsOfSeason, runsOn } from "./elective-run.ts";
 import type { Term } from "./shared/fields.ts";
 import { draftOf } from "./shared/schedules.ts";
 import { quoted, thatOrThose, type Use } from "./shared/in-use-words.ts";
 import type { FullSetup } from "./shared/setup-rows.ts";
 import { andList, type Words } from "./shared/words.ts";
+
+export { runsOfSeason };
 
 /** Every run on a schedule there is, each with its program, and the choices and seats in them. */
 export interface Runs {
@@ -34,20 +36,24 @@ export const schedulesIn = (
   ...camp.kept("schedules")
 ];
 
-/** As they are at once, so that a change's own turn can ask. */
+/**
+ * As they are at once, so that a change's own turn can ask; the season's were brought before it
+ * (`runsOfSeason`). No other season's seats name anything of this one.
+ */
 export function runsIn(
-  camp: Pick<CampInTab, "kept">,
-  schedules: Schedules
+  camp: Pick<CampInTab, "kept" | "inRuns">,
+  schedules: Schedules,
+  season: string
 ): Runs {
   const programOf = new Map(schedules.map((one) => [one.id, one.program]));
-  const runs = runsOn(camp, schedules).map((run) => ({
-    ...run,
-    program: programOf.get(run.schedule)
-  }));
+  const runs = runsOn(camp, schedules)
+    .filter((run) => run.season === season)
+    .map((run) => ({ ...run, program: programOf.get(run.schedule) }));
+  const ids = runs.map(({ id }) => id);
   return {
     runs,
-    choices: camp.kept("camperChoices"),
-    seats: camp.kept("seats")
+    choices: camp.inRuns("camperChoices", ids),
+    seats: camp.inRuns("seats", ids)
   };
 }
 

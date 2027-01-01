@@ -120,6 +120,7 @@ jobs:
     if: ${{ !cancelled() && needs.once.outputs.skip != 'yes' }}
     name: Which core checks this change needs on a Mac
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     outputs:
       run: ${{ steps.decide.outputs.run }}
     steps:
@@ -137,10 +138,10 @@ jobs:
           elif ! files=$(git diff --name-only --no-renames "origin/$BASE_REF...HEAD"); then
             echo "Could not list the changed files, so running the core checks."
             echo "run=yes" | tee -a "$GITHUB_OUTPUT"
-          elif grep -qE '^(core/|\.cargo/|rulebook/|cloudflare/|screens/|force-app/main/default/lwc/(engine|terms|dayNames|lists|patterns|savedRow|schema|setupRules|learned|errors|importEngine|newRows|screens|campClock|tokens|scheduleScreen|scheduleViews|weekEditor|generatedSchedule|scheduleGrid|railPop|weekChecks|electiveEngine|electiveSeats)/|force-app/main/default/staticresources/Fonts|jest\.(config|differential\.config)\.js$|package(-lock)?\.json$|scripts/(engine-wasm-check|ci-node-test-reporter)\.mjs$|scripts/(ci-split|ci-coverage-merge)\.js$|scripts/ci-test-times\.json$|\.github/workflows/ci(-mac)?\.yml$)' <<< "$files"; then
+          elif grep -qE '^(core/|\.cargo/|rulebook/|jest/|cloudflare/|screens/|force-app/main/default/lwc/(engine|terms|dayNames|lists|patterns|savedRow|schema|setupRules|learned|errors|importEngine|newRows|screens|campClock|tokens|scheduleScreen|scheduleViews|weekEditor|generatedSchedule|scheduleGrid|railPop|weekChecks|electiveEngine|electiveSeats)/|force-app/main/default/staticresources/Fonts|jest\.(config|differential\.config)\.js$|package(-lock)?\.json$|scripts/(engine-wasm-check|ci-node-test-reporter)\.mjs$|scripts/(ci-split|ci-coverage-merge)\.js$|scripts/ci-test-times\.json$|\.github/workflows/ci(-mac)?\.yml$)' <<< "$files"; then
             echo "run=yes" | tee -a "$GITHUB_OUTPUT"
           else
-            echo "Nothing in core/, .cargo/, rulebook/, cloudflare/, screens/, the JavaScript engine, the week's screens or the core's checks changed."
+            echo "Nothing in core/, .cargo/, rulebook/, jest/, cloudflare/, screens/, the JavaScript engine, the week's screens or the core's checks changed."
             echo "run=no" | tee -a "$GITHUB_OUTPUT"
           fi
 
@@ -153,6 +154,7 @@ jobs:
     # `once` or `core-changes` must not skip it.
     if: ${{ !cancelled() && needs.once.outputs.skip != 'yes' && needs.core-changes.outputs.run != 'no' && !contains(needs.once.outputs.parts, 'core-mac') }}
     runs-on: macos-15
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: core

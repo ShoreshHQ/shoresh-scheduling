@@ -33,8 +33,11 @@
  * widths and heights (also min and max), border widths, line heights, a transform's nudge,
  * comments, strings, url() and selectors and media queries. Not read at all, whole folders: the
  * connector's week view (connect/view), the older page (cloudflare/page), the trial
- * (cloudflare/trial), and the app's stand-ins for Salesforce's own components
- * (cloudflare/app/lwc, cloudflare/app/test). Things nobody can restyle go in scripts/style-drift-lists.json:
+ * (cloudflare/trial), the app's stand-ins for Salesforce's own components
+ * (cloudflare/app/lwc, cloudflare/app/test), the font maker's sheet, and pages that are no screen
+ * (docs, .claude, jest). Nor the online app's printed rosters (cloudflare/app/seats/paper.css), which
+ * a test of their own holds word for word to lwc/rosterPrint/rosterPrint.css, which is read. Things
+ * nobody can restyle go in scripts/style-drift-lists.json:
  *
  * - "exceptions": one entry per real exception, pinned to its file, kind, property and exact
  *   value, how many times, and why. One that covers nothing fails, so the list only shrinks.
@@ -480,6 +483,10 @@ function findInScript(js, file) {
   return out;
 }
 
+/** What is left out, by name, so a style file in a new folder is read: the header says why each. */
+const NOT_READ =
+  /(^|\/)__tests__\/|^(\.claude|docs|jest|prototypes|connect\/view|force-app\/main\/default\/staticresources\/Fonts|cloudflare\/(page|trial|app\/(lwc|test)))\/|^cloudflare\/app\/seats\/paper\.css$/;
+
 /** The files in scope: the stylesheets we wrote and the templates, never the tokens' own. */
 function filesInScope(root = ROOT) {
   // Tracked and new (not yet added) files, so a file a person has just made is read before commit.
@@ -493,32 +500,22 @@ function filesInScope(root = ROOT) {
   const tracked = [...new Set(listed)].filter((f) =>
     fs.existsSync(path.join(root, f))
   );
-  const styles = tracked.filter(
-    (f) =>
-      !f.includes("/__tests__/") &&
-      f !== TOKENS &&
-      (/^force-app\/main\/default\/lwc\/[^/]+\/[^/]+\.css$/.test(f) ||
-        /^force-app\/main\/default\/staticresources\/[^/]+\.css$/.test(f) ||
-        /^cloudflare\/app\/page\/[^/]+\.css$/.test(f))
+  const ours = tracked.filter((f) => f !== TOKENS && !NOT_READ.test(f));
+  const styles = ours.filter((f) => f.endsWith(".css"));
+  const templates = ours.filter((f) => f.endsWith(".html"));
+  const scripts = ours.filter((f) =>
+    /^(force-app\/main\/default\/lwc\/[^/]+\/[^/]+|cloudflare\/app\/page\/[^/]+)\.js$/.test(
+      f
+    )
   );
-  const templates = tracked.filter(
-    (f) =>
-      !f.includes("/__tests__/") &&
-      (/^force-app\/main\/default\/lwc\/[^/]+\/[^/]+\.html$/.test(f) ||
-        /^cloudflare\/app\/page\/[^/]+\.html$/.test(f))
+  const typed = ours.filter((f) =>
+    /^(cloudflare\/app|screens)\/.*\.ts$/.test(f)
   );
-  const scripts = tracked.filter(
-    (f) =>
-      !f.includes("/__tests__/") &&
-      /^(force-app\/main\/default\/lwc\/[^/]+\/[^/]+|cloudflare\/app\/page\/[^/]+)\.js$/.test(
-        f
-      )
-  );
-  return { styles, templates, scripts };
+  return { styles, templates, scripts, typed };
 }
 
 function scanAll(root = ROOT) {
-  const { styles, templates, scripts } = filesInScope(root);
+  const { styles, templates, scripts, typed } = filesInScope(root);
   const read = (f) => fs.readFileSync(path.join(root, f), "utf8");
   const found = [];
   for (const f of styles) found.push(...findDrift(read(f), f));
@@ -535,8 +532,9 @@ function scanAll(root = ROOT) {
   for (const f of templates) {
     found.push(...findInTemplate(read(f), f), ...findSvgColours(read(f), f));
   }
-  for (const f of scripts) found.push(...findInScript(read(f), f));
-  return { found, scanned: [...styles, ...templates, ...scripts] };
+  for (const f of [...scripts, ...typed])
+    found.push(...findInScript(read(f), f));
+  return { found, scanned: [...styles, ...templates, ...scripts, ...typed] };
 }
 
 // The tokens for each kind of job, said with the failure. Choose by the job, as Generated Schedule

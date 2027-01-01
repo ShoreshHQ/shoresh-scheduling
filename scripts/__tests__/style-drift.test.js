@@ -501,6 +501,16 @@ describe("style-drift: which files are read", () => {
     ]);
   });
 
+  it("a style file in a folder nobody has named, and the online app's own scripts", () => {
+    write("cloudflare/app/new/zz.css", ".a { color: red; }\n");
+    write("cloudflare/app/seats/zz.ts", 'el.style.top = "6px";\n');
+    write("cloudflare/app/seats/paper.css", ".a { color: red; }\n");
+    expect(scanAll(root).found.map((f) => f.file)).toEqual([
+      "cloudflare/app/new/zz.css",
+      "cloudflare/app/seats/zz.ts"
+    ]);
+  });
+
   it("a component's script is read, a test's is not", () => {
     write(`${LWC}/zz/zz.js`, 'el.style.top = "6px";\n');
     write(`${LWC}/zz/__tests__/zz.test.js`, 'el.style.top = "6px";\n');

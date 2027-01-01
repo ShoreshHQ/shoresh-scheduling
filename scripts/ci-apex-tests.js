@@ -12,37 +12,23 @@
  * ignored.
  * It says `all` whenever in doubt: a test data builder (*TestData), a trigger, a class a trigger
  * calls or one such a class reaches (CI-1: tests reach a trigger through saves, which names can't
- * follow), an object or field, a permission set, project or CI files, any other path, an empty
- * file list, or more than MAX_SELECTED test classes.
+ * follow), an object or field, a permission set, project or CI files, any other path, more than
+ * MAX_SELECTED classes, or an empty file list.
  *
  * Usage: node scripts/ci-apex-tests.js <base-ref>
  * Prints `apex_tests=<all|none|Class1,Class2,...>` and `apex_reason=<...>` lines (for $GITHUB_OUTPUT).
- * The workflow runs the base branch's copy, as it does ci-pr-category.js, so it must stay
- * self-contained (no require of other repository files).
+ * The workflow runs the base branch's copy, beside that branch's ci-pr-category.js, the only file of
+ * ours it may require: that one says which files Apex can see.
  */
 const { execFileSync } = require("child_process");
 const fs = require("fs");
 const path = require("path");
+const { seenByApex } = require("./ci-pr-category");
 
 const CLASSES_DIR = "force-app/main/default/classes";
 const TRIGGERS_DIR = "force-app/main/default/triggers";
+// Past this a change is wide, and only a run of every class holds the coverage limits.
 const MAX_SELECTED = 40;
-
-// Paths that cannot change what an Apex test does: their own checks cover them.
-const NO_APEX_EFFECT = [
-  /^docs\//,
-  /^\.claude\//,
-  /^prototypes\//,
-  /^jest\//,
-  /^skills\//,
-  // The connector's version and manifest: only the Connector static resource, which no Apex test reads.
-  /^connect\/extension\//,
-  /^\.vscode\//,
-  /^(?!force-app\/|\.github\/)[^/].*\.md$/,
-  /^(NOTICE|\.gitignore|\.gitleaksignore|\.prettierrc|\.prettierignore|eslint\.config\.js|code-analyzer\.yml|jest\.config\.js|jest\.namespaced\.config\.js)$/,
-  /^force-app\/main\/default\/lwc\//,
-  /^force-app\/main\/default\/staticresources\//
-];
 
 // The Apex class that repeats each screen's rules (ci-pr-category.js lists the same screens; a test keeps them so).
 const MIRRORED_SCREENS = {
@@ -172,7 +158,7 @@ function select(files, classes, triggers = {}) {
   const all = (reason) => ({ tests: "all", reason, why: [] });
   if (files.length === 0) return all("no changed files found");
   const changed = [];
-  for (const file of files) {
+  for (const file of files.filter(seenByApex)) {
     const screen = /^force-app\/main\/default\/lwc\/(\w+)\//.exec(file);
     if (screen && MIRRORED_SCREENS[screen[1]]) {
       changed.push(MIRRORED_SCREENS[screen[1]]);
@@ -184,7 +170,6 @@ function select(files, classes, triggers = {}) {
       changed.push(...EXAMPLES_READ_BY[resource[1]]);
       continue;
     }
-    if (NO_APEX_EFFECT.some((r) => r.test(file))) continue;
     const apex = new RegExp(`^${CLASSES_DIR}/(\\w+)\\.cls(-meta\\.xml)?$`).exec(
       file
     );

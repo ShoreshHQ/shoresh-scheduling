@@ -74,7 +74,8 @@ by `../build/carried.ts`), given out only after sign-in, like every file of the 
 `page/camp-start.ts` open it, `page/open-app.ts` is what they share with the preview's `page/start.ts`, and its
 files are in `v/<build>/` beside it (the build swaps their address, which is
 written from a preview camp's page, one folder in). No choice of camps, no made-up camp and no day limit. Its records are kept by the camp's
-own object, not in the tab: `door/web-shelf.ts` reads the whole camp as the page opens and saves only the seasons,
+own object, not in the tab: `door/web-shelf.ts` reads the camp as the page opens, but for the runs' seats and choices, which it brings when
+something looks at them (repo ADR 0036), and saves only the seasons,
 weeks and rows that changed, made from the camp's revision, so a save over another page's is refused whole. The page
 then reads the camp again and does the action again where that is safe (`door/shared/again.ts`), so the app's own
 "changed since" checks decide; any other says it wasn't saved and works the next time, with no reload. Coming back

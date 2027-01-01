@@ -34,8 +34,7 @@ description is shortened the same way.
 
 - Every `SKILL.md` starts with a **"Shoresh overrides (these win)"** section. Policy: project
   `CLAUDE.md` and those lines beat the skill text below them. They cover: one test org, never
-  create or delete orgs; synchronous one-class Apex test runs, never `RunLocalTests` or queued
-  runs; user-mode data access, system mode only per ADR 0001; no View All / Modify All; no
+  create or delete orgs; Apex tests only through `scripts/run-apex-tests.mjs`; user-mode data access, system mode only per ADR 0001; no View All / Modify All; no
   ApexGuru or other cloud scans without Greg; no unpinned npm/pip/plugin installs; scratch
   output to the scratchpad, not the repo; technical choices made by the agent, not asked of Greg.
 - Removed (downloaded tools, installed browsers, wrote files, or taught system-mode DML):

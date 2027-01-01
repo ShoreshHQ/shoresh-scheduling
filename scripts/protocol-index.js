@@ -77,6 +77,19 @@ const DOCUMENTS = [
     .map((f) => statementTable(`docs/protocol/api/${f}`, "API"))
 ];
 
+/** A document in docs/protocol that is no part of the index: its statements would be held by nothing. */
+function unreadDocuments(root = ROOT) {
+  const known = new Set([
+    ...DOCUMENTS.map((d) => d.file),
+    "docs/protocol/README.md",
+    "docs/protocol/api.md"
+  ]);
+  return fs
+    .readdirSync(path.join(root, "docs/protocol"))
+    .map((f) => `docs/protocol/${f}`)
+    .filter((f) => f.endsWith(".md") && !known.has(f));
+}
+
 /** A test cell starting "gap", "not yet tested", "none", "not built" or "contradicted" names no test. */
 function namesATest(cell) {
   return !/^(gap|not yet tested|none|not built|contradicted)/i.test(cell);
@@ -435,6 +448,13 @@ if (require.main === module && process.argv.includes("--missing")) {
   ) {
     console.error(
       `${API_INDEX}'s Statements column is behind its parts: node scripts/protocol-index.js --write`
+    );
+    process.exit(1);
+  }
+  const unread = unreadDocuments(COMMAND_ROOT);
+  if (unread.length) {
+    console.error(
+      `${unread.join(", ")}: no check reads its statements. Add it to DOCUMENTS in scripts/protocol-index.js.`
     );
     process.exit(1);
   }

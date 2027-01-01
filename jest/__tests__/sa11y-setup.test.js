@@ -1,5 +1,5 @@
 // The accessibility matcher's setup (jest/sa11y-setup.js): a check left running by one test
-// doesn't fail the next, and remembering selector answers during a check hides nothing.
+// doesn't fail the next, and keeping each element's style rules during a check hides nothing.
 const axe = require("axe-core");
 
 function buttons(count, named = true) {
@@ -12,13 +12,6 @@ function buttons(count, named = true) {
   document.body.appendChild(root);
   return root;
 }
-
-const nwsapi = () => {
-  const impl = Object.getOwnPropertySymbols(document).find(
-    (symbol) => symbol.description === "impl"
-  );
-  return document[impl]._nwsapiDontThrow;
-};
 
 afterEach(() => {
   document.body.innerHTML = "";
@@ -46,10 +39,40 @@ describe("during a check", () => {
     );
   });
 
-  it("puts jsdom's selector matching back afterwards", async () => {
-    const before = nwsapi().match;
-    await expect(buttons(3)).toBeAccessible();
-    expect(nwsapi().match).toBe(before);
+  it("sees a style changed since the last check", async () => {
+    const [button] = buttons(1).children;
+    const shown = () => getComputedStyle(button).visibility;
+    await expect(button).toBeAccessible();
+    expect(shown()).toBe("visible");
+    const style = document.createElement("style");
+    style.textContent = "button { visibility: hidden }";
+    document.body.appendChild(style);
+    expect(shown()).toBe("hidden");
+  });
+
+  it("looks for an element's style rules once, however deep the page", async () => {
+    const style = document.createElement("style");
+    style.textContent = ".counted { color: red }";
+    let inside = document.body.appendChild(document.createElement("div"));
+    inside.appendChild(style);
+    for (let i = 0; i < 30; i++) {
+      inside = inside.appendChild(document.createElement("div"));
+    }
+    inside.appendChild(buttons(3));
+    const [rule] = style.sheet.cssRules;
+    const { selectorText } = rule;
+    let looked = 0;
+    Object.defineProperty(rule, "selectorText", {
+      get: () => {
+        looked += 1;
+        return selectorText;
+      }
+    });
+    await expect(document.body).toBeAccessible();
+    // Two checks: sa11y's, then the structure rules.
+    const elements = document.querySelectorAll("*").length;
+    expect(looked).toBeGreaterThan(30);
+    expect(looked).toBeLessThanOrEqual(2 * elements);
   });
 });
 
