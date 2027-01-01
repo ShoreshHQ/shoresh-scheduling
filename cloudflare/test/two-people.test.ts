@@ -11,7 +11,8 @@ import type { Shelf } from "../app/door/shared/shelf.ts";
 import { doorOver, ownCampOver, OPEN_SEASON } from "./app-doors.ts";
 import { startPlace, type Place } from "./place.ts";
 
-const { openWebShelf } = await import("../app/door/web-shelf.ts");
+const { openWebShelf, CHANGED_MEANWHILE } =
+  await import("../app/door/web-shelf.ts");
 const { draftOf } = await import("../app/door/shared/schedules.ts");
 
 let place: Place;
@@ -40,9 +41,15 @@ interface Row {
 async function campOn(name: string) {
   const local = place.campNamed(name);
   const sent: string[] = [];
-  const send: Send = (address, init) => {
+  /** While it is, each save gets there and its answer doesn't come back. */
+  const line = { isCut: false };
+  const send: Send = async (address, init) => {
     sent.push(address.split("/").slice(-2).join("/"));
-    return local.send(address, init);
+    const reply = await local.send(address, init);
+    if (line.isCut && address.endsWith("/camp/save")) {
+      throw new TypeError("Failed to fetch");
+    }
+    return reply;
   };
   const open = (): Promise<Shelf> => openWebShelf(place.server().url, send);
   const { camp, rows } = asFile(campWithTimes("medium"));
@@ -186,7 +193,7 @@ async function campOn(name: string) {
   };
   const names = async (): Promise<string[]> =>
     (await (await page()).groups()).map(({ name: one }) => one);
-  return { page, names, sent };
+  return { page, names, sent, line };
 }
 
 /** Cells of Manual Build's first day that a blank week leaves open. */
@@ -206,8 +213,12 @@ async function freeCells(page: {
   return free;
 }
 
-const saysNo = (words: RegExp) => (error: unknown) => {
-  assert.match((error as { body: { message: string } }).body.message, words);
+/** Refused for someone else's save. Held to the sentence the shelf has, so its wording is free. */
+const isRefusedAsMeanwhile = (error: unknown): boolean => {
+  assert.equal(
+    (error as { body: { message: string } }).body.message,
+    CHANGED_MEANWHILE
+  );
   return true;
 };
 
@@ -296,7 +307,7 @@ describe("two people in one camp", () => {
     await one.rename(0, "First's");
     const remove = () =>
       two.ask("SeasonSetupController.deleteRecord", { recordId: gone.id });
-    await assert.rejects(remove(), saysNo(/wasn't saved/));
+    await assert.rejects(remove(), isRefusedAsMeanwhile);
     assert.ok((await names()).includes(gone.name));
     await remove();
     const left = await names();
@@ -348,7 +359,7 @@ describe("two people in one camp", () => {
           engineNotes: null
         }
       }),
-      saysNo(/wasn't saved/)
+      isRefusedAsMeanwhile
     );
   });
 
@@ -360,9 +371,214 @@ describe("two people in one camp", () => {
     });
     await one.ask("SeasonSetupController.saveRecords", name("First's Camp"));
     await assert.rejects(
-      two.ask("SeasonSetupController.saveRecords", name("Second's Camp")),
-      saysNo(/wasn't saved/)
+      two.ask("SeasonSetupController.saveRecords", name("Second's Camp"))
     );
+    assert.equal((await page()).own.kept("campNamed")[0]?.name, "First's Camp");
+  });
+
+  it("does nothing again once part of it was written, and gives up after three tries", async () => {
+    const { page } = await campOn("not-twice");
+    const [one, two] = [await page(), await page()];
+    const named = (name: string) => [
+      { kind: "campNamed" as const, id: "camp", row: { id: "camp", name } }
+    ];
+    let runs = 0;
+    await assert.rejects(
+      two.own.whole(async () => {
+        runs += 1;
+        two.own.keep(named("Part one"));
+        // Waits for what is kept so far to be written.
+        await two.own.whole(() => Promise.resolve());
+        await one.own.whole(() => Promise.resolve());
+        await one.rename(0, "First's").catch(() => one.rename(0, "First's"));
+        two.own.keep(named("Part two"));
+      }, true),
+      isRefusedAsMeanwhile
+    );
+    assert.equal(runs, 1);
+    runs = 0;
+    await assert.rejects(
+      two.own.whole(async () => {
+        runs += 1;
+        assert.ok(runs < 9, "it is tried for ever");
+        await one.rename(0, `Name ${String(runs)}`);
+        two.own.keep(named("Never"));
+      }, true),
+      isRefusedAsMeanwhile
+    );
+    assert.equal(runs, 3);
+  });
+
+  it("doesn't rename a saved version again over someone else's name for it", async () => {
+    const { page } = await campOn("version-names");
+    const first = await page();
+    await first.startByHand();
+    const { programId, weekId } = await first.week();
+    const scheduleId = await first.ask<string>(
+      "ManualBuildController.saveVersion",
+      { scheduleId: `manual-${programId}-${weekId}`, name: "Draft" }
+    );
+    const [one, two] = [await page(), await page()];
+    const rename = (by: typeof one, name: string) =>
+      by.ask("SchedulesController.renameSchedule", { scheduleId, name });
+    await rename(one, "First's");
+    await assert.rejects(rename(two, "Second's"), isRefusedAsMeanwhile);
+  });
+
+  it("doesn't do again a save that got no answer, which may have been done", async () => {
+    const { page, line } = await campOn("no-answer-once");
+    const two = await page();
+    await two.startByHand();
+    const { programId, weekId } = await two.week();
+    line.isCut = true;
+    await assert.rejects(
+      two.ask("ManualBuildController.saveVersion", {
+        scheduleId: `manual-${programId}-${weekId}`,
+        name: "Once"
+      }),
+      (error: { kind: string }) => error.kind === "noAnswer"
+    );
+    line.isCut = false;
+    const kept = (await page()).own.kept("schedules");
+    assert.equal(kept.filter(({ name }) => name === "Once").length, 1);
+  });
+
+  it("never takes in a camp older than the one it has", async () => {
+    const { page } = await campOn("older-look");
+    const [one, two] = [await page(), await page()];
+    await assert.rejects(
+      two.own.whole(async () => {
+        await one.rename(0, "First's");
+        // Found, and not taken in under this work.
+        await two.shelf.look?.();
+        await one.rename(0, "First's again");
+        two.own.keep([
+          {
+            kind: "campNamed" as const,
+            id: "camp",
+            row: { id: "camp", name: "Mine" }
+          }
+        ]);
+      }),
+      isRefusedAsMeanwhile
+    );
+    for (const time of ["first", "second"]) {
+      await two.own.whole(() => Promise.resolve());
+      assert.equal((await two.groups())[0]?.name, "First's again", time);
+    }
+  });
+
+  for (const what of ["week", "program", "season"] as const) {
+    it(`doesn't delete a ${what} once more is inside it than they were asked about`, async () => {
+      for (const comesBack of [true, false]) {
+        const { page } = await campOn(`asked-${what}-${String(comesBack)}`);
+        const maker = await page();
+        const { weekId, programId } = await maker.week();
+        const season = (await maker.setup()).season.id;
+        // Every division of the made-up program is named elsewhere, so the program deleted is a new one.
+        if (what === "program") {
+          const add = async (record: object) =>
+            (
+              await maker.ask<{ id: string }>("SetupTablesController.saveRow", {
+                record,
+                seen: null,
+                extras: null
+              })
+            ).id;
+          await maker.ask("SeasonSetupController.saveRecords", {
+            records: [
+              { sobjectType: "Program__c", Name: "Extra", Season__c: season }
+            ]
+          });
+          const program = (await maker.setup()).programs.find(
+            ({ name }) => name === "Extra"
+          )?.id;
+          await add({
+            sobjectType: "TimeBlock__c",
+            Name: "Only",
+            Program__c: program,
+            StartTime__c: "09:00",
+            EndTime__c: "10:00"
+          });
+          const division = await add({
+            sobjectType: "Division__c",
+            Name: "Extras",
+            Program__c: program
+          });
+          await add({
+            sobjectType: "Group__c",
+            Name: "Extra 1",
+            Division__c: division
+          });
+        }
+        const [one, two] = [await page(), await page()];
+        const extra = (await two.setup()).programs.find(
+          ({ name }) => name === "Extra"
+        );
+        const built = extra?.id ?? programId;
+        const recordId = { week: weekId, program: built, season }[what];
+        const askFirst = () =>
+          two.ask("SeasonSetupController.deletePreview", { recordId });
+        const remove = () =>
+          two.ask("SeasonSetupController.deleteRecord", { recordId });
+        await askFirst();
+        await one.ask("ManualBuildController.startBlankWeek", {
+          programId: built,
+          weekId
+        });
+        if (comesBack) {
+          await two.shelf.look?.();
+        }
+        // However often the old question is answered.
+        await assert.rejects(remove());
+        await assert.rejects(remove());
+        const there = await page();
+        assert.equal(there.own.kept("schedules").length, 1);
+        assert.equal((await there.week()).weekId, weekId);
+        // Asked again, as it is now, it is theirs to delete.
+        await askFirst();
+        await remove();
+        assert.equal((await page()).own.kept("schedules").length, 0);
+      }
+    });
+  }
+
+  it("doesn't rename a saved version over a name they were never shown", async () => {
+    const { page } = await campOn("shown-name");
+    const first = await page();
+    await first.startByHand();
+    const { programId, weekId } = await first.week();
+    const scheduleId = await first.ask<string>(
+      "ManualBuildController.saveVersion",
+      { scheduleId: `manual-${programId}-${weekId}`, name: "Draft" }
+    );
+    const [one, two] = [await page(), await page()];
+    await two.ask("SchedulesController.getVersions", { programId, weekId });
+    const rename = (by: typeof one, name: string) =>
+      by.ask("SchedulesController.renameSchedule", { scheduleId, name });
+    const named = async () =>
+      (await page()).own.kept("schedules").find(({ id }) => id === scheduleId)
+        ?.name;
+    await rename(one, "First's");
+    await two.shelf.look?.();
+    await assert.rejects(rename(two, "Second's"));
+    assert.equal(await named(), "First's");
+    // Told theirs, they may use their own.
+    await rename(two, "Second's");
+    assert.equal(await named(), "Second's");
+  });
+
+  it("asks for no sign-in on coming back while a save of its own is in doubt", async () => {
+    const { page, line } = await campOn("doubt-look");
+    const [one, two] = [await page(), await page()];
+    await one.rename(0, "First's");
+    assert.equal(await one.shelf.look?.(), false);
+    assert.equal(await two.shelf.look?.(), true);
+    line.isCut = true;
+    await assert.rejects(one.rename(1, "Unsure"));
+    line.isCut = false;
+    await two.rename(2, "Second's").catch(() => two.rename(2, "Second's"));
+    assert.equal(await one.shelf.look?.(), false);
   });
 
   it("never loses a lock or a hand change, whatever two pages do one after another", async () => {

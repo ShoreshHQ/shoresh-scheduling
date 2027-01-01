@@ -51,8 +51,11 @@ export interface Shelf {
    * before anything else is done with it. Rejects, in words a screen shows, while it can't be read.
    */
   readonly readAgain?: () => Promise<Pick<Shelf, "had" | "isLost">> | null;
-  /** Finds out whether someone else saved the camp; if so `readAgain` then gives theirs. Never rejects. */
-  readonly look?: () => Promise<void>;
+  /**
+   * Finds out whether someone else saved the camp: true when `readAgain` now has theirs to give without
+   * asking anything. Never rejects.
+   */
+  readonly look?: () => Promise<boolean>;
   /** Takes away all that was kept here. */
   readonly clear: () => Promise<void>;
 }

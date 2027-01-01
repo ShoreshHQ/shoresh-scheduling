@@ -8,7 +8,11 @@ import {
   NOT_FOUND,
   type Screen
 } from "./shared/drafts.ts";
-import { refusalFromServer, shownAfter } from "./shared/errors.ts";
+import {
+  changedFromServer,
+  refusalFromServer,
+  shownAfter
+} from "./shared/errors.ts";
 import type { Here, Row } from "./shared/here.ts";
 import { CHANGED_SINCE, openManualDraft } from "./week/manual-draft.ts";
 import { openSchedule, versionRow } from "./published/open-schedule.ts";
@@ -98,7 +102,14 @@ function onDraft(here: Here, screen: Screen) {
   };
 }
 
-async function rename(here: Here, { scheduleId, name }: Sent): Promise<null> {
+/** What this screen may think each is called: as it was last listed, or as it has named it since. */
+type Shown = Map<string, readonly (string | null)[]>;
+
+async function rename(
+  here: Here,
+  shown: Shown,
+  { scheduleId, name }: Sent
+): Promise<null> {
   const { camp, opened, schedules } = here;
   const found = keptSchedules(here).find(({ id }) => id === scheduleId);
   if (found === undefined) {
@@ -108,6 +119,17 @@ async function rename(here: Here, { scheduleId, name }: Sent): Promise<null> {
     );
   }
   const named = checkedName(name, await opened(found.program, found.week));
+  const seen = shown.get(found.id);
+  if (seen !== undefined) {
+    if (!seen.includes(found.name)) {
+      // Told what it is called now, so the next is their choice.
+      shown.set(found.id, [found.name]);
+      throw changedFromServer(
+        `Someone else just renamed this "${String(found.name)}", so yours wasn't saved. Rename it again to use yours.`
+      );
+    }
+    shown.set(found.id, [...seen, named]);
+  }
   camp.keep([scheduleRowOf({ ...found, name: named })]);
   return null;
 }
@@ -116,17 +138,22 @@ export const versions = (here: Here): Family => {
   const { camp, opened } = here;
   const generated = onDraft(here, "Generated");
   const manual = onDraft(here, "Manual");
+  const shown: Shown = new Map();
+  const list = (sent: Sent, statuses: Parameters<typeof listedIn>[2]) => {
+    const found = listedIn(camp, sent, statuses);
+    for (const one of found) {
+      shown.set(one.id, [one.name]);
+    }
+    return Promise.resolve(found.map(versionRow));
+  };
   return {
     answers: {
-      "SchedulesController.getVersions": (sent) =>
-        Promise.resolve(listedIn(camp, sent, ["Version"]).map(versionRow)),
+      "SchedulesController.getVersions": (sent) => list(sent, ["Version"]),
       "SchedulesController.getSavedSchedules": (sent) =>
-        Promise.resolve(
-          listedIn(camp, sent, ["Version", "Published"]).map(versionRow)
-        ),
+        list(sent, ["Version", "Published"]),
       "SchedulesController.openSchedule": ({ scheduleId }) =>
         openSchedule(here, scheduleId),
-      "SchedulesController.renameSchedule": (sent) => rename(here, sent),
+      "SchedulesController.renameSchedule": (sent) => rename(here, shown, sent),
 
       "GeneratedScheduleController.saveVersion": generated.saveVersion,
       "GeneratedScheduleController.restoreVersion": async (sent) =>

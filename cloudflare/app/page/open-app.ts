@@ -110,8 +110,10 @@ export function openApp(
     if (document.visibilityState !== "visible") {
       return;
     }
-    looking ??= (shelf?.look?.() ?? Promise.resolve())
-      .then(() => camp?.whole(() => Promise.resolve()))
+    looking ??= (shelf?.look?.() ?? Promise.resolve(false))
+      .then((isNewer) =>
+        isNewer ? camp?.whole(() => Promise.resolve()) : undefined
+      )
       // Whatever is done next says why the camp can't be read.
       .catch(() => undefined)
       .finally(() => {

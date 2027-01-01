@@ -77,7 +77,7 @@ export function doorOver(
   return Object.fromEntries(
     Object.entries(answers).map(([name, answer]) => [
       name,
-      (sent) => camp.whole(() => answer(sent), isSafeAgain(name, sent))
+      (sent) => camp.whole(() => answer(sent), isSafeAgain(name))
     ])
   );
 }

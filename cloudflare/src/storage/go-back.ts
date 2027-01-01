@@ -46,7 +46,7 @@ export interface Shelf {
   put(key: string, value: unknown): Promise<void>;
 }
 
-/** Counts a restored week's revisions from, in seconds: later than any a page reached by saving. */
+/** Restored counts start from here, in seconds: later than any a page reached by saving. */
 const REVISIONS_FROM = Date.UTC(2026, 0, 1);
 
 const REVERSES = "reverses";
@@ -55,6 +55,69 @@ const MOST_KEPT = 50;
 const UNDER_WAY = "underWay";
 /** A restore takes seconds. One that died lets the next through after this. */
 const HELD_FOR = 2 * 60 * 1000;
+
+interface Counted {
+  revision: number;
+}
+/** A season as kept, as far as its special days' and events' counts go. */
+interface SeasonKept {
+  revision: string;
+  setup: Partial<
+    Record<"specialDays" | "specialEvents", { plan: Counted | null }[]>
+  >;
+}
+/** The families' rows held to a count of their own. */
+const COUNTED_KINDS = `'schedules', 'electiveRuns'`;
+
+/**
+ * New numbers on the camp kept whole. A page takes the restored camp in and goes on
+ * (door/web-shelf.ts), so no count it saw may come round again.
+ */
+function renumber(sql: SqlStorage, since: number): void {
+  const raise = (one: Counted): void => {
+    one.revision = Math.max(one.revision + 1, since);
+  };
+  sql.exec(
+    `UPDATE "keptWeek" SET "kept" =
+       json_set("kept", '$.rev', max(json_extract("kept", '$.rev') + 1, ?))`,
+    since
+  );
+  for (const { id, kept } of sql
+    .exec<{ id: string; kept: string }>(`SELECT "id", "kept" FROM "keptSeason"`)
+    .toArray()) {
+    const season = JSON.parse(kept) as SeasonKept;
+    season.revision = crypto.randomUUID();
+    const { specialDays = [], specialEvents = [] } = season.setup;
+    for (const { plan } of [...specialDays, ...specialEvents]) {
+      if (plan !== null) {
+        raise(plan);
+      }
+    }
+    sql.exec(
+      `UPDATE "keptSeason" SET "kept" = ? WHERE "id" = ?`,
+      JSON.stringify(season),
+      id
+    );
+  }
+  for (const { kind, name, part, entries } of sql
+    .exec<{ kind: string; name: string; part: number; entries: string }>(
+      `SELECT "kind", "name", "part", "entries" FROM "keptRow"
+        WHERE "kind" IN (${COUNTED_KINDS})`
+    )
+    .toArray()) {
+    const all = JSON.parse(entries) as { row: Counted }[];
+    for (const { row } of all) {
+      raise(row);
+    }
+    sql.exec(
+      `UPDATE "keptRow" SET "entries" = ? WHERE "kind" = ? AND "name" = ? AND "part" = ?`,
+      JSON.stringify(all),
+      kind,
+      name,
+      part
+    );
+  }
+}
 
 interface Claim {
   readonly id: string;
@@ -183,17 +246,7 @@ export class WayBack {
     this.#storage.transactionSync(() => {
       sql.exec(`UPDATE "season" SET "revision" = ?`, crypto.randomUUID());
       sql.exec(`UPDATE "schedule" SET "revision" = ?`, crypto.randomUUID());
-      // And on the camp kept whole: a page takes the restored camp in and goes on (door/web-shelf.ts),
-      // so a week it saw must not have the same number again.
-      sql.exec(
-        `UPDATE "keptSeason" SET "kept" = json_set("kept", '$.revision', ?)`,
-        crypto.randomUUID()
-      );
-      sql.exec(
-        `UPDATE "keptWeek" SET "kept" =
-           json_set("kept", '$.rev', max(json_extract("kept", '$.rev') + 1, ?))`,
-        Math.floor((now.getTime() - REVISIONS_FROM) / 1000)
-      );
+      renumber(sql, Math.floor((now.getTime() - REVISIONS_FROM) / 1000));
       sql.exec(
         `INSERT INTO "keptCamp"
            ("one", "revision", "nextPlace", "format", "words", "done", "savedBy", "savedAt")

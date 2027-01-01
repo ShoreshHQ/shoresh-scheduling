@@ -296,7 +296,11 @@ export async function openWebShelf(
   };
 
   /** No sign-in is asked for and nothing is said: whatever is done next says why it can't be. */
-  const look = async (): Promise<void> => {
+  const look = async (): Promise<boolean> => {
+    // Reading after a save of its own may ask for a sign-in: that waits for what they do next.
+    if (isInDoubt || isBehind) {
+      return false;
+    }
     try {
       const read = readCamp(await readWhole());
       if (read.revision > revision) {
@@ -305,6 +309,7 @@ export async function openWebShelf(
     } catch {
       // Left as it is: a save made over theirs is refused all the same.
     }
+    return newer !== null;
   };
 
   /** What is to be taken in before anything else is done, or null when this page is up to date. */
