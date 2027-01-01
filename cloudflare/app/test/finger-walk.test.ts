@@ -75,8 +75,9 @@ describe("a finger on the week, on a touch-screen laptop", () => {
         assert.equal(await scrolled(), was, "a press moved the week");
 
         // A cell in view, clear of the names over the week, with something else in it.
-        const name = (await tiles.nth(1).locator(".tile-name").innerText())
-          .trim();
+        const name = (
+          await tiles.nth(1).locator(".tile-name").innerText()
+        ).trim();
         const before = await week.all();
         const edges = await zone.boundingBox();
         assert.ok(edges);
